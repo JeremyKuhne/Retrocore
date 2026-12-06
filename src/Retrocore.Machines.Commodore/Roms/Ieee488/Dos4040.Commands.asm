@@ -137,8 +137,8 @@ NAME_PADDING = $A0
 .scope Errors continued
 
 ;; Turns the error LED off: clears its bit in RIOT 2's port B (<Riot2PortB>). On the 4040 the LED does not flash: an
-;; error lights it (<Errors::Recover>), and it stays lit until the next command starts (<Errors::SetOk>) or the
-;; error channel's message has been read.
+;; error lights it (<Errors::Recover>), and it stays lit until the next command starts (<Errors::SetOk>), the
+;; error channel's message has been read, or UI or U9 reinitializes the DOS.
 ;; Out: Riot2PortB = the error LED's bit clear
 ;; Keeps: X, Y
 ;; Also: ERROFF (D4040)
@@ -1509,7 +1509,7 @@ SearchOrder:
 
 ;; Finds a name of the stream still to be found, from the last down: one whose <FileNameTrack> is 0 (not found yet) or
 ;; has bit 7 set (a pattern, which may match more entries, so is never done). <Found> = 0 when there is one, and $FF
-;; when every name is found.
+;; when every name is found; through `Continue`, <Found> is left as it was when none is left.
 ;; Entry:
 ;;   Continue = goes on below the name at <SecondStreamStart>, leaving <Found> as it is
 ;; Out: zero = set when a name is left, clear when none is; SecondStreamStart = the name's index ($FF for none), and X

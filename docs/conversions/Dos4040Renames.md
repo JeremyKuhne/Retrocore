@@ -143,7 +143,7 @@ The columns:
 | 113 | ATNI | = $80 | `IEEE_ATN_IN` | constant | D4040 |  | PA7: ATN, inverted: set while the PET holds ATN low. |
 | 114 | LED1 | = $08 | `LED_DRIVE1` | constant | D4040 | dskint, duplct, frets, idle | PB3: drive 1's LED. |
 | 115 | LED0 | = $10 | `LED_DRIVE0` | constant | D4040 | dskint, duplct, frets, idle | PB4: drive 0's LED. |
-| 116 | ERRLED | = $20 | `LED_ERROR` | constant | D4040 | dskint, erproc, frets | PB5: the error LED, lit while the error channel holds an error, and with the drive LEDs to blink a self-test's failure. |
+| 116 | ERRLED | = $20 | `LED_ERROR` | constant | D4040 | dskint, erproc, frets | PB5: the error LED, lit from a failed command until the next command starts, the error message has been read or the DOS is reinitialized, and with the drive LEDs to blink a self-test's failure. |
 | 117 | NDACI | = $40 | `IEEE_NDAC_IN` | constant | D4040 |  | PB6: NDAC, set while high: every listener has accepted the byte. |
 | 118 | NRFDI | = $80 | `IEEE_NRFD_IN` | constant | D4040 |  | PB7: NRFD, set while high: every listener is ready for a byte. |
 | 119 | NOTRDY | = $00 | `CHANNEL_NOT_READY` | constant | D4040 | tst4 | <ChannelStatus>: nothing more to send, after the last byte. |
@@ -167,7 +167,7 @@ The columns:
 | 137 | BAMJOB | = $0C | `BAM_BUFFER` | constant | D4040 | block, close, new, tst2 | The first BAM buffer's number, 12, after the data buffers; drive 1's is 13. |
 | 138 | CBPTR | = $1C | `COMMAND_BUFFER_SLOT` | constant | D4040 | erproc, open, parsex | The command buffer's pointer's offset in <BufferPositions>, 2 x 14: two bytes for each data buffer and BAM, then the command buffer's. |
 | 139 | MXFILS | = $05 | `FILE_NAME_COUNT` | constant | D4040 | block, parsex | The length of the file name tables (<FileNameStart> and the others). |
-| 140 | CMDLEN | = $3A | `COMMAND_LENGTH_MAX` | constant | D4040 | parsex | The longest command, 58 characters, the command buffer's size; a longer one is a 32 SYNTAX ERROR. |
+| 140 | CMDLEN | = $3A | `COMMAND_LENGTH_MAX` | constant | D4040 | parsex | The longest command, 58 characters, the command buffer's size; in revision 2, which stores up to 59, a longer one is a 32 SYNTAX ERROR. |
 | 141 | CTBSIZ | = $07 | `CONTROLLER_TABLE_SIZE` | constant | D4040 | dskint | The bytes in each row of <ControllerTables>, as many as <SectorsPerTrack> takes. |
 | 142 | MAXTRK | = $24 | `TRACK_LIMIT` | constant | D4040 | close, duplct, jobs, tstfnd | One more than the last track, 35. |
 | 143 | CMDSA | = $0F | `COMMAND_SECONDARY` | constant | D4040 | dskint, tst2 | Secondary address 15, the command and error channel. |
@@ -305,7 +305,7 @@ The columns:
 | 275 | INTT1 | $D3F8 | `Startup::Reset::NextBuffer` | local | D4040 | dskint | Sets buffer Y's pointer, at X. |
 | 276 | DSKIN1 | $D41F | `Startup::Reset::ClearChannelTable` | local | D4040 | dskint | Clears an entry of <SecondaryChannels>. |
 | 277 | DSKIN2 | $D426 | `Startup::Reset::FreeBuffers` | local | D4040 | dskint | Frees a channel's buffers and side sector. |
-| 278 | SETSEC | $D46B | `Startup::SetControllerTables` | routine | D4040 |  | Copies the controller's table for the controller's ID to <SectorsPerTrack>, and sets the start-up message, 73, with <Track> and <Sector> 0; a controller that wrote neither ID blinks error 9 (<BlinkFault>), forever. |
+| 278 | SETSEC | $D46B | `Startup::SetControllerTables` | routine | D4040 |  | Copies the controller's table for the controller's ID to <SectorsPerTrack>, and sets the start-up message, 73, with <Track> and <Sector> 0; a controller that wrote neither ID blinks a fault (<BlinkFault>) forever: error 9, ten blinks, after the power-on self-test, but after UI or U9, which skip the test, one more than whatever <Temporary> held. |
 | 279 | SETS10 | $D474 | `Startup::SetControllerTables::Check2030` | local | D4040 |  | Or the 2030's, the second row. |
 | 280 | SETS20 | $D47A | `Startup::SetControllerTables::Unknown` | local | D4040 |  | Neither: blinks the next error number. |
 | 281 | SETS30 | $D47F | `Startup::SetControllerTables::Known` | local | D4040 | dskint | Copies the row from X. |
@@ -413,7 +413,7 @@ The columns:
 | 383 | ERRMSG | $D9DD (2: $D9D4) | `Errors::SetMessage` | routine | D4040 | erproc, parsex | Builds the error message "nn,TEXT,tt,ss" in <ErrorBuffer>, with the current track and sector, and makes the error channel ready to talk it. |
 | 384 | ERMSG2 | $D9FA (2: $D9F1) | `Errors::SetMessage::TrackAndSector` | local | D4040 |  | The track, then the sector, each after a comma. |
 | 385 | FRETS | $DA1C (2: $DA13) | `Bam::MarkFree` | routine | D4040 | block, scrtch | Marks the block <Track> and <Sector> free in <DriveNumber>'s BAM: sets its bit and adds 1 to the track's count of free blocks. |
-| 386 | FRERTS | $DA34 (2: $DA2B) | `Bam::MarkFree::Done` | local | D4040 | frets | Returns, with carry set. |
+| 386 | FRERTS | $DA34 (2: $DA2B) | `Bam::MarkFree::Done` | local | D4040 | frets | Returns: carry set when the block was already free, clear after the count's ADC. |
 | 387 | SETLDS | $DA35 (2: $DA2C) | `TurnOnActivityLed` | routine | D4040 | block, lookup, new, open, setdrv, tst2, tst4 | Lights the activity LED of the drive in <DriveNumber> and turns the other drive's off, in RIOT 2's port B (<Riot2PortB>), whose bits 3 and 4 drive the two LEDs on the 4040's front panel. |
 | 388 | LEDS0 | $DA44 (2: $DA3B) | `TurnOnActivityLed::Drive0` | local | D4040 | frets | Drive 0: lights its LED. |
 | 389 | LEDS1 | $DA47 (2: $DA3E) | `TurnOnActivityLed::Store` | local | D4040 | frets | Writes the LED bits to <Riot2PortB>. |
@@ -1148,7 +1148,7 @@ The columns:
 | 1118 | NMI | $FFE1 (2: $FFE6) | `Startup::Reinitialize` | routine | D4040 | vector | The processor's NMI, which jumps through <NmiVector>: to the set-up without the self-test (<Startup::Reset::Initialize>) unless a program has pointed it elsewhere. |
 | 1119 | PATCH | $FFE4 (2: $FFE9) | `PatchArea` | table | D4040 |  | The space left for patches between the code's end and the checksum at $FFE9: none in revision 2, whose code is five bytes longer, and five in revision 1, which hold the text "CBM80". |
 | 1120 | FCHKSM | $FFE9 | `HighRomChecksum` | table | D4040 | chksum | The $F000 chip's checksum byte, chosen so that the start-up's sum of the chip's bytes (<Startup::Reset::TestRom>) comes to the chip's first page, $F0. |
-| 1121 | UBLOCK | $FFEA | `UserCommandVectors` | table | D4040 | block | The U commands' table, which <Commands::UserVectorsPointer> points to (a program can point it at its own): U1 to U9, then U:, U; and on, each the word at twice the digit less one (the digit is the character's low four bits, so UA is U1 and UI is U9). |
+| 1121 | UBLOCK | $FFEA | `UserCommandVectors` | table | D4040 | block | The U commands' table, which <Commands::UserVectorsPointer> points to (a program can point it at its own): U1 to U9, then U:, U; and on, each the word at the byte offset twice the digit less one (the digit is the character's low four bits, so UA is U1 and UI is U9). |
 | 1122 | ROM | $D000 | DROP | constant | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |
 | 1123 | OUTRAN | = $50 | DROP | constant | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |
 | 1124 | CTBAD | = $FF | DROP | constant | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |

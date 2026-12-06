@@ -431,8 +431,8 @@ LED_DRIVE1 = $08
 ;; PB4: drive 0's LED.
 ;; Also: LED0 (D4040)
 LED_DRIVE0 = $10
-;; PB5: the error LED, lit while the error channel holds an error, and with the drive LEDs to blink a self-test's
-;; failure.
+;; PB5: the error LED, lit from a failed command until the next command starts, the error message has been read or the
+;; DOS is reinitialized, and with the drive LEDs to blink a self-test's failure.
 ;; Also: ERRLED (D4040)
 LED_ERROR = 32
 ;; PB6: NDAC, set while high: every listener has accepted the byte. BIT takes it into overflow.
@@ -520,8 +520,8 @@ COMMAND_BUFFER_SLOT = BAM_BUFFER + BAM_BUFFER + 4
 ;; The length of the file name tables (<FileNameStart> and the others).
 ;; Also: MXFILS (D4040)
 FILE_NAME_COUNT = 5
-;; The longest command, 58 characters, the command buffer's size; a longer one is a 32 SYNTAX ERROR. Revision 1 stops
-;; storing a command's text at 41 characters, so it cuts a longer one short instead; revision 2 stores up to 59.
+;; The longest command, 58 characters, the command buffer's size; in revision 2, which stores up to 59, a longer one
+;; is a 32 SYNTAX ERROR. Revision 1 stops storing a command's text at 41 characters, so it cuts a longer one short.
 ;; Also: CMDLEN (D4040)
 COMMAND_LENGTH_MAX = 58
 ;; The bytes in each row of <ControllerTables>, as many as <SectorsPerTrack> takes.

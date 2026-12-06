@@ -77,8 +77,9 @@ NAME_PADDING = $A0
 ;; writes back to the disk later (<Bam::WriteForChannel>). For each track it holds four bytes from the track times 4:
 ;; the count of free sectors, then three bytes of bits, one a sector, set when the sector is free.
 ;; In: DriveNumber = the drive, Track = the block's track, Sector = its sector
-;; Out: carry = set, BamPointer = the drive's BAM, X = the sector's bit in <BitMasks>, Y = the offset of the track's
-;;   count, or of the bit's byte when the block was already free
+;; Out: carry = set when the block was already free, clear when it was marked free; BamPointer = the drive's BAM,
+;;   X = the sector's bit in <BitMasks>, Y = the offset of the track's count, or of the bit's byte when the block was
+;;   already free
 ;; Also: FRETS (D4040)
 .proc MarkFree
     jsr SetPointer
@@ -95,7 +96,7 @@ NAME_PADDING = $A0
     adc #0
     sta (BamPointer),y
 
-    ;; Returns, with carry set.
+    ;; Returns: carry set when the block was already free, clear after the count's ADC.
     ;; Also: FRERTS (D4040)
     Done:
     rts
@@ -740,13 +741,14 @@ SHIFTED_RETURN = $8D
 
 ;; Sets <CommandLength> from the command buffer's count (the low byte of <CommandPointer>), without a RETURN at the end
 ;; (or one before the last character). More than <COMMAND_LENGTH_MAX> characters is a 32 SYNTAX ERROR, line too long,
-;; with <CommandNumber> = $FF. Then falls into <Prepare::ClearTables>.
+;; with <CommandNumber> = $FF; only revision 2 can get one, since revision 1 stores no more than 41 bytes of a command
+;; (<Files::AcceptByte>). Then falls into <Prepare::ClearTables>.
 ;; Entry:
 ;;   ClearTables = clears the buffer's count, the record size, file type and match type, the name counters,
 ;;     <PatternFlag> and <PendingError>, and the file name tables; <Files::LoadDirectory> enters here to search by name
 ;;     alone
 ;; Out: A = 0, X = 0, Y = 0, CommandPointer = the start of <CommandBuffer> (its low byte cleared)
-;; Errors: 32 = SYNTAX ERROR, the command is too long, through <Fail>
+;; Errors: 32 = SYNTAX ERROR, the command is too long, through <Fail> (in revision 2 only)
 ;; Also: CMDSET (D4040)
 .proc Prepare
     ldy BufferPositions + COMMAND_BUFFER_SLOT
@@ -1510,7 +1512,8 @@ SearchOrder:
 ;; when every name is found.
 ;; Entry:
 ;;   Continue = goes on below the name at <SecondStreamStart>, leaving <Found> as it is
-;; Out: zero = set when a name is left, clear when none is; X = SecondStreamStart = the name's index ($FF for none)
+;; Out: zero = set when a name is left, clear when none is; SecondStreamStart = the name's index ($FF for none), and X
+;;   the same when a name is left
 ;; Also: CP50 (D4040)
 ;; Also: CMPCHK (D4040)
 .proc NextUnfound

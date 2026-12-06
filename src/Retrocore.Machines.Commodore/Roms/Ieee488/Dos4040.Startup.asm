@@ -523,8 +523,8 @@ FaultNumber = Temporary
 .endproc
 
 ;; Copies the controller's table for the controller's ID to <SectorsPerTrack>, and sets the start-up message, 73, with
-;; <Track> and <Sector> 0; a controller that wrote neither ID blinks error 9 (<BlinkFault>), forever. Never returns: it
-;; falls into <BumpBothDrives> and the idle loop.
+;; <Track> and <Sector> 0; a controller that wrote neither ID blinks error 9, ten blinks (<BlinkFault>), forever. Never
+;; returns: it falls into <BumpBothDrives> and the idle loop.
 ;; Also: SETSEC (D4040)
 .proc SetControllerTables
     lda ControllerId

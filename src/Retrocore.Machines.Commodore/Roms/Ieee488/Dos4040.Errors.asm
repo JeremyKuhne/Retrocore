@@ -4,7 +4,7 @@
 ; The error messages, and how a failure sets one and ends the command. Reading the error channel (secondary address 15,
 ; read) gives "nn,TEXT,tt,ss": the error's number, its text, and the track and sector it happened on. The DOS builds
 ; that line in <ErrorBuffer> each time a command ends, 00, OK,00,00 when it worked, and the error LED stays lit from a
-; failure (<Recover>) until a command succeeds.
+; failure (<Recover>) until the next command starts (<SetOk>) or the error channel's message has been read.
 
 ;; Emits one text piece of an error message: a string's characters, or a word token's number, with bit 7 set on the
 ;; message's first and last byte (which mark where the text starts and ends).
@@ -291,7 +291,7 @@ MessagesEnd:
 ;; <Channel> is left as it was, and the channel in it is freed instead.
 ;; Also: CMDER3 (D4040)
 .proc Recover
-    ; The command and its held error are dropped; the error LED is lit, and stays lit until a command succeeds.
+    ; The command and its held error are dropped; the error LED is lit, until the next command or the message's read.
     jsr Commands::ClearBuffer
     lda #0
     sta PendingError

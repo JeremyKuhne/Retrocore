@@ -290,18 +290,24 @@ launch runs a `.level1.bas` file. Neither ROM reads the other's tapes; a tape re
 console and the Drives view say so, as on the [Model I](Trs80ModelI.md#the-machine). The Model 4 has only the Model III
 ROM, so its warning for a Level I tape names the machines that play one.
 
-Dumps are under MAME's names, in `romDirectory` (or `RETROCORE_TRS80_ROMS`), or its `trs80m3`, `trs80m4`,
-`trs80m4p`, `trs80m2` or `trs80m16` folder:
+The ROMs are MAME's dumps or the SDK's build of the same chips, by the [Model I's rule](Trs80ModelI.md#roms):
+`roms` (`auto`, `sdk` or `dumps`), then `romDirectory`, else `RETROCORE_TRS80_ROMS`, else the cache's
+`trs80-roms\extract`. The SDK's builds are byte-identical to the Model III's revision C ROM, the Model 4's, the 4P's,
+`u54.u11` and the character generators. The dumps are under MAME's names, in the folder or its `trs80m3`,
+`trs80m4`, `trs80m4p`, `trs80m2` or `trs80m16` folder:
 
 | Machine | System ROM | Character generator |
 | --- | --- | --- |
 | Model III | `8041364.u104`, `8040332.u105` and `8040316c.u106` (or `8040316b.u106`), or one 14K `trs80m3.rom`; Level I's is `8040032.u104` | `8044316a.u36` |
-| Model 4 | `trs80m4.rom`, or the Model III's | `8044316a.u36` |
+| Model 4 | `trs80m4.rom`, or the Model III's in a folder `romDirectory` or `RETROCORE_TRS80_ROMS` names | `8044316a.u36` |
 | Model 4P | `8075332.u69` | `8049007.u103` |
 | Model II, 12, 16 | The newest of `u54.u11`, `cpu_fc86.u11`, `cpu_2119.u11`, `cpu_11be.u11`, `8047316.u11` and `8043216.u11`, or the one `bootRom` names | `8043316.u9` |
 
-A launch with a ROM directory that lacks a system ROM fails and names the file it is missing; a character generator
-missing from it is built from its source.
+A launch with a ROM directory, or `RETROCORE_TRS80_ROMS`, that lacks the machine's system ROM, or holds a part or a
+character generator of the wrong size, fails and names the file. Under `auto` the cache's folder in that state gives
+the SDK's build instead, so one folder can hold some machines' sets and not others; it serves a Model 4 only its own
+`trs80m4.rom`, as the Model III's parts are not the Model 4's ROM. A character generator missing from the dumps'
+folder is built from its source. `bootRom` names a dump, so it needs the dumps.
 
 ## Debugging
 
@@ -316,12 +322,11 @@ The machines are in the Run and Debug dropdown and **Retrocore: Start Machine…
     "name": "Model 4: TRSDOS 6",
     "machine": "trs80-model3",
     "model": "4",
-    "romDirectory": "${env:RETROCORE_TRS80_ROMS}",
     "disks": ["${workspaceFolder}/disks/trsdos6.dsk"]
 }
 ```
 
-The options are `romDirectory`, `sdkRoms`, `rom` (Model III: `level2`, the default, or `level1`), `ramKilobytes`, `disks`, `diskController` (the Model III family's; on when disks are
+The options are `roms`, `romDirectory`, `sdkRoms`, `rom` (Model III: `level2`, the default, or `level1`), `ramKilobytes`, `disks`, `diskController` (the Model III family's; on when disks are
 given), `cassette` and `fastCassette` (Model III and 4), `fastDisk` (Model II: flat out while the controller works),
 `bootRom` (Model II), `bootSeconds`, `screen` and `speed`. A `source` or `program` loads at `$7000`.
 

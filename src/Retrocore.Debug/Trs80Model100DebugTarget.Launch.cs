@@ -16,6 +16,11 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </summary>
     internal const string RomDirectoryVariable = "RETROCORE_TRS80M100_ROMS";
 
+    /// <summary>
+    ///  The Model 100's folder in the cache, where its tests find the ROMs too.
+    /// </summary>
+    internal const string RomFolder = "trs80m100-roms";
+
     // The names the ROMs go by: MAME's first, then the Bitchin100 wiki's zips' and the fixtures'.
     private static readonly string[] s_model100Roms = ["m100rom.m12", "m100.bin", "m100rom.bin"];
     private static readonly string[] s_tandy102Roms = ["m102rom.m12", "t102.bin", "t102_rom.bin", "m102rom.bin"];
@@ -26,9 +31,11 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROM is the user's: <c>rom</c> names its file (a path, or a name in the ROM folder), or it is found in
-    ///   <c>romDirectory</c> (or <c>RETROCORE_TRS80M100_ROMS</c>) or that folder's <c>trs80m100</c>, <c>tandy102</c>
-    ///   or <c>trs80m100-roms</c> folder, by MAME's name (<c>m100rom.m12</c>, <c>m102rom.m12</c>) or the fixtures'
+    ///   The ROM is the user's, as it has no SDK source, so <c>roms</c> is only <c>dumps</c>: <c>rom</c> names its
+    ///   file (a path, or a name in the ROM folder), or it is found in the folder <see cref="LaunchRoms.Folder"/>
+    ///   gives, <c>romDirectory</c>, <c>RETROCORE_TRS80M100_ROMS</c> or the cache's <c>trs80m100-roms</c>, or that
+    ///   folder's <c>trs80m100</c>, <c>tandy102</c> or <c>trs80m100-roms</c> folder, by MAME's name
+    ///   (<c>m100rom.m12</c>, <c>m102rom.m12</c>) or the fixtures'
     ///   (<c>m100.bin</c>, <c>t102.bin</c>). <c>model</c> is <c>100</c> or <c>102</c>, which picks the ROM to look
     ///   for (the Model 100's when it is not given); with no <c>model</c>, a ROM named by <c>rom</c> tells its model by
     ///   its digest. <c>ramKilobytes</c> is 8, 16, 24 or 32 (the default), <c>optionRom</c> names an option ROM's file,
@@ -169,7 +176,13 @@ internal sealed partial class Trs80Model100DebugTarget
 
     private static byte[] Rom(JsonObject args, Trs80Model100Variant model)
     {
-        string? directory = args.String("romDirectory") ?? Environment.GetEnvironmentVariable(RomDirectoryVariable);
+        if ((args.String("roms") ?? "dumps") != "dumps")
+        {
+            throw new ArgumentException(
+                "roms is dumps for the Model 100 and Tandy 102: their ROM has no source in the SDK to build it from.");
+        }
+
+        string? directory = LaunchRoms.Folder(args, RomDirectoryVariable, RomFolder);
         if (args.String("rom") is { } named)
         {
             // A path, or a name in the ROM folder or its MAME and fixture folders.
@@ -183,7 +196,7 @@ internal sealed partial class Trs80Model100DebugTarget
         {
             throw new ArgumentException(
                 $"The {machineName} needs its ROM, which is not part of Retrocore: give its file as rom, or a folder "
-                    + $"holding {names[0]} as romDirectory (or {RomDirectoryVariable}).");
+                    + $"holding {names[0]} as romDirectory (or {RomDirectoryVariable}), or put it in the cache's {RomFolder}.");
         }
 
         string path = FindRom(directory, names) ?? throw new ArgumentException(

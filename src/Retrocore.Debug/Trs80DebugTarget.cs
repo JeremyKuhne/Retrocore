@@ -271,6 +271,11 @@ internal sealed partial class Trs80DebugTarget
     /// </summary>
     internal byte[] SystemRomImage { get; init; } = [];
 
+    /// <summary>
+    ///  Gets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
+    /// </summary>
+    internal bool SdkRoms { get; init; }
+
     /// <inheritdoc/>
     public BasicDialect? Basic => _machine.Configuration.Rom == Trs80Rom.Level2 ? BasicDialect.Level2 : BasicDialect.Level1;
 
@@ -472,8 +477,8 @@ internal sealed partial class Trs80DebugTarget
             new(
                 "rom",
                 "ROM",
-                rom,
-                "The launch's rom (level2, the default, or level1), and the Level II revision its power-up message names (1.3 or 1.2)."),
+                rom + (SdkRoms ? ", from the SDK's sources" : ""),
+                "The launch's rom (level2, the default, or level1), and the Level II revision its power-up message names (1.3 or 1.2): MAME's dumps, from romDirectory, RETROCORE_TRS80_ROMS or the cache's trs80-roms folder, or the SDK's build of the same chips; the launch's roms option chooses."),
             new(
                 "memory",
                 "Memory",

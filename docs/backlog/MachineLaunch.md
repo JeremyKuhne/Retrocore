@@ -18,6 +18,8 @@ the next round:
 
 ## Agreed: one ROM rule for every machine
 
+Status: **done.**
+
 Every machine whose ROMs the SDK can build is to choose between MAME's dumps and that build by one rule,
 [`LaunchRoms`](../../src/Retrocore.Debug/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
 never decide for themselves: the launch's `roms` option, `auto` (the default), `sdk` or `dumps`; then `romDirectory`,
@@ -30,10 +32,13 @@ so a folder holding some of a machine's sets and not others serves the ones it h
   model in its own folder in the cache (`apple2-roms/APPLE II`, `APPLE II+` and `APPLE IIe`); the Color Computer, from
   `coco-roms/extract`, with its disk controller's and RS-232 Pak's ROMs found beside the machine's whatever `roms` says,
   as the Commodores' drives are; the Kaypro II, from the `kaypro` folder its tests use; the Altair 8800's PROMs, with
-  `RETROCORE_ALTAIR_ROMS` and the cache's `altair-disk`; and the Apple III and the Apple-1.
-- **To follow:** the TRS-80 Model I, III, 4 and II families, the BBC Micro, and the Atari 400 and 800, each with its
-  tests and DAP scripts passing no `romDirectory` of their own and `roms` where they need one kind. Each machine keeps
-  its own variable and folder; the Model 100, whose ROM has no SDK source, takes `roms` only as `dumps`.
+  `RETROCORE_ALTAIR_ROMS` and the cache's `altair-disk`; the Apple III and the Apple-1; the TRS-80 Model I, III, 4 and
+  II families, on `RETROCORE_TRS80_ROMS` and the cache's `trs80-roms/extract`; the Model 100, whose ROM has no SDK
+  source, which takes `roms` only as `dumps` and finds its ROM in the cache's `trs80m100-roms` too; and the BBC Micro
+  and the Atari 400 and 800.
+
+Each machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind; each
+machine keeps its own variable and folder.
 
 ## Agreed: the powered-off machine and favorites
 

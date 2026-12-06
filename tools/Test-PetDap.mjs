@@ -10,7 +10,7 @@
 // RETROCORE_PET_ROMS or %USERPROFILE%\Retrocore\pet-roms\extract), a 4040 on device 8 formats a blank disk, saves a
 // program on it, writes it back as a D64 image and lists its directory. Then a 4032 boots BASIC 4 from the SDK's
 // sources, stops in its kernal's source and at reset, and with the 4040 that comes with it (from MAME's set, or else
-// the SDK's build of its ROMs) formats a disk with HEADER and lists it with DIRECTORY.
+// the SDK's build of its ROMs) formats a disk with HEADER and lists it with DIRECTORY, and adds and removes a 2040.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -348,7 +348,7 @@ try {
     await screen(ready, "READY. after the 4032's reset");
 
     // The 4032 comes with a 4040 as device 8, from MAME's c4040 set when it is there and otherwise from the SDK's build of
-    // the drive's ROMs; BASIC 4's HEADER formats a blank disk and DIRECTORY lists it.
+    // the drive's ROMs; BASIC 4's HEADER formats a blank disk and DIRECTORY lists it, and a 2040 connects and leaves.
     {
         const drive = existsSync(join(driveRoms, "901468-14.uj1")) ? { driveRomDirectory: driveRoms } : {};
         writeFileSync(disk, Buffer.alloc(174848));
@@ -367,6 +367,13 @@ try {
         await screen(ready, "BASIC 4's READY. with an empty 4040");
         const standard = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
         assert.equal(standard.ieee8.value, "4040 dual disk drive", "a 4032 comes with a 4040");
+
+        // A 2040 connects as device 9, from MAME's c2040 set when it is found and otherwise from the SDK's build.
+        await request("retro/hardware", { id: "ieee9", action: "add2040" });
+        const with2040 = await request("retro/devices");
+        assert.equal(with2040.hardware.find(row => row.id === "ieee9").value, "2040 dual disk drive");
+        assert.ok(with2040.devices.some(device => device.id === "disk9-0"));
+        await request("retro/hardware", { id: "ieee9", action: "removeCard" });
     }
 
     await request("disconnect", {});

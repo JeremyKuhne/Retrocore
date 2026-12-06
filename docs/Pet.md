@@ -108,8 +108,8 @@ bytes read and encodes the bytes written. Each mechanism steps its head a half t
   `$6000`, with the first socket empty), the controller's 901466-01 and the same PROM. They load from
   `driveRomDirectory`, else the folder the PET's dumps are looked for in, whatever `roms` says: the directory, its
   `c4040` or `c2040` folder (and for the 4040, its `pet2001n` or `pet4016` folder), or one beside it, each model's set
-  on its own. Without MAME's `c4040`, a 4040 runs the SDK's build of its ROMs (below, DOS 2.0's second revision);
-  the 2040's DOS has no SDK source yet, so a 2040 needs the dumps.
+  on its own. Without MAME's set, a drive runs the SDK's build of its ROMs (below): a 4040 DOS 2.0's second revision,
+  a 2040 DOS 1.2.
 - **DOS 1** reads a disk only once the `I` command has initialized it, as `OPEN 15,8,15,"I0":CLOSE 15` does; until
   then a LOAD waits for good. DOS 2 initializes a disk itself.
 
@@ -156,6 +156,7 @@ Every ROM the PET runs is an SDK source, maintained by hand and byte-identical t
 | [`Basic4/Editor4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic4/Editor4.asm), [`Basic4/Kernal4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic4/Kernal4.asm) | BASIC 4's screen editors, `BUSINESS` 0 for the graphics keyboard's 901447-29 and 1 for the business keyboard's 901474-02, and kernal (901465-22), whose jump table at `$FF93` leads to the disk commands. |
 | [`CharacterGenerator.asm`](../src/Retrocore.Machines.Commodore/Roms/CharacterGenerator.asm) | The character ROMs: `ORIGINAL` 1 for the 2001's 901447-08, 0 for the 2001-N's 901447-10. |
 | [`Ieee488/Dos4040.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/Dos4040.asm) | The 4040's DOS 2.0 on its DOS processor, `$D000-$FFFF`: `REVISION` 1 for 901468-11 to -13, 2 for 901468-14 to -16 (the default). Its first 672 bytes are the format routine the controller runs from buffers 0 to 2. |
+| [`Ieee488/Dos2040.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/Dos2040.asm) | The 2040's DOS 1.2 on its DOS processor, `$E000-$FFFF`: 901468-06 and -07. Its bytes at `$E040-$E180` are the format routine the controller runs from buffers 0 and 1. |
 | [`Ieee488/Controller.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/Controller.asm) | The controller ROM on the drive's 6504, `$FC00-$FFFF`: `MODEL` 4040 for the 4040's 901466-04 (the default), 2040 for the 2040's 901466-01. |
 | [`Ieee488/GcrProm.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/GcrProm.asm) | The drives' GCR PROM, 901467, built from the GCR code table. |
 
@@ -282,7 +283,7 @@ error table. Comparisons give -1 for true, and AND, OR and NOT work bit by bit, 
 | `Pet4040OracleTests` (Conformance) | The 4040's DOS processor against MAME's `c4040`: from power-on with no disk, registers and all, and through `LOAD "$0",8` of the demo disk, each ATN the PET sends in order. The 2040's against MAME's `c2040` likewise, from power-on and through the `I` command on the DOS 1 demo disk ([`tools/Pet4040Oracle.lua`](../tools/Pet4040Oracle.lua)). |
 | `CommodoreDiskImageTests` | D64, D67 and G64 images round-trip, the zones' track lengths, the codec's choice of format and its losses, and DOS 1's unwritten sectors. |
 | [`tools/Test-PetBasicDap.mjs`](../tools/Test-PetBasicDap.mjs) | A BASIC file on the BASIC thread on BASIC 1, 2 and 4, both 4032 keyboards: stopping on entry, stepping, a GOSUB's frame, variables and the FOR loop, the program as text, and an error. |
-| [`tools/Test-PetDap.mjs`](../tools/Test-PetDap.mjs) | The debugger end to end: BASIC 2 from the sources, the screen, a breakpoint in the kernal with its call stack, the reset stop, a program recorded on tape and saved as TAP, loaded back, and a `.prg` and a source launched. With the 4040's ROMs, a blank disk on device 8 formatted, a program saved, the disk saved as D64 and listed, and a second unit added and removed; with the 2040's, a 2040 added and removed. Then a 4032 on BASIC 4 from the sources, a breakpoint in its kernal and the reset stop, and the 4040 it comes with (MAME's set, or else the SDK's build), a disk formatted with `HEADER` and listed with `DIRECTORY`. |
+| [`tools/Test-PetDap.mjs`](../tools/Test-PetDap.mjs) | The debugger end to end: BASIC 2 from the sources, the screen, a breakpoint in the kernal with its call stack, the reset stop, a program recorded on tape and saved as TAP, loaded back, and a `.prg` and a source launched. With the 4040's ROMs, a blank disk on device 8 formatted, a program saved, the disk saved as D64 and listed, and a second unit added and removed; with the 2040's, a 2040 added and removed. Then a 4032 on BASIC 4 from the sources, a breakpoint in its kernal and the reset stop, and the 4040 it comes with (MAME's set, or else the SDK's build), a disk formatted with `HEADER` and listed with `DIRECTORY`, and a 2040 (likewise) added and removed. |
 
 The machine, tape, source and image tests and the DAP script need nothing external. The comparisons with the dumps,
 with MAME's tapes and with MAME itself, and the drives' tests, which run the 4040's and 2040's ROMs, are inconclusive without

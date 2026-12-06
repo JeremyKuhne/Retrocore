@@ -139,6 +139,20 @@ public sealed class BuildLinkTests
     }
 
     /// <summary>
+    ///  Each build of the 4040's DOS links only what that build assembles: revision 2's changes are under
+    ///  <c>.if</c> blocks.
+    /// </summary>
+    /// <param name="revision">The build's <c>REVISION</c>: DOS 2.0's revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void Dos4040LinksOnlyWhatItsBuildAssembles(int revision)
+    {
+        AssemblyResult result = Cbm4040SdkModules.AssembleDos(Path.Join(BasicNames.Inputs, "Pet", "Ieee488"), revision);
+        AssertLinksAssembled(result, "Dos4040", sdkBuild: false, others: false);
+    }
+
+    /// <summary>
     ///  Asserts that a build's lint finds no link it can't follow, and that no link in a comment the build assembles
     ///  reaches a definition of this source the build leaves out. The SDK's other modules are there for links to reach;
     ///  the SDK's set of the module stands aside when it is this build, and one of another build, such as the Enhanced

@@ -1328,7 +1328,8 @@ by:
   at least one; `[]` leaves it out). A 4040 runs
   its own DOS 2.0 and controller ROMs, MAME's `c4040` set, and a 2040 DOS 1.2, its
   `c2040` set, from `driveRomDirectory`, else the folder the PET's dumps are looked for
-  in, whatever `roms` says.
+  in, whatever `roms` says. Without the `c4040` set, a 4040 runs the SDK's build of its
+  ROMs; a 2040 needs its set.
 
 BASIC, the screen editor and the kernal are the SDK sources `Basic1.asm`,
 `Basic2.asm` and `Basic4.asm`, `Editor1.asm`, `Editor2.asm` and `Editor4.asm`, and

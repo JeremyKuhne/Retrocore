@@ -28,9 +28,15 @@ internal sealed partial class PetDebugTarget
 
     /// <summary>
     ///  Gets or sets the drives' ROMs by model, <c>4040</c> and <c>2040</c>, for disk units added while the machine
-    ///  runs; a model without its dumps is missing.
+    ///  runs: the dumps found, and the SDK's build of a 4040's once a unit has needed it.
     /// </summary>
     internal Dictionary<string, Cbm4040Roms> DiskRoms { get; set; } = [];
+
+    /// <summary>
+    ///  Gets or sets the directory of the SDK's sources for the 4040's ROMs, which a 4040 is built from when MAME's set
+    ///  is not found, or null when they are not there.
+    /// </summary>
+    internal string? SdkDosDirectory { get; set; }
 
     /// <summary>
     ///  Loads the drives' ROMs from MAME's sets: the 4040's <c>c4040</c> in a directory, its <c>c4040</c>,
@@ -79,9 +85,10 @@ internal sealed partial class PetDebugTarget
     ///   <c>diskUnits</c> lists the units' device numbers, 8-15, and <c>diskModel</c> says what they are, 4040 (the
     ///   default) or 2040; <c>disks</c> lists images (<c>.d64</c>, <c>.d67</c> or <c>.g64</c>) for unit 8's drive 0,
     ///   its drive 1, then the next unit's, a null leaving a drive empty. Disks without units connect as many units,
-    ///   from 8, as they need. With neither, a BASIC 4 PET gets one unit as 8 when its ROMs are found, and an empty
+    ///   from 8, as they need. With neither, a BASIC 4 PET gets one unit as 8 when it has ROMs for it, and an empty
     ///   <c>diskUnits</c> leaves it out. The ROMs are MAME's <c>c4040</c> or <c>c2040</c> set, in
-    ///   <c>driveRomDirectory</c>, else the folder its dumps are looked for in (<see cref="LaunchRoms.Folder"/>).
+    ///   <c>driveRomDirectory</c>, else the folder its dumps are looked for in (<see cref="LaunchRoms.Folder"/>);
+    ///   without MAME's <c>c4040</c>, a 4040 runs the SDK's build of its ROMs (<see cref="Cbm4040SdkModules"/>).
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -124,7 +131,7 @@ internal sealed partial class PetDebugTarget
             for (int unit = 0; unit < (disks.Length + 1) / 2; unit++) { units.Add(FirstDiskAddress + unit); }
 
             // The 4000 series came with a 4040 beside it: BASIC 4's disk commands talk to device 8.
-            if (units.Count == 0 && _machine.Model.BasicVersion() == 4 && DiskRoms.ContainsKey(model))
+            if (units.Count == 0 && _machine.Model.BasicVersion() == 4 && HasRoms(model))
             {
                 units.Add(FirstDiskAddress);
             }
@@ -146,11 +153,25 @@ internal sealed partial class PetDebugTarget
         }
     }
 
-    // A model's ROMs, or why there are none.
-    private Cbm4040Roms RomsFor(string model) => DiskRoms.TryGetValue(model, out Cbm4040Roms? roms)
-        ? roms
-        : throw new ArgumentException(
+    // Whether a model can be added: its dumps were found, or it is a 4040 and the SDK's sources are there.
+    private bool HasRoms(string model) =>
+        DiskRoms.ContainsKey(model) || (model == "4040" && SdkDosDirectory is not null);
+
+    // A model's ROMs: MAME's set when the launch found it, else for a 4040 the SDK's build of DOS 2.0's second
+    // revision, as MAME's default, assembled the first time a unit needs it; or why there are none.
+    private Cbm4040Roms RomsFor(string model)
+    {
+        if (DiskRoms.TryGetValue(model, out Cbm4040Roms? roms)) { return roms; }
+        if (model == "4040" && SdkDosDirectory is { } directory)
+        {
+            roms = Cbm4040SdkModules.BuildRoms(directory: directory);
+            DiskRoms[model] = roms;
+            return roms;
+        }
+
+        throw new ArgumentException(
             $"A {model} needs MAME's c{model} ROM set, in driveRomDirectory or beside the PET's dumps.");
+    }
 
     // A row for each device number a disk unit can take: the unit, with its two drives, or a free number.
     private IEnumerable<HardwareRow> DiskRows()
@@ -172,11 +193,12 @@ internal sealed partial class PetDebugTarget
             }
             else
             {
-                string description = DiskRoms.Count == 0
+                string[] available = [.. DiskModels.Where(HasRoms)];
+                string description = available.Length == 0
                     ? "Free. A 4040 or 2040 needs MAME's c4040 or c2040 ROM set, in driveRomDirectory or beside the PET's dumps."
-                    : $"Free: Add Card connects a {string.Join(" or ", DiskModels.Where(DiskRoms.ContainsKey))} dual drive as device {address}.";
+                    : $"Free: Add Card connects a {string.Join(" or ", available)} dual drive as device {address}.";
 
-                yield return new(id, name, "empty", description, Actions: DiskRoms.Count == 0 ? null : ["addCard"]);
+                yield return new(id, name, "empty", description, Actions: available.Length == 0 ? null : ["addCard"]);
             }
         }
     }
@@ -236,7 +258,7 @@ internal sealed partial class PetDebugTarget
             }
 
             if (card is null or "empty" || present is not null) { continue; }
-            if (DiskRoms.TryGetValue(card, out Cbm4040Roms? roms)) { _machine.AddDisk(roms, address); }
+            if (HasRoms(card)) { _machine.AddDisk(RomsFor(card), address); }
             else { problems.Add($"Device {address}'s {card} needs MAME's c{card} ROM set."); }
         }
 

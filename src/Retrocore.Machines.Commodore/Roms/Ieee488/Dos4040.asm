@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; COMMODORE 4040 DOS 2.0: ROMS 901468-11, -12 AND -13 (REVISION 1) OR 901468-14, -15 AND -16 (REVISION 2)
+;; COMMODORE 4040 DOS 2.0: ROMS 901468-11, -12 AND -13 OR 901468-14, -15 AND -16
 ;;
 ;; The disk drive's DOS, 12 KB at $D000-$FFFF in three 4 KB chips. The 4040 is a dual drive on the PET's IEEE-488 bus,
 ;; drives 0 and 1 in one unit, and a computer of its own with two processors that share four 1 KB RAM chips ($1000,
@@ -46,8 +46,8 @@
 ;; revision 1 repeats their code, and by counting in X in <Startup::BumpBothDrives>. The checksum bytes differ, and
 ;; revision 1's spare five bytes before $FFE9 hold "CBM80" (<PatchArea>).
 ;;
-;; Assembles byte-identically to 901468-11, -12 and -13 (REVISION 1) or -14, -15 and -16 (REVISION 2). Maintained by
-;; hand; Dos4040SourceTests pins each build by digest.
+;; Assembles byte-identically to 901468-11, -12 and -13 (<REVISION> 1) or -14, -15 and -16 (<REVISION> 2). Maintained
+;; by hand; Dos4040SourceTests pins each build by digest.
 
 .cpu Mos6502
 

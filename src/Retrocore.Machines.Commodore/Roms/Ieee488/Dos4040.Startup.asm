@@ -50,14 +50,14 @@ CommandPatterns:
     .byte %10011110
     .byte %00011100
 
-;; Where <CommandPatterns> would start if it held a pattern for command 0, so that the command's number indexes the table
-;; (LOAD's is <Commands::LOAD_STRUCTURE>, 11): the table's address less 7, copy's number. The listing's STRUCT is this
-;; address, the byte after copy's pattern less <Commands::FIRST_PARSED>; its bytes are the end of
+;; Where <CommandPatterns> would start if it held a pattern for command 0, so that the command's number indexes the
+;; table (LOAD's is <Commands::LOAD_STRUCTURE>, 11): the table's address less 7, copy's number. The listing's STRUCT
+;; is this address, the byte after copy's pattern less <Commands::FIRST_PARSED>; its bytes are the end of
 ;; <CommandRoutinesHigh>.
 ;; Also: STRUCT (D4040)
 PATTERN_ORIGIN = CommandPatterns + 1 - Commands::FIRST_PARSED
 
-;; The last track of each zone, 17, 24, 30 and 35. Nothing reads it; <Bam::SectorsOnTrack> uses <ZoneLimits>.
+;; The last track of each zone, 17, 24, 30 and 35. Nothing reads it; <SectorsOnTrack> uses <ZoneLimits>.
 ;; Also: TRKTBL (D4040)
 ZoneLastTracks:
     .byte 17, 24, 30, 35
@@ -152,13 +152,14 @@ ControllerTables:
 FaultNumber = Temporary
 
 ;; Shows a self-test's failure, forever: it blinks all three LEDs (the error LED and both drives') the error number plus
-;; one times, a third of a second on and a third off at 1 MHz, waits four periods, and blinks it again. The stack
-;; pointer holds the number, as nothing else is safe to trust. The blinks:
+;; one times, a third of a second on and a third off at 1 MHz, stays dark three periods more, and blinks it again. The
+;; stack pointer holds the number, so the blinking uses no RAM, which may be what failed. Never returns. The blinks:
 ;; - 1: the zero page.
 ;; - 2, 3 and 4: the ROM at $F000, $E000 and $D000 (its checksum).
 ;; - 5: the controller, which didn't answer.
 ;; - 6, 7, 8 and 9: the shared RAM at $1000, $2000, $3000 and $4000.
-;; - 10: a controller whose ID is neither of the two known.
+;; - 10: a controller whose ID is neither of the two known (after UI or U9, which skip the self-test, the number is
+;;   whatever <Temporary> held).
 ;; In: Y = the first delay's count (any)
 ;; Entry:
 ;;   Numbered = blinks <FaultNumber>
@@ -517,7 +518,7 @@ FaultNumber = Temporary
 .endproc
 
 ;; Copies the controller's table for the controller's ID to <SectorsPerTrack>, and sets the start-up message, 73, with
-;; Track and Sector 0; a controller that wrote neither ID blinks error 9 (<BlinkFault>), forever. Never returns: it
+;; <Track> and <Sector> 0; a controller that wrote neither ID blinks error 9 (<BlinkFault>), forever. Never returns: it
 ;; falls into <BumpBothDrives> and the idle loop.
 ;; Also: SETSEC (D4040)
 .proc SetControllerTables

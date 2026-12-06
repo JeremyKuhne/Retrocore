@@ -44,8 +44,8 @@ SectorsPerTrack = $1099
 FormatType = $109F
 ; The listing's ACTJOB, the controller's active job, is the next byte, $10A0; the DOS never uses it.
 
-;; The address <Startup::Reinitialize> jumps to, which the start-up sets to <Startup::Reset::Initialize>: UI and U9 reach
-;; it through <UserCommandVectors>, and a program can point it elsewhere.
+;; The address <Startup::Reinitialize> jumps to, which the start-up sets to <Startup::Reset::Initialize>: UI and U9
+;; reach it through <UserCommandVectors>, and a program can point it elsewhere.
 ;; Also: VNMI (D4040)
 NmiVector = $10F0
 
@@ -104,7 +104,7 @@ Track = $13
 ;; The sector of the block being worked on.
 ;; Also: SECTOR (D4040)
 Sector = $14
-;; The channel being worked on, 0-7: the index into the Channel tables.
+;; The channel being worked on, 0-7: the index into the tables with an entry per channel (<ChannelBuffer> and on).
 ;; Also: LINDX (D4040)
 Channel = $15
 ;; The secondary address being worked on: 0-15 from the bus, 32 until one is sent, or an internal one.
@@ -490,7 +490,8 @@ TYPE_COUNT = $0005
 ; The channels, buffers and tables' sizes, and the command buffer's limits. The listing's CMDIND (30), an index into
 ; the command buffer, is not used.
 
-;; The eight channels, the Channel tables' length: 0-5 for files, then the command channel and the error channel.
+;; The eight channels, the length of the tables with an entry per channel: 0-5 for files, then the command channel
+;; and the error channel.
 ;; Also: MXCHNS (D4040)
 CHANNEL_COUNT = 8
 ;; The command channel's channel number, which secondary address 15 writes to.

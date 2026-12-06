@@ -1,5 +1,20 @@
 ; retrocore: style=strict
-;; TODO COMMODORE 4040 CONTROLLER: ROM 901466-04
+; COMMODORE 2040 AND 4040 CONTROLLER: ROM 901466-04
+;
+; The controller's 1 KB ROM, part of its 6530 at $FC00-$FFFF (the 6504's 13 address lines see it at $1C00 too). It
+; serves the job queue the DOS fills, for two mechanisms: it turns a drive's motor on and lets it spin up, steps the
+; head to the job's track a half-track a tick, finds the sector's header and reads, writes, verifies or seeks, or runs
+; code the DOS put in a buffer, then puts a result in the queue. A tick is the 6530 timer's interrupt, about every
+; 15.4 ms, which runs the motors' timers and the steppers; the queue is scanned the rest of the time, with no other
+; interrupt.
+;
+; A sector is two blocks on the disk, each after a sync, a run of ten or more 1 bits that no GCR code pair makes. The
+; header block holds its ID $08, the checksum, the sector, the track and the disk ID; the data block its ID $07, the
+; 256 bytes and their checksum. The controller never sees GCR: the read/write logic and the GCR PROM (GcrProm.asm)
+; turn each byte it writes into ten bits and each ten bits read into a byte, and say on READY when the next byte is
+; due or ready and on ERROR when the bits were no code. Cbm4040Fdc.cs models the logic, and docs/Pet.md the drive.
+;
+; Assembles byte-identically to 901466-04, which MAME's `c4040` set carries; Dos4040SourceTests checks it.
 
 .cpu Mos6502
 
@@ -7,585 +22,989 @@
 
     .org $FC00
 
+; The controller's routines and tables; its locations and constants open the scope in Controller4040.Equates.asm.
 .scope Controller continued
 
-    .byte $54, $FC, $08, $FF, $AD, $00, $04, $D0
-    .byte $FB
-L_FC09:
-    ldx #$3F
+; The words at <ScanJobsVector> and <FinishJobVector>, for code in a buffer to go back through.
+    .assert * = ScanJobsVector, "The vectors are at $FC00."
+
+;; Where code a job runs from its buffer goes back to the job scan, with `JMP (ScanJobsVector)`: the format routine
+;; does after each track.
+JobScanAddress:
+    .word ScanJobs
+
+;; Where code a job runs from its buffer ends the job, with `JMP (FinishJobVector)` and the result in A: the format
+;; routine does when it is done or has failed.
+FinishJobAddress:
+    .word FinishJob
+
+    .assert * = HaltEntry, "The halt loop is at $FC04."
+
+;; Waits until the DOS clears <ControllerId>, then starts the controller afresh: the DOS's stop routine, run as a jump
+;; job, comes here with interrupts off, so the controller leaves the shared RAM alone while the DOS tests it.
+;;
+;; The test leaves every byte 0, and the controller then falls into <Reset>, which sets everything up again.
+.proc Halt
+    lda ControllerId
+    bne Halt
+    ; Falls into Reset.
+.endproc
+
+;; Starts the controller at power-on: tests and clears its RAM, clears the job queue, sets up the 6530 and the VIA with
+;; both motors off and both drives not ready, puts its identification in <ControllerId>, and starts the ticks.
+;;
+;; <ControllerId> holds $3F while it starts, which the DOS takes for no controller. A RAM byte that does not hold 0
+;; stops the controller in a loop for good, so the DOS never sees <IDENTIFICATION>. The queue is cleared with the 15
+;; bytes after it and the first headers, $0403-$0442. It never returns: it falls into <ScanJobs>.
+.proc Reset
+    ; The stack at the top of the 6530's RAM, and the DOS told the controller is starting.
+    ldx #STACK_TOP
     txs
     cld
-    stx $0400
-    lda #$00
-L_FC12:
-    sta $00,x
-    cmp $00,x
-L_FC16:
-    bne L_FC16
-    sta $0403,x
+    stx ControllerId
+
+    ; Each RAM byte must hold 0; the job queue is cleared with it.
+    lda #0
+    ClearRam:
+    sta Ticks,x
+    cmp Ticks,x
+    Hang:
+    bne Hang
+    sta JobQueue,x
     dex
-    bpl L_FC12
-    stx $40
-    stx $42
-    stx $0402
-    stx $81
-    stx $1A
-    lda #$07
-    sta $83
-    lda #$FC
-    sta $4C
-    lda #$92
-    sta $4E
-    lda #$01
-    sta $4B
+    bpl ClearRam
+
+    ; X is $FF: both motors off with their steppers' phases at 3, the VIA's port B and the 6530's port A all outputs,
+    ; the motors' run-on 255 ticks, and no format under way.
+    stx ViaPortB
+    stx ViaDirectionB
+    stx RunOnTicks
+    stx MiotDirectionA
+    stx FormatTrack
+    lda #MIOT_DRIVE | MIOT_ZONE
+    sta MiotDirectionB
+
+    ; Reading, with READY and ERROR counted in the interrupt flags, port A latched, and the sync timer's low byte 0.
+    lda #PCR_READ
+    sta ViaPeripheralControl
+    lda #VIA_ENABLE | VIA_ERROR | VIA_READY
+    sta ViaInterruptEnable
+    lda #ACR_LATCH_A
+    sta ViaAuxiliaryControl
     lsr a
-    sta $44
-    sta $16
-    lda #$0F
-    sta $0400
-    sta $8F
-    lda #$80
-    sta $03
-    sta $04
-    lda #$32
-    sta $0401
-    lda #$04
-    sta $19
-L_FC54:
-    ldy #$0E
-L_FC56:
+    sta ViaTimer1
+    sta BufferPointer
+
+    ; The identification for the DOS, which also starts the ticks.
+    lda #IDENTIFICATION
+    sta ControllerId
+    sta MiotTimer1024
+
+    ; Neither drive ready nor its track known; the spin-up time; the headers' page.
+    lda #STATE_NOT_READY
+    sta DriveStates
+    sta DriveStates + 1
+    lda #SPIN_UP_TICKS
+    sta SpinUpTicks
+    lda #>JobHeaders
+    sta HeaderPointer + 1
+    ; Falls into ScanJobs.
+.endproc
+
+;; Scans the job queue, from job 14 down, for a job to work on: the controller's main loop, which every job and every
+;; failure comes back to.
+;;
+;; A jump job runs its buffer at once (<RunBuffer>). For any other, the drive's motor is turned on if it is off, with
+;; the spin-up time on its timer; while the drive is ready, the job keeps its motor from stopping. If the drive's head
+;; is not stepping, <ServeDrive> takes over; otherwise the scan goes on, and starts again from job 14 after job 0.
+;; Interrupts are on while the scan looks at each job, and off from a drive's motor on.
+;; In: JobQueue = the jobs
+;; Entry:
+;;   Again = starts the scan again, where zero is clear, as <ServeDrive> branches here
+.proc ScanJobs
+    ldy #LAST_JOB
+
+    NextJob:
     cli
-    lda $0403,y
-    bpl L_FC8D
-    cmp #$D0
-    bne L_FC65
-    sty $1F
-    jmp L_FD20
-L_FC65:
-    and #$01
+    lda JobQueue,y
+    bpl NextSlot
+
+    ; A jump job runs its buffer on no drive.
+    cmp #JOB_PENDING | TYPE_JUMP
+    bne ForDrive
+    sty JobSlot
+    jmp RunBuffer
+
+    ForDrive:
+    and #JOB_DRIVE
     tax
-    sta $12
+    sta JobDrive
+
+    ; The drive's motor on, if it is off, with the time it takes to spin up. The carry is the compare's: set for an
+    ; execute job, which waits a tick more.
     sei
-    lda $40
-    and L_FFEA,x
-    beq L_FC80
-    lda $40
-    eor L_FFEA,x
-    sta $40
-    lda $00
-    adc $0401
-    sta $01,x
-L_FC80:
-    lda $03,x
-    bmi L_FC8A
-    lda $00
-    sta $01,x
-    lda $03,x
-L_FC8A:
+    lda ViaPortB
+    and MotorBits,x
+    beq Running
+    lda ViaPortB
+    eor MotorBits,x
+    sta ViaPortB
+    lda Ticks
+    adc SpinUpTicks
+    sta DriveTimers,x
+
+    ; A ready drive's motor kept on for 256 ticks more.
+    Running:
+    lda DriveStates,x
+    bmi CheckStepping
+    lda Ticks
+    sta DriveTimers,x
+    lda DriveStates,x
+
+    ; Unless the head is stepping, the drive's jobs are served.
+    CheckStepping:
     asl a
-    bpl L_FC92
-L_FC8D:
+    bpl ServeDrive
+
+    NextSlot:
     dey
-    bpl L_FC56
-L_FC90:
-    bne L_FC54
-L_FC92:
+    bpl NextJob
+
+    Again:
+    bne ScanJobs
+.endproc
+
+;; Serves the drive of the job <ScanJobs> found: runs a bump, starts a job on the head's track, or steps the head
+;; toward the nearest job's track.
+;;
+;; It looks at the drive's jobs from job 14 down. The first bump goes to <Bump>, and the first job on the head's track,
+;; or any job while the track is unknown, to <StartOnTrack>. With neither, the head is set stepping to the track of
+;; the nearest job (the highest-numbered of those as near), two half-track steps a track, <DriveStates> takes that
+;; track with <STATE_STEPPING>, and the scan starts again. The direction is from <NearestDifference>, which nothing
+;; sets before the scan: if every job were 64 tracks or more away, the head would step 64 tracks whichever way the
+;; byte said.
+;; In: X = the drive, JobDrive = the drive
+.proc ServeDrive
+    ;; The distance to the nearest job's track found so far, then the steps to take there.
+    NearestDistance = Checksum
+
     cli
-    lda #$40
-    sta $08
-    ldy #$0E
-    sty $1F
-L_FC9B:
-    jsr L_FDA5
-    bpl L_FCCF
-    and #$01
-    cmp $12
-    bne L_FCCF
-    lda $1E
-    cmp #$40
-    bne L_FCAF
-    jmp L_FD2A
-L_FCAF:
-    lda $03,x
-    and #$3F
-    sta $13
-    beq L_FCF4
+    lda #FAR_TRACK
+    sta NearestDistance
+    ldy #LAST_JOB
+    sty JobSlot
+
+    ; Each of the drive's waiting jobs: a bump at once.
+    NextJob:
+    jsr LoadJob
+    bpl NextSlot
+    and #JOB_DRIVE
+    cmp JobDrive
+    bne NextSlot
+    lda JobType
+    cmp #TYPE_BUMP
+    bne CheckTrack
+    jmp Bump
+
+    ; A job on the head's track, or any job while the track is unknown, starts now.
+    CheckTrack:
+    lda DriveStates,x
+    and #STATE_TRACK
+    sta HeadTrack
+    beq StartOnTrack
     sec
-    sbc ($18),y
-    beq L_FCF4
-    sta $0A
-    bpl L_FCC5
+    sbc (HeaderPointer),y
+    beq StartOnTrack
+
+    ; Otherwise the nearest job so far is kept, with its direction.
+    sta TrackDifference
+    bpl Distance
     clc
     eor #$FF
-    adc #$01
-L_FCC5:
-    cmp $08
-    bcs L_FCCF
-    sta $08
-    lda $0A
-    sta $09
-L_FCCF:
-    dec $1F
-    bpl L_FC9B
-    lda $08
-    bit $09
-    bmi L_FCDE
+    adc #1
+    Distance:
+    cmp NearestDistance
+    bcs NextSlot
+    sta NearestDistance
+    lda TrackDifference
+    sta NearestDifference
+
+    NextSlot:
+    dec JobSlot
+    bpl NextJob
+
+    ; No job on the track: the steps to the nearest job's track, negative outward when the head is past it.
+    lda NearestDistance
+    bit NearestDifference
+    bmi SetSteps
     clc
     eor #$FF
-    adc #$01
-L_FCDE:
-    sta $08
+    adc #1
+    SetSteps:
+    sta NearestDistance
     asl a
     sei
-    sta $05,x
-    lda #$40
-    ora $03,x
+    sta StepsToGo,x
+
+    ; The drive stepping, with the track it steps to.
+    lda #STATE_STEPPING
+    ora DriveStates,x
     clc
-    adc $08
-    sta $03,x
-L_FCED:
-    bne L_FC90
-L_FCEF:
-    .byte $F3, $FC, $1F, $19, $12
-L_FCF4:
-    lda $03,x
-    bmi L_FCED
-    ldx #$04
-    lda ($18),y
-L_FCFC:
-    cmp L_FCEF,x
+    adc NearestDistance
+    sta DriveStates,x
+
+    ; The state is never 0 here, so this always goes back to the scan.
+    ToScanJobs:
+    bne ScanJobs::Again
+.endproc
+
+;; Each drive's mask for <ViaPortB> without its stepper bits, for the interrupt; the byte at drive 1's place, $FC, is
+;; above every track, and so also ends the zone search in <StartOnTrack>.
+StepperKeepMasks:
+    .byte $FF - DRIVE0_STEPPER, $FF - DRIVE1_STEPPER
+
+;; The first track of speed zones 2, 1 and 0, which <StartOnTrack> compares a track with from the last: tracks 1-17 are
+;; zone 3, 18-24 zone 2, 25-30 zone 1 and 31-35 zone 0.
+ZoneStarts:
+    .byte 31, 25, 18
+    .assert ZoneStarts = StepperKeepMasks + 2, "The zone search ends on StepperKeepMasks' second byte."
+
+;; Starts a job whose track the head is on, or any job while the track is unknown, once the drive is ready: sets the
+;; read/write logic to the drive and the track's speed zone, then runs an execute job's buffer (<RunBuffer>) or finds
+;; where the head is (<FindPosition>).
+;;
+;; The zone comes from the job's track, so with the track unknown it is the job's; <FindPosition> then learns the
+;; track from the disk.
+;; In: X = the drive, Y = <Header::TRACK>, HeaderPointer = the job's header, JobType, JobSlot
+;; Out: SectorCount = the sectors on the track, X = the drive
+.proc StartOnTrack
+    ;; The zone, as its bits in <MiotPortB>.
+    ZoneBits = Checksum
+
+    ; While the drive is not ready, the scan goes on.
+    lda DriveStates,x
+    bmi ServeDrive::ToScanJobs
+
+    ; The zone, from 3 down: the search stops at the first start the track is below.
+    ldx #4
+    lda (HeaderPointer),y
+    FindZone:
+    cmp ZoneStarts - 2,x
     dex
-    bcs L_FCFC
-    lda $0499,x
-    sta $15
+    bcs FindZone
+    lda SectorsPerTrack,x
+    sta SectorCount
+
+    ; The drive and the zone to the read/write logic.
     txa
     asl a
-    sta $08
-    lda $82
-    and #$F8
-    ora $08
-    ora $12
-    sta $82
-    ldx $12
-    lda $1E
-    cmp #$60
-    beq L_FD20
-    jmp L_FE82
-L_FD20:
-    lda $1F
+    sta ZoneBits
+    lda MiotPortB
+    and #$FF - MIOT_ZONE - MIOT_DRIVE
+    ora ZoneBits
+    ora JobDrive
+    sta MiotPortB
+
+    ; An execute job runs its buffer; the others find where the head is.
+    ldx JobDrive
+    lda JobType
+    cmp #TYPE_EXECUTE
+    beq RunBuffer
+    jmp FindPosition
+.endproc
+
+;; Runs the job's buffer, for a jump or an execute job: the code there ends the job itself, through
+;; <FinishJobAddress> or by clearing its queue byte, or goes back to the scan through <JobScanAddress>.
+;;
+;; Interrupts are on. From <ScanJobs> (a jump job) Y is the job; from <StartOnTrack> (an execute job) X is the drive
+;; and Y is <Header::TRACK>, not the job.
+;; In: JobSlot = the job
+;; Out: BufferPointer = the job's buffer
+.proc RunBuffer
+    lda JobSlot
     clc
-    adc #$05
-    sta $17
-    jmp ($0016)
-L_FD2A:
+    adc #>Buffers
+    sta BufferPointer + 1
+    jmp (BufferPointer)
+.endproc
+
+;; Bumps the drive's head: sets its stepper's phase to the one for track 1 and starts 116 steps outward, which leave
+;; the head against the stop at track 1, then ends the job at once with success.
+;;
+;; The drive is left not ready with the track 1, so the next job on it waits for the steps, and for the motor's timer,
+;; which <FinishJob> sets to the run-on time: about 3.9 s.
+;; In: X = the drive
+.proc Bump
     sei
-    lda #$C1
-    sta $03,x
-    lda #$0F
-    and L_FFEC,x
-    ora $40
-    sta $40
-    lda #$8C
-    sta $05,x
-    jmp L_FEC6
-L_FD3F:
-    lda #$7F
-    sta $0C
-    lda $10
+    lda #STATE_BUMPING
+    sta DriveStates,x
+    lda #TRACK1_PHASE
+    and StepperMasks,x
+    ora ViaPortB
+    sta ViaPortB
+    lda #BUMP_STEPS
+    sta StepsToGo,x
+    jmp FindPosition::Succeed
+.endproc
+
+;; Chooses the job on the head's track whose sector comes under the head first, from <LeadSector>, two sectors after
+;; the last one passed, and reads, writes or verifies it (<Transfer>); with none, goes back to <ScanJobs>.
+;;
+;; It looks from job 14 down at the drive's waiting jobs whose track is <HeadTrack>, and keeps the one whose sector is
+;; fewest sectors after the lead, the highest-numbered of those as near. It means to pass over execute jobs, but tests
+;; Y, which is always <Header::TRACK> here, with the execute type, so it never does: an execute, seek or bump job
+;; waiting on the track would be run as a verify.
+;; In: DiskHeader = its sector the last one passed, HeadTrack, JobDrive, SectorCount
+;; Out: JobSlot = the job chosen, ChosenJob = the same, BufferPointer = its buffer
+.proc TakeNearestSector
+    ;; The waiting job's code.
+    JobCode = Checksum
+
+    ; The lead: two sectors on, or sector 0 past the track's last.
+    lda #FAR_SECTOR
+    sta NearestSectorDistance
+    lda DiskHeader + Header::SECTOR
     clc
-    adc #$02
-    cmp $15
-    bcc L_FD4E
-    lda #$00
-L_FD4E:
-    sta $14
-    ldx #$0E
-    stx $1F
+    adc #SECTOR_LEAD
+    cmp SectorCount
+    bcc SetLead
+    lda #0
+    SetLead:
+    sta LeadSector
+
+    ; X is the nearest job found, $FF for none.
+    ldx #LAST_JOB
+    stx JobSlot
     ldx #$FF
-L_FD56:
-    jsr L_FDA5
-    bpl L_FD8E
-    sta $08
-    lda ($18),y
-    cmp $13
-    bne L_FD8E
-    lda $08
-    and #$01
-    cmp $12
-    bne L_FD8E
+
+    ; Each waiting job of the drive on the track.
+    NextJob:
+    jsr LoadJob
+    bpl NextSlot
+    sta JobCode
+    lda (HeaderPointer),y
+    cmp HeadTrack
+    bne NextSlot
+    lda JobCode
+    and #JOB_DRIVE
+    cmp JobDrive
+    bne NextSlot
     tya
-    cmp #$60
-    beq L_FD8E
+    cmp #TYPE_EXECUTE
+    beq NextSlot
+
+    ; Its sector's distance after the lead, round the track.
     iny
     sec
-    lda ($18),y
-    sbc $14
-    bpl L_FD7B
+    lda (HeaderPointer),y
+    sbc LeadSector
+    bpl Ahead
     clc
-    adc $15
-L_FD7B:
-    sta $0B
+    adc SectorCount
+    Ahead:
+    sta SectorDistance
+
+    ; The nearest so far, with its buffer.
     sec
-    sbc $0C
-    bpl L_FD8E
-    ldx $1F
-    lda $0B
-    sta $0C
+    sbc NearestSectorDistance
+    bpl NextSlot
+    ldx JobSlot
+    lda SectorDistance
+    sta NearestSectorDistance
     txa
     clc
-    adc #$05
-    sta $17
-L_FD8E:
-    dec $1F
-    bpl L_FD56
+    adc #>Buffers
+    sta BufferPointer + 1
+
+    NextSlot:
+    dec JobSlot
+    bpl NextJob
+
+    ; None: back to the scan.
     txa
-    bpl L_FD98
-    jmp L_FC54
-L_FD98:
-    stx $04A0
-    stx $1F
-    jsr L_FDA5
-    lda $1E
-    jmp L_FDC4
-L_FDA5:
-    ldy $1F
-    lda $0403,y
+    bpl Found
+    jmp ScanJobs
+
+    Found:
+    stx ChosenJob
+    stx JobSlot
+    jsr LoadJob
+    lda JobType
+    jmp Transfer
+.endproc
+
+;; Loads a job's code, its type and its header's address.
+;; In: JobSlot = the job
+;; Out: A = the job's queue byte, negative = it waits, JobType = its type, HeaderPointer = its header,
+;;   Y = <Header::TRACK>
+;; Keeps: X
+.proc LoadJob
+    ldy JobSlot
+    lda JobQueue,y
     pha
-    and #$70
-    sta $1E
+    and #JOB_TYPE
+    sta JobType
+
+    ; The header: 8 bytes a job, with no carry from the shifts.
+    .assert .sizeof(Header) = 8, "A header is 8 bytes."
     tya
     asl a
     asl a
     asl a
-    adc #$21
-    sta $18
-    ldy #$02
+    adc #<JobHeaders
+    sta HeaderPointer
+    ldy #Header::TRACK
     pla
     rts
-L_FDBB:
-    ldy #$03
-    lda ($18),y
-    sta $10
-    jmp L_FD3F
-L_FDC4:
-    cmp #$00
-    bne L_FDF0
-    jsr L_FDDD
-L_FDCB:
-    bit $4D
-    bpl L_FDCB
-    lda $41
-    sta ($16),y
-    eor $08
-    sta $08
+.endproc
+
+;; After a job on the track succeeds, takes the next: the job's sector becomes the last one passed, and
+;; <TakeNearestSector> chooses from there.
+;;
+;; After a bump or the format, <HeadTrack> and the header are that job's, so a job waiting on that track and drive may
+;; be tried while the head is still moving.
+;; In: HeaderPointer = the finished job's header
+.proc ContinueTrack
+    ldy #Header::SECTOR
+    lda (HeaderPointer),y
+    sta DiskHeader + Header::SECTOR
+    jmp TakeNearestSector
+.endproc
+
+;; Reads, writes or verifies the job's sector: a read finds its data block, reads its 256 bytes into the buffer and
+;; checks them; a write or a verify goes to <Write>.
+;;
+;; Each wait for a byte also ends on an ERROR flag (<VIA_ERROR>), which nothing clears until the block ends: after a bad
+;; code, the rest of the block is read as fast as the loop runs, and the checksum or the decoding check fails it.
+;; In: A = the job's type, BufferPointer = its buffer, HeaderPointer = its header
+;; Out: the job's queue byte = the result, through <FinishJob>
+;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_NO_DATA_BLOCK, RESULT_CHECKSUM, RESULT_DECODING
+.proc Transfer
+    cmp #TYPE_READ
+    bne Write
+    jsr FindDataBlock
+
+    NextByte:
+    bit ViaInterruptFlags
+    bpl NextByte
+    lda ViaPortA
+    sta (BufferPointer),y
+    eor Checksum
+    sta Checksum
     iny
-    bne L_FDCB
-    jmp L_FE6B
-L_FDDD:
-    ldy #$00
-    sty $08
-    jsr L_FED3
-    jsr L_FF3E
-    cmp #$07
-    beq L_FDEF
-    lda #$04
-    bne L_FDFA
-L_FDEF:
+    bne NextByte
+    jmp Verify::CheckChecksum
+.endproc
+
+;; Finds the job's sector and the start of its data block: the header, then the next sync and the data block's ID.
+;;
+;; Interrupts are off from the first sync found.
+;; In: HeaderPointer = the job's header
+;; Out: Y = 0, Checksum = 0, A = <DATA_BLOCK>
+;; Errors: ends the job through <FinishJob> with RESULT_NO_HEADER, RESULT_NO_SYNC or RESULT_NO_DATA_BLOCK
+.proc FindDataBlock
+    ldy #0
+    sty Checksum
+    jsr FindHeader
+    jsr WaitForSync
+    cmp #DATA_BLOCK
+    beq Found
+    lda #RESULT_NO_DATA_BLOCK
+    bne Write::ToFinishJob
+    Found:
     rts
-L_FDF0:
-    cmp #$20
-    bpl L_FE57
-    lda $82
-    and #$08
-    beq L_FDFD
-L_FDFA:
-    jmp L_FF08
-L_FDFD:
-    lda #$10
-    sta $4E
-    jsr L_FED3
-    ldx $049D
+.endproc
+
+;; Writes the buffer to the job's sector, then turns the job into a verify of it; or, for a verify, goes to <Verify>.
+;;
+;; The disk must not be write protected. ERROR is left out of the interrupt flags from here until <EndWrite>. The
+;; header found, the write skips all but the last byte of the gap, then writes a sync (four bytes' time in sync mode),
+;; the data block's ID, the 256 bytes and their checksum, and <EndWrite> finishes. The job then waits again, as a verify, and
+;; <ContinueTrack> serves the track's jobs from this sector on, so the verify comes when the sector next passes, after
+;; the others.
+;; In: A = the job's type, not a read; BufferPointer = its buffer, HeaderPointer = its header, JobSlot
+;; Out: the job's queue byte = a verify of the same drive
+;; Errors: RESULT_WRITE_PROTECTED, RESULT_NO_HEADER, RESULT_NO_SYNC, through <FinishJob>
+;; Entry:
+;;   ToFinishJob = ends the job with the result in A
+.proc Write
+    ; A verify, and the types the job scan should never send here, verify.
+    cmp #TYPE_VERIFY
+    bpl Verify
+
+    ; A protected disk ends the job: the bit is the result.
+    .assert RESULT_WRITE_PROTECTED = MIOT_WRITE_PROTECT, "The write-protect bit is the result."
+    lda MiotPortB
+    and #MIOT_WRITE_PROTECT
+    beq Writable
+    ToFinishJob:
+    jmp FinishJob
+
+    ; Only bytes count while writing; the header, and the gap after it but its last byte.
+    Writable:
+    lda #VIA_ERROR
+    sta ViaInterruptEnable
+    jsr FindHeader
+    ldx HeaderGap
     dex
-L_FE08:
-    bit $4D
-    bpl L_FE08
-    bit $41
+    SkipGap:
+    bit ViaInterruptFlags
+    bpl SkipGap
+    bit ViaPortA
     dex
-    bne L_FE08
-    lda #$DE
-    sta $4C
-    lda #$DC
+    bne SkipGap
+
+    ; The sync: writing in sync mode while four bytes go out.
+    lda #PCR_WRITE_SYNC
+    sta ViaPeripheralControl
+    lda #PCR_WRITE
     ldx #$FF
-    jsr L_FF79
-    jsr L_FF79
-    jsr L_FF79
-L_FE22:
-    bit $4D
-    bpl L_FE22
-    bit $41
-    sta $4C
-    lda #$07
-    sta $80
-    ldy #$00
-    sty $08
-L_FE32:
-    bit $4D
-    bpl L_FE32
-    bit $41
-    lda ($16),y
-    sta $80
-    eor $08
-    sta $08
+    jsr WriteByte
+    jsr WriteByte
+    jsr WriteByte
+    EndSync:
+    bit ViaInterruptFlags
+    bpl EndSync
+    bit ViaPortA
+    sta ViaPeripheralControl
+
+    ; The data block's ID, then its bytes.
+    lda #DATA_BLOCK
+    sta MiotPortA
+    ldy #0
+    sty Checksum
+    NextByte:
+    bit ViaInterruptFlags
+    bpl NextByte
+    bit ViaPortA
+    lda (BufferPointer),y
+    sta MiotPortA
+    eor Checksum
+    sta Checksum
     iny
-    bne L_FE32
+    bne NextByte
+
+    ; The checksum, and back to reading.
     tax
-    jsr L_FF79
-    jsr L_FF58
-    ldy $1F
-    lda $0403,y
-    eor #$30
-    sta $0403,y
-    jmp L_FDBB
-L_FE57:
-    jsr L_FDDD
-L_FE5A:
-    bit $4D
-    bpl L_FE5A
-    lda $41
-    cmp ($16),y
-    bne L_FE7E
-    eor $08
-    sta $08
+    jsr WriteByte
+    jsr EndWrite
+
+    ; The job, still waiting, becomes a verify.
+    ldy JobSlot
+    lda JobQueue,y
+    eor #TYPE_WRITE ^ TYPE_VERIFY
+    sta JobQueue,y
+    jmp ContinueTrack
+.endproc
+
+;; Verifies the job's sector against its buffer: finds its data block and compares the 256 bytes, then checks the
+;; checksum and the decoding, which a read shares.
+;; In: BufferPointer = the job's buffer, HeaderPointer = its header
+;; Out: the job's queue byte = the result, through <FinishJob>
+;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_NO_DATA_BLOCK, RESULT_VERIFY, RESULT_CHECKSUM, RESULT_DECODING
+;; Entry:
+;;   CheckChecksum = checks a block read: its checksum byte against <Checksum>, then the decoding
+.proc Verify
+    jsr FindDataBlock
+
+    Compare:
+    bit ViaInterruptFlags
+    bpl Compare
+    lda ViaPortA
+    cmp (BufferPointer),y
+    bne Mismatch
+    eor Checksum
+    sta Checksum
     iny
-    bne L_FE5A
-L_FE6B:
-    jsr L_FF51
-    cmp $08
-    beq L_FE76
-    lda #$05
-    bne L_FE80
-L_FE76:
-    lda #$10
-    bit $4D
-    beq L_FEC6
-    bne L_FE80
-L_FE7E:
-    lda #$07
-L_FE80:
-    bne L_FEC8
-L_FE82:
-    lda #$00
-    sta $08
-    ldx #$06
-    jsr L_FF02
-    ldy #$04
-L_FE8D:
-    bit $4D
-    bpl L_FE8D
-    lda $41
-    sta a:$000D,y
-    eor $08
-    sta $08
+    bne Compare
+
+    ; The checksum that follows the bytes.
+    CheckChecksum:
+    jsr ReadByte
+    cmp Checksum
+    beq CheckDecoding
+    lda #RESULT_CHECKSUM
+    bne Fail
+
+    ; And no bad code read on the way: the flag is the result.
+    CheckDecoding:
+    .assert RESULT_DECODING = VIA_ERROR, "The ERROR flag is the result."
+    lda #RESULT_DECODING
+    bit ViaInterruptFlags
+    beq FindPosition::Succeed
+    bne Fail
+
+    Mismatch:
+    lda #RESULT_VERIFY
+    Fail:
+    bne FindPosition::Finish
+.endproc
+
+;; Reads the first header that comes, to learn where the head is: sets the drive's track from it, then for a seek copies
+;; it to the job's header and succeeds; for the others, checks its disk ID against the job's and goes on to
+;; <TakeNearestSector>.
+;;
+;; The track goes in <DriveStates> whatever the job wanted, which also makes the drive ready and not stepping; a job
+;; whose track it isn't then fails to find its header, and the DOS's retry steps there.
+;; In: X = the drive, HeaderPointer = the job's header, JobType
+;; Out: DiskHeader = the header read; for a seek, the job's header = the same
+;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_HEADER_CHECKSUM, RESULT_ID_MISMATCH, through <FinishJob>
+;; Entry:
+;;   Succeed = ends the job with RESULT_OK
+;;   Finish = ends the job with the result in A
+.proc FindPosition
+    ; A header, its five bytes stored from the end, with their checksum.
+    lda #0
+    sta Checksum
+    ldx #ANY_HEADER_TRIES
+    jsr WaitForHeader
+    ldy #Header::CHECKSUM
+    NextByte:
+    bit ViaInterruptFlags
+    bpl NextByte
+    lda ViaPortA
+    sta a:DiskHeader,y
+    eor Checksum
+    sta Checksum
     dey
-    bpl L_FE8D
-    cmp #$00
-    bne L_FECB
-    lda $0F
-    ldx $12
-    sta $03,x
-    lda $1E
-    cmp #$30
-    beq L_FEBC
-    ldy #$01
-L_FEAF:
-    lda ($18),y
-    cmp a:$000D,y
-    bne L_FECF
+    bpl NextByte
+    cmp #0
+    bne BadHeaderChecksum
+
+    ; The head's track, as the disk says.
+    lda DiskHeader + Header::TRACK
+    ldx JobDrive
+    sta DriveStates,x
+
+    ; A seek takes the header; the others need the job's disk.
+    lda JobType
+    cmp #TYPE_SEEK
+    beq Seek
+    ldy #Header::ID + 1
+    CompareId:
+    lda (HeaderPointer),y
+    cmp a:DiskHeader,y
+    bne BadId
     dey
-    bpl L_FEAF
-    jmp L_FD3F
-L_FEBC:
-    ldy #$04
-L_FEBE:
-    lda a:$000D,y
-    sta ($18),y
+    bpl CompareId
+    jmp TakeNearestSector
+
+    Seek:
+    ldy #Header::CHECKSUM
+    CopyHeader:
+    lda a:DiskHeader,y
+    sta (HeaderPointer),y
     dey
-    bpl L_FEBE
-L_FEC6:
-    lda #$01
-L_FEC8:
-    jmp L_FF08
-L_FECB:
-    lda #$09
-    bne L_FEC8
-L_FECF:
-    lda #$0B
-    bne L_FEC8
-L_FED3:
-    ldy #$03
-    lda #$00
-L_FED7:
-    eor ($18),y
+    bpl CopyHeader
+
+    Succeed:
+    lda #RESULT_OK
+    Finish:
+    jmp FinishJob
+
+    BadHeaderChecksum:
+    lda #RESULT_HEADER_CHECKSUM
+    bne Finish
+
+    BadId:
+    lda #RESULT_ID_MISMATCH
+    bne Finish
+.endproc
+
+;; Finds the job's header on the disk: computes its checksum into it, then reads headers until one matches all five
+;; bytes, and pulses <HEADER_FOUND_PULSE>.
+;;
+;; It returns as the last byte of the header is read, with the gap after it next; interrupts are off.
+;; In: HeaderPointer = the job's header
+;; Out: Y = 0, the job's header = its checksum set
+;; Errors: ends the job through <FinishJob> with RESULT_NO_HEADER after <HEADER_TRIES> syncs, or RESULT_NO_SYNC
+.proc FindHeader
+    ; The checksum of the ID, the track and the sector.
+    ldy #Header::SECTOR
+    lda #0
+    Sum:
+    eor (HeaderPointer),y
     dey
-    bpl L_FED7
-    ldy #$04
-    sta ($18),y
-    ldy $1F
-    ldx #$5A
-L_FEE4:
-    jsr L_FF02
-    ldy #$04
-L_FEE9:
-    bit $4D
-    bpl L_FEE9
-    lda $41
-    cmp ($18),y
-    bne L_FEE4
+    bpl Sum
+    ldy #Header::CHECKSUM
+    sta (HeaderPointer),y
+
+    ; Headers, until one is the job's: the disk gives the checksum first. (Loading Y from the job has no use.)
+    ldy JobSlot
+    ldx #HEADER_TRIES
+    NextHeader:
+    jsr WaitForHeader
+    ldy #Header::CHECKSUM
+    Compare:
+    bit ViaInterruptFlags
+    bpl Compare
+    lda ViaPortA
+    cmp (HeaderPointer),y
+    bne NextHeader
     dey
-    bpl L_FEE9
+    bpl Compare
     iny
-    lda $40
-    ora #$80
-    sta $40
-    and #$7F
-    sta $40
+
+    ; The pulse on port B's bit 7.
+    lda ViaPortB
+    ora #HEADER_FOUND_PULSE
+    sta ViaPortB
+    and #$FF - HEADER_FOUND_PULSE
+    sta ViaPortB
     rts
-L_FF02:
+.endproc
+
+;; Waits for the next header, counting a try: lets the interrupts run, and fails the job when the tries are used up.
+;;
+;; Its other half, <CheckForHeader>, follows <FinishJob>.
+;; In: X = the tries left
+;; Out: X = one fewer; returns from <CheckForHeader> with the header's first byte next, interrupts off
+;; Errors: ends the job with RESULT_NO_HEADER when X was 0, or with RESULT_NO_SYNC
+.proc WaitForHeader
     cli
     dex
-    bpl L_FF24
-    lda #$02
-L_FF08:
-    ldy $1F
-    sta $0403,y
+    bpl CheckForHeader
+    lda #RESULT_NO_HEADER
+    ; Falls into FinishJob.
+.endproc
+
+;; Ends the job being served with a result: puts the result in its queue byte and sets the drive's motor to run on for
+;; <RunOnTicks> more (255 or 256, with the carry that comes in). After a success it goes on with the jobs on the track
+;; (<ContinueTrack>); after a failure it resets the stack and scans the queue again.
+;; In: A = the result, JobSlot = the job, JobDrive = its drive
+.proc FinishJob
+    ldy JobSlot
+    sta JobQueue,y
     pha
-    ldx $12
-    lda $00
-    adc $0402
-    sta $01,x
+    ldx JobDrive
+    lda Ticks
+    adc RunOnTicks
+    sta DriveTimers,x
     pla
     lsr a
-    bne L_FF1E
-    jmp L_FDBB
-L_FF1E:
-    ldx #$3F
+    bne Failed
+    jmp ContinueTrack
+
+    Failed:
+    ldx #STACK_TOP
     txs
-    jmp L_FC54
-L_FF24:
-    jsr L_FF3E
-    cmp #$08
-    bne L_FF02
+    jmp ScanJobs
+.endproc
+
+;; <WaitForHeader>'s second half: waits for a sync and returns if a header follows; after any other block, goes back
+;; to count a try.
+;; Out: A = <HEADER_BLOCK>, interrupts off
+.proc CheckForHeader
+    jsr WaitForSync
+    cmp #HEADER_BLOCK
+    bne WaitForHeader
     rts
-    .byte $24, $82, $50, $0D, $24, $4D, $10, $F8
-    .byte $24, $41, $24, $40, $CA, $D0, $F1, $24
-    .byte $82, $60
-L_FF3E:
+.endproc
+
+;; Waits for a sync or for X bytes, whichever comes first. Nothing calls it.
+;; In: X = the bytes to wait, 0 for 256
+;; Out: overflow = clear when a sync came, X = the bytes left then
+.proc WaitForSyncOrBytes
+    Loop:
+    bit MiotPortB
+    bvc Done
+    bit ViaInterruptFlags
+    bpl Loop
+    bit ViaPortA
+    bit ViaPortB
+    dex
+    bne Loop
+    bit MiotPortB
+    Done:
+    rts
+.endproc
+
+;; Waits for a sync, with interrupts off, and reads the block ID after it; with no sync in about 20 ms (the VIA's
+;; timer 1 from <SYNC_TIMEOUT>), ends the job.
+;;
+;; The read flags are cleared as the sync is seen, so the byte read is the first after it.
+;; Out: A = the block's first byte
+;; Errors: ends the job through <FinishJob> with RESULT_NO_SYNC
+;; Keeps: X, Y
+.proc WaitForSync
     sei
-    lda #$D0
-    sta $45
-    lda #$03
-L_FF45:
-    bit $45
-    bpl L_FF08
-    bit $82
-    bvs L_FF45
-    bit $40
-    bit $41
-L_FF51:
-    bit $4D
-    bpl L_FF51
-    lda $41
+    lda #SYNC_TIMEOUT
+    sta ViaTimer1High
+    lda #RESULT_NO_SYNC
+    Wait:
+    bit ViaTimer1High
+    bpl FinishJob
+    bit MiotPortB
+    bvs Wait
+
+    ; The flags cleared, for the byte after the sync.
+    bit ViaPortB
+    bit ViaPortA
+    ; Falls into ReadByte.
+.endproc
+
+;; Waits for the next byte from the read/write logic and reads it, which clears its flag.
+;; Out: A = the byte
+;; Keeps: X, Y
+.proc ReadByte
+    bit ViaInterruptFlags
+    bpl ReadByte
+    lda ViaPortA
     rts
-L_FF58:
-    jsr L_FF79
-    ldx #$00
-    jsr L_FF79
-    lda #$FC
-L_FF62:
-    bit $4D
-    bpl L_FF62
-    sta $4C
-    lda #$92
-    sta $4E
-    jsr L_FF51
-    bit $40
-    jsr L_FF51
-    bit $40
-    jmp L_FF51
-L_FF79:
-    bit $4D
-    bpl L_FF79
-    stx $80
-    bit $41
+.endproc
+
+;; Ends a write: writes X once more and a 0, then goes back to reading as the 0 starts out, which cuts it off, with
+;; ERROR counted again; then reads three bytes while the read/write logic settles.
+;;
+;; After a data block, X is its checksum, which so goes out twice.
+;; In: X = the byte to write first
+;; Out: A = the third byte read, X = 0
+.proc EndWrite
+    jsr WriteByte
+    ldx #0
+    jsr WriteByte
+    lda #PCR_READ
+    WaitLast:
+    bit ViaInterruptFlags
+    bpl WaitLast
+    sta ViaPeripheralControl
+    lda #VIA_ENABLE | VIA_ERROR | VIA_READY
+    sta ViaInterruptEnable
+
+    ; Three bytes skipped, clearing ERROR's flag after the first two.
+    jsr ReadByte
+    bit ViaPortB
+    jsr ReadByte
+    bit ViaPortB
+    jmp ReadByte
+.endproc
+
+;; Waits until the byte before is on its way to the head, then gives the read/write logic the next one, and clears the
+;; flag.
+;; In: X = the byte
+;; Keeps: A, X, Y
+.proc WriteByte
+    bit ViaInterruptFlags
+    bpl WriteByte
+    stx MiotPortA
+    bit ViaPortA
     rts
-L_FF82:
+.endproc
+
+;; The tick: the 6530 timer's interrupt, about every 15.4 ms. Restarts the timer, counts the tick in <Ticks>, and for
+;; each drive runs its timer and takes a step of its head.
+;;
+;; When a drive's timer ends (<Ticks> reaches it): a drive spinning up becomes ready if its motor is on; a ready drive's
+;; motor stops, and it is not ready. A drive with steps to take steps a half-track (its stepper's phase one up inward,
+;; one down outward), and if it is ready its timer moves on; with none, <STATE_STEPPING> is cleared. The 6504 has no
+;; NMI input, so this is its only interrupt.
+;; Keeps: A, X, Y
+.proc Interrupt
     pha
     txa
     pha
-    lda $0400
-    sta $8F
-    inc $00
-    ldx #$01
-L_FF8E:
-    lda $00
-    cmp $01,x
-    bne L_FFAA
-    lda L_FFEA,x
-    asl $03,x
-    bit $40
-    bcs L_FFA5
+
+    ; The next tick, which also clears this one.
+    lda ControllerId
+    sta MiotTimer1024
+    inc Ticks
+
+    ; Each drive, from drive 1.
+    ldx #1
+    NextDrive:
+    lda Ticks
+    cmp DriveTimers,x
+    bne Stepper
+
+    ; The timer is up. The carry is the not-ready bit, zero says the motor is on.
+    lda MotorBits,x
+    asl DriveStates,x
+    bit ViaPortB
+    bcs SpinningUp
+
+    ; A ready drive's run-on is over: its motor stops and it is not ready (the port is never 0).
     sec
-    lda L_FFEA,x
-    eor $40
-    sta $40
-L_FFA5:
-    bne L_FFA8
+    lda MotorBits,x
+    eor ViaPortB
+    sta ViaPortB
+
+    ; Spinning up: ready if the motor is on, else still not ready.
+    SpinningUp:
+    bne SetState
     clc
-L_FFA8:
-    ror $03,x
-L_FFAA:
-    lda $05,x
-    bne L_FFB7
-    lda $03,x
-    and #$BF
-    sta $03,x
-    jmp L_FFE1
-L_FFB7:
+    SetState:
+    ror DriveStates,x
+
+    ; With no steps to take, the drive is not stepping.
+    Stepper:
+    lda StepsToGo,x
+    bne Step
+    lda DriveStates,x
+    and #$FF - STATE_STEPPING
+    sta DriveStates,x
+    jmp DriveDone
+
+    ; A step: the phase one down outward (negative steps), one up inward, counting the steps toward 0.
+    Step:
     asl a
-    lda $40
-    and L_FCEF,x
-    sta $07
-    lda $40
-    and L_FFEC,x
-    bcs L_FFCD
-    dec $05,x
-    adc L_FFE8,x
-    bne L_FFD2
-L_FFCD:
-    inc $05,x
-    sbc L_FFE8,x
-L_FFD2:
-    and L_FFEC,x
-    ora $07
-    sta $40
-    lda $03,x
-    bmi L_FFE1
-    lda $00
-    sta $01,x
-L_FFE1:
+    lda ViaPortB
+    and StepperKeepMasks,x
+    sta KeptPortBits
+    lda ViaPortB
+    and StepperMasks,x
+    bcs Outward
+    dec StepsToGo,x
+    adc PhaseSteps,x
+    bne SetPhase
+    Outward:
+    inc StepsToGo,x
+    sbc PhaseSteps,x
+    SetPhase:
+    and StepperMasks,x
+    ora KeptPortBits
+    sta ViaPortB
+
+    ; A ready drive's motor runs on while it steps.
+    lda DriveStates,x
+    bmi DriveDone
+    lda Ticks
+    sta DriveTimers,x
+
+    DriveDone:
     dex
-    bpl L_FF8E
+    bpl NextDrive
     pla
     tax
     pla
     rti
-L_FFE8:
+.endproc
+
+;; Each drive's stepper phase step: 1 in its phase bits' place in <ViaPortB>.
+PhaseSteps:
     .byte $04, $01
-L_FFEA:
-    .byte $20, $10
-L_FFEC:
-    .byte $0C, $03, $AA, $AA, $AA, $AA, $AA, $AA
-    .byte $AA, $AA, $AA, $AA, $AA, $AA, $AA, $18
-    .byte $09, $FC, $82, $FF
+
+;; Each drive's motor bit in <ViaPortB>, drive 0's then drive 1's.
+MotorBits:
+    .byte DRIVE0_MOTOR, DRIVE1_MOTOR
+
+;; Each drive's stepper phase bits in <ViaPortB>, drive 0's then drive 1's.
+StepperMasks:
+    .byte DRIVE0_STEPPER, DRIVE1_STEPPER
+
+; Fill, up to the processor's vectors.
+    .res 12, $AA
+
+;; The NMI vector: $18AA, the fill's $AA and a $18. The 6504 has no NMI input, so nothing reads it; the address is
+;; outside anything the controller decodes.
+NmiVector:
+    .word $18AA
+
+;; The reset vector: <Reset>.
+ResetVector:
+    .word Reset
+
+;; The IRQ vector: <Interrupt>, the 6530 timer's tick.
+IrqVector:
+    .word Interrupt
 
 .endscope

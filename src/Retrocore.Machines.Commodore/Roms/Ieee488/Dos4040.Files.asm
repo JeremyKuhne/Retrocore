@@ -1304,8 +1304,8 @@ BitMasks:
 ;; with carry clear, so buffer 15, the error channel's, is then marked free, and the next call takes it, though it is
 ;; no file buffer and has no page in <BufferPages>.
 ;;
-;; Revision 2 first waits for the buffer's last job to finish: a buffer freed while its job was still running (a write
-;; started by <CloseWrite>, say) would otherwise have that job's byte in <JobQueue> cleared under the controller.
+;; Revision 2 first waits for the buffer's last job to finish: a buffer freed while its job was still running would
+;; otherwise have that job's byte in <JobQueue> cleared under the controller.
 ;; In: DriveNumber = the drive
 ;; Out: A, X = the buffer's number, negative (A = $FF) when there is none
 ;; Keeps: Y
@@ -1745,6 +1745,14 @@ BitMasks:
 ; A new directory block.
 .scope Directory continued
 
+;; Of a directory entry's type byte: the file is being replaced ("@" in OPEN's name), its new chain's first block in
+;; the entry's <ENTRY_REPLACEMENT> bytes until it is closed (<CloseEntry>).
+ENTRY_REPLACING = $20
+
+;; Of a directory entry, from its type byte: the first block, track and sector, of the chain that replaces the file's
+;; when it is closed.
+ENTRY_REPLACEMENT = 26
+
 ;; Adds a block to the directory: allocates the next free block on the directory track, three sectors on from the
 ;; current one, links the current one to it and writes it, then clears the buffer for the new block, whose link is 0 and
 ;; $FF: a last block, used to its end.
@@ -2006,8 +2014,9 @@ BufferPages:
     rts
 .endproc
 
-;; Reports error 73, DOS VERSION (the disk's format is not this DOS's), for the job's header. The commands that write
-;; the BAM or a new disk's header jump here too. It ends in <Errors::Abort>, which does not return.
+;; Reports error 73, DOS VERSION (the disk's format is not this DOS's), for the job's header. The NEW command without
+;; an ID and the duplicate command jump here too, for a disk whose BAM is of another format. It ends in
+;; <Errors::Abort>, which does not return.
 ;; In: JobNumber = the job
 ;; Errors: error 73, <ERROR_DOS_VERSION>
 ;; Also: VNERR (D4040)
@@ -2053,9 +2062,26 @@ BufferPages:
 
 .endscope
 
+; A new directory entry.
 .scope Directory continued
 
-;; TODO
+;; Writes the directory entry of the file being opened for writing, in the first free slot or, when there is none, in a
+;; new block: its type, first track and sector and name, and for a relative file its side sector and record size. The
+;; file name table and the channel then hold the entry's place.
+;;
+;; The OPEN's search of the directory, through the internal read channel (secondary address 17), noted the first free
+;; slot it passed (<FreeEntrySector>, <FreeEntryIndex>). When that search was on the file's drive, the slot is used, or
+;; the search goes on for one; on the other drive, the directory is searched from its start. A relative file's entry is
+;; closed (bit 7 of its type, <Directory::ENTRY_CLOSED>) from the start; the others are closed when the file is
+;; (<CloseEntry>).
+;; In: Track, Sector = the file's first block, FileType = its type, FileNameDrive = its drive in bit 0,
+;;   FileNameStart = its name's place in the command buffer, Channel = its channel, SecondaryAddress = its secondary
+;;   address, SideSectorTrack, SideSectorSector, RecordSize = a relative file's
+;; Out: FileNameTrack, FileNameSector = the file's first block, FileNameEntry, ChannelEntry = the entry's place (its
+;;   offset's top three bits and its block's sector), FileNameDrive = the type times 2 and the drive, DriveNumber = the
+;;   drive, X = the channel
+;; Errors: error 72, <ERROR_DISK_FULL>, or 71, <ERROR_DIRECTORY>, from <NewBlock>; any a job's error gives
+;; Keeps: Channel, SecondaryAddress
 ;; Also: ADDFIL (D4040)
 .proc AddEntry
     lda SecondaryAddress
@@ -2066,6 +2092,8 @@ BufferPages:
     pha
     lda Track
     pha
+
+    ; The directory's channel, and the block it holds; the file's drive.
     lda #INTERNAL_READ_SECONDARY
     sta SecondaryAddress
     jsr Files::GetChannelBlock
@@ -2078,13 +2106,15 @@ BufferPages:
     eor LastJobs,x
     lsr a
     bcc SameDrive
+
+    ; The search was on the other drive: this drive's directory searched for a free slot.
     ldx #1
     stx FreeEntryIndex
     jsr Search
-    beq NewBlock
+    beq AddBlock
     bne WriteEntry
 
-    ;; TODO
+    ;; The search was on this drive: its first free slot, its block read in if need be.
     ;; Also: AF08 (D4040)
     SameDrive:
     lda FreeEntrySector
@@ -2095,7 +2125,7 @@ BufferPages:
     jsr Jobs::ReadTrackSector
     jmp WriteEntry
 
-    ;; TODO
+    ;; No free slot noted: the search goes on for one (<FreeEntryIndex> 1 asks for a free slot).
     ;; Also: AF10 (D4040)
     SearchOn:
     lda #1
@@ -2103,16 +2133,16 @@ BufferPages:
     jsr Search::Next
     bne WriteEntry
 
-    ;; TODO
+    ;; None: a new block, its first slot.
     ;; Also: AF15 (D4040)
-    NewBlock:
+    AddBlock:
     jsr Directory::NewBlock
     lda Sector
     sta FreeEntrySector
     lda #2
     sta FreeEntryIndex
 
-    ;; TODO
+    ;; The entry at <FreeEntryIndex>: its type, closed for a relative file.
     ;; Also: AF20 (D4040)
     WriteEntry:
     lda FreeEntryIndex
@@ -2121,9 +2151,10 @@ BufferPages:
     sta FileType
     cmp #TYPE_RELATIVE
     bne StoreType
-    ora #$80
+    ora #ENTRY_CLOSED
 
-    ;; TODO
+    ;; The type, the first block, and the name, padded to 16 characters (<Commands::CopyName>, which leaves
+    ;; <BufferPointer> at the name).
     ;; Also: AF25 (D4040)
     StoreType:
     jsr Files::PutByte
@@ -2137,22 +2168,23 @@ BufferPages:
     tay
     lda FileNameStart
     tax
-    lda #16
+    lda #ENTRY_NAME_END - ENTRY_NAME
     jsr Commands::CopyName
-    ldy #16
+    ldy #ENTRY_NAME_END - ENTRY_NAME
     lda #0
 
-    ;; TODO
+    ;; The rest of the entry cleared, from the name's end to the block count, 11 bytes; a relative file's side sector
+    ;; and record size then set.
     ;; Also: AF30 (D4040)
     ClearRest:
     sta (BufferPointer),y
     iny
-    cpy #27
+    cpy #ENTRY_BLOCKS + 2 - ENTRY_NAME
     bcc ClearRest
     lda FileType
     cmp #TYPE_RELATIVE
-    bne WriteBlock
-    ldy #16
+    bne WriteSector
+    ldy #ENTRY_SIDE_SECTOR - ENTRY_NAME
     lda SideSectorTrack
     sta (BufferPointer),y
     iny
@@ -2162,9 +2194,9 @@ BufferPages:
     lda RecordSize
     sta (BufferPointer),y
 
-    ;; TODO
+    ;; The block written; the secondary address and channel back; the entry's place and the file's type and drive.
     ;; Also: AF50 (D4040)
-    WriteBlock:
+    WriteSector:
     jsr Jobs::WriteTrackSector
     pla
     sta Channel
@@ -2172,16 +2204,16 @@ BufferPages:
     pla
     sta SecondaryAddress
     lda FreeEntrySector
-    and #$1F
+    and #ENTRY_SECTOR_BITS
     sta FileNameEntry
     lda FreeEntryIndex
-    and #$E0
+    and #$FF - ENTRY_SECTOR_BITS
     ora FileNameEntry
     sta FileNameEntry
     sta ChannelEntry,x
     lda FileType
     asl a
-    and #$1E
+    and #NAME_TYPE_BITS
     ora DriveNumber
     sta FileNameDrive
     rts
@@ -2189,9 +2221,25 @@ BufferPages:
 
 .endscope
 
+; OPEN.
 .scope Files continued
 
-;; TODO
+;; OPEN, for a secondary address other than 15: takes the name sent, looks it up in the directory and opens a channel
+;; for it, by the mode and type the name gives, then ends the command (<Commands::Finish>).
+;;
+;; The name is in the command buffer, as <AcceptByte> took it: "[@][drive:]name[,type[,mode]]", or for a relative file
+;; "name,L,size", the size a byte. "*" with secondary address 0 loads the last program loaded or saved, or with none
+;; yet the first program on drive 0; "$" lists the directory (secondary address 0) or reads it as a file (others); "#"
+;; opens a direct channel (<Commands::OpenDirect>). Secondary addresses 0 and 1, LOAD and SAVE, read and write, of a
+;; program file unless the name says otherwise; the others read unless the name gives a mode: W writes, A appends, M
+;; modifies (reads a file that was never closed). A file to write must not exist, unless the name starts with "@",
+;; which replaces it; one never closed is deleted first, though the blocks it holds are not given back.
+;; In: SecondaryAddress = the secondary address, CommandBuffer = the name, as sent, CommandPointer = its end
+;; Errors: error 30, <ERROR_SYNTAX>, for more than a drive before the colon; error 33, <ERROR_INVALID_NAME>, for a
+;;   pattern to write; error 50, <ERROR_RECORD_NOT_PRESENT>, for a record size that differs; error 60,
+;;   <ERROR_FILE_OPEN>, for a file not closed, to read; error 62, <ERROR_FILE_NOT_FOUND>, for a file to read that is
+;;   not there; error 63, <ERROR_FILE_EXISTS>; error 64, <ERROR_FILE_TYPE_MISMATCH>; and any the directory search,
+;;   the drives' initialization or the channel's opening gives
 ;; Also: OPEN (D4040)
 .proc Open
     lda SecondaryAddress
@@ -2206,9 +2254,9 @@ BufferPages:
     lda LastProgramTrack
     beq NoLastProgram
 
-    ;; TODO
+    ;; "*" loads the last program: <LastProgramTrack> holds its track times 2 and its drive.
     ;; Also: OP02 (D4040)
-    TbdOp02:
+    LastProgram:
     lsr a
     sta Track
     lda #0
@@ -2222,14 +2270,15 @@ BufferPages:
     jsr OpenReadChannel
     lda FileNameDrive
 
-    ;; TODO
+    ;; The channel's type and drive, A; Y is the channel, as <OpenReadChannel> leaves it (the X loaded here goes
+    ;; unused). The command ends.
     ;; Also: ENDRD (D4040)
     SetType:
     ldx Channel
     sta ChannelFileType,y
     jmp Commands::Finish
 
-    ;; TODO
+    ;; "$": a load lists the directory, another secondary address reads it as a sequential file.
     ;; Also: OP021 (D4040)
     NotLastProgram:
     cpx #'$'
@@ -2238,11 +2287,11 @@ BufferPages:
     bne DirectoryAsFile
     jmp LoadDirectory
 
-    ;; TODO
+    ;; The directory track's blocks, from the BAM's, as a sequential file.
     ;; Also: OP04 (D4040)
     DirectoryAsFile:
     jsr Commands::ParseDriveOnly
-    lda #18
+    lda #Directory::DIRECTORY_TRACK
     sta Track
     lda #0
     sta Sector
@@ -2251,14 +2300,14 @@ BufferPages:
     ora #TYPE_SEQUENTIAL + TYPE_SEQUENTIAL
     jmp SetType
 
-    ;; TODO
+    ;; "#": a direct channel.
     ;; Also: OP041 (D4040)
     NotDirectory:
     cpx #'#'
     bne ParseName
     jmp OpenDirect
 
-    ;; TODO
+    ;; "*" with no last program: the first program on drive 0, which is initialized.
     ;; Also: OP0415 (D4040)
     NoLastProgram:
     lda #TYPE_PROGRAM + TYPE_PROGRAM
@@ -2268,7 +2317,7 @@ BufferPages:
     sta LastDrive
     jsr Bam::InitializeDrive
 
-    ;; TODO
+    ;; The name: from the drive's digit before a colon, or from the start without one.
     ;; Also: OP042 (D4040)
     ParseName:
     jsr Commands::FindColon
@@ -2276,30 +2325,31 @@ BufferPages:
     ldx #0
     beq SetName
 
-    ;; TODO
+    ;; A colon: no comma may come before it.
     ;; Also: OP049 (D4040)
     HasColon:
     txa
     beq BeforeColon
 
-    ;; TODO
+    ;; Error 30, SYNTAX ERROR.
     ;; Also: OP05 (D4040)
-    TbdOp05:
+    SyntaxError:
     lda #ERROR_SYNTAX
     jmp Commands::Fail
 
-    ;; TODO
+    ;; The name starts at the place before the colon, its drive's digit, or at the colon itself, the first character.
     ;; Also: OP10 (D4040)
     BeforeColon:
     dey
     beq SetName
     dey
 
-    ;; TODO
+    ;; Counts the parts the commas divide (name, type, mode), takes the name's drive, and looks it up; then the type and
+    ;; mode, or a relative file's record size, from the parts after the name.
     ;; Also: OP20 (D4040)
     SetName:
     sty FileNameStart
-    lda #$8D
+    lda #Commands::SHIFTED_RETURN
     jsr Commands::ScanFor
     inx
     stx SecondStreamEnd
@@ -2321,7 +2371,7 @@ BufferPages:
     beq SetRecordSize
     jsr ParseTypeAndMode
 
-    ;; TODO
+    ;; Secondary addresses 0 and 1, LOAD and SAVE, read and write, of a program file unless a type was given.
     ;; Also: OP40 (D4040)
     SetMode:
     ldx SavedSecondary
@@ -2334,7 +2384,7 @@ BufferPages:
     lda #TYPE_PROGRAM
     sta FileType
 
-    ;; TODO
+    ;; No type given: the type of the file found, or sequential for a new one.
     ;; Also: OP45 (D4040)
     DefaultType:
     lda FileType
@@ -2349,7 +2399,7 @@ BufferPages:
     lda #TYPE_SEQUENTIAL
     sta FileType
 
-    ;; TODO
+    ;; Write, or read (append and modify read first).
     ;; Also: OP50 (D4040)
     ByMode:
     lda Mode
@@ -2357,7 +2407,7 @@ BufferPages:
     beq ForWrite
     jmp ForRead
 
-    ;; TODO
+    ;; A relative file: the byte after "L," is its record size. A file not there yet is created: written.
     ;; Also: OP60 (D4040)
     SetRecordSize:
     ldy FileNameStart,x
@@ -2370,7 +2420,7 @@ BufferPages:
     sta Mode
     bne SetMode
 
-    ;; TODO
+    ;; Writing: a pattern in the name (bit 7 of <FileNameTrack>) is refused, unless replacing.
     ;; Also: OP75 (D4040)
     ForWrite:
     lda FileNameTrack
@@ -2378,16 +2428,16 @@ BufferPages:
     tax
     bne Exists
 
-    ;; TODO
+    ;; A file of the name that was never closed: its entry is deleted, and the file written anew.
     ;; Also: OP77 (D4040)
-    TbdOp77:
-    lda #$20
+    NotPattern:
+    lda #Directory::NAME_NOT_CLOSED
     bit FileNameDrive
     beq CheckExists
     jsr Directory::DeleteEntry
     jmp OpenWrite
 
-    ;; TODO
+    ;; A file not there is written.
     ;; Also: OP80 (D4040)
     CheckExists:
     lda FileNameTrack
@@ -2395,7 +2445,7 @@ BufferPages:
     bne Exists
     jmp OpenWrite
 
-    ;; TODO
+    ;; There, or a pattern: "@" replaces it; otherwise error 63, FILE EXISTS, or 33 for a pattern.
     ;; Also: OP81 (D4040)
     Exists:
     lda CommandBuffer
@@ -2406,13 +2456,15 @@ BufferPages:
     lda #ERROR_FILE_EXISTS
     jmp Commands::Fail
 
-    ;; TODO
+    ;; Error 33, SYNTAX ERROR (invalid name).
     ;; Also: OP815 (D4040)
     PatternName:
     lda #ERROR_INVALID_NAME
     jmp Commands::Fail
 
-    ;; TODO
+    ;; "@": replaces a file of the same type, not relative. A write channel is opened on a new chain, and the old
+    ;; entry is marked as being replaced (bit 5 of its type) with the new chain's first block in its bytes 26 and 27,
+    ;; until <Directory::CloseEntry> swaps the chains when the file is closed.
     ;; Also: OP82 (D4040)
     Replace:
     lda FileNameDrive
@@ -2432,9 +2484,9 @@ BufferPages:
     jsr SetPointer
     ldy #0
     lda (BufferPointer),y
-    ora #$20
+    ora #Directory::ENTRY_REPLACING
     sta (BufferPointer),y
-    ldy #26
+    ldy #Directory::ENTRY_REPLACEMENT
     lda Track
     sta (BufferPointer),y
     iny
@@ -2447,32 +2499,32 @@ BufferPages:
     jsr Jobs::WriteTrackSector
     jmp OpenWrite::Finish
 
-    ;; TODO
+    ;; Reading: the file must be there...
     ;; Also: OP90 (D4040)
     ForRead:
     lda FileNameTrack
     and #$3F
     bne Found
 
-    ;; TODO
+    ;; ...or it is error 62, FILE NOT FOUND.
     ;; Also: OP95 (D4040)
-    TbdOp95:
+    NotFound:
     lda #ERROR_FILE_NOT_FOUND
     jmp Commands::Fail
 
-    ;; TODO
+    ;; ...and closed, except to modify; otherwise error 60, WRITE FILE OPEN.
     ;; Also: OP100 (D4040)
     Found:
     lda Mode
     cmp #MODE_MODIFY
     beq CheckType
-    lda #$20
+    lda #Directory::NAME_NOT_CLOSED
     bit FileNameDrive
     beq CheckType
     lda #ERROR_FILE_OPEN
     jmp Commands::Fail
 
-    ;; TODO
+    ;; The type must be the one asked for.
     ;; Also: OP110 (D4040)
     CheckType:
     lda FileNameDrive
@@ -2481,13 +2533,14 @@ BufferPages:
     cmp FileType
     beq TypeMatches
 
-    ;; TODO
+    ;; Error 64, FILE TYPE MISMATCH.
     ;; Also: OP115 (D4040)
     TypeMismatch:
     lda #ERROR_FILE_TYPE_MISMATCH
     jmp Commands::Fail
 
-    ;; TODO
+    ;; To append, not to a relative file: the entry is marked not closed (its closed and replace bits cleared) and
+    ;; written back, as the file is being written again.
     ;; Also: OP120 (D4040)
     TypeMatches:
     ldy #0
@@ -2498,7 +2551,7 @@ BufferPages:
     cmp #TYPE_RELATIVE
     beq TypeMismatch
     lda (BufferPointer),y
-    and #$4F
+    and #Directory::ENTRY_LOCKED | $0F
     sta (BufferPointer),y
     lda SecondaryAddress
     pha
@@ -2509,7 +2562,7 @@ BufferPages:
     pla
     sta SecondaryAddress
 
-    ;; TODO
+    ;; The file opened to read; to append, read to its end and turned into a write channel.
     ;; Also: OP125 (D4040)
     ReadIt:
     jsr OpenRead
@@ -2520,10 +2573,16 @@ BufferPages:
     jmp Commands::Finish
 .endproc
 
-;; TODO
+;; Opens a read channel on the file the search found: the side sector and record size from its directory entry, and
+;; the entry's place for the channel. A record size given that differs from the entry's is an error.
+;; In: BufferPointer = the entry, SecondStreamStart = the name's place in the file name tables, RecordSize = the size
+;;   asked, 0 for none, FileType = the type, SecondaryAddress = the secondary address
+;; Out: SideSectorTrack, SideSectorSector, RecordSize = the entry's, Track, Sector = the file's first block's link, Y =
+;;   the channel
+;; Errors: error 50, <ERROR_RECORD_NOT_PRESENT>, when the record size differs; as <OpenReadChannel>'s
 ;; Also: OPREAD (D4040)
 .proc OpenRead
-    ldy #19
+    ldy #Directory::ENTRY_SIDE_SECTOR
     lda (BufferPointer),y
     sta SideSectorTrack
     iny
@@ -2540,7 +2599,7 @@ BufferPages:
     lda #ERROR_RECORD_NOT_PRESENT
     jsr Commands::Fail
 
-    ;; TODO
+    ;; The channel on the file's first block, and the entry's place for it.
     ;; Also: OP130 (D4040)
     OpenChannel:
     ldx SecondStreamStart
@@ -2557,7 +2616,13 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Opens a write channel on the drive of the name, and adds its directory entry; it falls into the end of <Open>.
+;; In: FileNameDrive = the drive in bit 0, FileType = the type, RecordSize = a relative file's record size,
+;;   SecondaryAddress = the secondary address, FileNameStart = the name's place
+;; Errors: as <OpenWriteChannel>'s and <Directory::AddEntry>'s
+;; Entry:
+;;   Finish = a LOAD or SAVE (secondary address 0 or 1) keeps the file's first block, for "*" to load the last program,
+;;     and the command ends (<Open> enters here)
 ;; Also: OPWRIT (D4040)
 .proc OpenWrite
     lda FileNameDrive
@@ -2566,7 +2631,8 @@ BufferPages:
     jsr OpenWriteChannel
     jsr Directory::AddEntry
 
-    ;; TODO
+    ;; A LOAD or SAVE keeps the file's first block in <LastProgramTrack> (its track times 2, and its drive) and
+    ;; <LastProgramSector>, for "*"; the command ends (<Open> enters here).
     ;; Also: OPFIN (D4040)
     Finish:
     lda SecondaryAddress
@@ -2580,20 +2646,25 @@ BufferPages:
     lda Sector
     sta LastProgramSector
 
-    ;; TODO
+    ;; On to the command's end.
     ;; Also: OPF1 (D4040)
     Done:
     jmp Commands::Finish
 .endproc
 
-;; TODO
+;; Reads one part of the name, after its first, as a mode letter (R, W, A, M, in <FileModes>) or a file type letter
+;; (D, S, P, U, L, in <OpenTypeLetters>), and sets the mode or the type when it is one. Only the part's first letter
+;; counts: "SEQ" is S.
+;; In: X = the part's place in the file name tables
+;; Out: Files::Mode, FileType = set when the letter is one, Y = the type, or $FF when the letter is no type
+;; Keeps: X
 ;; Also: CKTM (D4040)
 .proc ParseTypeAndMode
     ldy FileNameStart,x
     lda CommandBuffer,y
     ldy #MODE_COUNT
 
-    ;; TODO
+    ;; Each mode letter.
     ;; Also: CKM1 (D4040)
     Mode:
     dey
@@ -2602,12 +2673,12 @@ BufferPages:
     bne Mode
     sty Files::Mode
 
-    ;; TODO
+    ;; Then the types.
     ;; Also: CKM2 (D4040)
     NoMode:
     ldy #TYPE_COUNT
 
-    ;; TODO
+    ;; Each type letter.
     ;; Also: CKT1 (D4040)
     Type:
     dey
@@ -2616,13 +2687,19 @@ BufferPages:
     bne Type
     sty FileType
 
-    ;; TODO
+    ;; Returns.
     ;; Also: CKT2 (D4040)
     Done:
     rts
 .endproc
 
-;; TODO
+;; Prepares to append to a file opened to read: reads on to its end, then turns the channel into a write channel at the
+;; file's end, in a new block if the last is full.
+;;
+;; The bytes are read through <Commands::GetInternalByte::AnyChannel>, which sets the channel's end flag
+;; (<RELATIVE_LAST_RECORD> in <ChannelFileType>) with the last. The last block's link then gives the last byte's place.
+;; In: Channel = the channel, SecondaryAddress = its secondary address
+;; Errors: any a job's error gives; error 72, <ERROR_DISK_FULL>, when a new block is needed and none is free
 ;; Also: APPEND (D4040)
 .proc Append
     jsr Commands::GetInternalByte::AnyChannel
@@ -2637,7 +2714,7 @@ BufferPages:
     jsr WriteByte::NextBlock
     lda #2
 
-    ;; TODO
+    ;; The pointer past the last byte; <ChannelStatus> ready to listen, <SecondaryChannels> marked for writing.
     ;; Also: AP30 (D4040)
     SetEnd:
     jsr SetPointer
@@ -2651,14 +2728,20 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Opens the directory for a LOAD, secondary address 0: parses the pattern ("$", "$0" or "$:name", with "=type") and
+;; starts the listing, a BASIC program the PET lists, leaving its first byte ready.
+;;
+;; "$" alone lists every file on the last drive used and then the other; "$0" or "$1" every file on that drive, which
+;; is initialized first; a name lists the files that match it.
+;; In: CommandBuffer = the command, CommandLength = its length
+;; Errors: those of searching the directory, of initializing the drive, and of the listing (<Directory::StartListing>)
 ;; Also: LOADIR (D4040)
 .proc LoadDirectory
     lda #Commands::LOAD_STRUCTURE
     sta CommandNumber
     ldx CommandLength
     dex
-    bne TbdLd01
+    bne TwoOrMore
     lda #'*'
     sta CommandBuffer
     lda #$80
@@ -2669,16 +2752,16 @@ BufferPages:
     inc SecondStreamEnd
     bne Search
 
-    ;; TODO
+    ;; Two characters: "$" and a drive's digit, or a one-letter name.
     ;; Also: LD01 (D4040)
-    TbdLd01:
+    TwoOrMore:
     dex
     bne ByName
     lda CommandBuffer + 1
     jsr Commands::DriveDigit
     bmi ByName
 
-    ;; TODO
+    ;; A drive alone: the pattern "*" on that drive, which is initialized.
     ;; Also: LD02 (D4040)
     AllFiles:
     and #1
@@ -2694,7 +2777,7 @@ BufferPages:
     sta CommandBuffer + 1
     bne Search
 
-    ;; TODO
+    ;; A name, after a colon or not.
     ;; Also: LD03 (D4040)
     ByName:
     jsr Commands::FindColon
@@ -2702,7 +2785,8 @@ BufferPages:
     jsr Commands::Prepare::ClearTables
     ldy #3
 
-    ;; TODO
+    ;; The name is parsed into the file name tables, from the drive's digit before the colon, or after the "$"; then
+    ;; the type to list, and the drives.
     ;; Also: LD05 (D4040)
     SetName:
     dey
@@ -2712,30 +2796,38 @@ BufferPages:
     jsr Commands::TakeType
     jsr Commands::SetDrives
 
-    ;; TODO
+    ;; The drives to search, the header line, the first match.
     ;; Also: LD10 (D4040)
     Search:
     jsr Directory::ChooseDrives
     jsr Directory::HeaderLine
     jsr Directory::FindFile::First
 
-    ;; TODO
+    ;; The listing started, its first byte ready to talk; the channel a program file's, on the drive; the command buffer
+    ;; emptied.
     ;; Also: LD20 (D4040)
-    TbdLd20:
+    Listing:
     jsr Directory::StartListing
     jsr GetByte
     ldx Channel
     sta ChannelByte,x
     lda DriveNumber
     sta LastDrive
-    ora #4
+    ora #TYPE_PROGRAM + TYPE_PROGRAM
     sta ChannelFileType,x
     lda #0
     sta BufferPositions + COMMAND_BUFFER_SLOT
     rts
 .endproc
 
-;; TODO
+;; CLOSE: closes a secondary address's channel.
+;;
+;; Secondary address 0 ends the directory listing and frees its channel and the internal channels; 1 closes its channel
+;; and frees the internal channels; neither ends a command. 15 closes every channel, 14 down to 0, and 2 to 14 their
+;; own; both then end the command (<Commands::Finish>), which sets the error channel's message to OK unless an error
+;; is waiting.
+;; In: SecondaryAddress = the secondary address
+;; Errors: any closing a channel gives
 ;; Also: CLOSE (D4040)
 .proc Close
     lda SecondaryAddress
@@ -2744,15 +2836,15 @@ BufferPages:
     sta ListingActive
     jsr FreeChannel
 
-    ;; TODO
+    ;; The internal channels.
     ;; Also: CLS05 (D4040)
     FreeInternal:
     jmp FreeInternalChannels
 
-    ;; TODO
+    ;; Not secondary address 0: 15 closes every channel; others their own, and 1 the internal ones too.
     ;; Also: CLS10 (D4040)
     NotLoad:
-    cmp #$F
+    cmp #COMMAND_SECONDARY
     beq CommandChannel
     jsr CloseChannel
     lda SecondaryAddress
@@ -2760,13 +2852,13 @@ BufferPages:
     bcc FreeInternal
     jmp Commands::Finish
 
-    ;; TODO
+    ;; Secondary address 15: 14 down to 0, each closed.
     ;; Also: CLSALL (D4040)
     CommandChannel:
     lda #14
     sta SecondaryAddress
 
-    ;; TODO
+    ;; The next.
     ;; Also: CLS20 (D4040)
     Next:
     jsr CloseChannel
@@ -2775,7 +2867,11 @@ BufferPages:
     jmp Commands::Finish
 .endproc
 
-;; TODO
+;; Closes a secondary address's channel by its type, and frees it. A direct channel writes its drive's BAM; a relative
+;; file counts its blocks and closes its directory entry; a channel written writes its last block, closes its directory
+;; entry and writes the BAM. A channel only read is just freed.
+;; In: SecondaryAddress = the secondary address
+;; Errors: any a job's error gives; those of <Directory::CloseEntry> and <Bam::WriteForChannel>
 ;; Also: CLSCHN (D4040)
 .proc CloseChannel
     ldx SecondaryAddress
@@ -2784,7 +2880,7 @@ BufferPages:
     bne Open
     rts
 
-    ;; TODO
+    ;; The channel, by type.
     ;; Also: CLSC28 (D4040)
     Open:
     and #$F
@@ -2799,17 +2895,19 @@ BufferPages:
     jsr CloseWrite
     jsr Directory::CloseEntry
 
-    ;; TODO
+    ;; The BAM is written out, through <Bam::WriteForChannel>.
     ;; Also: CLSC30 (D4040)
     WriteBam:
     jsr Bam::WriteForChannel
 
-    ;; TODO
+    ;; The channel is then freed.
     ;; Also: CLSC31 (D4040)
     Free:
     jmp FreeChannel
 
-    ;; TODO
+    ;; A relative file: its record written if changed, its last side sector found, and the block count worked out:
+    ;; 120 for each full side sector, the entries of the last, and the side sectors' own blocks. Its entry is closed;
+    ;; the BAM is not written.
     ;; Also: CLSREL (D4040)
     RelativeFile:
     jsr Flush
@@ -2835,7 +2933,15 @@ BufferPages:
     jmp FreeChannel
 .endproc
 
-;; TODO
+;; Writes a file's last block, and waits for it.
+;;
+;; A file with nothing written gets a RETURN. When the active buffer is empty (its pointer 2, just after
+;; <WriteByte::NextBlock> moved on), the other buffer, the previous block, becomes the last: its link is rewritten as 0
+;; and $FF and it is written again, the block count taken down by one first, as the write counts it again. The block
+;; allocated for the empty buffer stays marked used in the BAM, though no file holds it. Otherwise the last block's link
+;; is 0, with the last byte's place.
+;; In: Channel = the channel, with two buffers
+;; Errors: any a job's error gives
 ;; Also: CLSWRT (D4040)
 .proc CloseWrite
     ldx Channel
@@ -2848,7 +2954,7 @@ BufferPages:
     lda #CARRIAGE_RETURN
     jsr PutByte
 
-    ;; TODO
+    ;; The buffer's pointer: 2 is an empty buffer.
     ;; Also: CLSW10 (D4040)
     NotEmpty:
     jsr GetPointer
@@ -2860,13 +2966,13 @@ BufferPages:
     bne CountDown
     dec ChannelBlocksHigh,x
 
-    ;; TODO
+    ;; One block fewer.
     ;; Also: CLSW15 (D4040)
     CountDown:
     dec ChannelBlocks,x
     lda #0
 
-    ;; TODO
+    ;; The last byte's place = the pointer - 1 (with an empty buffer, 0 - 1 = $FF: the previous block is full).
     ;; Also: CLSW20 (D4040)
     SetLast:
     sec
@@ -2884,18 +2990,32 @@ BufferPages:
 
 .endscope
 
+; Writing a drive's BAM.
 .scope Bam continued
 
-;; TODO
+;; Writes the BAM of the drive that the active buffer's last job used, after checking each track's count of free
+;; sectors against its bits, and waits for it.
+;;
+;; The BAM is the drive's BAM buffer (12 or 13), whose job header still names track 18, sector 0 from
+;; <ReadDiskId>; the write is refused, error 73, if the BAM's format byte is not this DOS's (<Jobs::Start>).
+;; In: Channel = the channel
+;; Out: Track = 18, Sector = 0, for an error's message
+;; Errors: error 71, <ERROR_DIRECTORY>, when a track's count and bits disagree (<CheckTrackCount>); <Jobs::Start>'s
+;;   error 73; any a job's error gives
+;; Uses: A, X, Y, Temporary..Temporary+5
+;; Entry:
+;;   ForDrive = writes the BAM of drive A, in bit 0 (the validate command enters here)
 ;; Also: MAPOUT (D4040)
 .proc WriteForChannel
     jsr Files::GetActiveBuffer
     tax
     lda LastJobs,x
 
-    ;; TODO
+    ;; The BAM of drive A, from track 1.
     ;; Also: MO10 (D4040)
-    TbdMo10:
+    ForDrive:
+    ; retrocore: ignore=undocumented -- a temporary alias, to be removed once Commands.asm uses ForDrive
+    TbdMo10 = ForDrive
     and #1
     pha
     tax
@@ -2908,9 +3028,9 @@ BufferPages:
     lda #1
     sta Track
 
-    ;; TODO
+    ;; Each track's four bytes, its count and bits, checked (<CheckTrackCount>).
     ;; Also: MAPCHK (D4040)
-    TbdMapchk:
+    CheckTrack:
     lda Track
     asl a
     asl a
@@ -2930,8 +3050,10 @@ BufferPages:
     inc Track
     lda Track
     cmp #TrackLimit
-    bne TbdMapchk
-    lda #18
+    bne CheckTrack
+
+    ; The BAM buffer written to track 18, sector 0, and waited for.
+    lda #Directory::DIRECTORY_TRACK
     sta Track
     pla
     tay
@@ -2945,27 +3067,42 @@ BufferPages:
 
 .endscope
 
+; Closing a directory entry.
 .scope Directory continued
 
-;; TODO
+;; Closes a written file's directory entry: reads its block into the channel's active buffer, sets its closed bit and
+;; block count, and writes the block back, waiting for it.
+;;
+;; The entry is found from the channel's <ChannelEntry>: its block's sector, and its place in the block. A replace (the
+;; entry's <ENTRY_REPLACING> bit) instead puts the new chain's first block, from <ENTRY_REPLACEMENT>, in the entry, and
+;; frees the old chain (<Bam::FreeChain>), which writes the BAM. The type byte keeps only the type and the closed bit,
+;; so a locked file appended to or replaced loses its lock (<ENTRY_LOCKED>).
+;; In: Channel = the channel, SecondaryAddress = its secondary address
+;; Out: WriteChannel = the channel, SecondaryAddress = as it was, Channel, X = the secondary address's write channel,
+;;   as <Files::FindWriteChannel> finds it again
+;; Errors: error 67, <Relative::ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR>, when a replaced file has no new chain; any a job's
+;;   error gives; those of <Bam::FreeChain>
 ;; Also: CLSDIR (D4040)
 .proc CloseEntry
     ldx Channel
     stx WriteChannel
     lda SecondaryAddress
     pha
+
+    ; The entry's block, track 18 and the sector in <ChannelEntry>, read into the channel's active buffer; the entry's
+    ; type byte at its place, in <Work0>.
     lda ChannelEntry,x
     pha
-    and #$1F
+    and #ENTRY_SECTOR_BITS
     sta Sector
     pla
-    and #$E0
+    and #$FF - ENTRY_SECTOR_BITS
     ora #2
     sta EntryOffset
     lda ChannelFileType,x
     and #1
     sta DriveNumber
-    lda #18
+    lda #DIRECTORY_TRACK
     sta Track
     jsr Files::GetActiveBuffer
     pha
@@ -2977,18 +3114,20 @@ BufferPages:
     lda EntryOffset
     sta Work0
     lda (Work0),y
-    and #$20
+    and #ENTRY_REPLACING
     beq NotReplace
+
+    ; A replace: the replace bit cleared, and the old first track kept; with no new chain, error 67.
     jsr Files::ChannelType
     beq SetBlocks
     lda (Work0),y
-    and #$8F
+    and #ENTRY_CLOSED | $0F
     sta (Work0),y
     iny
     lda (Work0),y
     sta Track
     sty Temporary + 2
-    ldy #27
+    ldy #ENTRY_REPLACEMENT + 1
     lda (Work0),y
     pha
     dey
@@ -2997,10 +3136,10 @@ BufferPages:
     sta Track
     pla
     sta Sector
-    lda #$67
+    lda #Relative::ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR
     jsr Errors::Abort
 
-    ;; TODO
+    ;; The new chain's first block into the entry, the replacement's bytes cleared, and the old chain freed.
     ;; Also: CLSD4 (D4040)
     Swap:
     pha
@@ -3019,19 +3158,19 @@ BufferPages:
     jsr Bam::FreeChain
     jmp SetBlocks
 
-    ;; TODO
+    ;; Not a replace: the type, with the closed bit set.
     ;; Also: CLSD5 (D4040)
     NotReplace:
     lda (Work0),y
     and #$F
-    ora #$80
+    ora #ENTRY_CLOSED
     sta (Work0),y
 
-    ;; TODO
+    ;; The block count, the block written and waited for, the secondary address and its channel back.
     ;; Also: CLSD6 (D4040)
     SetBlocks:
     ldx WriteChannel
-    ldy #28
+    ldy #ENTRY_BLOCKS
     lda ChannelBlocks,x
     sta (Work0),y
     iny
@@ -3049,9 +3188,19 @@ BufferPages:
 
 .endscope
 
+; Opening a channel to read or write a file.
 .scope Files continued
 
-;; TODO
+;; Opens a read channel with two buffers on <Track> and <Sector>, of file type <FileType>: the first block is read and
+;; the read of the second started. A sequential file's first byte is made ready to talk; a relative file also gets
+;; read-write access, its record size, a third buffer with its first side sector, and its first record.
+;; In: Track, Sector = the first block, FileType = the type, DriveNumber = the drive, SecondaryAddress = the secondary
+;;   address, RecordSize, SideSectorTrack, SideSectorSector = a relative file's
+;; Out: Channel = the channel, Y = the same for a sequential file
+;; Errors: error 70, <ERROR_NO_CHANNEL>, when no channel or buffer is free; any a job's error gives
+;; Entry:
+;;   FirstRecord = sets the first record up, and <Track> and <Sector> to the active buffer's block
+;;     (<OpenWriteChannel> enters here for a new relative file)
 ;; Also: OPNRCH (D4040)
 .proc OpenReadChannel
     lda #2
@@ -3069,7 +3218,7 @@ BufferPages:
     lda Sector
     sta ChannelLastByte,x
 
-    ;; TODO
+    ;; (A one-block file: <ChannelLastByte> = the link's sector, the last byte's place.) Then by type.
     ;; Also: OR10 (D4040)
     NotLast:
     pla
@@ -3085,7 +3234,7 @@ BufferPages:
     bpl SideSector
     jmp GetReadChannel::NoBuffer
 
-    ;; TODO
+    ;; The side-sector buffer, and the first side sector read into it.
     ;; Also: OR20 (D4040)
     SideSector:
     ldx Channel
@@ -3098,7 +3247,8 @@ BufferPages:
     jsr Relative::ReadSideSector
     jsr Jobs::Wait
 
-    ;; TODO
+    ;; The next record is 2, the first record is set up, and <Track> and <Sector> are the active buffer's block
+    ;; (<OpenWriteChannel> enters here for a new relative file).
     ;; Also: OROW (D4040)
     FirstRecord:
     ldx Channel
@@ -3109,7 +3259,7 @@ BufferPages:
     jsr Relative::ReadByte::LoadNextRecord
     jmp GetBufferBlock
 
-    ;; TODO
+    ;; The first byte into <ChannelByte>, ready to talk.
     ;; Also: OR30 (D4040)
     Sequential:
     jsr ReadByte
@@ -3120,7 +3270,12 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Readies a new channel's two buffers: both get the current drive as their last job's drive, and both pointers 2, past
+;; the link; the second is made the inactive one, its job marked done (its <JobQueue> byte is the drive, 0 or 1, a
+;; result below 2) so that the first swap to it does not wait. The channel's block count and last byte are cleared.
+;; In: Channel = the channel, with two buffers, DriveNumber = the drive
+;; Out: X = the channel, A = 0
+;; Uses: Y
 ;; Also: INTPNT (D4040)
 .proc SetDriveOfBuffers
     ldx Channel
@@ -3150,7 +3305,19 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Opens a write channel with two buffers on the first free block (<Bam::AllocateFirst>), ready to listen.
+;;
+;; A relative file is created whole: its channel gets read-write access, its record size and a third buffer, and its
+;; first side sector is built and written (linking nothing, last byte 17, number 0, the record size, its own track and
+;; sector as the first of the side sectors, and the first data block as its first entry). The first data block, filled
+;; with empty records, is written, and the first record set up. Revision 2 then writes the BAM, so that the two blocks
+;; are marked used on the disk too: closing a relative file does not write it, so in revision 1 they were marked used
+;; only in memory until another command wrote the BAM.
+;; In: FileType = the type, DriveNumber = the drive, SecondaryAddress = the secondary address, RecordSize = a relative
+;;   file's record size
+;; Out: Channel = the channel, Track, Sector = the first block
+;; Errors: error 70, <ERROR_NO_CHANNEL>, when no channel or buffer is free; error 72, <ERROR_DISK_FULL>; any a job's
+;;   error gives, and for a relative file in revision 2 <Bam::WriteForChannel>'s
 ;; Also: OPNWCH (D4040)
 .proc OpenWriteChannel
     jsr Bam::AllocateFirst
@@ -3171,7 +3338,7 @@ BufferPages:
     sta ChannelStatus,x
     rts
 
-    ;; TODO
+    ;; Read-write (bit 6 of its <SecondaryChannels> entry, bit 7 cleared), its record size, a side-sector buffer.
     ;; Also: OW10 (D4040)
     RelativeFile:
     ldy SecondaryAddress
@@ -3185,7 +3352,8 @@ BufferPages:
     bpl SideSector
     jmp GetReadChannel::NoBuffer
 
-    ;; TODO
+    ;; The side sector: a block after the first data block, its header (link, last byte, number, record size, its own
+    ;; place), the first data block's place; written. Then the first block of empty records, written.
     ;; Also: OW20 (D4040)
     SideSector:
     ldx Channel
@@ -3234,6 +3402,8 @@ BufferPages:
     jsr WriteBuffer
     jsr Jobs::Wait
     .if REVISION = 2
+
+    ; Revision 2: the BAM written, with the new file's blocks.
     jsr Bam::WriteForChannel
     .endif
     jmp OpenReadChannel::FirstRecord
@@ -3241,9 +3411,14 @@ BufferPages:
 
 .endscope
 
+; Putting a byte into the side sector's buffer.
 .scope Relative continued
 
-;; TODO
+;; Puts a byte into the channel's side-sector buffer at its pointer, through <Files::PutByte::IntoBuffer>. The opening
+;; of a relative file uses it, as do the side sectors' own routines.
+;; In: A = the byte, Channel = the channel
+;; Out: zero = set when the pointer wrapped to 0, X = twice the buffer's number
+;; Keeps: Y
 ;; Also: PUTSS (D4040)
 .proc PutSideSectorByte
     pha

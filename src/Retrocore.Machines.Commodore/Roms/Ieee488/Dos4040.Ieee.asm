@@ -10,8 +10,8 @@
 ; - NRFD (not ready for data): each listener lets it go when it is ready; while any holds it low, the talker waits.
 ; - DAV (data valid): the talker puts the byte on the data lines, then pulls DAV low; with the last byte it also pulls
 ;   EOI (end or identify) low.
-; - NDAC (data not accepted): each listener pulls NRFD low, takes the byte and lets NDAC go; once every listener has, NDAC
-;   goes high, and the talker lets DAV go. The listeners then pull NDAC low again, ready for the next.
+; - NDAC (data not accepted): each listener pulls NRFD low, takes the byte and lets NDAC go; once every listener has,
+;   NDAC goes high, and the talker lets DAV go. The listeners then pull NDAC low again, ready for the next.
 ; A talker that sees NRFD and NDAC both high has no listener at all.
 ;
 ; The handshake lines are on RIOT 2's port A (<Riot2PortA>, the IEEE_ bits) and NRFD's and NDAC's levels also on its
@@ -27,10 +27,10 @@ DEFAULT_SECONDARY = 32
 
 ;; The ATN interrupt, the IRQ, which takes the PET's commands. It drops whatever the DOS was doing (a new stack), lets
 ;; the bus's lines go, and takes each byte the PET sends under ATN: its own LISTEN or TALK addresses it (and makes it
-;; the listener or the talker), any other LISTEN, TALK, UNLISTEN or UNTALK unaddresses it (UNLISTEN also stops it
+;; the listener or the talker), any other LISTEN, TALK, <UNLISTEN> or UNTALK unaddresses it (<UNLISTEN> also stops it
 ;; listening, and any TALK or UNTALK not its own stops it talking), and a secondary address while addressed sets
-;; <SecondaryAddress>, closing the channel when it is CLOSE's. When the PET lets ATN go, the drive listens (<Listen>), talks (<Talk>) or does neither,
-;; and goes to the idle loop. Never returns: it ends in <Idle::Loop>.
+;; <SecondaryAddress>, closing the channel when it is CLOSE's. When the PET lets ATN go, the drive listens (<Listen>),
+;; talks (<Talk>) or does neither, and goes to the idle loop. Never returns: it ends in <Idle::Loop>.
 ;; Out: Listening, Talking, Addressed, SecondaryAddress, SecondaryCommand = as the commands set them
 ;; Also: ATNIRQ (D4040)
 .proc AtnInterrupt
@@ -92,7 +92,7 @@ DEFAULT_SECONDARY = 32
     beq SecondaryByte
     bne CommandDone
 
-    ;; LISTEN: its own makes it the listener; UNLISTEN stops it listening; any other only unaddresses it.
+    ;; LISTEN: its own makes it the listener; <UNLISTEN> stops it listening; any other only unaddresses it.
     ;; Also: DCDE20 (D4040)
     ListenCommand:
     lda DataByte
@@ -188,10 +188,10 @@ DEFAULT_SECONDARY = 32
 
 ;; Listens: takes each byte the PET sends, as a listener, for the channel the secondary address writes to (or an OPEN's
 ;; name), and stores it (<Files::AcceptByte>), until ATN interrupts it. Without a channel to write to: on secondary
-;; address 1, which SAVE uses, it takes every byte and drops it, until ATN, so that a SAVE whose file didn't open runs to
-;; its end; on any other it doesn't take the first byte, holding NDAC low until the PET gives up and lets DAV go, and
-;; returns: the only way it returns, as ATN's interrupt ends it otherwise. Interrupts are off from taking a byte to
-;; storing it, so an ATN doesn't cut a byte's storing short.
+;; address 1, which SAVE uses, it takes every byte and drops it, until ATN, so that a SAVE whose file didn't open runs
+;; to its end; on any other it doesn't take the first byte, holding NDAC low until the PET gives up and lets DAV
+;; go, and returns: the only way it returns, as ATN's interrupt ends it otherwise. Interrupts are off from taking a byte
+;; to storing it, so an ATN doesn't cut a byte's storing short.
 ;; In: SecondaryAddress, SecondaryCommand = from the ATN commands
 ;; Also: LISTEN (D4040)
 .proc Listen
@@ -304,8 +304,8 @@ DEFAULT_SECONDARY = 32
 
 ;; Talks: sends the bytes of the channel the secondary address reads, as the talker, each fetched ahead
 ;; (<Files::NextByte>), the last with EOI, until the channel has no more, ATN interrupts it, or no listener is left.
+;; It returns when the channel isn't ready or has sent its last byte, and with no listener left jumps to <Idle::Loop>.
 ;; In: SecondaryAddress = from the ATN commands
-;; Out: returns when the channel isn't ready or has sent its last byte; with no listener, jumps to <Idle::Loop>
 ;; Also: TALK (D4040)
 .proc Talk
     jsr Files::FindReadChannel

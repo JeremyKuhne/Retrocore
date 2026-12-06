@@ -351,6 +351,10 @@ NAME_PADDING = $A0
 ;; at the track times this.
 TRACK_ENTRY_SIZE = 4
 
+;; The offset of the disk's format letter in the BAM sector, after the link to the directory's first block. A write to
+;; a disk whose letter is not <FormatType> fails with 73 (<Jobs::Start>).
+FORMAT_OFFSET = 2
+
 ;; Adds up the free blocks of <DriveNumber>'s disk, from the free count of each track in its BAM (<BamPages>), and puts
 ;; the sum in <BlockTotal>. The directory track, 18, is left out, as the directory's own: the listing's `BLOCKS FREE`
 ;; counts only the blocks a file can have.
@@ -2066,16 +2070,34 @@ FreeText:
 
 .scope Commands continued
 
-;; TODO
+;; The N command: formats a disk and gives it a name and an ID (N0:NAME,ID), or clears the directory and BAM of a disk
+;; already formatted, keeping its ID (N0:NAME).
+;;
+;; A command with no ':' fails in the parser with 34, SYNTAX ERROR (no name). The drive is the digit before the ':'; a
+;; ':' with no digit before it means <LastDrive>. (The 33 the code checks for, a name whose drive was defaulted,
+;; cannot happen: the parser's first name always has its ':'.) With an ID after the name's ',', the ID goes into the
+;; drive's <DiskId> and the disk is formatted from track 1 (<Format>); without one, the BAM is read (which frees the
+;; drive's channels), and the disk must have this DOS's format letter, else 73. Either way the BAM's page is cleared and
+;; written to 18/1 as the directory's empty first block, then a new BAM is built in it (every block free but 18/0 and
+;; 18/1, the format letter, and the label: the name, the ID, the DOS version and the format letter) and written to
+;; 18/0. The command ends by jumping to <Finish>, which returns to the caller.
+;;
+;; With an ID, no channel is freed first, so a channel open on the drive keeps its buffers, and <Format> takes buffers
+;; 0 to 2 whoever holds them.
+;; In: CommandBuffer = the command, with the drive, the name and perhaps the ID
+;; Errors: 73, CBM DOS V2, when no ID is given and the disk's format letter is not <FormatType>; the errors of
+;;   <Format>, of reading the BAM, and of writing the two blocks (26, WRITE PROTECT ON, for one)
 ;; Also: NEW (D4040)
 .proc New
+    ; The drive: the command takes only the first name, and must name a drive.
     jsr SetFirstDrive
     lda FileNameDrive
     bpl Drive
     lda #ERROR_INVALID_NAME
     jmp Fail
 
-    ;; TODO
+    ;; Takes the drive's number, turns on its LED, points <BamPointer> at its BAM, and looks for the ID after the name's
+    ;; comma: with one, the ID goes to <DiskId> for the drive, and the disk is formatted from track 1.
     ;; Also: N101 (D4040)
     Drive:
     and #1
@@ -2097,55 +2119,63 @@ FreeText:
     jsr Format
     jmp Build
 
-    ;; TODO
+    ;; No ID: only the directory is cleared, after reading the BAM (<Bam::InitializeDrive>), and the disk's format
+    ;; letter (the BAM's byte 2) must be the DOS's, else error 73, which <Jobs::VersionError> reports.
     ;; Also: N108 (D4040)
     Clear:
     jsr Bam::InitializeDrive
-    ldy #2
+    ldy #Bam::FORMAT_OFFSET
     lda (BamPointer),y
     cmp FormatType
     beq Build
     jmp Jobs::VersionError
 
-    ;; TODO
+    ;; Clears the BAM's page, all 256 bytes.
     ;; Also: N110 (D4040)
     Build:
     lda #0
     tay
 
-    ;; TODO
+    ;; Each byte.
     ;; Also: N111 (D4040)
-    TbdN111:
+    ClearPage:
     sta (BamPointer),y
     iny
-    bne TbdN111
+    bne ClearPage
+
+    ; The page, with a link of 0 and $FF (the last block, full), is the directory's empty first block: written to 18/1
+    ; through the drive's BAM buffer, whose pointer is left at the label for the name.
     lda DriveNumber
     clc
     adc #BAM_BUFFER
     sta JobNumber
     asl a
     tax
-    lda #$90
+    lda #Directory::DISK_LABEL_OFFSET
     sta BufferPositions,x
     ldy #1
     sty Sector
     lda #$FF
     sta (BamPointer),y
-    lda #18
+    lda #Directory::DIRECTORY_TRACK
     sta Track
     jsr Jobs::WriteTrackSector
+
+    ; A new BAM: every block free, the format letter in its byte 2, and 18/1 and 18/0 used.
     jsr Bam::BuildEmpty
-    ldy #2
+    ldy #Bam::FORMAT_OFFSET
     lda FormatType
     sta (BamPointer),y
     jsr Bam::MarkUsed
     dec Sector
     jsr Bam::MarkUsed
+
+    ; The label: the name, padded, then the ID, the DOS version and the format letter.
     ldy JobNumber
     ldx FileNameStart
-    lda #27
+    lda #Directory::DISK_LABEL_LENGTH
     jsr CopyName
-    ldy #$12
+    ldy #Directory::LABEL_ID_OFFSET
     lda DriveNumber
     asl a
     tax
@@ -2156,16 +2186,23 @@ FreeText:
     sta (BufferPointer),y
     iny
     iny
-    lda #DOS_VERSION + $30
+    lda #DOS_VERSION + '0'
     sta (BufferPointer),y
     iny
     lda FormatType
     sta (BufferPointer),y
+
+    ; The BAM written to 18/0.
     jsr Jobs::WriteTrackSector
     jmp Finish
 .endproc
 
-;; TODO
+;; The S command: scratches (deletes) files, S0:NAME1,NAME2..., with patterns, and with =P (or S, U, R) after the
+;; names to scratch only files of that type (<TakeType>). Each matching entry is skipped if its file is open or locked
+;; (bit 6 of its type); otherwise the entry's type is cleared and its block written at once, a relative file's
+;; side-sector chain is freed, then the file's own chain, unless the file was never closed (its blocks stay used until a
+;; V). Ends with message 01, `FILES SCRATCHED`, its track the count of files. Reached through the command table.
+;; Errors: those of the search and of reading and writing the directory, the chains and the BAM
 ;; Also: SCRTCH (D4040)
 .proc Scratch
     jsr TakeType
@@ -2176,17 +2213,19 @@ FreeText:
     jsr Directory::FindFile::First
     bmi Done
 
-    ;; TODO
+    ;; An entry that matches: an open or locked file is left.
     ;; Also: SC15 (D4040)
     Match:
     jsr Files::TestEntryOpen
     bcc NextMatch
     ldy #0
     lda (BufferPointer),y
-    and #$40
+    and #Directory::ENTRY_LOCKED
     bne NextMatch
+
+    ; The entry is deleted, then a relative file's side sectors are freed.
     jsr Directory::DeleteEntry
-    ldy #19
+    ldy #Directory::ENTRY_SIDE_SECTOR
     lda (BufferPointer),y
     beq Chain
     sta Track
@@ -2195,11 +2234,12 @@ FreeText:
     sta Sector
     jsr Bam::FreeChain
 
-    ;; TODO
+    ;; The file's own chain from <FileNameTrack> (without its pattern bit) and <FileNameSector>, unless the file was
+    ;; never closed.
     ;; Also: SC17 (D4040)
     Chain:
     ldx EntryFound
-    lda #$20
+    lda #Directory::NAME_NOT_CLOSED
     and FileNameDrive,x
     bne Count
     lda FileNameTrack,x
@@ -2209,18 +2249,18 @@ FreeText:
     sta Sector
     jsr Bam::FreeChain
 
-    ;; TODO
+    ;; <Work0>, the count, up one.
     ;; Also: SC20 (D4040)
     Count:
     inc Work0
 
-    ;; TODO
+    ;; The next match (<Directory::FindFile>), which reads the directory block again.
     ;; Also: SC25 (D4040)
     NextMatch:
     jsr Directory::FindFile
     bpl Match
 
-    ;; TODO
+    ;; <Track> = the count; to <Finish::Report> with message 1.
     ;; Also: SC30 (D4040)
     Done:
     lda Work0
@@ -2234,13 +2274,19 @@ FreeText:
 
 .scope Bam continued
 
-;; TODO
+;; Frees a chain of blocks from <Track> and <Sector> along their links: each block is freed in the BAM (<MarkFree>) and
+;; read, on the internal read channel, for its link to the next. At the last block (a link to track 0), the BAM is
+;; checked and written (<WriteForChannel>) and the channel freed. S uses it for a file's blocks and for a relative
+;; file's side sectors.
+;; In: DriveNumber = the drive, Track = the first block's track, Sector = its sector
+;; Errors: those of reading the chain, 71, DIR ERROR, when a track's count of free blocks does not match its bits, and
+;;   those of writing the BAM
 ;; Also: DELFIL (D4040)
 .proc FreeChain
     jsr MarkFree
     jsr Files::OpenInternalRead
 
-    ;; TODO
+    ;; Each block: the link at its start goes into <Track> and <Sector>; track 0 is the last.
     ;; Also: DEL2 (D4040)
     Next:
     lda #0
@@ -2254,7 +2300,7 @@ FreeText:
     jsr WriteForChannel
     jmp Files::FreeChannel
 
-    ;; TODO
+    ;; Frees the next block and reads it.
     ;; Also: DEL1 (D4040)
     FreeNext:
     jsr MarkFree
@@ -2266,7 +2312,9 @@ FreeText:
 
 .scope Directory continued
 
-;; TODO
+;; Gives the directory entry at <BufferPointer> type 0, deleted, and writes its block back and waits for it.
+;; In: BufferPointer = the entry, in the internal read channel's buffer
+;; Errors: those of writing the block
 ;; Also: DELDIR (D4040)
 .proc DeleteEntry
     ldy #0

@@ -913,8 +913,8 @@ KernalTestStopKey = KernalReadClock + 3
 KernalGetInput = KernalTestStopKey + 3
 
 ;; Forgets every open file and resets the channels.
-;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-CloseAllFiles = KernalGetInput + 3
+;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64), CloseAllFiles (UNKN)
+KernalCloseAll = KernalGetInput + 3
 
 ;; Reads the cursor's row and column into X and Y, with carry set, or moves the cursor there, with carry clear.
 ;; Also: PLOT (BV20, BC64)
@@ -1003,8 +1003,8 @@ CheckStop = KernalSys + 3
 GetCharacter = CheckStop + 3
 
 ;; Close all open channels.
-;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-CloseAllFiles = GetCharacter + 3
+;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64), CloseAllFiles (UNKN)
+KernalCloseAll = GetCharacter + 3
 .endif
 
 .if EXTENDED_DISK_VECTORS

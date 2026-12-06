@@ -113,6 +113,14 @@ LINKS_END = $FF
 ;; The VIC-II's registers, $D000-$D02E, that <InitializeVic> sets.
 VIC_REGISTER_COUNT = 47
 
+;; <VicControl1> at start-up, in <VicSetup>: the display on, 25 rows, and the vertical scroll at 3, the rows' usual
+;; place (bits 0-2).
+VIC_CONTROL_START = VIC_DISPLAY_ON | VIC_TWENTY_FIVE_ROWS | 3
+
+;; <VicMemorySetup> at start-up, in <VicSetup>: the screen at <ScreenMemory> (bits 4-7, in steps of 1K), and the
+;; character set with upper case and graphics, which the VIC-II sees at $1000 (bits 1-3, in steps of 2K).
+VIC_MEMORY_START = (ScreenMemory / $0400) << 4 | ($1000 / $0800) << 1
+
 ;; <CaseSwitchLock>'s bit 7: SHIFT with C= does not switch the character set.
 CASE_LOCKED = $80
 
@@ -1733,9 +1741,6 @@ ColourCodes:
 ;; The cursor's blink: jiffies between its changes, 3 a second.
 BLINK_JIFFIES = 20
 
-;; ANDed with <ProcessorPort>, runs the motor: bit 5 clear, and bits 6 and 7, which the 6510's port does not have.
-CASSETTE_MOTOR_ON = %00011111
-
 ;; The IRQ routine, <IrqVector>'s default, about 60 times a second from CIA 1's timer A: it ticks the clock, blinks the
 ;; cursor, runs or stops the cassette motor as the Datasette's keys say, and scans the keyboard.
 ;;
@@ -1796,7 +1801,7 @@ CASSETTE_MOTOR_ON = %00011111
     lda CassetteMotorMode
     bne Scan
     lda ProcessorPort
-    and #CASSETTE_MOTOR_ON
+    and #PORT_CASSETTE_MOTOR_ON
 
     ;; Writes the motor's bit.
     ;; Also: KL24 (K64R1, K64R2, K64R3)
@@ -2211,14 +2216,16 @@ VicSetup:
     ; pen, the sprites off, control 2 (40 columns), the memory setup, the interrupt flags and the interrupts off, and
     ; the sprites' settings.
 .if REVISION = 1
-    .byte $1B, 0, 0, 0, 0, $08, 0, $14, 0, 0, 0, 0, 0, 0, 0
+    .byte VIC_CONTROL_START, 0, 0, 0, 0, VIC_FORTY_COLUMNS, 0, VIC_MEMORY_START, 0, 0, 0, 0, 0, 0, 0
 .else
-    ; -02 and -03: the raster compare's bit 8 and line 311, and the four interrupt flags cleared.
-    .byte $9B, 55, 0, 0, 0, $08, 0, $14, $0F, 0, 0, 0, 0, 0, 0
+    ; -02 and -03: the raster compare at <Startup::PAL_ONLY_LINE>, its bit 8 in the control register's bit 7, and
+    ; the four interrupt flags cleared.
+    .byte VIC_CONTROL_START | (>Startup::PAL_ONLY_LINE) * VIC_RASTER_BIT_8, <Startup::PAL_ONLY_LINE, 0, 0, 0
+    .byte VIC_FORTY_COLUMNS, 0, VIC_MEMORY_START, VIC_INTERRUPT_FLAGS, 0, 0, 0, 0, 0, 0
 .endif
-    ; 32-45: the border and background colours, the three extra background colours, the sprites' two shared colours,
-    ; and sprites 0 to 6's colours. Sprite 7's, register 46, is not here.
-    .byte 14, 6, 1, 2, 3, 4, 0, 1, 2, 3, 4, 5, 6, 7
+    ; 32-45: the border and background colours (light blue and blue), the three extra background colours, the
+    ; sprites' two shared colours, and sprites 0 to 6's colours. Sprite 7's, register 46, is not here.
+    .byte COLOUR_LIGHT_BLUE, 6, 1, 2, 3, 4, 0, 1, 2, 3, 4, 5, 6, 7
 .assert * - VicSetup = VIC_REGISTER_COUNT - 1, "VicSetup is one byte short of the VIC-II's registers."
 
 ;; What shifted RUN/STOP types: LOAD, RETURN, RUN, RETURN.

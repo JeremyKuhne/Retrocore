@@ -1,5 +1,6 @@
 ; retrocore: style=strict ignore=unlinked-name:PAL -- the television standard in prose
-; COMMODORE 64 KERNAL: THE VERSION BYTE, THE JUMP TABLE AND THE PROCESSOR'S VECTORS ($FF80-$FFFF)
+; COMMODORE 64 KERNAL: THE VERSION BYTE, THE JUMP TABLE AND THE PROCESSOR'S VECTORS ($FF80-$FFFF IN 901227-02 AND
+; -03, $FF5B-$FFFF IN -01, WHOSE $FF5B-$FF80 ARE THE UNUSED BYTES' FILL)
 
 ; The jump table: a JMP for each kernal call, at addresses that stay the same in every revision of the kernal (and in
 ; the VIC-20's and the PET's for the calls they share), so that a program calls the kernal here and not at its

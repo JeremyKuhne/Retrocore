@@ -341,8 +341,8 @@ VicControl2 = $D016
 VicSpritesTall = $D017
 
 ;; Bits 1-3: where the character patterns are in the VIC-II's 16K, in steps of 2K; bits 4-7: where the screen is, in
-;; steps of 1K. Start-up writes $14, the screen at $0400 and the upper case and graphics set; bit 1 switches to the
-;; lower and upper case set.
+;; steps of 1K. Start-up writes <Editor::VIC_MEMORY_START>, $14, the screen at $0400 and the upper case and graphics
+;; set; bit 1 switches to the lower and upper case set.
 VicMemorySetup = $D018
 
 ;; The interrupt flags: bit 0 the raster line, bit 1 a sprite meeting the foreground, bit 2 two sprites meeting, bit
@@ -775,16 +775,36 @@ PORT_CASSETTE_SWITCH = %00010000
 ;; <ProcessorPort>, bit 5: set stops the cassette's motor, clear runs it.
 PORT_CASSETTE_MOTOR_OFF = %00100000
 
+;; The 6510's port lines, bits 0-5; bits 6 and 7 of <ProcessorPort> have none.
+PORT_LINES = %00111111
+
+;; ANDed with <ProcessorPort>, runs the cassette's motor: <PORT_CASSETTE_MOTOR_OFF> clear, and bits 6 and 7, which the
+;; port does not have, cleared too. The jiffy routine runs the motor with it while a key is down on the Datasette, and
+;; the tape's write runs it with it.
+PORT_CASSETTE_MOTOR_ON = PORT_LINES & ~PORT_CASSETTE_MOTOR_OFF
+
 ; The VIC-II.
+
+;; <VicControl1>, bit 3: 25 rows, not 24.
+VIC_TWENTY_FIVE_ROWS = %00001000
 
 ;; <VicControl1>, bit 4: the display on; the tape routines clear it while they run.
 VIC_DISPLAY_ON = %00010000
+
+;; <VicControl1>, bit 7, written: bit 8 of the line that raises the raster interrupt.
+VIC_RASTER_BIT_8 = %10000000
+
+;; <VicControl2>, bit 3: 40 columns, not 38.
+VIC_FORTY_COLUMNS = %00001000
 
 ;; <VicMemorySetup>, bit 1: the lower and upper case character set, not the upper case and graphics one.
 VIC_LOWER_CASE = %00000010
 
 ;; <VicInterruptFlags>, bit 0: the raster reached the line written to <VicRaster>.
 VIC_INTERRUPT_RASTER = %00000001
+
+;; <VicInterruptFlags>' four flags, bits 0-3: written, it clears them all.
+VIC_INTERRUPT_FLAGS = %00001111
 
 ; The CIAs.
 
@@ -805,6 +825,11 @@ CIA_INTERRUPT_TIMER_B = $02
 
 ;; An interrupt bit: an edge on the FLAG line (the cassette's read line on CIA 1, RS-232's received data on CIA 2).
 CIA_INTERRUPT_FLAG = $10
+
+;; Each byte of $FFFF, a timer's top count. Written to both bytes of a timer's latch, it makes the timer count down from
+;; the top each time it is loaded, so that what the count has gone down by is the time since: the tape's read times
+;; each pulse so on CIA 1's timer B, and RS-232's receiving, on CIA 2's, how long ago its bit's time ran out.
+CIA_TIMER_TOP = $FF
 
 ;; A control register's bit 0: the timer counts.
 CIA_TIMER_START = %00000001

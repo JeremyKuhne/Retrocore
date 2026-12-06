@@ -186,10 +186,11 @@ public class StepInstructionTests
     }
 
     /// <summary>
-    ///  A real extended SP load still starts a new stack if the opcode's memory changes after it was fetched.
+    ///  A real extended SP load is still a load if the opcode's memory changes after it was fetched: it moves SP above
+    ///  the caller, which is suspended rather than popped.
     /// </summary>
     [TestMethod]
-    public void Z80FetchedStackLoadForgetsItsCallerAfterMemoryChanges()
+    public void Z80FetchedStackLoadSuspendsItsCallerAfterMemoryChanges()
     {
         Z80TestBus bus = new();
         bus.Memory[0] = 0xCD;
@@ -198,7 +199,7 @@ public class StepInstructionTests
         byte[] code = [0xDD, 0xFD, 0xED, 0x7B, 0x00, 0x04];
         code.CopyTo(bus.Memory, 0x0179);
         bus.Memory[0x0400] = 0x00;
-        bus.Memory[0x0401] = 0x70;
+        bus.Memory[0x0401] = 0x90;
         Z80Processor<Z80TestBus> cpu = new(bus);
         cpu.Registers = cpu.Registers with { SP = 0x8000 };
         Z80Stepper<Z80TestCore> stepper = new(new(cpu), bus);
@@ -208,8 +209,9 @@ public class StepInstructionTests
         do { stepper.Step(); } while (cpu.Registers.PC != 0x017D);
         bus.Memory[0x017B] = 0x00;
         do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
-        cpu.Registers.SP.Should().Be(0x7000);
-        stepper.CallStack.Depth().Should().Be(0);
+        cpu.Registers.SP.Should().Be(0x9000);
+        stepper.CallStack.Depth().Should().Be(1);
+        stepper.CallStack.IsSuspended(1).Should().BeTrue();
     }
 
     /// <summary>
@@ -669,7 +671,8 @@ public class StepInstructionTests
     }
 
     /// <summary>
-    ///  A prefixed SP load starts a new stack, whether its first prefix came from memory or an IM 0 device.
+    ///  A prefixed SP load is a load, whether its first prefix came from memory or an IM 0 device: it moves SP above the
+    ///  caller, which is suspended rather than popped.
     /// </summary>
     /// <param name="interrupt">Whether an interrupt supplies the first prefix.</param>
     /// <param name="indirect">Whether SP is loaded from memory rather than IY.</param>
@@ -678,7 +681,7 @@ public class StepInstructionTests
     [DataRow(false, true)]
     [DataRow(true, false)]
     [DataRow(true, true)]
-    public void Z80PrefixedStackLoadsForgetOldCalls(bool interrupt, bool indirect)
+    public void Z80PrefixedStackLoadsSuspendOldCalls(bool interrupt, bool indirect)
     {
         Z80TestBus bus = new();
         bus.Memory[0] = 0xCD;
@@ -707,17 +710,19 @@ public class StepInstructionTests
         stepper.CallStack.Depth().Should().Be(1);
         do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
         cpu.Registers.SP.Should().Be(0x9000);
-        stepper.CallStack.Depth().Should().Be(0);
+        stepper.CallStack.Depth().Should().Be(1);
+        stepper.CallStack.IsSuspended(1).Should().BeTrue();
     }
 
     /// <summary>
-    ///  An IM 0 stack-pointer load starts a new stack even when its opcode comes from the interrupting device.
+    ///  An IM 0 stack-pointer load is a load even when its opcode comes from the interrupting device: it moves SP above
+    ///  the caller, which is suspended rather than popped.
     /// </summary>
     /// <param name="prefix">Whether the device supplies the IY prefix instead of the immediate-load opcode.</param>
     [TestMethod]
     [DataRow(data: false)]
     [DataRow(data: true)]
-    public void Z80ModeZeroStackLoadForgetsTheOldCalls(bool prefix)
+    public void Z80ModeZeroStackLoadSuspendsTheOldCalls(bool prefix)
     {
         Z80TestBus bus = new();
         bus.Memory[0] = 0xCD;
@@ -738,7 +743,8 @@ public class StepInstructionTests
         stepper.RunTapeBoot(5);
         do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
         cpu.Registers.SP.Should().Be(0x9000);
-        stepper.CallStack.Depth().Should().Be(0);
+        stepper.CallStack.Depth().Should().Be(1);
+        stepper.CallStack.IsSuspended(1).Should().BeTrue();
     }
 
     /// <summary>

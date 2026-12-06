@@ -5,10 +5,21 @@
 namespace Retrocore.Debug;
 
 /// <summary>
-///  The calls and interrupts in progress, as a CPU's call tracker follows them.
+///  The calls and interrupts in progress, as a CPU's call tracker follows them, to the contract
+///  <see cref="CallFrames"/> states.
 /// </summary>
 internal interface IDebugCallStack
 {
+    /// <summary>
+    ///  Gets the identity the next frame will have: frames a step begins have this or a later one.
+    /// </summary>
+    ulong Next { get; }
+
+    /// <summary>
+    ///  Gets the innermost frame's identity, suspended or not, or null when no call is tracked.
+    /// </summary>
+    ulong? Innermost { get; }
+
     /// <summary>
     ///  Forgets every call.
     /// </summary>
@@ -22,7 +33,15 @@ internal interface IDebugCallStack
     DebugFrame[] Frames(in DebugFrame current);
 
     /// <summary>
-    ///  Gets how many calls are in progress.
+    ///  Gets whether a caller's frame is suspended: its stack is not the one in use, or a load moved the stack pointer
+    ///  above it. It stays tracked, and is active again once the stack pointer comes back.
+    /// </summary>
+    /// <param name="index">The frame's place in <see cref="Frames"/>, from 1.</param>
+    /// <returns>Whether it is.</returns>
+    bool IsSuspended(int index);
+
+    /// <summary>
+    ///  Gets how many calls are in progress, suspended ones among them.
     /// </summary>
     /// <returns>The depth.</returns>
     int Depth();
@@ -32,4 +51,26 @@ internal interface IDebugCallStack
     /// </summary>
     /// <returns>The target, or null when no call is tracked.</returns>
     (ushort Address, int StackPointer)? ReturnTarget();
+
+    /// <summary>
+    ///  Gets whether any frame begun since an identity is still in progress.
+    /// </summary>
+    /// <param name="identity">The first identity to count, as <see cref="Next"/> was.</param>
+    /// <returns>Whether one is.</returns>
+    bool TrackedSince(ulong identity);
+
+    /// <summary>
+    ///  Starts watching a frame for how it ends, as step out does its caller's.
+    /// </summary>
+    /// <param name="identity">The frame's identity.</param>
+    void Watch(ulong identity);
+
+    /// <summary>
+    ///  Gets how a frame ended, or null while it is in progress.
+    /// </summary>
+    /// <param name="identity">
+    ///  The frame's identity; a frame not watched that is no longer tracked reads as lost.
+    /// </param>
+    /// <returns>The ending, or null.</returns>
+    FrameEnding? Ending(ulong identity);
 }

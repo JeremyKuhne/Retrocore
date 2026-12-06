@@ -67,10 +67,10 @@ public class I8080CallStackTests
 
     /// <summary>
     ///  An interrupt pushes the address of the instruction it comes before, whose opcode did not run and is not judged;
-    ///  LXI SP that runs forgets the calls.
+    ///  LXI SP that runs ends no call, as a load cannot tell a new stack from a moved one.
     /// </summary>
     [TestMethod]
-    public void InterruptsPushFramesAndLoadingStackPointerResets()
+    public void InterruptsPushFramesThatLoadingStackPointerKeeps()
     {
         DebugTestMemory memory = new();
         I8080CallStack stack = new(memory, is8085: false);
@@ -93,7 +93,12 @@ public class I8080CallStackTests
 
         memory.Set(0x0038, 0x31, 0x00, 0x60);
         Step(stack, memory, Frame(0x0038, 0x7FFE), Frame(0x003B, 0x6000), push: null);
-        stack.Depth().Should().Be(0);
+        stack.Depth().Should().Be(1);
+        stack.IsSuspended(1).Should().BeFalse("SP below the frame still holds it");
+
+        memory.Set(0x003B, 0x31, 0x00, 0x90);
+        Step(stack, memory, Frame(0x003B, 0x6000), Frame(0x003E, 0x9000), push: null);
+        stack.IsSuspended(1).Should().BeTrue("SP above the frame has moved away from it");
     }
 
     /// <summary>

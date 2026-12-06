@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Runtime.InteropServices;
 using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Debug;
@@ -15,19 +14,23 @@ namespace Retrocore.Debug;
 ///   A machine can have more than one stack page, as the IIe's auxiliary zero page or the Apple III's movable stack.
 ///   The machine names the stack in use when a call is made, and reads that stack's bytes when the call is checked.
 ///  </para>
+///  <para>
+///   A call ends as <see cref="CallFrames"/> states: once an instruction other than <c>TXS</c> moves S above it
+///   (<c>RTS</c>, <c>RTI</c>, <c>PLA</c>), or, while suspended, its return address is overwritten. <c>TXS</c> loads S,
+///   which ends no call: frames above the new S are suspended. A push or pull that wraps S past the page's end
+///   overflows the stack, which forgets the calls on it.
+///  </para>
 /// </remarks>
-internal sealed class DebugCallStack : IDebugCallStack
+internal sealed class DebugCallStack : FrameTracker
 {
     private readonly Func<int> _currentStack;
     private readonly Func<int, byte, byte> _readStack;
-    private readonly List<(ProcessorRegisters Caller, ushort Return, byte Stack, int Depth, bool Interrupt, int Page)> _calls = [];
     private ProcessorRegisters _beforeInstruction;
     private ProcessorRegisters? _beforeInterrupt;
     private byte _opcode;
     private bool _instruction;
     private int _page;
     private int _interruptWrites;
-    private int _depth;
 
     /// <summary>
     ///  Creates the tracker for an Apple II: the stack is main or auxiliary page one.
@@ -55,19 +58,22 @@ internal sealed class DebugCallStack : IDebugCallStack
     /// <param name="currentStack">Names the stack in use, as the machine numbers its stacks.</param>
     /// <param name="readStack">Reads a byte of a stack: the stack's number, then the byte's offset in the page.</param>
     internal DebugCallStack(Func<int> currentStack, Func<int, byte, byte> readStack)
+        : base(pageStack: true)
     {
         _currentStack = currentStack;
         _readStack = readStack;
     }
 
     /// <inheritdoc/>
-    public void Reset()
+    protected override int CurrentStack => _currentStack();
+
+    /// <inheritdoc/>
+    public override void Reset()
     {
-        _calls.Clear();
+        base.Reset();
         _instruction = false;
         _beforeInterrupt = null;
         _interruptWrites = 0;
-        _depth = 0;
     }
 
     /// <summary>
@@ -118,7 +124,14 @@ internal sealed class DebugCallStack : IDebugCallStack
             && _interruptWrites == 3
             && after.StackPointer == (byte)(interrupted.StackPointer - 3))
         {
-            Push(interrupted, after.StackPointer, interrupted.ProgramCounter, interrupt: true);
+            Moved(interrupted.StackPointer, after.StackPointer, load: false);
+            Calls.Push(
+                M6502Frames.Of(interrupted),
+                interrupted.ProgramCounter,
+                after.StackPointer,
+                _page,
+                after.StackPointer,
+                interrupt: true);
         }
         else
         {
@@ -126,106 +139,62 @@ internal sealed class DebugCallStack : IDebugCallStack
         }
 
         _beforeInterrupt = null;
-        Prune();
-    }
-
-    /// <inheritdoc/>
-    public DebugFrame[] Frames(in DebugFrame current)
-    {
-        Prune();
-        DebugFrame[] frames = new DebugFrame[_calls.Count + 1];
-        frames[0] = current;
-        for (int i = 0; i < _calls.Count; i++)
-        {
-            frames[i + 1] = M6502Frames.Of(_calls[_calls.Count - i - 1].Caller);
-        }
-
-        return frames;
-    }
-
-    /// <inheritdoc/>
-    public int Depth()
-    {
-        Prune();
-        return _calls.Count;
-    }
-
-    /// <inheritdoc/>
-    public (ushort Address, int StackPointer)? ReturnTarget()
-    {
-        Prune();
-        return _calls.Count == 0 ? null : (_calls[^1].Return, _calls[^1].Caller.StackPointer);
     }
 
     private void CompleteInstruction(ProcessorRegisters after)
     {
+        Moved(_beforeInstruction.StackPointer, after.StackPointer, load: _opcode == 0x9A);
         switch (_opcode)
         {
-            case 0x20:
-                if (after.StackPointer == (byte)(_beforeInstruction.StackPointer - 2))
-                {
-                    Push(
-                        _beforeInstruction,
-                        after.StackPointer,
-                        (ushort)(_beforeInstruction.ProgramCounter + 3),
-                        interrupt: false);
-                }
+            case 0x20 when after.StackPointer == (byte)(_beforeInstruction.StackPointer - 2):
+                Calls.Push(
+                    M6502Frames.Of(_beforeInstruction),
+                    (ushort)(_beforeInstruction.ProgramCounter + 3),
+                    after.StackPointer,
+                    _page,
+                    after.StackPointer,
+                    interrupt: false);
 
                 break;
             case 0x00:
-                Push(
-                    _beforeInstruction,
-                    after.StackPointer,
+                Calls.Push(
+                    M6502Frames.Of(_beforeInstruction),
                     (ushort)(_beforeInstruction.ProgramCounter + 2),
+                    after.StackPointer,
+                    _page,
+                    after.StackPointer,
                     interrupt: true);
 
                 break;
-            case 0x48:
-            case 0x08:
-            case 0xDA when after.StackPointer == (byte)(_beforeInstruction.StackPointer - 1):
-            case 0x5A when after.StackPointer == (byte)(_beforeInstruction.StackPointer - 1):
-                _depth++;
-                break;
-            case 0x68:
-            case 0x28:
-            case 0xFA when after.StackPointer == (byte)(_beforeInstruction.StackPointer + 1):
-            case 0x7A when after.StackPointer == (byte)(_beforeInstruction.StackPointer + 1):
-                _depth = Math.Max(_depth - 1, 0);
-                break;
-            case 0x60: _depth = Math.Max(_depth - 2, 0);
-                break;
-            case 0x40: _depth = Math.Max(_depth - 3, 0);
-                break;
-            case 0x9A when after.StackPointer != _beforeInstruction.StackPointer: Reset();
-                break;
         }
     }
 
-    private void Push(ProcessorRegisters caller, byte stack, ushort returnAddress, bool interrupt)
+    // Follows a move of S. One other than TXS moves by a few bytes, so one that crosses the page's end has wrapped,
+    // overflowing the stack and leaving its calls' frames meaningless.
+    private void Moved(byte before, byte after, bool load)
     {
-        _depth += interrupt ? 3 : 2;
-        _calls.Add((caller, returnAddress, stack, _depth, interrupt, _page));
-    }
-
-    private void Prune()
-    {
-        for (int i = _calls.Count - 1; i >= 0; i--)
+        if (!load)
         {
-            ref readonly var call = ref CollectionsMarshal.AsSpan(_calls)[i];
-
-            // A call deeper than the stack has returned; reading the stack, which has no side effects, waits for one
-            // that may still be there.
-            bool returned = call.Depth > _depth || _depth - call.Depth >= 256;
-            if (!returned)
-            {
-                int offset = call.Interrupt ? 2 : 1;
-                ushort stored = (ushort)(_readStack(call.Page, (byte)(call.Stack + offset))
-                        | (_readStack(call.Page, (byte)(call.Stack + offset + 1)) << 8));
-
-                returned = stored != (call.Interrupt ? call.Return : (ushort)(call.Return - 1));
-            }
-
-            if (returned) { _calls.RemoveAt(i); }
+            int moved = before + (sbyte)(byte)(after - before);
+            if (moved is < 0 or > 0xFF) { Calls.Forget(_page); }
         }
+
+        Calls.Moved(before, after, _page, load);
+        StackPointer = after;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A JSR stacks its return address less one, an interrupt or BRK stacks P below its return address.
+    ///  </para>
+    /// </remarks>
+    protected override bool Intact(CallFrame frame)
+    {
+        int offset = frame.Interrupt ? 2 : 1;
+        ushort stored = (ushort)(_readStack(frame.Stack, (byte)(frame.Slot + offset))
+                | (_readStack(frame.Stack, (byte)(frame.Slot + offset + 1)) << 8));
+
+        return stored == (frame.Interrupt ? frame.Return : (ushort)(frame.Return - 1));
     }
 }

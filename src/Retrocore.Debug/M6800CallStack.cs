@@ -12,14 +12,14 @@ namespace Retrocore.Debug;
 ///   The 6800 pushes a byte at S, then lowers S, so S points below the last byte pushed. A call lowers S by two and
 ///   leaves its return address at S+1, high byte first. An interrupt or <c>SWI</c> pushes seven bytes, PC, X, A, B and
 ///   CC, so PC is at S+6. <c>WAI</c> pushes the same seven bytes before it waits; the interrupt that ends the wait
-///   pushes nothing, and is followed from the frame <c>WAI</c> left. A call is dropped once S rises past it or its
-///   return address is overwritten; <c>LDS</c>, and <c>TXS</c> that moves S, start a new stack.
+///   pushes nothing, and is followed from the frame <c>WAI</c> left. A call ends as <see cref="CallFrames"/> states:
+///   once an instruction other than a load of S moves S above it (<c>RTS</c>, <c>RTI</c>, <c>PUL</c>, <c>INS</c>), or,
+///   while suspended, its return address is overwritten. <c>LDS</c> and <c>TXS</c> load S, which ends no call: frames
+///   above the new S are suspended.
 ///  </para>
 /// </remarks>
-internal sealed class M6800CallStack : IDebugCallStack
+internal sealed class M6800CallStack : FrameTracker
 {
-    private const int MaximumCalls = 256;
-
     // The bytes an interrupt pushes, and where PC is in them, from S.
     private const int InterruptFrame = 7;
     private const int StackedProgramCounter = 6;
@@ -34,21 +34,13 @@ internal sealed class M6800CallStack : IDebugCallStack
     private const byte TxsOpcode = 0x35;
 
     private readonly IDebugMemory _memory;
-    private readonly List<(DebugFrame Caller, ushort Return, int Stack, bool Interrupt)> _calls = [];
-    private int _stack = -1;
 
     /// <summary>
     ///  Creates the stack over a machine's memory.
     /// </summary>
     /// <param name="memory">The memory.</param>
-    internal M6800CallStack(IDebugMemory memory) => _memory = memory;
-
-    /// <inheritdoc/>
-    public void Reset()
-    {
-        _calls.Clear();
-        _stack = -1;
-    }
+    internal M6800CallStack(IDebugMemory memory)
+        : base(pageStack: false) => _memory = memory;
 
     /// <summary>
     ///  Records what an instruction, or an interrupt's entry, did to the stack.
@@ -68,10 +60,12 @@ internal sealed class M6800CallStack : IDebugCallStack
         bool interrupt = false,
         byte? opcode = null)
     {
-        _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
         int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
-        int slot = after.StackPointer + StackedProgramCounter;
+        int slot = (after.StackPointer + StackedProgramCounter) & 0xFFFF;
+        byte ran = fromWait || interrupt ? (byte)0 : opcode ?? _memory.Peek(pc);
+        Calls.Moved(before.StackPointer, after.StackPointer, stack: 0, SwitchesStack(ran));
+        StackPointer = after.StackPointer;
         if (fromWait)
         {
             // WAI stacked the registers, with PC the instruction after it, where the wait was. The caller returns with
@@ -81,69 +75,39 @@ internal sealed class M6800CallStack : IDebugCallStack
                 DebugFrame caller = before;
                 caller.StackPointer = (before.StackPointer + InterruptFrame) & 0xFFFF;
                 caller[RegisterS] = (ushort)caller.StackPointer;
-                Push(caller, pc, slot, interrupt: true);
+                Calls.Push(caller, pc, after.StackPointer, stack: 0, slot, interrupt: true);
             }
 
-            Prune();
             return;
         }
 
         // An interrupt's response stacks the instruction it comes before, whatever that instruction is, even an LDS.
         if (interrupt)
         {
-            if (lowered == InterruptFrame && Word(slot) == pc) { Push(before, pc, slot, interrupt: true); }
-            Prune();
+            if (lowered == InterruptFrame && Word(slot) == pc)
+            {
+                Calls.Push(before, pc, after.StackPointer, stack: 0, slot, interrupt: true);
+            }
+
             return;
         }
 
         // SWI stacks the address after it. WAI's frame waits for the interrupt that ends it.
-        byte ran = opcode ?? _memory.Peek(pc);
         if (ran == SwiOpcode && lowered == InterruptFrame && Word(slot) == (ushort)(pc + 1))
         {
-            Push(before, (ushort)(pc + 1), slot, interrupt: false);
-            Prune();
-            return;
-        }
-
-        // LDS in any mode, or TXS that moves S, starts another stack, even one seven below the old.
-        if (SwitchesStack(ran) && (ran != TxsOpcode || lowered != 0))
-        {
-            Reset();
-            _stack = after.StackPointer;
+            Calls.Push(before, (ushort)(pc + 1), after.StackPointer, stack: 0, slot, interrupt: false);
             return;
         }
 
         if (lowered == 2 && CallLength(ran) is int length)
         {
-            ushort stored = Word(after.StackPointer + 1);
-            if (stored == (ushort)(pc + length)) { Push(before, stored, after.StackPointer + 1, interrupt: false); }
+            int call = (after.StackPointer + 1) & 0xFFFF;
+            ushort stored = Word(call);
+            if (stored == (ushort)(pc + length))
+            {
+                Calls.Push(before, stored, after.StackPointer, stack: 0, call, interrupt: false);
+            }
         }
-
-        Prune();
-    }
-
-    /// <inheritdoc/>
-    public DebugFrame[] Frames(in DebugFrame current)
-    {
-        Prune();
-        DebugFrame[] frames = new DebugFrame[_calls.Count + 1];
-        frames[0] = current;
-        for (int i = 0; i < _calls.Count; i++) { frames[i + 1] = _calls[_calls.Count - i - 1].Caller; }
-        return frames;
-    }
-
-    /// <inheritdoc/>
-    public int Depth()
-    {
-        Prune();
-        return _calls.Count;
-    }
-
-    /// <inheritdoc/>
-    public (ushort Address, int StackPointer)? ReturnTarget()
-    {
-        Prune();
-        return _calls.Count == 0 ? null : (_calls[^1].Return, _calls[^1].Caller.StackPointer);
     }
 
     /// <summary>
@@ -168,7 +132,7 @@ internal sealed class M6800CallStack : IDebugCallStack
         };
     }
 
-    // LDS in any mode, and TXS.
+    // LDS in any mode, and TXS, which load S.
     private static bool SwitchesStack(byte opcode) => opcode is 0x8E or 0x9E or 0xAE or 0xBE or TxsOpcode;
 
     // JSR extended and indexed and BSR, as CallAt gives them; SWI lowers S by seven.
@@ -179,23 +143,8 @@ internal sealed class M6800CallStack : IDebugCallStack
         _ => null
     };
 
-    private void Push(in DebugFrame caller, ushort returnAddress, int stack, bool interrupt)
-    {
-        if (_calls.Count == MaximumCalls) { _calls.RemoveAt(0); }
-        _calls.Add((caller, returnAddress, stack, interrupt));
-    }
-
-    private void Prune()
-    {
-        for (int i = _calls.Count - 1; i >= 0; i--)
-        {
-            (_, ushort returnAddress, int stack, _) = _calls[i];
-
-            // A stack pointer above the call's slot has unwound past it; one far below is another stack.
-            bool unwound = _stack >= 0 && ((stack - _stack) & 0xFFFF) > 0x8000;
-            if (unwound || Word(stack) != returnAddress) { _calls.RemoveAt(i); }
-        }
-    }
+    /// <inheritdoc/>
+    protected override bool Intact(CallFrame frame) => Word(frame.Slot) == frame.Return;
 
     // The 6800 stores words high byte first.
     private ushort Word(int address) =>

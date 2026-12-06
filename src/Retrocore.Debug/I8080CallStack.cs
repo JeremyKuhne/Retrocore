@@ -16,17 +16,14 @@ namespace Retrocore.Debug;
 ///   opcode its device supplies instead, judged as fetched: its <c>RST</c> or <c>CALL</c> (whose address the CPU reads
 ///   from memory at PC) is the interrupt's frame, its <c>PUSH</c> none. Instructions are judged by the opcode the CPU
 ///   fetched, not memory read afterwards. <c>PUSH</c> also lowers SP by two and is neither. <c>LXI SP</c> and
-///   <c>SPHL</c> move to another stack, which forgets the calls.
+///   <c>SPHL</c> load SP, which ends no call: frames above the new SP are suspended, to the contract
+///   <see cref="CallFrames"/> states.
 ///  </para>
 /// </remarks>
-internal sealed class I8080CallStack : IDebugCallStack
+internal sealed class I8080CallStack : FrameTracker
 {
-    private const int MaximumCalls = 256;
-
     private readonly IDebugMemory _memory;
     private readonly bool _is8085;
-    private readonly List<(DebugFrame Caller, ushort Return, int Stack, bool Interrupt)> _calls = [];
-    private int _stack = -1;
 
     /// <summary>
     ///  Tracks the calls of a CPU.
@@ -34,16 +31,10 @@ internal sealed class I8080CallStack : IDebugCallStack
     /// <param name="memory">The memory the stack is in.</param>
     /// <param name="is8085">Whether the CPU is the 8085, whose undocumented opcodes differ from the 8080's.</param>
     internal I8080CallStack(IDebugMemory memory, bool is8085)
+        : base(pageStack: false)
     {
         _memory = memory;
         _is8085 = is8085;
-    }
-
-    /// <inheritdoc/>
-    public void Reset()
-    {
-        _calls.Clear();
-        _stack = -1;
     }
 
     /// <summary>
@@ -61,65 +52,25 @@ internal sealed class I8080CallStack : IDebugCallStack
     /// </param>
     internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt, byte? opcode = null)
     {
-        _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
-        bool pushed = ((before.StackPointer - after.StackPointer) & 0xFFFF) == 2;
-        if (interrupt && opcode is null)
+        byte? ran = interrupt && opcode is null ? null : opcode ?? _memory.Peek(pc);
+
+        // LXI SP,nn and SPHL load SP, whether the program or a device ran them.
+        bool load = ran is 0x31 or 0xF9;
+        Calls.Moved(before.StackPointer, after.StackPointer, stack: 0, load);
+        StackPointer = after.StackPointer;
+        if (load || ((before.StackPointer - after.StackPointer) & 0xFFFF) != 2) { return; }
+
+        // A response that fetches nothing pushes the interrupted PC. A device's opcode runs in place of the instruction
+        // at PC: its RST pushes the interrupted PC, its CALL PC past the address the CPU then reads from memory there,
+        // and its PUSH a register, which is no frame. The program's call pushes the address after it.
+        ushort stored = Word(after.StackPointer);
+        int length = ran is { } fetched ? CallLength(fetched, _is8085) : 1;
+        ushort expected = (ushort)(pc + (interrupt ? length - 1 : length));
+        if (length != 0 && stored == expected)
         {
-            if (pushed && Word(after.StackPointer) == pc) { Push(before, pc, after.StackPointer, interrupt: true); }
-            Prune();
-            return;
+            Calls.Push(before, stored, after.StackPointer, stack: 0, after.StackPointer, interrupt);
         }
-
-        byte ran = opcode ?? _memory.Peek(pc);
-
-        // LXI SP,nn and SPHL move to another stack, whether the program or a device ran it.
-        if (ran is 0x31 or 0xF9)
-        {
-            Reset();
-            _stack = after.StackPointer;
-            return;
-        }
-
-        if (pushed)
-        {
-            // A device's opcode runs in place of the instruction at PC: its RST pushes the interrupted PC, its CALL PC
-            // past the address the CPU then reads from memory there, and its PUSH a register, which is no frame. The
-            // program's call pushes the address after it.
-            ushort stored = Word(after.StackPointer);
-            int length = CallLength(ran, _is8085);
-            ushort expected = (ushort)(pc + (interrupt ? length - 1 : length));
-            if (length != 0 && stored == expected)
-            {
-                Push(before, stored, after.StackPointer, interrupt);
-            }
-        }
-
-        Prune();
-    }
-
-    /// <inheritdoc/>
-    public DebugFrame[] Frames(in DebugFrame current)
-    {
-        Prune();
-        DebugFrame[] frames = new DebugFrame[_calls.Count + 1];
-        frames[0] = current;
-        for (int i = 0; i < _calls.Count; i++) { frames[i + 1] = _calls[_calls.Count - i - 1].Caller; }
-        return frames;
-    }
-
-    /// <inheritdoc/>
-    public int Depth()
-    {
-        Prune();
-        return _calls.Count;
-    }
-
-    /// <inheritdoc/>
-    public (ushort Address, int StackPointer)? ReturnTarget()
-    {
-        Prune();
-        return _calls.Count == 0 ? null : (_calls[^1].Return, _calls[^1].Caller.StackPointer);
     }
 
     /// <summary>
@@ -138,23 +89,8 @@ internal sealed class I8080CallStack : IDebugCallStack
         _ => 0
     };
 
-    private void Push(in DebugFrame caller, ushort returnAddress, int stack, bool interrupt)
-    {
-        if (_calls.Count == MaximumCalls) { _calls.RemoveAt(0); }
-        _calls.Add((caller, returnAddress, stack, interrupt));
-    }
-
-    private void Prune()
-    {
-        for (int i = _calls.Count - 1; i >= 0; i--)
-        {
-            (_, ushort returnAddress, int stack, _) = _calls[i];
-
-            // A stack pointer above the call's slot has unwound past it; one far below is another stack.
-            bool unwound = _stack >= 0 && ((stack - _stack) & 0xFFFF) > 0x8000;
-            if (unwound || Word(stack) != returnAddress) { _calls.RemoveAt(i); }
-        }
-    }
+    /// <inheritdoc/>
+    protected override bool Intact(CallFrame frame) => Word(frame.Slot) == frame.Return;
 
     private ushort Word(int address) => (ushort)(_memory.Peek((ushort)address) | (_memory.Peek((ushort)(address + 1)) << 8));
 }

@@ -501,16 +501,16 @@ try {
     const levelTwo = Buffer.alloc(0x3000);
     levelTwo.set([0x18, 0xFE]);
     levelTwo.write("MEM SIZE\0", 0x0105, "latin1");
-    writeFileSync(join(otherRoms, "rom-a_alt.z1"), levelTwo.subarray(0, 0x2000));
-    writeFileSync(join(otherRoms, "rom-b_alt.z2"), levelTwo.subarray(0x2000, 0x3000));
-    writeFileSync(join(otherRoms, "rom-c_alt.z3"), Buffer.alloc(0x0800));
+    writeFileSync(join(otherRoms, "rom-a_alt.z1"), levelTwo.subarray(0, 0x1000));
+    writeFileSync(join(otherRoms, "rom-b_alt.z2"), levelTwo.subarray(0x1000, 0x2000));
+    writeFileSync(join(otherRoms, "rom-c_alt.z3"), levelTwo.subarray(0x2000, 0x3000));
     await launch({ romDirectory: otherRoms }, ["basicStart"]);
     assert.deepEqual((await request("threads")).threads.map(thread => thread.name), ["Model I Z80"]);
     const romRow = async () => (await request("retro/devices")).hardware.find(row => row.id === "rom").value;
     assert.equal(await romRow(), "Level II BASIC 1.3", "the message names the revision");
 
     // A Level II dump with neither revision's message is named without one.
-    writeFileSync(join(otherRoms, "rom-a_alt.z1"), levelTwo.fill(0, 0x0105, 0x0111).subarray(0, 0x2000));
+    writeFileSync(join(otherRoms, "rom-a_alt.z1"), levelTwo.fill(0, 0x0105, 0x0111).subarray(0, 0x1000));
     await launch({ romDirectory: otherRoms }, ["basicStart"]);
     assert.equal(await romRow(), "Level II BASIC");
 

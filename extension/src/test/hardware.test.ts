@@ -100,6 +100,29 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(savedCoco, { ...coco, serialBaud: 1200 }), undefined);
     assert.equal(restorable(savedCoco, { ...coco, multiPak: { slots: [null, null, null, "diskController"] } }), undefined,
         "a Multi-Pak starts afresh");
+
+    // An Atari's belongs to its right cartridge and the BASIC in its left slot.
+    const atari = { machine: "atari800", model: "atari800" };
+    const atariFingerprint = JSON.stringify(["atari800", "atari800", ...Array(43).fill(null)]);
+    assert.equal(fingerprint(atari), atariFingerprint, "a launch without them keeps its old fingerprint");
+    assert.equal(fingerprint({ ...atari, basicCartridge: "c" }), atariFingerprint,
+        "and so does one that gives BASIC C by name");
+    const cartridge = { ...atari, cartridge: "star.rom" };
+    assert.equal(fingerprint({ ...cartridge, basicCartridge: "none" }), fingerprint(cartridge),
+        "Start Machine's cartridge launch, which takes BASIC out by name, keeps its old fingerprint too");
+    const both = { ...atari, rightCartridge: "right.rom", basicCartridge: "b" };
+    const savedAtari = { fingerprint: fingerprint(both), configuration: { media: {} } };
+    assert.deepEqual(restorable(savedAtari, { ...both }), savedAtari.configuration, "the same cartridges restore it");
+    assert.equal(restorable(savedAtari, { ...both, rightCartridge: "other.rom" }), undefined,
+        "another right cartridge starts afresh");
+    assert.equal(restorable(savedAtari, { ...both, basicCartridge: "a" }), undefined, "so does another BASIC");
+    assert.equal(restorable(savedAtari, { ...both, basicCartridge: "none" }), undefined, "or none");
+    assert.equal(restorable(savedAtari, { ...atari, basicCartridge: "b" }), undefined,
+        "or taking the right cartridge out");
+    const plain = { fingerprint: fingerprint(atari), configuration: { media: {} } };
+    assert.equal(restorable(plain, { ...atari, rightCartridge: "right.rom" }), undefined,
+        "a right cartridge starts it afresh");
+    assert.equal(restorable(plain, { ...atari, basicCartridge: "none" }), undefined, "so does taking BASIC out");
 });
 
 test("a saved machine's changes are what differs from the launch's own machine", () => {

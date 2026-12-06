@@ -27,7 +27,8 @@ LAST_TRACK = 35
 ;; The tries a track gets before the format gives up.
 TRY_LIMIT = 10
 
-;; The pages of $00 bytes the erase writes, 32 x 256 bytes: more than a turn of the disk.
+;; The pages of $00 bytes the erase counts, 32: <Erase> writes 16 bytes in the first, since <StartWriting> leaves Y =
+;; 16, and 256 in each of the others, 7,952 bytes in all, more than a turn of the disk.
 ERASE_PAGES = $20
 
 ;; The byte the measuring writes after its sync, and must read back after the sync a turn later.
@@ -343,7 +344,7 @@ TailGap = TrackDifference
     beq Finish
     jmp Attempt
 
-    ; The checksum, the sector, and the three bytes after: their sum must be 0.
+    ; The checksum, the sector, and the three bytes after: their exclusive OR must be 0.
     CheckHeader:
     jsr GetByte
     sta HeaderChecksum
@@ -527,7 +528,8 @@ TailGap = TrackDifference
     rts
 .endproc
 
-;; Erases the track: writes <ERASE_PAGES> x 256 $00 bytes, more than a turn, and stays writing.
+;; Erases the track: writes <ERASE_PAGES> pages of $00 bytes, the first only 16 bytes long (the LDY #0 before
+;; <StartWriting> is undone by it), more than a turn, and stays writing.
 ;; Out: X = 0, Y = 0
 .proc Erase
     ;; The pages left to write.

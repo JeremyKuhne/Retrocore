@@ -180,9 +180,9 @@ FinishJobAddress:
 ;; It looks at the drive's jobs from job 14 down. The first bump goes to <Bump>, and the first job on the head's track,
 ;; or any job while the track is unknown, to <StartOnTrack>. With neither, the head is set stepping to the track of
 ;; the nearest job (the highest-numbered of those as near), two half-track steps a track, <DriveStates> takes that
-;; track with <STATE_STEPPING>, and the scan starts again. The direction is from <NearestDifference>, which nothing
-;; sets before the scan: if every job were 64 tracks or more away, the head would step 64 tracks whichever way the
-;; byte said.
+;; track with <STATE_STEPPING>, and the scan starts again. <NearestDifference> is set only by a job nearer than
+;; <FAR_TRACK>, as every job is, the tracks being 1 to 35; without one, the steps would be $80 either way, 128
+;; half-steps outward, and the sum for <DriveStates> would overflow, leaving <STATE_STEPPING> clear.
 ;; In: X = the drive, JobDrive = the drive
 .proc ServeDrive
     ;; The distance to the nearest job's track found so far, then the steps to take there.
@@ -468,8 +468,9 @@ ZoneStarts:
 ;; <TakeNearestSector> chooses from there.
 ;;
 ;; After a bump the header is the bump's, but <HeadTrack> is not: a bump starts before <ServeDrive> sets it, so it
-;; holds what an earlier job of the pass or an earlier pass left. After the format both are the execute job's. Either
-;; way, a job waiting on that track and drive may be tried while the head is still moving.
+;; holds what an earlier job of the pass or an earlier pass left. After the format both are the execute job's, and the
+;; head rests on track 35. After a bump, a job waiting on that track and drive may be tried while the head is still
+;; moving.
 ;; In: HeaderPointer = the finished job's header
 .proc ContinueTrack
     ldy #Header::SECTOR
@@ -481,7 +482,8 @@ ZoneStarts:
 ;; Reads, writes or verifies the job's sector: a read finds its data block, reads its 256 bytes into the buffer and
 ;; checks them; a write or a verify goes to <Write>.
 ;;
-;; Each wait for a byte also ends on an ERROR flag (<VIA_ERROR>), which nothing clears until the block ends: after a bad
+;; While ERROR is in the interrupt flags (a write that fails to find its header leaves it out until a later write ends),
+;; each wait for a byte also ends on an ERROR flag (<VIA_ERROR>), which nothing clears until the block ends: after a bad
 ;; code, the rest of the block is read as fast as the loop runs, and the checksum or the decoding check fails it.
 ;; In: A = the job's type, BufferPointer = its buffer, HeaderPointer = its header
 ;; Out: JobQueue = the job's result, through <FinishJob> (a write's job is left a verify, whose result it gets)
@@ -525,7 +527,9 @@ ZoneStarts:
 
 ;; Writes the buffer to the job's sector, then turns the job into a verify of it; or, for a verify, goes to <Verify>.
 ;;
-;; The disk must not be write protected. ERROR is left out of the interrupt flags from here until <EndWrite>. The
+;; The disk must not be write protected. ERROR is left out of the interrupt flags from here until <EndWrite>; when the
+;; header or its sync isn't found, the job fails without reaching <EndWrite>, and ERROR stays out until a later write
+;; ends. The
 ;; header found, the write skips all but the last byte of the gap, then writes a sync (four bytes' time in sync mode),
 ;; the data block's ID, the 256 bytes and their checksum, and <EndWrite> finishes. The job then waits again, as a
 ;; verify, and <ContinueTrack> serves the track's jobs from this sector on, so the verify comes when the sector next
@@ -1004,10 +1008,10 @@ StepperMasks:
     ; Fill, up to the checksum byte.
     .res 13, $AA
 
-;; The ROM's checksum byte, where a 6502's NMI vector would be (the 6504 has no NMI input, so nothing reads it as one):
-;; it makes the ROM's bytes, summed with each carry added back in as the DOS's start-up sums its own
-;; chips, come to its first page, $FC. Nothing in this ROM checks it. Commodore's later
-;; controller listing for the 8050, 8250 and 4040 on Tandon mechanisms has a checksum byte here too.
+;; The ROM's checksum byte, at $FFFB, where a 6502's NMI vector's high byte would be (the 6504 has no NMI input, so
+;; nothing reads it as one): it makes the ROM's bytes, summed with each carry added back in as the DOS's start-up sums
+;; its own chips, come to its first page, $FC. Nothing in this ROM checks it. Commodore's later controller listing for
+;; the 8050, 8250 and 4040 on Tandon mechanisms has a checksum byte here too.
 RomChecksum:
     .byte $18
 

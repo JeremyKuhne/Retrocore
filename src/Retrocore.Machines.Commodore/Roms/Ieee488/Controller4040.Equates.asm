@@ -55,8 +55,8 @@ SectorDistance = $0B
 NearestSectorDistance = $0C
 
 ;; The last header read from the disk, laid out as a <Header>: the disk gives its bytes last first, and the controller
-;; stores them from the end. After a job, the controller puts the job's sector in its sector byte, as the last one
-;; passed.
+;; stores them from the end. After a job that succeeds, the controller puts the job's sector in its sector byte, as
+;; the last one passed.
 DiskHeader = $0D
 
 ;; The drive of the job being served, 0 or 1.
@@ -158,7 +158,7 @@ MiotTimer1024 = $8F
 ;; halt loop at <HaltEntry> waits for the DOS to clear it.
 ControllerId = $0400
 
-;; The ticks a motor takes to spin up, which the controller sets to 50 (about 0.77 s); the DOS may change it.
+;; The ticks a motor takes to spin up, which the controller sets to 50 (about 0.77 s); this DOS never changes it.
 SpinUpTicks = $0401
 
 ;; The ticks a motor runs on after a job before it stops, which the controller sets to 255 (about 3.9 s).
@@ -305,8 +305,8 @@ STATE_BUMPING = STATE_NOT_READY | STATE_STEPPING | 1
 
 ; The head's steps.
 
-;; The half-track steps a bump takes outward, 116, as <StepsToGo> counts them: more than 35 tracks' 68, so the head
-;; ends against the stop at track 1, whichever track it was on.
+;; The half-track steps a bump takes outward, 116, as <StepsToGo> counts them: more than the 68 half-steps from track 35
+;; to track 1, so the head ends against the stop at track 1, whichever track it was on.
 BUMP_STEPS = 256 - 116
 
 ;; A drive's stepper phase bits set to 3, through the ROM's mask for the drive: the phase that holds the head on
@@ -382,8 +382,8 @@ PCR_READ = $FC
 ;; byte).
 PCR_WRITE = $DC
 
-;; <ViaPeripheralControl> to write a sync: CB2 low, CA2 high (MODE SEL sync, so the PROM gives ten 1 bits whatever the
-;; byte).
+;; <ViaPeripheralControl> to write a sync: CB2 low, CA2 high (MODE SEL sync, so the PROM gives $FF whatever the byte;
+;; the byte's bits 6 and 2 bypass the PROM, so every sync writes $FF to get ten 1 bits).
 PCR_WRITE_SYNC = $DE
 
 ;; The VIA's timer 1 high byte that times the wait for a sync: its bit 7 clears $5000 cycles (about 20 ms) after

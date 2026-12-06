@@ -157,6 +157,7 @@ option, empty ones included. Each row names the devices on it, by id:
 | II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too) |
 | Apple III | `model`, `memory`, `rom`, `disk` (the built-in controller with its four drives), `environment`, `slot1` to `slot4` (a ProFile card, the SoftCard ///, or empty) |
 | Model I | `model`, `rom`, `memory`, `cassette`, `expansion` (with the printer port when installed), `disk` (the controller and its doubler, with its drives), `lowercase` |
+| Color Computer | `model`, `cpu`, `rom`, `memory`, `video`, `cassette`, `cartridge` (the ROM CTS selects), `disk` (the disk controller, with its drives unless it is in a Multi-Pak), `serial` (the serial I/O port, and the RS-232 Pak's output unless it is in a Multi-Pak); with a Multi-Pak, `multiPak` (its switch and the slots SCS and CTS go to, as they are now) and `multiPakSlot1` to `multiPakSlot4`, each with its pak's devices (the disk controller's drives, or the RS-232 Pak's `rs232`) |
 
 An empty slot's `value` is `empty`, and its `description` says what installs something there. A row's `actions`
 say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 and 5, 6 without a Disk II, and 7

@@ -1229,6 +1229,11 @@ interrupts on the 6809's S stack. The machine is configured by:
   and, on a CoCo 3, `monitor` (`composite` or `rgb`) and `gime` (`1986`, the default, or `1987`,
   whose timer counts one less);
 - `cartridge` and `autostart`, a ROM pack;
+- `multiPak`, the Multi-Pak Interface: `{ "slots": [...], "switch": 1-4 }`, each slot `null`, `"diskController"`,
+  `"rs232Pak"` or a ROM pack (its path, or `{ "path": ..., "autostart": false }`), in place of `cartridge`,
+  `diskController` and `rs232Pak`; without it, two or more of those go in a Multi-Pak themselves (the RS-232 Pak in
+  slot 1, a ROM pack in slot 3, the disk controller in slot 4), its switch on the pack's slot or else the controller's.
+  Machine shows the Multi-Pak's selection and each slot, the disk controller's with its drives;
 - `diskController`, `diskBasic` and `disks` (JVC `.dsk` images for drives 0-3);
 - `cassette`, `fastCassette` and `sound` (`speaker` or `off`);
 - `serialCable` (`printer`, the default, or `line`) and `serialBaud` (600 by default) for the serial I/O port,

@@ -393,7 +393,12 @@ internal sealed partial class CocoDebugTarget
             : configuration.LowercaseVdg ? "MC6847T1 VDG, with lowercase" : "MC6847 VDG";
 
         CocoDiskController? disk = _machine.Bus.DiskController;
-        return
+        CocoMultiPak? multiPak = _machine.Bus.MultiPak;
+        string[] serial = _machine.Bus.Rs232Pak is { } rs232 && multiPak is null
+            ? [_machine.Bus.SerialPort.Device.Id, rs232.Device.Id]
+            : [_machine.Bus.SerialPort.Device.Id];
+
+        List<HardwareRow> rows =
         [
             new("model", "Color Computer", ModelName, "The launch's model: coco1, coco2 or coco3."),
             new("cpu", "Processor", "6809E at 0.895 MHz", "Doubled by the SAM's or GIME's fast rate."),
@@ -423,17 +428,59 @@ internal sealed partial class CocoDebugTarget
                 "disk",
                 "Disk controller",
                 disk is not null ? DiskText(disk) : "none",
-                "The launch's diskController option, on by default when disks are given.",
-                disk is not null ? [.. disk.Drives.Select(drive => drive.Id)] : null),
+                multiPak is not null && disk is not null
+                    ? $"In the Multi-Pak's slot {multiPak.SlotOf(disk)}, whose row lists its drives."
+                    : "The launch's diskController option, on by default when disks are given.",
+                disk is not null && multiPak is null ? [.. disk.Drives.Select(drive => drive.Id)] : null),
             new(
                 "serial",
                 "Serial",
                 SerialText(),
                 "The serial I/O port (the launch's serialCable and serialBaud) and the RS-232 Pak (rs232Pak) send to a file named with Record, and hold what they get until there is one.",
-                _machine.Bus.Rs232Pak is { } rs232
-                    ? [_machine.Bus.SerialPort.Device.Id, rs232.Device.Id]
-                    : [_machine.Bus.SerialPort.Device.Id])
+                serial)
         ];
+
+        if (multiPak is not null) { rows.AddRange(MultiPakRows(multiPak)); }
+        return rows;
+    }
+
+    // The Multi-Pak: its switch and selection, then each slot with the devices of its pak.
+    private static IEnumerable<HardwareRow> MultiPakRows(CocoMultiPak multiPak)
+    {
+        string selected = multiPak.ScsSlot == multiPak.CtsSlot
+            ? $"slot {multiPak.CtsSlot} selected"
+            : $"SCS to slot {multiPak.ScsSlot}, CTS and CART to slot {multiPak.CtsSlot}";
+
+        yield return new(
+            "multiPak",
+            "Multi-Pak Interface",
+            $"Switch on slot {multiPak.Switch}, {selected}{(multiPak.Latched ? " by software" : "")}",
+            "The launch's multiPak option, or two or more of cartridge, diskController and rs232Pak. Its switch selects at "
+                + "power-on and RESET; software selects with $FF7F (POKE 65407: 0, 17, 34 and 51 for slots 1 to 4).");
+
+        for (int slot = 1; slot <= CocoMultiPak.SlotCount; slot++)
+        {
+            CocoPak? pak = multiPak.Slots[slot - 1];
+            (string value, string[]? devices) = pak switch
+            {
+                null => ("empty", null),
+                CocoDiskController controller => (
+                    $"Disk controller, {DiskText(controller)}",
+                    [.. controller.Drives.Select(drive => drive.Id)]),
+                CocoRs232Pak rs232 => (rs232.Rom is null ? "RS-232 Pak" : "RS-232 Pak with its ROM", [rs232.Device.Id]),
+                CocoCartridge pack => (
+                    $"ROM pack, {pack.Size / 1024.0:0.#} KB{(pack.Autostart ? ", starts itself" : "")}",
+                    (string[]?)null),
+                _ => ("pak", null)
+            };
+
+            yield return new(
+                $"multiPakSlot{slot}",
+                $"Multi-Pak slot {slot}",
+                value,
+                slot == 1 ? "Slot 1, at the front." : slot == 4 ? "Slot 4, at the back, the disk controller's in the owner's manual." : $"Slot {slot}.",
+                devices);
+        }
     }
 
     /// <inheritdoc/>

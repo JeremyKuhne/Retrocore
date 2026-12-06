@@ -1176,7 +1176,13 @@ internal sealed class MachinePane : ScrollViewer
                 }, with.Formats),
             });
 
-            if (files.Count == 0 || files[0].TryGetLocalPath() is not { } local) { return; }
+            if (files.Count == 0) { return; }
+            if (files[0].TryGetLocalPath() is not { } local)
+            {
+                _window.Notify($"Retrocore: {files[0].Name} is not a file on this computer, so {chosen.Label} cannot start with it.");
+                return;
+            }
+
             path = local;
         }
 

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Debug;
 
 namespace Retrocore.Desktop;
 
@@ -617,6 +618,65 @@ internal static class MachineCatalog
 
         return null;
     }
+
+    /// <summary>
+    ///  Gets a launch configuration without the start files it names that are gone: its disk image, disks, tapes,
+    ///  cartridge and executable, as Start Machine puts them there, given as full paths. A gone disk leaves its drive
+    ///  empty and an Apple II's <c>diskImage</c> its card, as <see cref="OffMachine"/> leaves out a journal's gone
+    ///  images; a gone executable is left out with the drive it would have made.
+    /// </summary>
+    /// <param name="configuration">The launch configuration.</param>
+    /// <param name="problems">Where to say which files are gone.</param>
+    /// <returns>The configuration, or a copy without the gone files.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   A machine kept in the settings names the files it was started with, so one moved or deleted since would
+    ///   otherwise keep the app from starting. Relative paths, and files a launch reads that are not media, such as a
+    ///   ROM, are the build's to refuse.
+    ///  </para>
+    /// </remarks>
+    internal static JsonObject WithoutGoneMedia(JsonObject configuration, List<string> problems)
+    {
+        List<string> gone = GoneMedia(configuration);
+        if (gone.Count == 0) { return configuration; }
+
+        // Its own words, not the journal's, which speak of a disk kept from the last run.
+        JsonObject without = OffMachine.WithoutGoneImages(configuration, gone, []);
+        if (GonePath(without["executable"]) is not null)
+        {
+            if (ReferenceEquals(without, configuration)) { without = (JsonObject)configuration.DeepClone(); }
+            without.Remove("executable");
+        }
+
+        // A file still named, as a disk image for a card the launch names itself, is the build's to refuse.
+        List<string> left = GoneMedia(without);
+        problems.AddRange(gone.Except(left).Select(path => $"{path} is gone, so the machine is built without it."));
+        return without;
+    }
+
+    // The full paths of the start files a configuration names that are not there.
+    private static List<string> GoneMedia(JsonObject configuration)
+    {
+        List<string> gone = [];
+        foreach (string option in (string[])["diskImage", "cassette", "cassette1", "cassette2", "cartridge", "executable"])
+        {
+            if (GonePath(configuration[option]) is { } path) { gone.Add(path); }
+        }
+
+        if (configuration["disks"] is JsonArray disks)
+        {
+            foreach (JsonNode? disk in disks)
+            {
+                if (GonePath(disk) is { } path) { gone.Add(path); }
+            }
+        }
+
+        return gone;
+    }
+
+    // A full path a launch option names whose file is not there, or null.
+    private static string? GonePath(JsonNode? node) =>
+        Text(node) is { Length: > 0 } path && Path.IsPathFullyQualified(path) && !File.Exists(path) ? path : null;
 
     // A kind of file as a sentence names it.
     private static string Article(StartKind kind) => kind switch

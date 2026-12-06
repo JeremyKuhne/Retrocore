@@ -126,7 +126,10 @@ internal sealed class MachineHost : DisposableBase
 
         try
         {
-            _target = OffMachine.Build(_journal is null ? launch : OffMachine.WithoutGoneImages(launch, _journal, problems));
+            // The journal's kept disks take the drives of their gone images; any other start file that is gone, such as
+            // a cartridge moved since the machine was started with it, is left out, so the machine is still built.
+            launch = _journal is null ? launch : OffMachine.WithoutGoneImages(launch, _journal, problems);
+            _target = OffMachine.Build(MachineCatalog.WithoutGoneMedia(launch, problems));
 
             // A built disk's history is its drive's in this machine, whether or not it gets the journal.
             _recoveryId = recoveryId;
@@ -138,7 +141,7 @@ internal sealed class MachineHost : DisposableBase
             throw;
         }
 
-        JournalProblems = problems;
+        BuildProblems = problems;
         _mediaSpeed = new(_target);
         _measureCycles = _target.CycleCount;
         _thread = new(Run) { IsBackground = true, Name = "Machine" };
@@ -678,10 +681,10 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets what was wrong with the recovery journal as the host was built: one another session has, one that could
-    ///  not be read and was set aside, a launch image that is gone.
+    ///  Gets what was wrong as the host was built: a recovery journal another session has, or one that could not be
+    ///  read and was set aside, and a launch image or other start file that is gone.
     /// </summary>
-    internal IReadOnlyList<string> JournalProblems { get; }
+    internal IReadOnlyList<string> BuildProblems { get; }
 
     /// <summary>
     ///  Puts the disks and tapes the recovery journal kept from the machine's last run back in their drives, or among

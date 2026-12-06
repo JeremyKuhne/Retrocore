@@ -505,7 +505,7 @@ internal sealed class MachineSession : DisposableBase
         MediaSpeed tape = MediaSpeedPolicy.LaunchMode(configuration, tape: true) ?? _settings.TapeSpeed;
         MediaSpeed disk = MediaSpeedPolicy.LaunchMode(configuration, tape: false) ?? _settings.DiskSpeed;
         MachineHost host = new(configuration, saved, _recoveryId, NameOf(configuration));
-        List<string> problems = [.. host.JournalProblems];
+        List<string> problems = [.. host.BuildProblems];
 
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
         if (saved is not null) { problems.AddRange(host.Restore(saved)); }

@@ -312,13 +312,13 @@ public sealed partial class DesktopStartMediaTests
         string c64Cartridge = Write("game.bin", new byte[8192]);
         using (MachineHost c64 = new(MachineCatalog.Configuration(Machine("c64"), StartKind.Cartridge, c64Cartridge)))
         {
-            Text(c64.Configuration, "cartridge").Should().Be(c64Cartridge);
+            Row(c64, "cartridge").Should().NotBe("empty", "the expansion port has the cartridge");
         }
 
         string atariCartridge = Write("star.rom", new byte[8192]);
         using (MachineHost atari = new(MachineCatalog.Configuration(Machine("atari800"), StartKind.Cartridge, atariCartridge)))
         {
-            Text(atari.Configuration, "basicCartridge").Should().Be("none");
+            Row(atari, "rom").Should().Contain("left cartridge, 8 KB").And.NotContain("Atari BASIC", "the cartridge takes BASIC's slot");
         }
 
         // Without basicCartridge none, the Atari's BASIC and the cartridge would both want the left slot.
@@ -326,6 +326,43 @@ public sealed partial class DesktopStartMediaTests
         crowded["basicCartridge"] = "c";
         Action both = () => new MachineHost(crowded).Dispose();
         both.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  A machine kept with a start file that has since gone is still built, without it, saying which file is gone,
+    ///  and its configuration still names the file, so the app starts and the file is used again once it is back.
+    /// </summary>
+    [TestMethod]
+    public void AGoneStartFileLeavesTheMachineWithoutIt()
+    {
+        string folder = Path.Join(s_root, Guid.NewGuid().ToString("N"));
+        foreach ((string id, StartKind kind, string name) in (List<(string, StartKind, string)>)
+        [
+            ("c64", StartKind.Cartridge, "gone.crt"),
+            ("pet2001", StartKind.Tape, "gone.tap"),
+            ("apple2-iie-enhanced", StartKind.Disk, "gone.woz"),
+            ("coco2", StartKind.Disk, "gone.dsk"),
+            ("atari800", StartKind.Executable, "gone.xex"),
+        ])
+        {
+            string path = Path.Join(folder, name);
+            JsonObject configuration = MachineCatalog.Configuration(Machine(id), kind, path);
+            using MachineSession session = new(configuration, saved: null, DesktopSettings.Load(path: null), keep: false);
+            session.Problems.Should().Contain($"{path} is gone, so the machine is built without it.", id);
+            session.Configuration.ToJsonString().Should().Be(configuration.ToJsonString(), "the kept configuration still names the file");
+        }
+
+        // A disk's drive stays, empty, for the disk once it is back: the Apple II's Disk II, the Color Computer's controller.
+        JsonObject apple = MachineCatalog.Configuration(Machine("apple2-iie"), StartKind.Disk, Path.Join(folder, "gone.dsk"));
+        using MachineHost host = new(apple);
+        host.DeviceStates().Where(device => device.Kind == DeviceKind.FloppyDrive && device.Media is null).Should().NotBeEmpty();
+
+        // A file that is there is not touched.
+        List<string> problems = [];
+        string tape = Write("here.tap", new byte[32]);
+        JsonObject kept = MachineCatalog.Configuration(Machine("c64"), StartKind.Tape, tape);
+        MachineCatalog.WithoutGoneMedia(kept, problems).Should().BeSameAs(kept);
+        problems.Should().BeEmpty();
     }
 
     // The options a file adds to the machine's own, as key=value, once the configuration is checked to be named for both.
@@ -348,6 +385,10 @@ public sealed partial class DesktopStartMediaTests
 
     private static HashSet<string> Taken(IEnumerable<DeviceState> devices, params DeviceKind[] kinds) =>
         [.. devices.Where(device => kinds.Contains(device.Kind)).SelectMany(device => device.Info.Formats).Select(format => format.TrimStart('.').ToLowerInvariant())];
+
+    // A hardware row's value, as the Machine view shows it.
+    private static string Row(MachineHost host, string id) =>
+        host.Hardware().SingleOrDefault(row => row.Id == id)?.Value ?? throw new AssertFailedException($"No {id} row.");
 
     private static IReadOnlyList<DeviceState> Devices(JsonObject configuration)
     {

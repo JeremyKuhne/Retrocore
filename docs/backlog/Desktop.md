@@ -263,12 +263,13 @@ fails when the two differ, and checks `startFlow.ts` still maps them as the Desk
 read, a JSON file `machines.ts` imports, waits on the extension's build taking files from outside `src`.
 
 Not offered, as the Desktop's host builds machines through `OffMachine.Build`, which does not run them: a **program**
-(`program`, which the debug session loads and starts), a **source** file or a **BASIC** file, which need the debugger's
-assembly and loading. A Commodore `.prg` starts as a tape, which `LOAD` reads. Not checked here: the GUI itself, which
-the tests cannot drive (the picks and the file chooser were not opened; the configurations they make were built into
-machines); the Model 100's and the Tandy 102's tapes, as those machines are built only from the user's ROM. Left for
-later: a machine kept with a file that has since gone fails to build as the app starts, as a `--machine`
-configuration's did before; starting with `--machine` sets it aside.
+(`program`, which the debug session loads and starts), a **source** file, a source on a fresh **DOS 3.3 disk** or a
+**BASIC** file, which need the debugger's assembly and loading. A Commodore `.prg` starts as a tape, which `LOAD` reads.
+Not checked here: the GUI itself, which the tests cannot drive (the picks and the file chooser were not opened; the
+configurations they make were built into machines); the Model 100's and the Tandy 102's tapes, as those machines are
+built only from the user's ROM. A machine kept with a start file that has since gone is still built as the app starts,
+without it, and its Machine section says which file is gone (`MachineCatalog.WithoutGoneMedia`); the kept configuration
+still names it, so it is back once the file is.
 
 ### Phase 4: Linux and macOS
 

@@ -176,6 +176,14 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     public bool IsIdle => _machine.Processor.Status == ProcessorExecutionStatus.Waiting;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   While the SoftCard ///'s Z80 has the bus, the card holds the 6502 at its next opcode fetch.
+    ///  </para>
+    /// </remarks>
+    public bool IsHeld => CoprocessorActive && _machine.Processor.IsInstructionBoundary;
+
+    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
@@ -319,10 +327,15 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Finishing a cycle the Z80's view started may run no 6502 cycle, and fetches no opcode.
+    ///  </para>
+    /// </remarks>
     public bool StepCycle()
     {
         Advance(tState: false);
-        return _machine.Processor.FetchedOpcode;
+        return Stepped && _machine.Processor.FetchedOpcode;
     }
 
     /// <inheritdoc/>

@@ -1,6 +1,7 @@
 # Backlog: debugger stepping through waits, holds and stack changes
 
-Status: **designed 2026-12-05; PRs 1 (waits), 2 (holds), 3 (fetched bytes) and 4 (frame contract) built, PR 5 not yet.**
+Status: **designed 2026-12-05; PRs 1 (waits), 2 (holds), 3 (fetched bytes), 4 (frame contract) and 5 (SoftCard handoffs
+and data-breakpoint ownership) built.**
 Closed PR #465 ("debugger: stop stepping when a CPU waits", branch `agents/debug-idle-stepping`, 7,120 added lines in 40
 files) began as one fix and grew, Copilot round by round, into caller tracking for every CPU. This plan separates what
 it fixed into real bugs, each with its smallest fix on main, and replaces its step-out heuristics with a stated
@@ -71,8 +72,14 @@ new wording, not a wrong stop.
 5. **Lost callers (6).** Part of the contract below: step out stops with an explicit message when its frame is lost.
 6. **SoftCard handoffs (8).** `Execute` tracks the requested CPU leaving and reaching its boundary even when it
    began held there; a data hit belongs to the CPU whose cycle made it, waits for that CPU's instruction to finish,
-   and is discarded if that instruction is abandoned (Z80 reset, card replaced). Files: `DebugSession.cs`,
-   `DebugSession.Breakpoints.cs`, `SoftCardDebugTarget.cs`, `Z80Card.cs` (a completion/abandon counter).
+   and is discarded if that instruction is abandoned (Z80 restart, card replaced, a CPU reset). A step that ends
+   beside the other CPU meets the stepped CPU's breakpoint once; a halted Z80 without the bus and with no restart
+   queued stops a step at once. Files: `DebugSession.cs`, `DebugSession.Breakpoints.cs`, `SoftCardDebugTarget.cs`
+   (`Instructions`, the Z80's count of finished instructions), `Z80Card.cs` (`Restarts`, its count of resets that
+   start the Z80 over, and `RestartPending`), `SoftCard.cs`, `SoftCard3.cs`, the Apple II and III targets
+   (`IsHeld`), and, so a reset reads as one, `Z80Stepper.cs`, `M6809Stepper.cs` and `CocoDebugTarget.cs`. Tests
+   beyond row 8's: `SteppingHaltedZ80WithAQueuedRestartWaitsForItsBus`, `SteppingAppleRunsOnceTheZ80GivesTheBusBack`,
+   `SteppingZ80BesideTheAppleMeetsItsBreakpointOnce` and `ResetInstructionTests`.
 
 ## Step-out caller tracking: a contract instead of heuristics
 

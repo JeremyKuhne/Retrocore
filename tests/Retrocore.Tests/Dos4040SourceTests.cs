@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using Retrocore.Assembler;
 using Retrocore.Debug;
 using Retrocore.Documentation;
@@ -39,14 +40,13 @@ public sealed class Dos4040SourceTests
     /// <param name="first">The first chip's number: 11 for 901468-11 to -13, 14 for -14 to -16.</param>
     /// <param name="expected">The build's SHA-256.</param>
     [TestMethod]
-    [DataRow(1, "11", "168A3044E4BAE738DEE90D1648D6F601B1B7F04315799F3325A409206B12E8AF")]
-    [DataRow(2, "14", "7B5C98F884012173E2C4450B7DD5BDE45CF5A63920119F1FFC98E6B29371C2E4")]
-    public void DosBuildsMatchTheChips(int revision, string first, string expected)
+    [DataRow(1, 11, "168A3044E4BAE738DEE90D1648D6F601B1B7F04315799F3325A409206B12E8AF")]
+    [DataRow(2, 14, "7B5C98F884012173E2C4450B7DD5BDE45CF5A63920119F1FFC98E6B29371C2E4")]
+    public void DosBuildsMatchTheChips(int revision, int first, string expected)
     {
         ReadOnlySpan<byte> image = Cbm4040SdkModules.AssembleDos(Sources, revision).Sections[0].Bytes.Span;
         image.Length.Should().Be(Cbm4040SdkModules.DosSize);
-        int number = int.Parse(first, System.Globalization.CultureInfo.InvariantCulture);
-        string[] chips = [$"901468-{number}.uj1", $"901468-{number + 1}.ul1", $"901468-{number + 2}.uh1"];
+        string[] chips = [$"901468-{first}.uj1", $"901468-{first + 1}.ul1", $"901468-{first + 2}.uh1"];
         Check(image, chips, Cbm4040SdkModules.DosOrigin, expected);
     }
 
@@ -169,6 +169,42 @@ public sealed class Dos4040SourceTests
 
         CbmDosDisk.FromD64(D64Format.Write(disk).Image).ReadFile("PROG")
             .Should().NotBeEmpty("the disk holds the program");
+    }
+
+    /// <summary>
+    ///  Without MAME's sets, the debugger runs a 4040 from the SDK's build: a 4032 comes with one as device 8, Add Card
+    ///  offers a 4040 and connects one, and a 2040, which has no SDK sources yet, is refused.
+    /// </summary>
+    [TestMethod]
+    public void DebuggerRunsTheSdkBuildWithoutDumps()
+    {
+        string empty = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(empty);
+        try
+        {
+            JsonObject args = new()
+            {
+                ["model"] = "pet4032",
+                ["romDirectory"] = empty,
+                ["roms"] = "sdk",
+                ["controllers"] = false
+            };
+
+            using PetDebugTarget target = PetDebugTarget.Launch(args);
+            Dictionary<string, HardwareRow> rows = target.Hardware().ToDictionary(row => row.Id);
+            rows["ieee8"].Value.Should().Be("4040 dual disk drive", "a 4032 comes with a 4040");
+            rows["ieee9"].Actions.Should().Contain("addCard");
+            rows["ieee9"].Description.Should().Contain("4040").And.NotContain("2040");
+
+            target.HardwareAction("ieee9", "add4040", []);
+            target.Hardware().Single(row => row.Id == "ieee9").Value.Should().Be("4040 dual disk drive");
+            FluentActions.Invoking(() => target.HardwareAction("ieee10", "add2040", []))
+                .Should().Throw<ArgumentException>().WithMessage("*c2040*");
+        }
+        finally
+        {
+            Directory.Delete(empty);
+        }
     }
 
     /// <summary>

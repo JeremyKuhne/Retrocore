@@ -92,8 +92,8 @@ internal sealed class BasicEnvironment : TargetEnvironment
             }
         }
 
-        // A tape boot gives no disk units, where a BASIC 4 PET would otherwise get the 4040 found beside its ROMs: Skip
-        // takes the tape only with no drive on the bus, and Normal and Fast boot the same machine as Skip.
+        // A tape boot gives no disk units, where a BASIC 4 PET would otherwise get its 4040: Skip takes the tape only with
+        // no drive on the bus, and Normal and Fast boot the same machine as Skip.
         if (target.ImageBoot != "disk")
         {
             launch["diskUnits"] = new JsonArray();
@@ -105,8 +105,15 @@ internal sealed class BasicEnvironment : TargetEnvironment
 
         BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, DriveRoms);
         List<string> roots = BootMedia.Roots(set, target.BootImage, launch.String("romDirectory"));
-        Dictionary<string, string> found = BootMedia.Find(set, roots)
-            ?? throw new ProjectException($"{where}: it boots its 4040 disk, but {BootMedia.Missing(set, roots)}.");
+        Dictionary<string, string>? found = BootMedia.Find(set, roots);
+        if (found is null)
+        {
+            // Without MAME's c4040 set, the drive runs the SDK's build of its ROMs, as the launch does.
+            string? given = launch.String("sdkRoms");
+            string sdk = PetDebugTarget.SdkDirectory(given is { Length: > 0 } ? Path.GetFullPath(given) : null);
+            if (Cbm4040SdkModules.HasSources(Path.Join(sdk, "Ieee488"))) { return; }
+            throw new ProjectException($"{where}: it boots its 4040 disk, but {BootMedia.Missing(set, roots)}.");
+        }
 
         launch["driveRomDirectory"] = BootMedia.Gather(set, found, Path.Join(target.Project.Intermediate, target.Name, "media"));
     }

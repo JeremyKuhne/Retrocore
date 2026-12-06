@@ -87,6 +87,7 @@ public sealed partial class BasicRenameGateTests
         ["Apple2SourceTests.cs"] = "looks no name up",
         ["ContractAnalysisSdkTests.cs"] = "looks no name up",
         ["LanguageAnalysisTests.cs"] = "looks no name up",
+        ["LanguageAnalysisTests.Scopes.cs"] = "looks no name up",
         ["OverlayBaseResolverTests.cs"] = "looks no name up",
         ["SystemMasterBasicTests.cs"] = "looks no name up",
 

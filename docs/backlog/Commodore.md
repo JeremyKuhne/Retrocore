@@ -2,7 +2,9 @@
 
 Status: **agreed 2026-11-25** ("Start phase V1"). Phases V1 to V6 are built: V5's DOS source builds the 1540's and
 every 1541 revision but 901229-04, which has no dump, and the drives run from it
-([Dos1541.md](../conversions/Dos1541.md)). The dialect is `cbmbasic`, with `petbasic` kept as its alias.
+([Dos1541.md](../conversions/Dos1541.md)). The dialect is `cbmbasic`, with `petbasic` kept as its alias. For the 64,
+C1a to C1d are built and C1e, the test programs, is under way; C2, C3 and C4 are done; the 128's D phases have not
+started.
 
 Commodore's three home computers after the PET share most of what they are made of: a 6502 family processor,
 Commodore BASIC 2 (7.0 on the 128), a kernal with the same jump table, the Datasette, and the serial bus with the
@@ -103,7 +105,8 @@ Answered 2026-11-25:
 2. **NTSC is the default**, with PAL an option on every model, both tested from each machine's first phase.
 3. **The 128's CP/M mode is in the plan**, as its own phase after C128 mode, C64 mode and the 1571.
 4. **Every drive's DOS becomes a source**: the 1540 and 1541 after the VIC-20's ROMs (phase V5), the 1571 with the
-   128's (phase D5).
+   128's (phase D5). Added 2026-12-06: the PET's 2040 and 4040 too, with their controller ROMs and GCR PROM (the PET
+   plan's phase 7, built the same day).
 
 ## Proposed decisions
 
@@ -925,7 +928,7 @@ screen.
 - Left: the XOR gate's pull is stamped with its drive's access, so with two drives, one running in the same microsecond
   sees the other's answer to a change of ATN a cycle late, when nothing else, its own pulls included, holds DATA low
   then. The bus working out the gates itself from ATN as it changes would fix it, and would change the VIC-20's drives
-  too.
+  too (done: "After C2: the ATN acknowledge on the bus", below).
 - Defender of the Crown loads to Cinemaware's title (`DefenderOfTheCrownLoads`), and Rambo III's PAL first side to its
   attract mode with its score table whole (`RamboIiiLoadsItsScoreTable`), whose first rank came through lost before.
   Both fail on the old timing. The earlier survey ran Rambo III's NTSC disk on PAL.
@@ -957,11 +960,67 @@ coming on), so a run repeats.
 - `Cbm1541GateArrayTests`: data with GCR's longest gaps reads whole at zone 0 on every turn; a 16-byte run of zeros
   reads differently on different turns, with the data before it whole; and a new gate array reads the same turns. The
   first fails with the noise coming after 9 µs, the second with no noise or with an unseeded generator.
-- Left: the 2040's and 4040's read electronics (`Cbm4040Fdc`) work the same way and have no noise yet.
+- The 2040's and 4040's read electronics (`Cbm4040Fdc`) work the same way and had no noise (done: "After C2: the
+  2040's and 4040's read noise", below).
 - Speed, timed by hand as before, NTSC, three runs of three each, the branch and `main` interleaved: no drive 11.62
   against 11.66 times real time, a 1541 idle at `READY.` 7.44 against 7.47, and loading MAME's 1541 demo disk 5.14
   against 5.29, 3% slower but within the container's noise (the loading runs spread from 4.42 to 5.56).
 - PGO: not refreshed. The profile's corpus includes the 64's 1541 loads, which run the changed loop; training needs
+  Windows x64, which wasn't available, so the profile stays as it was.
+
+**After C2: the 2040's and 4040's read noise (2026-12-05).** The 2040's and 4040's read electronics (`Cbm4040Fdc`)
+recover the clock as the 1541's gate array does, from the same 16 MHz count, and their zones' bits take as long, so
+GCR's longest gap is again 12 µs at zone 0. MAME gives these drives the same no-flux noise as every floppy drive it
+emulates (its floppy device's 16 µs threshold, which its 2040 controller reads through), while VICE runs their DOS
+jobs a sector at a time with no flux at all. The noise now comes to them as it does to the 1541: one generator, a
+`ReadNoise` both share, seeded as the logic resets and as a motor brings it out of idle, and waiting from no flux
+again whenever reading starts (read select, a motor, a disk where there was none, or the other head). It comes only
+for the selected drive, while reading a disk. No PET software is known to need it; it is there for the hardware's
+behaviour and to match the 1541.
+- `Cbm4040FdcTests`: data with GCR's longest gaps reads whole at zone 0 on every turn (`RecordedDataReadsWhole`), a
+  16-byte run of zeros reads differently on different turns with the data before it whole
+  (`LongGapReadsDifferentlyEachTurn`), and new electronics read the same turns (`SeededNoiseRepeats`). The first fails
+  with the noise after 9 µs, the second with no noise, the third with a seed that differs between runs. With no flux
+  the clock recovery reads a 1 every fourth bit by itself, so ones in the gap prove nothing; the tests don't count on
+  them.
+- The 4040's MAME oracle tests (`Pet4040OracleTests`) and the PET disk tests still pass. The 2040's
+  (`Pet2040DiskTests`, and the oracle's DOS 1.2 cases) need DOS 1.2's chips from zimmers.net, which the container
+  couldn't reach, so they were skipped.
+- The 1541's gate array reads exactly as before: over four emulated seconds of tracks with long gaps at each zone,
+  with read select and the motor toggled, its outputs hash the same on the branch and on `main`, and differently with
+  the noise seeded differently.
+- Speed, a PET 2001 with a 4040 over 10 emulated seconds, the branch and `main` interleaved, three rounds, medians:
+  idle at `READY.` 1018 against 1011 ms, and reading the demo disk's directory in a loop 1327 against 1359 ms, within
+  the container's noise.
+- PGO: not refreshed. Training needs Windows x64, which wasn't available, so the profile stays as it was.
+
+**After C2: the ATN acknowledge on the bus (2026-12-05).** Each drive's XOR gate of ATN and ATNA, which pulls DATA,
+was worked out by the drive as it ran, from ATN as it stood then, and its pull stamped with that drive's access. So
+with two drives, one running later in the same microsecond, which samples the bus half a cycle before that access,
+saw the other's answer to a change of ATN a cycle late, when nothing else held DATA low; and a drive saw its own
+answer only from its next cycle.
+- Now the bus works the gates out itself whenever the lines or a drive's ATNA change: a port made with
+  `SerialBus.Attach(answersAtn: true)` carries ATNA (`SerialPort.AtnAcknowledge`), and `SerialBus.Update` adds DATA
+  while some gate's ATNA differs from whether ATN is held. A gate's answer to ATN is stamped with the access that
+  changed ATN, and to ATNA with the drive's own, so every device, the drive itself included, sees it as the lines
+  change. The drive carries VIA 1's PB1, PB3 and PB4 to its port together (`SerialPort.Drive`), only when VIA 1's
+  outputs change, no longer every cycle.
+- `SerialBusTests`, on a drive ROM of their own that sets ATNA from the device number:
+  `AtnAcknowledgeAnswersAsAtnChanges` has a port without a gate sample the bus at the drive's read time, in the
+  microsecond after ATN changes, and see the gate's answer with ATN, both ways (drive 8, ATNA clear, answers ATN pulled;
+  drive 9, ATNA set, answers it let go); `DrivesSeeAtnAndItsAcknowledgeTogether` has two drives with ATNA clear, each
+  running first in turn, see ATN pulled and DATA held together. Both fail on `main`'s code.
+- The VIC-20's drives change too: the VIC-20 doesn't set the bus's times, so its reads see the lines as they are, and
+  a drive's answer is now on the bus as soon as the VIC-20's VIA changes ATN, not from the drive's next microsecond.
+  The kernal waits a millisecond after pulling ATN before it looks at DATA, so it sees no difference.
+- Still passing: `C64DiskTests` (19, Defender of the Crown, both Rambo III releases, Bounty Bob and two drives
+  among them), `SerialBusTests`, `Cbm1541GateArrayTests` and `C64MachineTests`. The VIC-20's disk tests weren't run:
+  their fixtures weren't fetched for this.
+- Speed, timed by hand as before, NTSC, three rounds, the branch and `main` interleaved, medians: no drive 11.71
+  against 12.16 times real time, a 1541 idle at `READY.` 7.41 against 7.72, and loading MAME's 1541 demo disk 5.49
+  against 5.45. The no-drive runs, which don't reach the changed code, spread as widely, so all three are within the
+  container's noise (round by round the idle drive was 4%, 0.3% and 1% slower).
+- PGO: not refreshed. The profile's corpus includes the 64's 1541 loads, which run the changed code; training needs
   Windows x64, which wasn't available, so the profile stays as it was.
 
 #### C3. ROM sources
@@ -981,6 +1040,11 @@ coming on), so a run repeats.
   in the VIC-20's arrangement and names (872 old names, [the rename table](../conversions/C64KernalRenames.md)). The 64
   boots from the SDK's builds alone, with no dumps, on each kernal with an NTSC VIC-II and on -03 with a PAL one too
   (`C64RomSourceTests`).
+
+**C3 done 2026-12-06.** Its "Done when" holds, checked on `main` at `662f1889`: each build is byte-identical (the
+character ROM, BASIC, and the kernal for 901227-01, -02 and -03), the docs lint is clean
+(`SdkDocumentationTests.EveryRepositorySourceIsCleanInTheEditor`, which lints every project's sources, the 64's
+included), and the 64 boots from the SDK's builds without dumps (`C64RomSourceTests`).
 
 #### C4. The debugger and clients
 
@@ -1125,6 +1189,15 @@ machine, so that is left for the Desktop's own backlog. Not done: saving EasyFla
 PGO: no refresh, assessed against the checklist's Desktop and debug-host execution paths: the launch and the Machine
 view run once, and `Key`, which the Desktop calls on a key press, gained one comparison, far from the profiled paths
 (the 6502, the Apple II's memory and devices, and frame stepping).
+
+**C4 done 2026-12-06.** Its "Done when", the VIC-20's, holds, checked on `main` at `662f1889`: a kernal breakpoint and
+BASIC's source stop where their ROMs are mapped (`tools/Test-C64Dap.mjs`), a BASIC line breakpoint stops and a `.bas`
+program runs through a launch, on NTSC and PAL as the 64 has no memory expansions (`tools/Test-C64BasicDap.mjs`), and
+Start Machine offers a `.bas` for the 64 (the extension's `startFlow` tests); both DAP scripts pass, and CI runs them
+without dumps. C4c's PGO revisit came with the Desktop's profile trained on the 64
+([CoreOptimization.md](CoreOptimization.md#the-desktops-profile-trained-on-the-64-and-the-other-cores-2026-12-03));
+the Desktop's machine picker offering tapes and cartridges is in the Desktop's backlog. Saving EasyFlash's flash is
+not modelled, and the keypad joystick and key bar were not tried in a real editor window.
 
 ### The Commodore 128
 

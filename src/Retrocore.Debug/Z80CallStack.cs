@@ -11,47 +11,49 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A <c>CALL</c>, a taken conditional call or an <c>RST</c> pushes its return address; an interrupt or NMI
-///   pushes the address of the instruction it interrupted. A call stays in progress while the stack has not
-///   unwound past it and its return address is still where the call put it, so a <c>RET</c>, a routine that
-///   drops its return address, or one that returns elsewhere (as BASIC's <c>RST $08</c> skips its inline byte)
-///   ends it. Loading SP starts over.
+///   A <c>CALL</c>, a taken conditional call or an <c>RST</c> pushes its return address; an interrupt or NMI pushes
+///   the address of the instruction it interrupted, as does a mode 0 device's <c>RST</c>; its <c>CALL</c> pushes PC
+///   past the address the CPU then reads from memory there. What ran is judged from the bytes the CPU fetched and
+///   whether it was taking an interrupt (<see cref="Z80Instruction"/>), not from memory read afterwards. A call stays
+///   in progress until the stack unwinds past it, so a <c>RET</c>, a routine that drops its return address, or one that
+///   returns elsewhere (as BASIC's <c>RST $08</c> skips its inline byte) ends it; a suspended call also ends when its
+///   return address is overwritten. Loading SP ends nothing: frames above the new SP are suspended, to the contract
+///   <see cref="CallFrames"/> states.
 ///  </para>
 /// </remarks>
-internal sealed class Z80CallStack : IDebugCallStack
+internal sealed class Z80CallStack : FrameTracker
 {
-    private const int MaximumCalls = 256;
-
     private readonly IDebugMemory _memory;
-    private readonly List<(DebugFrame Caller, ushort Return, int Stack, bool Interrupt)> _calls = [];
-    private int _stack = -1;
 
     /// <summary>
     ///  Creates the tracker.
     /// </summary>
     /// <param name="memory">The machine's memory, which holds the stack.</param>
-    internal Z80CallStack(IDebugMemory memory) => _memory = memory;
+    internal Z80CallStack(IDebugMemory memory)
+        : base(pageStack: false) => _memory = memory;
 
-    /// <inheritdoc/>
-    public void Reset()
-    {
-        _calls.Clear();
-        _stack = -1;
-    }
+    /// <summary>
+    ///  Observes a completed instruction as memory now holds it, for a tracker fed without the CPU's cycles.
+    /// </summary>
+    /// <param name="before">The registers before it.</param>
+    /// <param name="after">The registers after it.</param>
+    internal void Complete(in DebugFrame before, in DebugFrame after) =>
+        Complete(before, after, Z80Instruction.At(_memory, before.ProgramCounter));
 
     /// <summary>
     ///  Observes a completed instruction, or an interrupt's response.
     /// </summary>
     /// <param name="before">The registers before it.</param>
     /// <param name="after">The registers after it.</param>
-    internal void Complete(in DebugFrame before, in DebugFrame after)
+    /// <param name="instruction">What ran, from the CPU's cycles.</param>
+    internal void Complete(in DebugFrame before, in DebugFrame after, in Z80Instruction instruction)
     {
-        if (Pushed(before.ProgramCounter, before.StackPointer, after.StackPointer) is { } pushed)
+        Calls.Moved(before.StackPointer, after.StackPointer, stack: 0, instruction.LoadsStackPointer);
+        StackPointer = after.StackPointer;
+        if (Pushed(before.ProgramCounter, before.StackPointer, after.StackPointer, instruction) is { } pushed)
         {
-            Push(before, pushed.Return, after.StackPointer, pushed.Interrupt);
+            Calls.Push(before, pushed.Return, after.StackPointer, stack: 0, after.StackPointer, pushed.Interrupt);
         }
-
-        Prune();
     }
 
     /// <summary>
@@ -60,72 +62,34 @@ internal sealed class Z80CallStack : IDebugCallStack
     /// </summary>
     /// <param name="before">The registers before it.</param>
     /// <param name="stackPointer">The stack pointer after it.</param>
-    internal void Complete(in Z80Registers before, ushort stackPointer)
+    /// <param name="instruction">What ran, from the CPU's cycles.</param>
+    internal void Complete(in Z80Registers before, ushort stackPointer, in Z80Instruction instruction)
     {
-        if (Pushed(before.PC, before.SP, stackPointer) is { } pushed)
+        Calls.Moved(before.SP, stackPointer, stack: 0, instruction.LoadsStackPointer);
+        StackPointer = stackPointer;
+        if (Pushed(before.PC, before.SP, stackPointer, instruction) is { } pushed)
         {
-            Push(Trs80DebugTarget.FrameOf(before), pushed.Return, stackPointer, pushed.Interrupt);
+            Calls.Push(Trs80DebugTarget.FrameOf(before), pushed.Return, stackPointer, stack: 0, stackPointer, pushed.Interrupt);
+        }
+    }
+
+    // Gives the return address a call or an interrupt at pc pushed, if it pushed one.
+    private (ushort Return, bool Interrupt)? Pushed(ushort pc, int before, int after, in Z80Instruction instruction)
+    {
+        if (instruction.LoadsStackPointer || ((before - after) & 0xFFFF) != 2) { return null; }
+        ushort stored = Word(after);
+        if (instruction.Interrupt)
+        {
+            // A response pushes the interrupted PC: an NMI, mode 1 or 2. A mode 0 device's RST or CALL pushes PC past
+            // whatever of the instruction the CPU read from memory, as a CALL's address after a supplied opcode; its
+            // PUSH pushes a register, which is no frame.
+            if (!instruction.Supplied) { return stored == pc ? (stored, true) : null; }
+            int call = instruction.CallLength;
+            return call != 0 && stored == (ushort)(pc + call - instruction.SuppliedBytes) ? (stored, true) : null;
         }
 
-        Prune();
-    }
-
-    // Follows the stack pointer across an instruction at pc, starting over when it loads SP, and gives the return address
-    // a call or an interrupt pushed, if it pushed one.
-    private (ushort Return, bool Interrupt)? Pushed(ushort pc, int before, int after)
-    {
-        _stack = after;
-        byte opcode = _memory.Peek(pc);
-        byte next = _memory.Peek((ushort)(pc + 1));
-
-        // LD SP,nn / LD SP,HL / LD SP,IX / LD SP,IY move to another stack.
-        if (opcode is 0x31 or 0xF9 || (opcode is 0xDD or 0xFD && next == 0xF9))
-        {
-            Reset();
-            _stack = after;
-            return null;
-        }
-
-        if (((before - after) & 0xFFFF) == 2)
-        {
-            ushort stored = Word(after);
-            int length = CallLength(opcode);
-            if (length != 0 && stored == (ushort)(pc + length))
-            {
-                return (stored, false);
-            }
-
-            if (stored == pc && !Pushes(opcode, next))
-            {
-                return (stored, true);
-            }
-        }
-
-        return null;
-    }
-
-    /// <inheritdoc/>
-    public DebugFrame[] Frames(in DebugFrame current)
-    {
-        Prune();
-        DebugFrame[] frames = new DebugFrame[_calls.Count + 1];
-        frames[0] = current;
-        for (int i = 0; i < _calls.Count; i++) { frames[i + 1] = _calls[_calls.Count - i - 1].Caller; }
-        return frames;
-    }
-
-    /// <inheritdoc/>
-    public int Depth()
-    {
-        Prune();
-        return _calls.Count;
-    }
-
-    /// <inheritdoc/>
-    public (ushort Address, int StackPointer)? ReturnTarget()
-    {
-        Prune();
-        return _calls.Count == 0 ? null : (_calls[^1].Return, _calls[^1].Caller.StackPointer);
+        int length = instruction.CallLength;
+        return length != 0 && stored == (ushort)(pc + length) ? (stored, false) : null;
     }
 
     /// <summary>
@@ -140,27 +104,8 @@ internal sealed class Z80CallStack : IDebugCallStack
         _ => 0
     };
 
-    // PUSH rr, PUSH IX and PUSH IY, which also lower SP by two.
-    private static bool Pushes(byte opcode, byte next) =>
-        (opcode & 0xCF) == 0xC5 || (opcode is 0xDD or 0xFD && next == 0xE5);
-
-    private void Push(in DebugFrame caller, ushort returnAddress, int stack, bool interrupt)
-    {
-        if (_calls.Count == MaximumCalls) { _calls.RemoveAt(0); }
-        _calls.Add((caller, returnAddress, stack, interrupt));
-    }
-
-    private void Prune()
-    {
-        for (int i = _calls.Count - 1; i >= 0; i--)
-        {
-            (_, ushort returnAddress, int stack, _) = _calls[i];
-
-            // A stack pointer above the call's slot has unwound past it; one far below is another stack.
-            bool unwound = _stack >= 0 && ((stack - _stack) & 0xFFFF) > 0x8000;
-            if (unwound || Word(stack) != returnAddress) { _calls.RemoveAt(i); }
-        }
-    }
+    /// <inheritdoc/>
+    protected override bool Intact(CallFrame frame) => Word(frame.Slot) == frame.Return;
 
     private ushort Word(int address) => (ushort)(_memory.Peek((ushort)address) | (_memory.Peek((ushort)(address + 1)) << 8));
 }

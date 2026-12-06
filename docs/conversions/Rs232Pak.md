@@ -48,7 +48,8 @@ the menu's keys and modes and the program's start, in prose only.
 - `CocoRomSourceTests.Rs232PakMatchesTheRom` pins the digest, and `Rs232PakMatchesTheDump` compares byte for byte
   when the dump is there.
 - The editor's lint is clean (`CocoDocumentationIsCleanInTheEditor`, `EveryRepositorySourceIsCleanInTheEditor`).
-- The machine runs the terminal from the source, or the dump when `RETROCORE_COCO_ROMS` names it
+- The machine runs the terminal from the source, or the dump when it is in the folder the Color Computer's dumps are
+  looked for in
   (`CocoSerialTests.Rs232PakTerminalRunsFromItsRom`),
   and the debugger maps the ROM to the source (`Rs232PakRomDebugsAgainstItsSource`).
 - A debugger run (a launch with `rs232Pak`, `checkContracts: "stop"` and the `contracts` exception filter, driven by

@@ -716,7 +716,8 @@ for using the plain file resolver on the repository's native root.
 
 With the Monitor, the internal firmware and the video ROM
 (`Roms/System/CharacterGenerator.asm`, the font for either model, MouseText included),
-the SDK builds the whole IIe: a launch without `romDirectory` or `RETROCORE_IIE_ROMS`
+the SDK builds the whole IIe: a launch with `roms` set to `sdk`, or one that finds no
+dumps (in `romDirectory`, `RETROCORE_IIE_ROMS` or the cache's `apple2-roms\APPLE IIe`),
 assembles the ROMs from `sdkRoms` (or the copy beside the debug host) and runs them, so
 the machine runs exactly the sources you debug.
 
@@ -798,9 +799,12 @@ SDK's sources of them.
 
 The II and II Plus have an NMOS 6502 and 48 KB, and no auxiliary memory, 80-column text
 or double hi-res; their keyboards type only capitals, and slot 3 takes a card like the
-others. Their ROMs are assembled from the SDK's sources unless the launch gives dumps:
-`romDirectory`, or `RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, naming a folder of
-2716 chips. The II Plus's are its five AppleSoft chips (341-0011 to 341-0015), the
+others. Their ROMs are the dumps or the SDK's build of the same chips, by the rule
+every machine shares: `roms` is `auto` (the default), `sdk` or `dumps`; `romDirectory`,
+or `RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, names a folder of 2716 chips that
+must hold them; without either, the debug host looks in the cache's
+`apple2-roms\APPLE II+` or `apple2-roms\APPLE II` and, under `auto`, uses the SDK's
+build when the model's whole set is not there. The II Plus's are its five AppleSoft chips (341-0011 to 341-0015), the
 Autostart Monitor (341-0020) and the 7341-0036 character generator; the II's are its
 three Integer BASIC chips (341-0001 to 341-0003) and its original Monitor (341-0004),
 with the character generator and Autostart Monitor taken from an `APPLE II+` folder
@@ -1031,9 +1035,11 @@ remembers it while it stays open.
 ## Debugging on the Apple III
 
 `"machine": "apple3"` debugs an Apple III: `ramKilobytes` (128, 256 or 512), `disks` for
-.D1-.D4, `fastDisk` and `sound`. The boot ROM is `apple3.rom` from `romDirectory` or
-`RETROCORE_APPLE3_ROMS`, or else assembled from the SDK's `BootRom.asm`, which is
-byte-identical to it and debugs as a ROM module. Memory references can name a bank:
+.D1-.D4, `fastDisk` and `sound`. The boot ROM is `apple3.rom` from `romDirectory`,
+`RETROCORE_APPLE3_ROMS` or the cache's `apple3-roms/mame/apple3`, or else assembled from
+the SDK's `BootRom.asm`, which is byte-identical to the chip and debugs as a ROM module (a
+dump that differs from it, as MAME's archived sets do at $FFC0-$FFEF, runs without its source);
+`roms` chooses (`auto`, `sdk` or `dumps`), as on the Commodores. Memory references can name a bank:
 `system`, `bank0` and up, `rom`, or an X-byte such as `x81` for SOS's extended
 addresses. See [the Apple III guide](../docs/Apple3.md).
 
@@ -1064,10 +1070,12 @@ call's cycles as a `JSR` line does. The machine is configured by:
   unthrottled while the cassette motor runs) and `disks` (JV1, or JV3 with a
   `.jv3` extension, for drives 0-3).
 
-The ROMs are dumps from `romDirectory` or `RETROCORE_TRS80_ROMS`, under MAME's names
-(`rom-a.z1`-`rom-c.z3` for 1.2, the `_alt` parts for 1.3, `level1.rom` and
-`mcm6670p.z29`). Without dumps they are assembled from the SDK's sources, which are
-byte-identical to them, so the Model I needs no external files. Those sources
+The ROMs are MAME's dumps or the SDK's build of the same chips, which are
+byte-identical, so the Model I needs no external files: `roms` is `auto` (the default),
+`sdk` or `dumps`, and the dumps, under MAME's names (`rom-a.z1`-`rom-c.z3` for 1.2, the
+`_alt` parts for 1.3, `level1.rom` and `mcm6670p.z29`), are in `romDirectory`, else
+`RETROCORE_TRS80_ROMS`, else the cache's `trs80-roms/extract` when they are there; `auto`
+otherwise assembles them from the SDK's sources. Those sources
 (`Level2.asm` or `Level1.asm`) also debug as ROM modules, so a breakpoint in a ROM
 routine stops there, and stepping into a ROM call from a program goes into its source.
 A dump that is not the same bytes as its source's build, `Level1.asm`'s or the revision's
@@ -1102,8 +1110,9 @@ stack, cycle counts and `Keeps:` checks. The machine is configured by:
 - `loadBasic`: Apple-1 BASIC in the `$E000` bank at power-on, as if its tape had
   been loaded, so `E000R` starts it (on by default with `highRam`).
 
-The Monitor, the cassette interface's PROM and BASIC are `wozmon.bin`, `aci.bin` and
-`basic.bin` from `romDirectory` or `RETROCORE_APPLE1_ROMS` when they are there.
+The Monitor is `wozmon.bin` from `romDirectory`, `RETROCORE_APPLE1_ROMS` or the
+cache's `apple1-roms`, with the cassette interface's PROM and BASIC, `aci.bin` and
+`basic.bin`, beside it where they are there; `roms` chooses (`auto`, `sdk` or `dumps`).
 Otherwise they are assembled from the SDK's sources, as the terminal's character
 generator always is, so the Apple-1 needs no external files. `WozMonitor.asm` and
 `Aci.asm` also debug as ROM modules: a breakpoint on `ECHO` stops as each character
@@ -1130,8 +1139,9 @@ an eject asks about one not saved.
 ## Debugging on the Model 100
 
 `"machine": "trs80-model100"` debugs a TRS-80 Model 100, or with `"model": "102"` a Tandy 102, from the ROM you
-supply: `rom` names its file, or it is found in `romDirectory` (or `RETROCORE_TRS80M100_ROMS`) as `m100rom.m12` or
-`m102rom.m12`. Its options:
+supply: `rom` names its file, or it is found in `romDirectory` (or `RETROCORE_TRS80M100_ROMS`, or the cache's
+`trs80m100-roms`) as `m100rom.m12` or `m102rom.m12`. The ROM has no SDK source, so `roms`, if given, is `dumps`. Its
+options:
 
 - `ramKilobytes`: 8, 16, 24 or 32 (the default);
 - `optionRom`: an option ROM's file;
@@ -1172,7 +1182,11 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD;
 - `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given);
 - `proms`: the boot PROMs, `dbl` (MITS's disk boot loader at `$FF00`, fitted with the
-  controller) and `mbl` (the multi-boot loader at `$FE00`).
+  controller) and `mbl` (the multi-boot loader at `$FE00`);
+- `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin` and
+  `mbl.bin`, from `romDirectory` or `RETROCORE_ALTAIR_ROMS`, and without either, those
+  in the cache's `altair-disk` folder when they load; otherwise the SDK's build of the
+  same PROMs. `roms` chooses, as on the PET: `auto` (the default), `sdk` or `dumps`.
 
 The Altair has no ROM of its own. A program (`source` or `program`, loaded at `$0100` by default)
 starts there; on the 88-2SIO it sets up the first ACIA (`$03`, then `$15`, to port
@@ -1210,7 +1224,7 @@ The machine is configured by:
 A launch stops at the reset entry, the monitor's or with `bootProm` the boot PROM's, in its SDK source. A program (`source` or `program`, loaded at `$0200`
 by default) starts there once the monitor has set up the ACIA, and must fit in `$0000`-`$03FF` or a mirror of it; it can print through the
 monitor's `WriteCharacter` (`$FE0B` on the 6502, `$FE88` in the 68A 8K). The 6800's call stack follows `JSR`, `BSR`,
-`SWI` and interrupts; a step over `WAI` goes on through the wait for now, and a later change makes it stop there. The exception filters stop at the 6502's `BRK` or
+`SWI` and interrupts; a step over `WAI` stops at the wait, which nothing on the board would end. The exception filters stop at the 6502's `BRK` or
 the 6800's `SWI`. The panel shows the 80x24 terminal with the ADM-3A's controls, as the Altair's does, and the key bar
 has **Esc**, **Reset** and **Clear Screen**. [The Model 400 guide](../docs/Osi400.md) has the hardware and the
 monitors' commands.
@@ -1229,6 +1243,11 @@ interrupts on the 6809's S stack. The machine is configured by:
   and, on a CoCo 3, `monitor` (`composite` or `rgb`) and `gime` (`1986`, the default, or `1987`,
   whose timer counts one less);
 - `cartridge` and `autostart`, a ROM pack;
+- `multiPak`, the Multi-Pak Interface: `{ "slots": [...], "switch": 1-4 }`, each slot `null`, `"diskController"`,
+  `"rs232Pak"` or a ROM pack (its path, or `{ "path": ..., "autostart": false }`), in place of `cartridge`,
+  `diskController` and `rs232Pak`; without it, two or more of those go in a Multi-Pak themselves (the RS-232 Pak in
+  slot 1, a ROM pack in slot 3, the disk controller in slot 4), its switch on the pack's slot or else the controller's.
+  Machine shows the Multi-Pak's selection and each slot, the disk controller's with its drives;
 - `diskController`, `diskBasic` and `disks` (JVC `.dsk` images for drives 0-3);
 - `cassette`, `fastCassette` and `sound` (`speaker` or `off`);
 - `serialCable` (`printer`, the default, or `line`) and `serialBaud` (600 by default) for the serial I/O port,
@@ -1239,9 +1258,9 @@ Color, Extended and Disk BASIC are the SDK sources `ColorBasic.asm`, `ExtendedBa
 and `DiskBasic.asm`, the CoCo 3's ROM is those with its patches and `Coco3.asm`, and the RS-232 Pak's terminal
 ROM is `Rs232Pak.asm`, so every model needs nothing else, disk controller and pak included, and debugging steps into the
 sources, on a CoCo 3 in the copy of its ROM it runs from RAM. Every model runs `.colorbasic.bas`
-files on the BASIC thread with `basic`, the CoCo 3 on Super Extended Color BASIC. Dumps from `romDirectory`
-or `RETROCORE_COCO_ROMS`, under MAME's names (such as `coco3.rom`), replace the sources'
-ROMs when given. A program
+files on the BASIC thread with `basic`, the CoCo 3 on Super Extended Color BASIC. `roms` chooses between
+the SDK's build and MAME's dumps (such as `coco3.rom`), from `romDirectory`, `RETROCORE_COCO_ROMS` or the
+cache's `coco-roms/extract`; by default the dumps when they are there. A program
 (`source` or `program`, loaded at `$3000` by default) runs after BASIC has started for
 `bootSeconds` (2 by default); [the sample](../sample/coco/hello.asm) prints through
 Color BASIC's `CHROUT` vector.
@@ -1266,9 +1285,9 @@ MOS 1.20, BASIC II, DNFS 1.20 and the SAA5050's characters are the SDK sources
 `Mos.asm`, `BbcBasic.asm`, `Dnfs.asm` and `Saa5050.asm`, so both models need nothing
 else, and debugging steps into the sources. Each paged ROM socket is its own memory
 area, so a breakpoint in `BbcBasic.asm` or `Dnfs.asm` stops only while ROMSEL has that
-ROM paged in. Dumps from `romDirectory` or `RETROCORE_BBC_ROMS`, under MAME's names
-(`os12.rom`, `basic2.rom`, `dnfs120.rom` and `saa5050`), replace the sources' ROMs when
-given. A program (`source` or `program`, loaded at `&2000` by default) runs after the MOS
+ROM paged in. MAME's dumps (`os12.rom`, `basic2.rom`, `dnfs120.rom` and `saa5050`), from
+`romDirectory`, `RETROCORE_BBC_ROMS` or the cache's `bbc-roms/extract`, replace the
+sources' ROMs when the debug host finds the whole set, and `roms` chooses, as on the PET. A program (`source` or `program`, loaded at `&2000` by default) runs after the MOS
 and BASIC have started for `bootSeconds` (2 by default); [the sample](../sample/bbc/hello.asm)
 prints through `OSASCI`.
 
@@ -1309,7 +1328,7 @@ by:
   at least one; `[]` leaves it out). A 4040 runs
   its own DOS 2.0 and controller ROMs, MAME's `c4040` set, and a 2040 DOS 1.2, its
   `c2040` set, from `driveRomDirectory`, else the folder the PET's dumps are looked for
-  in, whatever `roms` says.
+  in, whatever `roms` says. Without its set, a drive runs the SDK's build of its ROMs.
 
 BASIC, the screen editor and the kernal are the SDK sources `Basic1.asm`,
 `Basic2.asm` and `Basic4.asm`, `Editor1.asm`, `Editor2.asm` and `Editor4.asm`, and
@@ -1498,10 +1517,12 @@ default, or `atari400`), with the same source debugging, call stack, cycle count
 The OS, the floating point package, Atari BASIC and the 810's firmware are built from the
 SDK's sources, so both models need nothing else, and debugging steps into the sources.
 The OS, the floating point package and each cartridge slot are memory areas of their own,
-so a breakpoint in BASIC stops only while its cartridge is in. Dumps from `romDirectory`
-or `RETROCORE_ATARI_ROMS`, under MAME's names (such as `co12399b.rom`), replace the
-sources' ROMs when given; the 810's go in an `atari810` folder beside them, and BASIC's
-are `basic-revc.rom` (or `-revb` or `-reva`). A program (`source` or `program`) runs
+so a breakpoint in BASIC stops only while its cartridge is in. MAME's dumps (such as
+`co12399b.rom`), from `romDirectory`, `RETROCORE_ATARI_ROMS` or the cache's
+`atari8-roms/extract`, replace the sources' ROMs when the debug host finds them, and
+`roms` chooses, as on the PET; BASIC's dump, `basic-revc.rom` (or `-revb` or `-reva`),
+goes with them, and the 810's firmware, the drive's, is found in an `atari810` folder
+beside them whatever `roms` says. A program (`source` or `program`) runs
 after the OS and BASIC have started for `bootSeconds` (2 by default);
 [the sample](../sample/atari/hello.asm) prints through CIO.
 
@@ -1517,8 +1538,9 @@ off and on. See the [Atari guide](../docs/Atari800.md) for what is emulated.
 `"trs80-model4"` is the Model 4), and `"machine": "trs80-model2"` a Model II, 12 or the
 Z80 side of a Model 16 (`model` `2`, `12` or `16`). Without dumps they run the SDK's
 builds of their ROMs (`Model3.asm`, `Model4PBoot.asm`, `Model2Boot.asm` and the character
-generators), which are byte-identical to MAME's dumps of the ROMs they cover;
-`romDirectory` or `RETROCORE_TRS80_ROMS` can hold MAME's dumps instead. When the running
+generators), which are byte-identical to MAME's dumps of the ROMs they cover; `roms`,
+`romDirectory`, `RETROCORE_TRS80_ROMS` and the cache's `trs80-roms/extract` choose MAME's
+dumps instead, as on the Model I. When the running
 ROM is one the sources build, its source debugs as a ROM module, and Model III and Model
 4 BASIC has the BASIC thread, as Level II does. A Model III with `rom` `level1` runs
 Level I BASIC from `Level1.asm`'s Model III build, with the BASIC thread too. The options
@@ -1534,9 +1556,10 @@ the [Model III, 4 and II guide](../docs/Trs80Model3And2.md) for what is emulated
 with the same source debugging, cycle counts, `Keeps:` checks and I/O port watchpoints as
 the other Z80 machines. Without dumps it runs the SDK's builds of its monitor ROM and
 character generator (`Kaypro2.asm` and `Kaypro2CharacterGenerator.asm`; `sdkRoms` names
-another copy's directory); `romDirectory` or `RETROCORE_KAYPRO_ROMS` can hold MAME's dumps instead,
-`81-149c.u47` (or `81-149c.rom`) and `81-146.u43` (or `81-146a.bin`), in the directory
-or its `kayproii` folder, and `rom` names another monitor dump there. The options are:
+another copy's directory); `roms` chooses between that build and MAME's dumps,
+`81-149c.u47` (or `81-149c.rom`) and `81-146.u43` (or `81-146a.bin`), from `romDirectory`,
+`RETROCORE_KAYPRO_ROMS` or the cache's `kaypro` folder, in the folder or its `kayproii`
+folder; by default the dumps when they are there. `rom` names another monitor dump there. The options are:
 
 - `disks`: images for drive A, then drive B: raw `.img` (or `.dsk`), IMD or DMK images
   of single-sided double-density 5.25-inch disks; changes save as `.img` or DMK;
@@ -2000,7 +2023,8 @@ multiple memory-editor subscriptions; it needs the SDK ROM sources but no extern
 `npm test` builds and runs both tokenization and the full debugger integration
 tests, which include booting the Model I to Level II's READY. The full integration suite also needs
 a built Release debug host and the existing sample binary/debug metadata; it runs the IIe
-on `RETROCORE_IIE_ROMS` when that is set, and otherwise on ROMs built from the SDK. It checks source breakpoints with a `retrocore-asm` document alongside the
+on the ROMs the debug host chooses: the dumps in `RETROCORE_IIE_ROMS` or the cache's
+`apple2-roms\APPLE IIe` when they are there, and otherwise ROMs built from the SDK. It checks source breakpoints with a `retrocore-asm` document alongside the
 existing call-stack, video, cycle and beam behavior, and a function breakpoint's hit
 count on the Model I, and reads and writes memory through VS Code's debug memory file
 system. `node tools/Test-Breakpoints.mjs` checks every breakpoint kind through the

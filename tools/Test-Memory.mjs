@@ -7,10 +7,11 @@
 // and evaluate results, the memory events that refresh open views when their bytes change, and the IIe's memory banks
 // with breakpoints and disassembly in them. It also checks the breakpoints a data breakpoint's stop
 // leaves for resuming, a step that lands on a breakpoint, and the logpoint limit. The Model I part needs nothing
-// external; the IIe part runs when RETROCORE_IIE_ROMS names the IIe ROMs.
+// external; the IIe part runs when the ca65-built sample is in artifacts/iie-sample, on the ROMs the debug host finds:
+// the IIe's dumps or the SDK's build.
 
 import { resolve, join } from "node:path";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
 
@@ -18,7 +19,7 @@ const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Trs80", "Roms");
 const hello = join(root, "sample", "trs80", "hello.asm");
 const helloLines = readFileSync(hello, "utf8").split(/\r?\n/);
-const roms = process.env.RETROCORE_IIE_ROMS;
+const iieSample = join(root, "artifacts", "iie-sample");
 
 const { request, event, events, fail, close, failure } = startDap(root);
 let at = "initializing";
@@ -862,14 +863,14 @@ try {
     assert.equal(watched.endsWith("(frozen)"), false, `a watch on bank 1 is not frozen: ${watched}`);
     console.log("Memory DAP integration passed on a language-card freeze.");
 
-    if (!roms) {
-        console.log("Skipped the IIe's memory banks: RETROCORE_IIE_ROMS is not set.");
+    if (!existsSync(join(iieSample, "main.bin"))) {
+        console.log("Skipped the IIe's memory banks: artifacts/iie-sample is not built.");
     } else {
         at = "launching the IIe";
         await request("launch", {
-            machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true,
-            program: join(root, "artifacts", "iie-sample", "main.bin"),
-            debugFile: join(root, "artifacts", "iie-sample", "main.dbg"),
+            machine: "apple2", model: "iie-enhanced", stopOnEntry: true,
+            program: join(iieSample, "main.bin"),
+            debugFile: join(iieSample, "main.dbg"),
             loadAddress: 0x6000
         });
         await request("configurationDone");

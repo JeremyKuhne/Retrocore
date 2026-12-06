@@ -271,6 +271,11 @@ internal sealed partial class Trs80Model3DebugTarget
     /// </summary>
     internal byte[] SystemRomImage { get; init; } = [];
 
+    /// <summary>
+    ///  Gets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
+    /// </summary>
+    internal bool SdkRoms { get; init; }
+
     /// <inheritdoc/>
     public BasicDialect? Basic => _machine.Configuration switch
     {
@@ -417,8 +422,9 @@ internal sealed partial class Trs80Model3DebugTarget
             new(
                 "rom",
                 "ROM",
-                model4P ? "Boot ROM (4K)" : configuration.Rom == Trs80Rom.Level1 ? "Level I BASIC (4K)" : "Model III ROM (14K)",
-                "From the dumps in romDirectory, or built from the SDK's sources; the launch's rom option picks Level I."),
+                (model4P ? "Boot ROM (4K)" : configuration.Rom == Trs80Rom.Level1 ? "Level I BASIC (4K)" : "Model III ROM (14K)")
+                    + (SdkRoms ? ", from the SDK's sources" : ""),
+                "MAME's dumps, from romDirectory, RETROCORE_TRS80_ROMS or the cache's trs80-roms folder, or the SDK's build of the same chips; the launch's roms option chooses, and its rom option picks Level I."),
             new(
                 "memory",
                 "Memory",

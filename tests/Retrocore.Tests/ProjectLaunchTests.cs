@@ -591,7 +591,8 @@ public sealed class ProjectLaunchTests
             { "sdk": "1", "name": "bookshop", "cpu": "6809", "sources": ["src/*.s"], "entry": "START",
               "targets": { "tape": { "machine": "{{machine}}", "environment": "colorbasic" },
                            "disk": { "machine": "{{machine}}", "environment": "colorbasic", "options": { "diskController": true } },
-                           "alone": { "machine": "{{machine}}", "environment": "colorbasic", "options": { "extendedBasic": "none" } } } }
+                           "alone": { "machine": "{{machine}}", "environment": "colorbasic", "options": { "extendedBasic": "none" } },
+                           "slots": { "machine": "{{machine}}", "environment": "colorbasic", "options": { "multiPak": { "slots": ["game.ccc"] } } } } }
             """);
 
         string main = Write("src/main.s", """
@@ -620,6 +621,9 @@ public sealed class ProjectLaunchTests
         client.Request("initialize", []);
         client.Fails("launch", Launch("disk")).Should().EndWith(
             "a colorbasic target boots Color BASIC with no disk controller, as Disk BASIC is the diskbasic environment, so its options and its launch cannot give 'diskController'.");
+
+        client.Fails("launch", Launch("slots")).Should().EndWith(
+            "a colorbasic target keeps ROM packs and the disk controller out of its cartridge port (rs232Pak fits the RS-232 Pak alone), so its options and its launch cannot give 'multiPak'.");
 
         if (machine != "coco3")
         {
@@ -670,7 +674,8 @@ public sealed class ProjectLaunchTests
               "targets": { "disk": { "machine": "{{machine}}", "environment": "diskbasic", "files": [{ "path": "data.bin", "name": "DATA.DAT" }] },
                            "own": { "machine": "{{machine}}", "environment": "diskbasic", "options": { "disks": ["x.dsk"] } },
                            "tape": { "machine": "{{machine}}", "environment": "diskbasic", "options": { "cassette": "x.cas" } },
-                           "pack": { "machine": "{{machine}}", "environment": "diskbasic", "options": { "cartridge": "x.ccc" } } } }
+                           "pack": { "machine": "{{machine}}", "environment": "diskbasic", "options": { "cartridge": "x.ccc" } },
+                           "slots": { "machine": "{{machine}}", "environment": "diskbasic", "options": { "multiPak": { "slots": ["diskController"] } } } } }
             """);
 
         File.WriteAllBytes(Path.Join(_folder, "data.bin"), [1, 2, 3]);
@@ -700,6 +705,9 @@ public sealed class ProjectLaunchTests
 
         client.Fails("launch", Launch("pack")).Should().EndWith(
             "a diskbasic target boots Disk BASIC from the cartridge port, which a cartridge would take over, so its options and its launch cannot give 'cartridge'.");
+
+        client.Fails("launch", Launch("slots")).Should().EndWith(
+            "a diskbasic target fits the disk controller in the cartridge port itself, without a Multi-Pak, so its options and its launch cannot give 'multiPak'.");
 
         // At Normal the load is paced to the machine's speed, and reported as Normal.
         JsonObject paced = Launch("disk");
@@ -1479,9 +1487,8 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  A <c>basic</c> target whose image boots its disk finds the 4040's ROMs by hash: without them its launch fails
-    ///  naming them (and the test is inconclusive); with MAME's c4040 set in <c>RETROCORE_PET_ROMS</c> it boots the disk
-    ///  in unit 8 to its entry.
+    ///  A <c>basic</c> target whose image boots its disk boots it in unit 8 to its entry: with MAME's c4040 set, found by
+    ///  hash, when <c>RETROCORE_PET_ROMS</c> has it, and otherwise with the SDK's build of the 4040's ROMs.
     /// </summary>
     [TestMethod]
     public void BasicDiskLaunchBootsWithTheDrivesRoms()
@@ -1496,13 +1503,6 @@ public sealed class ProjectLaunchTests
         Write("src/main.s", "DATA:\n    nop\nSTART:\n    lda #1\nLoop:\n    jmp Loop\n");
         using DapTestClient client = new();
         client.Request("initialize", []);
-        BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, BasicEnvironment.DriveRoms);
-        if (BootMedia.Find(set, BootMedia.Roots(set, drive)) is null)
-        {
-            client.Fails("launch", Launch("disk")).Should().Contain("it boots its 4040 disk, but the Commodore 4040 dual drive's ROMs");
-            Assert.Inconclusive("Set RETROCORE_PET_ROMS to a folder with MAME's c4040 set unzipped to boot the 4040 disk.");
-        }
-
         client.Request("launch", Launch("disk"));
         client.Request("evaluate", new JsonObject
         {

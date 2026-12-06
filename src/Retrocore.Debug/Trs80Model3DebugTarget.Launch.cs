@@ -21,15 +21,18 @@ internal sealed partial class Trs80Model3DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are dumps under MAME's names, in <c>romDirectory</c> (or <c>RETROCORE_TRS80_ROMS</c>) or its
-    ///   <c>trs80m3</c>, <c>trs80m4</c> or <c>trs80m4p</c> folder: the Model III's <c>8041364.u104</c>,
-    ///   <c>8040332.u105</c> and <c>8040316c.u106</c> (or <c>8040316b.u106</c>), or one 14K <c>trs80m3.rom</c>, or
-    ///   with <c>rom</c> <c>level1</c> its Level I ROM, <c>8040032.u104</c>; the
-    ///   Model 4's <c>trs80m4.rom</c>, or the Model III's parts; the 4P's <c>8075332.u69</c>; and the character
-    ///   generator, <c>8044316a.u36</c> (the 4P's <c>8049007.u103</c>). Without a ROM directory the machine runs
-    ///   ROMs built from the SDK's sources (<c>sdkRoms</c>, or the copy beside the debug host), which are
-    ///   byte-identical to the Model III's revision C ROM, the Model 4's and the 4P's; a character generator missing
-    ///   from the ROM directory is built from its source too.
+    ///   The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
+    ///   <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_TRS80_ROMS</c> or the cache's <c>trs80-roms/extract</c>,
+    ///   each holding the dumps under MAME's names in the folder or its <c>trs80m3</c>, <c>trs80m4</c> or
+    ///   <c>trs80m4p</c> folder: the Model III's <c>8041364.u104</c>, <c>8040332.u105</c> and <c>8040316c.u106</c>
+    ///   (or <c>8040316b.u106</c>), or one 14K <c>trs80m3.rom</c>, or with <c>rom</c> <c>level1</c> its Level I
+    ///   ROM, <c>8040032.u104</c>; the Model 4's <c>trs80m4.rom</c>, or the Model III's parts in a folder
+    ///   <c>romDirectory</c> or <c>RETROCORE_TRS80_ROMS</c> names (the cache's folder needs <c>trs80m4.rom</c>); the
+    ///   4P's <c>8075332.u69</c>; and the character generator, <c>8044316a.u36</c> (the 4P's <c>8049007.u103</c>).
+    ///   The SDK's build is from its sources (<c>sdkRoms</c>, or the copy beside the debug host), byte-identical to
+    ///   the Model III's revision C ROM, the Model 4's and the 4P's. A cache folder without the model's ROM, or with
+    ///   a part or character generator that cannot be read, gives the SDK's build under <c>auto</c>; a character
+    ///   generator missing from the dumps' folder is built from its source.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -64,13 +67,27 @@ internal sealed partial class Trs80Model3DebugTarget
             DiskController = args.Bool("diskController") ?? (disks.Length != 0)
         };
 
-        string? directory = args.String("romDirectory") ?? Environment.GetEnvironmentVariable("RETROCORE_TRS80_ROMS");
-        string sdk = Trs80DebugTarget.SdkDirectory(args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null);
-        byte[] system = directory is null ? SdkSystemRom(sdk, variant, level1) : SystemRom(directory, variant, level1);
-        Trs80Model3Machine machine = new(configuration, new(system, CharacterGenerator(directory, sdk, variant)));
+        // The dumps' character generator is part of their set, so one that cannot be read fails it as a ROM does.
+        string sdk = Trs80DebugTarget.SdkDirectory(args.FullPath("sdkRoms"));
+        bool named = Trs80DebugTarget.NamesDumps(args);
+        ((byte[] system, byte[]? dumpedCharacters), string? directory) = LaunchRoms.Choose(
+            args,
+            Trs80DebugTarget.RomVariable,
+            Trs80DebugTarget.RomFolder,
+            folder => LaunchRoms.Load(
+                () => (SystemRom(folder, variant, level1, named), DumpCharacters(folder, variant)),
+                RomsNeeded),
+            () => (SdkSystemRom(sdk, variant, level1), (byte[]?)null));
+
+        byte[] characters = dumpedCharacters ?? Trs80SdkModules.AssembleModel3CharacterGenerator(
+            Path.Join(sdk, "Model3CharacterGenerator.asm"),
+            variant == Trs80Model3Variant.Model4P).Sections[0].Bytes.ToArray();
+
+        Trs80Model3Machine machine = new(configuration, new(system, characters));
         Trs80Model3DebugTarget target = new(machine)
         {
             SystemRomImage = system,
+            SdkRoms = directory is null,
             FastCassette = args.Bool("fastCassette") ?? true
         };
 
@@ -106,7 +123,9 @@ internal sealed partial class Trs80Model3DebugTarget
     // trs80-model4 names the Model 4 without a model.
     private static string DefaultModel(JsonObject args) => args.String("machine") == DebugMachines.Trs80Model4 ? "4" : "3";
 
-    private static byte[] SystemRom(string directory, Trs80Model3Variant variant, bool level1)
+    // The system ROM's dumps. A Model 4 takes the Model III's parts only from a folder the launch names: the cache's
+    // folder, which may hold the Model III's set alone, needs the Model 4's own ROM, else auto builds it.
+    private static byte[] SystemRom(string directory, Trs80Model3Variant variant, bool level1, bool named)
     {
         if (level1)
         {
@@ -118,9 +137,14 @@ internal sealed partial class Trs80Model3DebugTarget
             return Dump(directory, ["trs80m4p"], "8075332.u69", Trs80Model3Roms.BootSize);
         }
 
-        if (variant == Trs80Model3Variant.Model4 && Find(directory, ["trs80m4"], "trs80m4.rom") is { } model4)
+        if (variant == Trs80Model3Variant.Model4)
         {
-            return Sized(model4, Trs80Model3Roms.SystemSize);
+            if (Find(directory, ["trs80m4"], "trs80m4.rom") is { } model4)
+            {
+                return Sized(model4, Trs80Model3Roms.SystemSize);
+            }
+
+            if (!named) { throw Missing(directory, "trs80m4.rom"); }
         }
 
         string[] folders = ["trs80m3", "trs80m4"];
@@ -145,19 +169,14 @@ internal sealed partial class Trs80Model3DebugTarget
         _ => Trs80SdkModules.AssembleModel3(Path.Join(sdk, "Model3.asm"), 3)
     }).Sections[0].Bytes.ToArray();
 
-    private static byte[] CharacterGenerator(string? directory, string sdk, Trs80Model3Variant variant)
+    // The dumps' character generator, or null when the folder does not hold it.
+    private static byte[]? DumpCharacters(string directory, Trs80Model3Variant variant)
     {
-        bool model4P = variant == Trs80Model3Variant.Model4P;
-        string? dump = directory is null
-            ? null
-            : model4P
-                ? Find(directory, ["trs80m4p"], Model4PCharacterGeneratorDump)
-                : Find(directory, ["trs80m3", "trs80m4"], CharacterGeneratorDump);
+        string? dump = variant == Trs80Model3Variant.Model4P
+            ? Find(directory, ["trs80m4p"], Model4PCharacterGeneratorDump)
+            : Find(directory, ["trs80m3", "trs80m4"], CharacterGeneratorDump);
 
-        return dump is not null
-            ? Sized(dump, Trs80Model3Roms.CharacterGeneratorSize)
-            : Trs80SdkModules.AssembleModel3CharacterGenerator(Path.Join(sdk, "Model3CharacterGenerator.asm"), model4P)
-                .Sections[0].Bytes.ToArray();
+        return dump is null ? null : Sized(dump, Trs80Model3Roms.CharacterGeneratorSize);
     }
 
     /// <summary>
@@ -193,7 +212,13 @@ internal sealed partial class Trs80Model3DebugTarget
     }
 
     private static ArgumentException Missing(string directory, string name) =>
-        new($"{name} is missing from {directory}; romDirectory needs the machine's ROM dumps under MAME's names.");
+        new($"{name} is missing from {directory}; romDirectory needs {RomsNeeded}.");
+
+    /// <summary>
+    ///  What a folder of the Model III family's or the Model II family's dumps needs, for
+    ///  <see cref="LaunchRoms.Load"/>'s messages.
+    /// </summary>
+    internal const string RomsNeeded = "the machine's ROM dumps under MAME's names";
 
     // retro/media: inserts, records and ejects cassettes, and inserts and ejects disks.
     private JsonObject Media(JsonObject args)

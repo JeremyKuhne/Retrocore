@@ -24,13 +24,15 @@ internal sealed partial class Trs80Model2DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are dumps under MAME's names, in <c>romDirectory</c> (or <c>RETROCORE_TRS80_ROMS</c>) or its
-    ///   <c>trs80m2</c> or <c>trs80m16</c> folder: the boot ROM, the newest of <c>u54.u11</c>, <c>cpu_fc86.u11</c>,
-    ///   <c>cpu_2119.u11</c>, <c>cpu_11be.u11</c>, <c>8047316.u11</c> and <c>8043216.u11</c> found (or the one
-    ///   <c>bootRom</c> names), and the character generator, <c>8043316.u9</c>. Without a ROM directory the machine
-    ///   runs ROMs built from the SDK's sources (<c>sdkRoms</c>, or the copy beside the debug host), byte-identical
-    ///   to <c>u54.u11</c> and the character generator; a character generator missing from the ROM directory is
-    ///   built from its source too.
+    ///   The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
+    ///   <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_TRS80_ROMS</c> or the cache's <c>trs80-roms/extract</c>,
+    ///   each holding the dumps under MAME's names in the folder or its <c>trs80m2</c> or <c>trs80m16</c> folder:
+    ///   the boot ROM, the newest of <c>u54.u11</c>, <c>cpu_fc86.u11</c>, <c>cpu_2119.u11</c>, <c>cpu_11be.u11</c>,
+    ///   <c>8047316.u11</c> and <c>8043216.u11</c> found (or the one <c>bootRom</c> names, which only the dumps
+    ///   have), and the character generator, <c>8043316.u9</c>. The SDK's build is from its sources
+    ///   (<c>sdkRoms</c>, or the copy beside the debug host), byte-identical to <c>u54.u11</c> and the character
+    ///   generator. A cache folder without a boot ROM, or with a boot ROM or character generator of the wrong size,
+    ///   gives it under <c>auto</c>; a character generator missing from the dumps' folder is built from its source.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -52,21 +54,28 @@ internal sealed partial class Trs80Model2DebugTarget
             RamKilobytes = args.Int("ramKilobytes") ?? 64
         };
 
-        string? directory = args.String("romDirectory") ?? Environment.GetEnvironmentVariable("RETROCORE_TRS80_ROMS");
-        string sdk = Trs80DebugTarget.SdkDirectory(args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null);
-        byte[] bootRom = directory is null
-            ? Trs80SdkModules.AssembleModel2Boot(Path.Join(sdk, "Model2Boot.asm"), 5).Sections[0].Bytes.ToArray()
-            : DumpBoot(directory, args.String("bootRom"));
+        string sdk = Trs80DebugTarget.SdkDirectory(args.FullPath("sdkRoms"));
+        // The dumps' character generator is part of their set, so one that cannot be read fails it as a ROM does.
+        string? named = args.String("bootRom");
+        ((byte[] bootRom, byte[]? dumpedCharacters), string? directory) = LaunchRoms.Choose(
+            args,
+            Trs80DebugTarget.RomVariable,
+            Trs80DebugTarget.RomFolder,
+            folder => LaunchRoms.Load(
+                () => (DumpBoot(folder, named), DumpCharacters(folder)),
+                Trs80Model3DebugTarget.RomsNeeded),
+            () => (named is null
+                ? Trs80SdkModules.AssembleModel2Boot(Path.Join(sdk, "Model2Boot.asm"), 5).Sections[0].Bytes.ToArray()
+                : throw NoBootDump(args, named), (byte[]?)null));
 
-        byte[] characters = directory is not null && Trs80Model3DebugTarget.Find(directory, s_folders, CharacterGeneratorDump) is not null
-            ? Trs80Model3DebugTarget.Dump(directory, s_folders, CharacterGeneratorDump, Trs80Model2Roms.CharacterGeneratorSize)
-            : Trs80SdkModules.AssembleModel2CharacterGenerator(Path.Join(sdk, "Model2CharacterGenerator.asm"))
-                .Sections[0].Bytes.ToArray();
+        byte[] characters = dumpedCharacters ?? Trs80SdkModules.AssembleModel2CharacterGenerator(
+            Path.Join(sdk, "Model2CharacterGenerator.asm")).Sections[0].Bytes.ToArray();
 
         Trs80Model2Machine machine = new(configuration, new(bootRom, characters));
         Trs80Model2DebugTarget target = new(machine)
         {
             BootRomImage = bootRom,
+            SdkRoms = directory is null,
             FastDisk = args.Bool("fastDisk") ?? true
         };
 
@@ -84,6 +93,19 @@ internal sealed partial class Trs80Model2DebugTarget
         return target;
     }
 
+    // The dumps' character generator, or null when the folder does not hold it.
+    private static byte[]? DumpCharacters(string directory) =>
+        Trs80Model3DebugTarget.Find(directory, s_folders, CharacterGeneratorDump) is null
+            ? null
+            : Trs80Model3DebugTarget.Dump(directory, s_folders, CharacterGeneratorDump, Trs80Model2Roms.CharacterGeneratorSize);
+
+    // bootRom names a dump, but the ROMs are the SDK's build: roms says so, or there is no folder of dumps that holds
+    // it (a named folder without it refuses the launch before this).
+    private static ArgumentException NoBootDump(JsonObject args, string named) => args.String("roms") == "sdk"
+        ? new($"bootRom names a dump, {named}, but roms is sdk.")
+        : new($"bootRom names a dump, {named}, that no folder of dumps holds: set romDirectory or "
+            + $"{Trs80DebugTarget.RomVariable}, or put it in the cache's {Trs80DebugTarget.RomFolder}.");
+
     private static byte[] DumpBoot(string directory, string? named)
     {
         string[] boots = named is not null ? [named] : s_bootDumps;
@@ -91,7 +113,10 @@ internal sealed partial class Trs80Model2DebugTarget
             ?? throw new ArgumentException(
                 $"The boot ROM is missing from {directory}; romDirectory needs one of {string.Join(", ", boots)}.");
 
-        return File.ReadAllBytes(boot);
+        byte[] bytes = File.ReadAllBytes(boot);
+        return bytes.Length == Trs80Model2Roms.BootSize
+            ? bytes
+            : throw new ArgumentException($"{boot} is {bytes.Length} bytes; it should be {Trs80Model2Roms.BootSize}.");
     }
 
     /// <summary>

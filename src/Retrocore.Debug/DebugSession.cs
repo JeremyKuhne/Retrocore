@@ -9,6 +9,7 @@ using Retrocore.Isa;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -178,6 +179,13 @@ internal sealed partial class DebugSession
     private CancellationToken _running;
     private bool _stopOnContracts;
     private ushort _instructionStart;
+
+    // Whether the last Execute returned where a device's hold on the CPU ended, before the held instruction.
+    private bool _holdReleased;
+
+    // Whether the CPU a step asked the last Execute to follow, without the bus, finished an instruction beside the one
+    // that had it.
+    private bool _steppedFinished;
     private int _instructionStack;
 
     /// <summary>
@@ -581,6 +589,10 @@ internal sealed partial class DebugSession
             // The BBC Micro's shifted BREAK boots its disk or tape.
             if (args.Bool("shift") == true && Target is BbcDebugTarget bbc) { bbc.ShiftReset(); }
             else { Target.Reset(); }
+
+            // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints it hit; an
+            // NMI that a reset is, as the Model I's, waits for the instruction to finish.
+            if (!Target.InInstruction) { _dataHits.Clear(); }
             Target.CallStack.Reset();
             Pascal?.Reset();
             _pascalFrames = null;
@@ -1419,9 +1431,9 @@ internal sealed partial class DebugSession
 
         // The SDK's ROM sources follow the program, each applying only where its memory area is mapped.
         // The SDK's sources can come from the repository instead, so breakpoints set in the files being edited bind.
-        string? sdkRoms = args.String("sdkRoms");
+        string? sdkRoms = args.FullPath("sdkRoms");
         _firstSdkModule = _debug.Modules.Count;
-        Target.AddSdkModules(_debug, sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
+        Target.AddSdkModules(_debug, sdkRoms);
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
         _contracts = contracts == "off" ? null : Contracts(Target.ContractModel, args.Bool("checkUses") ?? false);
@@ -1736,13 +1748,18 @@ internal sealed partial class DebugSession
         int end = levels == 0 ? display.Length : (int)Math.Min(display.Length, (long)start + levels);
         for (int index = start; index < end; index++)
         {
-            (_, ushort pc, SourceLine? line) = display[index];
+            (int cpu, ushort pc, SourceLine? line) = display[index];
 
-            // A macro body frame is named by its invocation; other frames by the closest label.
+            // A macro body frame is named by its invocation; other frames by the closest label. A caller on a stack the
+            // CPU has moved away from is suspended, and comes back once the stack does.
             string name = line?.Name ?? _debug.Label(view, pc) ?? $"${pc:X4}";
+            bool suspended = cpu != 0 && view.CallStack.IsSuspended(cpu);
+            if (suspended) { name += " (suspended)"; }
             frames.Add(new JsonObject
             {
-                ["id"] = frameBase + index + 1, ["name"] = name, ["source"] = line is { } value ? new JsonObject
+                ["id"] = frameBase + index + 1, ["name"] = name,
+                ["presentationHint"] = suspended ? "subtle" : null,
+                ["source"] = line is { } value ? new JsonObject
 {
                     ["name"] = Path.GetFileName(value.Path), ["path"] = value.Path
 } : null,
@@ -2017,10 +2034,17 @@ internal sealed partial class DebugSession
         // breakpoints stop the step.
         IDebugTarget cpu = ThreadTarget(thread);
         bool running = ReferenceEquals(cpu, Cpu);
-        bool boundary = cpu.IsInstructionBoundary;
-        ushort start = boundary || !running ? cpu.ProgramCounter : _instructionStart;
-        bool check = Resume(boundary);
-        if (check && running && Hit(start) is { } waiting)
+
+        // A CPU waiting for an interrupt has not reached the instruction at its PC, as a halted Z80 waits at the one
+        // after its HALT, so its breakpoints are neither checked nor passed until it goes on.
+        bool waits = cpu.IsWaiting;
+        bool boundary = cpu.IsInstructionBoundary && !waits;
+        ushort start = boundary || waits || !running ? cpu.ProgramCounter : _instructionStart;
+
+        // After a data or beam stop the breakpoints at the PC of the CPU with the bus are still to be checked,
+        // whichever CPU steps.
+        bool check = Resume(Cpu.IsInstructionBoundary && !Cpu.IsWaiting);
+        if (check && Hit(Cpu.ProgramCounter) is { } waiting)
         {
             Stopped(waiting);
             return;
@@ -2044,23 +2068,88 @@ internal sealed partial class DebugSession
 
         // Stepping out of a macro body leaves its invocation; anywhere else it returns from the current call.
         bool inMacro = shown is { Length: > 1 };
-        var returnTarget = outOf && !inMacro ? cpu.CallStack.ReturnTarget() : null;
-        if (outOf && !inMacro && returnTarget is null)
+        // Step out watches its caller's frame, suspended or not, to see it return; the frames a step begins have this
+        // identity or a later one.
+        ulong? caller = outOf && !inMacro ? cpu.CallStack.Innermost : null;
+        if (outOf && !inMacro && caller is null)
         {
             throw new InvalidOperationException("No tracked caller is available for step out.");
         }
 
-        int depth = cpu.CallStack.Depth();
-        for (int count = 0; count < 1_000_000; count++)
+        if (caller is { } watched) { cpu.CallStack.Watch(watched); }
+        ulong begun = cpu.CallStack.Next;
+        ulong? heldSince = null;
+
+        // A step that starts held runs the held instruction once the device lets go.
+        bool startedHeld = Held(cpu);
+        for (int count = 0; count < StepInstructionBudget;)
         {
             IDebugTarget ran = Cpu;
-            if (!Execute() || StopOnCaptureOverflow()) { return; }
+            bool own = ReferenceEquals(ran, cpu);
 
-            // The other CPU's instruction: only its breakpoints can stop the step. While the stepping CPU is idle off
-            // a boundary no instruction of its has finished, so the step neither ends nor meets a breakpoint of its own.
-            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary)
+            // A SoftCard Z80 halted without the bus cannot be woken until it has the bus again, so the step stops
+            // there before the other CPU runs, unless the card starts it from zero when it next has the bus, as after
+            // the Apple's RESET: that step waits for the bus as for a hold. Only the Z80 stops here; any other
+            // waiting CPU's step waits for the bus and then for its wait, as below.
+            if (!own && cpu.IsWaiting && cpu is SoftCardDebugTarget { Card.RestartPending: false })
             {
-                if (Cpu.IsInstructionBoundary && Hit(Cpu.ProgramCounter) is { } other)
+                Stopped("step", threadId: ThreadOf(cpu));
+                return;
+            }
+
+            // The other CPU runs while it has the bus, and the stepped one may run beside it: the 6502 finishing the
+            // instruction in which it gave the Z80 the bus, or starting its next as the Z80 finishes the one in which
+            // it gave the bus back, or the Z80 finishing that instruction beside the 6502.
+            if (!Execute(stepped: own ? null : cpu) || StopOnCaptureOverflow()) { return; }
+
+            // A device that holds the CPU, as a disk controller's HALT or the VIC-II's RDY does, lets it go in its own
+            // time, so the step waits it out without counting its cycles; a hold that lasts five seconds of the
+            // machine's time pauses the step. Where a hold the step started in ends, at a boundary, the step goes on
+            // into the held instruction; where one that began during the step ends, the step is judged as at any
+            // boundary. On the SoftCard, a CPU waiting for the other to give the bus back is held the same way, once
+            // it has not run beside it; one whose own instruction gave the bus away has finished it.
+            bool beside = !own && _steppedFinished;
+            bool stillHeld = Held(cpu) && (own ? ReferenceEquals(Cpu, cpu) : !beside);
+            bool deferred = own && !stillHeld && _holdReleased && startedHeld;
+            if (own && !stillHeld) { startedHeld = false; }
+            bool held = stillHeld || deferred;
+            if (stillHeld)
+            {
+                heldSince ??= Target.MachineTicks;
+                if (Target.MachineTicks - heldSince.Value >= (ulong)(Target.MachineHertz * HoldSeconds))
+                {
+                    Stopped(
+                        "pause",
+                        description: "The CPU is still held by a device; step or continue to go on.",
+                        threadId: ThreadOf(cpu));
+
+                    return;
+                }
+            }
+            else
+            {
+                // Each hold is timed from its start. The release of a hold the step started in is not an instruction.
+                heldSince = null;
+                if (!deferred) { count++; }
+            }
+
+            // A step that puts its CPU into a wait for an interrupt stops at the wait, which may never end: over HALT,
+            // HLT, WAI, SYNC or CWAI, or a routine that waits. A step that starts in a wait runs until the wait ends,
+            // and then as it would have; if nothing ends the wait, the budget pauses it.
+            if (!cpu.IsWaiting) { waits = false; }
+            else if (!waits && (own || beside))
+            {
+                Stopped("step", threadId: ThreadOf(cpu));
+                return;
+            }
+
+            // The other CPU's instruction, unless the stepped CPU finished one beside it: only its breakpoints can stop
+            // the step. While the stepping CPU is idle no instruction of its has finished, so the step neither ends nor
+            // meets a breakpoint of its own; a halted Z80 waits at a boundary, but has not reached the instruction
+            // there.
+            if (!(own || beside) || !cpu.IsInstructionBoundary || cpu.IsWaiting || held)
+            {
+                if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } other)
                 {
                     Stopped(other);
                     return;
@@ -2072,25 +2161,35 @@ internal sealed partial class DebugSession
             DebugFrame r = cpu.Frame;
             DebugPosition? now = _debug.Position(cpu, r.ProgramCounter);
 
-            // Step over and out never stop inside a call or interrupt entered during the step. A call returns at
-            // its return address, or past it when the routine skips inline data after the call.
-            int level = cpu.CallStack.Depth();
+            // Step over and out never stop inside a call or interrupt entered during the step while it is tracked,
+            // even suspended while its routine runs on another stack; one lost no longer holds them. Step out ends
+            // once its caller's frame returns, wherever that goes: its return address, past it when the routine skips
+            // inline data, or a rewritten address.
+            bool inner = cpu.CallStack.TrackedSince(begun);
+            FrameEnding? ending = caller is { } frame ? cpu.CallStack.Ending(frame) : null;
             bool complete = outOf
                 ? inMacro
-                    ? level <= depth && shown is not null && !Within(now, shown[1..], shown.Length)
-                    : returnTarget is { } target
-                        && r.StackPointer == target.StackPointer
-                        && (r.ProgramCounter == target.Address || level < depth)
+                    ? !inner && shown is not null && !Within(now, shown[1..], shown.Length)
+                    : ending == FrameEnding.Returned
                 : over
-                    ? level <= depth && !Within(now, shown, shown?.Length ?? 0)
+                    ? !inner && !Within(now, shown, shown?.Length ?? 0)
                     : shown is null || now is null || !Arrival(now).SequenceEqual(shown);
 
             // A breakpoint inside what the step runs over stops it, as it would stop running; so does one where the
             // step ends, which counts the hit, applies its condition and writes its log message. The other CPU may
             // have the bus now, after an instruction that handed it over.
-            if (Cpu.IsInstructionBoundary && Hit(Cpu.ProgramCounter) is { } hit)
+            if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } hit)
             {
                 Stopped(hit);
+                return;
+            }
+
+            // A stepped CPU that finished its instruction beside the one with the bus meets its own breakpoints there,
+            // as at the end of a step on its own. Each is met once at that boundary, so it does not count again when
+            // the CPU goes on from there with the bus.
+            if (beside && !ReferenceEquals(Cpu, cpu) && Hit(cpu.ProgramCounter, cpu) is { } mine)
+            {
+                Stopped(mine, ThreadOf(cpu));
                 return;
             }
 
@@ -2099,10 +2198,38 @@ internal sealed partial class DebugSession
                 Stopped("step", threadId: ThreadOf(cpu));
                 return;
             }
+
+            // A caller whose frame was overwritten, replaced or forgotten will not return to be met.
+            if (ending == FrameEnding.Lost)
+            {
+                Stopped(
+                    "step",
+                    description: "The tracked caller was lost: its stack was reused, it was abandoned when an outer call "
+                        + "returned, or a reset or stack overflow forgot it; step or continue from here.",
+                    threadId: ThreadOf(cpu));
+
+                return;
+            }
         }
 
-        throw new InvalidOperationException("Source stepping exceeded its explicit instruction budget.");
+        // The step pauses where it is, between instructions, as a pause request would; stepping or continuing goes on.
+        Stopped(
+            "pause",
+            description: $"The step did not finish within {StepInstructionBudget.ToString("N0", CultureInfo.InvariantCulture)} "
+                + "instructions and waiting cycles; step or continue to go on.",
+            threadId: ThreadOf(cpu));
     }
+
+    // The instructions and waiting cycles a step runs before it pauses, as its pause message says. On the SoftCard the
+    // other CPU's instructions count too, unless the stepped CPU waits for the bus. Cycles its own CPU is held by a
+    // device, or waits for the other to give the bus back, count toward HoldSeconds instead.
+    private const int StepInstructionBudget = 1_000_000;
+
+    // The machine time a step waits for a device to let its CPU go before it pauses.
+    private const double HoldSeconds = 5;
+
+    // Whether a device holds the CPU: by its WAIT, RDY or HALT line, rather than waiting for an interrupt or power.
+    private static bool Held(IDebugTarget cpu) => cpu.IsHeld || (cpu.IsIdle && !cpu.IsWaiting);
 
     /// <summary>
     ///  Gets the levels shown on arriving at a position: from the line making the calls that start there.
@@ -2135,9 +2262,11 @@ internal sealed partial class DebugSession
     // response, which counts as an instruction, and an indexed bit instruction together stay under 64.
     private const int InstructionCycleBudget = 64;
 
-    private bool Execute(bool allowMediaSkip = false)
+    private bool Execute(bool allowMediaSkip = false, IDebugTarget? stepped = null)
     {
         Invalidate();
+        _holdReleased = false;
+        _steppedFinished = false;
 
         // Pasted keys go in as the machine runs, whether continuing or stepping.
         if (_typing.Count != 0 || _interaction?.Input is { GuestDemand: false, Pending: > 0 }) { TypeNext(); }
@@ -2163,12 +2292,12 @@ internal sealed partial class DebugSession
         // ends, as the 6502's own steps do; the Z80's line counts the rest of its instruction's T-states (_z80Tail).
         bool hostLine = false;
 
-        // What the 6502 hit beside the Z80 counts toward the 6502's instruction, which goes on here.
-        if (_hostDataHits.Count != 0 && IsMachineCpu(cpu))
-        {
-            _dataHits.AddRange(_hostDataHits);
-            _hostDataHits.Clear();
-        }
+        // The stepped CPU, when the other has the bus, finishes an instruction beside it once it has left its boundary
+        // and reached the next, though it began held there: the Z80 as its count of finished instructions shows, the
+        // 6502 from its cycles beside the Z80, a one-cycle 65C02 NOP's fetch among them.
+        SoftCardDebugTarget? steppedZ80 = stepped as SoftCardDebugTarget;
+        ulong steppedFrom = steppedZ80?.Instructions ?? 0;
+        bool steppedLeft = stepped is { IsInstructionBoundary: false, IsIdle: false };
 
         for (int count = 0; count < InstructionCycleBudget; count++)
         {
@@ -2176,6 +2305,13 @@ internal sealed partial class DebugSession
             {
                 Stopped(stop);
                 _unchecked = cpu.IsInstructionBoundary;
+                return false;
+            }
+
+            // A reset sequence ends at its handler with neither an instruction nor an interrupt's response: the
+            // watchpoints its vector reads hit stop there, as that reset's stop.
+            if (_dataHits.Count != 0 && IsMachineCpu(cpu) && cpu.IsInstructionBoundary && !DataStop(cpu))
+            {
                 return false;
             }
 
@@ -2205,9 +2341,6 @@ internal sealed partial class DebugSession
                     _z80TailMark = z80.TStates;
                 }
 
-                // The Z80's write that gave the bus back was its last access, so its data breakpoints apply now, on
-                // its own thread, before the 6502's breakpoint can take the stop.
-                if (_dataHits.Count != 0 && !DataStop(cpu)) { return false; }
                 if (Hit(Cpu.ProgramCounter) is { } resumed)
                 {
                     Stopped(resumed);
@@ -2220,9 +2353,15 @@ internal sealed partial class DebugSession
             }
 
             ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
+            bool wasWaiting = cpu.IsWaiting;
+            bool wasHeld = Held(cpu);
             instruction |= cpu.StepCycle();
             CountZ80Tail();
-            if (host is { IsInstructionBoundary: false, IsIdle: false } && hostBoundary is { } hostAddress)
+            ProcessorCycle? hostCycle = host is null ? null : ((SoftCardDebugTarget)cpu).HostCycle;
+            bool hostFetched = hostCycle is { IsOpcodeFetch: true, IsStalled: false };
+            if (host is not null
+                && (hostFetched || host is { IsInstructionBoundary: false, IsIdle: false })
+                && hostBoundary is { } hostAddress)
             {
                 // The 6502's stack has not moved on its response's first cycle, which pushes nothing.
                 LeaveFor(host, hostAddress, host.Frame.StackPointer, host.IsTakingInterrupt, met: null);
@@ -2238,32 +2377,64 @@ internal sealed partial class DebugSession
             }
 
             if (_frozen.Count is > 0 and <= FreezesChecked) { FreezeCycle(cpu); }
+            // Each access is the watchpoints of the CPU that made it, in the cycle or T-state it ran: the Z80's in its
+            // own steps, the 6502's in its own or beside the Z80.
             if (_watches.Count != 0)
             {
-                Watch(cpu.LastCycle, cpu is SoftCardDebugTarget z80 ? z80.Card.Processor.LastCycle : null);
-                if (cpu is SoftCardDebugTarget { HostCycle: { } beside })
+                if (cpu is SoftCardDebugTarget z80)
                 {
-                    Watch(beside, ownCycle: null, _hostDataHits);
+                    if (z80.Stepped) { WatchCoprocessor(z80); }
+                    if (z80.HostCycle is { } beside) { Watch(beside, ownCycle: null, _dataHits); }
+                }
+                else if (cpu is not IZ80CardHost { Stepped: false })
+                {
+                    Watch(cpu.LastCycle, ownCycle: null, _dataHits);
                 }
             }
 
             bool endsHostCycle = hostLine && cpu is SoftCardDebugTarget { StartsHostCycle: true };
             if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
 
-            if (instruction && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
+            // Either CPU's instruction may end in the other's steps; its watchpoints stop then, on its own thread.
+            if (_coprocessorDataHits.Count != 0 && !CoprocessorDataStop()) { return false; }
+            if (_dataHits.Count != 0 && host is { IsInstructionBoundary: true } && !DataStop(host)) { return false; }
+            if (stepped is not null)
+            {
+                steppedLeft |= hostFetched || stepped is { IsInstructionBoundary: false, IsIdle: false };
+                _steppedFinished = steppedZ80 is not null
+                    ? steppedZ80.Instructions != steppedFrom
+                    : steppedLeft && stepped.IsInstructionBoundary;
+            }
+
+            if (instruction && cpu.IsInstructionBoundary) { return HitsStop(cpu); }
+
+            // A wait or a device's hold can end at a boundary with neither an instruction nor an interrupt's response,
+            // as a masked interrupt ends SYNC or a disk controller lets HALT go; the caller checks the breakpoints there
+            // before the next instruction starts. A step goes on from a hold into the held instruction.
+            bool waitEnded = wasWaiting && !cpu.IsWaiting;
+            bool holdEnded = wasHeld && !Held(cpu);
+            if (cpu.IsInstructionBoundary && !responding && (waitEnded || holdEnded))
+            {
+                _holdReleased = holdEnded;
+                return HitsStop(cpu);
+            }
 
             // That response ends at the handler's first instruction, whose breakpoints the caller checks. The
             // watchpoints its stacking hit stop now.
-            if (responding && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
+            if (responding && cpu.IsInstructionBoundary) { return HitsStop(cpu); }
 
-            // A Z80 that handed the bus back mid-instruction, as a 16-bit store to the switch does, waits there.
-            if (cpu is SoftCardDebugTarget { Card.Running: false }) { return _dataHits.Count == 0 || DataStop(cpu); }
+            // The stepped CPU finished its instruction beside this one, which may still be in the middle of its own.
+            if (_steppedFinished) { return true; }
+
+            // A Z80 that handed the bus back mid-instruction, as a 16-bit store to the switch does, waits there. Its
+            // instruction has not finished, so the watchpoints it hit wait for its end.
+            if (cpu is SoftCardDebugTarget { Card.Running: false }) { return true; }
 
             // An idle CPU may stay so for any time, so its cycles go back to the run loop one at a time; the next
             // instruction is observed once the CPU goes on. An instruction that ends by waiting, as CWAI does, has
             // made its writes, so the watchpoints they hit stop now. A CPU idle at a boundary stays at it, with what
             // was checked there.
-            if (cpu.IsIdle) { return !instruction || _dataHits.Count == 0 || DataStop(cpu); }
+            if (cpu.IsIdle) { return !instruction || HitsStop(cpu); }
 
             // A held CPU may stay so for any time too. Its instruction has not finished, so the watchpoints it hit
             // wait for the instruction's end.
@@ -2293,7 +2464,8 @@ internal sealed partial class DebugSession
         }
     }
 
-    // Stops where a reset reaches its handler, at a breakpoint there if one hits, so that the two stop once.
+    // Stops where a reset reaches its handler, at a breakpoint there if one hits, so that the two stop once. A data
+    // breakpoint its vector reads hit has stopped there first, in Execute, and that stop took the reset's.
     private bool ResetStops()
     {
         if (!Target.TakeResetStop()) { return false; }
@@ -2384,7 +2556,7 @@ internal sealed partial class DebugSession
 
     private void Continue()
     {
-        bool check = Resume(Cpu.IsInstructionBoundary);
+        bool check = Resume(Cpu.IsInstructionBoundary && !Cpu.IsWaiting);
         bool trapReported = _exception is ("brk", _);
         RetireWorker();
         CancellationTokenSource source = new();
@@ -2445,10 +2617,11 @@ internal sealed partial class DebugSession
                             }
 
                             // Each check runs once at a boundary, and not again where an interrupt taken there
-                            // returns, or while the CPU idles there. Continuing passes the boundary it starts at.
+                            // returns, or while the CPU idles there. Continuing passes the boundary it starts at. A
+                            // CPU waiting for an interrupt has not reached the instruction at its PC.
                             IDebugTarget cpu = Cpu;
                             ushort pc = cpu.ProgramCounter;
-                            bool boundary = cpu.IsInstructionBoundary;
+                            bool boundary = cpu.IsInstructionBoundary && !cpu.IsWaiting;
                             interaction?.Input?.Observe();
                             long here = boundary ? BoundaryToken(cpu, pc) : 0;
                             if (boundary && first) { PassBoundary(cpu, pc); }

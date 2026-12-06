@@ -17,6 +17,8 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
     private readonly TCore _core;
     private Z80Registers _before;
     private bool _instruction;
+    private bool _fromWait;
+    private Z80Instruction _ran;
 
     /// <summary>
     ///  Creates the stepper.
@@ -38,7 +40,13 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
     public readonly IDebugCallStack CallStack => Calls;
 
     /// <inheritdoc/>
-    public readonly bool InInstruction => _instruction;
+    /// <remarks>
+    ///  <para>
+    ///   A reset of the Z80 abandons the instruction a step began, leaving the core between instructions; the NMI
+    ///   that is the Model I's and Model III's reset waits for it to finish.
+    ///  </para>
+    /// </remarks>
+    public readonly bool InInstruction => _instruction && !_core.IsInstructionBoundary;
 
     /// <inheritdoc/>
     public readonly ulong CycleCount => _core.CycleCount;
@@ -55,6 +63,9 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
     public readonly bool IsIdle => _core.IsWaiting;
 
     /// <inheritdoc/>
+    public readonly bool IsWaiting => _core.IsWaiting;
+
+    /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Step()
     {
@@ -62,17 +73,38 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
         {
             _before = _core.Registers;
             _instruction = true;
+            _fromWait = _core.IsWaiting;
+            _ran = default;
         }
 
         _core.StepCycle();
         if (_core.Status == ProcessorExecutionStatus.Stopped) { throw new InvalidOperationException("CPU stopped."); }
+        bool fetched = _core.FetchedOpcode;
+        _ran.Observe(_core.IsTakingInterrupt, fetched, fetched ? _core.LastCycle : default, _before.InterruptMode);
         if (_core.IsInstructionBoundary && _instruction)
         {
             _instruction = false;
-            Calls.Complete(_before, _core.Registers.SP);
+            Complete(_before, _fromWait, _ran);
         }
 
-        return _core.FetchedOpcode;
+        return fetched;
+    }
+
+    // Leaves an instruction begun for Step to finish.
+    private void Begun(in Z80Registers before, bool fromWait, in Z80Instruction ran)
+    {
+        _before = before;
+        _fromWait = fromWait;
+        _ran = ran;
+        _instruction = true;
+    }
+
+    // Follows what ran from one boundary to the next. A halted Z80's refresh fetches between boundaries, which read the
+    // instruction after its HALT without running it, are nothing to follow.
+    private readonly void Complete(in Z80Registers before, bool fromWait, in Z80Instruction ran)
+    {
+        if (fromWait && _core.IsWaiting) { return; }
+        Calls.Complete(before, _core.Registers.SP, ran);
     }
 
     /// <inheritdoc/>
@@ -103,6 +135,8 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
             }
 
             Z80Registers before = _core.Registers;
+            bool fromWait = _core.IsWaiting;
+            Z80Instruction ran = default;
             do
             {
                 cycles--;
@@ -110,22 +144,23 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
                 if (_core.Status == ProcessorExecutionStatus.Stopped)
                 {
                     // Leave the instruction begun, as Step would have.
-                    _before = before;
-                    _instruction = true;
+                    Begun(before, fromWait, ran);
                     throw new InvalidOperationException("CPU stopped.");
                 }
+
+                bool fetched = _core.FetchedOpcode;
+                ran.Observe(_core.IsTakingInterrupt, fetched, fetched ? _core.LastCycle : default, before.InterruptMode);
             }
             while (cycles > 0 && !_core.IsInstructionBoundary);
 
             if (_core.IsInstructionBoundary)
             {
-                Calls.Complete(before, _core.Registers.SP);
+                Complete(before, fromWait, ran);
             }
             else
             {
                 // The slice ends inside the instruction, which Step then finishes.
-                _before = before;
-                _instruction = true;
+                Begun(before, fromWait, ran);
             }
         }
     }

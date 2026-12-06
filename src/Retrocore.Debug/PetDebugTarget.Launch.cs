@@ -33,8 +33,8 @@ internal sealed partial class PetDebugTarget
     ///  </para>
     ///  <para>
     ///   <c>diskUnits</c>, <c>diskModel</c> and <c>disks</c> connect 4040 or 2040 dual drives to the IEEE-488 bus and
-    ///   put disks in them; see <see cref="LaunchDisks"/>. A 4032 comes with a 4040 as device 8 when the drive's ROMs
-    ///   are found.
+    ///   put disks in them; see <see cref="LaunchDisks"/>. A 4032 comes with a 4040 as device 8: from MAME's set when
+    ///   it is found, else from the SDK's build when its sources are there.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -71,11 +71,11 @@ internal sealed partial class PetDebugTarget
             throw new ArgumentException("ramKilobytes must be 4, 8, 16 or 32.");
         }
 
-        string sdk = SdkDirectory(args.String("sdkRoms") is { } given ? Path.GetFullPath(given) : null);
+        string sdk = SdkDirectory(args.FullPath("sdkRoms"));
         (PetRoms roms, string? directory) = LaunchRoms.Choose(
             args,
             "RETROCORE_PET_ROMS",
-            "pet-roms",
+            "pet-roms/extract",
             dumps => LoadRoms(dumps, model, original),
             () => PetSdkModules.BuildRoms(model, sdk, original, basicSource));
 
@@ -99,7 +99,11 @@ internal sealed partial class PetDebugTarget
             target.SetBasicSymbols(PetSdkModules.AssembleBasic(sdk, model, original, basicSource).SymbolsWithHistoricalNames);
         }
 
-        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_PET_ROMS", "pet-roms"));
+        // The drives' sources beside the PET's, as the SDK and the repository lay them out.
+        string drives = Path.Join(sdk, "Ieee488");
+        bool built = Cbm4040SdkModules.HasSources(drives) || Cbm4040SdkModules.HasSources(drives, "2040");
+        target.SdkDosDirectory = built ? drives : null;
+        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_PET_ROMS", "pet-roms/extract"));
         if (args.String("cassette1") is { } first) { CommodoreTapeMedia.Insert(machine.Bus.Cassette1, first); }
         if (args.String("cassette2") is { } second) { CommodoreTapeMedia.Insert(machine.Bus.Cassette2, second); }
 
@@ -187,22 +191,9 @@ internal sealed partial class PetDebugTarget
     }
 
     // MAME's dumps for a model, from a directory or its set's folder.
-    private static PetRoms LoadRoms(string directory, PetModel model, bool original)
-    {
-        try
-        {
-            return PetRoms.LoadFromDirectory(DumpFolder(directory, model), model, original);
-        }
-        catch (FileNotFoundException exception)
-        {
-            throw new ArgumentException($"{exception.FileName} is missing; romDirectory needs MAME's PET ROM chips.");
-        }
-        catch (Exception exception)
-            when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
-        }
-    }
+    private static PetRoms LoadRoms(string directory, PetModel model, bool original) => LaunchRoms.Load(
+        () => PetRoms.LoadFromDirectory(DumpFolder(directory, model), model, original),
+        "MAME's PET ROM chips");
 
     // The folder of a model's chips: the directory, or its MAME set's folder.
     private static string DumpFolder(string directory, PetModel model)

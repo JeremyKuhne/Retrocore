@@ -43,7 +43,7 @@ public class M6809CallStackTests
         M6809CallStack calls = new(memory);
 
         memory.Set(0x7EF4 + 10, 0x12, 0x34);
-        calls.Complete(Frame(0x1234, 0x7F00), Frame(0x3000, 0x7EF4));
+        calls.Complete(Frame(0x1234, 0x7F00), Frame(0x3000, 0x7EF4), interrupt: true);
         calls.Depth().Should().Be(1);
         calls.ReturnTarget().Should().Be(((ushort)0x1234, 0x7F00));
 
@@ -54,18 +54,29 @@ public class M6809CallStackTests
     }
 
     /// <summary>
-    ///  <c>LDS</c> starts another stack, forgetting the calls on the old one.
+    ///  <c>LDS</c>, and <c>TFR</c> into S, load S, which ends no call: below the frame it stays active, above it it is
+    ///  suspended, and a return once S is back pops it.
     /// </summary>
     [TestMethod]
-    public void LdsStartsANewStack()
+    public void LoadingSKeepsTheCaller()
     {
         DebugTestMemory memory = new();
         memory.Set(0x1000, 0xBD, 0x20, 0x00);
-        memory.Set(0x2000, 0x10, 0xCE, 0x60, 0x00);
+        memory.Set(0x2000, 0x10, 0xCE, 0x60, 0x00, 0x10, 0xCE, 0x90, 0x00, 0x1F, 0x14, 0x39);
         memory.Set(0x7EFE, 0x10, 0x03);
         M6809CallStack calls = new(memory);
         calls.Complete(Frame(0x1000, 0x7F00), Frame(0x2000, 0x7EFE));
         calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x2004, 0x6000));
+        calls.Depth().Should().Be(1);
+        calls.IsSuspended(1).Should().BeFalse();
+
+        calls.Complete(Frame(0x2004, 0x6000), Frame(0x2008, 0x9000));
+        calls.IsSuspended(1).Should().BeTrue();
+
+        // TFR X,S back to the frame, then RTS.
+        calls.Complete(Frame(0x2008, 0x9000), Frame(0x200A, 0x7EFE));
+        calls.IsSuspended(1).Should().BeFalse();
+        calls.Complete(Frame(0x200A, 0x7EFE), Frame(0x1003, 0x7F00));
         calls.Depth().Should().Be(0);
     }
 
@@ -101,6 +112,53 @@ public class M6809CallStackTests
         DebugTestMemory memory = new();
         memory.Set(0x1000, 0x7E, 0x20, 0x00);
         M6809CallStack.CallAt(memory, 0x1000, directPage: 0).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  An interrupt before <c>LDS</c> is the interrupt, not the <c>LDS</c>, which runs after it.
+    /// </summary>
+    [TestMethod]
+    public void InterruptBeforeLdsKeepsTheCaller()
+    {
+        DebugTestMemory memory = new();
+        memory.Set(0x1000, 0xBD, 0x20, 0x00);
+        memory.Set(0x2000, 0x10, 0xCE, 0x60, 0x00);
+        memory.Set(0x7EFE, 0x10, 0x03);
+        M6809CallStack calls = new(memory);
+        calls.Complete(Frame(0x1000, 0x7F00), Frame(0x2000, 0x7EFE), opcode: 0xBD);
+
+        memory.Set(0x7EF2 + 10, 0x20, 0x00);
+        calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x3000, 0x7EF2), interrupt: true);
+        calls.Depth().Should().Be(2);
+        calls.ReturnTarget().Should().Be(((ushort)0x2000, 0x7EFE));
+
+        calls.Complete(Frame(0x3000, 0x7EF2), Frame(0x2000, 0x7EFE), opcode: 0x3B);
+        calls.Depth().Should().Be(1);
+        calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x2004, 0x9000), opcode: 0x10, page: 0xCE);
+        calls.Depth().Should().Be(1);
+        calls.IsSuspended(1).Should().BeTrue("the LDS, which ran, moved S away from the caller");
+    }
+
+    /// <summary>
+    ///  CWAI stacks the whole set and waits; the IRQ that wakes it stacks nothing more, but is followed as an interrupt
+    ///  from the wait, with the caller's S above CWAI's frame.
+    /// </summary>
+    [TestMethod]
+    public void InterruptWakingCwaiUsesItsFrame()
+    {
+        DebugTestMemory memory = new();
+        memory.Set(0x2000, 0x3C, 0xEF);
+        M6809CallStack calls = new(memory);
+
+        // CWAI stacks CC with E set at S, and PC, the instruction after it, at S + 10.
+        memory.Set(0x7EF4, 0x80);
+        memory.Set(0x7EF4 + 10, 0x20, 0x02);
+        calls.Complete(Frame(0x2000, 0x7F00), Frame(0x2002, 0x7EF4), opcode: 0x3C);
+        calls.Depth().Should().Be(0, "nothing has interrupted the wait yet");
+
+        calls.Complete(Frame(0x2002, 0x7EF4), Frame(0xA000, 0x7EF4), interrupt: true);
+        calls.Depth().Should().Be(1);
+        calls.ReturnTarget().Should().Be(((ushort)0x2002, 0x7F00));
     }
 
     private static DebugFrame Frame(ushort pc, int stack) => new() { ProgramCounter = pc, StackPointer = stack };

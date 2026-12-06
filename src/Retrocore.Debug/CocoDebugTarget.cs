@@ -76,6 +76,18 @@ internal sealed partial class CocoDebugTarget
     public DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The reset resets the 6809, abandoning the instruction it was in.
+    ///  </para>
+    /// </remarks>
+    public override void Reset()
+    {
+        base.Reset();
+        Stepper.Forget();
+    }
+
+    /// <inheritdoc/>
     public DebugFrame Frame => FrameOf(_machine.Processor.Registers);
 
     /// <inheritdoc/>
@@ -271,6 +283,16 @@ internal sealed partial class CocoDebugTarget
             // BASIC's hooks where the CoCo 3's build puts them, which its start-up copies into RAM at the same places.
             _basicRom = ColorBasicRom(rom.ColorBasic.Symbols);
             SetCassetteStarts(rom.ExtendedBasic.Symbols);
+
+            // A missing ON ERR or ON BRK line raises ?UL ERROR past ERROR's hook, the patch to ERROR20.
+            if (_basicRom is { } basic && rom.Coco3.Symbols.TryGetValue("ONTRAP_UL_RAISE", out long raise))
+            {
+                _unhookedError = (ushort)raise;
+                _basicRom = basic with
+                {
+                    Stops = new Dictionary<ushort, string>(basic.Stops) { [_unhookedError] = BasicRom.UnhookedError }
+                };
+            }
         }
 
         string source = Path.Join(sdk, "ColorBasic.asm");
@@ -289,23 +311,19 @@ internal sealed partial class CocoDebugTarget
             SetCassetteStarts(extendedBasic.Symbols);
         }
 
-        // The disk controller's ROM is in the cartridge slot when no cartridge is; a CoCo 3 runs a copy in RAM.
+        // The disk controller's and the RS-232 Pak's ROMs, whichever CTS selects, then or later in a Multi-Pak: a
+        // statement applies only while memory holds its bytes. A CoCo 3 runs a copy of Disk BASIC in RAM.
         source = Path.Join(sdk, "DiskBasic.asm");
-        if (_machine.Bus.Cartridge is null
-            && _machine.Bus.DiskController is { } controller
+        if (_machine.Bus.DiskController is { } controller
             && CocoSdkModules.DiskVersionOf(controller.Rom.Bytes) is { } disk
             && File.Exists(source))
         {
             debug.Add(new SourceMapModule(CocoSdkModules.AssembleDiskBasic(source, disk), coco3 ? null : CocoMemoryArea.Cartridge));
         }
 
-        // The RS-232 Pak's ROM is in the slot when neither a ROM pack nor the disk controller is, and maps to its
-        // source when it is the ROM the source builds.
+        // The pak's ROM maps to its source when it is the ROM the source builds.
         source = Path.Join(sdk, "Rs232Pak.asm");
-        if (_machine.Bus.Cartridge is null
-            && _machine.Bus.DiskController is null
-            && _machine.Bus.Rs232Pak?.Rom is { } pak
-            && File.Exists(source))
+        if (_machine.Bus.Rs232Pak?.Rom is { } pak && File.Exists(source))
         {
             Assembler.AssemblyResult terminal = CocoSdkModules.AssembleRs232Pak(source);
             if (terminal.Sections[0].Bytes.Span.SequenceEqual(pak.Bytes))
@@ -351,13 +369,13 @@ internal sealed partial class CocoDebugTarget
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
-    // What has the cartridge slot's ROM space.
-    private string CartridgeText(CocoDiskController? disk) => _machine.Bus switch
+    // What has the cartridge slot's ROM space: the ROM CTS selects.
+    private string CartridgeText(CocoDiskController? disk) => _machine.Bus.CartridgeRom switch
     {
-        { Cartridge: { } pack } => $"ROM pack, {pack.Size / 1024.0:0.#} KB",
-        _ when disk is not null => "disk controller",
-        { Rs232Pak.Rom: not null } => "RS-232 Pak's terminal ROM, 4 KB",
-        _ => "none"
+        null => "none",
+        { } rom when ReferenceEquals(rom, disk?.Rom) => "disk controller",
+        { } rom when ReferenceEquals(rom, _machine.Bus.Rs232Pak?.Rom) => "RS-232 Pak's terminal ROM, 4 KB",
+        { } pack => $"ROM pack, {pack.Size / 1024.0:0.#} KB"
     };
 
     // The serial I/O port's cable and rate, and the RS-232 Pak when there is one.
@@ -370,7 +388,7 @@ internal sealed partial class CocoDebugTarget
         {
             null => text,
             { Rom: null } => text + ", RS-232 Pak",
-            _ when _machine.Bus.Cartridge is not null || _machine.Bus.DiskController is not null =>
+            { Rom: { } rom } when !ReferenceEquals(rom, _machine.Bus.CartridgeRom) =>
                 text + ", RS-232 Pak (its ROM not in the slot)",
             _ => text + ", RS-232 Pak with its ROM"
         };
@@ -387,7 +405,12 @@ internal sealed partial class CocoDebugTarget
             : configuration.LowercaseVdg ? "MC6847T1 VDG, with lowercase" : "MC6847 VDG";
 
         CocoDiskController? disk = _machine.Bus.DiskController;
-        return
+        CocoMultiPak? multiPak = _machine.Bus.MultiPak;
+        string[] serial = _machine.Bus.Rs232Pak is { } rs232 && multiPak is null
+            ? [_machine.Bus.SerialPort.Device.Id, rs232.Device.Id]
+            : [_machine.Bus.SerialPort.Device.Id];
+
+        List<HardwareRow> rows =
         [
             new("model", "Color Computer", ModelName, "The launch's model: coco1, coco2 or coco3."),
             new("cpu", "Processor", "6809E at 0.895 MHz", "Doubled by the SAM's or GIME's fast rate."),
@@ -395,7 +418,7 @@ internal sealed partial class CocoDebugTarget
                 "rom",
                 "ROM",
                 RomText(),
-                "The dumps in romDirectory or RETROCORE_COCO_ROMS; without them, built from the SDK's sources."),
+                "The launch's roms option: MAME's dumps from romDirectory, RETROCORE_COCO_ROMS or the cache's coco-roms/extract, else built from the SDK's sources."),
             new(
                 "memory",
                 "Memory",
@@ -412,22 +435,67 @@ internal sealed partial class CocoDebugTarget
                 "cartridge",
                 "Cartridge",
                 CartridgeText(disk),
-                "The launch's cartridge option: a ROM pack image, which takes the slot from a disk controller, which takes it from the RS-232 Pak's ROM."),
+                "The ROM CTS selects: the launch's cartridge (a ROM pack image), diskController or rs232Pak alone, or in a Multi-Pak (multiPak, or two or more of those) the one in the slot its switch or $FF7F selects."),
             new(
                 "disk",
                 "Disk controller",
                 disk is not null ? DiskText(disk) : "none",
-                "The launch's diskController option, on by default when disks are given.",
-                disk is not null ? [.. disk.Drives.Select(drive => drive.Id)] : null),
+                (multiPak, disk) switch
+                {
+                    (not null, not null) => $"In the Multi-Pak's slot {multiPak.SlotOf(disk)}, whose row lists its drives.",
+                    (not null, null) => "None of the Multi-Pak's slots holds one.",
+                    _ => "The launch's diskController option, on by default when disks are given."
+                },
+                disk is not null && multiPak is null ? [.. disk.Drives.Select(drive => drive.Id)] : null),
             new(
                 "serial",
                 "Serial",
                 SerialText(),
-                "The serial I/O port (the launch's serialCable and serialBaud) and the RS-232 Pak (rs232Pak) send to a file named with Record, and hold what they get until there is one.",
-                _machine.Bus.Rs232Pak is { } rs232
-                    ? [_machine.Bus.SerialPort.Device.Id, rs232.Device.Id]
-                    : [_machine.Bus.SerialPort.Device.Id])
+                "The serial I/O port (the launch's serialCable and serialBaud) and the RS-232 Pak (rs232Pak, or in a Multi-Pak's slot, whose row lists it) send to a file named with Record, and hold what they get until there is one.",
+                serial)
         ];
+
+        if (multiPak is not null) { rows.AddRange(MultiPakRows(multiPak)); }
+        return rows;
+    }
+
+    // The Multi-Pak: its switch and selection, then each slot with the devices of its pak.
+    private static IEnumerable<HardwareRow> MultiPakRows(CocoMultiPak multiPak)
+    {
+        string selected = multiPak.ScsSlot == multiPak.CtsSlot
+            ? $"slot {multiPak.CtsSlot} selected"
+            : $"SCS to slot {multiPak.ScsSlot}, CTS and CART to slot {multiPak.CtsSlot}";
+
+        yield return new(
+            "multiPak",
+            "Multi-Pak Interface",
+            $"Switch on slot {multiPak.Switch}, {selected}{(multiPak.Latched ? " by software" : "")}",
+            "The launch's multiPak option, or two or more of cartridge, diskController and rs232Pak. Its switch selects at "
+                + "power-on and RESET; software selects with $FF7F (POKE 65407: 0, 17, 34 and 51 for slots 1 to 4).");
+
+        for (int slot = 1; slot <= CocoMultiPak.SlotCount; slot++)
+        {
+            CocoPak? pak = multiPak.Slots[slot - 1];
+            (string value, string[]? devices) = pak switch
+            {
+                null => ("empty", null),
+                CocoDiskController controller => (
+                    $"Disk controller, {DiskText(controller)}",
+                    [.. controller.Drives.Select(drive => drive.Id)]),
+                CocoRs232Pak rs232 => (rs232.Rom is null ? "RS-232 Pak" : "RS-232 Pak with its ROM", [rs232.Device.Id]),
+                CocoCartridge pack => (
+                    $"ROM pack, {pack.Size / 1024.0:0.#} KB{(pack.Autostart ? ", starts itself" : "")}",
+                    (string[]?)null),
+                _ => ("pak", null)
+            };
+
+            yield return new(
+                $"multiPakSlot{slot}",
+                $"Multi-Pak slot {slot}",
+                value,
+                slot == 1 ? "Slot 1, at the front." : slot == 4 ? "Slot 4, at the back, where the owner's manual suggests the disk controller." : $"Slot {slot}.",
+                devices);
+        }
     }
 
     /// <inheritdoc/>

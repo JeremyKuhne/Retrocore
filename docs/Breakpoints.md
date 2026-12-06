@@ -109,6 +109,16 @@ description says what was read or written and where, such as `Wrote $41 to $3C05
 the editor shows it. A port below `$100` matches whatever the CPU drives on the address bus's high byte, as
 8-bit port decoders inspect only the low byte.
 
+A data breakpoint hit by an instruction that never finishes does not stop. A reset that resets the CPU, as on most
+machines, cuts the instruction short and drops its hits, though the reset sequence's own reads, such as its
+vector's, can stop where it reaches its handler; the Model I's and Model III's reset is a non-maskable
+interrupt, taken once the instruction finishes, so its hits stop then. Removing a data breakpoint, making it
+invalid, or changing its access type, which makes it a new breakpoint, while stopped part way through an
+instruction drops its hit; a changed condition is checked when the instruction finishes. On a machine with a
+SoftCard, a data breakpoint stops on the thread of the CPU that made the access, the Apple's or the Z80's, once that
+CPU's instruction finishes, even when it finishes beside the other CPU after a handoff of the bus; a Z80 instruction
+that a reset starts over, or whose card is taken out or replaced, never finishes.
+
 ## Scanline breakpoints
 
 On the Apple II family the Breakpoints view always lists **Video beam reaches a scanline**. Ticked, it stops when the video
@@ -156,6 +166,37 @@ Stepping stops at breakpoints that are hit in the code it runs, so stepping over
 breakpoint inside the routine. A step that ends on a breakpoint stops as a breakpoint: the hit counts, and the
 breakpoint's condition, hit count and log message apply. The Disassembly view steps by instruction: step over
 runs a call to its return, step into runs one instruction, and step out returns from the current routine.
+
+A step that puts the CPU into a wait for an interrupt, in `HALT`, `HLT`, `WAI`, `SYNC` or `CWAI` or a routine that
+waits, stops at the wait without running the instruction after it, as the wait may never end; so does one on a Model
+100 that switches itself off, which waits for power. A step that starts in a wait runs until the wait ends, and then
+as it would have; a breakpoint on the instruction after the wait is checked once the CPU goes on to it, not while it
+waits. A step that has not finished within 1,000,000 instructions and waiting cycles pauses where it is; stepping
+or continuing goes on.
+
+Step over and step out follow the calls each CPU makes, and step out ends once its caller's return address is popped,
+wherever that returns: the address after the call, past it when the routine skips inline data, or an address the routine
+rewrote. Loading the stack pointer, to switch stacks or to make room for locals, ends no call: a caller whose frame the
+new stack pointer has moved past is suspended, shown so in the call stack, and comes back when the stack pointer does,
+so stepping over CP/M's `CALL 5` waits for BDOS to return on its own stack. A step out whose caller is lost (its stack
+reused while it was suspended, abandoned when an outer call returned, a 6502 stack page that wraps, or more than 4,096
+calls) stops there and says so. A step out, or a step over a call, whose call never comes back, as when it switches to
+another task's stack, runs until that stack is reused or the step's budget pauses it.
+
+A device that holds the CPU for a while, as a disk controller's HALT or the VIC-II's bus requests do, lets it go in
+its own time, and a step waits for the hold to end; a breakpoint where the hold ends is checked first. A step that
+starts while the CPU is held then runs the held instruction; one that meets a hold on the way is judged where the
+hold ends, as at any instruction. A hold that lasts five seconds of the machine's time pauses the step; stepping or
+continuing goes on.
+
+On a machine with a SoftCard, the Apple's 6502 and the Z80 share the bus, and only one has it at a time. A step of the
+CPU without the bus waits for the other to give it back, as for a device's hold: the other CPU runs, its breakpoints
+stop the step, and five seconds of the machine's time without the bus pauses the step. A CPU that runs beside the
+other while a handoff finishes, as the 6502 does while the Z80 completes the instruction that gave the bus back, ends
+its step after its own instruction, even a one-cycle 65C02 `NOP`, and a later step of the other CPU finishes that
+interrupted instruction without running it again; a breakpoint where that instruction ends stops the step, once. A
+step of a Z80 halted without the bus stops at once, since nothing can wake it until it has the bus, unless the card
+starts it over when it next has the bus, as after the Apple's RESET: then the step waits for the bus as above.
 
 Continuing or stepping from a breakpoint moves on without stopping at it again. A data breakpoint, or a scanline
 breakpoint, stops between instructions, before the next instruction's breakpoints are checked; continuing

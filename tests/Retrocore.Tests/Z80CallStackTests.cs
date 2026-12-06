@@ -45,20 +45,60 @@ public class Z80CallStackTests
     }
 
     /// <summary>
-    ///  An interrupt pushes the address of the instruction it interrupted, and loading SP starts over.
+    ///  An interrupt pushes the address of the instruction it interrupted. Loading SP ends no frame: one below the new
+    ///  SP is suspended until SP comes back, and a return then pops it.
     /// </summary>
     [TestMethod]
-    public void InterruptsPushFramesAndLoadingStackPointerResets()
+    public void InterruptsPushFramesThatLoadingStackPointerSuspends()
     {
         DebugTestMemory memory = new();
         Z80CallStack stack = new(memory);
         memory.Set(0x7000, 0x00);
-        Step(stack, memory, Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), push: 0x7000);
+        memory.Set(0x7FFE, 0x00, 0x70);
+        stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), Z80Instruction.Response);
         stack.Depth().Should().Be(1);
 
+        // LD SP,$6000 lowers SP, as an allocation would: the frame stays active.
         memory.Set(0x0038, 0x31, 0x00, 0x60);
         Step(stack, memory, Frame(0x0038, 0x7FFE), Frame(0x003B, 0x6000), push: null);
+        stack.Depth().Should().Be(1);
+        stack.IsSuspended(1).Should().BeFalse();
+
+        // LD SP,$9000 moves above it, as a switch to another stack would: suspended, not gone.
+        memory.Set(0x003B, 0x31, 0x00, 0x90);
+        Step(stack, memory, Frame(0x003B, 0x6000), Frame(0x003E, 0x9000), push: null);
+        stack.Depth().Should().Be(1);
+        stack.IsSuspended(1).Should().BeTrue();
+
+        // LD SP,HL back to the frame, and RETI pops it.
+        memory.Set(0x003E, 0xF9, 0xED, 0x4D);
+        Step(stack, memory, Frame(0x003E, 0x9000), Frame(0x003F, 0x7FFE), push: null);
+        stack.IsSuspended(1).Should().BeFalse();
+        Step(stack, memory, Frame(0x003F, 0x7FFE), Frame(0x7000, 0x8000), push: null);
         stack.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Only SP going up pops: a push half the address space from a frame, on a stack loaded far above it, ends
+    ///  nothing.
+    /// </summary>
+    [TestMethod]
+    public void PushingFarFromAFrameDoesNotPopIt()
+    {
+        DebugTestMemory memory = new();
+        Z80CallStack stack = new(memory);
+
+        // $0100: CALL $0110, from SP = $0200.
+        memory.Set(0x0100, 0xCD, 0x10, 0x01);
+        Step(stack, memory, Frame(0x0100, 0x0200), Frame(0x0110, 0x01FE), push: 0x0103);
+
+        // LD SP,$8200 is more than half the range above the frame, which looks lowered past it; PUSH HL then takes SP
+        // exactly half the range from it.
+        memory.Set(0x0110, 0x31, 0x00, 0x82, 0xE5);
+        Step(stack, memory, Frame(0x0110, 0x01FE), Frame(0x0113, 0x8200), push: null);
+        Step(stack, memory, Frame(0x0113, 0x8200), Frame(0x0114, 0x81FE), push: 0x1234);
+        stack.Depth().Should().Be(1);
+        stack.ReturnTarget().Should().Be(((ushort)0x0103, 0x0200));
     }
 
     /// <summary>
@@ -107,6 +147,22 @@ public class Z80CallStackTests
         s_registers.Kept(frame, "C").Should().Be(0, "C reads the register, not the carry");
         s_registers.Kept(frame, "carry").Should().Be(1);
         s_registers.Kept(frame, "parity").Should().Be(4);
+    }
+
+    /// <summary>
+    ///  An interrupt taken before a PUSH is the interrupt's frame, not the PUSH, which has not run.
+    /// </summary>
+    [TestMethod]
+    public void InterruptBeforePushHasItsOwnFrame()
+    {
+        DebugTestMemory memory = new();
+        memory.Set(0x7000, 0xE5); // PUSH HL
+        memory.Set(0x7FFE, 0x00, 0x70);
+        Z80CallStack stack = new(memory);
+
+        stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), Z80Instruction.Response);
+        stack.Depth().Should().Be(1);
+        stack.ReturnTarget().Should().Be(((ushort)0x7000, 0x8000));
     }
 
     private static DebugFrame Frame(ushort pc, int sp) => new() { ProgramCounter = pc, StackPointer = sp };

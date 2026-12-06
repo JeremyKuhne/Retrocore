@@ -848,7 +848,7 @@
         },
         {
           "command": "retrocore.version.delete",
-          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\b(mediaVersion|damagedVersion)\\b/",
           "group": "3_keep@3"
         },
         {
@@ -1964,16 +1964,16 @@
                 "type": "string",
                 "enum": ["auto", "sdk", "dumps"],
                 "enumDescriptions": [
-                  "MAME's dumps from romDirectory, else the machine's RETROCORE_*_ROMS variable, else the cache's folder for the machine (RETROCORE_CACHE or ~/Retrocore, then pet-roms/extract, vic20-roms/extract or c64-roms/extract) when they load from it; else the SDK's build of the same chips.",
+                  "The dumps from romDirectory, else the machine's RETROCORE_*_ROMS variable, else the cache's folder for the machine (RETROCORE_CACHE or ~/Retrocore, then pet-roms/extract, vic20-roms/extract, c64-roms/extract, apple2-roms/APPLE II, APPLE II+ or APPLE IIe for the Apple II models, coco-roms/extract, kaypro, altair-disk, apple3-roms/mame/apple3, apple1-roms, bbc-roms/extract, atari8-roms/extract or, for the TRS-80 Model I, III, 4, 4P, II, 12 and 16, trs80-roms/extract) when the machine's whole set loads from it; else the SDK's build of the same chips.",
                   "The SDK's build of the machine's chips from its sources, whatever dumps there are; its drives still find their ROMs beside the dumps, as for auto.",
-                  "MAME's dumps, found as for auto; the launch is refused without them."
+                  "The dumps, found as for auto; the launch is refused without them."
                 ],
                 "default": "auto",
-                "description": "PET, VIC-20 and 64: whether the ROMs are MAME's dumps or the SDK's build of the same chips, which are byte-identical."
+                "description": "PET, VIC-20, 64, the Apple II, II Plus and IIe, the Apple III, the Apple-1, the Color Computer, the Kaypro II, the Altair 8800's PROMs, the BBC Micro, the Atari 400 and 800 and the TRS-80 Model I, III, 4, 4P, II, 12 and 16: whether the ROMs are the chips' dumps (MITS's dbl.bin and mbl.bin for the Altair) or the SDK's build of the same chips, which are byte-identical (the Apple III's archived MAME sets differ at $FFC0-$FFEF, and run without the build's source). The TRS-80 Model 100 and Tandy 102, whose ROM has no SDK source, take only dumps."
               },
               "romDirectory": {
                 "type": "string",
-                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II, RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin and aci.bin), RETROCORE_COCO_ROMS for the Color Computer, RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II (81-149c.u47 or 81-149c.rom, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii folder), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari 400 and 800. Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (the RS-232 Pak's ROM, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, is otherwise built from Rs232Pak.asm), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom), with the 810's firmware in an atari810 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder. The Model 400 defaults to RETROCORE_OSI_ROMS, and takes 65A_FE00.bin, 65A_boot_FF00.bin and 68A2.bin from it where they are there, else the SDK's build."
+                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II (for these three, see roms), RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set; see roms), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder; for these, see roms), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin, with aci.bin and basic.bin where they are there; see roms), RETROCORE_COCO_ROMS for the Color Computer (see roms), RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II (81-149c.u47 or 81-149c.rom, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii folder; see roms), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari 400 and 800 (for these two, see roms). Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (Disk BASIC's, disk10.rom or disk11.rom, and the RS-232 Pak's, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, are taken from the folder the dumps are looked for in whatever roms says, and otherwise built from DiskBasic.asm and Rs232Pak.asm), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom), with the 810's firmware in an atari810 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Altair 8800's PROMs default to RETROCORE_ALTAIR_ROMS, MITS's dbl.bin and mbl.bin; see roms. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, else the cache's trs80m100-roms, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder. The Model 400 defaults to RETROCORE_OSI_ROMS, and takes 65A_FE00.bin, 65A_boot_FF00.bin and 68A2.bin from it where they are there, else the SDK's build."
               },
               "highRam": {
                 "type": "boolean",
@@ -1990,7 +1990,7 @@
                   ]
                 },
                 "uniqueItems": true,
-                "description": "Altair 8800: the boot PROMs fitted, assembled from the SDK's sources or sdkRoms; DBL by default with the 88-DCDD, none without it."
+                "description": "Altair 8800: the boot PROMs fitted, MITS's dumps or the SDK's build (see roms); DBL by default with the 88-DCDD, none without it."
               },
               "cassetteInterface": {
                 "type": "boolean",
@@ -2222,7 +2222,7 @@
                   "maximum": 15
                 },
                 "uniqueItems": true,
-                "description": "PET: the device numbers of the dual disk drives on the IEEE-488 bus, such as [8, 9], each the diskModel. Each needs its ROMs, MAME's c4040 or c2040 set, in driveRomDirectory or beside the PET's dumps (romDirectory, RETROCORE_PET_ROMS or the cache's pet-roms/extract), whatever roms says. A 4032 has one as 8 when the ROMs are found; [] leaves it out. VIC-20 and 64: the device numbers, 8 to 11, of the drives on the serial bus, each the diskModel, with MAME's c1541 or c1540 set when it is found, else the SDK's build of the same DOS."
+                "description": "PET: the device numbers of the dual disk drives on the IEEE-488 bus, such as [8, 9], each the diskModel. Each runs its ROMs: MAME's c4040 or c2040 set, in driveRomDirectory or beside the PET's dumps (romDirectory, RETROCORE_PET_ROMS or the cache's pet-roms/extract), whatever roms says; without its set, a drive runs the SDK's build of its ROMs. A 4032 has one as 8; [] leaves it out. VIC-20 and 64: the device numbers, 8 to 11, of the drives on the serial bus, each the diskModel, with MAME's c1541 or c1540 set when it is found, else the SDK's build of the same DOS."
               },
               "diskModel": {
                 "type": "string",
@@ -2475,7 +2475,7 @@
                   "The Color Computer 3: Extended Color BASIC 2.0, the GIME and 128 KB.",
                   "The PET 2001 with the BASIC 2 upgrade ROMs, the 2001-N's: a green screen by default.",
                   "The 1977 PET 2001: BASIC 1, the white screen and the chiclet keyboard.",
-                  "The PET 4032 (or, with 16 KB, the 4016): BASIC 4 with its disk commands, the graphics keyboard, and a 4040 as device 8 when its ROMs are found.",
+                  "The PET 4032 (or, with 16 KB, the 4016): BASIC 4 with its disk commands, the graphics keyboard, and a 4040 as device 8.",
                   "The PET 4032 with the business keyboard and its editor.",
                   "The BBC Micro Model B: MOS 1.20, BASIC II, 32 KB and, unless diskInterface is false, the 8271 with DNFS 1.20.",
                   "The BBC Micro Model A: MOS 1.20, BASIC II and 16 KB, with no disk interface.",
@@ -2617,7 +2617,77 @@
               "rs232Pak": {
                 "type": "boolean",
                 "default": false,
-                "description": "Color Computer: the Deluxe RS-232 Program Pak (26-2226), a 6551 ACIA at $FF68-$FF6B whose interrupt drives CART, beside the disk controller as in a Multi-Pak. Its terminal ROM is its dump when that is with the other dumps in romDirectory (or RETROCORE_COCO_ROMS), and otherwise built from Rs232Pak.asm; EXEC &HC000 starts it when no disk controller or ROM pack has the slot. What it sends goes to the file Record names in Retro Devices."
+                "description": "Color Computer: the Deluxe RS-232 Program Pak (26-2226), a 6551 ACIA at $FF68-$FF6B whose interrupt drives CART. With a disk controller or a ROM pack too, they go in a Multi-Pak, the pak in slot 1, a ROM pack in slot 3 and the disk controller in slot 4, its switch on the ROM pack's slot or else the disk controller's; the pak's ACIA answers from any slot, and its ROM and CART are the computer's while its slot has CTS (POKE 65407,3 gives slot 1 CTS and the disk controller's slot 4 SCS). Its terminal ROM is its dump when that is with the other dumps in romDirectory (or RETROCORE_COCO_ROMS), and otherwise built from Rs232Pak.asm; EXEC &HC000 starts it while its ROM has the slot. What it sends goes to the file Record names in Retro Devices."
+              },
+              "multiPak": {
+                "type": "object",
+                "description": "Color Computer: the Multi-Pak Interface (26-3024), its four slots and its switch, in place of cartridge, diskController and rs232Pak. Its switch selects one slot at power-on and RESET; software selects with $FF7F (POKE 65407: 0, 17, 34 and 51 for slots 1 to 4, or SCS's slot less one in bits 0-1 and CTS's in bits 4-5). The disk controller takes diskBasic and disks wherever it is.",
+                "properties": {
+                  "slots": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "description": "What slots 1 (the front) to 4 hold; missing ones are empty.",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "null",
+                          "description": "An empty slot."
+                        },
+                        {
+                          "enum": [
+                            "diskController",
+                            "rs232Pak"
+                          ],
+                          "enumDescriptions": [
+                            "The disk controller cartridge, with Disk Extended Color BASIC; at most one.",
+                            "The Deluxe RS-232 Program Pak; at most one."
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "description": "A ROM pack image (.ccc or .rom, up to 16 KB), which starts itself unless autostart is false."
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "description": "The ROM pack image."
+                            },
+                            "autostart": {
+                              "type": "boolean",
+                              "description": "Whether it starts itself through CART; the launch's autostart by default, else true."
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "switch": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "default": 4,
+                    "description": "The front-panel switch's slot; 4, the disk controller's slot in the owner's manual, by default."
+                  }
+                },
+                "required": [
+                  "slots"
+                ],
+                "additionalProperties": false,
+                "default": {
+                  "slots": [
+                    null,
+                    null,
+                    null,
+                    "diskController"
+                  ],
+                  "switch": 4
+                }
               },
               "cartridgeUltimax": {
                 "type": "boolean",
@@ -2635,7 +2705,7 @@
                     }
                   }
                 ],
-                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot. Atari 800 and 400: a left cartridge (.rom or .car), in BASIC's place: basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button."
+                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Atari 800 and 400: a left cartridge (.rom or .car), in BASIC's place: basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button."
               },
               "rightCartridge": {
                 "type": "string",
@@ -2788,7 +2858,7 @@
               },
               "firmwareCardRoms": {
                 "type": "string",
-                "description": "Apple II and II Plus: the folder of the other model's ROM dumps the slot 0 firmware card holds; by default RETROCORE_IIPLUS_ROMS or RETROCORE_II_ROMS, or its folder (APPLE II+ or APPLE II) beside romDirectory, and without dumps the SDK's sources of them."
+                "description": "Apple II and II Plus: the folder of the other model's ROM dumps the slot 0 firmware card holds. By default the card follows the board's ROMs: with dumps, RETROCORE_IIPLUS_ROMS or RETROCORE_II_ROMS, or the other model's folder (APPLE II+ or APPLE II) beside the board's when it holds the whole set; otherwise the SDK's build of them."
               },
               "debugHost": {
                 "type": "string",
@@ -2908,7 +2978,6 @@
             "request": "launch",
             "machine": "apple2",
             "name": "Debug IIe sample",
-            "romDirectory": "${env:RETROCORE_IIE_ROMS}",
             "debugHost": "${workspaceFolder}\\artifacts\\AnyCPU\\Release\\Retrocore.Debug\\net11.0\\Retrocore.Debug.dll",
             "program": "${workspaceFolder}\\artifacts\\iie-sample\\main.bin",
             "debugFile": "${workspaceFolder}\\artifacts\\iie-sample\\main.dbg",
@@ -2919,7 +2988,6 @@
             "request": "launch",
             "machine": "apple2",
             "name": "Debug IIe source",
-            "romDirectory": "${env:RETROCORE_IIE_ROMS}",
             "debugHost": "${workspaceFolder}\\artifacts\\AnyCPU\\Release\\Retrocore.Debug\\net11.0\\Retrocore.Debug.dll",
             "source": "${file}",
             "stopOnEntry": true

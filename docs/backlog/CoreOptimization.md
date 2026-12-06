@@ -1347,8 +1347,37 @@ Parked, each exact unless marked, with rough estimates on this workload:
 | VIC-II spans through cycles with sprites | 3-6% | Cycles whose sprites only wait for their X could split a span at the sequencer's events; the estimate is for those; while sprites shift out each dot still needs priority and collisions, and that case is unestimated. `SpansDrawAsTheDotLoopDoes` would need sprite programs (spritegap, spritevssprite) and to compare collision registers and interrupt flags too. |
 | The VIC-II's tick from tables | 2-4% | It already tables sprite fetch cycles; a bad line can start or end within a line by a write to $D011, so any table must follow those writes. |
 | SID mixer | 2-5% | Skip voices that cannot be heard and work that changes only on writes; the PCM must stay bit-identical. |
-| The profile retrained with spans | 1-3% | The shipped profile predates `DrawSpan`. |
 | The processors' buses specialized | 2-4% | Earlier screens were single noisy pairs; measure over rounds. |
 | 1541 caught up in batches | 2-5%, unmeasured | Before each CIA 2 access, media change and debugger look; the profile cannot split its processor's share from the 64's. |
 | Stepping by events | 20-50% | Run the processor to the next chip event instead of ticking every chip; touches every timing contract. |
 | Skipping the 1541's idle loop, not exact | 20-30% | As VICE's trap idle; it would have to be an option a user turns on. |
+
+### The Desktop's profile retrained after the CoCo's serial ports (2026-12-05)
+
+The profile from #437 (2026-12-03) predates the CoCo's GIME timer (#459), its serial ports' per-cycle work in `Tick`
+(#466), the GIME's video changes (#460, #467, #468, #473), the 64's serial bus timing (#481), the 1541's read noise
+(#484) and the VIC-II's `DrawSpan`. It was retrained on fed79cba with the unchanged corpus
+(`tools/Update-DesktopPgoCorpus.ps1`). Same source, Release Native AOT, `--Ot`, `x86-64-v3`, the shipped profile
+against the new one, five alternating rounds of `--benchmark 0.5`, affinity `0x50`; the Desktop's host figure (MHz),
+medians with the runs:
+
+| Workload | Shipped | New | Change |
+| --- | ---: | ---: | ---: |
+| CoCo 2, idle | 37.96 (37.55-38.31) | 48.17 (46.33-49.36) | +26.9% |
+| CoCo 2 with the RS-232 Pak, idle | 35.57 (35.08-35.80) | 41.21 (40.10-42.62) | +15.9% |
+| CoCo 3, idle, on the ROM dumps | 30.52 (29.44-31.20) | 32.02 (30.23-32.72) | +4.9% |
+| PET, idle | 50.97 (49.22-53.07) | 51.52 (50.75-54.22) | +1.1% |
+| VIC-20, idle | 34.22 (34.15-35.48) | 36.48 (36.11-37.54) | +6.6% |
+| Atari 800, idle | 13.02 (12.95-13.15) | 12.90 (11.98-13.17) | -0.9% |
+| BBC Micro, idle | 25.29 (25.18-26.04) | 25.44 (25.28-26.12) | +0.6% |
+| Model I, idle | 139.69 (136.16-154.83) | 140.94 (135.29-153.09) | +0.9% |
+| IIe math | 48.05 (47.18-48.27) | 48.12 (46.21-48.95) | +0.1% |
+| IIe Graphics | 45.92 (45.77-47.46) | 46.71 (45.68-47.76) | +1.7% |
+| IIe ActiveDisk | 37.63 (37.25-38.43) | 37.66 (35.98-38.94) | +0.1% |
+| IIe Mockingboard | 28.06 (27.20-28.88) | 27.90 (27.29-27.93) | -0.6% |
+| 64, idle | 14.92 (14.55-15.26) | 16.52 (16.21-16.53) | +10.7% |
+
+The CoCo 2's, with and without the pak, the VIC-20's and the 64's ranges do not overlap; the rest overlap. The IIe
+rows are the corpus's own disks, so they are not held out; the 64 row is the idle machine, not the training cartridge.
+Kept. Stepping and batching end alike on each workload with the new build, and `--smoke-seconds 4` runs the CoCo 3,
+the CoCo 2 with the pak, the IIe with a Mockingboard and the 64 at full speed.

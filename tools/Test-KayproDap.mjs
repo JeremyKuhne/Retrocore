@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Kaypro II DAP integration: boots the SDK's build of the 81-149C ROM, which asks for a disk, and checks the display,
-// the thread, the hardware rows, stepping in Kaypro2.asm's source, a function breakpoint on a ROM routine, Retrocore
-// Memory's banks and the reset stop, and a program loaded under the ROM. With the disks in RETROCORE_KAYPRO (or
-// %USERPROFILE%\Retrocore\kaypro), it also boots CP/M from cpm22-rom149.img, stops in the ROM's READ through CP/M's
-// BIOS, and runs MBASIC from MBasic.img.
+// Kaypro II DAP integration: boots the 81-149C ROM, MAME's dump or the SDK's build as the debug host chooses, which
+// asks for a disk, and checks the display, the thread, the hardware rows, stepping in Kaypro2.asm's source, a function
+// breakpoint on a ROM routine, Retrocore Memory's banks and the reset stop, and a program loaded under the ROM. With the
+// disks in RETROCORE_KAYPRO (or %USERPROFILE%\Retrocore\kaypro), it also boots CP/M from cpm22-rom149.img, stops in
+// the ROM's READ through CP/M's BIOS, and runs MBASIC from MBasic.img.
 
 import { resolve, join } from "node:path";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,6 @@ import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-delete process.env.RETROCORE_KAYPRO_ROMS;
 const disks = process.env.RETROCORE_KAYPRO ?? join(process.env.RETROCORE_CACHE ?? join(homedir(), "Retrocore"), "kaypro");
 const cpm = join(disks, "cpm22-rom149.img");
 const mbasic = join(disks, "MBasic.img");

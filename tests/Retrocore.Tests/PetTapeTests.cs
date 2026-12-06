@@ -360,7 +360,9 @@ public class PetTapeTests
         if (format == "TAP" && ExternalTestData.MameRelease(mame) <= 289)
         {
             Assert.Inconclusive(
-                "MAME 0.289 and older read a PET's TAP at the 64's clock, in 8-cycle units at 44.1 kHz, and lose the saved pulses; "
+                "MAME 0.289 and older play a PET's TAP at the 64's clock and round each pulse down to 8-cycle units "
+                    + "and an even count of 44.1 kHz samples, so its short pulses come about 10% short and finding the "
+                    + "header hangs on one pulse's jitter; "
                     + "MAME's cycle-exact TAP reader (2026-10-14) comes after 0.289.");
         }
 

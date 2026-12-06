@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// BBC Micro DAP integration, with nothing external: boots a Model B on the ROMs built from the SDK's sources, steps
-// from the 6502 sample into Mos.asm and out again, stops at a breakpoint in BASIC's source when a typed PRINT runs, and
-// at the MOS's reset. Then, on the ROM dumps in RETROCORE_BBC_ROMS, or %USERPROFILE%\Retrocore\bbc-roms\extract, when
-// they are there, and otherwise on the sources (launched with a blank romDirectory, as ${env:RETROCORE_BBC_ROMS} gives
-// when it is not set), boots a Model A and a Model B and lists the Model B's hardware.
+// BBC Micro DAP integration, with nothing external: boots a Model B on the ROMs built from the SDK's sources (roms
+// sdk), steps from the 6502 sample into Mos.asm and out again, stops at a breakpoint in BASIC's source when a typed
+// PRINT runs, and at the MOS's reset. Then, on the ROMs the debug host chooses (MAME's dumps from RETROCORE_BBC_ROMS or
+// the cache's bbc-roms/extract, never committed, or the SDK's build of the same chips), boots a Model A and a Model B
+// and lists the Model B's hardware.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -15,19 +15,11 @@ import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const romDirectory = process.env.RETROCORE_BBC_ROMS
-    ?? join(process.env.RETROCORE_CACHE ?? join(process.env.USERPROFILE ?? "", "Retrocore"), "bbc-roms", "extract");
-
-const dumps = existsSync(join(romDirectory, "bbcb", "os12.rom")) || existsSync(join(romDirectory, "os12.rom"));
-const roms = dumps ? romDirectory : "";                         // the last parts' romDirectory: blank for the sources
-const fromSources = dumps ? "" : ", from the SDK's sources";
 const sdkRoms = join(root, "src", "Retrocore.Machines.Acorn", "Roms");
 const mos = join(sdkRoms, "Mos", "Vectors.asm");
 const statements = join(sdkRoms, "Basic", "Statements.asm");
 const hello = join(root, "sample", "bbc", "hello.asm");
 
-// The host takes RETROCORE_BBC_ROMS when a launch names no dumps, so the source's part must not see it.
-delete process.env.RETROCORE_BBC_ROMS;
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";
 const timeout = setTimeout(() => fail(new Error(`BBC Micro DAP integration timed out; the screen was:
@@ -68,7 +60,7 @@ async function launch(args, filters) {
     events.length = 0;
     phase("launching");
     await request("setExceptionBreakpoints", { filters: filters ?? [] });
-    await request("launch", { machine: "bbc", romDirectory: roms, stopOnEntry: false, speed: "max", sound: "off", ...args });
+    await request("launch", { machine: "bbc", stopOnEntry: false, speed: "max", sound: "off", ...args });
     await request("configurationDone");
     phase("configured");
 }
@@ -126,7 +118,7 @@ try {
     const jsr = sampleLines.findIndex(line => line.trim() === "jsr OSASCI") + 1;
     const call = sampleLines.findIndex(line => line.trim() === "jsr SHOW") + 1;
     events.length = 0;
-    await request("launch", { machine: "bbc", sdkRoms, romDirectory: "", source: hello, stopOnEntry: true, speed: "max", sound: "off" });
+    await request("launch", { machine: "bbc", sdkRoms, roms: "sdk", source: hello, stopOnEntry: true, speed: "max", sound: "off" });
     assert.equal((await request("setBreakpoints", { source: { path: hello }, breakpoints: [{ line: jsr }] })).breakpoints[0].verified, true);
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
@@ -155,7 +147,7 @@ try {
 
     // A breakpoint in BASIC's source, on PRINT's routine, stops when a typed PRINT runs, with BASIC paged in.
     const printLine = readFileSync(statements, "utf8").split(/\r?\n/).findIndex(line => line.startsWith("PRINT_STATEMENT:")) + 2;
-    await launch({ sdkRoms, romDirectory: "" });
+    await launch({ sdkRoms, roms: "sdk" });
     await screen(text => /^>/m.test(text), "BASIC's prompt");
     await frames(5);
     const set = await request("setBreakpoints", { source: { path: statements }, breakpoints: [{ line: printLine }] });
@@ -172,7 +164,7 @@ try {
     // A BBC BASIC file launched on the BASIC thread: it stops on the first statement, steps through colons, stops in a
     // PROC with the PROC's caller below it, shows the variables and the FOR loop, and stops at STOP.
     events.length = 0;
-    await request("launch", { machine: "bbc", sdkRoms, romDirectory: "", basic: program, stopOnEntry: true, speed: "max", sound: "off" });
+    await request("launch", { machine: "bbc", sdkRoms, roms: "sdk", basic: program, stopOnEntry: true, speed: "max", sound: "off" });
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
     await stopped("entry");
@@ -231,7 +223,7 @@ try {
     // only as BASIC's IF takes it, so not at all; the PROC calls leave one frame each, however the interrupts land;
     // @%, _x and my_var can be set; and DEF FN finds FNpi, FNdbl, FNa_b and FNa as BASIC does.
     events.length = 0;
-    await request("launch", { machine: "bbc", sdkRoms, romDirectory: "", basic: names, stopOnEntry: true, speed: "max", sound: "off" });
+    await request("launch", { machine: "bbc", sdkRoms, roms: "sdk", basic: names, stopOnEntry: true, speed: "max", sound: "off" });
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
     await stopped("entry");
@@ -275,7 +267,8 @@ try {
     await screen(text => text.includes("BBC Computer 32K") && text.includes("Acorn DFS") && /^>/m.test(text), "the Model B's prompt");
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
     assert.deepEqual(Object.keys(hardware), ["model", "cpu", "rom", "memory", "video", "sound", "cassette", "disk"]);
-    assert.equal(hardware.rom.value, `MOS 1.20, BASIC II, DNFS 1.20${fromSources}`);
+    // The chips the dumps and the SDK's build share; the row ends with where they came from.
+    assert.match(hardware.rom.value, /^MOS 1\.20, BASIC II, DNFS 1\.20(, from the SDK's sources)?$/);
     assert.equal(hardware.memory.value, "32 KB");
     assert.deepEqual(hardware.disk.devices, ["disk0", "disk1"]);
 
@@ -322,7 +315,7 @@ try {
         + "a BBC BASIC program on the BASIC thread, BBC BASIC's names in data breakpoints, conditions, setExpression and DEF "
         + "FN, PROC frames under interrupts, the reset stop, a BASIC file on the Model A, and the Model B saving "
         + `a program to an SSD that saves to its image, booting a disk's !BOOT at start and with SHIFT-BREAK, a pasted £, and `
-        + `the recorder's keys on a blank tape saved as a UEF, ${dumps ? `the last parts on the dumps in ${romDirectory}` : "all from the SDK's sources"}.`);
+        + `the recorder's keys on a blank tape saved as a UEF, the last parts on the ROMs the debug host chose.`);
 } finally {
     clearTimeout(timeout);
     close();

@@ -4,9 +4,9 @@
 
 // Model III, 4, 4P and II DAP integration: launches each from stand-in ROM dumps under MAME's names, which show READY
 // on the screen, and checks the display, the thread, the hardware rows, the reset stop and the error a launch with a
-// dump missing gives. The stand-ins are a few hand-assembled instructions, so the script needs no real ROMs. Without a
-// ROM directory, the Model III and Model II boot the SDK's builds of their real ROMs, with source and, on the Model
-// III, the BASIC thread, for Level II's BASIC and Level I's.
+// dump missing gives. The stand-ins are a few hand-assembled instructions, so the script needs no real ROMs. With
+// roms sdk, whatever dumps there are, the Model III and Model II boot the SDK's builds of their real ROMs, with source
+// and, on the Model III, the BASIC thread, for Level II's BASIC and Level I's.
 
 import { resolve, join } from "node:path";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -16,8 +16,6 @@ import { startDap } from "./DapClient.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
-// The launches without romDirectory must not find the user's dumps.
-delete process.env.RETROCORE_TRS80_ROMS;
 const { request, event, events, fail, close, failure } = startDap(root);
 const timeout = setTimeout(() => fail(new Error("Model III and II DAP integration timed out.")), Number(process.env.RETROCORE_DAP_TIMEOUT ?? 120000));
 
@@ -73,10 +71,13 @@ function drop(name) {
     }
 }
 
+// Launches on the stand-in dumps in a directory, or with none on the SDK's builds, whatever dumps the host finds.
 async function launch(args, filters, directory = roms) {
     events.length = 0;
     await request("setExceptionBreakpoints", { filters: filters ?? [] });
-    await request("launch", { ...(directory ? { romDirectory: directory } : {}), stopOnEntry: false, speed: "max", ...args });
+    await request("launch", {
+        ...(directory ? { romDirectory: directory } : { roms: "sdk" }), stopOnEntry: false, speed: "max", ...args
+    });
     await request("configurationDone");
 }
 
@@ -126,8 +127,6 @@ try {
         assert.ok(!filters().includes("basicStart"), `the ${test.model}'s stand-in ROM has no BASIC to stop in`);
     }
 
-    // Without dumps, the SDK's builds boot: the Model III to its first prompt, stepping in Model3.asm's source, and
-    // the Model II to its boot ROM's request for a disk.
     // A Z80 held by the disk controller's wait for longer than an instruction can take runs on, and pauses where it
     // is held, inside its instruction.
     if (process.env.RETROCORE_DAP_VERBOSE === "1") console.log("held by the wait");
@@ -154,6 +153,8 @@ try {
     assert.equal((await request("stackTrace", { threadId: 1 })).stackFrames[0].instructionPointerReference, "0x000F",
         "budget expiry parks at the first instruction boundary after the disk wait");
 
+    // The SDK's builds boot: the Model III to its first prompt, stepping in Model3.asm's source, and the Model II to
+    // its boot ROM's request for a disk.
     if (process.env.RETROCORE_DAP_VERBOSE === "1") console.log("SDK ROMs");
     await launch({ machine: "trs80-model3" }, [], null);
     assert.deepEqual(filters(), ["machineReset", "contracts", "basicStart", "basicErrors", "basicHandledErrors", "basicStop"],

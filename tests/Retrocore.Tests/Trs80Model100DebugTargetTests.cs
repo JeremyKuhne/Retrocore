@@ -42,6 +42,34 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
+    ///  The ROM has no source in the SDK to build it from, so <c>roms</c> is only <c>dumps</c>: <c>sdk</c> and
+    ///  <c>auto</c> are refused, even with the ROM given.
+    /// </summary>
+    [TestMethod]
+    public void RomsIsOnlyDumps()
+    {
+        string folder = Folder();
+        try
+        {
+            string rom = Path.Join(folder, "zeros.bin");
+            File.WriteAllBytes(rom, new byte[Trs80Model100Roms.RomSize]);
+            foreach (string roms in new[] { "sdk", "auto", "mame" })
+            {
+                JsonObject args = new() { ["roms"] = roms, ["rom"] = rom };
+                Action launch = () => Trs80Model100DebugTarget.Launch(args);
+                launch.Should().Throw<ArgumentException>().WithMessage("roms is dumps for the Model 100 and Tandy 102*");
+            }
+
+            JsonObject dumps = new() { ["roms"] = "dumps", ["rom"] = rom, ["sound"] = "off" };
+            Trs80Model100DebugTarget.Launch(dumps).Should().NotBeNull();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The target takes the Model 100's key codes up to 140, BREAK, and no further.
     /// </summary>
     [TestMethod]

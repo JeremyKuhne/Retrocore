@@ -480,7 +480,7 @@ COPY_RETRIES = 10
 ;; not written: its place in <JobQueue> is set to <Controller::RESULT_OK>. The headers are the reads', the ID included.
 ;;
 ;; A write that fails is queued again with no limit, so a write that can never succeed hangs the drive here; DOS 2.0
-;; reports it. (A write-protected destination doesn't get here: <Duplicate>'s format fails first, with 21.)
+;; reports it. (A write-protected destination normally doesn't get here: <Duplicate>'s format fails first, with 21.)
 ;; In: Temporary+2 = the lowest buffer, DriveNumber = the destination
 ;; Out: JobCommand = the write job's code, X = <LAST_COPY_BUFFER>
 .proc WriteCopyBlocks

@@ -19,7 +19,7 @@
 ;; The sector of the directory's first block. Sector 0 of track 18 is the BAM's, which links to it.
 FIRST_SECTOR = 1
 
-;; The bytes of a directory entry, 32 to a block, eight entries in a block. The first entry's first two bytes are the
+;; The bytes of a directory entry, 32: eight entries to a block. The first entry's first two bytes are the
 ;; block's link; every other entry's two are unused, so an entry is reached at its type byte, 2 past its start.
 ENTRY_SIZE = 32
 
@@ -218,7 +218,8 @@ ENTRY_SECTOR_BITS = $1F
 ;; At the end of the last buffer the channel's status becomes <CHANNEL_TALK_LAST>, so the byte goes out with EOI; before
 ;; it, <StartListing::FillBuffer> refills the buffer, whose pointer has wrapped to 0.
 ;; Out: A = the byte (but see Refill)
-;; Errors: 61, FILE NOT OPEN, with no active buffer, and the errors of reading the directory for the next lines
+;; Errors: 61, FILE NOT OPEN, from the refill's <Files::PutByte>, and the errors of reading the directory for the next
+;;   lines
 .proc NextListingByte
     jsr Files::GetByte
     beq BufferEnd
@@ -1401,7 +1402,7 @@ SearchOrder:
 ;; (<FreeEntrySector>, <FreeEntryIndex>). When that search was on the name's drive, the slot is used, or the search goes
 ;; on for one; on the other drive, the name's drive is searched from its start. The entry's type lacks its closed bit
 ;; until the file is closed (<CloseEntry>). Of the bytes after the name, those of the replacement block and the block
-;; count are cleared; the seven between (DOS 2.0's relative file's) are left as the slot had them.
+;; count are cleared; the seven between (three of them DOS 2.0's relative file's) are left as the slot had them.
 ;; In: Track = the file's first track, Sector = its first sector, FileType = its type, Commands::NameIndex = the name's
 ;;   index in the file name tables, with its drive in bit 0 of <FileNameDrive> and its place in <FileNameStart>,
 ;;   Channel = its channel, SecondaryAddress = its secondary address
@@ -1829,13 +1830,15 @@ FreeText:
 ;; (<Commands::Finish>). For secondary address 15 the name is a command: every channel of secondary addresses 1 to 14
 ;; is freed (<FreeAllChannels>), and the command runs (<Commands::Execute>).
 ;;
-;; The name is in the command buffer, as <AcceptByte> took it: "[@][drive:]name[,type[,mode]]". "*" with secondary
-;; address 0 loads the last program loaded or saved (not one saved with "@"), or with none yet the first program found;
-;; "$" lists the directory (secondary address 0) or reads it as a sequential file (others); "#" opens a direct channel
-;; (<OpenDirect>). Secondary addresses 0 and 1, LOAD and SAVE, read and write a program file; the others read a
-;; sequential file unless the name's second part gives a type (its first letter: S, P or U; another is S) and its third
-;; a mode (R, W or M; another is R). A file to write must not exist, unless the name starts with "@", which replaces
-;; it; one never closed is deleted first, though the blocks it holds are not given back.
+;; The name is in the command buffer, as <AcceptByte> took it: "[[@][drive]:]name[,type[,mode]]" (an "@" counts only
+;; before a ':'). "*" with secondary address 0 loads the last program loaded or saved (not one saved with "@"), or with
+;; none yet the first program found; "$" lists the directory (secondary address 0) or reads it as a sequential file
+;; (others); "#" opens a direct channel (<OpenDirect>). Secondary addresses 0 and 1, LOAD and SAVE, read and write a
+;; program file; the others read a sequential file unless the name's second part gives a type (its first letter: S, P or
+;; U; another is S) and its third a mode (R, W or M; another is R). Without a ':' the parts are counted twice, so a
+;; two-part name's second part is both its type and its mode: FOO,W is a sequential file opened to write, where 0:FOO,W
+;; opens one to read (seen in the emulator). A file to write must not exist, unless the name starts with "@", which
+;; replaces it; one never closed is deleted first, though the blocks it holds are not given back.
 ;;
 ;; How DOS 1.2 differs from DOS 2.0, apart from relative files and append:
 ;; - Without a type, a secondary address from 2 on reads only a sequential file: a program needs ",P".
@@ -1942,7 +1945,8 @@ FreeText:
     beq SetName
     dey
 
-    ;; Counts the parts the commas divide (name, type, mode), takes the name's drive, and looks it up.
+    ;; Counts the parts the commas divide (name, type, mode), takes the name's drive, and looks it up. Without a ':' the
+    ;; first scan's commas are counted again here (X kept from it), so a two-part name counts as three.
     SetName:
     sty FileNameStart
     lda #Commands::SHIFTED_RETURN

@@ -28,22 +28,22 @@ namespace Retrocore.Machines.Coco;
 ///   border, palette and $FF98's burst phase and monochrome bits are captured as it starts, the bits with its color
 ///   burst. A body line's picture is captured as the picture starts, 46 VDG clocks (23 units) after HS rises in the
 ///   GIME's narrow modes, 30 (15 units) in its wide ones and 33 (16.5 units, so at 16, as a write's cycle ends on a
-///   whole unit) in the compatible mode: the GIME's mode, lines per row, resolution and horizontal offset, PIA 1's
-///   VDG mode bits, the SAM's mode, the line within its character row and the bytes it shows. A write through the bus
-///   whose cycle ends by then changes the line's picture, and a later one the next line's. gime.cpp takes $FF98's
-///   graphics bit, $FF99's resolution and $FF9F there too, as it records the line before any later change to them; in
-///   the GIME's modes it takes the lines per row as its first recording of the line's picture finds them, and in the
-///   compatible mode the lines per row, the VDG's other mode bits and the SAM's mode as each recording finds them,
-///   each at the line's end unless a write recorded the line sooner. Taking those at the picture's start is this
-///   class's simplification, as is the compatible mode's border taking the VDG's mode the picture does; gime.cpp
-///   applies the burst phase and monochrome bits to the whole frame. Writes within a line that change a palette
-///   entry, the border ($FF9A) in the GIME's modes, or the color set (PIA 1's CSS bit) in the compatible mode are
-///   kept with the dot the beam reached, up to 32 a line, and show from there, as gime.cpp shows them; it places the
-///   border and the color set at the dot too, but a palette change at the start of the byte being fetched. Changes
-///   past the 32nd take effect at the next line. Colors are the palette's 6-bit values, shown as a composite or an
-///   RGB monitor would show them. The frame shows lines -4 to 244, the field before's last four and this field's to
-///   the retrace; its width is 640 dots inside a 32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160
-///   bytes a row) fill the 640 dots, and the others, like the compatible modes, the middle 512.
+///   whole unit) in the compatible mode: the GIME's graphics bit, lines per row, resolution and horizontal offset,
+///   PIA 1's other VDG mode bits, the SAM's mode, the line within its character row and the bytes it shows. A write
+///   through the bus whose cycle ends by then changes the line's picture, and a later one the next line's. gime.cpp
+///   takes $FF98's graphics bit, $FF99's resolution and $FF9F there too, as it records the line before any later
+///   change to them; in the GIME's modes it takes the lines per row as its first recording of the line's picture
+///   finds them, and in the compatible mode the lines per row, the VDG's other mode bits and the SAM's mode as each
+///   recording finds them, each at the line's end unless a write recorded the line sooner. Taking those at the
+///   picture's start is this class's simplification, as is the compatible mode's border taking the VDG's mode the
+///   picture does; gime.cpp applies the burst phase and monochrome bits to the whole frame. Writes within a line that
+///   change a palette entry, the border ($FF9A) in the GIME's modes, or the color set (PIA 1's CSS bit) in the
+///   compatible mode are kept with the dot the beam reached, up to 32 a line, and show from there, as gime.cpp shows
+///   them; it places the border and the color set at the dot too, but a palette change at the start of the byte being
+///   fetched. Changes past the 32nd take effect at the next line. Colors are the palette's 6-bit values, shown as a
+///   composite or an RGB monitor would show them. The frame shows lines -4 to 244, the field before's last four and
+///   this field's to the retrace; its width is 640 dots inside a 32-dot border. Wide modes (40 and 80 columns, 20,
+///   40, 80 and 160 bytes a row) fill the 640 dots, and the others, like the compatible modes, the middle 512.
 ///  </para>
 ///  <para>
 ///   The behavior is MAME's <c>gime.cpp</c> (BSD-3-Clause, copyright holders Nathan Woods; mamedev/mame master at

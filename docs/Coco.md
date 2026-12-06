@@ -145,20 +145,20 @@ turns them off, as at 256 dots.
 
 Scanned video captures each line's border and palette as the beam starts it, and its picture as the picture starts: 46
 VDG clocks (23 time units) after HS rises in the GIME's narrow modes, 30 in its wide ones and 33 in the compatible
-mode. So the GIME's mode, lines per row, resolution and horizontal offset, the VDG's mode bits, the SAM's mode and the
-bytes the line shows change the line when a write's cycle ends by then, and the next line when later. MAME's
-`gime.cpp` takes `$FF98`'s graphics bit, `$FF99`'s resolution and `$FF9F` there too, as it records the line before any
-later change to them; in the GIME's modes it takes the lines per row as its first recording of the line's picture
-finds them, and in the compatible mode the lines per row, the VDG's other mode bits and the SAM's mode as each
-recording finds them, each at the line's end unless a write recorded the line sooner. Taking those at the picture's
-start is a simplification, as is the compatible mode's border taking the VDG's mode the picture does. `$FF98`'s burst
-phase and monochrome bits are taken as the line starts, with its color burst, where MAME applies them to the whole
-frame. The video base (`$FF9D-$FF9E`) is latched as each field starts, as MAME's `new_frame` latches it. A write
-within a line that changes a palette entry, the border (`$FF9A`) in the GIME's modes, or the color set (CSS) in the
-compatible mode shows from the dot the beam has reached as the write's cycle ends, so mid-line palette splits show
-where they happen, as in MAME, which places the border and color set at the dot too, but a palette change at the start
-of the byte being fetched; a line keeps up to 32. The frame shows the beam's lines from four before the field's first
-to the retrace at line 244.
+mode. So the GIME's graphics bit, lines per row, resolution and horizontal offset, the VDG's other mode bits, the
+SAM's mode and the bytes the line shows change the line when a write's cycle ends by then, and the next line when
+later. MAME's `gime.cpp` takes `$FF98`'s graphics bit, `$FF99`'s resolution and `$FF9F` there too, as it records the
+line before any later change to them; in the GIME's modes it takes the lines per row as its first recording of the
+line's picture finds them, and in the compatible mode the lines per row, the VDG's other mode bits and the SAM's mode
+as each recording finds them, each at the line's end unless a write recorded the line sooner. Taking those at the
+picture's start is a simplification, as is the compatible mode's border taking the VDG's mode the picture does.
+`$FF98`'s burst phase and monochrome bits are taken as the line starts, with its color burst, where MAME applies them
+to the whole frame. The video base (`$FF9D-$FF9E`) is latched as each field starts, as MAME's `new_frame` latches it.
+A write within a line that changes a palette entry, the border (`$FF9A`) in the GIME's modes, or the color set (CSS)
+in the compatible mode shows from the dot the beam has reached as the write's cycle ends, so mid-line palette splits
+show where they happen, as in MAME, which places the border and color set at the dot too, but a palette change at the
+start of the byte being fetched; a line keeps up to 32. The frame shows the beam's lines from four before the field's
+first to the retrace at line 244.
 Unscanned rendering builds a field from the current registers, memory and palette. Captured lines are replaced as
 the next field scans them.
 

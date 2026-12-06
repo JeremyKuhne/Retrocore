@@ -121,10 +121,6 @@
 ;; The tries <Run> gives a job, and the count <Files::WriteFileBlock> gives <Poll>.
 TRIES = 10
 
-;; Error 20, READ ERROR, which DOS 1.2 also gives for a job whose track is outside 1 to 35, without running it. DOS 2.0
-;; has error 66, ILLEGAL TRACK OR SECTOR, for that.
-ERROR_ILLEGAL_TRACK = $20
-
 ;; Tests job X once, queueing it again if it failed and has tries left.
 ;;
 ;; A job's byte in <JobQueue> has bit 7 set while the controller works on it, and then holds its result: 1
@@ -224,7 +220,7 @@ ERROR_ILLEGAL_TRACK = $20
     rts
 
     ; TEMPORARY, until the lead renames the uses in Dos2040.DiskCommands.asm: the old name of ForBuffer.
-    L_E86B = ForBuffer
+    L_E86B = ForBuffer  ; retrocore: ignore=address-name -- temporary
 .endproc
 
 .endscope
@@ -367,7 +363,7 @@ ERROR_ILLEGAL_TRACK = $20
 
 ;; Runs job A on buffer X and waits for it, trying it up to <TRIES> times.
 ;;
-;; The job's track, in <JobTracks>, must be 1 to 35: any other is reported as error 20 (<ERROR_ILLEGAL_TRACK>), with
+;; The job's track, in <JobTracks>, must be 1 to 35: any other is reported as error 20 (<ERROR_TRACK_OFF_DISK>), with
 ;; that track and the header's sector, and the job is not run. The header in <JobHeaders> is the caller's to set.
 ;; Unlike <Poll>, which <Wait> uses, it waits on the queue itself.
 ;; In: A = the job code, with the drive in bit 0, X = the buffer
@@ -419,7 +415,7 @@ ERROR_ILLEGAL_TRACK = $20
     tax
     lda JobHeaders + Controller::Header::SECTOR,x
     sta Sector
-    lda #ERROR_ILLEGAL_TRACK
+    lda #ERROR_TRACK_OFF_DISK
     jmp Errors::Abort
 .endproc
 
@@ -1316,8 +1312,8 @@ ERROR_ILLEGAL_TRACK = $20
 ;; Entry:
 ;;   RandomByte = a direct channel's next byte, after its last wrapping to byte 1 (the block commands enter here)
 ;;   NextRandom = moves a direct channel's pointer on, then takes the byte (the block commands enter here)
-;;   RandomAtPointer = takes the byte at a direct channel's pointer, and marks it the last at the channel's last byte;
-;;     Y = the channel, X = twice the buffer's number (<AcceptByte> and the block commands enter here)
+;;   RandomAtPointer = takes the byte at a direct channel's pointer, with the channel in Y and twice the buffer's number
+;;     in X, and marks it the last at the channel's last byte (<AcceptByte> and the block commands enter here)
 .proc NextByte
     ldx Channel
     lda ChannelStatus,x
@@ -1409,9 +1405,9 @@ ERROR_ILLEGAL_TRACK = $20
     jmp Store
 
     ; TEMPORARY, until the lead renames the uses in Dos2040.DiskCommands.asm: the old names of three entries.
-    L_ED1A = RandomByte
-    L_ED2C = NextRandom
-    L_ED2E = RandomAtPointer
+    L_ED1A = RandomByte  ; retrocore: ignore=address-name -- temporary
+    L_ED2C = NextRandom  ; retrocore: ignore=address-name -- temporary
+    L_ED2E = RandomAtPointer  ; retrocore: ignore=address-name -- temporary
 .endproc
 
 .endscope
@@ -1424,7 +1420,7 @@ ERROR_ILLEGAL_TRACK = $20
 ;;
 ;; The entry is found from the channel's <ChannelEntry>: its block's sector in bits 0-4, and its place in the block in
 ;; bits 5-7. A new file's entry was added with its closed bit clear. One with the bit already set is a replace (a save
-;; with "@"): the entry keeps its old type byte, the new chain's first block, which <Open> put at the entry's
+;; with "@"): the entry keeps its old type byte, the new chain's first block, which <Files::Open> put at the entry's
 ;; <ENTRY_REPLACEMENT>, goes into the entry, and the old chain is freed (<Bam::FreeChain>), which writes the BAM. Unlike
 ;; DOS 2.0's, it leaves the replacement's bytes in the entry and doesn't check that there is a new chain.
 ;;
@@ -1700,7 +1696,7 @@ ERROR_ILLEGAL_TRACK = $20
     pha
     lda #DIRECTORY_INTERLEAVE
     sta SectorInterleave
-    jsr Bam::AllocateNext::L_E491
+    jsr Bam::AllocateNext::Search
     pla
     sta SectorInterleave
 

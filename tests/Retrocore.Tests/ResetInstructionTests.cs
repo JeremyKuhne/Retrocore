@@ -11,7 +11,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Whether a machine's reset abandons the instruction a step began, as the debugger reads it to drop the data
-///  breakpoints that instruction hit: a CPU reset does, and the Model I's reset, a non-maskable interrupt, does not.
+///  breakpoints that instruction hit: a CPU reset does, and the Model I's and Model III's resets, non-maskable
+///  interrupts, do not.
 /// </summary>
 [TestClass]
 public class ResetInstructionTests
@@ -68,6 +69,30 @@ public class ResetInstructionTests
 
         Trs80Machine machine = new(new Trs80Configuration(), new Trs80Roms(system, new byte[Trs80Roms.CharacterGeneratorSize]));
         Trs80DebugTarget target = new(machine, revision: null);
+
+        StepIntoAnInstruction(target);
+        target.Reset();
+        target.InInstruction.Should().BeTrue("the NMI waits for the instruction to finish");
+    }
+
+    /// <summary>
+    ///  The Model III's reset is a non-maskable interrupt too, taken once the Z80's instruction finishes.
+    /// </summary>
+    [TestMethod]
+    public void ModelIIIResetKeepsTheInstruction()
+    {
+        // LD A,($3C00), from $0000 again and again.
+        byte[] system = new byte[Trs80Model3Roms.SystemSize];
+        for (int address = 0; address < system.Length - 2; address += 3)
+        {
+            system[address] = 0x3A;
+            system[address + 1] = 0x00;
+            system[address + 2] = 0x3C;
+        }
+
+        Trs80Model3Configuration configuration = new() { Variant = Trs80Model3Variant.Model3, RamKilobytes = 48 };
+        Trs80Model3Machine machine = new(configuration, new Trs80Model3Roms(system, new byte[Trs80Model3Roms.CharacterGeneratorSize]));
+        Trs80Model3DebugTarget target = new(machine);
 
         StepIntoAnInstruction(target);
         target.Reset();

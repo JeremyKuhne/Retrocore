@@ -623,7 +623,7 @@ public sealed class ProjectLaunchTests
             "a colorbasic target boots Color BASIC with no disk controller, as Disk BASIC is the diskbasic environment, so its options and its launch cannot give 'diskController'.");
 
         client.Fails("launch", Launch("slots")).Should().EndWith(
-            "a colorbasic target boots Color BASIC from its ROMs, which a Multi-Pak's disk controller or ROM pack would take over (rs232Pak fits the RS-232 Pak alone), so its options and its launch cannot give 'multiPak'.");
+            "a colorbasic target keeps ROM packs and the disk controller out of its cartridge port, as cartridge and diskController do (rs232Pak fits the RS-232 Pak alone), so its options and its launch cannot give 'multiPak'.");
 
         if (machine != "coco3")
         {

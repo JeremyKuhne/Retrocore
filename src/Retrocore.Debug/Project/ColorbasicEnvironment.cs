@@ -52,8 +52,9 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
     /// <remarks>
     ///  <para>
     ///   The launch puts the tape in itself and boots BASIC from the machine's ROMs, so a target cannot give a cassette,
-    ///   a cartridge or a Multi-Pak, disks or a disk controller, which would start Disk BASIC: that is the
-    ///   <c>diskbasic</c> environment. Nor can a CoCo 1 or 2 target leave out Extended BASIC, whose graphics pages and
+    ///   a cartridge, disks or a disk controller, which would start Disk BASIC: that is the <c>diskbasic</c>
+    ///   environment. Nor can it give a Multi-Pak, which holds ROM packs and the disk controller; <c>rs232Pak</c> fits
+    ///   the RS-232 Pak alone. Nor can a CoCo 1 or 2 target leave out Extended BASIC, whose graphics pages and
     ///   program the maps place it above.
     ///  </para>
     /// </remarks>
@@ -74,7 +75,7 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
                 string why = option switch
                 {
                     "cassette" or "cartridge" => "loads its own tape with CLOADM under Color BASIC",
-                    "multiPak" => "boots Color BASIC from its ROMs, which a Multi-Pak's disk controller or ROM pack would take over (rs232Pak fits the RS-232 Pak alone)",
+                    "multiPak" => "keeps ROM packs and the disk controller out of its cartridge port, as cartridge and diskController do (rs232Pak fits the RS-232 Pak alone)",
                     _ => "boots Color BASIC with no disk controller, as Disk BASIC is the diskbasic environment"
                 };
 

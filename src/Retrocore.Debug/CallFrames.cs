@@ -13,12 +13,13 @@ namespace Retrocore.Debug;
 ///   A frame is pushed by a call, a software interrupt or an interrupt, and is identified for the session's life. Its
 ///   base is the stack pointer just after the push. It ends in one of four ways, each observed rather than inferred,
 ///   which <see cref="FrameEnding"/> reports as returned or lost. It returned when an instruction that does not load
-///   the stack pointer moves it from at or below the base to above it, popping the return address, as a return, a pull
-///   or an adjustment does; the calls made within it that are still tracked on its stack, suspended by a load that
-///   left them, were abandoned, as a longjmp out of them does, and are lost with it. It was overwritten when, while
-///   suspended, its return address is no longer where the push put it; replaced when another call or interrupt pushes
-///   its return address in the same place; forgotten by a reset, a run that follows no calls, a 6502 stack page that
-///   wraps, or more frames than the tracker keeps. All but returning lose the frame.
+///   the stack pointer moves it up from at or below the base to above it, popping the return address, as a return, a
+///   pull or an adjustment does (a 16-bit pointer moves up by less than half its range, so a push never seems to); the
+///   calls made within it that are still tracked on its stack, suspended by a load that left them, were abandoned, as a
+///   longjmp out of them does, and are lost with it. It was overwritten when, while suspended, its return address is no
+///   longer where the push put it; replaced when another call or interrupt pushes its return address in the same place;
+///   forgotten by a reset, a run that follows no calls, a 6502 stack page that wraps, or more frames than the tracker
+///   keeps. All but returning lose the frame.
 ///  </para>
 ///  <para>
 ///   Loading the stack pointer ends nothing: it may switch stacks, allocate or free locals, or restore a saved pointer,
@@ -83,8 +84,8 @@ internal sealed class CallFrames
     /// <param name="stack">The stack it is on, as the machine numbers its stacks.</param>
     /// <param name="slot">Where its return address is.</param>
     /// <param name="interrupt">
-    ///  Whether it has an interrupt's stacked layout, as the CPU's tracker reads it back; on the 6502, <c>BRK</c>'s
-    ///  too.
+    ///  Whether an interrupt pushed it, or the 6502's <c>BRK</c>, which stacks as one; other software interrupts count
+    ///  as calls.
     /// </param>
     internal void Push(in DebugFrame caller, ushort returnAddress, int stackBase, int stack, int slot, bool interrupt)
     {

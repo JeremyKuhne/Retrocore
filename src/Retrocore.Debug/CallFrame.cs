@@ -13,7 +13,10 @@ namespace Retrocore.Debug;
 /// <param name="Base">The stack pointer just after its push.</param>
 /// <param name="Stack">The stack it is on.</param>
 /// <param name="Slot">Where its return address is.</param>
-/// <param name="Interrupt">Whether it has an interrupt's stacked layout: on the 6502, <c>BRK</c>'s too.</param>
+/// <param name="Interrupt">
+///  Whether an interrupt pushed it, or the 6502's <c>BRK</c>, which stacks as one; other software interrupts count as
+///  calls.
+/// </param>
 internal readonly record struct CallFrame(
     ulong Identity,
     DebugFrame Caller,

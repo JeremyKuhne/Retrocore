@@ -143,6 +143,95 @@ public sealed class LaunchRomsTests
     }
 
     /// <summary>
+    ///  <c>roms</c> <c>sdk</c> builds the Apple III's and the Apple-1's ROMs from the SDK's sources, even with a
+    ///  <c>romDirectory</c> that, holding no chips, refuses the launch without it, and the Machine view's ROM row says
+    ///  so.
+    /// </summary>
+    [TestMethod]
+    public void SdkForcesTheBuildOnTheAppleIIIAndApple1()
+    {
+        string empty = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(empty);
+        try
+        {
+            Action apple3 = () => Apple3DebugTarget.Launch(new() { ["romDirectory"] = empty, ["sound"] = "off" });
+            apple3.Should().Throw<ArgumentException>().WithMessage("apple3.rom is missing; romDirectory needs MAME's apple3 set.");
+            JsonObject sdk = new() { ["romDirectory"] = empty, ["roms"] = "sdk", ["sound"] = "off" };
+            Apple3DebugTarget three = Apple3DebugTarget.Launch(sdk);
+            three.BuiltRom.Should().BeTrue();
+            Rom(three.Hardware()).Should().Be("Apple III boot ROM, from the SDK's sources");
+
+            Action apple1 = () => Apple1DebugTarget.Launch(new() { ["romDirectory"] = empty });
+            apple1.Should().Throw<ArgumentException>().WithMessage("wozmon.bin is missing; romDirectory needs the Monitor's dump, wozmon.bin.");
+            Apple1DebugTarget one = Apple1DebugTarget.Launch(new() { ["romDirectory"] = empty, ["roms"] = "sdk" });
+            one.SdkRoms.Should().BeTrue();
+            Rom(one.Hardware()).Should().Be("Woz Monitor, from the SDK's sources");
+        }
+        finally
+        {
+            Directory.Delete(empty);
+        }
+
+        static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
+    }
+
+    /// <summary>
+    ///  The cache's Apple III and Apple-1 dumps: a chip of the wrong size passes the set over for the SDK's build, a
+    ///  chip the launch does not fit is not read, and an Apple III dump that differs from the build runs without its
+    ///  source.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void PassesOverTheAppleIIIAndApple1sBadDumpsInTheCache()
+    {
+        string cache = Path.Join(Path.GetTempPath(), $"retrocore-cache-{Guid.NewGuid():N}");
+        string[] variables = ["RETROCORE_CACHE", "RETROCORE_APPLE3_ROMS", "RETROCORE_APPLE1_ROMS"];
+        string?[] before = [.. variables.Select(Environment.GetEnvironmentVariable)];
+        foreach (string variable in variables) { Environment.SetEnvironmentVariable(variable, value: null); }
+        Environment.SetEnvironmentVariable("RETROCORE_CACHE", cache);
+        string three = Path.Join(cache, "apple3-roms", "mame", "apple3");
+        string one = Path.Join(cache, "apple1-roms");
+        Directory.CreateDirectory(three);
+        Directory.CreateDirectory(one);
+        try
+        {
+            File.WriteAllBytes(Path.Join(three, "apple3.rom"), new byte[3]);
+            JsonObject quiet = new() { ["sound"] = "off" };
+            Apple3DebugTarget.Launch(quiet).BuiltRom.Should().BeTrue("the boot ROM is the wrong size");
+
+            File.WriteAllBytes(Path.Join(three, "apple3.rom"), new byte[0x1000]);
+            File.WriteAllBytes(Path.Join(three, "341-0028-a.rom"), new byte[3]);
+            Apple3DebugTarget.Launch(quiet).BuiltRom.Should().BeTrue("the sequencer is the wrong size");
+            JsonObject named3 = new() { ["romDirectory"] = three, ["sound"] = "off" };
+            Action badSequencer = () => Apple3DebugTarget.Launch(named3);
+            badSequencer.Should().Throw<ArgumentException>().WithMessage("*: 341-0028-a.rom is 3 bytes, not 256.");
+            File.Delete(Path.Join(three, "341-0028-a.rom"));
+
+            Apple3DebugTarget differs = Apple3DebugTarget.Launch((JsonObject)quiet.DeepClone());
+            differs.BuiltRom.Should().BeFalse();
+            differs.RomMatchesSource.Should().BeFalse();
+            Rom(differs.Hardware()).Should().Be("Apple III boot ROM, a dump that differs from BootRom.asm");
+
+            File.WriteAllBytes(Path.Join(one, "wozmon.bin"), new byte[3]);
+            Apple1DebugTarget.Launch([]).SdkRoms.Should().BeTrue("the Monitor is the wrong size");
+
+            File.WriteAllBytes(Path.Join(one, "wozmon.bin"), new byte[256]);
+            File.WriteAllBytes(Path.Join(one, "basic.bin"), new byte[3]);
+            Apple1DebugTarget.Launch([]).SdkRoms.Should().BeTrue("BASIC, which the launch loads, is the wrong size");
+            Apple1DebugTarget.Launch(new() { ["highRam"] = false }).SdkRoms.Should().BeFalse("BASIC is not loaded");
+            Action named = () => Apple1DebugTarget.Launch(new() { ["romDirectory"] = one });
+            named.Should().Throw<ArgumentException>().WithMessage("*basic.bin is 3 bytes, not 4096.");
+        }
+        finally
+        {
+            for (int i = 0; i < variables.Length; i++) { Environment.SetEnvironmentVariable(variables[i], before[i]); }
+            Directory.Delete(cache, recursive: true);
+        }
+
+        static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
+    }
+
+    /// <summary>
     ///  Each Apple II model looks for its own dumps in its own folder in the cache, <c>apple2-roms/APPLE II</c>,
     ///  <c>APPLE II+</c> or <c>APPLE IIe</c>, and a model whose folder is missing or holds only some of its chips runs
     ///  the SDK's build under <c>auto</c>; the II's firmware card takes the II Plus's chips beside its own only when

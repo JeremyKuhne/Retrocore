@@ -1035,9 +1035,11 @@ remembers it while it stays open.
 ## Debugging on the Apple III
 
 `"machine": "apple3"` debugs an Apple III: `ramKilobytes` (128, 256 or 512), `disks` for
-.D1-.D4, `fastDisk` and `sound`. The boot ROM is `apple3.rom` from `romDirectory` or
-`RETROCORE_APPLE3_ROMS`, or else assembled from the SDK's `BootRom.asm`, which is
-byte-identical to it and debugs as a ROM module. Memory references can name a bank:
+.D1-.D4, `fastDisk` and `sound`. The boot ROM is `apple3.rom` from `romDirectory`,
+`RETROCORE_APPLE3_ROMS` or the cache's `apple3-roms/mame/apple3`, or else assembled from
+the SDK's `BootRom.asm`, which is byte-identical to the chip and debugs as a ROM module (a
+dump that differs from it, as MAME's archived sets do at $FFC0-$FFEF, runs without its source);
+`roms` chooses (`auto`, `sdk` or `dumps`), as on the Commodores. Memory references can name a bank:
 `system`, `bank0` and up, `rom`, or an X-byte such as `x81` for SOS's extended
 addresses. See [the Apple III guide](../docs/Apple3.md).
 
@@ -1106,8 +1108,9 @@ stack, cycle counts and `Keeps:` checks. The machine is configured by:
 - `loadBasic`: Apple-1 BASIC in the `$E000` bank at power-on, as if its tape had
   been loaded, so `E000R` starts it (on by default with `highRam`).
 
-The Monitor, the cassette interface's PROM and BASIC are `wozmon.bin`, `aci.bin` and
-`basic.bin` from `romDirectory` or `RETROCORE_APPLE1_ROMS` when they are there.
+The Monitor is `wozmon.bin` from `romDirectory`, `RETROCORE_APPLE1_ROMS` or the
+cache's `apple1-roms`, with the cassette interface's PROM and BASIC, `aci.bin` and
+`basic.bin`, beside it where they are there; `roms` chooses (`auto`, `sdk` or `dumps`).
 Otherwise they are assembled from the SDK's sources, as the terminal's character
 generator always is, so the Apple-1 needs no external files. `WozMonitor.asm` and
 `Aci.asm` also debug as ROM modules: a breakpoint on `ECHO` stops as each character

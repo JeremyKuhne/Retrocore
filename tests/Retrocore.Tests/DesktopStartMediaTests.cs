@@ -245,10 +245,9 @@ public sealed partial class DesktopStartMediaTests
             {
                 devices = Devices(configuration);
             }
-            catch (ArgumentException exception) when (family is "trs80-model100" or "pet")
+            catch (ArgumentException exception) when (family == "trs80-model100")
             {
-                // The Model 100 and Tandy 102 are built only from the user's ROM, and the PET's 4040 from its DOS ROMs,
-                // which a test machine may not have.
+                // The Model 100 and Tandy 102 are built only from the user's ROM, which a test machine may not have.
                 unbuilt.Add($"{machine.Id}: {exception.Message}");
                 continue;
             }
@@ -267,8 +266,7 @@ public sealed partial class DesktopStartMediaTests
 
         // What could not be built is said, rather than passed over.
         Console.WriteLine(unbuilt.Count == 0 ? "Every machine was built." : $"Not built here: {string.Join("; ", unbuilt)}");
-        unbuilt.Should().OnlyContain(line => line.StartsWith("trs80-model100") || line.StartsWith("tandy102") || line.StartsWith("pet4032"),
-            string.Join("; ", unbuilt));
+        unbuilt.Should().OnlyContain(line => line.StartsWith("trs80-model100") || line.StartsWith("tandy102"), string.Join("; ", unbuilt));
     }
 
     /// <summary>

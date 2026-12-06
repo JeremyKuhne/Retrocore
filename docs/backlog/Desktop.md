@@ -266,9 +266,9 @@ Not offered, as the Desktop's host builds machines through `OffMachine.Build`, w
 (`program`, which the debug session loads and starts), a **source** file or a **BASIC** file, which need the debugger's
 assembly and loading. A Commodore `.prg` starts as a tape, which `LOAD` reads. Not checked here: the GUI itself, which
 the tests cannot drive (the picks and the file chooser were not opened; the configurations they make were built into
-machines); the Model 100's, the Tandy 102's and the PET 4032's drives, which need the user's ROMs (the 4040's MAME
-set) to be built. Left for later: a machine kept with a file that has since gone fails to build as the app starts,
-as a `--machine` configuration's did before; starting with `--machine` sets it aside.
+machines); the Model 100's and the Tandy 102's tapes, as those machines are built only from the user's ROM. Left for
+later: a machine kept with a file that has since gone fails to build as the app starts, as a `--machine`
+configuration's did before; starting with `--machine` sets it aside.
 
 ### Phase 4: Linux and macOS
 

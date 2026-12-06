@@ -129,7 +129,8 @@ FileNameStart = $9D
 ;; For each file name, where its directory entry was found: its offset's top three bits and its block's sector.
 FileNameEntry = $A2
 
-;; For each file name, its drive in bit 0, bit 7 set when it was the default, with the entry's type and flags once found.
+;; For each file name, its drive in bit 0, bit 7 set when it was the default, with the entry's type and flags once
+;; found.
 FileNameDrive = $A7
 
 ;; For each file name, the track of its file's first block once found, 0 if none; the block commands' numbers' high
@@ -229,7 +230,7 @@ ErrorBuffer = Drive1Bam + $B4
 
 ; The ROMs: the chips' first bytes, and the expansion ROM the start-up looks for in the empty socket at $D000.
 
-;; The first byte of the expansion ROM's socket: <EXPANSION_ROM_SIGNATURE> when one is fitted.
+;; The first byte of the expansion ROM's socket: <Startup::EXPANSION_ROM_SIGNATURE> when one is fitted.
 ExpansionRom = $D000
 
 ;; The expansion ROM's error handler, which an error jumps to instead of the DOS's when the ROM is fitted.

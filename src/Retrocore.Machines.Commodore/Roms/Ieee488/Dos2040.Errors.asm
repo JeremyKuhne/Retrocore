@@ -93,291 +93,256 @@ Words:
 ;; with <CopyMessage>.
 MessagesEnd:
 
-;; TODO
+;; Finds an error's entry in <Errors::Messages> and copies its text to the message, expanding the word tokens.
 .proc CopyMessage
-        cmp Messages,x
-        beq L_E67A
-        inx
-        cpx #MESSAGES_LENGTH
-        bcc CopyMessage
-        rts
+    cmp Messages,x
+    beq L_E67A
+    inx
+    cpx #MESSAGES_LENGTH
+    bcc CopyMessage
+    rts
     L_E67A:  ; 4040: Found
-        inx
-        lda Messages,x
-        bpl L_E67A
-        and #$7F
+    inx
+    lda Messages,x
+    bpl L_E67A
+    and #$7F
     L_E682:  ; 4040: PutByte
-        cmp #TOKEN_LIMIT
-        bcc L_E69D
-        sta ErrorBuffer,y
-        iny
+    cmp #TOKEN_LIMIT
+    bcc L_E69D
+    sta ErrorBuffer,y
+    iny
     L_E68A:  ; 4040: NextByte
-        inx
-        lda Messages,x
-        bpl L_E682
-        pha
-        and #$7F
-        cmp #TOKEN_LIMIT
-        bcc L_E69E
-        sta ErrorBuffer,y
-        iny
-        pla
-        rts
+    inx
+    lda Messages,x
+    bpl L_E682
+    pha
+    and #$7F
+    cmp #TOKEN_LIMIT
+    bcc L_E69E
+    sta ErrorBuffer,y
+    iny
+    pla
+    rts
     L_E69D:  ; 4040: Token
-        pha
+    pha
     L_E69E:  ; 4040: ExpandToken
-        pha
-        lda #' '
-        sta ErrorBuffer,y
-        iny
-        pla
-        stx Temporary + 3
-        ldx #WORDS_OFFSET
-        jsr CopyMessage
-        ldx Temporary + 3
-        pla
-        bpl L_E68A
-        rts
+    pha
+    lda #' '
+    sta ErrorBuffer,y
+    iny
+    pla
+    stx Temporary + 3
+    ldx #WORDS_OFFSET
+    jsr CopyMessage
+    ldx Temporary + 3
+    pla
+    bpl L_E68A
+    rts
 .endproc
 
-;; TODO
+;; Sets the message for a job that failed, from its result and header, and ends the command.
 .proc JobError
-        pha
-        stx JobNumber
-        txa
-        asl a
-        asl a
-        asl a
-        tax
-        lda JobHeaders + 2,x
-        sta Track
-        lda JobHeaders + 3,x
-        sta Sector
-        pla
-        and #$0F
-        bne L_E6CC
-        lda #$06
+    pha
+    stx JobNumber
+    txa
+    asl a
+    asl a
+    asl a
+    tax
+    lda JobHeaders + 2,x
+    sta Track
+    lda JobHeaders + 3,x
+    sta Sector
+    pla
+    and #$0F
+    bne L_E6CC
+    lda #$06
     L_E6CC:  ; 4040: Convert
-        ora #$20
-        tax
-        dex
-        dex
-        txa
-        ldy #$00
+    ora #$20
+    tax
+    dex
+    dex
+    txa
+    ldy #$00
 .endproc
 
-;; TODO
+;; Sets the message for an error, then lights the error LED and ends the command; never returns.
 .proc Abort
-        jsr SetMessage
-        jsr Startup::HasExpansionRom
-        bne L_E6DF
-        jmp ExpansionRomError
+    jsr SetMessage
+    jsr Startup::HasExpansionRom
+    bne L_E6DF
+    jmp ExpansionRomError
     L_E6DF:
-        lda Riot2PortB
-        ora #LED_ERROR
-        sta Riot2PortB
-        jsr Files::FreeInternalChannels
-        lda #$00
-        sta CommandPointer
-        sta CommandPointer + 1
-        lda Channel
-        cmp #COMMAND_CHANNEL
-        bcs L_E6FE
-        lda Listening
-        bne L_E71B
-        lda Talking
-        bne L_E701
+    lda Riot2PortB
+    ora #LED_ERROR
+    sta Riot2PortB
+    jsr Files::FreeInternalChannels
+    lda #$00
+    sta CommandPointer
+    sta CommandPointer + 1
+    lda Channel
+    cmp #COMMAND_CHANNEL
+    bcs L_E6FE
+    lda Listening
+    bne L_E71B
+    lda Talking
+    bne L_E701
     L_E6FE:
-        jmp Idle::Loop
+    jmp Idle::Loop
     L_E701:
-        lda SecondaryAddress
-        cmp #COMMAND_SECONDARY
-        beq L_E710
-        ldx Channel
-        lda #CHANNEL_TALK_LAST
-        sta ChannelStatus,x
-        jsr Files::FreeChannel
+    lda SecondaryAddress
+    cmp #COMMAND_SECONDARY
+    beq L_E710
+    ldx Channel
+    lda #CHANNEL_TALK_LAST
+    sta ChannelStatus,x
+    jsr Files::FreeChannel
     L_E710:
-        lda Riot2PortA
-        ora #IEEE_DAV_OUT
-        sta Riot2PortA
-        jmp Idle::Loop
+    lda Riot2PortA
+    ora #IEEE_DAV_OUT
+    sta Riot2PortA
+    jmp Idle::Loop
     L_E71B:
-        lda SecondaryAddress
-        cmp #COMMAND_SECONDARY
-        beq L_E72D
-        jsr Files::FindWriteChannel
-        ldx Channel
-        lda #CHANNEL_NOT_READY
-        sta ChannelStatus,x
-        jsr Files::FreeChannel
+    lda SecondaryAddress
+    cmp #COMMAND_SECONDARY
+    beq L_E72D
+    jsr Files::FindWriteChannel
+    ldx Channel
+    lda #CHANNEL_NOT_READY
+    sta ChannelStatus,x
+    jsr Files::FreeChannel
     L_E72D:
-        lda #IEEE_NRFD_OUT
-        ora Riot2PortA
-        and #255 - IEEE_ATN_ACKNOWLEDGE
-        sta Riot2PortA
-        jmp Idle::Loop
+    lda #IEEE_NRFD_OUT
+    ora Riot2PortA
+    and #255 - IEEE_ATN_ACKNOWLEDGE
+    sta Riot2PortA
+    jmp Idle::Loop
 .endproc
 
-;; TODO
+;; Puts a number below 100 into the message as two decimal digits.
 .proc PutDecimal
-        tax
-        lda #$00
-        sed
+    tax
+    lda #$00
+    sed
     L_E73E:  ; 4040: Count
-        cpx #$00
-        beq L_E749
-        clc
-        adc #$01
-        dex
-        jmp L_E73E
+    cpx #$00
+    beq L_E749
+    clc
+    adc #$01
+    dex
+    jmp L_E73E
     L_E749:  ; 4040: Converted
-        cld
+    cld
 .endproc
 
-;; TODO
+;; Puts a BCD number's two digits into the message.
 .proc PutBcd
-        tax
-        lsr a
-        lsr a
-        lsr a
-        lsr a
-        ora #'0'
-        sta (MessagePointer),y
-        iny
-        txa
-        and #$0F
-        ora #'0'
-        sta (MessagePointer),y
-        iny
-        rts
+    tax
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    ora #'0'
+    sta (MessagePointer),y
+    iny
+    txa
+    and #$0F
+    ora #'0'
+    sta (MessagePointer),y
+    iny
+    rts
 .endproc
 
-;; TODO
+;; Builds the error message "nn,TEXT,tt,ss" in <ErrorBuffer>, for the error channel to read.
 .proc SetMessage
-        ldx #<ErrorBuffer
-        stx MessagePointer
-        ldx #>ErrorBuffer
-        stx MessagePointer + 1
-        jsr PutBcd
-        lda #','
-        sta ErrorBuffer,y
-        iny
-        lda ErrorBuffer
-        sta ChannelByte + MESSAGE_CHANNEL
-        lda #<(ErrorBuffer + 1)
-        sta CommandPointer + 2
-        txa
-        ldx #$00
-        jsr CopyMessage
-        lda #','
-        sta ErrorBuffer,y
-        iny
-        lda Track
-        jsr PutDecimal
-        lda #','
-        sta ErrorBuffer,y
-        iny
-        lda Sector
-        jsr PutDecimal
-        lda #CARRIAGE_RETURN
-        sta ErrorBuffer,y
-        clc
-        tya
-        adc #<ErrorBuffer
-        sta ChannelLastByte + MESSAGE_CHANNEL
-        rts
+    ldx #<ErrorBuffer
+    stx MessagePointer
+    ldx #>ErrorBuffer
+    stx MessagePointer + 1
+    jsr PutBcd
+    lda #','
+    sta ErrorBuffer,y
+    iny
+    lda ErrorBuffer
+    sta ChannelByte + MESSAGE_CHANNEL
+    lda #<(ErrorBuffer + 1)
+    sta CommandPointer + 2
+    txa
+    ldx #$00
+    jsr CopyMessage
+    lda #','
+    sta ErrorBuffer,y
+    iny
+    lda Track
+    jsr PutDecimal
+    lda #','
+    sta ErrorBuffer,y
+    iny
+    lda Sector
+    jsr PutDecimal
+    lda #CARRIAGE_RETURN
+    sta ErrorBuffer,y
+    clc
+    tya
+    adc #<ErrorBuffer
+    sta ChannelLastByte + MESSAGE_CHANNEL
+    rts
 .endproc
 
 .endscope
 
 .scope Bam continued
 
-;; TODO
+;; Marks the block <Track> and <Sector> used in the BAM.
 .proc MarkUsed
-        lda Track
-        asl a
-        asl a
-        sta Temporary
-        tay
-        lda (BamPointer),y
-        tax
-        dex
-        txa
-        sta (BamPointer),y
-        lda Sector
-        lsr a
-        lsr a
-        lsr a
-        clc
-        adc Temporary
-        tay
-        iny
-        lda Sector
-        and #$07
-        tax
-        lda #$01
+    lda Track
+    asl a
+    asl a
+    sta Temporary
+    tay
+    lda (BamPointer),y
+    tax
+    dex
+    txa
+    sta (BamPointer),y
+    lda Sector
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc Temporary
+    tay
+    iny
+    lda Sector
+    and #$07
+    tax
+    lda #$01
     L_E7BF:
-        dex
-        bmi L_E7C5
-        asl a
-        bcc L_E7BF
+    dex
+    bmi L_E7C5
+    asl a
+    bcc L_E7BF
     L_E7C5:
-        sta Temporary
-        lda (BamPointer),y
-        and Temporary
-        bne L_E7DA
-        lda Track
-        asl a
-        asl a
-        tay
-        lda (BamPointer),y
-        tax
-        inx
-        txa
-        sta (BamPointer),y
-        rts
+    sta Temporary
+    lda (BamPointer),y
+    and Temporary
+    bne L_E7DA
+    lda Track
+    asl a
+    asl a
+    tay
+    lda (BamPointer),y
+    tax
+    inx
+    txa
+    sta (BamPointer),y
+    rts
     L_E7DA:
-        lda Temporary
-        eor #$FF
-        and (BamPointer),y
-        sta (BamPointer),y
-        rts
+    lda Temporary
+    eor #$FF
+    and (BamPointer),y
+    sta (BamPointer),y
+    rts
 .endproc
 
 .endscope
-
-.scope Files continued
-
-;; TODO
-.proc SwapBuffers
-        lda Channel
-        asl a
-        tax
-        lda ChannelBuffer,x
-        eor #$80
-        sta ChannelBuffer,x
-        bmi L_E7EF
-    L_E7EF:
-        lda ChannelSecondBuffer,x
-        eor #$80
-        sta ChannelSecondBuffer,x
-        bmi L_E7F7
-    L_E7F7:
-        jsr GetActiveBuffer
-        tax
-        jmp Jobs::Wait
-.endproc
-
-;; TODO
-.proc AcceptByte
-        lda SecondaryCommand
-        and #$8F
-        cmp #COMMAND_SECONDARY
-        bcs L_E81D
-        ldx Channel
-        lda ChannelFileType,x
-        eor #TYPE_DIRECT + TYPE_DIRECT
-        beq L_E813
-        lda DataByte
-        jmp WriteByte

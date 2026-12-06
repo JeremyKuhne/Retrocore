@@ -940,10 +940,10 @@ public sealed class VicII : IVideoSource
             int address = GraphicsAddress(mode | (_lastMode & 0x20) | lateExtended, character);
             if (((mode ^ _lastMode) & 0x20) != 0)
             {
-                // Switching BMM from a RAM address to the character ROM's, the address's low byte comes from the last
-                // cycle's mode and the rest from this one's, as VICE has it.
+                // Switching BMM from a RAM address to one the character ROM answers, the address's low byte comes from
+                // the last cycle's mode and the rest from this one's, as VICE has it, with ECM's mask as above.
                 int from = GraphicsAddress(_lastMode, character);
-                int to = GraphicsAddress(mode, character);
+                int to = GraphicsAddress(mode | lateExtended, character);
                 if (!_memory.IsCharacterRom(from) && _memory.IsCharacterRom(to))
                 {
                     address = (from & 0xFF) | (to & 0x3F00);
@@ -1302,11 +1302,11 @@ public sealed class VicII : IVideoSource
     // a cycle's fifth dot here, as the sprite sequencer's does. Counting the chip's cycle's dots: at the first the
     // sequencer takes the g-access of our cycle before, with XSCROLL, and its shift register loads it at the dot
     // XSCROLL gives; at the fifth it takes MCM for the colours, and ECM and BMM where they are set; at the seventh ECM
-    // and BMM where they are clear, but at the sixth where BMM clears from the invalid ECM and BMM mode, as modesplit's
-    // and vicii_reg_timing's references have it; and at the eighth MCM for the pixels, a rising one clearing the
-    // multicolour flip-flop. So a mode written mid-line changes in steps, as VICE's videomode programs measure.
-    // Outside the window, and under the vertical border, the sequencer takes 0s with the matrix and colour bytes it
-    // took last.
+    // and BMM where they are clear, but at the sixth, each where clear, when BMM clears from the invalid ECM and BMM
+    // mode, as modesplit's (to ECM text) and vicii_reg_timing's (to text) references have it; and at the eighth MCM for
+    // the pixels, a rising one clearing the multicolour flip-flop. So a mode written mid-line changes in steps, as
+    // VICE's videomode programs measure. Outside the window, and under the vertical border, the sequencer takes 0s with
+    // the matrix and colour bytes it took last.
     private (byte Colour, bool Foreground) GraphicsDot(int cycle, int dot)
     {
         switch (dot)

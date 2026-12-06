@@ -62,7 +62,7 @@ internal sealed partial class Vic20DebugTarget
         (Vic20Roms roms, string? directory) = LaunchRoms.Choose(
             args,
             "RETROCORE_VIC20_ROMS",
-            "vic20-roms",
+            "vic20-roms/extract",
             dumps => LoadRoms(dumps, standard),
             () => Vic20SdkModules.BuildRoms(standard, sdk));
 
@@ -89,7 +89,7 @@ internal sealed partial class Vic20DebugTarget
         // The drives' DOS source beside the VIC-20's, as the SDK and the repository lay them out.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
-        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_VIC20_ROMS", "vic20-roms"));
+        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_VIC20_ROMS", "vic20-roms/extract"));
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }
 
         // Power-up's reset sequence takes seven cycles, after which the kernal's first instruction is next.
@@ -188,24 +188,9 @@ internal sealed partial class Vic20DebugTarget
     internal bool ShowsReady => _machine.ReadTextScreen().Any(line => line.TrimEnd() == "READY.");
 
     // MAME's dumps for a standard, from a directory or its set's folder.
-    private static Vic20Roms LoadRoms(string directory, VicVideoStandard standard)
-    {
-        string folder = DumpFolder(directory, standard);
-        try
-        {
-            return Vic20Roms.LoadFromDirectory(folder, standard);
-        }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            string chip = exception is FileNotFoundException missing ? Path.GetFileName(missing.FileName) ?? "A chip" : folder;
-            throw new ArgumentException(
-                $"{chip} is missing; romDirectory needs MAME's {(standard == VicVideoStandard.Ntsc ? "vic20" : "vic20p")} ROM set.");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
-        }
-    }
+    private static Vic20Roms LoadRoms(string directory, VicVideoStandard standard) => LaunchRoms.Load(
+        () => Vic20Roms.LoadFromDirectory(DumpFolder(directory, standard), standard),
+        $"MAME's {(standard == VicVideoStandard.Ntsc ? "vic20" : "vic20p")} ROM set");
 
     // The folder of a standard's chips: the directory, or its MAME set's folder.
     private static string DumpFolder(string directory, VicVideoStandard standard)

@@ -1043,6 +1043,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
         string sequencer = Path.Join(folder, Apple3Roms.SequencerFile);
         byte[] boot = File.ReadAllBytes(Path.Join(folder, Apple3Roms.BootRomFile));
         byte[]? disk = File.Exists(sequencer) ? File.ReadAllBytes(sequencer) : null;
+        if (disk is { Length: not 256 })
+        {
+            throw new InvalidDataException($"{Apple3Roms.SequencerFile} is {disk.Length} bytes, not 256.");
+        }
 
         // The firmware checks the sizes, so a bad set fails here, where auto falls back from it.
         _ = new Apple3Roms(boot, disk ?? new byte[256]);

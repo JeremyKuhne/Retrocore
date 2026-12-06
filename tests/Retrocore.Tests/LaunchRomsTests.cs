@@ -198,6 +198,13 @@ public sealed class LaunchRomsTests
             Apple3DebugTarget.Launch(quiet).BuiltRom.Should().BeTrue("the boot ROM is the wrong size");
 
             File.WriteAllBytes(Path.Join(three, "apple3.rom"), new byte[0x1000]);
+            File.WriteAllBytes(Path.Join(three, "341-0028-a.rom"), new byte[3]);
+            Apple3DebugTarget.Launch(quiet).BuiltRom.Should().BeTrue("the sequencer is the wrong size");
+            JsonObject named3 = new() { ["romDirectory"] = three, ["sound"] = "off" };
+            Action badSequencer = () => Apple3DebugTarget.Launch(named3);
+            badSequencer.Should().Throw<ArgumentException>().WithMessage("*: 341-0028-a.rom is 3 bytes, not 256.");
+            File.Delete(Path.Join(three, "341-0028-a.rom"));
+
             Apple3DebugTarget differs = Apple3DebugTarget.Launch((JsonObject)quiet.DeepClone());
             differs.BuiltRom.Should().BeFalse();
             differs.RomMatchesSource.Should().BeFalse();

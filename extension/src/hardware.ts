@@ -129,7 +129,7 @@ const fingerprintedOptions = [
 
 /** The hardware options added since, which a fingerprint names only when a launch gives them. */
 const addedHardwareOptions = [
-    "roms", "cartridge", "cartridgeUltimax", "gime", "serialCable", "serialBaud", "rs232Pak"
+    "roms", "cartridge", "cartridgeUltimax", "gime", "serialCable", "serialBaud", "rs232Pak", "multiPak"
 ] as const;
 
 /**

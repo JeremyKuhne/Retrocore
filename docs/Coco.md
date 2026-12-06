@@ -191,7 +191,7 @@ passes `$FF40-$FF9F` from all of them: the RS-232 Pak answers `$FF68` from any s
 | `POKE 65407` 0, 17, 34 and 51 select slots 1 to 4 for both. | Owner's manual, *Selecting a Program Pak slot via software*; service manual. |
 | The register answers `$FF9F` as well as `$FF7F` on a CoCo 1 or 2. | Service manual (the PAL's LOADREG and ENREAD, and the checkout's PEEK of 65439). MAME decodes `$FF7F` alone and notes Tandy's upgrade for the CoCo 3, whose GIME is at `$FF9F`. |
 | NMI and HALT from every slot. | MAME (they always propagate); the service manual switches only SCS, CTS and CART. |
-| The disk controller in slot 4. | Owner's manual, *Using the Multi-Pak Interface*. |
+| Any pak in any slot, and the disk controller suggested for slot 4. | Service manual, *Introduction* (any module in any slot); owner's manual, *Using the Multi-Pak Interface*. MAME offers the disk controller in slot 4 alone. |
 
 On a CoCo 3 the bus passes the port `$FF40-$FF8F` only, so `$FF9F` is the GIME's, as a Multi-Pak with the PAL Tandy
 fitted for the CoCo 3 has it; a 26-3024 with its original PAL would also latch the GIME's `$FF9F` writes, which is not
@@ -206,6 +206,9 @@ Pak do not tie CART to Q to start themselves, so, as the service manual says, a 
 disk controller beside a selected ROM pack has no SCS, and its registers do not answer, until software selects its
 slot for SCS: with the pack in slot 3 and the controller in slot 4, `POKE 65407,35` (`$23`) keeps CTS on slot 3 and
 gives SCS to slot 4.
+
+A launch fits the slots and sets the switch with `multiPak` ([Debugging](#debugging)), or puts two or more of
+`cartridge`, `diskController` and `rs232Pak` in a Multi-Pak itself.
 
 The references, downloaded on 2026-12-05 and not committed:
 
@@ -385,7 +388,13 @@ The options are:
 - `cartridge` and `autostart`: a ROM pack image;
 - `diskController` (on by default when disks are given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
   dumps, built from the source) and `disks`, JVC or DMK images for drives 0-3;
-- two or more of `cartridge`, `diskController` and `rs232Pak` go in a Multi-Pak: the RS-232 Pak in slot 1, the ROM pack
+- `multiPak`: the [Multi-Pak](#the-cartridge-port-and-the-multi-pak), `{ "slots": [...], "switch": 1-4 }`, in place of
+  `cartridge`, `diskController` and `rs232Pak`. Each of `slots`, slot 1 (the front) to 4, is `null` (empty),
+  `"diskController"`, `"rs232Pak"`, or a ROM pack: its path, or `{ "path": ..., "autostart": false }` (`autostart` is
+  the launch's by default, else true). Missing slots are empty; `switch` is 4 by default. It takes one disk controller,
+  which takes `diskBasic` and `disks`, and one RS-232 Pak. The Machine view shows the Multi-Pak's switch and selection,
+  as they are while it runs, and each slot, the disk controller's with its drives;
+- without `multiPak`, two or more of `cartridge`, `diskController` and `rs232Pak` go in a Multi-Pak: the RS-232 Pak in slot 1, the ROM pack
   in slot 3 and the disk controller in slot 4, with the switch on the ROM pack's slot, or else the disk controller's
   (beside a ROM pack, the controller's registers answer once software gives its slot SCS);
 - `cassette`, a `.cas` tape or a `.wav` recording, and `fastCassette` (on by default);
@@ -439,7 +448,7 @@ raises an error past ERROR's entry: the others that jump into it, from Extended 
 | `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |
 | `CocoPeripheralTests` | A cassette round trip, joysticks, sound and a ROM pack. |
 | `CocoWaveTapeTests` | Recordings made from known `.cas` tapes, as sine waves at 11-48 kHz, 8 and 16 bits, mono and stereo, loading through CLOADM and CLOAD on a CoCo 2 and 3; speed, wander, DC offset, noise, inversion and low volume; the motor; converting both ways; and the debug host inserting, saving and recording `.wav`. |
-| `CocoMultiPakTests` | The Multi-Pak's switch and slot-select register at `$FF7F` and `$FF9F` (and the CoCo 3 leaving `$FF9F` to the GIME), `POKE 65407` selecting each slot's ROM, CART from the CTS slot alone, SCS to its slot and HALT from any, Disk BASIC saving and loading with the RS-232 Pak interrupting from another slot, and a ROM pack starting itself through the switch at power-on, by software and at RESET. |
+| `CocoMultiPakTests` | The Multi-Pak's switch and slot-select register at `$FF7F` and `$FF9F` (and the CoCo 3 leaving `$FF9F` to the GIME), `POKE 65407` selecting each slot's ROM, CART from the CTS slot alone, SCS to its slot and HALT from any, Disk BASIC saving and loading with the RS-232 Pak interrupting from another slot, a ROM pack starting itself through the switch at power-on, by software and at RESET, and the launch's `multiPak` option, its errors and its Machine view rows. |
 | `CocoSerialTests` | The serial I/O port bit by bit, the RS-232 Pak's ACIA, CART and RESET, its ROM's place in the cartridge slot, its terminal started by `EXEC &HC000`, sending and receiving, what the host sends reaching the terminal at 300 and 19200 baud and a 6809 loop on the serial I/O port, its ROM built from the source when the dump is missing, and the debugger mapping it to `Rs232Pak.asm`. |
 | `SerialInputProtocolTests` | `retro/device`'s `send`, `stopSending` and `watch` on both ports: text and its line endings, files as bytes and as text, characters left out, what waits and drains, the printer's cable refusing, and a 6809 program's output through the pak as `retro/serial` events, echoing what the host sends. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |

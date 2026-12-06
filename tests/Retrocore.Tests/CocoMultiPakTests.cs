@@ -5,6 +5,7 @@
 using Retrocore.Debug;
 using Retrocore.Machines.Coco;
 using Retrocore.Media.Trs80;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -371,6 +372,102 @@ public class CocoMultiPakTests
         machine.Bus.Rs232Pak = null;
         fitted.Slots[0].Should().BeNull();
         machine.Devices.Should().Contain(disk.Drives);
+    }
+
+    /// <summary>
+    ///  The launch's <c>multiPak</c> fits each slot and sets the switch: a ROM pack by path or with its own
+    ///  <c>autostart</c>, the disk controller with <c>disks</c> and <c>diskBasic</c>, and the RS-232 Pak. The Machine
+    ///  view's rows show the Multi-Pak and each slot, with the drives on the disk controller's slot and the pak's output on
+    ///  its own.
+    /// </summary>
+    [TestMethod]
+    public void LaunchOptionFitsSlotsAndSetsTheSwitch()
+    {
+        string pack = Path.Join(Path.GetTempPath(), $"retrocore-multipak-{Guid.NewGuid():N}.rom");
+        string image = Path.ChangeExtension(pack, ".dsk");
+        byte[] rom = new byte[0x800];
+        rom[0] = 0x12;
+        rom[1] = 0x34;
+        File.WriteAllBytes(pack, rom);
+        File.WriteAllBytes(image, JvcFormat.Write(JvcFormat.Formatted()));
+        try
+        {
+            CocoDebugTarget target = CocoDebugTarget.Launch(new()
+            {
+                ["multiPak"] = new JsonObject
+                {
+                    ["slots"] = new JsonArray(
+                        "rs232Pak",
+                        new JsonObject { ["path"] = pack, ["autostart"] = false },
+                        pack,
+                        "diskController"),
+                    ["switch"] = 2
+                },
+                ["diskBasic"] = "1.0",
+                ["disks"] = new JsonArray(image)
+            });
+
+            CocoBus bus = target.Machine.Bus;
+            CocoMultiPak multiPak = bus.MultiPak ?? throw new AssertFailedException("No Multi-Pak.");
+            multiPak.Switch.Should().Be(2);
+            multiPak.Slots[0].Should().BeSameAs(bus.Rs232Pak);
+            multiPak.Slots[1].Should().BeOfType<CocoCartridge>().Which.Autostart.Should().BeFalse();
+            multiPak.Slots[2].Should().BeOfType<CocoCartridge>().Which.Autostart.Should().BeTrue();
+            multiPak.Slots[3].Should().BeSameAs(bus.DiskController);
+            CocoDiskController disk = bus.DiskController ?? throw new AssertFailedException("No disk controller.");
+            disk.Drives[0].Disk.Should().NotBeNull("disks go in the drives of the Multi-Pak's controller");
+            bus.CartridgeRom.Should().BeSameAs(multiPak.Slots[1]);
+            bus.Peek(0xC001).Should().Be(0x34);
+
+            IReadOnlyList<HardwareRow> rows = target.Hardware();
+            rows.Single(row => row.Id == "multiPak").Value.Should().Be("Switch on slot 2, slot 2 selected");
+            rows.Single(row => row.Id == "multiPakSlot1").Devices.Should().Equal("rs232");
+            rows.Single(row => row.Id == "multiPakSlot2").Value.Should().Be("ROM pack, 2 KB");
+            rows.Single(row => row.Id == "multiPakSlot3").Value.Should().EndWith("starts itself");
+            HardwareRow diskSlot = rows.Single(row => row.Id == "multiPakSlot4");
+            diskSlot.Value.Should().Be("Disk controller, WD1793, Disk Extended Color BASIC 1.0");
+            diskSlot.Devices.Should().Equal(disk.Drives.Select(drive => drive.Id));
+            rows.Single(row => row.Id == "disk").Devices.Should().BeNull("its slot's row lists the drives");
+            rows.Single(row => row.Id == "serial").Devices.Should().Equal("serial");
+
+            bus.Write(CocoMultiPak.SelectAddress, 0x23);
+            target.Hardware().Single(row => row.Id == "multiPak").Value
+                .Should().Be("Switch on slot 2, SCS to slot 4, CTS and CART to slot 3 by software");
+
+            // An empty slot, and the switch's default, slot 4.
+            JsonObject sparseSlots = new() { ["slots"] = new JsonArray(null, pack) };
+            JsonObject sparseArgs = new() { ["multiPak"] = sparseSlots };
+            CocoMultiPak? sparse = CocoDebugTarget.Launch(sparseArgs).Machine.Bus.MultiPak;
+            sparse.Should().NotBeNull();
+            sparse.Switch.Should().Be(4);
+            sparse.Slots.Count(slot => slot is not null).Should().Be(1);
+        }
+        finally
+        {
+            File.Delete(pack);
+            File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    ///  A malformed <c>multiPak</c>, or one given with an option it replaces, is refused with what is wrong.
+    /// </summary>
+    /// <param name="json">The launch's arguments.</param>
+    /// <param name="message">What the message says.</param>
+    [TestMethod]
+    [DataRow("""{ "multiPak": [] }""", "*must be an object*")]
+    [DataRow("""{ "multiPak": { "switch": 1 } }""", "*needs slots*")]
+    [DataRow("""{ "multiPak": { "slots": [], "switch": 5 } }""", "*switch must be 1 to 4*")]
+    [DataRow("""{ "multiPak": { "slots": [null, null, null, null, null] } }""", "*four slots*")]
+    [DataRow("""{ "multiPak": { "slots": [1] } }""", "*slot 1 must be*")]
+    [DataRow("""{ "multiPak": { "slots": ["rs232Pak", "rs232Pak"] } }""", "*one rs232Pak*")]
+    [DataRow("""{ "multiPak": { "slots": [] }, "cartridge": "game.ccc" }""", "*cartridge does not go with multiPak*")]
+    [DataRow("""{ "multiPak": { "slots": [] }, "rs232Pak": true }""", "*rs232Pak does not go with multiPak*")]
+    [DataRow("""{ "multiPak": { "slots": [] }, "disks": ["game.dsk"] }""", "*disks need a disk controller*")]
+    public void LaunchOptionRefusesWhatIsWrong(string json, string message)
+    {
+        JsonObject args = JsonNode.Parse(json)?.AsObject() ?? throw new AssertFailedException("Not an object.");
+        FluentActions.Invoking(() => CocoDebugTarget.Launch(args)).Should().Throw<ArgumentException>().WithMessage(message);
     }
 
     // A CoCo 2 with a Multi-Pak whose slot 2 has a pack that starts itself: LDA #$2A, STA $0400, BRA *.

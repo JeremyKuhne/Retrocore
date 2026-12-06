@@ -4,8 +4,8 @@
 ; The DOS processor's map is the 4040's (Cbm4040DosBus.cs): the two 6532 RIOTs' RAM is the zero page, $0000-$007F in
 ; RIOT 1's and $0080-$00FF in RIOT 2's, and appears again at $0100-$01FF, so the stack shares the zero page's top
 ; bytes: DOS 1.2's variables end at $DE. The RIOTs' ports and timers are at $0200 and $0280, the four 1 KB buffer chips
-; the DOS shares with the controller at $1000, $2000, $3000 and $4000, and the ROM fills $E000-$FFFF; the board's third
-; ROM socket, $D000, is empty.
+; the DOS shares with the controller at $1000, $2000, $3000 and $4000, and the ROM fills $E000-$FFFF; the board's first
+; ROM socket, UJ1 at $D000, is empty.
 ;
 ; Unlike DOS 2.0, DOS 1.2 keeps the command buffer in the zero page, and its own tables in the first page of the $1000
 ; chip, after the job queue and the jobs' headers.

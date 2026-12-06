@@ -33,7 +33,7 @@
 ;; must be 0; it hangs at a bad chip with LEDs that say which. The $E000 chip ends its tables with three spare bytes,
 ;; <LowRomSpare>, that bring its sum to 0.
 ;;
-;; The board's third ROM socket, at $D000, is empty. The DOS looks there for an expansion ROM, whose first byte is
+;; The board's first ROM socket, UJ1 at $D000, is empty. The DOS looks there for an expansion ROM, whose first byte is
 ;; <Startup::EXPANSION_ROM_SIGNATURE>: the reset hands it the machine (<ExpansionRomReset>), an error goes to its
 ;; handler (<ExpansionRomError>), and U6 to U9 and the NMI jump into it (<UserCommandVectors>).
 ;;

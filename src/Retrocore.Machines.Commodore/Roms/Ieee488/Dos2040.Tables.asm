@@ -77,8 +77,8 @@ TypeSecondLetters:
 TypeThirdLetters:
     .byte "LQGR"
 
-;; Three bytes nothing reads, before the format routine: two $AA, as fill, and $DA. The start-up's sum of the chip
-;; (<Startup::SumRom>) must come to 0, and these bytes bring it there; the $DA is likely the chip's checksum byte. The
-;; $F000 chip has no spare bytes, and its sum comes to 0 all the same.
+;; Three bytes no code uses as data, before the format routine: two $AA, as fill, and $DA. The start-up's sum of the
+;; chip (<Startup::SumRom>) reads them and must come to 0, and these bytes bring it there; the $DA is likely the chip's
+;; checksum byte. The $F000 chip has no spare bytes, and its sum comes to 0 all the same.
 LowRomSpare:
     .byte $AA, $AA, $DA

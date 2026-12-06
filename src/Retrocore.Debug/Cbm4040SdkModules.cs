@@ -32,7 +32,7 @@ internal static class Cbm4040SdkModules
     internal const int DosSize = 0x3000;
 
     /// <summary>
-    ///  The address DOS 1.2 starts at, in the 2040's DOS processor's map: its third socket, <c>$D000</c>, is empty.
+    ///  The address DOS 1.2 starts at, in the 2040's DOS processor's map: its first socket, UJ1 at <c>$D000</c>, is empty.
     /// </summary>
     internal const int Dos12Origin = 0xE000;
 

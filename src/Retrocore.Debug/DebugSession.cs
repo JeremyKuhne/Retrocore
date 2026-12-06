@@ -2093,7 +2093,7 @@ internal sealed partial class DebugSession
             }
             else
             {
-                // Each hold is timed from its start; ending at a boundary is the hold's last step, not an instruction.
+                // Each hold is timed from its start. The release of a hold the step started in is not an instruction.
                 heldSince = null;
                 if (!deferred) { count++; }
             }

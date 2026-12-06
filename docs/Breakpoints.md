@@ -165,9 +165,10 @@ waits. A step that has not finished within 1,000,000 instructions and waiting cy
 or continuing goes on.
 
 A device that holds the CPU for a while, as a disk controller's HALT or the VIC-II's bus requests do, lets it go in
-its own time: a step waits for the hold to end and then runs the held instruction, and a breakpoint where the hold
-ends is checked first. A hold that lasts five seconds of the machine's time pauses the step; stepping or continuing
-goes on.
+its own time, and a step waits for the hold to end; a breakpoint where the hold ends is checked first. A step that
+starts while the CPU is held then runs the held instruction; one that meets a hold on the way is judged where the
+hold ends, as at any instruction. A hold that lasts five seconds of the machine's time pauses the step; stepping or
+continuing goes on.
 
 Continuing or stepping from a breakpoint moves on without stopping at it again. A data breakpoint, or a scanline
 breakpoint, stops between instructions, before the next instruction's breakpoints are checked; continuing

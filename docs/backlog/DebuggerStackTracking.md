@@ -47,11 +47,11 @@ new wording, not a wrong stop.
    steppers, `IM6809Core.cs`, `CocoDebugTarget.Core.cs`, `docs/Breakpoints.md`, and the Model 400's docs.
 2. **Holds (3).** A CPU is held when a device holds it (`IsHeld`, or idle without waiting, as the CoCo's and the
    6800's HALT line). Cycles the stepped CPU spends held do not count toward the budget; a hold that lasts five
-   seconds of machine time pauses the step with "The CPU is still held by a device". A step goes on through a hold
-   into the held instruction, so one held at an opcode fetch completes only after that instruction ends. `Execute`
-   returns when a hold ends at a boundary, so stepping and continuing check the breakpoint there, as for a wait. A
-   SoftCard CPU waiting for the other to give back the bus is not `IsHeld` on main, so it is left to PR 5. Files:
-   `DebugSession.cs`, `docs/Breakpoints.md`.
+   seconds of machine time pauses the step with "The CPU is still held by a device". A step that starts held goes on
+   into the held instruction, so one held at an opcode fetch completes only after that instruction ends; one that
+   meets a hold is judged where the hold ends. `Execute` returns when a hold ends at a boundary, so stepping and
+   continuing check the breakpoint there, as for a wait. A SoftCard CPU waiting for the other to give back the bus is
+   not `IsHeld` on main, so it is left to PR 5. Files: `DebugSession.cs`, `docs/Breakpoints.md`.
 3. **Fetched bytes and interrupt responses (4).** Each stepper records the opcode (and Z80 `DD`/`FD`/`ED` prefix and
    6809 page byte) from the opcode-fetch cycles it already sees, plus the device's IM 0 byte, and ORs the core's
    `IsTakingInterrupt` over the instruction; the trackers classify from those instead of `Peek(pc)`. The cores

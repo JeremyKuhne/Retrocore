@@ -2472,9 +2472,9 @@ BufferPages:
     jmp Commands::Fail
 
     ;; "@": replaces a file of the same type, not relative. A write channel is opened on a new chain, and the old entry
-    ;; is marked as being replaced (bit 5 of its type) with the new chain's first block in its bytes 28 and 29
-    ;; (<Directory::ENTRY_REPLACEMENT> past its type), until <Directory::CloseEntry> swaps the chains when the file is
-    ;; closed.
+    ;; is marked as being replaced (bit 5 of its type) with the new chain's first block in its bytes 26 and 27 past its
+    ;; type (<Directory::ENTRY_REPLACEMENT>; 28 and 29 of the entry), until <Directory::CloseEntry> swaps the chains
+    ;; when the file is closed.
     ;; Also: OP82 (D4040)
     Replace:
     lda FileNameDrive

@@ -190,6 +190,11 @@ internal sealed partial class Trs80Model2DebugTarget
     /// </summary>
     internal byte[] BootRomImage { get; init; } = [];
 
+    /// <summary>
+    ///  Gets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
+    /// </summary>
+    internal bool SdkRoms { get; init; }
+
     /// <inheritdoc/>
     public bool InRom(ushort address) => _machine.Bus.Area(address) == Trs80Model2MemoryArea.Rom;
 
@@ -242,7 +247,11 @@ internal sealed partial class Trs80Model2DebugTarget
                 $"TRS-80 {ModelName}",
                 configuration.Variant == Trs80Model2Variant.Model16 ? "Z80 at 4 MHz (the 68000 board is not emulated)" : "Z80 at 4 MHz",
                 "The launch's model: 2 (the default), 12 or 16."),
-            new("rom", "ROM", "Boot ROM (2K)", "From the dumps in romDirectory."),
+            new(
+                "rom",
+                "ROM",
+                "Boot ROM (2K)" + (SdkRoms ? ", from the SDK's sources" : ""),
+                "MAME's dumps, from romDirectory, RETROCORE_TRS80_ROMS or the cache's trs80-roms folder, or the SDK's build of the same chips; the launch's roms option chooses, and its bootRom option names a dump."),
             new(
                 "memory",
                 "Memory",

@@ -12,16 +12,25 @@ namespace Retrocore.Debug;
 internal sealed partial class AtariDebugTarget
 {
     private const int MaximumDrives = 4;
+    private const int BasicSize = 0x2000;
+    private const string RomVariable = "RETROCORE_ATARI_ROMS";
+    private const string RomFolder = "atari8-roms/extract";
 
     /// <summary>
     ///  Launches an Atari 400 or 800 from a launch request's arguments.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are the dumps in <c>romDirectory</c> (or <c>RETROCORE_ATARI_ROMS</c>): MAME's <c>a800</c> or
-    ///   <c>a800pal</c> chips, the 810's firmware in an <c>atari810</c> folder beside them, and Atari BASIC as
-    ///   <c>basic-revc.rom</c> (or <c>-reva</c>, <c>-revb</c>) in the directory or its <c>basic</c> folder. Without the
-    ///   directory, or for a ROM it lacks, the ROM is built from the SDK's sources.
+    ///   The OS and floating point ROMs are MAME's dumps or the SDK's build of the same chips, by
+    ///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_ATARI_ROMS</c> or the
+    ///   cache's <c>atari8-roms/extract</c>, each holding MAME's <c>a800</c> or <c>a800pal</c> chips in the folder or
+    ///   its <c>a800</c> or <c>a800pal</c> folder. Atari BASIC follows them: with the dumps, it is
+    ///   <c>basic-revc.rom</c> (or <c>-reva</c>, <c>-revb</c>) in the dumps' folder or its <c>basic</c> folder when it
+    ///   is there, else the SDK's build. The 810's firmware, which is the drive's and not the machine's, is MAME's
+    ///   <c>atari810</c> set beside the dumps, or in an <c>atari810</c> folder in the folder the dumps are looked for
+    ///   in whatever <c>roms</c> says (<see cref="LaunchRoms.Folder"/>), else the SDK's build. A BASIC or 810 dump
+    ///   that cannot be read or is the wrong size refuses the launch from a folder it names (<c>romDirectory</c> or
+    ///   <c>RETROCORE_ATARI_ROMS</c>), and is passed over for the SDK's build in the cache's folder.
     ///  </para>
     ///  <para>
     ///   Atari BASIC is in the left slot unless <c>basicCartridge</c> is <c>none</c> or <c>cartridge</c> names another.
@@ -30,7 +39,10 @@ internal sealed partial class AtariDebugTarget
     /// </remarks>
     /// <param name="args">The arguments.</param>
     /// <returns>The target, at power-on.</returns>
-    /// <exception cref="ArgumentException">An argument is missing or invalid.</exception>
+    /// <exception cref="ArgumentException">
+    ///  An argument is missing or invalid, or a dump in a folder the launch names is missing, cannot be read or is the
+    ///  wrong size.
+    /// </exception>
     internal static AtariDebugTarget Launch(JsonObject args)
     {
         AtariModel model = (args.String("model") ?? "atari800") switch
@@ -98,47 +110,38 @@ internal sealed partial class AtariDebugTarget
 
         if (executable is not null && drives == 0) { throw new ArgumentException("An executable needs a disk drive."); }
 
-        // A blank romDirectory, as ${env:RETROCORE_ATARI_ROMS} gives when it is not set, names no dumps.
-        string? directory = args.String("romDirectory");
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            directory = Environment.GetEnvironmentVariable("RETROCORE_ATARI_ROMS");
-        }
-
-        if (string.IsNullOrWhiteSpace(directory)) { directory = null; }
         string? sdkRoms = args.String("sdkRoms");
         string sdk = AtariSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
 
-        bool built = false;
-        byte[] image;
-        byte[]? firmware = null;
-        if (directory is not null && Dumps(directory, os) is { } dumps)
-        {
-            image = dumps.Image.ToArray();
-            firmware = dumps.DiskDrive.IsEmpty ? null : dumps.DiskDrive.ToArray();
-        }
-        else
-        {
-            image = AtariSdkModules.BuildImage(sdk, os);
-            built = true;
-        }
+        // The SDK's build is null here, and built below, so a launch on the dumps assembles nothing.
+        (byte[]? dumps, string? directory) = LaunchRoms.Choose<byte[]?>(
+            args,
+            RomVariable,
+            RomFolder,
+            folder => LoadImage(folder, os),
+            () => null);
 
-        if (drives != 0 && kind == AtariDiskDriveKind.Atari810 && firmware is null)
+        byte[] image = dumps ?? AtariSdkModules.BuildImage(sdk, os);
+
+        // The 810's firmware is the drive's: found in the folders the dumps are looked for in, whatever roms says.
+        byte[]? firmware = null;
+        if (drives != 0 && kind == AtariDiskDriveKind.Atari810)
         {
-            firmware = AtariSdkModules.Assemble810(sdk, 'C').Sections[0].Bytes.ToArray();
-            built = true;
+            firmware = DriveFirmware(args, directory) ?? AtariSdkModules.Assemble810(sdk, 'C').Sections[0].Bytes.ToArray();
         }
 
         AtariCartridge? left = null;
+        bool basicBuilt = false;
         if (args.String("cartridge") is { } cartridge)
         {
             left = AtariCartridge.Load(Path.GetFullPath(cartridge));
         }
         else if (basic is { } revision)
         {
-            byte[]? dump = directory is null ? null : BasicDump(directory, revision);
+            // BASIC follows the machine's ROMs: the dumps' when they are there, else the SDK's build.
+            byte[]? dump = directory is null ? null : BasicDump(args, directory, revision);
             left = new AtariCartridge(dump ?? AtariSdkModules.AssembleBasic(sdk, revision).Sections[0].Bytes.ToArray());
-            built |= dump is null;
+            basicBuilt = dump is null;
         }
 
         AtariCartridge? right = null;
@@ -167,7 +170,8 @@ internal sealed partial class AtariDebugTarget
         {
             FastCassette = args.Bool("fastCassette") ?? true,
             GraphicsChip = chip,
-            SdkRoms = built
+            SdkRoms = directory is null,
+            SdkBasic = basicBuilt
         };
 
         target.SetSound(args.String("sound") ?? "speaker");
@@ -243,44 +247,126 @@ internal sealed partial class AtariDebugTarget
         }
     }
 
-    // The OS's and the floating point package's dumps, and the 810's beside them, or null when the directory lacks
-    // the chips. A folder holding the PAL chips loads those whatever the revision, so an NTSC launch skips it and
-    // tries its a800 folder; a folder
-    // that also holds the NTSC chips is skipped the same way, so without an a800 folder the launch builds the
-    // sources' OS.
-    private static AtariRoms? Dumps(string directory, int os)
-    {
-        string full = Path.GetFullPath(directory);
-        foreach (string candidate in (string[])[full, Path.Join(full, os == AtariSdkModules.OsPal ? "a800pal" : "a800")])
+    // The OS's and the floating point package's dumps: in the folder, its a800 (or a800pal) folder, or that folder
+    // beside it, so a variable naming one set's folder finds the other's as the tests do. A launch takes the folder
+    // holding its standard's chips: the PAL chips for PAL, and for NTSC a folder without them, as LoadImageFromDirectory
+    // would load them whatever the revision.
+    private static byte[] LoadImage(string directory, int os) => LaunchRoms.Load(
+        () =>
         {
-            try
+            // A folder that is not there says so, rather than that a chip is missing from it.
+            if (!Directory.Exists(directory))
             {
-                AtariRoms roms = AtariRoms.LoadFromDirectory(candidate, os == AtariSdkModules.OsRevisionA ? 'A' : 'B');
-                if (AtariSdkModules.OsVersionOf(roms.Image[0x0800..]) is { } found && found != os)
+                throw new DirectoryNotFoundException($"Could not find a part of the path '{directory}'.");
+            }
+
+            bool pal = os == AtariSdkModules.OsPal;
+            string set = pal ? "a800pal" : "a800";
+            string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(directory)) ?? directory;
+            FileNotFoundException? missing = null;
+            foreach (string candidate in (string[])[directory, Path.Join(directory, set), Path.Join(parent, set)])
+            {
+                if (!Directory.Exists(candidate)) { continue; }
+                string palChip = Path.Join(candidate, "co15199.rom");
+                if (File.Exists(palChip) != pal)
                 {
+                    missing ??= pal ? new FileNotFoundException("The PAL OS is missing.", palChip) : null;
                     continue;
                 }
 
-                return roms;
+                try
+                {
+                    byte[] image = AtariRoms.LoadImageFromDirectory(candidate, os == AtariSdkModules.OsRevisionA ? 'A' : 'B');
+                    if (AtariSdkModules.OsVersionOf(image.AsSpan(0x0800)) is { } found && found != os) { continue; }
+                    return image;
+                }
+                catch (FileNotFoundException exception)
+                {
+                    missing ??= exception;
+                }
             }
-            catch (FileNotFoundException)
+
+            throw missing ?? new FileNotFoundException($"The {set} set's chips are missing.", $"The {set} set's OS");
+        },
+        os == AtariSdkModules.OsPal ? "MAME's a800pal set" : "MAME's a800 set");
+
+    // The 810's firmware, MAME's atari810 set: beside the dumps the launch runs, or in an atari810 folder in, beside or
+    // the folder the dumps are looked for in; null for none. A chip that cannot be read, or is the wrong size, refuses
+    // the launch from a folder it names (romDirectory or the variable), and is passed over for the build from the
+    // cache's.
+    private static byte[]? DriveFirmware(JsonObject args, string? dumps)
+    {
+        string? folder = dumps ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
+        if (folder is null) { return null; }
+        bool named = NamesDumps(args);
+
+        string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)) ?? folder;
+        string[] folders = [Path.Join(folder, "atari810"), Path.Join(parent, "atari810"), folder];
+        foreach (string candidate in folders)
+        {
+            foreach (string name in (string[])[Atari810Firmware.RevisionCFile, Atari810Firmware.RevisionBFile])
             {
-            }
-            catch (DirectoryNotFoundException)
-            {
+                string path = Path.Join(candidate, name);
+                if (Directory.Exists(path)) { continue; }
+                string? problem;
+                try
+                {
+                    // Read rather than ask File.Exists first, which answers false for a chip it may not read.
+                    byte[] rom = File.ReadAllBytes(path);
+                    if (rom.Length == Atari810.RomSize) { return rom; }
+                    problem = $"{name} is {rom.Length} bytes, not {Atari810.RomSize}.";
+                }
+                catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    continue;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    problem = exception.Message;
+                }
+
+                if (named) { throw new ArgumentException($"romDirectory's chips cannot be read: {problem}"); }
             }
         }
 
         return null;
     }
 
-    // Atari BASIC's dump for a revision, in the directory or its basic folder.
-    private static byte[]? BasicDump(string directory, int revision)
+    // Whether the launch names a folder of dumps, in romDirectory or RETROCORE_ATARI_ROMS, rather than the cache's.
+    private static bool NamesDumps(JsonObject args)
     {
+        string? variable = Environment.GetEnvironmentVariable(RomVariable);
+        return !string.IsNullOrWhiteSpace(args.String("romDirectory")) || !string.IsNullOrWhiteSpace(variable);
+    }
+
+    // Atari BASIC's dump for a revision, in the directory or its basic folder, or null for its build. One that is not
+    // 8 KB or cannot be read refuses the launch from a folder the launch names, and is passed over in the cache's.
+    private static byte[]? BasicDump(JsonObject args, string directory, int revision)
+    {
+        bool named = NamesDumps(args);
         string name = $"basic-rev{(char)('a' + revision - 1)}.rom";
         foreach (string candidate in (string[])[Path.Join(directory, name), Path.Join(directory, "basic", name)])
         {
-            if (File.Exists(candidate)) { return File.ReadAllBytes(candidate); }
+            if (Directory.Exists(candidate)) { continue; }
+            string problem;
+            try
+            {
+                // Read rather than ask File.Exists first, which answers false for a chip it may not read.
+                byte[] rom = File.ReadAllBytes(candidate);
+                if (rom.Length == BasicSize) { return rom; }
+                problem = $"{name} is {rom.Length} bytes, not {BasicSize}.";
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                continue;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                problem = exception.Message;
+            }
+
+            if (named) { throw new ArgumentException($"romDirectory's chips cannot be read: {problem}"); }
+            return null;
         }
 
         return null;

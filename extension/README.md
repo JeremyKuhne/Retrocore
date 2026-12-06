@@ -1070,10 +1070,12 @@ call's cycles as a `JSR` line does. The machine is configured by:
   unthrottled while the cassette motor runs) and `disks` (JV1, or JV3 with a
   `.jv3` extension, for drives 0-3).
 
-The ROMs are dumps from `romDirectory` or `RETROCORE_TRS80_ROMS`, under MAME's names
-(`rom-a.z1`-`rom-c.z3` for 1.2, the `_alt` parts for 1.3, `level1.rom` and
-`mcm6670p.z29`). Without dumps they are assembled from the SDK's sources, which are
-byte-identical to them, so the Model I needs no external files. Those sources
+The ROMs are MAME's dumps or the SDK's build of the same chips, which are
+byte-identical, so the Model I needs no external files: `roms` is `auto` (the default),
+`sdk` or `dumps`, and the dumps, under MAME's names (`rom-a.z1`-`rom-c.z3` for 1.2, the
+`_alt` parts for 1.3, `level1.rom` and `mcm6670p.z29`), are in `romDirectory`, else
+`RETROCORE_TRS80_ROMS`, else the cache's `trs80-roms/extract` when they are there; `auto`
+otherwise assembles them from the SDK's sources. Those sources
 (`Level2.asm` or `Level1.asm`) also debug as ROM modules, so a breakpoint in a ROM
 routine stops there, and stepping into a ROM call from a program goes into its source.
 A dump that is not the same bytes as its source's build, `Level1.asm`'s or the revision's
@@ -1137,8 +1139,9 @@ an eject asks about one not saved.
 ## Debugging on the Model 100
 
 `"machine": "trs80-model100"` debugs a TRS-80 Model 100, or with `"model": "102"` a Tandy 102, from the ROM you
-supply: `rom` names its file, or it is found in `romDirectory` (or `RETROCORE_TRS80M100_ROMS`) as `m100rom.m12` or
-`m102rom.m12`. Its options:
+supply: `rom` names its file, or it is found in `romDirectory` (or `RETROCORE_TRS80M100_ROMS`, or the cache's
+`trs80m100-roms`) as `m100rom.m12` or `m102rom.m12`. The ROM has no SDK source, so `roms`, if given, is `dumps`. Its
+options:
 
 - `ramKilobytes`: 8, 16, 24 or 32 (the default);
 - `optionRom`: an option ROM's file;
@@ -1282,9 +1285,9 @@ MOS 1.20, BASIC II, DNFS 1.20 and the SAA5050's characters are the SDK sources
 `Mos.asm`, `BbcBasic.asm`, `Dnfs.asm` and `Saa5050.asm`, so both models need nothing
 else, and debugging steps into the sources. Each paged ROM socket is its own memory
 area, so a breakpoint in `BbcBasic.asm` or `Dnfs.asm` stops only while ROMSEL has that
-ROM paged in. Dumps from `romDirectory` or `RETROCORE_BBC_ROMS`, under MAME's names
-(`os12.rom`, `basic2.rom`, `dnfs120.rom` and `saa5050`), replace the sources' ROMs when
-given. A program (`source` or `program`, loaded at `&2000` by default) runs after the MOS
+ROM paged in. MAME's dumps (`os12.rom`, `basic2.rom`, `dnfs120.rom` and `saa5050`), from
+`romDirectory`, `RETROCORE_BBC_ROMS` or the cache's `bbc-roms/extract`, replace the
+sources' ROMs when the debug host finds the whole set, and `roms` chooses, as on the PET. A program (`source` or `program`, loaded at `&2000` by default) runs after the MOS
 and BASIC have started for `bootSeconds` (2 by default); [the sample](../sample/bbc/hello.asm)
 prints through `OSASCI`.
 
@@ -1514,10 +1517,12 @@ default, or `atari400`), with the same source debugging, call stack, cycle count
 The OS, the floating point package, Atari BASIC and the 810's firmware are built from the
 SDK's sources, so both models need nothing else, and debugging steps into the sources.
 The OS, the floating point package and each cartridge slot are memory areas of their own,
-so a breakpoint in BASIC stops only while its cartridge is in. Dumps from `romDirectory`
-or `RETROCORE_ATARI_ROMS`, under MAME's names (such as `co12399b.rom`), replace the
-sources' ROMs when given; the 810's go in an `atari810` folder beside them, and BASIC's
-are `basic-revc.rom` (or `-revb` or `-reva`). A program (`source` or `program`) runs
+so a breakpoint in BASIC stops only while its cartridge is in. MAME's dumps (such as
+`co12399b.rom`), from `romDirectory`, `RETROCORE_ATARI_ROMS` or the cache's
+`atari8-roms/extract`, replace the sources' ROMs when the debug host finds them, and
+`roms` chooses, as on the PET; BASIC's dump, `basic-revc.rom` (or `-revb` or `-reva`),
+goes with them, and the 810's firmware, the drive's, is found in an `atari810` folder
+beside them whatever `roms` says. A program (`source` or `program`) runs
 after the OS and BASIC have started for `bootSeconds` (2 by default);
 [the sample](../sample/atari/hello.asm) prints through CIO.
 
@@ -1533,8 +1538,9 @@ off and on. See the [Atari guide](../docs/Atari800.md) for what is emulated.
 `"trs80-model4"` is the Model 4), and `"machine": "trs80-model2"` a Model II, 12 or the
 Z80 side of a Model 16 (`model` `2`, `12` or `16`). Without dumps they run the SDK's
 builds of their ROMs (`Model3.asm`, `Model4PBoot.asm`, `Model2Boot.asm` and the character
-generators), which are byte-identical to MAME's dumps of the ROMs they cover;
-`romDirectory` or `RETROCORE_TRS80_ROMS` can hold MAME's dumps instead. When the running
+generators), which are byte-identical to MAME's dumps of the ROMs they cover; `roms`,
+`romDirectory`, `RETROCORE_TRS80_ROMS` and the cache's `trs80-roms/extract` choose MAME's
+dumps instead, as on the Model I. When the running
 ROM is one the sources build, its source debugs as a ROM module, and Model III and Model
 4 BASIC has the BASIC thread, as Level II does. A Model III with `rom` `level1` runs
 Level I BASIC from `Level1.asm`'s Model III build, with the BASIC thread too. The options

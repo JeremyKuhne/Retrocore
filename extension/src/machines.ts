@@ -506,8 +506,9 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [model1Rom, model1Ram(4), model1Expansion(false), lowercase]
     },
-    // The Model III family and the Model II run the SDK's builds of their ROMs, or dumps from romDirectory (or
-    // RETROCORE_TRS80_ROMS). The Model III's and Model 4's BASIC is Level II's.
+    // The Model III family and the Model II run MAME's dumps or the SDK's builds of their ROMs, as the launch's roms
+    // chooses (romDirectory, RETROCORE_TRS80_ROMS, then the cache's trs80-roms/extract). The Model III's and Model 4's
+    // BASIC is Level II's.
     {
         id: "trs80-model3",
         label: "TRS-80 Model III",
@@ -585,8 +586,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [model2Ram]
     },
-    // The Model 100 and Tandy 102 run your ROM, from romDirectory (or RETROCORE_TRS80M100_ROMS); Retrocore has
-    // none to build. A launch's ramImage keeps the RAM between sessions, as the battery does.
+    // The Model 100 and Tandy 102 run your ROM, from romDirectory (or RETROCORE_TRS80M100_ROMS, or the cache's
+    // trs80m100-roms); Retrocore has none to build. A launch's ramImage keeps the RAM between sessions, as the battery does.
     {
         id: "trs80-model100",
         label: "TRS-80 Model 100",

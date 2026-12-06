@@ -12,10 +12,14 @@ the serial port, the printer and the disk drive, and writing an SDK source for t
 
 The ROM is Microsoft's and Tandy's, so it is not part of Retrocore. A launch finds it as:
 
-- `rom`: the ROM's file, as a path or a name in `romDirectory`;
-- otherwise in `romDirectory`, or in the folder named by `RETROCORE_TRS80M100_ROMS`, or in either's `trs80m100`,
-  `tandy102` or `trs80m100-roms` folder, under MAME's names, `m100rom.m12` for the Model 100 and `m102rom.m12` for
-  the Tandy 102, or as `m100.bin` (`m100rom.bin`) and `t102.bin` (`t102_rom.bin`, `m102rom.bin`).
+- `rom`: the ROM's file, as a path or a name in the ROM's folder;
+- otherwise in the ROM's folder, `romDirectory`, else the folder named by `RETROCORE_TRS80M100_ROMS`, else the
+  cache's `trs80m100-roms` (`%USERPROFILE%\Retrocore`, or `RETROCORE_CACHE`), or in its `trs80m100`, `tandy102` or
+  `trs80m100-roms` folder, under MAME's names, `m100rom.m12` for the Model 100 and `m102rom.m12` for the Tandy 102,
+  or as `m100.bin` (`m100rom.bin`) and `t102.bin` (`t102_rom.bin`, `m102rom.bin`).
+
+The ROM has no source in the SDK to build it from, so of the `roms` option the other machines take, the Model 100
+takes only `dumps`, the same as leaving it out.
 
 `model` picks which: `100` (the default) or `102`. The dumps known here are the US Model 100's (CRC32 `730a3611`)
 and the US Tandy 102's (`08e9f89c`), as MAME has them; other 32 KB ROMs, such as the regional and Y2K-patched ones,
@@ -86,7 +90,7 @@ view and breakpoints as the other machines:
 ```
 
 - `model`: `100` or `102`;
-- `rom`, `romDirectory`: the ROM, as above;
+- `rom`, `romDirectory`: the ROM, as above; `roms`, if given, is `dumps`;
 - `ramKilobytes`: 8, 16, 24 or 32;
 - `optionRom`: an option ROM's file;
 - `ramImage`: a file that keeps the RAM between sessions, as the battery does. When it exists, it is loaded before

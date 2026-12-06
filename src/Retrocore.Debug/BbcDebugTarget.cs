@@ -341,7 +341,8 @@ internal sealed partial class BbcDebugTarget
                 "rom",
                 "ROMs",
                 RomText(),
-                "The dumps in romDirectory or RETROCORE_BBC_ROMS; without them, built from the SDK's sources."),
+                "MAME's dumps, from romDirectory, RETROCORE_BBC_ROMS or the cache's bbc-roms folder, or the SDK's "
+                    + "build of the same chips; the launch's roms option chooses."),
             new("memory", "Memory", modelB ? "32 KB" : "16 KB", "The Model B has 32 KB, the Model A 16 KB."),
             new("video", "Video", "6845 CRTC, video ULA and SAA5050 teletext", "Modes 0-7."),
             new("sound", "Sound", "SN76489", "Three tones and noise, through the internal speaker."),

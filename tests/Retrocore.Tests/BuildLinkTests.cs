@@ -162,7 +162,8 @@ public sealed class BuildLinkTests
     [DataRow(4040)]
     public void ControllerLinksOnlyWhatItsBuildAssembles(int model)
     {
-        AssemblyResult result = Cbm4040SdkModules.AssembleController(Path.Join(BasicNames.Inputs, "Pet", "Ieee488"), model);
+        string sources = Path.Join(BasicNames.Inputs, "Pet", "Ieee488");
+        AssemblyResult result = Cbm4040SdkModules.AssembleController(sources, model);
         AssertLinksAssembled(result, "Controller", sdkBuild: false, others: false);
     }
 

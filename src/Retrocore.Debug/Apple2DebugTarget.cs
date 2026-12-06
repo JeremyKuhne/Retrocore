@@ -431,16 +431,21 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     // size or cannot be read refuses the launch from a folder the launch names, and is passed over in the cache's.
     private static byte[]? AidDump(string? dumps, bool named)
     {
-        string chip = string.IsNullOrWhiteSpace(dumps) ? "" : Path.Join(dumps, Apple2Roms.ProgrammersAidChip);
-        if (!File.Exists(chip)) { return null; }
+        if (string.IsNullOrWhiteSpace(dumps)) { return null; }
+        string chip = Path.Join(dumps, Apple2Roms.ProgrammersAidChip);
         try
         {
+            // The chip is read, not looked for, so one that is there but cannot be read is not taken for missing.
             return LaunchRoms.Load(() => File.ReadAllBytes(chip) switch
             {
                 { Length: SdkModules.ProgrammersAidSize } aid => aid,
                 var aid => throw new InvalidDataException(
                     $"{Apple2Roms.ProgrammersAidChip} is {aid.Length} bytes, not {SdkModules.ProgrammersAidSize}."),
             }, "Programmer's Aid #1's chip");
+        }
+        catch (ArgumentException exception) when (exception.InnerException is FileNotFoundException)
+        {
+            return null;
         }
         catch (ArgumentException) when (!named)
         {

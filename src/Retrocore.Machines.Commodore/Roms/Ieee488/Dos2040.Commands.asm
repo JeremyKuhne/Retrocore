@@ -932,8 +932,9 @@ SearchOrder:
 ;; Looks up every name of the stream on the drives <ChooseDrives> picks, filling the tables (<FileNameTrack>,
 ;; <FileNameSector>, <FileNameDrive>, <FileNameEntry>) for each found, until all are or the passes end. C and R use it.
 ;;
-;; A name with a pattern is never found (<NextUnfound>), so it would match the same entry again and again: the callers
-;; allow none.
+;; A name with a pattern is never found (<NextUnfound>), so it would match the same entry again and again. The parser
+;; checks patterns only in a command with "=" (<Commands::ParseNames>), so C0:X* or R0:X* reaches here with one, and
+;; with a file that matches it the drive hangs (seen in the emulator).
 ;; Out: Found = nonzero when every name was found
 ;; Errors: those of reading the directory
 .proc FindAll

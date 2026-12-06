@@ -93,8 +93,8 @@ HeaderPointer = $18
 ;; found, $FF before any.
 JobSlot = $1A
 
-;; The track the format routine (DOS 1.2's) is on, from 1 to 35; $FF when no format is under way, so the next one
-;; starts with a bump.
+;; The track the format routine (DOS 1.2's) is on, from 1 to 35; $FF once a format has ended or failed, so the next one
+;; starts with a bump (a write-protected disk's failure leaves it, Dos2040.Format.asm).
 FormatTrack = $1B
 
 ;; Bit 7 set while the format routine reads a track's headers back: a job's end then counts a failure in
@@ -215,15 +215,15 @@ JobHeaders = $0421
 .if MODEL = 4040
 ;; The sectors on a track in each speed zone, 4 bytes from zone 0 (tracks 31-35) to zone 3 (tracks 1-17), which
 ;; DOS 2.0 copies from its table for the controller it finds (its `SectorsPerTrack` at $1099): 17, 18, 19 and 21 for
-;; the 2040 and 4040. <HeaderGap>, <TailGapMinimum> and the DOS's format letter follow. The 2040's controller has the
-;; table in its ROM.
+;; the 4040's (DOS 2.0 calls its format 2040/4040). <HeaderGap>, <TailGapMinimum> and the DOS's format letter follow.
+;; The 2040's controller has its own table, 17, 18, 20 and 21, in its ROM.
 SectorsPerTrack = $0499
 
-;; The bytes of gap between a header and its data block, 9 for the 2040 and 4040: a write skips all but the last
+;; The bytes of gap between a header and its data block, 9 for DOS 2.0's format: a write skips all but the last
 ;; before its sync, and the format writes them as $00 bytes.
 HeaderGap = $049D
 
-;; The smallest gap count the format accepts after each sector's data block, 2 for the 2040 and 4040: it writes one
+;; The smallest gap count the format accepts after each sector's data block, 2 for DOS 2.0's format: it writes one
 ;; byte more than the count, so at least 3 gap bytes.
 TailGapMinimum = $049E
 
@@ -236,8 +236,8 @@ Buffers = $0500
 
 .if MODEL = 2040
 ; Addresses that code outside the ROM uses: the format routine (DOS 1.2's, in buffers 0 and 1) calls into the ROM, and
-; the ROM goes back into it. The 2040's ROM has no vectors for this, so each is asserted where Controller.asm defines
-; it.
+; the ROM goes back into it. The 2040's ROM has no vectors for this, so each is asserted where it is defined:
+; Controller.asm, or for <FormatRetry> Dos2040.Format.asm.
 
 ;; Where the format routine writes the track again after a failed read of its headers: <FormatVerifying> set, a job's
 ;; end comes here, with the stack reset and X the drive. DOS 1.2 runs the format as job 0, so it is in buffer 0.

@@ -294,13 +294,13 @@ Riot2FallingEdgeInterrupt = $0286
 ;; clears the interrupt's flag.
 Riot2RisingEdgeInterrupt = $0287
 
-; <Riot2PortA>'s bits. Out: a 1 lets the line go high, and a 0 pulls it low. In: a 1 is the line high, except ATN's,
-; which is inverted.
+; <Riot2PortA>'s bits. Out: a 1 lets the line go high (NDAC's is the other way), and a 0 pulls it low. In: a 1 is the
+; line high, except ATN's, which is inverted.
 
 ;; ATNA, the acknowledgement of ATN, which the board's gates compare with ATN.
 IEEE_ATN_ACKNOWLEDGE = 1
 
-;; NDAC out.
+;; NDAC out, inverted: set to pull NDAC low (data not accepted), clear to let it go (accepted).
 IEEE_NDAC_OUT = 2
 
 ;; NRFD out.

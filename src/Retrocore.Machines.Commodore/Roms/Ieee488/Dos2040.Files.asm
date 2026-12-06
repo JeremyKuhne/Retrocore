@@ -10,8 +10,8 @@
 ; <ChannelSecondBuffer>; a file is read and written through two, one being filled or emptied while the controller reads
 ; or writes the other. DOS 1.2 has no relative files, so these routines know three kinds of channel: a sequential or
 ; program file's, read or written a block at a time; a direct channel's ("#"), whose buffer the block commands fill;
-; and the error channel's. Each channel table here has two bytes a channel, indexed by twice the channel, where
-; DOS 2.0's have one.
+; and the error channel's. The buffer and block-count tables have two bytes a channel, indexed by twice the channel,
+; where DOS 2.0's have one; the others (status, file type, entry, last and next byte) have one.
 
 ; Double buffering, and the bytes a channel receives.
 .scope Files continued
@@ -1031,7 +1031,7 @@ TRIES = 10
 ;; Marks a buffer free in <BuffersInUse>, by rotating its 16 bits and carry once round, 17 places, and clearing the
 ;; buffer's bit on the way.
 ;; In: A = the buffer's number, in bits 0 to 3; the rest, such as the inactive bit 7, are ignored
-;; Out: A = the buffer's number, X = $FF, Y = 0
+;; Out: A = the buffer's number, X = $FF, Y = $F0 + the buffer's number
 .proc FreeBuffer
     and #$0F
     tay

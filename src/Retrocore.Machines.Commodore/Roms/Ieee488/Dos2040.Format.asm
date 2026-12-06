@@ -127,9 +127,10 @@ VERIFYING = $80
 ;; <OneTrack::Retry> instead, which writes the track again from a gap of <FIRST_GAP>. The failures count over the whole
 ;; format; the <TRY_LIMIT>th ends it, with <RESULT_FORMAT>, once the track has been written and fitted again. A track
 ;; read back puts the next in <FormatTrack> and the header, and goes back to the job scan, which steps the head there;
-;; after track 35 the job ends with <RESULT_OK>. A failure or the end leaves <FormatTrack> <NO_FORMAT>. A protected disk
-;; ends the job with <RESULT_WRITE_PROTECTED>, with the read/write logic left set to write and ERROR left out of the
-;; interrupt flags, until a later write ends.
+;; after track 35 the job ends with <RESULT_OK>. A failure or the end leaves <FormatTrack> <NO_FORMAT>, but for a
+;; protected disk: that ends the job with <RESULT_WRITE_PROTECTED> leaving <FormatTrack> and <FormatTries> as they were
+;; (so the next format skips its bump and its first run's set-up), with the read/write logic left set to write and
+;; ERROR left out of the interrupt flags, until a later write ends.
 ;;
 ;; Two bugs in the original. The next track goes into <Controller::JobTracks> at the drive's place, not the job's: right
 ;; on drive 0, whose format is job 0, but on drive 1 it moves job 1's track byte instead, and the format's own is put

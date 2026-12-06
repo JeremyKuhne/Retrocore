@@ -42,7 +42,7 @@ ROM_PAGES = 16
     ldx #$FF
     txs
 
-    ; The bus's lines let go: the data lines high and driven, DAV, EOI and NRFD high, NDAC held low, ATNA clear; and all
+    ; The bus's lines let go: the data lines high and driven, DAV, EOI and NRFD high, NDAC let go, ATNA clear; and all
     ; three LEDs lit, until the ROMs' test.
     stx Riot1PortB
     stx Riot1DirectionB

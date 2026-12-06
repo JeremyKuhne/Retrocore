@@ -42,7 +42,7 @@
 ; - The 4040's has a checksum byte at $FFFB; the 2040's has leftover text from $FFF3 to the vectors.
 ;
 ; Assembles byte-identically to 901466-01 (MODEL 2040), which MAME's `c2040` set carries, or 901466-04 (MODEL 4040),
-; which its `c4040` set carries; Dos4040SourceTests checks them.
+; which its `c4040` set carries; Dos2040SourceTests and Dos4040SourceTests check them.
 
 .cpu Mos6502
 

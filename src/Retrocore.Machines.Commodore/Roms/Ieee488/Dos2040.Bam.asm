@@ -9,7 +9,8 @@
 ; (<SectorsOnTrack>). The code is DOS 2.0's, but for the passes of <Bam::AllocateNext> and where the block to follow
 ; comes from.
 
-; The block allocation of the BAM family; the family's other pieces are in Errors.asm, Files.asm and DiskCommands.asm.
+; The block allocation of the BAM family; the family's other pieces are in Errors.asm, Files.asm, Commands.asm and
+; DiskCommands.asm.
 .scope Bam continued
 
 ;; Finds the next free block for a file after the block in the active buffer's job header, marks it used in the BAM

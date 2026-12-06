@@ -14,7 +14,7 @@ DIRECTORY_SECTORS = 20
 CLEAR_INTERLEAVE = 3
 
 ;; The disk label's length in the BAM block, from <Directory::DISK_LABEL_OFFSET>: the name, padded with shifted spaces
-;; ($A0), then the ID and two spaces.
+;; ($A0), two shifted spaces, the ID, two spaces, and five more shifted spaces.
 LABEL_LENGTH = 27
 
 ;; Where the disk ID is in the label: after the name's 16 characters and two shifted spaces.
@@ -614,8 +614,8 @@ COPY_RETRIES = 10
     sta a:ChannelFileType,y
     ldx FirstStreamEnd
 
-    ; Each source, names FirstStreamEnd to SecondStreamEnd - 1: its first block (without the pattern bit) read on its
-    ; drive, its channel kept in ReadChannel.
+    ; Each source, names FirstStreamEnd to SecondStreamEnd - 1: its first block (the track's top two bits cleared) read
+    ; on its drive, its channel kept in ReadChannel.
     NextSource:
     stx SecondStreamStart
     lda FileNameSector,x

@@ -193,7 +193,8 @@ TRIES = 10
 ;; In: Channel = the channel, Track = the block's track, Sector = its sector, DriveNumber = the drive
 ;; Out: X = twice the drive, Y = the job's offset in <JobHeaders>
 ;; Entry:
-;;   ForBuffer = the same for the job of buffer A (<WriteTrackSector> and <Commands::Format>, for N and D, enter here)
+;;   ForBuffer = the same for the job of buffer A (<WriteTrackSector>, and <Commands::Format> for N and D, which sets
+;;     no sector: the format routine writes its own)
 .proc SetHeader
     jsr Files::GetActiveBuffer
 

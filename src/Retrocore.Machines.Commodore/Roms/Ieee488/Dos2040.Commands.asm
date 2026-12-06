@@ -19,7 +19,7 @@
 ;; The sector of the directory's first block. Sector 0 of track 18 is the BAM's, which links to it.
 FIRST_SECTOR = 1
 
-;; The bytes of a directory entry, 32: eight entries to a block. The first entry's first two bytes are the
+;; A directory entry's 32 bytes, eight entries to a block. The first entry's first two bytes are the
 ;; block's link; every other entry's two are unused, so an entry is reached at its type byte, 2 past its start.
 ENTRY_SIZE = 32
 
@@ -1830,15 +1830,16 @@ FreeText:
 ;; (<Commands::Finish>). For secondary address 15 the name is a command: every channel of secondary addresses 1 to 14
 ;; is freed (<FreeAllChannels>), and the command runs (<Commands::Execute>).
 ;;
-;; The name is in the command buffer, as <AcceptByte> took it: "[[@][drive]:]name[,type[,mode]]" (an "@" counts only
-;; before a ':'). "*" with secondary address 0 loads the last program loaded or saved (not one saved with "@"), or with
-;; none yet the first program found; "$" lists the directory (secondary address 0) or reads it as a sequential file
-;; (others); "#" opens a direct channel (<OpenDirect>). Secondary addresses 0 and 1, LOAD and SAVE, read and write a
-;; program file; the others read a sequential file unless the name's second part gives a type (its first letter: S, P or
-;; U; another is S) and its third a mode (R, W or M; another is R). Without a ':' the parts are counted twice, so a
-;; two-part name's second part is both its type and its mode: FOO,W is a sequential file opened to write, where 0:FOO,W
-;; opens one to read (seen in the emulator). A file to write must not exist, unless the name starts with "@", which
-;; replaces it; one never closed is deleted first, though the blocks it holds are not given back.
+;; The name is in the command buffer, as <AcceptByte> took it: "[@][drive:]name[,type[,mode]]". The replace takes the
+;; buffer's first byte as its "@", and without a ':' that stays part of the name. "*" with secondary address 0 loads the
+;; last program loaded or saved (not one saved with "@"), or with none yet the first program found; "$" lists the
+;; directory (secondary address 0) or reads it as a sequential file (others); "#" opens a direct channel (<OpenDirect>).
+;; Secondary addresses 0 and 1, LOAD and SAVE, read and write a program file; the others read a sequential file unless
+;; the name's second part gives a type (its first letter: S, P or U; another is S) and its third a mode (R, W or M;
+;; another is R). Without a ':' the parts are counted twice, so a two-part name's second part is both its type and its
+;; mode: FOO,W is a sequential file opened to write, where 0:FOO,W opens one to read (seen in the emulator). A file to
+;; write must not exist, unless the name starts with "@", which replaces it; one never closed is deleted first, though
+;; the blocks it holds are not given back.
 ;;
 ;; How DOS 1.2 differs from DOS 2.0, apart from relative files and append:
 ;; - Without a type, a secondary address from 2 on reads only a sequential file: a program needs ",P".

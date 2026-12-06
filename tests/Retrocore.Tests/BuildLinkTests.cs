@@ -153,6 +153,30 @@ public sealed class BuildLinkTests
     }
 
     /// <summary>
+    ///  Each build of the drives' controller ROM links only what that build assembles: the 2040's 901466-01 and the
+    ///  4040's 901466-04 differ under <c>.if MODEL</c> blocks.
+    /// </summary>
+    /// <param name="model">The build's <c>MODEL</c>: the drive.</param>
+    [TestMethod]
+    [DataRow(2040)]
+    [DataRow(4040)]
+    public void ControllerLinksOnlyWhatItsBuildAssembles(int model)
+    {
+        AssemblyResult result = Cbm4040SdkModules.AssembleController(Path.Join(BasicNames.Inputs, "Pet", "Ieee488"), model);
+        AssertLinksAssembled(result, "Controller", sdkBuild: false, others: false);
+    }
+
+    /// <summary>
+    ///  The 2040's DOS 1.2 links only what it assembles, the controller's names among them.
+    /// </summary>
+    [TestMethod]
+    public void Dos2040LinksOnlyWhatItAssembles()
+    {
+        AssemblyResult result = Cbm4040SdkModules.AssembleDos12(Path.Join(BasicNames.Inputs, "Pet", "Ieee488"));
+        AssertLinksAssembled(result, "Dos2040", sdkBuild: false, others: false);
+    }
+
+    /// <summary>
     ///  Asserts that a build's lint finds no link it can't follow, and that no link in a comment the build assembles
     ///  reaches a definition of this source the build leaves out. The SDK's other modules are there for links to reach;
     ///  the SDK's set of the module stands aside when it is this build, and one of another build, such as the Enhanced

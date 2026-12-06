@@ -109,7 +109,7 @@ bytes read and encodes the bytes written. Each mechanism steps its head a half t
   `driveRomDirectory`, else the folder the PET's dumps are looked for in, whatever `roms` says: the directory, its
   `c4040` or `c2040` folder (and for the 4040, its `pet2001n` or `pet4016` folder), or one beside it, each model's set
   on its own. Without MAME's `c4040`, a 4040 runs the SDK's build of its ROMs (below, DOS 2.0's second revision);
-  the 2040's ROMs have no SDK sources yet, so a 2040 needs the dumps.
+  the 2040's DOS has no SDK source yet, so a 2040 needs the dumps.
 - **DOS 1** reads a disk only once the `I` command has initialized it, as `OPEN 15,8,15,"I0":CLOSE 15` does; until
   then a LOAD waits for good. DOS 2 initializes a disk itself.
 
@@ -156,7 +156,7 @@ Every ROM the PET runs is an SDK source, maintained by hand and byte-identical t
 | [`Basic4/Editor4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic4/Editor4.asm), [`Basic4/Kernal4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic4/Kernal4.asm) | BASIC 4's screen editors, `BUSINESS` 0 for the graphics keyboard's 901447-29 and 1 for the business keyboard's 901474-02, and kernal (901465-22), whose jump table at `$FF93` leads to the disk commands. |
 | [`CharacterGenerator.asm`](../src/Retrocore.Machines.Commodore/Roms/CharacterGenerator.asm) | The character ROMs: `ORIGINAL` 1 for the 2001's 901447-08, 0 for the 2001-N's 901447-10. |
 | [`Ieee488/Dos4040.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/Dos4040.asm) | The 4040's DOS 2.0 on its DOS processor, `$D000-$FFFF`: `REVISION` 1 for 901468-11 to -13, 2 for 901468-14 to -16 (the default). Its first 672 bytes are the format routine the controller runs from buffers 0 to 2. |
-| [`Ieee488/Controller4040.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/Controller4040.asm) | The 4040's controller ROM on its 6504, 901466-04, `$FC00-$FFFF`. |
+| [`Ieee488/Controller.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/Controller.asm) | The controller ROM on the drive's 6504, `$FC00-$FFFF`: `MODEL` 4040 for the 4040's 901466-04 (the default), 2040 for the 2040's 901466-01. |
 | [`Ieee488/GcrProm.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/GcrProm.asm) | The drives' GCR PROM, 901467, built from the GCR code table. |
 
 **BASIC** uses the native roots above by default. They compose the shared [Microsoft 6502 BASIC

@@ -99,9 +99,10 @@ internal sealed partial class PetDebugTarget
             target.SetBasicSymbols(PetSdkModules.AssembleBasic(sdk, model, original, basicSource).SymbolsWithHistoricalNames);
         }
 
-        // The 4040's sources beside the PET's, as the SDK and the repository lay them out.
+        // The drives' sources beside the PET's, as the SDK and the repository lay them out.
         string drives = Path.Join(sdk, "Ieee488");
-        target.SdkDosDirectory = Cbm4040SdkModules.HasSources(drives) ? drives : null;
+        bool built = Cbm4040SdkModules.HasSources(drives) || Cbm4040SdkModules.HasSources(drives, "2040");
+        target.SdkDosDirectory = built ? drives : null;
         target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_PET_ROMS", "pet-roms/extract"));
         if (args.String("cassette1") is { } first) { CommodoreTapeMedia.Insert(machine.Bus.Cassette1, first); }
         if (args.String("cassette2") is { } second) { CommodoreTapeMedia.Insert(machine.Bus.Cassette2, second); }

@@ -163,8 +163,8 @@ FaultNumber = Temporary
 ;; - 2, 3 and 4: the ROM at $F000, $E000 and $D000 (its checksum).
 ;; - 5: the controller, which didn't answer.
 ;; - 6, 7, 8 and 9: the shared RAM at $1000, $2000, $3000 and $4000.
-;; - 10: a controller whose ID is neither of the two known (after UI or U9, which skip the self-test, the number is
-;;   whatever <Temporary> held).
+;; - 10: a controller whose ID is neither of the two known. After UI or U9, which skip the self-test, the blinks are
+;;   two more than whatever <Temporary> held instead.
 ;; In: Y = the first delay's count (any)
 ;; Entry:
 ;;   Numbered = blinks <FaultNumber>
@@ -523,10 +523,9 @@ FaultNumber = Temporary
 .endproc
 
 ;; Copies the controller's table for the controller's ID to <SectorsPerTrack>, and sets the start-up message, 73, with
-;; <Track> and <Sector> 0; a controller that wrote neither ID blinks a fault (<BlinkFault>) forever: error 9, ten
-;; blinks, after the power-on self-test, but after UI or U9, which skip the test, one more than whatever <Temporary>
-;; held. Never
-;; returns: it falls into <BumpBothDrives> and the idle loop.
+;; <Track> and <Sector> 0. A controller that wrote neither ID blinks a fault forever (<BlinkFault>). After the power-on
+;; self-test it is error 9, ten blinks. After UI or U9, which skip the test, it is one more than whatever <Temporary>
+;; held, so two more blinks. Never returns: it falls into <BumpBothDrives> and the idle loop.
 ;; Also: SETSEC (D4040)
 .proc SetControllerTables
     lda ControllerId

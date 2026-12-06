@@ -305,7 +305,7 @@ The columns:
 | 275 | INTT1 | $D3F8 | `Startup::Reset::NextBuffer` | local | D4040 | dskint | Sets buffer Y's pointer, at X. |
 | 276 | DSKIN1 | $D41F | `Startup::Reset::ClearChannelTable` | local | D4040 | dskint | Clears an entry of <SecondaryChannels>. |
 | 277 | DSKIN2 | $D426 | `Startup::Reset::FreeBuffers` | local | D4040 | dskint | Frees a channel's buffers and side sector. |
-| 278 | SETSEC | $D46B | `Startup::SetControllerTables` | routine | D4040 |  | Copies the controller's table for the controller's ID to <SectorsPerTrack>, and sets the start-up message, 73, with <Track> and <Sector> 0; a controller that wrote neither ID blinks a fault (<BlinkFault>) forever: error 9, ten blinks, after the power-on self-test, but after UI or U9, which skip the test, one more than whatever <Temporary> held. |
+| 278 | SETSEC | $D46B | `Startup::SetControllerTables` | routine | D4040 |  | Copies the controller's table for the controller's ID to <SectorsPerTrack>, and sets the start-up message, 73, with <Track> and <Sector> 0. |
 | 279 | SETS10 | $D474 | `Startup::SetControllerTables::Check2030` | local | D4040 |  | Or the 2030's, the second row. |
 | 280 | SETS20 | $D47A | `Startup::SetControllerTables::Unknown` | local | D4040 |  | Neither: blinks the next error number. |
 | 281 | SETS30 | $D47F | `Startup::SetControllerTables::Known` | local | D4040 | dskint | Copies the row from X. |

@@ -292,7 +292,8 @@ MessagesEnd:
 ;; <Channel> is left as it was, and the channel in it is freed instead.
 ;; Also: CMDER3 (D4040)
 .proc Recover
-    ; The command and its held error are dropped; the error LED is lit, until the next command or the message's read.
+    ; The command and its held error are dropped; the error LED is lit, until the next command, the message's read or
+    ; UI.
     jsr Commands::ClearBuffer
     lda #0
     sta PendingError

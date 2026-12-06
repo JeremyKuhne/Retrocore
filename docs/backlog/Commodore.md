@@ -706,7 +706,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 635 pass, 25 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 637 pass, 23 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
@@ -750,12 +750,26 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   programs write. The PAL references of videomode-z and videomode1 want MCM's clearing a dot later, and videomode-y's
   BMM's a dot earlier, which the passing references of videomode-z_ntsc, videomode2 (PAL) and vicii_reg_timing
   contradict; most of videomode-x's and modesplit's PAL differences go if ECM's clearing reaches the next g-access's
-  address a cycle late, which modesplit's NTSC references and the passing references of videomode-z_ntsc and
-  vicii_reg_timing contradict. Each of these changes, tried, broke the passing references named. Still open, on the
-  chip's side or not yet traced: videomode-v's PAL difference, modesplit's NTSC differences, a dot column of
-  vicii_reg_timing-a5 and -ff, and spritefetchbug's test-136-2a. colorfetchbug's main differs only in the idle g-access
+  address a cycle late at every switch, which modesplit's NTSC references and the passing references of
+  videomode-z_ntsc and vicii_reg_timing contradict. Each of these changes, tried, broke the passing references named.
+  Still open then, on the chip's side or not yet traced: videomode-v's PAL difference, modesplit's NTSC differences, a
+  dot column of vicii_reg_timing-a5 and -ff, and spritefetchbug's test-136-2a (see the next bullet for what came of
+  them). colorfetchbug's main differs only in the idle g-access
   of the cycle line $30's bad line starts, where its reference shows `$3FFF`'s byte and vsp-tester wants `$38FF`, which
   the 64 reads: the two references disagree.
+- Two mode-switch details, each kept only where two references agree, weighing the 6569 references, which the videomode
+  and modesplit readmes say were matched against a breadbox 64, above videomode's NTSC ones, which have no such note
+  (modesplit's NTSC one was matched against screenshots; the 8565 references are not run, as the 64 has no 8565).
+  Leaving the invalid ECM and BMM mode by clearing BMM takes effect at the chip cycle's sixth dot, not its seventh, as
+  modesplit's (to ECM text) and vicii_reg_timing-a5's and -ff's (to text) references show; both of those now pass, and
+  videomode-w's references, already wrong on the same line, keep the black a dot longer. And in the cycle BMM sets, the
+  g-access's bitmap address still takes the last cycle's ECM mask, as modesplit's 6569 and NTSC references (the NTSC one
+  run on the 6567R8 and the 6567R56A) and videomode-v's show; videomode-z's has ECM clearing on time where BMM was
+  already set, so the rule stops there. modesplit's differing pixels fall from 348 to 192 on the 6569, 1286 to 1226 on
+  the 6567R8 and 1320 to 1260 on the 6567R56A, and videomode-v's from 6 to 5. ECM's mask a cycle late more widely would,
+  tried, take 8 of videomode-x's 10 pixels and modesplit's section 2, but videomode-z's and vicii_reg_timing's
+  references of the same switches contradict it. spritefetchbug, whose readme reports the bug differing between
+  machines, and colorfetchbug's main, whose reference and vsp-tester disagree, are left as they were.
 - A sprite's multicolour flip-flop clears when its multicolour bit changes, as the bits reach the sequencer, so on a
   switch from hires to multicolour its first pair comes a shift later (two dots with X expansion), as VICE's spritesplit
   ss-hires-mc and ss-hires-mc-exp show on the 6569; with them all 17 spritesplit programs pass on the 6569. The one

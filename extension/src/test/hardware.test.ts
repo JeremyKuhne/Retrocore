@@ -105,7 +105,8 @@ test("a saved machine comes back only while the launch's hardware options are th
     const atari = { machine: "atari800", model: "atari800" };
     const atariFingerprint = JSON.stringify(["atari800", "atari800", ...Array(43).fill(null)]);
     assert.equal(fingerprint(atari), atariFingerprint, "a launch without them keeps its old fingerprint");
-    assert.equal(fingerprint({ ...atari, basicCartridge: "c" }), atariFingerprint, "nor does it give BASIC C by name");
+    assert.equal(fingerprint({ ...atari, basicCartridge: "c" }), atariFingerprint,
+        "nor does one that gives BASIC C by name");
     const cartridge = { ...atari, cartridge: "star.rom" };
     assert.equal(fingerprint({ ...cartridge, basicCartridge: "none" }), fingerprint(cartridge),
         "Start Machine's cartridge launch, which takes BASIC out by name, keeps its old fingerprint too");

@@ -653,6 +653,8 @@ the debug target, then the extension, the Desktop and the docs. Two items are le
   `extension/src/hardware.ts`, named in a fingerprint only when a launch gives them. `basicCartridge` counts only
   where it differs from what the debug host gives without it (none beside a cartridge, otherwise C), so launches that
   give neither, and Start Machine's cartridge launch, which gives `basicCartridge: "none"`, keep their fingerprints.
+  Machines saved under a launch that gives `rightCartridge` or another BASIC, such as the "run an executable"
+  snippet's `basicCartridge: "none"` without a cartridge, start afresh once.
 - **Left for later:**
   - The 810 as a second CPU in the debugger. The coprocessor model, as the SoftCard has it, hands the bus from one CPU
     to the other, while the 810's 6507 runs beside the computer's 6502 all the time. It needs a second thread.

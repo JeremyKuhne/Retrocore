@@ -1198,7 +1198,8 @@ Start Machine offers a `.bas` for the 64 (the extension's `startFlow` tests); bo
 without dumps. C4c's PGO revisit came with the Desktop's profile trained on the 64
 ([CoreOptimization.md](CoreOptimization.md#the-desktops-profile-trained-on-the-64-and-the-other-cores-2026-12-03));
 the Desktop's Start Machine offers the 64's tapes and cartridges
-([its backlog's phase 3](Desktop.md#phase-3-machine-files-and-media)). Saving EasyFlash's flash is not modelled, and the keypad joystick and key bar were not tried in a real editor window.
+([its backlog's phase 3](Desktop.md#phase-3-machine-files-and-media)). Saving EasyFlash's flash is not modelled, and the
+keypad joystick and key bar were not tried in a real editor window.
 
 ### The Commodore 128
 

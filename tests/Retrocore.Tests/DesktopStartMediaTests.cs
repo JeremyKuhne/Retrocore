@@ -312,7 +312,7 @@ public sealed partial class DesktopStartMediaTests
         string c64Cartridge = Write("game.bin", new byte[8192]);
         using (MachineHost c64 = new(MachineCatalog.Configuration(Machine("c64"), StartKind.Cartridge, c64Cartridge)))
         {
-            Row(c64, "cartridge").Should().NotBe("empty", "the expansion port has the cartridge");
+            Row(c64, "cartridge").Should().Contain(Path.GetFileName(c64Cartridge), "the expansion port has the file's cartridge");
         }
 
         string atariCartridge = Write("star.rom", new byte[8192]);
@@ -356,6 +356,13 @@ public sealed partial class DesktopStartMediaTests
         JsonObject apple = MachineCatalog.Configuration(Machine("apple2-iie"), StartKind.Disk, Path.Join(folder, "gone.dsk"));
         using MachineHost host = new(apple);
         host.DeviceStates().Where(device => device.Kind == DeviceKind.FloppyDrive && device.Media is null).Should().NotBeEmpty();
+
+        // A disk image for a card the launch names itself goes too, rather than failing the build.
+        JsonObject block = MachineCatalog.Configuration(Machine("apple2-iie"), StartKind.Disk, Path.Join(folder, "named.dsk"));
+        block["diskController"] = "blockController";
+        List<string> said = [];
+        MachineCatalog.WithoutGoneMedia(block, said).ContainsKey("diskImage").Should().BeFalse();
+        said.Should().Equal($"{Path.Join(folder, "named.dsk")} is gone, so the machine is built without it.");
 
         // A file that is there is not touched.
         List<string> problems = [];

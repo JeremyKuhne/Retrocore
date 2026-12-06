@@ -623,7 +623,7 @@ internal static class MachineCatalog
     ///  Gets a launch configuration without the start files it names that are gone: its disk image, disks, tapes,
     ///  cartridge and executable, as Start Machine puts them there, given as full paths. A gone disk leaves its drive
     ///  empty and an Apple II's <c>diskImage</c> its card, as <see cref="OffMachine"/> leaves out a journal's gone
-    ///  images; a gone executable is left out with the drive it would have made.
+    ///  images; any other gone file, an executable with the drive it would have made, is left out.
     /// </summary>
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="problems">Where to say which files are gone.</param>
@@ -642,23 +642,26 @@ internal static class MachineCatalog
 
         // Its own words, not the journal's, which speak of a disk kept from the last run.
         JsonObject without = OffMachine.WithoutGoneImages(configuration, gone, []);
-        if (GonePath(without["executable"]) is not null)
+
+        // What that keeps, an executable, or a disk image for a card the launch names itself, goes too.
+        foreach (string option in s_startOptions.Where(option => GonePath(without[option]) is not null))
         {
             if (ReferenceEquals(without, configuration)) { without = (JsonObject)configuration.DeepClone(); }
-            without.Remove("executable");
+            without.Remove(option);
         }
 
-        // A file still named, as a disk image for a card the launch names itself, is the build's to refuse.
-        List<string> left = GoneMedia(without);
-        problems.AddRange(gone.Except(left).Select(path => $"{path} is gone, so the machine is built without it."));
+        problems.AddRange(gone.Select(path => $"{path} is gone, so the machine is built without it."));
         return without;
     }
+
+    // The launch options that name one start file each.
+    private static readonly string[] s_startOptions = ["diskImage", "cassette", "cassette1", "cassette2", "cartridge", "executable"];
 
     // The full paths of the start files a configuration names that are not there.
     private static List<string> GoneMedia(JsonObject configuration)
     {
         List<string> gone = [];
-        foreach (string option in (string[])["diskImage", "cassette", "cassette1", "cassette2", "cartridge", "executable"])
+        foreach (string option in s_startOptions)
         {
             if (GonePath(configuration[option]) is { } path) { gone.Add(path); }
         }

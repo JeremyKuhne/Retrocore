@@ -85,7 +85,8 @@ internal sealed class MachineHost : DisposableBase
     private ulong _publishedCycles;
 
     /// <summary>
-    ///  Builds the machine a launch configuration describes, as the debug host's launch does.
+    ///  Builds the machine a launch configuration describes, as the debug host's launch does, except that a start file
+    ///  that is gone is left out rather than refused (<see cref="MachineCatalog.WithoutGoneMedia"/>).
     /// </summary>
     /// <param name="configuration">The launch arguments, such as <c>{ "machine": "apple2" }</c>.</param>
     /// <param name="saved">

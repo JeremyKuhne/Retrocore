@@ -3,7 +3,8 @@
 Status: **agreed 2026-11-25** ("Start phase V1"). Phases V1 to V6 are built: V5's DOS source builds the 1540's and
 every 1541 revision but 901229-04, which has no dump, and the drives run from it
 ([Dos1541.md](../conversions/Dos1541.md)). The dialect is `cbmbasic`, with `petbasic` kept as its alias. For the 64,
-C1a to C1d, C2, C3 and C4 are done, and C1e, VICE's test programs, is under way; the 128's D phases have not started.
+C1a to C1d are built and C1e, VICE's test programs, is under way; C2, C3 and C4 are done; the 128's D phases have not
+started.
 
 Commodore's three home computers after the PET share most of what they are made of: a 6502 family processor,
 Commodore BASIC 2 (7.0 on the 128), a kernal with the same jump table, the Datasette, and the serial bus with the
@@ -1041,9 +1042,9 @@ answer only from its next cycle.
   (`C64RomSourceTests`).
 
 **C3 done 2026-12-06.** Its "Done when" holds, checked on `main` at `662f1889`: each build is byte-identical (the
-character ROM, BASIC, and the kernal for 901227-01, -02 and -03), the docs lint is clean (`SdkDocumentationTests`,
-which lints every project's sources, the 64's included), and the 64 boots from the SDK's builds without dumps
-(`C64RomSourceTests`).
+character ROM, BASIC, and the kernal for 901227-01, -02 and -03), the docs lint is clean
+(`SdkDocumentationTests.EveryRepositorySourceIsCleanInTheEditor`, which lints every project's sources, the 64's
+included), and the 64 boots from the SDK's builds without dumps (`C64RomSourceTests`).
 
 #### C4. The debugger and clients
 
@@ -1191,11 +1192,12 @@ view run once, and `Key`, which the Desktop calls on a key press, gained one com
 
 **C4 done 2026-12-06.** Its "Done when", the VIC-20's, holds, checked on `main` at `662f1889`: a kernal breakpoint and
 BASIC's source stop where their ROMs are mapped (`tools/Test-C64Dap.mjs`), a BASIC line breakpoint stops and a `.bas`
-program runs, on NTSC and PAL as the 64 has no memory expansions (`tools/Test-C64BasicDap.mjs`), with Start Machine
-offering it (the extension's `startFlow` tests), and both DAP scripts pass, in CI without dumps. C4c's PGO revisit
-came with the Desktop's profile trained on the 64 ([CoreOptimization.md](CoreOptimization.md)); the Desktop's machine
-picker offering tapes and cartridges is in the Desktop's backlog. Saving EasyFlash's flash is not modelled, and the
-keypad joystick was not tried in a real editor window.
+program runs through a launch, on NTSC and PAL as the 64 has no memory expansions (`tools/Test-C64BasicDap.mjs`), and
+Start Machine offers a `.bas` for the 64 (the extension's `startFlow` tests); both DAP scripts pass, and CI runs them
+without dumps. C4c's PGO revisit came with the Desktop's profile trained on the 64
+([CoreOptimization.md](CoreOptimization.md#the-desktops-profile-trained-on-the-64-and-the-other-cores-2026-12-03));
+the Desktop's machine picker offering tapes and cartridges is in the Desktop's backlog. Saving EasyFlash's flash is
+not modelled, and the keypad joystick and key bar were not tried in a real editor window.
 
 ### The Commodore 128
 

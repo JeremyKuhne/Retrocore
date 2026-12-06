@@ -11,14 +11,14 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   A frame is pushed by a call, a software interrupt or an interrupt, and is identified for the session's life. Its
-///   base is the stack pointer just after the push. It ends in exactly one of four ways, each observed rather than
-///   inferred. It returned when an instruction that does not load the stack pointer moves it from at or below the base
-///   to above it, popping the return address, as a return, a pull or an adjustment does; the calls made within it that
-///   are still tracked on its stack, suspended by a load that left them, were abandoned, as a longjmp out of them does,
-///   and are lost with it. It was overwritten when, while
+///   base is the stack pointer just after the push. It ends in one of four ways, each observed rather than inferred,
+///   which <see cref="FrameEnding"/> reports as returned or lost. It returned when an instruction that does not load
+///   the stack pointer moves it from at or below the base to above it, popping the return address, as a return, a pull
+///   or an adjustment does; the calls made within it that are still tracked on its stack, suspended by a load that
+///   left them, were abandoned, as a longjmp out of them does, and are lost with it. It was overwritten when, while
 ///   suspended, its return address is no longer where the push put it; replaced when another call or interrupt pushes
-///   its return address in the same place; forgotten by a reset, a run that follows no calls, a stack that wraps, or more frames
-///   than the tracker keeps. All but returning lose the frame.
+///   its return address in the same place; forgotten by a reset, a run that follows no calls, a 6502 stack page that
+///   wraps, or more frames than the tracker keeps. All but returning lose the frame.
 ///  </para>
 ///  <para>
 ///   Loading the stack pointer ends nothing: it may switch stacks, allocate or free locals, or restore a saved pointer,

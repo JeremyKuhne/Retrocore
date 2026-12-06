@@ -100,7 +100,7 @@ one of four ways, each observed, never inferred:
    CPU's side-effect-free view of its stack, as main does. An active frame is on the stack, where no push reaches
    it, so a change to its word is its routine rewriting where it returns, and step out follows it.
 3. **Replaced**: a new call or interrupt pushes its return word at the same slot of the same stack.
-4. **Forgotten**: reset, `RunCycles` (which follows no calls), a stack wrap, or the cap on frames.
+4. **Forgotten**: reset, `RunCycles` (which follows no calls), a 6502 stack page that wraps, or the cap on frames.
 
 An SP load ends nothing (`TXS`; `LD SP`, `LXI SP`, `SPHL`; `LDS`, `TFR`/`EXG` into S, `PULU` of S; the 6800's
 `LDS` and `TXS`). A frame whose base is below SP after a load, or on a stack not in use, is *suspended*: kept, shown
@@ -124,8 +124,9 @@ in the stack trace marked "(suspended)", and active again once SP is back at or 
   the instruction. A call made any other way (`PUSH` then `JP`, 6502 `PHA PHA RTS` dispatch) is not a frame.
 - A routine that pops its own return address to read inline data (`POP HL ... JP (HL)`) returns, by rule 1, at that
   pop, and step out stops there. Main stops there too.
-- A stack wrap (6502 S crossing `$00`/`$FF`, a 16-bit SP crossing `$0000`) loses every frame on that stack: it has
-  overflowed. #465's 6502 depth counter, page-rollover identity and accumulator tracking go.
+- A 6502 stack wrap (S crossing `$00`/`$FF` by a push or pull) loses every frame on that page: it has overflowed. A
+  16-bit SP compares within half its range, so a stack that crosses `$0000`, as CP/M's from SP = 0, keeps its frames.
+  #465's 6502 depth counter, page-rollover identity and accumulator tracking go.
 - A switch to another stack that never comes back (a task switch, `longjmp` past the caller) leaves the caller
   suspended. Step out then runs until the old slot is reused (lost) or the budget pauses; it does not stop at the
   switch, as #465 did, because a load cannot tell a switch from BDOS's save-switch-restore. A switch to a stack below

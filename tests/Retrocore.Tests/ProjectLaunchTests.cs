@@ -623,7 +623,7 @@ public sealed class ProjectLaunchTests
             "a colorbasic target boots Color BASIC with no disk controller, as Disk BASIC is the diskbasic environment, so its options and its launch cannot give 'diskController'.");
 
         client.Fails("launch", Launch("slots")).Should().EndWith(
-            "a colorbasic target loads its own tape with CLOADM under Color BASIC, so its options and its launch cannot give 'multiPak'.");
+            "a colorbasic target boots Color BASIC from its ROMs, which a Multi-Pak's disk controller or ROM pack would take over (rs232Pak fits the RS-232 Pak alone), so its options and its launch cannot give 'multiPak'.");
 
         if (machine != "coco3")
         {
@@ -707,7 +707,7 @@ public sealed class ProjectLaunchTests
             "a diskbasic target boots Disk BASIC from the cartridge port, which a cartridge would take over, so its options and its launch cannot give 'cartridge'.");
 
         client.Fails("launch", Launch("slots")).Should().EndWith(
-            "a diskbasic target boots Disk BASIC from the cartridge port, which a cartridge would take over, so its options and its launch cannot give 'multiPak'.");
+            "a diskbasic target fits the disk controller in the cartridge port itself, without a Multi-Pak, so its options and its launch cannot give 'multiPak'.");
 
         // At Normal the load is paced to the machine's speed, and reported as Normal.
         JsonObject paced = Launch("disk");

@@ -71,9 +71,12 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
         {
             if (launch.ContainsKey(option))
             {
-                string why = option is "cassette" or "cartridge" or "multiPak"
-                    ? "loads its own tape with CLOADM under Color BASIC"
-                    : "boots Color BASIC with no disk controller, as Disk BASIC is the diskbasic environment";
+                string why = option switch
+                {
+                    "cassette" or "cartridge" => "loads its own tape with CLOADM under Color BASIC",
+                    "multiPak" => "boots Color BASIC from its ROMs, which a Multi-Pak's disk controller or ROM pack would take over (rs232Pak fits the RS-232 Pak alone)",
+                    _ => "boots Color BASIC with no disk controller, as Disk BASIC is the diskbasic environment"
+                };
 
                 throw new ProjectException(
                     $"{target.Project.File}: target {target.Name}: a colorbasic target {why}, so its options and its launch cannot give '{option}'.");

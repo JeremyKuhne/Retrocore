@@ -79,7 +79,8 @@ internal sealed class DiskbasicEnvironment : TargetEnvironment
                 string why = option switch
                 {
                     "disks" or "diskController" => "boots Disk BASIC with its own disk in drive 0",
-                    "cartridge" or "multiPak" => "boots Disk BASIC from the cartridge port, which a cartridge would take over",
+                    "cartridge" => "boots Disk BASIC from the cartridge port, which a cartridge would take over",
+                    "multiPak" => "fits the disk controller in the cartridge port itself, without a Multi-Pak",
                     _ => "loads its program from its disk under Disk BASIC"
                 };
 

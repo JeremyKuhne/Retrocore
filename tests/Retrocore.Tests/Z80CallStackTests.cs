@@ -45,10 +45,11 @@ public class Z80CallStackTests
     }
 
     /// <summary>
-    ///  An interrupt pushes the address of the instruction it interrupted, and loading SP starts over.
+    ///  An interrupt pushes the address of the instruction it interrupted. Loading SP ends no frame: one below the new
+    ///  SP is suspended until SP comes back, and a return then pops it.
     /// </summary>
     [TestMethod]
-    public void InterruptsPushFramesAndLoadingStackPointerResets()
+    public void InterruptsPushFramesThatLoadingStackPointerSuspends()
     {
         DebugTestMemory memory = new();
         Z80CallStack stack = new(memory);
@@ -57,8 +58,23 @@ public class Z80CallStackTests
         stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), Z80Instruction.Response);
         stack.Depth().Should().Be(1);
 
+        // LD SP,$6000 lowers SP, as an allocation would: the frame stays active.
         memory.Set(0x0038, 0x31, 0x00, 0x60);
         Step(stack, memory, Frame(0x0038, 0x7FFE), Frame(0x003B, 0x6000), push: null);
+        stack.Depth().Should().Be(1);
+        stack.IsSuspended(1).Should().BeFalse();
+
+        // LD SP,$9000 moves above it, as a switch to another stack would: suspended, not gone.
+        memory.Set(0x003B, 0x31, 0x00, 0x90);
+        Step(stack, memory, Frame(0x003B, 0x6000), Frame(0x003E, 0x9000), push: null);
+        stack.Depth().Should().Be(1);
+        stack.IsSuspended(1).Should().BeTrue();
+
+        // LD SP,HL back to the frame, and RETI pops it.
+        memory.Set(0x003E, 0xF9, 0xED, 0x4D);
+        Step(stack, memory, Frame(0x003E, 0x9000), Frame(0x003F, 0x7FFE), push: null);
+        stack.IsSuspended(1).Should().BeFalse();
+        Step(stack, memory, Frame(0x003F, 0x7FFE), Frame(0x7000, 0x8000), push: null);
         stack.Depth().Should().Be(0);
     }
 

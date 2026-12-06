@@ -101,7 +101,7 @@ public class M6800CallStackTests
     }
 
     /// <summary>
-    ///  <c>LDS</c> in each mode starts another stack, forgetting the calls on the old one.
+    ///  <c>LDS</c> in each mode loads S, which ends no call: a frame above the new S is suspended.
     /// </summary>
     /// <param name="opcode">The <c>LDS</c>.</param>
     [TestMethod]
@@ -109,17 +109,18 @@ public class M6800CallStackTests
     [DataRow(0x9E)]
     [DataRow(0xAE)]
     [DataRow(0xBE)]
-    public void LdsStartsANewStack(int opcode)
+    public void LdsSuspendsTheCalls(int opcode)
     {
         M6800CallStack calls = Called(out DebugTestMemory memory);
         memory.Set(0x2000, (byte)opcode);
-        calls.Complete(Frame(0x2000, CallStack), Frame(0x2003, 0x6000));
-        calls.Depth().Should().Be(0);
+        calls.Complete(Frame(0x2000, CallStack), Frame(0x2003, 0x9000));
+        calls.Depth().Should().Be(1);
+        calls.IsSuspended(1).Should().BeTrue();
     }
 
     /// <summary>
-    ///  An <c>LDS</c> that lowers S by seven, the size of an interrupt's frame, onto its own address is still a new
-    ///  stack, not an interrupt.
+    ///  An <c>LDS</c> that lowers S by seven, the size of an interrupt's frame, onto its own address is a load, not an
+    ///  interrupt.
     /// </summary>
     [TestMethod]
     public void LdsLoweringTheStackBySevenIsNotAnInterrupt()
@@ -128,22 +129,27 @@ public class M6800CallStackTests
         memory.Set(0x2000, 0x8E);
         memory.Set(CallStack - 7 + 6, 0x20, 0x00);
         calls.Complete(Frame(0x2000, CallStack), Frame(0x2003, CallStack - 7));
-        calls.Depth().Should().Be(0);
+        calls.Depth().Should().Be(1, "the load pushed no frame");
     }
 
     /// <summary>
-    ///  <c>TXS</c> that moves S starts another stack; one that leaves it where it was keeps the calls.
+    ///  <c>TXS</c> loads S: one that leaves S where it was keeps the call active, one that moves it above suspends it,
+    ///  and one back to it makes it active again.
     /// </summary>
     [TestMethod]
-    public void TxsThatMovesTheStackStartsANewOne()
+    public void TxsSuspendsAndRestoresTheCalls()
     {
         M6800CallStack calls = Called(out DebugTestMemory memory);
-        memory.Set(0x2000, 0x35, 0x35);
+        memory.Set(0x2000, 0x35, 0x35, 0x35);
         calls.Complete(Frame(0x2000, CallStack), Frame(0x2001, CallStack));
-        calls.Depth().Should().Be(1);
+        calls.IsSuspended(1).Should().BeFalse();
 
-        calls.Complete(Frame(0x2001, CallStack), Frame(0x2002, 0x6000));
-        calls.Depth().Should().Be(0);
+        calls.Complete(Frame(0x2001, CallStack), Frame(0x2002, 0x9000));
+        calls.Depth().Should().Be(1);
+        calls.IsSuspended(1).Should().BeTrue();
+
+        calls.Complete(Frame(0x2002, 0x9000), Frame(0x2003, CallStack));
+        calls.IsSuspended(1).Should().BeFalse();
     }
 
     /// <summary>
@@ -177,15 +183,16 @@ public class M6800CallStackTests
     }
 
     /// <summary>
-    ///  The stack keeps the innermost 256 calls of a deeper nest of them, and lets the oldest go.
+    ///  The stack keeps the innermost <see cref="CallFrames.MaximumFrames"/> calls of a deeper nest of them, and loses
+    ///  the oldest.
     /// </summary>
     [TestMethod]
-    public void CallsAreCappedAt256()
+    public void CallsAreCapped()
     {
-        // 300 calls, each a JSR from its own address to the next one's.
+        // Each call a JSR from its own address to the next one's.
         DebugTestMemory memory = new();
         M6800CallStack calls = new(memory);
-        const int Count = 300;
+        const int Count = CallFrames.MaximumFrames + 44;
         for (int index = 0; index < Count; index++)
         {
             ushort pc = (ushort)(0x1000 + (3 * index));
@@ -196,13 +203,13 @@ public class M6800CallStackTests
             calls.Complete(Frame(pc, stack), Frame(back, stack - 2));
         }
 
-        calls.Depth().Should().Be(256);
+        calls.Depth().Should().Be(CallFrames.MaximumFrames);
         int innermost = Count - 1;
         calls.ReturnTarget().Should().Be(((ushort)(0x1000 + (3 * innermost) + 3), Top - (2 * innermost)));
 
         // The outermost kept is the 45th call; the 44 before it went.
         DebugFrame[] frames = calls.Frames(Frame(0x2000, Top - (2 * Count)));
-        frames[^1].ProgramCounter.Should().Be((ushort)(0x1000 + (3 * (Count - 256))));
+        frames[^1].ProgramCounter.Should().Be((ushort)(0x1000 + (3 * (Count - CallFrames.MaximumFrames))));
     }
 
     /// <summary>

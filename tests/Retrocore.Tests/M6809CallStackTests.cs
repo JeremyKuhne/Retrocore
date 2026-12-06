@@ -54,18 +54,29 @@ public class M6809CallStackTests
     }
 
     /// <summary>
-    ///  <c>LDS</c> starts another stack, forgetting the calls on the old one.
+    ///  <c>LDS</c>, and <c>TFR</c> into S, load S, which ends no call: below the frame it stays active, above it it is
+    ///  suspended, and a return once S is back pops it.
     /// </summary>
     [TestMethod]
-    public void LdsStartsANewStack()
+    public void LoadingSKeepsTheCaller()
     {
         DebugTestMemory memory = new();
         memory.Set(0x1000, 0xBD, 0x20, 0x00);
-        memory.Set(0x2000, 0x10, 0xCE, 0x60, 0x00);
+        memory.Set(0x2000, 0x10, 0xCE, 0x60, 0x00, 0x10, 0xCE, 0x90, 0x00, 0x1F, 0x14, 0x39);
         memory.Set(0x7EFE, 0x10, 0x03);
         M6809CallStack calls = new(memory);
         calls.Complete(Frame(0x1000, 0x7F00), Frame(0x2000, 0x7EFE));
         calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x2004, 0x6000));
+        calls.Depth().Should().Be(1);
+        calls.IsSuspended(1).Should().BeFalse();
+
+        calls.Complete(Frame(0x2004, 0x6000), Frame(0x2008, 0x9000));
+        calls.IsSuspended(1).Should().BeTrue();
+
+        // TFR X,S back to the frame, then RTS.
+        calls.Complete(Frame(0x2008, 0x9000), Frame(0x200A, 0x7EFE));
+        calls.IsSuspended(1).Should().BeFalse();
+        calls.Complete(Frame(0x200A, 0x7EFE), Frame(0x1003, 0x7F00));
         calls.Depth().Should().Be(0);
     }
 
@@ -104,7 +115,7 @@ public class M6809CallStackTests
     }
 
     /// <summary>
-    ///  An interrupt before <c>LDS</c> keeps the caller until the instruction actually runs.
+    ///  An interrupt before <c>LDS</c> is the interrupt, not the <c>LDS</c>, which runs after it.
     /// </summary>
     [TestMethod]
     public void InterruptBeforeLdsKeepsTheCaller()
@@ -123,8 +134,9 @@ public class M6809CallStackTests
 
         calls.Complete(Frame(0x3000, 0x7EF2), Frame(0x2000, 0x7EFE), opcode: 0x3B);
         calls.Depth().Should().Be(1);
-        calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x2004, 0x6000), opcode: 0x10, page: 0xCE);
-        calls.Depth().Should().Be(0);
+        calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x2004, 0x9000), opcode: 0x10, page: 0xCE);
+        calls.Depth().Should().Be(1);
+        calls.IsSuspended(1).Should().BeTrue("the LDS, which ran, moved S away from the caller");
     }
 
     /// <summary>

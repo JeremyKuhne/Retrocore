@@ -1740,13 +1740,18 @@ internal sealed partial class DebugSession
         int end = levels == 0 ? display.Length : (int)Math.Min(display.Length, (long)start + levels);
         for (int index = start; index < end; index++)
         {
-            (_, ushort pc, SourceLine? line) = display[index];
+            (int cpu, ushort pc, SourceLine? line) = display[index];
 
-            // A macro body frame is named by its invocation; other frames by the closest label.
+            // A macro body frame is named by its invocation; other frames by the closest label. A caller on a stack the
+            // CPU has moved away from is suspended, and comes back once the stack does.
             string name = line?.Name ?? _debug.Label(view, pc) ?? $"${pc:X4}";
+            bool suspended = cpu != 0 && view.CallStack.IsSuspended(cpu);
+            if (suspended) { name += " (suspended)"; }
             frames.Add(new JsonObject
             {
-                ["id"] = frameBase + index + 1, ["name"] = name, ["source"] = line is { } value ? new JsonObject
+                ["id"] = frameBase + index + 1, ["name"] = name,
+                ["presentationHint"] = suspended ? "subtle" : null,
+                ["source"] = line is { } value ? new JsonObject
 {
                     ["name"] = Path.GetFileName(value.Path), ["path"] = value.Path
 } : null,
@@ -2052,13 +2057,16 @@ internal sealed partial class DebugSession
 
         // Stepping out of a macro body leaves its invocation; anywhere else it returns from the current call.
         bool inMacro = shown is { Length: > 1 };
-        var returnTarget = outOf && !inMacro ? cpu.CallStack.ReturnTarget() : null;
-        if (outOf && !inMacro && returnTarget is null)
+        // Step out watches its caller's frame, suspended or not, to see it return; the frames a step begins have this
+        // identity or a later one.
+        ulong? caller = outOf && !inMacro ? cpu.CallStack.Innermost : null;
+        if (outOf && !inMacro && caller is null)
         {
             throw new InvalidOperationException("No tracked caller is available for step out.");
         }
 
-        int depth = cpu.CallStack.Depth();
+        if (caller is { } watched) { cpu.CallStack.Watch(watched); }
+        ulong begun = cpu.CallStack.Next;
         ulong? heldSince = null;
 
         // A step that starts held runs the held instruction once the device lets go.
@@ -2125,17 +2133,17 @@ internal sealed partial class DebugSession
             DebugFrame r = cpu.Frame;
             DebugPosition? now = _debug.Position(cpu, r.ProgramCounter);
 
-            // Step over and out never stop inside a call or interrupt entered during the step. A call returns at
-            // its return address, or past it when the routine skips inline data after the call.
-            int level = cpu.CallStack.Depth();
+            // Step over and out never stop inside a call or interrupt entered during the step, even one suspended
+            // while its routine runs on another stack. Step out ends once its caller's frame returns, wherever that
+            // goes: its return address, past it when the routine skips inline data, or a rewritten address.
+            bool inner = cpu.CallStack.TrackedSince(begun);
+            FrameEnding? ending = caller is { } frame ? cpu.CallStack.Ending(frame) : null;
             bool complete = outOf
                 ? inMacro
-                    ? level <= depth && shown is not null && !Within(now, shown[1..], shown.Length)
-                    : returnTarget is { } target
-                        && r.StackPointer == target.StackPointer
-                        && (r.ProgramCounter == target.Address || level < depth)
+                    ? !inner && shown is not null && !Within(now, shown[1..], shown.Length)
+                    : ending == FrameEnding.Returned
                 : over
-                    ? level <= depth && !Within(now, shown, shown?.Length ?? 0)
+                    ? !inner && !Within(now, shown, shown?.Length ?? 0)
                     : shown is null || now is null || !Arrival(now).SequenceEqual(shown);
 
             // A breakpoint inside what the step runs over stops it, as it would stop running; so does one where the
@@ -2150,6 +2158,18 @@ internal sealed partial class DebugSession
             if (complete)
             {
                 Stopped("step", threadId: ThreadOf(cpu));
+                return;
+            }
+
+            // A caller whose frame was overwritten, replaced or forgotten will not return to be met.
+            if (ending == FrameEnding.Lost)
+            {
+                Stopped(
+                    "step",
+                    description: "The tracked caller was lost (its return address was overwritten, a reset or a stack "
+                        + "overflow forgot it); step or continue from here.",
+                    threadId: ThreadOf(cpu));
+
                 return;
             }
         }

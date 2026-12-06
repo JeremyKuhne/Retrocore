@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Osi;
 public enum Osi400MemoryArea
 {
     /// <summary>
-    ///  Nothing: a read sees the data bus's pull-ups.
+    ///  Nothing, an empty PROM socket included: a read sees the data bus's pull-ups.
     /// </summary>
     None,
 

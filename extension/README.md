@@ -716,7 +716,8 @@ for using the plain file resolver on the repository's native root.
 
 With the Monitor, the internal firmware and the video ROM
 (`Roms/System/CharacterGenerator.asm`, the font for either model, MouseText included),
-the SDK builds the whole IIe: a launch without `romDirectory` or `RETROCORE_IIE_ROMS`
+the SDK builds the whole IIe: a launch with `roms` set to `sdk`, or one that finds no
+dumps (in `romDirectory`, `RETROCORE_IIE_ROMS` or the cache's `apple2-roms\APPLE IIe`),
 assembles the ROMs from `sdkRoms` (or the copy beside the debug host) and runs them, so
 the machine runs exactly the sources you debug.
 
@@ -798,9 +799,12 @@ SDK's sources of them.
 
 The II and II Plus have an NMOS 6502 and 48 KB, and no auxiliary memory, 80-column text
 or double hi-res; their keyboards type only capitals, and slot 3 takes a card like the
-others. Their ROMs are assembled from the SDK's sources unless the launch gives dumps:
-`romDirectory`, or `RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, naming a folder of
-2716 chips. The II Plus's are its five AppleSoft chips (341-0011 to 341-0015), the
+others. Their ROMs are the dumps or the SDK's build of the same chips, by the rule
+every machine shares: `roms` is `auto` (the default), `sdk` or `dumps`; `romDirectory`,
+or `RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, names a folder of 2716 chips that
+must hold them; without either, the debug host looks in the cache's
+`apple2-roms\APPLE II+` or `apple2-roms\APPLE II` and, under `auto`, uses the SDK's
+build when the model's whole set is not there. The II Plus's are its five AppleSoft chips (341-0011 to 341-0015), the
 Autostart Monitor (341-0020) and the 7341-0036 character generator; the II's are its
 three Integer BASIC chips (341-0001 to 341-0003) and its original Monitor (341-0004),
 with the character generator and Autostart Monitor taken from an `APPLE II+` folder
@@ -2006,7 +2010,8 @@ multiple memory-editor subscriptions; it needs the SDK ROM sources but no extern
 `npm test` builds and runs both tokenization and the full debugger integration
 tests, which include booting the Model I to Level II's READY. The full integration suite also needs
 a built Release debug host and the existing sample binary/debug metadata; it runs the IIe
-on `RETROCORE_IIE_ROMS` when that is set, and otherwise on ROMs built from the SDK. It checks source breakpoints with a `retrocore-asm` document alongside the
+on the ROMs the debug host chooses: the dumps in `RETROCORE_IIE_ROMS` or the cache's
+`apple2-roms\APPLE IIe` when they are there, and otherwise ROMs built from the SDK. It checks source breakpoints with a `retrocore-asm` document alongside the
 existing call-stack, video, cycle and beam behavior, and a function breakpoint's hit
 count on the Model I, and reads and writes memory through VS Code's debug memory file
 system. `node tools/Test-Breakpoints.mjs` checks every breakpoint kind through the

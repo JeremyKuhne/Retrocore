@@ -47,7 +47,6 @@
 
     ; Points BamPointer at the drive's BAM, as SetPointer does.
     Search:
-    L_E491:                         ; retrocore: ignore=address-name -- the old name, until Files.asm uses Search
     ldx DriveNumber
     lda BamPages,x
     sta BamPointer + 1

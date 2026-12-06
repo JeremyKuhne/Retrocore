@@ -602,9 +602,9 @@ JOB_CODE_BITS = $F0
 
 ;; Sets the active buffer's job header: the track and sector, and the disk ID the current drive's disk was read with.
 ;;
-;; Each job has eight bytes in <JobHeaders>: the two ID bytes, the track and the sector, and four the controller uses.
-;; The controller checks the ID against the sector headers it reads, so a disk changed since it was initialized is
-;; noticed.
+;; Each job has eight bytes in <JobHeaders>: the two ID bytes, the track and the sector, the checksum the controller
+;; sets, and three unused. The controller checks the ID against the sector headers it reads, so a disk changed since it
+;; was initialized is noticed.
 ;; In: Channel = the channel, Track = the block's track, Sector = its sector, DriveNumber = the drive
 ;; Out: X = twice the drive, Y = the job's offset in <JobHeaders>
 ;; Uses: A
@@ -2471,9 +2471,10 @@ BufferPages:
     lda #ERROR_INVALID_NAME
     jmp Commands::Fail
 
-    ;; "@": replaces a file of the same type, not relative. A write channel is opened on a new chain, and the old
-    ;; entry is marked as being replaced (bit 5 of its type) with the new chain's first block in its bytes 26 and 27,
-    ;; until <Directory::CloseEntry> swaps the chains when the file is closed.
+    ;; "@": replaces a file of the same type, not relative. A write channel is opened on a new chain, and the old entry
+    ;; is marked as being replaced (bit 5 of its type) with the new chain's first block in its bytes 26 and 27 past its
+    ;; type (<Directory::ENTRY_REPLACEMENT>; 28 and 29 of the entry), until <Directory::CloseEntry> swaps the chains
+    ;; when the file is closed.
     ;; Also: OP82 (D4040)
     Replace:
     lda FileNameDrive

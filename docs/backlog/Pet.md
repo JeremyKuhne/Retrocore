@@ -63,7 +63,7 @@ These are the plan's choices. Each needs your yes before phase 0.
 3. **The disk drive at the hardware level.** The 2040 and 4040 run their own DOS ROMs on emulated 6502s, as the Disk
    II runs the IIe's own boot ROM and RWTS. A trap-based "virtual drive", which answers DOS commands from a `.d64`
    without running the drive, would be faster to build but would not debug the drive. At first the drive's DOS was a
-   dump, not an SDK source; phase 7 makes each drive's ROMs SDK sources, as the 1541's DOS is.
+   dump, not an SDK source; phase 7 made each drive's ROMs SDK sources, as the 1541's DOS is.
 4. **The sources.** BASIC is an overlay on `m6502.asm`, as `applesoft.mac` is. Commodore's changes are maintained
    by hand and assemble byte-identically to each ROM. Everything else (the editor, the kernal and the character
    ROMs) is our own native source, maintained by hand and byte-identical to its chip. No third-party source listing is
@@ -412,7 +412,7 @@ available with `basicSource: "macro10"`.
   - The 3040, the 2040's European name: MAME's `c3040` is the same ROMs, so it would be a label.
   - BASIC 1 with the drive is untested.
   - The debugger loads DOS 2.0's second revision only; `Cbm4040Roms` can load the first.
-  - Sources for the drive's ROMs: they loaded from dumps. Phase 7 makes them sources.
+  - Sources for the drive's ROMs: they loaded from dumps. Phase 7 made them sources (done 2026-12-06).
 
 ### 6. BASIC 4 and the later PETs
 
@@ -561,7 +561,7 @@ The 8032's 80-column video and its 6545 CRTC would be phase 7, if you want it.
 
 ### 7. The drives' ROM sources
 
-**Started 2026-12-06.** The 4040's sources are built and await review; the 2040's are next.
+**Built 2026-12-06.** The 4040's sources are merged (#507); the 2040's are built and await review.
 
 Every drive's DOS becomes an SDK source (the Commodore plan's answered question 4), as the 1541's did in its phase V5:
 written from the dumps in the maintained style, byte-identical to each chip, and run by the debugger when the dumps
@@ -574,17 +574,20 @@ was found, so their names are the SDK's; a later controller's listing, for the T
   revisions: `REVISION` 1 for 901468-11 to -13 and 2 for 901468-14 to -16 (MAME's default). Revision 2's changes are
   `.if`s at a dozen places. Its first 672 bytes are 6504 code, the format routine the DOS copies to buffers 0 to 2 for
   the controller (`.logicalorg $0500`).
-- **`Ieee488/Controller4040.asm`:** the controller's 901466-04, 1K on the 6504, its names our own.
+- **`Ieee488/Controller.asm`:** the controllers' 901466-04 and 901466-01, 1K on the 6504, its names our own: `MODEL`
+  4040 or 2040, each difference an `.if` at its place.
 - **`Ieee488/GcrProm.asm`:** the GCR PROM, 901467, which both drives carry. It is a lookup table, but every entry
   follows from the GCR code table and the PROM's wiring, so it is a source that builds the table from the 16 codes,
   with the one entry that doesn't follow (ten bits 1111111101 read as `$20`) named. A table of 2,048 bytes kept as
   data would be a dump in the repository, which the fixture rule forbids, and would explain nothing.
-- **`Ieee488/Dos2040.asm` and `Controller2040.asm`:** the 2040's DOS 1.2 (901468-06 and -07, 8K at `$E000-$FFFF`) and
-  its 901466-01, sharing the 4040's modules where the code is shared.
+- **`Ieee488/Dos2040.asm`:** the 2040's DOS 1.2 (901468-06 and -07, 8K at `$E000-$FFFF`), its own source with the
+  4040's names where the code does the same job: about half its code matches DOS 2.0's, but scattered and reordered,
+  so `.if`s in the 4040's source would be most of it ([Dos2040.md](../conversions/Dos2040.md), F2). Its controller is
+  `Controller.asm` with `MODEL` 2040, its format routine 6504 code like the 4040's.
 - **The debugger:** a 4040 whose MAME set is not found runs the SDK's build (`Cbm4040SdkModules`), as the PET runs
   from its SDK ROMs, when the sources are beside the PET's (as in the SDK and the repository): a BASIC 4 PET then has
-  its 4040 at device 8, Add Card offers one, and a `basic` project target that boots its disk boots it. A 2040 needs
-  its dumps until its sources land.
+  its 4040 at device 8, Add Card offers one, and a `basic` project target that boots its disk boots it. A 2040 runs its
+  SDK build likewise (`Cbm4040SdkModules.Build2040Roms`).
 - **Done when:**
   - every build is byte-identical to its chip, pinned by digest (`Dos4040SourceTests`, and the 2040's);
   - the SDK's documentation lint passes (`SdkDocumentationIsClean`, `EveryRepositorySourceIsCleanInTheEditor`,
@@ -594,9 +597,10 @@ was found, so their names are the SDK's; a later controller's listing, for the T
   - `PetDiskTests`, `Pet2040DiskTests` and the oracle tests still pass with the dumps.
 - **The PRs,** one each, reviewed before the next starts:
   1. the 4040's DOS 2.0 (both revisions, one source with a switch), its controller ROM, and the GCR PROM;
-  2. the 2040's DOS 1.2 and its controller ROM, sharing modules with the 4040's where the code is shared.
+  2. the 2040's DOS 1.2 and its controller ROM, the controller sharing the 4040's source (DOS 1.2's code shares too
+     little with DOS 2.0's for one source: [Dos2040.md](../conversions/Dos2040.md), F2).
 - **Conversion logs:** [Dos4040.md](../conversions/Dos4040.md) with its
-  [rename table](../conversions/Dos4040Renames.md), and the 2040's when it lands.
+  [rename table](../conversions/Dos4040Renames.md), and [Dos2040.md](../conversions/Dos2040.md).
 
 ## Performance
 

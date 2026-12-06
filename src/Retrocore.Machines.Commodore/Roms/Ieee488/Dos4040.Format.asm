@@ -3,7 +3,7 @@
 ;
 ; 6504 code that lives in the DOS's ROM but runs on the controller: the format command copies it to buffers 0 to 2,
 ; where the controller sees it from $0500, and sends an execute job for it. It is assembled for $0500 with
-; `.logicalorg`, and uses the controller's names (Controller4040.Equates.asm), not the DOS's.
+; `.logicalorg`, and uses the controller's names (Controller.Equates.asm), not the DOS's.
 
 ;; The format routine's bytes in the DOS's ROM, which <Commands::Format> copies, with the 96 bytes after them, to
 ;; buffers 0 to 2 ($1100-$13FF, the controller's $0500-$07FF) for the controller to run as an execute job.

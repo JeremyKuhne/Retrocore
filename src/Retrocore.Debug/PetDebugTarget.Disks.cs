@@ -28,13 +28,13 @@ internal sealed partial class PetDebugTarget
 
     /// <summary>
     ///  Gets or sets the drives' ROMs by model, <c>4040</c> and <c>2040</c>, for disk units added while the machine
-    ///  runs: the dumps found, and the SDK's build of a 4040's once a unit has needed it.
+    ///  runs: the dumps found, and the SDK's build of a model's once a unit has needed it.
     /// </summary>
     internal Dictionary<string, Cbm4040Roms> DiskRoms { get; set; } = [];
 
     /// <summary>
-    ///  Gets or sets the directory of the SDK's sources for the 4040's ROMs, which a 4040 is built from when MAME's set
-    ///  is not found, or null when they are not there.
+    ///  Gets or sets the directory of the SDK's sources for the drives' ROMs, which a 4040 or 2040 is built from when
+    ///  MAME's set is not found, or null when they are not there.
     /// </summary>
     internal string? SdkDosDirectory { get; set; }
 
@@ -88,7 +88,7 @@ internal sealed partial class PetDebugTarget
     ///   from 8, as they need. With neither, a BASIC 4 PET gets one unit as 8 when it has ROMs for it, and an empty
     ///   <c>diskUnits</c> leaves it out. The ROMs are MAME's <c>c4040</c> or <c>c2040</c> set, in
     ///   <c>driveRomDirectory</c>, else the folder its dumps are looked for in (<see cref="LaunchRoms.Folder"/>);
-    ///   without MAME's <c>c4040</c>, a 4040 runs the SDK's build of its ROMs (<see cref="Cbm4040SdkModules"/>).
+    ///   without MAME's set, a drive runs the SDK's build of its ROMs (<see cref="Cbm4040SdkModules"/>).
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -153,18 +153,23 @@ internal sealed partial class PetDebugTarget
         }
     }
 
-    // Whether a model can be added: its dumps were found, or it is a 4040 and the SDK's sources are there.
+    // Whether a model can be added: its dumps were found, or the SDK's sources for it are there.
     private bool HasRoms(string model) =>
-        DiskRoms.ContainsKey(model) || (model == "4040" && SdkDosDirectory is not null);
+        DiskRoms.ContainsKey(model)
+            || (SdkDosDirectory is { } directory && Cbm4040SdkModules.HasSources(directory, model));
 
-    // A model's ROMs: MAME's set when the launch found it, else for a 4040 the SDK's build of DOS 2.0's second
-    // revision, as MAME's default, assembled the first time a unit needs it; or why there are none.
+    // A model's ROMs: MAME's set when the launch found it, else the SDK's build, assembled the first time a unit needs
+    // it (for a 4040, DOS 2.0's second revision, as MAME's default); or why there are none.
     private Cbm4040Roms RomsFor(string model)
     {
         if (DiskRoms.TryGetValue(model, out Cbm4040Roms? roms)) { return roms; }
-        if (model == "4040" && SdkDosDirectory is { } directory)
+        if (SdkDosDirectory is { } directory && Cbm4040SdkModules.HasSources(directory, model))
         {
-            roms = Cbm4040SdkModules.BuildRoms(directory: directory);
+            Func<string, Cbm4040Roms> build = model == "2040"
+                ? Cbm4040SdkModules.Build2040Roms
+                : folder => Cbm4040SdkModules.BuildRoms(directory: folder);
+
+            roms = build(directory);
             DiskRoms[model] = roms;
             return roms;
         }

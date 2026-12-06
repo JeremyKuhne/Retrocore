@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Verifies the SDK's sources for the Commodore 4040's ROMs, in <c>Ieee488</c>: DOS 2.0 in both its revisions
-///  (<c>Dos4040.asm</c>), the controller's 901466-04 (<c>Controller4040.asm</c>) and the GCR PROM, 901467
+///  (<c>Dos4040.asm</c>), the controller's 901466-04 (<c>Controller.asm</c>) and the GCR PROM, 901467
 ///  (<c>GcrProm.asm</c>).
 /// </summary>
 /// <remarks>
@@ -172,8 +172,8 @@ public sealed class Dos4040SourceTests
     }
 
     /// <summary>
-    ///  Without MAME's sets, the debugger runs a 4040 from the SDK's build: a 4032 comes with one as device 8, Add Card
-    ///  offers a 4040 and connects one, and a 2040, which has no SDK sources yet, is refused.
+    ///  Without MAME's sets, the debugger runs a 4040 from the SDK's build: a 4032 comes with one as device 8, and Add
+    ///  Card offers a 4040 and connects one.
     /// </summary>
     [TestMethod]
     public void DebuggerRunsTheSdkBuildWithoutDumps()
@@ -193,12 +193,10 @@ public sealed class Dos4040SourceTests
             Dictionary<string, HardwareRow> rows = target.Hardware().ToDictionary(row => row.Id);
             rows["ieee8"].Value.Should().Be("4040 dual disk drive", "a 4032 comes with a 4040");
             rows["ieee9"].Actions.Should().Contain("addCard");
-            rows["ieee9"].Description.Should().Contain("4040").And.NotContain("2040");
+            rows["ieee9"].Description.Should().Contain("4040");
 
             target.HardwareAction("ieee9", "add4040", []);
             target.Hardware().Single(row => row.Id == "ieee9").Value.Should().Be("4040 dual disk drive");
-            FluentActions.Invoking(() => target.HardwareAction("ieee10", "add2040", []))
-                .Should().Throw<ArgumentException>().WithMessage("*c2040*");
         }
         finally
         {

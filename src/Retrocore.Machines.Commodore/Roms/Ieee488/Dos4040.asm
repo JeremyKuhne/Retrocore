@@ -6,7 +6,7 @@
 ;; $2000, $3000 and $4000 here). The DOS processor, a 6502, runs this ROM: the bus, through two 6532 RIOTs whose RAM is
 ;; its zero page and stack (data lines at $0200; handshakes, device number and LEDs at $0280), the command channel and
 ;; its commands, the directory, the block availability maps, the files and channels and the error channel. The
-;; controller, a 6504 with its own ROM (Controller4040.asm), runs the two mechanisms. The DOS asks it for the disk's
+;; controller, a 6504 with its own ROM (Controller.asm), runs the two mechanisms. The DOS asks it for the disk's
 ;; work through the job queue at $1003: read, write, verify, seek, bump, or jump to or execute code in a buffer, as
 ;; formatting does. The 2040 is the same board with DOS 1.2 and its own controller ROM.
 ;;
@@ -61,7 +61,7 @@ REVISION = 2
 
 .assert REVISION = 1 || REVISION = 2, "REVISION is 1 or 2."
 
-.include "Controller4040.Equates.asm"
+.include "Controller.Equates.asm"
 .include "Dos4040.Equates.asm"
 
     .org $D000

@@ -34,8 +34,8 @@ JobQueue = $1003
 JobHeaders = $1021
 ;; The controller's table, which the start-up copies from <ControllerTables> (the controller sees it at $0499): the
 ;; sectors on a track in each of the four zones, innermost first (17, 18, 19 and 21 for tracks 31-35, 25-30, 18-24 and
-;; 1-17), then the gap the format writes after a header, the gap it writes at a track's end, and the format's letter
-;; (<FormatType>).
+;; 1-17), then the gap the format writes after a header, the smallest gap count it accepts after each sector, and the
+;; format's letter (<FormatType>).
 ;; Also: NUMSEC (D4040)
 SectorsPerTrack = $1099
 ;; The format's letter, the controller table's last byte: "A" (<FORMAT_2040>), which NEW writes in the BAM and a disk

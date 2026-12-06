@@ -462,8 +462,9 @@ ZoneStarts:
 ;; After a job on the track succeeds, takes the next: the job's sector becomes the last one passed, and
 ;; <TakeNearestSector> chooses from there.
 ;;
-;; After a bump or the format, <HeadTrack> and the header are that job's, so a job waiting on that track and drive may
-;; be tried while the head is still moving.
+;; After a bump the header is the bump's, but <HeadTrack> is not: a bump starts before <ServeDrive> sets it, so it
+;; holds what an earlier job of the pass or an earlier pass left. After the format both are the execute job's. Either
+;; way, a job waiting on that track and drive may be tried while the head is still moving.
 ;; In: HeaderPointer = the finished job's header
 .proc ContinueTrack
     ldy #Header::SECTOR
@@ -478,8 +479,9 @@ ZoneStarts:
 ;; Each wait for a byte also ends on an ERROR flag (<VIA_ERROR>), which nothing clears until the block ends: after a bad
 ;; code, the rest of the block is read as fast as the loop runs, and the checksum or the decoding check fails it.
 ;; In: A = the job's type, BufferPointer = its buffer, HeaderPointer = its header
-;; Out: JobQueue = the job's result, through <FinishJob>
-;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_NO_DATA_BLOCK, RESULT_CHECKSUM, RESULT_DECODING
+;; Out: JobQueue = the job's result, through <FinishJob> (a write's job is left a verify, whose result it gets)
+;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_NO_DATA_BLOCK, RESULT_CHECKSUM, RESULT_DECODING; and a write's or
+;;   a verify's, through <Write> and <Verify>: RESULT_WRITE_PROTECTED, RESULT_VERIFY
 .proc Transfer
     cmp #TYPE_READ
     bne Write
@@ -646,7 +648,9 @@ ZoneStarts:
 ;; <TakeNearestSector>.
 ;;
 ;; The track goes in <DriveStates> whatever the job wanted, which also makes the drive ready and not stepping; a job
-;; whose track it isn't then fails to find its header, and the DOS's retry steps there.
+;; whose track it isn't then fails to find its header, and the DOS's retry steps there. When the drive's track was
+;; unknown (<HeadTrack> 0), no job's track matches it, so <TakeNearestSector> goes back to the scan, which steps the
+;; head with no failure.
 ;; In: X = the drive, HeaderPointer = the job's header, JobType = its type
 ;; Out: DiskHeader = the header read; for a seek, the job's header = the same
 ;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_HEADER_CHECKSUM, RESULT_ID_MISMATCH, through <FinishJob>

@@ -122,8 +122,9 @@ BamPages:
 
 ;; The controllers' tables, a row of <CONTROLLER_TABLE_SIZE> bytes each, one of which the start-up copies to
 ;; <SectorsPerTrack> (<Startup::SetControllerTables>): the sectors on a track in each zone, innermost first, then the
-;; gap after a header, the gap at a track's end, and the format's letter. The first row is the 2040's and 4040's (17,
-;; 18, 19 and 21 sectors, "A"), the second for the controller the listing calls the 2030's (14, 15, 16 and 18, "B").
+;; gap after a header, the smallest gap count after each sector, and the format's letter. The first row is the 2040's
+;; and 4040's (17, 18, 19 and 21 sectors, "A"), the second for the controller the listing calls the 2030's (14, 15, 16
+;; and 18, "B").
 ;; Also: SECTRK (D4040)
 ControllerTables:
     .byte 17, 18, 19, 21, 9, 2, FORMAT_2040

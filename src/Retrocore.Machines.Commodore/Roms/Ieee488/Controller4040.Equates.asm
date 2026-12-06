@@ -183,7 +183,8 @@ SectorsPerTrack = $0499
 ;; before its sync, and the format writes them as $00 bytes.
 HeaderGap = $049D
 
-;; The fewest gap bytes the format accepts after each sector's data block, 2 for the 2040 and 4040.
+;; The smallest gap count the format accepts after each sector's data block, 2 for the 2040 and 4040: it writes one
+;; byte more than the count, so at least 3 gap bytes.
 TailGapMinimum = $049E
 
 ;; The job slot the controller last chose on a track, which nothing reads.

@@ -499,7 +499,8 @@ JOB_CODE_BITS = $F0
 ;; error back or <Retries> bit 7 forbids it, the drive's head is bumped to track 1 (<JOB_BUMP>) and the job tried again
 ;; up to <Retries> bits 0 to 5 times before the error is reported.
 ;; In: X = the job
-;; Out: carry = set while the job is still running, or queued again; clear when it is done, A = the job's result code
+;; Out: carry = set while the job is still running, or queued again; clear when it is done, A = the job's result code,
+;;   except after a recovery that worked, when A is the caller's Y
 ;; Errors: the job's error, reported through <Errors::JobError>, which does not return; <JobErrorReturn> bit 7 set
 ;;   returns it in A instead, once the tries have run out
 ;; Keeps: X, Y
@@ -583,7 +584,7 @@ JOB_CODE_BITS = $F0
 
 ;; Waits for job X to finish, recovering from its errors, and then clears <JobErrorReturn>.
 ;; In: X = the job
-;; Out: A = the job's result code
+;; Out: A = the job's result code, except after a recovery that worked, when A is the caller's Y
 ;; Errors: as <Poll>'s: the job's error, reported through <Errors::JobError>, or returned in A when <JobErrorReturn>
 ;;   bit 7 asks
 ;; Keeps: X, Y
@@ -3815,7 +3816,7 @@ BufferPages:
 ;; many bytes; 0 and 130 to 255 copy one, as the loop ends on `bpl`. Its one caller copies 16, a side sector's header
 ;; and its table of side sectors.
 ;; In: A = the count, Y = the source buffer's number, X = the destination's
-;; Out: Y = $FF
+;; Out: Y = $FF for a count of 1 to 129; count - 2 for the others
 ;; Uses: A, Temporary..Temporary+3
 ;; Keeps: X
 ;; Also: B0TOB0 (D4040)

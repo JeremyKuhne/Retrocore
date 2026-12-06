@@ -1,12 +1,12 @@
 ; retrocore: style=strict
 ; COMMODORE 4040 DOS: THE CONTROLLER'S FORMAT ROUTINE ($D000-$D29F)
 ;
-; 6504 code that lives in the DOS's ROM but runs on the controller: the format command copies it to buffer 0, where the
-; controller sees it at $0500, and sends an execute job for it. It is assembled for $0500 with `.logicalorg`, and uses
-; the controller's names (Controller4040.Equates.asm), not the DOS's.
+; 6504 code that lives in the DOS's ROM but runs on the controller: the format command copies it to buffers 0 to 2,
+; where the controller sees it from $0500, and sends an execute job for it. It is assembled for $0500 with
+; `.logicalorg`, and uses the controller's names (Controller4040.Equates.asm), not the DOS's.
 
-;; The format routine's bytes in the DOS's ROM, which <Commands::Format> copies, with the 96 bytes after them, to buffer
-;; 0 ($1100, the controller's $0500) for the controller to run as an execute job.
+;; The format routine's bytes in the DOS's ROM, which <Commands::Format> copies, with the 96 bytes after them, to
+;; buffers 0 to 2 ($1100, the controller's $0500, on) for the controller to run as an execute job.
 ;;
 ;; Run once per track, it formats the disk from track 1 to 35: it erases the track, measures it, writes the sectors
 ;; with the gaps that make them fill it, and reads them back. See <Format::Execute>.
@@ -21,7 +21,7 @@ FormatCode:
 ;; header's five bytes, the data's checksum and the first byte of the gap after it.
 SECTOR_EXTRA = 17
 
-;; The track after the last: the format ends when it gets there.
+;; The last track: the format ends when the next would be past it.
 LAST_TRACK = 35
 
 ;; The tries a track gets before the format gives up.

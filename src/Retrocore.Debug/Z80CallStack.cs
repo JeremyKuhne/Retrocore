@@ -12,7 +12,8 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   A <c>CALL</c>, a taken conditional call or an <c>RST</c> pushes its return address; an interrupt or NMI
-///   pushes the address of the instruction it interrupted, as does a mode 0 device's <c>RST</c> or <c>CALL</c>. What
+///   pushes the address of the instruction it interrupted, as does a mode 0 device's <c>RST</c>; its <c>CALL</c>
+///   pushes PC past the address the CPU then reads from memory there. What
 ///   ran is judged from the bytes the CPU fetched and whether it was taking an interrupt (<see cref="Z80Instruction"/>),
 ///   not from memory read afterwards. A call stays in progress while the stack has not unwound past it and its return
 ///   address is still where the call put it, so a <c>RET</c>, a routine that drops its return address, or one that

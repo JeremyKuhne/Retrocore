@@ -12,8 +12,9 @@ namespace Retrocore.Debug;
 ///   A call is an instruction that lowers S by two and leaves its return address there, big-endian. An interrupt or
 ///   <c>SWI</c> stacks the whole register set, twelve bytes with PC on top of the rest, or FIRQ three bytes, CC and
 ///   PC; <c>CWAI</c> stacks the whole set before it waits, and the interrupt that wakes it uses that frame. What ran
-///   is judged from the opcode the CPU fetched and whether it was taking an interrupt, not from memory read
-///   afterwards, so an interrupt taken before an <c>LDS</c> is not that <c>LDS</c>. A call is dropped once S rises
+///   is judged from the opcode and page byte the CPU fetched and whether it was taking an interrupt, not from memory
+///   read afterwards, so an interrupt taken before an <c>LDS</c> is not that <c>LDS</c>; only <c>JSR</c> indexed reads
+///   its postbyte from memory, for its length. A call is dropped once S rises
 ///   past it or its return address is overwritten; <c>LDS</c> starts a new stack.
 ///  </para>
 /// </remarks>

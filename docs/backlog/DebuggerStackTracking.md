@@ -54,15 +54,16 @@ new wording, not a wrong stop.
    not `IsHeld` on main, so it is left to PR 5. Files: `DebugSession.cs`, `docs/Breakpoints.md`.
 3. **Fetched bytes and interrupt responses (4).** Each stepper records what ran from the cycles it already sees: the
    opcode, with the Z80's index or `ED` prefix and the 6809's page byte, and whether the core was taking an interrupt
-   (`IsTakingInterrupt`, ORed over the instruction). The trackers classify from those instead of `Peek(pc)`. In mode 0
-   a Z80 device supplies the bytes of its acknowledges and the CPU reads the rest at PC, so a supplied `RST` or `CALL`
-   pushes PC past what was read from memory; the 8080's INTR `CALL` reads its address at PC the same way, and a
-   supplied `PUSH` is no frame. An index prefix before `CALL`, `RST` or `LD SP` is spent, a byte longer. A halted Z80's
-   refresh fetches between boundaries are not followed. The cores already have `IsTakingInterrupt`; the debugger's
-   core interfaces gain it and `LastCycle`, and the SoftCard's `Z80Card` calls a `TStateStepped` hook after each
-   T-state so its target can follow the fetches. Files: the Z80, 8080, 6809 and 6800 steppers and trackers, a
-   `Z80Instruction` record, `IZ80Core.cs`, `II8080Core.cs`, `IM6809Core.cs`, `IM6800Core.cs`, the `*DebugTarget.Core.cs`
-   forwarding, `SoftCardDebugTarget.cs` and `Z80Card.cs`.
+   (`IsTakingInterrupt`, ORed over the instruction; the 8080 keeps its INTR acknowledge and no-fetch response flags).
+   The trackers classify from those instead of `Peek(pc)`. In mode 0 a Z80 device supplies the bytes of its
+   acknowledges and the CPU reads the rest at PC, so a supplied `RST` or `CALL` pushes PC past what was read from
+   memory; the 8080's INTR `CALL` reads its address at PC the same way, and a supplied `PUSH` is no frame. An index
+   prefix before `CALL`, `RST` or `LD SP` is spent, a byte longer. A halted Z80's refresh fetches between boundaries
+   are not followed. The cores already have `IsTakingInterrupt`; the Z80's, 6809's and 6800's debugger core
+   interfaces gain it and `LastCycle`, the 8080's `LastCycle`, and the SoftCard's `Z80Card` calls a `TStateStepped`
+   hook after each T-state so its target can follow the fetches. Files: the Z80, 8080, 6809 and 6800 steppers and
+   trackers, a `Z80Instruction` record, `IZ80Core.cs`, `II8080Core.cs`, `IM6809Core.cs`, `IM6800Core.cs`, the
+   `*DebugTarget.Core.cs` forwarding, `SoftCardDebugTarget.cs` and `Z80Card.cs`.
 4. **CWAI (5).** `CWAI` stacks the whole set, E set, and waits; the interrupt that wakes it stacks nothing, so
    `M6809CallStack` takes that response's frame from the one `CWAI` left, with the caller's S above it, as the 6800's
    tracker does for `WAI`. Files: `M6809CallStack.cs`, `M6809Stepper.cs`.
@@ -135,8 +136,8 @@ trace marked "(suspended)", and active again once SP is back below its slot. A f
 - 6809: IRQ, NMI and `SWI`s stack twelve bytes, FIRQ three; `CWAI` stacks first (fix 4).
 - 8080/8085: `RST` from INTR, and TRAP/RST n.5 without a fetch, as main does; a vector opcode never run is no fetch.
 - 6800: `SWI`, IRQ and NMI push seven bytes; `WAI` stacks first and the waking interrupt uses that frame, which
-  main's `M6800CallStack` already did from the stepper's no-fetch flag; PR 3 moves it to `IsTakingInterrupt` and the
-  fetched opcode.
+  main's `M6800CallStack` already did from the wait it started in; PR 3 takes the other interrupts from
+  `IsTakingInterrupt` rather than the stepper's no-fetch flag, and instructions from the fetched opcode.
 - 6502: unchanged; it already reads its cycles.
 
 ### #465 tests to keep

@@ -141,8 +141,9 @@ public class SuspendedFrameTests
             target.StackPointer.Should().Be(called);
             Caller(client, thread).String("name").Should().NotEndWith("(suspended)");
 
-            // No request writes the stack pointer while stopped today, so it is set on the CPU, and the session's
-            // frames are forgotten as a request that wrote it would.
+            // No request writes the stack pointer while stopped today, so the test sets it on the CPU deliberately
+            // without resetting the tracker, as a real writer would, a state the trace must still handle; Invalidate
+            // clears only the session's cached frames.
             SetStackPointer(target, moved);
             Invalidate(session);
             JsonObject caller = Caller(client, thread);
@@ -152,6 +153,64 @@ public class SuspendedFrameTests
             SetStackPointer(target, called);
             Invalidate(session);
             Caller(client, thread).String("name").Should().NotEndWith("(suspended)");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  A 64's 6510 held by the VIC-II's RDY partway through an RTS has moved S above its caller's frame, which ends
+    ///  only when the RTS does: the trace judges the caller by the S of the last instruction followed, so it is not
+    ///  marked suspended.
+    /// </summary>
+    [TestMethod]
+    [Timeout(60000)]
+    public void CallerOfAReturnHeldPartwayIsNotSuspended()
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            // LDA #$1B; STA $D011 turns the display on, for bad lines. Loop: JSR $200C; JMP Loop. At $200C, RTS.
+            File.WriteAllBytes(program,
+                [0xA9, 0x1B, 0x8D, 0x11, 0xD0, 0x20, 0x0C, 0x20, 0x4C, 0x05, 0x20, 0xEA, 0x60]);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "c64",
+                ["program"] = program,
+                ["loadAddress"] = 0x2000,
+                ["bootSeconds"] = 0,
+                ["controllers"] = false,
+                ["sound"] = "off",
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+
+            // Stopped, run the CPU a cycle at a time, as a step does, until a bad line holds it in the RTS with S above
+            // the frame the JSR pushed.
+            object session = Field(client, "_session");
+            IDebugTarget target = (IDebugTarget)Field(session, "_target");
+            int called = -1;
+            bool held = false;
+            for (int cycle = 0; cycle < 400_000 && !held; cycle++)
+            {
+                target.StepCycle();
+                if (target.IsInstructionBoundary && target.CallStack.Depth() == 1) { called = target.StackPointer; }
+                bool partway = target.IsHeld && !target.IsInstructionBoundary;
+                held = partway && called >= 0 && target.CallStack.Depth() == 1 && target.StackPointer > called;
+            }
+
+            held.Should().BeTrue("a bad line holds the RTS after it has moved S");
+            target.CallStack.IsSuspended(1, target.StackPointer).Should().BeTrue("the shown S would mark the caller");
+
+            Invalidate(session);
+            Caller(client, 1).String("name").Should().NotEndWith("(suspended)");
         }
         finally
         {

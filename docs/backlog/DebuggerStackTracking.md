@@ -209,9 +209,10 @@ What the PRs noted and left, both done:
 - **A stale "(suspended)" mark** (#504): the stack trace marked callers by the SP after the last instruction followed,
   so an SP changed while stopped would leave the mark stale until the next step. No request writes SP today (every
   path that sets it also forgets the calls), but the trace now uses the SP it shows when its CPU is at an
-  instruction boundary, for every tracker, so the mark stays right if one does or a memory write moves it.
-  `SuspendedFrameTests` moves SP while stopped on each CPU, the SoftCard's Z80 thread among them, and checks the
-  trace.
+  instruction boundary, for every tracker, so the mark stays right if one does. Partway through an instruction, as
+  when the 64's 6510 is held by RDY in an RTS, it keeps the SP of the last instruction followed. `SuspendedFrameTests`
+  moves SP while stopped on each CPU, the SoftCard's Z80 thread among them, and checks the trace, and checks a 64
+  held partway through an RTS.
 
 ### Native AOT PGO
 

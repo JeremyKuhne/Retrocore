@@ -40,8 +40,9 @@ internal interface IDebugCallStack
     /// <returns>Whether it is.</returns>
     /// <remarks>
     ///  <para>
-    ///   This judges by the stack pointer after the last instruction followed. The stack trace uses
-    ///   <see cref="IsSuspended(int, int)"/>; tests of the trackers use this.
+    ///   This judges by the stack pointer after the last instruction followed. The stack trace uses it when the CPU is
+    ///   partway through an instruction, and <see cref="IsSuspended(int, int)"/> with the shown stack pointer
+    ///   otherwise.
     ///  </para>
     /// </remarks>
     bool IsSuspended(int index);
@@ -52,7 +53,7 @@ internal interface IDebugCallStack
     /// <remarks>
     ///  <para>
     ///   No request writes the stack pointer while stopped today: every path that sets it, such as a BASIC run, also
-    ///   forgets the calls. This keeps the mark right if one does, or if a memory write moves it.
+    ///   forgets the calls. This keeps the mark right if one does.
     ///  </para>
     /// </remarks>
     /// <param name="index">The frame's place in <see cref="Frames"/>, from 1.</param>

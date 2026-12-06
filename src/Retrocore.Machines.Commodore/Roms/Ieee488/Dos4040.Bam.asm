@@ -3,14 +3,14 @@
 
 .scope Bam continued
 
-;; TODO NXTTS
+;; TODO
 ;; Also: NXTTS (D4040)
 .proc AllocateNext
     jsr Files::GetBufferBlock
     lda #3
     sta Temporary
 
-    ;; TODO NXTDS
+    ;; TODO
     ;; Also: NXTDS (D4040)
     Search:
     .if REVISION = 1
@@ -23,7 +23,7 @@
     jsr SetPointer
     .endif
 
-    ;; TODO NXT1
+    ;; TODO
     ;; Also: NXT1 (D4040)
     Search2:
     lda Track
@@ -47,13 +47,13 @@
     dec Temporary
     bne Search2
 
-    ;; TODO NXTERR
+    ;; TODO
     ;; Also: NXTERR (D4040)
     DiskFull:
     lda #ERROR_DISK_FULL
     jmp Commands::Fail
 
-    ;; TODO NXT2
+    ;; TODO
     ;; Also: NXT2 (D4040)
     Downward:
     dec Track
@@ -66,7 +66,7 @@
     bne Search2
     beq DiskFull
 
-    ;; TODO FNDNXT
+    ;; TODO
     ;; Also: FNDNXT (D4040)
     NextSector:
     lda Sector
@@ -87,18 +87,18 @@
     dec Sector
     bne FindSector
 
-    ;; TODO FNDN3
+    ;; TODO
     ;; Also: FNDN3 (D4040)
     TbdFndn3:
     lda #0
     sta Sector
 
-    ;; TODO FNDN0
+    ;; TODO
     ;; Also: FNDN0 (D4040)
     FindSector:
     jsr LoadTrack
 
-    ;; TODO FNDN1
+    ;; TODO
     ;; Also: FNDN1 (D4040)
     Use:
     jsr LoadTrack::ShiftOnce
@@ -108,7 +108,7 @@
     lda #ERROR_DIRECTORY
     jmp Errors::Abort
 
-    ;; TODO FNDN5
+    ;; TODO
     ;; Also: FNDN5 (D4040)
     TbdFndn5:
     lda Sector
@@ -117,20 +117,20 @@
     bne Use
     beq TbdFndn3
 
-    ;; TODO FNDN2
+    ;; TODO
     ;; Also: FNDN2 (D4040)
     FromStart:
     jmp MarkUsed
 .endproc
 
-;; TODO INTTS
+;; TODO
 ;; Also: INTTS (D4040)
 .proc AllocateFirst
     lda #17
     sta Track
     jsr SetPointer
 
-    ;; TODO LOOP
+    ;; TODO
     ;; Also: LOOP (D4040)
     TbdLoop:
     lda Track
@@ -152,7 +152,7 @@
     lda #ERROR_DISK_FULL
     jmp Commands::Fail
 
-    ;; TODO FNDSEC
+    ;; TODO
     ;; Also: FNDSEC (D4040)
     FindSector:
     tya
@@ -163,7 +163,7 @@
     sta Sector
     jsr LoadTrack
 
-    ;; TODO FND1
+    ;; TODO
     ;; Also: FND1 (D4040)
     TbdFnd1:
     jsr LoadTrack::ShiftOnce
@@ -173,13 +173,13 @@
     lda #ERROR_DIRECTORY
     jmp Errors::Abort
 
-    ;; TODO FND3
+    ;; TODO
     ;; Also: FND3 (D4040)
     TbdFnd3:
     jmp MarkUsed
 .endproc
 
-;; TODO SETBMP
+;; TODO
 ;; Also: SETBMP (D4040)
 .proc SetPointer
     ldx DriveNumber
@@ -190,7 +190,7 @@
     rts
 .endproc
 
-;; TODO AVAIL
+;; TODO
 ;; Also: AVAIL (D4040)
 .proc LoadTrack
     lda Track
@@ -201,7 +201,7 @@
     sta Temporary + 3
     ldx #2
 
-    ;; TODO AV1
+    ;; TODO
     ;; Also: AV1 (D4040)
     TbdAv1:
     iny
@@ -214,12 +214,12 @@
     beq TbdAv4
     bne TbdAv3
 
-    ;; TODO AV2
+    ;; TODO
     ;; Also: AV2 (D4040)
     ShiftOnce:
     ldy #1
 
-    ;; TODO AV3
+    ;; TODO
     ;; Also: AV3 (D4040)
     TbdAv3:
     ror Temporary
@@ -228,32 +228,32 @@
     dey
     bne TbdAv3
 
-    ;; TODO AV4
+    ;; TODO
     ;; Also: AV4 (D4040)
     TbdAv4:
     rts
 .endproc
 
-;; TODO AVCK
+;; TODO
 ;; Also: AVCK (D4040)
 .proc CheckTrackCount
     ldx #0
     ldy #3
-    bne TbdAvck5 ; (branch)
+    bne TbdAvck5
 
-    ;; TODO AVCK3
+    ;; TODO
     ;; Also: AVCK3 (D4040)
     TbdAvck3:
     inx
 
-    ;; TODO AVCK4
+    ;; TODO
     ;; Also: AVCK4 (D4040)
     TbdAvck4:
     lsr a
     bcs TbdAvck3
     bne TbdAvck4
 
-    ;; TODO AVCK5
+    ;; TODO
     ;; Also: AVCK5 (D4040)
     TbdAvck5:
     lda Temporary - 1,y
@@ -265,7 +265,7 @@
     ldy #0
     jmp Errors::Abort
 
-    ;; TODO AVCK6
+    ;; TODO
     ;; Also: AVCK6 (D4040)
     TbdAvck6:
     rts
@@ -273,12 +273,12 @@
 
 .endscope
 
-;; TODO MAXSEC
+;; TODO
 ;; Also: MAXSEC (D4040)
 .proc SectorsOnTrack
     ldx #4
 
-    ;; TODO MAX1
+    ;; TODO
     ;; Also: MAX1 (D4040)
     Zone:
     cmp ZoneLimits - 1,x
@@ -288,7 +288,7 @@
     rts
 .endproc
 
-;; TODO TRKNUM
+;; TODO
 ;; Also: TRKNUM (D4040)
 ZoneLimits:
     .byte 36, 31, 25, 18

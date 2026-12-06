@@ -3,22 +3,22 @@
 
 .scope Bam continued
 
-;; TODO FRETS
+;; TODO
 ;; Also: FRETS (D4040)
 .proc MarkFree
-    jsr SetPointer ; point bmpnt at bam
-    jsr FindBit ; calc index into bam
-    sec ; flag for no action
-    bne Done ; free already
-    lda (BamPointer),y ; not free, free it
+    jsr SetPointer
+    jsr FindBit
+    sec
+    bne Done
+    lda (BamPointer),y
     ora BitMasks,x
     sta (BamPointer),y
-    ldy Temporary ; index to free sec cnt
-    lda (BamPointer),y ; add one (c=1)
+    ldy Temporary
+    lda (BamPointer),y
     adc #0
     sta (BamPointer),y
 
-    ;; TODO FRERTS
+    ;; TODO
     ;; Also: FRERTS (D4040)
     Done:
     rts
@@ -26,7 +26,7 @@
 
 .endscope
 
-;; TODO SETLDS
+;; TODO
 ;; Also: SETLDS (D4040)
 .proc TurnOnActivityLed
     lda #$E7
@@ -38,13 +38,13 @@
     ora #LED_DRIVE1
     bne Store
 
-    ;; TODO LEDS0
+    ;; TODO
     ;; Also: LEDS0 (D4040)
     Drive0:
     pla
     ora #LED_DRIVE0
 
-    ;; TODO LEDS1
+    ;; TODO
     ;; Also: LEDS1 (D4040)
     Store:
     sta Riot2PortB
@@ -53,7 +53,7 @@
 
 .scope Errors continued
 
-;; TODO ERROFF
+;; TODO
 ;; Also: ERROFF (D4040)
 .proc StopFlashing
     lda Riot2PortB
@@ -66,12 +66,12 @@
 
 .scope Directory continued
 
-;; TODO STDIR
+;; TODO
 ;; Also: STDIR (D4040)
 .proc StartListing
     lda #0
     sta SecondaryAddress
-    lda #1 ; allocate chanl and 1 bufefer
+    lda #1
     jsr Files::GetReadChannel
     lda #0
     jsr Files::SetPointer
@@ -82,44 +82,44 @@
     tax
     lda DriveNumber
     sta LastJobs,x
-    lda #1 ; put sal in buffer
+    lda #1
     jsr Files::PutByte
-    lda #4 ; put sah in buffer
+    lda #4
     jsr Files::PutByte
-    lda #1 ; insert fhoney links (0101)
+    lda #1
     jsr Files::PutByte
     jsr Files::PutByte
     lda BlockTotal
-    jsr Files::PutByte ; put in drvnum
+    jsr Files::PutByte
     lda #0
     jsr Files::PutByte
-    jsr PutLineText ; get disk name
+    jsr PutLineText
     jsr Files::GetActiveBuffer
     asl a
     tax
     dec BufferPositions,x
     dec BufferPositions,x
-    lda #0 ; end of this line
+    lda #0
     jsr Files::PutByte
 
-    ;; TODO DIR1
+    ;; TODO
     ;; Also: DIR1 (D4040)
     FillBuffer:
-    lda #1 ; insert fhoney links ($0101)
+    lda #1
     jsr Files::PutByte
     jsr Files::PutByte
-    jsr NextLine ; get #bufrs and file name
-    bcc LastLine ; test if last entry
+    jsr NextLine
+    bcc LastLine
     lda BlockTotal
     jsr Files::PutByte
     lda BlockTotal + 1
     jsr Files::PutByte
     jsr PutLineText
-    lda #0 ; end of entry
+    lda #0
     jsr Files::PutByte
     bne FillBuffer
 
-    ;; TODO DIR10
+    ;; TODO
     ;; Also: DIR10 (D4040)
     BufferFull:
     jsr Files::GetActiveBuffer
@@ -130,14 +130,14 @@
     lda #CHANNEL_TALK
     ldy Channel
     sta ListingActive
-    sta ChannelStatus,y ; directory list buffer full
+    sta ChannelStatus,y
     lda DataByte
     rts
 
-    ;; TODO DIR3
+    ;; TODO
     ;; Also: DIR3 (D4040)
     LastLine:
-    lda BlockTotal ; this is end of load
+    lda BlockTotal
     jsr Files::PutByte
     lda BlockTotal + 1
     jsr Files::PutByte
@@ -147,7 +147,7 @@
     tax
     dec BufferPositions,x
     dec BufferPositions,x
-    lda #0 ; end of listing (000)
+    lda #0
     jsr Files::PutByte
     jsr Files::PutByte
     jsr Files::PutByte
@@ -161,12 +161,12 @@
     jmp BufferFull
 .endproc
 
-;; TODO MOVBUF
+;; TODO
 ;; Also: MOVBUF (D4040)
 .proc PutLineText
     ldy #0
 
-    ;; TODO MOVB1
+    ;; TODO
     ;; Also: MOVB1 (D4040)
     Loop:
     lda ListingLine,y
@@ -177,14 +177,14 @@
     rts
 .endproc
 
-;; TODO GETDIR
+;; TODO
 ;; Also: GETDIR (D4040)
 .proc NextListingByte
     jsr Files::GetByte
     beq BufferEnd
     rts
 
-    ;; TODO GETD3
+    ;; TODO
     ;; Also: GETD3 (D4040)
     BufferEnd:
     sta DataByte
@@ -196,7 +196,7 @@
     lda DataByte
     rts
 
-    ;; TODO GD1
+    ;; TODO
     ;; Also: GD1 (D4040)
     Refill:
     .if REVISION = 1
@@ -213,7 +213,7 @@
 
 .scope Bam continued
 
-;; TODO NUMFRE
+;; TODO
 ;; Also: NUMFRE (D4040)
 .proc CopyFreeBlocks
     ldx DriveNumber
@@ -221,10 +221,10 @@
     sta Temporary + 1
     ldy #4
     lda #0
-    sta Temporary ; 0 low ptr
-    tax ; 0 hi byte
+    sta Temporary
+    tax
 
-    ;; TODO NUMF1
+    ;; TODO
     ;; Also: NUMF1 (D4040)
     Add:
     clc
@@ -232,14 +232,14 @@
     bcc NextTrack
     inx
 
-    ;; TODO NUMF2
+    ;; TODO
     ;; Also: NUMF2 (D4040)
     NextTrack:
     iny
     iny
     iny
     iny
-    cpy #$48 ; dont count the dir
+    cpy #$48
     beq NextTrack
     cpy #$90
     bne Add
@@ -252,7 +252,7 @@
 
 .scope Commands continued
 
-;; TODO PARSXQ
+;; TODO
 ;; Also: PARSXQ (D4040)
 .proc Execute
     jsr Errors::SetOk
@@ -263,15 +263,15 @@
     beq CommandChannel
     jmp Files::Open
 
-    ;; TODO PS05
+    ;; TODO
     ;; Also: PS05 (D4040)
     CommandChannel:
-    jsr Prepare ; set variables,regs
+    jsr Prepare
     lda (CommandPointer),y
     sta Character
-    ldx #COUNT - 1 ; search cmd table
+    ldx #COUNT - 1
 
-    ;; TODO PS10
+    ;; TODO
     ;; Also: PS10 (D4040)
     Search:
     lda CommandLetters,x
@@ -279,18 +279,18 @@
     beq Found
     dex
     bpl Search
-    lda #ERROR_INVALID_COMMAND ; no such cmd
+    lda #ERROR_INVALID_COMMAND
     jmp Fail
 
-    ;; TODO PS20
+    ;; TODO
     ;; Also: PS20 (D4040)
     Found:
-    stx CommandNumber ; x= cmd #
-    cpx #FIRST_PARSED ; cmds not parsed
+    stx CommandNumber
+    cpx #FIRST_PARSED
     bcc Dispatch
-    jsr ParseNames ; set tables, pointers &patterns
+    jsr ParseNames
 
-    ;; TODO PS30
+    ;; TODO
     ;; Also: PS30 (D4040)
     Dispatch:
     ldx CommandNumber
@@ -298,10 +298,10 @@
     sta Temporary
     lda CommandRoutinesHigh,x
     sta Temporary + 1
-    jmp (Temporary) ; command table jump
+    jmp (Temporary)
 .endproc
 
-;; TODO ENDCMD
+;; TODO
 ;; Also: ENDCMD (D4040)
 .proc Finish
     lda ErrorFlash
@@ -310,26 +310,26 @@
     tya
     sty Track
 
-    ;; TODO SCREND
+    ;; TODO
     ;; Also: SCREND (D4040)
     Report:
-    sty Sector ; scratch entry
+    sty Sector
     sty CommandPointer
     jsr Errors::SetMessage
     jsr Errors::StopFlashing
     lda DriveNumber
     sta LastDrive
     jsr ClearBuffer
-    jmp Files::FreeInternalChannels ; free internal channel
+    jmp Files::FreeInternalChannels
 .endproc
 
-;; TODO CLRCB
+;; TODO
 ;; Also: CLRCB (D4040)
 .proc ClearBuffer
     ldy #COMMAND_LENGTH_MAX - 1
     lda #0
 
-    ;; TODO CLRB2
+    ;; TODO
     ;; Also: CLRB2 (D4040)
     Loop:
     sta CommandBuffer,y
@@ -338,7 +338,7 @@
     rts
 .endproc
 
-;; TODO CMDERR
+;; TODO
 ;; Also: CMDERR (D4040)
 .proc Fail
     ldy #0
@@ -347,10 +347,10 @@
     jmp Errors::Abort
 .endproc
 
-;; TODO SIMPRS
+;; TODO
 ;; Also: SIMPRS (D4040)
 .proc ParseDriveOnly
-    ldx #0 ; simple parser
+    ldx #0
     stx FileNameStart
     lda #':'
     jsr ScanFor
@@ -359,166 +359,166 @@
     dey
     sty FileNameStart
 
-    ;; TODO SP10
+    ;; TODO
     ;; Also: SP10 (D4040)
     ToFindDrive:
-    jmp FindDrive ; set drive #
+    jmp FindDrive
 .endproc
 
-;; TODO PRSCLN
+;; TODO
 ;; Also: PRSCLN (D4040)
 .proc FindColon
     ldy #0
     ldx #0
     lda #':'
-    jmp ScanFor ; find pos'n of ":"
+    jmp ScanFor
 .endproc
 
-;; TODO TAGCMD
+;; TODO
 ;; Also: TAGCMD (D4040)
 .proc ParseNames
     jsr FindColon
     bne AfterColon
 
-    ;; TODO TC25
+    ;; TODO
     ;; Also: TC25 (D4040)
     NoName:
-    lda #ERROR_NO_NAME ; none, no files
+    lda #ERROR_NO_NAME
     jmp Fail
 
-    ;; TODO TC30
+    ;; TODO
     ;; Also: TC30 (D4040)
     AfterColon:
     dey
     dey
-    sty FileNameStart ; ":"-1 starts fs1
+    sty FileNameStart
     txa
-    bne NoName ; err: "," before ":"
+    bne NoName
 
-    ;; TODO TC35
+    ;; TODO
     ;; Also: TC35 (D4040)
     Equals:
-    lda #'=' ; search: "="
+    lda #'='
     jsr ScanFor
-    txa ; ?file count= 1-1?
+    txa
     beq FirstNames
-    lda #%01000000 ; g1-bit
+    lda #%01000000
 
-    ;; TODO TC40
+    ;; TODO
     ;; Also: TC40 (D4040)
     FirstNames:
-    ora #%00100001 ; e1,^e2-bits
-    sta Structure ; fs structure
+    ora #%00100001
+    sta Structure
     inx
     stx FirstStreamEnd
-    stx SecondStreamEnd ; init for no fs2
+    stx SecondStreamEnd
     lda PatternFlag
     beq SecondNames
-    lda #%10000000 ; p1-bit
+    lda #%10000000
     ora Structure
     sta Structure
     lda #0
-    sta PatternFlag ; clear pattern flag
+    sta PatternFlag
 
-    ;; TODO TC50
+    ;; TODO
     ;; Also: TC50 (D4040)
     SecondNames:
-    tya ; ptr to fs2
-    beq Check ; fs2 not here
+    tya
+    beq Check
     sta FileNameStart,x
-    lda FirstStreamEnd ; fs2 is here now,...
-    sta SecondStreamStart ; ...now set f2 ptr
-    lda #$8D ; find cr-shifted
-    jsr ScanFor ; parse rest of cmd string
-    inx ; advance filtbl ptr to end
-    stx SecondStreamEnd ; save it
-    dex ; restore for test
-    lda PatternFlag ; save last pattern
-    beq CountSecond ; ?any patterns?
-    lda #%1000 ; yes, p2-bit
+    lda FirstStreamEnd
+    sta SecondStreamStart
+    lda #$8D
+    jsr ScanFor
+    inx
+    stx SecondStreamEnd
+    dex
+    lda PatternFlag
+    beq CountSecond
+    lda #%1000
 
-    ;; TODO TC60
+    ;; TODO
     ;; Also: TC60 (D4040)
     CountSecond:
-    cpx FirstStreamEnd ; ?f2cnt=f1cnt+1?
+    cpx FirstStreamEnd
     beq SecondGiven
-    ora #%0100 ; g2-bit
+    ora #%0100
 
-    ;; TODO TC70
+    ;; TODO
     ;; Also: TC70 (D4040)
     SecondGiven:
-    ora #%0011 ; e2-bit,^e2-bit
-    eor Structure ; eor clears ^e2-bit
+    ora #%0011
+    eor Structure
     sta Structure
 
-    ;; TODO TC75
+    ;; TODO
     ;; Also: TC75 (D4040)
     Check:
     lda Structure
     ldx CommandNumber
-    and PATTERN_ORIGIN,x ; match cmd template
+    and PATTERN_ORIGIN,x
     bne BadSyntax
     rts
 
-    ;; TODO TC80
+    ;; TODO
     ;; Also: TC80 (D4040)
     BadSyntax:
-    sta ErrorFlash ; **could be warning
-    lda #ERROR_SYNTAX ; err: bad syntax
+    sta ErrorFlash
+    lda #ERROR_SYNTAX
     jmp Fail
 .endproc
 
-;; TODO PARSE
+;; TODO
 ;; Also: PARSE (D4040)
 .proc ScanFor
-    sta Character ; save var'bl char
+    sta Character
 
-    ;; TODO PR10
+    ;; TODO
     ;; Also: PR10 (D4040)
     Next:
-    cpy CommandLength ; stay in string
+    cpy CommandLength
     bcs NotFound
-    lda (CommandPointer),y ; match char
+    lda (CommandPointer),y
     iny
     cmp Character
-    beq Found ; found char
-    cmp #'*' ; match pattern chars
+    beq Found
+    cmp #'*'
     beq Pattern
     cmp #'?'
     bne Comma
 
-    ;; TODO PR20
+    ;; TODO
     ;; Also: PR20 (D4040)
     Pattern:
-    inc PatternFlag ; set pattern flag
+    inc PatternFlag
 
-    ;; TODO PR25
+    ;; TODO
     ;; Also: PR25 (D4040)
     Comma:
-    cmp #',' ; match file separator
+    cmp #','
     bne Next
     tya
-    sta FileNameStart + 1,x ; put ptrs in table
-    lda PatternFlag ; save pattern for ea file
+    sta FileNameStart + 1,x
+    lda PatternFlag
     and #$7F
     beq NextName
-    lda #$80 ; retain pattern presence...
+    lda #$80
     sta FileNameTrack,x
-    sta PatternFlag ; ...but clear count
+    sta PatternFlag
 
-    ;; TODO PR28
+    ;; TODO
     ;; Also: PR28 (D4040)
     NextName:
     inx
     cpx #FILE_NAME_COUNT - 1
-    bcc Next ; no more than mxfils
+    bcc Next
 
-    ;; TODO PR30
+    ;; TODO
     ;; Also: PR30 (D4040)
     NotFound:
-    ldy #0 ; y=0 (z=1)
+    ldy #0
 
-    ;; TODO PR35
+    ;; TODO
     ;; Also: PR35 (D4040)
     Found:
     lda CommandLength
@@ -529,14 +529,14 @@
     lda #$80
     sta FileNameTrack,x
 
-    ;; TODO PR40
+    ;; TODO
     ;; Also: PR40 (D4040)
     Return:
-    tya ; z is set
+    tya
     rts
 .endproc
 
-;; TODO CMDSET
+;; TODO
 ;; Also: CMDSET (D4040)
 .proc Prepare
     ldy BufferPositions + COMMAND_BUFFER_SLOT
@@ -552,23 +552,23 @@
     beq SetSize
     iny
 
-    ;; TODO CS07
+    ;; TODO
     ;; Also: CS07 (D4040)
     Whole:
     iny
 
-    ;; TODO CS08
+    ;; TODO
     ;; Also: CS08 (D4040)
     SetSize:
-    sty CommandLength ; set cmd string size
+    sty CommandLength
     cpy #COMMAND_LENGTH_MAX + 1
     ldy #$FF
     bcc ClearTables
     sty CommandNumber
-    lda #ERROR_LINE_TOO_LONG ; long line error
+    lda #ERROR_LINE_TOO_LONG
     jmp Fail
 
-    ;; TODO CMDRST
+    ;; TODO
     ;; Also: CMDRST (D4040)
     ClearTables:
     ldy #0
@@ -585,7 +585,7 @@
     sta ErrorFlash
     ldx #FILE_NAME_COUNT
 
-    ;; TODO CS10
+    ;; TODO
     ;; Also: CS10 (D4040)
     ClearEntry:
     sta FileNameStart - 1,x
@@ -598,7 +598,7 @@
     rts
 .endproc
 
-;; TODO ONEDRV
+;; TODO
 ;; Also: ONEDRV (D4040)
 .proc SetFirstDrive
     lda SecondStreamEnd
@@ -608,84 +608,84 @@
     sta SecondStreamStart
 .endproc
 
-;; TODO ALLDRS
+;; TODO
 ;; Also: ALLDRS (D4040)
 .proc SetDrives
-    ldy LastDrive ; set up drive #'s...
-    ldx #0 ; ...into file entry table...
+    ldy LastDrive
+    ldx #0
 
-    ;; TODO AD10
+    ;; TODO
     ;; Also: AD10 (D4040)
     Next:
-    stx NameIndex ; ...on sector ptr byte
+    stx NameIndex
     lda FileNameStart,x
     jsr DriveOfName
     ldx NameIndex
-    sta FileNameStart,x ; incr ptr past ":"
-    tya ; bits rep drives
-    sta FileNameDrive,x ; bit7: default
-    inx ; bit0: drive #
+    sta FileNameStart,x
+    tya
+    sta FileNameDrive,x
+    inx
     cpx SecondStreamEnd
     bcc Next
     rts
 .endproc
 
-;; TODO SETDRV
+;; TODO
 ;; Also: SETDRV (D4040)
 .proc DriveOfName
-    tax ; x= cmdbuf index
+    tax
     lda #':'
-    cmp CommandBuffer + 1,x ; for xxx:file
-    beq Colon ; ^
-    cmp CommandBuffer,x ; for xxx:file
-    bne NoColon ; ^
-    inx ; found ":", so...
+    cmp CommandBuffer + 1,x
+    beq Colon
+    cmp CommandBuffer,x
+    bne NoColon
+    inx
 
-    ;; TODO SD20
+    ;; TODO
     ;; Also: SD20 (D4040)
     Default:
-    tya ; drive= default
+    tya
 
-    ;; TODO SD22
+    ;; TODO
     ;; Also: SD22 (D4040)
     Number:
-    and #1 ; convert to numeric
+    and #1
 
-    ;; TODO SD24
+    ;; TODO
     ;; Also: SD24 (D4040)
     Return:
-    tay ; restore drive
-    txa ; a=index & xxxxfile
-    rts ; ^
+    tay
+    txa
+    rts
 
-    ;; TODO SD40
+    ;; TODO
     ;; Also: SD40 (D4040)
     Colon:
     lda CommandBuffer,x
-    inx ; xxx:file
-    inx ; --^
-    cmp #'0' ; for xx0:file
-    beq Number ; ^
-    cmp #'1' ; for xx1:file
-    beq Number ; ^
-    bne Default ; cmd:file or xx,:file
-    ;; TODO SD50
+    inx
+    inx
+    cmp #'0'
+    beq Number
+    cmp #'1'
+    beq Number
+    bne Default
+    ;; TODO
     ;; Also: SD50 (D4040)
     NoColon:
-    tya ; for xxx,file or xx=file
-    ora #$80 ; ^          ^
-    and #$81 ; drive= -default
-    bne Return ; finish testing
+    tya
+    ora #$80
+    and #$81
+    bne Return
 .endproc
 
-;; TODO SETANY
+;; TODO
 ;; Also: SETANY (D4040)
 .proc FindDrive
     lda #0
     sta Structure
     ldy FileNameStart
 
-    ;; TODO SA05
+    ;; TODO
     ;; Also: SA05 (D4040)
     Try:
     lda (CommandPointer),y
@@ -698,13 +698,13 @@
     dey
     bne Try
 
-    ;; TODO SA10
+    ;; TODO
     ;; Also: SA10 (D4040)
     Default:
     dec Structure
     lda LastDrive
 
-    ;; TODO SA20
+    ;; TODO
     ;; Also: SA20 (D4040)
     Found:
     and #1
@@ -716,7 +716,7 @@
 
 .scope Directory continued
 
-;; TODO TOGDRV
+;; TODO
 ;; Also: TOGDRV (D4040)
 .proc ToggleDrive
     lda DriveNumber
@@ -730,7 +730,7 @@
 
 .scope Commands continued
 
-;; TODO FS1SET
+;; TODO
 ;; Also: FS1SET (D4040)
 .proc TakeType
     ldy #0
@@ -744,7 +744,7 @@
     lda (CommandPointer),y
     ldy #TYPE_COUNT - 1
 
-    ;; TODO FS10
+    ;; TODO
     ;; Also: FS10 (D4040)
     Search:
     cmp TypeFirstLetters,y
@@ -752,7 +752,7 @@
     dey
     bne Search
 
-    ;; TODO FS15
+    ;; TODO
     ;; Also: FS15 (D4040)
     Store:
     tya
@@ -761,7 +761,7 @@
     rts
 .endproc
 
-;; TODO TST0V1
+;; TODO
 ;; Also: TST0V1 (D4040)
 .proc DriveDigit
     cmp #'0'
@@ -770,42 +770,42 @@
     beq Mask
     ora #$80
 
-    ;; TODO T0V1
+    ;; TODO
     ;; Also: T0V1 (D4040)
     Mask:
     and #$81
     rts
 .endproc
 
-;; TODO AUTOIT
+;; TODO
 ;; Also: AUTOIT (D4040)
 .proc AutoInitialize
-    ldx #$FF ; flag for error rtn
+    ldx #$FF
     stx JobErrorReturn
-    jsr Bam::ReadDiskId ; .a=drvnum< >=error
-    cmp #03 ; chk missing disk
+    jsr Bam::ReadDiskId
+    cmp #03
     beq TbdCatid3
 
-    ;; TODO CATID5
+    ;; TODO
     ;; Also: CATID5 (D4040)
     TbdCatid5:
-    cmp #2 ; chk for okay
+    cmp #2
     bcc TbdCatid4
 
-    ;; TODO CATID2
+    ;; TODO
     ;; Also: CATID2 (D4040)
     TbdCatid2:
-    jmp Errors::JobError ; must be an error
+    jmp Errors::JobError
 
-    ;; TODO CATID3
+    ;; TODO
     ;; Also: CATID3 (D4040)
     TbdCatid3:
-    ldy DriveSearches ; chk for single
+    ldy DriveSearches
     beq TbdCatid2
-    lda #0 ; only one good drive?
+    lda #0
     sta DriveSearches
     .if REVISION = 1
-    lda DriveNumber ; flip to chk other drv
+    lda DriveNumber
     eor #1
     sta DriveNumber
     .else
@@ -813,47 +813,47 @@
     .endif
     jmp AutoInitialize
 
-    ;; TODO CATID4
+    ;; TODO
     ;; Also: CATID4 (D4040)
     TbdCatid4:
-    txa ; x preserved
-    asl a ; mult *8
+    txa
+    asl a
     asl a
     asl a
     tay
     lda DriveNumber
     asl a
     tax
-    lda JobHeaders,y ; chk disk id
-    cmp DiskId,x ; against old id
+    lda JobHeaders,y
+    cmp DiskId,x
     bne TbdCatid1
     lda JobHeaders + 1,y
     cmp DiskId + 1,x
     bne TbdCatid1
-    lda JobNumber ; retrieve job
-    jsr Jobs::SetHeader::ForBuffer ; so can set restore all
-    rts ; same id
+    lda JobNumber
+    jsr Jobs::SetHeader::ForBuffer
+    rts
 
-    ;; TODO CATID1
+    ;; TODO
     ;; Also: CATID1 (D4040)
     TbdCatid1:
-    jmp Bam::InitializeDrive ; diff so init
+    jmp Bam::InitializeDrive
 .endproc
 
 .endscope
 
 .scope Directory continued
 
-;; TODO OPTSCH
+;; TODO
 ;; Also: OPTSCH (D4040)
 .proc ChooseDrives
-    lda #0 ; determine optimal search
-    sta Temporary ; init drive mask
+    lda #0
+    sta Temporary
     sta DriveSearchFlag
     pha
     ldx SecondStreamEnd
 
-    ;; TODO OS10
+    ;; TODO
     ;; Also: OS10 (D4040)
     NextName:
     pla
@@ -868,15 +868,15 @@
     asl Temporary
     asl Temporary
 
-    ;; TODO OS15
+    ;; TODO
     ;; Also: OS15 (D4040)
     DriveBit:
     lsr a
     bcc NextName
     asl Temporary
-    bne NextName ; (branch)
+    bne NextName
 
-    ;; TODO OS30
+    ;; TODO
     ;; Also: OS30 (D4040)
     Choose:
     pla
@@ -890,7 +890,7 @@
     bpl FixedDrive
     lda FileNameDrive
 
-    ;; TODO OS35
+    ;; TODO
     ;; Also: OS35 (D4040)
     SetDrive:
     and #1
@@ -901,88 +901,88 @@
     lda DriveSearches
     beq TbdOx0000
     lda DriveNumber
-    pha ; save drvnum
+    pha
     .if REVISION = 1
-    eor #1 ; flip drvnum
+    eor #1
     sta DriveNumber
     .else
     jsr ToggleDrive
     .endif
     jsr Commands::AutoInitialize
-    pla ; restore drvnum
+    pla
     sta DriveNumber
 
-    ;; TODO OX0000
+    ;; TODO
     ;; Also: OX0000 (D4040)
     TbdOx0000:
     jmp TurnOnActivityLed
 
-    ;; TODO OS40
+    ;; TODO
     ;; Also: OS40 (D4040)
     FixedDrive:
     rol a
     jmp SetDrive
 .endproc
 
-;; TODO SCHTBL
+;; TODO
 ;; Also: SCHTBL (D4040)
 SearchOrder:
     .byte 0, $80, $41
     .byte 1, 1, 1, 1
     .byte $81, $81, $81, $81
     .byte $42, $42, $42, $42
-;; TODO LOOKUP
+;; TODO
 ;; Also: LOOKUP (D4040)
 .proc FindAll
     jsr ChooseDrives
 
-    ;; TODO LK05
+    ;; TODO
     ;; Also: LK05 (D4040)
     SearchDrive:
     lda #0
     sta FreeEntryIndex
-    jsr Search ; start search
+    jsr Search
     bne Compare
 
-    ;; TODO LK10
+    ;; TODO
     ;; Also: LK10 (D4040)
     NextDrive:
     dec DriveSearches
     bpl OtherDrive
-    rts ; no more drive searches
-
-    ;; TODO LK15
-    ;; Also: LK15 (D4040)
-    OtherDrive:
-    lda #1 ; toggle drive #
-    sta DriveSearchFlag
-    jsr ToggleDrive
-    jsr TurnOnActivityLed ; turn on led
-    beq SearchDrive ; (branch)
-    bne SearchDrive
-
-    ;; TODO LK20
-    ;; Also: LK20 (D4040)
-    NextEntry:
-    jsr Search::Next ; find valid fn
-    beq EndOfDirectory ; end of search
-
-    ;; TODO LK25
-    ;; Also: LK25 (D4040)
-    Compare:
-    jsr MatchEntry ; compare dir w/ table
-    lda Found ; found flag
-    beq NotAllFound ; all fn's not found, yet
     rts
 
-    ;; TODO LK26
+    ;; TODO
+    ;; Also: LK15 (D4040)
+    OtherDrive:
+    lda #1
+    sta DriveSearchFlag
+    jsr ToggleDrive
+    jsr TurnOnActivityLed
+    beq SearchDrive
+    bne SearchDrive
+
+    ;; TODO
+    ;; Also: LK20 (D4040)
+    NextEntry:
+    jsr Search::Next
+    beq EndOfDirectory
+
+    ;; TODO
+    ;; Also: LK25 (D4040)
+    Compare:
+    jsr MatchEntry
+    lda Found
+    beq NotAllFound
+    rts
+
+    ;; TODO
     ;; Also: LK26 (D4040)
     NotAllFound:
     lda EntryFound
     bmi NextEntry
     bpl Compare
 
-    ;; TODO LK30
+    ;; TODO
     ;; Also: LK30 (D4040)
     EndOfDirectory:
     lda Found
@@ -990,14 +990,14 @@ SearchOrder:
     rts
 .endproc
 
-;; TODO FFRE
+;; TODO
 ;; Also: FFRE (D4040)
 .proc FindFile
-    jsr Search::Again ; find file re-entry
+    jsr Search::Again
     beq EndOfDirectory
     bne Compare
 
-    ;; TODO FF15
+    ;; TODO
     ;; Also: FF15 (D4040)
     OtherDrive:
     lda #1
@@ -1005,16 +1005,16 @@ SearchOrder:
     jsr ToggleDrive
     jsr TurnOnActivityLed
 
-    ;; TODO FFST
+    ;; TODO
     ;; Also: FFST (D4040)
     First:
-    lda #0 ; find file start entry
+    lda #0
     sta FreeEntryIndex
     jsr Search
     bne Compare
     sta Found
 
-    ;; TODO FF10
+    ;; TODO
     ;; Also: FF10 (D4040)
     EndOfDirectory:
     lda Found
@@ -1023,39 +1023,39 @@ SearchOrder:
     bpl OtherDrive
     rts
 
-    ;; TODO FNDFIL
+    ;; TODO
     ;; Also: FNDFIL (D4040)
     Next:
-    jsr Search::Next ; find file continuous...
-    beq EndOfDirectory ; ... re-entry, no channel activity
+    jsr Search::Next
+    beq EndOfDirectory
 
-    ;; TODO FF25
+    ;; TODO
     ;; Also: FF25 (D4040)
     Compare:
-    jsr MatchEntry ; compare file names
+    jsr MatchEntry
     ldx EntryFound
     bpl CheckType
     lda Found
     beq Next
     bne Done
 
-    ;; TODO FF30
+    ;; TODO
     ;; Also: FF30 (D4040)
     CheckType:
     lda MatchType
-    beq Done ; no type restriction
+    beq Done
     lda FileNameDrive,x
     and #$1E
     cmp MatchType
     bne Next
 
-    ;; TODO FF40
+    ;; TODO
     ;; Also: FF40 (D4040)
     Done:
     rts
 .endproc
 
-;; TODO COMPAR
+;; TODO
 ;; Also: COMPAR (D4040)
 .proc MatchEntry
     ldx #$FF
@@ -1065,82 +1065,82 @@ SearchOrder:
     jsr NextUnfound
     beq CheckDrive
 
-    ;; TODO CP02
+    ;; TODO
     ;; Also: CP02 (D4040)
     Done:
-    rts ; all are found
+    rts
 
-    ;; TODO CP05
+    ;; TODO
     ;; Also: CP05 (D4040)
     NextName:
     jsr NextUnfound::Continue
     bne Done
 
-    ;; TODO CP10
+    ;; TODO
     ;; Also: CP10 (D4040)
     CheckDrive:
     lda DriveNumber
     eor FileNameDrive,x
     lsr a
-    bcc CompareName ; right drive
+    bcc CompareName
     and #$40
-    beq NextName ; no default
+    beq NextName
     lda #2
     cmp DriveSearches
-    beq NextName ; don't use default
+    beq NextName
 
-    ;; TODO CP20
+    ;; TODO
     ;; Also: CP20 (D4040)
     CompareName:
-    lda FileNameStart,x ; good drive match
+    lda FileNameStart,x
     tax
     jsr Commands::FindNameEnd
     ldy #3
     jmp CheckPattern
 
-    ;; TODO CP30
+    ;; TODO
     ;; Also: CP30 (D4040)
     CompareCharacter:
     lda CommandBuffer,x
     cmp (BufferPointer),y
-    beq NextCharacter ; chars are =
+    beq NextCharacter
     cmp #'?'
-    bne NextName ; no single pattern
+    bne NextName
     lda (BufferPointer),y
     cmp #$A0
-    beq NextName ; end of filename
+    beq NextName
 
-    ;; TODO CP32
+    ;; TODO
     ;; Also: CP32 (D4040)
     NextCharacter:
     inx
     iny
 
-    ;; TODO CP33
+    ;; TODO
     ;; Also: CP33 (D4040)
     CheckPattern:
     cpx StringEnd
-    bcs EndOfPattern ; end of pattern
+    bcs EndOfPattern
     lda CommandBuffer,x
     cmp #'*'
-    beq Matched ; star matches all
-    bne CompareCharacter ; keep checking
+    beq Matched
+    bne CompareCharacter
 
-    ;; TODO CP34
+    ;; TODO
     ;; Also: CP34 (D4040)
     EndOfPattern:
     cpy #19
-    bcs Matched ; end of filename
+    bcs Matched
     lda (BufferPointer),y
     cmp #$A0
     bne NextName
 
-    ;; TODO CP40
+    ;; TODO
     ;; Also: CP40 (D4040)
     Matched:
-    ldx SecondStreamStart ; filenames match
+    ldx SecondStreamStart
     stx EntryFound
-    lda FileNameTrack,x ; store info in tables
+    lda FileNameTrack,x
     and #$80
     sta PatternFlag
     sta FileNameTrack,x
@@ -1162,7 +1162,7 @@ SearchOrder:
     bcs StoreType
     ora #$20
 
-    ;; TODO CP42
+    ;; TODO
     ;; Also: CP42 (D4040)
     StoreType:
     ora Temporary
@@ -1185,7 +1185,7 @@ SearchOrder:
     sta RecordSize
 .endproc
 
-;; TODO CP50
+;; TODO
 ;; Also: CP50 (D4040)
 ;; Also: CMPCHK (D4040)
 .proc NextUnfound
@@ -1194,14 +1194,14 @@ SearchOrder:
     lda SecondStreamEnd
     sta SecondStreamStart
 
-    ;; TODO CC10
+    ;; TODO
     ;; Also: CC10 (D4040)
     Continue:
     dec SecondStreamStart
     bpl Check
-    rts ; table exhausted
+    rts
 
-    ;; TODO CC15
+    ;; TODO
     ;; Also: CC15 (D4040)
     Check:
     ldx SecondStreamStart
@@ -1209,7 +1209,7 @@ SearchOrder:
     bmi NotFound
     bne Continue
 
-    ;; TODO CC20
+    ;; TODO
     ;; Also: CC20 (D4040)
     NotFound:
     lda #0
@@ -1217,64 +1217,64 @@ SearchOrder:
     rts
 .endproc
 
-;; TODO SRCHST
+;; TODO
 ;; Also: SRCHST (D4040)
 .proc Search
-    ldy #0 ; init deleted sector
+    ldy #0
     sty FreeEntrySector
     dey
     sty EntryFound
-    lda #18 ; start search at beginning
+    lda #18
     sta Track
     lda #1
     sta Sector
     sta LastBlock
-    jsr Files::OpenInternalRead ; open internal read chnl
+    jsr Files::OpenInternalRead
 
-    ;; TODO SR10
+    ;; TODO
     ;; Also: SR10 (D4040)
     NextBlock:
-    lda LastBlock ; last buffer if 0
+    lda LastBlock
     bne ReadBlock
-    rts ; (z=1)
+    rts
 
-    ;; TODO SR15
+    ;; TODO
     ;; Also: SR15 (D4040)
     ReadBlock:
     lda #7
     sta EntriesLeft
-    lda #0 ; read track #
+    lda #0
     jsr Files::PeekByte
-    sta LastBlock ; update end flag
+    sta LastBlock
 
-    ;; TODO SR20
+    ;; TODO
     ;; Also: SR20 (D4040)
     NextEntry:
     jsr Files::GetPointer
     dec EntriesLeft
     ldy #0
-    lda (BufferPointer),y ; read file type
+    lda (BufferPointer),y
     bne InUse
-    lda FreeEntrySector ; deleted entry found
-    bne Next ; deleted entry already found
-    jsr Files::GetChannelBlock ; get current sector
+    lda FreeEntrySector
+    bne Next
+    jsr Files::GetChannelBlock
     lda Sector
     sta FreeEntrySector
-    lda BufferPointer ; get current index
-    ldx FreeEntryIndex ; bit1: want deleted entry
+    lda BufferPointer
+    ldx FreeEntryIndex
     sta FreeEntryIndex
-    beq Next ; need valid entry
-    rts ; (z=0)
+    beq Next
+    rts
 
-    ;; TODO SR30
+    ;; TODO
     ;; Also: SR30 (D4040)
     InUse:
     ldx #1
-    cpx FreeEntryIndex ; ?looking for deleted?
-    bne Found ; no!
+    cpx FreeEntryIndex
+    bne Found
     beq Next
 
-    ;; TODO SRRE
+    ;; TODO
     ;; Also: SRRE (D4040)
     Again:
     lda #18
@@ -1285,39 +1285,39 @@ SearchOrder:
     lda EntryOffset
     jsr Files::SetPointer
 
-    ;; TODO SEARCH
+    ;; TODO
     ;; Also: SEARCH (D4040)
     Next:
     lda #$FF
     sta EntryFound
-    lda EntriesLeft ; adjust file count
+    lda EntriesLeft
     bmi EndOfBlock
-    lda #32 ; incr by 32
+    lda #32
     jsr Files::AdvancePointer
     jmp NextEntry
 
-    ;; TODO SR40
+    ;; TODO
     ;; Also: SR40 (D4040)
     EndOfBlock:
-    jsr Files::FollowLink ; new buffer
-    jmp NextBlock ; (branch)
+    jsr Files::FollowLink
+    jmp NextBlock
 
-    ;; TODO SR50
+    ;; TODO
     ;; Also: SR50 (D4040)
     Found:
-    lda BufferPointer ; found valid entry
-    sta EntryOffset ; save index
-    jsr Files::GetChannelBlock ; get sector
+    lda BufferPointer
+    sta EntryOffset
+    jsr Files::GetChannelBlock
     lda Sector
     sta SearchSector
-    rts ; (z=0)
+    rts
 .endproc
 
 .endscope
 
 .scope Commands continued
 
-;; TODO TRNAME
+;; TODO
 ;; Also: TRNAME (D4040)
 .proc CopyName
     pha
@@ -1331,7 +1331,7 @@ SearchOrder:
     bcc Return
     lda #$A0
 
-    ;; TODO TN10
+    ;; TODO
     ;; Also: TN10 (D4040)
     Pad:
     sta (BufferPointer),y
@@ -1339,13 +1339,13 @@ SearchOrder:
     dex
     bne Pad
 
-    ;; TODO TN20
+    ;; TODO
     ;; Also: TN20 (D4040)
     Return:
     rts
 .endproc
 
-;; TODO TRCMBF
+;; TODO
 ;; Also: TRCMBF (D4040)
 .proc CopyToBuffer
     tya
@@ -1357,7 +1357,7 @@ SearchOrder:
     sta BufferPointer + 1
     ldy #0
 
-    ;; TODO TR10
+    ;; TODO
     ;; Also: TR10 (D4040)
     Loop:
     lda CommandBuffer,x
@@ -1368,13 +1368,13 @@ SearchOrder:
     cpx StringEnd
     bcc Loop
 
-    ;; TODO TR20
+    ;; TODO
     ;; Also: TR20 (D4040)
     Return:
     rts
 .endproc
 
-;; TODO FNDLMT
+;; TODO
 ;; Also: FNDLMT (D4040)
 .proc FindNameEnd
     lda #0
@@ -1382,7 +1382,7 @@ SearchOrder:
     txa
     pha
 
-    ;; TODO FL05
+    ;; TODO
     ;; Also: FL05 (D4040)
     Next:
     lda CommandBuffer,x
@@ -1398,7 +1398,7 @@ SearchOrder:
     cpx CommandLength
     bcc Next
 
-    ;; TODO FL10
+    ;; TODO
     ;; Also: FL10 (D4040)
     Done:
     stx StringEnd
@@ -1411,22 +1411,22 @@ SearchOrder:
 
 .scope Directory continued
 
-;; TODO GETNAM
+;; TODO
 ;; Also: GETNAM (D4040)
 .proc NextLine
-    lda SecondaryAddress ; save variables
+    lda SecondaryAddress
     pha
     lda Channel
     pha
     jsr BuildLine
-    pla ; restore variables
+    pla
     sta Channel
     pla
     sta SecondaryAddress
     rts
 .endproc
 
-;; TODO GNSUB
+;; TODO
 ;; Also: GNSUB (D4040)
 .proc BuildLine
     lda #INTERNAL_READ_SECONDARY
@@ -1434,51 +1434,51 @@ SearchOrder:
     jsr Files::FindReadChannel
     jsr Files::GetPointer
     lda EntryFound
-    bpl More ; more files
+    bpl More
     lda DriveSearchFlag
     bne Pending
-    jsr FreeLine ; send blocks free
-    clc ; (c=0): end
-    jmp TbdGn45 ; terminate
+    jsr FreeLine
+    clc
+    jmp TbdGn45
 
-    ;; TODO GN05
+    ;; TODO
     ;; Also: GN05 (D4040)
     More:
-    lda DriveSearchFlag ; (drvflg=0):
-    beq Entry ; send file name
+    lda DriveSearchFlag
+    beq Entry
 
-    ;; TODO GN050
+    ;; TODO
     ;; Also: GN050 (D4040)
     Pending:
-    dec DriveSearchFlag ; (drvflg=-1):new dir
+    dec DriveSearchFlag
     bne Header
-    dec DriveSearchFlag ; (drvflg=-1):
-    jsr ToggleDrive ; send blocks free
+    dec DriveSearchFlag
+    jsr ToggleDrive
     jsr FreeLine
     sec
     jmp ToggleDrive
 
-    ;; TODO GN051
+    ;; TODO
     ;; Also: GN051 (D4040)
     Header:
     lda #0
     sta BlockTotal + 1
-    sta DriveSearchFlag ; reset flag
+    sta DriveSearchFlag
     jsr HeaderLine
     sec
     rts
 
-    ;; TODO GN10
+    ;; TODO
     ;; Also: GN10 (D4040)
     Entry:
-    ldx #BLOCK_COUNT_END ; set number blocks
-    ldy #29 ; & adjust spacing
+    ldx #BLOCK_COUNT_END
+    ldy #29
     lda (BufferPointer),y
     sta BlockTotal + 1
     beq Low
     ldx #BLOCK_COUNT_END - 2
 
-    ;; TODO GN12
+    ;; TODO
     ;; Also: GN12 (D4040)
     Low:
     dey
@@ -1493,18 +1493,18 @@ SearchOrder:
     bcc Type
     dex
 
-    ;; TODO GN14
+    ;; TODO
     ;; Also: GN14 (D4040)
     Type:
-    jsr BlankLine ; clear name buffer
-    lda (BufferPointer),y ; set type chars
+    jsr BlankLine
+    lda (BufferPointer),y
     pha
-    asl a ; (used in bcs)
+    asl a
     bpl TypeLetters
     lda #'<'
     sta ListingLine + 1,x
 
-    ;; TODO GN15
+    ;; TODO
     ;; Also: GN15 (D4040)
     TypeLetters:
     pla
@@ -1520,11 +1520,11 @@ SearchOrder:
     sta ListingLine,x
     dex
     dex
-    bcs Name ; (from asl)
-    lda #'*' ; file not closed
+    bcs Name
+    lda #'*'
     sta ListingLine + 1,x
 
-    ;; TODO GN20
+    ;; TODO
     ;; Also: GN20 (D4040)
     Name:
     lda #$A0
@@ -1532,7 +1532,7 @@ SearchOrder:
     dex
     ldy #18
 
-    ;; TODO GN22
+    ;; TODO
     ;; Also: GN22 (D4040)
     NameCharacters:
     lda (BufferPointer),y
@@ -1541,10 +1541,10 @@ SearchOrder:
     dey
     cpy #3
     bcs NameCharacters
-    lda #'"' ; send name in quotes
+    lda #'"'
     sta ListingLine,x
 
-    ;; TODO GN30
+    ;; TODO
     ;; Also: GN30 (D4040)
     Quote:
     inx
@@ -1556,13 +1556,13 @@ SearchOrder:
     cmp #$A0
     bne Quote
 
-    ;; TODO GN35
+    ;; TODO
     ;; Also: GN35 (D4040)
     CloseQuote:
     lda #'"'
     sta ListingLine,x
 
-    ;; TODO GN37
+    ;; TODO
     ;; Also: GN37 (D4040)
     Unshift:
     inx
@@ -1573,25 +1573,25 @@ SearchOrder:
     sta ListingLine,x
     bpl Unshift
 
-    ;; TODO GN40
+    ;; TODO
     ;; Also: GN40 (D4040)
     NextEntry:
     jsr FindFile::Next
     sec
 
-    ;; TODO GN45
+    ;; TODO
     ;; Also: GN45 (D4040)
     TbdGn45:
     rts
 .endproc
 
-;; TODO BLKNB
+;; TODO
 ;; Also: BLKNB (D4040)
 .proc BlankLine
-    ldy #LISTING_TEXT_LENGTH ; blank nambuf
+    ldy #LISTING_TEXT_LENGTH
     lda #$20
 
-    ;; TODO BLKNB1
+    ;; TODO
     ;; Also: BLKNB1 (D4040)
     Loop:
     sta ListingLine - 1,y
@@ -1600,7 +1600,7 @@ SearchOrder:
     rts
 .endproc
 
-;; TODO NEWDIR
+;; TODO
 ;; Also: NEWDIR (D4040)
 .proc HeaderLine
     jsr BlankLine
@@ -1616,16 +1616,16 @@ SearchOrder:
     sta BufferPointer
     ldy #22
 
-    ;; TODO ND10
+    ;; TODO
     ;; Also: ND10 (D4040)
     TbdNd10:
     lda (BufferPointer),y
     cmp #$A0
     bne Store
-    lda #'1' ; version # 1
+    lda #'1'
     .byte $2C
 
-    ;; TODO ND15
+    ;; TODO
     ;; Also: ND15 (D4040)
     Next:
     lda (BufferPointer),y
@@ -1633,7 +1633,7 @@ SearchOrder:
     bne Store
     lda #$20
 
-    ;; TODO ND20
+    ;; TODO
     ;; Also: ND20 (D4040)
     Store:
     sta ListingLine + 2,y
@@ -1649,13 +1649,13 @@ SearchOrder:
     rts
 .endproc
 
-;; TODO MSGFRE
+;; TODO
 ;; Also: MSGFRE (D4040)
 .proc FreeLine
     jsr BlankLine
     ldy #BLOCKS_FREE_LENGTH - 1
 
-    ;; TODO MSG1
+    ;; TODO
     ;; Also: MSG1 (D4040)
     Loop:
     lda FreeText,y
@@ -1665,7 +1665,7 @@ SearchOrder:
     jmp Bam::CopyFreeBlocks
 .endproc
 
-;; TODO FREMSG
+;; TODO
 ;; Also: FREMSG (D4040)
 FreeText:
     .byte "BLOCKS FREE."
@@ -1673,16 +1673,16 @@ FreeText:
 
 .scope Commands continued
 
-;; TODO NEW
+;; TODO
 ;; Also: NEW (D4040)
 .proc New
     jsr SetFirstDrive
-    lda FileNameDrive ; set up drive #
+    lda FileNameDrive
     bpl Drive
     lda #ERROR_INVALID_NAME
     jmp Fail
 
-    ;; TODO N101
+    ;; TODO
     ;; Also: N101 (D4040)
     Drive:
     and #1
@@ -1692,43 +1692,43 @@ FreeText:
     lda DriveNumber
     asl a
     tax
-    ldy FileNameStart + 1 ; get disk id
-    cpy CommandLength ; ?is this new or clear?
-    beq Clear ; end of cmd string
+    ldy FileNameStart + 1
+    cpy CommandLength
+    beq Clear
     lda CommandBuffer,y
-    sta DiskId,x ; store in proper drive
-    lda CommandBuffer + 1,y ; (y=0)
+    sta DiskId,x
+    lda CommandBuffer + 1,y
     sta DiskId + 1,x
-    lda #1 ; ...in track, track=1
+    lda #1
     sta Track
-    jsr Format ; transfer format to ram
+    jsr Format
     jmp Build
 
-    ;; TODO N108
+    ;; TODO
     ;; Also: N108 (D4040)
     Clear:
     jsr Bam::InitializeDrive
     ldy #2
-    lda (BamPointer),y ; use current version #
+    lda (BamPointer),y
     cmp FormatType
     beq Build
     jmp Jobs::VersionError
 
-    ;; TODO N110
+    ;; TODO
     ;; Also: N110 (D4040)
     Build:
     lda #0
     tay
 
-    ;; TODO N111
+    ;; TODO
     ;; Also: N111 (D4040)
     TbdN111:
-    sta (BamPointer),y ; clear buffer
+    sta (BamPointer),y
     iny
     bne TbdN111
     lda DriveNumber
     clc
-    adc #BAM_BUFFER ; buf #13 + drvnum
+    adc #BAM_BUFFER
     sta JobNumber
     asl a
     tax
@@ -1740,20 +1740,20 @@ FreeText:
     sta (BamPointer),y
     lda #18
     sta Track
-    jsr Jobs::WriteTrackSector ; clear directory
-    jsr Bam::BuildEmpty ; new bam
+    jsr Jobs::WriteTrackSector
+    jsr Bam::BuildEmpty
     ldy #2
     lda FormatType
-    sta (BamPointer),y ; set version #
-    jsr Bam::MarkUsed ; use 18.1
+    sta (BamPointer),y
+    jsr Bam::MarkUsed
     dec Sector
-    jsr Bam::MarkUsed ; use 18.0
+    jsr Bam::MarkUsed
     ldy JobNumber
     ldx FileNameStart
     lda #27
-    jsr CopyName ; transfer cmd buf to buf0
+    jsr CopyName
     ldy #$12
-    lda DriveNumber ; set up current i.d.
+    lda DriveNumber
     asl a
     tax
     lda DiskId,x
@@ -1766,88 +1766,88 @@ FreeText:
     lda #DOS_VERSION + $30
     sta (BufferPointer),y
     iny
-    lda FormatType ; show ver #
+    lda FormatType
     sta (BufferPointer),y
-    jsr Jobs::WriteTrackSector ; write it out
+    jsr Jobs::WriteTrackSector
     jmp Finish
 .endproc
 
-;; TODO SCRTCH
+;; TODO
 ;; Also: SCRTCH (D4040)
 .proc Scratch
-    jsr TakeType ; set up for 1 stream
+    jsr TakeType
     jsr SetDrives
     jsr Directory::ChooseDrives
     lda #0
-    sta Work0 ; used as file count
+    sta Work0
     jsr Directory::FindFile::First
     bmi Done
 
-    ;; TODO SC15
+    ;; TODO
     ;; Also: SC15 (D4040)
     Match:
-    jsr Files::TestEntryOpen ; is it active ?
-    bcc NextMatch ; yes - dont scratch
+    jsr Files::TestEntryOpen
+    bcc NextMatch
     ldy #0
     lda (BufferPointer),y
-    and #$40 ; lock bit
-    bne NextMatch ; it's locked
-    jsr Directory::DeleteEntry ; delete directory
-    ldy #19 ; is this a relative ?
-    lda (BufferPointer),y ; has a ss ?
-    beq Chain ; no
-    sta Track ; yes - save track
+    and #$40
+    bne NextMatch
+    jsr Directory::DeleteEntry
+    ldy #19
+    lda (BufferPointer),y
+    beq Chain
+    sta Track
     iny
-    lda (BufferPointer),y ; get sector
+    lda (BufferPointer),y
     sta Sector
-    jsr Bam::FreeChain ; delete by links
+    jsr Bam::FreeChain
 
-    ;; TODO SC17
+    ;; TODO
     ;; Also: SC17 (D4040)
     Chain:
     ldx EntryFound
     lda #$20
     and FileNameDrive,x
-    bne Count ; created, not closed
-    lda FileNameTrack,x ; delete by links
+    bne Count
+    lda FileNameTrack,x
     and #$7F
     sta Track
     lda FileNameSector,x
     sta Sector
     jsr Bam::FreeChain
 
-    ;; TODO SC20
+    ;; TODO
     ;; Also: SC20 (D4040)
     Count:
     inc Work0
 
-    ;; TODO SC25
+    ;; TODO
     ;; Also: SC25 (D4040)
     NextMatch:
     jsr Directory::FindFile
     bpl Match
 
-    ;; TODO SC30
+    ;; TODO
     ;; Also: SC30 (D4040)
     Done:
-    lda Work0 ; finished, set
-    sta Track ; file count
+    lda Work0
+    sta Track
     lda #1
     ldy #0
-    jmp Finish::Report ; end of scratch
+    jmp Finish::Report
 .endproc
 
 .endscope
 
 .scope Bam continued
 
-;; TODO DELFIL
+;; TODO
 ;; Also: DELFIL (D4040)
 .proc FreeChain
-    jsr MarkFree ; delete file by links
-    jsr Files::OpenInternalRead ; update bam
+    jsr MarkFree
+    jsr Files::OpenInternalRead
 
-    ;; TODO DEL2
+    ;; TODO
     ;; Also: DEL2 (D4040)
     Next:
     lda #0
@@ -1861,7 +1861,7 @@ FreeText:
     jsr WriteForChannel
     jmp Files::FreeChannel
 
-    ;; TODO DEL1
+    ;; TODO
     ;; Also: DEL1 (D4040)
     FreeNext:
     jsr MarkFree
@@ -1873,10 +1873,10 @@ FreeText:
 
 .scope Directory continued
 
-;; TODO DELDIR
+;; TODO
 ;; Also: DELDIR (D4040)
 .proc DeleteEntry
-    ldy #0 ; delete dir entry
+    ldy #0
     tya
     sta (BufferPointer),y
     jsr Files::WriteBuffer
@@ -1887,7 +1887,7 @@ FreeText:
 
 .scope Commands continued
 
-;; TODO DUPLCT
+;; TODO
 ;; Also: DUPLCT (D4040)
 .proc Duplicate
     jsr ParseEquals
@@ -1896,7 +1896,7 @@ FreeText:
     lda #LED_DRIVE0 + LED_DRIVE1
     ora Riot2PortB
     sta Riot2PortB
-    jsr Bam::InitializeDrive ; init src
+    jsr Bam::InitializeDrive
     jsr Bam::SetPointer
     ldy #2
     lda (BamPointer),y
@@ -1904,7 +1904,7 @@ FreeText:
     beq TbdDup1
     jmp Jobs::VersionError
 
-    ;; TODO DUP1
+    ;; TODO
     ;; Also: DUP1 (D4040)
     TbdDup1:
     jsr Directory::ToggleDrive
@@ -1923,16 +1923,16 @@ FreeText:
     jsr Files::FreeDriveChannels
     lda #1
     sta Track
-    jsr Format ; format dst drive
+    jsr Format
 
-    ;; TODO CPYD1
+    ;; TODO
     ;; Also: CPYD1 (D4040)
     TbdCpyd1:
     lda Track
     jsr SectorsOnTrack
     sta Sector
     dec Sector
-    jsr CopyTrack ; copy one track
+    jsr CopyTrack
     inc Track
     lda Track
     cmp #TrackLimit
@@ -1941,31 +1941,31 @@ FreeText:
     jmp Finish
 .endproc
 
-;; TODO CPYTRK
+;; TODO
 ;; Also: CPYTRK (D4040)
 .proc CopyTrack
     jsr SetCopyHeaders
-    jsr ReadCopyBlocks ; read 10 sectors
-    jsr WriteCopyBlocks ; write 10 sectors
+    jsr ReadCopyBlocks
+    jsr WriteCopyBlocks
     lda Sector
     bpl CopyTrack
     rts
 .endproc
 
-;; TODO SETRH
+;; TODO
 ;; Also: SETRH (D4040)
 .proc SetCopyHeaders
     lda DriveNumber
     eor #1
     sta JobCommand
 
-    ;; TODO SETR5
+    ;; TODO
     ;; Also: SETR5 (D4040)
     TbdSetr5:
     lda #10
     sta Temporary + 2
 
-    ;; TODO SETR3
+    ;; TODO
     ;; Also: SETR3 (D4040)
     TbdSetr3:
     lda Temporary + 2
@@ -1976,13 +1976,13 @@ FreeText:
     bpl TbdSetr3
     inc Temporary + 2
 
-    ;; TODO SETR6
+    ;; TODO
     ;; Also: SETR6 (D4040)
     TbdSetr6:
     rts
 .endproc
 
-;; TODO READS
+;; TODO
 ;; Also: READS (D4040)
 .proc ReadCopyBlocks
     lda JobCommand
@@ -1990,7 +1990,7 @@ FreeText:
     sta JobCommand
     ldx Temporary + 2
 
-    ;; TODO READS1
+    ;; TODO
     ;; Also: READS1 (D4040)
     TbdReads1:
     lda JobCommand
@@ -2000,17 +2000,17 @@ FreeText:
     inx
     bne TbdReads1
 
-    ;; TODO READS8
+    ;; TODO
     ;; Also: READS8 (D4040)
     TbdReads8:
     ldx Temporary + 2
 
-    ;; TODO READS3
+    ;; TODO
     ;; Also: READS3 (D4040)
     TbdReads3:
     jsr Jobs::Wait
 
-    ;; TODO READ10
+    ;; TODO
     ;; Also: READ10 (D4040)
     TbdRead10:
     cpx #10
@@ -2018,13 +2018,13 @@ FreeText:
     inx
     bne TbdReads3
 
-    ;; TODO READ15
+    ;; TODO
     ;; Also: READ15 (D4040)
     TbdRead15:
     rts
 .endproc
 
-;; TODO WRITES
+;; TODO
 ;; Also: WRITES (D4040)
 .proc WriteCopyBlocks
     lda #JOB_WRITE
@@ -2032,12 +2032,12 @@ FreeText:
     sta JobCommand
     ldx Temporary + 2
 
-    ;; TODO WRIT0
+    ;; TODO
     ;; Also: WRIT0 (D4040)
     TbdWrit0:
     jsr Jobs::Start
 
-    ;; TODO WRIT30
+    ;; TODO
     ;; Also: WRIT30 (D4040)
     TbdWrit30:
     cpx #10
@@ -2045,17 +2045,17 @@ FreeText:
     inx
     bne TbdWrit0
 
-    ;; TODO WRIT5
+    ;; TODO
     ;; Also: WRIT5 (D4040)
     TbdWrit5:
     ldx Temporary + 2
 
-    ;; TODO WRIT10
+    ;; TODO
     ;; Also: WRIT10 (D4040)
     TbdWrit10:
     jsr Jobs::Wait
 
-    ;; TODO WRIT15
+    ;; TODO
     ;; Also: WRIT15 (D4040)
     TbdWrit15:
     cpx #10
@@ -2063,18 +2063,18 @@ FreeText:
     inx
     bne TbdWrit10
 
-    ;; TODO WRIT20
+    ;; TODO
     ;; Also: WRIT20 (D4040)
     TbdWrit20:
     rts
 .endproc
 
-;; TODO FORMAT
+;; TODO
 ;; Also: FORMAT (D4040)
 .proc Format
     ldy #0
 
-    ;; TODO FMT102
+    ;; TODO
     ;; Also: FMT102 (D4040)
     TbdFmt102:
     lda FormatCode,y
@@ -2091,7 +2091,7 @@ FreeText:
     ora #JOB_EXECUTE
     sta JobQueue
 
-    ;; TODO FMT105
+    ;; TODO
     ;; Also: FMT105 (D4040)
     Wait:
     lda JobQueue
@@ -2102,131 +2102,131 @@ FreeText:
     ldx #0
     jmp Errors::JobError
 
-    ;; TODO FMT110
+    ;; TODO
     ;; Also: FMT110 (D4040)
     Return:
     rts
 .endproc
 
-;; TODO DSKCPY
+;; TODO
 ;; Also: DSKCPY (D4040)
 .proc Copy
-    jsr FindColon ; find ":"
+    jsr FindColon
     bne Parse
     jsr ParseEquals
-    lda #'*' ; cpy all
-    ldx #39 ; put at buffer end
+    lda #'*'
+    ldx #39
     stx FileNameStart + 1
-    sta CommandBuffer,x ; place *
+    sta CommandBuffer,x
     inx
     stx CommandLength
-    ldx #1 ; set up cnt's
+    ldx #1
     stx FirstStreamEnd
     inx
     stx SecondStreamEnd
-    jmp CopyAllFiles::FirstFile ; enter routine
+    jmp CopyAllFiles::FirstFile
 
-    ;; TODO DX0000
+    ;; TODO
     ;; Also: DX0000 (D4040)
     Parse:
-    jsr ParseNames::AfterColon ; normal parse
+    jsr ParseNames::AfterColon
 
-    ;; TODO DX0005
+    ;; TODO
     ;; Also: DX0005 (D4040)
     TbdDx0005:
-    jsr SetDrives ; put drv's in filtbl
-    lda Structure ; get parse image
-    and #%01010101 ; val for patt copy
-    bne NoPatterns ; must be concat or normal
-    ldx FileNameStart ; chk for *
+    jsr SetDrives
+    lda Structure
+    and #%01010101
+    bne NoPatterns
+    ldx FileNameStart
     lda CommandBuffer,x
     cmp #'*'
     bne NoPatterns
-    ldx #1 ; set cnt's
+    ldx #1
     stx FirstStreamEnd
     inx
     stx SecondStreamEnd
-    jmp CopyAllFiles ; go copy
+    jmp CopyAllFiles
 
-    ;; TODO DX0010
+    ;; TODO
     ;; Also: DX0010 (D4040)
     BadSyntax:
-    lda #ERROR_SYNTAX ; syntax error
+    lda #ERROR_SYNTAX
     jmp Fail
 
-    ;; TODO DX0020
+    ;; TODO
     ;; Also: DX0020 (D4040)
     NoPatterns:
-    lda Structure ; chk for normal
+    lda Structure
     and #%11011001
     bne BadSyntax
     jmp CopyFiles
 .endproc
 
-;; TODO PRSEQ
+;; TODO
 ;; Also: PRSEQ (D4040)
 .proc ParseEquals
-    lda #'=' ; special case
+    lda #'='
     jsr ScanFor
     bne TbdX0020
 
-    ;; TODO X0015
+    ;; TODO
     ;; Also: X0015 (D4040)
     TbdX0015:
     lda #ERROR_SYNTAX
     jmp Fail
 
-    ;; TODO X0020
+    ;; TODO
     ;; Also: X0020 (D4040)
     TbdX0020:
     lda CommandBuffer,y
     jsr DriveDigit
     bmi TbdX0015
-    sta FileNameDrive + 1 ; src drv
+    sta FileNameDrive + 1
     dey
     dey
     lda CommandBuffer,y
     jsr DriveDigit
     bmi TbdX0015
-    cmp FileNameDrive + 1 ; cannot be equal
+    cmp FileNameDrive + 1
     beq TbdX0015
-    sta FileNameDrive ; dest drv
+    sta FileNameDrive
     rts
 .endproc
 
-;; TODO CPYDTD
+;; TODO
 ;; Also: CPYDTD (D4040)
 .proc CopyAllFiles
-    lda FileNameStart + 1 ; save in temp
+    lda FileNameStart + 1
     sta Temporary
-    ldy #40 ; 40 char buffer
-    ldx CommandLength ; prep to move
-    sty CommandLength ; end of filename2
+    ldy #40
+    ldx CommandLength
+    sty CommandLength
 
-    ;; TODO MOVLP1
+    ;; TODO
     ;; Also: MOVLP1 (D4040)
     TbdMovlp1:
     dey
     dex
-    lda CommandBuffer,x ; mov fn lifo
+    lda CommandBuffer,x
     sta CommandBuffer,y
-    cpx Temporary ; actual f2 val
+    cpx Temporary
     bne TbdMovlp1
-    sty FileNameStart + 1 ; pointer to f2
+    sty FileNameStart + 1
 
-    ;; TODO MOVLP2
+    ;; TODO
     ;; Also: MOVLP2 (D4040)
     FirstFile:
     jsr Directory::ChooseDrives
-    jsr SetUpCopyAll ; setup first pass
-    jsr Directory::FindFile::First ; first match
-    bpl TbdFixit ; entry found?
-    bmi TbdEndit ; no
+    jsr SetUpCopyAll
+    jsr Directory::FindFile::First
+    bpl TbdFixit
+    bmi TbdEndit
 
-    ;; TODO EXLP0
+    ;; TODO
     ;; Also: EXLP0 (D4040)
     NextFile:
-    pla ; pull needed vars
+    pla
     sta Directory::SearchSector
     pla
     sta FileNameStart + 1
@@ -2243,22 +2243,22 @@ FreeText:
     pla
     sta Directory::DriveSearchFlag
 
-    ;; TODO EXLP1
+    ;; TODO
     ;; Also: EXLP1 (D4040)
     TbdExlp1:
-    jsr SetUpCopyAll ; set up vars
-    jsr Directory::FindFile ; next match
-    bpl TbdFixit ; found one?
+    jsr SetUpCopyAll
+    jsr Directory::FindFile
+    bpl TbdFixit
 
-    ;; TODO ENDIT
+    ;; TODO
     ;; Also: ENDIT (D4040)
     TbdEndit:
-    jmp Finish ; no! so bye
+    jmp Finish
 
-    ;; TODO FIXIT
+    ;; TODO
     ;; Also: FIXIT (D4040)
     TbdFixit:
-    lda Directory::DriveSearchFlag ; push needed vars
+    lda Directory::DriveSearchFlag
     pha
     lda FreeEntryIndex
     pha
@@ -2275,40 +2275,40 @@ FreeText:
     lda Directory::SearchSector
     pha
 
-    ;; TODO EXLP2
+    ;; TODO
     ;; Also: EXLP2 (D4040)
     TbdExlp2:
-    jsr CopyEntryName ; transfer name
-    lda #1 ; fake out lookup
+    jsr CopyEntryName
+    lda #1
     sta FirstStreamEnd
     sta SecondStreamEnd
     jsr Directory::FindAll
     lda #1
     sta FirstStreamEnd
-    lda #2 ; real
+    lda #2
     sta SecondStreamEnd
-    jsr CreateCopy ; copy it
-    jmp NextFile ; next one folks
+    jsr CreateCopy
+    jmp NextFile
 .endproc
 
-;; TODO TRFNME
+;; TODO
 ;; Also: TRFNME (D4040)
 .proc CopyEntryName
-    ldy #3 ; both indexes
-    sty FileNameStart ; begining of filename1
+    ldy #3
+    sty FileNameStart
 
-    ;; TODO TRF0
+    ;; TODO
     ;; Also: TRF0 (D4040)
     TbdTrf0:
-    lda (BufferPointer),y ; move it
+    lda (BufferPointer),y
     sta CommandBuffer,y
     iny
-    cpy #19 ; all 16 chars passed?
+    cpy #19
     bne TbdTrf0
     rts
 .endproc
 
-;; TODO PUPS1
+;; TODO
 ;; Also: PUPS1 (D4040)
 .proc SetUpCopyAll
     lda #0
@@ -2318,20 +2318,20 @@ FreeText:
     sta DriveSearches
     sta FileNameTrack
     sta FileNameTrack + 1
-    lda FileNameDrive + 1 ; get drive number
-    and #1 ; only
+    lda FileNameDrive + 1
+    and #1
     sta DriveNumber
     ora #1
-    sta FreeEntrySector ; nonzero
-    lda FileNameStart + 1 ; fn1=fn2
+    sta FreeEntrySector
+    lda FileNameStart + 1
     sta FileNameStart
     rts
 .endproc
 
-;; TODO COPY
+;; TODO
 ;; Also: COPY (D4040)
 .proc CopyFiles
-    jsr Directory::FindAll ; look ip all files
+    jsr Directory::FindAll
     lda SecondStreamEnd
     cmp #3
     bcc ToNew
@@ -2341,7 +2341,7 @@ FreeText:
     lda FileNameEntry
     cmp FileNameEntry + 1
     bne ToNew
-    jsr CheckSources ; concat
+    jsr CheckSources
     lda #1
     sta SecondStreamStart
     jsr OpenSource
@@ -2350,13 +2350,13 @@ FreeText:
     cmp #TYPE_PROGRAM
     bne Append
 
-    ;; TODO COP01
+    ;; TODO
     ;; Also: COP01 (D4040)
     Mismatch:
     lda #ERROR_FILE_TYPE_MISMATCH
     jsr Fail
 
-    ;; TODO COP05
+    ;; TODO
     ;; Also: COP05 (D4040)
     Append:
     lda #INTERNAL_WRITE_SECONDARY
@@ -2370,39 +2370,39 @@ FreeText:
     jsr CreateCopy::CopySources
     jmp Finish
 
-    ;; TODO COP10
+    ;; TODO
     ;; Also: COP10 (D4040)
     ToNew:
     jsr CreateCopy
     jmp Finish
 .endproc
 
-;; TODO CY
+;; TODO
 ;; Also: CY (D4040)
 .proc CreateCopy
-    jsr CheckFiles ; check files for existence
+    jsr CheckFiles
     lda FileNameDrive
     and #1
     sta DriveNumber
-    jsr Files::OpenInternalWrite ; open internal write chnl
-    jsr Directory::AddEntry ; add to directory
+    jsr Files::OpenInternalWrite
+    jsr Directory::AddEntry
     ldx FirstStreamEnd
 
-    ;; TODO CY10
+    ;; TODO
     ;; Also: CY10 (D4040)
     CopySources:
-    stx SecondStreamStart ; set up read file
+    stx SecondStreamStart
     jsr OpenSource
     lda #CHANNEL_MORE
     sta MoreBytes
     jmp NextByte
 
-    ;; TODO CY15
+    ;; TODO
     ;; Also: CY15 (D4040)
     Put:
     jsr Files::AcceptInternalByte
 
-    ;; TODO CY20
+    ;; TODO
     ;; Also: CY20 (D4040)
     NextByte:
     jsr GetInternalByte
@@ -2413,19 +2413,19 @@ FreeText:
     beq NextFile
     jsr Files::AcceptInternalByte
 
-    ;; TODO CY30
+    ;; TODO
     ;; Also: CY30 (D4040)
     NextFile:
     ldx SecondStreamStart
     inx
     cpx SecondStreamEnd
-    bcc CopySources ; more files to copy
+    bcc CopySources
     lda #INTERNAL_WRITE_SECONDARY
     sta SecondaryAddress
-    jmp Files::CloseChannel ; close copy channel, file
+    jmp Files::CloseChannel
 .endproc
 
-;; TODO OPIRFL
+;; TODO
 ;; Also: OPIRFL (D4040)
 .proc OpenSource
     ldx SecondStreamStart
@@ -2456,20 +2456,20 @@ FreeText:
     beq SetPointer
     iny
 
-    ;; TODO OPIR10
+    ;; TODO
     ;; Also: OPIR10 (D4040)
     SetPointer:
     tya
     jmp Files::SetPointer
 .endproc
 
-;; TODO GIBYTE
+;; TODO
 ;; Also: GIBYTE (D4040)
 .proc GetInternalByte
     lda #INTERNAL_READ_SECONDARY
     sta SecondaryAddress
 
-    ;; TODO GCBYTE
+    ;; TODO
     ;; Also: GCBYTE (D4040)
     AnyChannel:
     jsr Files::ReadChannelByte
@@ -2484,29 +2484,29 @@ FreeText:
     lda #RELATIVE_LAST_RECORD
     jsr Files::SetFlag
 
-    ;; TODO GIB20
+    ;; TODO
     ;; Also: GIB20 (D4040)
     Return:
     rts
 .endproc
 
-;; TODO RENAME
+;; TODO
 ;; Also: RENAME (D4040)
 .proc Rename
-    jsr SetDrives ; set both drive #'s
+    jsr SetDrives
     lda FileNameDrive + 1
     and #1
     sta FileNameDrive + 1
     cmp FileNameDrive
-    beq LookUp ; same drive #'s
-    ora #$80 ; check both drives for name
+    beq LookUp
+    ora #$80
 
-    ;; TODO RN10
+    ;; TODO
     ;; Also: RN10 (D4040)
     LookUp:
     sta FileNameDrive
-    jsr Directory::FindAll ; look up both names
-    jsr CheckFiles ; check for existence
+    jsr Directory::FindAll
+    jsr CheckFiles
     lda FileNameDrive + 1
     and #1
     sta DriveNumber
@@ -2514,32 +2514,32 @@ FreeText:
     pha
     and #$1F
     sta Sector
-    jsr Files::ReadBlock ; read directory sector
+    jsr Files::ReadBlock
     jsr Jobs::Wait
     pla
-    and #$E0 ; set sector index
-    ora #5 ; ...+5
+    and #$E0
+    ora #5
     jsr Files::SetPointer
     jsr Files::GetActiveBuffer
     tay
     ldx FileNameStart
     lda #16
-    jsr CopyName ; transfer name
-    jsr Files::WriteBuffer ; write sector out
+    jsr CopyName
+    jsr Files::WriteBuffer
     jsr Jobs::Wait
     jmp Finish
 .endproc
 
-;; TODO CHKIN
+;; TODO
 ;; Also: CHKIN (D4040)
 .proc CheckSources
-    lda FileNameDrive + 1 ; 1st file bears type
+    lda FileNameDrive + 1
     and #TYPE_MASK
     lsr a
     sta FileType
     ldx SecondStreamEnd
 
-    ;; TODO CK10
+    ;; TODO
     ;; Also: CK10 (D4040)
     Next:
     dex
@@ -2548,21 +2548,21 @@ FreeText:
     lda FileNameTrack,x
     and #$7F
     bne Next
-    lda #ERROR_FILE_NOT_FOUND ; input file not found
+    lda #ERROR_FILE_NOT_FOUND
     jmp Fail
 
-    ;; TODO CK20
+    ;; TODO
     ;; Also: CK20 (D4040)
     Return:
     rts
 .endproc
 
-;; TODO CHKIO
+;; TODO
 ;; Also: CHKIO (D4040)
 .proc CheckFiles
     jsr CheckSources
 
-    ;; TODO CK25
+    ;; TODO
     ;; Also: CK25 (D4040)
     Test:
     lda FileNameTrack,x
@@ -2571,7 +2571,7 @@ FreeText:
     lda #ERROR_FILE_EXISTS
     jmp Fail
 
-    ;; TODO CK30
+    ;; TODO
     ;; Also: CK30 (D4040)
     Next:
     dex
@@ -2583,81 +2583,81 @@ FreeText:
 
 .scope Directory continued
 
-;; TODO VERDIR
+;; TODO
 ;; Also: VERDIR (D4040)
 ;; Also: VALDAT (D4040)
 .proc Validate
-    jsr Commands::ParseDriveOnly ; extract drive #
-    jsr Bam::InitializeDrive ; init the drive for name, id
-    jsr Bam::SetPointerAndBuildEmpty ; set new bam
+    jsr Commands::ParseDriveOnly
+    jsr Bam::InitializeDrive
+    jsr Bam::SetPointerAndBuildEmpty
     lda #0
     sta FreeEntryIndex
-    jsr Search ; search for first file
-    bne CheckEntry ; found one
+    jsr Search
+    bne CheckEntry
 
-    ;; TODO VD10
+    ;; TODO
     ;; Also: VD10 (D4040)
     Finish:
-    lda #0 ; set directory sectors...
-    sta Sector ; ...in bam
+    lda #0
+    sta Sector
     lda #18
     sta Track
     jsr MarkFileBlocks
     lda DriveNumber
-    jsr Bam::WriteForChannel::TbdMo10 ; write out bam
+    jsr Bam::WriteForChannel::TbdMo10
     jmp Commands::Finish
 
-    ;; TODO VD15
+    ;; TODO
     ;; Also: VD15 (D4040)
     ClosedFile:
     iny
     lda (BufferPointer),y
-    pha ; save track
+    pha
     iny
     lda (BufferPointer),y
-    pha ; save sector
-    ldy #19 ; get ss track
-    lda (BufferPointer),y ; is this relative ?
-    beq DataBlocks ; no
-    sta Track ; yes - save track
+    pha
+    ldy #19
+    lda (BufferPointer),y
+    beq DataBlocks
+    sta Track
     iny
-    lda (BufferPointer),y ; get ss sector
+    lda (BufferPointer),y
     sta Sector
-    jsr MarkFileBlocks ; validate ss by links
+    jsr MarkFileBlocks
 
-    ;; TODO VD17
+    ;; TODO
     ;; Also: VD17 (D4040)
     DataBlocks:
     pla
-    sta Sector ; now do data blocks
+    sta Sector
     pla
     sta Track
-    jsr MarkFileBlocks ; set bit used in bam
+    jsr MarkFileBlocks
 
-    ;; TODO VD20
+    ;; TODO
     ;; Also: VD20 (D4040)
     NextFile:
-    jsr Search::Again ; search for more
-    beq Finish ; no more files
+    jsr Search::Again
+    beq Finish
 
-    ;; TODO VD25
+    ;; TODO
     ;; Also: VD25 (D4040)
     CheckEntry:
     ldy #0
     lda (BufferPointer),y
     bmi ClosedFile
-    jsr DeleteEntry ; not closed delete dir
+    jsr DeleteEntry
     jmp NextFile
 .endproc
 
-;; TODO MRKBAM
+;; TODO
 ;; Also: MRKBAM (D4040)
 .proc MarkFileBlocks
     jsr Bam::SetPointer
     jsr Bam::MarkUsed
     jsr Files::OpenInternalRead
 
-    ;; TODO MRK2
+    ;; TODO
     ;; Also: MRK2 (D4040)
     Next:
     lda #0
@@ -2670,7 +2670,7 @@ FreeText:
     bne Mark
     jmp Files::FreeChannel
 
-    ;; TODO MRK1
+    ;; TODO
     ;; Also: MRK1 (D4040)
     Mark:
     jsr Bam::MarkUsed
@@ -2682,51 +2682,51 @@ FreeText:
 
 .scope Bam continued
 
-;; TODO NEWMPV
+;; TODO
 ;; Also: NEWMPV (D4040)
 .proc SetPointerAndBuildEmpty
     jsr SetPointer
 .endproc
 
-;; TODO NEWMAP
+;; TODO
 ;; Also: NEWMAP (D4040)
 .proc BuildEmpty
     ldy #0
-    lda #18 ; set link to 18.1
+    lda #18
     sta (BamPointer),y
     iny
     tya
     sta (BamPointer),y
     iny
     iny
-    iny ; .y=4
+    iny
 
-    ;; TODO NM10
+    ;; TODO
     ;; Also: NM10 (D4040)
     NextTrack:
-    lda #0 ; clear track map
+    lda #0
     sta Temporary
     sta Temporary1
     sta Temporary2
     tya
     lsr a
-    lsr a ; .a=track #
+    lsr a
     jsr SectorsOnTrack
     sta (BamPointer),y
     iny
     tax
 
-    ;; TODO NM20
+    ;; TODO
     ;; Also: NM20 (D4040)
     SetBits:
-    sec ; set map bits
+    sec
     rol Temporary
     rol Temporary1
     rol Temporary2
     dex
     bne SetBits
 
-    ;; TODO NM30
+    ;; TODO
     ;; Also: NM30 (D4040)
     StoreBits:
     lda Temporary,x
@@ -2735,14 +2735,14 @@ FreeText:
     inx
     cpx #3
     bcc StoreBits
-    cpy #$90 ; end of bam
+    cpy #$90
     bcc NextTrack
     rts
 .endproc
 
 .endscope
 
-;; TODO ECHKSM
+;; TODO
 ;; Also: ECHKSM (D4040)
 MiddleRomChecksum:
     .if REVISION = 1
@@ -2753,31 +2753,31 @@ MiddleRomChecksum:
 
 .scope Commands continued
 
-;; TODO MEM
+;; TODO
 ;; Also: MEM (D4040)
 .proc Memory
     lda CommandBuffer + 1
     cmp #'-'
     bne BadSyntax
-    lda CommandBuffer + 3 ; set address in temp
+    lda CommandBuffer + 3
     sta Temporary
     lda CommandBuffer + 4
     sta Temporary + 1
     ldy #0
     lda CommandBuffer + 2
     cmp #'W'
-    beq Write ; write
+    beq Write
     cmp #'R'
-    beq Read ; read
+    beq Read
     cmp #'E'
-    bne BadSyntax ; error
+    bne BadSyntax
 
-    ;; TODO MEMEX
+    ;; TODO
     ;; Also: MEMEX (D4040)
     TbdMemex:
     jmp (Temporary)
 
-    ;; TODO MEMRD
+    ;; TODO
     ;; Also: MEMRD (D4040)
     Read:
     lda (Temporary),y
@@ -2799,57 +2799,57 @@ MiddleRomChecksum:
     sta CommandPointer + 3
     jmp Files::NextByte::ErrorReady
 
-    ;; TODO M30
+    ;; TODO
     ;; Also: M30 (D4040)
     OneByte:
     jsr Files::FindReadChannel
     jmp Files::NextByte::ErrorEnd
 
-    ;; TODO MEMERR
+    ;; TODO
     ;; Also: MEMERR (D4040)
     BadSyntax:
-    lda #ERROR_INVALID_COMMAND ; bad command
+    lda #ERROR_INVALID_COMMAND
     jmp Fail
 
-    ;; TODO MEMWRT
+    ;; TODO
     ;; Also: MEMWRT (D4040)
     ;; Also: M10 (D4040)
     Write:
     lda CommandBuffer + 6,y
-    sta (Temporary),y ; transfer from cmdbuf
+    sta (Temporary),y
     iny
-    cpy CommandBuffer + 5 ; # of bytes to write
+    cpy CommandBuffer + 5
     bcc Write
     rts
 .endproc
 
-;; TODO USER
+;; TODO
 ;; Also: USER (D4040)
 .proc User
     ldy CommandBuffer + 1
     cpy #'0'
-    bne Run ; 0 resets pntr
+    bne Run
 
-    ;; TODO USRINT
+    ;; TODO
     ;; Also: USRINT (D4040)
     Reset:
-    lda #<UserCommandVectors ; set default block add
+    lda #<UserCommandVectors
     sta UserVectorsPointer
     lda #>UserCommandVectors
     sta UserVectorsPointer + 1
     rts
 
-    ;; TODO US10
+    ;; TODO
     ;; Also: US10 (D4040)
     Run:
-    jsr UserJump ; execute code by table
+    jsr UserJump
     jmp Finish
 .endproc
 
-;; TODO USREXC
+;; TODO
 ;; Also: USREXC (D4040)
 .proc UserJump
-    dey ; entry is(((index-1)and$f)*2)
+    dey
     tya
     and #$F
     asl a
@@ -2866,36 +2866,36 @@ MiddleRomChecksum:
 
 .scope Files continued
 
-;; TODO OPNBLK
+;; TODO
 ;; Also: OPNBLK (D4040)
 .proc OpenDirect
     ldx CommandLength
     dex
     bne Requested
-    lda #1 ; get any buffer
+    lda #1
     jsr GetReadChannel
     jmp SetChannel
 
-    ;; TODO OB05
+    ;; TODO
     ;; Also: OB05 (D4040)
     NoChannel:
     lda #ERROR_NO_CHANNEL
     jmp Commands::Fail
 
-    ;; TODO OB10
+    ;; TODO
     ;; Also: OB10 (D4040)
     Requested:
-    ldy #1 ; buffer # is requested
+    ldy #1
     jsr Commands::BlockParameters::FromY
     ldx FileNameSector
-    cpx #BAM_BUFFER ; must be less than 13.
+    cpx #BAM_BUFFER
     bcs NoChannel
     lda #0
     sta Temporary
     sta Temporary + 1
     sec
 
-    ;; TODO OB15
+    ;; TODO
     ;; Also: OB15 (D4040)
     Bit:
     rol Temporary
@@ -2904,42 +2904,42 @@ MiddleRomChecksum:
     bpl Bit
     lda Temporary
     and BuffersInUse
-    bne NoChannel ; buffer is used
+    bne NoChannel
     lda Temporary + 1
     and BuffersInUse + 1
-    bne NoChannel ; buf is used
+    bne NoChannel
     lda Temporary
-    ora BuffersInUse ; set buffer as used
+    ora BuffersInUse
     sta BuffersInUse
     lda Temporary + 1
     ora BuffersInUse + 1
     sta BuffersInUse + 1
-    lda #0 ; set up channel
+    lda #0
     jsr GetReadChannel
     ldx Channel
     lda FileNameSector
     sta ChannelBuffer,x
 
-    ;; TODO OB30
+    ;; TODO
     ;; Also: OB30 (D4040)
     SetChannel:
     ldx SecondaryAddress
-    lda SecondaryChannels,x ; set lindx table
+    lda SecondaryChannels,x
     ora #$40
     sta SecondaryChannels,x
     ldy Channel
     lda #$FF
     sta ChannelLastByte,y
     lda #CHANNEL_RANDOM
-    sta ChannelStatus,y ; set channel ready
+    sta ChannelStatus,y
     lda ChannelBuffer,y
-    sta ChannelByte,y ; buffer # as 1st char
+    sta ChannelByte,y
     asl a
     tax
     lda #1
     sta BufferPositions,x
     lda #TYPE_DIRECT + TYPE_DIRECT
-    sta ChannelFileType,y ; set direct file type
+    sta ChannelFileType,y
     jmp Commands::Finish
 .endproc
 
@@ -2947,36 +2947,36 @@ MiddleRomChecksum:
 
 .scope Commands continued
 
-;; TODO BLOCK
+;; TODO
 ;; Also: BLOCK (D4040)
 .proc Block
     ldy #0
     ldx #0
-    lda #'-' ; "-" separates cmd from subcmd
-    jsr ScanFor ; locate sub-cmd
+    lda #'-'
+    jsr ScanFor
     bne Dash
 
-    ;; TODO BLK10
+    ;; TODO
     ;; Also: BLK10 (D4040)
     BadCommand:
     lda #ERROR_INVALID_COMMAND
     jmp Fail
 
-    ;; TODO BLK30
+    ;; TODO
     ;; Also: BLK30 (D4040)
     BadSyntax:
     lda #ERROR_SYNTAX
     jmp Fail
 
-    ;; TODO BLK40
+    ;; TODO
     ;; Also: BLK40 (D4040)
     Dash:
     txa
     bne BadSyntax
-    ldx #BLOCK_SUBCOMMAND_COUNT - 1 ; find command
+    ldx #BLOCK_SUBCOMMAND_COUNT - 1
     lda CommandBuffer,y
 
-    ;; TODO BLK50
+    ;; TODO
     ;; Also: BLK50 (D4040)
     Search:
     cmp Subcommands,x
@@ -2985,13 +2985,13 @@ MiddleRomChecksum:
     bpl Search
     bmi BadCommand
 
-    ;; TODO BLK60
+    ;; TODO
     ;; Also: BLK60 (D4040)
     Dispatch:
     txa
     ora #$80
     sta CommandNumber
-    jsr BlockParameters ; parse parms
+    jsr BlockParameters
     lda CommandNumber
     asl a
     tax
@@ -2999,54 +2999,54 @@ MiddleRomChecksum:
     sta Temporary + 1
     lda SubcommandHandlers,x
     sta Temporary
-    jmp (Temporary) ; goto command
+    jmp (Temporary)
 
-    ;; TODO BCTAB
+    ;; TODO
     ;; Also: BCTAB (D4040)
     Subcommands:
     .byte "AFRWEP"
 
-    ;; TODO BCJMP
+    ;; TODO
     ;; Also: BCJMP (D4040)
     SubcommandHandlers:
-    .word BlockAllocate ; block-allocate
-    .word BlockFree ; block-free
-    .word BlockRead ; block-read
-    .word BlockWrite ; block-write
-    .word BlockExecute ; block-execute
-    .word SetBufferPosition ; block-pointer
+    .word BlockAllocate
+    .word BlockFree
+    .word BlockRead
+    .word BlockWrite
+    .word BlockExecute
+    .word SetBufferPosition
 .endproc
 
-;; TODO BLKPAR
+;; TODO
 ;; Also: BLKPAR (D4040)
 .proc BlockParameters
-    ldy #0 ; parse block parms
+    ldy #0
     ldx #0
     lda #':'
     jsr ScanFor
-    bne FromY ; found ":"
-    ldy #3 ; else char #3 is beginning
+    bne FromY
+    ldy #3
 
-    ;; TODO BP05
+    ;; TODO
     ;; Also: BP05 (D4040)
     FromY:
     lda CommandBuffer,y
     cmp #' '
     beq Skip
-    cmp #29 ; skip character
+    cmp #29
     beq Skip
     cmp #','
     bne Number
 
-    ;; TODO BP10
+    ;; TODO
     ;; Also: BP10 (D4040)
     Skip:
     iny
     cpy CommandLength
     bcc FromY
-    rts ; that's all
+    rts
 
-    ;; TODO BP20
+    ;; TODO
     ;; Also: BP20 (D4040)
     Number:
     jsr ParseNumber
@@ -3054,10 +3054,10 @@ MiddleRomChecksum:
     ldy SecondStreamStart
     cpx #FILE_NAME_COUNT - 1
     bcc Skip
-    bcs Block::BadSyntax ; bad syntax
+    bcs Block::BadSyntax
 .endproc
 
-;; TODO ASCHEX
+;; TODO
 ;; Also: ASCHEX (D4040)
 .proc ParseNumber
     lda #0
@@ -3066,17 +3066,17 @@ MiddleRomChecksum:
     sta Temporary + 3
     ldx #$FF
 
-    ;; TODO AH10
+    ;; TODO
     ;; Also: AH10 (D4040)
     Digit:
-    lda CommandBuffer,y ; test for dec #
+    lda CommandBuffer,y
     cmp #$40
-    bcs Convert ; non-numeric terminates
+    bcs Convert
     cmp #$30
-    bcc Convert ; non-numeric
+    bcc Convert
     and #$F
     pha
-    lda Temporary + 1 ; shift digits (*10)
+    lda Temporary + 1
     sta Temporary + 2
     lda Temporary
     sta Temporary + 1
@@ -3084,16 +3084,16 @@ MiddleRomChecksum:
     sta Temporary
     iny
     cpy CommandLength
-    bcc Digit ; still in string
+    bcc Digit
 
-    ;; TODO AH20
+    ;; TODO
     ;; Also: AH20 (D4040)
     Convert:
-    sty SecondStreamStart ; convert digits to...
-    clc ; ...binary by dec table
+    sty SecondStreamStart
+    clc
     lda #0
 
-    ;; TODO AH30
+    ;; TODO
     ;; Also: AH30 (D4040)
     Place:
     inx
@@ -3101,7 +3101,7 @@ MiddleRomChecksum:
     bcs Store
     ldy Temporary,x
 
-    ;; TODO AH35
+    ;; TODO
     ;; Also: AH35 (D4040)
     Add:
     dey
@@ -3112,23 +3112,23 @@ MiddleRomChecksum:
     inc Temporary + 3
     bne Add
 
-    ;; TODO AH40
+    ;; TODO
     ;; Also: AH40 (D4040)
     Store:
     pha
     ldx FirstStreamEnd
     lda Temporary + 3
-    sta FileNameTrack,x ; store result in table
+    sta FileNameTrack,x
     pla
     sta FileNameSector,x
     rts
 .endproc
 
-;; TODO DECTAB
+;; TODO
 ;; Also: DECTAB (D4040)
 PlaceValues:
-    .byte 1, 10, 100 ; decimal table
-;; TODO BLKFRE
+    .byte 1, 10, 100
+;; TODO
 ;; Also: BLKFRE (D4040)
 .proc BlockFree
     jsr CheckBlock
@@ -3136,7 +3136,7 @@ PlaceValues:
     jmp Finish
 .endproc
 
-;; TODO BLKALC
+;; TODO
 ;; Also: BLKALC (D4040)
 .proc BlockAllocate
     jsr CheckBlock
@@ -3144,20 +3144,20 @@ PlaceValues:
     lda BamPages,x
     sta BamPointer + 1
 
-    ;; TODO BA10
+    ;; TODO
     ;; Also: BA10 (D4040)
     TbdBa10:
     jsr Bam::LoadTrack
 
-    ;; TODO BA20
+    ;; TODO
     ;; Also: BA20 (D4040)
     Search:
     jsr Bam::LoadTrack::ShiftOnce
-    bcs Full ; search for next avail sector
+    bcs Full
     ldx Sector
     inx
     stx Sector
-    stx ErrorFlash ; set not avail flag
+    stx ErrorFlash
     cpx Work0
     bcc Search
     lda #0
@@ -3170,55 +3170,55 @@ PlaceValues:
     jsr CheckBlock::TbdBt05
     jmp TbdBa10
 
-    ;; TODO BA30
+    ;; TODO
     ;; Also: BA30 (D4040)
     Taken:
     sta Track
 
-    ;; TODO BA35
+    ;; TODO
     ;; Also: BA35 (D4040)
     TbdBa35:
     lda #ERROR_NO_BLOCK
     jmp Errors::Abort
 
-    ;; TODO BA40
+    ;; TODO
     ;; Also: BA40 (D4040)
     Full:
-    ldx ErrorFlash ; finished search
-    bne TbdBa35 ; block was'nt available
-    jsr Bam::MarkUsed ; block avail, set as used
+    ldx ErrorFlash
+    bne TbdBa35
+    jsr Bam::MarkUsed
     jmp Finish
 .endproc
 
-;; TODO BLKRD2
+;; TODO
 ;; Also: BLKRD2 (D4040)
 .proc FetchBlock
-    jsr CheckChannelBlock ; test parms
+    jsr CheckChannelBlock
     jmp Jobs::ReadTrackSector
 .endproc
 
-;; TODO GETSIM
+;; TODO
 ;; Also: GETSIM (D4040)
 .proc PeekByte
-    jsr Files::BufferIndexes ; get byte w/o inc
+    jsr Files::BufferIndexes
     lda (BufferPositions,x)
     rts
 .endproc
 
-;; TODO BLKRD3
+;; TODO
 ;; Also: BLKRD3 (D4040)
 .proc FetchCountedBlock
     jsr FetchBlock
     lda #0
     jsr Files::SetPointer
-    jsr PeekByte ; y=lindx
+    jsr PeekByte
     sta ChannelLastByte,y
     lda #CHANNEL_RANDOM
     sta ChannelStatus,y
     rts
 .endproc
 
-;; TODO BLKRD
+;; TODO
 ;; Also: BLKRD (D4040)
 .proc BlockRead
     jsr FetchCountedBlock
@@ -3226,7 +3226,7 @@ PlaceValues:
     jmp Finish
 .endproc
 
-;; TODO UBLKRD
+;; TODO
 ;; Also: UBLKRD (D4040)
 .proc UserRead
     jsr BlockParameters
@@ -3235,10 +3235,10 @@ PlaceValues:
     sta ChannelByte,y
     lda #$FF
     sta ChannelLastByte,y
-    jmp Finish ; (rts)
+    jmp Finish
 .endproc
 
-;; TODO BLKWT
+;; TODO
 ;; Also: BLKWT (D4040)
 .proc BlockWrite
     jsr CheckChannelBlock
@@ -3249,20 +3249,20 @@ PlaceValues:
     bcs SetCount
     ldy #1
 
-    ;; TODO BW10
+    ;; TODO
     ;; Also: BW10 (D4040)
     SetCount:
-    lda #0 ; set record size
+    lda #0
     jsr Files::SetPointer
     tya
     jsr Files::PutByte
     txa
     pha
 
-    ;; TODO BW20
+    ;; TODO
     ;; Also: BW20 (D4040)
     TbdBw20:
-    jsr Jobs::WriteTrackSector ; write block
+    jsr Jobs::WriteTrackSector
     pla
     tax
     .if REVISION = 2
@@ -3272,7 +3272,7 @@ PlaceValues:
     jmp Finish
 .endproc
 
-;; TODO UBLKWT
+;; TODO
 ;; Also: UBLKWT (D4040)
 .proc UserWrite
     jsr BlockParameters
@@ -3281,29 +3281,29 @@ PlaceValues:
     jmp Finish
 .endproc
 
-;; TODO BLKEXC
+;; TODO
 ;; Also: BLKEXC (D4040)
 .proc BlockExecute
-    jsr FetchBlock ; read block & execute
+    jsr FetchBlock
     lda #0
 
-    ;; TODO BE05
+    ;; TODO
     ;; Also: BE05 (D4040)
     TbdBe05:
     sta Temporary
     ldx JobNumber
     lda BufferPages,x
     sta Temporary + 1
-    jsr Call ; indirect jsr
+    jsr Call
     jmp Finish
 
-    ;; TODO BE10
+    ;; TODO
     ;; Also: BE10 (D4040)
     Call:
     jmp (Temporary)
 .endproc
 
-;; TODO BLKPTR
+;; TODO
 ;; Also: BLKPTR (D4040)
 .proc SetBufferPosition
     jsr FindBlockChannel
@@ -3313,11 +3313,11 @@ PlaceValues:
     lda FileNameSector + 1
     sta BufferPositions,x
     jsr Files::BufferIndexes
-    jsr Files::NextByte::RandomAtPointer ; set up get
+    jsr Files::NextByte::RandomAtPointer
     jmp Finish
 .endproc
 
-;; TODO BUFTST
+;; TODO
 ;; Also: BUFTST (D4040)
 .proc FindBlockChannel
     ldx NameIndex
@@ -3329,13 +3329,13 @@ PlaceValues:
     cpy #BAM_BUFFER
     bcc Valid
 
-    ;; TODO BT15
+    ;; TODO
     ;; Also: BT15 (D4040)
     NoChannel:
     lda #ERROR_NO_CHANNEL
     jmp Fail
 
-    ;; TODO BT20
+    ;; TODO
     ;; Also: BT20 (D4040)
     Valid:
     sta SecondaryAddress
@@ -3346,13 +3346,13 @@ PlaceValues:
     rts
 .endproc
 
-;; TODO BKOTST
+;; TODO
 ;; Also: BKOTST (D4040)
 .proc CheckChannelBlock
     jsr FindBlockChannel
 .endproc
 
-;; TODO BLKTST
+;; TODO
 ;; Also: BLKTST (D4040)
 .proc CheckBlock
     ldx NameIndex
@@ -3364,12 +3364,12 @@ PlaceValues:
     lda FileNameSector + 1,x
     sta Track
 
-    ;; TODO BT05
+    ;; TODO
     ;; Also: BT05 (D4040)
     TbdBt05:
     jsr Jobs::CheckTrackSector
     sta Work0
-    jmp TurnOnActivityLed ; (rts)
+    jmp TurnOnActivityLed
 .endproc
 
 .endscope

@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ; COMMODORE 4040 DOS: STARTUP
 
-;; TODO DCHKSM
+;; TODO
 ;; Also: DCHKSM (D4040)
 LowRomChecksum:
     .if REVISION = 1
@@ -9,11 +9,11 @@ LowRomChecksum:
     .else
     .byte $25
     .endif
-;; TODO CMDTBL
+;; TODO
 ;; Also: CMDTBL (D4040)
 CommandLetters:
     .byte "IVDMBUPCRSN"
-;; TODO CJUMPL
+;; TODO
 ;; Also: CJUMPL (D4040)
 CommandRoutinesLow:
     .byte <Commands::Initialize, <Directory::Validate, <Commands::Duplicate
@@ -21,7 +21,7 @@ CommandRoutinesLow:
     .byte <Relative::PositionCommand
     .byte <Commands::Copy, <Commands::Rename, <Commands::Scratch, <Commands::New
     .assert * = CommandRoutinesLow + Commands::COUNT, "TODO"
-;; TODO CJUMPH
+;; TODO
 ;; Also: CJUMPH (D4040)
 CommandRoutinesHigh:
     .byte >Commands::Initialize, >Directory::Validate, >Commands::Duplicate
@@ -29,60 +29,60 @@ CommandRoutinesHigh:
     .byte >Relative::PositionCommand
     .byte >Commands::Copy, >Commands::Rename, >Commands::Scratch, >Commands::New
     .assert * = CommandRoutinesHigh + Commands::COUNT, "TODO"
-    .byte %01010001 ; dskcpy
-    .byte %11011101 ; rename
-    .byte %00011100 ; scratch
-    .byte %10011110 ; new
-    .byte %00011100 ; load
-;; TODO TRKTBL
+    .byte %01010001
+    .byte %11011101
+    .byte %00011100
+    .byte %10011110
+    .byte %00011100
+;; TODO
 ;; Also: TRKTBL (D4040)
 ZoneLastTracks:
-    .byte 17, 24, 30, 35 ; trk/group table
-;; TODO MODLST
+    .byte 17, 24, 30, 35
+;; TODO
 ;; Also: MODLST (D4040)
 FileModes:
-    .byte "RWAM" ; mode table
-;; TODO TPLST
+    .byte "RWAM"
+;; TODO
 ;; Also: TPLST (D4040)
 OpenTypeLetters:
     .byte "DSPUL"
-;; TODO TYPLST
+;; TODO
 ;; Also: TYPLST (D4040)
 TypeFirstLetters:
-    .byte "DSPUR" ; del, seq, prog, user, relative
-;; TODO TP1LST
+    .byte "DSPUR"
+;; TODO
 ;; Also: TP1LST (D4040)
 TypeSecondLetters:
     .byte "EERSE"
-;; TODO TP2LST
+;; TODO
 ;; Also: TP2LST (D4040)
 TypeThirdLetters:
     .byte "LQGRL"
-;; TODO ER00
+;; TODO
 ;; Also: ER00 (D4040)
 BitZero:
     .byte 0
-;; TODO ER0
+;; TODO
 ;; Also: ER0 (D4040)
 BitNeither:
     .byte $3F
-;; TODO ER1
+;; TODO
 ;; Also: ER1 (D4040)
 BitOverflow:
     .byte $7F
-;; TODO ER2
+;; TODO
 ;; Also: ER2 (D4040)
 BitNegative:
     .byte $BF
-;; TODO ER3
+;; TODO
 ;; Also: ER3 (D4040)
 BitBoth:
     .byte $FF
-;; TODO IPBM
+;; TODO
 ;; Also: IPBM (D4040)
 BamPages:
     .byte $41, $42
-;; TODO SECTRK
+;; TODO
 ;; Also: SECTRK (D4040)
 ControllerTables:
     .byte 17, 18, 19, 21, 9, 2, FORMAT_2040
@@ -91,82 +91,82 @@ ControllerTables:
 .scope Format continued
 .using Controller
 
-;; TODO TABJMP
+;; TODO
 ;; Also: TABJMP (D4040)
 .proc Stop
     sei
     lda #0
     sta $403
-    jmp $FC04 ; jmp to wait loop
+    jmp $FC04
 .endproc
 
 .endscope
 
 .scope Startup continued
 
-;; TODO PEZRO
+;; TODO
 ;; Also: PEZRO (D4040)
 .proc BlinkFault
-    ldx #0 ; error #1 for zero page
-    .byte $2C ; skip next two bytes
+    ldx #0
+    .byte $2C
 
-    ;; TODO PERR
+    ;; TODO
     ;; Also: PERR (D4040)
     Numbered:
-    ldx Temporary ; get error #
-    txs ; use stack as storage reg.
+    ldx Temporary
+    txs
 
-    ;; TODO PE20
+    ;; TODO
     ;; Also: PE20 (D4040)
     Again:
-    tsx ; restore error #
+    tsx
 
-    ;; TODO PE30
+    ;; TODO
     ;; Also: PE30 (D4040)
     Blink:
     lda #LED_ERROR + LED_DRIVE0 + LED_DRIVE1
-    sta Riot2PortB ; turn on all three leds
-    tya ; clear inner ctr
+    sta Riot2PortB
+    tya
 
-    ;; TODO PD10
+    ;; TODO
     ;; Also: PD10 (D4040)
     OnOuter:
     clc
 
-    ;; TODO PD20
+    ;; TODO
     ;; Also: PD20 (D4040)
     OnInner:
-    adc #1 ; count inner ctr
+    adc #1
     bne OnInner
-    dey ; done ?
-    bne OnOuter ; no
-    sty Riot2PortB ; turn off all leds
+    dey
+    bne OnOuter
+    sty Riot2PortB
 
-    ;; TODO PE40
+    ;; TODO
     ;; Also: PE40 (D4040)
     Pause:
-    tya ; clear inner ctr
+    tya
 
-    ;; TODO PD11
+    ;; TODO
     ;; Also: PD11 (D4040)
     OffOuter:
     clc
 
-    ;; TODO PD21
+    ;; TODO
     ;; Also: PD21 (D4040)
     OffInner:
-    adc #1 ; count inner ctr
+    adc #1
     bne OffInner
-    dey ; done ?
-    bne OffOuter ; no
-    dex ; blinked # ?
-    bpl Blink ; no - blink again
-    cpx #$FC ; waited between counts ?
-    bne Pause ; no
-    beq Again ; always - all again
+    dey
+    bne OffOuter
+    dex
+    bpl Blink
+    cpx #$FC
+    bne Pause
+    beq Again
 .endproc
 
-;; TODO DSKINT
+;; TODO
 ;; Also: DSKINT (D4040)
 .proc Reset
     sei
@@ -183,82 +183,82 @@ ControllerTables:
     lda #LED_ERROR + LED_DRIVE0 + LED_DRIVE1
     sta Riot2DirectionB
 
-    ;; TODO PU10
+    ;; TODO
     ;; Also: PU10 (D4040)
     FillZeroPage:
-    txa ; fill z-page accend pattern
+    txa
     sta $0,x
     inx
     bne FillZeroPage
 
-    ;; TODO PU20
+    ;; TODO
     ;; Also: PU20 (D4040)
     CheckZeroPageByte:
-    txa ; get x into y
+    txa
     tay
-    iny ; start y ctr one ahead of memory
+    iny
 
-    ;; TODO PU30
+    ;; TODO
     ;; Also: PU30 (D4040)
     CountUp:
-    inc $0,x ; bump memory around to $ff
-    iny ; bump y around to $00
-    bne CountUp ; not there yet
-    ldy $0,x ; check if memory at $ff
+    inc $0,x
     iny
-    bne BlinkFault ; no - show error #
-    inc $0,x ; yes - bump memory to $00
-    bne BlinkFault ; not zero - show error #
-    inx ; next memory location
+    bne CountUp
+    ldy $0,x
+    iny
+    bne BlinkFault
+    inc $0,x
+    bne BlinkFault
+    inx
     bne CheckZeroPageByte
 
-    ;; TODO RM10
+    ;; TODO
     ;; Also: RM10 (D4040)
     TestRom:
-    inc Temporary ; next error #
-    stx Pointer + 1 ; save page, start x=0
+    inc Temporary
+    stx Pointer + 1
     lda #0
-    sta Pointer ; zero lo indirect
+    sta Pointer
     tay
-    ldx #16 ; 16 pages in 4k rom
+    ldx #16
     clc
 
-    ;; TODO RT10
+    ;; TODO
     ;; Also: RT10 (D4040)
     NextPage:
-    dec Pointer + 1 ; do it backwards
+    dec Pointer + 1
 
-    ;; TODO RT20
+    ;; TODO
     ;; Also: RT20 (D4040)
     AddByte:
-    adc (Pointer),y ; total checksum in a
+    adc (Pointer),y
     iny
     bne AddByte
     dex
     bne NextPage
-    adc #0 ; add in last carry
-    tax ; save lower page in x
-    cmp Pointer + 1 ; correct ?
+    adc #0
+    tax
+    cmp Pointer + 1
 
-    ;; TODO PERR2
+    ;; TODO
     ;; Also: PERR2 (D4040)
     ToBlinkFault:
-    bne BlinkFault::Numbered ; no - show error number
-    cpx #$D0 ; done all three ?
-    bne TestRom ; no
+    bne BlinkFault::Numbered
+    cpx #$D0
+    bne TestRom
 
-    ;; TODO RCON1
+    ;; TODO
     ;; Also: RCON1 (D4040)
     TbdRcon1:
-    lda Format::Stop,y ; transfer jmp to wait loop
+    lda Format::Stop,y
     sta Buffers,y
     iny
     bne TbdRcon1
     lda #JOB_JUMP
-    sta JobQueue ; send contrlr away
+    sta JobQueue
     inc Temporary
 
-    ;; TODO CDELAY
+    ;; TODO
     ;; Also: CDELAY (D4040)
     TbdCdelay:
     iny
@@ -269,26 +269,26 @@ ControllerTables:
     bmi TbdCdelay
     bne ToBlinkFault
 
-    ;; TODO CR20
+    ;; TODO
     ;; Also: CR20 (D4040)
     TbdCr20:
-    lda #$10 ; start of 1st block
+    lda #$10
 
-    ;; TODO CR30
+    ;; TODO
     ;; Also: CR30 (D4040)
     TbdCr30:
-    sta Pointer + 1 ; save page #
-    inc Temporary ; bump error #
+    sta Pointer + 1
+    inc Temporary
 
-    ;; TODO RAMTST
+    ;; TODO
     ;; Also: RAMTST (D4040)
     TbdRamtst:
-    ldx #4 ; save page count
+    ldx #4
 
-    ;; TODO RA10
+    ;; TODO
     ;; Also: RA10 (D4040)
     FillRam:
-    tya ; fill with adr sensitive pattern
+    tya
     clc
     adc Pointer + 1
     sta (Pointer),y
@@ -297,59 +297,59 @@ ControllerTables:
     inc Pointer + 1
     dex
     bne FillRam
-    ldx #4 ; restore page count
+    ldx #4
 
-    ;; TODO RA30
+    ;; TODO
     ;; Also: RA30 (D4040)
     CheckRamPage:
-    dec Pointer + 1 ; check pattern backwards
+    dec Pointer + 1
 
-    ;; TODO RA40
+    ;; TODO
     ;; Also: RA40 (D4040)
     CheckRamByte:
     dey
-    tya ; gen pattern again
+    tya
     clc
     adc Pointer + 1
-    cmp (Pointer),y ; ok ?
-    bne ToBlinkFault ; no - show error #
-    eor #$FF ; yes - test inverse pattern
+    cmp (Pointer),y
+    bne ToBlinkFault
+    eor #$FF
     sta (Pointer),y
-    eor (Pointer),y ; ok ?
-    sta (Pointer),y ; leave memory zero
-    bne ToBlinkFault ; no - show error #
+    eor (Pointer),y
+    sta (Pointer),y
+    bne ToBlinkFault
     tya
     bne CheckRamByte
     dex
     bne CheckRamPage
-    lda Pointer + 1 ; get first page of block
+    lda Pointer + 1
     clc
-    adc #$10 ; no - next block
-    cmp #$50 ; done ?
-    bne TbdCr30 ; no
+    adc #$10
+    cmp #$50
+    bne TbdCr30
 
-    ;; TODO DIAGOK
+    ;; TODO
     ;; Also: DIAGOK (D4040)
     Initialize:
     ldx #$FF
     txs
-    lda Riot2PortB ; clear leds
+    lda Riot2PortB
     and #255 - LED_ERROR - LED_DRIVE0 - LED_DRIVE1
     sta Riot2PortB
-    lda Riot2PortB ; compute primary addr
+    lda Riot2PortB
     and #7
-    ora #$48 ; talk address
+    ora #$48
     sta Ieee::TalkAddress
-    eor #$60 ; listen address
+    eor #$60
     sta Ieee::ListenAddress
 
-    ;; TODO INTTAB
+    ;; TODO
     ;; Also: INTTAB (D4040)
     TbdInttab:
     ldx #0
     ldy #0
 
-    ;; TODO INTT1
+    ;; TODO
     ;; Also: INTT1 (D4040)
     NextBuffer:
     lda #0
@@ -361,13 +361,13 @@ ControllerTables:
     iny
     cpy #BUFFER_COUNT + 2
     bne NextBuffer
-    lda #<CommandBuffer ; set pntr to cmdbuf
+    lda #<CommandBuffer
     sta BufferPositions,x
     inx
     lda #>CommandBuffer
     sta BufferPositions,x
     inx
-    lda #<ErrorBuffer ; set pntr to errbuf
+    lda #<ErrorBuffer
     sta BufferPositions,x
     inx
     lda #>ErrorBuffer
@@ -375,7 +375,7 @@ ControllerTables:
     lda #$FF
     ldx #LAST_SECONDARY
 
-    ;; TODO DSKIN1
+    ;; TODO
     ;; Also: DSKIN1 (D4040)
     ClearChannelTable:
     sta SecondaryChannels,x
@@ -383,15 +383,15 @@ ControllerTables:
     bpl ClearChannelTable
     ldx #CHANNEL_COUNT - 1
 
-    ;; TODO DSKIN2
+    ;; TODO
     ;; Also: DSKIN2 (D4040)
     FreeBuffers:
-    sta ChannelBuffer,x ; set buffers as unused
+    sta ChannelBuffer,x
     sta ChannelSecondBuffer,x
     sta ChannelSideSector,x
     dex
     bpl FreeBuffers
-    lda #BUFFER_COUNT + 2 ; set buffer pointers
+    lda #BUFFER_COUNT + 2
     sta ChannelBuffer + COMMAND_CHANNEL
     lda #BUFFER_COUNT + 3
     sta ChannelBuffer + MESSAGE_CHANNEL
@@ -399,7 +399,7 @@ ControllerTables:
     sta SecondaryChannels + MESSAGE_SECONDARY
     lda #COMMAND_CHANNEL + $80
     sta SecondaryChannels + COMMAND_SECONDARY
-    lda #FREE_CHANNELS ; lindx 0 to 5 free
+    lda #FREE_CHANNELS
     sta FreeChannels
     lda #CHANNEL_LISTEN
     sta ChannelStatus + COMMAND_CHANNEL
@@ -409,70 +409,70 @@ ControllerTables:
     sta BuffersInUse
     lda #$F0
     sta BuffersInUse + 1
-    jsr Commands::User::Reset ; init user jmp
+    jsr Commands::User::Reset
     lda #<Initialize
     sta NmiVector
     lda #>Initialize
     sta NmiVector + 1
-    lda #10 ; set up sector offset
+    lda #10
     sta SectorInterleave
     sta Jobs::Retries
 .endproc
 
-;; TODO SETSEC
+;; TODO
 ;; Also: SETSEC (D4040)
 .proc SetControllerTables
-    lda ControllerId ; look at ct id byte
-    ldx #0 ; load index for 2040
-    cmp #CONTROLLER_2040 ; is it the 2040?
-    beq TbdSets30 ; jmp to load table
+    lda ControllerId
+    ldx #0
+    cmp #CONTROLLER_2040
+    beq TbdSets30
 
-    ;; TODO SETS10
+    ;; TODO
     ;; Also: SETS10 (D4040)
     TbdSets10:
-    ldx #CONTROLLER_TABLE_SIZE ; load index for 2030
+    ldx #CONTROLLER_TABLE_SIZE
     cmp #CONTROLLER_2030
-    beq TbdSets30 ; jmp to load table
+    beq TbdSets30
 
-    ;; TODO SETS20
+    ;; TODO
     ;; Also: SETS20 (D4040)
     TbdSets20:
     inc Temporary
-    jmp BlinkFault::Numbered ; not a good controller
+    jmp BlinkFault::Numbered
 
-    ;; TODO SETS30
+    ;; TODO
     ;; Also: SETS30 (D4040)
     TbdSets30:
-    ldy #0 ; set up table
+    ldy #0
 
-    ;; TODO SETS40
+    ;; TODO
     ;; Also: SETS40 (D4040)
     TbdSets40:
-    lda ControllerTables,x ; load #sectors
-    sta SectorsPerTrack,y ; store in table
+    lda ControllerTables,x
+    sta SectorsPerTrack,y
     inx
     iny
-    cpy #CONTROLLER_TABLE_SIZE ; done yet?
-    bne TbdSets40 ; not yet
+    cpy #CONTROLLER_TABLE_SIZE
+    bne TbdSets40
 
-    ;; TODO SETERR
+    ;; TODO
     ;; Also: SETERR (D4040)
     TbdSeterr:
     lda #$73
     jsr Errors::SetMessageWithoutBlock
 .endproc
 
-;; TODO PONBMP
+;; TODO
 ;; Also: PONBMP (D4040)
 .proc BumpBothDrives
     lda #1
     sta $1023
-    sta $102B ; init track in hdr
+    sta $102B
     .if REVISION = 1
     lda #$C0
     sta $1003
     lda #$C1
-    sta $1004 ; do the bumps
+    sta $1004
     sta Riot2RisingEdgeInterrupt
     .else
     ldx #$C0
@@ -487,78 +487,78 @@ ControllerTables:
 
 .scope Idle continued
 
-;; TODO IDLE
+;; TODO
 ;; Also: IDLE (D4040)
 .proc Loop
-    lda CommandWaiting ; test for pending command
-    beq Scan ; no command waiting
+    lda CommandWaiting
+    beq Scan
     sei
     lda #0
     sta CommandWaiting
-    sta NmiDebounce ; clear debounce
-    jsr Commands::Execute ; parse and xeq command
+    sta NmiDebounce
+    jsr Commands::Execute
 
-    ;; TODO IDLE2
+    ;; TODO
     ;; Also: IDLE2 (D4040)
     Scan:
-    cli ; test for drive running or openfile
+    cli
     lda #14
     sta Temporary + 3
-    lda #0 ; if file open, turn on act led
+    lda #0
     sta Temporary
     sta Temporary + 1
 
-    ;; TODO FILO1
+    ;; TODO
     ;; Also: FILO1 (D4040)
     TbdFilo1:
-    ldx Temporary + 3 ; look thru lintab
-    lda SecondaryChannels,x ; for active file
+    ldx Temporary + 3
+    lda SecondaryChannels,x
     cmp #$FF
     beq TbdFilo2
     and #$3F
     sta Channel
     jsr Files::GetActiveBuffer
     tax
-    lda LastJobs,x ; determine which drv it is on
+    lda LastJobs,x
     and #1
     tax
     inc Temporary,x
 
-    ;; TODO FILO2
+    ;; TODO
     ;; Also: FILO2 (D4040)
     TbdFilo2:
-    dec Temporary + 3 ; set flag indicating drv
-    bpl TbdFilo1 ; has file open
+    dec Temporary + 3
+    bpl TbdFilo1
 
-    ;; TODO TSTFIL
+    ;; TODO
     ;; Also: TSTFIL (D4040)
     ScanJobs:
-    ldy #BUFFER_COUNT - 1 ; look thru job que for
+    ldy #BUFFER_COUNT - 1
 
-    ;; TODO FIL5
+    ;; TODO
     ;; Also: FIL5 (D4040)
     TbdFil5:
-    lda JobQueue,y ; for jobs still running
+    lda JobQueue,y
     bpl TbdFil6
     and #1
     tax
-    inc Temporary,x ; set flag indicating drive
+    inc Temporary,x
 
-    ;; TODO FIL6
+    ;; TODO
     ;; Also: FIL6 (D4040)
     TbdFil6:
-    dey ; is active
+    dey
     bpl TbdFil5
     lda Riot2PortB
     and #255 - LED_DRIVE1 - LED_DRIVE0
     pha
     lda Temporary
     beq TbdFilo3
-    pla ; turn on led if drive flag
-    ora #LED_DRIVE0 ; if not 0
+    pla
+    ora #LED_DRIVE0
     pha
 
-    ;; TODO FILO3
+    ;; TODO
     ;; Also: FILO3 (D4040)
     TbdFilo3:
     lda Temporary + 1
@@ -567,12 +567,12 @@ ControllerTables:
     ora #LED_DRIVE1
     pha
 
-    ;; TODO FILO4
+    ;; TODO
     ;; Also: FILO4 (D4040)
     TbdFilo4:
     pla
     sta Riot2PortB
-    jmp Scan ; back to top of lop
+    jmp Scan
 .endproc
 
 .endscope

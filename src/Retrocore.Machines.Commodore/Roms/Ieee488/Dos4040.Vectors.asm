@@ -3,7 +3,7 @@
 
 .scope Startup continued
 
-;; TODO NMI
+;; TODO
 ;; Also: NMI (D4040)
 .proc Reinitialize
     jmp (NmiVector)
@@ -11,7 +11,7 @@
 
 .endscope
 
-;; TODO PATCH
+;; TODO
 ;; Also: PATCH (D4040)
 PatchArea:
     .if REVISION = 1
@@ -19,7 +19,7 @@ PatchArea:
     .endif
     .assert * = $FFE9, "TODO"
 
-;; TODO FCHKSM
+;; TODO
 ;; Also: FCHKSM (D4040)
 HighRomChecksum:
     .if REVISION = 1
@@ -27,12 +27,12 @@ HighRomChecksum:
     .else
     .byte $11
     .endif
-;; TODO UBLOCK
+;; TODO
 ;; Also: UBLOCK (D4040)
 UserCommandVectors:
     .word Commands::UserRead
     .word Commands::UserWrite
-    .word $1300 ; links to buffer #2
+    .word $1300
     .word $1303
     .word $1306
     .word $1309

@@ -3,94 +3,94 @@
 
 .scope Ieee continued
 
-;; TODO ATNIRQ
+;; TODO
 ;; Also: ATNIRQ (D4040)
 .proc AtnInterrupt
     ldx #$FF
     txs
-    lda Riot2RisingEdgeInterrupt ; clear irq flag
+    lda Riot2RisingEdgeInterrupt
     lda #IEEE_DAV_OUT + IEEE_EOI_OUT
-    ora Riot2PortA ; free control lines
+    ora Riot2PortA
     sta Riot2PortA
     lda #255
-    sta Riot1PortB ; free data lines
+    sta Riot1PortB
 
-    ;; TODO ATN10
+    ;; TODO
     ;; Also: ATN10 (D4040)
     TbdAtn10:
     lda #IEEE_NDAC_OUT + IEEE_NRFD_OUT + IEEE_ATN_ACKNOWLEDGE
     ora Riot2PortA
     sta Riot2PortA
 
-    ;; TODO ATN20
+    ;; TODO
     ;; Also: ATN20 (D4040)
     TbdAtn20:
     bit Riot2PortA
-    bvc NextCommand ; dav lo
-    bmi TbdAtn20 ; atn lo atni hi
-    bpl NotListen ; atn hi
+    bvc NextCommand
+    bmi TbdAtn20
+    bpl NotListen
 
-    ;; TODO ATN30
+    ;; TODO
     ;; Also: ATN30 (D4040)
     NextCommand:
-    lda #255 - IEEE_NRFD_OUT ; nrfd lo
+    lda #255 - IEEE_NRFD_OUT
     and Riot2PortA
     sta Riot2PortA
     and #IEEE_EOI_IN
-    sta MoreBytes ; save eoi
+    sta MoreBytes
     lda Riot1PortA
     eor #$FF
-    sta DataByte ; save command
-    lda #255 - IEEE_NDAC_OUT ; ndac hi
+    sta DataByte
+    lda #255 - IEEE_NDAC_OUT
     and Riot2PortA
     sta Riot2PortA
 
-    ;; TODO DCDE
+    ;; TODO
     ;; Also: DCDE (D4040)
     DecodeCommand:
     ldy #0
     lda DataByte
     and #%01100000
-    cmp #$40 ; talk?
+    cmp #$40
     beq TbdDcde60
-    cmp #$20 ; listen?
+    cmp #$20
     beq TbdDcde20
-    cmp #$60 ; secondary?
+    cmp #$60
     beq TbdDcde70
-    bne TbdDcde80 ; other
+    bne TbdDcde80
 
-    ;; TODO DCDE20
+    ;; TODO
     ;; Also: DCDE20 (D4040)
     TbdDcde20:
     lda DataByte
     cmp ListenAddress
-    beq TbdDcde40 ; my listen address
+    beq TbdDcde40
     cmp #UNLISTEN
     bne TbdDcde30
     sty Listening
 
-    ;; TODO DCDE30
+    ;; TODO
     ;; Also: DCDE30 (D4040)
     TbdDcde30:
-    sty Addressed ; not primary addrsed
+    sty Addressed
     jmp TbdDcde80
 
-    ;; TODO DCDE40
+    ;; TODO
     ;; Also: DCDE40 (D4040)
     TbdDcde40:
     sta Listening
     sty Talking
 
-    ;; TODO DCDE50
+    ;; TODO
     ;; Also: DCDE50 (D4040)
     TbdDcde50:
     lda #32
-    sta SecondaryAddress ; default sa
+    sta SecondaryAddress
     sta SecondaryCommand
-    sta Addressed ; primary addressed
+    sta Addressed
     bne TbdDcde80
 
-    ;; TODO DCDE60
+    ;; TODO
     ;; Also: DCDE60 (D4040)
     TbdDcde60:
     sty Talking
@@ -101,34 +101,34 @@
     sty Listening
     beq TbdDcde50
 
-    ;; TODO DCDE70
+    ;; TODO
     ;; Also: DCDE70 (D4040)
     TbdDcde70:
     lda Addressed
-    beq TbdDcde80 ; not addressed
+    beq TbdDcde80
     lda DataByte
     sta SecondaryCommand
     pha
     and #$F
     sta SecondaryAddress
     pla
-    and #$F0 ; close?
+    and #$F0
     cmp #$E0
     bne TbdDcde80
     jsr Files::Close
 
-    ;; TODO DCDE80
+    ;; TODO
     ;; Also: DCDE80 (D4040)
     TbdDcde80:
 
-    ;; TODO ATN40
+    ;; TODO
     ;; Also: ATN40 (D4040)
     NotUntalk:
     bit Riot2PortA
     bvc NotUntalk
     jmp TbdAtn10
 
-    ;; TODO ATN50
+    ;; TODO
     ;; Also: ATN50 (D4040)
     NotListen:
     lda Listening
@@ -140,7 +140,7 @@
     jsr Listen
     jmp Idle::Loop
 
-    ;; TODO ATN60
+    ;; TODO
     ;; Also: ATN60 (D4040)
     TbdAtn60:
     lda #255 - IEEE_ATN_ACKNOWLEDGE - IEEE_NDAC_OUT
@@ -151,46 +151,46 @@
     cli
     jsr Talk
 
-    ;; TODO ATN70
+    ;; TODO
     ;; Also: ATN70 (D4040)
     TbdAtn70:
     jmp Idle::Loop
 .endproc
 
-;; TODO LISTEN
+;; TODO
 ;; Also: LISTEN (D4040)
 .proc Listen
-    lda #IEEE_NRFD_OUT ; rfd: hi
+    lda #IEEE_NRFD_OUT
     ora Riot2PortA
     sta Riot2PortA
 
-    ;; TODO LSN10
+    ;; TODO
     ;; Also: LSN10 (D4040)
     TbdLsn10:
-    bit Riot2PortA ; dav: lo
+    bit Riot2PortA
     bvs TbdLsn10
-    jsr Files::FindWriteChannel ; was ldx sa
+    jsr Files::FindWriteChannel
     bcs NotWriting
     lda ChannelStatus,x
-    ror a ; ok, open for listen
+    ror a
     bcs NextByte
 
-    ;; TODO LSN15
+    ;; TODO
     ;; Also: LSN15 (D4040)
     NotWriting:
-    lda SecondaryCommand ; was txa
-    and #$F0 ; sa=open?
+    lda SecondaryCommand
+    and #$F0
     cmp #$F0
     beq NextByte
 
-    ;; TODO LSN20
+    ;; TODO
     ;; Also: LSN20 (D4040)
     TbdLsn20:
     lda SecondaryAddress
     cmp #1
     beq TbdLsn25
 
-    ;; TODO LSN21
+    ;; TODO
     ;; Also: LSN21 (D4040)
     TbdLsn21:
     bit Riot2PortA
@@ -200,36 +200,36 @@
     sta Riot2PortA
     rts
 
-    ;; TODO LSN25
+    ;; TODO
     ;; Also: LSN25 (D4040)
     TbdLsn25:
-    lda #255 - IEEE_NRFD_OUT ; accept all data
+    lda #255 - IEEE_NRFD_OUT
     and Riot2PortA
-    sta Riot2PortA ; rfd low
+    sta Riot2PortA
     lda #255 - IEEE_NDAC_OUT
-    and Riot2PortA ; dac hi
+    and Riot2PortA
     sta Riot2PortA
 
-    ;; TODO LSN26
+    ;; TODO
     ;; Also: LSN26 (D4040)
     TbdLsn26:
-    bit Riot2PortA ; dav hi
+    bit Riot2PortA
     bvc TbdLsn26
     lda #IEEE_NDAC_OUT
-    ora Riot2PortA ; dac low
+    ora Riot2PortA
     sta Riot2PortA
-    lda #IEEE_NRFD_OUT ; rfd hi
+    lda #IEEE_NRFD_OUT
     ora Riot2PortA
     sta Riot2PortA
 
-    ;; TODO LSN28
+    ;; TODO
     ;; Also: LSN28 (D4040)
     TbdLsn28:
-    bit Riot2PortA ; wait dav low
+    bit Riot2PortA
     bvc TbdLsn28
-    jmp TbdLsn25 ; do until atn pulled
+    jmp TbdLsn25
 
-    ;; TODO LSN30
+    ;; TODO
     ;; Also: LSN30 (D4040)
     NextByte:
     lda #255 - IEEE_NRFD_OUT
@@ -245,7 +245,7 @@
     and Riot2PortA
     sta Riot2PortA
 
-    ;; TODO LSN40
+    ;; TODO
     ;; Also: LSN40 (D4040)
     TbdLsn40:
     bit Riot2PortA
@@ -255,45 +255,45 @@
     sta Riot2PortA
     jsr Files::AcceptByte
 
-    ;; TODO LSTRTN
+    ;; TODO
     ;; Also: LSTRTN (D4040)
     ToListen:
     cli
     jmp Listen
 .endproc
 
-;; TODO TALK
+;; TODO
 ;; Also: TALK (D4040)
 .proc Talk
     jsr Files::FindReadChannel
-    bcs NotReady ; test if channel ready
+    bcs NotReady
 
-    ;; TODO TALK1
+    ;; TODO
     ;; Also: TALK1 (D4040)
     NextByte:
     ldx Channel
     lda ChannelStatus,x
     bmi TbdTlk10
 
-    ;; TODO NOTLK
+    ;; TODO
     ;; Also: NOTLK (D4040)
     NotReady:
     rts
 
-    ;; TODO TLK10
+    ;; TODO
     ;; Also: TLK10 (D4040)
     TbdTlk10:
-    bit Riot2PortB ; rfd: hi
+    bit Riot2PortB
     bpl TbdTlk10
     lda ChannelByte,x
     eor #$FF
     sta Riot1PortB
     lda ChannelStatus,x
-    ora #255 - IEEE_EOI_OUT - IEEE_DAV_OUT ; dav: lo
+    ora #255 - IEEE_EOI_OUT - IEEE_DAV_OUT
     and Riot2PortA
     sta Riot2PortA
 
-    ;; TODO TLK20
+    ;; TODO
     ;; Also: TLK20 (D4040)
     TbdTlk20:
     bit Riot2PortB
@@ -304,18 +304,18 @@
     sta Riot2PortA
     jmp Idle::Loop
 
-    ;; TODO TLK30
+    ;; TODO
     ;; Also: TLK30 (D4040)
     TbdTlk30:
     jsr Files::NextByte
 
-    ;; TODO TLK35
+    ;; TODO
     ;; Also: TLK35 (D4040)
     TbdTlk35:
     bit Riot2PortB
     bvc TbdTlk35
 
-    ;; TODO TLKRTN
+    ;; TODO
     ;; Also: TLKRTN (D4040)
     ReleaseLines:
     lda #$FF
@@ -324,7 +324,7 @@
     ora Riot2PortA
     sta Riot2PortA
 
-    ;; TODO TLK40
+    ;; TODO
     ;; Also: TLK40 (D4040)
     TbdTlk40:
     bit Riot2PortB

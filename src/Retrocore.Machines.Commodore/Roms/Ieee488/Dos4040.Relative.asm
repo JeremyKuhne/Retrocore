@@ -3,7 +3,7 @@
 
 .scope Relative continued
 
-;; TODO NXTREC
+;; TODO
 ;; Also: NXTREC (D4040)
 .proc NextRecord
     lda #RELATIVE_READING + RELATIVE_OVERFLOW
@@ -12,53 +12,53 @@
     jsr Files::TestFlag
     bne AtEnd
     ldx Channel
-    inc ChannelRecord,x ; goto next record #
+    inc ChannelRecord,x
     bne CheckNext
     inc ChannelRecordHigh,x
 
-    ;; TODO NXTR15
+    ;; TODO
     ;; Also: NXTR15 (D4040)
     CheckNext:
     ldx Channel
     lda ChannelNextRecord,x
-    beq SetLastRecord ; there is a nr
-    jsr Files::GetPointer ; get pointer
-    ldx Channel ; test if same buffer
+    beq SetLastRecord
+    jsr Files::GetPointer
+    ldx Channel
     cmp ChannelNextRecord,x
-    bcc ReadFirstByte ; yes, bt<nr
-    jsr NextBuffer ; no,next buffer
+    bcc ReadFirstByte
+    jsr NextBuffer
 
-    ;; TODO NXTR20
+    ;; TODO
     ;; Also: NXTR20 (D4040)
     ReadFirstByte:
     ldx Channel
     lda ChannelNextRecord,x
-    jsr Files::SetPointer ; advance to next rec
-    lda (BufferPositions,x) ; read 1st dat byte
-    sta DataByte ; save for read channel
+    jsr Files::SetPointer
+    lda (BufferPositions,x)
+    sta DataByte
     lda #RELATIVE_READING + RELATIVE_OVERFLOW
-    jsr Files::ClearFlag ; clear getflg and
-    jsr AddRecordSize ; advance nr
+    jsr Files::ClearFlag
+    jsr AddRecordSize
 
-    ;; TODO NXOUT
+    ;; TODO
     ;; Also: NXOUT (D4040)
     CheckEnd:
     pha
-    bcc NotLast ; no block boundary
+    bcc NotLast
     lda #0
-    jsr Files::PeekByte ; check track link
-    bne NotLast ; not last block
+    jsr Files::PeekByte
+    bne NotLast
     pla
     cmp #2
     beq EndsAtBlock
 
-    ;; TODO NXTR45
+    ;; TODO
     ;; Also: NXTR45 (D4040)
     SetLastRecord:
     lda #RELATIVE_LAST_RECORD
     jsr Files::SetFlag
 
-    ;; TODO NXTR40
+    ;; TODO
     ;; Also: NXTR40 (D4040)
     AtEnd:
     jsr Files::BufferIndexes
@@ -68,7 +68,7 @@
     sta DataByte
     rts
 
-    ;; TODO NXTR50
+    ;; TODO
     ;; Also: NXTR50 (D4040)
     EndsAtBlock:
     jsr SetNext
@@ -77,12 +77,12 @@
     sta ChannelNextRecord,x
     rts
 
-    ;; TODO NXTR30
+    ;; TODO
     ;; Also: NXTR30 (D4040)
     NotLast:
     pla
 
-    ;; TODO NXTR35
+    ;; TODO
     ;; Also: NXTR35 (D4040)
     SetNext:
     ldx Channel
@@ -90,152 +90,152 @@
     jmp FindRecordEnd
 .endproc
 
-;; TODO NRBUF
+;; TODO
 ;; Also: NRBUF (D4040)
 .proc NextBuffer
     jsr Files::SetDriveFromBuffer
     jsr Files::ReadLink
-    jsr Files::GetActiveBufferState ; test if dirty
-    bvc Clean ; clean, dont write out
-    jsr Files::WriteBuffer ; dirty, write out
-    jsr Files::SwapBuffers ; toggle active buffer
+    jsr Files::GetActiveBufferState
+    bvc Clean
+    jsr Files::WriteBuffer
+    jsr Files::SwapBuffers
     lda #2
     jsr Files::SetPointer
-    jsr Files::TestWriteJob ; test if lstjob is wrt
-    bne Done ; not a write,buffer ok
-    jsr Files::ReadBlock ; read in needed buffer
-    jmp Jobs::Wait ; wait around till done
+    jsr Files::TestWriteJob
+    bne Done
+    jsr Files::ReadBlock
+    jmp Jobs::Wait
 
-    ;; TODO NRBU50
+    ;; TODO
     ;; Also: NRBU50 (D4040)
     Clean:
-    jsr Files::SwapBuffers ; toggle act buf
-    jsr Files::TestWriteJob ; was lstjob a wrt?
-    bne ReadAhead ; not a write
-    jsr Files::ReadBlock ; read in needed buffer
-    jsr Jobs::Wait ; wait till done
+    jsr Files::SwapBuffers
+    jsr Files::TestWriteJob
+    bne ReadAhead
+    jsr Files::ReadBlock
+    jsr Jobs::Wait
 
-    ;; TODO NRBU70
+    ;; TODO
     ;; Also: NRBU70 (D4040)
     ReadAhead:
-    jsr Files::ReadLink ; to do a read ahead
-    lda Track ; test if last buffer
-    beq Done ; yes,no dbl buff todo
-    jsr Files::SwapBuffers ; start read job on the
-    jsr Files::ReadBlock ; inactive buffer
+    jsr Files::ReadLink
+    lda Track
+    beq Done
+    jsr Files::SwapBuffers
+    jsr Files::ReadBlock
     jsr Files::SwapBuffers
 
-    ;; TODO NRBU20
+    ;; TODO
     ;; Also: NRBU20 (D4040)
     Done:
     rts
 .endproc
 
-;; TODO RELPUT
+;; TODO
 ;; Also: RELPUT (D4040)
 .proc PutByte
-    jsr MarkDirty ; write data to buffer
+    jsr MarkDirty
     jsr Files::GetActiveBuffer
     asl a
     tax
     lda DataByte
     sta (BufferPositions,x)
-    ldy BufferPositions,x ; inc the pointer
+    ldy BufferPositions,x
     iny
     bne CompareEnd
     ldy Channel
     lda ChannelNextRecord,y
     beq Overflow
 
-    ;; TODO RELP06
+    ;; TODO
     ;; Also: RELP06 (D4040)
     TbdRelp06:
     ldy #2
 
-    ;; TODO RELP05
+    ;; TODO
     ;; Also: RELP05 (D4040)
     CompareEnd:
     tya
     ldy Channel
-    cmp ChannelNextRecord,y ; test if nr=pointer
-    bne Advance ; no,set new pointer
+    cmp ChannelNextRecord,y
+    bne Advance
 
-    ;; TODO RELP07
+    ;; TODO
     ;; Also: RELP07 (D4040)
     Overflow:
-    lda #RELATIVE_OVERFLOW ; yes,set overflow
+    lda #RELATIVE_OVERFLOW
     jmp Files::SetFlag
 
-    ;; TODO RELP10
+    ;; TODO
     ;; Also: RELP10 (D4040)
     Advance:
     inc BufferPositions,x
-    bne Done ; test if =0
-    jsr NextBuffer ; prepare nxt buffer
+    bne Done
+    jsr NextBuffer
 
-    ;; TODO RELP20
+    ;; TODO
     ;; Also: RELP20 (D4040)
     Done:
     rts
 .endproc
 
-;; TODO WRTREL
+;; TODO
 ;; Also: WRTREL (D4040)
 .proc WriteByte
-    lda #RELATIVE_LAST_RECORD + RELATIVE_OVERFLOW ; check all flags
+    lda #RELATIVE_LAST_RECORD + RELATIVE_OVERFLOW
     jsr Files::TestFlag
-    bne FlagSet ; some flag is set
+    bne FlagSet
 
-    ;; TODO WR10
+    ;; TODO
     ;; Also: WR10 (D4040)
     Put:
-    lda DataByte ; ready to put data
+    lda DataByte
     jsr PutByte
 
-    ;; TODO WR20
+    ;; TODO
     ;; Also: WR20 (D4040)
     TbdWr20:
     lda MoreBytes
-    beq EndRecord ; eoi was sent
+    beq EndRecord
     rts
 
-    ;; TODO WR30
+    ;; TODO
     ;; Also: WR30 (D4040)
     CheckOverflow:
     lda #RELATIVE_OVERFLOW
     jsr Files::TestFlag
-    beq EndRecord ; no rec overflow
+    beq EndRecord
     lda #ERROR_RECORD_OVERFLOW
-    sta ErrorFlash ; set error for end of print
+    sta ErrorFlash
 
-    ;; TODO WR40
+    ;; TODO
     ;; Also: WR40 (D4040)
     EndRecord:
-    jsr FillRecord ; clear rest of record
+    jsr FillRecord
     jsr ReadByte::LoadNextRecord
     lda ErrorFlash
     beq TbdWr51
     jmp Commands::Fail
 
-    ;; TODO WR50
+    ;; TODO
     ;; Also: WR50 (D4040)
     FlagSet:
     and #RELATIVE_LAST_RECORD
-    bne Extend ; last rec, add
+    bne Extend
     lda MoreBytes
     beq CheckOverflow
 
-    ;; TODO WR51
+    ;; TODO
     ;; Also: WR51 (D4040)
     TbdWr51:
     rts
 
-    ;; TODO WR60
+    ;; TODO
     ;; Also: WR60 (D4040)
     Extend:
     lda DataByte
     pha
-    jsr AddBlocks ; add to file
+    jsr AddBlocks
     pla
     sta DataByte
     lda #RELATIVE_LAST_RECORD
@@ -243,10 +243,10 @@
     jmp Put
 .endproc
 
-;; TODO CLREC
+;; TODO
 ;; Also: CLREC (D4040)
 .proc FillRecord
-    lda #RELATIVE_OVERFLOW ; put 0's into rest of record
+    lda #RELATIVE_OVERFLOW
     jsr Files::TestFlag
     bne Done
     lda #0
@@ -254,13 +254,13 @@
     jsr PutByte
     jmp FillRecord
 
-    ;; TODO CLR10
+    ;; TODO
     ;; Also: CLR10 (D4040)
     Done:
     rts
 .endproc
 
-;; TODO SDIRTY
+;; TODO
 ;; Also: SDIRTY (D4040)
 .proc MarkDirty
     jsr Files::GetActiveBufferState
@@ -274,7 +274,7 @@
 
 .scope Files continued
 
-;; TODO CDIRTY
+;; TODO
 ;; Also: CDIRTY (D4040)
 .proc MarkClean
     jsr GetActiveBufferState
@@ -288,14 +288,14 @@
 
 .scope Relative continued
 
-;; TODO RDREL
+;; TODO
 ;; Also: RDREL (D4040)
 .proc ReadByte
     lda #RELATIVE_LAST_RECORD
     jsr Files::TestFlag
-    bne NoRecord ; no record error
+    bne NoRecord
 
-    ;; TODO RD10
+    ;; TODO
     ;; Also: RD10 (D4040)
     TbdRd10:
     lda #RELATIVE_READING
@@ -308,17 +308,17 @@
     bne Load
     jsr NextBuffer
 
-    ;; TODO RD15
+    ;; TODO
     ;; Also: RD15 (D4040)
     ReadAtPointer:
     jsr Files::BufferIndexes
 
-    ;; TODO RD20
+    ;; TODO
     ;; Also: RD20 (D4040)
     Load:
     lda (BufferPositions,x)
 
-    ;; TODO RD25
+    ;; TODO
     ;; Also: RD25 (D4040)
     Store:
     sta ChannelByte,y
@@ -329,14 +329,14 @@
     beq LastByte
     rts
 
-    ;; TODO RD30
+    ;; TODO
     ;; Also: RD30 (D4040)
     LastByte:
     lda #CHANNEL_RANDOM_LAST
     sta ChannelStatus,y
     rts
 
-    ;; TODO RD40
+    ;; TODO
     ;; Also: RD40 (D4040)
     LoadNextRecord:
     jsr NextRecord
@@ -344,10 +344,10 @@
     lda DataByte
     jmp Store
 
-    ;; TODO RD05
+    ;; TODO
     ;; Also: RD05 (D4040)
     NoRecord:
-    ldx Channel ; no record char set up
+    ldx Channel
     lda #CARRIAGE_RETURN
     sta ChannelByte,x
     lda #CHANNEL_RANDOM_LAST
@@ -356,7 +356,7 @@
     jsr Commands::Fail
 .endproc
 
-;; TODO SETLST
+;; TODO
 ;; Also: SETLST (D4040)
 .proc FindRecordEnd
     ldx Channel
@@ -368,7 +368,7 @@
     lda #$FF
     sta Work1
 
-    ;; TODO SETL01
+    ;; TODO
     ;; Also: SETL01 (D4040)
     GetSize:
     lda ChannelRecordSize,x
@@ -385,21 +385,21 @@
     sta ChannelLastByte,x
     jmp Files::SwapBuffers
 
-    ;; TODO SETL05
+    ;; TODO
     ;; Also: SETL05 (D4040)
     NotInNext:
     jsr Files::SwapBuffers
     lda #$FF
     sta Work1
 
-    ;; TODO SETL10
+    ;; TODO
     ;; Also: SETL10 (D4040)
     SearchThis:
     jsr FindLastNonzero
     bcs Store
     jsr Files::GetPointer
 
-    ;; TODO SETL40
+    ;; TODO
     ;; Also: SETL40 (D4040)
     Store:
     ldx Channel
@@ -407,13 +407,13 @@
     rts
 .endproc
 
-;; TODO FNDLST
+;; TODO
 ;; Also: FNDLST (D4040)
 .proc FindLastNonzero
     jsr PointAtBuffer
-    ldy Work1 ; offset to start at
+    ldy Work1
 
-    ;; TODO FNDL10
+    ;; TODO
     ;; Also: FNDL10 (D4040)
     Loop:
     lda (BufferPointer),y
@@ -421,25 +421,25 @@
     dey
     cpy #2
     bcc NotFound
-    dec Work2 ; limit counter
+    dec Work2
     bne Loop
 
-    ;; TODO FNDL30
+    ;; TODO
     ;; Also: FNDL30 (D4040)
     NotFound:
     dec Work2
-    clc ; not found here
+    clc
     rts
 
-    ;; TODO FNDL20
+    ;; TODO
     ;; Also: FNDL20 (D4040)
     Found:
-    tya ; found the end char
+    tya
     sec
     rts
 .endproc
 
-;; TODO SSEND
+;; TODO
 ;; Also: SSEND (D4040)
 .proc SeekEnd
     jsr GetSideSectorNumber
@@ -449,85 +449,85 @@
     ldy #SIDE_SECTOR_POINTERS - 6
     bne TestLink
 
-    ;; TODO SE10
+    ;; TODO
     ;; Also: SE10 (D4040)
     PreviousLink:
     dey
     dey
     bmi SideSectorError
 
-    ;; TODO SE20
+    ;; TODO
     ;; Also: SE20 (D4040)
     TestLink:
-    lda (BufferPointer),y ; look for last ss #
-    beq PreviousLink ; t=0: not yet
+    lda (BufferPointer),y
+    beq PreviousLink
     tya
     lsr a
-    cmp SideSectorNumber ; check ss #
-    beq LastSideSector ; this is last ss
+    cmp SideSectorNumber
+    beq LastSideSector
     sta SideSectorNumber
     ldx Channel
     lda ChannelSideSector,x
-    jsr ReadLinkedSideSector ; read last ss
+    jsr ReadLinkedSideSector
 
-    ;; TODO SE30
+    ;; TODO
     ;; Also: SE30 (D4040)
     LastSideSector:
-    ldy #0 ; set ssind
+    ldy #0
     sty BufferPointer
-    lda (BufferPointer),y ; debug
+    lda (BufferPointer),y
     bne SideSectorError
     iny
     lda (BufferPointer),y
-    tay ; back up to track
+    tay
     dey
     sty SideSectorIndex
     tya
     jmp SetSideSectorPointer
 .endproc
 
-;; TODO BREAK
+;; TODO
 ;; Also: BREAK (D4040)
 .proc SideSectorError
     lda #$67
     jsr Errors::Abort
 .endproc
 
-;; TODO RECORD
+;; TODO
 ;; Also: RECORD (D4040)
 .proc PositionCommand
-    jsr Commands::Prepare ; init tables, ptrs
+    jsr Commands::Prepare
     lda CommandBuffer + 1
     sta SecondaryAddress
     jsr Files::FindReadChannel
-    bcc HaveChannel ; got channel's lindex
-    lda #ERROR_NO_CHANNEL ; no valid channel
+    bcc HaveChannel
+    lda #ERROR_NO_CHANNEL
     jsr Commands::Fail
 
-    ;; TODO R20
+    ;; TODO
     ;; Also: R20 (D4040)
     HaveChannel:
     lda #RELATIVE_LAST_RECORD + RELATIVE_READING + RELATIVE_OVERFLOW
     jsr Files::ClearFlag
-    jsr Files::ChannelType ; get file type
-    beq IsRelative ; it is relative file
-    lda #ERROR_FILE_TYPE_MISMATCH ; wrong type
+    jsr Files::ChannelType
+    beq IsRelative
+    lda #ERROR_FILE_TYPE_MISMATCH
     jsr Commands::Fail
 
-    ;; TODO R30
+    ;; TODO
     ;; Also: R30 (D4040)
     IsRelative:
     lda ChannelFileType,x
     and #1
     sta DriveNumber
     lda CommandBuffer + 2
-    sta ChannelRecord,x ; get record #
+    sta ChannelRecord,x
     lda CommandBuffer + 3
     sta ChannelRecordHigh,x
-    ldx Channel ; clear chnrdy to rndrdy
+    ldx Channel
     lda #CHANNEL_RANDOM
     sta ChannelStatus,x
-    lda CommandBuffer + 4 ; get offset
+    lda CommandBuffer + 4
     beq SetOffset
     sec
     sbc #1
@@ -538,47 +538,47 @@
     sta ErrorFlash
     lda #0
 
-    ;; TODO R35
+    ;; TODO
     ;; Also: R35 (D4040)
     ;; Also: R40 (D4040)
     SetOffset:
-    sta RecordOffset ; set offset
-    jsr FindRecord ; calc ss stuff
-    jsr PositionSideSector ; set ss ptrs
+    sta RecordOffset
+    jsr FindRecord
+    jsr PositionSideSector
     bvc Found
-    lda #RELATIVE_LAST_RECORD ; beyond the end
-    jsr Files::SetFlag ; set last rec flag
+    lda #RELATIVE_LAST_RECORD
+    jsr Files::SetFlag
     jmp ReadByte::NoRecord
 
-    ;; TODO R50
+    ;; TODO
     ;; Also: R50 (D4040)
     Found:
-    jsr SeekRecord ; position to record
+    jsr SeekRecord
     lda #RELATIVE_LAST_RECORD
     jsr Files::TestFlag
     beq Done
     jmp ReadByte::NoRecord
 
-    ;; TODO R60
+    ;; TODO
     ;; Also: R60 (D4040)
     Done:
-    jmp Commands::Finish ; that's all
+    jmp Commands::Finish
 .endproc
 
-;; TODO POSITN
+;; TODO
 ;; Also: POSITN (D4040)
 .proc SeekRecord
-    jsr LoadBlocks ; position buffers
+    jsr LoadBlocks
     lda BlockOffset
-    jsr Files::SetPointer ; set ptr from fndrel
+    jsr Files::SetPointer
     ldx Channel
     lda ChannelRecordSize,x
-    sec ; calc the offset
+    sec
     sbc RecordOffset
     bcs SetNext
-    jmp SideSectorError ; should not be needed
+    jmp SideSectorError
 
-    ;; TODO P2
+    ;; TODO
     ;; Also: P2 (D4040)
     SetNext:
     clc
@@ -587,42 +587,42 @@
     adc #1
     sec
 
-    ;; TODO P30
+    ;; TODO
     ;; Also: P30 (D4040)
     CheckEnd:
-    jsr NextRecord::CheckEnd ; set nr
+    jsr NextRecord::CheckEnd
     jmp ReadByte::ReadAtPointer
 .endproc
 
-;; TODO POSBUF
+;; TODO
 ;; Also: POSBUF (D4040)
 .proc LoadBlocks
     lda BufferPointer
     sta Work3
     lda BufferPointer + 1
     sta Work4
-    jsr IsInBuffer ; is buffer in?
+    jsr IsInBuffer
     .if REVISION = 1
-    beq TbdP20 ; yes!
+    beq TbdP20
     .else
     beq IsInBuffer::Done
     .endif
-    jsr Files::Flush ; clean buffer
+    jsr Files::Flush
     jsr GetLink
     lda Track
     beq ReadWanted
-    jsr Files::SwapBuffers ; try inactive buffer
-    jsr IsInBuffer ; is it this buffer?
-    bne ReadWanted ; no!
+    jsr Files::SwapBuffers
+    jsr IsInBuffer
+    bne ReadWanted
     jsr GetLink
     lda Track
     .if REVISION = 1
     beq TbdP20
     jsr Files::SwapBuffers
-    jsr Files::ReadBlock ; read in next buffer
+    jsr Files::ReadBlock
     jsr Files::SwapBuffers
 
-    ;; TODO P20
+    ;; TODO
     ;; Also: P20 (D4040)
     TbdP20:
     rts
@@ -633,10 +633,10 @@
     jmp Files::SwapBuffers
     .endif
 
-    ;; TODO P80
+    ;; TODO
     ;; Also: P80 (D4040)
     ReadWanted:
-    ldy #0 ; get proper block
+    ldy #0
     lda (Work3),y
     sta Track
     iny
@@ -645,66 +645,66 @@
     .if REVISION = 2
     jsr Files::SwapBuffers
     .endif
-    jmp Files::StartDoubleRead ; get next block, too.
+    jmp Files::StartDoubleRead
 .endproc
 
-;; TODO BHERE
+;; TODO
 ;; Also: BHERE (D4040)
 .proc IsInBuffer
-    jsr Files::GetBufferBlock ; get the header
+    jsr Files::GetBufferBlock
     ldy #0
     lda (Work3),y
     cmp Track
-    beq TestSector ; test sector, too.
+    beq TestSector
     rts
 
-    ;; TODO BH10
+    ;; TODO
     ;; Also: BH10 (D4040)
     TestSector:
     iny
     lda (Work3),y
-    cmp Sector ; set .z
+    cmp Sector
 
     ;; TODO
     Done:
     rts
 .endproc
 
-;; TODO NULBUF
+;; TODO
 ;; Also: NULBUF (D4040)
 .proc FillEmptyRecords
-    jsr PointAtBuffer ; set indirect ptr
+    jsr PointAtBuffer
     ldy #2
     lda #0
 
-    ;; TODO NB10
+    ;; TODO
     ;; Also: NB10 (D4040)
     ClearByte:
-    sta (BufferPointer),y ; clear buffer
+    sta (BufferPointer),y
     iny
     bne ClearByte
-    jsr AddRecordSize ; advance nr
+    jsr AddRecordSize
 
-    ;; TODO NB20
+    ;; TODO
     ;; Also: NB20 (D4040)
     MarkRecord:
     sta ChannelNextRecord,x
     tay
     lda #$FF
-    sta (BufferPointer),y ; init record w/ cr
+    sta (BufferPointer),y
     jsr AddRecordSize
-    bcc MarkRecord ; not done
+    bcc MarkRecord
     bne Done
     lda #0
     sta ChannelNextRecord,x
 
-    ;; TODO NB30
+    ;; TODO
     ;; Also: NB30 (D4040)
     Done:
     rts
 .endproc
 
-;; TODO ADDNR
+;; TODO
 ;; Also: ADDNR (D4040)
 .proc AddRecordSize
     ldx Channel
@@ -719,49 +719,49 @@
     bit BitZero
     rts
 
-    ;; TODO AN05
+    ;; TODO
     ;; Also: AN05 (D4040)
     NextBlock:
-    adc #1 ; adjust for link
+    adc #1
     sec
 
-    ;; TODO AN10
+    ;; TODO
     ;; Also: AN10 (D4040)
     Done:
     rts
 .endproc
 
-;; TODO ADDREL
+;; TODO
 ;; Also: ADDREL (D4040)
 .proc AddBlocks
     jsr Files::SetDriveFromBuffer
-    jsr SeekEnd ; set up end of file
+    jsr SeekEnd
     jsr LoadBlocks
     lda SideSectorIndex
-    sta Work1 ; save ss index
+    sta Work1
     lda SideSectorNumber
-    sta Work0 ; save ss number
+    sta Work0
     lda #0
-    sta Work2 ; clear flag for one block
-    lda #0 ; clear for calculation...
-    sta RecordOffset ; ...to 1st byte in record
-    jsr FindRecord ; calc ss ptrs
-    jsr Bam::CopyFreeBlocks ; calc available...
-    ldy Channel ; record span?
+    sta Work2
+    lda #0
+    sta RecordOffset
+    jsr FindRecord
+    jsr Bam::CopyFreeBlocks
+    ldy Channel
     ldx ChannelRecordSize,y
     dex
     txa
     clc
     adc BlockOffset
-    bcc SetPointer ; no span
-    inc SideSectorIndex ; inc ss ptrs & check
-    inc SideSectorIndex ; inc ss ptrs & check
+    bcc SetPointer
+    inc SideSectorIndex
+    inc SideSectorIndex
     bne SetPointer
     inc SideSectorNumber
     lda #SIDE_SECTOR_POINTERS
     sta SideSectorIndex
 
-    ;; TODO AR10
+    ;; TODO
     ;; Also: AR10 (D4040)
     SetPointer:
     lda Work1
@@ -770,36 +770,36 @@
     jsr SetSideSectorPointer
     lda SideSectorNumber
     cmp #SIDE_SECTOR_COUNT
-    bcc CountNeeded ; valid range
+    bcc CountNeeded
 
-    ;; TODO AR20
+    ;; TODO
     ;; Also: AR20 (D4040)
     TooBig:
     lda #ERROR_FILE_TOO_LARGE
-    jsr Commands::Fail ; too many ss's
+    jsr Commands::Fail
 
-    ;; TODO AR25
+    ;; TODO
     ;; Also: AR25 (D4040)
     CountNeeded:
-    lda SideSectorIndex ; calc # blocks needed...
-    sec ; ...& check against avail.
+    lda SideSectorIndex
+    sec
     sbc Work1
     bcs CountSideSectors
     sbc #SIDE_SECTOR_POINTERS - 1
     clc
 
-    ;; TODO AR30
+    ;; TODO
     ;; Also: AR30 (D4040)
     CountSideSectors:
-    sta Temporary3 ; # ss indices
+    sta Temporary3
     lda SideSectorNumber
     sbc Work0
-    sta Temporary4 ; # ss needed
-    ldx #0 ; clear accum.
+    sta Temporary4
+    ldx #0
     stx Temporary1
     stx Temporary2
-    tax ; .x=# ss
-    jsr CountBlocks::Start ; calc # of blocks needed
+    tax
+    jsr CountBlocks::Start
     lda Temporary2
     bne CompareFree
     ldx Temporary1
@@ -807,92 +807,92 @@
     bne CompareFree
     inc Work2
 
-    ;; TODO AR35
+    ;; TODO
     ;; Also: AR35 (D4040)
     CompareFree:
     cmp BlockTotal + 1
-    bcc LinkNext ; ok!!
+    bcc LinkNext
     bne TooBig
     lda BlockTotal
     cmp Temporary1
-    bcc TooBig ; not enuf blocks
+    bcc TooBig
 
-    ;; TODO AR40
+    ;; TODO
     ;; Also: AR40 (D4040)
     LinkNext:
     lda #1
-    jsr Files::PeekByte ; look at sector link
+    jsr Files::PeekByte
     clc
-    adc #1 ; +1 is nr
+    adc #1
     ldx Channel
     sta ChannelNextRecord,x
-    jsr Bam::AllocateNext ; get next block...
-    jsr SetLink ; ...& set link.
+    jsr Bam::AllocateNext
+    jsr SetLink
     lda Work2
-    bne LastBlock ; add one block
-    jsr Files::WriteBuffer ; write current last rec
+    bne LastBlock
+    jsr Files::WriteBuffer
 
-    ;; TODO AR45
+    ;; TODO
     ;; Also: AR45 (D4040)
     NextBlock:
-    jsr Files::SwapBuffers ; switch bufs
-    jsr Jobs::SetHeader ; set hdr from t & s
-    jsr Bam::AllocateNext ; get another
-    jsr SetLink ; set up link
-    jsr FillEmptyRecords ; clean it out
+    jsr Files::SwapBuffers
+    jsr Jobs::SetHeader
+    jsr Bam::AllocateNext
+    jsr SetLink
+    jsr FillEmptyRecords
     jmp WriteAndRecord
 
-    ;; TODO AR50
+    ;; TODO
     ;; Also: AR50 (D4040)
     LastBlock:
-    jsr Files::SwapBuffers ; switch bufs
-    jsr Jobs::SetHeader ; set hdr from t & s
-    jsr FillEmptyRecords ; clean buffer
-    jsr EndLink ; last block =0,lstchr
+    jsr Files::SwapBuffers
+    jsr Jobs::SetHeader
+    jsr FillEmptyRecords
+    jsr EndLink
 
-    ;; TODO AR55
+    ;; TODO
     ;; Also: AR55 (D4040)
     WriteAndRecord:
-    jsr Files::WriteBuffer ; write buffer
-    jsr GetLink ; get t&s from link
-    lda Track
-    pha ; save 'em
-    lda Sector
-    pha
-    jsr Files::GetBufferBlock ; now get hdr t&s
-    lda Sector
-    pha ; save 'em
+    jsr Files::WriteBuffer
+    jsr GetLink
     lda Track
     pha
-    jsr GetSideSectorPointer ; check ss ptr
+    lda Sector
+    pha
+    jsr Files::GetBufferBlock
+    lda Sector
+    pha
+    lda Track
+    pha
+    jsr GetSideSectorPointer
     tax
     bne PutEntry
-    jsr NewSideSector ; need another ss
+    jsr NewSideSector
     lda #SIDE_SECTOR_POINTERS
-    jsr SetSideSectorPointer ; .a=bt val
-    inc Work0 ; advance ss count
+    jsr SetSideSectorPointer
+    inc Work0
 
-    ;; TODO AR60
+    ;; TODO
     ;; Also: AR60 (D4040)
     PutEntry:
     pla
-    jsr PutSideSectorByte ; record t&s...
+    jsr PutSideSectorByte
     pla
-    jsr PutSideSectorByte ; ...in ss.
-    pla ; get t&s from link
+    jsr PutSideSectorByte
+    pla
     sta Sector
     pla
     sta Track
-    beq Finish ; t=0: that's all!!
+    beq Finish
     lda Work0
     cmp SideSectorNumber
-    bne NextBlock ; not even done yet
+    bne NextBlock
     jsr GetSideSectorPointer
     cmp SideSectorIndex
-    bcc NextBlock ; almost done
-    beq LastBlock ; one more block left
+    bcc NextBlock
+    beq LastBlock
 
-    ;; TODO AR65
+    ;; TODO
     ;; Also: AR65 (D4040)
     Finish:
     jsr GetSideSectorPointer
@@ -907,16 +907,16 @@
     sec
     sbc #1
     sta (BufferPointer),y
-    jsr WriteSideSector ; write ss
+    jsr WriteSideSector
     jsr Jobs::Wait
     jsr Bam::WriteForChannel
     jsr FindRecord
-    jsr Files::SwapBuffers ; get back to leading buffer
+    jsr Files::SwapBuffers
     jsr PositionSideSector
     bvs NoRecord
     jmp SeekRecord
 
-    ;; TODO AR70
+    ;; TODO
     ;; Also: AR70 (D4040)
     NoRecord:
     lda #RELATIVE_LAST_RECORD
@@ -925,72 +925,72 @@
     jsr Commands::Fail
 .endproc
 
-;; TODO NEWSS
+;; TODO
 ;; Also: NEWSS (D4040)
 .proc NewSideSector
-    jsr Bam::AllocateNext ; get t&s based on hdr
-    jsr Files::SwapBuffers ; use inactive buffer
+    jsr Bam::AllocateNext
+    jsr Files::SwapBuffers
     jsr Files::Flush
     jsr Files::GetActiveBuffer
     pha
     jsr ClearBuffer
     ldx Channel
-    lda ChannelSideSector,x ; set regs for transfer
+    lda ChannelSideSector,x
     tay
     pla
     tax
-    lda #SIDE_SECTOR_POINTERS ; # of chars
-    jsr CopyBuffer ; transfer at buf(0)
+    lda #SIDE_SECTOR_POINTERS
+    jsr CopyBuffer
     lda #0
     jsr PointAtSideSector
     ldy #2
-    lda (BufferPointer),y ; get ss #
+    lda (BufferPointer),y
     pha
     lda #0
     jsr Files::SetPointer
     pla
     clc
     adc #1
-    sta (BufferPointer),y ; put ss # in new ss
+    sta (BufferPointer),y
     asl a
     adc #4
-    sta Work3 ; save position
+    sta Work3
     tay
     sec
     sbc #2
     sta Work4
     lda Track
-    sta Work1 ; save for ss update
-    sta (BufferPointer),y ; put track in ss
+    sta Work1
+    sta (BufferPointer),y
     iny
     lda Sector
-    sta Work2 ; save for ss update
-    sta (BufferPointer),y ; put sector in ss
+    sta Work2
+    sta (BufferPointer),y
     ldy #0
     tya
-    sta (BufferPointer),y ; null link
+    sta (BufferPointer),y
     iny
-    lda #SIDE_SECTOR_POINTERS + 1 ; ptr to last byte
+    lda #SIDE_SECTOR_POINTERS + 1
     sta (BufferPointer),y
     lda #SIDE_SECTOR_POINTERS
     jsr Files::SetPointer
     jsr Files::WriteBlock
     jsr Jobs::Wait
 
-    ;; TODO NS20
+    ;; TODO
     ;; Also: NS20 (D4040)
     TbdNs20:
     ldx Channel
-    lda ChannelSideSector,x ; get ss buffer #
+    lda ChannelSideSector,x
     pha
     jsr Files::GetActiveBufferState
     ldx Channel
-    sta ChannelSideSector,x ; swap act-buf & ss
+    sta ChannelSideSector,x
     pla
     ldx ActiveBufferSlot
     sta ChannelBuffer,x
     lda #0
-    jsr Files::SetPointer ; set link to new ss
+    jsr Files::SetPointer
     ldy #0
     lda Track
     sta (BufferPointer),y
@@ -999,32 +999,32 @@
     sta (BufferPointer),y
     jmp AddToTable
 
-    ;; TODO NS40
+    ;; TODO
     ;; Also: NS40 (D4040)
     ReadEarlier:
     jsr Files::GetActiveBuffer
     ldx Channel
-    jsr ReadLinkedSideSector ; read next ss
+    jsr ReadLinkedSideSector
     lda #0
-    jsr Files::SetPointer ; ptr=0
+    jsr Files::SetPointer
 
-    ;; TODO NS50
+    ;; TODO
     ;; Also: NS50 (D4040)
     AddToTable:
     dec Work4
     dec Work4
-    ldy Work3 ; get new ss link ptr
+    ldy Work3
     lda Work1
-    sta (BufferPointer),y ; put track in
+    sta (BufferPointer),y
     iny
     lda Work2
-    sta (BufferPointer),y ; put sector in
-    jsr Files::WriteBuffer ; write it back...
-    jsr Jobs::Wait ; ...& wait
+    sta (BufferPointer),y
+    jsr Files::WriteBuffer
+    jsr Jobs::Wait
     ldy Work4
     cpy #3
-    bcs ReadEarlier ; more ss to update!
-    jmp Files::SwapBuffers ; reset active buffer
+    bcs ReadEarlier
+    jmp Files::SwapBuffers
 .endproc
 
 .endscope

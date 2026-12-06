@@ -3,7 +3,7 @@
 
 .scope Errors continued
 
-;; TODO ERRTAB
+;; TODO
 ;; Also: ERRTAB (D4040)
 Messages:
     .byte 0, $A0, "O", $CB
@@ -40,70 +40,70 @@ Messages:
     .byte 7, $C6, "OUN", $C4
     .byte 8, $C4, "IS", $CB
     .byte $B, $D2, "ECOR", $C4
-;; TODO MOVERR
+;; TODO
 ;; Also: MOVERR (D4040)
 .proc CopyMessage
-    cmp Messages,x ; .a=bcd error #
+    cmp Messages,x
     beq TbdMer5
     inx
     cpx #MESSAGES_LENGTH
     bcc CopyMessage
     rts
 
-    ;; TODO MER5
+    ;; TODO
     ;; Also: MER5 (D4040)
     TbdMer5:
-    inx ; skip past error #'s
+    inx
     lda Messages,x
     bpl TbdMer5
     and #$7F
 
-    ;; TODO MER6
+    ;; TODO
     ;; Also: MER6 (D4040)
     TbdMer6:
     cmp #$10
-    bcc TbdMer70 ; token
-    sta (CommandPointer + 2),y ; store character
+    bcc TbdMer70
+    sta (CommandPointer + 2),y
     iny
 
-    ;; TODO MER65
+    ;; TODO
     ;; Also: MER65 (D4040)
     TbdMer65:
     inx
     lda Messages,x
     bpl TbdMer6
-    pha ; last character
+    pha
     and #$7F
     cmp #$10
-    bcc TbdMer7 ; token
+    bcc TbdMer7
     sta (CommandPointer + 2),y
     iny
     pla
     rts
 
-    ;; TODO MER70
+    ;; TODO
     ;; Also: MER70 (D4040)
     TbdMer70:
-    pha ; token process
+    pha
 
-    ;; TODO MER7
+    ;; TODO
     ;; Also: MER7 (D4040)
     TbdMer7:
     pha
     lda #$20
-    sta (CommandPointer + 2),y ; implied leading space
+    sta (CommandPointer + 2),y
     iny
     pla
     stx Temporary + 3
     ldx #WORDS_OFFSET
-    jsr CopyMessage ; recursive for tokens
+    jsr CopyMessage
     ldx Temporary + 3
     pla
     bpl TbdMer65
     rts
 .endproc
 
-;; TODO ERROR
+;; TODO
 ;; Also: ERROR (D4040)
 .proc JobError
     pha
@@ -113,16 +113,16 @@ Messages:
     asl a
     asl a
     tax
-    lda JobHeaders + 2,x ; recall track,sector
+    lda JobHeaders + 2,x
     sta Track
     lda JobHeaders + 3,x
     sta Sector
     pla
-    and #$F ; convert controller...
-    bne DecodingError ; ...errors to dos errors
-    lda #6 ; code=16-->14
+    and #$F
+    bne DecodingError
+    lda #6
 
-    ;; TODO ERR1
+    ;; TODO
     ;; Also: ERR1 (D4040)
     DecodingError:
     ora #$20
@@ -138,35 +138,35 @@ Messages:
     sta CommandNumber
     pla
     jsr SetMessage
-    jsr Bam::InitializeDrive ; init for validate
+    jsr Bam::InitializeDrive
     jmp Recover
 
-    ;; TODO ERR2
+    ;; TODO
     ;; Also: ERR2 (D4040)
     Convert:
     pla
 .endproc
 
-;; TODO CMDER2
+;; TODO
 ;; Also: CMDER2 (D4040)
 .proc Abort
     jsr SetMessage
 .endproc
 
-;; TODO CMDER3
+;; TODO
 ;; Also: CMDER3 (D4040)
 .proc Recover
-    jsr Commands::ClearBuffer ; clear cmdbuf
+    jsr Commands::ClearBuffer
     lda #0
-    sta ErrorFlash ; clear after error
-    lda Riot2PortB ; set error led
+    sta ErrorFlash
+    lda Riot2PortB
     ora #LED_ERROR
     sta Riot2PortB
-    jsr Files::FreeInternalChannels ; free internal channel
-    lda #0 ; clear pointers
+    jsr Files::FreeInternalChannels
+    lda #0
     sta BufferPositions + COMMAND_BUFFER_SLOT
     ldx #$FF
-    txs ; purge stack
+    txs
     lda SecondaryCommand
     and #$1F
     sta SecondaryAddress
@@ -178,16 +178,16 @@ Messages:
     lda Talking
     beq ToIdle
 
-    ;; TODO TLKERR
+    ;; TODO
     ;; Also: TLKERR (D4040)
     WhileTalking:
     jsr Files::FindReadChannel
     lda Riot2PortA
     ora #IEEE_DAV_OUT
     sta Riot2PortA
-    bne FreeChannel ; finish
+    bne FreeChannel
 
-    ;; TODO LSNERR
+    ;; TODO
     ;; Also: LSNERR (D4040)
     WhileListening:
     jsr Files::FindWriteChannel
@@ -196,27 +196,27 @@ Messages:
     and #$FE
     sta Riot2PortA
 
-    ;; TODO TLERR
+    ;; TODO
     ;; Also: TLERR (D4040)
     FreeChannel:
     jsr Files::ChannelType
     bcs ToIdle
     jsr Files::FreeChannel
 
-    ;; TODO ERR10
+    ;; TODO
     ;; Also: ERR10 (D4040)
     ToIdle:
     jmp Idle::Loop
 .endproc
 
-;; TODO HEXDEC
+;; TODO
 ;; Also: HEXDEC (D4040)
 .proc PutDecimal
     tax
     lda #0
     sed
 
-    ;; TODO HEX0
+    ;; TODO
     ;; Also: HEX0 (D4040)
     Count:
     cpx #0
@@ -226,13 +226,13 @@ Messages:
     dex
     jmp Count
 
-    ;; TODO HEX5
+    ;; TODO
     ;; Also: HEX5 (D4040)
     Converted:
     cld
 .endproc
 
-;; TODO BCDDEC
+;; TODO
 ;; Also: BCDDEC (D4040)
 .proc PutBcd
     tax
@@ -244,7 +244,7 @@ Messages:
     txa
 .endproc
 
-;; TODO BCD2
+;; TODO
 ;; Also: BCD2 (D4040)
 .proc PutDigit
     and #$F
@@ -254,14 +254,14 @@ Messages:
     rts
 .endproc
 
-;; TODO OKERR
+;; TODO
 ;; Also: OKERR (D4040)
 .proc SetOk
     jsr StopFlashing
     lda #0
 .endproc
 
-;; TODO ERRTS0
+;; TODO
 ;; Also: ERRTS0 (D4040)
 .proc SetMessageWithoutBlock
     ldy #0
@@ -269,7 +269,7 @@ Messages:
     sty Sector
 .endproc
 
-;; TODO ERRMSG
+;; TODO
 ;; Also: ERRMSG (D4040)
 .proc SetMessage
     ldy #0
@@ -277,34 +277,34 @@ Messages:
     stx CommandPointer + 2
     ldx #>ErrorBuffer
     stx CommandPointer + 3
-    jsr PutBcd ; convert error #
+    jsr PutBcd
     lda #','
     sta (CommandPointer + 2),y
     iny
     lda ErrorBuffer
     sta ChannelByte + MESSAGE_CHANNEL
-    txa ; error # in .x
+    txa
     ldx #0
-    jsr CopyMessage ; move message
+    jsr CopyMessage
 
-    ;; TODO ERMSG2
+    ;; TODO
     ;; Also: ERMSG2 (D4040)
     TbdErmsg2:
     lda #','
     sta (CommandPointer + 2),y
     iny
     lda Track
-    jsr PutDecimal ; convert track #
+    jsr PutDecimal
     lda #','
     sta (CommandPointer + 2),y
     iny
-    lda Sector ; convert sector #
+    lda Sector
     jsr PutDecimal
     dey
     tya
     clc
     adc #<ErrorBuffer
-    sta ChannelLastByte + MESSAGE_CHANNEL ; set last char
+    sta ChannelLastByte + MESSAGE_CHANNEL
     inc CommandPointer + 2
     lda #CHANNEL_TALK
     sta ChannelStatus + MESSAGE_CHANNEL

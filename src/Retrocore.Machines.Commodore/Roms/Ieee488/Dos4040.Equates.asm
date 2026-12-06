@@ -22,10 +22,10 @@ ControllerId = $1000
 ;; TODO
 ;; Also: MAXSA (D4040)
 LAST_SECONDARY = 18
-;; TODO CARRIAGE RETURN
+;; TODO
 ;; Also: CR (D4040)
 CARRIAGE_RETURN = $0D
-;; TODO MAX # OF TRACKS +1
+;; TODO
 ;; Also: MAXTRK (D4040)
 TrackLimit = 36
 ;; TODO
@@ -85,10 +85,10 @@ CONTROLLER_2040 = $0F
 ;; TODO
 ;; Also: ID2030 (D4040)
 CONTROLLER_2030 = $64
-;; TODO 2040 FORMAT VERSION
+;; TODO
 ;; Also: FM2040 (D4040)
 FORMAT_2040 = $41
-;; TODO 2030 FORMAT VERSION
+;; TODO
 ;; Also: FM2030 (D4040)
 FORMAT_2030 = $42
 ;; TODO
@@ -112,46 +112,46 @@ JOB_JUMP = $D0
 ;; TODO
 ;; Also: EXEC (D4040)
 JOB_EXECUTE = $E0
-;; TODO MAX # FILENAMES IN STRING
+;; TODO
 ;; Also: MXFILS (D4040)
 FILE_NAME_COUNT = 5
-;; TODO CONTROLLER TABLE SIZE
+;; TODO
 ;; Also: CTBSIZ (D4040)
 CONTROLLER_TABLE_SIZE = 7
 ;; TODO
 ;; Also: CMDLEN (D4040)
 COMMAND_LENGTH_MAX = 58
-;; TODO NOT READY
+;; TODO
 ;; Also: NOTRDY (D4040)
 CHANNEL_NOT_READY = $00
-;; TODO TALK WITH EOI
+;; TODO
 ;; Also: EOIOUT (D4040)
 CHANNEL_TALK_LAST = $80
-;; TODO NOT(EOI) TO SEND
+;; TODO
 ;; Also: EOISND (D4040)
 CHANNEL_MORE = $08
-;; TODO TALK NO EOI
+;; TODO
 ;; Also: RDYTLK (D4040)
 CHANNEL_TALK = $88
-;; TODO READY TO LISTEN
+;; TODO
 ;; Also: RDYLST (D4040)
 CHANNEL_LISTEN = $01
-;; TODO RANDOM CHNRDY
+;; TODO
 ;; Also: RNDRDY (D4040)
 CHANNEL_RANDOM = CHANNEL_TALK + CHANNEL_LISTEN
-;; TODO RANDOM W/ EOI
+;; TODO
 ;; Also: RNDEOI (D4040)
 CHANNEL_RANDOM_LAST = CHANNEL_TALK_LAST + CHANNEL_LISTEN
-;; TODO IEEE DATA IN
+;; TODO
 ;; Also: IEEEDI (D4040)
 Riot1PortA = $0200
-;; TODO IEEE DATA DIR
+;; TODO
 ;; Also: PADD1 (D4040)
 Riot1DirectionA = $0201
-;; TODO IEEE DATA OUT
+;; TODO
 ;; Also: IEEEDO (D4040)
 Riot1PortB = $0202
-;; TODO IEEE DATA OUT DIR
+;; TODO
 ;; Also: PBDD1 (D4040)
 Riot1DirectionB = $0203
 ;; TODO
@@ -160,7 +160,7 @@ Riot2PortA = $0280
 ;; TODO
 ;; Also: ATNA (D4040)
 IEEE_ATN_ACKNOWLEDGE = 1
-;; TODO (INVERTED)
+;; TODO
 ;; Also: DACO (D4040)
 IEEE_NDAC_OUT = 2
 ;; TODO
@@ -178,7 +178,7 @@ IEEE_EOI_IN = 32
 ;; TODO
 ;; Also: DAVI (D4040)
 IEEE_DAV_IN = 64
-;; TODO (INVERTED)
+;; TODO
 ;; Also: ATNI (D4040)
 IEEE_ATN_IN = 128
 ;; TODO
@@ -187,13 +187,13 @@ Riot2DirectionA = $0281
 ;; TODO
 ;; Also: PBD2 (D4040)
 Riot2PortB = $0282
-;; TODO ACTIVE LED 1
+;; TODO
 ;; Also: LED1 (D4040)
 LED_DRIVE1 = $08
-;; TODO ACTIVE LED 0
+;; TODO
 ;; Also: LED0 (D4040)
 LED_DRIVE0 = $10
-;; TODO HARDWARE INIT ERR LED
+;; TODO
 ;; Also: ERRLED (D4040)
 LED_ERROR = 32
 ;; TODO
@@ -205,7 +205,7 @@ IEEE_NRFD_IN = 128
 ;; TODO
 ;; Also: PBDD2 (D4040)
 Riot2DirectionB = $0283
-;; TODO ATN IS IRQ CAUSING
+;; TODO
 ;; Also: ATNND (D4040)
 Riot2FallingEdge = $0284
 ;; TODO
@@ -217,59 +217,59 @@ Riot2FallingEdgeInterrupt = $0286
 ;; TODO
 ;; Also: ATNPE (D4040)
 Riot2RisingEdgeInterrupt = $0287
-;; TODO JOB QUE
+;; TODO
 ;; Also: JOBS (D4040)
 JobQueue = $1003
-;; TODO JOB HEADER
+;; TODO
 ;; Also: HDRS (D4040)
 JobHeaders = $1021
 ;; TODO
 ;; Also: NUMSEC (D4040)
 SectorsPerTrack = $1099
-;; TODO VERSION NUMBER
+;; TODO
 ;; Also: VERNUM (D4040)
 FormatType = $109F
-;; TODO INDIRECT FOR NMI
+;; TODO
 ;; Also: VNMI (D4040)
 NmiVector = $10F0
-;; TODO START OF DATA BUFS
+;; TODO
 ;; Also: BUFS (D4040)
 Buffers = $1100
-;; TODO BIT MAP POINTER
+;; TODO
 ;; Also: BMPNT (D4040)
 BamPointer = $02
-;; TODO TEMP WORK SPACE
+;; TODO
 ;; Also: TEMP (D4040)
 ;; Also: T0 (D4040)
 Temporary = $04
-;; TODO INDIRECT PTR VARIABLE
+;; TODO
 ;; Also: IP (D4040)
 Pointer = $0A
-;; TODO ACTIVE LISTENER FLAG
+;; TODO
 ;; Also: LSNACT (D4040)
 Listening = $0E
-;; TODO ACTIVE TALKER FLAG
+;; TODO
 ;; Also: TLKACT (D4040)
 Talking = $0F
-;; TODO CURRENT DRIVE #
+;; TODO
 ;; Also: DRVNUM (D4040)
 DriveNumber = $12
-;; TODO CURRENT TRACK
+;; TODO
 ;; Also: TRACK (D4040)
 Track = $13
-;; TODO CURRENT SECTOR
+;; TODO
 ;; Also: SECTOR (D4040)
 Sector = $14
-;; TODO LOGICAL INDEX
+;; TODO
 ;; Also: LINDX (D4040)
 Channel = $15
-;; TODO SECONDARY ADDRESS
+;; TODO
 ;; Also: SA (D4040)
 SecondaryAddress = $16
-;; TODO ORIGINAL SA
+;; TODO
 ;; Also: ORGSA (D4040)
 SecondaryCommand = $17
-;; TODO TEMP DATA BYTE
+;; TODO
 ;; Also: DATA (D4040)
 DataByte = $18
 ;; TODO
@@ -302,7 +302,7 @@ Work4 = $1D
 ;; TODO
 ;; Also: DIRBUF (D4040)
 BufferPointer = $27
-;; TODO BUFFER BYTE POINTERS
+;; TODO
 ;; Also: BUFTAB (D4040)
 BufferPositions = $29
 ;; TODO
@@ -347,64 +347,64 @@ SideSectorIndex = $84
 ;; TODO
 ;; Also: RELPTR (D4040)
 BlockOffset = $85
-;; TODO DIRECTORY ENTRY
+;; TODO
 ;; Also: FILENT (D4040)
 FileNameEntry = $86
-;; TODO DRIVE #, PATTERN
+;; TODO
 ;; Also: FILDAT (D4040)
 FileNameDrive = $8B
-;; TODO CHANNEL FILE TYPE
+;; TODO
 ;; Also: FILTYP (D4040)
 ChannelFileType = $90
-;; TODO CHANNEL STATUS
+;; TODO
 ;; Also: CHNRDY (D4040)
 ChannelStatus = $98
-;; TODO TEMP EOI
+;; TODO
 ;; Also: EOIFLG (D4040)
 MoreBytes = $A0
-;; TODO CURRENT JOB #
+;; TODO
 ;; Also: JOBNUM (D4040)
 JobNumber = $A1
-;; TODO SA:LINDX TABLE
+;; TODO
 ;; Also: LINTAB (D4040)
 SecondaryChannels = $A2
-;; TODO CHANNEL DATA BYTE
+;; TODO
 ;; Also: CHNDAT (D4040)
 ChannelByte = $B5
-;; TODO CHANNEL LAST CHAR PTR
+;; TODO
 ;; Also: LSTCHR (D4040)
 ChannelLastByte = $BD
-;; TODO ACTIVE FILE TYPE
+;; TODO
 ;; Also: TYPE (D4040)
 FileType = $C5
 ;; TODO
 ;; Also: CMDBUF (D4040)
 CommandBuffer = $4300
-;; TODO TEMP JOB COMMAND
+;; TODO
 ;; Also: CMD (D4040)
 JobCommand = $433C
-;; TODO BUFFER ALLOCATION
+;; TODO
 ;; Also: BUFUSE (D4040)
 BuffersInUse = $433E
-;; TODO CURRENT DISK ID'S
+;; TODO
 ;; Also: DSKID (D4040)
 DiskId = $4340
-;; TODO SECTOR INC FOR SEQ
+;; TODO
 ;; Also: SECINC (D4040)
 SectorInterleave = $4344
-;; TODO DIR-ENTRY FOUND FLAG
+;; TODO
 ;; Also: ENTFND (D4040)
 EntryFound = $4345
-;; TODO DIR LISTING FLAG
+;; TODO
 ;; Also: DIRLST (D4040)
 ListingActive = $4346
-;; TODO COMMAND WAITING FLAG
+;; TODO
 ;; Also: CMDWAT (D4040)
 CommandWaiting = $4347
-;; TODO LINDX USE WORD
+;; TODO
 ;; Also: LINUSE (D4040)
 FreeChannels = $4348
-;; TODO LAST BUFFER USED
+;; TODO
 ;; Also: LBUSED (D4040)
 ActiveBufferSlot = $4349
 ;; TODO
@@ -416,76 +416,76 @@ SideSectorTrack = $434C
 ;; TODO
 ;; Also: SECSS (D4040)
 SideSectorSector = $434D
-;; TODO LAST JOB
+;; TODO
 ;; Also: LSTJOB (D4040)
 LastJobs = $434E
-;; TODO DIRECTORU ENTRY
+;; TODO
 ;; Also: DIRENT (D4040)
 ChannelEntry = $436B
-;; TODO ERROR WORD FOR RECOVERY
+;; TODO
 ;; Also: ERWORD (D4040)
 ErrorFlash = $4373
-;; TODO WRITE LINDX
+;; TODO
 ;; Also: WLINDX (D4040)
 WriteChannel = $4375
-;; TODO # BLOCKS TEMP
+;; TODO
 ;; Also: NBTEMP (D4040)
 BlockTotal = $4377
-;; TODO COMMAND STRING SIZE
+;; TODO
 ;; Also: CMDSIZ (D4040)
 CommandLength = $4379
-;; TODO COMMAND #
+;; TODO
 ;; Also: CMDNUM (D4040)
 CommandNumber = $437A
-;; TODO PTR LIMIT IN COMPAR
+;; TODO
 ;; Also: LIMIT (D4040)
 StringEnd = $437C
-;; TODO FILE STREAM 1 COUNT
+;; TODO
 ;; Also: F1CNT (D4040)
 FirstStreamEnd = $437D
-;; TODO FILE STREAM 2 COUNT
+;; TODO
 ;; Also: F2CNT (D4040)
 SecondStreamEnd = $437E
-;; TODO FILE STREAM 2 POINTER
+;; TODO
 ;; Also: F2PTR (D4040)
 SecondStreamStart = $437F
-;; TODO FILENAME POINTER
+;; TODO
 ;; Also: FILTBL (D4040)
 FileNameStart = $4380
-;; TODO 1ST LINK/TRACK
+;; TODO
 ;; Also: FILTRK (D4040)
 FileNameTrack = $4386
-;; TODO /SECTOR
+;; TODO
 ;; Also: FILSEC (D4040)
 FileNameSector = $438B
-;; TODO PATTERN PRESENCE FLAG
+;; TODO
 ;; Also: PATFLG (D4040)
 PatternFlag = $4390
-;; TODO NUMBER OF DRV SEARCHES
+;; TODO
 ;; Also: DRVCNT (D4040)
 DriveSearches = $4392
-;; TODO LAST DRIVE W/O ERROR
+;; TODO
 ;; Also: LSTDRV (D4040)
 LastDrive = $4394
-;; TODO SECTOR OF 1ST AVAIL ENTRY
+;; TODO
 ;; Also: DELSEC (D4040)
 FreeEntrySector = $4397
-;; TODO INDEX  "
+;; TODO
 ;; Also: DELIND (D4040)
 FreeEntryIndex = $4398
-;; TODO CURRENT INDEX IN BUFFER
+;; TODO
 ;; Also: INDEX (D4040)
 EntryOffset = $439A
-;; TODO MATCH BY TYPE FLAG
+;; TODO
 ;; Also: TYPFLG (D4040)
 MatchType = $439C
-;; TODO JOB RETURN FLAG
+;; TODO
 ;; Also: JOBRTN (D4040)
 JobErrorReturn = $439E
-;; TODO ERROR MSG BUFFER
+;; TODO
 ;; Also: ERRBUF (D4040)
 ErrorBuffer = $43DC
-;; TODO CMDS NOT PARSED
+;; TODO
 ;; Also: STRUCT (D4040)
 PATTERN_ORIGIN = $D2BB
 ;; TODO
@@ -560,34 +560,34 @@ LastSector = $433D
 
 ;; TODO the Commands family.
 .scope Commands
-;; TODO DOS VERSION
+;; TODO
 ;; Also: DOSVER (D4040)
 DOS_VERSION = 2
-;; TODO USER JMP TABLE PTR (=$DD ON RELEASE)
+;; TODO
 ;; Also: USRJMP (D4040)
 UserVectorsPointer = $00
-;; TODO FILE STREAM 1 POINTER
+;; TODO
 ;; Also: F1PTR (D4040)
 NameIndex = $81
 ;; TODO
 ;; Also: STRSIZ (D4040)
 StringLength = $433A
-;; TODO CHAR UNDER PARSER
+;; TODO
 ;; Also: CHAR (D4040)
 Character = $437B
-;; TODO FILE STREAM IMAGE
+;; TODO
 ;; Also: IMAGE (D4040)
 Structure = $4391
 ;; TODO
 ;; Also: NCMDS (D4040)
 COUNT = $000B
-;; TODO VALIDATE (VERIFY) CMD #
+;; TODO
 ;; Also: VAL (D4040)
 VALIDATE = 1
 ;; TODO
 ;; Also: PCMD (D4040)
 FIRST_PARSED = 8
-;; TODO LOAD CMD IMAGE
+;; TODO
 ;; Also: LDCMD (D4040)
 LOAD_STRUCTURE = $000B
 ;; TODO
@@ -597,28 +597,28 @@ BLOCK_SUBCOMMAND_COUNT = $0006
 
 ;; TODO the Directory family.
 .scope Directory
-;; TODO DIRECTORY LENGTH USED
+;; TODO
 ;; Also: DIRLEN (D4040)
 BLOCK_COUNT_END = 24
-;; TODO NAMBUF TEXT SIZE
+;; TODO
 ;; Also: NBSIZ (D4040)
 LISTING_TEXT_LENGTH = 27
-;; TODO DRIVE SEARCH FLAG
+;; TODO
 ;; Also: DRVFLG (D4040)
 DriveSearchFlag = $4393
-;; TODO FOUND FLAG IN DIR SEARCHES
+;; TODO
 ;; Also: FOUND (D4040)
 Found = $4395
-;; TODO DIRECTORY SECTOR
+;; TODO
 ;; Also: DIRSEC (D4040)
 SearchSector = $4396
-;; TODO =0 IF LAST BLOCK
+;; TODO
 ;; Also: LSTBUF (D4040)
 LastBlock = $4399
-;; TODO COUNTER, FILE ENTRIES
+;; TODO
 ;; Also: FILCNT (D4040)
 EntriesLeft = $439B
-;; TODO DIRECTORY BUFFER
+;; TODO
 ;; Also: NAMBUF (D4040)
 ListingLine = $41B4
 ;; TODO
@@ -647,16 +647,16 @@ MODE_MODIFY = 3
 ;; TODO
 ;; Also: WTMODE (D4040)
 MODE_WRITE = 1
-;; TODO LAST PROG ACCESSED
+;; TODO
 ;; Also: PRGTRK (D4040)
 LastProgramTrack = $11
-;; TODO TEMPORARY SA
+;; TODO
 ;; Also: TEMPSA (D4040)
 SavedSecondary = $433B
-;; TODO LAST PROGRAM SECTOR
+;; TODO
 ;; Also: PRGSEC (D4040)
 LastProgramSector = $4374
-;; TODO ACTIVE FILE MODE (R,W)
+;; TODO
 ;; Also: MODE (D4040)
 Mode = $439D
 ;; TODO
@@ -673,26 +673,26 @@ NmiDebounce = $10F2
 
 ;; TODO the Ieee family.
 .scope Ieee
-;; TODO IEEE UNLISTEN COMMAND
+;; TODO
 ;; Also: UNLSN (D4040)
 UNLISTEN = $3F
-;; TODO LISTEN ADDRESS
+;; TODO
 ;; Also: LSNADR (D4040)
 ListenAddress = $0C
-;; TODO TALKER ADDRESS
+;; TODO
 ;; Also: TLKADR (D4040)
 TalkAddress = $0D
-;; TODO ADDRESSED FLAG
+;; TODO
 ;; Also: ADRSED (D4040)
 Addressed = $10
 .endscope
 
 ;; TODO the Jobs family.
 .scope Jobs
-;; TODO ERROR RECOVERY COUNT
+;; TODO
 ;; Also: REVCNT (D4040)
 Retries = $435C
-;; TODO ERROR COUNT ON JOB
+;; TODO
 ;; Also: ERRCNT (D4040)
 ErrorCounts = $435D
 .endscope

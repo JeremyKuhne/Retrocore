@@ -406,7 +406,7 @@ internal sealed partial class CocoDebugTarget
                 "rom",
                 "ROM",
                 RomText(),
-                "The dumps in romDirectory or RETROCORE_COCO_ROMS; without them, built from the SDK's sources."),
+                "The launch's roms option: MAME's dumps from romDirectory, RETROCORE_COCO_ROMS or the cache's coco-roms/extract, else built from the SDK's sources."),
             new(
                 "memory",
                 "Memory",

@@ -20,6 +20,11 @@ namespace Retrocore.Debug;
 ///   options are <c>ramKilobytes</c> (1-64, default 64), <c>switches</c> (the front panel's 16 switches, whose high 8
 ///   are the sense switches) and <c>baudRate</c> (the 88-2SIO's, default 9600).
 ///  </para>
+///  <para>
+///   The boot PROMs <c>proms</c> fits, DBL and MBL, are MITS's dumps or the SDK's build of the same PROMs, by
+///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_ALTAIR_ROMS</c> or the cache's
+///   <c>altair-disk</c>, holding <c>dbl.bin</c> and <c>mbl.bin</c>.
+///  </para>
 /// </remarks>
 internal sealed partial class AltairDebugTarget
     : MachineDebugTarget<I8080Stepper<AltairDebugTarget.Core>>, IDebugTarget
@@ -92,10 +97,12 @@ internal sealed partial class AltairDebugTarget
         configuration.DiskDrives = controller ? DiskDrives : 0;
 
         string? sdkRoms = args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null;
-        AltairMachine machine = new(configuration, Proms(args, controller, sdkRoms));
+        (AltairRoms proms, bool sdkProms) = Proms(args, controller, sdkRoms);
+        AltairMachine machine = new(configuration, proms);
         AltairDebugTarget target = new(machine)
         {
-            FastCassette = args.Bool("fastCassette") ?? true
+            FastCassette = args.Bool("fastCassette") ?? true,
+            SdkProms = sdkProms
         };
 
         for (int drive = 0; drive < disks.Length; drive++)
@@ -277,22 +284,40 @@ internal sealed partial class AltairDebugTarget
         }
     }
 
+    /// <summary>
+    ///  Gets whether the fitted PROMs were built from the SDK's sources rather than loaded from dumps; false with none.
+    /// </summary>
+    internal bool SdkProms { get; init; }
+
     /// <inheritdoc/>
     /// <remarks>
     ///  DBL's loader runs in RAM at $2C00 once it has copied itself there, which has no source map; the PROM's copy
-    ///  loop and all of MBL map to their sources.
+    ///  loop and all of MBL map to their sources. A PROM maps to its source only when the source assembles to its
+    ///  bytes, as MITS's dumps do, so other dumps get no map.
     /// </remarks>
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
         string folder = directory ?? AltairSdkModules.RomDirectory;
-        if (!_machine.Roms.Dbl.IsEmpty && File.Exists(Path.Join(folder, AltairSdkModules.DblSource)))
-        {
-            debug.Add(new SourceMapModule(AltairSdkModules.AssembleDbl(Path.Join(folder, AltairSdkModules.DblSource)), AltairMemoryArea.Dbl));
-        }
+        AltairRoms roms = _machine.Roms;
+        string dbl = Path.Join(folder, AltairSdkModules.DblSource);
+        string mbl = Path.Join(folder, AltairSdkModules.MblSource);
+        AddModule(debug, dbl, roms.Dbl, AltairSdkModules.AssembleDbl, AltairMemoryArea.Dbl);
+        AddModule(debug, mbl, roms.Mbl, AltairSdkModules.AssembleMbl, AltairMemoryArea.Mbl);
+    }
 
-        if (!_machine.Roms.Mbl.IsEmpty && File.Exists(Path.Join(folder, AltairSdkModules.MblSource)))
+    // A fitted PROM's source, mapped when the source assembles to its bytes.
+    private static void AddModule(
+        DebugInfo debug,
+        string source,
+        ReadOnlyMemory<byte> prom,
+        Func<string, Assembler.AssemblyResult> assemble,
+        AltairMemoryArea area)
+    {
+        if (prom.IsEmpty || !File.Exists(source)) { return; }
+        Assembler.AssemblyResult assembly = assemble(source);
+        if (assembly.Sections[0].Bytes.Span.SequenceEqual(prom.Span))
         {
-            debug.Add(new SourceMapModule(AltairSdkModules.AssembleMbl(Path.Join(folder, AltairSdkModules.MblSource)), AltairMemoryArea.Mbl));
+            debug.Add(new SourceMapModule(assembly, area));
         }
     }
 
@@ -378,7 +403,9 @@ internal sealed partial class AltairDebugTarget
                 "proms",
                 "Boot PROMs",
                 PromsValue(),
-                "The launch's proms option: DBL boots drive 0 from $FF00, MBL loads a tape from $FE00; both are SDK sources."),
+                "The launch's proms option: DBL boots drive 0 from $FF00, MBL loads a tape from $FE00; MITS's dumps "
+                    + "(romDirectory, RETROCORE_ALTAIR_ROMS or the cache's altair-disk), or built from the SDK's sources, "
+                    + "as roms chooses."),
             new(
                 "terminal",
                 "Terminal",
@@ -463,9 +490,10 @@ internal sealed partial class AltairDebugTarget
         return MediaState();
     }
 
-    // The PROMs a launch fits: its proms option, or DBL with the 88-DCDD and none without, from the SDK's sources, or
-    // from sdkRoms, the folder AddSdkModules maps them from too.
-    private static AltairRoms Proms(JsonObject args, bool controller, string? directory)
+    // The PROMs a launch fits: its proms option, or DBL with the 88-DCDD and none without. They are MITS's dumps or
+    // the SDK's build by LaunchRoms' rule, built from the SDK's sources or from sdkRoms, the folder AddSdkModules maps
+    // them from too; with none fitted there is nothing to load. True when the SDK built them.
+    private static (AltairRoms Roms, bool Sdk) Proms(JsonObject args, bool controller, string? directory)
     {
         string[] proms = args["proms"] switch
         {
@@ -481,16 +509,61 @@ internal sealed partial class AltairDebugTarget
             throw new ArgumentException("proms lists dbl and mbl.");
         }
 
-        if (proms.Length == 0) { return new(); }
-        return AltairSdkModules.Build(directory, dbl: proms.Contains("dbl"), mbl: proms.Contains("mbl"));
+        bool dbl = proms.Contains("dbl");
+        bool mbl = proms.Contains("mbl");
+        if (proms.Length == 0)
+        {
+            return args.String("roms") is null or "auto" or "sdk" or "dumps"
+                ? (new(), false)
+                : throw new ArgumentException("roms must be auto, sdk or dumps.");
+        }
+
+        (AltairRoms roms, string? dumps) = LaunchRoms.Choose(
+            args,
+            RomVariable,
+            "altair-disk",
+            folder => LaunchRoms.Load(
+                () => new AltairRoms
+                {
+                    Dbl = dbl ? Prom(folder, DblDump) : null,
+                    Mbl = mbl ? Prom(folder, MblDump) : null
+                },
+                $"MITS's PROMs as {(dbl && mbl ? $"{DblDump} and {MblDump}" : dbl ? DblDump : MblDump)}"),
+            () => AltairSdkModules.Build(directory, dbl, mbl));
+
+        return (roms, dumps is null);
     }
+
+    // A PROM's dump, which must be the whole PROM: AltairRoms takes an empty one as no PROM at all.
+    private static byte[] Prom(string folder, string name)
+    {
+        byte[] bytes = File.ReadAllBytes(Path.Join(folder, name));
+        return bytes.Length == AltairRoms.PromSize
+            ? bytes
+            : throw new InvalidDataException($"{name} is {bytes.Length} bytes, not {AltairRoms.PromSize}.");
+    }
+
+    /// <summary>
+    ///  The variable naming the folder of the PROMs' dumps when the launch gives no <c>romDirectory</c>.
+    /// </summary>
+    internal const string RomVariable = "RETROCORE_ALTAIR_ROMS";
+
+    /// <summary>
+    ///  DBL's dump, from deramp.com's <c>DBL.HEX</c>.
+    /// </summary>
+    internal const string DblDump = "dbl.bin";
+
+    /// <summary>
+    ///  MBL's dump, from deramp.com's <c>MBL.HEX</c>.
+    /// </summary>
+    internal const string MblDump = "mbl.bin";
 
     private string PromsValue()
     {
         List<string> fitted = [];
         if (!_machine.Roms.Dbl.IsEmpty) { fitted.Add("DBL at $FF00"); }
         if (!_machine.Roms.Mbl.IsEmpty) { fitted.Add("MBL at $FE00"); }
-        return fitted.Count == 0 ? "none" : string.Join(", ", fitted);
+        return fitted.Count == 0 ? "none" : string.Join(", ", fitted) + (SdkProms ? ", from the SDK's sources" : "");
     }
 
     // Puts a disk in a drive, a SIMH .dsk image, which saves back to its file. The image is read before the disk in the

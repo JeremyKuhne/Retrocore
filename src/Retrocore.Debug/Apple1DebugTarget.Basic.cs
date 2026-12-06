@@ -202,15 +202,15 @@ internal sealed partial class Apple1DebugTarget
         Stepper.Calls.Reset();
     }
 
-    // Puts BASIC in the $E000 bank, as loading it from tape would: the dump in the ROM directory, or the SDK's build.
-    private static void LoadBasic(Apple1Machine machine, string? dumps, AssemblyResult? source)
+    // Puts BASIC in the $E000 bank, as loading it from tape would: the dump beside the Monitor's, or the SDK's build.
+    private static void LoadBasic(Apple1Machine machine, byte[]? dump, AssemblyResult? source)
     {
         if (!machine.Configuration.HighRam)
         {
             throw new ArgumentException("Apple-1 BASIC loads into the $E000 bank, which needs highRam.");
         }
 
-        byte[] basic = Rom(dumps, BasicDump, Apple1SdkModules.BasicSize)
+        byte[] basic = dump
             ?? (source is { } built ? Image(built) : throw new InvalidOperationException("Apple-1 BASIC's source was not found."));
 
         machine.Bus.Load(Apple1SdkModules.BasicOrigin, basic);

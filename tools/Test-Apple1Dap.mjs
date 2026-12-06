@@ -5,7 +5,8 @@
 // Apple-1 DAP integration: boots the Monitor to its prompt, examines memory, stops at a breakpoint in the SDK's
 // Monitor source with the 6502 call stack, stops where the machine resets, clears the screen, saves and loads memory
 // on a WAV tape through the cassette interface, and runs a launched source that prints through the Monitor's ECHO.
-// The ROMs are assembled from the SDK's sources unless RETROCORE_APPLE1_ROMS names the dumps.
+// The ROMs are the host's choice: the dumps from RETROCORE_APPLE1_ROMS or the cache's apple1-roms, or the SDK's build
+// of the same PROMs.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -96,7 +97,8 @@ try {
     await screen(screen => screen.startsWith("\\"), "the Monitor's prompt");
     assert.equal((await request("threads")).threads[0].name, "Apple-1 CPU");
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
-    assert.deepEqual(Object.keys(hardware), ["model", "memory", "terminal", "cassette"]);
+    assert.deepEqual(Object.keys(hardware), ["model", "rom", "memory", "terminal", "cassette"]);
+    assert.match(hardware.rom.value, /^Woz Monitor/, "the Monitor, its dump or the SDK's build");
     assert.equal(hardware.memory.value, "4 KB at $0000, 4 KB at $E000 with BASIC");
     assert.deepEqual(hardware.cassette.devices, ["cassette"]);
 

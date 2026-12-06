@@ -191,6 +191,11 @@ internal sealed partial class KayproDebugTarget
     /// </summary>
     internal byte[] MonitorImage { get; init; } = [];
 
+    /// <summary>
+    ///  Gets whether the monitor ROM was built from the SDK's sources rather than loaded from a dump.
+    /// </summary>
+    internal bool SdkRoms { get; init; }
+
     /// <inheritdoc/>
     public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
@@ -233,7 +238,11 @@ internal sealed partial class KayproDebugTarget
     public IReadOnlyList<HardwareRow> Hardware() =>
     [
         new("model", "Kaypro II", "Z80 at 2.5 MHz", "Non-Linear Systems' Kaypro II (1982), with 81-149C ROM."),
-        new("rom", "ROM", "Monitor ROM 81-149C (2K)", "The SDK's source, or the dumps in romDirectory."),
+        new(
+            "rom",
+            "ROM",
+            "Monitor ROM 81-149C (2K)" + (SdkRoms ? ", from the SDK's sources" : ""),
+            "The launch's roms option: MAME's dumps from romDirectory, RETROCORE_KAYPRO_ROMS or the cache's kaypro folder, else built from the SDK's sources."),
         new("memory", "Memory", "64 KB, with 4 KB of video RAM", "The ROM and video RAM bank over $0000-$3FFF while the system port's bit 7 is set."),
         new(
             "chips",

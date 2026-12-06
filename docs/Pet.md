@@ -108,7 +108,8 @@ bytes read and encodes the bytes written. Each mechanism steps its head a half t
   `$6000`, with the first socket empty), the controller's 901466-01 and the same PROM. They load from
   `driveRomDirectory`, else the folder the PET's dumps are looked for in, whatever `roms` says: the directory, its
   `c4040` or `c2040` folder (and for the 4040, its `pet2001n` or `pet4016` folder), or one beside it, each model's set
-  on its own. There are no SDK sources for the drives' ROMs, so a unit needs the dumps.
+  on its own. Without MAME's `c4040`, a 4040 runs the SDK's build of its ROMs (below, DOS 2.0's second revision);
+  the 2040's ROMs have no SDK sources yet, so a 2040 needs the dumps.
 - **DOS 1** reads a disk only once the `I` command has initialized it, as `OPEN 15,8,15,"I0":CLOSE 15` does; until
   then a LOAD waits for good. DOS 2 initializes a disk itself.
 
@@ -126,7 +127,7 @@ The command channel takes the DOS's commands; the tests cover `N` (format), `S` 
 (validate). `INPUT#15` in a program reads the DOS's answer, such as `26, WRITE PROTECT ON` for a disk with its notch
 covered. The drive is tested with BASIC 2 and 4; BASIC 1's kernal is not.
 
-BASIC 4 has words for them, and a 4032 comes with a 4040 as device 8 when the drive's ROMs are found (`diskUnits: []`
+BASIC 4 has words for them, and a 4032 comes with a 4040 as device 8, from MAME's set or the SDK's build (`diskUnits: []`
 leaves it out). `HEADER` and `SCRATCH` ask ARE YOU SURE? in direct mode, and `DS` and `DS$` hold the drive's last
 status:
 
@@ -154,6 +155,9 @@ Every ROM the PET runs is an SDK source, maintained by hand and byte-identical t
 | [`Basic/Basic4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic/Basic4.asm), [`Basic4.mac`](../src/Retrocore.Machines.Commodore/Roms/Basic/Basic4.mac) | BASIC 4, `$B000-$DFFF`, with the machine-language monitor and the disk commands' code: 901465-23 (or, with `REVISD` 0, the original 901465-19), -20 and -21. |
 | [`Basic4/Editor4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic4/Editor4.asm), [`Basic4/Kernal4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic4/Kernal4.asm) | BASIC 4's screen editors, `BUSINESS` 0 for the graphics keyboard's 901447-29 and 1 for the business keyboard's 901474-02, and kernal (901465-22), whose jump table at `$FF93` leads to the disk commands. |
 | [`CharacterGenerator.asm`](../src/Retrocore.Machines.Commodore/Roms/CharacterGenerator.asm) | The character ROMs: `ORIGINAL` 1 for the 2001's 901447-08, 0 for the 2001-N's 901447-10. |
+| [`Ieee488/Dos4040.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/Dos4040.asm) | The 4040's DOS 2.0 on its DOS processor, `$D000-$FFFF`: `REVISION` 1 for 901468-11 to -13, 2 for 901468-14 to -16 (the default). Its first 672 bytes are the format routine the controller runs from buffer 0. |
+| [`Ieee488/Controller4040.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/Controller4040.asm) | The 4040's controller ROM on its 6504, 901466-04, `$FC00-$FFFF`. |
+| [`Ieee488/GcrProm.asm`](../src/Retrocore.Machines.Commodore/Roms/Ieee488/GcrProm.asm) | The drives' GCR PROM, 901467, built from the GCR code table. |
 
 **BASIC** uses the native roots above by default. They compose the shared [Microsoft 6502 BASIC
 modules](../src/Retrocore.Basic/Roms/Microsoft6502Basic/README.md) with Commodore-specific modules. Set `basicSource` to
@@ -273,6 +277,7 @@ error table. Comparisons give -1 for true, and AND, OR and NOT work bit by bit, 
 | `PetBasicConformanceTests` | Lines crunched by each ROM's own `Tokenize`, run on a 6502 from the SDK's build, against the library's tokenizer; the keyword tables and page-zero pointers against the ROMs'. |
 | `PetDiskTests` | A 4040 on BASIC 2: `LOAD "$0",8` lists the 2040 demo disk; a blank disk formats; programs save, load and run; `S`, `R` and `V` answer on the command channel; the disk written back as D64 and G64; write protection refuses a SAVE. On BASIC 4, with both keyboards: `DIRECTORY` lists the demo disk and keeps the program; `HEADER`, `DSAVE`, `DLOAD`, `RENAME`, `SCRATCH` and `DS$`. |
 | `Pet2040DiskTests` | A 2040 on BASIC 2: MAME's DOS 1 demo disk, a G64 of the real disk, read as D67 sectors, initialized with `I` and listed as MAME lists it; a blank disk formatted as DOS 1, with programs saved, loaded and run, `S`, `R` and `V`, and the disk written back as D67. |
+| `Dos4040SourceTests` | The 4040's DOS (both revisions), controller ROM and GCR PROM by digest, and against the dumps; the DOS's old names cite its listing; a PET and its 4040, all from the SDK's builds, format a disk, save a program and load it back. |
 | `Cbm4040FdcTests` | The read/write electronics alone: every byte of a track read back in each zone, and bytes written and read back. |
 | `Pet4040OracleTests` (Conformance) | The 4040's DOS processor against MAME's `c4040`: from power-on with no disk, registers and all, and through `LOAD "$0",8` of the demo disk, each ATN the PET sends in order. The 2040's against MAME's `c2040` likewise, from power-on and through the `I` command on the DOS 1 demo disk ([`tools/Pet4040Oracle.lua`](../tools/Pet4040Oracle.lua)). |
 | `CommodoreDiskImageTests` | D64, D67 and G64 images round-trip, the zones' track lengths, the codec's choice of format and its losses, and DOS 1's unwritten sectors. |

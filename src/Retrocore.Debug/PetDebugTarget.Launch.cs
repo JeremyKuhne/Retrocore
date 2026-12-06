@@ -33,8 +33,8 @@ internal sealed partial class PetDebugTarget
     ///  </para>
     ///  <para>
     ///   <c>diskUnits</c>, <c>diskModel</c> and <c>disks</c> connect 4040 or 2040 dual drives to the IEEE-488 bus and
-    ///   put disks in them; see <see cref="LaunchDisks"/>. A 4032 comes with a 4040 as device 8 when the drive's ROMs
-    ///   are found.
+    ///   put disks in them; see <see cref="LaunchDisks"/>. A 4032 comes with a 4040 as device 8: from MAME's set when
+    ///   it is found, else from the SDK's build.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -99,6 +99,9 @@ internal sealed partial class PetDebugTarget
             target.SetBasicSymbols(PetSdkModules.AssembleBasic(sdk, model, original, basicSource).SymbolsWithHistoricalNames);
         }
 
+        // The 4040's sources beside the PET's, as the SDK and the repository lay them out.
+        string drives = Path.Join(sdk, "Ieee488");
+        target.SdkDosDirectory = Cbm4040SdkModules.HasSources(drives) ? drives : null;
         target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_PET_ROMS", "pet-roms/extract"));
         if (args.String("cassette1") is { } first) { CommodoreTapeMedia.Insert(machine.Bus.Cassette1, first); }
         if (args.String("cassette2") is { } second) { CommodoreTapeMedia.Insert(machine.Bus.Cassette2, second); }

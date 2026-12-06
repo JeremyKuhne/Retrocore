@@ -103,7 +103,7 @@ Answered 2026-11-25:
 2. **NTSC is the default**, with PAL an option on every model, both tested from each machine's first phase.
 3. **The 128's CP/M mode is in the plan**, as its own phase after C128 mode, C64 mode and the 1571.
 4. **Every drive's DOS becomes a source**: the 1540 and 1541 after the VIC-20's ROMs (phase V5), the 1571 with the
-   128's (phase D5).
+   128's (phase D5), and the PET's 2040 and 4040, with their controller ROMs and GCR PROM (the PET plan's phase 7).
 
 ## Proposed decisions
 

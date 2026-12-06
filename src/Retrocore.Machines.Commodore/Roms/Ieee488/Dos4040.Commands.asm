@@ -1,15 +1,89 @@
 ; retrocore: style=strict
-; COMMODORE 4040 DOS: COMMANDS
+; COMMODORE 4040 DOS: THE COMMAND CHANNEL AND THE COMMANDS ($DA1C-$EAB2; $DA13-$EAAD IN REVISION 2)
+;
+; What the DOS does with a string sent to the command channel (secondary address 15), and the directory work the
+; commands share: freeing blocks, the directory listing that LOAD "$" reads, the command parser and its file name
+; tables, the choice of drive and the automatic initialization of a disk that was changed, the directory search, then
+; the commands themselves: N (new), S (scratch), D (duplicate), C (copy), R (rename), V (validate), M (memory), B (the
+; block commands), U (the user commands) and the OPEN of a direct-access channel ("#").
+;
+; The 4040 is a dual drive: drive 0 and drive 1 are both real, each with its own BAM kept in RAM (<BamPages>), so
+; a command's names can each name a drive, a name without one is looked for on both, and D copies a whole disk from one
+; drive to the other. The DOS processor does no disk work itself: it puts a job (read, write, seek, execute) in the job
+; queue at <JobQueue> for a buffer, and the controller, the drive's second processor, does it (docs/Pet.md, the disk
+; drives).
+
+; The directory's layout and the listing's program, which these routines share.
+.scope Directory continued
+
+;; Where the listing loads, written in its first two bytes as a program file's load address is: $0401 is where BASIC
+;; keeps its program on a PET, and LOAD "$" relocates the listing to the PET's own start anyway.
+LISTING_LOAD_ADDRESS = $0401
+
+;; Each byte of a listing line's link word, which so reads $0101: a placeholder, since the drive cannot know where the
+;; computer will put the line. BASIC links the lines again after the load.
+LINK_PLACEHOLDER = $01
+
+;; The directory's track, 18, in the middle of the disk, so that the head is never far from it.
+DIRECTORY_TRACK = 18
+
+;; The sector of the directory's first block. Sector 0 of track 18 is the BAM's, which links to it.
+FIRST_SECTOR = 1
+
+;; The bytes of a directory entry, 32 to a block, eight entries in a block. The first entry's first two bytes are the
+;; block's link; every other entry's two are unused.
+ENTRY_SIZE = 32
+
+;; The offset of the file's first data block (track, then sector) in an entry, as <BufferPointer> points at it: the
+;; entry's byte 0 is its file type.
+ENTRY_FIRST_BLOCK = 1
+
+;; The offset of the 16 characters of the file's name in an entry, padded with shifted spaces ($A0).
+ENTRY_NAME = 3
+
+;; The offset after the last character of an entry's name.
+ENTRY_NAME_END = ENTRY_NAME + 16
+
+;; The offset of a relative file's first side sector (track, then sector) in an entry: 0 for a file that is not
+;; relative.
+ENTRY_SIDE_SECTOR = 19
+
+;; The offset of a relative file's record size in an entry.
+ENTRY_RECORD_SIZE = 21
+
+;; The offset of the file's size in blocks in an entry, a word, low byte first.
+ENTRY_BLOCKS = 28
+
+;; A file type's bit for a closed file: an entry without it is a file being written, or one never closed.
+ENTRY_CLOSED = $80
+
+;; A file type's bit for a locked file, which scratch leaves alone. No command of this DOS sets it.
+ENTRY_LOCKED = $40
+
+;; The shifted space ($A0) that pads a name to its 16 characters, which the PET shows as a space.
+NAME_PADDING = $A0
+
+.endscope
 
 .scope Bam continued
 
-;; TODO
+;; Marks the block <Track> and <Sector> free in <DriveNumber>'s BAM: sets its bit and adds 1 to the track's count of
+;; free blocks. A block already free is left as it is, so a chain freed twice is counted once.
+;;
+;; The BAM is the block allocation map, track 18 sector 0, which the DOS keeps in RAM for each drive (<BamPages>) and
+;; writes back to the disk later (<Bam::WriteForChannel>). For each track it holds four bytes from the track times 4:
+;; the count of free sectors, then three bytes of bits, one a sector, set when the sector is free.
+;; In: DriveNumber = the drive, Track and Sector = the block
+;; Out: carry = set, BamPointer = the drive's BAM, X = the sector's bit in <BitMasks>, Y = the offset of the track's
+;;   count, or of the bit's byte when the block was already free
 ;; Also: FRETS (D4040)
 .proc MarkFree
     jsr SetPointer
     jsr FindBit
     sec
     bne Done
+
+    ; Not yet free: the bit is set, and the count goes up by the carry.
     lda (BamPointer),y
     ora BitMasks,x
     sta (BamPointer),y
@@ -18,7 +92,7 @@
     adc #0
     sta (BamPointer),y
 
-    ;; TODO
+    ;; Returns, with carry set.
     ;; Also: FRERTS (D4040)
     Done:
     rts
@@ -26,10 +100,15 @@
 
 .endscope
 
-;; TODO
+;; Lights the activity LED of the drive in <DriveNumber> and turns the other drive's off, in RIOT 2's port B
+;; (<Riot2PortB>), whose bits 3 and 4 drive the two LEDs on the 4040's front panel. The error LED, bit 5, is left as it
+;; is.
+;; In: DriveNumber = the drive, 0 or 1
+;; Out: Riot2PortB = the drive's LED on and the other's off
+;; Keeps: X, Y
 ;; Also: SETLDS (D4040)
 .proc TurnOnActivityLed
-    lda #$E7
+    lda #$FF - LED_DRIVE0 - LED_DRIVE1
     and Riot2PortB
     pha
     lda DriveNumber
@@ -38,13 +117,13 @@
     ora #LED_DRIVE1
     bne Store
 
-    ;; TODO
+    ;; Drive 0: lights its LED.
     ;; Also: LEDS0 (D4040)
     Drive0:
     pla
     ora #LED_DRIVE0
 
-    ;; TODO
+    ;; Writes the LED bits to <Riot2PortB>.
     ;; Also: LEDS1 (D4040)
     Store:
     sta Riot2PortB
@@ -53,7 +132,11 @@
 
 .scope Errors continued
 
-;; TODO
+;; Turns the error LED off: clears its bit in RIOT 2's port B (<Riot2PortB>). On the 4040 the LED does not flash: an
+;; error lights it (<Errors::Recover>), and it stays lit until the next command ends well or the error channel's
+;; message has been read.
+;; Out: Riot2PortB = the error LED's bit clear
+;; Keeps: X, Y
 ;; Also: ERROFF (D4040)
 .proc StopFlashing
     lda Riot2PortB
@@ -66,9 +149,24 @@
 
 .scope Directory continued
 
-;; TODO
+;; Lists the directory as a BASIC program for LOAD "$", through a read channel with one buffer.
+;;
+;; The program's first two bytes are its load address, <LISTING_LOAD_ADDRESS>. Then each line is a link word
+;; (<LINK_PLACEHOLDER>), its line number, the line's 27 bytes of text from <ListingLine> and a 0: 32 bytes with the line
+;; number's two, so a buffer holds eight lines. The first line is the disk's header, with the drive as its number, which
+;; <Files::LoadDirectory> has built with <HeaderLine>; the others come from <NextLine>, until the `BLOCKS FREE` line,
+;; then the zero bytes that end the program. The header's text is two bytes shorter than the others', which makes room
+;; for the load address, so the first buffer holds eight lines as well.
+;; In: BlockTotal = the header line's number, ListingLine = its text, with the first matching entry already found
+;; Out: A = <DataByte>, the channel's first buffer full, or holding all of the listing, with its pointer at 0, the
+;;   listing active and the channel ready to talk
+;; Errors: 70, NO CHANNEL, when no channel or buffer is free, and the errors of reading the directory
+;; Entry:
+;;   FillBuffer = fills the active buffer with the next lines, from the next entry (<NextListingByte> enters here for
+;;     each buffer after the first)
 ;; Also: STDIR (D4040)
 .proc StartListing
+    ; The channel, with one buffer, for secondary address 0, on the drive being listed.
     lda #0
     sta SecondaryAddress
     lda #1
@@ -82,11 +180,13 @@
     tax
     lda DriveNumber
     sta LastJobs,x
-    lda #1
+
+    ; The load address, then the header line: the placeholder link, the drive as its number, and its text.
+    lda #<LISTING_LOAD_ADDRESS
     jsr Files::PutByte
-    lda #4
+    lda #>LISTING_LOAD_ADDRESS
     jsr Files::PutByte
-    lda #1
+    lda #LINK_PLACEHOLDER
     jsr Files::PutByte
     jsr Files::PutByte
     lda BlockTotal
@@ -94,6 +194,8 @@
     lda #0
     jsr Files::PutByte
     jsr PutLineText
+
+    ; The header's text ends two bytes sooner, where the 0 that ends the line goes.
     jsr Files::GetActiveBuffer
     asl a
     tax
@@ -102,10 +204,14 @@
     lda #0
     jsr Files::PutByte
 
-    ;; TODO
+    ;; Puts the lines of the next entries into the active buffer, until it is full or the entries end.
+    ;;
+    ;; <Files::PutByte> sets zero when it fills the buffer, so a line's last byte, the 0, ends the loop at the end of
+    ;; the eighth line.
     ;; Also: DIR1 (D4040)
     FillBuffer:
-    lda #1
+    ; A line: its placeholder link, then the next entry's line number, which is its block count, and its text.
+    lda #LINK_PLACEHOLDER
     jsr Files::PutByte
     jsr Files::PutByte
     jsr NextLine
@@ -119,7 +225,8 @@
     jsr Files::PutByte
     bne FillBuffer
 
-    ;; TODO
+    ;; Makes the filled buffer ready to read: its pointer goes back to 0, the listing is marked active and the channel
+    ;; is ready to talk, and A is <DataByte>. The buffer is full, or has the end of the listing in it.
     ;; Also: DIR10 (D4040)
     BufferFull:
     jsr Files::GetActiveBuffer
@@ -134,7 +241,9 @@
     lda DataByte
     rts
 
-    ;; TODO
+    ;; Puts in the last line, `BLOCKS FREE` with the drive's free blocks as its number, then the program's end, three
+    ;; zeros: the line's own, and the zero link that no next line follows. The channel's last byte is the one before the
+    ;; buffer's pointer, so reading stops there, with EOI. Ends in <BufferFull>.
     ;; Also: DIR3 (D4040)
     LastLine:
     lda BlockTotal
@@ -142,6 +251,8 @@
     lda BlockTotal + 1
     jsr Files::PutByte
     jsr PutLineText
+
+    ; This line's text, too, ends two bytes sooner, where its 0 goes, then the end of the program.
     jsr Files::GetActiveBuffer
     asl a
     tax
@@ -151,6 +262,8 @@
     jsr Files::PutByte
     jsr Files::PutByte
     jsr Files::PutByte
+
+    ; The last byte's place, which ChannelLastByte keeps for the channel.
     jsr Files::GetActiveBuffer
     asl a
     tay
@@ -161,42 +274,60 @@
     jmp BufferFull
 .endproc
 
-;; TODO
+;; Puts the 27 bytes of the listing line's text, from <ListingLine>, into the active buffer.
+;; Out: Y = <LISTING_TEXT_LENGTH>
+;; Errors: 61, FILE NOT OPEN, when there is no active buffer
 ;; Also: MOVBUF (D4040)
 .proc PutLineText
     ldy #0
 
-    ;; TODO
+    ;; Puts each byte.
     ;; Also: MOVB1 (D4040)
     Loop:
     lda ListingLine,y
     jsr Files::PutByte
     iny
-    cpy #27
+    cpy #LISTING_TEXT_LENGTH
     bne Loop
     rts
 .endproc
 
-;; TODO
+;; Gives the listing's next byte, from the active buffer, and when that was the buffer's last, makes the buffer ready
+;; for the lines after it.
+;;
+;; At the end of the last buffer the channel's status becomes <CHANNEL_TALK_LAST>, so the byte goes out with EOI; before
+;; it, <StartListing::FillBuffer> refills the buffer, whose pointer has wrapped to 0.
+;; Out: A = the byte (but see Refill for revision 1)
+;; Errors: 61, FILE NOT OPEN, with no active buffer, and the errors of reading the directory for the next lines
 ;; Also: GETDIR (D4040)
 .proc NextListingByte
     jsr Files::GetByte
     beq BufferEnd
     rts
 
-    ;; TODO
+    ;; The byte was the buffer's last: if the listing ends in this buffer, its status says the byte is the last, and
+    ;; otherwise the next lines are put in.
     ;; Also: GETD3 (D4040)
     BufferEnd:
     sta DataByte
     ldy Channel
     lda ChannelLastByte,y
     beq Refill
+
+    ; The listing's last byte.
     lda #CHANNEL_TALK_LAST
     sta ChannelStatus,y
     lda DataByte
     rts
 
-    ;; TODO
+    ;; Puts the next lines in the buffer, and gives the byte.
+    ;;
+    ;; Revision 1 jumps to the refill, whose end returns the byte as <DataByte>. But the refill reads the directory,
+    ;; and when it goes on to the next directory block, <Files::FollowLink> reads through <Files::ReadByte>, which stores
+    ;; the last byte of the block just left (the high byte of its eighth entry's block count) in <DataByte>. The listing
+    ;; byte, the 0 that ends the buffer's last line, is then replaced by that byte: harmless while it is 0, but a file of
+    ;; 256 blocks or more in that place corrupts the line BASIC loads. Revision 2 keeps the byte on the stack across the
+    ;; refill.
     ;; Also: GD1 (D4040)
     Refill:
     .if REVISION = 1
@@ -210,7 +341,6 @@
 .endproc
 
 .endscope
-
 .scope Bam continued
 
 ;; TODO

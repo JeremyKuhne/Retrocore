@@ -1,9 +1,27 @@
 ; retrocore: style=strict
-; COMMODORE 4040 DOS: FILES
+; COMMODORE 4040 DOS: CHANNELS, BUFFERS, THE JOB QUEUE AND OPEN AND CLOSE ($EAB3-$FAB8; $EAAE-$FABB IN REVISION 2)
+;
+; How a relative file's record is found, the channels and their buffers, the bytes a channel takes and gives, the job
+; queue the DOS shares with the controller, a new directory entry, OPEN and CLOSE, the channels' flags, the
+; track and sector utilities, the side sectors' utilities and tests, and the channel's active buffer.
 
+; The relative files' arithmetic: where a record lies in its file, by multiplying and dividing.
 .scope Relative continued
 
-;; TODO
+;; The data bytes in a block: its 256 less the two of the link to the next block.
+BLOCK_DATA_SIZE = 254
+
+;; Works out where the current channel's record lies in its relative file: its block, and the side sector and entry that
+;; list that block.
+;;
+;; The record's byte offset in the file's data (<FindOffset>) is divided by <BLOCK_DATA_SIZE>: the remainder, plus 2 for
+;; the block's link, is the place in the block (<BlockOffset>). The quotient, the block's number in the file, is divided
+;; by <POINTERS_PER_SIDE_SECTOR>, the blocks a side sector lists: the quotient is the side sector
+;; (<SideSectorNumber>), and the remainder, doubled and added to <SIDE_SECTOR_POINTERS>, the place in it of the block's
+;; track and sector (<SideSectorIndex>).
+;; In: Channel = the channel, ChannelRecord = the record, ChannelRecordSize = its size, RecordOffset = the byte in it
+;; Out: BlockOffset, SideSectorNumber, SideSectorIndex
+;; Uses: A, X, Product, Accumulator, Temporary
 ;; Also: FNDREL (D4040)
 .proc FindRecord
     jsr FindOffset
@@ -18,12 +36,19 @@
     lda Accumulator + 1
     asl a
     clc
-    adc #16
+    adc #SIDE_SECTOR_POINTERS
     sta SideSectorIndex
     rts
 .endproc
 
-;; TODO
+;; Multiplies out where the current channel's record starts: (record - 1) x record size + <RecordOffset>, the byte's
+;; offset in the file's data. Records 0 and 1 are both the first, offset 0.
+;;
+;; It is a shift-and-add multiplication: each bit of the record size, low first, adds the record number, doubled once
+;; for each bit passed, to the product.
+;; In: Channel = the channel, ChannelRecord = the record, ChannelRecordSize = its size, RecordOffset = the byte in it
+;; Out: Product = the offset, three bytes
+;; Uses: A, X, Accumulator, Temporary
 ;; Also: MULPLY (D4040)
 .proc FindOffset
     jsr ClearProduct
@@ -37,7 +62,7 @@
     lda Accumulator + 1
     beq Multiply
 
-    ;; TODO
+    ;; Takes 1 from the record number, as the records count from 1.
     ;; Also: MUL25 (D4040)
     CountFromZero:
     lda Accumulator + 1
@@ -47,20 +72,20 @@
     bcs Multiply
     dec Accumulator + 2
 
-    ;; TODO
+    ;; The record size into <Temporary>, the multiplier.
     ;; Also: MUL50 (D4040)
     Multiply:
     lda ChannelRecordSize,x
     sta Temporary
 
-    ;; TODO
+    ;; Each bit of the size, low first: a 1 adds the shifted record number to <Product>.
     ;; Also: MUL100 (D4040)
     NextBit:
     lsr Temporary
     bcc Double
     jsr AddToProduct
 
-    ;; TODO
+    ;; Doubles the record number for the next bit, until no bit of the size is left; then adds the byte in the record.
     ;; Also: MUL200 (D4040)
     Double:
     jsr Relative::Double
@@ -75,27 +100,42 @@
     bne Done
     inc Product + 2
 
-    ;; TODO
+    ;; Returns.
     ;; Also: MUL400 (D4040)
     Done:
     rts
 .endproc
 
-;; TODO
+;; Divides <Product> by <BLOCK_DATA_SIZE>, the data bytes in a block: the quotient goes into <Product>, the remainder
+;; into <Accumulator>+1.
+;;
+;; It loads the divisor and skips <DivideBy120>'s own load of 120 with a BIT, which is why <DivideBy120> must follow.
+;; In: Product = the dividend, three bytes
+;; Out: Product = the quotient, Accumulator+1 = the remainder
+;; Uses: A, X, Accumulator, Temporary
 ;; Also: DIV254 (D4040)
 .proc DivideBy254
-    lda #254
-    .byte $2C
+    lda #BLOCK_DATA_SIZE
+    .byte $2C                       ; BIT absolute: skips DivideBy120's LDA #120, so the divisor stays 254
+    .assert * = DivideBy120, "DivideBy254's BIT must take DivideBy120's first instruction as its operand."
 .endproc
 
-;; TODO
+;; Divides <Product> by <POINTERS_PER_SIDE_SECTOR>, the blocks a side sector lists, or by the 254 that <DivideBy254>
+;; has already loaded: the quotient goes into <Product>, the remainder into <Accumulator>+1.
+;;
+;; Each pass moves the dividend's whole 256s (or, for 120, its 128s) into the quotient and adds back what they were
+;; short of the divisor, 2 each (or 8), until under 256 is left; the divisor is then taken off once more if it fits.
+;; The divisor's top bit tells the two apart: 254 has it, 120 does not.
+;; In: Product = the dividend, three bytes
+;; Out: Product = the quotient, Accumulator+1 = the remainder
+;; Uses: A, X, Accumulator, Temporary
 ;; Also: DIV120 (D4040)
 .proc DivideBy120
-    lda #120
+    lda #POINTERS_PER_SIDE_SECTOR
     sta Temporary
     ldx #3
 
-    ;; TODO
+    ;; Swaps <Product> with <Accumulator>+1 to +3: the dividend into the accumulator.
     ;; Also: DIV100 (D4040)
     Swap:
     lda Accumulator,x
@@ -108,12 +148,12 @@
     bne Swap
     jsr ClearProduct
 
-    ;; TODO
+    ;; Each step: the accumulator divided by 256...
     ;; Also: DIV150 (D4040)
     NextStep:
     ldx #0
 
-    ;; TODO
+    ;; ...a byte at a time, leaving the low byte in <Accumulator>; for 120, by 128, a bit more of it moved back.
     ;; Also: DIV200 (D4040)
     ShiftDown:
     lda Accumulator + 1,x
@@ -131,7 +171,7 @@
     plp
     jsr RotateLeft
 
-    ;; TODO
+    ;; Adds the step's quotient to <Product>, and makes it the leftover: times 2 for 254, times 8 for 120.
     ;; Also: DIV300 (D4040)
     AddQuotient:
     jsr AddToProduct
@@ -140,7 +180,7 @@
     bmi AddRemainder
     jsr Quadruple
 
-    ;; TODO
+    ;; Adds the low byte back in.
     ;; Also: DIV400 (D4040)
     AddRemainder:
     lda Accumulator
@@ -152,7 +192,7 @@
     bne TestSize
     inc Accumulator + 3
 
-    ;; TODO
+    ;; Another step while what is left is 256 or more.
     ;; Also: DIV500 (D4040)
     TestSize:
     lda Accumulator + 3
@@ -168,18 +208,20 @@
     bne SetRemainder
     inc Product + 2
 
-    ;; TODO
+    ;; Under 256 but not under the divisor: one more in <Product>, the divisor off the remainder.
     ;; Also: DIV600 (D4040)
     SetRemainder:
     sta Accumulator + 1
 
-    ;; TODO
+    ;; Returns.
     ;; Also: DIV700 (D4040)
     Done:
     rts
 .endproc
 
-;; TODO
+;; Clears <Product>'s three bytes.
+;; Out: A = 0, Product = 0
+;; Keeps: X, Y
 ;; Also: ZERRES (D4040)
 .proc ClearProduct
     lda #0
@@ -189,19 +231,28 @@
     rts
 .endproc
 
-;; TODO
+;; Multiplies <Accumulator>+1 to +3 by 4, by doubling twice.
+;; Out: carry = the bit shifted out of the top byte
+;; Keeps: X, Y
 ;; Also: ACCX4 (D4040)
 .proc Quadruple
     jsr Double
+    ; Falls into Double.
 .endproc
 
-;; TODO
+;; Multiplies <Accumulator>+1 to +3 by 2: clears carry, then rotates them left through it.
+;; Out: carry = the bit shifted out of the top byte
+;; Keeps: X, Y
 ;; Also: ACCX2 (D4040)
 .proc Double
     clc
+    ; Falls into RotateLeft.
 .endproc
 
-;; TODO
+;; Rotates <Accumulator>+1 to +3 left through carry, as a 24-bit shift.
+;; In: carry = the bit that enters the low byte
+;; Out: carry = the bit shifted out of the top byte
+;; Keeps: X, Y
 ;; Also: ACC200 (D4040)
 .proc RotateLeft
     rol Accumulator + 1
@@ -210,13 +261,16 @@
     rts
 .endproc
 
-;; TODO
+;; Adds <Accumulator>+1 to +3 to <Product>, a byte at a time, as a 24-bit sum.
+;; Out: carry = set when the sum overflows three bytes, X = 0
+;; Uses: A
+;; Keeps: Y
 ;; Also: ADDRES (D4040)
 .proc AddToProduct
     clc
     ldx #$FD
 
-    ;; TODO
+    ;; Each byte, low first, X counting up from $FD to 0.
     ;; Also: ADD100 (D4040)
     NextByte:
     lda Product + 3,x

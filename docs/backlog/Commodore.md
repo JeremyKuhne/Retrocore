@@ -925,7 +925,7 @@ screen.
 - Left: the XOR gate's pull is stamped with its drive's access, so with two drives, one running in the same microsecond
   sees the other's answer to a change of ATN a cycle late, when nothing else, its own pulls included, holds DATA low
   then. The bus working out the gates itself from ATN as it changes would fix it, and would change the VIC-20's drives
-  too.
+  too (done: "After C2: the ATN acknowledge on the bus", below).
 - Defender of the Crown loads to Cinemaware's title (`DefenderOfTheCrownLoads`), and Rambo III's PAL first side to its
   attract mode with its score table whole (`RamboIiiLoadsItsScoreTable`), whose first rank came through lost before.
   Both fail on the old timing. The earlier survey ran Rambo III's NTSC disk on PAL.
@@ -990,6 +990,35 @@ behaviour and to match the 1541.
   idle at `READY.` 1018 against 1011 ms, and reading the demo disk's directory in a loop 1327 against 1359 ms, within
   the container's noise.
 - PGO: not refreshed. Training needs Windows x64, which wasn't available, so the profile stays as it was.
+
+**After C2: the ATN acknowledge on the bus (2026-12-05).** Each drive's XOR gate of ATN and ATNA, which pulls DATA,
+was worked out by the drive as it ran, from ATN as it stood then, and its pull stamped with that drive's access. So
+with two drives, one running later in the same microsecond, which samples the bus half a cycle before that access,
+saw the other's answer to a change of ATN a cycle late, when nothing else held DATA low; and a drive saw its own
+answer only from its next cycle.
+- Now the bus works the gates out itself whenever the lines or a drive's ATNA change: a port made with
+  `SerialBus.Attach(answersAtn: true)` carries ATNA (`SerialPort.AtnAcknowledge`), and `SerialBus.Update` adds DATA
+  while some gate's ATNA differs from whether ATN is held. A gate's answer to ATN is stamped with the access that
+  changed ATN, and to ATNA with the drive's own, so every device, the drive itself included, sees it as the lines
+  change. The drive carries VIA 1's PB1, PB3 and PB4 to its port together (`SerialPort.Drive`), only when VIA 1's
+  outputs change, no longer every cycle.
+- `SerialBusTests`, on a drive ROM of their own that sets ATNA from the device number:
+  `AtnAcknowledgeAnswersAsAtnChanges` has a port without a gate sample the bus at the drive's read time, in the
+  microsecond after ATN changes, and see the gate's answer with ATN, both ways (drive 8, ATNA clear, answers ATN pulled;
+  drive 9, ATNA set, answers it let go); `DrivesSeeAtnAndItsAcknowledgeTogether` has two drives with ATNA clear, each
+  running first in turn, see ATN pulled and DATA held together. Both fail on `main`'s code.
+- The VIC-20's drives change too: the VIC-20 doesn't set the bus's times, so its reads see the lines as they are, and
+  a drive's answer is now on the bus as soon as the VIC-20's VIA changes ATN, not from the drive's next microsecond.
+  The kernal waits a millisecond after pulling ATN before it looks at DATA, so it sees no difference.
+- Still passing: `C64DiskTests` (19, Defender of the Crown, both Rambo III releases, Bounty Bob and two drives
+  among them), `SerialBusTests`, `Cbm1541GateArrayTests` and `C64MachineTests`. The VIC-20's disk tests weren't run:
+  their fixtures weren't fetched for this.
+- Speed, timed by hand as before, NTSC, three rounds, the branch and `main` interleaved, medians: no drive 11.71
+  against 12.16 times real time, a 1541 idle at `READY.` 7.41 against 7.72, and loading MAME's 1541 demo disk 5.49
+  against 5.45. The no-drive runs, which don't reach the changed code, spread as widely, so all three are within the
+  container's noise (round by round the idle drive was 4%, 0.3% and 1% slower).
+- PGO: not refreshed. The profile's corpus includes the 64's 1541 loads, which run the changed code; training needs
+  Windows x64, which wasn't available, so the profile stays as it was.
 
 #### C3. ROM sources
 

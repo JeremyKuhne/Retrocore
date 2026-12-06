@@ -1,6 +1,10 @@
 ; retrocore: style=strict
 .cpu Mos6502
 
+;; The controller's build the format routine runs on: the 2040's 901466-01.
+MODEL = 2040
+
+.include "Controller.Equates.asm"
 .include "Dos2040.Equates.asm"
 
     .org $E000

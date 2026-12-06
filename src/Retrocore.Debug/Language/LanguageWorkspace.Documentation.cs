@@ -223,7 +223,9 @@ internal sealed partial class LanguageWorkspace
     // Code written with a historical name gets an information message at each use, which a quick fix replaces with
     // the definition's current name. A name that two definitions give is the assembler's error instead. Where a
     // .using makes the name mean another definition, the use gets a warning, since code typed in from a listing
-    // would mean the old name's definition; its quick fixes write either name.
+    // would mean the old name's definition; its quick fixes write either name. A MACRO-10 source, such as Microsoft's
+    // m6502.asm or an overlay on it, gets only the names its own build gives: no MACRO-10 build can include the SDK's
+    // native modules, so their definitions are out of its reach, and its names are the ones those modules cite.
     private List<DocumentationDiagnostic> HistoricalNames(
         SourceAnalysis analysis,
         Dictionary<DocumentationDiagnostic, (string Name, string? Alternative)> replacements)
@@ -231,6 +233,10 @@ internal sealed partial class LanguageWorkspace
         List<DocumentationDiagnostic> diagnostics = [];
         Dictionary<string, string?> current = [with(StringComparer.Ordinal)];
         HashSet<string> own = [with(StringComparer.Ordinal)];
+
+        // The old names a MACRO-10 source may use: those its build gives, or, while it has errors and the assembler
+        // has no table of them, those its build's documentation gives.
+        HashSet<string> macro10Names = [with(StringComparer.Ordinal)];
         foreach (DocumentationSet set in analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation).Prepend(analysis.Documentation))
         {
             bool thisBuild = ReferenceEquals(set, analysis.Documentation);
@@ -263,17 +269,25 @@ internal sealed partial class LanguageWorkspace
                 {
                     own.Add(name);
                 }
+
+                if (thisBuild && (given || !analysis.Result.Success))
+                {
+                    macro10Names.Add(name);
+                }
             }
         }
 
         if (current.Count == 0) { return diagnostics; }
         foreach (string member in analysis.Members)
         {
+            bool macro10 = analysis.UsesMacro10(member);
+            if (macro10 && macro10Names.Count == 0) { continue; }
             string[] lines = analysis.LinesOf(member);
             foreach ((int line, int start, string name) in SourceText.CodeNames(lines))
             {
                 if (!current.TryGetValue(name, out string? replacement)
                     || replacement is null
+                    || (macro10 && !macro10Names.Contains(name))
                     || analysis.Result.SkippedLines?.IsAssembled(member, line) == false
                     || IsNonSymbolSyntax(analysis, member, lines, line, start, name.Length))
                 {

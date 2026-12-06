@@ -112,12 +112,15 @@ test("a saved machine comes back only while the launch's hardware options are th
     const both = { ...atari, rightCartridge: "right.rom", basicCartridge: "b" };
     const savedAtari = { fingerprint: fingerprint(both), configuration: { media: {} } };
     assert.deepEqual(restorable(savedAtari, { ...both }), savedAtari.configuration, "the same cartridges restore it");
-    assert.equal(restorable(savedAtari, { ...both, rightCartridge: "other.rom" }), undefined, "another right cartridge starts afresh");
+    assert.equal(restorable(savedAtari, { ...both, rightCartridge: "other.rom" }), undefined,
+        "another right cartridge starts afresh");
     assert.equal(restorable(savedAtari, { ...both, basicCartridge: "a" }), undefined, "so does another BASIC");
     assert.equal(restorable(savedAtari, { ...both, basicCartridge: "none" }), undefined, "or none");
-    assert.equal(restorable(savedAtari, { ...atari, basicCartridge: "b" }), undefined, "or taking the right cartridge out");
+    assert.equal(restorable(savedAtari, { ...atari, basicCartridge: "b" }), undefined,
+        "or taking the right cartridge out");
     const plain = { fingerprint: fingerprint(atari), configuration: { media: {} } };
-    assert.equal(restorable(plain, { ...atari, rightCartridge: "right.rom" }), undefined, "a right cartridge starts it afresh");
+    assert.equal(restorable(plain, { ...atari, rightCartridge: "right.rom" }), undefined,
+        "a right cartridge starts it afresh");
     assert.equal(restorable(plain, { ...atari, basicCartridge: "none" }), undefined, "so does taking BASIC out");
 });
 

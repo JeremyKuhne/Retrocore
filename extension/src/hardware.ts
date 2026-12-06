@@ -153,10 +153,11 @@ export function fingerprint(configuration: Record<string, unknown>): string {
         resolved && (option === "project" || option === "target") ? null : configuration[option] ?? null);
 
     // An added option a launch gives follows, by name, so a launch without one keeps the fingerprint it always had.
-    // basicCartridge counts only where it differs from what the debug host gives without it (AtariDebugTarget.Launch.cs):
-    // none beside a cartridge, as Start Machine's cartridge launch gives it, otherwise c.
+    // basicCartridge counts only where it differs from what the debug host gives without it
+    // (AtariDebugTarget.Launch.cs): none beside a cartridge, as Start Machine's cartridge launch gives it, otherwise c.
     const basicDefault = typeof configuration.cartridge === "string" ? "none" : "c";
-    const added = addedHardwareOptions.filter(option => configuration[option] !== undefined && configuration[option] !== null
+    const added = addedHardwareOptions.filter(option =>
+        configuration[option] !== undefined && configuration[option] !== null
         && !(option === "basicCartridge" && configuration[option] === basicDefault));
     return JSON.stringify(added.length === 0 ? listed : [...listed, Object.fromEntries(added.map(option => [option, configuration[option]]))]);
 }

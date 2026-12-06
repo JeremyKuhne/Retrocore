@@ -40,15 +40,21 @@ internal interface IDebugCallStack
     /// <returns>Whether it is.</returns>
     /// <remarks>
     ///  <para>
-    ///   This judges by the stack pointer after the last instruction followed.
+    ///   This judges by the stack pointer after the last instruction followed. The stack trace uses
+    ///   <see cref="IsSuspended(int, int)"/>; tests of the trackers use this.
     ///  </para>
     /// </remarks>
     bool IsSuspended(int index);
 
     /// <summary>
-    ///  Gets whether a caller's frame is suspended with the stack pointer as it is now, which the debugger may have
-    ///  changed since the last instruction followed.
+    ///  Gets whether a caller's frame is suspended with a given stack pointer, the one the stack trace shows.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   No request writes the stack pointer while stopped today: every path that sets it, such as a BASIC run, also
+    ///   forgets the calls. This keeps the mark right if one does, or if a memory write moves it.
+    ///  </para>
+    /// </remarks>
     /// <param name="index">The frame's place in <see cref="Frames"/>, from 1.</param>
     /// <param name="stackPointer">The stack pointer now, as <see cref="DebugFrame.StackPointer"/> holds it.</param>
     /// <returns>Whether it is.</returns>

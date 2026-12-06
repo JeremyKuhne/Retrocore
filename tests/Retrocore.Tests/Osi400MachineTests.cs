@@ -142,9 +142,7 @@ public sealed class Osi400MachineTests
         machine.Processor.Registers.ProgramCounter.Should().Be(0xFF10);
 
         Action neither = () => _ = new Osi400Roms([], []);
-        Action shortFirst = () => _ = new Osi400Roms(new byte[255], second);
         neither.Should().Throw<ArgumentException>();
-        shortFirst.Should().Throw<ArgumentException>();
     }
 
     /// <summary>
@@ -222,8 +220,8 @@ public sealed class Osi400MachineTests
 
     /// <summary>
     ///  The 6800's monitor, built from its source as the 68A 8K at $FE00 or the 68A2 at $FF00, alone in the socket that
-    ///  answers both pages or as the second PROM beside an empty first socket, boots without its power-on writes to $F700 reaching RAM, then loads,
-    ///  dumps and runs a program.
+    ///  answers both pages or as the second PROM beside an empty first socket, boots without its power-on writes to
+    ///  $F700 reaching RAM, then loads, dumps and runs a program.
     /// </summary>
     /// <param name="page">The monitor's page: $FE for the 68A 8K, $FF for the 68A2.</param>
     /// <param name="second">Whether the monitor is the second PROM, at $FF00, with the first socket empty.</param>

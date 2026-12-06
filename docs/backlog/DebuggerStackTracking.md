@@ -205,10 +205,13 @@ from #465's diff, tests included.
 What the PRs noted and left, both done:
 
 - **The Model III's NMI reset** (#506 claimed it but tested only the Model I's): `ResetInstructionTests` checks
-  that a Model III reset, an NMI, keeps the instruction in flight.
+  that a Model III reset, an NMI, keeps the instruction in flight and then reaches its handler.
 - **A stale "(suspended)" mark** (#504): the stack trace marked callers by the SP after the last instruction followed,
-  so an SP changed while stopped left the mark stale until the next step. It now uses the SP the trace shows, for
-  every tracker; `SuspendedFrameTests` moves SP while stopped on each CPU and checks the trace.
+  so an SP changed while stopped would leave the mark stale until the next step. No request writes SP today (every
+  path that sets it also forgets the calls), but the trace now uses the SP it shows when its CPU is at an
+  instruction boundary, for every tracker, so the mark stays right if one does or a memory write moves it.
+  `SuspendedFrameTests` moves SP while stopped on each CPU, the SoftCard's Z80 thread among them, and checks the
+  trace.
 
 ### Native AOT PGO
 

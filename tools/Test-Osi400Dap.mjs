@@ -22,13 +22,13 @@ let last = "";
 const timeout = setTimeout(() => fail(new Error(`OSI Model 400 DAP integration timed out; the screen was:
 ${last}`)), Number(process.env.RETROCORE_DAP_TIMEOUT ?? 240000));
 
-// Each model: its monitor's source, the program, the trap it stops at and its description.
+// Each model: its monitor's source, the program, and the instruction at its Trap.
 const models = [
     {
         model: "6502",
         monitor: join(sdkRoms, "Monitor65A.asm"),
         proms: "65A at $FE00 and $FF00",
-        trap: /^BRK at \$02[0-9A-F]{2}\.$/,
+        trap: "BRK",
         source: [
             ".cpu Mos6502",
             "ReadCharacter = $FE00",
@@ -42,7 +42,7 @@ const models = [
             "Keys:   jsr ReadCharacter      ; which echoes",
             "        cmp #$21               ; !",
             "        bne Keys",
-            "        brk",
+            "Trap:   brk",
             "Greeting: .byte \"HELLO, MODEL 400\", 13, 10, 0"
         ]
     },
@@ -50,7 +50,7 @@ const models = [
         model: "6800",
         monitor: join(sdkRoms, "Monitor68A2.asm"),
         proms: "68A 8K at $FE00 and $FF00",
-        trap: /^SWI at \$02[0-9A-F]{2}\.$/,
+        trap: "SWI",
         source: [
             ".cpu M6800",
             "InputCharacter = $FE00",
@@ -187,6 +187,7 @@ try {
         await request("pause", { threadId: 1 });
         await stopped("pause");
         const paused = await stoppedFrame();
+        assert.ok(paused.rows.some(row => row.trim() !== ""), "the greeting is on the screen before the clear");
         assert.equal(paused.machine, "osi400");
         assert.equal(paused.model, model.model);
         await request("osi400/clearScreen");
@@ -197,7 +198,8 @@ try {
         await request("continue", { threadId: 1 });
         await type("!");
         const trap = await stopped("exception");
-        assert.match(trap.description, model.trap);
+        const at = Number(/\((\d+)\)/.exec(await evaluate("Trap"))[1]);
+        assert.equal(trap.description, `${model.trap} at $${at.toString(16).toUpperCase().padStart(4, "0")}.`);
 
         if (model.model === "6800") {
             // Again, to the WAI that a ? reaches: a step over it stops at the wait, as nothing interrupts the CPU.

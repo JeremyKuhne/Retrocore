@@ -9,9 +9,10 @@
 // BASIC file on the BASIC thread, and one on the CoCo 3's Super Extended BASIC, with ON ERR; then boots a
 // CoCo 2 with the disk controller to Disk Extended Color BASIC, saves and lists a program on a disk, stops in the
 // sample with its call stack, sends text into the RS-232 Pak's terminal and into a 6809 loop on the serial I/O port,
-// and boots a CoCo 3 to its 80-column screen. The first parts ask for the SDK's build (roms sdk); the last parts run
-// on the ROMs the debug host chooses, MAME's dumps from RETROCORE_COCO_ROMS or the cache's coco-roms/extract when they
-// are there, else the SDK's build, and check only what the two share.
+// and boots a CoCo 3 to its 80-column screen. The first parts ask for the SDK's build (roms sdk), with Disk BASIC the
+// dump beside the dumps when there is one (a cartridge's ROM, which roms does not choose), byte-identical to the SDK's;
+// the last parts run on the ROMs the debug host chooses, MAME's dumps from RETROCORE_COCO_ROMS or the cache's
+// coco-roms/extract when they are there, else the SDK's build, and check only what the two share.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync, rmSync } from "node:fs";
@@ -214,8 +215,8 @@ try {
         request("launch", { machine: "coco", model: "coco2", sdkRoms, disks: [null, { path: disk }] }),
         /disks\[1\] must be an image's path/);
 
-    // With a disk, Disk BASIC from the SDK's source takes the console out hook: stepping from PUTCHR through the hook
-    // goes into DVEC3 in DiskBasic.asm.
+    // With a disk, Disk BASIC (the SDK's build, or the byte-identical dump beside the dumps) takes the console out
+    // hook: stepping from PUTCHR through the hook goes into DVEC3 in DiskBasic.asm, which maps to either.
     events.length = 0;
     await request("launch", {
         machine: "coco", model: "coco2", sdkRoms, roms: "sdk", source: hello, disks: [disk], stopOnEntry: true, speed: "max", sound: "off"
@@ -238,7 +239,7 @@ try {
     assert.equal(sdkStack.stackFrames[0].name, "DVEC3");
     await request("setBreakpoints", { source: { path: hello }, breakpoints: [] });
     await request("continue", { threadId: 1 });
-    await screen(text => text.includes("DISK EXTENDED COLOR BASIC 1.1") && text.includes("HELLO FROM THE 6809"), "the sample on the SDK's Disk BASIC");
+    await screen(text => text.includes("DISK EXTENDED COLOR BASIC 1.1") && text.includes("HELLO FROM THE 6809"), "the sample on Disk BASIC");
 
     // A CoCo 3 boots its ROM built from the SDK's sources, which it copies into RAM and patches: the sample's
     // JSR [CHROUT] steps into PUTCHR in the CoCo 3's build of ColorBasic.asm, and stepping out comes back.

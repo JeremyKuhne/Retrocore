@@ -281,7 +281,9 @@ without either, the cache's `coco-roms/extract` (under `RETROCORE_CACHE` or `~/R
 dumps load from it, and otherwise `auto` (the default) builds them and `dumps` refuses the launch. A blank
 `romDirectory`, as `${env:RETROCORE_COCO_ROMS}` gives when the variable is not set, names no dumps. The disk
 controller's Disk BASIC and the pak's terminal ROM are cartridges: each is its dump when it is in the folder the dumps
-are looked for in, whatever `roms` says, and otherwise built from its source.
+are looked for in, whatever `roms` says, and otherwise built from its source. A cartridge's dump that is the wrong
+size or cannot be read refuses the launch from a folder `romDirectory` or `RETROCORE_COCO_ROMS` names, and is passed
+over for the build in the cache's folder.
 
 | Model | Files |
 | --- | --- |

@@ -28,7 +28,8 @@ internal sealed partial class KayproDebugTarget
     ///  then <c>romDirectory</c>, <c>RETROCORE_KAYPRO_ROMS</c> or the cache's <c>kaypro</c> folder (where the tests'
     ///  dumps are), each holding the monitor ROM (<c>81-149c.u47</c> or <c>81-149c.rom</c>, or the file <c>rom</c>
     ///  names) in the folder or its <c>kayproii</c> folder. The character generator is its dump (<c>81-146.u43</c> or
-    ///  <c>81-146a.bin</c>) when it is beside the monitor's, and otherwise built from its source.
+    ///  <c>81-146a.bin</c>) when it is beside the monitor's, and otherwise built from its source; a dump of it that is
+    ///  the wrong size or cannot be read fails the set as the monitor's would.
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The target, reset and not yet run.</returns>
@@ -37,18 +38,25 @@ internal sealed partial class KayproDebugTarget
     {
         string sdk = KayproSdkModules.SourceDirectory(args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null);
         string[] monitors = args.String("rom") is { } named ? [named] : s_monitorDumps;
-        (byte[] monitor, string? directory) = LaunchRoms.Choose(
+        // The character generator loads with the monitor, so a dump of it that is the wrong size or cannot be read
+        // fails the set as a bad monitor does: auto falls back to the SDK's build of both.
+        ((byte[] monitor, byte[]? characterDump), string? directory) = LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
-            dumps => LaunchRoms.Load(() => Dump(dumps, monitors, KayproRoms.MonitorSize), "the Kaypro II's monitor ROM"),
-            () => KayproSdkModules.AssembleMonitor(Path.Join(sdk, KayproSdkModules.MonitorSource)).Sections[0].Bytes.ToArray());
+            dumps => LaunchRoms.Load(
+                () => (
+                    Dump(dumps, monitors, KayproRoms.MonitorSize),
+                    Find(dumps, s_characterDumps) is null
+                        ? null
+                        : Dump(dumps, s_characterDumps, KayproRoms.CharacterGeneratorSize)),
+                "the Kaypro II's monitor ROM"),
+            () => (
+                KayproSdkModules.AssembleMonitor(Path.Join(sdk, KayproSdkModules.MonitorSource)).Sections[0].Bytes.ToArray(),
+                (byte[]?)null));
 
-        byte[] characters = directory is not null && Find(directory, s_characterDumps) is not null
-            ? LaunchRoms.Load(
-                () => Dump(directory, s_characterDumps, KayproRoms.CharacterGeneratorSize),
-                "the Kaypro II's character generator")
-            : KayproSdkModules.AssembleCharacterGenerator(Path.Join(sdk, KayproSdkModules.CharacterGeneratorSource))
+        byte[] characters = characterDump
+            ?? KayproSdkModules.AssembleCharacterGenerator(Path.Join(sdk, KayproSdkModules.CharacterGeneratorSource))
                 .Sections[0].Bytes.ToArray();
 
         KayproMachine machine = new(new(monitor, characters));

@@ -82,7 +82,7 @@ in `RETROCORE_KAYPRO` (`81-149c.rom`, `81-146a.bin`, and MBASIC.COM on `MBasic.i
 | `command` | A CP/M command typed at the first prompt, such as `B:MBASIC`; `MBASIC` when the launch has `basic`. |
 | `basic` | An MBASIC program, `.mbasic.bas`: once MBASIC is at its prompt the program goes into memory, and RUN starts it. |
 | `roms` | `auto` (the default), `sdk` or `dumps`: whether the ROMs are the SDK's builds or MAME's dumps. `auto` takes the dumps from `romDirectory`, else `RETROCORE_KAYPRO_ROMS`, else the cache's `kaypro` folder (under `RETROCORE_CACHE` or `~/Retrocore`) when the monitor's dump is there, and otherwise the builds; `dumps` refuses the launch without them. |
-| `romDirectory` | Chip dumps to run in place of the SDK's builds (or `RETROCORE_KAYPRO_ROMS`), which must hold the monitor's: `81-149c.u47` or `81-149c.rom`, and `81-146.u43` or `81-146a.bin` (built when it is not there), in it or in its `kayproii` folder. `rom` names another monitor dump. |
+| `romDirectory` | Chip dumps to run in place of the SDK's builds (or `RETROCORE_KAYPRO_ROMS`), which must hold the monitor's: `81-149c.u47` or `81-149c.rom`, and `81-146.u43` or `81-146a.bin` (built when it is not there; one of the wrong size fails the set, as the monitor's does), in it or in its `kayproii` folder. `rom` names another monitor dump. |
 | `bootSeconds` | Machine time to run the ROM before the debugger takes over (0 by default). |
 | `fastDisk` | Runs unthrottled while the disk controller is busy (true by default). |
 

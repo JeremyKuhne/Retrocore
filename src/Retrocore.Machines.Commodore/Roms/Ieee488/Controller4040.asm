@@ -331,8 +331,10 @@ ZoneStarts:
 ;; Bumps the drive's head: sets its stepper's phase to the one for track 1 and starts 116 steps outward, which leave
 ;; the head against the stop at track 1, then ends the job at once with success.
 ;;
-;; The drive is left not ready with the track 1, so the next job on it waits for the steps, and for the motor's timer,
-;; which <FinishJob> sets to the run-on time: about 3.9 s.
+;; The drive is left not ready with the track 1, so a job <ServeDrive> takes for it next waits for the steps, and for
+;; the motor's timer, which <FinishJob> sets to the run-on time: about 3.9 s. But the bump's success goes on through
+;; <ContinueTrack>, which doesn't look at the drive's state: a job already queued for the drive on whatever track
+;; <HeadTrack> holds is started at once, while the head is still stepping.
 ;; In: X = the drive
 .proc Bump
     sei

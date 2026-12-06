@@ -6,14 +6,14 @@
 ; `.logicalorg`, and uses the controller's names (Controller4040.Equates.asm), not the DOS's.
 
 ;; The format routine's bytes in the DOS's ROM, which <Commands::Format> copies, with the 96 bytes after them, to
-;; buffers 0 to 2 ($1100, the controller's $0500, on) for the controller to run as an execute job.
+;; buffers 0 to 2 ($1100-$13FF, the controller's $0500-$07FF) for the controller to run as an execute job.
 ;;
 ;; Run once per track, it formats the disk from track 1 to 35: it erases the track, measures it, writes the sectors
 ;; with the gaps that make them fill it, and reads them back. See <Format::Execute>.
 ;; Also: CODE (D4040)
 FormatCode:
 
-; The format routine, as the controller runs it from buffer 0.
+; The format routine, as the controller runs it from buffers 0 to 2.
 .scope Format continued
 .using Controller
 

@@ -83,7 +83,7 @@ The columns:
 | 55 | CHNDAT | = $B5 | `ChannelByte` | location | D4040 | block, erproc, ieee, opchnl, open, rel3, tst4 | Each channel's next byte to send, fetched ahead. |
 | 56 | LSTCHR | = $BD | `ChannelLastByte` | location | D4040 | block, erproc, lstdir, memrw, opchnl, rel1, rel3, rel4, tst2, tst4 | Each channel's position of the last byte in its buffer, where reading ends. |
 | 57 | TYPE | = $C5 | `FileType` | location | D4040 | addfil, erproc, opchnl, open, parsex, rename, tst4 | The type of the file being opened. |
-| 58 | CMDBUF | $4300 | `CommandBuffer` | location | D4040 | block, copyall, copysetup, dskint, lookup, memrw, new, open, parsex, record, setdrv, trnsfr | The command channel's text, and an OPEN's name, <COMMAND_LENGTH_MAX> bytes. |
+| 58 | CMDBUF | $4300 | `CommandBuffer` | location | D4040 | block, copyall, copysetup, dskint, lookup, memrw, new, open, parsex, record, setdrv, trnsfr | The command channel's text, and an OPEN's name: |
 | 59 | CMD | $433C | `JobCommand` | location | D4040 | duplct, jobs, ssutil, tst2, tst4, tstfnd, tsutil | The job code being set up, and a sector number meanwhile. |
 | 60 | BUFUSE | $433E | `BuffersInUse` | location | D4040 | block, dskint, tst3 | A bit per buffer, two bytes, set while in use: |
 | 61 | DSKID | $4340 | `DiskId` | location | D4040 | autoit, duplct, new, tst2 | Each drive's disk ID, two bytes a drive, which the jobs' headers take. |
@@ -252,7 +252,7 @@ The columns:
 | 224 | RESULT | = $1E | `Relative::Product` | location | D4040 | fndrel | Four bytes: |
 | 225 | ACCUM | = $22 | `Relative::Accumulator` | location | D4040 | fndrel | Five bytes the multiplication and division work in. |
 | 226 | LXINT | = $3F | `Startup::FREE_CHANNELS` | constant | D4040 | dskint | <FreeChannels> at reset: |
-| 227 | CODE | $D000 | `FormatCode` | table | D4040 | duplct | The format routine's bytes in the DOS's ROM, which <Commands::Format> copies, with the 96 bytes after them, to buffer 0 ($1100, the controller's $0500) for the controller to run as an execute job. |
+| 227 | CODE | $D000 | `FormatCode` | table | D4040 | duplct | The format routine's bytes in the DOS's ROM, which <Commands::Format> copies, with the 96 bytes after them, to buffers 0 to 2 ($1100-$13FF, the controller's $0500-$07FF) for the controller to run as an execute job. |
 | 228 | DCHKSM | $D2A0 | `LowRomChecksum` | table | D4040 | chksum | The $D000 chip's checksum byte, chosen so that the start-up's sum of the chip's bytes (<Startup::Reset::TestRom>) comes to the chip's first page, $D0. |
 | 229 | CMDTBL | $D2A1 | `CommandLetters` | table | D4040 | parsex | The commands' letters, IVDMBUPCRSN; the parser's command number is the index: |
 | 230 | CJUMPL | $D2AC | `CommandRoutinesLow` | table | D4040 | parsex | Each command's routine, low bytes. |

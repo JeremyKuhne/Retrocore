@@ -53,8 +53,9 @@ NmiVector = $10F0
 ; $2000-$2300, $3000-$3300 and $4000. Buffers 12 and 13 hold the two drives' BAMs, 14 is the command buffer and 15 the
 ; error message's; each has an entry in the job queue, <LastJobs> and <BufferPositions> as <BufferPages> numbers them.
 
-;; Buffer 0, where the data buffers start. A command that formats copies the controller's format routine here
-;; (<Commands::Format>), and the start-up its stop routine (<Format::Stop>), for the controller to run at $0500.
+;; Buffer 0, where the data buffers start. A command that formats copies the controller's format routine here and to the
+;; two buffers after it (<Commands::Format>), and the start-up its stop routine (<Format::Stop>), for the controller to
+;; run at $0500.
 ;; Also: BUFS (D4040)
 Buffers = $1100
 ;; Drive 0's BAM, buffer 12: the first sector of track 18.
@@ -224,9 +225,9 @@ FileType = $C5
 ; channel or per file name where the comments say so, and at its end the error message. The listing's ERBLKS (blocks
 ; before an abort, $434A) and RLINDX (the read channel, $4376) are bytes here that the DOS never uses.
 
-;; The command channel's text, and an OPEN's name: <COMMAND_LENGTH_MAX> bytes, which <Commands::ClearBuffer> clears. A command
-;; is cut at 41 bytes in revision 1; revision 2 takes up to 59, its last byte past the buffer, so that a longer one is
-;; reported as too long.
+;; The command channel's text, and an OPEN's name: <COMMAND_LENGTH_MAX> bytes, which <Commands::ClearBuffer> clears. A
+;; command is cut at 41 bytes in revision 1; revision 2 takes up to 59, its last byte past the buffer, so that a longer
+;; one is reported as too long.
 ;; Also: CMDBUF (D4040)
 CommandBuffer = $4300
 ;; The job code being set up, and a sector number meanwhile.
@@ -885,7 +886,8 @@ FREE_CHANNELS = $3F
 .endscope
 
 ;; The format routine and the stop routine: 6504 code in the DOS's ROM that runs on the controller. <Commands::Format>
-;; copies the format routine to buffer 0 and runs it as an execute job, once per track (<Format::Execute>); the start-up
-;; runs <Format::Stop> there as a jump job before it tests the shared RAM. Its code uses the controller's names.
+;; copies the format routine to buffers 0 to 2 and runs it as an execute job, once per track (<Format::Execute>); the
+;; start-up runs <Format::Stop> there as a jump job before it tests the shared RAM. Its code uses the controller's
+;; names.
 .scope Format
 .endscope

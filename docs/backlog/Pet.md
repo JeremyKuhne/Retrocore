@@ -572,8 +572,8 @@ was found, so their names are the SDK's; a later controller's listing, for the T
 
 - **`Ieee488/Dos4040.asm`:** the 4040's DOS 2.0, 12K at the DOS processor's `$D000-$FFFF`, one source for both
   revisions: `REVISION` 1 for 901468-11 to -13 and 2 for 901468-14 to -16 (MAME's default). Revision 2's changes are
-  `.if`s at a dozen places. Its first 672 bytes are 6504 code, the format routine the DOS copies to buffer 0 for the
-  controller (`.logicalorg $0500`).
+  `.if`s at a dozen places. Its first 672 bytes are 6504 code, the format routine the DOS copies to buffers 0 to 2 for
+  the controller (`.logicalorg $0500`).
 - **`Ieee488/Controller4040.asm`:** the controller's 901466-04, 1K on the 6504, its names our own.
 - **`Ieee488/GcrProm.asm`:** the GCR PROM, 901467, which both drives carry. It is a lookup table, but every entry
   follows from the GCR code table and the PROM's wiring, so it is a source that builds the table from the 16 codes,

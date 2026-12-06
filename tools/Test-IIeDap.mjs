@@ -8,8 +8,8 @@ import { readFileSync, writeFileSync, unlinkSync, mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const root = resolve(import.meta.dirname, "..");
-// With RETROCORE_IIE_ROMS the machine runs the dumps; without it, ROMs assembled from the SDK's sources.
-const roms = process.env.RETROCORE_IIE_ROMS || undefined;
+// The ROMs are the debug host's choice: the dumps in RETROCORE_IIE_ROMS or the cache's apple2-roms/APPLE IIe, else
+// ROMs assembled from the SDK's sources, which are byte-identical to them.
 const { request, event, events, fail, close, failure: failed } = startDap(root);
 const timeout = setTimeout(() => fail(new Error("DAP integration timed out.")), 60000);
 try {
@@ -18,7 +18,7 @@ try {
     // A model the family does not have is refused.
     await assert.rejects(request("launch", { machine: "apple2", model: "iic", stopOnEntry: true }), /model must be/);
     await request("launch", {
-        machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true,
+        machine: "apple2", model: "iie-enhanced", stopOnEntry: true,
         program: join(root, "artifacts", "iie-sample", "main.bin"),
         debugFile: join(root, "artifacts", "iie-sample", "main.dbg"),
         loadAddress: 0x6000
@@ -141,7 +141,7 @@ try {
         assert.equal(saved.media.slot5disk1.path, blank);
         assert.equal(saved.media.slot5disk2, null);
         await request("launch", {
-            machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true,
+            machine: "apple2", model: "iie-enhanced", stopOnEntry: true,
             program: join(root, "artifacts", "iie-sample", "main.bin"), loadAddress: 0x6000, machineState: saved
         });
         await request("configurationDone");
@@ -193,7 +193,7 @@ try {
     // A saved machine's mouse slot wins over the launch's, whichever slot the saved cards name first.
     for (const cards of [{ 2: "mouse", 4: "empty" }, { 4: "empty", 2: "mouse" }]) {
         await request("launch", {
-            machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true, mouse: 4,
+            machine: "apple2", model: "iie-enhanced", stopOnEntry: true, mouse: 4,
             machineState: { cards }
         });
         const devices = await request("retro/devices");
@@ -214,7 +214,7 @@ try {
         ];
         for (const { launch, machineState, slot } of cases) {
             await request("launch", {
-                machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true, disk35: launch,
+                machine: "apple2", model: "iie-enhanced", stopOnEntry: true, disk35: launch,
                 disk35Images: [disk35], machineState
             });
             const devices = await request("retro/devices");
@@ -232,7 +232,7 @@ try {
 
     // The same sample assembled in place by retrocore's ca65 front end debugs by line without ca65, ld65 or a .dbg file.
     await request("launch", {
-        machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true,
+        machine: "apple2", model: "iie-enhanced", stopOnEntry: true,
         source: join(root, "sample", "iie", "main.s"), dialect: "ca65",
         linkerConfiguration: join(root, "sample", "iie", "link.cfg")
     });
@@ -272,7 +272,7 @@ try {
             assert.equal((await event("stopped")).reason, "step");
             return top();
         };
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true, source: macros });
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: true, source: macros });
         await request("configurationDone");
         assert.equal((await event("stopped")).reason, "entry");
         assert.deepEqual(await top(), { line: 9, name: "start", frames: 1, pc: "0x6000" });
@@ -283,7 +283,7 @@ try {
         assert.deepEqual(await step("next"), { line: 10, name: "start", frames: 1, pc: "0x6005" });
         assert.deepEqual(await step("next"), { line: 11, name: "start", frames: 1, pc: "0x6009" });
 
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true, source: macros });
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: true, source: macros });
         const body = await request("setBreakpoints", { source: { path: macros }, breakpoints: [{ line: 3 }] });
         assert.equal(body.breakpoints[0].verified, true);
         await request("configurationDone");
@@ -308,7 +308,7 @@ try {
         ";; Claims to keep X but does not.", ";; In:    A = ignored", ";; Keeps: X", "keeper: inx", "  rts", ""
     ].join("\n"));
     try {
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true, source: contract, checkContracts: "stop" });
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: true, source: contract, checkContracts: "stop" });
         await request("configurationDone");
         assert.equal((await event("stopped")).reason, "entry");
         await request("stepIn", { threadId: 1 });
@@ -334,7 +334,7 @@ try {
     const brks = join(root, "artifacts", "iie-sample", "brk-continue.bin");
     writeFileSync(brks, Buffer.from([0xA9,0x10,0x8D,0xF0,0x03,0xA9,0x60,0x8D,0xF1,0x03,0x00,0xEA,0xEA,0xEA,0xEA,0xEA,0x00,0xEA]));
     try {
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true, program: brks, loadAddress: 0x6000 });
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: true, program: brks, loadAddress: 0x6000 });
         await request("setExceptionBreakpoints", { filters: ["brk"] });
         await request("configurationDone");
         assert.equal((await event("stopped")).reason, "entry");
@@ -347,7 +347,7 @@ try {
 
         // A breakpoint's stop at a BRK has not reported it: continuing stops there for the BRK, then runs it.
         events.length = 0;
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true, program: brks, loadAddress: 0x6000 });
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: true, program: brks, loadAddress: 0x6000 });
         await request("setExceptionBreakpoints", { filters: ["brk"] });
         await request("configurationDone");
         assert.equal((await event("stopped")).reason, "entry");
@@ -369,7 +369,7 @@ try {
     const nested = join(root, "artifacts", "iie-sample", "nested-stack.bin");
     writeFileSync(nested, Buffer.from([0x20,0x04,0x60,0xEA,0x20,0x08,0x60,0x60,0xE8,0x60]));
     try {
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true, program: nested, loadAddress: 0x6000 });
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: true, program: nested, loadAddress: 0x6000 });
         await request("configurationDone");
         assert.equal((await event("stopped")).reason, "entry");
         assert.equal((await request("stackTrace")).totalFrames, 1);
@@ -397,7 +397,7 @@ try {
     try {
         // Both IIe models, the first by the names launches used before the Apple II family shared one.
         for (const [machine, model] of [["apple2e", "original"], ["apple2", "iie-enhanced"]]) {
-            await request("launch", { machine, romDirectory: roms, model, stopOnEntry: true, program: beamProgram, loadAddress: 0x6000 });
+            await request("launch", { machine, model, stopOnEntry: true, program: beamProgram, loadAddress: 0x6000 });
             await request("configurationDone");
             assert.equal((await event("stopped")).reason, "entry");
             // Scanline breakpoints are function breakpoints named "scanline S:C", listed in the Breakpoints view.
@@ -482,7 +482,7 @@ try {
     writeFileSync(diskFiles[3], Buffer.from([0xAD,0xE9,0xC0,0xAD,0xE1,0xC0,0xAD,0xE3,0xC0,0x4C,0x09,0x60]));
     try {
         await request("launch", {
-            machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true,
+            machine: "apple2", model: "iie-enhanced", stopOnEntry: true,
             program: diskFiles[3], loadAddress: 0x6000, diskImage: diskFiles[0],
             diskBootRom: diskFiles[1], diskSequencerRom: diskFiles[2]
         });
@@ -507,7 +507,7 @@ try {
 
     // Sound: with sound "speaker" the running machine's speaker reaches the panel as mono PCM, and the IIe beeps as
     // it boots. Turning it off stops the audio events.
-    await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true, sound: "speaker" });
+    await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: true, sound: "speaker" });
     await request("configurationDone");
     assert.equal((await event("stopped")).reason, "entry");
     await request("continue", { threadId: 1 });
@@ -542,7 +542,7 @@ try {
     writeFileSync(fastImage, sector);
     try {
         events.length = 0;
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: false,
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: false,
             speed: 1, sound: "off", diskImage: fastImage });
         await request("configurationDone");
         // The burst is shorter than the half second the speed readout averages, so the speed is measured between
@@ -588,7 +588,7 @@ try {
         };
         const type = async text => { for (const key of text) await request("retro/key", { code: key.charCodeAt(0) }); };
         events.length = 0;
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: false, sound: "off" });
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: false, sound: "off" });
         await request("setExceptionBreakpoints", { filters: [] });
         await request("configurationDone");
         await waitFor(text => text.includes("]"), "AppleSoft's prompt");
@@ -620,7 +620,7 @@ try {
     // line, and all go when the program is erased or replaced: retro/basic/breakpointsMoved says where each went.
     {
         events.length = 0;
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true, sound: "off" });
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: true, sound: "off" });
         const path = (await request("retro/basic/document", { base: "retrocore-basic://iie/" })).uri;
         await request("configurationDone");
         assert.equal((await event("stopped")).reason, "entry");
@@ -692,7 +692,7 @@ try {
         // $0330: clears the timer's interrupt, counts it in $0350, and returns with the program's A.
         const handler = [0xAD, 0x04, 0xC4, 0xEE, 0x50, 0x03, 0xD0, 0x03, 0xEE, 0x51, 0x03, 0xA5, 0x45, 0x40];
         events.length = 0;
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: false,
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: false,
             speed: "max", sound: "off", mockingboard: true });
         const path = (await request("retro/basic/document", { base: "retrocore-basic://iie/" })).uri;
         await request("setExceptionBreakpoints", { filters: [] });
@@ -738,7 +738,7 @@ try {
     writeFileSync(bootImage, blocks);
     try {
         events.length = 0;
-        await request("launch", { machine: "apple2", romDirectory: roms, sdkRoms, model: "iie-enhanced", stopOnEntry: false,
+        await request("launch", { machine: "apple2", sdkRoms, model: "iie-enhanced", stopOnEntry: false,
             speed: "max", sound: "off", mouse: 4, proFiles: [{ slot: 7, image: bootImage }] });
         const driver = firstLine(profileRom, "ProFileDriver");
         const set = await request("setBreakpoints", { source: { path: profileRom }, breakpoints: [{ line: driver }] });
@@ -763,7 +763,7 @@ try {
     writeFileSync(dosSource, ".cpu Mos6502\nStart:\n    lda #$5A\n    sta $07\n    rts\n");
     try {
         events.length = 0;
-        await request("launch", { machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: false,
+        await request("launch", { machine: "apple2", model: "iie-enhanced", stopOnEntry: false,
             speed: "max", sound: "off", source: dosSource, loadAddress: 0x6000, dos: "3.3" });
         const dosBreakpoints = await request("setBreakpoints", { source: { path: dosSource }, breakpoints: [{ line: 4 }] });
         assert.equal(dosBreakpoints.breakpoints[0].verified, true);

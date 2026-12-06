@@ -8,8 +8,7 @@ the next round:
 
 - **Better starter configurations and snippets**, generated from the catalog: one per machine, without this
   repository's paths, so a new launch.json is useful. Today's `initialConfigurations` point at
-  `${workspaceFolder}\artifacts\...` and the `RETROCORE_IIE_ROMS` variable, and there is one snippet, for a BASIC
-  file.
+  `${workspaceFolder}\artifacts\...`, and there is one snippet, for a BASIC file.
 - **Choosing the machine from the file being debugged**: a Z80 source to the Model I, an AppleSoft or Integer BASIC
   file to a matching Apple II, a quick pick when it cannot tell.
 - **A machine setup panel**: a webview form for the whole machine, sharing the catalog and the start flow
@@ -27,8 +26,9 @@ one its tests use (such as `c64-roms/extract`), used when the dumps load from it
 refuses. A chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's build under `auto`,
 so a folder holding some of a machine's sets and not others serves the ones it holds.
 
-- **Done:** the PET, the VIC-20 and the 64 (phase C4f of the [Commodore plan](Commodore.md)).
-- **To follow:** the Apple II family, the Apple III, the Apple-1, the TRS-80 Model I, III, 4 and II families, the Color
+- **Done:** the PET, the VIC-20 and the 64 (phase C4f of the [Commodore plan](Commodore.md)), and the Apple II
+  family, each model in its own folder in the cache (`apple2-roms/APPLE II`, `APPLE II+` and `APPLE IIe`).
+- **To follow:** the Apple III, the Apple-1, the TRS-80 Model I, III, 4 and II families, the Color
   Computer, the Kaypro II, the BBC Micro, the Atari 400 and 800, and the Altair 8800's PROMs, each with its tests and DAP
   scripts passing no `romDirectory` of their own and `roms` where they need one kind. Each machine keeps its own variable
   and folder; the Model 100, whose ROM has no SDK source, takes `roms` only as `dumps`.

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Machines.Apple2;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -138,6 +139,153 @@ public sealed class LaunchRomsTests
                 "the test set"),
             () => "sdk",
             root);
+    }
+
+    /// <summary>
+    ///  Each Apple II model looks for its own dumps in its own folder in the cache, <c>apple2-roms/APPLE II</c>,
+    ///  <c>APPLE II+</c> or <c>APPLE IIe</c>, and a model whose folder is missing or holds only some of its chips runs
+    ///  the SDK's build under <c>auto</c>; the II's firmware card takes the II Plus's chips beside its own only when
+    ///  they are all there.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void ChoosesEachAppleIIModelsDumps()
+    {
+        string cache = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        string ii = Path.Join(cache, "apple2-roms", "APPLE II");
+        string plus = Path.Join(cache, "apple2-roms", "APPLE II+");
+        string[] variables = ["RETROCORE_CACHE", "RETROCORE_II_ROMS", "RETROCORE_IIPLUS_ROMS", "RETROCORE_IIE_ROMS"];
+        string?[] before = [.. variables.Select(Environment.GetEnvironmentVariable)];
+        foreach (string variable in variables) { Environment.SetEnvironmentVariable(variable, value: null); }
+        Environment.SetEnvironmentVariable("RETROCORE_CACHE", cache);
+        Directory.CreateDirectory(ii);
+        Directory.CreateDirectory(plus);
+        try
+        {
+            // The II Plus's whole set, and the II's chips without its Monitor: the II Plus runs its dumps, the II and
+            // the IIe the SDK's build, and dumps refuses the II.
+            string[] plusChips =
+            [
+                "APPLE II+ - 341-0011 - APPLESOFT BASIC D000 - 2716.bin",
+                "APPLE II+ - 341-0012 - APPLESOFT BASIC D800 - 2716.bin",
+                "APPLE II+ - 341-0013 - APPLESOFT BASIC E000 - 2716.bin",
+                "APPLE II+ - 341-0014 - APPLESOFT BASIC E800 - 2716.bin",
+                "APPLE II+ - 341-0015 - APPLESOFT BASIC F000 - 2716.bin",
+                "APPLE II+ - 341-0020 - APPLESOFT BASIC AUTOSTART MONITOR F800 - 2716.bin",
+                "APPLE II+ - 7341-0036 - CHARACTER GENERATOR REV7+ - 2716.bin"
+            ];
+
+            foreach (string chip in plusChips) { File.WriteAllBytes(Path.Join(plus, chip), new byte[2048]); }
+            foreach (string chip in (string[])
+            [
+                "APPLE II - 341-0001 - INTEGER BASIC E000 - 2716.bin",
+                "APPLE II - 341-0002 - INTEGER BASIC E800 - 2716.bin",
+                "APPLE II - 341-0003 - INTEGER BASIC F000 - 2716.bin"
+            ])
+            {
+                File.WriteAllBytes(Path.Join(ii, chip), new byte[2048]);
+            }
+
+            Dumps(Launch("iiplus")).Should().Be(Path.GetFullPath(plus));
+            Dumps(Launch("ii")).Should().BeNull("the II's Monitor is missing");
+            Dumps(Launch("iie-enhanced")).Should().BeNull("there is no APPLE IIe folder");
+
+            // The enhanced IIe's set: whole, it runs; without its video ROM or with a CD ROM of the wrong size, the
+            // SDK's build runs, and dumps refuses.
+            string iie = Path.Join(cache, "apple2-roms", "APPLE IIe");
+            Directory.CreateDirectory(iie);
+            string cd = Path.Join(iie, "APPLE IIe - CD ENHANCED - 342-0304 - A - 2764.bin");
+            string video = Path.Join(iie, "APPLE IIe - VIDEO ENHANCED - 342-0265 - A - 2732.bin");
+            File.WriteAllBytes(cd, new byte[8192]);
+            File.WriteAllBytes(Path.Join(iie, "APPLE IIe - EF ENHANCED - 342-0303 - A - 2764.bin"), new byte[8192]);
+            File.WriteAllBytes(video, new byte[4096]);
+            Dumps(Launch("iie-enhanced")).Should().Be(Path.GetFullPath(iie));
+            Dumps(Launch("iie")).Should().BeNull("the folder holds the enhanced IIe's chips, not the original's");
+            File.Delete(video);
+            Dumps(Launch("iie-enhanced")).Should().BeNull("the video ROM is missing");
+            Action iieDumps = () => Launch("iie-enhanced", "dumps");
+            iieDumps.Should().Throw<ArgumentException>().WithMessage("APPLE IIe - VIDEO ENHANCED*is missing; *");
+            File.WriteAllBytes(video, new byte[4096]);
+            File.WriteAllBytes(cd, new byte[100]);
+            Dumps(Launch("iie-enhanced")).Should().BeNull("the CD ROM is the wrong size");
+
+            Action refused = () => Launch("ii", "dumps");
+            refused.Should().Throw<ArgumentException>()
+                .WithMessage("APPLE II - 341-0004 - INTEGER BASIC MONITOR F800 - 2716.bin is missing; *");
+
+            // With its Monitor the II runs its dumps, and its firmware card the II Plus's beside them; without the
+            // II Plus's whole set beside it, the card is the SDK's build. On the SDK's build it is the SDK's too.
+            string monitor = Path.Join(ii, "APPLE II - 341-0004 - INTEGER BASIC MONITOR F800 - 2716.bin");
+            File.WriteAllBytes(monitor, new byte[2048]);
+            using (Apple2DebugTarget target = Launch("ii"))
+            {
+                target.RomDumps.Should().Be(Path.GetFullPath(ii));
+                target.FirmwareRoms.Should().Be(Path.Join(Path.GetFullPath(cache), "apple2-roms", "APPLE II+"));
+            }
+
+            using (Apple2DebugTarget target = Launch("ii", "sdk"))
+            {
+                target.RomDumps.Should().BeNull();
+                target.FirmwareRoms.Should().BeNull("the card follows the board's choice");
+            }
+
+            // Programmer's Aid's chip of the wrong size is passed over for its build in the cache's folder, and
+            // refuses the launch from a folder the launch names.
+            File.WriteAllBytes(Path.Join(ii, Apple2Roms.ProgrammersAidChip), new byte[100]);
+            using (Launch("ii", programmersAid: true)) { }
+            Action badAid = () => Launch("ii", romDirectory: ii, programmersAid: true);
+            badAid.Should().Throw<ArgumentException>().WithMessage("*341-0016*is 100 bytes, not 2048.");
+            File.Delete(Path.Join(ii, Apple2Roms.ProgrammersAidChip));
+
+            File.Delete(Path.Join(plus, plusChips[0]));
+            Dumps(Launch("iiplus")).Should().BeNull("a II Plus chip is missing");
+            using (Apple2DebugTarget target = Launch("ii"))
+            {
+                target.RomDumps.Should().Be(Path.GetFullPath(ii), "the II's set is whole: its shared chips are there");
+                target.FirmwareRoms.Should().BeNull("the II Plus's set beside it is not whole");
+            }
+
+            // A chip of the wrong size falls back too.
+            File.WriteAllBytes(monitor, new byte[100]);
+            Dumps(Launch("ii")).Should().BeNull("the II's Monitor is the wrong size");
+
+            // A romDirectory must hold the dumps, unless roms is sdk.
+            string empty = Path.Join(cache, "empty");
+            Directory.CreateDirectory(empty);
+            Action named = () => Launch("iie", romDirectory: empty);
+            named.Should().Throw<ArgumentException>().WithMessage("*is missing; romDirectory needs the IIe's chip dumps.");
+            Dumps(Launch("iie", "sdk", empty)).Should().BeNull();
+        }
+        finally
+        {
+            for (int i = 0; i < variables.Length; i++) { Environment.SetEnvironmentVariable(variables[i], before[i]); }
+            Directory.Delete(cache, recursive: true);
+        }
+
+        static Apple2DebugTarget Launch(
+            string model,
+            string? roms = null,
+            string? romDirectory = null,
+            bool programmersAid = false)
+        {
+            JsonObject args = new()
+            {
+                ["model"] = model,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["controllers"] = false,
+                ["sound"] = "off"
+            };
+
+            if (roms is not null) { args["roms"] = roms; }
+            if (romDirectory is not null) { args["romDirectory"] = romDirectory; }
+            if (programmersAid) { args["programmersAid"] = true; }
+            return Apple2DebugTarget.Launch(args);
+        }
+
+        static string? Dumps(Apple2DebugTarget target)
+        {
+            using (target) { return target.RomDumps; }
+        }
     }
 
     /// <summary>

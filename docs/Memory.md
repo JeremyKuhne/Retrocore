@@ -340,7 +340,7 @@ Z80's 16-bit registers except AF, the memory scope's bytes and Pascal's variable
 `node tools/Test-Memory.mjs` checks memory references, unreadable bytes, `retro/memory/read`'s gaps and read-only
 runs, labels and the character set, Level II's floats for find by value, freezing, writes and their rollback, memory events for changed views and variables on
 the Model I, which needs nothing external, along with resuming after a data breakpoint, a step landing on a
-breakpoint and the logpoint limit. With `RETROCORE_IIE_ROMS` set, it checks the IIe's banks, their mapping, bank
+breakpoint and the logpoint limit. With the ca65-built sample in `artifacts/iie-sample`, it checks the IIe's banks, their mapping, bank
 expressions, disassembly and data, function and instruction breakpoints. The extension's editor test opens the
 Model I's video memory in Retrocore Memory and types, undoes and inspects bytes there, with their labels, characters and read-only ROM.
 On the IIe it built from the SDK's sources, it also checks `retro/memory/inspect`'s regions, screen positions,

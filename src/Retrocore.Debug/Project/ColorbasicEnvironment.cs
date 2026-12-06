@@ -75,7 +75,7 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
                 string why = option switch
                 {
                     "cassette" or "cartridge" => "loads its own tape with CLOADM under Color BASIC",
-                    "multiPak" => "keeps ROM packs and the disk controller out of its cartridge port, as cartridge and diskController do (rs232Pak fits the RS-232 Pak alone)",
+                    "multiPak" => "keeps ROM packs and the disk controller out of its cartridge port (rs232Pak fits the RS-232 Pak alone)",
                     _ => "boots Color BASIC with no disk controller, as Disk BASIC is the diskbasic environment"
                 };
 

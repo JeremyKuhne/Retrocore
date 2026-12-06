@@ -432,7 +432,7 @@ FaultNumber = Temporary
     eor #Ieee::KIND_TALK ^ Ieee::KIND_LISTEN
     sta Ieee::ListenAddress
 
-    ;; Sets <BufferPositions>: each buffer's pointer to its page's start, from <BufferPages>.
+    ;; Sets <BufferPositions>: each data and BAM buffer's pointer to its page's start, from <BufferPages>...
     ;; Also: INTTAB (D4040)
     SetBufferPointers:
     ldx #0

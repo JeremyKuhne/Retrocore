@@ -1,7 +1,8 @@
 # Backlog: debugger stepping through waits, holds and stack changes
 
-Status: **designed 2026-12-05; PRs 1 (waits), 2 (holds), 3 (fetched bytes), 4 (frame contract) and 5 (SoftCard handoffs
-and data-breakpoint ownership) built.**
+Status: **designed 2026-12-05; all five PRs merged: 1 (waits, #485), 2 (holds, #491), 3 (fetched bytes, #502), 4 (frame
+contract, #504) and 5 (SoftCard handoffs and data-breakpoint ownership, #506). The two follow-ups they left are done
+([Follow-ups](#follow-ups)).**
 Closed PR #465 ("debugger: stop stepping when a CPU waits", branch `agents/debug-idle-stepping`, 7,120 added lines in 40
 files) began as one fix and grew, Copilot round by round, into caller tracking for every CPU. This plan separates what
 it fixed into real bugs, each with its smallest fix on main, and replaces its step-out heuristics with a stated
@@ -198,6 +199,16 @@ from #465's diff, tests included.
    `Execute` after 1 and 2. PGO: `Z80Card` gains counters on its handoff path, which the IIe training workloads do
    not exercise (no SoftCard). Check `Z80Card`'s per-cycle methods for generated-code change; retrain only if they
    are in the profile.
+
+### Follow-ups
+
+What the PRs noted and left, both done:
+
+- **The Model III's NMI reset** (#506 claimed it but tested only the Model I's): `ResetInstructionTests` checks
+  that a Model III reset, an NMI, keeps the instruction in flight.
+- **A stale "(suspended)" mark** (#504): the stack trace marked callers by the SP after the last instruction followed,
+  so an SP changed while stopped left the mark stale until the next step. It now uses the SP the trace shows, for
+  every tracker; `SuspendedFrameTests` moves SP while stopped on each CPU and checks the trace.
 
 ### Native AOT PGO
 

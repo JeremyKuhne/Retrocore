@@ -141,9 +141,9 @@ public class SuspendedFrameTests
             target.StackPointer.Should().Be(called);
             Caller(client, thread).String("name").Should().NotEndWith("(suspended)");
 
-            // No request writes the stack pointer while stopped today, so the test sets it on the CPU deliberately
-            // without resetting the tracker, as a real writer would, a state the trace must still handle; Invalidate
-            // clears only the session's cached frames.
+            // No request writes the stack pointer while stopped today, so the test sets it on the CPU directly. It
+            // skips on purpose the tracker reset a real writer would make, leaving stale frames, a state the trace
+            // must still handle; Invalidate clears only the session's cached frames.
             SetStackPointer(target, moved);
             Invalidate(session);
             JsonObject caller = Caller(client, thread);

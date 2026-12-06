@@ -1296,7 +1296,7 @@ SearchOrder:
 ;;   First = finds the first matching entry, from the start of the directory (OPEN, LOAD "$", S and C enter here)
 ;;   Next = goes on with the search without reading the block again (the directory listing enters here)
 ;; Out: negative = clear when an entry matched, set when no entry is left to match; X = the matching name's index, as
-;;   in EntryFound
+;;   in <EntryFound>
 ;; Errors: those of reading the directory
 ;; Also: FFRE (D4040)
 .proc FindFile
@@ -2328,26 +2328,50 @@ FreeText:
 
 .scope Commands continued
 
-;; TODO
+;; The buffer of the last block a pass of the duplicate command reads: it takes up to 11 blocks at a time, in buffers
+;; 10 down to 0.
+LAST_COPY_BUFFER = 10
+
+;; The end of the copy of all's source pattern in <CommandBuffer>: the pattern is kept just below it, out of the way of
+;; the names copied into the buffer's start.
+COPY_ALL_END = 40
+
+;; The D command, D1=0: duplicates the disk in one drive (after the '=') onto the disk in the other, track by track.
+;; Unlike the 1541's, the 4040's D really copies: both drives are real, so it formats the destination disk
+;; with the source's ID and then copies every block of every track, 1 to 35, the BAM and directory with the rest.
+;;
+;; Both drives' LEDs are lit. The source's BAM is read (<Bam::InitializeDrive>, which frees the source's channels), and
+;; its disk must have this DOS's format letter, else 73. The source's ID becomes the destination's in <DiskId>, so that
+;; the blocks read and the headers written carry it; the destination's BAM in RAM gets the format letter, so that the
+;; writes pass <Jobs::Start>'s check; the destination's channels are freed, and the disk is formatted from track 1
+;; (<Format>). Each track is then read and written (<CopyTrack>), up to 11 blocks at a time, through buffers 0 to 10.
+;; At the end the destination's new BAM is read, and the command ends with <Finish>, which returns to the caller.
+;; Errors: 30, SYNTAX ERROR, for a command without '=' or two drive digits (<ParseEquals>); 73, CBM DOS V2, for a
+;;   source of another format; the errors of reading the BAM, of <Format>, and of reading and writing each block (21,
+;;   READ ERROR, for a source block that cannot be read, which ends the copy)
 ;; Also: DUPLCT (D4040)
 .proc Duplicate
+    ; The drives: the source is the one after the '='. Both LEDs on.
     jsr ParseEquals
     lda FileNameDrive + 1
     sta DriveNumber
     lda #LED_DRIVE0 + LED_DRIVE1
     ora Riot2PortB
     sta Riot2PortB
+
+    ; The source's BAM, which must be of this DOS's format.
     jsr Bam::InitializeDrive
     jsr Bam::SetPointer
-    ldy #2
+    ldy #Bam::FORMAT_OFFSET
     lda (BamPointer),y
     cmp FormatType
-    beq TbdDup1
+    beq Destination
     jmp Jobs::VersionError
 
-    ;; TODO
+    ;; The destination (<Directory::ToggleDrive>): the source's ID copied to its <DiskId>, the format letter put in its
+    ;; BAM, its channels freed, and its disk formatted.
     ;; Also: DUP1 (D4040)
-    TbdDup1:
+    Destination:
     jsr Directory::ToggleDrive
     asl a
     tay
@@ -2358,7 +2382,7 @@ FreeText:
     lda DiskId + 1,x
     sta DiskId + 1,y
     jsr Bam::SetPointer
-    ldy #2
+    ldy #Bam::FORMAT_OFFSET
     lda FormatType
     sta (BamPointer),y
     jsr Files::FreeDriveChannels
@@ -2366,9 +2390,9 @@ FreeText:
     sta Track
     jsr Format
 
-    ;; TODO
+    ;; Each track from 1 to 35, its sectors from the last down. Then the new BAM is read.
     ;; Also: CPYD1 (D4040)
-    TbdCpyd1:
+    NextTrack:
     lda Track
     jsr SectorsOnTrack
     sta Sector
@@ -2377,12 +2401,16 @@ FreeText:
     inc Track
     lda Track
     cmp #TrackLimit
-    bne TbdCpyd1
+    bne NextTrack
     jsr Bam::InitializeDrive
     jmp Finish
 .endproc
 
-;; TODO
+;; Copies <Track> from the other drive to <DriveNumber>'s, from <Sector> down to sector 0: up to 11 blocks at a time
+;; are read into buffers (<SetCopyHeaders>, <ReadCopyBlocks>), then written (<WriteCopyBlocks>).
+;; In: Track = the track, Sector = its last sector, DriveNumber = the destination
+;; Out: Sector = $FF
+;; Errors: those of reading and writing the blocks
 ;; Also: CPYTRK (D4040)
 .proc CopyTrack
     jsr SetCopyHeaders
@@ -2393,131 +2421,153 @@ FreeText:
     rts
 .endproc
 
-;; TODO
+;; Sets the headers of the next blocks to copy: buffer <LAST_COPY_BUFFER> gets <Sector>, the buffer below it the sector
+;; below, and so on, until sector 0 or buffer 0. <JobCommand> = the source's drive, for <ReadCopyBlocks>. Each header
+;; has <Track>, the sector and the destination's ID, the source's too.
+;; In: Track = the track, Sector = the first sector to copy, DriveNumber = the destination
+;; Out: Temporary2 = the lowest buffer used, Sector = the next sector to copy, $FF when the track is done
 ;; Also: SETRH (D4040)
 .proc SetCopyHeaders
     lda DriveNumber
     eor #1
     sta JobCommand
 
-    ;; TODO
+    ;; From the last buffer.
     ;; Also: SETR5 (D4040)
-    TbdSetr5:
-    lda #10
-    sta Temporary + 2
+    FirstBuffer:
+    lda #LAST_COPY_BUFFER
+    sta Temporary2
 
-    ;; TODO
+    ;; The buffer's header, then the sector and the buffer below; past buffer 0, <Temporary2> goes back to 0.
     ;; Also: SETR3 (D4040)
-    TbdSetr3:
-    lda Temporary + 2
+    NextSector:
+    lda Temporary2
     jsr Jobs::SetHeader::ForBuffer
     dec Sector
-    bmi TbdSetr6
-    dec Temporary + 2
-    bpl TbdSetr3
-    inc Temporary + 2
+    bmi Return
+    dec Temporary2
+    bpl NextSector
+    inc Temporary2
 
-    ;; TODO
+    ;; Returns.
     ;; Also: SETR6 (D4040)
-    TbdSetr6:
+    Return:
     rts
 .endproc
 
-;; TODO
+;; Reads the blocks whose headers <SetCopyHeaders> set, from the source drive: a read job is started for each buffer
+;; from <Temporary2> to <LAST_COPY_BUFFER> (<Jobs::Start>), so the controller reads them in the order it meets them,
+;; then each is waited for (<Jobs::Wait>).
+;; In: Temporary2 = the lowest buffer, JobCommand = the source's drive
+;; Out: JobCommand = the read job's command, X = <LAST_COPY_BUFFER>
+;; Errors: those of reading the blocks, through <Jobs::Wait>
 ;; Also: READS (D4040)
 .proc ReadCopyBlocks
     lda JobCommand
     ora #JOB_READ
     sta JobCommand
-    ldx Temporary + 2
+    ldx Temporary2
 
-    ;; TODO
+    ;; Starts each buffer's read.
     ;; Also: READS1 (D4040)
-    TbdReads1:
+    StartNext:
     lda JobCommand
     jsr Jobs::Start
-    cpx #10
-    beq TbdReads8
+    cpx #LAST_COPY_BUFFER
+    beq WaitAll
     inx
-    bne TbdReads1
+    bne StartNext
 
-    ;; TODO
+    ;; Then waits for each, from the lowest buffer.
     ;; Also: READS8 (D4040)
-    TbdReads8:
-    ldx Temporary + 2
+    WaitAll:
+    ldx Temporary2
 
-    ;; TODO
+    ;; Waits for the buffer's read.
     ;; Also: READS3 (D4040)
-    TbdReads3:
+    WaitNext:
     jsr Jobs::Wait
 
-    ;; TODO
+    ;; The last buffer done returns.
     ;; Also: READ10 (D4040)
-    TbdRead10:
-    cpx #10
-    beq TbdRead15
+    CheckLast:
+    cpx #LAST_COPY_BUFFER
+    beq Return
     inx
-    bne TbdReads3
+    bne WaitNext
 
-    ;; TODO
+    ;; Returns.
     ;; Also: READ15 (D4040)
-    TbdRead15:
+    Return:
     rts
 .endproc
 
-;; TODO
+;; Writes the blocks <ReadCopyBlocks> read to the destination drive, <DriveNumber>: a write job is started for each
+;; buffer from <Temporary2> to <LAST_COPY_BUFFER>, then each is waited for. The headers are the same as the reads', the
+;; ID included.
+;; In: Temporary2 = the lowest buffer, DriveNumber = the destination
+;; Out: JobCommand = the write job's command, X = <LAST_COPY_BUFFER>
+;; Errors: those of writing the blocks (26, WRITE PROTECT ON, for one), through <Jobs::Wait>
 ;; Also: WRITES (D4040)
 .proc WriteCopyBlocks
     lda #JOB_WRITE
     ora DriveNumber
     sta JobCommand
-    ldx Temporary + 2
+    ldx Temporary2
 
-    ;; TODO
+    ;; Starts each buffer's write; A is still the command, as <Jobs::Start> leaves it.
     ;; Also: WRIT0 (D4040)
-    TbdWrit0:
+    StartNext:
     jsr Jobs::Start
 
-    ;; TODO
+    ;; Up to the last buffer.
     ;; Also: WRIT30 (D4040)
-    TbdWrit30:
-    cpx #10
-    beq TbdWrit5
+    CheckLastStarted:
+    cpx #LAST_COPY_BUFFER
+    beq WaitAll
     inx
-    bne TbdWrit0
+    bne StartNext
 
-    ;; TODO
+    ;; Then waits for each, from the lowest buffer.
     ;; Also: WRIT5 (D4040)
-    TbdWrit5:
-    ldx Temporary + 2
+    WaitAll:
+    ldx Temporary2
 
-    ;; TODO
+    ;; Waits for the buffer's write.
     ;; Also: WRIT10 (D4040)
-    TbdWrit10:
+    WaitNext:
     jsr Jobs::Wait
 
-    ;; TODO
+    ;; The last buffer done returns.
     ;; Also: WRIT15 (D4040)
-    TbdWrit15:
-    cpx #10
-    beq TbdWrit20
+    CheckLast:
+    cpx #LAST_COPY_BUFFER
+    beq Return
     inx
-    bne TbdWrit10
+    bne WaitNext
 
-    ;; TODO
+    ;; Returns.
     ;; Also: WRIT20 (D4040)
-    TbdWrit20:
+    Return:
     rts
 .endproc
 
-;; TODO
+;; Formats the disk in <DriveNumber>: the controller does it, with code the DOS gives it. The three pages of
+;; <FormatCode> are copied to <Buffers>, buffers 0 to 2 (which the controller sees at $0500, where the code is built to
+;; run); buffer 0's header gets <Track> and the drive's <DiskId>, the ID every header will carry; and an execute job
+;; (<JOB_EXECUTE>) for the drive is put in buffer 0's place in <JobQueue> directly, with no retries. The DOS waits for
+;; the controller to finish. Buffers 0 to 2 are overwritten whatever holds them, but buffers are taken from 11 down
+;; (<Files::GetBuffer>), so only a ninth channel buffer would be one of them.
+;; In: DriveNumber = the drive, Track = 1, the first track
+;; Errors: a job code other than 1, OK, ends the command as code 3 would, 21, READ ERROR, with buffer 0's header's
+;;   track and sector, through <Errors::JobError>
 ;; Also: FORMAT (D4040)
 .proc Format
     ldy #0
 
-    ;; TODO
+    ;; Copies the code, a byte of each page at a time.
     ;; Also: FMT102 (D4040)
-    TbdFmt102:
+    CopyCode:
     lda FormatCode,y
     sta Buffers,y
     lda FormatCode + 256,y
@@ -2525,14 +2575,14 @@ FreeText:
     lda FormatCode + 512,y
     sta Buffers + 512,y
     iny
-    bne TbdFmt102
+    bne CopyCode
     lda #0
     jsr Jobs::SetHeader::ForBuffer
     lda DriveNumber
     ora #JOB_EXECUTE
     sta JobQueue
 
-    ;; TODO
+    ;; Waits while the job's bit 7 says it is being done; then 1 is done well.
     ;; Also: FMT105 (D4040)
     Wait:
     lda JobQueue
@@ -2543,20 +2593,33 @@ FreeText:
     ldx #0
     jmp Errors::JobError
 
-    ;; TODO
+    ;; Returns.
     ;; Also: FMT110 (D4040)
     Return:
     rts
 .endproc
 
-;; TODO
+;; The C command, which copies files on and between the drives.
+;;
+;; C0:NEW=1:OLD copies a file; C0:NEW=0:OLD1,1:OLD2 joins several into a new file (<CopyFiles>), or, when the new name
+;; is also the first old one, appends the others to it. With a single source name and a destination name beginning with
+;; '*', as in C1:*=0:A*, every file the source pattern matches is copied with its own name (<CopyAllFiles>). With no
+;; ':', as in C1=0, every file on one drive (after the '=') is copied to the other. Patterns are allowed only in a copy
+;; of all. Reached through the command table.
+;; Errors:
+;;   30 = SYNTAX ERROR, the names' shape is wrong (or, without ':', the drives are), through <Fail>
+;;   34 = SYNTAX ERROR, a ',' before the ':', through <ParseNames::AfterColon>
+;;   and those of the copy
 ;; Also: DSKCPY (D4040)
 .proc Copy
     jsr FindColon
     bne Parse
+
+    ; No ':': copies all of one drive to the other. The source's name is a '*' at the end of the buffer, name 1, and
+    ; there are two names, the destination's and the source's.
     jsr ParseEquals
     lda #'*'
-    ldx #39
+    ldx #COPY_ALL_END - 1
     stx FileNameStart + 1
     sta CommandBuffer,x
     inx
@@ -2567,14 +2630,14 @@ FreeText:
     stx SecondStreamEnd
     jmp CopyAllFiles::FirstFile
 
-    ;; TODO
+    ;; The names (<ParseNames::AfterColon>, which checks them against C's pattern).
     ;; Also: DX0000 (D4040)
     Parse:
     jsr ParseNames::AfterColon
 
-    ;; TODO
+    ;; Their drives. One source name, with a destination starting with '*': a copy of all the files it matches.
     ;; Also: DX0005 (D4040)
-    TbdDx0005:
+    CheckCopyAll:
     jsr SetDrives
     lda Structure
     and #%01010101
@@ -2589,13 +2652,13 @@ FreeText:
     stx SecondStreamEnd
     jmp CopyAllFiles
 
-    ;; TODO
+    ;; 30 SYNTAX ERROR.
     ;; Also: DX0010 (D4040)
     BadSyntax:
     lda #ERROR_SYNTAX
     jmp Fail
 
-    ;; TODO
+    ;; A copy of named files: no pattern (bits 7 and 3), one destination and second names given; then <CopyFiles>.
     ;; Also: DX0020 (D4040)
     NoPatterns:
     lda Structure
@@ -2604,67 +2667,82 @@ FreeText:
     jmp CopyFiles
 .endproc
 
-;; TODO
+;; Reads the two drives of a command such as D1=0 or C1=0: the digit after the '=' is the source's, in
+;; <FileNameDrive>+1, and the digit before it the destination's, in <FileNameDrive>. They must be '0' or '1', and
+;; differ.
+;; In: X = the name index for the scan (<ScanFor>), Y = where to scan from
+;; Out: FileNameDrive = the destination drive, FileNameDrive+1 = the source drive
+;; Errors: 30 = SYNTAX ERROR, no '=', a character that is not a drive's digit, or the same drive twice
 ;; Also: PRSEQ (D4040)
 .proc ParseEquals
     lda #'='
     jsr ScanFor
-    bne TbdX0020
+    bne Drives
 
-    ;; TODO
+    ;; 30 SYNTAX ERROR.
     ;; Also: X0015 (D4040)
-    TbdX0015:
+    BadSyntax:
     lda #ERROR_SYNTAX
     jmp Fail
 
-    ;; TODO
+    ;; The digit after the '=', then the one before it.
     ;; Also: X0020 (D4040)
-    TbdX0020:
+    Drives:
     lda CommandBuffer,y
     jsr DriveDigit
-    bmi TbdX0015
+    bmi BadSyntax
     sta FileNameDrive + 1
     dey
     dey
     lda CommandBuffer,y
     jsr DriveDigit
-    bmi TbdX0015
+    bmi BadSyntax
     cmp FileNameDrive + 1
-    beq TbdX0015
+    beq BadSyntax
     sta FileNameDrive
     rts
 .endproc
 
-;; TODO
+;; Copies every file the source pattern (name 1) matches from its drive to the drive of name 0, each with its own name.
+;;
+;; The pattern is first moved to end at <COPY_ALL_END>-1, since each file's name is copied into the buffer at 3 for the
+;; copy (<CopyEntryName>). For each matching entry the search's state (the place in the directory, <Directory::Found>
+;; and the rest) is pushed, the name is looked up on the destination (<Directory::FindAll>), which must not have it, and
+;; the file is copied (<CreateCopy>); then the state is pulled and the search goes on (<Directory::FindFile>). The first
+;; name that exists on the destination ends the command with 63, FILE EXISTS. The command ends with <Finish>.
+;; Entry:
+;;   FirstFile = with the pattern already in place (a C without ':' comes here)
+;; In: FileNameStart+1 = the pattern's place, FileNameDrive = the destination drive, FileNameDrive+1 = the source's
+;; Errors: 63, FILE EXISTS, and those of the search and of <CreateCopy>
 ;; Also: CPYDTD (D4040)
 .proc CopyAllFiles
     lda FileNameStart + 1
     sta Temporary
-    ldy #40
+    ldy #COPY_ALL_END
     ldx CommandLength
     sty CommandLength
 
-    ;; TODO
+    ;; Moves the pattern, from its last character, to end at <COPY_ALL_END>-1.
     ;; Also: MOVLP1 (D4040)
-    TbdMovlp1:
+    MoveName:
     dey
     dex
     lda CommandBuffer,x
     sta CommandBuffer,y
     cpx Temporary
-    bne TbdMovlp1
+    bne MoveName
     sty FileNameStart + 1
 
-    ;; TODO
+    ;; The first match: the drives, then the search from the start (a C without ':' comes here).
     ;; Also: MOVLP2 (D4040)
     FirstFile:
     jsr Directory::ChooseDrives
     jsr SetUpCopyAll
     jsr Directory::FindFile::First
-    bpl TbdFixit
-    bmi TbdEndit
+    bpl CopyFile
+    bmi Done
 
-    ;; TODO
+    ;; After a copy: the search's state pulled, in the reverse of the order <CopyFile> pushed it.
     ;; Also: EXLP0 (D4040)
     NextFile:
     pla
@@ -2684,21 +2762,21 @@ FreeText:
     pla
     sta Directory::DriveSearchFlag
 
-    ;; TODO
+    ;; The next match, the search going on after the last.
     ;; Also: EXLP1 (D4040)
-    TbdExlp1:
+    FindNext:
     jsr SetUpCopyAll
     jsr Directory::FindFile
-    bpl TbdFixit
+    bpl CopyFile
 
-    ;; TODO
+    ;; No more: the command ends.
     ;; Also: ENDIT (D4040)
-    TbdEndit:
+    Done:
     jmp Finish
 
-    ;; TODO
+    ;; A match: the search's state is pushed, since the copy searches the directories too.
     ;; Also: FIXIT (D4040)
-    TbdFixit:
+    CopyFile:
     lda Directory::DriveSearchFlag
     pha
     lda FreeEntryIndex
@@ -2716,9 +2794,9 @@ FreeText:
     lda Directory::SearchSector
     pha
 
-    ;; TODO
+    ;; The entry's name as name 0, looked up on the destination alone; then the copy, from name 1, the entry found.
     ;; Also: EXLP2 (D4040)
-    TbdExlp2:
+    MakeCopy:
     jsr CopyEntryName
     lda #1
     sta FirstStreamEnd
@@ -2732,24 +2810,35 @@ FreeText:
     jmp NextFile
 .endproc
 
-;; TODO
+;; Copies the 16 characters of the name of the entry at <BufferPointer>, padding included, to <CommandBuffer> at the
+;; same places, 3 to 18, and makes it name 0.
+;; In: BufferPointer = the entry
+;; Out: FileNameStart = 3, Y = 19
+;; Keeps: X
 ;; Also: TRFNME (D4040)
 .proc CopyEntryName
-    ldy #3
+    ldy #Directory::ENTRY_NAME
     sty FileNameStart
 
-    ;; TODO
+    ;; Each character.
     ;; Also: TRF0 (D4040)
-    TbdTrf0:
+    Loop:
     lda (BufferPointer),y
     sta CommandBuffer,y
     iny
-    cpy #19
-    bne TbdTrf0
+    cpy #Directory::ENTRY_NAME_END
+    bne Loop
     rts
 .endproc
 
-;; TODO
+;; Sets up the copy of all's search for the next file: one pass, on the source's drive (name 1's), for the pattern,
+;; which becomes name 0's as well; both names not yet found; and <FreeEntrySector> nonzero, so that the search passes
+;; free entries without noting them in <FreeEntryIndex>, which is part of the search's state.
+;;
+;; Revision 2 also clears <RecordSize>. <Directory::MatchEntry> takes an entry's record size only while it is 0, and
+;; <Files::OpenRead> leaves the last source's in it, so in revision 1 a relative file found after another relative file
+;; was copied with that one's record size.
+;; Out: DriveNumber = the source drive, DriveSearches = 0, FileNameStart = the pattern's place
 ;; Also: PUPS1 (D4040)
 .proc SetUpCopyAll
     lda #0
@@ -2769,7 +2858,14 @@ FreeText:
     rts
 .endproc
 
-;; TODO
+;; Copies named files: looks the names up (<Directory::FindAll>). With two or more sources, the first of which is the
+;; destination itself (the same drive, state, type and entry), the rest are appended to it; a relative file or a program
+;; cannot be (64, FILE TYPE MISMATCH). Otherwise <CreateCopy> makes a new file. Then <Finish>.
+;; Errors:
+;;   62 = FILE NOT FOUND, a source is missing, through <CheckSources>
+;;   63 = FILE EXISTS, the destination exists, through <CheckFiles>
+;;   64 = FILE TYPE MISMATCH, the file to append to is a relative file or a program
+;;   and those of the search and the copy
 ;; Also: COPY (D4040)
 .proc CopyFiles
     jsr Directory::FindAll
@@ -2782,6 +2878,8 @@ FreeText:
     lda FileNameEntry
     cmp FileNameEntry + 1
     bne ToNew
+
+    ; An append: the sources must exist, and the first, the destination, is opened to read.
     jsr CheckSources
     lda #1
     sta SecondStreamStart
@@ -2791,13 +2889,14 @@ FreeText:
     cmp #TYPE_PROGRAM
     bne Append
 
-    ;; TODO
+    ;; 64 FILE TYPE MISMATCH (<Fail> does not return).
     ;; Also: COP01 (D4040)
     Mismatch:
     lda #ERROR_FILE_TYPE_MISMATCH
     jsr Fail
 
-    ;; TODO
+    ;; The append: the destination's channel is moved from the internal read address to the write one and positioned
+    ;; at its end (<Files::Append>), then <CreateCopy::CopySources> goes on from the second source.
     ;; Also: COP05 (D4040)
     Append:
     lda #INTERNAL_WRITE_SECONDARY
@@ -2811,14 +2910,25 @@ FreeText:
     jsr CreateCopy::CopySources
     jmp Finish
 
-    ;; TODO
+    ;; An ordinary copy: <CreateCopy>, then <Finish>.
     ;; Also: COP10 (D4040)
     ToNew:
     jsr CreateCopy
     jmp Finish
 .endproc
 
-;; TODO
+;; Makes a new file from the sources: they must exist and the destination not (<CheckFiles>, which also gives the new
+;; file the first source's type); the destination is opened on the internal write channel on name 0's drive and added
+;; to the directory; then each source's bytes are copied to it, and the channel is closed, which writes its last block,
+;; closes its entry and writes the BAM.
+;;
+;; A source's last byte comes with the channel's <RELATIVE_LAST_RECORD> flag set (<GetInternalByte> sets it for a file
+;; that is not relative): it is copied too, except from a relative file.
+;; Entry:
+;;   CopySources = copies the sources from X to <SecondStreamEnd>-1 (the append enters here)
+;; In: X = the first source, at CopySources
+;; Errors: 62, FILE NOT FOUND, and 63, FILE EXISTS, through <CheckFiles>; and those of the channels, the directory and
+;;   the blocks
 ;; Also: CY (D4040)
 .proc CreateCopy
     jsr CheckFiles
@@ -2829,7 +2939,7 @@ FreeText:
     jsr Directory::AddEntry
     ldx FirstStreamEnd
 
-    ;; TODO
+    ;; Each source from X: it is opened (<OpenSource>), and <MoreBytes> set, for more to come.
     ;; Also: CY10 (D4040)
     CopySources:
     stx SecondStreamStart
@@ -2838,12 +2948,12 @@ FreeText:
     sta MoreBytes
     jmp NextByte
 
-    ;; TODO
+    ;; The byte to the write channel.
     ;; Also: CY15 (D4040)
     Put:
     jsr Files::AcceptInternalByte
 
-    ;; TODO
+    ;; The next byte (<GetInternalByte>), until the source's last.
     ;; Also: CY20 (D4040)
     NextByte:
     jsr GetInternalByte
@@ -2854,7 +2964,7 @@ FreeText:
     beq NextFile
     jsr Files::AcceptInternalByte
 
-    ;; TODO
+    ;; The next source, if any; else the copy's channel and file are closed.
     ;; Also: CY30 (D4040)
     NextFile:
     ldx SecondStreamStart
@@ -2866,24 +2976,33 @@ FreeText:
     jmp Files::CloseChannel
 .endproc
 
-;; TODO
+;; Opens source <SecondStreamStart> for reading on the internal read channel: its drive, its entry's block (track 18,
+;; the sector in <FileNameEntry>) and place, <FileType> from <FileNameDrive>, and any record size, then
+;; <Files::OpenRead>. The pointer is set to its first data byte (1 for a relative file, 2 for others).
+;; In: SecondStreamStart = the source's index
+;; Out: DriveNumber = the source's drive, FileType = its type, RecordSize = its entry's record size
+;; Errors: those of reading the blocks and of opening the channel
 ;; Also: OPIRFL (D4040)
 .proc OpenSource
     ldx SecondStreamStart
     lda FileNameDrive,x
     and #1
     sta DriveNumber
-    lda #18
+    lda #Directory::DIRECTORY_TRACK
     sta Track
     lda FileNameEntry,x
-    and #$1F
+    and #Directory::ENTRY_SECTOR_BITS
     sta Sector
     jsr Files::OpenInternalRead
+
+    ; The pointer at the entry: its offset's top bits, and 2, past the block's link.
     ldx SecondStreamStart
     lda FileNameEntry,x
-    and #$E0
+    and #$FF - Directory::ENTRY_SECTOR_BITS
     ora #2
     jsr Files::SetPointer
+
+    ; The type, and the record size the entry has (0 asks for none).
     ldx SecondStreamStart
     lda FileNameDrive,x
     and #TYPE_MASK
@@ -2897,20 +3016,26 @@ FreeText:
     beq SetPointer
     iny
 
-    ;; TODO
+    ;; The pointer to Y.
     ;; Also: OPIR10 (D4040)
     SetPointer:
     tya
     jmp Files::SetPointer
 .endproc
 
-;; TODO
+;; Reads the next byte of the internal read channel (secondary address 17) into <DataByte>; falls into AnyChannel.
+;; Entry:
+;;   AnyChannel = the same from the channel <SecondaryAddress> selects (APPEND comes here)
+;; Out: DataByte = the byte, MoreBytes = 0 if it was the last, X = the channel; a last byte of a file that is not
+;;   relative sets the channel's <RELATIVE_LAST_RECORD> flag
+;; Errors: those of reading the next block
 ;; Also: GIBYTE (D4040)
 .proc GetInternalByte
     lda #INTERNAL_READ_SECONDARY
     sta SecondaryAddress
 
-    ;; TODO
+    ;; The same from the channel <SecondaryAddress> selects (APPEND comes here): <DataByte> = the byte, <MoreBytes> = 0
+    ;; if it was the last, and then, for a file that is not relative, the channel's last-record flag is set.
     ;; Also: GCBYTE (D4040)
     AnyChannel:
     jsr Files::ReadChannelByte
@@ -2925,13 +3050,20 @@ FreeText:
     lda #RELATIVE_LAST_RECORD
     jsr Files::SetFlag
 
-    ;; TODO
+    ;; Returns.
     ;; Also: GIB20 (D4040)
     Return:
     rts
 .endproc
 
-;; TODO
+;; The R command, R0:NEW=OLD: renames a file. The new name goes on the old name's drive: unless it gave that drive
+;; itself, it is marked as defaulted, so the search for it takes both drives. The old name must exist and the new not
+;; (<CheckFiles>). The old entry's block (track 18, still in <Track> from the search) is read, the new name written over
+;; the old (16 characters, padded), and the block written back. Reached through the command table.
+;; Errors:
+;;   62 = FILE NOT FOUND, the old name does not exist, through <CheckFiles>
+;;   63 = FILE EXISTS, the new name does, through <CheckFiles>
+;;   and those of the search and of reading and writing the block
 ;; Also: RENAME (D4040)
 .proc Rename
     jsr SetDrives
@@ -2942,7 +3074,7 @@ FreeText:
     beq LookUp
     ora #$80
 
-    ;; TODO
+    ;; Both names looked up, the old one's drive and entry's block read.
     ;; Also: RN10 (D4040)
     LookUp:
     sta FileNameDrive
@@ -2953,25 +3085,31 @@ FreeText:
     sta DriveNumber
     lda FileNameEntry + 1
     pha
-    and #$1F
+    and #Directory::ENTRY_SECTOR_BITS
     sta Sector
     jsr Files::ReadBlock
     jsr Jobs::Wait
+
+    ; The pointer at the entry's name (its offset, 2 past the link, then 3), the new name over it, and the block
+    ; written.
     pla
-    and #$E0
-    ora #5
+    and #$FF - Directory::ENTRY_SECTOR_BITS
+    ora #2 + Directory::ENTRY_NAME
     jsr Files::SetPointer
     jsr Files::GetActiveBuffer
     tay
     ldx FileNameStart
-    lda #16
+    lda #Directory::NAME_LENGTH
     jsr CopyName
     jsr Files::WriteBuffer
     jsr Jobs::Wait
     jmp Finish
 .endproc
 
-;; TODO
+;; Checks that every source (names <FirstStreamEnd> to <SecondStreamEnd>-1) was found: its <FileNameTrack>, less the
+;; pattern bit, is not 0. <FileType> = the first source's type.
+;; Out: X = the last destination's index, one less than <FirstStreamEnd>, FileType = the first source's type
+;; Errors: 62 = FILE NOT FOUND, through <Fail>
 ;; Also: CHKIN (D4040)
 .proc CheckSources
     lda FileNameDrive + 1
@@ -2980,7 +3118,7 @@ FreeText:
     sta FileType
     ldx SecondStreamEnd
 
-    ;; TODO
+    ;; Each source, from the last.
     ;; Also: CK10 (D4040)
     Next:
     dex
@@ -2992,18 +3130,20 @@ FreeText:
     lda #ERROR_FILE_NOT_FOUND
     jmp Fail
 
-    ;; TODO
+    ;; Returns.
     ;; Also: CK20 (D4040)
     Return:
     rts
 .endproc
 
-;; TODO
+;; Checks the sources (<CheckSources>), then that no destination (names 0 to <FirstStreamEnd>-1) exists.
+;; Out: X = $FF, FileType = the first source's type
+;; Errors: 62 = FILE NOT FOUND, through <CheckSources>; 63 = FILE EXISTS, through <Fail>
 ;; Also: CHKIO (D4040)
 .proc CheckFiles
     jsr CheckSources
 
-    ;; TODO
+    ;; Each destination, from the last.
     ;; Also: CK25 (D4040)
     Test:
     lda FileNameTrack,x
@@ -3012,7 +3152,7 @@ FreeText:
     lda #ERROR_FILE_EXISTS
     jmp Fail
 
-    ;; TODO
+    ;; The next.
     ;; Also: CK30 (D4040)
     Next:
     dex
@@ -3024,10 +3164,19 @@ FreeText:
 
 .scope Directory continued
 
-;; TODO
+;; The V command, V0: the BAM is rebuilt from the directory. Every block is marked free, then used for each closed
+;; file's chain, for a relative file's side sectors too, and for the directory's own chain, from the BAM's block, 18/0.
+;; An entry of a file that was never closed is deleted, so its blocks stay free. The BAM is then checked
+;; (<Bam::WriteForChannel::TbdMo10>) and written.
+;;
+;; A read error during the rebuild leaves the disk's BAM as it was: <Errors::JobError> reads it again for this
+;; command. The command ends by jumping to <Commands::Finish>, which returns to the caller.
+;; Errors: 66, ILLEGAL TRACK OR SECTOR, for a link off the disk; 71, DIR ERROR, for a track whose count does not
+;;   match its bits; and the errors of reading the directory and the chains and of writing the BAM
 ;; Also: VERDIR (D4040)
 ;; Also: VALDAT (D4040)
 .proc Validate
+    ; The drive, its BAM read, then rebuilt in RAM with every block free; and the directory's first entry in use.
     jsr Commands::ParseDriveOnly
     jsr Bam::InitializeDrive
     jsr Bam::SetPointerAndBuildEmpty
@@ -3036,19 +3185,20 @@ FreeText:
     jsr Search
     bne CheckEntry
 
-    ;; TODO
+    ;; The directory's end: its own chain, from 18/0, is marked used, then the BAM is checked and written for the
+    ;; drive.
     ;; Also: VD10 (D4040)
     Finish:
     lda #0
     sta Sector
-    lda #18
+    lda #DIRECTORY_TRACK
     sta Track
     jsr MarkFileBlocks
     lda DriveNumber
     jsr Bam::WriteForChannel::TbdMo10
     jmp Commands::Finish
 
-    ;; TODO
+    ;; A closed file: its first block is kept on the stack while a relative file's side sectors are marked.
     ;; Also: VD15 (D4040)
     ClosedFile:
     iny
@@ -3057,7 +3207,7 @@ FreeText:
     iny
     lda (BufferPointer),y
     pha
-    ldy #19
+    ldy #ENTRY_SIDE_SECTOR
     lda (BufferPointer),y
     beq DataBlocks
     sta Track
@@ -3066,7 +3216,7 @@ FreeText:
     sta Sector
     jsr MarkFileBlocks
 
-    ;; TODO
+    ;; The file's own chain.
     ;; Also: VD17 (D4040)
     DataBlocks:
     pla
@@ -3075,13 +3225,13 @@ FreeText:
     sta Track
     jsr MarkFileBlocks
 
-    ;; TODO
+    ;; The next entry in use, the block read again; the directory's end finishes.
     ;; Also: VD20 (D4040)
     NextFile:
     jsr Search::Again
     beq Finish
 
-    ;; TODO
+    ;; An entry: closed (bit 7 of its type), or deleted.
     ;; Also: VD25 (D4040)
     CheckEntry:
     ldy #0
@@ -3091,14 +3241,17 @@ FreeText:
     jmp NextFile
 .endproc
 
-;; TODO
+;; Marks a chain of blocks used in <DriveNumber>'s BAM (<Bam::MarkUsed>), from <Track> and <Sector> along their links,
+;; read on the internal read channel, which is freed at the end. A block already used is not counted again.
+;; In: DriveNumber = the drive, Track = the first block's track, Sector = its sector
+;; Errors: 66, ILLEGAL TRACK OR SECTOR, for a link off the disk, and the errors of reading the blocks
 ;; Also: MRKBAM (D4040)
 .proc MarkFileBlocks
     jsr Bam::SetPointer
     jsr Bam::MarkUsed
     jsr Files::OpenInternalRead
 
-    ;; TODO
+    ;; Each block: its link, track 0 for the last, when the channel is freed.
     ;; Also: MRK2 (D4040)
     Next:
     lda #0
@@ -3111,7 +3264,7 @@ FreeText:
     bne Mark
     jmp Files::FreeChannel
 
-    ;; TODO
+    ;; The next block used, and read.
     ;; Also: MRK1 (D4040)
     Mark:
     jsr Bam::MarkUsed
@@ -3123,17 +3276,23 @@ FreeText:
 
 .scope Bam continued
 
-;; TODO
+;; Points <BamPointer> at <DriveNumber>'s BAM (<SetPointer>), then falls into <BuildEmpty>.
+;; In: DriveNumber = the drive
 ;; Also: NEWMPV (D4040)
 .proc SetPointerAndBuildEmpty
     jsr SetPointer
+    ; Falls into BuildEmpty.
 .endproc
 
-;; TODO
+;; Builds an empty BAM at <BamPointer>: the link to the directory's first block, 18/1, then for each track from 1 to
+;; 35 its count of sectors (<SectorsOnTrack>) and a bit set for each, every block free, the directory's included. The
+;; format letter (byte 2), byte 3 and the label are left as they are.
+;; In: BamPointer = the BAM
+;; Out: Y = the end of the tracks' entries, X = 3, the bytes of bits
 ;; Also: NEWMAP (D4040)
 .proc BuildEmpty
     ldy #0
-    lda #18
+    lda #Directory::DIRECTORY_TRACK
     sta (BamPointer),y
     iny
     tya
@@ -3142,7 +3301,8 @@ FreeText:
     iny
     iny
 
-    ;; TODO
+    ;; A track's entry, at Y: its count of sectors, then as many bits set, from bit 0 of the first byte, shifted into
+    ;; <Temporary> to <Temporary2>.
     ;; Also: NM10 (D4040)
     NextTrack:
     lda #0
@@ -3157,7 +3317,7 @@ FreeText:
     iny
     tax
 
-    ;; TODO
+    ;; A bit for each sector.
     ;; Also: NM20 (D4040)
     SetBits:
     sec
@@ -3167,23 +3327,24 @@ FreeText:
     dex
     bne SetBits
 
-    ;; TODO
+    ;; The three bytes of bits; then the next track, up to the last.
     ;; Also: NM30 (D4040)
     StoreBits:
     lda Temporary,x
     sta (BamPointer),y
     iny
     inx
-    cpx #3
+    cpx #TRACK_ENTRY_SIZE - 1
     bcc StoreBits
-    cpy #$90
+    cpy #TrackLimit * TRACK_ENTRY_SIZE
     bcc NextTrack
     rts
 .endproc
 
 .endscope
 
-;; TODO
+;; The $E000 chip's checksum byte, chosen so that the start-up's sum of the chip's bytes (<Startup::Reset::TestRom>)
+;; comes to the chip's first page, $E0. Each revision's chip has its own.
 ;; Also: ECHKSM (D4040)
 MiddleRomChecksum:
     .if REVISION = 1
@@ -3194,7 +3355,18 @@ MiddleRomChecksum:
 
 .scope Commands continued
 
-;; TODO
+;; The place in the command of an M command's count (for M-R and M-W), after M-, the letter and the address's two
+;; bytes; M-W's bytes follow it.
+MEMORY_COUNT = 5
+
+;; M-R, M-W and M-E: reads, writes or executes the DOS processor's memory, M-R:<address><count>. The '-' must be
+;; character 1, else 31 SYNTAX ERROR; the address comes from characters 3 and 4, as binary bytes, low first, into
+;; <Temporary>. M-R reads, M-W writes from character 6 on (character 5 is the count), M-E jumps to the address. None of
+;; them ends through <Finish>. M-W returns to the idle loop with the error channel as <Execute> set it, 00, OK. M-R with
+;; a count points the error channel at the memory (<CommandPointer>+2 and +3, <ChannelLastByte>+<MESSAGE_CHANNEL>,
+;; through <Files::NextByte::ErrorReady>), so the bytes are read on channel 15; with one byte it sends <DataByte> and
+;; then the message. M-E returns only if the code it calls does. Reached through the command table.
+;; Errors: 31 = SYNTAX ERROR, no '-' or a letter other than R, W or E, through <Fail>
 ;; Also: MEM (D4040)
 .proc Memory
     lda CommandBuffer + 1
@@ -3213,20 +3385,24 @@ MiddleRomChecksum:
     cmp #'E'
     bne BadSyntax
 
-    ;; TODO
+    ;; M-E: jumps to the address; the code's RTS returns to the idle loop.
     ;; Also: MEMEX (D4040)
-    TbdMemex:
+    Jump:
     jmp (Temporary)
 
-    ;; TODO
+    ;; M-R: the byte at the address goes into <DataByte>. With a count (character 5) of 0 or 2 or more, the error
+    ;; channel's pointer is set to the address plus one (the first byte goes through <DataByte>; only the low byte
+    ;; moves, so an address ending $FF wraps in its page) and its last byte to the address plus the count less one (0
+    ;; gives 256 bytes), so the bytes are read on channel 15 straight from memory, within the address's page. A count of
+    ;; 1, or none, takes <OneByte>.
     ;; Also: MEMRD (D4040)
     Read:
     lda (Temporary),y
     sta DataByte
     lda CommandLength
-    cmp #6
+    cmp #MEMORY_COUNT + 1
     bcc OneByte
-    ldx CommandBuffer + 5
+    ldx CommandBuffer + MEMORY_COUNT
     dex
     beq OneByte
     txa
@@ -3240,38 +3416,44 @@ MiddleRomChecksum:
     sta CommandPointer + 3
     jmp Files::NextByte::ErrorReady
 
-    ;; TODO
+    ;; One byte: <Files::NextByte::ErrorEnd> resets the error channel's pointer to its buffer less one, and
+    ;; <Files::NextByte::ErrorReady> makes <DataByte> ready to talk.
     ;; Also: M30 (D4040)
     OneByte:
     jsr Files::FindReadChannel
     jmp Files::NextByte::ErrorEnd
 
-    ;; TODO
+    ;; 31 SYNTAX ERROR.
     ;; Also: MEMERR (D4040)
     BadSyntax:
     lda #ERROR_INVALID_COMMAND
     jmp Fail
 
-    ;; TODO
+    ;; M-W: copies the bytes of the command from character 6 on to the address, as many as character 5 says (a count of
+    ;; 0 writes one, the loop testing at its end). Then returns to the idle loop without <Finish>. The listing's second
+    ;; name, MEMWRT, is the same address as M10.
     ;; Also: MEMWRT (D4040)
     ;; Also: M10 (D4040)
     Write:
-    lda CommandBuffer + 6,y
+    lda CommandBuffer + MEMORY_COUNT + 1,y
     sta (Temporary),y
     iny
-    cpy CommandBuffer + 5
+    cpy CommandBuffer + MEMORY_COUNT
     bcc Write
     rts
 .endproc
 
-;; TODO
+;; U: U0 falls into <User::Reset> and returns by its RTS, without <Finish>; any other runs its entry (<UserJump>), then
+;; <Finish>. Reached through the command table.
+;; Entry:
+;;   Reset = <UserVectorsPointer> = <UserCommandVectors>, the ROM's table (start-up calls it)
 ;; Also: USER (D4040)
 .proc User
     ldy CommandBuffer + 1
     cpy #'0'
     bne Run
 
-    ;; TODO
+    ;; Sets <UserVectorsPointer> to <UserCommandVectors>, the ROM's table. Start-up calls it.
     ;; Also: USRINT (D4040)
     Reset:
     lda #<UserCommandVectors
@@ -3280,14 +3462,19 @@ MiddleRomChecksum:
     sta UserVectorsPointer + 1
     rts
 
-    ;; TODO
+    ;; The entry for the character, then <Finish>.
     ;; Also: US10 (D4040)
     Run:
     jsr UserJump
     jmp Finish
 .endproc
 
-;; TODO
+;; Jumps through entry ((Y-1) and 15) of the table at <UserVectorsPointer>, by the command's character: U1 or UA the
+;; first (<UserRead>), U2 or UB the second (<UserWrite>), U3 to U8 (UC to UH) the six jumps into buffer 2 at $1300, U9
+;; or UI the processor's NMI vector, U: or UJ its reset vector and U; or UK its interrupt vector, the ROM's table
+;; ending with the 6502's own vectors. U< to U? (UL to UO) take an address from past the table's end, which wraps round
+;; to the start of zero page. M-W can point <UserVectorsPointer> at a table of the user's own; U0 puts it back.
+;; In: Y = the command's second character
 ;; Also: USREXC (D4040)
 .proc UserJump
     dey
@@ -3307,7 +3494,12 @@ MiddleRomChecksum:
 
 .scope Files continued
 
-;; TODO
+;; OPEN "#": makes a direct-access channel, a buffer the block commands (B-R, B-W, B-P, U1, U2) read and write through.
+;; "#" alone takes any free buffer; "#n" takes buffer n if it is free and below <BAM_BUFFER> (0 to 11), else 70, NO
+;; CHANNEL. The channel can be read and written, its first byte is the buffer's number (which the computer reads to know
+;; it), and its pointer is at 1. <Files::Open> jumps here; it ends through <Commands::Finish>.
+;; In: CommandLength = the name's length, SecondaryAddress = the channel's secondary address
+;; Errors: 70 = NO CHANNEL, the buffer is taken or does not exist, or no channel is free, through <Commands::Fail>
 ;; Also: OPNBLK (D4040)
 .proc OpenDirect
     ldx CommandLength
@@ -3317,13 +3509,14 @@ MiddleRomChecksum:
     jsr GetReadChannel
     jmp SetChannel
 
-    ;; TODO
+    ;; 70 NO CHANNEL.
     ;; Also: OB05 (D4040)
     NoChannel:
     lda #ERROR_NO_CHANNEL
     jmp Commands::Fail
 
-    ;; TODO
+    ;; '#n': n from character 1 (parsed by <Commands::BlockParameters::FromY>) into <FileNameSector>; its bit is made in
+    ;; <Temporary> and <Temporary1>.
     ;; Also: OB10 (D4040)
     Requested:
     ldy #1
@@ -3336,13 +3529,15 @@ MiddleRomChecksum:
     sta Temporary + 1
     sec
 
-    ;; TODO
+    ;; The buffer's bit, carried up n places.
     ;; Also: OB15 (D4040)
     Bit:
     rol Temporary
     rol Temporary + 1
     dex
     bpl Bit
+
+    ; Taken is 70; otherwise it is marked used in BuffersInUse, and a channel with no buffer of its own gets it.
     lda Temporary
     and BuffersInUse
     bne NoChannel
@@ -3361,7 +3556,9 @@ MiddleRomChecksum:
     lda FileNameSector
     sta ChannelBuffer,x
 
-    ;; TODO
+    ;; The channel is set up: <SecondaryChannels>' bit 6 (reads and writes), <ChannelLastByte> $FF, ready to talk and
+    ;; listen, the buffer's number as the first byte to read, the pointer at 1, the direct type. Then
+    ;; <Commands::Finish>.
     ;; Also: OB30 (D4040)
     SetChannel:
     ldx SecondaryAddress

@@ -318,8 +318,7 @@ BLOCK_DATA_SIZE = 254
 ;;
 ;; The BAM in RAM (<Drive0Bam> or <Drive1Bam>, the block at track 18, sector 0) gives each track four bytes, from
 ;; the track times 4: the track's count of free sectors, then three bytes of bits, one a sector, set when the sector is
-;; free.
-;; So the sector's byte is the track times 4, plus its sector divided by 8, plus 1.
+;; free. So the sector's byte is the track times 4, plus its sector divided by 8, plus 1.
 ;; In: BamPointer = the drive's BAM, Track = the track, Sector = the sector
 ;; Out: Y = the offset in the BAM of the byte with the sector's bit, X = the bit's number, Temporary = the offset of the
 ;;   track's count, A = the byte's value at that bit: zero = set when the sector is used, carry = clear
@@ -488,6 +487,10 @@ BitMasks:
 ; Waiting for a job, and its header.
 .scope Jobs continued
 
+;; The bits of a job's byte, in <JobQueue> or <LastJobs>, that hold its code (<JOB_READ> and the rest); bit 0 is the
+;; drive.
+JOB_CODE_BITS = $F0
+
 ;; Tests job X once, retrying it or recovering from its error if it has one.
 ;;
 ;; A job's byte in <JobQueue> has bit 7 set while the controller works on it, and then holds its result: 1 for success,
@@ -600,7 +603,7 @@ BitMasks:
 ;; Each job has eight bytes in <JobHeaders>: the two ID bytes, the track and the sector, and four the controller uses.
 ;; The controller checks the ID against the sector headers it reads, so a disk changed since it was initialized is
 ;; noticed.
-;; In: Channel = the channel, Track, Sector = the block, DriveNumber = the drive
+;; In: Channel = the channel, Track = the block's track, Sector = its sector, DriveNumber = the drive
 ;; Out: X = twice the drive, Y = the job's offset in <JobHeaders>
 ;; Uses: A
 ;; Entry:
@@ -750,8 +753,8 @@ BitMasks:
 
 ;; Reads a file's block into the active buffer and, when the file goes on, starts the read of its next block into the
 ;; channel's other buffer, which <SwapBuffers> later makes active. Relative files use it.
-;; In: Channel = the channel, with two buffers, Track, Sector = the block
-;; Out: Track, Sector = the block's link, the active buffer's pointer = 2, past the link
+;; In: Channel = the channel, with two buffers, Track = the block's track, Sector = its sector
+;; Out: Track = the link's track, Sector = its sector, the active buffer's pointer = 2, past the link
 ;; Errors: any a job's error gives
 ;; Also: STRDBL (D4040)
 .proc StartDoubleRead
@@ -779,7 +782,7 @@ BitMasks:
 ;; set already. The buffer's pointer is zeroed, and for a channel of a type below relative its block count goes up.
 ;; In: Channel = the channel
 ;; Out: X = the buffer
-;; Errors: <Jobs::Start>'s errors 66 and 73
+;; Errors: <Jobs::Start>'s error 66
 ;; Also: RDBUF (D4040)
 .proc ReadFileBlock
     lda #JOB_READ
@@ -793,7 +796,7 @@ BitMasks:
 ;; The job goes to the drive of the buffer's last job, which <GetBuffer> set to the drive the buffer was taken for.
 ;; In: Channel = the channel
 ;; Out: X = the buffer
-;; Errors: <Jobs::Start>'s errors 66 and 73
+;; Errors: <Jobs::Start>'s errors 66, and 73 for a write
 ;; Entry:
 ;;   Start = starts the job in A on the active buffer, with the same effects (<ReadFileBlock> enters here)
 ;; Also: WRTBUF (D4040)
@@ -1679,9 +1682,9 @@ BitMasks:
 .scope Jobs continued
 
 ;; Reads <Track> and <Sector> of the current drive into the buffer of <JobNumber>, and waits for it.
-;; In: JobNumber = the job, Track, Sector = the block, DriveNumber = the drive
+;; In: JobNumber = the job, Track = the block's track, Sector = its sector, DriveNumber = the drive
 ;; Out: A = the job's result code, X = the job, JobCommand = the command
-;; Errors: <Start>'s errors 66 and 73, and the job's error, as <Wait>'s
+;; Errors: <Start>'s error 66, and the job's error, as <Wait>'s
 ;; Also: DRTRD (D4040)
 .proc ReadTrackSector
     lda #JOB_READ
@@ -1689,7 +1692,7 @@ BitMasks:
 .endproc
 
 ;; Writes the buffer of <JobNumber> to <Track> and <Sector> of the current drive, and waits for it.
-;; In: JobNumber = the job, Track, Sector = the block, DriveNumber = the drive
+;; In: JobNumber = the job, Track = the block's track, Sector = its sector, DriveNumber = the drive
 ;; Out: A = the job's result code, X = the job, JobCommand = the command
 ;; Errors: <Start>'s errors 66 and 73, and the job's error, as <Wait>'s
 ;; Entry:
@@ -1715,9 +1718,9 @@ BitMasks:
 .scope Files continued
 
 ;; Opens the internal read channel, secondary address 17, on <Track> and <Sector> as a sequential file, and sets its
-;; pointer to 2, past the first block's link. The directory listing, the validate and copy commands and the others that
-;; read a chain of blocks use it.
-;; In: Track, Sector = the first block, DriveNumber = the drive
+;; pointer to 2, past the first block's link. The directory search, the freeing of a chain, the copy command and the
+;; others that read a chain of blocks use it.
+;; In: Track = the first block's track, Sector = its sector, DriveNumber = the drive
 ;; Errors: as <OpenReadChannel>'s
 ;; Also: OPNIRD (D4040)
 .proc OpenInternalRead
@@ -1731,7 +1734,7 @@ BitMasks:
 .endproc
 
 ;; Opens the internal write channel, secondary address 18, which the copy command writes its new file through.
-;; In: Track, Sector = the first block, DriveNumber = the drive, FileType = the type
+;; In: Track = the first block's track, Sector = its sector, DriveNumber = the drive, FileType = the type
 ;; Errors: as <OpenWriteChannel>'s
 ;; Also: OPNIWR (D4040)
 .proc OpenInternalWrite
@@ -1757,7 +1760,7 @@ ENTRY_REPLACEMENT = 26
 ;; current one, links the current one to it and writes it, then clears the buffer for the new block, whose link is 0 and
 ;; $FF: a last block, used to its end.
 ;; In: Channel = the directory's channel, its active buffer the directory's last block
-;; Out: Track, Sector = the new block, the buffer's pointer = 2
+;; Out: Track = the new block's track, Sector = its sector, the buffer's pointer = 2
 ;; Errors: error 72, <ERROR_DISK_FULL>, when the directory track has no free block; error 71, <ERROR_DIRECTORY>,
 ;;   when its count says it has one but no bit agrees; any a job's error gives
 ;; Also: NXDRBK (D4040)
@@ -1928,7 +1931,7 @@ BufferPages:
     ; A write checks the disk's format, by the command's drive bit.
     pla
     pha
-    and #$F0
+    and #JOB_CODE_BITS
     cmp #JOB_WRITE
     bne Queue
     pla
@@ -1980,7 +1983,7 @@ BufferPages:
 
 ;; Sets <Track> and <Sector> to the header of <JobNumber>'s job.
 ;; In: JobNumber = the job
-;; Out: Track, Sector = its header, A = the sector, X = the job's offset in <JobHeaders>
+;; Out: Track = its header's track, Sector = its sector, A = the sector, X = the job's offset in <JobHeaders>
 ;; Keeps: Y
 ;; Also: HED2TS (D4040)
 .proc LoadTrackSector
@@ -1997,7 +2000,7 @@ BufferPages:
 .endproc
 
 ;; Checks <Track>, 1 to 35, and <Sector>, below the track's sector count, and returns if they are good.
-;; In: Track, Sector = the block
+;; In: Track = the block's track, Sector = its sector
 ;; Errors: error 66, <ERROR_ILLEGAL_TRACK_SECTOR>, which does not return
 ;; Uses: A, X
 ;; Keeps: Y
@@ -2074,12 +2077,13 @@ BufferPages:
 ;; the search goes on for one; on the other drive, the directory is searched from its start. A relative file's entry is
 ;; closed (bit 7 of its type, <Directory::ENTRY_CLOSED>) from the start; the others are closed when the file is
 ;; (<CloseEntry>).
-;; In: Track, Sector = the file's first block, FileType = its type, FileNameDrive = its drive in bit 0,
-;;   FileNameStart = its name's place in the command buffer, Channel = its channel, SecondaryAddress = its secondary
-;;   address, SideSectorTrack, SideSectorSector, RecordSize = a relative file's
-;; Out: FileNameTrack, FileNameSector = the file's first block, FileNameEntry, ChannelEntry = the entry's place (its
-;;   offset's top three bits and its block's sector), FileNameDrive = the type times 2 and the drive, DriveNumber = the
-;;   drive, X = the channel
+;; In: Track = the file's first track, Sector = its first sector, FileType = its type, FileNameDrive = its drive in bit
+;;   0, FileNameStart = its name's place in the command buffer, Channel = its channel, SecondaryAddress = its secondary
+;;   address, SideSectorTrack = a relative file's side sector's track, SideSectorSector = its sector, RecordSize = its
+;;   record size
+;; Out: FileNameTrack = the file's first track, FileNameSector = its first sector, ChannelEntry = the entry's place,
+;;   FileNameEntry = the entry's place (its offset's top three bits and its block's sector), FileNameDrive = the type
+;;   times 2 and the drive, DriveNumber = the drive, X = the channel
 ;; Errors: error 72, <ERROR_DISK_FULL>, or 71, <ERROR_DIRECTORY>, from <NewBlock>; any a job's error gives
 ;; Keeps: Channel, SecondaryAddress
 ;; Also: ADDFIL (D4040)
@@ -2230,7 +2234,7 @@ BufferPages:
 ;; The name is in the command buffer, as <AcceptByte> took it: "[@][drive:]name[,type[,mode]]", or for a relative file
 ;; "name,L,size", the size a byte. "*" with secondary address 0 loads the last program loaded or saved, or with none
 ;; yet the first program on drive 0; "$" lists the directory (secondary address 0) or reads it as a file (others); "#"
-;; opens a direct channel (<Commands::OpenDirect>). Secondary addresses 0 and 1, LOAD and SAVE, read and write, of a
+;; opens a direct channel (<OpenDirect>). Secondary addresses 0 and 1, LOAD and SAVE, read and write, of a
 ;; program file unless the name says otherwise; the others read unless the name gives a mode: W writes, A appends, M
 ;; modifies (reads a file that was never closed). A file to write must not exist, unless the name starts with "@",
 ;; which replaces it; one never closed is deleted first, though the blocks it holds are not given back.
@@ -2577,8 +2581,8 @@ BufferPages:
 ;; the entry's place for the channel. A record size given that differs from the entry's is an error.
 ;; In: BufferPointer = the entry, SecondStreamStart = the name's place in the file name tables, RecordSize = the size
 ;;   asked, 0 for none, FileType = the type, SecondaryAddress = the secondary address
-;; Out: SideSectorTrack, SideSectorSector, RecordSize = the entry's, Track, Sector = the file's first block's link, Y =
-;;   the channel
+;; Out: SideSectorTrack = the entry's side sector's track, SideSectorSector = its sector, RecordSize = its record size,
+;;   Track = the link's track, Sector = its sector, Y = the channel
 ;; Errors: error 50, <ERROR_RECORD_NOT_PRESENT>, when the record size differs; as <OpenReadChannel>'s
 ;; Also: OPREAD (D4040)
 .proc OpenRead
@@ -3014,8 +3018,7 @@ BufferPages:
     ;; The BAM of drive A, from track 1.
     ;; Also: MO10 (D4040)
     ForDrive:
-    ; retrocore: ignore=undocumented -- a temporary alias, to be removed once Commands.asm uses ForDrive
-    TbdMo10 = ForDrive
+    TbdMo10 = ForDrive              ; a temporary alias, to be removed once Commands.asm uses ForDrive
     and #1
     pha
     tax
@@ -3194,8 +3197,9 @@ BufferPages:
 ;; Opens a read channel with two buffers on <Track> and <Sector>, of file type <FileType>: the first block is read and
 ;; the read of the second started. A sequential file's first byte is made ready to talk; a relative file also gets
 ;; read-write access, its record size, a third buffer with its first side sector, and its first record.
-;; In: Track, Sector = the first block, FileType = the type, DriveNumber = the drive, SecondaryAddress = the secondary
-;;   address, RecordSize, SideSectorTrack, SideSectorSector = a relative file's
+;; In: Track = the first block's track, Sector = its sector, FileType = the type, DriveNumber = the drive,
+;;   SecondaryAddress = the secondary address, RecordSize = a relative file's record size, SideSectorTrack = its side
+;;   sector's track, SideSectorSector = its sector
 ;; Out: Channel = the channel, Y = the same for a sequential file
 ;; Errors: error 70, <ERROR_NO_CHANNEL>, when no channel or buffer is free; any a job's error gives
 ;; Entry:
@@ -3315,7 +3319,7 @@ BufferPages:
 ;; only in memory until another command wrote the BAM.
 ;; In: FileType = the type, DriveNumber = the drive, SecondaryAddress = the secondary address, RecordSize = a relative
 ;;   file's record size
-;; Out: Channel = the channel, Track, Sector = the first block
+;; Out: Channel = the channel, Track = the first block's track, Sector = its sector
 ;; Errors: error 70, <ERROR_NO_CHANNEL>, when no channel or buffer is free; error 72, <ERROR_DISK_FULL>; any a job's
 ;;   error gives, and for a relative file in revision 2 <Bam::WriteForChannel>'s
 ;; Also: OPNWCH (D4040)
@@ -3429,15 +3433,26 @@ BufferPages:
 
 .endscope
 
+; The channel's flags, its write job, whether a file is open, and writing back a changed buffer.
 .scope Files continued
 
-;; TODO
+;; Sets or clears the flag bits in A in the channel's <ChannelFileType>: carry set sets them, carry clear clears them.
+;; Nothing calls it. It falls into <SetFlag> when carry is set.
+;; In: A = the bits, carry = set to set them, clear to clear them, Channel = the channel
+;; Uses: A, X
 ;; Also: SCFLG (D4040)
 .proc SetOrClearFlag
     bcc ClearFlag
+    ; Falls into SetFlag.
 .endproc
 
-;; TODO
+;; Sets bits A in the current channel's <ChannelFileType>, whose top bits are the channel's flags
+;; (<RELATIVE_LAST_RECORD>, <RELATIVE_READING>, <RELATIVE_OVERFLOW>) above its type and drive.
+;;
+;; A byte that comes out 0 falls into <ClearFlag> instead of branching to its end, which stores the same 0.
+;; In: A = the bits, Channel = the channel
+;; Out: A = the new byte, X = the channel
+;; Keeps: Y
 ;; Also: SETFLG (D4040)
 .proc SetFlag
     ldx Channel
@@ -3445,21 +3460,29 @@ BufferPages:
     bne ClearFlag::Store
 .endproc
 
-;; TODO
+;; Clears bits A in the current channel's <ChannelFileType>.
+;; In: A = the bits, Channel = the channel
+;; Out: A = the new byte, X = the channel
+;; Keeps: Y
+;; Entry:
+;;   Store = stores A as the channel's file type (<SetFlag> ends here)
 ;; Also: CLRFLG (D4040)
 .proc ClearFlag
     ldx Channel
     eor #$FF
     and ChannelFileType,x
 
-    ;; TODO
+    ;; Stores A as the channel's file type (<SetFlag> ends here).
     ;; Also: CLRF10 (D4040)
     Store:
     sta ChannelFileType,x
     rts
 .endproc
 
-;; TODO
+;; Tests bits A of the current channel's <ChannelFileType>.
+;; In: A = the bits, Channel = the channel
+;; Out: A = the file type ANDed with them, zero = set when they are all clear, X = the channel
+;; Keeps: Y
 ;; Also: TSTFLG (D4040)
 .proc TestFlag
     ldx Channel
@@ -3467,23 +3490,31 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Tests whether the active buffer's last job was a write.
+;; In: Channel = the channel
+;; Out: zero = set for a write, carry = set for a write or a later job code, X = the buffer
+;; Uses: A
+;; Keeps: Y
 ;; Also: TSTWRT (D4040)
 .proc TestWriteJob
     jsr GetActiveBuffer
     tax
     lda LastJobs,x
-    and #$F0
-    cmp #$90
+    and #Jobs::JOB_CODE_BITS
+    cmp #JOB_WRITE
     rts
 .endproc
 
-;; TODO
+;; Looks for a channel, of secondary addresses 0 to 15, that has the directory entry found open: the same drive, and
+;; the same place in the directory (<ChannelEntry>). The scratch command uses it, so as not to delete an open file.
+;; In: EntryFound = the entry's place in the file name tables
+;; Out: carry = clear when a channel has it, with Y = the channel, set when none has it
+;; Uses: A, X, Y, Temporary+1, Temporary+2
 ;; Also: TSTCHN (D4040)
 .proc TestEntryOpen
     ldx #0
 
-    ;; TODO
+    ;; Each secondary address with a channel.
     ;; Also: TSTC20 (D4040)
     Next:
     stx Temporary + 2
@@ -3491,7 +3522,7 @@ BufferPages:
     cmp #$FF
     bne Compare
 
-    ;; TODO
+    ;; Not it: the next.
     ;; Also: TSTC30 (D4040)
     Skip:
     ldx Temporary + 2
@@ -3499,12 +3530,12 @@ BufferPages:
     cpx #LAST_SECONDARY - 2
     bcc Next
 
-    ;; TODO
+    ;; None: carry set.
     ;; Also: TSTRTS (D4040)
-    TbdTstrts:
+    NotOpen:
     rts
 
-    ;; TODO
+    ;; The channel's drive and its entry's place against the entry's.
     ;; Also: TSTC40 (D4040)
     Compare:
     stx Temporary + 2
@@ -3525,7 +3556,10 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Writes the active buffer back to its block if it is dirty, and waits for the write to finish. A clean buffer is left
+;; alone.
+;; In: Channel = the channel
+;; Errors: any a job's error gives
 ;; Also: SCRUB (D4040)
 .proc Flush
     jsr GetActiveBufferState
@@ -3533,7 +3567,7 @@ BufferPages:
     jsr WriteBuffer
     jsr Jobs::Wait
 
-    ;; TODO
+    ;; Clean, or written.
     ;; Also: SCR1 (D4040)
     Clean:
     rts
@@ -3541,9 +3575,13 @@ BufferPages:
 
 .endscope
 
+; A block's link, its first two bytes.
 .scope Relative continued
 
-;; TODO
+;; Puts <Track> and <Sector> in the active buffer as its link, its first two bytes, and marks the buffer dirty
+;; (<MarkDirty>).
+;; In: Track = the track the link names, Sector = the sector, Channel = the channel
+;; Out: Y = 1, X = the buffer's slot in <ChannelBuffer>
 ;; Also: SETLNK (D4040)
 .proc SetLink
     jsr PointAtBuffer
@@ -3555,7 +3593,10 @@ BufferPages:
     jmp MarkDirty
 .endproc
 
-;; TODO
+;; Reads the active buffer's link into <Track> and <Sector>, leaving the buffer's pointer alone.
+;; In: Channel = the channel
+;; Out: Track = the link's track, Sector = its sector, A = the sector, BufferPointer = the buffer's start, Y = 1, X =
+;;   twice the buffer's number
 ;; Also: GETLNK (D4040)
 .proc GetLink
     jsr PointAtBuffer
@@ -3567,7 +3608,11 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Makes the active buffer the file's last block: its link's track 0, and its sector <ChannelNextRecord> less 1, the
+;; place of its last byte in use.
+;; In: Channel = the channel
+;; Out: BufferPointer = the buffer's start, Y = 1
+;; Uses: A, X
 ;; Also: NULLNK (D4040)
 .proc EndLink
     jsr PointAtBuffer
@@ -3583,7 +3628,9 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Points <BufferPointer> at the start of the active buffer.
+;; In: Channel = the channel
+;; Out: BufferPointer = the buffer's start, A = 0, Y = 0, X = twice the buffer's number
 ;; Also: SET00 (D4040)
 .proc PointAtBuffer
     jsr Files::GetActiveBuffer
@@ -3599,15 +3646,23 @@ BufferPages:
 
 .endscope
 
+; The track and sector utilities: a buffer's block, and starting a job on it.
 .scope Files continued
 
-;; TODO
+;; Finds the read channel for <SecondaryAddress> (<FindReadChannel>), without looking at whether it found one, and falls
+;; into <GetBufferBlock>.
+;; In: SecondaryAddress = the channel's secondary address
+;; Out: as <GetBufferBlock>'s, Channel = the channel
 ;; Also: CURBLK (D4040)
 .proc GetChannelBlock
     jsr FindReadChannel
+    ; Falls into GetBufferBlock.
 .endproc
 
-;; TODO
+;; Reads the block the active buffer holds, from its job header, into <Track> and <Sector>.
+;; In: Channel = the channel
+;; Out: Track = the block's track, Sector = its sector, A = the sector, JobNumber = the buffer's number, Y = its job's
+;;   offset in <JobHeaders>, X = the channel
 ;; Also: GETHDR (D4040)
 .proc GetBufferBlock
     jsr GetActiveBuffer
@@ -3623,7 +3678,10 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Starts writing the active buffer to the block at <Track> and <Sector> of the current drive, through
+;; <StartBlockJob>; the caller waits (<Jobs::Wait>).
+;; In: Track = the block's track, Sector = its sector, DriveNumber = the drive, Channel = the channel
+;; Errors: as <StartBlockJob>'s
 ;; Also: WRTAB (D4040)
 .proc WriteBlock
     lda #JOB_WRITE
@@ -3631,7 +3689,10 @@ BufferPages:
     bne StartBlockJob
 .endproc
 
-;; TODO
+;; Starts reading the block at <Track> and <Sector> of the current drive into the active buffer, through
+;; <StartBlockJob>; the caller waits (<Jobs::Wait>).
+;; In: Track = the block's track, Sector = its sector, DriveNumber = the drive, Channel = the channel
+;; Errors: as <StartBlockJob>'s
 ;; Also: RDAB (D4040)
 .proc ReadBlock
     lda #JOB_READ
@@ -3639,16 +3700,22 @@ BufferPages:
     bne StartBlockJob
 .endproc
 
-;; TODO
+;; Starts writing the active buffer out to the block its header names, whether or not it is dirty (<Flush> tests that
+;; first), and clears its dirty bit (<StartBlockJob::ClearDirty>); the caller waits (<Jobs::Wait>).
+;;
+;; After it comes a read of the active buffer from its header the same way, which nothing reaches: the branch before
+;; it is always taken.
+;; In: Channel = the channel
+;; Errors: as <StartBlockJob>'s
 ;; Also: WRTOUT (D4040)
 .proc WriteBuffer
     lda #JOB_WRITE
     sta JobCommand
     bne StartBlockJob::ClearDirty
 
-    ;; TODO
+    ;; Not reached: would read the active buffer again from its block.
     ;; Also: RDIN (D4040)
-    TbdRdin:
+    ReadAgain:
     lda #JOB_READ
     sta JobCommand
     bne StartBlockJob::ClearDirty
@@ -3656,9 +3723,13 @@ BufferPages:
 
 .endscope
 
+; Reading and writing the side sector.
 .scope Relative continued
 
-;; TODO
+;; Starts writing the channel's side-sector buffer to the block its header names; the caller waits (<Jobs::Wait>). It
+;; branches to <ReadSideSector::SetCommand>, which takes the command from A.
+;; In: Channel = the channel
+;; Errors: as <Files::StartBlockJob>'s
 ;; Also: WRTSS (D4040)
 .proc WriteSideSector
     lda #JOB_WRITE
@@ -3666,12 +3737,19 @@ BufferPages:
     bne ReadSideSector::SetCommand
 .endproc
 
-;; TODO
+;; Starts reading the channel's side-sector buffer from the block its header names; the caller waits (<Jobs::Wait>).
+;; In: Channel = the channel
+;; Errors: as <Files::StartBlockJob>'s
+;; Entry:
+;;   SetCommand = starts job A on the channel's side-sector buffer (<WriteSideSector> branches here)
 ;; Also: RDSS (D4040)
 .proc ReadSideSector
     lda #JOB_READ
 
-    ;; TODO
+    ;; Puts the command in A in <JobCommand>, takes the channel's side-sector buffer into X and, if the channel has one,
+    ;; starts the job (<Files::StartBlockJob::Start>). A channel with none has $FF, which is negative, so the branch is
+    ;; not taken and the routine falls on into <Files::StartBlockJob>, which starts the job on the active buffer
+    ;; instead, with its header set to <Track> and <Sector>.
     ;; Also: RDS5 (D4040)
     SetCommand:
     sta JobCommand
@@ -3679,13 +3757,21 @@ BufferPages:
     lda ChannelSideSector,x
     tax
     bpl Files::StartBlockJob::Start
+    ; Falls into Files::StartBlockJob.
 .endproc
 
 .endscope
 
 .scope Files continued
 
-;; TODO
+;; Starts job <JobCommand> on the active buffer at <Track> and <Sector> of the current drive, without waiting: sets the
+;; buffer's header, notes the drive in its <LastJobs> entry...
+;; In: JobCommand = the job, Track = the block's track, Sector = its sector, DriveNumber = the drive, Channel = the
+;;   channel
+;; Errors: <Jobs::Start>'s errors 66 and 73
+;; Entry:
+;;   ClearDirty = ...clears the active buffer's dirty bit and starts the job on its block as its header names it
+;;   Start = ...and starts the job on buffer X, with the drive of its last job (<Jobs::StartOnLastDrive>)
 ;; Also: SJ10 (D4040)
 .proc StartBlockJob
     jsr Jobs::SetHeader
@@ -3694,20 +3780,22 @@ BufferPages:
     lda DriveNumber
     sta LastJobs,x
 
-    ;; TODO
+    ;; ...clears the buffer's dirty bit (<MarkClean>) and takes its number into X...
     ;; Also: SJ20 (D4040)
     ClearDirty:
     jsr MarkClean
     jsr GetActiveBuffer
     tax
 
-    ;; TODO
+    ;; ...and starts the job on buffer X, with the drive of its last job.
     ;; Also: SJ30 (D4040)
     Start:
     jmp Jobs::StartOnLastDrive
 .endproc
 
-;; TODO
+;; Reads the active buffer's link into <Track> and <Sector> through its pointer, which is left at 2, past the link.
+;; In: Channel = the channel
+;; Out: Track = the link's track, Sector = its sector, A = the sector, X = twice the buffer's number, Y = the channel
 ;; Also: RDLNK (D4040)
 .proc ReadLink
     lda #0
@@ -3721,9 +3809,16 @@ BufferPages:
 
 .endscope
 
+; The side sectors' utilities and tests.
 .scope Relative continued
 
-;; TODO
+;; Copies A bytes from the start of buffer Y to the start of buffer X, the last first. A count of 1 to 129 copies that
+;; many bytes; 0 and 130 to 255 copy one, as the loop ends on `bpl`. Its one caller copies 16, a side sector's header
+;; and its table of side sectors.
+;; In: A = the count, Y = the source buffer's number, X = the destination's
+;; Out: Y = $FF
+;; Uses: A, Temporary..Temporary+3
+;; Keeps: X
 ;; Also: B0TOB0 (D4040)
 .proc CopyBuffer
     pha
@@ -3738,7 +3833,7 @@ BufferPages:
     tay
     dey
 
-    ;; TODO
+    ;; Each byte, last first.
     ;; Also: B02 (D4040)
     NextByte:
     lda (Temporary),y
@@ -3748,7 +3843,11 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Fills buffer A with zeros.
+;; In: A = the buffer's number
+;; Out: A = 0, Y = 0
+;; Uses: Temporary, Temporary+1
+;; Keeps: X
 ;; Also: CLRBUF (D4040)
 .proc ClearBuffer
     tay
@@ -3758,7 +3857,7 @@ BufferPages:
     sta Temporary
     tay
 
-    ;; TODO
+    ;; Each of the 256 bytes.
     ;; Also: CB10 (D4040)
     NextByte:
     sta (Temporary),y
@@ -3767,7 +3866,10 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Points <BufferPointer> at the start of the channel's side-sector buffer and reads the side sector's own number from
+;; it (its byte 2).
+;; In: Channel = the channel
+;; Out: A = the number of the side sector in the buffer, BufferPointer = the buffer's start, X = the buffer, Y = 2
 ;; Also: SSSET (D4040)
 .proc GetSideSectorNumber
     lda #0
@@ -3777,7 +3879,10 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Points <BufferPointer> at byte A of the channel's side-sector buffer.
+;; In: A = the offset, Channel = the channel
+;; Out: BufferPointer = the buffer's start plus A, X = the buffer's number
+;; Keeps: Y
 ;; Also: SSDIR (D4040)
 .proc PointAtSideSector
     sta BufferPointer
@@ -3789,7 +3894,11 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Points <BufferPointer>, and the side-sector buffer's own pointer (<BufferPositions>), at byte A of the buffer.
+;; In: A = the offset, Channel = the channel
+;; Out: BufferPointer = the buffer's start plus A, BufferPositions = the same, the buffer's pointer, A = the offset, X =
+;;   twice the buffer's number
+;; Keeps: Y
 ;; Also: SETSSP (D4040)
 .proc SetSideSectorPointer
     pha
@@ -3805,7 +3914,12 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Puts the side sector <SideSectorNumber> in its buffer, reading it if it exists and is not there, and points at entry
+;; <SideSectorIndex>. Past the file's end it points at the file's last entry instead (<SeekEnd>).
+;; In: SideSectorNumber, SideSectorIndex = the side sector and the entry wanted, Channel = the channel
+;; Out: overflow = clear when the entry exists and is pointed at, set when it is past the file's end
+;; Errors: 67, <ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR>, when the side sectors' links do not make sense (<SeekEnd>); any a
+;;   job's error gives
 ;; Also: SSPOS (D4040)
 .proc PositionSideSector
     jsr TestSideSector
@@ -3817,14 +3931,14 @@ BufferPages:
     jsr TestSideSector
     bpl InRange
 
-    ;; TODO
+    ;; Past the end: points at the last entry (<SeekEnd>), overflow set.
     ;; Also: SSP10 (D4040)
     OutOfRange:
     jsr SeekEnd
     bit BitOverflow
     rts
 
-    ;; TODO
+    ;; In the file: the pointer at <SideSectorIndex>, overflow clear.
     ;; Also: SSP20 (D4040)
     InRange:
     lda SideSectorIndex
@@ -3833,20 +3947,27 @@ BufferPages:
     rts
 .endproc
 
-;; TODO
+;; Reads a side sector into buffer A and waits. Its track and sector are at (<BufferPointer>),Y, and it is on the drive
+;; of the channel in X.
+;; In: A = the buffer's number, X = the channel, BufferPointer = the table of blocks, Y = the offset in it of the side
+;;   sector's track and sector
+;; Out: JobNumber = the buffer, X = the same, DriveNumber = the channel's drive, Track = the side sector's track, Sector
+;;   = its sector
+;; Errors: <Jobs::Start>'s error 66; any a job's error gives
 ;; Also: IBRD (D4040)
 .proc ReadLinkedSideSector
     sta JobNumber
     lda #JOB_READ
     bne StartJob
 
-    ;; TODO
+    ;; Not reached: would write buffer A to the side sector's block the same way.
     ;; Also: IBWT (D4040)
-    TbdIbwt:
+    WriteJob:
     sta JobNumber
     lda #JOB_WRITE
 
-    ;; TODO
+    ;; The command, with the drive from the channel's file type, into <JobCommand>, and the track and sector into the
+    ;; buffer's header; then <Jobs::Queue::Repeat> starts the job and waits.
     ;; Also: IBOP (D4040)
     StartJob:
     pha
@@ -3867,7 +3988,10 @@ BufferPages:
     jmp Jobs::Queue::Repeat
 .endproc
 
-;; TODO
+;; Gets the side-sector buffer's pointer, with <BufferPointer> there (<Files::GetPointer::OfBuffer>).
+;; In: Channel = the channel
+;; Out: A = the pointer's low byte, BufferPointer = its place, X = twice the buffer's number
+;; Keeps: Y
 ;; Also: GSSPNT (D4040)
 .proc GetSideSectorPointer
     ldx Channel
@@ -3875,13 +3999,21 @@ BufferPages:
     jmp Files::GetPointer::OfBuffer
 .endproc
 
-;; TODO
+;; Counts a relative file's blocks: the body of the loop adds <POINTERS_PER_SIDE_SECTOR> for each full side sector.
+;; Callers enter after it, at Start.
+;; In: X = the number of full side sectors, Temporary1 = the count so far, Temporary2 = its high byte, Temporary3 =
+;;   twice the entries of the last side sector, Temporary4 = the side sectors' own blocks
+;; Out: Temporary1 = the count, Temporary2 = its high byte
+;; Entry:
+;;   Start = adds 120 for each of X side sectors, half of <Temporary3> (the entries) and <Temporary4> (the side
+;;     sectors' blocks): a file's block count. Falls into <AddToCount>. (<Files::CloseChannel> enters here, as do
+;;     the relative files' routines.)
 ;; Also: SCAL1 (D4040)
 .proc CountBlocks
     lda #POINTERS_PER_SIDE_SECTOR
     jsr AddToCount
 
-    ;; TODO
+    ;; Where callers enter: counts X down, adding 120 for each, then the entries and the side sectors' blocks.
     ;; Also: SSCALC (D4040)
     Start:
     dex
@@ -3890,9 +4022,13 @@ BufferPages:
     lsr a
     jsr AddToCount
     lda Temporary4
+    ; Falls into AddToCount.
 .endproc
 
-;; TODO
+;; Adds A to the two-byte count in <Temporary1> and <Temporary2>.
+;; In: A = the amount
+;; Out: Temporary1 = the count plus A, Temporary2 = its high byte
+;; Keeps: X, Y
 ;; Also: ADDT12 (D4040)
 .proc AddToCount
     clc
@@ -3901,13 +4037,19 @@ BufferPages:
     bcc Done
     inc Temporary2
 
-    ;; TODO
+    ;; Returns.
     ;; Also: ADDRTS (D4040)
     Done:
     rts
 .endproc
 
-;; TODO
+;; Tests whether entry <SideSectorIndex> of side sector <SideSectorNumber> is in the buffer and used.
+;;
+;; The three exits are: negative and overflow clear, the entry is in the buffer and used; negative clear and overflow
+;; set, that side sector exists but is not in the buffer; negative set, past the end, with overflow clear when the side
+;; sector is in the buffer and set when there is no such side sector.
+;; In: SideSectorNumber, SideSectorIndex = the entry, Channel = the channel
+;; Out: negative = set when the entry is past the file's end, overflow = set when the side sector is not in the buffer
 ;; Also: SSTEST (D4040)
 .proc TestSideSector
     jsr GetSideSectorNumber
@@ -3919,13 +4061,14 @@ BufferPages:
     bit BitNeither
     rts
 
-    ;; TODO
+    ;; In the buffer, but the entry is empty: past the end.
     ;; Also: ST10 (D4040)
     PastEnd:
     bit BitNegative
     rts
 
-    ;; TODO
+    ;; Another side sector: looks for its block in the buffer's table of side sectors, from byte 4. Leaves
+    ;; <BufferPointer> at the table and Y = twice the number, ready for <ReadLinkedSideSector>.
     ;; Also: ST20 (D4040)
     NotLoaded:
     lda SideSectorNumber
@@ -3938,13 +4081,13 @@ BufferPages:
     lda (BufferPointer),y
     bne Exists
 
-    ;; TODO
+    ;; The number is 6 or more, or the table has no block for it: past the end.
     ;; Also: ST30 (D4040)
     NoSuchSideSector:
     bit BitBoth
     rts
 
-    ;; TODO
+    ;; It exists, but is not in the buffer.
     ;; Also: ST40 (D4040)
     Exists:
     bit BitOverflow
@@ -3953,9 +4096,17 @@ BufferPages:
 
 .endscope
 
+; The channel's active buffer.
 .scope Files continued
 
-;; TODO
+;; Gets the active buffer of the current channel: <ChannelBuffer>'s byte if its top bit is clear, else
+;; <ChannelSecondBuffer>'s, with the dirty bit taken off.
+;;
+;; A buffer's byte holds its number in bits 0 to 3, bit 6 set when it is dirty (changed since it was read) and bit 7
+;; set while it is the inactive one; $FF is no buffer.
+;; In: Channel = the channel
+;; Out: A = the buffer's number, negative = set if it has none, X = the channel
+;; Keeps: Y
 ;; Also: GETACT (D4040)
 .proc GetActiveBuffer
     ldx Channel
@@ -3963,21 +4114,26 @@ BufferPages:
     bpl StripDirty
     lda ChannelSecondBuffer,x
 
-    ;; TODO
+    ;; Takes the dirty bit off.
     ;; Also: GA1 (D4040)
     StripDirty:
-    and #$BF
+    and #$FF - Relative::BUFFER_DIRTY
     rts
 .endproc
 
-;; TODO
+;; As <GetActiveBuffer>, and notes where the buffer's byte is, for writing it back, and its dirty bit.
+;; In: Channel = the channel
+;; Out: A = the buffer's number, ActiveBufferSlot = the index of its byte from <ChannelBuffer> (the channel, or the
+;;   channel plus 8 for <ChannelSecondBuffer>), Temporary1 = the byte, negative = its bit 7, overflow = its bit 6, the
+;;   dirty bit, X = the channel
+;; Keeps: Y
 ;; Also: GAFLGS (D4040)
 .proc GetActiveBufferState
     ldx Channel
 
-    ;; TODO
+    ;; The channel's first buffer, or its second when the first is inactive.
     ;; Also: GA2 (D4040)
-    TbdGa2:
+    ForChannel:
     stx ActiveBufferSlot
     lda ChannelBuffer,x
     bpl TestFlags
@@ -3987,7 +4143,7 @@ BufferPages:
     sta ActiveBufferSlot
     lda ChannelSecondBuffer,x
 
-    ;; TODO
+    ;; The buffer's number, with negative and overflow from the byte's top bits.
     ;; Also: GA3 (D4040)
     TestFlags:
     sta Temporary1
@@ -3997,4 +4153,3 @@ BufferPages:
 .endproc
 
 .endscope
-

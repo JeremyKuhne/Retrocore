@@ -1,392 +1,577 @@
 ; retrocore: style=strict
 ; COMMODORE 4040 DOS: THE CONTROLLER'S FORMAT ROUTINE ($D000-$D29F)
+;
+; 6504 code that lives in the DOS's ROM but runs on the controller: the format command copies it to buffer 0, where the
+; controller sees it at $0500, and sends an execute job for it. It is assembled for $0500 with `.logicalorg`, and uses
+; the controller's names (Controller4040.Equates.asm), not the DOS's.
 
-;; TODO The format code, which Commands::Format copies to buffer 0 for the controller to run at $0500.
+;; The format routine's bytes in the DOS's ROM, which <Commands::Format> copies, with the 96 bytes after them, to buffer
+;; 0 ($1100, the controller's $0500) for the controller to run as an execute job.
+;;
+;; Run once per track, it formats the disk from track 1 to 35: it erases the track, measures it, writes the sectors
+;; with the gaps that make them fill it, and reads them back. See <Format::Execute>.
 ;; Also: CODE (D4040)
 FormatCode:
 
+; The format routine, as the controller runs it from buffer 0.
 .scope Format continued
 .using Controller
 
+;; The bytes of a sector besides its 256 data bytes and the gaps: two syncs of four bytes, the two block IDs, the
+;; header's five bytes, the data's checksum and the first byte of the gap after it.
+SECTOR_EXTRA = 17
+
+;; The track after the last: the format ends when it gets there.
+LAST_TRACK = 35
+
+;; The tries a track gets before the format gives up.
+TRY_LIMIT = 10
+
+;; The pages of $00 bytes the erase writes, 32 x 256 bytes: more than a turn of the disk.
+ERASE_PAGES = $20
+
+;; The byte the measuring writes after its sync, and must read back after the sync a turn later.
+MARK = $0F
+
+;; How many bytes the gap at the track's end may differ from the one the sums gave, at most 27.
+GAP_TOLERANCE = $1C
+
+;; <ViaPeripheralControl> to write the measuring's sync: CB2 low (writing) and CA2 in pulse mode, high (sync mode)
+;; but for a cycle after each access to port A.
+PCR_WRITE_SYNC_PULSED = $DA
+
+;; The bytes of a sector besides its data and the gap at its end: <SECTOR_EXTRA> and the <HeaderGap>.
+SectorOverhead = TrackDifference
+
+;; The gap after each sector's data block, in $00 bytes, less one.
+TailGap = TrackDifference
+
     .logicalorg $0500
 
-F_0500:
-    lda $1A
-    bpl F_0533
+;; The format routine's entry, which the controller runs for the execute job once the head is on the job's track.
+;;
+;; The first time, with no format under way (<FormatTrack> $FF), it bumps the head to track 1 and waits for the steps,
+;; puts track 1 in the header and goes back to the controller, which waits for the drive and runs it again. Then for
+;; each track (<OneTrack>) it erases it, writes its sectors and verifies them, ten tries at most, puts the next track
+;; in the header and goes back again, so the controller steps there; after track 35, or a track that fails ten times,
+;; it ends the job with <RESULT_OK>, or <RESULT_FORMAT> (or <RESULT_WRITE_PROTECTED> for a protected disk), all of
+;; which but the first the DOS reports as message 21.
+;;
+;; The first time, the header pointer is made from Y as if it held the job, but the controller leaves
+;; <Controller::Header::TRACK>, 2, there: so track 1 goes into job 2's header. The controller's own pointer is right
+;; the next time, and the DOS had asked for track 1 already.
+;; In: X = the drive, Y = <Controller::Header::TRACK>, HeaderPointer = the job's header, FormatTrack = the track
+;; Entry:
+;;   NextTrack = puts <FormatTrack> in the header and goes back to the controller
+.proc Execute
+    lda FormatTrack
+    bpl OneTrack
+
+    ; The first time: the head bumped to track 1, waited for with interrupts on.
     sei
-    lda #$C1
-    sta $03,x
-    lda #$0F
-    and F_079A,x
-    ora $40
-    sta $40
-    lda #$8C
-    sta $05,x
+    lda #STATE_BUMPING
+    sta DriveStates,x
+    lda #TRACK1_PHASE
+    and StepperMasksCopy,x
+    ora ViaPortB
+    sta ViaPortB
+    lda #BUMP_STEPS
+    sta StepsToGo,x
     cli
-F_0517:
-    lda $05,x
-    bne F_0517
+    WaitForBump:
+    lda StepsToGo,x
+    bne WaitForBump
+
+    ; The header (from Y, which is not the job), and track 1.
     tya
     asl a
     asl a
     asl a
     clc
-    adc #$21
-    sta $18
-    ldy #$00
-    sty $1D
+    adc #<Controller::JobHeaders
+    sta HeaderPointer
+    ldy #0
+    sty FormatTries
     iny
-    sty $1A
-F_052B:
-    jsr F_0765
-    ldy $1F
-    jmp ($FC00)
-F_0533:
-    ldy #$02
-    eor ($18),y
-    bne F_052B
-    lda #$00
-    sta $1D
-F_053D:
+    sty FormatTrack
+
+    ; The track for the controller to seek, and back to its scan.
+    NextTrack:
+    jsr SetHeader
+    ldy JobSlot
+    jmp (ScanJobsVector)
+.endproc
+
+;; Formats the track in <FormatTrack>, once the head is on it, and goes on to the next or ends the job.
+;;
+;; A try erases the track and measures it: it writes a sync and <MARK>, and counts the bytes until the sync comes round
+;; again. The sectors' bytes, <SectorCount> x (256 + <SectorOverhead>), must fit in that; what is left, divided by the
+;; sectors, is the gap after each (<TailGap>, at least <TailGapMinimum>), with the remainder in <SpareBytes>. It
+;; erases the track again and writes each sector: a sync, the header (the checksum, the sector, the track and the disk
+;; ID), <HeaderGap> $00 bytes, a sync, the data block of 256 $00 bytes and its checksum, 0, and the gap. Then it reads
+;; them back: each header in turn, its checksum, each data block all $00, and the gap at the track's end within
+;; <GAP_TOLERANCE> of what the sums gave. A try that fails counts in <FormatTries>, and the tenth ends the job.
+;;
+;; Interrupts are off for each try, so the motor's and the stepper's ticks wait. The track's length has a borrow slip:
+;; when the sectors' total has a low byte of 0, the subtraction takes a borrow it shouldn't, 256 bytes; no zone's
+;; sums give one. A count that runs out inside <CountToSync> leaves its return address on the stack, where it stays
+;; until a job fails: the controller resets the stack only then.
+;; In: A = <FormatTrack>, X = the drive, HeaderPointer = the job's header
+;; Entry:
+;;   Failed = counts a failed try, with <RESULT_FORMAT>
+;;   CountFailure = counts a failed try with the result in A
+.proc OneTrack
+    ; If the controller isn't on the track yet, it seeks there first.
+    ldy #Controller::Header::TRACK
+    eor (HeaderPointer),y
+    bne Execute::NextTrack
+    lda #0
+    sta FormatTries
+
+    ; A try: the header, with sector 0; a protected disk fails it.
+    Attempt:
     sei
-    jsr F_0765
-    lda #$08
-    and $82
-    beq F_054A
-    jmp F_0684
-F_054A:
-    jsr F_0780
+    jsr SetHeader
+    lda #MIOT_WRITE_PROTECT
+    and MiotPortB
+    beq Writable
+    jmp CountFailure
+
+    ; The track erased, then a sync and the mark.
+    Writable:
+    jsr Erase
     ldx #$FF
-    lda #$DA
-    jsr F_072E
-    sta $4C
-    jsr F_072E
-    jsr F_072E
-    lda #$DC
-    jsr F_072E
-    ldx #$0F
-    jsr F_072E
-    sta $4C
-    jsr F_070D
-    jsr F_073E
-    jsr F_0737
-    cmp #$0F
-    beq F_0578
-    jmp F_0682
-F_0578:
-    lda #$11
+    lda #PCR_WRITE_SYNC_PULSED
+    jsr PutByte
+    sta ViaPeripheralControl
+    jsr PutByte
+    jsr PutByte
+    lda #PCR_WRITE
+    jsr PutByte
+    ldx #MARK
+    jsr PutByte
+    sta ViaPeripheralControl
+    jsr StopWriting
+
+    ; A turn's bytes, up to the sync; the mark must follow it.
+    jsr CountToSync
+    jsr GetByte
+    cmp #MARK
+    beq Measured
+    jmp Failed
+
+    ; The sectors' bytes: 256 and the overhead each, the high byte in Y.
+    Measured:
+    lda #SECTOR_EXTRA
     clc
-    adc $049D
-    sta $0A
-    ldx $15
-    ldy #$00
-    lda #$00
-F_0586:
+    adc HeaderGap
+    sta SectorOverhead
+    ldx SectorCount
+    ldy #0
+    lda #0
+    AddSector:
     clc
-    adc $0A
-    bcc F_058C
+    adc SectorOverhead
+    bcc NoCarry
     iny
-F_058C:
+    NoCarry:
     iny
     dex
-    bne F_0586
+    bne AddSector
+
+    ; The track's length less that: what the gaps get, in X (low) and A (high). Too little fails the try.
     eor #$FF
     sec
-    adc #$00
+    adc #0
     clc
-    adc $07A0
-    bcs F_059E
-    dec F_079F
-F_059E:
+    adc TrackLengthLow
+    bcs NoBorrow
+    dec TrackLengthHigh
+    NoBorrow:
     tax
     tya
     eor #$FF
     sec
-    adc #$00
+    adc #0
     clc
-    adc F_079F
-    bpl F_05AE
-    jmp F_0682
-F_05AE:
+    adc TrackLengthHigh
+    bpl Fits
+    jmp Failed
+
+    ; Divided by the sectors: the quotient in X.
+    Fits:
     tay
     txa
-    ldx #$00
-F_05B2:
+    ldx #0
+    Divide:
     sec
-    sbc $15
-    bcs F_05BA
+    sbc SectorCount
+    bcs NextQuotient
     dey
-    bmi F_05BD
-F_05BA:
+    bmi Divided
+    NextQuotient:
     inx
-    bne F_05B2
-F_05BD:
-    stx $0A
-    cpx $049E
-    bcs F_05C7
-    jmp F_0682
-F_05C7:
+    bne Divide
+
+    ; The quotient is the gap after each sector, which must not be too small; the remainder is kept.
+    Divided:
+    stx TailGap
+    cpx TailGapMinimum
+    bcs GapOk
+    jmp Failed
+    GapOk:
     clc
-    adc $15
-    sta F_079E
-    jsr F_0780
-F_05D0:
-    lda #$DE
+    adc SectorCount
+    sta SpareBytes
+    jsr Erase
+
+    ; Each sector: a sync (four bytes in sync mode), then the header's ID.
+    WriteSector:
+    lda #PCR_WRITE_SYNC
     ldx #$FF
-    jsr F_072E
-    sta $4C
-    jsr F_072E
-    jsr F_072E
-    lda #$DC
-    jsr F_072E
-    ldx #$08
-    jsr F_072E
-    sta $4C
+    jsr PutByte
+    sta ViaPeripheralControl
+    jsr PutByte
+    jsr PutByte
+    lda #PCR_WRITE
+    jsr PutByte
+    ldx #HEADER_BLOCK
+    jsr PutByte
+    sta ViaPeripheralControl
+
+    ; The checksum, then the sector, the next sector's checksum made from this one's (X is $FF for the next sync).
     ldx #$FF
-    lda F_079D
-F_05F0:
-    bit $4D
-    bpl F_05F0
-    sta $80
-    bit $41
-    eor F_079C
-    ldy F_079C
-    inc F_079C
-F_0601:
-    bit $4D
-    bpl F_0601
-    sty $80
-    bit $41
-    eor F_079C
-    sta F_079D
-    ldy #$02
-F_0611:
-    lda ($18),y
-F_0613:
-    bit $4D
-    bpl F_0613
-    sta $80
-    bit $41
+    lda HeaderChecksum
+    WriteChecksum:
+    bit ViaInterruptFlags
+    bpl WriteChecksum
+    sta MiotPortA
+    bit ViaPortA
+    eor HeaderSector
+    ldy HeaderSector
+    inc HeaderSector
+    WriteSectorNumber:
+    bit ViaInterruptFlags
+    bpl WriteSectorNumber
+    sty MiotPortA
+    bit ViaPortA
+    eor HeaderSector
+    sta HeaderChecksum
+
+    ; The track and the disk ID, from the job's header.
+    ldy #Controller::Header::TRACK
+    NextHeaderByte:
+    lda (HeaderPointer),y
+    WaitHeaderByte:
+    bit ViaInterruptFlags
+    bpl WaitHeaderByte
+    sta MiotPortA
+    bit ViaPortA
     dey
-    bpl F_0611
-    lda #$00
-    ldy $049D
-F_0623:
-    bit $4D
-    bpl F_0623
-    sta $80
-    bit $41
+    bpl NextHeaderByte
+
+    ; The gap after the header.
+    lda #0
+    ldy HeaderGap
+    WriteHeaderGap:
+    bit ViaInterruptFlags
+    bpl WriteHeaderGap
+    sta MiotPortA
+    bit ViaPortA
     dey
-    bne F_0623
-    lda #$DE
-    jsr F_072E
-    sta $4C
-    jsr F_072E
-    jsr F_072E
-    lda #$DC
-    jsr F_072E
-    ldx #$07
-    jsr F_072E
-    sta $4C
-    ldy #$00
-    ldx #$00
-F_064B:
-    bit $4D
-    bpl F_064B
-    stx $80
-    bit $41
+    bne WriteHeaderGap
+
+    ; A sync, the data block's ID, and its 256 $00 bytes.
+    lda #PCR_WRITE_SYNC
+    jsr PutByte
+    sta ViaPeripheralControl
+    jsr PutByte
+    jsr PutByte
+    lda #PCR_WRITE
+    jsr PutByte
+    ldx #DATA_BLOCK
+    jsr PutByte
+    sta ViaPeripheralControl
+    ldy #0
+    ldx #0
+    WriteData:
+    bit ViaInterruptFlags
+    bpl WriteData
+    stx MiotPortA
+    bit ViaPortA
     dey
-    bne F_064B
-    ldy $0A
-    jsr F_072E
-F_065B:
-    bit $4D
-    bpl F_065B
-    stx $80
-    bit $41
+    bne WriteData
+
+    ; Their checksum, 0, and the gap.
+    ldy TailGap
+    jsr PutByte
+    WriteTailGap:
+    bit ViaInterruptFlags
+    bpl WriteTailGap
+    stx MiotPortA
+    bit ViaPortA
     dey
-    bpl F_065B
-    lda F_079C
-    cmp $15
-    beq F_0670
-    jmp F_05D0
-F_0670:
-    jsr F_070D
-    lda #$00
-    sta F_079C
-F_0678:
-    jsr F_073E
-    jsr F_0737
-    cmp #$08
-    beq F_0690
-F_0682:
-    lda #$0C
-F_0684:
+    bpl WriteTailGap
+    lda HeaderSector
+    cmp SectorCount
+    beq VerifyTrack
+    jmp WriteSector
+
+    ; Reading back, from sector 0.
+    VerifyTrack:
+    jsr StopWriting
+    lda #0
+    sta HeaderSector
+
+    ; Each sector's header, in order.
+    VerifySector:
+    jsr CountToSync
+    jsr GetByte
+    cmp #HEADER_BLOCK
+    beq CheckHeader
+
+    Failed:
+    lda #RESULT_FORMAT
+
+    ; A failed try; the tenth ends the job.
+    CountFailure:
     cli
-    inc $1D
-    ldy #$0A
-    cpy $1D
-    beq F_0706
-    jmp F_053D
-F_0690:
-    jsr F_0737
-    sta F_079D
-    jsr F_0737
-    cmp F_079C
-    bne F_0682
-    eor F_079D
-    ldy #$02
-F_06A3:
-    bit $4D
-    bpl F_06A3
-    eor $41
+    inc FormatTries
+    ldy #TRY_LIMIT
+    cpy FormatTries
+    beq Finish
+    jmp Attempt
+
+    ; The checksum, the sector, and the three bytes after: their sum must be 0.
+    CheckHeader:
+    jsr GetByte
+    sta HeaderChecksum
+    jsr GetByte
+    cmp HeaderSector
+    bne Failed
+    eor HeaderChecksum
+    ldy #2
+    SumHeader:
+    bit ViaInterruptFlags
+    bpl SumHeader
+    eor ViaPortA
     dey
-    bpl F_06A3
+    bpl SumHeader
     tay
-    bne F_0682
-    inc F_079C
-    jsr F_073E
-    jsr F_0737
-    cmp #$07
-    bne F_0682
-    ldy #$00
-F_06BE:
-    bit $4D
-    bpl F_06BE
-    lda $41
-    bne F_0682
+    bne Failed
+    inc HeaderSector
+
+    ; The data block: its 256 bytes and its checksum all 0.
+    jsr CountToSync
+    jsr GetByte
+    cmp #DATA_BLOCK
+    bne Failed
+    ldy #0
+    CheckData:
+    bit ViaInterruptFlags
+    bpl CheckData
+    lda ViaPortA
+    bne Failed
     dey
-    bne F_06BE
-    jsr F_0737
-    bne F_0682
-    lda F_079C
-    cmp $15
-    bne F_0678
-    jsr F_073E
-    lda F_079F
-    beq F_06E0
-    jmp F_0682
-F_06E0:
-    lda F_079E
+    bne CheckData
+    jsr GetByte
+    bne Failed
+    lda HeaderSector
+    cmp SectorCount
+    bne VerifySector
+
+    ; The gap at the track's end: under 256 bytes, and near the tail gap and the remainder.
+    jsr CountToSync
+    lda TrackLengthHigh
+    beq CheckLastGap
+    jmp Failed
+    CheckLastGap:
+    lda SpareBytes
     sec
-    adc $0A
+    adc TailGap
     sec
-    sbc $07A0
-    bpl F_06F1
+    sbc TrackLengthLow
+    bpl GapSize
     eor #$FF
     sec
-    adc #$00
-F_06F1:
-    cmp #$1C
-    bcc F_06F8
-    jmp F_0682
-F_06F8:
-    inc $1A
+    adc #0
+    GapSize:
+    cmp #GAP_TOLERANCE
+    bcc TrackDone
+    jmp Failed
+
+    ; The next track, or the end.
+    TrackDone:
+    inc FormatTrack
     cli
-    lda #$24
-    cmp $1A
-    beq F_0704
-    jmp F_052B
-F_0704:
-    lda #$01
-F_0706:
+    lda #LAST_TRACK + 1
+    cmp FormatTrack
+    beq AllDone
+    jmp Execute::NextTrack
+
+    AllDone:
+    lda #RESULT_OK
+
+    ; The job ends, with no format under way.
+    Finish:
     ldy #$FF
-    sty $1A
-    jmp ($FC02)
-F_070D:
-    jsr F_072E
-F_0710:
-    bit $4D
-    bpl F_0710
-    lda #$FC
-    sta $4C
-    lda #$92
-    sta $4E
-    ldx #$03
-F_071E:
-    jsr F_0737
-    bit $40
+    sty FormatTrack
+    jmp (FinishJobVector)
+.endproc
+
+;; Ends a write: writes X once more, then goes back to reading as it starts out, with ERROR counted again, and skips
+;; three bytes while the read/write logic settles.
+;; In: X = the byte
+;; Out: X = 0
+.proc StopWriting
+    jsr PutByte
+    WaitLast:
+    bit ViaInterruptFlags
+    bpl WaitLast
+    lda #PCR_READ
+    sta ViaPeripheralControl
+    lda #VIA_ENABLE | VIA_ERROR | VIA_READY
+    sta ViaInterruptEnable
+    ldx #3
+    Skip:
+    jsr GetByte
+    bit ViaPortB
     dex
-    bne F_071E
+    bne Skip
     rts
-F_0727:
-    ldy #$10
-    sty $4E
-    sta $4C
+.endproc
+
+;; Starts writing, with ERROR left out of the interrupt flags.
+;; In: A = the <ViaPeripheralControl> value
+;; Out: Y = <VIA_ERROR>
+;; Keeps: A, X
+.proc StartWriting
+    ldy #VIA_ERROR
+    sty ViaInterruptEnable
+    sta ViaPeripheralControl
     rts
-F_072E:
-    bit $4D
-    bpl F_072E
-    stx $80
-    bit $41
+.endproc
+
+;; Waits until the byte before is on its way to the head, then gives the read/write logic the next one.
+;; In: X = the byte
+;; Keeps: A, X, Y
+.proc PutByte
+    bit ViaInterruptFlags
+    bpl PutByte
+    stx MiotPortA
+    bit ViaPortA
     rts
-F_0737:
-    bit $4D
-    bpl F_0737
-    lda $41
+.endproc
+
+;; Waits for the next byte read, and reads it.
+;; Out: A = the byte
+;; Keeps: X, Y
+.proc GetByte
+    bit ViaInterruptFlags
+    bpl GetByte
+    lda ViaPortA
     rts
-F_073E:
-    ldy #$00
-    sty F_079F
-F_0743:
-    bit $82
-    bvc F_075D
-    bit $4D
-    bpl F_0743
-    bit $41
-    bit $40
+.endproc
+
+;; Counts the bytes that pass until a sync, into <TrackLengthHigh> and <TrackLengthLow>; the flags are cleared so the
+;; next byte read is the first after the sync. With no sync in 65536 bytes, it fails the try (<OneTrack::Failed>),
+;; leaving its return address on the stack.
+;; Out: TrackLengthHigh = the count's high byte, TrackLengthLow = its low byte, Y = the same
+;; Keeps: X
+.proc CountToSync
+    ldy #0
+    sty TrackLengthHigh
+    Loop:
+    bit MiotPortB
+    bvc Synced
+    bit ViaInterruptFlags
+    bpl Loop
+    bit ViaPortA
+    bit ViaPortB
     iny
-    bne F_0743
-    inc F_079F
-    bne F_075A
-    jmp F_0682
-F_075A:
-    jmp F_0743
-F_075D:
-    sty $07A0
-    bit $40
-    bit $41
+    bne Loop
+    inc TrackLengthHigh
+    bne Again
+    jmp OneTrack::Failed
+    Again:
+    jmp Loop
+
+    Synced:
+    sty TrackLengthLow
+    bit ViaPortB
+    bit ViaPortA
     rts
-F_0765:
-    ldy #$02
-    lda $1A
-    sta ($18),y
-    lda #$00
-    sta F_079C
+.endproc
+
+;; Sets the job's header to <FormatTrack> and sector 0, with its checksum, and starts <HeaderSector> and
+;; <HeaderChecksum> from it.
+;; In: HeaderPointer = the job's header
+;; Out: A = the checksum
+;; Keeps: X
+.proc SetHeader
+    ldy #Controller::Header::TRACK
+    lda FormatTrack
+    sta (HeaderPointer),y
+    lda #0
+    sta HeaderSector
     iny
-    sta ($18),y
-F_0773:
-    eor ($18),y
+    sta (HeaderPointer),y
+    Sum:
+    eor (HeaderPointer),y
     dey
-    bpl F_0773
-    sta F_079D
-    ldy #$04
-    sta ($18),y
+    bpl Sum
+    sta HeaderChecksum
+    ldy #Controller::Header::CHECKSUM
+    sta (HeaderPointer),y
     rts
-F_0780:
-    ldx #$00
-    ldy #$00
-    lda #$20
-    sta F_079F
-    lda #$DC
-    jsr F_0727
-F_078E:
-    jsr F_072E
+.endproc
+
+;; Erases the track: writes <ERASE_PAGES> x 256 $00 bytes, more than a turn, and stays writing.
+;; Out: X = 0, Y = 0
+.proc Erase
+    ;; The pages left to write.
+    PagesLeft = TrackLengthHigh
+
+    ldx #0
+    ldy #0
+    lda #ERASE_PAGES
+    sta PagesLeft
+    lda #PCR_WRITE
+    jsr StartWriting
+    Loop:
+    jsr PutByte
     dey
-    bne F_078E
-    dec F_079F
-    bne F_078E
+    bne Loop
+    dec PagesLeft
+    bne Loop
     rts
-F_079A:
-    .byte $0C, $03
-F_079C:
+.endproc
+
+;; Each drive's stepper phase bits in <ViaPortB>, as the controller's ROM has them, for the bump.
+StepperMasksCopy:
+    .byte DRIVE0_STEPPER, DRIVE1_STEPPER
+
+;; The sector being written or checked; the ROM's $48 is never used.
+HeaderSector:
     .byte $48
-F_079D:
+
+;; The checksum of the header being written, or the one read; the ROM's $53 is never used.
+HeaderChecksum:
     .byte $53
-F_079E:
+
+;; The remainder of the division of the gaps' bytes by the sectors; the ROM's $50 is never used.
+SpareBytes:
     .byte $50
-F_079F:
+
+;; The high byte of a count of bytes, from <CountToSync>: the track's length when it is measured; <Erase> counts its
+;; pages in it. The ROM's $AA is never used.
+TrackLengthHigh:
     .byte $AA
+
+;; The low byte of a count of bytes, from <CountToSync>: the byte after the routine, where the copy puts the DOS's
+;; <LowRomChecksum>, which the routine overwrites.
+TrackLengthLow:
+    .assert TrackLengthLow - $0500 = LowRomChecksum - FormatCode, "The count's low byte is the copy of LowRomChecksum."
 
     .logicalorg
 

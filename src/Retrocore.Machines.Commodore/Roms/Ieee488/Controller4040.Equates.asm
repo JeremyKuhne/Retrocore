@@ -211,7 +211,7 @@ HaltEntry = $FC04
     ID .res 2
     TRACK .byte ;; The track, 1 to 35.
     SECTOR .byte ;; The sector, from 0.
-    ;; The checksum: the exclusive OR of the ID, the track and the sector.
+    ;; The checksum: the exclusive OR of the <ID>, the track and the sector.
     CHECKSUM .byte
     UNUSED .res 3 ;; Unused: they make each header 8 bytes.
 .endstruct

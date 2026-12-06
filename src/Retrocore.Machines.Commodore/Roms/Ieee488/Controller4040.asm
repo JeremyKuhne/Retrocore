@@ -25,7 +25,7 @@
 ; The controller's routines and tables; its locations and constants open the scope in Controller4040.Equates.asm.
 .scope Controller continued
 
-; The words at <ScanJobsVector> and <FinishJobVector>, for code in a buffer to go back through.
+    ; The words at <ScanJobsVector> and <FinishJobVector>, for code in a buffer to go back through.
     .assert * = ScanJobsVector, "The vectors are at $FC00."
 
 ;; Where code a job runs from its buffer goes back to the job scan, with `JMP (ScanJobsVector)`: the format routine
@@ -275,7 +275,7 @@ ZoneStarts:
 ;;
 ;; The zone comes from the job's track, so with the track unknown it is the job's; <FindPosition> then learns the
 ;; track from the disk.
-;; In: X = the drive, Y = <Header::TRACK>, HeaderPointer = the job's header, JobType, JobSlot
+;; In: X = the drive, Y = <Header::TRACK>, HeaderPointer = the job's header, JobType = its type, JobSlot = the job
 ;; Out: SectorCount = the sectors on the track, X = the drive
 .proc StartOnTrack
     ;; The zone, as its bits in <MiotPortB>.
@@ -354,7 +354,8 @@ ZoneStarts:
 ;; fewest sectors after the lead, the highest-numbered of those as near. It means to pass over execute jobs, but tests
 ;; Y, which is always <Header::TRACK> here, with the execute type, so it never does: an execute, seek or bump job
 ;; waiting on the track would be run as a verify.
-;; In: DiskHeader = its sector the last one passed, HeadTrack, JobDrive, SectorCount
+;; In: DiskHeader = the last sector passed, in its sector byte; HeadTrack = the track, JobDrive = the drive,
+;;   SectorCount = the track's sectors
 ;; Out: JobSlot = the job chosen, ChosenJob = the same, BufferPointer = its buffer
 .proc TakeNearestSector
     ;; The waiting job's code.
@@ -477,7 +478,7 @@ ZoneStarts:
 ;; Each wait for a byte also ends on an ERROR flag (<VIA_ERROR>), which nothing clears until the block ends: after a bad
 ;; code, the rest of the block is read as fast as the loop runs, and the checksum or the decoding check fails it.
 ;; In: A = the job's type, BufferPointer = its buffer, HeaderPointer = its header
-;; Out: the job's queue byte = the result, through <FinishJob>
+;; Out: JobQueue = the job's result, through <FinishJob>
 ;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_NO_DATA_BLOCK, RESULT_CHECKSUM, RESULT_DECODING
 .proc Transfer
     cmp #TYPE_READ
@@ -519,11 +520,11 @@ ZoneStarts:
 ;;
 ;; The disk must not be write protected. ERROR is left out of the interrupt flags from here until <EndWrite>. The
 ;; header found, the write skips all but the last byte of the gap, then writes a sync (four bytes' time in sync mode),
-;; the data block's ID, the 256 bytes and their checksum, and <EndWrite> finishes. The job then waits again, as a verify, and
-;; <ContinueTrack> serves the track's jobs from this sector on, so the verify comes when the sector next passes, after
-;; the others.
-;; In: A = the job's type, not a read; BufferPointer = its buffer, HeaderPointer = its header, JobSlot
-;; Out: the job's queue byte = a verify of the same drive
+;; the data block's ID, the 256 bytes and their checksum, and <EndWrite> finishes. The job then waits again, as a
+;; verify, and <ContinueTrack> serves the track's jobs from this sector on, so the verify comes when the sector next
+;; passes, after the others.
+;; In: A = the job's type, not a read; BufferPointer = its buffer, HeaderPointer = its header, JobSlot = the job
+;; Out: JobQueue = the job, now a verify on the same drive
 ;; Errors: RESULT_WRITE_PROTECTED, RESULT_NO_HEADER, RESULT_NO_SYNC, through <FinishJob>
 ;; Entry:
 ;;   ToFinishJob = ends the job with the result in A
@@ -600,7 +601,7 @@ ZoneStarts:
 ;; Verifies the job's sector against its buffer: finds its data block and compares the 256 bytes, then checks the
 ;; checksum and the decoding, which a read shares.
 ;; In: BufferPointer = the job's buffer, HeaderPointer = its header
-;; Out: the job's queue byte = the result, through <FinishJob>
+;; Out: JobQueue = the job's result, through <FinishJob>
 ;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_NO_DATA_BLOCK, RESULT_VERIFY, RESULT_CHECKSUM, RESULT_DECODING
 ;; Entry:
 ;;   CheckChecksum = checks a block read: its checksum byte against <Checksum>, then the decoding
@@ -646,11 +647,11 @@ ZoneStarts:
 ;;
 ;; The track goes in <DriveStates> whatever the job wanted, which also makes the drive ready and not stepping; a job
 ;; whose track it isn't then fails to find its header, and the DOS's retry steps there.
-;; In: X = the drive, HeaderPointer = the job's header, JobType
+;; In: X = the drive, HeaderPointer = the job's header, JobType = its type
 ;; Out: DiskHeader = the header read; for a seek, the job's header = the same
 ;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_HEADER_CHECKSUM, RESULT_ID_MISMATCH, through <FinishJob>
 ;; Entry:
-;;   Succeed = ends the job with RESULT_OK
+;;   Succeed = ends the job with <RESULT_OK>
 ;;   Finish = ends the job with the result in A
 .proc FindPosition
     ; A header, its five bytes stored from the end, with their checksum.
@@ -991,7 +992,7 @@ MotorBits:
 StepperMasks:
     .byte DRIVE0_STEPPER, DRIVE1_STEPPER
 
-; Fill, up to the processor's vectors.
+    ; Fill, up to the processor's vectors.
     .res 12, $AA
 
 ;; The NMI vector: $18AA, the fill's $AA and a $18. The 6504 has no NMI input, so nothing reads it; the address is

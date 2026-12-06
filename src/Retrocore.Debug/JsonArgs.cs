@@ -47,7 +47,7 @@ internal static class JsonArgs
     /// <param name="node">The object, or null.</param>
     /// <param name="name">The property.</param>
     /// <returns>The full path, or null when the value is missing, null, empty or blank.</returns>
-    /// <exception cref="ArgumentException">The value is not a string, or not a valid path.</exception>
+    /// <exception cref="ArgumentException">The value is an object or array, or not a valid path.</exception>
     internal static string? FullPath(this JsonNode? node, string name) =>
         String(node, name) is { } path && !string.IsNullOrWhiteSpace(path) ? Path.GetFullPath(path) : null;
 

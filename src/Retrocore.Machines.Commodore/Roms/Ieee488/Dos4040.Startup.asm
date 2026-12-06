@@ -134,13 +134,17 @@ ControllerTables:
 .scope Format continued
 .using Controller
 
-;; TODO
+;; The controller's stop: 6504 code that <Startup::Reset> copies, with the bytes after it, to buffer 0 and runs as a
+;; jump job before it tests the shared RAM. It clears job 0's queue byte, which tells the DOS the controller answered,
+;; then waits with interrupts off in the controller ROM's halt loop (<Controller::HaltEntry>) until the RAM test leaves
+;; <Controller::ControllerId> 0, when the controller falls into its reset and starts afresh. <Commands::Format>'s copy
+;; puts it at $07F8 too, where nothing runs it.
 ;; Also: TABJMP (D4040)
 .proc Stop
     sei
     lda #0
-    sta $403
-    jmp $FC04
+    sta Controller::JobQueue
+    jmp Controller::HaltEntry
 .endproc
 
 .endscope

@@ -3167,7 +3167,7 @@ COPY_ALL_END = 40
 ;; The V command, V0: the BAM is rebuilt from the directory. Every block is marked free, then used for each closed
 ;; file's chain, for a relative file's side sectors too, and for the directory's own chain, from the BAM's block, 18/0.
 ;; An entry of a file that was never closed is deleted, so its blocks stay free. The BAM is then checked
-;; (<Bam::WriteForChannel::TbdMo10>) and written.
+;; (<Bam::WriteForChannel::ForDrive>) and written.
 ;;
 ;; A read error during the rebuild leaves the disk's BAM as it was: <Errors::JobError> reads it again for this
 ;; command. The command ends by jumping to <Commands::Finish>, which returns to the caller.
@@ -3195,7 +3195,7 @@ COPY_ALL_END = 40
     sta Track
     jsr MarkFileBlocks
     lda DriveNumber
-    jsr Bam::WriteForChannel::TbdMo10
+    jsr Bam::WriteForChannel::ForDrive
     jmp Commands::Finish
 
     ;; A closed file: its first block is kept on the stack while a relative file's side sectors are marked.
@@ -3359,13 +3359,14 @@ MiddleRomChecksum:
 ;; bytes; M-W's bytes follow it.
 MEMORY_COUNT = 5
 
-;; M-R, M-W and M-E: reads, writes or executes the DOS processor's memory, M-R:<address><count>. The '-' must be
-;; character 1, else 31 SYNTAX ERROR; the address comes from characters 3 and 4, as binary bytes, low first, into
-;; <Temporary>. M-R reads, M-W writes from character 6 on (character 5 is the count), M-E jumps to the address. None of
-;; them ends through <Finish>. M-W returns to the idle loop with the error channel as <Execute> set it, 00, OK. M-R with
-;; a count points the error channel at the memory (<CommandPointer>+2 and +3, <ChannelLastByte>+<MESSAGE_CHANNEL>,
-;; through <Files::NextByte::ErrorReady>), so the bytes are read on channel 15; with one byte it sends <DataByte> and
-;; then the message. M-E returns only if the code it calls does. Reached through the command table.
+;; M-R, M-W and M-E: reads, writes or executes the DOS processor's memory (M-R then the address and the count). The '-'
+;; must be character 1, else 31 SYNTAX ERROR; the address comes from characters 3 and 4, as binary bytes, low first,
+;; into <Temporary>. M-R reads, M-W writes from character 6 on (character 5 is the count), M-E jumps to the address.
+;; None of them ends through <Finish>. M-W returns to the idle loop with the error channel as <Execute> set it, 00, OK.
+;; M-R with a count points the error channel at the memory (<CommandPointer>+2 and +3,
+;; <ChannelLastByte>+<MESSAGE_CHANNEL>, through <Files::NextByte::ErrorReady>), so the bytes are read on channel 15;
+;; with one byte it sends <DataByte> and then the message. M-E returns only if the code it calls does. Reached through
+;; the command table.
 ;; Errors: 31 = SYNTAX ERROR, no '-' or a letter other than R, W or E, through <Fail>
 ;; Also: MEM (D4040)
 .proc Memory
@@ -3585,7 +3586,19 @@ MEMORY_COUNT = 5
 
 .scope Commands continued
 
-;; TODO
+;; The cursor-right character ($1D), which the block commands accept between their numbers, as they do spaces and
+;; commas: PRINT# with a comma between numbers sends one.
+CURSOR_RIGHT = $1D
+
+;; B-: the block commands, B-A, B-F, B-R, B-W, B-E and B-P. It finds the '-', looks the next letter up in
+;; <Block::Subcommands> (no ',' before it, else 30 SYNTAX ERROR; not there, 31), sets <CommandNumber> to its index with
+;; bit 7 set, parses the numbers that follow (<BlockParameters>), and jumps to its handler. Reached through the command
+;; table.
+;; Entry:
+;;   BadSyntax = 30 SYNTAX ERROR, which <BlockParameters> reaches too
+;; Errors:
+;;   30 = SYNTAX ERROR, a ',' before the '-' or too many numbers, through <Fail>
+;;   31 = SYNTAX ERROR, no '-' or an unknown letter, through <Fail>
 ;; Also: BLOCK (D4040)
 .proc Block
     ldy #0
@@ -3594,19 +3607,19 @@ MEMORY_COUNT = 5
     jsr ScanFor
     bne Dash
 
-    ;; TODO
+    ;; 31 SYNTAX ERROR (no '-' or an unknown letter).
     ;; Also: BLK10 (D4040)
     BadCommand:
     lda #ERROR_INVALID_COMMAND
     jmp Fail
 
-    ;; TODO
+    ;; 30 SYNTAX ERROR. An entry of <Block>, since <BlockParameters> comes here with too many numbers.
     ;; Also: BLK30 (D4040)
     BadSyntax:
     lda #ERROR_SYNTAX
     jmp Fail
 
-    ;; TODO
+    ;; The '-': no ',' before it, then the letter after.
     ;; Also: BLK40 (D4040)
     Dash:
     txa
@@ -3614,7 +3627,7 @@ MEMORY_COUNT = 5
     ldx #BLOCK_SUBCOMMAND_COUNT - 1
     lda CommandBuffer,y
 
-    ;; TODO
+    ;; Each letter, from the last.
     ;; Also: BLK50 (D4040)
     Search:
     cmp Subcommands,x
@@ -3623,7 +3636,8 @@ MEMORY_COUNT = 5
     bpl Search
     bmi BadCommand
 
-    ;; TODO
+    ;; <CommandNumber> = the index with bit 7 set; the numbers; then the handler from <SubcommandHandlers> into
+    ;; <Temporary>, and jumps there.
     ;; Also: BLK60 (D4040)
     Dispatch:
     txa
@@ -3639,12 +3653,13 @@ MEMORY_COUNT = 5
     sta Temporary
     jmp (Temporary)
 
-    ;; TODO
+    ;; The block commands' letters: A, F, R, W, E, P.
     ;; Also: BCTAB (D4040)
     Subcommands:
     .byte "AFRWEP"
 
-    ;; TODO
+    ;; Their handlers, in <Subcommands>' order: <BlockAllocate>, <BlockFree>, <BlockRead>, <BlockWrite>, <BlockExecute>,
+    ;; <SetBufferPosition>.
     ;; Also: BCJMP (D4040)
     SubcommandHandlers:
     .word BlockAllocate
@@ -3655,7 +3670,13 @@ MEMORY_COUNT = 5
     .word SetBufferPosition
 .endproc
 
-;; TODO
+;; Parses the numbers after ':', or from character 3 without one, separated by spaces, commas or cursor-rights, each
+;; into the parameter list (<ParseNumber>): <FileNameSector> the low bytes, <FileNameTrack> the high, and
+;; <FirstStreamEnd> counts them. A fifth number is 30 SYNTAX ERROR.
+;; Entry:
+;;   FromY = from character Y (<Files::OpenDirect> comes here for "#n")
+;; Out: FirstStreamEnd = the numbers, FileNameSector = their low bytes, FileNameTrack = their high
+;; Errors: 30 = SYNTAX ERROR, too many numbers, through <Block::BadSyntax>
 ;; Also: BLKPAR (D4040)
 .proc BlockParameters
     ldy #0
@@ -3665,18 +3686,18 @@ MEMORY_COUNT = 5
     bne FromY
     ldy #3
 
-    ;; TODO
+    ;; From character Y (<Files::OpenDirect> comes here for "#n"): a separator is skipped.
     ;; Also: BP05 (D4040)
     FromY:
     lda CommandBuffer,y
     cmp #' '
     beq Skip
-    cmp #29
+    cmp #CURSOR_RIGHT
     beq Skip
     cmp #','
     bne Number
 
-    ;; TODO
+    ;; Past a separator; at the string's end, returns.
     ;; Also: BP10 (D4040)
     Skip:
     iny
@@ -3684,7 +3705,7 @@ MEMORY_COUNT = 5
     bcc FromY
     rts
 
-    ;; TODO
+    ;; A number, then the next; the fifth is a syntax error.
     ;; Also: BP20 (D4040)
     Number:
     jsr ParseNumber
@@ -3695,7 +3716,12 @@ MEMORY_COUNT = 5
     bcs Block::BadSyntax
 .endproc
 
-;; TODO
+;; Reads the decimal number at Y into the parameter list at X = <FirstStreamEnd>: <FileNameSector>,X the low byte and
+;; <FileNameTrack>,X the high. Only its last three digits count, and any character from $30 to $3F is taken as a digit,
+;; by its low four bits (so ':' counts as 10). <SecondStreamStart> = the place after it.
+;; In: Y = the number's place in <CommandBuffer>
+;; Out: X = the list's index, <FirstStreamEnd>; SecondStreamStart = the place after the number, Temporary3 = the
+;;   high byte
 ;; Also: ASCHEX (D4040)
 .proc ParseNumber
     lda #0
@@ -3704,13 +3730,13 @@ MEMORY_COUNT = 5
     sta Temporary + 3
     ldx #$FF
 
-    ;; TODO
+    ;; Each digit, the earlier ones moved up through <Temporary>, <Temporary1> and <Temporary2>.
     ;; Also: AH10 (D4040)
     Digit:
     lda CommandBuffer,y
-    cmp #$40
+    cmp #'0' + 16
     bcs Convert
-    cmp #$30
+    cmp #'0'
     bcc Convert
     and #$F
     pha
@@ -3724,14 +3750,15 @@ MEMORY_COUNT = 5
     cpy CommandLength
     bcc Digit
 
-    ;; TODO
+    ;; <SecondStreamStart> = Y; the digits times their place values are summed.
     ;; Also: AH20 (D4040)
     Convert:
     sty SecondStreamStart
     clc
     lda #0
 
-    ;; TODO
+    ;; Each place, units first (X from $FF; the first INX gives 0, <PlaceValues> entry 0 is 1; <Temporary> holds the
+    ;; last digit), then tens and hundreds.
     ;; Also: AH30 (D4040)
     Place:
     inx
@@ -3739,7 +3766,7 @@ MEMORY_COUNT = 5
     bcs Store
     ldy Temporary,x
 
-    ;; TODO
+    ;; Adds the place value once per unit of the digit, carrying into <Temporary3>.
     ;; Also: AH35 (D4040)
     Add:
     dey
@@ -3750,7 +3777,7 @@ MEMORY_COUNT = 5
     inc Temporary + 3
     bne Add
 
-    ;; TODO
+    ;; Into the parameter list at <FirstStreamEnd>.
     ;; Also: AH40 (D4040)
     Store:
     pha
@@ -3762,11 +3789,14 @@ MEMORY_COUNT = 5
     rts
 .endproc
 
-;; TODO
+;; 1, 10, 100: the decimal places.
 ;; Also: DECTAB (D4040)
 PlaceValues:
     .byte 1, 10, 100
-;; TODO
+
+;; B-F drive track sector: checks the block (<CheckBlock>), frees it in the drive's BAM in RAM (<Bam::MarkFree>),
+;; then <Finish>. The BAM goes to the disk when it is next written.
+;; Errors: 66 = ILLEGAL TRACK OR SECTOR, through <CheckBlock>
 ;; Also: BLKFRE (D4040)
 .proc BlockFree
     jsr CheckBlock
@@ -3774,7 +3804,12 @@ PlaceValues:
     jmp Finish
 .endproc
 
-;; TODO
+;; B-A drive track sector: allocates a block in the drive's BAM in RAM. A free block is marked used and the command ends
+;; well; a used one is 65, NO BLOCK, with the next free block after it in the message (the rest of its track, then the
+;; following tracks to 35, the directory's included), not allocated, or track and sector 0 when none is left.
+;; <ErrorFlash> is used as a flag: nonzero once the block asked for was found used.
+;; Errors: 65 = NO BLOCK, the block is in use, through <Errors::Abort>; 66 = ILLEGAL TRACK OR SECTOR, through
+;;   <CheckBlock>; 71, DIR ERROR, for a track whose count does not match its bits (<Bam::LoadTrack>)
 ;; Also: BLKALC (D4040)
 .proc BlockAllocate
     jsr CheckBlock
@@ -3782,16 +3817,17 @@ PlaceValues:
     lda BamPages,x
     sta BamPointer + 1
 
-    ;; TODO
+    ;; The track's bits (<Bam::LoadTrack>), shifted down to the sector's.
     ;; Also: BA10 (D4040)
-    TbdBa10:
+    NextTrack:
     jsr Bam::LoadTrack
 
-    ;; TODO
+    ;; The sector's bit into carry: set is free. A used one: the next sector, with <ErrorFlash> set, and after the
+    ;; track's last, sector 0 of the next track.
     ;; Also: BA20 (D4040)
     Search:
     jsr Bam::LoadTrack::ShiftOnce
-    bcs Full
+    bcs Free
     ldx Sector
     inx
     stx Sector
@@ -3803,39 +3839,42 @@ PlaceValues:
     ldx Track
     inx
     stx Track
-    cpx #36
+    cpx #TrackLimit
     bcs Taken
-    jsr CheckBlock::TbdBt05
-    jmp TbdBa10
+    jsr CheckBlock::CheckTrack
+    jmp NextTrack
 
-    ;; TODO
+    ;; None left: track 0, with sector 0.
     ;; Also: BA30 (D4040)
     Taken:
     sta Track
 
-    ;; TODO
+    ;; 65 NO BLOCK, with <Track> and <Sector>.
     ;; Also: BA35 (D4040)
-    TbdBa35:
+    NoBlock:
     lda #ERROR_NO_BLOCK
     jmp Errors::Abort
 
-    ;; TODO
+    ;; A free block: the one asked for is allocated; another is reported.
     ;; Also: BA40 (D4040)
-    Full:
+    Free:
     ldx ErrorFlash
-    bne TbdBa35
+    bne NoBlock
     jsr Bam::MarkUsed
     jmp Finish
 .endproc
 
-;; TODO
+;; Checks the channel and the block (<CheckChannelBlock>), and reads it into the channel's buffer
+;; (<Jobs::ReadTrackSector>).
+;; Errors: 70, NO CHANNEL, 66, ILLEGAL TRACK OR SECTOR, and the errors of reading the block
 ;; Also: BLKRD2 (D4040)
 .proc FetchBlock
     jsr CheckChannelBlock
     jmp Jobs::ReadTrackSector
 .endproc
 
-;; TODO
+;; Returns the channel's byte at its pointer, without moving it.
+;; Out: A = the byte, X = twice the active buffer's number, Y = <Channel>
 ;; Also: GETSIM (D4040)
 .proc PeekByte
     jsr Files::BufferIndexes
@@ -3843,7 +3882,10 @@ PlaceValues:
     rts
 .endproc
 
-;; TODO
+;; Fetches the block (<FetchBlock>), then puts the block's first byte into <ChannelLastByte>, the last byte to read, and
+;; makes the channel ready to talk and listen, its pointer at 0.
+;; Out: Y = the channel
+;; Errors: as <FetchBlock>'s
 ;; Also: BLKRD3 (D4040)
 .proc FetchCountedBlock
     jsr FetchBlock
@@ -3856,7 +3898,9 @@ PlaceValues:
     rts
 .endproc
 
-;; TODO
+;; B-R channel drive track sector: reads the block, whose bytes are then read from byte 1 to the count in byte 0. Then
+;; <Finish>.
+;; Errors: as <FetchBlock>'s
 ;; Also: BLKRD (D4040)
 .proc BlockRead
     jsr FetchCountedBlock
@@ -3864,7 +3908,9 @@ PlaceValues:
     jmp Finish
 .endproc
 
-;; TODO
+;; U1 (the first entry of <UserCommandVectors>), U1:channel drive track sector: the parameters (<User> does not parse
+;; them), the block, and all 256 bytes to read from byte 0, <ChannelLastByte> $FF. Then <Finish>.
+;; Errors: as <FetchBlock>'s, and 30, SYNTAX ERROR, for too many numbers
 ;; Also: UBLKRD (D4040)
 .proc UserRead
     jsr BlockParameters
@@ -3876,7 +3922,13 @@ PlaceValues:
     jmp Finish
 .endproc
 
-;; TODO
+;; B-W channel drive track sector: byte 0 = the channel's pointer less one (the last byte written, at least 1), the
+;; block written, the channel's next byte made ready. Then <Finish>.
+;;
+;; Revision 1 makes the byte ready with Y as <Jobs::WriteTrackSector> leaves it, the buffer's number times 8 (from
+;; <Jobs::SetHeader::ForBuffer>), not the channel, so the byte and the channel's status are stored at another channel's
+;; place, or past the tables. Revision 2 loads Y with <Channel> first.
+;; Errors: 70, NO CHANNEL, 66, ILLEGAL TRACK OR SECTOR, and the errors of writing the block
 ;; Also: BLKWT (D4040)
 .proc BlockWrite
     jsr CheckChannelBlock
@@ -3887,7 +3939,7 @@ PlaceValues:
     bcs SetCount
     ldy #1
 
-    ;; TODO
+    ;; The count into byte 0; X, the buffer's place in <BufferPositions>, kept on the stack.
     ;; Also: BW10 (D4040)
     SetCount:
     lda #0
@@ -3897,9 +3949,9 @@ PlaceValues:
     txa
     pha
 
-    ;; TODO
+    ;; The block written; then the channel's byte at its pointer, 1.
     ;; Also: BW20 (D4040)
-    TbdBw20:
+    Write:
     jsr Jobs::WriteTrackSector
     pla
     tax
@@ -3910,7 +3962,9 @@ PlaceValues:
     jmp Finish
 .endproc
 
-;; TODO
+;; U2 (the second entry of <UserCommandVectors>), U2:channel drive track sector: the parameters, then the buffer
+;; written as it is. Then <Finish>.
+;; Errors: 70, NO CHANNEL, 66, ILLEGAL TRACK OR SECTOR, 30, SYNTAX ERROR, and the errors of writing the block
 ;; Also: UBLKWT (D4040)
 .proc UserWrite
     jsr BlockParameters
@@ -3919,15 +3973,17 @@ PlaceValues:
     jmp Finish
 .endproc
 
-;; TODO
+;; B-E channel drive track sector: the block is read into the channel's buffer and called at its first byte; then
+;; <Finish>.
+;; Errors: as <FetchBlock>'s, and those of the code called
 ;; Also: BLKEXC (D4040)
 .proc BlockExecute
     jsr FetchBlock
     lda #0
 
-    ;; TODO
+    ;; <Temporary> = the buffer's address, page and low byte A.
     ;; Also: BE05 (D4040)
-    TbdBe05:
+    SetAddress:
     sta Temporary
     ldx JobNumber
     lda BufferPages,x
@@ -3935,13 +3991,15 @@ PlaceValues:
     jsr Call
     jmp Finish
 
-    ;; TODO
+    ;; JMP (<Temporary>), which the JSR before it makes a call.
     ;; Also: BE10 (D4040)
     Call:
     jmp (Temporary)
 .endproc
 
-;; TODO
+;; B-P channel position: sets the channel's buffer pointer to the position and makes its byte ready to read. Then
+;; <Finish>.
+;; Errors: 70 = NO CHANNEL, through <FindBlockChannel>
 ;; Also: BLKPTR (D4040)
 .proc SetBufferPosition
     jsr FindBlockChannel
@@ -3955,7 +4013,10 @@ PlaceValues:
     jmp Finish
 .endproc
 
-;; TODO
+;; Takes the next parameter (<NameIndex>, moved on) as a channel's secondary address: 2 to 13 with an open channel, else
+;; 70 NO CHANNEL. <SecondaryAddress> and <JobNumber>, its buffer, are set.
+;; Out: SecondaryAddress = the secondary address, Channel = its channel, JobNumber = A = its active buffer
+;; Errors: 70 = NO CHANNEL, through <Fail>
 ;; Also: BUFTST (D4040)
 .proc FindBlockChannel
     ldx NameIndex
@@ -3967,13 +4028,13 @@ PlaceValues:
     cpy #BAM_BUFFER
     bcc Valid
 
-    ;; TODO
+    ;; 70 NO CHANNEL.
     ;; Also: BT15 (D4040)
     NoChannel:
     lda #ERROR_NO_CHANNEL
     jmp Fail
 
-    ;; TODO
+    ;; <SecondaryAddress> set and the channel found.
     ;; Also: BT20 (D4040)
     Valid:
     sta SecondaryAddress
@@ -3984,13 +4045,20 @@ PlaceValues:
     rts
 .endproc
 
-;; TODO
+;; Finds the block command's channel (<FindBlockChannel>); falls into <CheckBlock>.
+;; Errors: 70 = NO CHANNEL, through <FindBlockChannel>; as <CheckBlock>'s
 ;; Also: BKOTST (D4040)
 .proc CheckChannelBlock
     jsr FindBlockChannel
+    ; Falls into CheckBlock.
 .endproc
 
-;; TODO
+;; Reads the block's place from the parameters at <NameIndex>: <DriveNumber>, <Track> and <Sector>; the track and
+;; sector are checked (<Jobs::CheckTrackSector>), then the drive's LED is lit.
+;; Entry:
+;;   CheckTrack = checks <Track> and <Sector> as they are (<BlockAllocate> comes here for each new track)
+;; Out: Work0 = the track's count of sectors
+;; Errors: 66 = ILLEGAL TRACK OR SECTOR, through <Jobs::CheckTrackSector>
 ;; Also: BLKTST (D4040)
 .proc CheckBlock
     ldx NameIndex
@@ -4002,13 +4070,12 @@ PlaceValues:
     lda FileNameSector + 1,x
     sta Track
 
-    ;; TODO
+    ;; The track and sector checked; <Work0> = the track's sectors; the LED.
     ;; Also: BT05 (D4040)
-    TbdBt05:
+    CheckTrack:
     jsr Jobs::CheckTrackSector
     sta Work0
     jmp TurnOnActivityLed
 .endproc
 
 .endscope
-

@@ -107,10 +107,11 @@ TailGap = TrackDifference
 ;; A try erases the track and measures it: it writes a sync and <MARK>, and counts the bytes until the sync comes round
 ;; again. The sectors' bytes, <SectorCount> x (256 + <SectorOverhead>), must fit in that; what is left, divided by the
 ;; sectors, is the gap after each (<TailGap>, at least <TailGapMinimum>), with the remainder in <SpareBytes>. It
-;; erases the track again and writes each sector: a sync, the header (the checksum, the sector, the track and the disk
-;; ID), <HeaderGap> $00 bytes, a sync, the data block of 256 $00 bytes and its checksum, 0, and the gap. Then it reads
-;; them back: each header in turn, its checksum, each data block all $00, and the gap at the track's end within
-;; <GAP_TOLERANCE> of what the sums gave. A try that fails counts in <FormatTries>, and the tenth ends the job.
+;; erases the track again and writes each sector: a sync, the header block (its ID, the checksum, the sector, the track
+;; and the disk ID), <HeaderGap> $00 bytes, a sync, the data block (its ID, 256 $00 bytes and their checksum, 0), and
+;; <TailGap> + 1 $00 bytes. Then it reads them back: each header in turn, its checksum, each data block all $00, and
+;; the gap at the track's end within <GAP_TOLERANCE> of what the sums gave. A try that fails counts in <FormatTries>,
+;; and the tenth ends the job.
 ;;
 ;; Interrupts are off for each try, so the motor's and the stepper's ticks wait. The track's length has a borrow slip:
 ;; when the sectors' total has a low byte of 0, the subtraction takes a borrow it shouldn't, 256 bytes; no zone's

@@ -876,7 +876,8 @@ Accumulator = $22
 FREE_CHANNELS = $3F
 .endscope
 
-;; The controller's own code in the DOS's ROM: the format routine and the stop routine, 6504 code the DOS copies into
-;; buffer 0 for the controller to run, where it sees the buffer at $0500.
+;; The format routine and the stop routine: 6504 code in the DOS's ROM that runs on the controller. <Commands::Format>
+;; copies the format routine to buffer 0 and runs it as an execute job, once per track (<Format::Execute>); the start-up
+;; runs <Format::Stop> there as a jump job before it tests the shared RAM. Its code uses the controller's names.
 .scope Format
 .endscope

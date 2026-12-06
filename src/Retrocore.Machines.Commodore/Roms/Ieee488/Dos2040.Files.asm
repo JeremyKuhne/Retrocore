@@ -218,9 +218,6 @@ TRIES = 10
     lda DiskId + 1,x
     sta JobHeaders + Controller::Header::ID + 1,y
     rts
-
-    ; TEMPORARY, until the lead renames the uses in Dos2040.DiskCommands.asm: the old name of ForBuffer.
-    L_E86B = ForBuffer  ; retrocore: ignore=address-name -- temporary
 .endproc
 
 .endscope
@@ -1403,11 +1400,6 @@ TRIES = 10
     beq ByType
     jsr Directory::NextListingByte
     jmp Store
-
-    ; TEMPORARY, until the lead renames the uses in Dos2040.DiskCommands.asm: the old names of three entries.
-    L_ED1A = RandomByte  ; retrocore: ignore=address-name -- temporary
-    L_ED2C = NextRandom  ; retrocore: ignore=address-name -- temporary
-    L_ED2E = RandomAtPointer  ; retrocore: ignore=address-name -- temporary
 .endproc
 
 .endscope

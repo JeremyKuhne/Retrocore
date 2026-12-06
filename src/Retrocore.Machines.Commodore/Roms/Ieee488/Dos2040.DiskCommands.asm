@@ -20,20 +20,6 @@ LABEL_LENGTH = 27
 ;; Where the disk ID is in the label: after the name's 16 characters and two shifted spaces.
 LABEL_ID_OFFSET = 18
 
-;; <FileNameDrive>'s bit for a file whose entry was never closed (its type's bit 7 clear), which <Directory::MatchEntry>
-;; sets.
-NAME_NOT_CLOSED = $20
-
-;; <FileNameEntry>'s bits that hold the sector of the entry's directory block; the other three are the entry's offset
-;; in the block, a multiple of 32.
-ENTRY_SECTOR_BITS = %00011111
-
-;; Where a directory entry's name starts, after its type and its first block's track and sector.
-ENTRY_NAME = 3
-
-;; A file name's length in a directory entry, padded with shifted spaces.
-NAME_LENGTH = 16
-
 ;; The N command: formats a disk and gives it a name and an ID (N0:NAME,ID), or clears the directory and BAM of a disk
 ;; already formatted, keeping its ID (N0:NAME).
 ;;
@@ -190,7 +176,7 @@ NAME_LENGTH = 16
     Match:
     jsr Directory::DeleteEntry
     ldx EntryFound
-    lda #NAME_NOT_CLOSED
+    lda #Directory::NAME_NOT_CLOSED
     and FileNameDrive,x
     bne Count
     ldx EntryFound
@@ -705,20 +691,20 @@ COPY_RETRIES = 10
     sta DriveNumber
     lda FileNameEntry + 1
     pha
-    and #ENTRY_SECTOR_BITS
+    and #Directory::ENTRY_SECTOR_BITS
     sta Sector
     jsr Jobs::ReadTrackSector
 
     ; The pointer at the entry's name (its offset, 2 past the link, then 3), the new name over it, and the block
     ; written.
     pla
-    and #$FF - ENTRY_SECTOR_BITS
-    ora #2 + ENTRY_NAME
+    and #$FF - Directory::ENTRY_SECTOR_BITS
+    ora #2 + Directory::ENTRY_NAME
     jsr Files::SetPointer
     jsr Files::GetActiveBuffer
     tay
     ldx FileNameStart
-    lda #NAME_LENGTH
+    lda #Directory::NAME_LENGTH
     jsr CopyName
     jsr Jobs::WriteTrackSector
     jmp Finish

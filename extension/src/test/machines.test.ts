@@ -238,6 +238,22 @@ test("a Color Computer given disks shows the disk controller they bring", () => 
     assert.equal(withSetting(withDisks, controller, false).diskController, false, "turned off explicitly, not by leaving it out");
 });
 
+test("a Color Computer's Multi-Pak holds its disk controller in a slot, which the setting reads and changes", () => {
+    const coco = machineById("coco2");
+    const controller = coco?.choices.find(choice => choice.option === "diskController");
+    assert.ok(coco && controller);
+    const packs = { ...launchConfiguration(coco), multiPak: { slots: ["rs232Pak", null, "game.ccc"], switch: 3 } };
+    assert.equal(settingValue(controller, packs), false, "no slot holds it");
+    const added = withSetting(packs, controller, true);
+    assert.deepEqual(added.multiPak, { slots: ["rs232Pak", null, "game.ccc", "diskController"], switch: 3 }, "in slot 4");
+    assert.equal("diskController" in added, false, "the host takes it only as a slot");
+    assert.equal(settingValue(controller, { ...added, disks: [] }), true);
+    assert.deepEqual(withSetting(added, controller, false).multiPak, { slots: ["rs232Pak", null, "game.ccc", null], switch: 3 });
+
+    const slot4Taken = { ...packs, multiPak: { slots: [null, null, null, "b.ccc"] } };
+    assert.deepEqual(withSetting(slot4Taken, controller, true).multiPak, { slots: ["diskController", null, null, "b.ccc"] }, "the first free slot");
+});
+
 test("an Atari given a cartridge shows BASIC out of the left slot", () => {
     const atari = machineById("atari800");
     const basic = atari?.choices.find(choice => choice.option === "basicCartridge");

@@ -319,6 +319,378 @@ public sealed class MediaHistoryDamageTests
     }
 
     /// <summary>
+    ///  Gets the chunk damage cases, each with whether the file system shows it without reading the chunk, crossed with
+    ///  where the snapshot is added again: to the same medium, where it is the newest already and needs no version, or
+    ///  to another.
+    /// </summary>
+    public static IEnumerable<object[]> DamagedChunks =>
+        from damage in ChunkDamage
+        from again in new[] { "same medium", "another medium" }
+        select new object[] { damage.Key, again };
+
+    // Every chunk damage case, by name, with whether it is plain without reading the chunk: everything but a file of the
+    // chunk's length.
+    private static readonly Dictionary<string, bool> ChunkDamage = new()
+    {
+        ["short"] = true,
+        ["long"] = true,
+        ["huge"] = true,
+        ["empty"] = true,
+        ["other bytes"] = false,
+        ["one byte changed"] = false,
+        ["a folder"] = true,
+        ["a broken link"] = true,
+        ["a link to the chunk outside the store"] = true,
+        ["a link to other bytes outside the store"] = true,
+        ["a link to a folder outside the store"] = true,
+        ["a link to another chunk in the store"] = true,
+        ["its folder a link outside the store"] = true,
+    };
+
+    /// <summary>
+    ///  A chunk damaged in the store is gone from its version, plainly so in the listing where the file system shows it,
+    ///  and found as the version is read; a restore fails with a message that says so rather than read back another
+    ///  medium. Adding the snapshot again puts it right, through a file of its own moved to its name, without following
+    ///  a link or changing what one links to, and every version that has it reads back again.
+    /// </summary>
+    /// <param name="damage">How the chunk is damaged.</param>
+    /// <param name="again">Where its snapshot is added again.</param>
+    [TestMethod]
+    [DynamicData(nameof(DamagedChunks))]
+    public void ADamagedChunkIsPutRightByAddingItsSnapshotAgain(string damage, string again)
+    {
+        MediaHistory store = Store(out string root);
+        Guid medium = Guid.NewGuid();
+        byte[] bytes = Bytes(2 * MediaHistory.ChunkSize + 100, seed: 20);
+        HistoryVersion version = store.Add(medium, "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
+        byte[] other = Bytes(MediaHistory.ChunkSize, seed: 21);
+        HistoryVersion neighbor = store.Add(Guid.NewGuid(), "Test", Snapshot(other), "inserted") ?? throw new InvalidOperationException("No version.");
+        string chunk = Path.Join(root, "Chunks", version.Chunks[1][..2], version.Chunks[1]);
+        string outside = Path.Join(s_root, $"outside-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(outside);
+        File.WriteAllBytes(Path.Join(outside, "chunk"), bytes.AsSpan(MediaHistory.ChunkSize, MediaHistory.ChunkSize).ToArray());
+        File.WriteAllBytes(Path.Join(outside, "other"), other);
+        Damage(chunk, damage, outside, Path.Join(root, "Chunks", neighbor.Chunks[0][..2], neighbor.Chunks[0]));
+        Dictionary<string, byte[]> linked = SnapshotOf(outside);
+
+        // Told: in the listing when it is plain, and as the version is read always, as a restore reads it.
+        store.Missing(version).Should().Be(ChunkDamage[damage] ? 1 : 0);
+        store.Gone([version]).Should().HaveCount(ChunkDamage[damage] ? 1 : 0);
+        Action read = () => store.Read(version);
+        read.Should().Throw<InvalidDataException>().WithMessage("1 of the 3 parts of this version are gone from the history or damaged*");
+        HistoryVersion? taken = store.AddAgain(version, "rebuilt");
+        (taken is not null).Should().Be(!ChunkDamage[damage], "a version is taken again only while its chunks are there as far as the file system tells");
+
+        // Put right by adding the snapshot again.
+        Guid to = again == "same medium" ? medium : Guid.NewGuid();
+        HistoryVersion? added = store.Add(to, "Test", Snapshot(bytes), "checkpoint");
+        if (again == "same medium") { added.Should().BeNull("the snapshot is the medium's newest already"); }
+        store.Missing(version).Should().Be(0);
+        store.Read(version).Image.ToArray().Should().Equal(bytes);
+        store.Read(neighbor).Image.ToArray().Should().Equal(other);
+        new FileInfo(chunk).LinkTarget.Should().BeNull();
+        new DirectoryInfo(Path.GetDirectoryName(chunk) ?? "").LinkTarget.Should().BeNull();
+        SnapshotOf(outside).Should().BeEquivalentTo(linked, "what a link linked to is left as it was");
+        Directory.EnumerateFiles(Path.Join(root, "Chunks"), "*.tmp", SearchOption.AllDirectories).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Hosts, each with a store of its own on one folder, adding a snapshot whose chunks are damaged in every way at
+    ///  once, and thinning with every chunk past the grace window, put each chunk right: every version they add, and the
+    ///  one the damage was in, reads back whole, nothing is left half written, and what the links linked to is unchanged.
+    /// </summary>
+    [TestMethod]
+    public void HostsRepairingAtOnceLeaveEveryVersionWhole()
+    {
+        _ = Store(out string root);
+        DateTime Later() => DateTime.UtcNow + TimeSpan.FromHours(2);
+        MediaHistory first = new(root, Later);
+        string[] damages = [.. ChunkDamage.Keys.Where(damage => damage is not "huge" and not "its folder a link outside the store")];
+        byte[] bytes = Bytes(damages.Length * MediaHistory.ChunkSize, seed: 25);
+        Guid medium = Guid.NewGuid();
+        HistoryVersion version = first.Add(medium, "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
+        HistoryVersion neighbor = first.Add(Guid.NewGuid(), "Test", Snapshot(Bytes(MediaHistory.ChunkSize, seed: 26)), "inserted") ?? throw new InvalidOperationException("No version.");
+        string outside = Path.Join(s_root, $"outside-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(outside);
+        File.WriteAllBytes(Path.Join(outside, "other"), Bytes(MediaHistory.ChunkSize, seed: 27));
+        for (int index = 0; index < damages.Length; index++)
+        {
+            string hash = version.Chunks[index];
+            File.WriteAllBytes(Path.Join(outside, "chunk"), bytes.AsSpan(index * MediaHistory.ChunkSize, MediaHistory.ChunkSize).ToArray());
+            Damage(Path.Join(root, "Chunks", hash[..2], hash), damages[index], outside, Path.Join(root, "Chunks", neighbor.Chunks[0][..2], neighbor.Chunks[0]));
+        }
+
+        Dictionary<string, byte[]> linked = SnapshotOf(outside);
+        Action read = () => first.Read(version);
+        read.Should().Throw<InvalidDataException>();
+
+        List<HistoryVersion> added = [];
+        Parallel.For(0, 4, host =>
+        {
+            MediaHistory store = new(root, Later);
+            for (int round = 0; round < 6; round++)
+            {
+                if (store.Add(Guid.NewGuid(), "Test", Snapshot(bytes), "checkpoint") is { } version)
+                {
+                    lock (added) { added.Add(version); }
+                }
+
+                if (round % 2 == host % 2) { store.Thin(long.MaxValue); }
+            }
+        });
+
+        MediaHistory reader = new(root, Later);
+        added.Should().HaveCount(24);
+        foreach (HistoryVersion each in added.Append(version))
+        {
+            reader.Missing(each).Should().Be(0);
+            reader.Read(each).Image.ToArray().Should().Equal(bytes);
+        }
+
+        reader.Read(neighbor).Image.Length.Should().Be(MediaHistory.ChunkSize);
+        Directory.EnumerateFiles(Path.Join(root, "Chunks"), "*.tmp", SearchOption.AllDirectories).Should().BeEmpty();
+        SnapshotOf(outside).Should().BeEquivalentTo(linked);
+    }
+
+    /// <summary>
+    ///  Another host putting a damaged chunk right between this host's file for it and its move to the chunk's name.
+    ///  Alone, it leaves the move to replace its chunk with the same bytes; thinning too, with the clock past the grace
+    ///  window, it takes this host's file, and the move that fails finds the chunk there. Either way every version reads
+    ///  back whole.
+    /// </summary>
+    /// <param name="damage">How the chunk is damaged.</param>
+    /// <param name="thins">Whether the other host thins as well.</param>
+    [TestMethod]
+    [DataRow("other bytes", false)]
+    [DataRow("short", false)]
+    [DataRow("empty", false)]
+    [DataRow("other bytes", true)]
+    [DataRow("short", true)]
+    [DataRow("empty", true)]
+    public void AnotherHostRepairingBetweenTheWriteAndTheMoveLeavesTheChunk(string damage, bool thins)
+    {
+        _ = Store(out string root);
+        DateTime Later() => DateTime.UtcNow + TimeSpan.FromHours(2);
+        MediaHistory other = new(root, Later);
+        byte[] bytes = Bytes(2 * MediaHistory.ChunkSize, seed: 28);
+        HistoryVersion version = other.Add(Guid.NewGuid(), "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
+        string outside = Path.Join(s_root, $"outside-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(outside);
+        File.WriteAllBytes(Path.Join(outside, "chunk"), bytes.AsSpan(MediaHistory.ChunkSize).ToArray());
+        string chunk = Path.Join(root, "Chunks", version.Chunks[1][..2], version.Chunks[1]);
+        Damage(chunk, damage, outside, chunk);
+
+        HistoryVersion? repaired = null;
+        int staged = 0;
+        MediaHistory store = new(root, Later)
+        {
+            ChunkStaged = temporary =>
+            {
+                if (staged++ != 0) { return; }
+                repaired = other.Add(Guid.NewGuid(), "Test", Snapshot(bytes), "checkpoint");
+                File.Exists(chunk).Should().BeTrue("the other host put the chunk right");
+                if (thins)
+                {
+                    other.Thin(long.MaxValue);
+                    File.Exists(temporary).Should().BeFalse("thinning takes a file left more than an hour");
+                }
+                else
+                {
+                    File.Exists(temporary).Should().BeTrue();
+                }
+            }
+        };
+
+        HistoryVersion added = store.Add(Guid.NewGuid(), "Test", Snapshot(bytes), "checkpoint") ?? throw new InvalidOperationException("No version.");
+        staged.Should().Be(1, "only the damaged chunk is written, and once");
+        HistoryVersion byOther = repaired ?? throw new InvalidOperationException("The other host added no version.");
+        foreach (HistoryVersion each in new[] { version, added, byOther })
+        {
+            store.Read(each).Image.ToArray().Should().Equal(bytes);
+        }
+
+        Directory.EnumerateFiles(Path.Join(root, "Chunks"), "*.tmp", SearchOption.AllDirectories).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A link or a folder where a chunk, or its folder, should be is replaced only under the store lock, so two hosts
+    ///  never both remove one, and one never removes the chunk the other has just put in its place: outside the lock a
+    ///  host leaves it, even as another host puts it right meanwhile, and every version reads back whole.
+    /// </summary>
+    /// <param name="damage">What is where the chunk should be.</param>
+    [TestMethod]
+    [DataRow("a broken link")]
+    [DataRow("a link to the chunk outside the store")]
+    [DataRow("a link to a folder outside the store")]
+    [DataRow("a folder")]
+    [DataRow("its folder a link outside the store")]
+    public void ALinkOrFolderWhereAChunkShouldBeIsReplacedOnlyUnderTheLock(string damage)
+    {
+        _ = Store(out string root);
+        DateTime Later() => DateTime.UtcNow + TimeSpan.FromHours(2);
+        MediaHistory other = new(root, Later);
+        byte[] bytes = Bytes(2 * MediaHistory.ChunkSize, seed: 29);
+        HistoryVersion version = other.Add(Guid.NewGuid(), "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
+        string outside = Path.Join(s_root, $"outside-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(outside);
+        File.WriteAllBytes(Path.Join(outside, "chunk"), bytes.AsSpan(0, MediaHistory.ChunkSize).ToArray());
+        string chunk = Path.Join(root, "Chunks", version.Chunks[0][..2], version.Chunks[0]);
+        version.Chunks[0][..2].Should().NotBe(version.Chunks[1][..2], "the damage to one chunk's folder leaves the other's");
+        Damage(chunk, damage, outside, chunk);
+        Dictionary<string, byte[]> linked = SnapshotOf(outside);
+
+        // The damage met first, then the second chunk gone, so this host writes one outside the lock, where the other
+        // host puts the damage right.
+        File.Delete(Path.Join(root, "Chunks", version.Chunks[1][..2], version.Chunks[1]));
+        List<(bool Locked, bool Damaged)> staged = [];
+        MediaHistory store = new(root, Later)
+        {
+            ChunkStaged = temporary =>
+            {
+                bool locked = Locked(root);
+                staged.Add((locked, temporary.StartsWith(chunk, StringComparison.Ordinal)));
+                if (!locked && staged.Count == 1)
+                {
+                    other.Add(Guid.NewGuid(), "Test", Snapshot(bytes), "checkpoint").Should().NotBeNull();
+                }
+            }
+        };
+
+        HistoryVersion added = store.Add(Guid.NewGuid(), "Test", Snapshot(bytes), "checkpoint") ?? throw new InvalidOperationException("No version.");
+        staged.Should().NotContain((false, true), "outside the lock the damaged chunk is left for the pass under it");
+        staged.Should().Contain((false, false), "the gone chunk is written outside the lock, where the other host works");
+        store.Read(version).Image.ToArray().Should().Equal(bytes);
+        store.Read(added).Image.ToArray().Should().Equal(bytes);
+        new FileInfo(chunk).LinkTarget.Should().BeNull();
+        new DirectoryInfo(Path.GetDirectoryName(chunk) ?? "").LinkTarget.Should().BeNull();
+        SnapshotOf(outside).Should().BeEquivalentTo(linked);
+    }
+
+    /// <summary>
+    ///  Collection does not walk into a link where a chunks folder, or a chunk, should be: what the folder it links to
+    ///  holds outside the store, even files named as chunks or left half written long ago, is left as it was.
+    /// </summary>
+    /// <param name="where">Where the link is: a chunks folder's place, or a chunk's.</param>
+    [TestMethod]
+    [DataRow("a chunks folder")]
+    [DataRow("a chunk")]
+    public void CollectionLeavesWhatALinkedFolderHolds(string where)
+    {
+        DateTime now = DateTime.UtcNow;
+        MediaHistory store = Store(out string root, () => now);
+        HistoryVersion version = store.Add(Guid.NewGuid(), "Test", Snapshot(Bytes(MediaHistory.ChunkSize, seed: 30)), "inserted") ?? throw new InvalidOperationException("No version.");
+        string outside = Path.Join(s_root, $"outside-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(outside);
+        string[] kept = [Path.Join(outside, Hash('e')), Path.Join(outside, "work.tmp"), Path.Join(outside, Hash('e') + ".0123.tmp")];
+        foreach (string file in kept)
+        {
+            File.WriteAllText(file, "keep");
+            File.SetLastWriteTimeUtc(file, now - TimeSpan.FromDays(2));
+        }
+
+        Directory.Exists(Path.Join(root, "Chunks", "ee")).Should().BeFalse("the link takes a chunks folder's place no chunk has");
+        Directory.CreateDirectory(Path.Join(root, "Chunks", "dd"));
+        string link = where == "a chunks folder" ? Path.Join(root, "Chunks", "ee") : Path.Join(root, "Chunks", "dd", Hash('d'));
+        try
+        {
+            Directory.CreateSymbolicLink(link, outside);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Assert.Inconclusive($"This system will not make a link: {exception.Message}");
+        }
+
+        now += TimeSpan.FromHours(2);
+        store.Thin(long.MaxValue);
+        store.Clear(medium: null);
+        foreach (string file in kept)
+        {
+            File.ReadAllText(file).Should().Be("keep");
+        }
+    }
+
+    /// <summary>
+    ///  A damaged version, one whose manifest cannot be read, is deleted on its own as a readable one is; the good
+    ///  versions beside it stay, and collection keeps every chunk they name while the damaged one's own go.
+    /// </summary>
+    /// <param name="damage">The damage, by name.</param>
+    [TestMethod]
+    [DynamicData(nameof(DamagedManifests))]
+    public void ADamagedVersionIsDeletedOnItsOwn(string damage)
+    {
+        DateTime now = DateTime.UtcNow;
+        MediaHistory store = Store(out string root, () => now);
+        Guid medium = Guid.NewGuid();
+        byte[] bytes = Bytes(2 * MediaHistory.ChunkSize, seed: 22);
+        HistoryVersion good = store.Add(medium, "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
+
+        // The damaged one names a chunk of its own.
+        byte[] own = Bytes(MediaHistory.ChunkSize, seed: 23);
+        HistoryVersion ownVersion = store.Add(Guid.NewGuid(), "Test", Snapshot(own), "inserted") ?? throw new InvalidOperationException("No version.");
+        store.Delete(ownVersion.Medium, ownVersion.Id);
+        JsonObject manifest = Template(medium);
+        manifest["chunks"] = new JsonArray(ownVersion.Chunks[0]);
+        string file = Path.Join(root, "Media", $"{medium:N}", DamagedId + ".json");
+        File.WriteAllBytes(file, Manifests[damage](manifest));
+        List<string> unreadable = [];
+        store.Versions(medium, unreadable).Should().ContainSingle();
+        unreadable.Should().ContainSingle().Which.Should().StartWith(DamagedId);
+
+        store.Delete(medium, DamagedId);
+        File.Exists(file).Should().BeFalse();
+        unreadable.Clear();
+        store.Versions(medium, unreadable).Select(version => version.Id).Should().Equal(good.Id);
+        unreadable.Should().BeEmpty();
+        Action twice = () => store.Delete(medium, DamagedId);
+        twice.Should().Throw<InvalidOperationException>();
+
+        now += TimeSpan.FromHours(2);
+        store.Thin(long.MaxValue);
+        store.Read(good).Image.ToArray().Should().Equal(bytes);
+        store.HasChunk(ownVersion.Chunks[0]).Should().BeFalse("no version names it now, and the grace window has passed");
+    }
+
+    /// <summary>
+    ///  A damaged version's time, as the listing gives it for its row, is the one its id was made for; an id whose time
+    ///  is no time, or that is no version's, says none.
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="when">The time it says, as round-trip text, or null.</param>
+    [TestMethod]
+    [DataRow("20261204T105230123-3f9c1a2b", "2026-12-04T10:52:30.1230000Z")]
+    [DataRow("20261304T090000000-00000000", null)]
+    [DataRow("20261204T106000000-00000002", null)]
+    [DataRow("2026120", null)]
+    [DataRow(null, null)]
+    public void AnIdSaysItsTime(string? id, string? when) =>
+        (HistoryVersion.TimeOf(id)?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)).Should().Be(when);
+
+    /// <summary>
+    ///  Deleting a version takes only a version's id, so no request can name another file, and a folder where a manifest
+    ///  should be is no version.
+    /// </summary>
+    /// <param name="id">The id asked for.</param>
+    /// <param name="error">The exception's type's name.</param>
+    [TestMethod]
+    [DataRow("../medium", nameof(ArgumentException))]
+    [DataRow("", nameof(ArgumentException))]
+    [DataRow(null, nameof(ArgumentException))]
+    [DataRow(DamagedId + "/..", nameof(ArgumentException))]
+    [DataRow(DamagedId, nameof(InvalidOperationException))]
+    public void DeletingTakesOnlyAVersionsId(string? id, string error)
+    {
+        MediaHistory store = Store(out string root);
+        Guid medium = Guid.NewGuid();
+        _ = store.Add(medium, "Test", Snapshot(Bytes(100, seed: 24)), "inserted") ?? throw new InvalidOperationException("No version.");
+        Directory.CreateDirectory(Path.Join(root, "Media", $"{medium:N}", DamagedId + ".json"));
+
+        Action delete = () => store.Delete(medium, id);
+        delete.Should().Throw<Exception>().Which.GetType().Name.Should().Be(error);
+        File.Exists(Path.Join(root, "Media", $"{medium:N}", "medium.json")).Should().BeTrue();
+        store.Versions(medium).Should().ContainSingle();
+    }
+
+    /// <summary>
     ///  A manifest whose time is not its id's, or is not before the latest a version can be, is unreadable: it is not
     ///  taken for the newest, so versions are still added after the good ones and taken again.
     /// </summary>
@@ -500,6 +872,68 @@ public sealed class MediaHistoryDamageTests
         store.Describe(medium, Path.Join(root, "work.dsk"), own: true);
         store.OwnChoice(medium).Should().BeTrue();
     }
+
+    // Damages a chunk's file as a case names it: links are made to what is outside the store, or to another chunk.
+    private static void Damage(string chunk, string damage, string outside, string another)
+    {
+        File.Delete(chunk);
+        try
+        {
+            switch (damage)
+            {
+                case "short": File.WriteAllBytes(chunk, new byte[10]); break;
+                case "long": File.WriteAllBytes(chunk, new byte[MediaHistory.ChunkSize + 1]); break;
+                case "huge":
+                    using (FileStream huge = new(chunk, FileMode.CreateNew)) { huge.SetLength(Huge); }
+                    break;
+                case "empty": File.WriteAllBytes(chunk, []); break;
+                case "other bytes": File.WriteAllBytes(chunk, Bytes(MediaHistory.ChunkSize, seed: 6)); break;
+                case "one byte changed":
+                    byte[] changed = File.ReadAllBytes(Path.Join(outside, "chunk"));
+                    changed[100] ^= 0x01;
+                    File.WriteAllBytes(chunk, changed);
+                    break;
+                case "a folder": Directory.CreateDirectory(Path.Join(chunk, "inside")); break;
+                case "a broken link": File.CreateSymbolicLink(chunk, Path.Join(outside, "nothing")); break;
+                case "a link to the chunk outside the store": File.CreateSymbolicLink(chunk, Path.Join(outside, "chunk")); break;
+                case "a link to other bytes outside the store": File.CreateSymbolicLink(chunk, Path.Join(outside, "other")); break;
+                case "a link to a folder outside the store": Directory.CreateSymbolicLink(chunk, outside); break;
+                case "a link to another chunk in the store": File.CreateSymbolicLink(chunk, another); break;
+                case "its folder a link outside the store":
+                    // The chunk's folder holds only it, so the folder is moved out and linked to.
+                    string folder = Path.GetDirectoryName(chunk) ?? "";
+                    string moved = Path.Join(outside, "folder");
+                    Directory.Move(folder, moved);
+                    File.WriteAllBytes(Path.Join(moved, Path.GetFileName(chunk)), File.ReadAllBytes(Path.Join(outside, "chunk")));
+                    Directory.CreateSymbolicLink(folder, moved);
+                    break;
+                default: throw new ArgumentException(damage, nameof(damage));
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && damage.Contains("link", StringComparison.Ordinal))
+        {
+            Assert.Inconclusive($"This system will not make a link: {exception.Message}");
+        }
+    }
+
+    // Whether another host holds the store lock now: the lock file cannot be opened for this one.
+    private static bool Locked(string root)
+    {
+        File.Exists(Path.Join(root, "store.lock")).Should().BeTrue("a host has taken the lock before");
+        try
+        {
+            using FileStream held = new(Path.Join(root, "store.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+    }
+
+    // What a folder outside the store holds, by each file's path and bytes, so a test sees it is left as it was.
+    private static Dictionary<string, byte[]> SnapshotOf(string folder) =>
+        Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(file => Path.GetRelativePath(folder, file), File.ReadAllBytes);
 
     // A good manifest of the damaged id, one chunk long, as the store writes it.
     private static JsonObject Template(Guid medium) =>

@@ -53,7 +53,8 @@ public class Z80CallStackTests
         DebugTestMemory memory = new();
         Z80CallStack stack = new(memory);
         memory.Set(0x7000, 0x00);
-        Step(stack, memory, Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), push: 0x7000);
+        memory.Set(0x7FFE, 0x00, 0x70);
+        stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), Z80Instruction.Response);
         stack.Depth().Should().Be(1);
 
         memory.Set(0x0038, 0x31, 0x00, 0x60);
@@ -107,6 +108,22 @@ public class Z80CallStackTests
         s_registers.Kept(frame, "C").Should().Be(0, "C reads the register, not the carry");
         s_registers.Kept(frame, "carry").Should().Be(1);
         s_registers.Kept(frame, "parity").Should().Be(4);
+    }
+
+    /// <summary>
+    ///  An interrupt taken before a PUSH is the interrupt's frame, not the PUSH, which has not run.
+    /// </summary>
+    [TestMethod]
+    public void InterruptBeforePushHasItsOwnFrame()
+    {
+        DebugTestMemory memory = new();
+        memory.Set(0x7000, 0xE5); // PUSH HL
+        memory.Set(0x7FFE, 0x00, 0x70);
+        Z80CallStack stack = new(memory);
+
+        stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), Z80Instruction.Response);
+        stack.Depth().Should().Be(1);
+        stack.ReturnTarget().Should().Be(((ushort)0x7000, 0x8000));
     }
 
     private static DebugFrame Frame(ushort pc, int sp) => new() { ProgramCounter = pc, StackPointer = sp };

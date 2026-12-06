@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
 
@@ -93,6 +94,65 @@ public sealed partial class LanguageAnalysisTests
                 .Should().BeEquivalentTo([
                     (again, "CH is a historical name of CursorColumn."),
                     (root, "CH is a historical name of CursorColumn.")]);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Microsoft's <c>m6502.asm</c>, analyzed through its MACRO-10 overlay, gets no historical-name hints: its words
+    ///  (its Commodore build's <c>CQOPEN</c>, mnemonics, directives and comment blocks) are not uses of the SDK's
+    ///  native modules' old names, as no MACRO-10 build reaches those modules.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task Macro10SourcesGetNoSdkHistoricalNames()
+    {
+        string path = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "Inputs", "Microsoft6502Basic", "m6502.asm"));
+        await SdkIndex.For(SdkModules.RomDirectory).Completion;
+        RecordingLanguageClient client = new();
+        LanguageWorkspace workspace = new(client);
+        workspace.Update(path, File.ReadAllText(path));
+        await workspace.IdleAsync(path, CancellationToken.None);
+
+        List<Diagnostic> published = await client.Wait(DocumentUri.FromFileSystemPath(path), _ => true);
+        published.Where(diagnostic => diagnostic.Code == DocumentationRules.HistoricalName)
+            .Select(diagnostic => diagnostic.Message).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A MACRO-10 source still gets the hint for an old name its own build gives.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task Macro10SourcesKeepTheirOwnHistoricalNames()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-macro10-names").FullName;
+        try
+        {
+            string path = Path.Join(folder, "Probe.mac");
+            string text = "; retrocore: dialect=macro10\n"
+                + "\tORG\t^O10000\n"
+                + ";; Reads a byte.\n"
+                + ";; Also: RDBYTE\n"
+                + "READER:\tRTS\n"
+                + "\tJSR\tRDBYTE\n"
+                + "\tEND\n";
+
+            File.WriteAllText(path, text);
+            await SdkIndex.For(SdkModules.RomDirectory).Completion;
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            workspace.Update(path, text);
+            await workspace.IdleAsync(path, CancellationToken.None);
+            (workspace.AnalysisOf(path)?.Result.Success).Should().BeTrue();
+
+            List<Diagnostic> published = await client.Wait(DocumentUri.FromFileSystemPath(path), _ => true);
+            published.Where(diagnostic => diagnostic.Code == DocumentationRules.HistoricalName)
+                .Select(diagnostic => (diagnostic.Range.Start.Line, diagnostic.Message))
+                .Should().Equal((5, "RDBYTE is a historical name of READER."));
         }
         finally
         {

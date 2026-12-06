@@ -59,15 +59,17 @@ The ROMs are SDK sources, each assembling byte-identically to its chip, with `;;
 
 Without dumps, the debugger and the tests build the ROMs from these sources. The debugger's launch chooses by `roms`, as
 for every machine: `auto` (the default) loads MAME's `a800` or `a800pal` chips (`co12399b.rom`, `co12499b.rom`,
-`co14599b.rom`, ...) from `romDirectory`, else `RETROCORE_ATARI_ROMS`, else the cache's `atari8-roms/extract` when
-they load from it, and otherwise builds them; `sdk` always builds them; `dumps` refuses the launch without them. The
-folder may be the one holding `a800` and `a800pal`, or either set's own, beside which the other is found, so one folder
-serves both video standards; a folder named by `romDirectory` or the variable must hold the chips, and a chip missing
-from the cache's folder, or the wrong size, builds them. Atari BASIC follows them: with the dumps, `basic-revc.rom` (or
-`-reva`, `-revb`) in their folder or its `basic` folder when it is there, else its source, which the Machine view's ROM
-row then says of BASIC alone. The 810's firmware is the drive's: MAME's `atari810` set in an `atari810` folder beside the
-dumps or in the folder they are looked for in, whatever `roms` says, else its source. A firmware chip that cannot be
-read, or is not 2 KB, refuses the launch from a folder the launch names and is passed over from the cache's.
+`co14599b.rom`, ...) from `romDirectory`, else `RETROCORE_ATARI_ROMS`, else the cache's `atari8-roms/extract` when they
+load from it, and otherwise builds them; `sdk` always builds them; `dumps` refuses the launch without them. The folder
+may be the one holding `a800` and `a800pal`, or either set's own, beside which the other is found, so one folder serves
+both video standards; a folder named by `romDirectory` or the variable must hold the chips, and a chip missing from the
+cache's folder, or the wrong size, builds them. Atari BASIC follows them: with the dumps, `basic-revc.rom` (or `-reva`,
+`-revb`) in their folder or its `basic` folder when it is there, else its source, which the Machine view's ROM row then
+says of BASIC alone; one that is not 8 KB or cannot be read refuses the launch from a folder the launch names and is
+passed over for the build in the cache's. The 810's firmware is the drive's: MAME's `atari810` set in an `atari810`
+folder beside the dumps or in the folder they are looked for in, whatever `roms` says, else its source. A firmware chip
+that cannot be read, or is not 2 KB, refuses the launch from a folder the launch names and is passed over from the
+cache's.
 
 ## Debugging
 

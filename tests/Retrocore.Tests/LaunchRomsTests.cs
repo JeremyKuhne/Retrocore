@@ -299,6 +299,7 @@ public sealed class LaunchRomsTests
             File.WriteAllBytes(Path.Join(extract, "a800", "co12499b.rom"), new byte[4096]);
             File.WriteAllBytes(Path.Join(extract, "a800", "co14599b.rom"), new byte[4096]);
             File.WriteAllBytes(Path.Join(extract, "atari810", "810rom_b.bin"), new byte[100]);
+            File.WriteAllBytes(Path.Join(extract, "basic-revc.rom"), new byte[100]);
             JsonObject drive = new()
             {
                 ["diskDrives"] = 1,
@@ -310,6 +311,7 @@ public sealed class LaunchRomsTests
                 target.SdkRoms.Should().BeFalse("the cache's folder holds the OS");
                 Value(target.Hardware(), "rom").Should().Be("OS, floating point, Atari BASIC rev. C from the SDK's source");
                 Value(target.Hardware(), "disk").Should().Be("1 × 810, firmware rev. C", "the cache's 810 chip is short");
+                target.SdkBasic.Should().BeTrue("the cache's BASIC is short");
             }
 
             JsonObject sdk = new()
@@ -327,6 +329,9 @@ public sealed class LaunchRomsTests
             Action named = () => AtariDebugTarget.Launch(Args(extract, ("diskDrives", 1))).Dispose();
             named.Should().Throw<ArgumentException>()
                 .WithMessage("romDirectory's chips cannot be read: 810rom_b.bin is 100 bytes, not 2048.");
+
+            Action namedBasic = () => AtariDebugTarget.Launch(Args(extract)).Dispose();
+            namedBasic.Should().Throw<ArgumentException>().WithMessage("*: basic-revc.rom is 100 bytes, not 8192.");
         }
         finally
         {

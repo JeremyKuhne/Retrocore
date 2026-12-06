@@ -12,6 +12,7 @@ namespace Retrocore.Debug;
 internal sealed partial class AtariDebugTarget
 {
     private const int MaximumDrives = 4;
+    private const int BasicSize = 0x2000;
     private const string RomVariable = "RETROCORE_ATARI_ROMS";
     private const string RomFolder = "atari8-roms/extract";
 
@@ -133,7 +134,7 @@ internal sealed partial class AtariDebugTarget
         else if (basic is { } revision)
         {
             // BASIC follows the machine's ROMs: the dumps' when they are there, else the SDK's build.
-            byte[]? dump = directory is null ? null : BasicDump(directory, revision);
+            byte[]? dump = directory is null ? null : BasicDump(args, directory, revision);
             left = new AtariCartridge(dump ?? AtariSdkModules.AssembleBasic(sdk, revision).Sections[0].Bytes.ToArray());
             basicBuilt = dump is null;
         }
@@ -292,8 +293,7 @@ internal sealed partial class AtariDebugTarget
     {
         string? folder = dumps ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
         if (folder is null) { return null; }
-        bool named = !string.IsNullOrWhiteSpace(args.String("romDirectory"))
-            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(RomVariable));
+        bool named = NamesDumps(args);
 
         string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)) ?? folder;
         string[] folders = [Path.Join(folder, "atari810"), Path.Join(parent, "atari810"), folder];
@@ -322,13 +322,36 @@ internal sealed partial class AtariDebugTarget
         return null;
     }
 
-    // Atari BASIC's dump for a revision, in the directory or its basic folder.
-    private static byte[]? BasicDump(string directory, int revision)
+    // Whether the launch names a folder of dumps, in romDirectory or RETROCORE_ATARI_ROMS, rather than the cache's.
+    private static bool NamesDumps(JsonObject args)
     {
+        string? variable = Environment.GetEnvironmentVariable(RomVariable);
+        return !string.IsNullOrWhiteSpace(args.String("romDirectory")) || !string.IsNullOrWhiteSpace(variable);
+    }
+
+    // Atari BASIC's dump for a revision, in the directory or its basic folder, or null for its build. One that is not
+    // 8 KB or cannot be read refuses the launch from a folder the launch names, and is passed over in the cache's.
+    private static byte[]? BasicDump(JsonObject args, string directory, int revision)
+    {
+        bool named = NamesDumps(args);
         string name = $"basic-rev{(char)('a' + revision - 1)}.rom";
         foreach (string candidate in (string[])[Path.Join(directory, name), Path.Join(directory, "basic", name)])
         {
-            if (File.Exists(candidate)) { return File.ReadAllBytes(candidate); }
+            if (!File.Exists(candidate)) { continue; }
+            string problem;
+            try
+            {
+                byte[] rom = File.ReadAllBytes(candidate);
+                if (rom.Length == BasicSize) { return rom; }
+                problem = $"{name} is {rom.Length} bytes, not {BasicSize}.";
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                problem = exception.Message;
+            }
+
+            if (named) { throw new ArgumentException($"romDirectory's chips cannot be read: {problem}"); }
+            return null;
         }
 
         return null;

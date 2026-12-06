@@ -22,7 +22,9 @@ The columns:
 - **Documents (checked)**: the documents that give the old name for this address: D4040 (assembled by script, see
   [the bibliography](../Bibliography.md)).
 - **Used in**: the listing's files whose lines use the name.
-- **Reason**: the first sentence of the definition's documentation in the source.
+- **Reason**: the first sentence of the definition's documentation in the source. Where a routine's comment runs on
+  from one label to the next, the cell ends at "..." and the next row goes on; a blank cell is a label whose comment
+  has only its old name.
 
 | # | Old | Address | New | Kind | Documents (checked) | Used in | Reason |
 | --- | --- | --- | --- | --- | --- | --- | --- |

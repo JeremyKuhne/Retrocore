@@ -227,7 +227,8 @@ FileType = $C5
 
 ;; The command channel's text, and an OPEN's name: <COMMAND_LENGTH_MAX> bytes, which <Commands::ClearBuffer> clears. A
 ;; command is cut at 41 bytes in revision 1; revision 2 takes up to 59, so that a longer one is reported as too long:
-;; the 59th byte lands on <Commands::StringLength>, which the parser rejects before it uses that byte.
+;; the 59th byte lands on <Commands::StringLength>, which the parser never reads: it only compares that byte with a
+;; RETURN, and takes the command as 58 characters when it is one, or rejects it.
 ;; Also: CMDBUF (D4040)
 CommandBuffer = $4300
 ;; The job code being set up, and a sector number meanwhile.

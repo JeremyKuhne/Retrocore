@@ -16,7 +16,7 @@ ROM_PAGES = 16
 
 ;; Tells whether an expansion ROM is fitted in the $D000 socket: its first byte, <ExpansionRom>, must read
 ;; <EXPANSION_ROM_SIGNATURE> 256 times running, so that an empty socket's floating bus can't pass by chance.
-;; Out: zero = set when the ROM is fitted, A = EXPANSION_ROM_SIGNATURE, X = 0 when fitted
+;; Out: zero = set when the ROM is fitted, A = <EXPANSION_ROM_SIGNATURE>, X = 0 when fitted
 ;; Keeps: Y
 .proc HasExpansionRom
     ldx #0
@@ -211,6 +211,7 @@ ROM_PAGES = 16
     sta SectorInterleave
     sta Riot2RisingEdgeInterrupt
     ; Falls into Idle::Loop.
+    .assert * = Idle::Loop, "Initialize falls into the idle loop."
 .endproc
 
 .endscope

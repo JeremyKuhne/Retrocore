@@ -233,8 +233,8 @@
     ora Riot2PortA
     sta Riot2PortA
 
-    ; Waits for DAV high, as it already is, so the loop runs freely: NDAC is let go again at once, before the PET has put
-    ; the next byte, which the PET then finds accepted as soon as it pulls DAV. The bytes are dropped all the same.
+    ; Waits for DAV high, as it already is, so the loop runs freely: NDAC is let go again at once, before the PET has
+    ; put the next byte, which the PET then finds accepted as soon as it pulls DAV. The bytes are dropped all the same.
     DiscardNext:
     bit Riot2PortA
     bvc DiscardNext

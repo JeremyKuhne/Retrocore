@@ -430,7 +430,7 @@ JOB_HEADER_SIZE = 8
 
 ; The job codes the controller runs, as <JobQueue> holds them, with the drive in bit 0.
 
-;; A job code's bit 0, and a result's in <LastJobs>: the drive.
+;; A job code's bit 0, as <JobQueue> and <LastJobs> hold it: the drive.
 JOB_DRIVE = $01
 
 ;; Reads a block.
@@ -494,15 +494,20 @@ ERROR_DISK_FULL = $72
 
 ; The families. Each scope opens here with its own locations and constants; its code is in the files that follow.
 
-;; TODO
+;; The block availability maps: finding a free block for a file, marking blocks used and free, building an empty BAM
+;; for NEW, and reading, checking and writing a drive's BAM. Its locations are the free-block search's.
 .scope Bam
-;; The free-block search's limit on the track: its count of sectors.
+;; The free-block search's limit on the track: its count of sectors, one past the highest (the search tries that sector
+;; too, which doesn't exist).
 LastSector = $8A
-;; How many halves of the disk the free-block search may try.
+;; How many halves of the disk <AllocateNext> may try: the rest of the block's half, then the other half. DOS 2.0
+;; allows 3.
 SEARCH_PASSES = 2
 .endscope
 
-;; TODO
+;; The command channel: the parser that splits a command into names and numbers, and the commands (the file commands,
+;; the block and memory commands, the user commands, and the one that formats). Its locations are the parser's and the
+;; user commands' table.
 .scope Commands
 ;; A pointer to the U commands' jump table, <UserCommandVectors> from the start-up and U0.
 UserVectorsPointer = $DD
@@ -533,7 +538,8 @@ CURSOR_RIGHT = $1D
 LAST_COPY_BUFFER = 10
 .endscope
 
-;; TODO
+;; The directory: searching it for file names, listing it as a program and the entries' bookkeeping. Its locations are
+;; the search's and the listing's.
 .scope Directory
 ;; The directory's track, 18, in the middle of the disk.
 DIRECTORY_TRACK = 18
@@ -565,7 +571,8 @@ ListingLine = Drive0Bam + $B4
 EntryPointer = Commands::NameIndex
 .endscope
 
-;; TODO
+;; The error channel: the error messages, the message the error channel reads, and how a failure ends the command. Its
+;; constants are the message table's.
 .scope Errors
 ;; Where the words' texts start in the message table, which the copy searches from to expand a word's token.
 WORDS_OFFSET = Words - Messages
@@ -593,7 +600,8 @@ WORD_WRITE = $0A
 MessagePointer = Temporary
 .endscope
 
-;; TODO
+;; The channels and the files on them: OPEN and CLOSE, the channels' buffers, and the sequential and program files'
+;; reading and writing. Its locations are OPEN's and the last program's.
 .scope Files
 ;; OPEN's mode M, read a file not closed.
 MODE_MODIFY = 2
@@ -609,7 +617,8 @@ LastProgramSector = $10EA
 Mode = $DB
 .endscope
 
-;; TODO
+;; The idle loop, which the DOS runs when the bus has nothing for it: it runs the command channel's commands and lights
+;; each drive's LED while it has a file open or a job running. Its locations are the LEDs' scan's.
 .scope Idle
 ;; Two bytes, one a drive: the files open and the jobs running on drive 0 and on drive 1, counted for its LED.
 DriveUse = Temporary
@@ -617,7 +626,9 @@ DriveUse = Temporary
 SecondaryIndex = Temporary + 3
 .endscope
 
-;; TODO
+;; The IEEE-488 bus, as a device on it: the ATN interrupt that takes the PET's commands (LISTEN, TALK, UNLISTEN, UNTALK
+;; and the secondary addresses), and the three-wire handshake by which the drive receives bytes as a listener and sends
+;; them as a talker.
 .scope Ieee
 ;; The bits of a byte sent under ATN that say which kind of command it is.
 COMMAND_KIND = %01100000
@@ -637,7 +648,8 @@ FIRST_DEVICE = 8
 DEVICE_JUMPERS = %00000111
 ;; The bus's UNLISTEN command.
 UNLISTEN = $3F
-;; The secondary address a LISTEN or TALK sets until a secondary address follows.
+;; The secondary address a LISTEN or TALK sets until a secondary address follows: above <LAST_SECONDARY>, so
+;; <Files::FindReadChannel> takes it modulo 16, as 0, and a data byte, not OPEN or CLOSE.
 DEFAULT_SECONDARY = 32
 ;; The drive's LISTEN command, $20 plus the device number.
 ListenAddress = $32
@@ -647,16 +659,18 @@ TalkAddress = $33
 Addressed = $36
 .endscope
 
-;; TODO
+;; The DOS's side of the job queue: setting up a job's header, queueing a job for the controller, waiting for it and
+;; retrying it when it fails.
 .scope Jobs
-;; Each buffer's tries left for its job, 15 entries.
+;; Each buffer's tries left for its job, 15 entries: <Jobs::Run> sets 10.
 ErrorCounts = $10A8
 .endscope
 
-;; TODO
+;; Start-up: the reset, the self-test of the zero page and the ROMs, the hand-over to an expansion ROM, and the
+;; initialization of the tables and the channels.
 .scope Startup
 ;; <FreeChannels> at reset: channels 0-5 free, the command and error channels taken.
 FREE_CHANNELS = $3F
-;; What the expansion ROM's first byte holds.
+;; What the expansion ROM's first byte, <ExpansionRom>, holds; <HasExpansionRom> reads it 256 times.
 EXPANSION_ROM_SIGNATURE = $55
 .endscope

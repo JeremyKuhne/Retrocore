@@ -14,9 +14,6 @@
 ;; and reads them back. See <Format::Execute>.
 FormatCode:
 
-;; <FormatCode>, by the name the DOS's copy loop still uses.
-L_E040 = FormatCode ; retrocore: ignore=address-name -- until the copy loop uses FormatCode
-
 ;; The format routine, as the controller runs it from buffers 0 and 1.
 ;;
 ;; DOS 1.2's format writes only the sectors' headers: each sector's data block is written the first time a write job

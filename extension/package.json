@@ -1969,7 +1969,7 @@
                   "MAME's dumps, found as for auto; the launch is refused without them."
                 ],
                 "default": "auto",
-                "description": "PET, VIC-20, 64, Apple III and Apple-1: whether the ROMs are MAME's dumps or the SDK's build of the same chips, which are byte-identical."
+                "description": "PET, VIC-20, 64, Apple III and Apple-1: whether the ROMs are MAME's dumps or the SDK's build of the same chips, which are byte-identical (the Apple III's archived MAME sets differ at $FFC0-$FFEF, and run without the build's source)."
               },
               "romDirectory": {
                 "type": "string",

@@ -167,7 +167,7 @@ launch configuration names it with `"machine": "apple1"`. Its options are:
 | `loadBasic` | true | Apple-1 BASIC in the $E000 bank at power-on, as if its tape had been loaded; `E000R` starts it. Needs `highRam`. |
 | `basic` | | An Apple-1 BASIC file (`.apple1.bas`, or `REM retrocore apple1` on its first line) to load and run. |
 | `roms` | `auto` | `auto`: the Monitor's dump when it is found, else the SDK's build of the same PROMs; `sdk` builds from the sources whatever dumps there are; `dumps` refuses the launch without them. |
-| `romDirectory` | `RETROCORE_APPLE1_ROMS`, else the cache's `apple1-roms` | Dumps to use in place of the SDK's builds: `wozmon.bin`, which must be there, and `aci.bin` and `basic.bin` where they are (the SDK builds the others). From the cache only when they load from it. The Machine view's ROM row says when the Monitor is the SDK's build. |
+| `romDirectory` | `RETROCORE_APPLE1_ROMS`, else the cache's `apple1-roms` | Dumps to use in place of the SDK's builds: `wozmon.bin`, which must be there, and `aci.bin` and `basic.bin` where they are and the launch fits them (the SDK builds the others). One of the wrong size refuses the launch from a folder the launch names; from the cache, the whole set is passed over for the SDK's build. The Machine view's ROM row says when the Monitor is the SDK's build. |
 | `bootSeconds` | 0.05 with a program | How long the Monitor runs before a program loads, setting up the PIA. |
 
 `WozMonitor.asm` and `Aci.asm` debug as ROM modules, so a breakpoint on `ECHO` stops as each character goes to

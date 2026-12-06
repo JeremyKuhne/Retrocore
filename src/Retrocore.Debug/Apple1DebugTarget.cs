@@ -87,11 +87,14 @@ internal sealed partial class Apple1DebugTarget
         };
 
         string sdk = SdkDirectory(args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null);
+        bool loadBasic = args.Bool("loadBasic") ?? configuration.HighRam;
         (Apple1Dumps chips, string? dumps) = LaunchRoms.Choose(
             args,
             "RETROCORE_APPLE1_ROMS",
             "apple1-roms",
-            folder => LaunchRoms.Load(() => LoadDumps(folder), $"the Monitor's dump, {MonitorDump}"),
+            folder => LaunchRoms.Load(
+                () => LoadDumps(folder, configuration.CassetteInterface, loadBasic),
+                $"the Monitor's dump, {MonitorDump}"),
             () => new Apple1Dumps(
                 Image(Apple1SdkModules.AssembleMonitor(Path.Join(sdk, "WozMonitor.asm"))),
                 Cassette: null,
@@ -108,7 +111,7 @@ internal sealed partial class Apple1DebugTarget
             ? Apple1SdkModules.AssembleBasic(basicSource)
             : null;
 
-        if (args.Bool("loadBasic") ?? configuration.HighRam) { LoadBasic(machine, chips.Basic, basic); }
+        if (loadBasic) { LoadBasic(machine, chips.Basic, basic); }
 
         // Power-up's reset sequence takes seven cycles, after which the Monitor's first instruction is next.
         machine.Run(7);
@@ -485,17 +488,17 @@ internal sealed partial class Apple1DebugTarget
     }
 
     // The dumps in a folder: the Monitor, which must be there, and the cassette interface's PROM and BASIC where they
-    // are, each null for the SDK's build.
-    private static Apple1Dumps LoadDumps(string folder) => new(
+    // are and the launch uses them, each null for the SDK's build.
+    private static Apple1Dumps LoadDumps(string folder, bool cassette, bool basic) => new(
         Rom(folder, MonitorDump, Apple1Roms.MonitorSize),
-        OptionalRom(folder, CassetteDump, Apple1Roms.CassetteSize),
-        OptionalRom(folder, BasicDump, Apple1SdkModules.BasicSize));
+        cassette ? OptionalRom(folder, CassetteDump, Apple1Roms.CassetteSize) : null,
+        basic ? OptionalRom(folder, BasicDump, Apple1SdkModules.BasicSize) : null);
 
     // A dump that must be there, of its size.
     private static byte[] Rom(string directory, string name, int size)
     {
         byte[] rom = File.ReadAllBytes(Path.Join(directory, name));
-        return rom.Length == size ? rom : throw new ArgumentException($"{name} must be {size} bytes.");
+        return rom.Length == size ? rom : throw new InvalidDataException($"{name} is {rom.Length} bytes, not {size}.");
     }
 
     // A dump of its size where it is there, else null.

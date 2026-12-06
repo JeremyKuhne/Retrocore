@@ -1033,7 +1033,8 @@ remembers it while it stays open.
 `"machine": "apple3"` debugs an Apple III: `ramKilobytes` (128, 256 or 512), `disks` for
 .D1-.D4, `fastDisk` and `sound`. The boot ROM is `apple3.rom` from `romDirectory`,
 `RETROCORE_APPLE3_ROMS` or the cache's `apple3-roms/mame/apple3`, or else assembled from
-the SDK's `BootRom.asm`, which is byte-identical to it and debugs as a ROM module;
+the SDK's `BootRom.asm`, which is byte-identical to the chip and debugs as a ROM module (a
+dump that differs from it, as MAME's archived sets do at $FFC0-$FFEF, runs without its source);
 `roms` chooses (`auto`, `sdk` or `dumps`), as on the Commodores. Memory references can name a bank:
 `system`, `bank0` and up, `rom`, or an X-byte such as `x81` for SOS's extended
 addresses. See [the Apple III guide](../docs/Apple3.md).

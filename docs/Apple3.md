@@ -24,7 +24,7 @@ names it with `"machine": "apple3"`:
 | --- | --- |
 | `ramKilobytes` | 128, 256 (the default) or 512 (third-party upgrades). |
 | `disks` | Images for .D1, the built-in drive, then the external .D2-.D4: DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or WOZ. Disks load with their images' locks ([the default lock](Devices.md#the-default-lock)); the machine writes an unlocked one in memory, and **Save** saves it. |
-| `roms` | `auto` (the default): MAME's `apple3` set when it is found, else the SDK's build of the same chip; `sdk` builds from the sources whatever dumps there are; `dumps` refuses the launch without them. |
+| `roms` | `auto` (the default): MAME's `apple3` set when it is found, else the SDK's build of the same chip; `sdk` builds from the sources whatever dumps there are; `dumps` refuses the launch without them. A dump whose bytes differ from the build, as MAME's archived sets do at `$FFC0-$FFEF`, runs without `BootRom.asm`'s source, and the Machine view's ROM row says so. |
 | `romDirectory` | MAME's `apple3` set (`apple3.rom`, and `341-0028-a.rom` where it is there), else `RETROCORE_APPLE3_ROMS`, else the cache's `apple3-roms/mame/apple3` when the set loads from it. Without it the ROM comes from the SDK, and the Machine view's ROM row says so. |
 | `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed). Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
 | `sound` | `speaker` (the default) or `off`. |

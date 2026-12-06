@@ -174,6 +174,55 @@ public sealed class LaunchRomsTests
     }
 
     /// <summary>
+    ///  The cache's Apple III and Apple-1 dumps: a chip of the wrong size passes the set over for the SDK's build, a
+    ///  chip the launch does not fit is not read, and an Apple III dump that differs from the build runs without its
+    ///  source.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void PassesOverTheAppleIIIAndApple1sBadDumpsInTheCache()
+    {
+        string cache = Path.Join(Path.GetTempPath(), $"retrocore-cache-{Guid.NewGuid():N}");
+        string[] variables = ["RETROCORE_CACHE", "RETROCORE_APPLE3_ROMS", "RETROCORE_APPLE1_ROMS"];
+        string?[] before = [.. variables.Select(Environment.GetEnvironmentVariable)];
+        foreach (string variable in variables) { Environment.SetEnvironmentVariable(variable, value: null); }
+        Environment.SetEnvironmentVariable("RETROCORE_CACHE", cache);
+        string three = Path.Join(cache, "apple3-roms", "mame", "apple3");
+        string one = Path.Join(cache, "apple1-roms");
+        Directory.CreateDirectory(three);
+        Directory.CreateDirectory(one);
+        try
+        {
+            File.WriteAllBytes(Path.Join(three, "apple3.rom"), new byte[3]);
+            JsonObject quiet = new() { ["sound"] = "off" };
+            Apple3DebugTarget.Launch(quiet).BuiltRom.Should().BeTrue("the boot ROM is the wrong size");
+
+            File.WriteAllBytes(Path.Join(three, "apple3.rom"), new byte[0x1000]);
+            Apple3DebugTarget differs = Apple3DebugTarget.Launch((JsonObject)quiet.DeepClone());
+            differs.BuiltRom.Should().BeFalse();
+            differs.RomMatchesSource.Should().BeFalse();
+            Rom(differs.Hardware()).Should().Be("Apple III boot ROM, a dump that differs from BootRom.asm");
+
+            File.WriteAllBytes(Path.Join(one, "wozmon.bin"), new byte[3]);
+            Apple1DebugTarget.Launch([]).SdkRoms.Should().BeTrue("the Monitor is the wrong size");
+
+            File.WriteAllBytes(Path.Join(one, "wozmon.bin"), new byte[256]);
+            File.WriteAllBytes(Path.Join(one, "basic.bin"), new byte[3]);
+            Apple1DebugTarget.Launch([]).SdkRoms.Should().BeTrue("BASIC, which the launch loads, is the wrong size");
+            Apple1DebugTarget.Launch(new() { ["highRam"] = false }).SdkRoms.Should().BeFalse("BASIC is not loaded");
+            Action named = () => Apple1DebugTarget.Launch(new() { ["romDirectory"] = one });
+            named.Should().Throw<ArgumentException>().WithMessage("*basic.bin is 3 bytes, not 4096.");
+        }
+        finally
+        {
+            for (int i = 0; i < variables.Length; i++) { Environment.SetEnvironmentVariable(variables[i], before[i]); }
+            Directory.Delete(cache, recursive: true);
+        }
+
+        static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
+    }
+
+    /// <summary>
     ///  <c>roms</c> <c>sdk</c> builds each Commodore's ROMs from the SDK's sources, even with a <c>romDirectory</c> that,
     ///  holding no chips, refuses the launch without it, and the Machine view's ROM row says so.
     /// </summary>

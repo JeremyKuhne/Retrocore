@@ -186,8 +186,7 @@ public sealed class Dos4040SourceTests
             {
                 ["model"] = "pet4032",
                 ["romDirectory"] = empty,
-                ["roms"] = "sdk",
-                ["controllers"] = false
+                ["roms"] = "sdk"
             };
 
             using PetDebugTarget target = PetDebugTarget.Launch(args);

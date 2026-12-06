@@ -11,11 +11,12 @@
 ;; register go straight to the byte's bits 6 and 2. So each entry holds only the bits that need the table.
 ;;
 ;; - $000-$3FF, encoding (A10 low): the address is the byte the controller writes to the 6530's port A, its high nibble
-;;   on A5-A8 and its low on A0-A3, with A4 the mode (`MODE SEL`). In normal mode the entry is the two nibbles' codes,
-;;   ten bits less the two routed around: bits 9 and 8 of the pair in D7 and D6, bits 6 to 3 in D5 to D2, bits 1 and 0
-;;   in D1 and D0. In sync mode it is $FF, so the drive writes 1s where the byte's bits 6 and 2 are set too (the
-;;   controller writes $FF for a sync). A9 is never driven, so $200-$3FF are 0.
-;; - $400-$7FF, decoding (A10 high): the address is the ten bits last shifted in, the high nibble's code on A5-A9 and
+;; on A5-A8 and its low on A0-A3, with A4 the mode (`MODE SEL`). In normal mode the entry is the two nibbles' codes,
+;; ten bits less the two routed around: bits 9 and 8 of the pair in D7 and D6, bits 6 to 3 in D5 to D2, bits 1 and 0
+;; in D1 and D0. In sync mode it is $FF whatever the byte, so its eight bits are 1s; the two routed   around are the
+;; byte's bits 6 and 2, so ten 1s need those set too (the controller writes $FF for a sync). A9 is never driven, so
+;; $200-$3FF are 0. - $400-$7FF, decoding (A10 high): the address is the ten bits last shifted in, the high nibble's
+;; code on A5-A9 and
 ;;   the low's on A0-A4. Where both codes are valid the entry holds the byte's bits 7, 5, 4, 3, 1 and 0 in D6, D5, D4,
 ;;   D2, D1 and D0, with D3 set to say the bits are a good code and D7 set too. Anything else is 0: D3 clear is the
 ;;   read/write logic's ERROR. One entry is not: the ten bits 1111111101 read $20, D5 alone, and no code reaches it.

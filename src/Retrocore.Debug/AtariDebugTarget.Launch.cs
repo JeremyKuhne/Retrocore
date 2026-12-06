@@ -302,13 +302,18 @@ internal sealed partial class AtariDebugTarget
             foreach (string name in (string[])[Atari810Firmware.RevisionCFile, Atari810Firmware.RevisionBFile])
             {
                 string path = Path.Join(candidate, name);
-                if (!File.Exists(path)) { continue; }
+                if (Directory.Exists(path)) { continue; }
                 string? problem;
                 try
                 {
+                    // Read rather than ask File.Exists first, which answers false for a chip it may not read.
                     byte[] rom = File.ReadAllBytes(path);
                     if (rom.Length == Atari810.RomSize) { return rom; }
                     problem = $"{name} is {rom.Length} bytes, not {Atari810.RomSize}.";
+                }
+                catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    continue;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
@@ -337,13 +342,18 @@ internal sealed partial class AtariDebugTarget
         string name = $"basic-rev{(char)('a' + revision - 1)}.rom";
         foreach (string candidate in (string[])[Path.Join(directory, name), Path.Join(directory, "basic", name)])
         {
-            if (!File.Exists(candidate)) { continue; }
+            if (Directory.Exists(candidate)) { continue; }
             string problem;
             try
             {
+                // Read rather than ask File.Exists first, which answers false for a chip it may not read.
                 byte[] rom = File.ReadAllBytes(candidate);
                 if (rom.Length == BasicSize) { return rom; }
                 problem = $"{name} is {rom.Length} bytes, not {BasicSize}.";
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                continue;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

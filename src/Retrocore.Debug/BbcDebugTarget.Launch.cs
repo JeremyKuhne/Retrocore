@@ -124,8 +124,18 @@ internal sealed partial class BbcDebugTarget
     {
         foreach (string folder in (string[])[directory, Path.Join(directory, "bbcb"), Path.Join(directory, set)])
         {
+            // Read rather than ask File.Exists first, which answers false for a chip it may not read; saa5050 is
+            // also a set's folder, which is not the chip.
             string candidate = Path.Join(folder, name);
-            if (File.Exists(candidate)) { return File.ReadAllBytes(candidate); }
+            if (Directory.Exists(candidate)) { continue; }
+            try
+            {
+                return File.ReadAllBytes(candidate);
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                // Not in this folder: try the next.
+            }
         }
 
         throw new FileNotFoundException($"{name} is missing.", name);

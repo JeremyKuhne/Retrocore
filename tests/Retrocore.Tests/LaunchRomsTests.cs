@@ -141,6 +141,39 @@ public sealed class LaunchRomsTests
     }
 
     /// <summary>
+    ///  <c>roms</c> <c>sdk</c> builds the Apple III's and the Apple-1's ROMs from the SDK's sources, even with a
+    ///  <c>romDirectory</c> that, holding no chips, refuses the launch without it, and the Machine view's ROM row says
+    ///  so.
+    /// </summary>
+    [TestMethod]
+    public void SdkForcesTheBuildOnTheAppleIIIAndApple1()
+    {
+        string empty = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(empty);
+        try
+        {
+            Action apple3 = () => Apple3DebugTarget.Launch(new() { ["romDirectory"] = empty, ["sound"] = "off" });
+            apple3.Should().Throw<ArgumentException>().WithMessage("apple3.rom is missing; romDirectory needs MAME's apple3 set.");
+            JsonObject sdk = new() { ["romDirectory"] = empty, ["roms"] = "sdk", ["sound"] = "off" };
+            Apple3DebugTarget three = Apple3DebugTarget.Launch(sdk);
+            three.BuiltRom.Should().BeTrue();
+            Rom(three.Hardware()).Should().Be("Apple III boot ROM, from the SDK's sources");
+
+            Action apple1 = () => Apple1DebugTarget.Launch(new() { ["romDirectory"] = empty });
+            apple1.Should().Throw<ArgumentException>().WithMessage("wozmon.bin is missing; romDirectory needs the Monitor's dump, wozmon.bin.");
+            Apple1DebugTarget one = Apple1DebugTarget.Launch(new() { ["romDirectory"] = empty, ["roms"] = "sdk" });
+            one.SdkRoms.Should().BeTrue();
+            Rom(one.Hardware()).Should().Be("Woz Monitor, from the SDK's sources");
+        }
+        finally
+        {
+            Directory.Delete(empty);
+        }
+
+        static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
+    }
+
+    /// <summary>
     ///  <c>roms</c> <c>sdk</c> builds each Commodore's ROMs from the SDK's sources, even with a <c>romDirectory</c> that,
     ///  holding no chips, refuses the launch without it, and the Machine view's ROM row says so.
     /// </summary>

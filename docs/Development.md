@@ -161,8 +161,8 @@ Code, and normal terminals.
 | `RETROCORE_DISKII_ROMS` | Disk II P5/P6 chip dumps under their `apple2.org.za` names (default `<cache>\disk2-roms`). |
 | `RETROCORE_SUPERDRIVE_ROMS`, `RETROCORE_MOUSE_ROMS` | Apple II 3.5 Disk Controller EPROM and AppleMouse II EPROM dumps for source comparison tests (defaults `<cache>\superdrive-roms` and `<cache>\mouse-roms`). |
 | `RETROCORE_SOFTCARD_DISKS`, `RETROCORE_SOFTCARD3` | SoftCard CP/M disks for the Apple II (default `<cache>\softcard-disks`), and SoftCard /// CP/M Master disk and `softcard3.rom` for the Apple III (default `<cache>\softcard3`). |
-| `RETROCORE_APPLE1_ROMS` | Apple-1 Monitor, ACI, and BASIC dumps, `wozmon.bin`, `aci.bin`, and `basic.bin` (default `<cache>\apple1-roms` for the ROM source checks); optional for debugging. |
-| `RETROCORE_APPLE3_ROMS` | MAME's `apple3` set unzipped (default `<cache>\apple3-roms\mame\apple3`); optional for debugging. |
+| `RETROCORE_APPLE1_ROMS` | Apple-1 Monitor, ACI, and BASIC dumps, `wozmon.bin`, `aci.bin`, and `basic.bin` (default `<cache>\apple1-roms`, where the debug host also looks); optional for the ROM source checks and for debugging, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
+| `RETROCORE_APPLE3_ROMS` | MAME's `apple3` set unzipped (default `<cache>\apple3-roms\mame\apple3`, where the debug host also looks); optional for debugging, whose boot ROM is built from the SDK's sources without it (`roms` chooses). |
 | `RETROCORE_APPLE3_DISKS`, `RETROCORE_APPLE3_UTILITIES`, `RETROCORE_APPLE3_BUSINESS_BASIC` | SOS 1.3 disk images for the Apple III tests and `Test-Apple3Dap.mjs` (defaults `<cache>\apple3-disks`, `Apple3SOS1.3SysUtils.dsk`, and `Apple3BusBasic1.23.dsk`). |
 | `RETROCORE_TRS80_ROMS` | TRS-80 ROM dumps under MAME's names (default `<cache>\trs80-roms\extract`); optional for every TRS-80 Model I/III/4/4P/II, whose ROMs the SDK's sources build. |
 | `RETROCORE_TRS80_DOS` | A NEWDOS/80 JV1 disk image for `tools\Test-Trs80Dap.mjs` (default `<cache>\trs80-disks\NEWDOS_80sssd_jv1.DSK`). |

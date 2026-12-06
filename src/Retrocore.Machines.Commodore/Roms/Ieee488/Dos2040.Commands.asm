@@ -1838,8 +1838,8 @@ FreeText:
 ;; the name's second part gives a type (its first letter: S, P or U; another is S) and its third a mode (R, W or M;
 ;; another is R). Without a ':' the parts are counted twice, so a two-part name's second part is both its type and its
 ;; mode: FOO,W is a sequential file opened to write, where 0:FOO,W opens one to read (seen in the emulator). A file to
-;; write must not exist, unless the name starts with "@", which replaces it; one never closed is deleted first, though
-;; the blocks it holds are not given back.
+;; write must not exist, unless the command starts with "@", which replaces it; one never closed is deleted first,
+;; though the blocks it holds are not given back.
 ;;
 ;; How DOS 1.2 differs from DOS 2.0, apart from relative files and append:
 ;; - Without a type, a secondary address from 2 on reads only a sequential file: a program needs ",P".

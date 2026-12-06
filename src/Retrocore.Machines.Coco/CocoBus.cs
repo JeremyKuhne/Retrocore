@@ -33,7 +33,7 @@ namespace Retrocore.Machines.Coco;
 ///  </para>
 ///  <para>
 ///   PA1 and PB0 are the serial I/O port's (<see cref="CocoSerialPort"/>). The cartridge port (<see cref="CartridgePort"/>)
-///   holds one pak, or a Multi-Pak with four: it sees <c>$FF40-$FF9F</c> (<c>$FF40-$FF7F</c> on a CoCo 3), with SCS
+///   holds one pak, or a Multi-Pak with four: it sees <c>$FF40-$FF9F</c> (<c>$FF40-$FF8F</c> on a CoCo 3), with SCS
 ///   for <c>$FF40-$FF5F</c>, and the
 ///   RS-232 Pak answers at <c>$FF68-$FF6B</c>, its interrupt on CART.
 ///  </para>

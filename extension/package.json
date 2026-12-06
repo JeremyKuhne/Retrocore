@@ -2617,7 +2617,7 @@
               "rs232Pak": {
                 "type": "boolean",
                 "default": false,
-                "description": "Color Computer: the Deluxe RS-232 Program Pak (26-2226), a 6551 ACIA at $FF68-$FF6B whose interrupt drives CART. With a disk controller or a ROM pack too, they go in a Multi-Pak, the pak in slot 1, a ROM pack in slot 3 and the disk controller in slot 4, its switch on the ROM pack's slot or else the disk controller's; the pak's ACIA answers from any slot, and its ROM and CART are the computer's while its slot has CTS (POKE 65407,3 gives slot 1 CTS and leaves SCS on the disk controller's slot 4). Its terminal ROM is its dump when that is with the other dumps in romDirectory (or RETROCORE_COCO_ROMS), and otherwise built from Rs232Pak.asm; EXEC &HC000 starts it while its ROM has the slot. What it sends goes to the file Record names in Retro Devices."
+                "description": "Color Computer: the Deluxe RS-232 Program Pak (26-2226), a 6551 ACIA at $FF68-$FF6B whose interrupt drives CART. With a disk controller or a ROM pack too, they go in a Multi-Pak, the pak in slot 1, a ROM pack in slot 3 and the disk controller in slot 4, its switch on the ROM pack's slot or else the disk controller's; the pak's ACIA answers from any slot, and its ROM and CART are the computer's while its slot has CTS (POKE 65407,3 gives slot 1 CTS and the disk controller's slot 4 SCS). Its terminal ROM is its dump when that is with the other dumps in romDirectory (or RETROCORE_COCO_ROMS), and otherwise built from Rs232Pak.asm; EXEC &HC000 starts it while its ROM has the slot. What it sends goes to the file Record names in Retro Devices."
               },
               "cartridgeUltimax": {
                 "type": "boolean",

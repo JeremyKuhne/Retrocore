@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Coco;
 
 // The CoCo 3's memory map: the GIME's MMU over 128 or 512 KB, the 32 KB ROM and the cartridge, and the I/O page.
-// $FF00-$FF0F is PIA 0 and $FF20-$FF2F PIA 1 (each mirrored every 4 bytes), $FF40-$FF7F the cartridge port's I/O
+// $FF00-$FF0F is PIA 0 and $FF20-$FF2F PIA 1 (each mirrored every 4 bytes), $FF40-$FF8F the cartridge port's I/O
 // (SCS for $FF40-$FF5F, the RS-232 Pak's ACIA at $FF68-$FF6B, a Multi-Pak's slot-select register at $FF7F),
 // $FF90-$FFBF the GIME, $FFC0-$FFDF the SAM's switches, and $FFE0-$FFFF the internal ROM's vectors; the rest of
 // the page reads the floating bus.
@@ -28,7 +28,6 @@ public sealed partial class CocoBus
             < 0xFF30 => Pia1.Read(address & 3),
             < 0xFF40 => _floating,
             < Coco3PortIoEnd => CartridgePort?.Read(address, IsScs(address), _floating) ?? _floating,
-            < 0xFF90 => _floating,
             < 0xFFC0 => Gime3.Read(address, _floating),
             < 0xFFE0 => _floating,
             _ => _rom3[0x7FE0 + (address & 0x1F)]
@@ -45,7 +44,6 @@ public sealed partial class CocoBus
             < 0xFF30 => Pia1.Peek(address & 3),
             < 0xFF40 => _floating,
             < Coco3PortIoEnd => CartridgePort?.Peek(address, IsScs(address), _floating) ?? _floating,
-            < 0xFF90 => _floating,
             < 0xFFC0 => Gime3.Peek(address, _floating),
             < 0xFFE0 => _floating,
             _ => _rom3[0x7FE0 + (address & 0x1F)]
@@ -133,9 +131,9 @@ public sealed partial class CocoBus
         return ((block * 0x2000) + (address & 0x1FFF)) & _ramMask;
     }
 
-    // The end of the I/O the cartridge port sees on a CoCo 3: the GIME has $FF90-$FFBF, so a Multi-Pak for it decodes
-    // its slot-select register at $FF7F alone.
-    private const ushort Coco3PortIoEnd = 0xFF80;
+    // The end of the I/O the cartridge port sees on a CoCo 3: up to the GIME's $FF90-$FFBF, as MAME's coco3.cpp maps
+    // $FF60-$FF8F to the cartridge. The Multi-Pak's $FF9F is the GIME's, as with the PAL Tandy fitted for the CoCo 3.
+    private const ushort Coco3PortIoEnd = 0xFF90;
 
     private bool IsCartridgeBlock(int block) => Gime3.RomMap == 3 || (Gime3.RomMap < 2 && block >= 0x3E);
 

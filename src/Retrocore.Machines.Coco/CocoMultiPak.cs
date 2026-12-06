@@ -23,7 +23,7 @@ namespace Retrocore.Machines.Coco;
 ///   (its preliminary checks) pokes the slots with <c>POKE 65407</c> 0, 17, 34 and 51, and reads the latch back at
 ///   <c>$FF9F</c> too, which the original PAL decodes beside <c>$FF7F</c>. The CoCo 3 has the GIME at <c>$FF9F</c>, and
 ///   Tandy fitted Multi-Paks for it with a PAL that decodes <c>$FF7F</c> alone; a CoCo 3's bus passes the port
-///   <c>$FF40-$FF7F</c> only, as with that PAL.
+///   <c>$FF40-$FF8F</c> only, below the GIME, as with that PAL.
 ///  </para>
 ///  <para>
 ///   MAME's <c>coco_multi.cpp</c> has the same routing and switch, decodes <c>$FF7F</c> alone, and reads back the

@@ -155,10 +155,11 @@ the next field scans them.
 The cartridge port ([`CocoBus.CartridgePort`](../src/Retrocore.Machines.Coco/CocoBus.cs)) holds one pak
 ([`CocoPak`](../src/Retrocore.Machines.Coco/CocoPak.cs)): a ROM pack, the disk controller, the RS-232 Pak, or a
 Multi-Pak with up to four of them. The port gives a pak the whole bus, CTS for its ROM at `$C000-$FEFF`, SCS for
-`$FF40-$FF5F`, and RESET; a pak drives CART (PIA 1's CB1, and on a CoCo 3 the GIME's cartridge interrupt on each rise
-of a ROM pack's Q, or as the RS-232 Pak's CART falls), and the disk controller NMI and HALT. A pak that decodes its own
-addresses, as the RS-232 Pak does `$FF68-$FF6B`, needs no SCS. The CoCo 1 and 2 pass the port `$FF40-$FF9F`, and the CoCo 3, whose GIME has `$FF90-$FFBF`, `$FF40-$FF7F`.
-CART that nothing drives, as with the disk controller or a pack that does not start itself, stays where it was.
+`$FF40-$FF5F`, and RESET; a pak drives CART (PIA 1's CB1, and on a CoCo 3 the GIME's cartridge interrupt on each rise of
+a ROM pack's Q, or as the RS-232 Pak's CART falls), and the disk controller NMI and HALT. A pak that decodes its own
+addresses, as the RS-232 Pak does `$FF68-$FF6B`, needs no SCS. The CoCo 1 and 2 pass the port `$FF40-$FF9F`, and the
+CoCo 3, whose GIME has `$FF90-$FFBF`, `$FF40-$FF8F`, as MAME's `coco3.cpp` maps it. CART that nothing drives, as with
+the disk controller or a pack that does not start itself, stays where it was.
 
 **The Multi-Pak Interface** (26-3024, [`CocoMultiPak`](../src/Retrocore.Machines.Coco/CocoMultiPak.cs)) has four
 slots, numbered 1 to 4 from the front as its owner's manual numbers them. As its service manual's theory of operation
@@ -179,10 +180,11 @@ passes `$FF40-$FF9F` from all of them: the RS-232 Pak answers `$FF68` from any s
 | NMI and HALT from every slot. | MAME (they always propagate); the service manual switches only SCS, CTS and CART. |
 | The disk controller in slot 4. | Owner's manual, *Using the Multi-Pak Interface*. |
 
-On a CoCo 3 the bus passes the port `$FF40-$FF7F` only, as a Multi-Pak with the PAL Tandy fitted for the CoCo 3 does;
-a 26-3024 with its original PAL would also latch the GIME's `$FF9F` writes, which is not emulated (nor in MAME). The
-Multi-Pak takes one disk controller and one RS-232 Pak, since two paks would both answer `$FF68` and the machine's
-drives are one controller's, and up to four ROM packs. Its own power, which ROM packs draw on, is not emulated.
+On a CoCo 3 the bus passes the port `$FF40-$FF8F` only, so `$FF9F` is the GIME's, as a Multi-Pak with the PAL Tandy
+fitted for the CoCo 3 has it; a 26-3024 with its original PAL would also latch the GIME's `$FF9F` writes, which is not
+emulated (nor in MAME). The Multi-Pak takes one disk controller and one RS-232 Pak, since two paks would both answer
+`$FF68` and the machine's drives are one controller's, and up to four ROM packs. Its own power, which ROM packs draw on,
+is not emulated.
 
 A ROM pack that starts itself does so through the switch: when the switch has its slot at power-on or RESET, or when
 software selects it, as Color BASIC takes CART's edges on FIRQ and starts the pack. The disk controller and the RS-232

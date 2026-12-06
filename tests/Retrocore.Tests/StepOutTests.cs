@@ -16,7 +16,8 @@ namespace Retrocore.Tests;
 public class StepOutTests
 {
     /// <summary>
-    ///  Step out stops at a stack switch instead of searching for a caller on the abandoned stack.
+    ///  A stack switch ends no call: step out keeps the caller, suspended or not, and a return on the new stack does not
+    ///  pop it, so the step runs on to a breakpoint with the caller tracked.
     /// </summary>
     /// <param name="machine">The CPU and machine.</param>
     /// <param name="breakpoint">Whether a breakpoint is at the stack switch's successor.</param>
@@ -30,7 +31,7 @@ public class StepOutTests
     [DataRow("altair", false)]
     [DataRow("altair", true)]
     [Timeout(30000)]
-    public void SteppingOutStopsWhenTheStackIsReplaced(string machine, bool breakpoint)
+    public void SteppingOutKeepsTheCallerAcrossAStackSwitch(string machine, bool breakpoint)
     {
         string program = Path.GetTempFileName();
         try
@@ -100,12 +101,13 @@ public class StepOutTests
             client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
-            stop.String("reason").Should().Be(breakpoint ? "instruction breakpoint" : "step");
-            if (!breakpoint) { stop.String("description").Should().Contain("call stack"); }
+            // The switch ends no call, and the routine's return on its new stack does not pop the caller: step out runs on
+            // to the breakpoint, after the switch or back in the program, with the caller still tracked.
+            stop.String("reason").Should().Be("instruction breakpoint");
             client.Request("evaluate", new() { ["expression"] = "PC" })
-                .String("memoryReference").Should().Be($"0x{switchEnd:X4}");
+                .String("memoryReference").Should().Be($"0x{(breakpoint ? switchEnd : later):X4}");
 
-            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
         }
         finally
         {
@@ -114,7 +116,7 @@ public class StepOutTests
     }
 
     /// <summary>
-    ///  A 6809 instruction that moves S to another stack stops step out when it discards the caller.
+    ///  A 6809 instruction that moves S past the caller pops it, and step out ends there; one that loads S ends no call.
     /// </summary>
     /// <param name="operation">The instruction that changes S.</param>
     [TestMethod]
@@ -127,7 +129,7 @@ public class StepOutTests
     [DataRow("leas-s-discard")]
     [DataRow("pulu")]
     [Timeout(30000)]
-    public void SteppingOutStopsWhen6809MovesTheStack(string operation)
+    public void SteppingOutFollows6809StackMoves(string operation)
     {
         string program = Path.GetTempFileName();
         try
@@ -182,12 +184,17 @@ public class StepOutTests
             client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
-            stop.String("reason").Should().Be("step");
-            stop.String("description").Should().Contain("call stack");
-            client.Request("evaluate", new() { ["expression"] = "PC" })
-                .String("memoryReference").Should().Be("0x0215");
 
-            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+            // LEAS moving S past the caller pops it, a return wherever it goes; TFR, EXG and PULU of S load S, which ends
+            // no call, so the step runs on to the breakpoint with the caller suspended. LEAS [,X] lowers S, as an
+            // allocation would, and keeps it active.
+            bool pops = operation is "leas" or "leas-x-discard" or "leas-s-discard";
+            stop.String("reason").Should().Be(pops ? "step" : "instruction breakpoint");
+            stop.String("description").Should().BeNull();
+            client.Request("evaluate", new() { ["expression"] = "PC" })
+                .String("memoryReference").Should().Be(pops ? "0x0215" : "0x0216");
+
+            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(pops ? 1 : 2);
         }
         finally
         {
@@ -359,11 +366,15 @@ public class StepOutTests
 
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
+            if (replace)
+            {
+                ShouldNotReturn(stop);
+                return;
+            }
+
             stop.String("reason").Should().Be("step");
-            if (replace) { stop.String("description").Should().Contain("call stack"); }
-            else { stop.String("description").Should().BeNull(); }
-            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference")
-                .Should().Be(replace ? $"0x{afterTransfer:X4}" : "0x8006");
+            stop.String("description").Should().BeNull();
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference").Should().Be("0x8006");
 
             void Emit(params byte[] bytes)
             {
@@ -492,11 +503,15 @@ public class StepOutTests
 
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
+            if (replace)
+            {
+                ShouldNotReturn(stop);
+                return;
+            }
+
             stop.String("reason").Should().Be("step");
-            if (replace) { stop.String("description").Should().Contain("call stack"); }
-            else { stop.String("description").Should().BeNull(); }
-            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference")
-                .Should().Be(replace ? $"0x{afterTransfer:X4}" : "0x8006");
+            stop.String("description").Should().BeNull();
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference").Should().Be("0x8006");
         }
         finally
         {
@@ -558,11 +573,15 @@ public class StepOutTests
 
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
+            if (replace)
+            {
+                ShouldNotReturn(stop);
+                return;
+            }
+
             stop.String("reason").Should().Be("step");
-            if (replace) { stop.String("description").Should().Contain("call stack"); }
-            else { stop.String("description").Should().BeNull(); }
-            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference")
-                .Should().Be(replace ? $"0x{afterTransfer:X4}" : "0x0206");
+            stop.String("description").Should().BeNull();
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference").Should().Be("0x0206");
         }
         finally
         {
@@ -633,11 +652,15 @@ public class StepOutTests
 
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
+            if (replace)
+            {
+                ShouldNotReturn(stop);
+                return;
+            }
+
             stop.String("reason").Should().Be("step");
-            if (replace) { stop.String("description").Should().Contain("call stack"); }
-            else { stop.String("description").Should().BeNull(); }
-            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference")
-                .Should().Be(replace ? $"0x{afterTransfer:X4}" : "0x0206");
+            stop.String("description").Should().BeNull();
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference").Should().Be("0x0206");
         }
         finally
         {
@@ -829,19 +852,11 @@ public class StepOutTests
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
             stop.String("reason").Should().Be("step");
-            if (!fromOuter)
-            {
-                stop.String("description").Should().Contain("call stack");
-                client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference")
-                    .Should().Be(apple ? "0x0221" : coco ? "0x0222" : "0x8021");
 
-                client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
-                client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
-                stop = client.Event("stopped");
-                stop.String("reason").Should().Be("step");
-            }
-
-            stop.String("description").Should().BeNull();
+            // The inner routine restores the outer one's stack, abandoning its own frame, and the outer one returns: step
+            // out from the outer routine meets that return, and from the inner one stops there, its caller lost.
+            if (fromOuter) { stop.String("description").Should().BeNull(); }
+            else { stop.String("description").Should().Contain("caller was lost"); }
             client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference")
                 .Should().Be(apple ? "0x0206" : coco ? "0x0207" : "0x8006");
 
@@ -939,17 +954,13 @@ public class StepOutTests
             client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(nested ? 3 : 2);
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
-            stop.String("reason").Should().Be("step");
             if (replace)
             {
-                stop.String("description").Should().Contain("call stack");
-                client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference")
-                    .Should().Be(apple ? "0x021A" : coco ? "0x021E" : "0x801E");
-
-                client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+                ShouldNotReturn(stop);
                 return;
             }
 
+            stop.String("reason").Should().Be("step");
             stop.String("description").Should().BeNull();
             client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference")
                 .Should().Be(nested ? (apple || coco ? "0x0214" : "0x8014") : apple ? "0x0207" : coco ? "0x0208" : "0x8007");
@@ -1059,23 +1070,7 @@ public class StepOutTests
 
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
-            stop.String("description").Should().Contain("call stack");
-            string expectedPc = machine switch
-            {
-                "apple2" => "0x0214",
-                "coco-memory-overwritten" => "0x021F",
-                "coco-small-load-x11" or "coco-small-load-y" => "0x021E",
-                "coco-spill-overwritten" or "coco-small-load-x" or "coco-small-load-u" => "0x021D",
-                "coco-y" => "0x0218",
-                _ when coco => "0x0217",
-                "trs80-ix" or "trs80-iy" => "0x801C",
-                _ => "0x8018"
-            };
-
-            client.Request("evaluate", new() { ["expression"] = "PC" })
-                .String("memoryReference").Should().Be(expectedPc);
-
-            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+            ShouldNotReturn(stop);
         }
         finally
         {
@@ -1193,7 +1188,11 @@ public class StepOutTests
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
             stop.String("reason").Should().Be("step");
-            stop.String("description").Should().BeNull();
+
+            // A call made with S at the page's foot wraps it, and so does its return: a wrap overflows the stack, which
+            // loses the caller, so step out stops there.
+            if (machine == "apple2-wrap") { stop.String("description").Should().Contain("caller was lost"); }
+            else { stop.String("description").Should().BeNull(); }
             client.Request("evaluate", new() { ["expression"] = "PC" })
                 .String("memoryReference").Should().Be(apple ? "0x0206" : coco ? "0x0207" : "0x8006");
 
@@ -1392,10 +1391,11 @@ public class StepOutTests
         target.Load(0xE010, [0x21, 0xFE, 0xEF, 0xF5, 0x3E, 0x07, 0x32, 0xFE, 0xEF, 0xF9, 0xC9]);
         target.ProgramCounter = 0xE000;
         for (int step = 0; step < 6; step++) { Advance(); }
-        target.CallStack.Depth().Should().Be(0, "the rewritten return address loses the caller");
+        target.CallStack.Depth().Should().Be(1, "a call on the stack keeps its rewritten return address");
         Advance();
         Advance();
         target.ProgramCounter.Should().Be(0xE007);
+        target.CallStack.Depth().Should().Be(0, "RET popped it, returning where it was rewritten to");
 
         void Advance()
         {
@@ -1446,5 +1446,14 @@ public class StepOutTests
 
             throw new AssertFailedException("The instruction did not finish.");
         }
+    }
+
+    // A caller whose stack a load moved away from, and which does not come back, is never met returning: step out
+    // stops where its stack is reused, saying the caller was lost, or pauses at its budget.
+    private static void ShouldNotReturn(JsonObject stop)
+    {
+        bool lost = stop.String("reason") == "step" && (stop.String("description") ?? "").Contains("caller was lost");
+        bool paused = stop.String("reason") == "pause";
+        (lost || paused).Should().BeTrue($"the caller did not return, but the step stopped for {stop.ToJsonString()}");
     }
 }

@@ -153,20 +153,25 @@ public class M6800CallStackTests
     }
 
     /// <summary>
-    ///  A call is dropped when its return address is overwritten, or when S rises past it.
+    ///  A call ends when S rises past it. Its return address rewritten while it is on the stack keeps it; rewritten
+    ///  once a load has moved S away, the stack was reused, and it is lost.
     /// </summary>
     [TestMethod]
-    public void CallsArePrunedWhenTheirSlotGoes()
+    public void CallsEndWhenPoppedOrTheirSuspendedSlotGoes()
     {
-        M6800CallStack overwritten = Called(out DebugTestMemory memory);
+        M6800CallStack rewritten = Called(out DebugTestMemory memory);
         memory.Set(CallSlot + 1, 0x00);
-        overwritten.Depth().Should().Be(0);
+        rewritten.Depth().Should().Be(1, "the call is still on the stack");
+        memory.Set(0x2000, 0x35);
+        rewritten.Complete(Frame(0x2000, CallStack), Frame(0x2001, 0x9000));
+        rewritten.Depth().Should().Be(0, "suspended, its slot no longer holds its return address");
 
         M6800CallStack popped = Called(out DebugTestMemory other);
         other.Set(0x2000, 0x31);
         popped.Complete(Frame(0x2000, CallStack), Frame(0x2001, CallStack + 2));
         popped.Depth().Should().Be(0);
     }
+
 
     /// <summary>
     ///  <c>PSHA</c> and <c>PULA</c> move S without making or ending a call.

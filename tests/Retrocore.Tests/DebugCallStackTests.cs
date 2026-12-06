@@ -99,16 +99,23 @@ public class DebugCallStackTests
     }
 
     /// <summary>
-    ///  Verifies stale frames are removed when their return bytes are overwritten.
+    ///  A call still on the stack keeps its caller when its return bytes are rewritten, as a routine that changes where
+    ///  it returns does; once S moves away from it, by TXS, rewritten bytes mean its stack was reused, and it is lost.
     /// </summary>
     [TestMethod]
-    public void CorruptedReturnAddressDoesNotProduceAnInventedCaller()
+    public void RewrittenReturnKeepsAnActiveCallerAndLosesASuspendedOne()
     {
         Apple2Machine machine = Create();
-        Load(machine, address: 0x2000, [0x20,0x00,0x21]);
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x21]);
+        Load(machine, address: 0x2100, [0xA2, 0xFF, 0x9A]);
         DebugCallStack stack = new(machine.Bus);
         Advance(machine, stack);
         machine.Bus.SetRam(auxiliary: false, address: 0x1FC, value: 0);
+        stack.Frames(M6502Frames.Of(machine.Processor.Registers)).Should().HaveCount(2);
+
+        // LDX #$FF; TXS moves S above the call, which is suspended, and its rewritten bytes now lose it.
+        Advance(machine, stack);
+        Advance(machine, stack);
         stack.Frames(M6502Frames.Of(machine.Processor.Registers)).Should().ContainSingle();
     }
 

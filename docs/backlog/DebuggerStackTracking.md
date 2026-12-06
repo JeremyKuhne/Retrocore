@@ -1,9 +1,10 @@
 # Backlog: debugger stepping through waits, holds and stack changes
 
-Status: **designed 2026-12-05; PRs 1 (waits), 2 (holds) and 3 (fetched bytes) built, PRs 4-5 not yet.** Closed PR #465
-("debugger: stop stepping when a CPU waits", branch `agents/debug-idle-stepping`, 7,120 added lines in 40 files) began
-as one fix and grew, Copilot round by round, into caller tracking for every CPU. This plan separates what it fixed into
-real bugs, each with its smallest fix on main, and replaces its step-out heuristics with a stated contract.
+Status: **designed 2026-12-05; PRs 1 (waits), 2 (holds), 3 (fetched bytes) and 4 (frame contract) built, PR 5 not yet.**
+Closed PR #465 ("debugger: stop stepping when a CPU waits", branch `agents/debug-idle-stepping`, 7,120 added lines in 40
+files) began as one fix and grew, Copilot round by round, into caller tracking for every CPU. This plan separates what
+it fixed into real bugs, each with its smallest fix on main, and replaces its step-out heuristics with a stated
+contract.
 
 #465's tests are the evidence. Its 79 added test methods were run against main `c8df533` with its test files copied
 in and no product code: 46 fail on main, 20 pass, 13 need APIs #465 added and could not be compiled, none was skipped,
@@ -91,22 +92,26 @@ stack the machine names (Apple II main or auxiliary page one, the Apple III's, o
 address its return word was written to; the word; and call, software interrupt or interrupt. A frame ends in exactly
 one of four ways, each observed, never inferred:
 
-1. **Returned**: an instruction that is not an SP load leaves SP above the slot on that stack, so it popped the
-   return word (`RTS`, `RTI`, `RET`, `RETI`/`RETN`, `PULS PC`, `POP`, `INC SP`, `LEAS n,S`).
-2. **Overwritten**: the word at the slot no longer matches, checked lazily through the CPU's side-effect-free view
-   of its stack, as main does.
+1. **Returned**: an instruction that is not an SP load moves SP from at or below the frame's base (SP just after its
+   push) to above it, so it popped the return word (`RTS`, `RTI`, `RET`, `RETI`/`RETN`, `PULS PC`, `POP`, `INC SP`,
+   `LEAS n,S`). Calls are nested in time, so the frames pushed after it on that stack that are still tracked,
+   suspended by a load that left them, were abandoned (a `longjmp` out of them) and are lost with it.
+2. **Overwritten**: while the frame is suspended, the word at the slot no longer matches, checked lazily through the
+   CPU's side-effect-free view of its stack, as main does. An active frame is on the stack, where no push reaches
+   it, so a change to its word is its routine rewriting where it returns, and step out follows it.
 3. **Replaced**: a new call or interrupt pushes its return word at the same slot of the same stack.
 4. **Forgotten**: reset, `RunCycles` (which follows no calls), a stack wrap, or the cap on frames.
 
-An SP load ends nothing. A frame whose slot is below SP after a load is *suspended*: kept, shown in the stack
-trace marked "(suspended)", and active again once SP is back below its slot. A frame that ends by 2, 3 or 4 is
-**lost**.
+An SP load ends nothing (`TXS`; `LD SP`, `LXI SP`, `SPHL`; `LDS`, `TFR`/`EXG` into S, `PULU` of S; the 6800's
+`LDS` and `TXS`). A frame whose base is below SP after a load, or on a stack not in use, is *suspended*: kept, shown
+in the stack trace marked "(suspended)", and active again once SP is back at or below its base. A frame that ends by
+2, 3 or 4 is **lost**.
 
 ### What steps do with it
 
-- **Step out** records the innermost frame's identity, suspended or not. It completes at the first boundary after that frame
-  *returned*, wherever execution went: the return address, past it (BASIC's `RST $08` skipping its inline byte) or a
-  rewritten address; no SP or address comparison is needed. If the frame is lost, it stops there with "The tracked
+- **Step out** records the innermost frame's identity, suspended or not. It completes at the first boundary after that
+  frame *returned*, wherever execution went: the return address, past it (BASIC's `RST $08` skipping its inline byte) or
+  a rewritten address; no SP or address comparison is needed. If the frame is lost, it stops there with "The tracked
   caller was lost (overwritten, reset or overflowed)". With no caller, the request fails, as now.
 - **Step over** records the innermost frame at its start, or none. It completes at a boundary where every frame
   created during the step has ended and the start frame has not. A suspended frame has not ended, so stepping over
@@ -123,9 +128,12 @@ trace marked "(suspended)", and active again once SP is back below its slot. A f
   overflowed. #465's 6502 depth counter, page-rollover identity and accumulator tracking go.
 - A switch to another stack that never comes back (a task switch, `longjmp` past the caller) leaves the caller
   suspended. Step out then runs until the old slot is reused (lost) or the budget pauses; it does not stop at the
-  switch, as #465 did, because a load cannot tell a switch from BDOS's save-switch-restore.
+  switch, as #465 did, because a load cannot tell a switch from BDOS's save-switch-restore. A switch to a stack below
+  the caller looks like an allocation and leaves it active.
+- Coroutines that switch stacks within a call break rule 1's nesting: another coroutine's suspended frames pushed
+  during the call are lost when it returns.
 - Writes by DMA or another CPU are seen only through rule 2, when the tracker next looks; a bank switch that maps
-  the stack away makes its frames look overwritten.
+  a suspended frame's stack away makes it look overwritten.
 - At most 4,096 frames per CPU (main: 256); the oldest beyond that is lost, which step out reports.
 - Across SoftCard handoffs each CPU's tracker sees only its own instructions; a CPU off the bus keeps its frames.
 

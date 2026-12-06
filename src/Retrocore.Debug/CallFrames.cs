@@ -13,15 +13,22 @@ namespace Retrocore.Debug;
 ///   A frame is pushed by a call, a software interrupt or an interrupt, and is identified for the session's life. Its
 ///   base is the stack pointer just after the push. It ends in exactly one of four ways, each observed rather than
 ///   inferred. It returned when an instruction that does not load the stack pointer moves it from at or below the base
-///   to above it, popping the return address, as a return, a pull or an adjustment does. It was overwritten when its
-///   return address is no longer where the push put it; replaced when another call or interrupt pushes its return
-///   address in the same place; forgotten by a reset, a run that follows no calls, a stack that wraps, or more frames
+///   to above it, popping the return address, as a return, a pull or an adjustment does; the calls made within it that
+///   are still tracked on its stack, suspended by a load that left them, were abandoned, as a longjmp out of them does,
+///   and are lost with it. It was overwritten when, while
+///   suspended, its return address is no longer where the push put it; replaced when another call or interrupt pushes
+///   its return address in the same place; forgotten by a reset, a run that follows no calls, a stack that wraps, or more frames
 ///   than the tracker keeps. All but returning lose the frame.
 ///  </para>
 ///  <para>
 ///   Loading the stack pointer ends nothing: it may switch stacks, allocate or free locals, or restore a saved pointer,
 ///   and nothing at the load tells which. A frame whose base is below the stack pointer, or on a stack not in use, is
 ///   suspended: still tracked, and active again once the stack pointer comes back to it.
+///  </para>
+///  <para>
+///   An active frame is on the stack, where no push reaches it, so a change to its return address is its routine
+///   rewriting where it returns, as one that skips inline data does; the frame still ends when that address is popped.
+///   Only a suspended frame's stack can be reused, so only its return address changing loses it.
 ///  </para>
 /// </remarks>
 internal sealed class CallFrames
@@ -101,14 +108,23 @@ internal sealed class CallFrames
             for (int i = _frames.Count - 1; i >= 0; i--)
             {
                 CallFrame frame = _frames[i];
-                if (frame.Stack == stack && Holds(before, frame.Base) && !Holds(after, frame.Base))
+                if (frame.Stack != stack || !Holds(before, frame.Base) || Holds(after, frame.Base)) { continue; }
+
+                // A call ends after every call made within it, so those of its stack still tracked, suspended by a load
+                // that left them, were abandoned, as a longjmp out of them does.
+                for (int inner = _frames.Count - 1; inner > i; inner--)
                 {
-                    End(i, FrameEnding.Returned);
+                    if (_frames[inner].Stack == stack && !Holds(after, _frames[inner].Base))
+                    {
+                        End(inner, FrameEnding.Lost);
+                    }
                 }
+
+                End(i, FrameEnding.Returned);
             }
         }
 
-        Prune();
+        Prune(after, stack);
     }
 
     /// <summary>
@@ -132,13 +148,15 @@ internal sealed class CallFrames
     }
 
     /// <summary>
-    ///  Ends the frames whose return address is no longer where their push put it.
+    ///  Ends the suspended frames whose return address is no longer where their push put it.
     /// </summary>
-    internal void Prune()
+    /// <param name="stackPointer">The stack pointer.</param>
+    /// <param name="stack">The stack in use.</param>
+    internal void Prune(int stackPointer, int stack)
     {
         for (int i = _frames.Count - 1; i >= 0; i--)
         {
-            if (!_intact(_frames[i])) { End(i, FrameEnding.Lost); }
+            if (IsSuspended(_frames[i], stackPointer, stack) && !_intact(_frames[i])) { End(i, FrameEnding.Lost); }
         }
     }
 

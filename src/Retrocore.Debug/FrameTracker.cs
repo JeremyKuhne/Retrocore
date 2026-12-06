@@ -39,7 +39,7 @@ internal abstract class FrameTracker : IDebugCallStack
     {
         get
         {
-            Calls.Prune();
+            Prune();
             return Calls.Innermost;
         }
     }
@@ -54,7 +54,7 @@ internal abstract class FrameTracker : IDebugCallStack
     /// <inheritdoc/>
     public DebugFrame[] Frames(in DebugFrame current)
     {
-        Calls.Prune();
+        Prune();
         IReadOnlyList<CallFrame> all = Calls.All;
         DebugFrame[] frames = new DebugFrame[all.Count + 1];
         frames[0] = current;
@@ -73,21 +73,21 @@ internal abstract class FrameTracker : IDebugCallStack
     /// <inheritdoc/>
     public int Depth()
     {
-        Calls.Prune();
+        Prune();
         return Calls.All.Count;
     }
 
     /// <inheritdoc/>
     public (ushort Address, int StackPointer)? ReturnTarget()
     {
-        Calls.Prune();
+        Prune();
         return Calls.All.Count == 0 ? null : (Calls.All[^1].Return, Calls.All[^1].Caller.StackPointer);
     }
 
     /// <inheritdoc/>
     public bool TrackedSince(ulong identity)
     {
-        Calls.Prune();
+        Prune();
         return Calls.TrackedSince(identity);
     }
 
@@ -97,8 +97,14 @@ internal abstract class FrameTracker : IDebugCallStack
     /// <inheritdoc/>
     public FrameEnding? Ending(ulong identity)
     {
-        Calls.Prune();
+        Prune();
         return Calls.Ending(identity);
+    }
+
+    // Ends the suspended frames whose stack was reused, as of the last instruction followed.
+    private void Prune()
+    {
+        if (StackPointer >= 0) { Calls.Prune(StackPointer, CurrentStack); }
     }
 
     /// <summary>

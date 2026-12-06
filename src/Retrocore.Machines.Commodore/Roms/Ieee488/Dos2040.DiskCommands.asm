@@ -23,14 +23,14 @@ LABEL_ID_OFFSET = 18
 ;; The N command: formats a disk and gives it a name and an ID (N0:NAME,ID), or clears the directory and BAM of a disk
 ;; already formatted, keeping its ID (N0:NAME).
 ;;
-;; The drive is the digit before the ':', or <LastDrive> without one (the 33 the code checks for, a name whose drive
-;; was defaulted, cannot happen: the parser's first name always has its ':'). With an ID after the name's ',', the ID
-;; goes into the drive's <DiskId> and the disk is formatted (<Format>); without one, the drive is initialized
+;; The drive is the digit before the ':', or <LastDrive> without one (the 33 the code checks for, a name whose drive was
+;; defaulted, cannot happen: the parser's first name always has its ':'). With an ID after the name's ',', the ID goes
+;; into the drive's <DiskId> and the disk is formatted (<Format>); without one, the drive is initialized
 ;; (<Bam::InitializeDrive>, which frees its channels and reads its ID). Either way the BAM's page is cleared and written
 ;; to every block of track 18 from 2 to 19, three sectors apart, then to 18/1 as the directory's empty first block (a
-;; link of 0 and $FF); then a new BAM is built in it (<Bam::BuildEmpty>: every block free but 18/0 and 18/1) with the
-;; label (the name, the ID and two spaces) and written to 18/0. The command ends by jumping to <Finish>, which returns
-;; to the caller.
+;; link of 0 and $FF); then a new BAM is built in it (<Bam::BuildEmpty>, every block free; then 18/0 and 18/1 marked
+;; used) with the label (the name, the ID and two spaces) and written to 18/0. The command ends by jumping to <Finish>,
+;; which returns to the caller.
 ;;
 ;; Unlike DOS 2.0's, there is no format letter to check or write. With an ID, no channel is freed first, so a channel
 ;; open on the drive keeps its buffers, and <Format> takes buffers 0 and 1 whoever holds them.
@@ -154,11 +154,12 @@ LABEL_ID_OFFSET = 18
     jmp Finish
 .endproc
 
-;; The S command: scratches (deletes) files, S0:NAME1,NAME2..., with patterns, and with =P (or S, U, D) after the
-;; names to scratch only files of that type (<TakeType>). Each matching entry is deleted and its block written at once
-;; (<Directory::DeleteEntry>), then the file's chain is freed (<Bam::FreeChain>, which writes the BAM), unless the file
-;; was never closed (its blocks stay as the BAM has them until a V). Ends with message 01, `FILES SCRATCHED`, its track
-;; the count of files, through <Finish>'s entry that takes the message in A, which returns to the caller.
+;; The S command: scratches (deletes) files, S0:NAME1,NAME2..., with patterns, and with =P (or S or U) after the names
+;; to scratch only files of that type (<TakeType>; =D is not looked for, so it scratches every type). Each matching
+;; entry is deleted and its block written at once (<Directory::DeleteEntry>), then the file's chain is freed
+;; (<Bam::FreeChain>, which writes the BAM), unless the file was never closed (its blocks stay as the BAM has them until
+;; a V). Ends with message 01, `FILES SCRATCHED`, its track the count of files, through <Finish>'s entry that takes the
+;; message in A, which returns to the caller.
 ;;
 ;; Unlike DOS 2.0's, it scratches open files too, and DOS 1.2 has no locked files or side sectors.
 ;; Errors: those of the search and of reading and writing the directory, the chains and the BAM (71, DIR ERROR, for a
@@ -270,8 +271,8 @@ LABEL_ID_OFFSET = 18
 ;; The tries a pass of <ReadCopyBlocks> allows its failed reads between them, before it gives up.
 COPY_RETRIES = 10
 
-;; The D command, D1=0: duplicates the disk in one drive onto the disk in the other, track by track: both drives are
-;; real, so it formats the destination disk (the drive before the '=') with the source's ID and then copies every
+;; The D command, D1=0: duplicates the disk in one drive onto the disk in the other, track by track: it formats the
+;; destination disk (the drive before the '=') with the source's ID and then copies every
 ;; block of every track, 1 to 35, that the source has written.
 ;;
 ;; The digit after the '=' is checked, but not used: the source is always the other drive, so D1=1 copies drive 0
@@ -284,9 +285,9 @@ COPY_RETRIES = 10
 ;; A block the source never wrote (DOS 1.2's format writes only headers) is not written to the destination, which
 ;; keeps the copy's format. Unlike DOS 2.0's, the destination's channels are not freed before the format.
 ;; Errors: 30, SYNTAX ERROR, for a command without '=' or with a character other than 0 or 1 on either side of it; those
-;;   of initializing the drives; 21, READ ERROR, for a format that fails; a READ ERROR (20, 21 or 23 to 29) for a source
-;;   block that still fails after the pass's ten retries, which ends the copy part way. A write that fails is retried
-;;   for ever (<WriteCopyBlocks>), so a write-protected destination hangs the drive.
+;;   of initializing the drives; 21, READ ERROR, for a format that fails (a write-protected destination among them); a
+;;   job's error (20, 21, 23, 24, 27 or 29) for a source block that still fails after the pass's ten retries, which
+;;   ends the copy part way. A write that fails after the format is retried for ever (<WriteCopyBlocks>).
 .proc Duplicate
     ; The '=' and a drive digit on each side of it.
     lda #'='
@@ -478,8 +479,8 @@ COPY_RETRIES = 10
 ;; buffer from <Temporary>+2 to <LAST_COPY_BUFFER>, then each is waited for. A buffer whose read found no data block is
 ;; not written: its place in <JobQueue> is set to <Controller::RESULT_OK>. The headers are the reads', the ID included.
 ;;
-;; A write that fails is queued again with no limit, so a write that can never succeed (a write-protected disk, 26)
-;; hangs the drive here; DOS 2.0 reports it.
+;; A write that fails is queued again with no limit, so a write that can never succeed hangs the drive here; DOS 2.0
+;; reports it. (A write-protected destination doesn't get here: <Duplicate>'s format fails first, with 21.)
 ;; In: Temporary+2 = the lowest buffer, DriveNumber = the destination
 ;; Out: JobCommand = the write job's code, X = <LAST_COPY_BUFFER>
 .proc WriteCopyBlocks
@@ -1331,8 +1332,8 @@ PlaceValues:
 ;; <PendingError> is used as a flag: nonzero once the block asked for was found used.
 ;;
 ;; Only <BamPointer>'s high byte is set; its low byte is trusted to be 0. It is <CommandBuffer>'s 41st byte, so a
-;; command of 41 characters or more stores its 41st character there, and a B-A before anything sets the pointer again
-;; works on the BAM's bytes from that offset.
+;; command whose 41st byte arrives (a 40-character command's RETURN included) stores it there, and a B-A before anything
+;; sets the pointer again works on the BAM's bytes from that offset.
 ;; Errors: 65 = NO BLOCK, the block is in use, through <Errors::Abort>; 22 = READ ERROR, the track or sector is off the
 ;;   disk, through <CheckBlock>; 71, DIR ERROR, for a track whose count does not match its bits (<Bam::LoadTrack>)
 .proc BlockAllocate

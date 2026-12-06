@@ -178,8 +178,8 @@ MessagesEnd:
 ;;
 ;; The job's track and sector, from its header in <JobHeaders>, go in the message. Its result's low nybble becomes the
 ;; DOS's number: 2 to 11 are 20 to 29, and 0 (<Controller::RESULT_DECODING>, $10) is 24. The format's failure,
-;; <Controller::RESULT_FORMAT>, would be $2A, which has no message; <Commands::Format> reports 21 itself. DOS 2.0 also
-;; lets the V command go on after a job's error, where DOS 1.2 ends it.
+;; <Controller::RESULT_FORMAT>, would be $2A, which has no message; <Commands::Format> reports 21 itself. A job's
+;; error ends V in both DOSes, but DOS 2.0 first reads the drive's BAM again, where DOS 1.2 goes straight to <Abort>.
 ;; In: A = the job's result, X = the job's number
 ;; Errors: 20 to 29, by the result
 .proc JobError
@@ -344,7 +344,7 @@ MessagesEnd:
 ;;
 ;; DOS 1.2 leaves the channel's status as it is, <CHANNEL_TALK> from the start-up, so the error channel never sends EOI:
 ;; after the RETURN it starts the message again (<Files::NextByte>), and a reader stops at the RETURN, where DOS 2.0
-;; sends the last byte with EOI and no RETURN.
+;; sends the RETURN with EOI and resets the message to 00, OK.
 ;; In: A = the error's number, in BCD, Y = 0: the message's offset in <ErrorBuffer>. A caller that leaves Y otherwise
 ;;   puts the message that far in, after stale bytes: <Commands::CheckBlock>'s 22 READ ERROR in the block commands that
 ;;   name a channel (B-R, B-W, B-E, U1, U2), where <Commands::FindBlockChannel> leaves Y the secondary address less 2.

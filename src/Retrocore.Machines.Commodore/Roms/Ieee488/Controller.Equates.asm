@@ -76,7 +76,7 @@ JobDrive = $12
 HeadTrack = $13
 
 ;; The sector that will be under the head when the next job can start: <SECTOR_LEAD> after the last one passed, or 0
-;; past the track's last.
+;; past the track's last (on the 2040, only at exactly the sector count).
 LeadSector = $14
 
 ;; The sectors on the job's track, from its zone in the ROM's or the DOS's table (`SectorsPerTrack`).

@@ -378,7 +378,7 @@ ZoneStarts:
 ;; The zone comes from the job's track, so with the track unknown it is the job's; <FindPosition> then learns the
 ;; track from the disk.
 ;; In: X = the drive, Y = the job on the 2040 (`JobTracks` holds its track) or <Header::TRACK> on the 4040,
-;;   HeaderPointer = the job's header on the 4040, JobSlot = the job
+;;   HeaderPointer = the job's header and JobType = its type on the 4040, JobSlot = the job
 ;; Out: SectorCount = the sectors on the track, X = the drive
 .proc StartOnTrack
     ;; The zone, as its bits in <MiotPortB>.
@@ -492,7 +492,7 @@ ZoneStarts:
 ;;   SectorCount = the track's sectors
 ;; Out: JobSlot = the job chosen, Y = the same, HeaderPointer = its header, BufferPointer = its buffer
 .proc TakeNearestSector
-    ; None found yet, and the lead: the next sector, or sector 0 past the track's last.
+    ; None found yet, and the lead: the next sector, or sector 0 past the track's last (the 2040's: exactly at it).
     lda #$FF
     sta JobSlot
     lsr a

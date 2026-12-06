@@ -111,8 +111,10 @@ internal static partial class MediaActions
     ///  id, to compare rather than list.
     /// </param>
     /// <returns>
-    ///  <c>{ device, history, enabled, own, versions, unreadable, size, total }</c>, each version as the store describes
-    ///  it with <c>missing</c>, the chunks of it that are gone; or for a comparison <c>{ title, text, differences }</c>.
+    ///  <c>{ device, history, enabled, own, versions, unreadable, damaged, size, total }</c>, each version as the store
+    ///  describes it with <c>missing</c>, the chunks of it that are gone, and each version whose manifest cannot be read
+    ///  in <c>damaged</c> as <c>{ id, when, reason }</c>, newest first, to be deleted as any version is; or for a
+    ///  comparison <c>{ title, text, differences }</c>.
     /// </returns>
     /// <exception cref="InvalidOperationException">The drive is empty, or the version is not its disk's.</exception>
     internal static JsonObject History(IDevice device, JsonObject args)
@@ -123,10 +125,11 @@ internal static partial class MediaActions
         if (args.Object("compare") is { } compare) { return Compare(device, disk, history, store, compare); }
 
         List<string> unreadable = [];
-        List<HistoryVersion> versions = store.Versions(history, unreadable);
+        List<(string Id, string Reason)> damaged = [];
+        List<HistoryVersion> versions = store.Versions(history, unreadable, damaged);
 
         // Each chunk is looked for once, however many versions share it.
-        HashSet<string> gone = [.. versions.SelectMany(version => version.Chunks).Distinct().Where(chunk => !store.HasChunk(chunk))];
+        HashSet<string> gone = store.Gone(versions);
         JsonArray listed = [];
         foreach (HistoryVersion version in versions)
         {
@@ -145,6 +148,12 @@ internal static partial class MediaActions
             ["own"] = own,
             ["versions"] = listed,
             ["unreadable"] = unreadable.ToJsonArray(),
+            ["damaged"] = new JsonArray([.. damaged.Select(entry => (JsonNode)new JsonObject
+            {
+                ["id"] = entry.Id,
+                ["when"] = HistoryVersion.TimeOf(entry.Id)?.ToString("O", CultureInfo.InvariantCulture),
+                ["reason"] = entry.Reason,
+            })]),
             ["size"] = store.SizeOf(history),
             ["total"] = store.Size(MediaHistory.TargetBytes).ToJson(),
         };

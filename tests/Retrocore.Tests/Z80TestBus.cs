@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
+
 namespace Retrocore.Tests;
 
 /// <summary>
 ///  A flat 64 KiB memory and an I/O space that replays scripted input and records output, for Z80 tests.
 /// </summary>
-internal sealed class Z80TestBus : IProcessorBus, IIoBus
+internal sealed class Z80TestBus : IProcessorBus, IIoBus, IDebugMemory
 {
     /// <summary>
     ///  Gets the memory.
@@ -36,6 +38,12 @@ internal sealed class Z80TestBus : IProcessorBus, IIoBus
 
     /// <inheritdoc/>
     public byte Read(ushort address) => Memory[address];
+
+    /// <inheritdoc/>
+    public byte Peek(ushort address) => Memory[address];
+
+    /// <inheritdoc/>
+    public Enum ReadArea(ushort address) => DayOfWeek.Monday;
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value) => Memory[address] = value;

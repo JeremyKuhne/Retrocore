@@ -55,6 +55,14 @@ internal struct Mos6502Stepper<TCore> : IStepper where TCore : struct, IMos6502C
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
+    ///   A 6502 idles only in WAI, which waits for an interrupt.
+    ///  </para>
+    /// </remarks>
+    public readonly bool IsWaiting => IsIdle;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
     ///   It can be inlined into the target's <see cref="MachineDebugTarget{TStepper}.StepCycle"/>, as the debugger
     ///   steps every cycle, and reads the status once after the cycle.
     ///  </para>

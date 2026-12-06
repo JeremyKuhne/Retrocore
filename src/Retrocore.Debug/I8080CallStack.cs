@@ -12,8 +12,11 @@ namespace Retrocore.Debug;
 ///  <para>
 ///   A call is <c>CALL</c>, a conditional call, <c>RST</c>, the 8080's undocumented <c>CALL</c> aliases or the 8085's
 ///   <c>RSTV</c>, when the word pushed is the address after it. An interrupt, which the target reports, pushes the
-///   address of the instruction it comes before; the opcode there did not run, so it is not judged. <c>PUSH</c> also
-///   lowers SP by two and is neither. <c>LXI SP</c> and <c>SPHL</c> move to another stack, which forgets the calls.
+///   address of the instruction it comes before; the opcode there did not run, so it is not judged. An INTR runs the
+///   opcode its device supplies instead, judged as fetched: its <c>RST</c> or <c>CALL</c> (whose address the CPU reads
+///   from memory at PC) is the interrupt's frame, its <c>PUSH</c> none. Instructions are judged by the opcode the CPU
+///   fetched, not memory read afterwards. <c>PUSH</c> also lowers SP by two and is neither. <c>LXI SP</c> and
+///   <c>SPHL</c> move to another stack, which forgets the calls.
 ///  </para>
 /// </remarks>
 internal sealed class I8080CallStack : IDebugCallStack
@@ -51,22 +54,27 @@ internal sealed class I8080CallStack : IDebugCallStack
     /// <param name="interrupt">
     ///  Whether it was an interrupt response, such as an acknowledged <c>RST</c>, rather than the instruction at PC.
     /// </param>
-    internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt)
+    /// <param name="opcode">
+    ///  The opcode the CPU fetched: the instruction's, or the one a device supplied in an interrupt's acknowledge; null
+    ///  for a response that fetches none, as the 8085's TRAP. A tracker fed without the CPU's cycles leaves it null for
+    ///  an instruction, which then reads it from memory.
+    /// </param>
+    internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt, byte? opcode = null)
     {
         _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
         bool pushed = ((before.StackPointer - after.StackPointer) & 0xFFFF) == 2;
-        if (interrupt)
+        if (interrupt && opcode is null)
         {
             if (pushed && Word(after.StackPointer) == pc) { Push(before, pc, after.StackPointer, interrupt: true); }
             Prune();
             return;
         }
 
-        byte opcode = _memory.Peek(pc);
+        byte ran = opcode ?? _memory.Peek(pc);
 
-        // LXI SP,nn and SPHL move to another stack.
-        if (opcode is 0x31 or 0xF9)
+        // LXI SP,nn and SPHL move to another stack, whether the program or a device ran it.
+        if (ran is 0x31 or 0xF9)
         {
             Reset();
             _stack = after.StackPointer;
@@ -75,11 +83,15 @@ internal sealed class I8080CallStack : IDebugCallStack
 
         if (pushed)
         {
+            // A device's opcode runs in place of the instruction at PC: its RST pushes the interrupted PC, its CALL PC
+            // past the address the CPU then reads from memory there, and its PUSH a register, which is no frame. The
+            // program's call pushes the address after it.
             ushort stored = Word(after.StackPointer);
-            int length = CallLength(opcode, _is8085);
-            if (length != 0 && stored == (ushort)(pc + length))
+            int length = CallLength(ran, _is8085);
+            ushort expected = (ushort)(pc + (interrupt ? length - 1 : length));
+            if (length != 0 && stored == expected)
             {
-                Push(before, stored, after.StackPointer, interrupt: false);
+                Push(before, stored, after.StackPointer, interrupt);
             }
         }
 

@@ -32,6 +32,12 @@ internal sealed partial class Osi400M6800DebugTarget
         public bool FetchedOpcode => machine.Processor.LastCycle.IsOpcodeFetch;
 
         /// <inheritdoc/>
+        public bool IsTakingInterrupt => machine.Processor.IsTakingInterrupt;
+
+        /// <inheritdoc/>
+        public ProcessorCycle LastCycle => machine.Processor.LastCycle;
+
+        /// <inheritdoc/>
         public ulong CycleCount => machine.Processor.CycleCount;
 
         /// <inheritdoc/>

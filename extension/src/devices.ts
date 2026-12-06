@@ -22,7 +22,8 @@ import { bankDetail, type MemoryBank } from "./memory";
 import { languageRequest } from "./languageClient";
 import {
     historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, totalWords, versionContext,
-    versionDescription, versionLabel, versionTooltip, type HistoryList, type MediaVersion, type RebuiltDisk
+    versionDescription, versionLabel, versionTooltip, damagedContext, damagedDescription, damagedTooltip, historyRows,
+    type DamagedVersion, type HistoryList, type MediaVersion, type RebuiltDisk
 } from "./history";
 import {
     changeWords, conflictQuestion, contextWords, discardedMessage, iconName, iconSvg, isOutput, keptSummary, leaveQuestion,
@@ -84,7 +85,7 @@ type Node = { machine: HardwareRow | undefined } | { switcher: true } | { settin
     | { hardware: HardwareRow; devices: Device[] } | { switch: HardwareSetting; row: HardwareRow }
     | { controller: HardwareRow; devices: Device[] } | { device: Device } | { detail: string; value: string; parent: string }
     | { kept: KeptDisk; device: Device }
-    | { history: Device } | { version: MediaVersion; device: Device; previous: boolean }
+    | { history: Device } | { version: MediaVersion; device: Device; previous: boolean } | { damaged: DamagedVersion; drive: Device }
     | { basic: BasicSummary } | { memory: MemoryBank[] } | { bank: MemoryBank };
 
 /** The machines whose screens the media folder draws, by the launch's machine option. */
@@ -444,6 +445,7 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
     getParent(node: Node): Node | undefined {
         if ("history" in node) return { device: node.history };
         if ("version" in node) return { history: node.device };
+        if ("damaged" in node) return { history: node.drive };
         if ("kept" in node) return { device: node.device };
         if (!("device" in node)) return undefined;
         const id = node.device.id;
@@ -507,6 +509,7 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
         if ("kept" in node) return keptItem(node.kept, node.device);
         if ("history" in node) return this.historyItem(node.history);
         if ("version" in node) return versionItem(node.version, node.device, node.previous);
+        if ("damaged" in node) return damagedItem(node.damaged, node.drive);
         if (!("device" in node)) return new vscode.TreeItem("");
 
         // The drive's own picture with its lock as a badge, in the colour of what it is doing; the mark at the row's
@@ -555,8 +558,19 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
         // The row's count comes from the list, so the view is drawn again once it is known or has changed, and only
         // then, so a redraw that lists the same versions again draws nothing more.
         if (had === undefined || had.history !== list.history || had.versions.length !== list.versions.length) setTimeout(() => this.changed.fire(undefined), 0);
-        return list.versions.map((version, index) => ({ version, device, previous: index + 1 < list.versions.length }));
+        return historyRows(list).map(row => "version" in row ? { ...row, device } : { damaged: row.damaged, drive: device });
     }
+}
+
+/** A version of a drive's disk whose manifest cannot be read: its time and why, with Delete alone in its menu. */
+function damagedItem(damaged: DamagedVersion, device: Device): vscode.TreeItem {
+    const item = new vscode.TreeItem(versionLabel(damaged), vscode.TreeItemCollapsibleState.None);
+    item.id = `${device.id}/history/${damaged.id}`;
+    item.description = damagedDescription;
+    item.iconPath = new vscode.ThemeIcon("error");
+    item.tooltip = damagedTooltip(damaged).join("\n");
+    item.contextValue = damagedContext;
+    return item;
 }
 
 /** A version of a drive's disk: its time, what took it and what changed, with Restore and Compare inline. */
@@ -1358,8 +1372,14 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         if (label !== undefined) await onVersion(node, { action: "pinVersion", label: label.trim() });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.version.delete", async (node?: Node) => {
-        if (node === undefined || !("version" in node)) return;
+        if (node === undefined) return;
         const remove = "Delete";
+        if ("damaged" in node) {
+            const choice = await vscode.window.showWarningMessage(`Delete the damaged ${versionLabel(node.damaged)} version from the history?`, { modal: true }, remove);
+            if (choice === remove) await send("device", { id: node.drive.id, version: node.damaged.id, action: "deleteVersion" });
+            return;
+        }
+        if (!("version" in node)) return;
         const choice = await vscode.window.showWarningMessage(`Delete the ${versionLabel(node.version)} version from the history?`, { modal: true }, remove);
         if (choice === remove) await onVersion(node, { action: "deleteVersion" });
     }));
@@ -1629,6 +1649,19 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     tooltip: item.tooltip instanceof vscode.MarkdownString ? item.tooltip.value : item.tooltip
                 };
             }))));
+    // A drive's History rows as the view draws them, listed afresh, with the history's id, for the tests.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.historyRows", async (id: string) => {
+        const device = tree.devices.find(candidate => candidate.id === id);
+        if (device === undefined) return undefined;
+        const rows = await drives.getChildren({ history: device });
+        return {
+            history: device.media?.history?.id,
+            rows: rows.map(node => {
+                const item = drives.getTreeItem(node);
+                return { id: item.id, label: item.label, description: item.description, contextValue: item.contextValue, tooltip: item.tooltip };
+            })
+        };
+    }));
     // The Memory rows' labels, descriptions and the references they open, for the tests.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machine.memoryRows", () => {
         const provider = new MachineTree(tree, context.extensionUri, favorites);

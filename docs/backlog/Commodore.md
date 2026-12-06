@@ -3,7 +3,7 @@
 Status: **agreed 2026-11-25** ("Start phase V1"). Phases V1 to V6 are built: V5's DOS source builds the 1540's and
 every 1541 revision but 901229-04, which has no dump, and the drives run from it
 ([Dos1541.md](../conversions/Dos1541.md)). The dialect is `cbmbasic`, with `petbasic` kept as its alias. For the 64,
-C1a to C1d are built and C1e, VICE's test programs, is under way; C2, C3 and C4 are done; the 128's D phases have not
+C1a to C1d are built and C1e, the test programs, is under way; C2, C3 and C4 are done; the 128's D phases have not
 started.
 
 Commodore's three home computers after the PET share most of what they are made of: a 6502 family processor,

@@ -103,25 +103,28 @@ extension. [Coco.md](../Coco.md) describes what they emulate. Phase 7 followed:
 
 Known gaps in what is built:
 
-- **GIME video.** Palette, border and compatible color-set writes show from the beam's dot; `$FF98`, the other VDG
-  mode bits and the GIME's resolution and offset take effect at the next line, a simplification of MAME's timing for
-  each ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are MAME's artifacter in two-color graphics at 256
-  and 320 dots, and at 512 and 640 dots in two and four colors, whose dots are a quarter of a color cycle,
-  Retrocore's NTSC decode, anchored to the 256-dot colors but not checked against a capture of a real CoCo 3; colored
-  palette entries there mix channel by channel. Four colors at 256 and 320 dots show their dots.
-- **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the
-  `gime` option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME
-  here. The slow timer counts lines as they start where MAME times line lengths from the write, and the keyboard
-  interrupt follows the strobed rows' falling edge where MAME fires as the first key goes down and as
-  the last comes up.
+- **GIME video.** Palette, border and compatible color-set writes show from the beam's dot; `$FF98`, `$FF99`,
+  `$FF9F` and the VDG's other mode bits take effect at the line's picture start, where MAME's `gime.cpp` takes the
+  GIME's mode, resolution and offset; it takes the lines per row at its first recording of the line's picture in the
+  GIME's modes, and the lines per row, the VDG's other bits and the SAM's mode at each recording in the compatible
+  mode, and applies `$FF98`'s burst phase and monochrome bits, taken here as the line starts, to the whole frame
+  ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are MAME's artifacter in two-color graphics at 256 and 320
+  dots, and at 512 and 640 dots in two and four colors, whose dots are a quarter of a color cycle, Retrocore's NTSC
+  decode, anchored to the 256-dot colors but not checked against a capture of a real CoCo 3; colored palette entries
+  there mix channel by channel. Four colors at 256 and 320 dots show their dots.
+- **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the `gime`
+  option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME here. The
+  slow timer counts lines as they start, the horizontal sync Tandy's service manual names as its input, where MAME
+  times line lengths from the write, and the keyboard interrupt follows the strobed rows' falling edge where MAME
+  fires as the first key goes down and as the last comes up.
 - **Super Extended BASIC.** It has the BASIC thread and `basic` launches, as Color BASIC has on the CoCo 1 and 2
-  ([debugging BASIC programs](BasicDebugging.md#color-basic)). A missing ON ERR line's ?UL ERROR, raised past ERROR's
-  hook, does not stop as an error.
+  ([debugging BASIC programs](BasicDebugging.md#color-basic)), and stops on the ?UL ERROR a missing ON ERR or ON BRK
+  line raises past ERROR's hook.
 - **Cassette.** `.wav` recordings play as sound through the comparator and save as `.cas` or `.wav`; recordings
   through the DAC still record as `.cas` bytes, written as `.wav` from them, not as the DAC's samples.
 - **Serial.** The serial I/O port and the RS-232 Pak send to files and receive through `ISerialLine`
   ([Coco.md](../Coco.md#serial-ports)), but the host cannot send them characters yet; the port's carrier detect
-  (PIA 1's CA1) is not driven, and there is no Multi-Pak. The pak's terminal ROM is the SDK source
+  (PIA 1's CA1) is not driven. The pak's terminal ROM is the SDK source
   `Rs232Pak.asm`, or its dump.
 
 OS-9 and the 6309 come after.

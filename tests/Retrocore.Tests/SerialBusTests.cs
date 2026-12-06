@@ -205,6 +205,105 @@ public class SerialBusTests
     }
 
     /// <summary>
+    ///  A drive's ATN acknowledge, the XOR gate of ATN and its ATNA that pulls DATA, answers ATN as the line changes:
+    ///  another device sampling the bus at the drive's read time, in the microsecond after the change, sees ATN and the
+    ///  answer together, and one sampling before the change sees the lines as they were. Drive 8 leaves ATNA clear and
+    ///  answers ATN pulled; drive 9 sets ATNA and answers ATN let go.
+    /// </summary>
+    /// <param name="address">The drive's device number.</param>
+    [TestMethod]
+    [DataRow(data: 8)]
+    [DataRow(data: 9)]
+    public void AtnAcknowledgeAnswersAsAtnChanges(int address)
+    {
+        SerialBus bus = new();
+        SerialPort computer = bus.Attach();
+        SerialPort listener = bus.Attach();
+        Cbm1541 drive = new(AtnaRoms(), bus, address);
+        bool atna = address == 9;
+        SerialDriveClock clock = new(bus, drive);
+        clock.Settle();
+        SerialLines released = atna ? SerialLines.Data : SerialLines.None;
+        bus.Low.Should().Be(released, "only a gate with ATNA set answers ATN released");
+
+        // Each change lands between one access and the next sample, so the next microsecond sees it.
+        for (int change = 0; change < 2; change++)
+        {
+            bool held = change == 0;
+            bus.Time = clock.Access + 200;
+            computer.Pull(SerialLines.Atn, held);
+            SerialLines atn = held ? SerialLines.Atn : SerialLines.None;
+            SerialLines expected = atn | (held == atna ? SerialLines.None : SerialLines.Data);
+            clock.Step();
+            string atnChange = held ? "pulled" : "let go";
+            bus.SampledBy(listener).Should().Be(expected, $"the gate answers ATN {atnChange} at once");
+            bus.ReadTime = clock.Access - 1_200;
+            bus.SampledBy(listener).Should().NotBe(expected, "a sample before the change sees the lines as they were");
+            (drive.Via1.PortBInput & 0x81).Should().Be(
+                (held ? 0x80 : 0) | ((expected & SerialLines.Data) != 0 ? 0x01 : 0),
+                "the drive sees its own answer with ATN");
+        }
+    }
+
+    /// <summary>
+    ///  Two drives, both with ATNA clear, each see ATN pulled and DATA held by the gates together, in the microsecond
+    ///  whose sample follows the change, whichever runs first; a change after the sample neither sees until the next.
+    /// </summary>
+    /// <param name="eightFirst">Whether drive 8 runs before drive 10 in each microsecond.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void DrivesSeeAtnAndItsAcknowledgeTogether(bool eightFirst)
+    {
+        SerialBus bus = new();
+        SerialPort computer = bus.Attach();
+        Cbm1541Roms roms = AtnaRoms();
+        Cbm1541 eight = new(roms, bus, 8);
+        Cbm1541 ten = new(roms, bus, 10);
+        SerialDriveClock clock = new(bus, eightFirst ? [eight, ten] : [ten, eight]);
+        clock.Settle();
+        bus.Low.Should().Be(SerialLines.None, "with ATN released and both ATNAs clear, nothing holds DATA");
+
+        bus.Time = clock.Access + 200;
+        computer.Pull(SerialLines.Atn, low: true);
+        clock.Step();
+        (eight.Via1.PortBInput & 0x81).Should().Be(0x81, "drive 8 sees ATN and DATA held together");
+        (ten.Via1.PortBInput & 0x81).Should().Be(0x81, "drive 10 sees ATN and DATA held together");
+
+        clock.Step();
+        bus.Time = clock.Access + 700;
+        computer.Pull(SerialLines.Atn, low: false);
+        clock.Step();
+        (eight.Via1.PortBInput & 0x81).Should().Be(0x81, "ATN let go after the sample is not seen yet");
+        (ten.Via1.PortBInput & 0x81).Should().Be(0x81);
+        clock.Step();
+        (eight.Via1.PortBInput & 0x81).Should().Be(0, "both see ATN let go and DATA released together");
+        (ten.Via1.PortBInput & 0x81).Should().Be(0);
+    }
+
+    // A drive ROM that sets VIA 1's port B's directions, ATNA from the device number's low jumper (set on drives 9 and
+    // 11), and waits.
+    private static Cbm1541Roms AtnaRoms()
+    {
+        byte[] high = new byte[0x2000];
+        byte[] program =
+        [
+            0xA9, 0x1A,         // LDA #$1A
+            0x8D, 0x02, 0x18,   // STA $1802      PB1, PB3 and PB4 out
+            0xAD, 0x00, 0x18,   // LDA $1800
+            0x29, 0x20,         // AND #$20       the jumper on PB5
+            0x4A,               // LSR            to PB4, ATNA
+            0x8D, 0x00, 0x18,   // STA $1800
+            0x4C, 0x0E, 0xE0    // JMP *
+        ];
+
+        program.CopyTo(high, 0);
+        high[0x1FFC] = 0x00;
+        high[0x1FFD] = 0xE0;
+        return new(new byte[0x2000], high);
+    }
+
+    /// <summary>
     ///  Moving the clock back keeps the reads ordered against the changes as they were.
     /// </summary>
     [TestMethod]

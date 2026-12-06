@@ -91,6 +91,7 @@ variables and `basic` launches of `.colorbasic.bas` files.
 9. **ON ERR and ON BRK.** `ERROR20` sends an error in a running program to ON ERR's line, so the error is handled.
    ?HR and ?HP are Super Extended BASIC's errors, codes 76 and 78. ON BRK takes BREAK before `STOP`, so the program
    does not stop. Putting BASIC at its prompt turns both off and clears ERNO and ERLIN, as `RSTSTK20` does.
-
-Left: a missing ON ERR or ON BRK line raises ?UL ERROR from `ONTRAP_UL` past ERROR's hook, so it does not stop as an
-error, and the program stops at the prompt after it.
+10. **A missing trap line.** A missing ON ERR or ON BRK line raises ?UL ERROR in the line that set it, from
+    `ONTRAP_UL`, which jumps into ERROR past its hook; the BASIC thread stops for it at `ONTRAP_UL_RAISE`, the jump, as
+    an error no handler takes (`BasicRom.UnhookedError`). It is the only path in the four BASICs that raises an error
+    past ERROR's entry.

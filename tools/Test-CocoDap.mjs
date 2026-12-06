@@ -6,11 +6,11 @@
 // sources, stepping from the 6809 sample into ColorBasic.asm, through the console out hook into ExtendedBasic.asm, and
 // out again; with a disk, into DiskBasic.asm's hook instead; boots a CoCo 3 on its ROM built from the sources,
 // stepping into its ColorBasic.asm, out, and on into a patch in Coco3.asm, and switches it to 80 columns; runs a Color
-// BASIC file on the BASIC thread, and one on the CoCo 3's Super Extended BASIC, with ON ERR; then boots a
-// CoCo 2 with the disk controller to Disk Extended Color BASIC, saves and lists a program on a disk, stops in the
-// sample with its call stack, sends text into the RS-232 Pak's terminal and into a 6809 loop on the serial I/O port,
-// and boots a CoCo 3 to its 80-column screen. Those last parts run on the ROM dumps in
-// RETROCORE_COCO_ROMS, or %USERPROFILE%\Retrocore\coco-roms\extract, when they are there, and otherwise on the
+// BASIC file on the BASIC thread, and one on the CoCo 3's Super Extended BASIC, with ON ERR, and one whose ON ERR
+// line is missing; then boots a CoCo 2 with the disk controller to Disk Extended Color BASIC, saves and lists a
+// program on a disk, stops in the sample with its call stack, sends text into the RS-232 Pak's terminal and into a
+// 6809 loop on the serial I/O port, and boots a CoCo 3 to its 80-column screen. Those last parts run on the ROM dumps
+// in RETROCORE_COCO_ROMS, or %USERPROFILE%\Retrocore\coco-roms\extract, when they are there, and otherwise on the
 // sources, launched with a blank romDirectory as ${env:RETROCORE_COCO_ROMS} gives when it is not set.
 
 import { resolve, join } from "node:path";
@@ -156,6 +156,11 @@ const superLines = ["10 WIDTH 40:A=1", "20 GOSUB 100", "30 ON ERR GOTO 200", "40
     "200 PRINT \"ERR\";ERNO;ERLIN:ON ERR GOTO 0:A=2/0"];
 const superBasic = join(tmpdir(), `retrocore-coco-${process.pid}-coco3.colorbasic.bas`);
 writeFileSync(superBasic, `${superLines.join("\n")}\n`);
+
+// And one whose ON ERR names a missing line, so the error it takes raises ?UL ERROR past ERROR's hook.
+const missingLines = ["10 ON ERR GOTO 900", "20 A=1/0"];
+const missingBasic = join(tmpdir(), `retrocore-coco-${process.pid}-missing.colorbasic.bas`);
+writeFileSync(missingBasic, `${missingLines.join("\n")}\n`);
 try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
 
@@ -437,6 +442,21 @@ try {
     const superScreen = await screen(text => /ERR 10  40[\s\S]*\?\/0 ERROR IN 200[\s\S]*OK/.test(text), "ON ERR's line and the error after it");
     assert.equal(superScreen.columns, 40);
 
+    // ON ERR's line is missing: the error it takes stops as handled, then the ?UL ERROR raised in the line that set
+    // ON ERR, which nothing handles, stops too.
+    events.length = 0;
+    await request("launch", { machine: "coco", model: "coco3", sdkRoms, basic: missingBasic, stopOnEntry: false, speed: "max", sound: "off" });
+    await request("setExceptionBreakpoints", { filters: ["basicErrors", "basicHandledErrors"] });
+    await request("configurationDone");
+    assert.equal((await event("stopped")).description, "?/0 ERROR in 20 (code 20); the error handler will take it.");
+    await request("continue", { threadId: 2 });
+    const missing = await event("stopped");
+    assert.equal(missing.description, "?UL ERROR in 10 (code 14).");
+    assert.equal(missing.threadId, 2);
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("continue", { threadId: 2 });
+    await screen(text => /\?UL ERROR IN 10[\s\S]*OK/.test(text), "?UL ERROR in ON ERR's line");
+
     // A CoCo 2 with a disk boots Disk Extended Color BASIC.
     await launch({ model: "coco2", disks: [disk], recoveryId });
     await prompt(text => text.includes("DISK EXTENDED COLOR BASIC") && /\nOK/.test(text), "Disk BASIC's OK");
@@ -602,7 +622,7 @@ try {
 
     await request("disconnect");
     console.log("Color Computer DAP passed: stepping from the 6809 sample into ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and "
-        + "Coco3.asm and out, a Color BASIC program on the BASIC thread and a Super Extended BASIC one with ON ERR on the CoCo 3's, Disk Extended Color BASIC saving and listing a program on a disk that says what changed, reverts and undoes, is kept for the next launch, and saves to its image and as DMK, a breakpoint in the sample "
+        + "Coco3.asm and out, a Color BASIC program on the BASIC thread and a Super Extended BASIC one with ON ERR on the CoCo 3's, stopping on the ?UL ERROR a missing ON ERR line raises, Disk Extended Color BASIC saving and listing a program on a disk that says what changed, reverts and undoes, is kept for the next launch, and saves to its image and as DMK, a breakpoint in the sample "
         + `with its call stack and step out, text sent into the RS-232 Pak's terminal and what it sends watched, text sent into a 6809 loop on the serial I/O port, and a CoCo 3 at 80 columns, ${dumps ? `the last parts on the dumps in ${romDirectory}` : "all from the SDK's sources"}.`);
 } finally {
     clearTimeout(timeout);
@@ -613,6 +633,7 @@ try {
     if (existsSync(program)) unlinkSync(program);
     if (existsSync(branches)) unlinkSync(branches);
     if (existsSync(superBasic)) unlinkSync(superBasic);
+    if (existsSync(missingBasic)) unlinkSync(missingBasic);
     if (existsSync(bitBanger)) unlinkSync(bitBanger);
 }
 if (failure()) throw failure();

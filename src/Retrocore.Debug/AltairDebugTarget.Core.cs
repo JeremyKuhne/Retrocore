@@ -32,6 +32,9 @@ internal sealed partial class AltairDebugTarget
         public bool FetchedOpcode => machine.Processor.FetchedOpcode;
 
         /// <inheritdoc/>
+        public ProcessorCycle LastCycle => machine.LastCycle;
+
+        /// <inheritdoc/>
         public bool Acknowledged => machine.LastCycle.Operation == BusOperation.InterruptAcknowledge;
 
         /// <inheritdoc/>

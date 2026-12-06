@@ -6,7 +6,8 @@ import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import {
     differencesWords, historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, sizeWords,
-    totalWords, versionContext, versionDescription, versionLabel, versionTooltip, type HistoryList, type MediaVersion, type RebuiltDisk
+    totalWords, versionContext, versionDescription, versionLabel, versionTooltip, damagedContext, damagedDescription, damagedTooltip,
+    historyRows, type DamagedVersion, type HistoryList, type MediaVersion, type RebuiltDisk
 } from "../history";
 
 const now = new Date(2026, 11, 4, 11, 0, 0);
@@ -90,4 +91,45 @@ test("no menu's when clause has a backspace, and Pin matches an unpinned version
     const when = manifest.contributes.menus["view/item/context"].find(entry => entry.command === "retrocore.version.pin")?.when ?? "";
     const pattern = new RegExp(/viewItem =~ \/(.*)\/$/.exec(when)?.[1] ?? "^$");
     assert.ok(pattern.test(versionContext(version(), false, false)));
+});
+
+test("a damaged version has a row of its own among the versions by time, with Delete alone in its menu", async () => {
+    const damaged = (id: string, when: string | null = null): DamagedVersion => ({ id, when, reason: "It names no chunks." });
+    const list: HistoryList = {
+        enabled: true, own: null,
+        versions: [version({ id: "20261204T105230000-00000003" }), version({ id: "20261204T100000000-00000001" })],
+        damaged: [damaged("20261204T110000000-00000004"), damaged("20261204T103000000-00000002"), damaged("20261204T090000000-00000000")]
+    };
+    const rows = historyRows(list);
+    assert.deepEqual(rows.map(row => "version" in row ? row.version.id : row.damaged.id), [
+        "20261204T110000000-00000004", "20261204T105230000-00000003", "20261204T103000000-00000002", "20261204T100000000-00000001",
+        "20261204T090000000-00000000"
+    ]);
+    // Compare Previous is offered for a version only where a readable one is before it.
+    assert.deepEqual(rows.flatMap(row => "version" in row ? [row.previous] : []), [true, false]);
+    assert.deepEqual(historyRows({ ...list, damaged: undefined }).length, 2);
+
+    // Its label is its time, or its id where the host sends none, as it does for an id of a 13th month; its tooltip
+    // says why it cannot be read.
+    assert.equal(versionLabel(damaged("20261304T090000000-00000000")), "20261304T090000000-00000000");
+    assert.equal(versionLabel(damaged("20261204T090000000-00000000", new Date(2026, 11, 4, 9, 0, 0).toISOString()), now),
+        versionLabel(version({ when: new Date(2026, 11, 4, 9, 0, 0).toISOString() }), now));
+    assert.equal(damagedDescription, "damaged");
+    const tooltip = damagedTooltip(damaged("20261204T090000000-00000000"), now);
+    assert.match(tooltip[0], /damaged, so it cannot be restored/);
+    assert.equal(tooltip[1], "Why: It names no chunks.");
+
+    // In the Drives view's menus, a damaged version's row matches Delete and nothing else a version offers.
+    const { readFile } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const manifest = JSON.parse(await readFile(path.join(__dirname, "..", "..", "package.json"), "utf8")) as {
+        contributes: { menus: Record<string, { command: string; when?: string }[]> };
+    };
+    const offered = manifest.contributes.menus["view/item/context"]
+        .filter(entry => (entry.when ?? "").includes("view == retrocore.drives"))
+        .filter(entry => new RegExp(/viewItem =~ \/(.*?)\//.exec(entry.when ?? "")?.[1] ?? "^$").test(damagedContext))
+        .map(entry => entry.command);
+    assert.deepEqual(offered, ["retrocore.version.delete"]);
+    const deleting = manifest.contributes.menus["view/item/context"].find(entry => entry.command === "retrocore.version.delete")?.when ?? "";
+    assert.ok(new RegExp(/viewItem =~ \/(.*)\/$/.exec(deleting)?.[1] ?? "^$").test(versionContext(version(), false, false)));
 });

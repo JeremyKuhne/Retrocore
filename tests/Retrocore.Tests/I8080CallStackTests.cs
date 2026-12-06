@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.I8080;
 using Retrocore.Debug;
+using Retrocore.Machines.Altair;
 
 namespace Retrocore.Tests;
 
@@ -122,6 +123,49 @@ public class I8080CallStackTests
         exit[s_registers.IndexOf("F")] = 0x02;
         IReadOnlyList<string> broken = contracts.Observe(exit, call: null, memory.Peek);
         broken.Should().ContainSingle().Which.Should().Contain("carry changed");
+    }
+
+    /// <summary>
+    ///  A device-supplied CALL fetches its address at PC and is the interrupt's frame; a supplied PUSH of that same PC
+    ///  is not a frame.
+    /// </summary>
+    [TestMethod]
+    public void DeviceSuppliedCallAndPushUseTheirExecutedReturnAddress()
+    {
+        AltairMachine machine = new(new AltairConfiguration());
+        using AltairDebugTarget target = new(machine);
+        target.Load(0x8000, [0x31, 0x00, 0x90, 0x01, 0x0C, 0x80, 0xFB, 0x00, 0x10, 0x80, 0xFB, 0x00, 0x00]);
+        target.Load(0x8010, [0xC9]);
+        target.ProgramCounter = 0x8000;
+
+        for (int step = 0; step < 4; step++) { Advance(machine, target); }
+        target.ProgramCounter.Should().Be(0x8008);
+        machine.Processor.InterruptData = 0xCD;
+        Advance(machine, target, interrupt: true);
+        target.ProgramCounter.Should().Be(0x8010);
+        target.CallStack.Depth().Should().Be(1);
+        target.CallStack.ReturnTarget().Should().Be(((ushort)0x800A, 0x9000));
+
+        for (int step = 0; step < 3; step++) { Advance(machine, target); }
+        target.ProgramCounter.Should().Be(0x800C);
+        target.CallStack.Depth().Should().Be(0);
+        machine.Processor.InterruptData = 0xC5;
+        Advance(machine, target, interrupt: true);
+        machine.Processor.Registers.SP.Should().Be(0x8FFE);
+        target.CallStack.Depth().Should().Be(0);
+    }
+
+    // Runs to the next instruction boundary, with INTR asserted to take an interrupt.
+    private static void Advance(AltairMachine machine, AltairDebugTarget target, bool interrupt = false)
+    {
+        for (int cycle = 0; cycle < 64; cycle++)
+        {
+            if (interrupt) { machine.Processor.Signals |= I8080Signals.InterruptRequest; }
+            target.StepCycle();
+            if (target.IsInstructionBoundary) { return; }
+        }
+
+        throw new AssertFailedException("No instruction boundary.");
     }
 
     private static DebugFrame Frame(ushort pc, int sp) => new() { ProgramCounter = pc, StackPointer = sp };

@@ -98,6 +98,8 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(savedCoco, { ...coco, rs232Pak: true }), undefined, "the pak starts afresh");
     assert.equal(restorable(savedCoco, { ...coco, serialCable: "line" }), undefined);
     assert.equal(restorable(savedCoco, { ...coco, serialBaud: 1200 }), undefined);
+    assert.equal(restorable(savedCoco, { ...coco, multiPak: { slots: [null, null, null, "diskController"] } }), undefined,
+        "a Multi-Pak starts afresh");
 });
 
 test("a saved machine's changes are what differs from the launch's own machine", () => {

@@ -438,41 +438,22 @@ internal sealed class MachinePane : ScrollViewer
     {
         JsonObject? list = null;
         Try(() => list = _session.Host.History(new JsonObject { ["id"] = device.Id }));
-        if (list?["versions"] is not JsonArray { Count: > 0 } versions)
+        if (list is null) { return; }
+        List<QuickPickItem<JsonObject>> items = HistoryItems(list);
+        if (items.Count == 0)
         {
-            if (list is not null)
-            {
-                _window.Notify($"The history keeps no versions of the {Medium(device)} in {device.Info.Name} yet.", "info");
-            }
-
+            _window.Notify($"The history keeps no versions of the {Medium(device)} in {device.Info.Name} yet.", "info");
             return;
         }
 
-        List<QuickPickItem<JsonObject>> items = [.. versions.OfType<JsonObject>().Select(version => new QuickPickItem<JsonObject>
-        {
-            Label = VersionTime(version),
-            Description = string.Join(" · ", new[]
-            {
-                version["why"]?.GetValue<string>(),
-                version["label"]?.GetValue<string>(),
-                version["differences"]?["summary"]?.GetValue<string>(),
-                version["pinned"]?.GetValue<bool>() == true ? "pinned" : null,
-            }.Where(part => !string.IsNullOrEmpty(part))),
-            Icon = "history",
-            Value = version,
-        })];
-
         QuickPickItem<JsonObject>? picked = await _window.Pick(items, $"History of {Path.GetFileName(device.Media?.Label ?? device.Info.Name)}", "Which version?");
         if (picked?.Value is not { } chosen || chosen["id"]?.GetValue<string>() is not { } id) { return; }
+        bool damaged = IsDamaged(chosen);
         bool pinned = chosen["pinned"]?.GetValue<bool>() == true;
-        QuickPickItem<string>? action = await _window.Pick<string>(
-            [
-                new() { Label = "Restore to Drive", Icon = "history", Value = "restore" },
-                new() { Label = pinned ? "Unpin" : "Pin", Value = "pin" },
-                new() { Label = "Delete", Icon = "trash", Value = "delete" },
-            ],
+        QuickPickItem<string>? action = await _window.Pick(
+            VersionActions(chosen),
             picked.Label,
-            "What to do with this version?");
+            damaged ? "This version is damaged, so it can only be deleted." : "What to do with this version?");
 
         switch (action?.Value)
         {
@@ -496,7 +477,7 @@ internal sealed class MachinePane : ScrollViewer
 
                 break;
             case "delete":
-                if (await _window.Ask($"Delete the {picked.Label} version from the history?", ["Delete"]) == "Delete")
+                if (await _window.Ask($"Delete the {(damaged ? "damaged " : "")}{picked.Label} version from the history?", ["Delete"]) == "Delete")
                 {
                     Act(device, "deleteVersion", new JsonObject
                     {
@@ -507,6 +488,70 @@ internal sealed class MachinePane : ScrollViewer
                 break;
         }
     }
+
+    /// <summary>
+    ///  Gets the History picker's rows for a drive's disk, newest first: each version with what took it, its label, what
+    ///  changed and whether it is pinned; and each damaged version, one whose manifest cannot be read, among them by
+    ///  time, saying why.
+    /// </summary>
+    /// <param name="list">The listing, as <c>retro/mediaHistory</c> gives it.</param>
+    /// <returns>The rows, each with its listing entry as its value.</returns>
+    internal static List<QuickPickItem<JsonObject>> HistoryItems(JsonObject list)
+    {
+        IEnumerable<JsonObject> versions = (list["versions"] as JsonArray ?? []).OfType<JsonObject>();
+        IEnumerable<JsonObject> damaged = (list["damaged"] as JsonArray ?? []).OfType<JsonObject>();
+        return [.. versions.Concat(damaged)
+            .OrderByDescending(entry => entry["id"]?.GetValue<string>() ?? "", StringComparer.Ordinal)
+            .Select(HistoryItem)];
+    }
+
+    // A History picker row: a damaged version's says why; any other's what took it, its label, what changed and whether
+    // it is pinned.
+    private static QuickPickItem<JsonObject> HistoryItem(JsonObject entry)
+    {
+        if (IsDamaged(entry))
+        {
+            return new()
+            {
+                Label = VersionTime(entry),
+                Description = $"damaged · {entry["reason"]?.GetValue<string>()}",
+                Icon = "error",
+                Value = entry,
+            };
+        }
+
+        return new()
+        {
+            Label = VersionTime(entry),
+            Description = string.Join(" · ", new[]
+            {
+                entry["why"]?.GetValue<string>(),
+                entry["label"]?.GetValue<string>(),
+                entry["differences"]?["summary"]?.GetValue<string>(),
+                entry["pinned"]?.GetValue<bool>() == true ? "pinned" : null,
+            }.Where(part => !string.IsNullOrEmpty(part))),
+            Icon = "history",
+            Value = entry,
+        };
+    }
+
+    /// <summary>
+    ///  Gets what can be done with a version picked from the History: restore it, pin or unpin it, or delete it; a
+    ///  damaged one can only be deleted.
+    /// </summary>
+    /// <param name="version">The version's listing entry.</param>
+    /// <returns>The actions.</returns>
+    internal static List<QuickPickItem<string>> VersionActions(JsonObject version) => IsDamaged(version)
+        ? [new() { Label = "Delete", Icon = "trash", Value = "delete" }]
+        :
+        [
+            new() { Label = "Restore to Drive", Icon = "history", Value = "restore" },
+            new() { Label = version["pinned"]?.GetValue<bool>() == true ? "Unpin" : "Pin", Value = "pin" },
+            new() { Label = "Delete", Icon = "trash", Value = "delete" },
+        ];
+
+    // Whether a listing entry is a damaged version's: it says why its manifest cannot be read.
+    private static bool IsDamaged(JsonObject entry) => entry["reason"] is not null;
 
     // A version's time as its row shows it: the clock today, with its date before.
     private static string VersionTime(JsonObject version)

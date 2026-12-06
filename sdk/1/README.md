@@ -248,10 +248,11 @@ on the II Plus, a `slot0` other than the language card, which ProDOS needs and i
 launch fits the disk interface and holds SHIFT, and its target cannot give `disks`, `boot` or `diskInterface`. A
 `level2` target cannot give `cassette`, `disks` or `diskController`: the launch plays its own tape, fast unless `fastCassette` is false, and boots
 with no disk controller, so the ROM starts in BASIC rather than waiting for a disk. A `colorbasic` target cannot give
-`cassette` or `cartridge`, nor `disks` or `diskController`, as Disk BASIC is the `diskbasic` environment, nor, on a
-CoCo 1 or 2, `extendedBasic` none. A `diskbasic` target cannot give `disks`, `diskController`, `cassette` or
-`cartridge`: its launch fits the controller and puts its own disk in drive 0, and Disk BASIC is in the cartridge
-port and loads the program from the disk; nor, on a CoCo 1 or 2, `extendedBasic` none. A `cpm` target cannot give
+`cassette` or `cartridge`, nor `disks` or `diskController`, as Disk BASIC is the `diskbasic` environment, nor
+`multiPak`, which holds ROM packs and the disk controller (`rs232Pak` fits the RS-232 Pak alone), nor, on a CoCo 1 or
+2, `extendedBasic` none. A `diskbasic` target cannot give `disks`, `diskController`, `cassette`,
+`cartridge` or `multiPak`: its launch fits the controller in the cartridge port and puts its own disk in drive 0, and
+Disk BASIC loads the program from the disk; nor, on a CoCo 1 or 2, `extendedBasic` none. A `cpm` target cannot give
 `disks` or `command`, as its launch puts its own disk in drive A and types the program's name. A `trsdos` target
 cannot give `disks`, `diskController` or `command`, as its launch fits the controller, puts its own disk in drive 0 and
 types the program's name. No launch that boots an

@@ -29,6 +29,9 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     private readonly IZ80CardHost _host;
     private readonly Z80CallStack _calls;
     private DebugFrame? _before;
+    private bool _fromWait;
+    private byte _mode;
+    private Z80Instruction _ran;
     private int _resets;
 
     /// <summary>
@@ -45,6 +48,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
         ThreadName = threadName;
         _calls = new(this);
         card.InstructionBoundary = Boundary;
+        card.TStateStepped = Stepped;
 
         // The bank reads through whichever card is in, as a memory view kept open across a card's replacement does;
         // with none, it has no bytes.
@@ -101,8 +105,27 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     {
         Forget();
         DebugFrame after = Frame;
-        if (_before is { } before) { _calls.Complete(before, after); }
-        _before = after;
+
+        // A halted Z80's refresh fetches read the instruction after its HALT without running it.
+        if (_before is { } before && !(_fromWait && card.Processor.IsWaiting)) { _calls.Complete(before, after, _ran); }
+        Begin(after, card);
+    }
+
+    // Each T-state the Z80 runs, whichever CPU's view is running: the opcodes it fetches and whether it is taking an
+    // interrupt, which tell what ran.
+    private void Stepped(Z80Card card)
+    {
+        bool fetched = card.Processor.FetchedOpcode;
+        _ran.Observe(card.Processor.IsTakingInterrupt, fetched, fetched ? card.Processor.LastCycle : default, _mode);
+    }
+
+    // Starts following what runs from a boundary.
+    private void Begin(in DebugFrame at, Z80Card card)
+    {
+        _before = at;
+        _fromWait = card.Processor.IsWaiting;
+        _mode = card.Processor.Registers.InterruptMode;
+        _ran = default;
     }
 
     // Forgets the Z80's calls once the card has reset it, or a reset has stopped it.
@@ -122,7 +145,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     {
         Forget();
         _calls.Reset();
-        _before = Frame;
+        Begin(Frame, Card);
     }
 
     /// <inheritdoc/>

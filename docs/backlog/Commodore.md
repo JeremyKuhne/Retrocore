@@ -633,7 +633,7 @@ changed:
   register with ones and the fade of floating waveform lines, both analog; and everything after the DAC.
 
 **C1e started 2026-12-01** after "Start C1e". The joysticks and the test programs' harness, with the CIA's timers
-fixed by what the programs measure; the rest of C1e works through the programs still failing.
+fixed by what the programs measure; the rest of C1e worked through the programs still failing (done 2026-12-06, below).
 
 - The joysticks: `C64Bus.Joystick1` pulls CIA 1's port B lines 0-4 low and `Joystick2` port A's, through the
   keyboard's matrix, so a stick reads as keys and port 1's fire button is the light pen's pin.

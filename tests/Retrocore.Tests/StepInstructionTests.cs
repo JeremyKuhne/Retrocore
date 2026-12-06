@@ -742,7 +742,8 @@ public class StepInstructionTests
     }
 
     /// <summary>
-    ///  A push over its own opcode is still a push, not the stack-switch opcode it wrote.
+    ///  A push that overwrites its own opcode is judged as the push that ran, not as the opcode it wrote there, and
+    ///  keeps the caller.
     /// </summary>
     [TestMethod]
     [Timeout(30000)]

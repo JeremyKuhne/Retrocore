@@ -293,7 +293,8 @@ BLOCK_DATA_SIZE = 254
 ;; clear, and the BAM's bytes are stored without touching it. Unlike the 1541's, it keeps no count of the whole disk's
 ;; free blocks and reports no DISK FULL: <AllocateNext> does that when it finds no free block.
 ;; In: BamPointer = the drive's BAM, Track = the block's track, Sector = its sector
-;; Out: zero = set when the block was used already and nothing was done, Temporary = the offset of the track's count,
+;; Out: zero = set when the block was used already and nothing was done, or when the track's count drops to 0;
+;;   Temporary = the offset of the track's count,
 ;;   X = the sector's bit
 ;; Uses: A, Y
 ;; Also: USEDTS (D4040)
@@ -361,7 +362,7 @@ BitMasks:
 ;; one buffer while the other is used. Unlike the 1541's, it never gets a second buffer or starts a read: the channel
 ;; must have two buffers already, and the caller starts the jobs.
 ;; In: Channel = the channel
-;; Out: A = the job's result code, X = the buffer
+;; Out: A = the job's result code (after a recovery that worked, the Y <Jobs::Wait> was called with), X = the buffer
 ;; Errors: the job's error, through <Jobs::Wait>
 ;; Also: DBLBUF (D4040)
 .proc SwapBuffers
@@ -1498,7 +1499,7 @@ JOB_CODE_BITS = $F0
 ;; The DOS works a byte ahead: the bus sends the byte already in <ChannelByte> and then asks for the next. A relative
 ;; file's comes from its record, the error channel's from the message, a directory listing's from the listing, and a
 ;; file's from its block, or the direct channel's buffer. After the last byte, sent with EOI, only a direct channel goes
-;; on, from the start of its buffer again.
+;; on, from its buffer's byte 1: the pointer wraps to 0 and is stepped before the next read, so byte 0 is skipped.
 ;; In: Channel = the channel, SecondaryAddress = the secondary address
 ;; Errors: any a read job's error gives
 ;; Entry:
@@ -1550,8 +1551,8 @@ JOB_CODE_BITS = $F0
     cmp #TYPE_RELATIVE
     bcc Sequential
 
-    ;; A direct channel's next byte; after the last the pointer wraps to the buffer's start. Only the direct type (7)
-    ;; gets here: a user file (type 3) takes <Sequential>.
+    ;; A direct channel's next byte; after the last the pointer wraps to 0, then steps to byte 1 before the read. Only
+    ;; the direct type (7) gets here: a user file (type 3) takes <Sequential>.
     ;; Also: RNDGET (D4040)
     RandomByte:
     jsr BufferIndexes
@@ -1684,7 +1685,8 @@ JOB_CODE_BITS = $F0
 
 ;; Reads <Track> and <Sector> of the current drive into the buffer of <JobNumber>, and waits for it.
 ;; In: JobNumber = the job, Track = the block's track, Sector = its sector, DriveNumber = the drive
-;; Out: A = the job's result code, X = the job, JobCommand = the command
+;; Out: A = the job's result code (after a recovery that worked, the Y <Jobs::Wait> was called with), X = the job,
+;;   JobCommand = the command
 ;; Errors: <Start>'s error 66, and the job's error, as <Wait>'s
 ;; Also: DRTRD (D4040)
 .proc ReadTrackSector
@@ -1694,7 +1696,8 @@ JOB_CODE_BITS = $F0
 
 ;; Writes the buffer of <JobNumber> to <Track> and <Sector> of the current drive, and waits for it.
 ;; In: JobNumber = the job, Track = the block's track, Sector = its sector, DriveNumber = the drive
-;; Out: A = the job's result code, X = the job, JobCommand = the command
+;; Out: A = the job's result code (after a recovery that worked, the Y <Jobs::Wait> was called with), X = the job,
+;;   JobCommand = the command
 ;; Errors: <Start>'s errors 66 and 73, and the job's error, as <Wait>'s
 ;; Entry:
 ;;   Start = runs the job in A for the current drive, with its header set, and waits (<ReadTrackSector> enters here)
@@ -1760,7 +1763,8 @@ ENTRY_REPLACEMENT = 26
 ;; Adds a block to the directory: allocates the next free block on the directory track, three sectors on from the
 ;; current one, links the current one to it and writes it, then clears the buffer for the new block, whose link is 0 and
 ;; $FF: a last block, used to its end.
-;; In: Channel = the directory's channel, its active buffer the directory's last block
+;; In: SecondaryAddress = the directory channel's secondary address, whose channel it finds again and whose active
+;;   buffer holds the directory's last block
 ;; Out: Track = the new block's track, Sector = its sector, the buffer's pointer = 2
 ;; Errors: error 72, <ERROR_DISK_FULL>, when the directory track has no free block; error 71, <ERROR_DIRECTORY>,
 ;;   when its count says it has one but no bit agrees; any a job's error gives
@@ -2233,14 +2237,14 @@ BufferPages:
 ;; for it, by the mode and type the name gives, then ends the command (<Commands::Finish>).
 ;;
 ;; The name is in the command buffer, as <AcceptByte> took it: "[@][drive:]name[,type[,mode]]", or for a relative file
-;; "name,L,size", the size a byte. "*" with secondary address 0 loads the last program loaded or saved, or with none
-;; yet the first program on drive 0; "$" lists the directory (secondary address 0) or reads it as a file (others); "#"
-;; opens a direct channel (<OpenDirect>). Secondary addresses 0 and 1, LOAD and SAVE, read and write, of a
-;; program file unless the name says otherwise; the others read unless the name gives a mode: W writes, A appends, M
-;; modifies (reads a file that was never closed). A file to write must not exist, unless the name starts with "@",
-;; which replaces it; one never closed is deleted first, though the blocks it holds are not given back.
+;; "name,L,size", the size a byte. "*" with secondary address 0 loads the last program loaded or saved (not one saved
+;; with "@"), or with none yet the first program on drive 0; "$" lists the directory (secondary address 0) or reads it
+;; as a file (others); "#" opens a direct channel (<OpenDirect>). Secondary addresses 0 and 1, LOAD and SAVE, read and
+;; write, of a program file unless the name says otherwise; the others read unless the name gives a mode: W writes, A
+;; appends, M modifies (reads a file that was never closed). A file to write must not exist, unless the name starts with
+;; "@", which replaces it; one never closed is deleted first, though the blocks it holds are not given back.
 ;; In: SecondaryAddress = the secondary address, CommandBuffer = the name, as sent, CommandPointer = its end
-;; Errors: error 30, <ERROR_SYNTAX>, for more than a drive before the colon; error 33, <ERROR_INVALID_NAME>, for a
+;; Errors: error 30, <ERROR_SYNTAX>, for a comma before the colon; error 33, <ERROR_INVALID_NAME>, for a
 ;;   pattern to write; error 50, <ERROR_RECORD_NOT_PRESENT>, for a record size that differs; error 60,
 ;;   <ERROR_FILE_OPEN>, for a file not closed, to read; error 62, <ERROR_FILE_NOT_FOUND>, for a file to read that is
 ;;   not there; error 63, <ERROR_FILE_EXISTS>; error 64, <ERROR_FILE_TYPE_MISMATCH>; and any the directory search,
@@ -2621,13 +2625,15 @@ BufferPages:
     rts
 .endproc
 
-;; Opens a write channel on the drive of the name, and adds its directory entry; it falls into the end of <Open>.
+;; Opens a write channel on the drive of the name, and adds its directory entry; it falls into its `Finish`, which
+;; <Open> enters too.
 ;; In: FileNameDrive = the drive in bit 0, FileType = the type, RecordSize = a relative file's record size,
 ;;   SecondaryAddress = the secondary address, FileNameStart = the name's place
 ;; Errors: as <OpenWriteChannel>'s and <Directory::AddEntry>'s
 ;; Entry:
 ;;   Finish = a LOAD or SAVE (secondary address 0 or 1) keeps the file's first block, for "*" to load the last program,
-;;     and the command ends (<Open> enters here)
+;;     and the command ends (<Open> enters here); a SAVE with "@" comes here with the internal read secondary address,
+;;     so it isn't kept
 ;; Also: OPWRIT (D4040)
 .proc OpenWrite
     lda FileNameDrive

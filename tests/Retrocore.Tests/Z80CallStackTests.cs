@@ -79,6 +79,29 @@ public class Z80CallStackTests
     }
 
     /// <summary>
+    ///  Only SP going up pops: a push half the address space from a frame, on a stack loaded far above it, ends
+    ///  nothing.
+    /// </summary>
+    [TestMethod]
+    public void PushingFarFromAFrameDoesNotPopIt()
+    {
+        DebugTestMemory memory = new();
+        Z80CallStack stack = new(memory);
+
+        // $0100: CALL $0110, from SP = $0200.
+        memory.Set(0x0100, 0xCD, 0x10, 0x01);
+        Step(stack, memory, Frame(0x0100, 0x0200), Frame(0x0110, 0x01FE), push: 0x0103);
+
+        // LD SP,$8200 is less than half the range above the frame, which looks lowered past it; PUSH HL then takes SP
+        // exactly half the range from it.
+        memory.Set(0x0110, 0x31, 0x00, 0x82, 0xE5);
+        Step(stack, memory, Frame(0x0110, 0x01FE), Frame(0x0113, 0x8200), push: null);
+        Step(stack, memory, Frame(0x0113, 0x8200), Frame(0x0114, 0x81FE), push: 0x1234);
+        stack.Depth().Should().Be(1);
+        stack.ReturnTarget().Should().Be(((ushort)0x0103, 0x0200));
+    }
+
+    /// <summary>
     ///  A Z80 Keeps: section names registers by their letters and flags by their words, so C is the register and
     ///  carry the flag.
     /// </summary>

@@ -82,7 +82,10 @@ internal sealed class CallFrames
     /// <param name="stackBase">The stack pointer just after the push.</param>
     /// <param name="stack">The stack it is on, as the machine numbers its stacks.</param>
     /// <param name="slot">Where its return address is.</param>
-    /// <param name="interrupt">Whether an interrupt pushed it, rather than a call or software interrupt.</param>
+    /// <param name="interrupt">
+    ///  Whether it has an interrupt's stacked layout, as the CPU's tracker reads it back; on the 6502, <c>BRK</c>'s
+    ///  too.
+    /// </param>
     internal void Push(in DebugFrame caller, ushort returnAddress, int stackBase, int stack, int slot, bool interrupt)
     {
         for (int i = _frames.Count - 1; i >= 0; i--)
@@ -103,7 +106,7 @@ internal sealed class CallFrames
     /// <param name="load">Whether it loaded the stack pointer, which pops nothing.</param>
     internal void Moved(int before, int after, int stack, bool load)
     {
-        if (!load && before != after)
+        if (!load && Rose(before, after))
         {
             for (int i = _frames.Count - 1; i >= 0; i--)
             {
@@ -200,6 +203,11 @@ internal sealed class CallFrames
     /// <returns>The ending, or null.</returns>
     internal FrameEnding? Ending(ulong identity) =>
         identity == _watched ? _ending : _frames.Exists(frame => frame.Identity == identity) ? null : FrameEnding.Lost;
+
+    // Whether a stack pointer went up, popping: a 16-bit one that moved up less than half its range, so that a push
+    // more than half the range from a frame cannot seem to pass it.
+    private bool Rose(int before, int after) =>
+        _pageStack ? after > before : after != before && ((after - before) & 0xFFFF) < 0x8000;
 
     // Whether a stack pointer still holds the frame based at a pointer: at or below it. A 16-bit pointer wraps, so one
     // more than half the range below is above.

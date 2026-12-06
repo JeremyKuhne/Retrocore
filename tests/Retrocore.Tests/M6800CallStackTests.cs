@@ -168,10 +168,9 @@ public class M6800CallStackTests
 
         M6800CallStack popped = Called(out DebugTestMemory other);
         other.Set(0x2000, 0x31);
-        popped.Complete(Frame(0x2000, CallStack), Frame(0x2001, CallStack + 2));
+        popped.Complete(Frame(0x2000, CallStack), Frame(0x2001, CallStack + 1));
         popped.Depth().Should().Be(0);
     }
-
 
     /// <summary>
     ///  <c>PSHA</c> and <c>PULA</c> move S without making or ending a call.

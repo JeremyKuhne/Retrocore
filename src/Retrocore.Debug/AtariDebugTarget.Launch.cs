@@ -28,7 +28,9 @@ internal sealed partial class AtariDebugTarget
     ///   <c>basic-revc.rom</c> (or <c>-reva</c>, <c>-revb</c>) in the dumps' folder or its <c>basic</c> folder when it
     ///   is there, else the SDK's build. The 810's firmware, which is the drive's and not the machine's, is MAME's
     ///   <c>atari810</c> set beside the dumps, or in an <c>atari810</c> folder in the folder the dumps are looked for
-    ///   in whatever <c>roms</c> says (<see cref="LaunchRoms.Folder"/>), else the SDK's build.
+    ///   in whatever <c>roms</c> says (<see cref="LaunchRoms.Folder"/>), else the SDK's build. A BASIC or 810 dump
+    ///   that cannot be read or is the wrong size refuses the launch from a folder it names (<c>romDirectory</c> or
+    ///   <c>RETROCORE_ATARI_ROMS</c>), and is passed over for the SDK's build in the cache's folder.
     ///  </para>
     ///  <para>
     ///   Atari BASIC is in the left slot unless <c>basicCartridge</c> is <c>none</c> or <c>cartridge</c> names another.
@@ -37,7 +39,10 @@ internal sealed partial class AtariDebugTarget
     /// </remarks>
     /// <param name="args">The arguments.</param>
     /// <returns>The target, at power-on.</returns>
-    /// <exception cref="ArgumentException">An argument is missing or invalid.</exception>
+    /// <exception cref="ArgumentException">
+    ///  An argument is missing or invalid, or a dump in a folder the launch names is missing, cannot be read or is the
+    ///  wrong size.
+    /// </exception>
     internal static AtariDebugTarget Launch(JsonObject args)
     {
         AtariModel model = (args.String("model") ?? "atari800") switch

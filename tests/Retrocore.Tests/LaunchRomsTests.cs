@@ -238,7 +238,7 @@ public sealed class LaunchRomsTests
             modelII.SdkRoms.Should().BeTrue();
             Rom(modelII.Hardware()).Should().Be("Boot ROM (2K), from the SDK's sources");
             Action named = () => Trs80Model2DebugTarget.Launch(Args(sdk: true, ("bootRom", "u54.u11")));
-            named.Should().Throw<ArgumentException>().WithMessage("bootRom names a dump, u54.u11, but the ROMs are the SDK's build: *");
+            named.Should().Throw<ArgumentException>().WithMessage("bootRom names a dump, u54.u11, but roms is sdk.");
 
             // A Model III set only: the Model I's ROM and the Model II's boot ROM are still missing.
             File.WriteAllBytes(Path.Join(empty, "trs80m3.rom"), new byte[0x3800]);
@@ -247,6 +247,8 @@ public sealed class LaunchRomsTests
             Trs80Model3DebugTarget dumps = Trs80Model3DebugTarget.Launch(Args(sdk: false));
             dumps.SdkRoms.Should().BeFalse();
             Rom(dumps.Hardware()).Should().Be("Model III ROM (14K)");
+            Trs80Model3DebugTarget.Launch(Args(sdk: false, ("model", "4"))).SdkRoms
+                .Should().BeFalse("a Model 4 takes the Model III's parts from a folder the launch names");
 
             // A chip of the wrong size cannot be read.
             File.WriteAllBytes(Path.Join(empty, "rom-a_alt.z1"), new byte[0x2000]);
@@ -266,6 +268,82 @@ public sealed class LaunchRomsTests
             JsonObject args = new() { ["romDirectory"] = empty, ["diskController"] = false };
             if (sdk) { args["roms"] = "sdk"; }
             if (option is { } given) { args[given.Name] = given.Value; }
+            return args;
+        }
+
+        static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
+    }
+
+    /// <summary>
+    ///  Under <c>auto</c>, the cache's <c>trs80-roms/extract</c> serves each TRS-80 only a set it holds whole: a Model 4
+    ///  does not take the Model III's parts from it, and a character generator of the wrong size fails its set as a ROM
+    ///  does; either gives the SDK's build, which <c>dumps</c> refuses. A <c>bootRom</c> no folder holds says so.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void AutoServesEachTrs80OnlyASetTheCacheHoldsWhole()
+    {
+        string cache = Path.Join(Path.GetTempPath(), $"retrocore-cache-{Guid.NewGuid():N}");
+        string extract = Path.Join(cache, "trs80-roms", "extract");
+        Directory.CreateDirectory(extract);
+        string? savedCache = Environment.GetEnvironmentVariable("RETROCORE_CACHE");
+        string? savedRoms = Environment.GetEnvironmentVariable(Trs80DebugTarget.RomVariable);
+        Environment.SetEnvironmentVariable("RETROCORE_CACHE", cache);
+        Environment.SetEnvironmentVariable(Trs80DebugTarget.RomVariable, value: null);
+        try
+        {
+            // The Model III's set alone: the Model III runs it, and the Model 4 the SDK's build of its own ROM.
+            Write("trs80m3.rom", 0x3800);
+            Trs80Model3DebugTarget.Launch(Args()).SdkRoms.Should().BeFalse("the cache holds the Model III's set");
+            Trs80Model3DebugTarget model4 = Trs80Model3DebugTarget.Launch(Args(("model", "4")));
+            model4.SdkRoms.Should().BeTrue("the Model III's parts are not the Model 4's ROM");
+            Rom(model4.Hardware()).Should().EndWith(", from the SDK's sources");
+            Action model4Dumps = () => Trs80Model3DebugTarget.Launch(Args(("model", "4"), ("roms", "dumps")));
+            model4Dumps.Should().Throw<ArgumentException>().WithMessage("trs80m4.rom is missing*");
+
+            // A character generator of the wrong size fails the Model III's set.
+            Write("8044316a.u36", 3);
+            Trs80Model3DebugTarget.Launch(Args()).SdkRoms.Should().BeTrue("its character generator cannot be read");
+            Action model3Dumps = () => Trs80Model3DebugTarget.Launch(Args(("roms", "dumps")));
+            model3Dumps.Should().Throw<ArgumentException>().WithMessage("*8044316a.u36 is 3 bytes; it should be 2048.");
+
+            // And the Model I's.
+            Write("rom-a_alt.z1", 0x2000);
+            Write("rom-b_alt.z2", 0x1000);
+            Write("rom-c_alt.z3", 0x0800);
+            Trs80DebugTarget.Launch(Args()).SdkRoms.Should().BeFalse("the cache holds the Model I's set");
+            Write("mcm6670p.z29", 3);
+            Trs80DebugTarget.Launch(Args()).SdkRoms.Should().BeTrue("its character generator cannot be read");
+            Action modelIDumps = () => Trs80DebugTarget.Launch(Args(("roms", "dumps")));
+            modelIDumps.Should().Throw<ArgumentException>()
+                .WithMessage("romDirectory's chips cannot be read: mcm6670p.z29 is 3 bytes; it should be 1024.");
+
+            // And the Model II's.
+            Write("u54.u11", 0x0800);
+            Trs80Model2DebugTarget.Launch(Args()).SdkRoms.Should().BeFalse("the cache holds the Model II's set");
+            Write("8043316.u9", 3);
+            Trs80Model2DebugTarget.Launch(Args()).SdkRoms.Should().BeTrue("its character generator cannot be read");
+            Action modelIIDumps = () => Trs80Model2DebugTarget.Launch(Args(("roms", "dumps")));
+            modelIIDumps.Should().Throw<ArgumentException>().WithMessage("*8043316.u9 is 3 bytes; it should be 2048.");
+
+            // A boot ROM the cache does not hold.
+            Action bootRom = () => Trs80Model2DebugTarget.Launch(Args(("bootRom", "cpu_fc86.u11")));
+            bootRom.Should().Throw<ArgumentException>().WithMessage(
+                "bootRom names a dump, cpu_fc86.u11, that no folder of dumps holds: set romDirectory or RETROCORE_TRS80_ROMS*");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RETROCORE_CACHE", savedCache);
+            Environment.SetEnvironmentVariable(Trs80DebugTarget.RomVariable, savedRoms);
+            Directory.Delete(cache, recursive: true);
+        }
+
+        void Write(string name, int size) => File.WriteAllBytes(Path.Join(extract, name), new byte[size]);
+
+        static JsonObject Args(params (string Name, string Value)[] options)
+        {
+            JsonObject args = new() { ["diskController"] = false };
+            foreach ((string name, string value) in options) { args[name] = value; }
             return args;
         }
 

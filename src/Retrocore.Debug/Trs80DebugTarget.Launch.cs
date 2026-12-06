@@ -22,8 +22,9 @@ internal sealed partial class Trs80DebugTarget
     ///   The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
     ///   <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_TRS80_ROMS</c> or the cache's <c>trs80-roms/extract</c>,
     ///   each holding the dumps under MAME's names, the 1.3 parts named with <c>_alt</c>. A cache folder without the
-    ///   ROM the launch asks for, Level I or Level II's revision, gives the SDK's build under <c>auto</c>. The
-    ///   character generator is the dumps' when they hold it, else the SDK's build.
+    ///   ROM the launch asks for, Level I or Level II's revision, or with a part or character generator of the wrong
+    ///   size, gives the SDK's build under <c>auto</c>. The character generator is the dumps' when they hold it, else
+    ///   the SDK's build.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -68,14 +69,6 @@ internal sealed partial class Trs80DebugTarget
             Doubler = doubler
         };
 
-        string sdk = SdkDirectory(args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null);
-        (byte[] system, string? dumps) = LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            folder => LaunchRoms.Load(() => DumpSystem(folder, level1, revision), "the Model I ROM dumps"),
-            () => SdkSystem(sdk, level1, revision));
-
         // Radio Shack's lowercase kit replaced the character generator, so a lowercase machine has the kit's font
         // unless the launch asks for the stock one. No dump of the kit's chip is known, so it comes from the SDK.
         bool kit = (args.String("characterGenerator") ?? (configuration.LowercaseModification ? "kit" : "stock")) switch
@@ -85,11 +78,19 @@ internal sealed partial class Trs80DebugTarget
             _ => throw new ArgumentException("characterGenerator must be stock or kit.")
         };
 
-        byte[] characters = kit
-            ? Image(Trs80SdkModules.AssembleCharacterGenerator(Path.Join(sdk, "CharacterGeneratorKit.asm")))
-            : dumps is not null && File.Exists(Path.Join(dumps, CharacterGeneratorDump))
-                ? LaunchRoms.Load(() => File.ReadAllBytes(Path.Join(dumps, CharacterGeneratorDump)), "the Model I ROM dumps")
-                : Image(Trs80SdkModules.AssembleCharacterGenerator(Path.Join(sdk, "CharacterGenerator.asm")));
+        // The dumps' character generator is part of their set, so one that cannot be read fails it as a ROM does.
+        string sdk = SdkDirectory(args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null);
+        ((byte[] system, byte[]? dumpedCharacters), string? dumps) = LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            folder => LaunchRoms.Load(
+                () => (DumpSystem(folder, level1, revision), kit ? null : DumpCharacters(folder)),
+                "the Model I ROM dumps"),
+            () => (SdkSystem(sdk, level1, revision), (byte[]?)null));
+
+        byte[] characters = dumpedCharacters ?? Image(Trs80SdkModules.AssembleCharacterGenerator(
+            Path.Join(sdk, kit ? "CharacterGeneratorKit.asm" : "CharacterGenerator.asm")));
 
         Trs80Machine machine = new(configuration, new(system, characters));
         Trs80DebugTarget target = new(machine, level1 ? null : Trs80SdkModules.RevisionOf(system))
@@ -151,6 +152,28 @@ internal sealed partial class Trs80DebugTarget
 
         return system[..size];
     }
+
+    // The dumps' character generator, or null when the folder does not hold it.
+    private static byte[]? DumpCharacters(string directory)
+    {
+        string path = Path.Join(directory, CharacterGeneratorDump);
+        if (!File.Exists(path)) { return null; }
+        byte[] characters = File.ReadAllBytes(path);
+        return characters.Length == Trs80SdkModules.CharacterGeneratorSize
+            ? characters
+            : throw new InvalidDataException(
+                $"{CharacterGeneratorDump} is {characters.Length} bytes; it should be {Trs80SdkModules.CharacterGeneratorSize}.");
+    }
+
+    /// <summary>
+    ///  Gets whether a launch names a folder of the TRS-80s' dumps, in <c>romDirectory</c> or
+    ///  <c>RETROCORE_TRS80_ROMS</c>, rather than leaving <see cref="LaunchRoms"/> to look in the cache's.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>Whether either names a folder.</returns>
+    internal static bool NamesDumps(JsonObject args) =>
+        !string.IsNullOrWhiteSpace(args.String("romDirectory"))
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(RomVariable));
 
     private static byte[] SdkSystem(string directory, bool level1, int revision) => Image(level1
         ? Trs80SdkModules.AssembleLevel1(Path.Join(directory, "Level1.asm"))

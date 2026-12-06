@@ -87,7 +87,8 @@ byte-identical to them, by the rule every machine whose ROMs the SDK builds foll
 `RETROCORE_TRS80_ROMS`, names a folder that must hold the dumps, and without either they are looked for in the
 cache's `trs80-roms\extract` (`%USERPROFILE%\Retrocore`, or `RETROCORE_CACHE`). `auto` uses the SDK's build when
 the cache's folder lacks the ROM the launch asks for, Level I or Level II's revision, as a folder holding the
-Model III's or Model II's sets and not the Model I's does, and `dumps` refuses the launch. The Machine view's ROM row
+Model III's or Model II's sets and not the Model I's does, or holds a part or character generator of the wrong size,
+and `dumps` refuses the launch. The Machine view's ROM row
 ends with "from the SDK's sources" on the SDK's build. The dumps are named as MAME names them:
 
 | File | ROM |

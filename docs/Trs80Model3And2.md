@@ -299,14 +299,15 @@ The ROMs are MAME's dumps or the SDK's build of the same chips, by the [Model I'
 | Machine | System ROM | Character generator |
 | --- | --- | --- |
 | Model III | `8041364.u104`, `8040332.u105` and `8040316c.u106` (or `8040316b.u106`), or one 14K `trs80m3.rom`; Level I's is `8040032.u104` | `8044316a.u36` |
-| Model 4 | `trs80m4.rom`, or the Model III's | `8044316a.u36` |
+| Model 4 | `trs80m4.rom`, or the Model III's in a folder `romDirectory` or `RETROCORE_TRS80_ROMS` names | `8044316a.u36` |
 | Model 4P | `8075332.u69` | `8049007.u103` |
 | Model II, 12, 16 | The newest of `u54.u11`, `cpu_fc86.u11`, `cpu_2119.u11`, `cpu_11be.u11`, `8047316.u11` and `8043216.u11`, or the one `bootRom` names | `8043316.u9` |
 
-A launch with a ROM directory, or `RETROCORE_TRS80_ROMS`, that lacks the machine's system ROM fails and names the
-file it is missing; under `auto` the cache's folder lacking it gives the SDK's build instead, so one folder can hold
-some machines' sets and not others. A character generator missing from the dumps' folder is built from its source.
-`bootRom` names a dump, so it needs the dumps.
+A launch with a ROM directory, or `RETROCORE_TRS80_ROMS`, that lacks the machine's system ROM, or holds a part or a
+character generator of the wrong size, fails and names the file. Under `auto` the cache's folder in that state gives
+the SDK's build instead, so one folder can hold some machines' sets and not others; it serves a Model 4 only its own
+`trs80m4.rom`, as the Model III's parts are not the Model 4's ROM. A character generator missing from the dumps'
+folder is built from its source. `bootRom` names a dump, so it needs the dumps.
 
 ## Debugging
 

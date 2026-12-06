@@ -86,7 +86,7 @@ internal sealed partial class Apple1DebugTarget
             CassetteInterface = args.Bool("cassetteInterface") ?? true
         };
 
-        string sdk = SdkDirectory(args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null);
+        string sdk = SdkDirectory(args.FullPath("sdkRoms"));
         bool loadBasic = args.Bool("loadBasic") ?? configuration.HighRam;
         (Apple1Dumps chips, string? dumps) = LaunchRoms.Choose(
             args,

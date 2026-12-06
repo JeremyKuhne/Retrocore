@@ -53,7 +53,7 @@ internal static class Osi400Launch
         string model = args.String("model") ?? M6502;
         string? images = args.String("romDirectory") ?? Environment.GetEnvironmentVariable("RETROCORE_OSI_ROMS");
         if (images is { Length: 0 }) { images = null; }
-        string sdk = Osi400SdkModules.SdkDirectory(args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null);
+        string sdk = Osi400SdkModules.SdkDirectory(args.FullPath("sdkRoms"));
         bool boot = args.Bool("bootProm") ?? false;
         string monitor = args.String("monitor") ?? (model == M6800 ? "68a" : "65a");
         IDebugTarget target;

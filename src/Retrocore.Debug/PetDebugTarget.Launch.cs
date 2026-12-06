@@ -71,7 +71,7 @@ internal sealed partial class PetDebugTarget
             throw new ArgumentException("ramKilobytes must be 4, 8, 16 or 32.");
         }
 
-        string sdk = SdkDirectory(args.String("sdkRoms") is { Length: > 0 } given ? Path.GetFullPath(given) : null);
+        string sdk = SdkDirectory(args.FullPath("sdkRoms"));
         (PetRoms roms, string? directory) = LaunchRoms.Choose(
             args,
             "RETROCORE_PET_ROMS",

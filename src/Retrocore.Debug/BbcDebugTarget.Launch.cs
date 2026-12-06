@@ -50,8 +50,8 @@ internal sealed partial class BbcDebugTarget
 
         if (disks.Length > 2) { throw new ArgumentException("The disk interface has two drives, 0 and 1."); }
 
-        string? sdkRoms = args.String("sdkRoms");
-        string sdk = BbcSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
+        string? sdkRoms = args.FullPath("sdkRoms");
+        string sdk = BbcSdkModules.SdkDirectory(sdkRoms);
         (BbcRoms roms, string? directory) = LaunchRoms.Choose(
             args,
             "RETROCORE_BBC_ROMS",

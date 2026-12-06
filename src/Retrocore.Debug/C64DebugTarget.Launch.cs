@@ -88,7 +88,7 @@ internal sealed partial class C64DebugTarget
         if (port is not (1 or 2)) { throw new ArgumentException("joystickPort must be 1 or 2."); }
 
         // MAME's dumps, or the SDK's build of the same chips.
-        string? sources = args.String("sdkRoms") is { } given ? Path.GetFullPath(given) : null;
+        string? sources = args.FullPath("sdkRoms");
         string sdk = SdkDirectory(sources);
         (C64Roms roms, string? directory) = LaunchRoms.Choose(
             args,

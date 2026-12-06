@@ -111,8 +111,7 @@ internal sealed class BasicEnvironment : TargetEnvironment
         {
             // Without MAME's c4040 set, the drive runs the SDK's build of its ROMs, as the launch does, unless the
             // target named a folder for them, whose missing or wrong ROMs are then the error.
-            string? given = launch.String("sdkRoms");
-            string sdk = PetDebugTarget.SdkDirectory(given is { Length: > 0 } ? Path.GetFullPath(given) : null);
+            string sdk = PetDebugTarget.SdkDirectory(launch.FullPath("sdkRoms"));
             if (target.BootImage is null && Cbm4040SdkModules.HasSources(Path.Join(sdk, "Ieee488"))) { return; }
             throw new ProjectException($"{where}: it boots its 4040 disk, but {BootMedia.Missing(set, roots)}.");
         }

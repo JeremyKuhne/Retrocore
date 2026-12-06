@@ -59,8 +59,8 @@ internal sealed class DiskbasicEnvironment : TargetEnvironment
     /// <remarks>
     ///  <para>
     ///   The launch fits the disk controller and puts its own disk in drive 0, so a target cannot give disks, the disk
-    ///   controller, a cassette or a cartridge, nor, on a CoCo 1 or 2, leave out Extended BASIC, whose graphics pages
-    ///   the maps place the program above.
+    ///   controller, a cassette, a cartridge or a Multi-Pak, nor, on a CoCo 1 or 2, leave out Extended BASIC, whose
+    ///   graphics pages the maps place the program above.
     ///  </para>
     /// </remarks>
     internal override void Launch(ProjectTarget target, JsonObject launch)
@@ -72,14 +72,14 @@ internal sealed class DiskbasicEnvironment : TargetEnvironment
                 $"{where}: a diskbasic target runs under Disk Extended Color BASIC, whose memory its maps give, so its options and its launch cannot give 'extendedBasic' none.");
         }
 
-        foreach (string option in (string[])["disks", "diskController", "cassette", "cartridge"])
+        foreach (string option in (string[])["disks", "diskController", "cassette", "cartridge", "multiPak"])
         {
             if (launch.ContainsKey(option))
             {
                 string why = option switch
                 {
                     "disks" or "diskController" => "boots Disk BASIC with its own disk in drive 0",
-                    "cartridge" => "boots Disk BASIC from the cartridge port, which a cartridge would take over",
+                    "cartridge" or "multiPak" => "boots Disk BASIC from the cartridge port, which a cartridge would take over",
                     _ => "loads its program from its disk under Disk BASIC"
                 };
 

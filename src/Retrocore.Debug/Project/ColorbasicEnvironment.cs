@@ -52,9 +52,9 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
     /// <remarks>
     ///  <para>
     ///   The launch puts the tape in itself and boots BASIC from the machine's ROMs, so a target cannot give a cassette,
-    ///   a cartridge, disks or a disk controller, which would start Disk BASIC: that is the <c>diskbasic</c>
-    ///   environment. Nor can a CoCo 1 or 2 target leave out Extended BASIC, whose graphics pages and program the maps
-    ///   place it above.
+    ///   a cartridge or a Multi-Pak, disks or a disk controller, which would start Disk BASIC: that is the
+    ///   <c>diskbasic</c> environment. Nor can a CoCo 1 or 2 target leave out Extended BASIC, whose graphics pages and
+    ///   program the maps place it above.
     ///  </para>
     /// </remarks>
     internal override void Launch(ProjectTarget target, JsonObject launch)
@@ -67,11 +67,11 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
                 $"{target.Project.File}: target {target.Name}: a colorbasic target runs under Extended Color BASIC, whose memory its maps give, so its options and its launch cannot give 'extendedBasic' none.");
         }
 
-        foreach (string option in (string[])["cassette", "cartridge", "disks", "diskController"])
+        foreach (string option in (string[])["cassette", "cartridge", "disks", "diskController", "multiPak"])
         {
             if (launch.ContainsKey(option))
             {
-                string why = option is "cassette" or "cartridge"
+                string why = option is "cassette" or "cartridge" or "multiPak"
                     ? "loads its own tape with CLOADM under Color BASIC"
                     : "boots Color BASIC with no disk controller, as Disk BASIC is the diskbasic environment";
 

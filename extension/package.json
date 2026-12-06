@@ -2621,7 +2621,7 @@
               },
               "multiPak": {
                 "type": "object",
-                "description": "Color Computer: the Multi-Pak Interface (26-3024), its four slots and its switch, in place of cartridge, diskController and rs232Pak. Its switch selects one slot at power-on and RESET; software selects with $FF7F (POKE 65407: 0, 17, 34 and 51 for slots 1 to 4, or SCS's slot in bits 0-1 and CTS's in bits 4-5). The disk controller takes diskBasic and disks wherever it is.",
+                "description": "Color Computer: the Multi-Pak Interface (26-3024), its four slots and its switch, in place of cartridge, diskController and rs232Pak. Its switch selects one slot at power-on and RESET; software selects with $FF7F (POKE 65407: 0, 17, 34 and 51 for slots 1 to 4, or SCS's slot less one in bits 0-1 and CTS's in bits 4-5). The disk controller takes diskBasic and disks wherever it is.",
                 "properties": {
                   "slots": {
                     "type": "array",

@@ -566,8 +566,9 @@ The 8032's 80-column video and its 6545 CRTC would be phase 7, if you want it.
 Every drive's DOS becomes an SDK source (the Commodore plan's answered question 4), as the 1541's did in its phase V5:
 written from the dumps in the maintained style, byte-identical to each chip, and run by the debugger when the dumps
 are absent. Commodore's listing of DOS 2.0's first revision survives (`DOS_4040` in mist64/cbmsrc, "version 2.1",
-901468-11 to -13, key D4040) and gives names only, kept in `Also:`; no listing of DOS 1.2 or of either controller ROM
-was found, so their names are the SDK's.
+901468-11 to -13, key D4040) and gives names only, kept in `Also:`. No listing of DOS 1.2 or of either controller ROM
+was found, so their names are the SDK's; a later controller's listing, for the Tandon drives, is another build
+([Dos4040.md](../conversions/Dos4040.md), E2).
 
 - **`Ieee488/Dos4040.asm`:** the 4040's DOS 2.0, 12K at the DOS processor's `$D000-$FFFF`, one source for both
   revisions: `REVISION` 1 for 901468-11 to -13 and 2 for 901468-14 to -16 (MAME's default). Revision 2's changes are

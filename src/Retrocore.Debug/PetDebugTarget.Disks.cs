@@ -28,7 +28,7 @@ internal sealed partial class PetDebugTarget
 
     /// <summary>
     ///  Gets or sets the drives' ROMs by model, <c>4040</c> and <c>2040</c>, for disk units added while the machine
-    ///  runs; a model without its dumps is missing.
+    ///  runs: the dumps found, and the SDK's build of a 4040's once a unit has needed it.
     /// </summary>
     internal Dictionary<string, Cbm4040Roms> DiskRoms { get; set; } = [];
 

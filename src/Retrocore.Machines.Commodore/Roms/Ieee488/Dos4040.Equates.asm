@@ -6,7 +6,7 @@
 ; zero page's top bytes: the zero page's variables end at $C5, and the stack, from $01FF down, has the rest. The RIOTs'
 ; ports and timers are at $0200 and $0280. The four 1 KB buffer chips the DOS shares with the controller are at $1000,
 ; $2000, $3000 and $4000 (the controller sees them at $0400, $0800, $0C00 and $1000), and the ROM fills $D000-$FFFF.
-; The listing's ROM, $D000 (the ROM's first address), is not used; the root's `.org` says it.
+; The listing's ROM, the ROM's first address ($D000), is dropped: the root's `.org $D000` gives it.
 ;
 ; The buffers hold, besides the DOS's sixteen 256-byte buffers, everything the two processors share and the DOS's own
 ; variables: the first page of the $1000 chip is the controller's (its ID, the job queue, the jobs' headers, the
@@ -224,7 +224,9 @@ FileType = $C5
 ; channel or per file name where the comments say so, and at its end the error message. The listing's ERBLKS (blocks
 ; before an abort, $434A) and RLINDX (the read channel, $4376) are bytes here that the DOS never uses.
 
-;; The command channel's text, and an OPEN's name, <COMMAND_LENGTH_MAX> bytes.
+;; The command channel's text, and an OPEN's name: <COMMAND_LENGTH_MAX> bytes, which <Commands::ClearBuffer> clears. A command
+;; is cut at 41 bytes in revision 1; revision 2 takes up to 59, its last byte past the buffer, so that a longer one is
+;; reported as too long.
 ;; Also: CMDBUF (D4040)
 CommandBuffer = $4300
 ;; The job code being set up, and a sector number meanwhile.

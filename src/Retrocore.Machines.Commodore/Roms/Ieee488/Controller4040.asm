@@ -996,13 +996,15 @@ MotorBits:
 StepperMasks:
     .byte DRIVE0_STEPPER, DRIVE1_STEPPER
 
-    ; Fill, up to the processor's vectors.
-    .res 12, $AA
+    ; Fill, up to the checksum byte.
+    .res 13, $AA
 
-;; The NMI vector: $18AA, the fill's $AA and a $18. The 6504 has no NMI input, so nothing reads it; the address is
-;; outside anything the controller decodes.
-NmiVector:
-    .word $18AA
+;; The ROM's checksum byte, where a 6502's NMI vector would be (the 6504 has no NMI input, so nothing reads it as one):
+;; it makes the ROM's bytes, summed with each carry added back in as the DOS's start-up sums its own
+;; chips, come to its first page, $FC. Nothing in this ROM checks it. Commodore's later
+;; controller listing for the 8050, 8250 and 4040 on Tandon mechanisms has a checksum byte here too.
+RomChecksum:
+    .byte $18
 
 ;; The reset vector: <Reset>.
 ResetVector:

@@ -6,8 +6,8 @@
 ;; 0 is the absence of a flux change and too many in a row lose the clock; ten 1s in a row, which no code pair holds,
 ;; mark a sync. See docs/Pet.md for the drive.
 ;;
-;; The PROM has eleven address lines and eight data lines. Ten of the GCR bits are routed around it: writing, bits 7 and
-;; 2 of the address go straight to the shift register as GCR bits 7 and 2, and reading, bits 7 and 2 of the shift
+;; The PROM has eleven address lines and eight data lines. Two of the ten GCR bits are routed around it: writing, bits 7
+;; and 2 of the address go straight to the shift register as GCR bits 7 and 2, and reading, bits 7 and 2 of the shift
 ;; register go straight to the byte's bits 6 and 2. So each entry holds only the bits that need the table.
 ;;
 ;; - $000-$3FF, encoding (A10 low): the address is the byte the controller writes to the 6530's port A, its high nibble
@@ -19,7 +19,7 @@
 ;;   D2, D1 and D0, with D3 set to say the bits are a good code and D7 set too. Anything else is 0: D3 clear is the
 ;;   read/write logic's ERROR. One entry is not: the ten bits 1111111101 read $20, D5 alone, and no code reaches it.
 ;;
-;; Assembles byte-identically to 901467, which MAME's `c2040` and `c4040` sets both carry; Cbm4040SourceTests pins it
+;; Assembles byte-identically to 901467, which MAME's `c2040` and `c4040` sets both carry; Dos4040SourceTests pins it
 ;; by digest.
 
 .cpu Mos6502

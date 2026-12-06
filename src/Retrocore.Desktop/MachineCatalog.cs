@@ -650,7 +650,9 @@ internal static class MachineCatalog
             without.Remove(option);
         }
 
-        problems.AddRange(gone.Select(path => $"{path} is gone, so the machine is built without it."));
+        // A disk still named, as an Atari's first beside its executable, is the build's to refuse.
+        List<string> left = GoneMedia(without);
+        problems.AddRange(gone.Except(left).Select(path => $"{path} is gone, so the machine is built without it."));
         return without;
     }
 

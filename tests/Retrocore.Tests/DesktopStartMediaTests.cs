@@ -364,6 +364,13 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.WithoutGoneMedia(block, said).ContainsKey("diskImage").Should().BeFalse();
         said.Should().Equal($"{Path.Join(folder, "named.dsk")} is gone, so the machine is built without it.");
 
+        // An Atari's first disk beside its executable is the launch's to refuse, so it is not said to be left out.
+        JsonObject shared = MachineCatalog.Configuration(Machine("atari800"), StartKind.Executable, Write("here.xex", new byte[16]));
+        shared["disks"] = new JsonArray(Path.Join(folder, "first.atr"));
+        said.Clear();
+        MachineCatalog.WithoutGoneMedia(shared, said)["disks"]?.ToJsonString().Should().Contain("first.atr");
+        said.Should().BeEmpty();
+
         // A file that is there is not touched.
         List<string> problems = [];
         string tape = Write("here.tap", new byte[32]);

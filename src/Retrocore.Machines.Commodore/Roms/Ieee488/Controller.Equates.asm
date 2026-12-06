@@ -94,7 +94,7 @@ HeaderPointer = $18
 JobSlot = $1A
 
 ;; The track the format routine (DOS 1.2's) is on, from 1 to 35; $FF once a format has ended or failed, so the next one
-;; starts with a bump (a write-protected disk's failure leaves it, Dos2040.Format.asm).
+;; starts with a bump, except after a write-protected disk's failure, which leaves the track (Dos2040.Format.asm).
 FormatTrack = $1B
 
 ;; Bit 7 set while the format routine reads a track's headers back: a job's end then counts a failure in

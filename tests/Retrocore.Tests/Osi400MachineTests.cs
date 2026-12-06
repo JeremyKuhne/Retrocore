@@ -107,6 +107,45 @@ public sealed class Osi400MachineTests
     }
 
     /// <summary>
+    ///  With only the second PROM fitted, nothing answers the empty first socket's $FExx: reads see the pull-ups' $FF,
+    ///  writes are lost and the memory map shows nothing there, while the second PROM answers $FFxx and starts the CPU.
+    ///  A board needs a PROM in one socket or both.
+    /// </summary>
+    [TestMethod]
+    public void EmptyFirstSocketReadsFFAndOnlyTheSecondPromAnswers()
+    {
+        byte[] second = new byte[Osi400Roms.PromSize];
+        second[0x10] = 0x22;
+        second[0xFC] = 0x10;
+        second[0xFD] = 0xFF;
+
+        Osi400Roms roms = new([], second);
+        roms.Prom.IsEmpty.Should().BeTrue();
+        Osi400M6502Machine machine = new(new(), roms);
+        Osi400Bus bus = machine.Bus;
+        bus.Area(0xFE00).Should().Be(Osi400MemoryArea.None);
+        bus.Area(0xFEFF).Should().Be(Osi400MemoryArea.None);
+        bus.Area(0xFF10).Should().Be(Osi400MemoryArea.SecondProm);
+        bus.Read(0xFE10).Should().Be(0xFF);
+        bus.Peek(0xFE10).Should().Be(0xFF);
+        bus.Write(0xFE10, 0x00);
+        bus.Read(0xFE10).Should().Be(0xFF);
+        bus.Read(0xFF10).Should().Be(0x22);
+
+        IMemoryInspection inspection = machine;
+        inspection.KindAt(0xFE10).Should().Be(MemoryKind.None);
+        inspection.KindAt(0xFF10).Should().Be(MemoryKind.Rom);
+        ((IMachine)machine).AreaKind(((IMachine)machine).MemoryArea(0xFE10)).Should().Be(MemoryKind.None);
+
+        // The vector at $FFFC points at $FF10, so the CPU starts in the second PROM.
+        machine.Run(7);
+        machine.Processor.Registers.ProgramCounter.Should().Be(0xFF10);
+
+        Action neither = () => _ = new Osi400Roms([], []);
+        neither.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
     ///  A fitted PIA answers $FD00-$FDFF with A0 and A1 selecting its four registers, and resets with the CPU.
     /// </summary>
     [TestMethod]
@@ -181,11 +220,11 @@ public sealed class Osi400MachineTests
 
     /// <summary>
     ///  The 6800's monitor, built from its source as the 68A 8K at $FE00 or the 68A2 at $FF00, alone in the socket that
-    ///  answers both pages or as the second PROM, boots without its power-on writes to $F700 reaching RAM, then loads,
-    ///  dumps and runs a program.
+    ///  answers both pages or as the second PROM beside an empty first socket, boots without its power-on writes to
+    ///  $F700 reaching RAM, then loads, dumps and runs a program.
     /// </summary>
     /// <param name="page">The monitor's page: $FE for the 68A 8K, $FF for the 68A2.</param>
-    /// <param name="second">Whether the monitor is the second PROM, at $FF00.</param>
+    /// <param name="second">Whether the monitor is the second PROM, at $FF00, with the first socket empty.</param>
     [TestMethod]
     [DataRow(0xFE, false)]
     [DataRow(0xFF, false)]
@@ -194,7 +233,7 @@ public sealed class Osi400MachineTests
     {
         Dictionary<string, long> symbols = new() { ["MONITOR_PAGE"] = page };
         byte[] monitor = OsiRomSourceTests.Build("Monitor68A2.asm", "M6800", page << 8, symbols);
-        Osi400Roms roms = second ? new(new byte[Osi400Roms.PromSize], monitor) : new(monitor);
+        Osi400Roms roms = second ? new([], monitor) : new(monitor);
         Osi400M6800Machine machine = new(new(), roms);
         Settle(machine);
         machine.Bus.Acia.Control.Should().Be(0xB1);

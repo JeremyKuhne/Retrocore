@@ -16,9 +16,9 @@ namespace Retrocore.Machines.Osi;
 ///   page 62). Anything below <c>$F000</c> selects the RAM, whose 2102s see only A0-A9, so its 1 KB answers every
 ///   1 KB through <c>$EFFF</c>. The ACIA answers <c>$FC00-$FCFF</c>, with A0 its register select, and the PROM
 ///   <c>$FE00-$FFFF</c>, or, with the manual's split decoding, <c>$FE00-$FEFF</c> with a second PROM at
-///   <c>$FF00-$FFFF</c>. The optional PIA decoder puts a PIA at <c>$FDxx</c>.
-///   Nothing else answers: not <c>$F000-$FBFF</c>, nor <c>$F700</c>, where the 6800's monitor sets up a Model 500's
-///   PIA at power-on.
+///   <c>$FF00-$FFFF</c>, where the first socket may be empty. The optional PIA decoder puts a PIA at <c>$FDxx</c>.
+///   Nothing else answers: not an empty first socket's <c>$FExx</c>, not <c>$F000-$FBFF</c>, nor <c>$F700</c>, where
+///   the 6800's monitor sets up a Model 500's PIA at power-on.
 ///  </para>
 ///  <para>
 ///   Diagram 1's PIA addressing wires A0 and A1 to the PIA's register selects RS0 and RS1, the <c>$Fxxx</c> select to
@@ -128,7 +128,7 @@ public sealed class Osi400Bus : IProcessorBus
         < 0xF0 => Osi400MemoryArea.Ram,
         0xFC => Osi400MemoryArea.Acia,
         0xFD when Pia is not null => Osi400MemoryArea.Pia,
-        0xFE => Osi400MemoryArea.Prom,
+        0xFE => _prom.Length != 0 ? Osi400MemoryArea.Prom : Osi400MemoryArea.None,
         0xFF => _secondProm.Length != 0 ? Osi400MemoryArea.SecondProm : Osi400MemoryArea.Prom,
         _ => Osi400MemoryArea.None
     };

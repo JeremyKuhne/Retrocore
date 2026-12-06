@@ -1746,6 +1746,12 @@ internal sealed partial class DebugSession
         int frameBase = thread == SoftCardThread ? SoftCardFrameBase : 0;
         List<JsonNode?> frames = [];
         int end = levels == 0 ? display.Length : (int)Math.Min(display.Length, (long)start + levels);
+        // The shown stack pointer, which a request may one day change while stopped, judges the callers. But a step
+        // can end with the CPU held partway through an instruction, as the 64's 6510 is by the VIC-II's RDY during an
+        // RTS that has moved S above its caller's frame, which ends only when the RTS does; there the tracker's own,
+        // from the last instruction it followed, judges them.
+        int? stackPointer = view.IsInstructionBoundary ? FramesOf(thread)[0].StackPointer : null;
+        IDebugCallStack calls = view.CallStack;
         for (int index = start; index < end; index++)
         {
             (int cpu, ushort pc, SourceLine? line) = display[index];
@@ -1753,7 +1759,7 @@ internal sealed partial class DebugSession
             // A macro body frame is named by its invocation; other frames by the closest label. A caller on a stack the
             // CPU has moved away from is suspended, and comes back once the stack does.
             string name = line?.Name ?? _debug.Label(view, pc) ?? $"${pc:X4}";
-            bool suspended = cpu != 0 && view.CallStack.IsSuspended(cpu);
+            bool suspended = cpu != 0 && (stackPointer is { } shown ? calls.IsSuspended(cpu, shown) : calls.IsSuspended(cpu));
             if (suspended) { name += " (suspended)"; }
             frames.Add(new JsonObject
             {

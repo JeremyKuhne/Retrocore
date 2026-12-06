@@ -50,6 +50,7 @@ node tools/Test-BusinessBasicDap.mjs
 node tools/Test-CocoDap.mjs
 node tools/Test-BbcDap.mjs
 node tools/Test-AltairDap.mjs
+node tools/Test-Osi400Dap.mjs
 node tools/Test-Trs80Model100Dap.mjs
 node tools/Test-Trs80Model100BasicDap.mjs
 node tools/Test-AtariDap.mjs

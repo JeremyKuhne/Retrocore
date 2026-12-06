@@ -334,7 +334,9 @@ ZoneStarts:
 ;; The drive is left not ready with the track 1, so a job <ServeDrive> takes for it next waits for the steps, and for
 ;; the motor's timer, which <FinishJob> sets to the run-on time: about 3.9 s. But the bump's success goes on through
 ;; <ContinueTrack>, which doesn't look at the drive's state: a job already queued for the drive on whatever track
-;; <HeadTrack> holds is started at once, while the head is still stepping.
+;; <HeadTrack> holds (not the bump's track: a bump starts before <ServeDrive> sets it) is started at once, while the
+;; head is still stepping, and without <StartOnTrack>'s set-up: its ready check, the drive's selection and zone in
+;; <MiotPortB>, and <SectorCount>, which keep what the last job started there left. A bug in the original.
 ;; In: X = the drive
 .proc Bump
     sei

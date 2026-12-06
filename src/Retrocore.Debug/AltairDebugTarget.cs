@@ -404,7 +404,8 @@ internal sealed partial class AltairDebugTarget
                 "Boot PROMs",
                 PromsValue(),
                 "The launch's proms option: DBL boots drive 0 from $FF00, MBL loads a tape from $FE00; MITS's dumps "
-                    + "(roms, romDirectory or RETROCORE_ALTAIR_ROMS), or built from the SDK's sources."),
+                    + "(romDirectory, RETROCORE_ALTAIR_ROMS or the cache's altair-disk), or built from the SDK's sources, "
+                    + "as roms chooses."),
             new(
                 "terminal",
                 "Terminal",
@@ -524,13 +525,22 @@ internal sealed partial class AltairDebugTarget
             folder => LaunchRoms.Load(
                 () => new AltairRoms
                 {
-                    Dbl = dbl ? File.ReadAllBytes(Path.Join(folder, DblDump)) : null,
-                    Mbl = mbl ? File.ReadAllBytes(Path.Join(folder, MblDump)) : null
+                    Dbl = dbl ? Prom(folder, DblDump) : null,
+                    Mbl = mbl ? Prom(folder, MblDump) : null
                 },
-                $"MITS's PROMs as {DblDump} and {MblDump}"),
+                $"MITS's PROMs as {(dbl && mbl ? $"{DblDump} and {MblDump}" : dbl ? DblDump : MblDump)}"),
             () => AltairSdkModules.Build(directory, dbl, mbl));
 
         return (roms, dumps is null);
+    }
+
+    // A PROM's dump, which must be the whole PROM: AltairRoms takes an empty one as no PROM at all.
+    private static byte[] Prom(string folder, string name)
+    {
+        byte[] bytes = File.ReadAllBytes(Path.Join(folder, name));
+        return bytes.Length == AltairRoms.PromSize
+            ? bytes
+            : throw new InvalidDataException($"{name} is {bytes.Length} bytes, not {AltairRoms.PromSize}.");
     }
 
     /// <summary>

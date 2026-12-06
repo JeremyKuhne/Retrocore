@@ -71,18 +71,18 @@ public sealed class AltairDiskTests
     }
 
     /// <summary>
-    ///  A launch fits the PROMs its proms option lists, building only those, DBL by default with the 88-DCDD and none
-    ///  without, and refuses anything else.
+    ///  A launch fits the PROMs its proms option lists, building only those when roms is sdk, DBL by default with the
+    ///  88-DCDD and none without, and refuses anything else.
     /// </summary>
     [TestMethod]
     public void LaunchesFitThePromsTheyList()
     {
         string directory = JsonSerializer.Serialize(Inputs);
 
-        AltairRoms mbl = Roms($$"""{ "proms": ["mbl"], "sdkRoms": {{directory}} }""");
+        AltairRoms mbl = Roms($$"""{ "proms": ["mbl"], "roms": "sdk", "sdkRoms": {{directory}} }""");
         mbl.Dbl.IsEmpty.Should().BeTrue();
         mbl.Mbl.Length.Should().Be(AltairRoms.PromSize);
-        AltairRoms fitted = Roms($$"""{ "diskController": true, "sdkRoms": {{directory}} }""");
+        AltairRoms fitted = Roms($$"""{ "diskController": true, "roms": "sdk", "sdkRoms": {{directory}} }""");
         fitted.Dbl.Length.Should().Be(AltairRoms.PromSize);
         fitted.Mbl.IsEmpty.Should().BeTrue();
         AltairRoms none = Roms("{}");
@@ -117,7 +117,7 @@ public sealed class AltairDiskTests
         Environment.SetEnvironmentVariable(AltairDebugTarget.RomVariable, value: null);
         try
         {
-            Refuses(Args("dbl", named), "dbl.bin is missing; romDirectory needs MITS's PROMs as dbl.bin and mbl.bin.");
+            Refuses(Args("dbl", named), "dbl.bin is missing; romDirectory needs MITS's PROMs as dbl.bin.");
             AltairDebugTarget built = Launch(Args("dbl", named, "sdk"));
             built.SdkProms.Should().BeTrue();
             Hash(built.Machine.Roms.Dbl.Span).Should().Be(DblHash);
@@ -134,7 +134,9 @@ public sealed class AltairDiskTests
             Modules(dumped).Should().Be(0, "the source does not assemble to this dump");
             Refuses(Args("dbl, mbl", named), "mbl.bin is missing*");
             File.WriteAllBytes(Path.Join(named, "dbl.bin"), new byte[3]);
-            Refuses(Args("dbl", named), "*256 bytes, not 3*");
+            Refuses(Args("dbl", named), "*dbl.bin is 3 bytes, not 256*");
+            File.WriteAllBytes(Path.Join(named, "dbl.bin"), []);
+            Refuses(Args("dbl", named), "*dbl.bin is 0 bytes, not 256*");
 
             // The cache's folder: its dumps when every fitted PROM loads from it, else the SDK's build.
             Refuses(Args("dbl", roms: "dumps"), "roms is dumps, but there are none: set romDirectory or RETROCORE_ALTAIR_ROMS, *");
@@ -862,7 +864,9 @@ public sealed class AltairDiskTests
 
     private static byte[] Fixture(string name, string? folder = null)
     {
-        string path = Path.Join(string.IsNullOrWhiteSpace(folder) ? External : folder, name);
+        // The folder given when it holds the file, else the disk files' folder.
+        string path = Path.Join(folder ?? "", name);
+        if (string.IsNullOrWhiteSpace(folder) || !File.Exists(path)) { path = Path.Join(External, name); }
         if (!File.Exists(path))
         {
             Assert.Inconclusive($"Set RETROCORE_ALTAIR_DISK to the Altair disk files ({name}).");

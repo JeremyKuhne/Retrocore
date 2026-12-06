@@ -246,7 +246,9 @@ are MITS's dumps, `dbl.bin` and `mbl.bin` (from deramp.com's `DBL.HEX` and `MBL.
 `RETROCORE_ALTAIR_ROMS`, and without either, from the cache's `altair-disk` folder when every fitted PROM loads from
 it; otherwise they are assembled from the SDK's sources, or from `sdkRoms` when the launch gives it, which are
 byte-identical to the dumps. `roms` chooses, as on the other machines: `auto` (the default), `sdk` to build them
-whatever dumps there are, or `dumps` to refuse the launch without them. The PROMs' row says which. The launch still
+whatever dumps there are, or `dumps` to refuse the launch without them. The PROMs' row says which. To run an edited
+`Dbl.asm` or `Mbl.asm` from `sdkRoms` while dumps are about, set `roms` to `sdk`: under `auto` the dumps run, and a
+PROM's source maps to it only while the source assembles to the dump's bytes. The launch still
 starts at DBL; to load a tape with MBL, set the program counter to `$FE00` in the debugger and continue.
 
 ## Debugging
@@ -256,7 +258,7 @@ starts at DBL; to load a tape with MBL, set the program counter to `$FE00` in th
 The launch options are `ramKilobytes` (1-64), `switches` (0-65535), `baudRate` (110-9600, for the 88-2SIO and
 the 88-SIO), `console` (`2sio` or `sio`), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a
 `.tap` tape that plays from the start), `fastCassette` (run as fast as possible while a tape plays or records,
-on by default), `disks` (up to four `.dsk` images, for drives 0-3), `diskController` (the 88-DCDD, on with disks)
+on by default), `disks` (up to four `.dsk` images, for drives 0-3), `diskController` (the 88-DCDD, on with disks),
 `proms` (`dbl` and `mbl`), and `roms` and `romDirectory` (where the PROMs come from).
 
 A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at DBL's

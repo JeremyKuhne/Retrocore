@@ -2218,8 +2218,8 @@ VicSetup:
 .if REVISION = 1
     .byte VIC_CONTROL_START, 0, 0, 0, 0, VIC_FORTY_COLUMNS, 0, VIC_MEMORY_START, 0, 0, 0, 0, 0, 0, 0
 .else
-    ; -02 and -03: the raster compare at <Startup::PAL_ONLY_LINE>, its bit 8 in the control register's bit 7, and
-    ; the four interrupt flags cleared.
+    ; -02 and -03: the raster compare at <Startup::PAL_ONLY_LINE>, its bit 8 in <VicControl1>'s bit 7, and the four
+    ; interrupt flags cleared.
     .byte VIC_CONTROL_START | (>Startup::PAL_ONLY_LINE) * VIC_RASTER_BIT_8, <Startup::PAL_ONLY_LINE, 0, 0, 0
     .byte VIC_FORTY_COLUMNS, 0, VIC_MEMORY_START, VIC_INTERRUPT_FLAGS, 0, 0, 0, 0, 0, 0
 .endif

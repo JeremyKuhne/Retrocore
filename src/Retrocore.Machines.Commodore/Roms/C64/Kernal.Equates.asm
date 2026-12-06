@@ -780,7 +780,7 @@ PORT_LINES = %00111111
 
 ;; ANDed with <ProcessorPort>, runs the cassette's motor: <PORT_CASSETTE_MOTOR_OFF> clear, and bits 6 and 7, which the
 ;; port does not have, cleared too. The jiffy routine runs the motor with it while a key is down on the Datasette, and
-;; the tape's write runs it with it.
+;; <Tape::Run> with it for a read or a write.
 PORT_CASSETTE_MOTOR_ON = PORT_LINES & ~PORT_CASSETTE_MOTOR_OFF
 
 ; The VIC-II.

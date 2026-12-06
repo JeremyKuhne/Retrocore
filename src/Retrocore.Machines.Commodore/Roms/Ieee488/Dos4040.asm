@@ -10,6 +10,7 @@ REVISION = 2
 
 .assert REVISION = 1 || REVISION = 2, "REVISION is 1 or 2."
 
+.include "Controller4040.Equates.asm"
 .include "Dos4040.Equates.asm"
 
     .org $D000

@@ -89,6 +89,7 @@ ControllerTables:
     .byte 14, 15, 16, 18, 28, 30, FORMAT_2030
     .assert * = ControllerTables + CONTROLLER_TABLE_SIZE + CONTROLLER_TABLE_SIZE, "TODO"
 .scope Format continued
+.using Controller
 
 ;; TODO TABJMP
 ;; Also: TABJMP (D4040)

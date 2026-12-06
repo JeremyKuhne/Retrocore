@@ -485,9 +485,6 @@ JobErrorReturn = $439E
 ;; TODO ERROR MSG BUFFER
 ;; Also: ERRBUF (D4040)
 ErrorBuffer = $43DC
-;; TODO
-;; Also: CODE (D4040)
-FormatCode = $D000
 ;; TODO CMDS NOT PARSED
 ;; Also: STRUCT (D4040)
 PATTERN_ORIGIN = $D2BB

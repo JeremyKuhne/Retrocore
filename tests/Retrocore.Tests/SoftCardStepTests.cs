@@ -1347,7 +1347,9 @@ public class SoftCardStepTests
     }
 
     /// <summary>
-    ///  Stepping the held Apple runs its next instruction once the Z80 gives the bus back.
+    ///  Stepping the held Apple runs its next instruction once the Z80 gives the bus back: the mirror of the Z80's step
+    ///  that waits for its bus and then runs, which passed before this change too. No Apple's 6502 has WAI, so a
+    ///  waiting Apple held by the Z80 is not tested.
     /// </summary>
     /// <param name="apple3">Whether the host is an Apple III.</param>
     [TestMethod]

@@ -2089,8 +2089,9 @@ internal sealed partial class DebugSession
 
             // A SoftCard Z80 halted without the bus cannot be woken until it has the bus again, so the step stops
             // there before the other CPU runs, unless the card starts it from zero when it next has the bus, as after
-            // the Apple's RESET: that step waits for the bus as for a hold. A 6502 waiting in WAI wakes in its own
-            // time once it has the bus, so its step waits for the bus and then for the wait to end.
+            // the Apple's RESET: that step waits for the bus as for a hold. A 6502 waiting in WAI would wake in its
+            // own time once it had the bus, so its step would wait for the bus and then for the wait to end, though no
+            // Apple's 6502 with a SoftCard has WAI.
             if (!own && cpu.IsWaiting && cpu is SoftCardDebugTarget { Card.RestartPending: false })
             {
                 Stopped("step", threadId: ThreadOf(cpu));

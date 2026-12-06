@@ -3,8 +3,8 @@
 Status: **agreed 2026-11-25** ("Start phase V1"). Phases V1 to V6 are built: V5's DOS source builds the 1540's and
 every 1541 revision but 901229-04, which has no dump, and the drives run from it
 ([Dos1541.md](../conversions/Dos1541.md)). The dialect is `cbmbasic`, with `petbasic` kept as its alias. For the 64,
-C1a to C1d are built and C1e, the test programs, is under way; C2, C3 and C4 are done; the 128's D phases have not
-started.
+C1 to C4 are done, C1e with 23 of VICE's VIC-II screenshot programs kept as documented known failures; the 128's D
+phases have not started.
 
 Commodore's three home computers after the PET share most of what they are made of: a 6502 family processor,
 Commodore BASIC 2 (7.0 on the 128), a kernal with the same jump table, the Datasette, and the serial bus with the
@@ -633,7 +633,7 @@ changed:
   register with ones and the fade of floating waveform lines, both analog; and everything after the DAC.
 
 **C1e started 2026-12-01** after "Start C1e". The joysticks and the test programs' harness, with the CIA's timers
-fixed by what the programs measure; the rest of C1e works through the programs still failing.
+fixed by what the programs measure; the rest of C1e worked through the programs still failing (done 2026-12-06, below).
 
 - The joysticks: `C64Bus.Joystick1` pulls CIA 1's port B lines 0-4 low and `Joystick2` port A's, through the
   keyboard's matrix, so a stick reads as keys and port 1's fire button is the light pen's pin.
@@ -707,9 +707,9 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
 - Of the 727 tests, 637 pass, 23 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
-  fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
-  each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
-  of the screenshot programs show.
+  fail), and 67 are inconclusive for other reasons: they want the 8565 or 8562, which the 64 does not model, or have
+  no reference image for the chip chosen. The known failures, each with its reason in the list, are all VIC-II
+  screenshot programs, all but two of them mode splits; see "C1e done" below.
 - The VIC-II's vertical border and DEN, as VICE's dentest and vborder2 programs measure: the top line with DEN set
   clears the vertical border flip-flop in any of its cycles, not only at the left edge and in cycle 63, while the
   bottom line sets it at the end of a line's first cycle or at its left edge; and DEN set in the first cycle of line
@@ -783,6 +783,33 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   programs' harness gives the programs that use one a 1541 (the others run without, as a drive steps every cycle).
   test-fuxxored chains the tests, each result the key that decrypts the next; its drive test takes the current device
   from `$BA`, as the load left it, so the harness's load now leaves device 8 there, as `LOAD"",8` does.
+
+**C1e done 2026-12-06**, after "go with option 1": the remaining known failures are accepted as documented, not fixed.
+C1's "Done when" holds but for them: both standards reach `READY.` with 38,911 bytes free and the traces match MAME's
+(C1b), Lorenz's suite passes, every chosen CIA program passes, and of the chosen VIC-II programs all pass but these 23
+screenshot programs, kept in `C64TestProgramKnownFailures.txt` with their evidence:
+
+- 17 whose references look wrong rather than the chip. Nine references, all three of videomode-w's and the NTSC ones
+  of videomode-v, -x and -y, draw multicolour text in red and white where the programs set green and yellow, as
+  videomode-v's and -y's 6569 references and the 64 show them; four NTSC references of videomode1 and videomode2 lack
+  the digit row the programs write; and the 6569 references of videomode-z, videomode1, videomode-y and videomode-x
+  each want a mode edge a dot off, or ECM's mask a cycle late, that passing references contradict (each change, tried,
+  broke them; videomode-x's would take 8 of its 10 pixels).
+- 6 still open on the chip's side, or with references that disagree: modesplit on all three chips (on the 6569,
+  section 2's ECM text to text, where its reference and vicii_reg_timing's passing one disagree; on the 6567s, not yet
+  traced), videomode-v (5 pixels where its reference shifts the multicolour pairs a dot, not traced), spritefetchbug's
+  test-136-2a (its readme reports the bug differing between machines, and the reference's machine is not recorded) and
+  colorfetchbug's main (its reference and the passing vsp-tester disagree on an idle read).
+
+The list still runs them: one that starts passing fails its test until its line goes. The next step for the open mode
+splits (modesplit on its three chips and videomode-v), and for checking the 17 suspect references, is the captures
+from real machines in videomode's and modesplit's `screenshots` folders, not fetched yet: pictures of 6567R8s, 6569s,
+a 6572 and 856xs (and of a 6567R56A for videomode, but none for modesplit), per-machine folders, and videomode's
+animations. The readmes say the references were crafted to match the supposed expected results; the 6569 ones were
+then matched against a breadbox (videomode-z's also against two 6569s' screenshots), modesplit's NTSC one against
+screenshots alone, and videomode's readme does not say how its NTSC ones were made. The 67 inconclusive tests are
+outside what C1 can check: they want the 8565 or 8562, which the 64 does not model, or have no reference image for the
+chip chosen.
 
 #### C2. Tape, cartridges and the 1541
 

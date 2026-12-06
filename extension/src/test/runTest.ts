@@ -4,7 +4,7 @@
 
 import { downloadAndUnzipVSCode, runTests } from "@vscode/test-electron";
 import * as path from "node:path";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 
 // The VS Code the tests download when RETROCORE_VSCODE names none, pinned so every run tests against the same build.
 // It must satisfy the "engines" field in package.json.
@@ -18,6 +18,9 @@ async function main(): Promise<void> {
     // RETROCORE_VSCODE runs an installed VS Code; otherwise the pinned one is downloaded once, into .vscode-test.
     const executable = process.env.RETROCORE_VSCODE
         || await downloadAndUnzipVSCode({ version: vscodeVersion, cachePath: path.join(extension, ".vscode-test") });
+    const localData = path.join(profile, "local-data");
+    rmSync(localData, { recursive: true, force: true });
+    mkdirSync(localData, { recursive: true });
     const memoryOnly = process.argv.includes("--memory-only");
     const languageOnly = process.argv.includes("--language-only");
     await runTests({
@@ -25,6 +28,8 @@ async function main(): Promise<void> {
         extensionDevelopmentPath: extension,
         extensionTestsPath: path.join(__dirname, "suite.js"),
         extensionTestsEnv: {
+            // The hosts the tests start keep their local data, the media history among it, apart from the user's.
+            RETROCORE_LOCAL_DATA: localData,
             RETROCORE_TEST_LANGUAGE_ONLY: languageOnly ? "1" : "0",
             RETROCORE_TEST_MEMORY_ONLY: memoryOnly ? "1" : "0",
             RETROCORE_TEST_PROJECT_ONLY: "0"
@@ -42,7 +47,12 @@ async function main(): Promise<void> {
         vscodeExecutablePath: executable,
         extensionDevelopmentPath: extension,
         extensionTestsPath: path.join(__dirname, "suite.js"),
-        extensionTestsEnv: { RETROCORE_TEST_LANGUAGE_ONLY: "0", RETROCORE_TEST_MEMORY_ONLY: "0", RETROCORE_TEST_PROJECT_ONLY: "1" },
+        extensionTestsEnv: {
+            RETROCORE_LOCAL_DATA: localData,
+            RETROCORE_TEST_LANGUAGE_ONLY: "0",
+            RETROCORE_TEST_MEMORY_ONLY: "0",
+            RETROCORE_TEST_PROJECT_ONLY: "1"
+        },
         launchArgs: [
             path.join(workspace, "sample", "project"), "--user-data-dir", path.join(profile, "project-profile"),
             "--extensions-dir", path.join(profile, "extensions"),

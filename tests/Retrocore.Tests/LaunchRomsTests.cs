@@ -156,7 +156,11 @@ public sealed class LaunchRomsTests
         try
         {
             Action bbc = () => BbcDebugTarget.Launch(Args(empty)).Dispose();
-            bbc.Should().Throw<ArgumentException>().WithMessage("os12.rom is missing; romDirectory needs MAME's bbcb set.");
+            bbc.Should().Throw<ArgumentException>()
+                .WithMessage("os12.rom is missing; romDirectory needs MAME's bbcb, saa5050 and bbc_acorn8271 sets.");
+
+            Action noDisk = () => BbcDebugTarget.Launch(Args(empty, ("diskInterface", false))).Dispose();
+            noDisk.Should().Throw<ArgumentException>().WithMessage("*romDirectory needs MAME's bbcb and saa5050 sets.");
             using (BbcDebugTarget target = BbcDebugTarget.Launch(Args(empty, ("roms", "sdk"))))
             {
                 target.SdkRoms.Should().BeTrue();
@@ -201,7 +205,7 @@ public sealed class LaunchRomsTests
             File.WriteAllBytes(Path.Join(bbc, "bbcb", "basic2.rom"), new byte[16384]);
             File.WriteAllBytes(Path.Join(bbc, "saa5050", "saa5050"), new byte[960]);
             Action dfs = () => BbcDebugTarget.Launch(Args(bbc)).Dispose();
-            dfs.Should().Throw<ArgumentException>().WithMessage("dnfs120.rom is missing; romDirectory needs MAME's bbcb set.");
+            dfs.Should().Throw<ArgumentException>().WithMessage("dnfs120.rom is missing; romDirectory needs MAME's bbcb, saa5050 and bbc_acorn8271 sets.");
             using (BbcDebugTarget target = BbcDebugTarget.Launch(Args(bbc, ("diskInterface", false))))
             {
                 target.SdkRoms.Should().BeFalse("the folder holds the set without the DFS");

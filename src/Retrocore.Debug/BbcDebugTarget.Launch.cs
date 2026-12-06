@@ -105,7 +105,7 @@ internal sealed partial class BbcDebugTarget
                 throw new InvalidDataException($"A ROM in {directory} is the wrong size: {exception.Message}", exception);
             }
         },
-        "MAME's bbcb set");
+        diskInterface ? "MAME's bbcb, saa5050 and bbc_acorn8271 sets" : "MAME's bbcb and saa5050 sets");
 
     // The SDK's build of the same chips.
     private static BbcRoms BuildRoms(string sdk, bool diskInterface)

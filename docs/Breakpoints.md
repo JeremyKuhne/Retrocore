@@ -109,6 +109,14 @@ description says what was read or written and where, such as `Wrote $41 to $3C05
 the editor shows it. A port below `$100` matches whatever the CPU drives on the address bus's high byte, as
 8-bit port decoders inspect only the low byte.
 
+A data breakpoint hit by an instruction that never finishes does not stop: a reset that cuts the instruction short,
+as the 6502's does, drops its hits, though the reset's own reads of its vector can stop where it reaches its
+handler, and removing a data breakpoint, or making it invalid, while stopped part way through an instruction drops
+its hit (a changed condition is checked when the instruction finishes). On a machine with a SoftCard, a data
+breakpoint stops on the thread of the CPU that made the access, the Apple's or the Z80's, once that CPU's
+instruction finishes, even when it finishes beside the other CPU after a handoff of the bus; a Z80 instruction that
+a reset starts over, or whose card is taken out or replaced, never finishes.
+
 ## Scanline breakpoints
 
 On the Apple II family the Breakpoints view always lists **Video beam reaches a scanline**. Ticked, it stops when the video
@@ -178,6 +186,14 @@ its own time, and a step waits for the hold to end; a breakpoint where the hold 
 starts while the CPU is held then runs the held instruction; one that meets a hold on the way is judged where the
 hold ends, as at any instruction. A hold that lasts five seconds of the machine's time pauses the step; stepping or
 continuing goes on.
+
+On a machine with a SoftCard, the Apple's 6502 and the Z80 share the bus, and only one has it at a time. A step of the
+CPU without the bus waits for the other to give it back, as for a device's hold: the other CPU runs, its breakpoints
+stop the step, and five seconds of the machine's time without the bus pauses the step. A CPU that runs beside the
+other while a handoff finishes, as the 6502 does while the Z80 completes the instruction that gave the bus back, ends
+its step after its own instruction, even a one-cycle 65C02 `NOP`, and a later step of the other CPU finishes that
+interrupted instruction without running it again. A step of a Z80 halted without the bus stops at once, since nothing
+can wake it until it has the bus.
 
 Continuing or stepping from a breakpoint moves on without stopping at it again. A data breakpoint, or a scanline
 breakpoint, stops between instructions, before the next instruction's breakpoints are checked; continuing

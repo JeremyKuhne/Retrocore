@@ -709,7 +709,7 @@ fixed by what the programs measure; the rest of C1e worked through the programs 
 - Of the 727 tests, 637 pass, 23 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons: they want the 8565 or 8562, which the 64 does not model, or have
   no reference image for the chip chosen. The known failures, each with its reason in the list, are all VIC-II
-  screenshot programs, almost all of them mode splits; see "C1e done" below.
+  screenshot programs, all but two of them mode splits; see "C1e done" below.
 - The VIC-II's vertical border and DEN, as VICE's dentest and vborder2 programs measure: the top line with DEN set
   clears the vertical border flip-flop in any of its cycles, not only at the left edge and in cycle 63, while the
   bottom line sets it at the end of a line's first cycle or at its left edge; and DEN set in the first cycle of line
@@ -789,24 +789,27 @@ C1's "Done when" holds but for them: both standards reach `READY.` with 38,911 b
 (C1b), Lorenz's suite passes, every chosen CIA program passes, and of the chosen VIC-II programs all pass but these 23
 screenshot programs, kept in `C64TestProgramKnownFailures.txt` with their evidence:
 
-- 16 whose references look wrong rather than the chip. Nine references, all three of videomode-w's and the NTSC ones
+- 17 whose references look wrong rather than the chip. Nine references, all three of videomode-w's and the NTSC ones
   of videomode-v, -x and -y, draw multicolour text in red and white where the programs set green and yellow, as
   videomode-v's and -y's 6569 references and the 64 show them; four NTSC references of videomode1 and videomode2 lack
-  the digit row the programs write; and the 6569 references of videomode-z, videomode1 and videomode-y each want one
-  mode edge a dot off that passing references contradict (each change, tried, broke them).
-- 7 still open on the chip's side, or with references that disagree: modesplit on all three chips (on the 6569,
+  the digit row the programs write; and the 6569 references of videomode-z, videomode1, videomode-y and videomode-x
+  each want a mode edge a dot off, or ECM's mask a cycle late, that passing references contradict (each change, tried,
+  broke them; videomode-x's would take 8 of its 10 pixels).
+- 6 still open on the chip's side, or with references that disagree: modesplit on all three chips (on the 6569,
   section 2's ECM text to text, where its reference and vicii_reg_timing's passing one disagree; on the 6567s, not yet
-  traced), videomode-x (8 of its 10 pixels would go with ECM's mask a cycle late in multicolour bitmap, which
-  videomode-z's and vicii_reg_timing's references contradict), videomode-v (5 pixels where its reference shifts the
-  multicolour pairs a dot, not traced), spritefetchbug's test-136-2a (its readme reports the bug differing between
-  machines, and the reference's machine is not recorded) and colorfetchbug's main (its reference and the passing
-  vsp-tester disagree on an idle read).
+  traced), videomode-v (5 pixels where its reference shifts the multicolour pairs a dot, not traced), spritefetchbug's
+  test-136-2a (its readme reports the bug differing between machines, and the reference's machine is not recorded) and
+  colorfetchbug's main (its reference and the passing vsp-tester disagree on an idle read).
 
-The list still runs them: one that starts passing fails its test until its line goes. The next step for the open
-seven, when taken up, is the captures from real machines in videomode's and modesplit's `screenshots` folders (camera
-pictures and recordings of several 6567s, 6569s and 856xs), which the crafted references were drawn to match. The 67
-inconclusive tests are outside what C1 can check: they want the 8565 or 8562, which the 64 does not model, or have no
-reference image for the chip chosen.
+The list still runs them: one that starts passing fails its test until its line goes. The next step for the open mode
+splits (modesplit on its three chips and videomode-v), and for checking the 17 suspect references, is the captures
+from real machines in videomode's and modesplit's `screenshots` folders, not fetched yet: pictures of 6567R8s, 6569s,
+a 6572 and 856xs (and of a 6567R56A for videomode, but none for modesplit), per-machine folders, and videomode's
+animations. The readmes say the references were crafted to match the supposed expected results; the 6569 ones were
+then matched against a breadbox (videomode-z's also against two 6569s' screenshots), modesplit's NTSC one against
+screenshots alone, and videomode's readme does not say how its NTSC ones were made. The 67 inconclusive tests are
+outside what C1 can check: they want the 8565 or 8562, which the 64 does not model, or have no reference image for the
+chip chosen.
 
 #### C2. Tape, cartridges and the 1541
 

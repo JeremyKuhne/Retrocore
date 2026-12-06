@@ -15,11 +15,12 @@ emulates, its ROMs, and how to debug on it.
 | RAM | `$0000-$7FFF` | 4, 16, 32 or 64 KB through the SAM; 64 KB machines page the upper 32 KB in with P1, or map it all with map type 1. |
 | Extended Color BASIC | `$8000-$9FFF` | 1.0 or 1.1, or nothing. |
 | Color BASIC | `$A000-$BFFF` | 1.0 to 1.3. |
-| Cartridge | `$C000-$FEFF` | A ROM pack of up to 16 KB, Disk Extended Color BASIC, or the RS-232 Pak's 4 KB terminal ROM, repeating. |
+| Cartridge | `$C000-$FEFF` | A ROM pack of up to 16 KB, Disk Extended Color BASIC, or the RS-232 Pak's 4 KB terminal ROM, repeating: the pak in the port, or in a Multi-Pak the one CTS selects. |
 | PIA 0 | `$FF00-$FF1F` | Keyboard rows and columns, the joystick comparator, HS and FS, and IRQ. |
 | PIA 1 | `$FF20-$FF3F` | The 6-bit DAC, cassette in and motor, single-bit sound, RAM size strap, VDG mode, the cartridge's CART line, and FIRQ. |
-| Disk controller | `$FF40-$FF5F` | The drive control register and the WD1793. |
+| Disk controller | `$FF40-$FF5F` | The drive control register and the WD1793, through the port's SCS. |
 | RS-232 Pak | `$FF68-$FF6B` | The 6551 ACIA, when `rs232Pak` fits it. |
+| Multi-Pak | `$FF7F`, `$FF9F` | Its slot-select register, when a Multi-Pak is in the port (`$FF9F` on a CoCo 1 or 2 only). |
 | SAM | `$FFC0-$FFDF` | Video mode and offset, page, rate (0.89 or 1.79 MHz), memory size and map type. |
 | Vectors | `$FFE0-$FFFF` | Color BASIC's last 32 bytes. |
 
@@ -149,6 +150,58 @@ to the whole frame. The frame shows the beam's lines from four before the field'
 Unscanned rendering builds a field from the current registers, memory and palette. Captured lines are replaced as
 the next field scans them.
 
+### The cartridge port and the Multi-Pak
+
+The cartridge port ([`CocoBus.CartridgePort`](../src/Retrocore.Machines.Coco/CocoBus.cs)) holds one pak
+([`CocoPak`](../src/Retrocore.Machines.Coco/CocoPak.cs)): a ROM pack, the disk controller, the RS-232 Pak, or a
+Multi-Pak with up to four of them. The port gives a pak the whole bus, CTS for its ROM at `$C000-$FEFF`, SCS for
+`$FF40-$FF5F`, and RESET; a pak drives CART (PIA 1's CB1, and on a CoCo 3 the GIME's cartridge interrupt on each rise of
+a ROM pack's Q, or as the RS-232 Pak's CART falls), and the disk controller NMI and HALT. A pak that decodes its own
+addresses, as the RS-232 Pak does `$FF68-$FF6B`, needs no SCS. The CoCo 1 and 2 pass the port `$FF40-$FF9F`, and the
+CoCo 3, whose GIME has `$FF90-$FFBF`, `$FF40-$FF8F`, as MAME's `coco3.cpp` maps it. CART that nothing drives, as with
+the disk controller or a pack that does not start itself, stays where it was.
+
+**The Multi-Pak Interface** (26-3024, [`CocoMultiPak`](../src/Retrocore.Machines.Coco/CocoMultiPak.cs)) has four
+slots, numbered 1 to 4 from the front as its owner's manual numbers them. As its service manual's theory of operation
+has it, every line of the port goes to all four slots but SCS, CTS and CART: a 74LS139 sends SCS to the slot named by
+bits 0-1 of the slot-select register and CTS to the slot named by bits 4-5, and a 74LS153 passes CART from that CTS
+slot alone. NMI and HALT come from every slot, and so does a pak that decodes its own addresses, since the data buffer
+passes `$FF40-$FF9F` from all of them: the RS-232 Pak answers `$FF68` from any slot.
+
+| Behaviour | Source |
+| --- | --- |
+| SCS, CTS and CART switched; every other line to all slots; CART from the CTS slot alone. | Service manual, *Slot selection*; MAME's `coco_multi.cpp`. |
+| Bits 0-1 select SCS's slot and bits 4-5 CTS's and CART's; bits 2, 3, 6 and 7 do nothing. | Service manual, *Slot selection*; MAME. |
+| The switch (S2) selects at power-on and RESET; `$FF7F` then reads 204, 221, 238 or 255 for slots 1-4. | Service manual, *Preliminary/final logic checkout*, which numbers the slots 0-3; MAME. |
+| The first write latches all eight bits and disables the switch until RESET; the latch reads back all eight. | Service manual, *Slot selection* and the checkout's POKE/PEEK of 0, 255, 85 and 170. MAME reads back bits 2, 3, 6 and 7 set. |
+| A switch moved before software writes the register selects at once. | MAME; the owner's manual, which says to press RESET when the selection does not change at once. |
+| `POKE 65407` 0, 17, 34 and 51 select slots 1 to 4 for both. | Owner's manual, *Selecting a Program Pak slot via software*; service manual. |
+| The register answers `$FF9F` as well as `$FF7F` on a CoCo 1 or 2. | Service manual (the PAL's LOADREG and ENREAD, and the checkout's PEEK of 65439). MAME decodes `$FF7F` alone and notes Tandy's upgrade for the CoCo 3, whose GIME is at `$FF9F`. |
+| NMI and HALT from every slot. | MAME (they always propagate); the service manual switches only SCS, CTS and CART. |
+| The disk controller in slot 4. | Owner's manual, *Using the Multi-Pak Interface*. |
+
+On a CoCo 3 the bus passes the port `$FF40-$FF8F` only, so `$FF9F` is the GIME's, as a Multi-Pak with the PAL Tandy
+fitted for the CoCo 3 has it; a 26-3024 with its original PAL would also latch the GIME's `$FF9F` writes, which is not
+emulated (nor in MAME). The Multi-Pak takes one disk controller and one RS-232 Pak, since two paks would both answer
+`$FF68` and the machine's drives are one controller's, and up to four ROM packs. Its own power, which ROM packs draw on,
+is not emulated.
+
+A ROM pack that starts itself does so through the switch: when the switch has its slot at power-on or RESET, or when
+software selects it, as Color BASIC takes CART's edges on FIRQ and starts the pack. The disk controller and the RS-232
+Pak do not tie CART to Q to start themselves, so, as the service manual says, a program in their ROMs needs
+`EXEC &HC000` when another slot was selected at power-on. Since the switch selects one slot for both SCS and CTS, a
+disk controller beside a selected ROM pack has no SCS, and its registers do not answer, until software selects its
+slot for SCS: with the pack in slot 3 and the controller in slot 4, `POKE 65407,35` (`$23`) keeps CTS on slot 3 and
+gives SCS to slot 4.
+
+The references, downloaded on 2026-12-05 and not committed:
+
+| Reference | SHA-256 |
+| --- | --- |
+| [Multi-Pak Interface Service Manual (26-3024)](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Multi-Pak%20Interface%20Service%20Manual%20(26-3024)%20(Tandy).pdf) | `31f9892da71040e7b467cc535b618bd4317de18cb8ec2059a1ede8989112c132` |
+| [Multi-Pak Interface Owners Manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Multi-Pak%20Interface%20Owners%20Manual%20(Tandy).pdf) | `79e6bba3988c24cae732668b88f9226155a4bf33606a4719583cea99d92d65a0` |
+| MAME's [`coco_multi.cpp`](https://github.com/mamedev/mame/blob/888b5d7cf32fef8bd39f9ab4e559f327f6746f2d/src/devices/bus/coco/coco_multi.cpp), at `888b5d7` | `a43a93d5009227c7c21cf59315ef8879300ed8fc72c42f13312711ae032ae701` |
+
 ### The disk controller
 
 The disk controller cartridge (`CocoDiskController`) holds Disk Extended Color BASIC 1.0 or 1.1 in its ROM, a
@@ -208,9 +261,9 @@ power on; fitted while BASIC runs, its pull-up's rise sets CB1's flag on the ris
 goes to `$C000`, as plugging in a cartridge would. Its modem inputs are held active.
 RESET resets the ACIA: its command and control registers clear, and a character it was sending or had received unread
 is dropped. The pak decodes its own addresses rather than the
-cartridge port's SCS (`$FF40-$FF5F`), which is how it works in a Multi-Pak beside the disk controller; Retrocore has no
-Multi-Pak, so the pak sits beside the disk controller and a ROM pack as if in one, and the ROM space stays theirs when they are there. What
-it sends goes to the `rs232` device's file.
+cartridge port's SCS (`$FF40-$FF5F`), which is how it works in a [Multi-Pak](#the-cartridge-port-and-the-multi-pak)
+beside the disk controller: its ACIA answers from any slot, but its CART reaches PIA 1 only while its slot is the CTS
+slot. What it sends goes to the `rs232` device's file.
 
 The pak's 4 KB terminal ROM is the SDK source [`Rs232Pak.asm`](../src/Retrocore.Machines.Coco/Roms/Rs232Pak.asm),
 or its dump when that is with the other dumps (see [ROMs](#roms)). The ROM is selected by the port's CTS alone and
@@ -220,10 +273,8 @@ so nothing pulls CART low and BASIC comes up. (Once a program turns the ACIA's i
 CB1 for the rising edge, CART's rise as an interrupt ends sends BASIC's FIRQ handler through `CARTST` to `$C000`, the
 ROM's start.) As the [pak's
 manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf)
-says, `EXEC &HC000` brings up its Protocol Menu, from which BREAK starts the terminal. A ROM pack or the disk controller
-has the slot's ROM space before it, and the pak's ROM is in the slot only when neither is there. That is not quite a
-Multi-Pak's switch, which would route CART from the selected slot alone: the pak's interrupt still drives CART beside
-the disk controller.
+says, `EXEC &HC000` brings up its Protocol Menu, from which BREAK starts the terminal. In a Multi-Pak, its ROM and CART
+are the computer's while its slot is the CTS slot.
 
 The terminal is a VIDTEX-style terminal for CompuServe and the like. It takes a work area and a receive buffer of at
 least 512 bytes from BASIC's string space, keeps eight text pages of 512 bytes from `$0400` to review
@@ -318,9 +369,12 @@ The options are:
   `$FF98`'s burst phase bit clear;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
-- `cartridge` and `autostart`: a ROM pack image, which takes the slot from the disk controller;
+- `cartridge` and `autostart`: a ROM pack image;
 - `diskController` (on by default when disks are given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
   dumps, built from the source) and `disks`, JVC or DMK images for drives 0-3;
+- two or more of `cartridge`, `diskController` and `rs232Pak` go in a Multi-Pak: the RS-232 Pak in slot 1, the ROM pack
+  in slot 3 and the disk controller in slot 4, with the switch on the ROM pack's slot, or else the disk controller's
+  (beside a ROM pack, the controller's registers answer once software gives its slot SCS);
 - `cassette`, a `.cas` tape or a `.wav` recording, and `fastCassette` (on by default);
 - `sound`: `speaker` (the default) or `off`;
 - `speed`: `1` (the default) runs at real machine speed (0.895 or 1.79 MHz as the guest selects), `2`, `4` or `8` that many times as fast, and `"max"` as fast as
@@ -372,6 +426,7 @@ raises an error past ERROR's entry: the others that jump into it, from Extended 
 | `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |
 | `CocoPeripheralTests` | A cassette round trip, joysticks, sound and a ROM pack. |
 | `CocoWaveTapeTests` | Recordings made from known `.cas` tapes, as sine waves at 11-48 kHz, 8 and 16 bits, mono and stereo, loading through CLOADM and CLOAD on a CoCo 2 and 3; speed, wander, DC offset, noise, inversion and low volume; the motor; converting both ways; and the debug host inserting, saving and recording `.wav`. |
+| `CocoMultiPakTests` | The Multi-Pak's switch and slot-select register at `$FF7F` and `$FF9F` (and the CoCo 3 leaving `$FF9F` to the GIME), `POKE 65407` selecting each slot's ROM, CART from the CTS slot alone, SCS to its slot and HALT from any, Disk BASIC saving and loading with the RS-232 Pak interrupting from another slot, and a ROM pack starting itself through the switch at power-on, by software and at RESET. |
 | `CocoSerialTests` | The serial I/O port bit by bit, the RS-232 Pak's ACIA, CART and RESET, its ROM's place in the cartridge slot, its terminal started by `EXEC &HC000`, sending and receiving, what the host sends reaching the terminal at 300 and 19200 baud and a 6809 loop on the serial I/O port, its ROM built from the source when the dump is missing, and the debugger mapping it to `Rs232Pak.asm`. |
 | `SerialInputProtocolTests` | `retro/device`'s `send`, `stopSending` and `watch` on both ports: text and its line endings, files as bytes and as text, characters left out, what waits and drains, the printer's cable refusing, and a 6809 program's output through the pak as `retro/serial` events, echoing what the host sends. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |

@@ -241,9 +241,10 @@ internal sealed partial class CocoDebugTarget
     }
 
     // Disk BASIC's version when its ROM is in the slot, else 0.
-    private int DiskBasicVersion => _machine.Bus.Cartridge is null && _machine.Bus.DiskController is { } controller
-        ? CocoSdkModules.DiskVersionOf(controller.Rom.Bytes) ?? 11
-        : 0;
+    private int DiskBasicVersion =>
+        _machine.Bus.DiskController is { } controller && ReferenceEquals(_machine.Bus.CartridgeRom, controller.Rom)
+            ? CocoSdkModules.DiskVersionOf(controller.Rom.Bytes) ?? 11
+            : 0;
 
     // Where Color BASIC runs statements, stops and reports errors, from its source's symbols.
     private static BasicRom? ColorBasicRom(IReadOnlyDictionary<string, long> symbols)

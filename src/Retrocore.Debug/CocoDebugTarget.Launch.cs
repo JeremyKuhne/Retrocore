@@ -160,13 +160,15 @@ internal sealed partial class CocoDebugTarget
         string?[] disks,
         byte[]? rs232Rom)
     {
-        CocoMachine machine = new(configuration, roms, disk);
+        CocoCartridge? pack = args.String("cartridge") is { } cartridge
+            ? new(File.ReadAllBytes(Path.GetFullPath(cartridge)), args.Bool("autostart") ?? true)
+            : null;
+
+        CocoRs232Pak? rs232 = args.Bool("rs232Pak") ?? false ? new(rs232Rom) : null;
+        CocoMachine machine = new(configuration, roms);
+        machine.Bus.CartridgePort = Port(pack, disk, rs232);
         CocoDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
         target.SetSound(args.String("sound") ?? "speaker");
-        if (args.String("cartridge") is { } cartridge)
-        {
-            machine.Bus.Cartridge = new(File.ReadAllBytes(Path.GetFullPath(cartridge)), args.Bool("autostart") ?? true);
-        }
 
         machine.Bus.SerialPort.Cable = (args.String("serialCable") ?? "printer") switch
         {
@@ -178,7 +180,6 @@ internal sealed partial class CocoDebugTarget
         int baud = args.Int("serialBaud") ?? CocoSerialPort.DefaultBaudRate;
         if (baud is < 50 or > 19_200) { throw new ArgumentException("serialBaud must be 50 to 19200."); }
         machine.Bus.SerialPort.BaudRate = baud;
-        if (args.Bool("rs232Pak") ?? false) { machine.Bus.Rs232Pak = new(rs232Rom); }
         if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
         if (disks.Length > WesternDigitalFloppyDiskController.DriveCount)
         {
@@ -194,6 +195,20 @@ internal sealed partial class CocoDebugTarget
         }
 
         return target;
+    }
+
+    // What the cartridge port holds: one pak alone, or two or more in a Multi-Pak, the RS-232 Pak in slot 1, a ROM pack
+    // in slot 3 and the disk controller in slot 4, where the Multi-Pak's owner's manual suggests. The switch selects the
+    // ROM pack, or else the disk controller, so that its ROM has the slot as it did with no Multi-Pak.
+    private static CocoPak? Port(CocoCartridge? pack, CocoDiskController? disk, CocoRs232Pak? rs232)
+    {
+        CocoPak?[] fitted = [rs232, pack, disk];
+        if (fitted.Count(pak => pak is not null) < 2) { return pack ?? disk ?? (CocoPak?)rs232; }
+        CocoMultiPak multiPak = new(pack is not null ? 3 : disk is not null ? 4 : 1);
+        multiPak.Fit(1, rs232);
+        multiPak.Fit(3, pack);
+        multiPak.Fit(4, disk);
+        return multiPak;
     }
 
     /// <summary>

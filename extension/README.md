@@ -1285,9 +1285,9 @@ MOS 1.20, BASIC II, DNFS 1.20 and the SAA5050's characters are the SDK sources
 `Mos.asm`, `BbcBasic.asm`, `Dnfs.asm` and `Saa5050.asm`, so both models need nothing
 else, and debugging steps into the sources. Each paged ROM socket is its own memory
 area, so a breakpoint in `BbcBasic.asm` or `Dnfs.asm` stops only while ROMSEL has that
-ROM paged in. Dumps from `romDirectory` or `RETROCORE_BBC_ROMS`, under MAME's names
-(`os12.rom`, `basic2.rom`, `dnfs120.rom` and `saa5050`), replace the sources' ROMs when
-given. A program (`source` or `program`, loaded at `&2000` by default) runs after the MOS
+ROM paged in. MAME's dumps (`os12.rom`, `basic2.rom`, `dnfs120.rom` and `saa5050`), from
+`romDirectory`, `RETROCORE_BBC_ROMS` or the cache's `bbc-roms/extract`, replace the
+sources' ROMs when the debug host finds the whole set, and `roms` chooses, as on the PET. A program (`source` or `program`, loaded at `&2000` by default) runs after the MOS
 and BASIC have started for `bootSeconds` (2 by default); [the sample](../sample/bbc/hello.asm)
 prints through `OSASCI`.
 
@@ -1517,10 +1517,12 @@ default, or `atari400`), with the same source debugging, call stack, cycle count
 The OS, the floating point package, Atari BASIC and the 810's firmware are built from the
 SDK's sources, so both models need nothing else, and debugging steps into the sources.
 The OS, the floating point package and each cartridge slot are memory areas of their own,
-so a breakpoint in BASIC stops only while its cartridge is in. Dumps from `romDirectory`
-or `RETROCORE_ATARI_ROMS`, under MAME's names (such as `co12399b.rom`), replace the
-sources' ROMs when given; the 810's go in an `atari810` folder beside them, and BASIC's
-are `basic-revc.rom` (or `-revb` or `-reva`). A program (`source` or `program`) runs
+so a breakpoint in BASIC stops only while its cartridge is in. MAME's dumps (such as
+`co12399b.rom`), from `romDirectory`, `RETROCORE_ATARI_ROMS` or the cache's
+`atari8-roms/extract`, replace the sources' ROMs when the debug host finds them, and
+`roms` chooses, as on the PET; BASIC's dump, `basic-revc.rom` (or `-revb` or `-reva`),
+goes with them, and the 810's firmware, the drive's, is found in an `atari810` folder
+beside them whatever `roms` says. A program (`source` or `program`) runs
 after the OS and BASIC have started for `bootSeconds` (2 by default);
 [the sample](../sample/atari/hello.asm) prints through CIO.
 

@@ -110,8 +110,8 @@ internal sealed partial class AtariDebugTarget
 
         if (executable is not null && drives == 0) { throw new ArgumentException("An executable needs a disk drive."); }
 
-        string? sdkRoms = args.String("sdkRoms");
-        string sdk = AtariSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
+        string? sdkRoms = args.FullPath("sdkRoms");
+        string sdk = AtariSdkModules.SdkDirectory(sdkRoms);
 
         // The SDK's build is null here, and built below, so a launch on the dumps assembles nothing.
         (byte[]? dumps, string? directory) = LaunchRoms.Choose<byte[]?>(

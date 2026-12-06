@@ -96,7 +96,7 @@ internal sealed partial class AltairDebugTarget
 
         configuration.DiskDrives = controller ? DiskDrives : 0;
 
-        string? sdkRoms = args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null;
+        string? sdkRoms = args.FullPath("sdkRoms");
         (AltairRoms proms, bool sdkProms) = Proms(args, controller, sdkRoms);
         AltairMachine machine = new(configuration, proms);
         AltairDebugTarget target = new(machine)

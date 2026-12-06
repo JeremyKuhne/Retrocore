@@ -33,6 +33,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     private byte _mode;
     private Z80Instruction _ran;
     private int _resets;
+    private int _restarts;
 
     /// <summary>
     ///  Creates the view of a card.
@@ -47,8 +48,9 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
         Card = card;
         ThreadName = threadName;
         _calls = new(this);
+        _restarts = card.Restarts;
         card.InstructionBoundary = Boundary;
-        card.TStateStepped = Stepped;
+        card.TStateStepped = TStateStepped;
 
         // The bank reads through whichever card is in, as a memory view kept open across a card's replacement does;
         // with none, it has no bytes.
@@ -99,21 +101,37 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     /// </summary>
     internal ulong HeldTStates => Card.HeldTStates;
 
+    /// <summary>
+    ///  Gets how many instructions and interrupt responses the Z80 has finished, in either CPU's steps, so a data
+    ///  breakpoint its instruction hit is reported once that instruction ends, even beside the 6502.
+    /// </summary>
+    internal ulong Instructions { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the last <see cref="StepCycle"/> ran a Z80 T-state, rather than only the 6502 finishing its
+    ///  instruction while the Z80 waits for the bus.
+    /// </summary>
+    internal bool Stepped { get; private set; }
+
     // Each Z80 instruction boundary, whichever CPU's view is running: the instruction that ended, for the calls. After
     // a reset there is no instruction that ended, only a new start.
     private void Boundary(Z80Card card)
     {
+        bool restarted = card.Restarts != _restarts;
+        _restarts = card.Restarts;
         Forget();
         DebugFrame after = Frame;
 
         // A halted Z80's refresh fetches read the instruction after its HALT without running it.
-        if (_before is { } before && !(_fromWait && card.Processor.IsWaiting)) { _calls.Complete(before, after, _ran); }
+        bool refresh = _fromWait && card.Processor.IsWaiting;
+        if (!restarted && !refresh) { Instructions++; }
+        if (_before is { } before && !refresh) { _calls.Complete(before, after, _ran); }
         Begin(after, card);
     }
 
     // Each T-state the Z80 runs, whichever CPU's view is running: the opcodes it fetches and whether it is taking an
     // interrupt, which tell what ran.
-    private void Stepped(Z80Card card)
+    private void TStateStepped(Z80Card card)
     {
         bool fetched = card.Processor.FetchedOpcode;
         _ran.Observe(card.Processor.IsTakingInterrupt, fetched, fetched ? card.Processor.LastCycle : default, _mode);
@@ -211,6 +229,14 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     ///  </para>
     /// </remarks>
     public bool IsIdle => Card.Processor.IsWaiting;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   While the 6502 has the bus, WAIT holds the Z80 at its next access, until the 6502 gives the bus back.
+    ///  </para>
+    /// </remarks>
+    public bool IsHeld => !Card.OwnsBus && !Card.Running;
 
     /// <inheritdoc/>
     public bool InInstruction => !IsInstructionBoundary;
@@ -314,13 +340,16 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   One T-state, part of the Apple's cycle, so the run can stop at an instruction that starts mid-cycle.
+    ///   One T-state, part of the Apple's cycle, so the run can stop at an instruction that starts mid-cycle. While the
+    ///   6502 finishes the instruction in which it gave the Z80 the bus, the Z80 waits and fetches nothing.
     ///  </para>
     /// </remarks>
     public bool StepCycle()
     {
+        ulong before = TStates;
         _host.StepTState();
-        return Card.Processor.FetchedOpcode;
+        Stepped = TStates != before;
+        return Stepped && Card.Processor.FetchedOpcode;
     }
 
     /// <summary>

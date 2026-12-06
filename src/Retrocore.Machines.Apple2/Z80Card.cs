@@ -133,6 +133,18 @@ public abstract class Z80Card
     public int Resets { get; private set; }
 
     /// <summary>
+    ///  Gets how many times the card has reset its Z80 to start from zero, abandoning the instruction it was in; a
+    ///  host's RESET that only stops the Z80 leaves that instruction to finish once the Z80 has the bus again.
+    /// </summary>
+    public int Restarts { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the card starts its Z80 from zero when it next gives it the bus, as after the host's RESET, so a
+    ///  halted Z80 without the bus can run again.
+    /// </summary>
+    public virtual bool RestartPending => false;
+
+    /// <summary>
     ///  Gives the Z80 the bus, as the 6502's switch does, unless it has it; a debugger starting a Z80 program uses
     ///  it. The Z80 goes on from where it is, and a reset the card has waiting for its next switch is spent.
     /// </summary>
@@ -223,6 +235,7 @@ public abstract class Z80Card
             _drained = false;
             Processor.Reset();
             Resets++;
+            Restarts++;
             InstructionBoundary?.Invoke(this);
         }
     }

@@ -117,6 +117,15 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
     public void Run(int cycles)
     {
         for (int count = 0; count < cycles; count++) { _core.StepCycle(); }
+        Forget();
+    }
+
+    /// <summary>
+    ///  Forgets the calls in progress and an instruction <see cref="Step"/> began, as after a run that follows none, or
+    ///  a reset, whose sequence the 6809 runs before its handler's first instruction.
+    /// </summary>
+    internal void Forget()
+    {
         Calls.Reset();
         _instruction = false;
     }

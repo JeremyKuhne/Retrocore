@@ -84,8 +84,8 @@ internal sealed partial class CocoDebugTarget
             GimeRevision = gime
         };
 
-        string? sdkRoms = args.String("sdkRoms");
-        string sdk = CocoSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
+        string? sdkRoms = args.FullPath("sdkRoms");
+        string sdk = CocoSdkModules.SdkDirectory(sdkRoms);
         (CocoRoms roms, string? directory) = LaunchRoms.Choose(
             args,
             RomVariable,

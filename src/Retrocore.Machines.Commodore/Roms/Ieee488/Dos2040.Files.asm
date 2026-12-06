@@ -187,13 +187,13 @@ TRIES = 10
 ;; Sets the active buffer's job header: the track and sector, and the disk ID the current drive's disk was read with.
 ;;
 ;; Each job has <JOB_HEADER_SIZE> bytes in <JobHeaders>, a <Controller::Header>: the two ID bytes, the track and the
-;; sector, and four the controller uses. The controller checks the ID against the sector headers it reads, so a disk
-;; changed since it was initialized is noticed (29, DISK ID MISMATCH). The job's track for the head, in <JobTracks>, is
-;; set when the job is started (<Files::WriteFileBlock>, <WriteTrackSector>).
+;; sector, the checksum the controller sets, and three unused. The controller checks the ID against the sector headers
+;; it reads, so a disk changed since it was initialized is noticed (29, DISK ID MISMATCH). The job's track for the head,
+;; in <JobTracks>, is set when the job is started (<Files::WriteFileBlock>, <WriteTrackSector>).
 ;; In: Channel = the channel, Track = the block's track, Sector = its sector, DriveNumber = the drive
 ;; Out: X = twice the drive, Y = the job's offset in <JobHeaders>
 ;; Entry:
-;;   ForBuffer = the same for the job of buffer A (<WriteTrackSector> and the block commands enter here)
+;;   ForBuffer = the same for the job of buffer A (<WriteTrackSector> and the N command enter here)
 .proc SetHeader
     jsr Files::GetActiveBuffer
 
@@ -720,8 +720,9 @@ TRIES = 10
 ;; Opens a read channel with two buffers on the file whose first block is <Track> and <Sector>, reads its first block
 ;; and starts the read of its second, and readies its first byte for the bus.
 ;;
-;; The channel's type is set to sequential on drive 0 (<TYPE_SEQUENTIAL>, doubled); callers opening another type, or
-;; on drive 1, set it again.
+;; The channel's type is set to sequential on drive 0 (<TYPE_SEQUENTIAL>, doubled); OPEN and LOAD set it again for
+;; another type or drive 1. The internal channel's users leave it, which does no harm: only <Directory::CloseEntry>
+;; reads its drive bit, and never for that channel.
 ;; In: SecondaryAddress = the secondary address, Track = the first block's track, Sector = its sector, DriveNumber = the
 ;;   drive
 ;; Out: Channel = the channel, ChannelByte = the file's first byte
@@ -838,7 +839,8 @@ TRIES = 10
 ;; The channel's buffers go into <ChannelBuffer> and, with two, <ChannelSecondBuffer>, both active as taken:
 ;; <SetDriveOfBuffers> marks the second inactive. When a buffer can't be had, those taken are given back and the
 ;; command fails.
-;; In: A = the buffers, 1 or 2, SecondaryAddress = the secondary address
+;; In: A = the buffers, 0 to 2 (OPEN "#n" asks for none and sets its chosen buffer itself), SecondaryAddress = the
+;;   secondary address
 ;; Out: Channel = the channel, Temporary = $FF
 ;; Errors: error 70, <ERROR_NO_CHANNEL>, when no channel or buffer is free
 ;; Entry:
@@ -1412,9 +1414,9 @@ TRIES = 10
 ;;
 ;; The entry is found from the channel's <ChannelEntry>: its block's sector in bits 0-4, and its place in the block in
 ;; bits 5-7. A new file's entry was added with its closed bit clear. One with the bit already set is a replace (a save
-;; with "@"): the entry keeps its old type byte, the new chain's first block, which <Files::Open> put at the entry's
-;; <ENTRY_REPLACEMENT>, goes into the entry, and the old chain is freed (<Bam::FreeChain>), which writes the BAM. Unlike
-;; DOS 2.0's, it leaves the replacement's bytes in the entry and doesn't check that there is a new chain.
+;; with "@"): the entry keeps its old type and closed bit, the new chain's first block, which <Files::Open> put at the
+;; entry's <ENTRY_REPLACEMENT>, goes into the entry, and the old chain is freed (<Bam::FreeChain>), which writes the
+;; BAM. Unlike DOS 2.0's, it leaves the replacement's bytes in the entry and doesn't check that there is a new chain.
 ;;
 ;; It doesn't check that <Files::GetBuffer> found a buffer: with none, it would run its jobs as buffer $FF, on bytes in
 ;; buffer 0, and wait for a job the controller never sees.

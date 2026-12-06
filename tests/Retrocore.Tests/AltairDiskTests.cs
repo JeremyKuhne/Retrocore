@@ -124,6 +124,14 @@ public sealed class AltairDiskTests
             Proms(built).Should().Be("DBL at $FF00, from the SDK's sources");
             Modules(built).Should().Be(1, "the SDK's build maps to its source");
 
+            // A dump of MITS's DBL, the bytes DblHash names, which the SDK's build is, maps to its source.
+            File.WriteAllBytes(Path.Join(named, "dbl.bin"), built.Machine.Roms.Dbl.ToArray());
+            AltairDebugTarget mits = Launch(Args("dbl", named));
+            mits.SdkProms.Should().BeFalse();
+            Hash(mits.Machine.Roms.Dbl.Span).Should().Be(DblHash);
+            Proms(mits).Should().Be("DBL at $FF00");
+            Modules(mits).Should().Be(1, "the source assembles to MITS's dump");
+
             // A dump of the right size is the PROM, mapped to the source only if the source assembles to it.
             byte[] halts = [.. Enumerable.Repeat((byte)0x76, AltairRoms.PromSize)];
             File.WriteAllBytes(Path.Join(named, "dbl.bin"), halts);

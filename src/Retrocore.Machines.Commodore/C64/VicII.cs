@@ -236,7 +236,8 @@ public sealed class VicII : IVideoSource
     private uint _pixelColours;
     private int _pixelColoursKey = -1;
 
-    // $D011 as the last cycle had it: a g-access takes BMM set at once and cleared a cycle late.
+    // $D011 as the last cycle had it: a g-access takes BMM set at once and cleared a cycle late, and ECM's clearing a
+    // cycle late too in the cycle BMM sets.
     private byte _lastMode;
 
     // The frame's indexes of the last cycle's last three dots, or -1, and their colours as the drawing gave them: a
@@ -932,13 +933,17 @@ public sealed class VicII : IVideoSource
         else
         {
             byte character = _characters[_vmli];
-            int address = GraphicsAddress(mode | (_lastMode & 0x20), character);
+            // In the cycle BMM sets, the bitmap's address still takes the last cycle's ECM, clearing bits 9 and 10,
+            // as videomode-v's and modesplit's references have it (videomode-z's has ECM clearing on time with BMM
+            // already set).
+            int lateExtended = (mode & ~_lastMode & 0x20) != 0 ? _lastMode & 0x40 : 0;
+            int address = GraphicsAddress(mode | (_lastMode & 0x20) | lateExtended, character);
             if (((mode ^ _lastMode) & 0x20) != 0)
             {
-                // Switching BMM from a RAM address to the character ROM's, the address's low byte comes from the last
-                // cycle's mode and the rest from this one's, as VICE has it.
+                // Switching BMM from a RAM address to one the character ROM answers, the address's low byte comes from
+                // the last cycle's mode and the rest from this one's, as VICE has it, with ECM's mask as above.
                 int from = GraphicsAddress(_lastMode, character);
-                int to = GraphicsAddress(mode, character);
+                int to = GraphicsAddress(mode | lateExtended, character);
                 if (!_memory.IsCharacterRom(from) && _memory.IsCharacterRom(to))
                 {
                     address = (from & 0xFF) | (to & 0x3F00);
@@ -1297,9 +1302,11 @@ public sealed class VicII : IVideoSource
     // a cycle's fifth dot here, as the sprite sequencer's does. Counting the chip's cycle's dots: at the first the
     // sequencer takes the g-access of our cycle before, with XSCROLL, and its shift register loads it at the dot
     // XSCROLL gives; at the fifth it takes MCM for the colours, and ECM and BMM where they are set; at the seventh ECM
-    // and BMM where they are clear; and at the eighth MCM for the pixels, a rising one clearing the multicolour flip-
-    // flop. So a mode written mid-line changes in steps, as VICE's videomode programs measure. Outside the window, and
-    // under the vertical border, the sequencer takes 0s with the matrix and colour bytes it took last.
+    // and BMM where they are clear, but at the sixth, each where clear, when BMM clears from the invalid ECM and BMM
+    // mode, as modesplit's (to ECM text) and vicii_reg_timing's (to text) references have it; and at the eighth MCM for
+    // the pixels, a rising one clearing the multicolour flip-flop. So a mode written mid-line changes in steps, as
+    // VICE's videomode programs measure. Outside the window, and under the vertical border, the sequencer takes 0s with
+    // the matrix and colour bytes it took last.
     private (byte Colour, bool Foreground) GraphicsDot(int cycle, int dot)
     {
         switch (dot)
@@ -1307,6 +1314,9 @@ public sealed class VicII : IVideoSource
             case 0:
                 _multicolourColours = (_registers[0x16] & 0x10) != 0;
                 _graphicsMode |= (_registers[0x11] >> 4) & 6;
+                break;
+            case 1 when _graphicsMode == 6 && (_registers[0x11] & 0x20) == 0:
+                _graphicsMode &= (_registers[0x11] >> 4) & 6;
                 break;
             case 2:
                 _graphicsMode &= (_registers[0x11] >> 4) & 6;

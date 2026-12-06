@@ -145,7 +145,7 @@
     ;; Also: CLEARC (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ClearVariables
         .if closeFiles = 2
-            jsr CQCALL
+            jsr KernalCloseAll
 
             ;; Resets the storage without closing the files, as BASIC does when RS-232 has moved the top of memory.
             AfterClose:
@@ -159,7 +159,7 @@
             sta DSDESC
         .endif
         .if closeFiles = 1
-            jsr CQCALL
+            jsr KernalCloseAll
         .endif
         lda VariablesStart
         ldy VariablesStart+1

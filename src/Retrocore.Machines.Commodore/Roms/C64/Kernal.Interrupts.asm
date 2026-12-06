@@ -1,5 +1,5 @@
 ; retrocore: style=strict ignore=unlinked-name:PAL -- the television standard in prose
-; COMMODORE 64 KERNAL: THE NMI AND THE IRQ ($FE43-$FF7F)
+; COMMODORE 64 KERNAL: THE NMI AND THE IRQ ($FE43-$FF7F IN 901227-02 AND -03, $FE43-$FF5A IN -01)
 
 ; The interrupts' second piece: the NMI, which CIA 2 raises for RS-232's bits and the RESTORE key raises directly,
 ; RS-232's NTSC baud rates and bit time, and the IRQ's entry, which tells BRK from an IRQ; then, in 901227-02 and
@@ -12,10 +12,6 @@
 ;; SBC takes 2, the five instructions to <Cia2TimerBHigh> 4 each (22), then LDA immediate 2 and the STA 4. The timer
 ;; counts on meanwhile, so they are taken off the new count.
 RELOAD_CYCLES = 22 + 6
-
-;; Both bytes of timer B's latch once the timer is started: it counts down from $FFFF after each time it runs out, so
-;; that <SampleBit> can tell from its count how long ago that was.
-LATCH_FROM_TOP = $FF
 
 ;; CIA 2's port B's bit 0: RS-232's RXD, the line bits come in on (which is wired to FLAG too).
 RECEIVED_DATA = %00000001
@@ -243,7 +239,7 @@ BaudRates:
     ; The interrupts back on, and the latch at $FFFF for the next count.
     lda Rs232::EnabledInterrupts
     sta Cia2InterruptControl
-    lda #LATCH_FROM_TOP
+    lda #CIA_TIMER_TOP
     sta Cia2TimerB
     sta Cia2TimerBHigh
     jmp Rs232::ReceiveBit
@@ -294,7 +290,7 @@ BaudRates:
     sta Rs232::EnabledInterrupts
 
     ; The latch at $FFFF for SampleBit, and the bits to count.
-    lda #LATCH_FROM_TOP
+    lda #CIA_TIMER_TOP
     sta Cia2TimerB
     sta Cia2TimerBHigh
     ldx Rs232::WordBits

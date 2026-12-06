@@ -104,9 +104,6 @@ BAD_BYTES_LIMIT = 61
 ;; it.
 TIMER_ROLLOVER_MARGIN = 22
 
-;; Timer B is started again from $FFFF at each edge, so the count it has gone down by is the pulse's length.
-PULSE_TIMER_START = $FF
-
 ;; <ReadMode>'s bit 7: passing over bytes until the next leader.
 READ_IGNORE = $80
 
@@ -127,10 +124,7 @@ DATA_HANDLER = 10
 ;; <ReadInterrupt>, the read's handler.
 READ_HANDLER = 14
 
-; The 6510's port, which runs the motor.
-
-;; The 6510's port lines, bits 0-5; bits 6 and 7 of <ProcessorPort> have none.
-PORT_LINES = %00111111
+; The motor.
 
 ;; <Run>'s delay for the motor's start: this many passes of this many loops, about a third of a second.
 MOTOR_DELAY = $FF
@@ -602,7 +596,7 @@ PulseLength = Temporary
     ; The motor on: its line low (bits 6 and 7, outside the port, cleared too), and CassetteMotorMode set from the port
     ; (non-zero, since bit 1 maps this ROM in) so that the jiffy IRQ leaves the motor alone.
     lda ProcessorPort
-    and #PORT_LINES & ~PORT_CASSETTE_MOTOR_OFF
+    and #PORT_CASSETTE_MOTOR_ON
     sta ProcessorPort
     sta CassetteMotorMode
     ldx #MOTOR_DELAY
@@ -758,7 +752,7 @@ PulseLength = Temporary
 .proc ReadInterrupt
     ; The time since the last edge: timer B's count from $FFFF, read until its high byte holds still.
     ldx Cia1TimerBHigh
-    ldy #PULSE_TIMER_START
+    ldy #CIA_TIMER_TOP
     tya
     sbc Cia1TimerB
     cpx Cia1TimerBHigh

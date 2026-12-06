@@ -127,6 +127,7 @@ public class StepOutTests
     [DataRow("leas-indirect")]
     [DataRow("leas-x-discard")]
     [DataRow("leas-s-discard")]
+    [DataRow("leas-address")]
     [DataRow("pulu")]
     [Timeout(30000)]
     public void SteppingOutFollows6809StackMoves(string operation)
@@ -144,6 +145,7 @@ public class StepOutTests
                 "leas-indirect" => [0x12, 0x1F, 0x41, 0x32, 0x94, 0x12, 0x12],
                 "leas-x-discard" => [0x12, 0x1F, 0x41, 0x32, 0x03, 0x12, 0x12],
                 "leas-s-discard" => [0x12, 0x12, 0x12, 0x32, 0x63, 0x12, 0x12],
+                "leas-address" => [0x32, 0xEF, 0x04, 0x00, 0x12, 0x12, 0x12],
                 "pulu" => [0xCE, 0x03, 0x00, 0x37, 0x40, 0x12, 0x12],
                 _ => throw new AssertFailedException("Unexpected operation.")
             };
@@ -186,8 +188,9 @@ public class StepOutTests
             JsonObject stop = client.Event("stopped");
 
             // LEAS n,S moving S past the caller pops it, a return wherever it goes. TFR, EXG and PULU of S, and LEAS
-            // from X, load S, which ends no call, so the step runs on to the breakpoint with the caller suspended;
-            // LEAS [,X] lowers S, as an allocation would, and keeps it active.
+            // from X or from an address (the undocumented postbyte $EF, which ignores S), load S, which ends no call,
+            // so the step runs on to the breakpoint with the caller suspended; LEAS [,X] lowers S, as an allocation
+            // would, and keeps it active.
             bool pops = operation == "leas-s-discard";
             stop.String("reason").Should().Be(pops ? "step" : "instruction breakpoint");
             stop.String("description").Should().BeNull();

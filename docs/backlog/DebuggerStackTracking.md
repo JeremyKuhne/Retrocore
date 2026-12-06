@@ -103,8 +103,9 @@ one of four ways, each observed, never inferred:
 4. **Forgotten**: reset, `RunCycles` (which follows no calls), a 6502 stack page that wraps, or the cap on frames.
 
 An SP load ends nothing (`TXS`; `LD SP`, `LXI SP`, `SPHL`; `LDS`, `TFR`/`EXG` into S, `PULU` of S, `LEAS` from
-another register or indirect; the 6800's `LDS` and `TXS`). A frame whose base is below SP after a load, or on a stack not in use, is *suspended*: kept, shown
-in the stack trace marked "(suspended)", and active again once SP is back at or below its base. A frame that ends by
+another register or indirect; the 6800's `LDS` and `TXS`). A frame whose base is below SP after a load, or on a
+stack not in use, is *suspended*: kept, shown in the stack trace marked "(suspended)", and active again once SP is
+back at or below its base. A frame that ends by
 2, 3 or 4 is **lost**.
 
 ### What steps do with it
@@ -112,7 +113,7 @@ in the stack trace marked "(suspended)", and active again once SP is back at or 
 - **Step out** records the innermost frame's identity, suspended or not. It completes at the first boundary after that
   frame *returned*, wherever execution went: the return address, past it (BASIC's `RST $08` skipping its inline byte) or
   a rewritten address; no SP or address comparison is needed. If the frame is lost, it stops there with "The tracked
-  caller was lost", naming the ways it can be. With no caller, the request fails, as now.
+  caller was lost", naming the usual ways. With no caller, the request fails, as now.
 - **Step over** completes at a boundary where every frame created during the step has ended; stepping over a return
   ends the start frame too, and completes. A suspended frame has not ended, so stepping over
   `CALL 5` waits for BDOS to restore SP and return instead of stopping inside it.
@@ -129,8 +130,8 @@ in the stack trace marked "(suspended)", and active again once SP is back at or 
   #465's 6502 depth counter, page-rollover identity and accumulator tracking go.
 - A switch to another stack that never comes back (a task switch, `longjmp` past the caller) leaves the caller
   suspended. Step out, and step over of the call that switched, then run until the old slot is reused (lost) or the
-  budget pauses; neither stops at the switch, as #465 did, because a load cannot tell a switch from BDOS's save-switch-restore. A switch to a stack below
-  the caller looks like an allocation and leaves it active.
+  budget pauses; neither stops at the switch, as #465 did, because a load cannot tell a switch from BDOS's
+  save-switch-restore. A switch to a stack below the caller looks like an allocation and leaves it active.
 - Coroutines that switch stacks within a call break rule 1's nesting: another coroutine's suspended frames pushed
   during the call are lost when it returns.
 - Writes by DMA or another CPU are seen only through rule 2, when the tracker next looks; a bank switch that maps

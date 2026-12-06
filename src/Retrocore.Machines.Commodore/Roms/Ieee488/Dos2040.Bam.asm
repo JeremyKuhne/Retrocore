@@ -277,7 +277,6 @@ BamPages:
 
     ; One shift, through the carry.
     ShiftOnce:
-    L_E587:                         ; retrocore: ignore=address-name -- until DiskCommands.asm uses ShiftOnce
     ldy #1
 
     ; Y shifts.

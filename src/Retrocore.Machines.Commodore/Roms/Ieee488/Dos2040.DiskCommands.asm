@@ -24,13 +24,6 @@ LABEL_ID_OFFSET = 18
 ;; sets.
 NAME_NOT_CLOSED = $20
 
-;; Message 01, `FILES SCRATCHED`: not an error, the message S ends with, its track the count of files.
-ERROR_FILES_SCRATCHED = $01
-
-;; Message 22, `READ ERROR`, which the block commands give for a track or sector off the disk. DOS 2.0 has 66,
-;; ILLEGAL TRACK OR SECTOR, for it; DOS 1.2 has no such message.
-ERROR_BLOCK_OFF_DISK = $22
-
 ;; <FileNameEntry>'s bits that hold the sector of the entry's directory block; the other three are the entry's offset
 ;; in the block, a multiple of 32.
 ENTRY_SECTOR_BITS = %00011111
@@ -1019,7 +1012,6 @@ MEMORY_COUNT = 5
 
     ; U0, and the start-up: the ROM's table.
     Reset:
-    L_FD49:                         ; retrocore: ignore=address-name -- until Startup.asm uses User::Reset
     lda #<UserCommandVectors
     sta UserVectorsPointer
     lda #>UserCommandVectors

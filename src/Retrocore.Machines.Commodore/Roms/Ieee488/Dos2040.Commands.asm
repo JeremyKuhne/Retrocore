@@ -72,8 +72,8 @@ ENTRY_SECTOR_BITS = $1F
 ;; end the program. The header's text is two bytes shorter than the others', which makes room for the load address, so
 ;; the first buffer holds eight lines as well.
 ;;
-;; The header's line number is <DriveNumber> as the listing starts (DOS 2.0 takes it from <BlockTotal>, which
-;; <HeaderLine> sets): when a search of both drives found nothing on the first, that is the second drive's number,
+;; The header's line number is <DriveNumber> as the listing starts (DOS 2.0 takes it from <BlockTotal>, which its
+;; header routine sets): when a search of both drives found nothing on the first, that is the second drive's number,
 ;; under the first drive's header.
 ;;
 ;; A slip: after <Files::SetPointer> has set the buffer's pointer to 0, a second store of 0 goes to <BufferPositions>
@@ -1063,7 +1063,8 @@ SearchOrder:
 ;; A name's drive must be this drive; a defaulted name matches on the other drive too, except on the first pass of a
 ;; search of both drives for defaulted names (<DriveSearches> = 2), which keeps to each name's own drive.
 ;;
-;; DOS 1.2 walks the entry's name and DOS 2.0 the name given; they match the same names.
+;; DOS 1.2 walks the entry's name and DOS 2.0 the name given, with the same result but for a '*' that meets a '*' in
+;; the entry's name: here it is an equal character, not the rest.
 ;; Out: EntryFound = the matching name's index, or $FF for none; Found = as <NextUnfound> leaves it
 .proc MatchEntry
     ldx #$FF

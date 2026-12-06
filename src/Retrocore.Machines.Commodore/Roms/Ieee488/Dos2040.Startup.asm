@@ -206,7 +206,7 @@ ROM_PAGES = 16
     sta BuffersInUse + 1
 
     ; The U commands' table, the interleave, and ATN's interrupt on: any write to the edge control turns it on.
-    jsr Commands::User::L_FD49
+    jsr Commands::User::Reset
     lda #10
     sta SectorInterleave
     sta Riot2RisingEdgeInterrupt

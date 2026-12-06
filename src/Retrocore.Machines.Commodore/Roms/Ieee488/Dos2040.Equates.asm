@@ -450,6 +450,17 @@ JOB_EXECUTE = $E0
 
 ; The error messages' numbers, in BCD as the error channel prints them.
 
+;; 01 FILES SCRATCHED, with the count of files in the track's place: not an error, scratch's report.
+ERROR_FILES_SCRATCHED = $01
+
+;; 20 READ ERROR, which <Jobs::Run> gives for a job whose track is 0 or past 35, before the controller sees it. DOS 2.0
+;; reports such a block as 66 ILLEGAL TRACK OR SECTOR.
+ERROR_TRACK_OFF_DISK = $20
+
+;; 22 READ ERROR, which the block commands give for a track or sector that isn't on the disk (<Commands::CheckBlock>).
+;; DOS 2.0 reports it as 66 ILLEGAL TRACK OR SECTOR.
+ERROR_BLOCK_OFF_DISK = $22
+
 ;; 30 SYNTAX ERROR.
 ERROR_SYNTAX = $30
 

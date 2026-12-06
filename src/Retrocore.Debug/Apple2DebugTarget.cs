@@ -199,7 +199,17 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         bool autostart = model != Apple2Model.II || monitor == "autostart";
 
         bool packagedSdk = sdk is null && SdkModules.DefaultDirectory is null;
+        // The packaged sources' verified assemblies, kept for the next launch of the same variant: the build's ROMs
+        // come from them, and the source maps assemble them for the dumps too.
         Apple2LaunchRomSources? launchSources = null;
+        if (prepareSdkModules && packagedSdk && basicSource == BasicSourceKind.Native)
+        {
+            string directory = SdkModules.RomDirectory;
+            launchSources = previousRomSources?.Matches(directory, model, autostart, basicSource) == true
+                ? previousRomSources
+                : new(directory, model, autostart);
+        }
+
         (Apple2Roms roms, string? dumps) = LaunchRoms.Choose(
             args,
             RomVariable(model),
@@ -207,19 +217,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             folder => LaunchRoms.Load(
                 () => Apple2Roms.LoadFromDirectory(model, folder, autostart),
                 $"the {ModelName(model)}'s chip dumps"),
-            () =>
-            {
-                // The packaged sources' verified assemblies, kept for the next launch of the same variant.
-                if (prepareSdkModules && packagedSdk && basicSource == BasicSourceKind.Native)
-                {
-                    string directory = SdkModules.RomDirectory;
-                    launchSources = previousRomSources?.Matches(directory, model, autostart, basicSource) == true
-                        ? previousRomSources
-                        : new(directory, model, autostart);
-                }
-
-                return SdkModules.BuildRoms(model, sdk, autostart, basicSource, launchSources);
-            });
+            () => SdkModules.BuildRoms(model, sdk, autostart, basicSource, launchSources));
 
         // Programmer's Aid #1 in the II's D0 socket, which is otherwise empty.
         bool programmersAid = args.Bool("programmersAid") ?? false;
@@ -228,7 +226,13 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             throw new ArgumentException("programmersAid is the II's: Programmer's Aid #1 is a chip for its D0 socket.");
         }
 
-        if (programmersAid) { roms = WithProgrammersAid(roms, dumps, sdk); }
+        if (programmersAid)
+        {
+            // A chip in the cache's folder that cannot be used is passed over for the build, as the board's are.
+            string? variable = Environment.GetEnvironmentVariable(RomVariable(model));
+            bool named = !string.IsNullOrWhiteSpace(args.String("romDirectory")) || !string.IsNullOrWhiteSpace(variable);
+            roms = WithProgrammersAid(roms, dumps, named, sdk);
+        }
 
         // diskController blockController with no diskImage and no dos installs the card with its slot empty, for a disk
         // to go in later: from the Drives view, a saved machine or the recovery journal.
@@ -412,22 +416,36 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
 
     // A II's ROMs with Programmer's Aid #1 at $D000-$D7FF: the launch's dump of the chip when it has one, else the
     // SDK's build, which matches it.
-    private static Apple2Roms WithProgrammersAid(Apple2Roms roms, string? dumps, string? sdk)
+    private static Apple2Roms WithProgrammersAid(Apple2Roms roms, string? dumps, bool named, string? sdk)
     {
         byte[] system = roms.System.ToArray();
-        string chip = string.IsNullOrWhiteSpace(dumps) ? "" : Path.Join(dumps, Apple2Roms.ProgrammersAidChip);
-        byte[] aid = File.Exists(chip)
-            ? File.ReadAllBytes(chip)
-            : SdkModules.AssembleProgrammersAid(SdkModules.ProgrammersAidPath(sdk)).Sections[0].Bytes.ToArray();
-
-        if (aid.Length != SdkModules.ProgrammersAidSize)
-        {
-            throw new InvalidDataException($"Programmer's Aid #1 is {SdkModules.ProgrammersAidSize} bytes, not {aid.Length}.");
-        }
+        byte[] aid = AidDump(dumps, named)
+            ?? SdkModules.AssembleProgrammersAid(SdkModules.ProgrammersAidPath(sdk)).Sections[0].Bytes.ToArray();
 
         // The ROMs hold $C000-$FFFF, so $D000 is $1000 in.
         aid.CopyTo(system.AsSpan(0x1000));
         return new Apple2Roms(system, roms.Characters);
+    }
+
+    // Programmer's Aid #1's dump beside the II's, or null for its build when it is not there. One that is the wrong
+    // size or cannot be read refuses the launch from a folder the launch names, and is passed over in the cache's.
+    private static byte[]? AidDump(string? dumps, bool named)
+    {
+        string chip = string.IsNullOrWhiteSpace(dumps) ? "" : Path.Join(dumps, Apple2Roms.ProgrammersAidChip);
+        if (!File.Exists(chip)) { return null; }
+        try
+        {
+            return LaunchRoms.Load(() => File.ReadAllBytes(chip) switch
+            {
+                { Length: SdkModules.ProgrammersAidSize } aid => aid,
+                var aid => throw new InvalidDataException(
+                    $"{Apple2Roms.ProgrammersAidChip} is {aid.Length} bytes, not {SdkModules.ProgrammersAidSize}."),
+            }, "Programmer's Aid #1's chip");
+        }
+        catch (ArgumentException) when (!named)
+        {
+            return null;
+        }
     }
 
     /// <summary>

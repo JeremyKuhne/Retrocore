@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Machines.Apple2;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -208,6 +209,14 @@ public sealed class LaunchRomsTests
                 target.FirmwareRoms.Should().BeNull("the card follows the board's choice");
             }
 
+            // Programmer's Aid's chip of the wrong size is passed over for its build in the cache's folder, and
+            // refuses the launch from a folder the launch names.
+            File.WriteAllBytes(Path.Join(ii, Apple2Roms.ProgrammersAidChip), new byte[100]);
+            using (Launch("ii", programmersAid: true)) { }
+            Action badAid = () => Launch("ii", romDirectory: ii, programmersAid: true);
+            badAid.Should().Throw<ArgumentException>().WithMessage("*341-0016*is 100 bytes, not 2048.");
+            File.Delete(Path.Join(ii, Apple2Roms.ProgrammersAidChip));
+
             File.Delete(Path.Join(plus, plusChips[0]));
             Dumps(Launch("iiplus")).Should().BeNull("a II Plus chip is missing");
             using (Apple2DebugTarget target = Launch("ii"))
@@ -233,7 +242,11 @@ public sealed class LaunchRomsTests
             Directory.Delete(cache, recursive: true);
         }
 
-        static Apple2DebugTarget Launch(string model, string? roms = null, string? romDirectory = null)
+        static Apple2DebugTarget Launch(
+            string model,
+            string? roms = null,
+            string? romDirectory = null,
+            bool programmersAid = false)
         {
             JsonObject args = new()
             {
@@ -245,6 +258,7 @@ public sealed class LaunchRomsTests
 
             if (roms is not null) { args["roms"] = roms; }
             if (romDirectory is not null) { args["romDirectory"] = romDirectory; }
+            if (programmersAid) { args["programmersAid"] = true; }
             return Apple2DebugTarget.Launch(args);
         }
 

@@ -4,9 +4,9 @@
 
 // The Apple II through the debug adapter: the original Monitor's * prompt and CONTROL-B into Integer BASIC, an
 // Integer BASIC file launched and run, the AppleSoft firmware card in slot 0, and revision 0's board. The dumps are
-// RETROCORE_II_ROMS and RETROCORE_IIPLUS_ROMS, or apple2-roms\APPLE II and apple2-roms\APPLE II+ under the
-// external-files folder (RETROCORE_CACHE, or %USERPROFILE%\Retrocore), where the debug host finds them itself: the
-// launches ask for them with roms: "dumps", and for the SDK's build with roms: "sdk".
+// RETROCORE_II_ROMS, or apple2-roms\APPLE II under the external-files folder (RETROCORE_CACHE, or
+// %USERPROFILE%\Retrocore), where the debug host finds them itself: the launches ask for them with roms: "dumps", and
+// for the SDK's build with roms: "sdk".
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";
@@ -17,9 +17,8 @@ import assert from "node:assert/strict";
 const root = resolve(import.meta.dirname, "..");
 const external = join(process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"), "apple2-roms");
 const roms = process.env.RETROCORE_II_ROMS || join(external, "APPLE II");
-const plusRoms = process.env.RETROCORE_IIPLUS_ROMS || join(external, "APPLE II+");
-if (!existsSync(join(roms, "APPLE II - 341-0004 - INTEGER BASIC MONITOR F800 - 2716.bin")) || !existsSync(plusRoms)) {
-    console.log("II DAP skipped: set RETROCORE_II_ROMS and RETROCORE_IIPLUS_ROMS to the II's and II Plus's chip dumps.");
+if (!existsSync(join(roms, "APPLE II - 341-0004 - INTEGER BASIC MONITOR F800 - 2716.bin"))) {
+    console.log("II DAP skipped: set RETROCORE_II_ROMS to the II's chip dumps.");
     process.exit(0);
 }
 
@@ -86,7 +85,9 @@ try {
         unlinkSync(file);
     }
 
-    // With the firmware card in from the start, its AppleSoft and Autostart Monitor start the II like a II Plus.
+    // With the firmware card in from the start, its AppleSoft and Autostart Monitor start the II like a II Plus. The
+    // card's ROMs are the II Plus's dumps when the debug host finds them, and otherwise the SDK's build: the check is
+    // one both share.
     events.length = 0;
     await request("launch", {
         machine: "apple2", model: "ii", roms: "dumps", stopOnEntry: false, slot0: "firmwareCard"

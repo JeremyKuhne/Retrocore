@@ -244,8 +244,10 @@ machine shares (see [`LaunchRoms`](../src/Retrocore.Debug/LaunchRoms.cs)). The l
 | IIe | `RETROCORE_IIE_ROMS` | `apple2-roms\APPLE IIe` | The CD and EF system ROMs and the video ROM, original or enhanced, side by side |
 
 Programmer's Aid #1 in the II's D0 socket is the dump (341-0016) in the II's dumps' folder when the board's ROMs are
-dumps and it is there, and otherwise the SDK's build. `basicSource` chooses the AppleSoft source the SDK's build
-assembles, so it applies only when the ROMs are the SDK's build.
+dumps and it is there, and otherwise the SDK's build; one that is the wrong size or cannot be read refuses the launch
+from a folder `romDirectory` or `RETROCORE_II_ROMS` names, and is passed over for the build in the cache's.
+`basicSource` chooses the AppleSoft source the SDK's build assembles, so it applies only when the ROMs are the SDK's
+build.
 
 ## The ROM sources
 

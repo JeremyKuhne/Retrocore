@@ -4,6 +4,7 @@
 
 using Retrocore.Debug;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Coco;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -346,5 +347,95 @@ public sealed class LaunchRomsTests
         }
 
         static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
+    }
+
+    /// <summary>
+    ///  <c>roms</c> <c>sdk</c> builds the Color Computer's and the Kaypro II's ROMs from the SDK's sources, even with a
+    ///  <c>romDirectory</c> that, holding no chips, refuses the launch without it, and the Machine view's ROM row says
+    ///  so. The CoCo's disk controller builds Disk BASIC when its dump is not beside the machine's.
+    /// </summary>
+    [TestMethod]
+    public void SdkForcesTheBuildOnTheCocoAndKaypro()
+    {
+        string empty = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(empty);
+        try
+        {
+            Action coco = () => CocoDebugTarget.Launch(Args(sdk: false));
+            coco.Should().Throw<ArgumentException>().WithMessage("bas12.rom is missing; romDirectory needs*");
+            CocoDebugTarget target = CocoDebugTarget.Launch(Args(sdk: true));
+            target.SdkRoms.Should().BeTrue();
+            Rom(target.Hardware()).Should().Be("Color BASIC 1.2, Extended Color BASIC 1.1, from the SDK's sources");
+            target.Machine.Bus.DiskController.Should().NotBeNull("Disk BASIC is built when its dump is not there");
+
+            Action kaypro = () => KayproDebugTarget.Launch(Args(sdk: false));
+            kaypro.Should().Throw<ArgumentException>().WithMessage("81-149c.u47 is missing; romDirectory*");
+            KayproDebugTarget kayproTarget = KayproDebugTarget.Launch(Args(sdk: true));
+            kayproTarget.SdkRoms.Should().BeTrue();
+            Rom(kayproTarget.Hardware()).Should().Be("Monitor ROM 81-149C (2K), from the SDK's sources");
+        }
+        finally
+        {
+            Directory.Delete(empty);
+        }
+
+        JsonObject Args(bool sdk)
+        {
+            JsonObject args = new() { ["romDirectory"] = empty, ["diskController"] = true };
+            if (sdk) { args["roms"] = "sdk"; }
+            return args;
+        }
+
+        static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
+    }
+
+    /// <summary>
+    ///  A cartridge's or the Kaypro's character generator's dump in the cache that is the wrong size is passed over for
+    ///  the SDK's build, and refuses the launch from a folder the launch names.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void PassesOverABadDumpInTheCache()
+    {
+        string cache = Path.Join(Path.GetTempPath(), $"retrocore-cache-{Guid.NewGuid():N}");
+        string? oldCache = Environment.GetEnvironmentVariable("RETROCORE_CACHE");
+        string? oldCoco = Environment.GetEnvironmentVariable("RETROCORE_COCO_ROMS");
+        string? oldKaypro = Environment.GetEnvironmentVariable("RETROCORE_KAYPRO_ROMS");
+        try
+        {
+            Environment.SetEnvironmentVariable("RETROCORE_CACHE", cache);
+            Environment.SetEnvironmentVariable("RETROCORE_COCO_ROMS", value: null);
+            Environment.SetEnvironmentVariable("RETROCORE_KAYPRO_ROMS", value: null);
+
+            string coco = Path.Join(cache, "coco-roms", "extract");
+            Directory.CreateDirectory(coco);
+            File.WriteAllBytes(Path.Join(coco, "disk11.rom"), new byte[100]);
+            File.WriteAllBytes(Path.Join(coco, CocoRs232Pak.RomFileName), new byte[100]);
+            JsonObject cartridges = new() { ["diskController"] = true, ["rs232Pak"] = true };
+            CocoDebugTarget target = CocoDebugTarget.Launch(cartridges);
+            target.SdkRoms.Should().BeTrue();
+            target.Machine.Bus.DiskController.Should().NotBeNull("Disk BASIC's bad dump is passed over for its build");
+
+            JsonObject fromCoco = new() { ["romDirectory"] = coco, ["roms"] = "sdk", ["diskController"] = true };
+            Action named = () => CocoDebugTarget.Launch(fromCoco);
+            named.Should().Throw<ArgumentException>().WithMessage("*disk11.rom is 100 bytes*");
+
+            string kaypro = Path.Join(cache, "kaypro");
+            Directory.CreateDirectory(kaypro);
+            File.WriteAllBytes(Path.Join(kaypro, "81-149c.u47"), new byte[0x800]);
+            File.WriteAllBytes(Path.Join(kaypro, "81-146.u43"), new byte[100]);
+            KayproDebugTarget.Launch([]).SdkRoms.Should().BeTrue("a bad character generator fails the cache's set");
+            Action dumps = () => KayproDebugTarget.Launch(new JsonObject { ["roms"] = "dumps" });
+            dumps.Should().Throw<ArgumentException>();
+            Action kayproNamed = () => KayproDebugTarget.Launch(new JsonObject { ["romDirectory"] = kaypro });
+            kayproNamed.Should().Throw<ArgumentException>().WithMessage("*81-146.u43 is 100 bytes*");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RETROCORE_CACHE", oldCache);
+            Environment.SetEnvironmentVariable("RETROCORE_COCO_ROMS", oldCoco);
+            Environment.SetEnvironmentVariable("RETROCORE_KAYPRO_ROMS", oldKaypro);
+            Directory.Delete(cache, recursive: true);
+        }
     }
 }

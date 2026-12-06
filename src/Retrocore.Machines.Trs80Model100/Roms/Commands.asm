@@ -212,7 +212,7 @@ ST_IPL:
     XCHG
     LXI H,$FAAF                         ; the name's buffer
     CALL L_3469                         ; copy B characters from DE
-    MVI M,$0D                           ; a carriage return after it
+    MVI M,Ascii::CR                      ; a carriage return after it
     INX H
     MOV M,B                             ; and a zero
     POP H                               ; HL = the text

@@ -37,7 +37,7 @@ FIRST_SLOT_PAGE = SLOT_ROM_PAGE + 1
 ;; Keeps: X, Y
 ;; Also: BASCALC (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc BaseAddress
-.assert * = $FBC1, "BaseAddress must stay at $FBC1."
+    .assert * = $FBC1, "BaseAddress must stay at $FBC1."
     pha
 
     ; The high byte: page one's, plus the line's page.
@@ -53,9 +53,9 @@ FIRST_SLOT_PAGE = SLOT_ROM_PAGE + 1
     ; The carry is set, so this adds LowRes::ODD_LINE_OFFSET.
     adc #LowRes::ODD_LINE_OFFSET - 1
 
-;; Stores the low byte and multiplies its third by five.
-;; Also: BASCLC2 (A2RM79, IIEROM82, IIETRM85)
-StoreLow:
+    ;; Stores the low byte and multiplies its third by five.
+    ;; Also: BASCLC2 (A2RM79, IIEROM82, IIETRM85)
+    StoreLow:
     sta TextBase
     asl a
     asl a
@@ -72,7 +72,7 @@ StoreLow:
 ;; Keeps: X
 ;; Also: BELL1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc RingBell
-.assert * = $FBD9, "RingBell must stay at $FBD9."
+    .assert * = $FBD9, "RingBell must stay at $FBD9."
     cmp #KEY_BELL
     bne Done
 
@@ -81,17 +81,17 @@ StoreLow:
     jsr Delay
     ldy #BELL_TOGGLES
 
-;; Toggles the speaker once.
-;; Also: BELL2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Cycle:
+    ;; Toggles the speaker once.
+    ;; Also: BELL2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Cycle:
     lda #BELL_HALF_CYCLE
     jsr Delay
     lda Speaker
     dey
     bne Cycle
 
-;; Also: RTS2B (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Done:
+    ;; Also: RTS2B (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -101,7 +101,7 @@ Done:
 ;; In: A = the character, as the screen shows it
 ;; Also: STORADV (A2RM79, IIEROM82, IIETRM85)
 .proc StoreAndAdvance
-.assert * = $FBF0, "StoreAndAdvance must stay at $FBF0."
+    .assert * = $FBF0, "StoreAndAdvance must stay at $FBF0."
     ldy CursorColumn
     sta (TextBase),y
     ; Falls into AdvanceCursor.
@@ -114,15 +114,15 @@ Done:
 ;;   Done = the return that <Backspace>, and on the Enhanced IIe <CursorUp> and <Escape::Command>, share
 ;; Also: ADVANCE (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc AdvanceCursor
-.assert * = $FBF4, "AdvanceCursor must stay at $FBF4."
+    .assert * = $FBF4, "AdvanceCursor must stay at $FBF4."
     inc CursorColumn
     lda CursorColumn
     cmp WindowWidth
     bcs CarriageReturn
 
-;; The return that <Backspace>, and on the Enhanced IIe <CursorUp> and <Escape::Command>, share.
-;; Also: RTS3 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Done:
+    ;; The return that <Backspace>, and on the Enhanced IIe <CursorUp> and <Escape::Command>, share.
+    ;; Also: RTS3 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -133,7 +133,7 @@ Done:
 ;; In: A = the character
 ;; Also: VIDOUT (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ScreenOutDirect
-.assert * = $FBFD, "ScreenOutDirect must stay at $FBFD."
+    .assert * = $FBFD, "ScreenOutDirect must stay at $FBFD."
     ; Printable characters, and those below $80, go on the screen.
     cmp #' '
     bcs StoreAndAdvance
@@ -155,7 +155,7 @@ Done:
 ;; At $FC10.
 ;; Also: BS (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Backspace
-.assert * = $FC10, "Backspace must stay at $FC10."
+    .assert * = $FC10, "Backspace must stay at $FC10."
     dec CursorColumn
     bpl AdvanceCursor::Done
 
@@ -171,14 +171,14 @@ Done:
 ;; At $FC1A.
 ;; Also: UP (A2RM78, A2RM79, IIEROM82, IIETRM85), CURSUP (A2RM78)
 .proc CursorUp
-.assert * = $FC1A, "CursorUp must stay at $FC1A."
+    .assert * = $FC1A, "CursorUp must stay at $FC1A."
     lda WindowTop
     cmp CV
-.if ENHANCED
+    .if ENHANCED
     bcs AdvanceCursor::Done
-.else
+    .else
     bcs SetLineBase::Done
-.endif
+    .endif
     dec CV
     ; Falls into VerticalTab.
 .endproc
@@ -188,7 +188,7 @@ Done:
 ;; At $FC22.
 ;; Also: VTAB (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc VerticalTab
-.assert * = $FC22, "VerticalTab must stay at $FC22."
+    .assert * = $FC22, "VerticalTab must stay at $FC22."
     lda CV
     ; Falls into SetLineBase.
 .endproc
@@ -204,14 +204,14 @@ Done:
 ;;   ToFirmware = goes to the firmware function in Y; <ClearToEndOfWindow> and <Scroll> branch here too
 ;; Also: VTABZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetLineBase
-.assert * = $FC24, "SetLineBase must stay at $FC24."
+    .assert * = $FC24, "SetLineBase must stay at $FC24."
     ; The firmware takes the line in TextBase and the caller's Y in A.
     sta TextBase
     tya
     ldy #FIRMWARE_LINE_BASE
 
-;; Goes to the firmware function in Y; <ClearToEndOfWindow> and <Scroll> branch here too.
-ToFirmware:
+    ;; Goes to the firmware function in Y; <ClearToEndOfWindow> and <Scroll> branch here too.
+    ToFirmware:
     bne CallFirmware
 
     ; Unused.
@@ -229,15 +229,15 @@ ToFirmware:
 ;;   Done = the return that <CursorUp> and <Escape::Command> share
 ;; Also: VTABZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetLineBase
-.assert * = $FC24, "SetLineBase must stay at $FC24."
+    .assert * = $FC24, "SetLineBase must stay at $FC24."
     ; BaseAddress returns with the carry clear.
     jsr BaseAddress
     adc WindowLeft
     sta TextBase
 
-;; The return that <CursorUp> and <Escape::Command> share.
-;; Also: RTS4 (A2RM78, A2RM79, IIEROM82)
-Done:
+    ;; The return that <CursorUp> and <Escape::Command> share.
+    ;; Also: RTS4 (A2RM78, A2RM79, IIEROM82)
+    Done:
     rts
 .endproc
 .endif
@@ -261,7 +261,7 @@ Done:
 ;; In: A = the key, carry = set
 ;; Also: ESC1 (A2RM78, IIEROM82, IIETRM85)
 .proc Command
-.assert * = $FC2C, "Escape::Command must stay at $FC2C."
+    .assert * = $FC2C, "Escape::Command must stay at $FC2C."
     eor #'@'
     beq Home
 
@@ -278,11 +278,11 @@ Done:
     ; E and F; F falls into ClearToEndOfWindow.
     adc #COMMAND_PAIR_STEP
     bcc ClearToEndOfLine
-.if ENHANCED
+    .if ENHANCED
     bne AdvanceCursor::Done
-.else
+    .else
     bne SetLineBase::Done
-.endif
+    .endif
 .endproc
 
 .endscope
@@ -294,7 +294,7 @@ Done:
 ;; At $FC42.
 ;; Also: CLREOP (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ClearToEndOfWindow
-.assert * = $FC42, "ClearToEndOfWindow must stay at $FC42."
+    .assert * = $FC42, "ClearToEndOfWindow must stay at $FC42."
     ldy #FIRMWARE_CLEAR_TO_END_OF_WINDOW
     bne SetLineBase::ToFirmware
 .endproc
@@ -306,7 +306,7 @@ Done:
 ;; In: A = the character as given, Y = the character to print, SavedOutputY = the caller's Y
 ;; Out: Y = SavedOutputY
 .proc ScreenOutByWidth
-.assert * = $FC46, "ScreenOutByWidth must stay at $FC46."
+    .assert * = $FC46, "ScreenOutByWidth must stay at $FC46."
     bit Columns80State
     bpl FortyColumns
 
@@ -314,8 +314,8 @@ Done:
     ldy #FIRMWARE_OUTPUT
     beq Home::ToFirmware
 
-;; Prints Y's character with the Control-S pause, then restores the caller's Y.
-FortyColumns:
+    ;; Prints Y's character with the Control-S pause, then restores the caller's Y.
+    FortyColumns:
     tya
     pha
     jsr ScreenOutPausing
@@ -331,11 +331,11 @@ FortyColumns:
 ;;   ToFirmware = goes to the firmware function in Y; <ScreenOutByWidth> branches here too
 ;; Also: HOME (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Home
-.assert * = $FC58, "Home must stay at $FC58."
+    .assert * = $FC58, "Home must stay at $FC58."
     ldy #FIRMWARE_HOME
 
-;; Goes to the firmware function in Y; <ScreenOutByWidth> branches here too.
-ToFirmware:
+    ;; Goes to the firmware function in Y; <ScreenOutByWidth> branches here too.
+    ToFirmware:
     jmp CallFirmware
 
     ; Unused.
@@ -348,7 +348,7 @@ ToFirmware:
 ;; At $FC42.
 ;; Also: CLREOP (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ClearToEndOfWindow
-.assert * = $FC42, "ClearToEndOfWindow must stay at $FC42."
+    .assert * = $FC42, "ClearToEndOfWindow must stay at $FC42."
     ldy #FIRMWARE_CLEAR_TO_END_OF_WINDOW
     beq Scroll::ToFirmware
 
@@ -361,7 +361,7 @@ ToFirmware:
 ;; At $FC58.
 ;; Also: HOME (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Home
-.assert * = $FC58, "Home must stay at $FC58."
+    .assert * = $FC58, "Home must stay at $FC58."
     ldy #FIRMWARE_HOME
     bne Scroll::ToFirmware
 
@@ -380,15 +380,15 @@ ToFirmware:
 ;;   NextLine = clears line A from column Y, then the lines below it from column 0; <Home> enters here
 ;; Also: CLREOP (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ClearToEndOfWindow
-.assert * = $FC42, "ClearToEndOfWindow must stay at $FC42."
+    .assert * = $FC42, "ClearToEndOfWindow must stay at $FC42."
     ; The first line clears from the cursor.
     ldy CursorColumn
     lda CV
 
-;; Clears line A from column Y, then the lines below it from column 0; <Home> enters here.
-;; In: A = the line, Y = the column
-;; Also: CLEOP1 (A2RM78, A2RM79)
-NextLine:
+    ;; Clears line A from column Y, then the lines below it from column 0; <Home> enters here.
+    ;; In: A = the line, Y = the column
+    ;; Also: CLEOP1 (A2RM78, A2RM79)
+    NextLine:
     pha
     jsr SetLineBase
     ; ClearLineFrom returns with the carry set.
@@ -408,7 +408,7 @@ NextLine:
 ;; Keeps: X
 ;; Also: HOME (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Home
-.assert * = $FC58, "Home must stay at $FC58."
+    .assert * = $FC58, "Home must stay at $FC58."
     lda WindowTop
     sta CV
     ldy #0
@@ -422,7 +422,7 @@ NextLine:
 ;; At $FC62.
 ;; Also: CR (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc CarriageReturn
-.assert * = $FC62, "CarriageReturn must stay at $FC62."
+    .assert * = $FC62, "CarriageReturn must stay at $FC62."
     lda #0
     sta CursorColumn
     ; Falls into LineFeed.
@@ -433,7 +433,7 @@ NextLine:
 ;; At $FC66.
 ;; Also: LF (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc LineFeed
-.assert * = $FC66, "LineFeed must stay at $FC66."
+    .assert * = $FC66, "LineFeed must stay at $FC66."
     inc CV
     lda CV
     cmp WindowBottom
@@ -451,7 +451,7 @@ NextLine:
 ;; At $FC70.
 ;; Also: SCROLL (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Scroll
-.assert * = $FC70, "Scroll must stay at $FC70."
+    .assert * = $FC70, "Scroll must stay at $FC70."
     ldy #FIRMWARE_SCROLL
     bne SetLineBase::ToFirmware
 .endproc
@@ -462,7 +462,7 @@ NextLine:
 ;; At $FC74.
 ;; Also: IRQUSER (IIETRM85)
 .proc CallUserIrq
-.assert * = $FC74, "CallUserIrq must stay at $FC74."
+    .assert * = $FC74, "CallUserIrq must stay at $FC74."
     sta InternalCxRomOff
     jmp (UserIrqVector)
 .endproc
@@ -473,7 +473,7 @@ NextLine:
 ;; At $FC7A. The firmware jumps here with the saved <ExpansionRomSlot> on the stack.
 ;; Also: IRQDONE2 (IIETRM85)
 .proc SelectInterruptRom
-.assert * = $FC7A, "SelectInterruptRom must stay at $FC7A."
+    .assert * = $FC7A, "SelectInterruptRom must stay at $FC7A."
     pla
     sta ExpansionRomSlot
     cmp #FIRST_SLOT_PAGE
@@ -488,9 +488,9 @@ NextLine:
     lda (SlotPointer),y
     stx LOC1
 
-;; Switches internal ROM back in and goes on in the firmware.
-;; Also: IRQNOSLT (IIETRM85)
-NoSlot:
+    ;; Switches internal ROM back in and goes on in the firmware.
+    ;; Also: IRQNOSLT (IIETRM85)
+    NoSlot:
     sta InternalCxRomOn
     jmp RestoreInterruptedState
 .endproc
@@ -501,13 +501,13 @@ NoSlot:
 ;; In: A = the character, carry = clear for a control character; the character pushed
 ;; Also: DOCOUT1 (IIETRM85)
 .proc ApplyInverse
-.assert * = $FC95, "ApplyInverse must stay at $FC95."
+    .assert * = $FC95, "ApplyInverse must stay at $FC95."
     bcc Print
     and InverseMask
 
-;; Prints it, its push already done.
-;; Also: DOCOUT2 (IIETRM85)
-Print:
+    ;; Prints it, its push already done.
+    ;; Also: DOCOUT2 (IIETRM85)
+    Print:
     jmp ScreenOutNoInverse::Pushed
 .endproc
 .else
@@ -519,12 +519,12 @@ Print:
 ;;   ToFirmware = goes to the firmware function in Y, for the screen routines around it
 ;; Also: SCROLL (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Scroll
-.assert * = $FC70, "Scroll must stay at $FC70."
+    .assert * = $FC70, "Scroll must stay at $FC70."
     ldy #FIRMWARE_SCROLL
 
-;; Goes to the firmware function in Y, for the screen routines around it.
-;; Also: XGOTOCX (IIEROM82)
-ToFirmware:
+    ;; Goes to the firmware function in Y, for the screen routines around it.
+    ;; Also: XGOTOCX (IIEROM82)
+    ToFirmware:
     jmp CallFirmware
 .endproc
 
@@ -536,7 +536,7 @@ ToFirmware:
 ;; Keeps: A, X, Y
 ;; Also: VIDSYNC (UNKN), SNIFFIRQ (IIEROM82)
 .proc RestoreAfterFirmware
-.assert * = $FC75, "RestoreAfterFirmware must stay at $FC75."
+    .assert * = $FC75, "RestoreAfterFirmware must stay at $FC75."
     ; The carry = 80STORE on, then negative = page two displayed; both saved.
     pha
     lda Store80State
@@ -547,9 +547,9 @@ ToFirmware:
     bcc SelectSlotRom
     sta Page2Off
 
-;; Notes whether internal ROM was in, switches slot ROM in and lets an interrupt in.
-;; Also: RDCX (IIEROM82)
-SelectSlotRom:
+    ;; Notes whether internal ROM was in, switches slot ROM in and lets an interrupt in.
+    ;; Also: RDCX (IIEROM82)
+    SelectSlotRom:
     bit InternalCxRomState
     sta InternalCxRomOff
     cli
@@ -557,16 +557,16 @@ SelectSlotRom:
     bpl RestorePage
     sta InternalCxRomOn
 
-;; Pulls the saved flags and displays page two again if it was displayed under 80STORE.
-;; Also: ISSLOTS (IIEROM82)
-RestorePage:
+    ;; Pulls the saved flags and displays page two again if it was displayed under 80STORE.
+    ;; Also: ISSLOTS (IIEROM82)
+    RestorePage:
     plp
     bcc Done
     bpl Done
     bit Page2On
 
-;; Also: ISPAGE1 (IIEROM82)
-Done:
+    ;; Also: ISPAGE1 (IIEROM82)
+    Done:
     rts
 
     ; Unused.
@@ -582,15 +582,15 @@ Done:
 ;; Keeps: X
 ;; Also: SCROLL (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Scroll
-.assert * = $FC70, "Scroll must stay at $FC70."
+    .assert * = $FC70, "Scroll must stay at $FC70."
     ; The stack holds the line being read.
     lda WindowTop
     pha
     jsr SetLineBase
 
-;; The line just read becomes the one to fill, and the next line down the one to read.
-;; Also: SCRL1 (A2RM78, A2RM79)
-NextLine:
+    ;; The line just read becomes the one to fill, and the next line down the one to read.
+    ;; Also: SCRL1 (A2RM78, A2RM79)
+    NextLine:
     lda TextBase
     sta ScrollBase
     lda TextBaseHigh
@@ -604,18 +604,18 @@ NextLine:
     pha
     jsr SetLineBase
 
-;; Copies a character up a line.
-;; Also: SCRL2 (A2RM78, A2RM79)
-CopyCharacter:
+    ;; Copies a character up a line.
+    ;; Also: SCRL2 (A2RM78, A2RM79)
+    CopyCharacter:
     lda (TextBase),y
     sta (ScrollBase),y
     dey
     bpl CopyCharacter
     bmi NextLine
 
-;; Clears the bottom line, which <TextBase>/<TextBaseHigh> still hold.
-;; Also: SCRL3 (A2RM78, A2RM79)
-ClearBottom:
+    ;; Clears the bottom line, which <TextBase>/<TextBaseHigh> still hold.
+    ;; Also: SCRL3 (A2RM78, A2RM79)
+    ClearBottom:
     ldy #0
     ; ClearLineFrom returns with the carry set.
     jsr ClearLineFrom
@@ -630,7 +630,7 @@ ClearBottom:
 ;; At $FC9C. With the carry set, it goes on past <ClearLineFrom>'s first byte.
 ;; Also: CLREOL (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ClearToEndOfLine
-.assert * = $FC9C, "ClearToEndOfLine must stay at $FC9C."
+    .assert * = $FC9C, "ClearToEndOfLine must stay at $FC9C."
     sec
     ; A bcc, never taken: it skips ClearLineFrom's clc.
     .byte $90
@@ -642,7 +642,7 @@ ClearBottom:
 ;; In: Y = the column, TextBase/TextBaseHigh = the line
 ;; Also: CLREOLZ (IIEROM82, IIETRM85), CLEOLZ (A2RM78, A2RM79)
 .proc ClearLineFrom
-.assert * = $FC9E, "ClearLineFrom must stay at $FC9E."
+    .assert * = $FC9E, "ClearLineFrom must stay at $FC9E."
     clc
 
     ; The firmware takes the column from ScrollBase. ClearToEndOfLine (the carry set) is the function before.
@@ -659,7 +659,7 @@ ClearBottom:
 ;; At $FC9C. With the carry clear, it goes on past <ClearLineFrom>'s first byte.
 ;; Also: CLREOL (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ClearToEndOfLine
-.assert * = $FC9C, "ClearToEndOfLine must stay at $FC9C."
+    .assert * = $FC9C, "ClearToEndOfLine must stay at $FC9C."
     clc
     ; A bcs, never taken: it skips ClearLineFrom's sec.
     .byte $B0
@@ -671,10 +671,10 @@ ClearBottom:
 ;; In: Y = the column, TextBase/TextBaseHigh = the line
 ;; Also: CLREOLZ (IIEROM82, IIETRM85), CLEOLZ (A2RM78, A2RM79)
 .proc ClearLineFrom
-.assert * = $FC9E, "ClearLineFrom must stay at $FC9E."
+    .assert * = $FC9E, "ClearLineFrom must stay at $FC9E."
 
-;; The page-zero byte the original IIe's firmware takes the column from.
-Column = $1F
+    ;; The page-zero byte the original IIe's firmware takes the column from.
+    Column = $1F
 
     sec
 
@@ -695,7 +695,7 @@ Column = $1F
 ;; Keeps: X
 ;; Also: CLREOL (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ClearToEndOfLine
-.assert * = $FC9C, "ClearToEndOfLine must stay at $FC9C."
+    .assert * = $FC9C, "ClearToEndOfLine must stay at $FC9C."
     ldy CursorColumn
     ; Falls into ClearLineFrom.
 .endproc
@@ -708,12 +708,12 @@ Column = $1F
 ;; Keeps: X
 ;; Also: CLREOLZ (IIEROM82, IIETRM85), CLEOLZ (A2RM78, A2RM79)
 .proc ClearLineFrom
-.assert * = $FC9E, "ClearLineFrom must stay at $FC9E."
+    .assert * = $FC9E, "ClearLineFrom must stay at $FC9E."
     lda #' '
 
-;; Stores one blank.
-;; Also: CLEOL2 (A2RM78, A2RM79)
-Loop:
+    ;; Stores one blank.
+    ;; Also: CLEOL2 (A2RM78, A2RM79)
+    Loop:
     sta (TextBase),y
     iny
     cpy WindowWidth

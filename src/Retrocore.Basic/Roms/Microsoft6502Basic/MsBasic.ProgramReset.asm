@@ -24,9 +24,9 @@
     ;; Discards the program and falls into the variable and stack reset; with text after the statement, returns.
     ;; In: zero = set at the end of the statement, carry = as <EraseProgram> takes it
     ;; See: <ClearVariables>, <EraseProgram>
-    ;; Also: SCRATH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: SCRATH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc New
-    bne FindLine::Done
+        bne FindLine::Done
     .endproc
     .endscope
 
@@ -38,31 +38,31 @@
     ;; leaves it at the end of a statement, so AppleSoft's and, by default, BASIC 1's `NEW` leave <VariablesStart> at
     ;; <ProgramStart> + 3. The startup code calls it too, with the carry its own code leaves.
     ;; In: carry = added to the address where `clearCarry` is 0
-    ;; Also: SCRTCH (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: SCRTCH (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc EraseProgram
-    lda #$00
-    .if resetLock
-        sta LOCK
-    .endif
-    tay
-    sta (ProgramStart),y
-    iny
-    sta (ProgramStart),y
-    lda ProgramStart
-    .if clearCarry
-        clc
-    .endif
-    adc #$02
-    sta VariablesStart
-    .if mirrorEnd
-        sta PRGEND
-    .endif
-    lda ProgramStart+1
-    adc #$00
-    sta VariablesStart+1
-    .if mirrorEnd
-        sta PRGEND+1
-    .endif
+        lda #$00
+        .if resetLock
+            sta LOCK
+        .endif
+        tay
+        sta (ProgramStart),y
+        iny
+        sta (ProgramStart),y
+        lda ProgramStart
+        .if clearCarry
+            clc
+        .endif
+        adc #$02
+        sta VariablesStart
+        .if mirrorEnd
+            sta PRGEND
+        .endif
+        lda ProgramStart+1
+        adc #$00
+        sta VariablesStart+1
+        .if mirrorEnd
+            sta PRGEND+1
+        .endif
     .endproc
 
     ;; Positions the text pointer before the program and clears variables and execution state.
@@ -71,12 +71,12 @@
     ;; <Statements::Clear>, which returns unless zero is set, so those builds pass `runSetsZero` = 1 to load zero
     ;; first.
     ;; See: <RewindTextPointer>, <ClearVariables>
-    ;; Also: RUNC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: RUNC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ResetProgramState
-    jsr RewindTextPointer
-    .if runSetsZero
-        lda #$00
-    .endif
+        jsr RewindTextPointer
+        .if runSetsZero
+            lda #$00
+        .endif
     .endproc
 .endmacro
 
@@ -88,9 +88,9 @@
     ;; Discards variables and execution state, retaining the program text; with text after the statement, returns.
     ;; In: zero = set at the end of the statement
     ;; See: <ClearVariables>
-    ;; Also: CLEAR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: CLEAR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Clear
-    bne returnEntry
+        bne returnEntry
     .endproc
     .endscope
 
@@ -112,18 +112,18 @@
     ;; See: <EvaluateByte>
     ;; Also: NULL (M6502, HV1, HV1R)
     .proc Null
-    jsr EvaluateByte
-    bne Cont::Done
-    inx
-    cpx #incrementedLimit
-    bcs ToIllegalQuantity
-    dex
-    stx NULCNT
-    rts
-;; Jumps to <IllegalQuantityError>.
-;; Also: FCERR1 (M6502, HV1, HV1R)
-ToIllegalQuantity:
-    jmp IllegalQuantityError
+        jsr EvaluateByte
+        bne Cont::Done
+        inx
+        cpx #incrementedLimit
+        bcs ToIllegalQuantity
+        dex
+        stx NULCNT
+        rts
+        ;; Jumps to <IllegalQuantityError>.
+        ;; Also: FCERR1 (M6502, HV1, HV1R)
+        ToIllegalQuantity:
+        jmp IllegalQuantityError
     .endproc
     .endscope
 
@@ -139,38 +139,38 @@ ToIllegalQuantity:
 
     ;; Resets string, variable and array storage, then falls into the DATA and stack reset.
     ;;
-    ;; Where `closeFiles` is 2 (the VIC-20), it closes the files first, and `AfterClose` resets the storage without
-    ;; closing them.
+    ;; Where `closeFiles` is 2 (the VIC-20 and the 64), it closes the files first, and `AfterClose` resets the storage
+    ;; without closing them.
     ;; See: <ResetStack>, <Statements::Restore>
-    ;; Also: CLEARC (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: CLEARC (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ClearVariables
-    .if closeFiles = 2
-        jsr CQCALL
+        .if closeFiles = 2
+            jsr CQCALL
 
-;; Resets the storage without closing the files, as BASIC does when RS-232 has moved the top of memory.
-AfterClose:
-    .endif
-    lda MemoryTop
-    ldy MemoryTop+1
-    sta StringsBottom
-    sty StringsBottom+1
-    .if clearDiskStatus
-        lda #$00
-        sta DSDESC
-    .endif
-    .if closeFiles = 1
-        jsr CQCALL
-    .endif
-    lda VariablesStart
-    ldy VariablesStart+1
-    sta ArraysStart
-    sty ArraysStart+1
-    sta ArraysEnd
-    sty ArraysEnd+1
-;; Calls <Statements::Restore>, then falls into <ResetStack>.
-;; Also: FLOAD (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
-RestoreData:
-    jsr Statements::Restore
+            ;; Resets the storage without closing the files, as BASIC does when RS-232 has moved the top of memory.
+            AfterClose:
+        .endif
+        lda MemoryTop
+        ldy MemoryTop+1
+        sta StringsBottom
+        sty StringsBottom+1
+        .if clearDiskStatus
+            lda #$00
+            sta DSDESC
+        .endif
+        .if closeFiles = 1
+            jsr CQCALL
+        .endif
+        lda VariablesStart
+        ldy VariablesStart+1
+        sta ArraysStart
+        sty ArraysStart+1
+        sta ArraysEnd
+        sty ArraysEnd+1
+        ;; Calls <Statements::Restore>, then falls into <ResetStack>.
+        ;; Also: FLOAD (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
+        RestoreData:
+        jsr Statements::Restore
     .endproc
 .endmacro
 
@@ -190,49 +190,49 @@ RestoreData:
     ;; Entry:
     ;;   Done = returns; LIST, and CLEAR except in BASIC 1, return through it for a syntax error
     ;; See: <FindForFrame>, <Statements::Cont>
-    ;; Also: STKINI (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: STKINI (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ResetStack
-    ldx #TemporaryDescriptors
-    stx NextTemporary
-    pla
-    .if earlyStack
-        sta STACK_END-2
+        ldx #TemporaryDescriptors
+        stx NextTemporary
         pla
-        sta STACK_END-1
-        ldx #stackTop
-        txs
-    .else
-        tay
-        pla
-        ldx #stackTop
-        txs
-        pha
-        tya
-        pha
-    .endif
-    lda #$00
-    sta StoppedText+1
-    sta SubscriptMode
-    .if paddedReturn
+        .if earlyStack
+            sta STACK_END-2
+            pla
+            sta STACK_END-1
+            ldx #stackTop
+            txs
+        .else
+            tay
+            pla
+            ldx #stackTop
+            txs
+            pha
+            tya
+            pha
+        .endif
+        lda #$00
+        sta StoppedText+1
+        sta SubscriptMode
+        .if paddedReturn
+            rts
+            .byte $51
+        .endif
+        ;; Returns; LIST, and CLEAR except in BASIC 1, return through it for a syntax error.
+        ;; Also: STKRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Done:
         rts
-        .byte $51
-    .endif
-;; Returns; LIST, and CLEAR except in BASIC 1, return through it for a syntax error.
-;; Also: STKRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-Done:
-    rts
     .endproc
 
     ;; Sets <TextPointer> to one byte before <ProgramStart>.
-    ;; Also: STXTPT (M6502, ASTIL, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+    ;; Also: STXTPT (M6502, ASTIL, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
     .proc RewindTextPointer
-    clc
-    lda ProgramStart
-    adc #$FF
-    sta TextPointer
-    lda ProgramStart+1
-    adc #$FF
-    sta TextPointer+1
-    rts
+        clc
+        lda ProgramStart
+        adc #$FF
+        sta TextPointer
+        lda ProgramStart+1
+        adc #$FF
+        sta TextPointer+1
+        rts
     .endproc
 .endmacro

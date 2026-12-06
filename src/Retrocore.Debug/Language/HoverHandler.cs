@@ -73,6 +73,19 @@ internal sealed class HoverHandler
         int comment = SourceText.CommentStart(lines[line]);
         if (comment >= 0 && request.Position.Character >= comment)
         {
+            if (AlsoCitations.SourceAt(_workspace, path, request.Position) is { Source.Path: { } bibliography } cited)
+            {
+                return Task.FromResult<Hover?>(new Hover
+                {
+                    Contents = new MarkupContent
+                    {
+                        Kind = MarkupKind.Markdown,
+                        Value = $"[Open bibliography](<{new Uri(bibliography).AbsoluteUri}#L{cited.Source.Line + 1}>)"
+                    },
+                    Range = cited.Range
+                });
+            }
+
             return Task.FromResult(LinkAt(analysis, lines, path, line, request.Position.Character, comment));
         }
 
@@ -91,7 +104,24 @@ internal sealed class HoverHandler
 
         // A mnemonic's .w suffix forces absolute addressing; the instruction is the same.
         string mnemonic = word.Word.EndsWith(".w", StringComparison.OrdinalIgnoreCase) ? word.Word[..^2] : word.Word;
-        string? instruction = operation && !expanded ? InstructionDocs.Describe(mnemonic, SourceText.InstructionSetOf(lines, line)) : null;
+
+        // An assembled instruction is described as it is, with its operand; a mnemonic not yet assembled, by its forms.
+        // An analysis older than an edit to any of its open files may have the line at another address or for another
+        // CPU, so only the current one describes it. The lines were read before this check, and an edit records its
+        // text and schedules its assembly at once, so open text newer than the analysis always fails it.
+        string? instance = null;
+        if (operation && !expanded && analysis is not null && _workspace.IsCurrent(analysis, path))
+        {
+            instance = InstructionInstance.Describe(
+                analysis, TargetName(analysis.Root), () => OtherBuilds(analysis, path, line), path, line, mnemonic, lines[line]);
+        }
+
+        string? instruction = instance;
+        if (instruction is null && operation && !expanded)
+        {
+            instruction = InstructionDocs.Describe(mnemonic, SourceText.InstructionSetOf(lines, line));
+        }
+
         IReadOnlyList<SymbolSite> sites = instruction is null ? LanguageHost.SitesAt(_workspace, path, request.Position) : [];
         if (instruction is not null)
         {
@@ -111,7 +141,12 @@ internal sealed class HoverHandler
             parts.Add($"**{word.Word}**: {directive}");
         }
 
-        if (analysis is not null && Assembled(analysis, path, line) is { } bytes) { parts.Add(bytes); }
+        // An instance's description gives its bytes itself.
+        if (instance is null && analysis is not null && Assembled(analysis, path, line) is { } bytes)
+        {
+            parts.Add(bytes);
+        }
+
         if (parts.Count == 0) { return Task.FromResult(none); }
         MarkupContent content = new() { Kind = MarkupKind.Markdown, Value = string.Join("\n\n---\n\n", parts) };
         Hover hover = new()
@@ -369,6 +404,15 @@ internal sealed class HoverHandler
 
     private string DescribeTopic(DocumentationTopic topic, DocumentationResolver resolver) =>
         DocumentationMarkdown.Render(resolver.Effective(topic), resolver, target => _workspace.Href(target, topic.Path));
+
+    // A project target by its name; another root, such as a ROM's source, by its file's.
+    private static string TargetName(string root) => ProjectSources.Target(root)?.Name ?? Path.GetFileName(root);
+
+    // How many other analyses assemble the line: the file's other targets and the SDK ROMs that include it.
+    private int OtherBuilds(SourceAnalysis analysis, string path, int line) => _workspace.AllAnalyses()
+        .Where(other => !string.Equals(other.Root, analysis.Root, StringComparison.OrdinalIgnoreCase) && other.Members.Contains(path))
+        .DistinctBy(other => other.Root, StringComparer.OrdinalIgnoreCase)
+        .Count(other => other.Emitted(path, line).Any());
 
     private static string? Assembled(SourceAnalysis analysis, string path, int line)
     {

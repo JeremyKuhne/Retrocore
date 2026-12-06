@@ -5,7 +5,8 @@
 ;; INTBASIC image DOS 3.3's System Master loads into a language card. A program CALLs its routines, or the Monitor runs
 ;; them through Control-Y:
 ;;
-;; - High-resolution graphics ($D000, HiResGraphics.asm): INIT, CLEAR, PLOT, LINE, DRAW and shape tables from tape.
+;; - High-resolution graphics ($D000, HiResGraphics.asm): INIT, CLEAR, PLOT, <LINE at HiResGraphics::BasicLine>, DRAW
+;; and shape tables from tape.
 ;; - Renumber and Append ($D400, Renumber.asm; RenumberCalls.asm at $D6DD): renumbering a program, all of it or a
 ;;   range, and loading a program from tape in front of the one in memory.
 ;; - Relocate ($D4D5, Relocate.asm): moving 6502 code to another address and adjusting its addresses.

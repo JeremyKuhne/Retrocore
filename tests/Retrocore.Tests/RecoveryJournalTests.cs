@@ -574,8 +574,9 @@ public sealed class RecoveryJournalTests
 
     /// <summary>
     ///  A gone image is left out only where that empties a drive: null in a list; an Apple II's floppy
-    ///  <c>diskImage</c>, by either of the machine's names, keeping its Disk II and a <c>.d13</c>'s 13-sector card; not
-    ///  its block <c>diskImage</c>, which makes slot 7, nor an Atari's <c>executable</c>, nor an image still there.
+    ///  <c>diskImage</c>, by either of the machine's names, keeping its Disk II and a <c>.d13</c>'s 13-sector card; its
+    ///  block <c>diskImage</c>, keeping the Retrocore Block Controller empty, or the Disk II its ROM dumps ask for; not
+    ///  a floppy the launch gives the Block Controller, nor an Atari's <c>executable</c>, nor an image still there.
     /// </summary>
     [TestMethod]
     public void AGoneImageIsLeftOutOnlyWhereThatEmptiesADrive()
@@ -606,17 +607,25 @@ public sealed class RecoveryJournalTests
 
         JsonObject blockLaunch = Launch("apple2", "diskImage", gone + ".po");
         JsonObject block = OffMachine.WithoutGoneImages(blockLaunch, kept, []);
-        block.String("diskImage").Should().Be(gone + ".po", "slot 7 goes with its image");
+        block.ContainsKey("diskImage").Should().BeFalse();
+        block.String("diskController").Should().Be("blockController", "slot 7's card stays, empty");
+        block.ContainsKey("diskSectors").Should().BeFalse();
+
+        JsonObject dumpsLaunch = Launch("apple2e", "diskImage", gone + ".po");
+        dumpsLaunch["diskBootRom"] = here;
+        JsonObject dumps = OffMachine.WithoutGoneImages(dumpsLaunch, kept, []);
+        dumps.ContainsKey("diskImage").Should().BeFalse();
+        dumps.String("diskController").Should().Be("diskII", "the launch's ROM dumps make the Disk II");
 
         JsonObject atariLaunch = Launch("atari800", "executable", gone + ".atr");
         JsonObject atari = OffMachine.WithoutGoneImages(atariLaunch, kept, []);
         atari.String("executable").Should().Be(gone + ".atr", "the executable makes its drive");
 
-        JsonObject slot7Launch = Launch("apple2", "diskImage", gone + ".dsk");
-        slot7Launch["diskController"] = "slot7";
-        JsonObject slot7 = OffMachine.WithoutGoneImages(slot7Launch, kept, []);
-        slot7.String("diskImage").Should().Be(gone + ".dsk", "the launch names its controller");
-        slot7.String("diskController").Should().Be("slot7");
+        JsonObject controllerLaunch = Launch("apple2", "diskImage", gone + ".dsk");
+        controllerLaunch["diskController"] = "blockController";
+        JsonObject controller = OffMachine.WithoutGoneImages(controllerLaunch, kept, []);
+        controller.String("diskImage").Should().Be(gone + ".dsk", "the launch names its controller");
+        controller.String("diskController").Should().Be("blockController");
 
         JsonObject sharedLaunch = Launch("atari800", "disks", new JsonArray(gone + ".dsk"));
         sharedLaunch["executable"] = here;
@@ -953,24 +962,95 @@ public sealed class RecoveryJournalTests
     }
 
     /// <summary>
-    ///  Slot 7's disk, which only a launch can put in its drive, is not kept, so its row says nothing of recovery
-    ///  rather than that the journal keeps it.
+    ///  Slot 7's disk, written by the running machine through its port, is kept by a checkpoint, and its row says so; the
+    ///  session ending without closing the journal, as a crash does, offers it, and the next machine gets it back in
+    ///  slot 7, changed against its image, reading as the machine left it; saved, it leaves the journal.
     /// </summary>
     [TestMethod]
-    public void ADiskOnlyTheLaunchPutsInItsDriveSaysNothingOfRecovery()
+    public void ARunningBlockControllerDiskIsKeptAcrossACrash()
     {
+        string id = Id();
         byte[] bytes = new byte[280 * 512];
-        string path = Path.Join(s_root, $"slot7-{Guid.NewGuid():N}.po");
+        new Random(7).NextBytes(bytes);
+        string path = Path.Join(s_root, $"controller-{Guid.NewGuid():N}.po");
         File.WriteAllBytes(path, bytes);
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new InvalidOperationException("Slot 7 is empty.");
-        IMedium disk = storage.Medium ?? throw new InvalidOperationException("Slot 7 is empty.");
-        MediaActions.Register(disk, path, BlockImageCodec.For(".po"), bytes);
-        disk.MarkChanged();
-        RecoveryJournal journal = Open(Id());
-        journal.Commit(MediaActions.Journal([storage], journal));
-        Recovery(storage, journal).Should().BeNull();
-        Stop(journal, storage);
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
+        machine.Run(1000);
+        SlotCommand(machine, command: 2, block: 5, fill: 0x55).Should().Be(0);
+        storage.Media?.Changed.Should().BeTrue();
+
+        RecoveryJournal running = RecoveryJournal.Open(id, [], "Apple IIe with slot 7") ?? throw new InvalidOperationException("The journal is taken.");
+        running.Commit(MediaActions.Journal([storage], running));
+        Recovery(storage, running).Should().NotBeNull("the journal keeps slot 7's disk");
+        Crash(running);
+        Offered(id)?["disks"]?.AsArray().Select(disk => disk?.GetValue<string>()).Should().Equal(path);
+
+        Apple2Machine next = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
+        RetrocoreBlockController again = next.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
+        RecoveryJournal journal = Open(id);
+        MediaActions.Recover([again], journal).Should().BeEmpty();
+        again.Media?.Changed.Should().BeTrue("the disk is still changed against its image");
+        again.Media?.Label.Should().Be(path);
+        next.Run(1000);
+        SlotCommand(next, command: 1, block: 5, fill: 0).Should().Be(0);
+        Enumerable.Range(0, 512).Select(i => next.Bus.Peek((ushort)(0x2000 + i))).Should().AllBeEquivalentTo((byte)0x55);
+
+        MediaActions.Device(again, "save", Speaking())?.String("outcome").Should().Be("saved");
+        Stop(journal, again);
+        Disks(id).Should().BeEmpty();
+        File.ReadAllBytes(path).AsSpan(5 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x55);
+    }
+
+    /// <summary>
+    ///  A launch whose block image is gone, of a disk the journal kept, is built with the Retrocore Block Controller
+    ///  empty for it, so the machine while off shows the kept disk in slot 7, changed, and says the image is gone.
+    /// </summary>
+    [TestMethod]
+    public void ABlockControllerDiskWhoseImageIsGoneShowsWhileOff()
+    {
+        string id = Id();
+        string path = Path.Join(s_root, $"gone-controller-{Guid.NewGuid():N}.po");
+        File.WriteAllBytes(path, new byte[280 * 512]);
+        Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
+        machine.Run(1000);
+        SlotCommand(machine, command: 2, block: 5, fill: 0x55).Should().Be(0);
+        RecoveryJournal running = RecoveryJournal.Open(id, [], "Apple IIe with slot 7") ?? throw new InvalidOperationException("The journal is taken.");
+        running.Commit(MediaActions.Journal([storage], running));
+        Crash(running);
+        File.Delete(path);
+
+        JsonObject configuration = new()
+        {
+            ["machine"] = "apple2",
+            ["model"] = "iie-enhanced",
+            ["sdkRoms"] = s_inputs,
+            ["diskImage"] = path,
+            ["recoveryId"] = id,
+        };
+
+        JsonObject off = OffMachine.Describe(new JsonObject { ["configuration"] = configuration.DeepClone() });
+        JsonObject media = Device(off, "blockController").Object("media") ?? throw new InvalidOperationException("Slot 7 is empty while off.");
+        media.Bool("changed").Should().BeTrue();
+        media.Bool("kept").Should().BeTrue();
+        (media.Object("source")?.Bool("stale")).Should().BeTrue("its image is gone");
+        string problems = string.Join(" | ", off.Array("problems")?.Select(problem => problem?.GetValue<string>()) ?? []);
+        problems.Should().Contain($"{path} is gone");
+    }
+
+    // Performs a ProDOS command for slot 7's drive 1 through its port, as its driver does, with the buffer at $2000
+    // filled first; returns the error.
+    private static byte SlotCommand(Apple2Machine machine, byte command, ushort block, byte fill)
+    {
+        for (int i = 0; i < 512; i++) { machine.Bus.SetRam(auxiliary: false, (ushort)(0x2000 + i), fill); }
+        machine.Bus.SetRam(auxiliary: false, address: 0x42, command);
+        machine.Bus.SetRam(auxiliary: false, address: 0x43, value: 0x70);
+        machine.Bus.SetRam(auxiliary: false, address: 0x44, value: 0x00);
+        machine.Bus.SetRam(auxiliary: false, address: 0x45, value: 0x20);
+        machine.Bus.SetRam(auxiliary: false, address: 0x46, value: (byte)block);
+        machine.Bus.SetRam(auxiliary: false, address: 0x47, value: (byte)(block >> 8));
+        return machine.Bus.Read(0xC0F0);
     }
 
     // How the journal keeps a drive's disk, as its row in retro/devices says.

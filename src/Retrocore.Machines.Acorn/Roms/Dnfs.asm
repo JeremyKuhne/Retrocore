@@ -25,6 +25,7 @@
 ;; Maintained by hand. BbcDnfsSourceTests check that it assembles byte-identically to DNFS 1.20.
 
 .cpu Mos6502
+.include <ascii.inc>
 
 .include "MosEquates.asm"
 .include "MosEntries.asm"

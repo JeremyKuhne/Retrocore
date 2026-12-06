@@ -57,10 +57,11 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Model I (Level I)", "TRS-80 Model III", "TRS-80 Model III (Level I)", "TRS-80 Model 4", "TRS-80 Model 4P",
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
-        "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "MITS Altair 8800", "Kaypro II"
+        "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "BBC Micro Model B", "BBC Micro Model A",
+        "Atari 800", "Atari 400", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II"
     ]);
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
+    assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });
     assert.deepEqual(machineById("tandy102")?.configuration, { machine: "trs80-model100", model: "102" });
     assert.deepEqual(machineById("tandy102")?.diskFormats, [], "the Model 100 has no disk drive of its own");
@@ -95,6 +96,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     }
     assert.deepEqual(machineById("apple2-ii")?.basicDialects, ["integer"]);
     assert.deepEqual(machineById("coco2")?.basicDialects, ["colorbasic"]);
+    assert.deepEqual(machineById("coco3")?.basicDialects, ["colorbasic"], "Super Extended BASIC is Color BASIC's dialect");
     assert.deepEqual(machineById("trs80-model1-level2")?.tapeFormats, ["cas"]);
     assert.deepEqual(machineById("trs80-model1-level1")?.diskFormats, [], "Level I has no disks");
     assert.deepEqual(machineById("trs80-model4p")?.tapeFormats, [], "the 4P has no cassette port");
@@ -115,7 +117,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.equal(coco?.configuration.machine, "coco");
         assert.equal(coco?.configuration.model, id);
         assert.deepEqual(coco?.diskFormats, ["dsk"]);
-        assert.deepEqual(coco?.tapeFormats, ["cas"]);
+        assert.deepEqual(coco?.tapeFormats, ["cas", "wav"], "a CoCo plays a .wav recording as sound");
     }
     for (const id of ["pet2001-basic2", "pet2001"]) {
         const pet = machineById(id);
@@ -149,6 +151,13 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(vic20?.cartridgeFormats, ["a0", "20", "40", "60", "70", "prg", "crt", "bin"]);
     assert.deepEqual(vic20?.choices.map(choice => choice.option), ["video", "ramExpansion", "sound"]);
     assert.deepEqual(vic20?.choices.map(choice => choice.default), ["ntsc", "none", "speaker"], "as the launch defaults them");
+    const c64 = machineById("c64");
+    assert.deepEqual(c64?.configuration, { machine: "c64" }, "no model: NTSC or PAL is the video choice");
+    assert.deepEqual([c64?.diskFormats, c64?.tapeFormats, c64?.cartridgeFormats], [["d64", "g64"], ["tap", "wav", "prg", "t64"], ["crt", "bin"]]);
+    assert.deepEqual(c64?.programFormats, ["prg", "bin"]);
+    assert.deepEqual(c64?.basicDialects, ["cbmbasic"]);
+    assert.deepEqual(c64?.choices.map(choice => choice.option), ["video", "sid", "sound"]);
+    assert.deepEqual(c64?.choices.map(choice => choice.default), ["ntsc", "6581", "speaker"], "as the launch defaults them");
     assert.deepEqual(machineById("bbcb")?.configuration, { machine: "bbc", model: "bbcb" });
     assert.deepEqual(machineById("bbcb")?.diskFormats, ["ssd", "dsd"]);
     assert.deepEqual(machineById("bbcb")?.basicDialects, ["bbcbasic"]);
@@ -188,6 +197,8 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "trs80-model2" })?.id, "trs80-model2");
     assert.equal(catalogMachine({ machine: "trs80-model2", model: "16b" })?.id, "trs80-model16");
     assert.equal(catalogMachine({ machine: "altair" })?.id, "altair");
+    assert.equal(catalogMachine({ machine: "osi400" })?.id, "osi400-6502", "a 6502 unless it says");
+    assert.equal(catalogMachine({ machine: "osi400", model: "6800" })?.id, "osi400-6800");
     assert.equal(catalogMachine({ machine: "trs80-model100" })?.id, "trs80-model100", "a Model 100 unless it says");
     assert.equal(catalogMachine({ machine: "trs80-model100", model: "t102" })?.id, "tandy102");
     assert.equal(catalogMachine({ machine: "pet" })?.id, "pet2001-basic2", "BASIC 2 is the PET's default");
@@ -225,6 +236,22 @@ test("a Color Computer given disks shows the disk controller they bring", () => 
     assert.equal(settingValue(controller, withDisks), true, "the controller its disks bring");
     assert.equal("diskController" in withSetting(withDisks, controller, true), false, "left out, as the disks imply it");
     assert.equal(withSetting(withDisks, controller, false).diskController, false, "turned off explicitly, not by leaving it out");
+});
+
+test("a Color Computer's Multi-Pak holds its disk controller in a slot, which the setting reads and changes", () => {
+    const coco = machineById("coco2");
+    const controller = coco?.choices.find(choice => choice.option === "diskController");
+    assert.ok(coco && controller);
+    const packs = { ...launchConfiguration(coco), multiPak: { slots: ["rs232Pak", null, "game.ccc"], switch: 3 } };
+    assert.equal(settingValue(controller, packs), false, "no slot holds it");
+    const added = withSetting(packs, controller, true);
+    assert.deepEqual(added.multiPak, { slots: ["rs232Pak", null, "game.ccc", "diskController"], switch: 3 }, "in slot 4");
+    assert.equal("diskController" in added, false, "the host takes it only as a slot");
+    assert.equal(settingValue(controller, { ...added, disks: [] }), true);
+    assert.deepEqual(withSetting(added, controller, false).multiPak, { slots: ["rs232Pak", null, "game.ccc", null], switch: 3 });
+
+    const slot4Taken = { ...packs, multiPak: { slots: [null, null, null, "b.ccc"] } };
+    assert.deepEqual(withSetting(slot4Taken, controller, true).multiPak, { slots: ["diskController", null, null, "b.ccc"] }, "the first free slot");
 });
 
 test("an Atari given a cartridge shows BASIC out of the left slot", () => {

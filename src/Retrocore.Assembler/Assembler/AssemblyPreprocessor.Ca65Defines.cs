@@ -90,7 +90,7 @@ internal sealed partial class AssemblyPreprocessor
         if (_ca65State?.Defines.Count is not > 0) { return text; }
         StringBuilder? result = null;
         int copied = 0;
-        AssemblyNameReferences cursor = new(text.AsMemory(), qualified: false);
+        AssemblyNameReferences cursor = new(text.AsMemory(), qualified: false, stringEscapes: _stringEscapes);
         while (cursor.MoveNext())
         {
             int start = cursor.Start;
@@ -118,7 +118,8 @@ internal sealed partial class AssemblyPreprocessor
                         if (text[end] is '\'' or '"')
                         {
                             char quote = text[end++];
-                            while (end < text.Length && text[end] != quote) { end++; }
+                            int close = AssemblySyntax.ClosingQuote(text, end, quote, _stringEscapes);
+                            end = close < 0 ? text.Length : close;
                         }
 
                         if (end < text.Length) { end++; }

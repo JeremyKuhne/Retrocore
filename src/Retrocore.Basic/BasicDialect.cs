@@ -33,7 +33,7 @@ public abstract partial class BasicDialect
         IntegerBasicDialect.Instance,
         IntegerBasicDialect.Apple1Basic,
         BusinessBasicDialect.Instance,
-        ColorBasicDialect.Disk,
+        ColorBasicDialect.SuperDisk,
         MbasicDialect.Instance,
         PetBasicDialect.Basic4,
         BbcBasicDialect.Instance,
@@ -88,9 +88,9 @@ public abstract partial class BasicDialect
 
     /// <summary>
     ///  Gets the TRS-80 Color Computer's BASIC with every word its ROMs add: Color, Extended and Disk Extended Color
-    ///  BASIC 1.1.
+    ///  BASIC 1.1, and the CoCo 3's Super Extended Color BASIC.
     /// </summary>
-    public static BasicDialect ColorBasic => ColorBasicDialect.Disk;
+    public static BasicDialect ColorBasic => ColorBasicDialect.SuperDisk;
 
     /// <summary>
     ///  Gets MBASIC, Microsoft's BASIC-80 5.21 for CP/M.
@@ -117,6 +117,19 @@ public abstract partial class BasicDialect
     };
 
     /// <summary>
+    ///  Gets the CoCo 3's Super Extended Color BASIC as its ROM knows it, with Disk BASIC's words when the disk
+    ///  controller is fitted. Its own words have the same tokens either way, past Disk BASIC's.
+    /// </summary>
+    /// <param name="disk">Disk Extended Color BASIC's version, 10 or 11, or 0 for none.</param>
+    /// <returns>The dialect.</returns>
+    public static BasicDialect SuperExtendedColorBasicWith(int disk) => disk switch
+    {
+        0 => ColorBasicDialect.SuperExtended,
+        10 => ColorBasicDialect.SuperDisk10,
+        _ => ColorBasicDialect.SuperDisk
+    };
+
+    /// <summary>
     ///  Gets the Commodore PET's BASIC 2, the 2001-N's and the upgrade ROMs'.
     /// </summary>
     public static BasicDialect PetBasic => PetBasicDialect.Basic2;
@@ -136,6 +149,11 @@ public abstract partial class BasicDialect
     ///  Gets the VIC-20's BASIC 2: the PET's BASIC 2 with its page zero three bytes higher.
     /// </summary>
     public static BasicDialect Vic20Basic => PetBasicDialect.Vic20;
+
+    /// <summary>
+    ///  Gets the 64's BASIC 2: the VIC-20's, with its programs from <c>$0801</c>.
+    /// </summary>
+    public static BasicDialect C64Basic => PetBasicDialect.C64;
 
     /// <summary>
     ///  Gets the PET's BASIC by its version.
@@ -267,21 +285,30 @@ public abstract partial class BasicDialect
     ///  Gets the reserved word a token stands for.
     /// </summary>
     /// <param name="token">The token.</param>
-    /// <returns>The word, or null when the byte is not one of this dialect's tokens.</returns>
-    public string? Keyword(byte token) => token >= FirstToken && token - FirstToken < Keywords.Count ? Keywords[token - FirstToken] : null;
+    /// <returns>
+    ///  The word, or null when the byte is not one of this dialect's tokens or is an empty place in its table.
+    /// </returns>
+    public string? Keyword(byte token) => token >= FirstToken && token - FirstToken < Keywords.Count
+        ? NullIfEmpty(Keywords[token - FirstToken])
+        : null;
 
     /// <summary>
     ///  Gets the reserved word a whole token stands for: a byte, or a <see cref="Functions"/> token as the prefix in
     ///  the high byte and the token in the low.
     /// </summary>
     /// <param name="token">The token.</param>
-    /// <returns>The word, or null when it is not one of this dialect's tokens.</returns>
+    /// <returns>
+    ///  The word, or null when it is not one of this dialect's tokens or is an empty place in its tables.
+    /// </returns>
     public string? Word(int token)
     {
         if (token <= 0xFF) { return Keyword((byte)token); }
         int function = (token & 0xFF) - FirstToken;
-        return token >> 8 == FunctionPrefix && function >= 0 && function < Functions.Count ? Functions[function] : null;
+        return token >> 8 == FunctionPrefix && function >= 0 && function < Functions.Count ? NullIfEmpty(Functions[function]) : null;
     }
+
+    // An empty place in a table, a token no ROM gives, stands for no word.
+    private static string? NullIfEmpty(string word) => word.Length == 0 ? null : word;
 
     /// <summary>
     ///  Reads the reserved word at a place in a crunched line, one byte or a function's two.

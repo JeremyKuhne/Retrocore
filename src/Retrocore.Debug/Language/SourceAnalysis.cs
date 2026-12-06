@@ -47,7 +47,7 @@ internal sealed partial class SourceAnalysis
     // Definitions found only in the text, such as in a branch the assembly skipped.
     private readonly HashSet<SymbolSite> _textOnly = [];
 
-    // The members a project target's analysis reports on, decided once (Owns).
+    // The members an analysis reports on, decided once (Owns).
     private HashSet<string>? _owned;
 
     // Built once under the lock, as requests run in parallel with each other and with the publishing of diagnostics,
@@ -328,7 +328,8 @@ internal sealed partial class SourceAnalysis
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   An analysis that is not a project target's reports on every file. A target reports on the project's sources
+    ///   Outside a project, a ROM does not report on borrowed equates from a neighboring ROM with its own build.
+    ///   A target reports on the project's sources
     ///   the project prefers it for (the active target, or the first that lists them), on the project's files those
     ///   include, and on files outside the project, such as the SDK's headers. So a source two targets assemble shows
     ///   its preferred target's diagnostics, whichever target finishes last; only a file outside the project, which every
@@ -340,13 +341,33 @@ internal sealed partial class SourceAnalysis
     /// <returns>Whether it reports on it.</returns>
     internal bool Owns(string path)
     {
-        if (!IsTarget) { return true; }
+        if (!IsTarget)
+        {
+            return !Members.Contains(path) || LazyInitializer.EnsureInitialized(ref _owned, OwnedRomMembers).Contains(path);
+        }
+
         if (Members.Contains(path))
         {
             return LazyInitializer.EnsureInitialized(ref _owned, OwnedMembers).Contains(path);
         }
 
         return ProjectSources.RootOf(path) is not { } preferred || string.Equals(preferred, Root, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private HashSet<string> OwnedRomMembers()
+    {
+        string? folder = Path.GetDirectoryName(Root);
+        return [with(StringComparer.OrdinalIgnoreCase), .. Members.Where(Owned)];
+
+        bool Owned(string path)
+        {
+            return string.Equals(path, Root, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(Path.GetDirectoryName(path), folder, LaunchMedia.PathComparison)
+                || SourceIncludes.NamesakeModule(path) is not { } module
+                || Members.Contains(module)
+                || !File.Exists(module)
+                || !SourceIncludes.IncludesOf(module).Contains(path, StringComparer.OrdinalIgnoreCase);
+        }
     }
 
     // The members a target reports on: outside the project's folder, all; a source the project lists, when it prefers
@@ -437,8 +458,13 @@ internal sealed partial class SourceAnalysis
     ///  The files read from disk, shared with other analyses made at the same time, such as the SDK index's; null for a
     ///  cache of this analysis's own.
     /// </param>
+    /// <param name="headerMarker">The SDK marker to supply when browsing a target-specific header.</param>
     /// <returns>The analysis.</returns>
-    internal static SourceAnalysis Assemble(string root, Func<string, string?> openText, SourceFileCache? files = null)
+    internal static SourceAnalysis Assemble(
+        string root,
+        Func<string, string?> openText,
+        SourceFileCache? files = null,
+        string? headerMarker = null)
     {
         files ??= new();
         if (root.EndsWith(ProjectSources.Extension, StringComparison.OrdinalIgnoreCase))
@@ -488,7 +514,10 @@ internal sealed partial class SourceAnalysis
             SourceResolver = resolver,
             SdkPaths = [SdkModules.SdkDirectory],
             BuildTime = DateTimeOffset.UnixEpoch,
-            LinkerConfiguration = linker
+            LinkerConfiguration = linker,
+            PredefinedSymbols = headerMarker is null
+                ? System.Collections.Immutable.ImmutableDictionary<string, long>.Empty
+                : new Dictionary<string, long> { [headerMarker] = 1 }
         };
     }
 
@@ -1078,7 +1107,7 @@ internal sealed partial class SourceAnalysis
 
     /// <summary>
     ///  Gets the module name documentation links use for a root file: the first part of its name, such as
-    ///  <c>Monitor</c>, <c>Firmware</c> or <c>Slot7</c>, and <c>AppleSoft</c> for the overlay.
+    ///  <c>Monitor</c>, <c>Firmware</c> or <c>BlockController</c>, and <c>AppleSoft</c> for the overlay.
     /// </summary>
     /// <param name="path">The root's path.</param>
     /// <returns>The module name.</returns>

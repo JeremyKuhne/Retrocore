@@ -23,8 +23,8 @@ DISK_STATUS_TRACKS = 6
 ;; Also: XARGOS (WK11)
 .proc PullStatusArgs
 
-;; <PullStatusArgs>'s own return address, kept while it pulls the parameters.
-OwnReturn = FirstSector
+    ;; <PullStatusArgs>'s own return address, kept while it pulls the parameters.
+    OwnReturn = FirstSector
 
     ; Keep the return address, and drop BiosCall's.
     pla
@@ -59,23 +59,23 @@ OwnReturn = FirstSector
 .proc SerialStatus
     jsr PullStatusArgs
 
-;; Puts 0 in the record's first word.
-;; Out: X = 0
-StoreZero:
+    ;; Puts 0 in the record's first word.
+    ;; Out: X = 0
+    StoreZero:
     lda #0
     tay
     sta (StatusRecord),y
 
-;; Puts A in the high byte of the record's first word.
-;; In: A = the byte, Y = 0
-;; Out: X = 0
-StoreHigh:
+    ;; Puts A in the high byte of the record's first word.
+    ;; In: A = the byte, Y = 0
+    ;; Out: X = 0
+    StoreHigh:
     iny
     sta (StatusRecord),y
 
-;; Returns with X = 0, through <BiosCall::Return>.
-;; Out: X = 0
-Done:
+    ;; Returns with X = 0, through <BiosCall::Return>.
+    ;; Out: X = 0
+    Done:
     ldx #0
     jmp BiosCall::Return
 .endproc
@@ -113,7 +113,7 @@ Done:
     ; Clear the record.
     lda #0
     ldy #DISK_STATUS_SIZE - 1
-Clear:
+    Clear:
     sta (StatusRecord),y
     dey
     bpl Clear

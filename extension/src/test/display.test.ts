@@ -5,7 +5,7 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import { Script, createContext } from "node:vm";
-import { panelKeyCode, webviewHtml } from "../display";
+import { panelJoystick, panelKeyCode, webviewHtml } from "../display";
 
 function panelScript(focusOnLoad = true): string {
     const html = webviewHtml("NONCE", focusOnLoad);
@@ -96,7 +96,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model100-reset", "kaypro-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "altair-reset", "altair-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model100-reset", "kaypro-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -378,6 +378,63 @@ test("the VIC-20 types PETSCII, shows its Datasette stopped and its drive by dev
     assert.deepEqual(posted.splice(0), [{ command: "reset" }], "the reset switch");
 });
 
+test("the 64 types PETSCII, shows its PAL frame's shape, and the numeric keypad is its joystick while Joystick names a port", () => {
+    const { posted, screen, byId, window } = loadPanel();
+    window.dispatch("message", { data: {
+        machine: "c64", standard: "pal", rows: [""], cycles: 1, running: true,
+        video: { width: 384, height: 272, pixelFormat: "rgba", pixels: Buffer.alloc(384 * 272 * 4).toString("base64") }
+    } });
+    assert.deepEqual(posted.filter(message => "error" in (message as object)), [], "the frame draws without an error");
+    assert.equal(byId.get("display")?.style.aspectRatio, "384/272", "PAL's 384 dots by 272 lines, square");
+    assert.match(byId.get("hint")?.textContent ?? "", /Joystick: the numeric keypad/);
+    posted.splice(0);
+    for (const key of ["Escape", "Home", "ArrowLeft", "Backspace", "Insert", "Enter", "a"]) {
+        screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: false });
+    }
+    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code), [3, 19, 157, 20, 148, 13, 97]);
+
+    // With Joystick off, the keypad types; on, it is port 2's stick, then port 1's.
+    const keypad = (type: string, code: string, key = code.replace("Numpad", "")): void =>
+        screen.dispatch(type, { key, code, ctrlKey: false, altKey: false, shiftKey: false, repeat: false });
+    keypad("keydown", "Numpad8");
+    assert.deepEqual(posted.splice(0), [{ code: 56 }], "off, the keypad types 8");
+    const joystick = byId.get("joystick") as Element;
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 2");
+    assert.deepEqual(posted.splice(0), []);
+    keypad("keydown", "Numpad9");
+    keypad("keydown", "Numpad0");
+    keypad("keyup", "Numpad9");
+    assert.deepEqual(posted.splice(0), [
+        { joystick: { port: 2, up: true, right: true } },
+        { joystick: { port: 2, up: true, right: true, fire: true } },
+        { joystick: { port: 2, fire: true } }
+    ]);
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 1");
+    assert.deepEqual(posted.splice(0), [{ joystick: { port: 2 } }], "changing port lets go of the old one's switches");
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: off");
+    assert.deepEqual(posted.splice(0), [{ joystick: { port: 1 } }]);
+
+    // The extension passes on only a port and the switches held.
+    assert.deepEqual(panelJoystick({ joystick: { port: 2, up: true, fire: "yes" } }), { port: 2, up: true, down: false, left: false, right: false, fire: false });
+    assert.equal(panelJoystick({ joystick: { port: 3 } }), undefined);
+    assert.equal(panelJoystick({ code: 3 }), undefined);
+    byId.get("c64-reset")?.dispatch("click");
+    assert.deepEqual(posted.splice(0), [{ command: "reset" }], "the reset switch");
+
+    // A keypad key held as another machine comes in sends nothing when it is let go, nor when the panel loses focus.
+    joystick.dispatch("click");
+    keypad("keydown", "Numpad8");
+    assert.deepEqual(posted.splice(0), [{ joystick: { port: 2, up: true } }]);
+    window.dispatch("message", { data: { machine: "pet", rows: [""], cycles: 1, running: true } });
+    posted.splice(0);
+    keypad("keyup", "Numpad8");
+    window.dispatch("blur");
+    assert.deepEqual(posted.filter(message => "joystick" in (message as object)), [], "no joystick request reaches the PET");
+});
+
 test("the page focuses its screen as it loads only when asked, and when the panel gains the focus", () => {
     assert.equal(loadPanel().screen.focused, 1, "a running machine's page gives its screen the keyboard as it loads");
     const { screen, window, document, body, byId } = loadPanel(undefined, undefined, false);
@@ -396,7 +453,7 @@ test("the PET's key bar has Stop and Clr, the shifted HOME", () => {
     assert.match(bar, /data-code="3"[^>]*>Stop</);
     assert.match(bar, /data-code="147"[^>]*>Clr</);
     assert.match(bar, /id="pet-reset"[^>]*>Reset</);
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 bbc atari800"/, "the PET, the VIC-20 and the BBC Micro have the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800"/, "the PET, the VIC-20 and the BBC Micro have the Sound button");
 });
 
 test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, HOME, the Commodore key and f1-f8", () => {
@@ -411,6 +468,20 @@ test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, H
     const keys = [...bar.matchAll(/data-code="(\d+)"[^>]*>f(\d)</g)].map(match => [Number(match[2]), Number(match[1])]);
     assert.deepEqual(keys.sort((a, b) => a[0] - b[0]).map(key => key[1]), [133, 137, 134, 138, 135, 139, 136, 140], "f1-f8 in PETSCII");
     assert.match(bar, /id="vic20-reset"[^>]*>Reset</);
+});
+
+test("the 64's key bar has the VIC-20's keys, Joystick and Freeze", () => {
+    const html = webviewHtml("NONCE");
+    const bar = /<span class="keys" data-machine="c64">([\s\S]*?)<\/span>/.exec(html)?.[1] ?? "";
+    for (const [code, label] of [[3, "Run\\/Stop"], [256, "Restore"], [257, "Stop\\+Restore"], [147, "Clr"], [19, "Home"], [258, "C= Shift"]]) {
+        assert.match(bar, new RegExp(`data-code="${code}"[^>]*>${label}<`));
+    }
+
+    const keys = [...bar.matchAll(/data-code="(\d+)"[^>]*>f(\d)</g)].map(match => [Number(match[2]), Number(match[1])]);
+    assert.deepEqual(keys.sort((a, b) => a[0] - b[0]).map(key => key[1]), [133, 137, 134, 138, 135, 139, 136, 140], "f1-f8 in PETSCII");
+    assert.match(bar, /id="joystick"[^>]*>Joystick: off</);
+    assert.match(bar, /data-code="259"[^>]*>Freeze</);
+    assert.match(bar, /id="c64-reset"[^>]*>Reset</);
 });
 
 test("the Model I's Reset button, Ctrl+Break and Ctrl+F12 press its reset", () => {
@@ -532,7 +603,7 @@ test("Beam overlay shows on the IIe running or stopped, starts off, and is kept 
 });
 
 test("sharp scales are whole physical pixels per dot, in the screen's shape, as large as fit", () => {
-    const { sharpSize, window } = loadPanel();
+    const { sharpSize, window, byId } = loadPanel();
     const size = (machine: string, width: number, height: number, ratio: number): unknown =>
         JSON.parse(JSON.stringify(sharpSize(machine, width, height, ratio)));
     assert.deepEqual(size("apple2", 1200, 900, 1), { width: 1120, height: 768, scale: 2 });
@@ -542,6 +613,14 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
     assert.deepEqual(size("trs80-model1", 1000, 900, 1), { width: 768, height: 576, scale: 1 }, "Model I dots are 2 by 3");
     assert.deepEqual(size("pet", 1300, 900, 1), { width: 1280, height: 800, scale: 2 }, "the PET's 320x200 square dots, doubled at 1x");
     assert.deepEqual(size("vic20", 1300, 1000, 1), { width: 1200, height: 992, scale: 2 }, "the VIC-20's dots three wide by two tall");
+    assert.deepEqual(size("c64", 1600, 1000, 1), { width: 1536, height: 940, scale: 2 }, "the 64's NTSC dots doubled, square");
+    // The first NTSC VIC-II's frame has a line fewer, which its frame's size says.
+    window.dispatch("message", { data: {
+        machine: "c64", standard: "ntsc", rows: [""], cycles: 1, running: false,
+        video: { width: 384, height: 234, pixelFormat: "rgba", pixels: Buffer.alloc(384 * 234 * 4).toString("base64") }
+    } });
+    assert.deepEqual(size("c64", 1600, 1000, 1), { width: 1536, height: 936, scale: 2 }, "the 6567R56A's 234 lines");
+    assert.equal(byId.get("display")?.style.aspectRatio, "384/234", "its shape, square dots");
     // A PAL VIC-20's frame says so, and its 224x296 frame sizes larger.
     window.dispatch("message", { data: {
         machine: "vic20", standard: "pal", rows: [""], cycles: 1, running: false,
@@ -549,6 +628,20 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
     } });
     assert.deepEqual(size("vic20", 1400, 1200, 1), { width: 1344, height: 1184, scale: 2 }, "PAL's 224x296 frame");
     assert.equal(size("trs80-model1", 700, 900, 1), null, "too small for 1x");
+});
+
+test("a 64 that changes VIC-II on NTSC sizes its screen again for the new chip's lines", () => {
+    const { window, byId } = loadPanel();
+    const frame = (lines: number): Record<string, unknown> => ({ data: {
+        machine: "c64", standard: "ntsc", rows: [""], cycles: 1, running: true,
+        video: { width: 384, height: lines, pixelFormat: "rgba", pixels: Buffer.alloc(384 * lines * 4).toString("base64") }
+    } });
+    const display = byId.get("display") as Element;
+    window.dispatch("message", frame(235));
+    const r8 = display.style.height;
+    window.dispatch("message", frame(234));
+    assert.notEqual(display.style.height, r8, "the 6567R56A's 234 lines size the screen afresh");
+    assert.equal(display.style.height, `${234 * Number.parseInt(r8, 10) / 235}px`, "at the same whole scale");
 });
 
 test("Scale starts sharp, sizes the screen, follows resizing, and keeps Fit with the panel's state", () => {
@@ -862,15 +955,20 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
     for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 bbc atari800"/, "the Atari has the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800"/, "the Atari has the Sound button");
 });
 
-test("the panel's keys reach the machine up to code 258, for the BBC Micro's and Atari's keys and the VIC-20's RESTORE", () => {
-    for (const code of [0, 13, 127, 0x8B, 0x8F, 0x80, 0x89, 240, 244, 255, 256, 257, 258]) {
+test("the panel's keys reach the machine up to code 259, for the BBC Micro's and Atari's keys, RESTORE and Freeze", () => {
+    for (const code of [0, 13, 127, 0x8B, 0x8F, 0x80, 0x89, 240, 244, 255, 256, 257, 258, 259]) {
         assert.equal(panelKeyCode({ code }), code);
     }
 
-    for (const input of [{ code: 259 }, { code: -1 }, { code: 1.5 }, { code: "A" }, { button: 0 }, null, 13]) {
+    // Every key bar button's code goes through.
+    const codes = [...webviewHtml("NONCE").matchAll(/data-code="(\d+)"/g)].map(match => Number(match[1]));
+    assert.ok(codes.includes(259), "the 64's Freeze is among the key bars' codes");
+    for (const code of codes) assert.equal(panelKeyCode({ code }), code, `data-code ${code}`);
+
+    for (const input of [{ code: 260 }, { code: -1 }, { code: 1.5 }, { code: "A" }, { button: 0 }, null, 13]) {
         assert.equal(panelKeyCode(input), undefined);
     }
 });

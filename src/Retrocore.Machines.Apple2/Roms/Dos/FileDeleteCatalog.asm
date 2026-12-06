@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; DOS 3.3 and 3.2 file manager: LOCK, UNLOCK, POSITION, VERIFY, DELETE and CATALOG, and the work area's copies
+;; DOS 3.3 and 3.2 file manager: LOCK, UNLOCK, `POSITION`, VERIFY, DELETE and CATALOG, and the work area's copies
 ;;
 ;; Apple's FDELCAT module, at $ACEF-$AE8D where DOS runs: the file manager's requests that work on a file as a
 ;; whole, which <CallFileManager::ForDos> reaches through <FileManager::RequestHandlers>, and the two routines that
@@ -70,7 +70,7 @@ ANY_VOLUME = 0
 ToSucceed:
     jmp Succeed
 
-;; The POSITION request: sets the file's position from the record number and the byte offset, ready for the next
+;; The `POSITION` request: sets the file's position from the record number and the byte offset, ready for the next
 ;; READ or WRITE. Nothing is read from the disk until then.
 ;; In: DosFileParameters::Record = the record number, DosFileParameters::ByteOffset = the byte in the record
 ;; Out: DosFileParameters::ReturnCode = 0
@@ -91,9 +91,9 @@ ToSucceed:
 .proc Verify
     jsr OpenFile
 
-;; Reads the next sector, until one is not in the file.
-;; Also: VAR1 (DOS33, DOS31)
-NextSector:
+    ;; Reads the next sector, until one is not in the file.
+    ;; Also: VAR1 (DOS33, DOS31)
+    NextSector:
     jsr LocateNextByte
     bcs ToSucceed
     inc FileControlBlock::PositionSector
@@ -114,18 +114,18 @@ NextSector:
 .proc Delete
     jsr OpenFile
 
-;; Refuses a locked file.
-;; Also: FD2 (DOS33, DOS31)
-CheckLocked:
+    ;; Refuses a locked file.
+    ;; Also: FD2 (DOS33, DOS31)
+    CheckLocked:
     ldx Scratch1
     lda CatalogBuffer::Entries + CatalogEntry::TYPE,x
     bpl MarkDeleted
     jmp FileLocked
 
-;; Marks the entry deleted, keeping the first list's track over the name's last character, and writes the catalog
-;; sector.
-;; Also: FD3 (DOS33, DOS31)
-MarkDeleted:
+    ;; Marks the entry deleted, keeping the first list's track over the name's last character, and writes the catalog
+    ;; sector.
+    ;; Also: FD3 (DOS33, DOS31)
+    MarkDeleted:
     ldx Scratch1
     lda CatalogBuffer::Entries + CatalogEntry::LIST_TRACK,x
     sta FileControlBlock::FirstListTrack
@@ -139,17 +139,17 @@ MarkDeleted:
     ; The first list, then (carry set) each next one.
     clc
 
-;; Reads the next track/sector list, and frees the sectors it names.
-;; Also: FD4 (DOS33, DOS31)
-NextList:
+    ;; Reads the next track/sector list, and frees the sectors it names.
+    ;; Also: FD4 (DOS33, DOS31)
+    NextList:
     jsr ReadList
     bcs Finish
     jsr PointAtListBuffer
     ldy #TrackSectorList::PAIRS
 
-;; Frees the pair's sector, unless its track is 0 (no sector) or $80 or more.
-;; Also: FD5 (DOS33, DOS31)
-NextPair:
+    ;; Frees the pair's sector, unless its track is 0 (no sector) or $80 or more.
+    ;; Also: FD5 (DOS33, DOS31)
+    NextPair:
     sty Scratch1
     lda (FilePointer),y
     bmi SkipPair
@@ -161,9 +161,9 @@ NextPair:
     pla
     jsr FreeSector
 
-;; Steps to the next pair, until Y wraps past the last.
-;; Also: FD6 (DOS33, DOS31)
-SkipPair:
+    ;; Steps to the next pair, until Y wraps past the last.
+    ;; Also: FD6 (DOS33, DOS31)
+    SkipPair:
     ldy Scratch1
     iny
     iny
@@ -176,9 +176,9 @@ SkipPair:
     sec
     bcs NextList                    ; always
 
-;; Writes the VTOC, with every sector freed, once the last list is done.
-;; Also: FD7 (DOS33, DOS31)
-Finish:
+    ;; Writes the VTOC, with every sector freed, once the last list is done.
+    ;; Also: FD7 (DOS33, DOS31)
+    Finish:
     jsr WriteVtoc
     jmp Succeed
 .endproc
@@ -197,15 +197,15 @@ Finish:
 
     ; Clear the reservation.
     lda #0
-.if DOS32
+    .if DOS32
     ldx #FileControlBlock::ReservedMap + 1 - FileControlBlock::ReservedSector
-.else
+    .else
     ldx #FileControlBlock::ReservedMap + FREE_MAP_BYTES_PER_TRACK - 1 - FileControlBlock::ReservedSector
-.endif
+    .endif
 
-;; Clears a byte of the reservation, the last first.
-;; Also: FDS1 (DOS33, DOS31)
-ClearMap:
+    ;; Clears a byte of the reservation, the last first.
+    ;; Also: FDS1 (DOS33, DOS31)
+    ClearMap:
     sta FileControlBlock::ReservedSector,x
     dex
     bpl ClearMap
@@ -236,9 +236,9 @@ ClearMap:
     jsr NewLine
     ldx #VOLUME_MESSAGE_LAST
 
-;; Prints the heading's characters, from the last stored.
-;; Also: RD0 (DOS33, DOS31)
-PrintHeading:
+    ;; Prints the heading's characters, from the last stored.
+    ;; Also: RD0 (DOS33, DOS31)
+    PrintHeading:
     lda VolumeMessage,x
     jsr CharacterOut
     dex
@@ -255,16 +255,16 @@ PrintHeading:
     ; The first catalog sector, then each next one.
     clc
 
-;; Reads the next catalog sector.
-;; Also: RD1 (DOS33, DOS31)
-NextCatalogSector:
+    ;; Reads the next catalog sector.
+    ;; Also: RD1 (DOS33, DOS31)
+    NextCatalogSector:
     jsr ReadCatalogSector
     bcs Done
     ldx #0
 
-;; Stops at an entry never used, the end of the catalog, and skips a deleted one.
-;; Also: RD2 (DOS33, DOS31)
-ShowEntry:
+    ;; Stops at an entry never used, the end of the catalog, and skips a deleted one.
+    ;; Also: RD2 (DOS33, DOS31)
+    ShowEntry:
     stx Scratch1
     lda CatalogBuffer::Entries + CatalogEntry::LIST_TRACK,x
     beq Done
@@ -276,9 +276,9 @@ ShowEntry:
     bpl PrintLock
     ldy #'*' | $80
 
-;; Prints the lock's character.
-;; Also: RD2A (DOS33, DOS31)
-PrintLock:
+    ;; Prints the lock's character.
+    ;; Also: RD2A (DOS33, DOS31)
+    PrintLock:
     tya
     jsr CharacterOut
 
@@ -289,17 +289,17 @@ PrintLock:
     ldy #7
     asl a
 
-;; Shifts the type left until its highest bit leaves.
-;; Also: RD2B (DOS33, DOS31)
-FindTypeBit:
+    ;; Shifts the type left until its highest bit leaves.
+    ;; Also: RD2B (DOS33, DOS31)
+    FindTypeBit:
     asl a
     bcs PrintType
     dey
     bne FindTypeBit
 
-;; Prints the type's letter, then the length in sectors.
-;; Also: RD2C (DOS33, DOS31)
-PrintType:
+    ;; Prints the type's letter, then the length in sectors.
+    ;; Also: RD2C (DOS33, DOS31)
+    PrintType:
     lda TypeLetters,y
     jsr CharacterOut
     lda #' ' | $80
@@ -320,30 +320,30 @@ PrintType:
     inx
     ldy #CATALOG_NAME_LENGTH - 1
 
-;; Prints the name's characters.
-;; Also: RD3 (DOS33, DOS31)
-PrintName:
+    ;; Prints the name's characters.
+    ;; Also: RD3 (DOS33, DOS31)
+    PrintName:
     lda CatalogBuffer::Entries,x
     jsr CharacterOut
     inx
     dey
     bpl PrintName
 
-;; Ends the line. Nothing refers to Apple's label.
-;; Also: RD3A (DOS33, DOS31)
-EndLine:
+    ;; Ends the line. Nothing refers to Apple's label.
+    ;; Also: RD3A (DOS33, DOS31)
+    EndLine:
     jsr NewLine
 
-;; Steps to the next entry, or the next sector after the last.
-;; Also: RD4 (DOS33, DOS31)
-SkipEntry:
+    ;; Steps to the next entry, or the next sector after the last.
+    ;; Also: RD4 (DOS33, DOS31)
+    SkipEntry:
     jsr StepEntry
     bcc ShowEntry
     bcs NextCatalogSector
 
-;; Succeeds.
-;; Also: RD5 (DOS33, DOS31)
-Done:
+    ;; Succeeds.
+    ;; Also: RD5 (DOS33, DOS31)
+    Done:
     jmp Succeed
 .endproc
 
@@ -363,9 +363,9 @@ Done:
     lda #CATALOG_PAGE_LINES
     sta Scratch2
 
-;; The return.
-;; Also: PRCR1 (DOS33, DOS31)
-Done:
+    ;; The return.
+    ;; Also: PRCR1 (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -380,15 +380,15 @@ Done:
     ; Hundreds, tens and ones: the index of each digit's power of ten.
     ldy #2
 
-;; Starts a digit, kept on the stack, at 0.
-;; Also: PRN1 (DOS33, DOS31)
-NextDigit:
+    ;; Starts a digit, kept on the stack, at 0.
+    ;; Also: PRN1 (DOS33, DOS31)
+    NextDigit:
     lda #0
     pha
 
-;; Subtracts the digit's power of ten while it fits, counting.
-;; Also: PRN2 (DOS33, DOS31)
-Subtract:
+    ;; Subtracts the digit's power of ten while it fits, counting.
+    ;; Also: PRN2 (DOS33, DOS31)
+    Subtract:
     lda ParsedNumber
     cmp PowersOfTen,y
     bcc PrintDigit
@@ -404,9 +404,9 @@ Subtract:
     pha
     jmp Subtract
 
-;; Prints the digit, "0" to "9".
-;; Also: PRN3 (DOS33, DOS31)
-PrintDigit:
+    ;; Prints the digit, "0" to "9".
+    ;; Also: PRN3 (DOS33, DOS31)
+    PrintDigit:
     pla
     ora #'0' | $80
     jsr CharacterOut
@@ -427,9 +427,9 @@ PrintDigit:
     ldy #0
     sty DosFileParameters::ReturnCode
 
-;; Copies a byte.
-;; Also: CF3 (DOS33, DOS31)
-CopyByte:
+    ;; Copies a byte.
+    ;; Also: CF3 (DOS33, DOS31)
+    CopyByte:
     lda (FilePointer),y
     sta FileControlBlock,y
     iny
@@ -448,9 +448,9 @@ CopyByte:
     jsr PointAtWorkArea
     ldy #0
 
-;; Copies a byte.
-;; Also: RF1 (DOS33, DOS31)
-CopyByte:
+    ;; Copies a byte.
+    ;; Also: RF1 (DOS33, DOS31)
+    CopyByte:
     lda FileControlBlock,y
     sta (FilePointer),y
     iny

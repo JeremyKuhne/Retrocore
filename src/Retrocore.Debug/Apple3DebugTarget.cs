@@ -118,9 +118,14 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     internal string? SdkRoms { get; init; }
 
     /// <summary>
-    ///  Gets whether the boot ROM is the SDK's build, so its source applies; a dump of the same ROM also matches it.
+    ///  Gets whether the boot ROM is the SDK's build, or a dump of the same bytes, so its source applies.
     /// </summary>
     internal bool RomMatchesSource { get; init; } = true;
+
+    /// <summary>
+    ///  Gets whether the boot ROM was built from the SDK's sources rather than loaded from MAME's dump.
+    /// </summary>
+    internal bool BuiltRom { get; init; }
 
     /// <inheritdoc/>
     public string ThreadName => "Apple III 6502";
@@ -736,7 +741,13 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
                 "Memory",
                 $"{bus.RamKilobytes} KB, {bus.SwitchableBanks} switchable banks",
                 "The launch's ramKilobytes option: 128, 256 (the default) or 512."),
-            new("rom", "Boot ROM", RomMatchesSource ? "Apple III boot ROM" : "dump", "Diagnostics, then SOS from the built-in drive."),
+            new(
+                "rom",
+                "Boot ROM",
+                "Apple III boot ROM"
+                    + (BuiltRom ? ", from the SDK's sources" : RomMatchesSource ? "" : ", a dump that differs from BootRom.asm"),
+                "Diagnostics, then SOS from the built-in drive. The launch's roms option: MAME's apple3 set (romDirectory, "
+                    + "RETROCORE_APPLE3_ROMS or the cache's apple3-roms/mame/apple3) or the SDK's build of it."),
             new(
                 "disk",
                 "Disk controller",
@@ -1026,14 +1037,32 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
         return bus.Rom[address - 0xF000];
     }
 
+    // MAME's apple3 set: the boot ROM, and the disk sequencer where the folder has it, else null for the SDK's build.
+    private static (byte[] Boot, byte[]? Sequencer) LoadRoms(string folder)
+    {
+        string sequencer = Path.Join(folder, Apple3Roms.SequencerFile);
+        byte[] boot = File.ReadAllBytes(Path.Join(folder, Apple3Roms.BootRomFile));
+        byte[]? disk = File.Exists(sequencer) ? File.ReadAllBytes(sequencer) : null;
+        if (disk is { Length: not 256 })
+        {
+            throw new InvalidDataException($"{Apple3Roms.SequencerFile} is {disk.Length} bytes, not 256.");
+        }
+
+        // The firmware checks the sizes, so a bad set fails here, where auto falls back from it.
+        _ = new Apple3Roms(boot, disk ?? new byte[256]);
+        return (boot, disk);
+    }
+
     /// <summary>
     ///  Launches an Apple III from a launch request's arguments.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The boot ROM is <c>apple3.rom</c> in <c>romDirectory</c> (or <c>RETROCORE_APPLE3_ROMS</c>), MAME's name, or
-    ///   without it the SDK's <c>BootRom.asm</c>, which is byte-identical to it. The disk sequencer is
-    ///   <c>341-0028-a.rom</c> there, or the SDK's Disk II <c>Sequencer16.asm</c>, the same chip.
+    ///   The boot ROM is MAME's dump or the SDK's build of the same chip from <c>BootRom.asm</c>, by
+    ///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_APPLE3_ROMS</c> or the
+    ///   cache's <c>apple3-roms/mame/apple3</c>, each holding MAME's <c>apple3</c> set, <c>apple3.rom</c>. The disk
+    ///   sequencer is <c>341-0028-a.rom</c> in the same folder where it is there, else the SDK's Disk II
+    ///   <c>Sequencer16.asm</c>, the same chip.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -1045,36 +1074,40 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
         if (ram is not (128 or 256 or 512)) { throw new ArgumentException("ramKilobytes must be 128, 256 or 512."); }
 
         string? sdk = args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null;
-        string? dumps = args.String("romDirectory") ?? Environment.GetEnvironmentVariable("RETROCORE_APPLE3_ROMS");
-        string? romPath = dumps is null ? null : Path.Join(dumps, Apple3Roms.BootRomFile);
-        string? sequencerPath = dumps is null ? null : Path.Join(dumps, Apple3Roms.SequencerFile);
-        if (romPath is not null && !File.Exists(romPath))
-        {
-            throw new ArgumentException($"{romPath} is missing; romDirectory needs MAME's apple3 set.");
-        }
 
         // The Disk II's sources sit beside the Apple III's in the SDK.
         string sources = Apple3SdkModules.Directory(sdk);
         string? root = Path.GetDirectoryName(sources);
-        byte[] rom = romPath is not null
-            ? File.ReadAllBytes(romPath)
-            : Apple3SdkModules.AssembleBootRom(Path.Join(sources, "BootRom.asm")).Sections[0].Bytes.ToArray();
 
         // A launch can name the repository's Apple III folder, which has no Disk II sources beside it; the host's
         // copy has them.
         string sequencerSource = SdkModules.DiskIIPath("Sequencer16.asm", root);
         if (!File.Exists(sequencerSource)) { sequencerSource = SdkModules.DiskIIPath("Sequencer16.asm"); }
-        byte[] sequencer = sequencerPath is not null && File.Exists(sequencerPath)
-            ? File.ReadAllBytes(sequencerPath)
-            : SdkModules.AssembleDiskII(sequencerSource, origin: 0).Sections[0].Bytes.ToArray();
+        byte[] BuildSequencer() => SdkModules.AssembleDiskII(sequencerSource, origin: 0).Sections[0].Bytes.ToArray();
 
-        Apple3Machine machine = new(new Apple3Roms(rom, sequencer), ram);
+        string bootSource = Path.Join(sources, "BootRom.asm");
+        byte[] BuildBoot() => Apple3SdkModules.AssembleBootRom(bootSource).Sections[0].Bytes.ToArray();
+
+        // The SDK's builds are made outside the dumps' load, so a build's own error is not taken for a bad dump.
+        ((byte[] boot, byte[]? sequencer), string? dumps) = LaunchRoms.Choose(
+            args,
+            "RETROCORE_APPLE3_ROMS",
+            "apple3-roms/mame/apple3",
+            folder => LaunchRoms.Load(() => LoadRoms(folder), "MAME's apple3 set"),
+            () => (BuildBoot(), (byte[]?)null));
+
+        // Archived sets of MAME's apple3 read $FFC0-$FFEF differently from the chip BootRom.asm builds, so a dump's
+        // source maps apply only when its bytes are the build's.
+        bool matches = dumps is null || !File.Exists(bootSource) || boot.AsSpan().SequenceEqual(BuildBoot());
+        Apple3Machine machine = new(new Apple3Roms(boot, sequencer ?? BuildSequencer()), ram);
 
         // The reset sequence runs to the first instruction, the reset vector's target, where a breakpoint can stop.
         while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
         Apple3DebugTarget target = new(machine)
         {
             SdkRoms = sdk,
+            BuiltRom = dumps is null,
+            RomMatchesSource = matches,
             FastDisk = args.Bool("fastDisk") ?? true
         };
 

@@ -9,10 +9,11 @@ import { cardsFor, changesFrom, fingerprint, fitting, group, restorable, type Ha
 const row = (id: string, devices: string[] = []): HardwareRow => ({ id, name: id, value: "", description: "", devices });
 
 test("each device sits under the row that claims it, in the rows' order, empty slots included", () => {
-    const devices = [{ id: "disk1" }, { id: "disk2" }, { id: "slot7" }];
-    const grouped = group([row("model"), row("slot5"), row("slot6", ["disk1", "disk2"]), row("slot7", ["slot7"])], devices);
+    const devices = [{ id: "disk1" }, { id: "disk2" }, { id: "blockController" }];
+    const grouped = group(
+        [row("model"), row("slot5"), row("slot6", ["disk1", "disk2"]), row("slot7", ["blockController"])], devices);
     assert.deepEqual(grouped.rows.map(entry => [entry.row.id, entry.devices.map(device => device.id)]), [
-        ["model", []], ["slot5", []], ["slot6", ["disk1", "disk2"]], ["slot7", ["slot7"]]
+        ["model", []], ["slot5", []], ["slot6", ["disk1", "disk2"]], ["slot7", ["blockController"]]
     ]);
     assert.deepEqual(grouped.loose, []);
 });
@@ -42,6 +43,9 @@ test("the Apple III's slots are offered the ProFile card and the SoftCard ///", 
     assert.deepEqual(cardsFor("slot4", "apple3").map(card => card.label), ["ProFile interface card", "SoftCard ///"]);
     assert.deepEqual(cardsFor("slot1", "apple3").find(card => card.label === "SoftCard ///")?.args, { action: "addSoftCard3" });
     assert.ok(!cardsFor("slot5").some(card => card.label === "SoftCard ///"), "the Apple II takes its own SoftCard");
+    assert.deepEqual(cardsFor("serial8", "c64").map(card => card.args), [{ action: "add1541" }],
+        "the 64 takes the 1541, not the 1540 timed for the VIC-20");
+    assert.deepEqual(cardsFor("serial11", "vic20").map(card => card.args), [{ action: "add1541" }, { action: "add1540" }]);
 });
 
 test("a saved machine comes back only while the launch's hardware options are the ones it was saved under", () => {
@@ -63,6 +67,39 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.deepEqual(restorable(tape, altair), tape.configuration);
     assert.equal(restorable(tape, { ...altair, cassetteInterface: false }), undefined, "without the 88-ACR it starts afresh");
     assert.equal(restorable(tape, { ...altair, console: "sio" }), undefined, "so it does on the other terminal board");
+
+    // Options added since saved machines began leave a launch without them with the fingerprint it always had: the
+    // first 45 options, one by one.
+    const original = [
+        "machine", "model", "romDirectory", "rom", "revision", "ramKilobytes", "expansionInterface",
+        "diskController", "lowercase", "characterGenerator", "doubler", "cassette", "disks", "diskImage", "dos",
+        "dosYear", "diskSectors", "diskBootRom", "diskSequencerRom", "sequencerLayout", "mockingboard", "mouse",
+        "proFiles", "disk35", "disk35Images", "sound", "slot0", "monitor", "boardRevision", "firmwareCardRoms",
+        "programmersAid", "softCard", "softCard3", "cassetteInterface", "console", "basicRevision", "cassette1",
+        "cassette2", "diskUnits", "diskModel", "driveRomDirectory", "proms", "project", "target", "retrocoreTarget"
+    ];
+    // Without retrocoreTarget, which stands in for a project launch's project and target.
+    const every = Object.fromEntries(original.slice(0, -1).map(option => [option, option]));
+    assert.equal(fingerprint(every), JSON.stringify([...original.slice(0, -1), null]), "each original option in its place");
+    assert.equal(fingerprint({ machine: "pet" }), JSON.stringify(["pet", ...Array(44).fill(null)]));
+    assert.notEqual(fingerprint({ machine: "pet", roms: "sdk" }), fingerprint({ machine: "pet" }));
+
+    // A 64's saved machine belongs to the cartridge it was saved with.
+    const c64 = { machine: "c64", cartridge: "a.crt" };
+    const saved64 = { fingerprint: fingerprint(c64), configuration: { cards: { "8": "1541" } } };
+    assert.deepEqual(restorable(saved64, c64), saved64.configuration);
+    assert.equal(restorable(saved64, { ...c64, cartridge: "b.crt" }), undefined, "another cartridge starts afresh");
+    assert.equal(restorable(saved64, { ...c64, cartridgeUltimax: true }), undefined);
+
+    // A Color Computer's belongs to its serial ports: the cable, the rate and whether the RS-232 Pak is fitted.
+    const coco = { machine: "coco" };
+    const savedCoco = { fingerprint: fingerprint(coco), configuration: { media: {} } };
+    assert.deepEqual(restorable(savedCoco, coco), savedCoco.configuration);
+    assert.equal(restorable(savedCoco, { ...coco, rs232Pak: true }), undefined, "the pak starts afresh");
+    assert.equal(restorable(savedCoco, { ...coco, serialCable: "line" }), undefined);
+    assert.equal(restorable(savedCoco, { ...coco, serialBaud: 1200 }), undefined);
+    assert.equal(restorable(savedCoco, { ...coco, multiPak: { slots: [null, null, null, "diskController"] } }), undefined,
+        "a Multi-Pak starts afresh");
 });
 
 test("a saved machine's changes are what differs from the launch's own machine", () => {

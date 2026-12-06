@@ -31,7 +31,7 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; `Startup::Reset`. That handler does the same set-up itself, and programs jump here to enter the Monitor.
 ;; Also: OLDRST (A2RM79, IIEROM82, IIETRM85)
 .proc ResetToMonitor
-.assert * = $FF59, "Startup::ResetToMonitor must stay at $FF59."
+    .assert * = $FF59, "Startup::ResetToMonitor must stay at $FF59."
     jsr SetNormal
     jsr InitDisplay
     jsr SetScreen
@@ -46,7 +46,7 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; At $FF65. A BRK comes here after showing the registers.
 ;; Also: MON (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc EnterMonitor
-.assert * = $FF65, "EnterMonitor must stay at $FF65."
+    .assert * = $FF65, "EnterMonitor must stay at $FF65."
     cld
     jsr Beep
     ; Falls into CommandLine.
@@ -57,23 +57,23 @@ HEX_LETTER_CODE = (('A' ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; $FF69 in every build, which `CALL -151` enters from `BASIC`. A key that is no command beeps and starts over.
 ;; Also: MONZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc CommandLine
-.assert * = $FF69, "CommandLine must stay at $FF69."
+    .assert * = $FF69, "CommandLine must stay at $FF69."
     lda #'*'
     sta PromptCharacter
     jsr GetLineAfterReturn
     jsr ClearMode
 
-;; Reads a number and the character after it, and runs that command.
-;; In: Y = the index in <InputBuffer>
-;; Also: NXTITM (A2RM78, A2RM79, IIEROM82, IIETRM85)
-NextItem:
+    ;; Reads a number and the character after it, and runs that command.
+    ;; In: Y = the index in <InputBuffer>
+    ;; Also: NXTITM (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    NextItem:
     jsr ReadHexNumber
     sty CommandPosition
     ldy #Commands::Routines - Commands::Keys
 
-;; Looks the character up in the key table, from its end.
-;; Also: CHRSRCH (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Search:
+    ;; Looks the character up in the key table, from its end.
+    ;; Also: CHRSRCH (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Search:
     dey
     bmi EnterMonitor
     cmp Commands::Keys,y
@@ -101,10 +101,10 @@ Search:
     asl a
     asl a
 
-;; Shifts the top bit of A into A2 X + 1 times.
-;; In: A = the bits, X = the count less one
-;; Also: NXTBIT (A2RM78, A2RM79, IIEROM82, IIETRM85)
-NextBit:
+    ;; Shifts the top bit of A into A2 X + 1 times.
+    ;; In: A = the bits, X = the count less one
+    ;; Also: NXTBIT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    NextBit:
     asl a
     rol Address2
     rol Address2High
@@ -126,9 +126,9 @@ NextBit:
     sta Address1High,x
     sta Address3High,x
 
-;; The next byte: the high one after the low one, then the next character.
-;; Also: NXTBS2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Next:
+    ;; The next byte: the high one after the low one, then the next character.
+    ;; Also: NXTBS2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Next:
     inx
     beq CopyNumber
     bne ReadHexNumber::NextCharacter
@@ -149,23 +149,23 @@ Next:
 ;;   NextCharacter = reads the next character of the number
 ;; Also: GETNUM (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ReadHexNumber
-.assert * = $FFA7, "ReadHexNumber must stay at $FFA7."
+    .assert * = $FFA7, "ReadHexNumber must stay at $FFA7."
     ldx #0
     stx Address2
     stx Address2High
 
-;; Reads the next character of the number.
-;; In: Y = the index in <InputBuffer>
-;; Also: NXTCHR (A2RM78, A2RM79, IIEROM82, IIETRM85)
-NextCharacter:
-.if ENHANCED
+    ;; Reads the next character of the number.
+    ;; In: Y = the index in <InputBuffer>
+    ;; Also: NXTCHR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    NextCharacter:
+    .if ENHANCED
     ; In uppercase.
     jsr NextInputCharacter
     nop
-.else
+    .else
     lda InputBuffer,y
     iny
-.endif
+    .endif
 
     ; 0 to 9 are digits as they are, and A to F become $FA to $FF.
     eor #'0'
@@ -173,12 +173,12 @@ NextCharacter:
     bcc Commands::ShiftDigit
     adc #KEY_CODE_OFFSET - 1
     cmp #HEX_LETTER_CODE
-.if ENHANCED
+    .if ENHANCED
     jmp Commands::LetterOrQuote
-.else
+    .else
     bcs Commands::ShiftDigit
     rts
-.endif
+    .endif
 .endproc
 
 ; Commands: running a handler, after ReadHexNumber.
@@ -191,7 +191,7 @@ NextCharacter:
 ;; Out: A = CommandMode, Y = 0, CommandMode = 0
 ;; Also: TOSUB (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc RunCommand
-.assert * = $FFBE, "Commands::RunCommand must stay at $FFBE, where Integer BASIC calls it."
+    .assert * = $FFBE, "Commands::RunCommand must stay at $FFBE, where Integer BASIC calls it."
     lda #COMMAND_PAGE
     pha
     lda Routines,y
@@ -209,7 +209,7 @@ NextCharacter:
 ;; Keeps: A, X
 ;; Also: ZMODE (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ClearMode
-.assert * = $FFC7, "ClearMode must stay at $FFC7."
+    .assert * = $FFC7, "ClearMode must stay at $FFC7."
     ldy #0
     sty CommandMode
     rts

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Apple1;
+using Retrocore.Machines.Coco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
@@ -45,9 +46,6 @@ internal static partial class MediaActions
     // The lock each disk read from an image loaded with, which the machine's state records a drive's choice against.
     private static readonly ConditionalWeakTable<IMedium, StrongBox<bool>> s_defaultLocks = [];
 
-    // The disks whose lock is the session's, not their image's, as slot 7's.
-    private static readonly ConditionalWeakTable<IMedium, object> s_sessionLocks = [];
-
     // Held while an image is checked, so checks run one at a time.
     private static readonly Lock s_rechecking = new();
 
@@ -72,20 +70,8 @@ internal static partial class MediaActions
     }
 
     /// <summary>
-    ///  Makes a disk's lock the session's rather than its image's, though its image could keep one, so changing it is
-    ///  never a change to save: slot 7's device, which loads locked whatever its image says.
-    /// </summary>
-    /// <param name="medium">The disk.</param>
-    internal static void KeepLockOutOfImage(IMedium medium)
-    {
-        s_sessionLocks.AddOrUpdate(medium, medium);
-        if (medium is IImageLock image) { image.LockInImage = false; }
-    }
-
-    /// <summary>
     ///  Gets the lock a disk loads with from its image: the one it loaded with, or since a save or a recovery gave it
-    ///  its image, the one it would load with from there, by the lock the disk has (except for a disk whose lock is
-    ///  the session's, which loads as it did); or null for one no image gave.
+    ///  its image, the one it would load with from there, by the lock the disk has; or null for one no image gave.
     /// </summary>
     /// <param name="medium">The disk.</param>
     /// <returns>Whether it loads locked, or null.</returns>
@@ -167,24 +153,17 @@ internal static partial class MediaActions
     // Keeps where a disk came from, and watches its image, which is checked once its watch settles, as the file may
     // have changed between being read and being watched; a check that cannot read it is tried again.
     // The lock the disk loads with from there is the one it loaded with, or, when a save or a recovery gives it the
-    // image, the one it would: locked for a read-only image, else the lock the image keeps, else unlocked. A disk
-    // whose lock is the session's keeps the one it loaded with.
+    // image, the one it would: locked for a read-only image, else the lock the image keeps, else unlocked.
     private static void Keep(IMedium medium, DiskSource source, bool? loaded = null)
     {
         s_sources.AddOrUpdate(medium, source);
-
-        // A disk whose lock is the session's loads as it did, whatever a save writes to its image.
-        bool session = s_sessionLocks.TryGetValue(medium, out _);
-        if (loaded is not null || !session)
-        {
-            bool defaultLock = loaded ?? (IsReadOnlyImage(source.Path) || (source.Codec?.KeepsLock == true && medium.IsWriteProtected));
-            s_defaultLocks.AddOrUpdate(medium, new StrongBox<bool>(defaultLock));
-        }
+        bool defaultLock = loaded ?? (IsReadOnlyImage(source.Path) || (source.Codec?.KeepsLock == true && medium.IsWriteProtected));
+        s_defaultLocks.AddOrUpdate(medium, new StrongBox<bool>(defaultLock));
 
         // A lock the image keeps is the medium's to save, so changing it is a change; one the image cannot keep is not.
         if (medium is IImageLock image)
         {
-            image.LockInImage = source.Codec?.KeepsLock == true && !session;
+            image.LockInImage = source.Codec?.KeepsLock == true;
         }
 
         ImageWatcher.Watch(source.Path, path => s_sources.Any(pair => SameFile(path, pair.Value.Path)), Recheck);
@@ -247,6 +226,11 @@ internal static partial class MediaActions
             return Unspoken(device, Kept(device, ejected, action, args), args);
         }
 
+        if (action is "restoreVersion" or "saveVersion" or "pinVersion" or "deleteVersion" or "history" or "clearHistory")
+        {
+            return HistoryAction(device, action, args);
+        }
+
         switch (action)
         {
             case "save" when device.Info.Operations.HasFlag(MediaOperations.Save) && device is IMediumSlot:
@@ -305,6 +289,42 @@ internal static partial class MediaActions
         List<IDevice> card = [.. devices.Where(device => ids.Contains(device.Id))];
 
         return Detach(card, args, "remove its card") ?? HoldEjected(card, args);
+    }
+
+    /// <summary>
+    ///  Gets what keeps in the history the changed disks a card's removal lets go, which nothing puts back: run once
+    ///  the machine has removed the card, so a removal that fails keeps no version of disks still in their drives.
+    /// </summary>
+    /// <param name="ids">The ids of the devices on the card's row, or null for a row with none.</param>
+    /// <param name="devices">The machine's devices.</param>
+    /// <param name="action">The action, such as <c>removeCard</c>.</param>
+    /// <returns>What to run after the removal, or null when there is nothing to keep.</returns>
+    internal static Action? Removed(IReadOnlyCollection<string>? ids, IEnumerable<IDevice> devices, string action)
+    {
+        if (action != "removeCard" || ids is null) { return null; }
+        List<(HistoryKeeper Keeper, IDevice Device, IMedium Disk, string Label)> leaving = [];
+        foreach (IDevice device in devices.Where(device => ids.Contains(device.Id)))
+        {
+            if (KeeperOf(device) is not { } keeper) { continue; }
+            if (device is IMediumSlot { Medium: { IsDirty: true } disk } && device.Media is { } media)
+            {
+                leaving.Add((keeper, device, disk, media.Label));
+            }
+
+            foreach (KeptDisk kept in Ejected(device).Where(kept => kept.Medium.IsDirty))
+            {
+                leaving.Add((keeper, device, kept.Medium, kept.Label));
+            }
+        }
+
+        if (leaving.Count == 0) { return null; }
+        return () =>
+        {
+            foreach ((HistoryKeeper keeper, IDevice device, IMedium disk, string label) in leaving)
+            {
+                keeper.Dropping(device, disk, label, "discarded");
+            }
+        };
     }
 
     /// <summary>
@@ -384,8 +404,15 @@ internal static partial class MediaActions
     }
 
     // Saves a disk, in its drive or out of it, completing only while still says the disk is where it was, and then
-    // telling saved what it now comes from.
-    private static JsonObject Save(IDevice device, IMedium disk, JsonObject args, Func<bool> still, Action<string, string, bool> saved)
+    // telling saved what it now comes from. With a version, it writes that version rather than the disk: to the disk's
+    // image (Restore to Image), after which the disk is changed against the image it now comes from, or to another.
+    private static JsonObject Save(
+        IDevice device,
+        IMedium disk,
+        JsonObject args,
+        Func<bool> still,
+        Action<string, string, bool> saved,
+        MediumSnapshot? version = null)
     {
         DiskSource? source = Source(disk);
         if ((args.String("path") ?? source?.Path) is not { } asked) { return ReadOnly(device, "noImage"); }
@@ -402,7 +429,7 @@ internal static partial class MediaActions
         }
 
         // An unchanged disk saved to its own image as it was read writes nothing.
-        if (mine is not null && !disk.IsDirty && mine.Baseline.SameAs(FileRevision.Read(path)))
+        if (version is null && mine is not null && !disk.IsDirty && mine.Baseline.SameAs(FileRevision.Read(path)))
         {
             return Answer(device, "saved", mine);
         }
@@ -411,7 +438,8 @@ internal static partial class MediaActions
         if (mine is not null && IsCached(path)) { return ReadOnly(device, "cache"); }
 
         // 1. The snapshot, under the machine's lock, which the caller holds; 2. its encoding.
-        EncodedImage encoded = codec.Encode(disk.Snapshot());
+        MediumSnapshot snapshot = version ?? disk.Snapshot();
+        EncodedImage encoded = codec.Encode(snapshot);
         if (!encoded.IsLossless && args.Bool("acceptLosses") != true)
         {
             JsonObject losses = Answer(device, "losses", source);
@@ -439,10 +467,27 @@ internal static partial class MediaActions
         // 4. Complete, only for the disk the snapshot was taken of: it now comes from the image just written, which a
         // lossy save leaves it changed against.
         DiskSource now = new(source?.Id ?? Guid.NewGuid(), path, codec, written.Revision ?? FileRevision.Of(path, encoded.Bytes));
-        if (still())
+        if (version is not null)
         {
+            // A version written over the disk's own image: the disk now comes from the file as written, which it is
+            // not. One written elsewhere leaves the disk as it was.
+            if (mine is not null && still())
+            {
+                Keep(disk, now);
+                disk.MarkChanged();
+                KeeperOf(device)?.Restored(device, disk, device.Media?.Label ?? Path.GetFileName(path), version, encoded.IsLossless ? now : null);
+            }
+        }
+        else if (still())
+        {
+            // Save As starts a new history for the disk, which now follows the image just written.
+            if (mine is null) { s_histories.AddOrUpdate(disk, new StrongBox<Guid>(Guid.NewGuid())); }
             Keep(disk, now);
             saved(path, codec.Format, encoded.IsLossless);
+            // A lossy save's version is the whole disk, not the file it wrote; a disk the machine ejected is labelled by
+            // its own image, not the drive's disk.
+            string label = ReferenceEquals((device as IMediumSlot)?.Medium, disk) && device.Media is { } media ? media.Label : Path.GetFileName(path);
+            KeeperOf(device)?.Saved(device, disk, label, snapshot, encoded.IsLossless ? now : null);
         }
 
         JsonObject answer = Answer(device, "saved", now);
@@ -484,8 +529,8 @@ internal static partial class MediaActions
     // The codec that writes a drive's medium as an extension says, among the formats the drive saves: a Disk II disk
     // as WOZ or sectors, a TRS-80, Color Computer or Kaypro floppy as JV1, JV3, JVC, DMK, IMD or a raw Kaypro image, a
     // Commodore tape as TAP or WAV, a block device as bare blocks or 2MG, a Commodore disk as G64, D64 or D67, an Atari
-    // disk as ATR or XFD and its tape as CAS, a TRS-80 or Color Computer tape as CAS, an Altair tape as TAP, and an
-    // Apple-1 or Model 100 tape as WAV.
+    // disk as ATR or XFD and its tape as CAS, a TRS-80 tape as CAS, a Color Computer tape or recording as CAS or WAV,
+    // an Altair tape as TAP, an Apple-1 or Model 100 tape as WAV, and a tape that is a recording as the WAV file it is.
     private static IImageCodec? CodecFor(IDevice device, IMedium medium, string extension)
     {
         bool saves = device.Info.SaveFormats.Contains(extension.TrimStart('.'), StringComparer.OrdinalIgnoreCase);
@@ -504,10 +549,13 @@ internal static partial class MediaActions
             AltairDisk => new AltairDiskCodec(),
             AtariDisk => AtariDiskCodec.For(extension),
             AtariTape => new AtariTapeCodec(),
+            CassetteImage or WaveTape when device is CocoCassetteDrive => new CocoTapeCodec(extension),
             CassetteImage => new CassetteCodec(),
             AltairTape => new AltairTapeCodec(),
             Apple1Tape => new Apple1TapeCodec(),
             Trs80Model100Tape => new Trs80Model100TapeCodec(),
+            WaveTape when extension.TrimStart('.').Equals(WaveTapeCodec.Name, StringComparison.OrdinalIgnoreCase) => new WaveTapeCodec(),
+            WaveTape => null,
             _ => BlockImageCodec.For(extension),
         };
     }

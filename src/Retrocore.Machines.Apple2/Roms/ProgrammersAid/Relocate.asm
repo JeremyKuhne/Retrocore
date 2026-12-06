@@ -49,7 +49,7 @@ Instruction = Sweet16Registers + OPERAND * SWEET16_REGISTER_SIZE - 1
 ;; Keeps: X
 ;; Also: RELSETUP (UNKN)
 .proc SetUp
-.assert * = $D4D5, "Relocate::SetUp must stay at $D4D5, where the manual's D4D5G enters it."
+    .assert * = $D4D5, "Relocate::SetUp must stay at $D4D5, where the manual's D4D5G enters it."
     lda #<Command
     ldy #>Command
     jmp SetControlY
@@ -68,13 +68,13 @@ Instruction = Sweet16Registers + OPERAND * SWEET16_REGISTER_SIZE - 1
 ;; Also: RELOC (PA1)
 .proc Command
 
-;; An opcode's bits that are all clear for the 2-byte instructions with an immediate operand in X or Y or a branch
-;; offset (LDY, LDX, CPY, CPX immediate and the branches).
-IMMEDIATE_XY_OR_BRANCH_MASK = $0D
+    ;; An opcode's bits that are all clear for the 2-byte instructions with an immediate operand in X or Y or a branch
+    ;; offset (LDY, LDX, CPY, CPX immediate and the branches).
+    IMMEDIATE_XY_OR_BRANCH_MASK = $0D
 
-;; The opcode bit that is set for the other immediate instructions; a 2-byte instruction with neither is a zero-page
-;; one.
-IMMEDIATE_MASK = $08
+    ;; The opcode bit that is set for the other immediate instructions; a 2-byte instruction with neither is a zero-page
+    ;; one.
+    IMMEDIATE_MASK = $08
 
     ldy CommandPosition
     lda InputBuffer,y
@@ -83,22 +83,22 @@ IMMEDIATE_MASK = $08
     inc CommandPosition
     ldx #4 * SWEET16_REGISTER_SIZE - 1
 
-;; Copies A1, A2, A3 and A4 to SWEET16's R1 to R4. Apple's listing calls it INIT, which here would clash with the
-;; Monitor's INIT, <InitDisplay>.
-DefineBlocks:
+    ;; Copies A1, A2, A3 and A4 to SWEET16's R1 to R4. Apple's listing calls it INIT, which here would clash with the
+    ;; Monitor's INIT, <InitDisplay>.
+    DefineBlocks:
     lda Address1,x
     sta Blocks,x
     dex
     bpl DefineBlocks
     rts
 
-;; Also: RELOC2 (PA1)
-NextInstruction:
+    ;; Also: RELOC2 (PA1)
+    NextInstruction:
     ldy #2
 
-;; Copies the instruction at A1 to <Instruction>, all 3 bytes whatever its length.
-;; Also: GETINS (PA1)
-CopyInstruction:
+    ;; Copies the instruction at A1 to <Instruction>, all 3 bytes whatever its length.
+    ;; Also: GETINS (PA1)
+    CopyInstruction:
     lda (Address1),y
     sta Instruction,y
     dey
@@ -117,9 +117,9 @@ CopyInstruction:
     ; A zero-page address: treat it as $00xx.
     sta Instruction + 2
 
-;; Moves the operand with the block when it lies in the source block.
-;; Also: XLATE (PA1)
-Translate:
+    ;; Moves the operand with the block when it lies in the source block.
+    ;; Also: XLATE (PA1)
+    Translate:
     jsr Sweet16::Run
     LD SOURCE_END
     CPR OPERAND
@@ -132,17 +132,17 @@ Translate:
     ADD TARGET_START
     ST OPERAND
 
-;; Also: SW16RT (PA1)
-Translated:
+    ;; Also: SW16RT (PA1)
+    Translated:
     RTN
 
-;; Also: STINST (PA1)
-StoreInstruction:
+    ;; Also: STINST (PA1)
+    StoreInstruction:
     ldx #0
 
-;; Copies the instruction to A4, stepping A1 and A4, until past A2.
-;; Also: STINS2 (PA1)
-StoreByte:
+    ;; Copies the instruction to A4, stepping A1 and A4, until past A2.
+    ;; Also: STINS2 (PA1)
+    StoreByte:
     lda Instruction,x
     sta (Address4),y
     inx

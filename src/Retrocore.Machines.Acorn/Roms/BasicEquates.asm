@@ -11,6 +11,8 @@
 ;; location in its section 3.3: IntA, FPA, FPB and StrA are its integer, floating point and string accumulators, and
 ;; PTRA and PTRB the two pointers into the text being run.
 
+.include <ascii.inc>
+
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Zero page: the pointers and registers, &00-&4F
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -178,7 +180,7 @@ LINE_BUFFER = $0700                 ;; the line being typed or read, ending with
 ; Values the parts share
 ; ---------------------------------------------------------------------------------------------------------------------
 
-CARRIAGE_RETURN = $0D               ;; the carriage return that ends a typed line, a line of the program and a $ string
+CARRIAGE_RETURN = Ascii::CR         ;; ends a typed line, a line of the program and a $ string
 
 TYPE_STRING = $00                   ;; <EXPRESSION_TYPE> for a string, in StrA
 TYPE_INTEGER = $40                  ;; <EXPRESSION_TYPE> for an integer, in IntA

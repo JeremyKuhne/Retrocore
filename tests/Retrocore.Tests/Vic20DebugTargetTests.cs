@@ -16,7 +16,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   With <c>RETROCORE_VIC20_ROMS</c> set, the launches run the dumps instead, which are the same bytes.
+///   With MAME's dumps in <c>RETROCORE_VIC20_ROMS</c> or the cache's <c>vic20-roms/extract</c>, the launches run them
+///   instead, which are the same bytes.
 ///   <c>tools/Test-Vic20Dap.mjs</c> and <c>tools/Test-Vic20BasicDap.mjs</c> run the target through the debug adapter.
 ///  </para>
 /// </remarks>
@@ -136,7 +137,7 @@ public sealed class Vic20DebugTargetTests
     {
         Dictionary<string, string> rows = Rows(new() { ["video"] = "pal", ["ramExpansion"] = "16k" });
         rows["video"].Should().Be("PAL, the 6561");
-        rows["rom"].Should().StartWith("BASIC 2 and kernal 901486-07", "from the SDK's sources, or the dumps in RETROCORE_VIC20_ROMS");
+        rows["rom"].Should().StartWith("BASIC 2 and kernal 901486-07", "from the SDK's sources, or the dumps the host found");
         rows["memory"].Should().Be("21 KB: 5 KB and block 1, block 2");
         rows["cartridge"].Should().Be("empty");
         rows["serial8"].Should().Be("empty");

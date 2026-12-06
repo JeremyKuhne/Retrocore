@@ -299,6 +299,72 @@ public class VicIISpriteTests
     }
 
     /// <summary>
+    ///  The beam reaching a sprite's X starts its shift register, which runs out its 24 dots whatever X becomes; X
+    ///  written later on the line takes effect only for the next line.
+    /// </summary>
+    [TestMethod]
+    public void StartedSpriteKeepsGoingWhenItsXMoves()
+    {
+        VicIITestMemory memory = Memory();
+        Array.Fill(memory.Bytes, (byte)0xFF, 0x2000, 63);
+        VicII vic = Chip(memory);
+        Sprite(vic, 0, x: 100, y: 100, Red);
+        AdvanceTo(vic, 101, 28);
+        vic.Write(0x00, 200);
+        AdvanceTo(vic, 102, 1);
+
+        int row101 = 101 - 16;
+        vic.ScannedColour(100 + 8, row101).Should().Be(Red);
+        vic.ScannedColour(123 + 8, row101).Should().Be(Red, "the 24th dot, though X moved after the first");
+        vic.ScannedColour(124 + 8, row101).Should().Be(Background);
+        vic.ScannedColour(200 + 8, row101).Should().Be(Background, "the emptied register shows nothing more");
+        AdvanceTo(vic, 103, 1);
+        vic.ScannedColour(200 + 8, row101 + 1).Should().Be(Red, "the next line starts at the new X");
+    }
+
+    /// <summary>
+    ///  A sprite is halted from its p-access to its s-access cycle as the chip counts cycles, here from the eighth dot
+    ///  of its p-access cycle to the fourth after its s-access cycle, so one whose X falls there (355-366 for sprite 0
+    ///  on the 6569) never starts; and one moved on after its dots went out shows again only once its fetch has
+    ///  reloaded it with the next line's bytes, as Krestage's ninth sprite does (VICE's spritegap and spritex
+    ///  programs).
+    /// </summary>
+    [TestMethod]
+    public void SpriteFetchesHaltAndReload()
+    {
+        VicIITestMemory memory = Memory();
+        Array.Fill(memory.Bytes, (byte)0xFF, 0x2000, 64 * 8);
+        for (int pointer = 1; pointer < 8; pointer++)
+        {
+            memory.Bytes[0x07F8 + pointer] = (byte)(0x80 + pointer);
+        }
+
+        VicII vic = Chip(memory);
+        foreach ((int x, byte expected) in ((int, byte)[])[(354, 0x81), (355, 0), (360, 0), (366, 0), (367, 0x81)])
+        {
+            Sprite(vic, 0, x, y: 100, Red);
+            Sprite(vic, 7, x, y: 100, 5);
+            Frames(vic, 1);
+            vic.Read(0x1E);
+            Frames(vic, 1);
+            vic.Peek(0x1E).Should().Be(expected, $"sprite 0 at X {x}, halted for X 355-366, starts only outside them");
+        }
+
+        Sprite(vic, 0, x: 100, y: 100, Red);
+        Sprite(vic, 6, x: 200, y: 100, 5);
+        Sprite(vic, 7, x: 370, y: 100, 5);
+        AdvanceTo(vic, 101, 30);
+        vic.Read(0x1E);
+        vic.Write(0x00, 200);
+        AdvanceTo(vic, 101, 45);
+        vic.Peek(0x1E).Should().Be(0, "sprite 0, its dots gone at X 100, shows nothing at X 200");
+        vic.Write(0x00, 370 - 256);
+        vic.Write(0x10, (byte)(vic.Peek(0x10) | 1));
+        AdvanceTo(vic, 101, 63);
+        vic.Peek(0x1E).Should().Be(0x81, "after its fetch has reloaded it, sprite 0 shows again at X 370");
+    }
+
+    /// <summary>
     ///  Sprites collide on the dots of the cycles only partly in the frame: X 376-379, the last four of cycle 61, and
     ///  X 492-495, the first four of cycle 13.
     /// </summary>
@@ -308,8 +374,8 @@ public class VicIISpriteTests
     [DataRow(472)]
     public void SpritesCollideOnTheFramesEdgeCycles(int first)
     {
-        // Rows 1-20 of both, not row 0, so the dots meet only on the lines the sprites show, not on sprite 0's Y line,
-        // where it draws its first row early (from cycle 58, whose dots begin at X 348).
+        // Rows 1-20 of both, not row 0. Sprites 2 and 3, as sprite 0 at X 356, or sprite 1 at X 376, would wait out
+        // its own fetch there and never start.
         VicIITestMemory memory = Memory();
         for (int row = 1; row < 21; row++)
         {
@@ -317,12 +383,13 @@ public class VicIISpriteTests
             memory.Bytes[0x2040 + (row * 3)] = 0xF0;
         }
 
-        memory.Bytes[0x07F9] = 0x81;
+        memory.Bytes[0x07FA] = 0x80;
+        memory.Bytes[0x07FB] = 0x81;
         VicII vic = Chip(memory);
-        Sprite(vic, 0, x: first, y: 100, Red);
-        Sprite(vic, 1, x: first + 20, y: 100, 5);
+        Sprite(vic, 2, x: first, y: 100, Red);
+        Sprite(vic, 3, x: first + 20, y: 100, 5);
         Frames(vic, 2);
-        vic.Peek(0x1E).Should().Be(3);
+        vic.Peek(0x1E).Should().Be(0x0C);
     }
 
     /// <summary>
@@ -379,8 +446,8 @@ public class VicIISpriteTests
     }
 
     /// <summary>
-    ///  The 6567R56A's 64-cycle line puts sprite 3's p-access in cycle 64, so its BA runs from cycle 61 into the next
-    ///  line's first.
+    ///  The 6567s fetch the sprites a cycle later than the 6569, so the 6567R56A's 64-cycle line puts sprite 3's
+    ///  p-access in the next line's first cycle and its BA from cycle 62 (VICE's spritesteal_ntscold program).
     /// </summary>
     [TestMethod]
     public void SixtyFourCycleLinesWrapSpriteFetches()
@@ -392,8 +459,8 @@ public class VicIISpriteTests
         AdvanceTo(vic, 99, 64);
         (List<(int, int)> held, List<(int, int)> off) = Watch(vic, lines: 2);
         (int, int)[] heldThere = [.. held.Where(at => at.Item1 == 100 || at.Item2 < 10)];
-        heldThere.Should().Equal((100, 61), (100, 62), (100, 63), (100, 64), (101, 1));
-        off.Where(at => at.Item1 == 100 || at.Item2 < 10).Should().Equal((100, 64), (101, 1));
+        heldThere.Should().Equal((100, 62), (100, 63), (100, 64), (101, 1), (101, 2));
+        off.Where(at => at.Item1 == 100 || at.Item2 < 10).Should().Equal((101, 1), (101, 2));
     }
 
     /// <summary>
@@ -420,8 +487,8 @@ public class VicIISpriteTests
     }
 
     /// <summary>
-    ///  Each cycle draws its eight dots with the registers as they are then, so a colour written mid-line splits the
-    ///  line.
+    ///  A colour written mid-line splits the line three dots before the cycle that sees the write: the last three dots
+    ///  of the write's own cycle take their colour registers after it.
     /// </summary>
     [TestMethod]
     public void ColourWrittenMidLineSplitsIt()
@@ -432,10 +499,10 @@ public class VicIISpriteTests
         vic.Write(0x21, Red);
         AdvanceTo(vic, 100, 63);
 
-        // Cycle 31's dots start at frame column 8 × 31 - 108 = 140.
+        // Cycle 30's dots start at frame column 8 × 30 - 108 = 132, so its last three at 137.
         int row = 100 - 16;
-        vic.ScannedColour(139, row).Should().Be(Background);
-        vic.ScannedColour(140, row).Should().Be(Red);
+        vic.ScannedColour(136, row).Should().Be(Background);
+        vic.ScannedColour(137, row).Should().Be(Red);
         vic.ScannedColour(300, row).Should().Be(Red);
     }
 
@@ -488,7 +555,8 @@ public class VicIISpriteTests
     }
 
     /// <summary>
-    ///  The light pen's falling edge latches X / 2 and the line once a frame and raises its interrupt.
+    ///  The light pen's falling edge latches in the next cycle, once a frame: the chip's cycle's first X plus four,
+    ///  halved, and the line, raising its interrupt.
     /// </summary>
     [TestMethod]
     public void LightPenLatchesOncePerFrame()
@@ -498,22 +566,48 @@ public class VicIISpriteTests
         Frames(vic, 1);
         AdvanceTo(vic, 100, 20);
         vic.LightPen = false;
+        vic.InterruptRequested.Should().BeFalse("the latch waits for the next cycle");
+        vic.Tick();
 
-        // Cycle 20 starts at X 8 × 20 - 116 = 44.
-        vic.Peek(0x13).Should().Be(22);
+        // Cycle 21's X starts at 8 × 21 - 112 = 56, our cycle's fifth dot: (56 + 4) / 2.
+        vic.Peek(0x13).Should().Be(30);
         vic.Peek(0x14).Should().Be(100);
         vic.InterruptRequested.Should().BeTrue();
         vic.LightPen = true;
         AdvanceTo(vic, 150, 20);
         vic.LightPen = false;
+        vic.Tick();
         vic.Peek(0x14).Should().Be(100, "once a frame");
         vic.LightPen = true;
         AdvanceTo(vic, 50, 5);
         vic.LightPen = false;
+        vic.Tick();
         vic.Peek(0x14).Should().Be(50, "a new frame latches again");
 
-        // Cycle 5 starts at X 8 × 5 - 116 = -76, which is X 428 on the 6569's 504-dot line.
-        vic.Peek(0x13).Should().Be(214);
+        // Cycle 6's X is 8 × 6 - 112 = -64, which is X 440 on the 6569's 504-dot line.
+        vic.Peek(0x13).Should().Be(222);
+    }
+
+    /// <summary>
+    ///  A fall in the frame's last line, latching after the line's first cycle, is lost, and a pin held low into the
+    ///  next frame latches X $D1 and line 0 in the frame's second cycle.
+    /// </summary>
+    [TestMethod]
+    public void LightPenHeldLowLatchesAtTheFrameStart()
+    {
+        VicII vic = Chip(Memory());
+        Frames(vic, 1);
+        AdvanceTo(vic, vic.LinesPerFrame - 1, 10);
+        vic.Write(0x19, 0x0F);
+        vic.LightPen = false;
+        vic.Tick();
+        vic.Peek(0x14).Should().Be(0, "a fall in the last line latches nothing");
+        AdvanceTo(vic, 0, 1);
+        vic.Peek(0x19).Should().Be(0x70, "nor raises the interrupt");
+        vic.Tick();
+        vic.Peek(0x13).Should().Be(0xD1);
+        vic.Peek(0x14).Should().Be(0);
+        (vic.Peek(0x19) & 8).Should().Be(8);
     }
 
     private static VicIITestMemory Memory()

@@ -62,49 +62,49 @@ NotStatus:
     ;; In: A = the descriptor's address (low byte), Y = its high byte, AssignedVariable = the destination variable
     ;; Also: COPYZC (M6502)
     .proc StoreLinkedDescriptor
-    sta DescriptorPointer
-    sty DescriptorPointer+1
-    sta Pointer1
-    sty Pointer1+1
-    jsr Strings::ReleaseTemporary
-    jsr FindStringLink
-    bcc ReleaseOld
-    ldy #$00
-    lda AssignedVariable
-    sta (Pointer1),y
-    iny
-    lda AssignedVariable+1
-    sta (Pointer1),y
+        sta DescriptorPointer
+        sty DescriptorPointer+1
+        sta Pointer1
+        sty Pointer1+1
+        jsr Strings::ReleaseTemporary
+        jsr FindStringLink
+        bcc ReleaseOld
+        ldy #$00
+        lda AssignedVariable
+        sta (Pointer1),y
+        iny
+        lda AssignedVariable+1
+        sta (Pointer1),y
 
-;; Marks the variable's old string, if it has a link, as garbage: its length, then $FF.
-;; Also: COPY00 (CBM4S79, HV4, HV4R)
-ReleaseOld:
-    lda AssignedVariable
-    sta Pointer1
-    lda AssignedVariable+1
-    sta Pointer1+1
-    jsr FindStringLink
-    bcc CopyDescriptor
-    dey
-    lda #$FF
-    sta (Pointer1),y
-    dey
-    txa
-    sta (Pointer1),y
+        ;; Marks the variable's old string, if it has a link, as garbage: its length, then $FF.
+        ;; Also: COPY00 (CBM4S79, HV4, HV4R)
+        ReleaseOld:
+        lda AssignedVariable
+        sta Pointer1
+        lda AssignedVariable+1
+        sta Pointer1+1
+        jsr FindStringLink
+        bcc CopyDescriptor
+        dey
+        lda #$FF
+        sta (Pointer1),y
+        dey
+        txa
+        sta (Pointer1),y
 
-;; Copies the descriptor's three bytes to the variable.
-;; Also: COPY01 (CBM4S79, HV4, HV4R)
-CopyDescriptor:
-    ldy #DESCRIPTOR_SIZE-1
+        ;; Copies the descriptor's three bytes to the variable.
+        ;; Also: COPY01 (CBM4S79, HV4, HV4R)
+        CopyDescriptor:
+        ldy #DESCRIPTOR_SIZE-1
 
-;; Copies one byte, the last first.
-;; Also: COPY02 (CBM4S79, HV4, HV4R)
-CopyByte:
-    lda (DescriptorPointer),y
-    sta (AssignedVariable),y
-    dey
-    bpl CopyByte
-    rts
+        ;; Copies one byte, the last first.
+        ;; Also: COPY02 (CBM4S79, HV4, HV4R)
+        CopyByte:
+        lda (DescriptorPointer),y
+        sta (AssignedVariable),y
+        dey
+        bpl CopyByte
+        rts
     .endproc
 
     ;; BASIC 4's <StoreLinkedDescriptor>, by the name with which the shared modules reach their builds' descriptor copy.
@@ -134,65 +134,65 @@ CopyByte:
     ;;   AddLength = adds the length to the address to give the link's; `TestStatusString` jumps here when they differ
     ;; Also: STRADJ (CBM4S79, HV4, HV4R)
     .proc FindStringLink
-    ldy #$00
-    lda (Pointer1),y
-    pha
-    beq NoLink
-    iny
-    lda (Pointer1),y
-    tax
-    iny
-    lda (Pointer1),y
-    bmi NoLink
-    cmp #>ROM_ORIGIN
-    bcs NoLink
-    cmp StringsBottom+1
-    bcc NoLink
-    bne CheckStatus
-    cpx StringsBottom
-    bcc NoLink
+        ldy #$00
+        lda (Pointer1),y
+        pha
+        beq NoLink
+        iny
+        lda (Pointer1),y
+        tax
+        iny
+        lda (Pointer1),y
+        bmi NoLink
+        cmp #>ROM_ORIGIN
+        bcs NoLink
+        cmp StringsBottom+1
+        bcc NoLink
+        bne CheckStatus
+        cpx StringsBottom
+        bcc NoLink
 
-;; In string space: is it `DS$`'s? The revised chip asks `TestStatusString`.
-;; Also: ADJ (CBM4S79, HV4, HV4R)
-CheckStatus:
-    .if patchedStatus
-        jmp TestStatusString
-        nop
-    .else
-        cmp DiskStatusDescriptor+StringDescriptor::ADDRESS+1
-        bne AddLength
-    .endif
+        ;; In string space: is it `DS$`'s? The revised chip asks `TestStatusString`.
+        ;; Also: ADJ (CBM4S79, HV4, HV4R)
+        CheckStatus:
+        .if patchedStatus
+            jmp TestStatusString
+            nop
+        .else
+            cmp DiskStatusDescriptor+StringDescriptor::ADDRESS+1
+            bne AddLength
+        .endif
 
-;; Compares the address's low byte with `DS$`'s: equal means `DS$`, which has no link.
-;; Also: ADJDS1 (UNKN)
-CompareStatusLow:
-    cpx DiskStatusDescriptor+StringDescriptor::ADDRESS
-    beq NoLink
+        ;; Compares the address's low byte with `DS$`'s: equal means `DS$`, which has no link.
+        ;; Also: ADJDS1 (UNKN)
+        CompareStatusLow:
+        cpx DiskStatusDescriptor+StringDescriptor::ADDRESS
+        beq NoLink
 
-;; Pointer1 = the string's address plus its length: the link's address.
-;; Also: ADJ02 (UNKN)
-AddLength:
-    stx Pointer1
-    sta Pointer1+1
-    pla
-    tax
-    clc
-    adc Pointer1
-    sta Pointer1
-    bcc Found
-    inc Pointer1+1
+        ;; Pointer1 = the string's address plus its length: the link's address.
+        ;; Also: ADJ02 (UNKN)
+        AddLength:
+        stx Pointer1
+        sta Pointer1+1
+        pla
+        tax
+        clc
+        adc Pointer1
+        sta Pointer1
+        bcc Found
+        inc Pointer1+1
 
-;; Returns with carry set: found.
-;; Also: ADJ00 (CBM4S79, HV4, HV4R)
-Found:
-    sec
-    rts
+        ;; Returns with carry set: found.
+        ;; Also: ADJ00 (CBM4S79, HV4, HV4R)
+        Found:
+        sec
+        rts
 
-;; Returns with carry clear and the length in A: no link.
-;; Also: ADJ01 (CBM4S79, HV4, HV4R)
-NoLink:
-    pla
-    clc
-    rts
+        ;; Returns with carry clear and the length in A: no link.
+        ;; Also: ADJ01 (CBM4S79, HV4, HV4R)
+        NoLink:
+        pla
+        clc
+        rts
     .endproc
 .endmacro

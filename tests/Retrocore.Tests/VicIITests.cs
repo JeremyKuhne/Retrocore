@@ -41,7 +41,9 @@ public class VicIITests
 
     /// <summary>
     ///  A raster interrupt comes in the first cycle of the compare line, once the mask enables it, and writing the
-    ///  line being drawn as the compare value raises it at once; writing the flag back clears it.
+    ///  line being drawn as the compare value raises it in the next cycle, while that line lasts; writing the flag back
+    ///  clears it. The comparison is made once a cycle and raises the interrupt only as it starts to match, so a
+    ///  compare value written as the next line in a line's last cycle never stops matching and raises none.
     /// </summary>
     [TestMethod]
     public void RasterInterruptsAtTheCompareLine()
@@ -66,15 +68,27 @@ public class VicIITests
 
         Advance(vic, 30);
         vic.Write(0x12, 100);
+        vic.Tick();
         vic.InterruptRequested.Should().BeFalse("the line already matched");
         vic.Write(0x12, 101);
+        vic.Tick();
         vic.Write(0x12, 100);
+        vic.InterruptRequested.Should().BeFalse("the comparison is made in the next cycle");
+        vic.Tick();
         vic.InterruptRequested.Should().BeTrue("writing the line being drawn matches it");
+        vic.Write(0x19, 1);
+
+        // Written as the next line in the line's last cycle, the compare value matches through the line's change.
+        AdvanceTo(vic, 100, 63);
+        vic.Write(0x12, 101);
+        vic.Tick();
+        vic.Line.Should().Be(101);
+        vic.InterruptRequested.Should().BeFalse("the comparison never stopped matching");
     }
 
     /// <summary>
     ///  On a bad line BA falls for cycles 12-54 and the chip takes the bus for cycles 15-54, and bad lines need DEN
-    ///  set during line <c>$30</c>.
+    ///  set during line <c>$30</c> or the first cycle of line <c>$31</c>.
     /// </summary>
     [TestMethod]
     public void BadLinesTakeTheBus()
@@ -101,7 +115,7 @@ public class VicIITests
         held.Should().Equal(Enumerable.Range(12, 43));
         off.Should().Equal(Enumerable.Range(15, 40));
 
-        // In the next frame DEN is set only after line $30, so it has no bad lines.
+        // In the next frame DEN is set only after the first cycle of line $31, so it has no bad lines.
         vic.Write(0x11, 0x0B);
         AdvanceTo(vic, 0x31, 1);
         vic.Write(0x11, 0x1B);
@@ -113,6 +127,18 @@ public class VicIITests
         }
 
         stolen.Should().BeFalse();
+
+        // In the next, DEN reaches the chip in the first cycle of line $31, which still enables them.
+        vic.Write(0x11, 0x0B);
+        AdvanceTo(vic, 0x30, 63);
+        vic.Write(0x11, 0x1B);
+        while (vic.Line < 0xF8)
+        {
+            vic.Tick();
+            stolen |= vic.BusUnavailable;
+        }
+
+        stolen.Should().BeTrue();
     }
 
     /// <summary>
@@ -254,17 +280,17 @@ public class VicIITests
     }
 
     /// <summary>
-    ///  A bad line that begins late in a line, in idle state, turns display state on there: each g-access then reads the
-    ///  line buffer at VMLI and steps VC, and each c-access fills the next slot, so the row's characters start where its
-    ///  first full g-access falls, shifted right. The first three c-accesses, before the chip has the bus, read $FF in
-    ///  light grey.
+    ///  A bad line that begins late in a line, in idle state, turns display state on after its first cycle's g-access:
+    ///  each g-access then reads the line buffer at VMLI and steps VC, and each c-access fills the next slot, so the
+    ///  row's characters start where its first full g-access falls, shifted right. The first three c-accesses, before
+    ///  the chip has the bus, read $FF, coloured from the processor's byte, which this memory gives as $FF: light grey.
     /// </summary>
     [TestMethod]
     public void LateBadLineShiftsTheRow()
     {
         VicIITestMemory memory = new();
-        memory.Bytes[0x0404] = 2;
-        memory.Colours[4] = 7;
+        memory.Bytes[0x0403] = 2;
+        memory.Colours[3] = 7;
         for (int row = 0; row < 8; row++)
         {
             memory.Bytes[0x1010 + row] = 0xFF;
@@ -285,9 +311,10 @@ public class VicIITests
         vic.Write(0x11, 0x1B);
         AdvanceTo(vic, 0x33, 63);
 
-        // The c-access of cycle c fills slot c - 29, which the g-access of cycle c + 1 draws at column c - 15.
-        int[] columns = [.. Enumerable.Range(15, 4).Select(column => vic.ScannedColour(32 + (column * 8), 35))];
-        columns.Should().Equal(15, 15, 15, 7);
+        // Cycle 30's g-access is idle; the c-access of cycle c fills slot c - 30, from VC c - 30, which the g-access of
+        // cycle c + 1 draws at column c - 15.
+        int[] columns = [.. Enumerable.Range(14, 5).Select(column => vic.ScannedColour(32 + (column * 8), 35))];
+        columns.Should().Equal(6, 15, 15, 15, 7);
         vic.ScannedColour(32, 35).Should().Be(6, "the columns before are idle");
     }
 

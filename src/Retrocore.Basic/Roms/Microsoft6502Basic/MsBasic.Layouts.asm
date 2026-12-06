@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ; Derived from Microsoft's BASIC for 6502 (m6502.asm, MIT license; see LICENSE in this folder).
 
-;; MICROSOFT 6502 BASIC: MEMORY LAYOUTS
+;; Microsoft 6502 BASIC: memory layouts
 ;;
 ;; The layouts of the records BASIC keeps in memory and on the stack, which AppleSoft and every PET build share:
 ;; a simple variable, an array's header, a string descriptor, the `FOR` and `GOSUB` frames, an operator's table entry,
@@ -43,7 +43,7 @@ Stack = $0100
 .endstruct
 
 ;; The size of a <StringDescriptor>.
-;; Also: STRSIZ (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STRSIZ (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 DESCRIPTOR_SIZE = .sizeof(StringDescriptor)
 
 ;; The frame `FOR` pushes on the stack, from low addresses to high, which `NEXT` finds and steps.
@@ -61,7 +61,7 @@ DESCRIPTOR_SIZE = .sizeof(StringDescriptor)
 .endstruct
 
 ;; The size of a <ForFrame>.
-;; Also: FORSIZ (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FORSIZ (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FOR_FRAME_SIZE = .sizeof(ForFrame)
 
 ;; The frame `GOSUB` pushes on the stack, from low addresses to high, which `RETURN` pops.

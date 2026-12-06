@@ -136,9 +136,9 @@
     bne Done                                ; Something follows: leave it for SYNTAX
     ror TraceMode
 
-;; Returns.
-;; Also: RTSBCK (BB13)
-Done:
+    ;; Returns.
+    ;; Also: RTSBCK (BB13)
+    Done:
     rts
 .endproc
 
@@ -229,9 +229,9 @@ Done:
     lda ErrorText+1
     sta TextPointer+1
 
-;; Returns, to the statement fetcher.
-;; Also: RSM2 (BB13)
-Done:
+    ;; Returns, to the statement fetcher.
+    ;; Also: RSM2 (BB13)
+    Done:
     rts
 .endproc
 
@@ -260,9 +260,9 @@ Done:
     jsr GetNextCharacter                    ; Step over the TOKEN_ESCAPE
     lda #$00                                ; Found
 
-;; Reads the character at <TextPointer> again, keeping the flags.
-;; Also: TRY2 (BB13)
-Reread:
+    ;; Reads the character at <TextPointer> again, keeping the flags.
+    ;; Also: TRY2 (BB13)
+    Reread:
     php
     jsr GetCurrentCharacter
     ldy SavedY
@@ -331,10 +331,10 @@ KEYBOARD = 11
     inx                                     ; The file's number, from 1
     jsr BackUpTextPointer                   ; Back to the character before the statements
 
-;; Records handler X: where the statements start, relative to <ProgramStart>, in <EndOfFileHandlers>, and the line in
-;; <EndOfFileHandlerLines>; then skips the statements.
-;; Also: ONEOF2 (BB13)
-SetHandler:
+    ;; Records handler X: where the statements start, relative to <ProgramStart>, in <EndOfFileHandlers>, and the line
+    ;; in <EndOfFileHandlerLines>; then skips the statements.
+    ;; Also: ONEOF2 (BB13)
+    SetHandler:
     txa
     sta SavedY
     asl                                     ; Three bytes each
@@ -407,9 +407,9 @@ SetHandler:
     and #$7F
     sta OnErrorActive
 
-;; Returns.
-;; Also: RTS999 (BB13)
-Done:
+    ;; Returns.
+    ;; Also: RTS999 (BB13)
+    Done:
     rts
 .endproc
 
@@ -434,9 +434,9 @@ Done:
     jsr Files::TakeFileNumber
     inx
 
-;; Clears handler X in <EndOfFileHandlers>.
-;; Also: OFFEOF2 (BB13)
-ClearHandler:
+    ;; Clears handler X in <EndOfFileHandlers>.
+    ;; Also: OFFEOF2 (BB13)
+    ClearHandler:
     txa
     sta SavedY
     asl
@@ -461,7 +461,7 @@ ClearHandler:
 ;; <StatementStack>, sends output back to the `OUTPUT#` device, and goes on at the handler's statements in its line,
 ;; through <ExecuteStatement>.
 ;; In: CurrentFileNumber = the file's number, from 0
-;; Entry: GoToHandler = goes to handler X/3, without setting EOF or the stack
+;; Entry: GoToHandler = goes to handler X/3, without setting <EndOfFileNumber> or restoring the stack pointer
 ;; See: <Statements::OnEof>, <Files::ReadTextLine::ReadFailed>
 ;; Also: CHKEOF (BB13)
 .proc EndOfFile
@@ -474,9 +474,9 @@ ClearHandler:
     txs
     tax
 
-;; Goes to handler X/3 in <EndOfFileHandlers>, or ends with OUT OF DATA when there is none.
-;; Also: CKEOF2 (BB13)
-GoToHandler:
+    ;; Goes to handler X/3 in <EndOfFileHandlers>, or ends with OUT OF DATA when there is none.
+    ;; Also: CKEOF2 (BB13)
+    GoToHandler:
     lda OutputFileNumber+1
     sta OutputFileNumber
     lda EndOfFileHandlers-3,X
@@ -493,9 +493,9 @@ GoToHandler:
     jsr ToggleOffset                        ; Back to an address
     jmp ExecuteStatement
 
-;; Ends with OUT OF DATA.
-;; Also: GIVOD (BB13)
-NoHandler:
+    ;; Ends with OUT OF DATA.
+    ;; Also: GIVOD (BB13)
+    NoHandler:
     ldx #ERROR_OUT_OF_DATA
     jmp ReportError
 .endproc
@@ -555,15 +555,15 @@ NoHandler:
     sbc LineNumber+1
     bcc RangeChecked
 
-;; Ends with RANGE.
-;; Also: RNGERR (BB13)
-ReportRange:
+    ;; Ends with RANGE.
+    ;; Also: RNGERR (BB13)
+    ReportRange:
     ldx #ERROR_RANGE
     jmp ReportError
 
-;; Reads the range's end and deletes the lines.
-;; Also: RNGOK (BB13)
-RangeChecked:
+    ;; Reads the range's end and deletes the lines.
+    ;; Also: RNGOK (BB13)
+    RangeChecked:
     lda SourceStart
     pha
     lda SourceStart+1
@@ -580,22 +580,22 @@ RangeChecked:
     jsr MatchTwoByteToken
     bne ToSyntaxError
 
-;; Reads the last line's number.
-;; Also: DELOK (BB13)
-ReadLast:
+    ;; Reads the last line's number.
+    ;; Also: DELOK (BB13)
+    ReadLast:
     jsr GetNextCharacter
     bcs ToSyntaxError                       ; Not a digit
     jsr ReadLineNumber
 
-;; Finds the first line after the range, and moves what follows it down to the range's start.
-;; Also: JSONEL (BB13)
-FindEnd:
+    ;; Finds the first line after the range, and moves what follows it down to the range's start.
+    ;; Also: JSONEL (BB13)
+    FindEnd:
     inc LineNumber
     bne FindNext
     inc LineNumber+1
 
-;; Finds the line after the range.
-FindNext:
+    ;; Finds the line after the range.
+    FindNext:
     jsr FindLine
     lda SourceStart
     sta Pointer1                            ; Move from here
@@ -621,8 +621,8 @@ FindNext:
     bpl NotEmpty                            ; $80 or more: the range holds nothing
     rts
 
-;; Closes the gap the lines leave.
-NotEmpty:
+    ;; Closes the gap the lines leave.
+    NotEmpty:
     tya
     sbc Pointer1XByte
     sta MoveDistanceXByte
@@ -645,18 +645,18 @@ NotEmpty:
     bne Done
     ldx #0
 
-;; Writes <Statements::TextCodes> to the console, up to its zero.
-;; Also: TXTOUT (BB13)
-NextCode:
+    ;; Writes <Statements::TextCodes> to the console, up to its zero.
+    ;; Also: TXTOUT (BB13)
+    NextCode:
     lda a:TextCodes,X
     beq Done
     jsr WriteConsoleCharacter
     inx
     bne NextCode
 
-;; Returns.
-;; Also: TXTRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: TXTRTS (BB13)
+    Done:
     rts
 .endproc
 

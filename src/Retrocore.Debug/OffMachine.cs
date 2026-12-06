@@ -78,10 +78,16 @@ internal static class OffMachine
 
             IDevice device = target.Devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
 
-            // The machine is built for each request, so a file it sent to would be left open.
+            // The machine is built for each request, so a file it sent to would be left open, what is sent into a
+            // serial port would go nowhere, and a terminal would show nothing.
             if (device is IOutputDevice)
             {
-                throw new ArgumentException($"{device.Info.Name} sends to a file only while the machine runs.");
+                throw new ArgumentException(action switch
+                {
+                    "send" or "stopSending" => $"{device.Info.Name} takes what is sent only while the machine runs.",
+                    "watch" => $"{device.Info.Name} shows what it sends only while the machine runs.",
+                    _ => $"{device.Info.Name} sends to a file only while the machine runs."
+                });
             }
 
             JsonObject? answer = MediaActions.Device(device, action, arguments, (what, with) => target.DeviceAction(device, what, with));
@@ -91,6 +97,35 @@ internal static class OffMachine
             answer?.Remove("undo");
             return answer;
         }, changes: true);
+    }
+
+    /// <summary>
+    ///  Answers <c>retro/mediaHistory</c> for a machine while it is off: a drive's disk's versions or a comparison, by
+    ///  the drive's <c>id</c> in <c>arguments</c>; the history's <c>settings</c>; and <c>clearAll</c>. The off machine
+    ///  reads the history and never adds to it.
+    /// </summary>
+    /// <param name="parameters">
+    ///  The launch configuration and the saved machine, as <see cref="Describe"/> takes them, and <c>arguments</c>;
+    ///  without a configuration, only the settings, clearAll and the history's size.
+    /// </param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="ArgumentException">The configuration or the drive is not one.</exception>
+    internal static JsonObject History(JsonObject parameters)
+    {
+        JsonObject arguments = parameters["arguments"] as JsonObject ?? [];
+        if (parameters["configuration"] is null || arguments.String("id") is null)
+        {
+            return DebugSession.MediaHistoryRequest([], arguments);
+        }
+
+        JsonObject? listed = null;
+        With(parameters, target =>
+        {
+            listed = DebugSession.MediaHistoryRequest(target.Devices, arguments);
+            return null;
+        }, changes: false);
+
+        return listed ?? [];
     }
 
     // Builds the machine with its saved cards and media, and the disks its recovery journal kept from its last run,
@@ -109,8 +144,9 @@ internal static class OffMachine
             IDebugTarget? target = null;
             try
             {
-                // Slot 7's image comes from the launch: one the saved machine moved builds it, while the launch stays
-                // its own. A launch image that is gone, of a disk the journal kept, leaves its drive for the kept disk.
+                // Slot 7's card comes from the launch, with its image or empty: an image the saved machine moved
+                // builds it, while the launch stays its own. A launch image that is gone, of a disk the journal kept,
+                // leaves its drive for the kept disk; for slot 7's, the card goes in empty.
                 JsonObject launch = LaunchMedia.WithSaved(configuration, parameters["machineState"]);
                 target = Build(journal is null ? launch : WithoutGoneImages(launch, journal, problems));
                 if (parameters["machineState"] is JsonObject saved)
@@ -118,6 +154,7 @@ internal static class OffMachine
                     problems.AddRange(MachineConfiguration.Restore(target, saved));
                 }
 
+                MediaActions.MachineOf(target.Devices, configuration.String("recoveryId"));
                 if (journal is not null)
                 {
                     s_snapshots = Snapshots(journal);
@@ -235,15 +272,16 @@ internal static class OffMachine
     /// <param name="problems">Where to say which images are gone.</param>
     /// <returns>
     ///  The configuration, or a copy with each such image left out: as null in a list of images (an empty drive), or
-    ///  with the property gone. An Apple II's floppy <c>diskImage</c> also installs the Disk II, which the copy then
-    ///  asks for with <c>diskController</c>, and a <c>.d13</c> its 13-sector card, with <c>diskSectors</c>.
+    ///  with the property gone. An Apple II's <c>diskImage</c> also installs its card, which the copy then asks for
+    ///  with <c>diskController</c>: the Disk II for a floppy, and a <c>.d13</c> its 13-sector card, with
+    ///  <c>diskSectors</c>; the Retrocore Block Controller, empty, for a block image, unless the launch names the Disk
+    ///  II, or gives its ROM dumps with no controller named.
     /// </returns>
     /// <remarks>
     ///  <para>
     ///   Only an image a kept disk came from is left out, and only where leaving it out empties a drive: any other
     ///   file a launch needs that is gone, such as a ROM, still fails it, as do an Atari's <c>executable</c>, which
-    ///   makes its drive, an Apple II's block <c>diskImage</c>, which makes slot 7, and a ProFile's <c>image</c>,
-    ///   as the machine would not be the one that ran.
+    ///   makes its drive, and a ProFile's <c>image</c>, as the machine would not be the one that ran.
     ///  </para>
     /// </remarks>
     internal static JsonObject WithoutGoneImages(JsonObject configuration, IEnumerable<string> kept, List<string> problems)
@@ -306,12 +344,20 @@ internal static class OffMachine
             bool block = Path.GetExtension(gonePath).ToLowerInvariant() is ".po" or ".hdv" or ".2mg";
             if (apple2 && name == "diskImage")
             {
-                // A block image makes slot 7, which goes with it; a floppy installs the Disk II, which stays. A
-                // controller the launch names is its own, so slot 7 with a floppy is still the build's to refuse.
+                // The image's card stays, empty: the Retrocore Block Controller for a block image, the Disk II for a
+                // floppy or with the launch's ROM dumps. A controller the launch names is its own, so slot 7 with a
+                // floppy, or a controller that is neither, is still the build's to refuse.
                 string? controller = configuration.String("diskController");
-                if (controller is not (null or "diskII") || (controller is null && block)) { continue; }
-                without["diskController"] = "diskII";
-                if (Path.GetExtension(gonePath).Equals(".d13", StringComparison.OrdinalIgnoreCase) && configuration["diskSectors"] is null)
+                bool blockController = controller == "blockController" || (controller is null && block && configuration["diskBootRom"] is null);
+                if (controller is not (null or "diskII" or "blockController") || (blockController && !block))
+                {
+                    continue;
+                }
+
+                without["diskController"] = blockController ? "blockController" : "diskII";
+                if (!blockController
+                    && Path.GetExtension(gonePath).Equals(".d13", StringComparison.OrdinalIgnoreCase)
+                    && configuration["diskSectors"] is null)
                 {
                     without["diskSectors"] = 13;
                 }
@@ -431,7 +477,9 @@ internal static class OffMachine
             DebugMachines.Coco => CocoDebugTarget.Launch(args),
             DebugMachines.Pet => PetDebugTarget.Launch(args),
             DebugMachines.Vic20 => Vic20DebugTarget.Launch(args),
+            DebugMachines.C64 => C64DebugTarget.Launch(args),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Osi400 => Osi400Launch.Launch(args),
             DebugMachines.Bbc => BbcDebugTarget.Launch(args),
             DebugMachines.Atari => AtariDebugTarget.Launch(args),
             DebugMachines.Kaypro2 => KayproDebugTarget.Launch(args),
@@ -440,10 +488,10 @@ internal static class OffMachine
         };
     }
 
-    // The rows as the machine will have them when it runs: the game port reads controllers then, unless the launch
-    // turns them off.
+    // The rows as the machine will have them when it runs: the game port, or the 64's joysticks, read controllers
+    // then, unless the launch turns them off.
     private static IEnumerable<HardwareRow> Off(IEnumerable<HardwareRow> rows, JsonObject configuration) =>
-        rows.Select(row => row.Id == "gamePort" && (configuration.Bool("controllers") ?? true)
+        rows.Select(row => row.Id is "gamePort" or "joysticks" && (configuration.Bool("controllers") ?? true)
             ? row with { Value = "Controllers, read while it runs" }
             : row);
 }

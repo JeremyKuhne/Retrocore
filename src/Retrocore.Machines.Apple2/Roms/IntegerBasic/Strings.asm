@@ -36,22 +36,22 @@
     sta NounStackLow,x
     cmp NounStackHigh,x
 
-;; Checks a substring's range: carry clear passes, and ends the token as <Operators::SubstringComma> does; carry set
-;; is the STRING error.
-;; In: carry = clear if the range is good
-;; Also: CHKSTRRNG (UNKN)
-CheckRange:
+    ;; Checks a substring's range: carry clear passes, and ends the token as <Operators::SubstringComma> does; carry set
+    ;; is the STRING error.
+    ;; In: carry = clear if the range is good
+    ;; Also: CHKSTRRNG (UNKN)
+    CheckRange:
     bcc SubstringComma::Finish
 
-;; The STRING error.
-;; Also: PrintErr05 (IBSM)
-StringError:
+    ;; The STRING error.
+    ;; Also: PrintErr05 (IBSM)
+    StringError:
     ldy #<Messages::String
 
-;; Reports the error whose message's offset is in Y, for the branches nearby.
-;; In: Y = the message's offset from <Messages::GreaterThan32767>
-;; Also: STRERRMESS (UNKN)
-ToReportError:
+    ;; Reports the error whose message's offset is in Y, for the branches nearby.
+    ;; In: Y = the message's offset from <Messages::GreaterThan32767>
+    ;; Also: STRERRMESS (UNKN)
+    ToReportError:
     jmp ReportError
 .endproc
 
@@ -71,10 +71,10 @@ ToReportError:
     jsr Strings::CheckSubstringEnd
     sta NounStackHigh,x
 
-;; Ends a substring token the way a left parenthesis ends, so the operators before it wait
-;; (<Operators::LeftParenthesis>).
-;; Also: SUBSTRDONE (UNKN)
-Finish:
+    ;; Ends a substring token the way a left parenthesis ends, so the operators before it wait
+    ;; (<Operators::LeftParenthesis>).
+    ;; Also: SUBSTRDONE (UNKN)
+    Finish:
     jmp Operators::LeftParenthesis
 .endproc
 
@@ -188,7 +188,7 @@ Finish:
     sta Auxiliary+1
 
     ; The field must hold VariablesEnd, both bytes.
-CompareEnd:
+    CompareEnd:
     iny
     lda (Auxiliary),y
     cmp VariablesEnd,y
@@ -197,7 +197,7 @@ CompareEnd:
     beq CompareEnd                  ; Y = 0: compare the high byte too
 
     ; Store the new end in both, high byte first.
-StoreEnd:
+    StoreEnd:
     pla
     sta (Auxiliary),y
     sta VariablesEnd,y
@@ -209,13 +209,13 @@ StoreEnd:
     ; An unused byte (a NOP).
     .byte $EA
 
-;; The DIM error.
-;; Also: DimErr (IBSM)
-DimError:
+    ;; The DIM error.
+    ;; Also: DimErr (IBSM)
+    DimError:
     ldy #<Messages::Dim
 
-;; Reports the error whose message's offset is in Y, for the branches nearby.
-ToReportError:
+    ;; Reports the error whose message's offset is in Y, for the branches nearby.
+    ToReportError:
     bne Operators::Substring::ToReportError ; always
 .endproc
 
@@ -273,8 +273,8 @@ ToReportError:
     inx
     jsr Strings::FindRoom
 
-;; The copy loop, until the source's range is empty.
-CopyCharacter:
+    ;; The copy loop, until the source's range is empty.
+    CopyCharacter:
     lda NounStackLow-2,x
     cmp NounStackHigh-2,x
     bcs EndString
@@ -287,14 +287,14 @@ CopyCharacter:
     ldy #<Messages::StringOverflow
     bne SetVariableSize::ToReportError ; always
 
-StoreCharacter:
+    StoreCharacter:
     sta (Auxiliary),y
     inc NounStackLow,x
     bcc CopyCharacter               ; always: the CPY above cleared carry
 
-;; Ends the string with X, which is below $80, then pops the variable and shows it if DSP is on
-;; (<Display::FinishStringAssignment>).
-EndString:
+    ;; Ends the string with X, which is below $80, then pops the variable and shows it if DSP is on
+    ;; (<Display::FinishStringAssignment>).
+    EndString:
     ldy NounStackLow,x
     txa
     sta (Auxiliary),y
@@ -364,8 +364,8 @@ EndString:
     iny
     sty NounStackLow,x              ; 1: equal so far
 
-;; Compares the next pair of characters.
-Compare:
+    ;; Compares the next pair of characters.
+    Compare:
     lda NounStackLow-3,x
     cmp NounStackHigh-3,x           ; the right string's range
     php
@@ -377,13 +377,13 @@ Compare:
     plp
     bcs Done                        ; both ran out together: equal
 
-;; The strings differ: the result becomes 0.
-Differ:
+    ;; The strings differ: the result becomes 0.
+    Differ:
     lsr NounStackLow,x
-Done:
+    Done:
     rts
 
-CompareCharacters:
+    CompareCharacters:
     tay
     lda (Accumulator),y
     sta Pointer2
@@ -427,7 +427,7 @@ CompareCharacters:
     jsr TakeMagnitudes
 
     ; The multiplier's next bit, from the top.
-NextBit:
+    NextBit:
     asl Accumulator
     rol Accumulator+1
     bcc NextStep
@@ -439,7 +439,7 @@ NextBit:
     adc Auxiliary+1
     sta Pointer3+1
 
-NextStep:
+    NextStep:
     dey
     beq PushResult
     asl Pointer3
@@ -447,14 +447,14 @@ NextStep:
     bpl NextBit                     ; the product must stay below $8000
     jmp Operators::Negate::OverflowError
 
-;; Pushes <Pointer3> as the result, negated when the sign kept in the high byte of <Pointer2> says so.
-;;
-;; MOD and division end here too.
-;; In: Pointer3 = the magnitude, Pointer2+1 = bit 7 set for a negative result, Y = 0, X = the noun stack
-;; Out: X = the noun stack, its top entry the result
-;; Errors: >32767 for a negative result whose magnitude is $8000
-;; Also: MultEnd (IBSM)
-PushResult:
+    ;; Pushes <Pointer3> as the result, negated when the sign kept in the high byte of <Pointer2> says so.
+    ;;
+    ;; MOD and division end here too.
+    ;; In: Pointer3 = the magnitude, Pointer2+1 = bit 7 set for a negative result, Y = 0, X = the noun stack
+    ;; Out: X = the noun stack, its top entry the result
+    ;; Errors: >32767 for a negative result whose magnitude is $8000
+    ;; Also: MultEnd (IBSM)
+    PushResult:
     lda Pointer3
     jsr PushNoun
     lda Pointer3+1                  ; Y = 0: a number
@@ -476,19 +476,20 @@ PushResult:
 ;;   Done = returns; <Operators::Multiply::PushResult> branches here
 ;; Also: MDARGS (UNKN)
 .proc TakeMagnitudes
-;; The sign's seed: alternate bits, so each shift left flips bit 7.
-SIGN_SEED = %01010101
+    ;; The sign's seed: alternate bits, so each shift left flips bit 7.
+    SIGN_SEED = %01010101
 
-;; The bits a multiplication or division works.
-BITS = 16
+    ;; The bits a multiplication or division works.
+    BITS = 16
 
     lda #SIGN_SEED
     sta Pointer2+1
     jsr TakeOne
 
-;; Moves <Accumulator> to <Auxiliary> and takes the next number off the noun stack into <Accumulator>, made positive.
-;; Also: POPABS (UNKN)
-TakeOne:
+    ;; Moves <Accumulator> to <Auxiliary> and takes the next number off the noun stack into <Accumulator>, made
+    ;; positive.
+    ;; Also: POPABS (UNKN)
+    TakeOne:
     lda Accumulator
     sta Auxiliary
     lda Accumulator+1
@@ -505,9 +506,9 @@ TakeOne:
     jsr Operators::Negate
     jsr GetNumber
 
-Positive:
+    Positive:
     ldy #BITS
-Done:
+    Done:
     rts
 .endproc
 
@@ -565,8 +566,8 @@ Done:
 ;; Errors: >255 for a column or row above 255
 ;; Also: SCRN (IBSM)
 .proc Scrn
-;; The low nibble of a screen byte: one block's color.
-COLOR_BITS = $0F
+    ;; The low nibble of a screen byte: one block's color.
+    COLOR_BITS = $0F
 
     jsr GetByte
     lsr a
@@ -584,7 +585,7 @@ COLOR_BITS = $0F
     lsr a
     lsr a
 
-EvenRow:
+    EvenRow:
     and #COLOR_BITS
     ldy #0
     jsr PushNoun

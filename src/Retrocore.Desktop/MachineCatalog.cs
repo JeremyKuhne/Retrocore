@@ -86,6 +86,22 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_vic20Sound = new("sound", "Sound",
         [new("On", "speaker", "The VIC's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
+    // The 64's video standard, which picks the VIC-II and the clock, its SID, and its sound.
+    private static readonly MachineChoice s_c64Video = new("video", "Video",
+    [
+        new("NTSC", "ntsc", "The 6567R8: 60 Hz and a 1.02 MHz 6510"),
+        new("PAL", "pal", "The 6569: 50 Hz and a 0.99 MHz 6510"),
+    ], "ntsc");
+
+    private static readonly MachineChoice s_c64Sid = new("sid", "SID",
+    [
+        new("6581", "6581", "The 64's first SID, with its filter and the volume register's samples"),
+        new("8580", "8580", "The 64C's SID"),
+    ], "6581");
+
+    private static readonly MachineChoice s_c64Sound = new("sound", "Sound",
+        [new("On", "speaker", "The SID's three voices, as the TV plays them"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_cocoDisk = new("diskController", "Disk controller",
     [
         new("None", Value: false, "Tapes and ROM packs"),
@@ -243,6 +259,11 @@ internal static class MachineCatalog
                     new("Composite", "composite", "A TV or composite monitor"),
                     new("RGB", "rgb", "The CM-8 RGB monitor"),
                 ], "composite"),
+                new("gime", "GIME",
+                [
+                    new("1986", "1986", "The first CoCo 3s' and MAME's: the timer counts its value plus two"),
+                    new("1987", "1987", "Later CoCo 3s': the timer counts its value plus one"),
+                ], "1986"),
                 s_cocoDisk,
                 s_cocoSound,
             ]),
@@ -271,6 +292,9 @@ internal static class MachineCatalog
         new("vic20", "Commodore VIC-20", "6502, BASIC 2, the VIC's 22x23 colour screen, the Datasette and 5 KB",
             Options(("machine", "vic20")),
             [s_vic20Video, s_vic20Ram, s_vic20Sound]),
+        new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
+            Options(("machine", "c64")),
+            [s_c64Video, s_c64Sid, s_c64Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [
@@ -313,6 +337,26 @@ internal static class MachineCatalog
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                 ], Default: false),
             ]),
+        new("osi400-6502", "OSI Model 400 (6502)", "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
+            Options(("machine", "osi400"), ("model", "6502")),
+            [
+                new("bootProm", "Second PROM",
+                [
+                    new("None", Value: false, "The 65A answers $FF00 too"),
+                    new("H/D/M boot", Value: true, "At $FF00: H jumps to $FD00, D boots the floppy, any other key starts the monitor"),
+                ], Default: false),
+                new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),
+            ]),
+        new("osi400-6800", "OSI Model 400 (6800)", "6800, the 68A serial monitor, an ACIA terminal and 1 KB",
+            Options(("machine", "osi400"), ("model", "6800")),
+            [
+                new("monitor", "Monitor",
+                [
+                    new("68A 8K", "68a", "At $FE00"),
+                    new("68A2", "68a2", "The same monitor at $FF00"),
+                ], "68a"),
+                new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),
+            ]),
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
             Options(("machine", "kaypro2")), []),
     ];
@@ -325,6 +369,7 @@ internal static class MachineCatalog
         ["pet"] = new() { [""] = "pet2001-basic2" },
         ["bbc"] = new() { [""] = "bbcb" },
         ["atari800"] = new() { [""] = "atari800" },
+        ["osi400"] = new() { [""] = "6502" },
         ["trs80-model3"] = new()
         {
             [""] = "3",

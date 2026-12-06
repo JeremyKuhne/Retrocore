@@ -11,7 +11,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The IIe internal firmware (`Roms/System/Firmware.*`) | Converted | [Firmware.md](Firmware.md) |
 | Microsoft 6502 BASIC (`src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.*`, with AppleSoft's `src/Retrocore.Machines.Apple2/Roms/AppleSoft` and PET BASIC's `src/Retrocore.Machines.Commodore/Roms/Basic`) | In progress | [Basic.md](Basic.md) |
 | DOS 3.3 and 3.2 (`Roms/Dos/`), with Boot13 and MasterCreate | Converted | [Dos.md](Dos.md) |
-| The ProFile card's and the slot 7 block device's firmware (`Roms/ProFile.rom.asm`, `Roms/Slot7.rom.asm`) | Converted | [BlockDeviceFirmware.md](BlockDeviceFirmware.md) |
+| The ProFile card's and the Retrocore Block Controller's firmware (`Roms/ProFile.rom.asm`, `Roms/BlockController.rom.asm`) | Converted | [BlockDeviceFirmware.md](BlockDeviceFirmware.md) |
 | The Disk II boot ROMs and sequencers (`Roms/DiskII/`), with the language card finder | Converted | [DiskII.md](DiskII.md) |
 | The Apple II character generators (`Roms/System/CharacterGenerator.asm`) | Converted | [CharacterGenerator.md](CharacterGenerator.md) |
 | The mouse card's firmware (`Roms/Mouse.rom.asm` and Apple's `Roms/Mouse/MouseInterface.asm`) | Converted | [Mouse.md](Mouse.md) |
@@ -24,6 +24,8 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | Apple Pascal 1.1's interpreter, SYSTEM.APPLE (`src/Retrocore.Pascal/Sdk/Interpreter/1.1/`) | Converted | [PascalInterpreter.md](PascalInterpreter.md), [renames](PascalInterpreterRenames.md) |
 | Apple Pascal 1.3's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.3/`) | Converted | [PascalCompiler13.md](PascalCompiler13.md), [renames](PascalCompiler13Renames.md) |
 | The VIC-20's BASIC, kernal and character ROM (`src/Retrocore.Machines.Commodore/Roms/Vic20/`) | BASIC, the kernal and the character ROM converted | [Vic20.md](Vic20.md), [kernal renames](Vic20KernalRenames.md) |
+| The 64's BASIC, kernal and character ROM (`src/Retrocore.Machines.Commodore/Roms/C64/`) | BASIC, the kernal and the character ROM converted | [C64.md](C64.md), [kernal renames](C64KernalRenames.md) |
 | The 1541's and 1540's DOS (`src/Retrocore.Machines.Commodore/Roms/Serial/Dos1541.*`) | Converted | [Dos1541.md](Dos1541.md), [renames](Dos1541Renames.md) |
+| The Color Computer's Deluxe RS-232 Program Pak's terminal ROM (`src/Retrocore.Machines.Coco/Roms/Rs232Pak*.asm`) | Converted | [Rs232Pak.md](Rs232Pak.md) |
 
 Each decision has an ID, which commit messages and comments may cite.

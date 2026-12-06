@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Debug.Project;
+using Retrocore.Isa;
 
 namespace Retrocore.Debug;
 
@@ -20,6 +22,7 @@ internal static class SourceBuild
     /// <param name="origin">The load address when no linker configuration places the code.</param>
     /// <param name="linkerConfiguration">An optional ld65-style linker configuration file.</param>
     /// <param name="symbols">Symbols defined before the source, as a build's switches; null for none.</param>
+    /// <param name="supportedCpus">The machine's CPUs, or null when only assembling rather than launching.</param>
     /// <returns>The assembly result.</returns>
     /// <exception cref="InvalidDataException">The source has errors, listed in the message.</exception>
     internal static AssemblyResult Assemble(
@@ -28,7 +31,8 @@ internal static class SourceBuild
         string cpu,
         int origin,
         string? linkerConfiguration,
-        IReadOnlyDictionary<string, long>? symbols = null)
+        IReadOnlyDictionary<string, long>? symbols = null,
+        IReadOnlyList<string>? supportedCpus = null)
     {
         string path = Path.GetFullPath(source);
         AssemblyOptions options = new(cpu, origin, 0x10000 - origin)
@@ -42,23 +46,48 @@ internal static class SourceBuild
                 : new(File.ReadAllText(linkerConfiguration), Path.GetFullPath(linkerConfiguration))
         };
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
-        if (!result.Success)
+        AssemblySource input = new(File.ReadAllText(path), path);
+        AssemblyResult result;
+        if (supportedCpus is null)
         {
-            IEnumerable<string> errors = result.Diagnostics.Select(diagnostic => diagnostic.Location is { } location
-                ? $"{location.Path}({location.Line + 1}): {diagnostic.Message}"
-                : diagnostic.Message);
-
-            throw new InvalidDataException(string.Join(Environment.NewLine, errors));
+            result = new Assembler.Assembler().Assemble(input, options);
+        }
+        else
+        {
+            AssemblyParseResult parsed = Assembler.Assembler.Parse(input, options);
+            if (!parsed.Success) { throw Errors(parsed.Diagnostics); }
+            CheckCpus(parsed.Project, supportedCpus);
+            result = new Assembler.Assembler().Assemble(parsed.Project, options);
         }
 
+        if (!result.Success) { throw Errors(result.Diagnostics); }
         return result;
+    }
+
+    private static InvalidDataException Errors(IEnumerable<AssemblyDiagnostic> diagnostics) => new(string.Join(
+        Environment.NewLine,
+        diagnostics.Select(diagnostic => diagnostic.Location is { } location
+            ? $"{location.Path}({location.Line + 1}): {diagnostic.Message}"
+            : diagnostic.Message)));
+
+    private static void CheckCpus(AssemblyProject project, IReadOnlyList<string> supportedCpus)
+    {
+        foreach (AssemblyStatement statement in project.Statements)
+        {
+            if (statement.Kind != AssemblyStatementKind.Cpu || statement.Label is not null) { continue; }
+            string name = statement.Operand.Text.Trim();
+            if (ProjectCpu.Allows(name, supportedCpus)) { continue; }
+
+            string where = statement.Location is { } location ? $"{location.Path}({location.Line + 1}): " : "";
+            throw new InvalidDataException(
+                $"{where}.cpu {name} names a CPU this machine lacks; it runs {string.Join(" or ", supportedCpus)} code.");
+        }
     }
 
     /// <summary>
     ///  Tests whether a source assembles for a CPU, such as the Z80 of a program for the SoftCard: whether its first
-    ///  <c>.cpu</c> directive after preprocessing, the one the assembler starts with, names it. Included files count,
-    ///  and directives in conditionals that are off do not.
+    ///  <c>.cpu</c> directive after preprocessing, the one the assembler starts with, names it or a compatible
+    ///  subset. Included files count, and directives in conditionals that are off do not.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -85,7 +114,11 @@ internal static class SourceBuild
         AssemblyStatement? first = parsed.Project.Statements.FirstOrDefault(
             node => node.Kind == AssemblyStatementKind.Cpu && node.Label is null);
 
-        return first is not null && string.Equals(first.Operand.Text.Trim(), cpu, StringComparison.OrdinalIgnoreCase);
+        if (first is null) { return false; }
+        string name = first.Operand.Text.Trim();
+        return CpuCatalog.InstructionSets.TryGetValue(name, out InstructionSet? set)
+            && !set.IsMacroOnly
+            && ProjectCpu.Allows(name, [cpu]);
     }
 
     /// <summary>

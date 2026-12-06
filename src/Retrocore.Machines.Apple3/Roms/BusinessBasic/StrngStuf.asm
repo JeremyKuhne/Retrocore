@@ -52,10 +52,10 @@
     ldx FacMantissa3
     ldy FacMantissa3+1
 
-;; Takes the descriptor's address from X and Y, its bank already in <DescriptorPointerXByte>.
-;; In: A = the length, X = a descriptor's low byte, Y = its page, DescriptorPointerXByte = its bank
-;; Also: STRIN2 (BB13)
-ForDescriptor:
+    ;; Takes the descriptor's address from X and Y, its bank already in <DescriptorPointerXByte>.
+    ;; In: A = the length, X = a descriptor's low byte, Y = its page, DescriptorPointerXByte = its bank
+    ;; Also: STRIN2 (BB13)
+    ForDescriptor:
     stx DescriptorPointer
     sty DescriptorPointer+1
     ; Falls into Allocate.
@@ -84,9 +84,9 @@ ForDescriptor:
     ldy #2
     lda #0
 
-;; Zeroes the descriptor's address in the bytes after the string, then gives them <STRING_TYPE_TEMPORARY>'s type.
-;; Also: STRMVLP (BB13)
-MarkTemporary:
+    ;; Zeroes the descriptor's address in the bytes after the string, then gives them <STRING_TYPE_TEMPORARY>'s type.
+    ;; Also: STRMVLP (BB13)
+    MarkTemporary:
     sta (DestinationEnd),Y
     dey
     bne MarkTemporary
@@ -94,9 +94,9 @@ MarkTemporary:
     sta (DestinationEnd),Y
     txa                                     ; the length again
 
-;; Returns.
-;; Also: STRRT3 (BB13)
-Done:
+    ;; Returns.
+    ;; Also: STRRT3 (BB13)
+    Done:
     rts
 .endproc
 
@@ -140,9 +140,9 @@ Done:
     sty NewDescriptor+1+1                   ; overwritten: CopyText always copies
     ldy #$FF                                ; the count, less 1
 
-;; Counts the characters up to the end.
-;; Also: STRGET (BB13)
-Scan:
+    ;; Counts the characters up to the end.
+    ;; Also: STRGET (BB13)
+    Scan:
     iny
     lda (StringPointer),Y
     beq AtZero
@@ -151,21 +151,21 @@ Scan:
     cmp EndDelimiter
     bne Scan
 
-;; Ended by <Delimiter> or <EndDelimiter>: a quote leaves carry set, so <SecondStringPointer> goes past it.
-;; Also: STRFIN (BB13)
-AtDelimiter:
+    ;; Ended by <Delimiter> or <EndDelimiter>: a quote leaves carry set, so <SecondStringPointer> goes past it.
+    ;; Also: STRFIN (BB13)
+    AtDelimiter:
     cmp #'"'
     beq SetLength
 
-;; Ended otherwise: <SecondStringPointer> stays at the ending character.
-;; In: Y = the count of characters at <StringPointer>
-;; Also: STRFI1 (BB13)
-AtZero:
+    ;; Ended otherwise: <SecondStringPointer> stays at the ending character.
+    ;; In: Y = the count of characters at <StringPointer>
+    ;; Also: STRFI1 (BB13)
+    AtZero:
     clc
 
-;; Keeps the count and sets <SecondStringPointer> at the end, plus carry.
-;; Also: STRFI2 (BB13)
-SetLength:
+    ;; Keeps the count and sets <SecondStringPointer> at the end, plus carry.
+    ;; Also: STRFI2 (BB13)
+    SetLength:
     sty NewDescriptor
     tya
     adc StringPointer
@@ -180,9 +180,9 @@ SetLength:
     ldx #POINTER_PAGE_FIRST
     inc SecondStringPointerXByte
 
-;; Stores the end's page.
-;; Also: STRST2 (BB13)
-StoreEnd:
+    ;; Stores the end's page.
+    ;; Also: STRST2 (BB13)
+    StoreEnd:
     stx SecondStringPointer+1
     ; Falls into CopyText.
 .endproc
@@ -222,9 +222,9 @@ StoreEnd:
     ldx #ERROR_FORMULA_TOO_COMPLEX
     jmp ReportError
 
-;; Stores the descriptor and moves <NextTemporary> on.
-;; Also: PUTNW1 (BB13)
-Store:
+    ;; Stores the descriptor and moves <NextTemporary> on.
+    ;; Also: PUTNW1 (BB13)
+    Store:
     lda NewDescriptor
     sta 0,X                                 ; the length
     sec
@@ -276,10 +276,10 @@ Store:
     bne Statements::Prefix::ToSosError
     lda CatalogBuffer+1                     ; the prefix's length, then the prefix
 
-;; Makes a string of the A characters at <CatalogBuffer>+2 and gives it as the result.
-;; In: A = the length
-;; Also: GOTITNOW (BB13)
-MakeString:
+    ;; Makes a string of the A characters at <CatalogBuffer>+2 and gives it as the result.
+    ;; In: A = the length
+    ;; Also: GOTITNOW (BB13)
+    MakeString:
     tay
     lda #<(CatalogBuffer+2)
     sta StringPointer
@@ -322,11 +322,11 @@ CLOCK_LENGTH = 8
     lda #'/'
     ldy #CLOCK_YEAR                         ; the year's last two digits
 
-;; Reads SOS's clock and makes a string of three pairs of digits from offset Y, each followed by the separator in A,
-;; keeping the first eight characters.
-;; In: A = the separator, Y = the first pair's offset
-;; Also: DATE01 (BB13)
-ReadClock:
+    ;; Reads SOS's clock and makes a string of three pairs of digits from offset Y, each followed by the separator in A,
+    ;; keeping the first eight characters.
+    ;; In: A = the separator, Y = the first pair's offset
+    ;; Also: DATE01 (BB13)
+    ReadClock:
     sta SavedY
     brk
     .byte SOS_GET_TIME
@@ -335,9 +335,9 @@ ReadClock:
     sta KeptY                               ; three pairs
     ldx #0
 
-;; Copies a pair down to X and adds the separator; X never passes Y, so the copy is safe in place.
-;; Also: DATE02 (BB13)
-CopyPair:
+    ;; Copies a pair down to X and adds the separator; X never passes Y, so the copy is safe in place.
+    ;; Also: DATE02 (BB13)
+    CopyPair:
     lda CatalogBuffer+2,Y
     sta CatalogBuffer+2,X
     inx
@@ -375,14 +375,14 @@ CopyPair:
     .byte SOS_SET_PREFIX
     .word SetPrefixList
     bne ToSosError
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::SaveSos
-.endif
+    .endif
     rts
 
-;; Ends the statement with the SOS error.
-;; Also: JSERROR (BB13)
-ToSosError:
+    ;; Ends the statement with the SOS error.
+    ;; Also: JSERROR (BB13)
+    ToSosError:
     jmp ReportSosError
 .endproc
 
@@ -431,9 +431,9 @@ ToSosError:
     sta NameBuffer,Y
     sty NameBuffer
 
-;; Keeps the name as the program's prefix, when it is a full pathname.
-;; Also: PROGPFX1 (BB13)
-EndsInSlash:
+    ;; Keeps the name as the program's prefix, when it is a full pathname.
+    ;; Also: PROGPFX1 (BB13)
+    EndsInSlash:
     jsr ProgramPrefix::TakeFromName
     jsr ProgramPrefix::ToVolumeName
     jsr ProgramPrefix::UseSos               ; SOS's prefix back to BASIC's
@@ -510,20 +510,20 @@ EndsInSlash:
     inc Pointer2XByte
     stx Pointer2+1
 
-;; Tries target at each position from <Temporary> to <KeptY>.
-;;
-;; <Pointer2>'s page is not wrapped to the next bank here; a page past $81 still reaches the same memory through the
-;; X-byte.
-;; Also: TRYAGM (BB13)
-TryPosition:
+    ;; Tries target at each position from <Temporary> to <KeptY>.
+    ;;
+    ;; <Pointer2>'s page is not wrapped to the next bank here; a page past $81 still reaches the same memory through the
+    ;; X-byte.
+    ;; Also: TRYAGM (BB13)
+    TryPosition:
     lda KeptY
     cmp Temporary
     bcc NotFound
     ldy #0
 
-;; Compares the next character.
-;; Also: INMAT2 (BB13)
-CompareNext:
+    ;; Compares the next character.
+    ;; Also: INMAT2 (BB13)
+    CompareNext:
     lda (Pointer2),Y
     cmp (Pointer1),Y
     bne NextPosition
@@ -533,23 +533,23 @@ CompareNext:
     ldy Temporary                           ; found: the position, from 0
     bcs ReturnPosition                      ; always
 
-;; Moves on to the next position.
-;; Also: INNOTIT (BB13)
-NextPosition:
+    ;; Moves on to the next position.
+    ;; Also: INNOTIT (BB13)
+    NextPosition:
     inc Temporary
     inc Pointer2
     bne TryPosition
     inc Pointer2+1
     bne TryPosition                         ; always
 
-;; Not found: gives 0.
-;; Also: NMTCH2 (BB13), GIVMZERO (BB13)
-NotFound:
+    ;; Not found: gives 0.
+    ;; Also: NMTCH2 (BB13), GIVMZERO (BB13)
+    NotFound:
     ldy #$FF
 
-;; Gives Y+1 as a number, after freeing both strings if they are temporaries.
-;; Also: GIVMIT (BB13)
-ReturnPosition:
+    ;; Gives Y+1 as a number, after freeing both strings if they are temporaries.
+    ;; Also: GIVMIT (BB13)
+    ReturnPosition:
     iny
     tya
     pha
@@ -601,9 +601,9 @@ ReturnPosition:
     jsr EvaluateByte
     .byte $2C                               ; BIT absolute, which skips NoLength's LDX
 
-;; No length: 255, all of the string.
-;; Also: FAKEIT (BB13)
-NoLength:
+    ;; No length: 255, all of the string.
+    ;; Also: FAKEIT (BB13)
+    NoLength:
     ldx #$FF
     txa
     pha                                     ; the length
@@ -645,9 +645,9 @@ NoLength:
     adc MoveDistance
     bcc *+5
 
-;; Ends the statement with ILLEGAL QUANTITY.
-;; Also: SUBFUC (BB13)
-ToIllegalQuantityError:
+    ;; Ends the statement with ILLEGAL QUANTITY.
+    ;; Also: SUBFUC (BB13)
+    ToIllegalQuantityError:
     jmp IllegalQuantityError
     cmp MoveDistance+1
     bcc Fits                                ; fits in var
@@ -661,9 +661,9 @@ ToIllegalQuantityError:
     dey
     lda #' '
 
-;; Fills the new string with spaces, from Y down to 1, then the first.
-;; Also: SUBLNK1 (BB13)
-FillSpaces:
+    ;; Fills the new string with spaces, from Y down to 1, then the first.
+    ;; Also: SUBLNK1 (BB13)
+    FillSpaces:
     sta (NewString),Y
     dey
     bne FillSpaces
@@ -697,14 +697,14 @@ FillSpaces:
     sta Pointer2XByte
     jmp AtAddress                           ; already an address
 
-;; Fits: <Pointer2>, var's distance below <MemoryTop>, becomes the address.
-;; Also: GOTITTY (BB13)
-Fits:
+    ;; Fits: <Pointer2>, var's distance below <MemoryTop>, becomes the address.
+    ;; Also: GOTITTY (BB13)
+    Fits:
     jsr Strings::DistanceToAddress
 
-;; Points <Pointer2> at the first character to replace.
-;; Also: GOTABS (BB13)
-AtAddress:
+    ;; Points <Pointer2> at the first character to replace.
+    ;; Also: GOTABS (BB13)
+    AtAddress:
     lda SavedY
     clc
     adc Pointer2
@@ -718,23 +718,23 @@ AtAddress:
     inc Pointer2XByte
     stx Pointer2+1
 
-;; Copies <MoveDistance> characters of the string over var's.
-;; Also: GOTABS1 (BB13)
-CopyCharacters:
+    ;; Copies <MoveDistance> characters of the string over var's.
+    ;; Also: GOTABS1 (BB13)
+    CopyCharacters:
     jsr Strings::FindFacString              ; Pointer1: the string's characters
     ldy #0
     beq CheckCount
 
-;; Copies the next character.
-;; Also: SUBMOV (BB13)
-CopyNext:
+    ;; Copies the next character.
+    ;; Also: SUBMOV (BB13)
+    CopyNext:
     lda (Pointer1),Y
     sta (Pointer2),Y
     iny
 
-;; Copies another while Y is below <MoveDistance>.
-;; Also: SBMV2 (BB13)
-CheckCount:
+    ;; Copies another while Y is below <MoveDistance>.
+    ;; Also: SBMV2 (BB13)
+    CheckCount:
     cpy MoveDistance
     bcc CopyNext
     ; Falls into Strings::FreeFacTemporary.
@@ -829,21 +829,21 @@ CheckCount:
     tax                                     ; all of it
     tya                                     ; from the first character
 
-;; Pushes the offset.
-;; Also: RLEFT1 (BB13)
-PushStart:
+    ;; Pushes the offset.
+    ;; Also: RLEFT1 (BB13)
+    PushStart:
     pha                                     ; the offset
 
-;; Takes the length from X.
-;; Also: RLEFT2 (BB13)
-CountInX:
+    ;; Takes the length from X.
+    ;; Also: RLEFT2 (BB13)
+    CountInX:
     txa
 
-;; Copies A characters from the string, from the offset on the stack, into a new string, frees the old one if it is a
-;; temporary, and gives the new one as the result.
-;; In: A = the length, the offset on the stack, DescriptorPointer = the string's descriptor
-;; Also: RLEFT3 (BB13)
-CountInA:
+    ;; Copies A characters from the string, from the offset on the stack, into a new string, frees the old one if it is
+    ;; a temporary, and gives the new one as the result.
+    ;; In: A = the length, the offset on the stack, DescriptorPointer = the string's descriptor
+    ;; Also: RLEFT3 (BB13)
+    CountInA:
     pha                                     ; the length
     jsr Strings::Allocate
     lda DescriptorPointer
@@ -865,9 +865,9 @@ CountInA:
     sta Pointer1+1
     inc Pointer1XByte
 
-;; Copies the characters, frees the old string and gives the new one.
-;; Also: PULMOR (BB13)
-Copy:
+    ;; Copies the characters, frees the old string and gives the new one.
+    ;; Also: PULMOR (BB13)
+    Copy:
     tya
     jsr Strings::CopyBytes
     ldy DescriptorPointer+1
@@ -907,9 +907,9 @@ Copy:
     jsr CheckComma
     jsr EvaluateByte                        ; the length, in FacMantissa4
 
-;; Works out the offset and the length to copy.
-;; Also: MID2 (BB13)
-HaveLength:
+    ;; Works out the offset and the length to copy.
+    ;; Also: MID2 (BB13)
+    HaveLength:
     jsr SliceArguments
     dex                                     ; the offset, from 0
     txa
@@ -970,10 +970,10 @@ HaveLength:
     jsr FindArgument
     jsr ReturnByte
 
-;; Frees the string at <DescriptorPointer> if it is a temporary.
-;; In: DescriptorPointer = the string's descriptor (<DescriptorPointerXByte> its bank)
-;; Also: LEN0 (BB13)
-FreeArgument:
+    ;; Frees the string at <DescriptorPointer> if it is a temporary.
+    ;; In: DescriptorPointer = the string's descriptor (<DescriptorPointerXByte> its bank)
+    ;; Also: LEN0 (BB13)
+    FreeArgument:
     lda DescriptorPointer
     ldx DescriptorPointerXByte
     ldy DescriptorPointer+1
@@ -1152,9 +1152,9 @@ FreeArgument:
     ldx SecondStringPointerXByte
     stx TextPointerXByte
 
-;; Returns.
-;; Also: VALRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: VALRTS (BB13)
+    Done:
     rts
 .endproc
 

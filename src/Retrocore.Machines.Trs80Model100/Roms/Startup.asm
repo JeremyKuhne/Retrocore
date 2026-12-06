@@ -362,8 +362,8 @@ D_7F98:
 
 D_7FA4:
     .byte "TRS-80 Model 100"
-    .byte " Software", $0D, $0A, "Copr."
-    .byte " 1983 Microsoft", $0D
+    .byte " Software", Ascii::CR, Ascii::LF, "Copr."
+    .byte " 1983 Microsoft", Ascii::CR
     .byte $0A, $00
 
 HOOK:

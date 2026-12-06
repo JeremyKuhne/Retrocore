@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
+using Retrocore.Cpu.M6800;
 using Retrocore.Cpu.M6809;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
@@ -11,7 +12,7 @@ using Retrocore.Isa;
 namespace Retrocore.Debug.Language;
 
 /// <summary>
-///  What each 6502, 65C02, Z80, MC6809, 8080 and 8085 instruction does, and its encodings for a CPU.
+///  What each 6502, 65C02, Z80, MC6800, MC6809, 8080 and 8085 instruction does, and its encodings for a CPU.
 /// </summary>
 internal static partial class InstructionDocs
 {
@@ -100,7 +101,8 @@ internal static partial class InstructionDocs
     internal static IEnumerable<string> Mnemonics =>
         s_docs.Keys.Union(s_z80.Keys, StringComparer.OrdinalIgnoreCase)
             .Union(s_m6809.Keys, StringComparer.OrdinalIgnoreCase)
-            .Union(s_i8080.Keys, StringComparer.OrdinalIgnoreCase);
+            .Union(s_i8080.Keys, StringComparer.OrdinalIgnoreCase)
+            .Union(MnemonicsFor(M6800Isa.InstructionSet), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///  Gets whether a name is a mnemonic of some CPU, including numbered bit instructions such as BBR3.
@@ -111,7 +113,8 @@ internal static partial class InstructionDocs
         s_docs.ContainsKey(name.Length == 4 && char.IsAsciiDigit(name[3]) ? name[..3] : name)
             || s_z80.ContainsKey(name)
             || s_m6809.ContainsKey(name)
-            || s_i8080.ContainsKey(name);
+            || s_i8080.ContainsKey(name)
+            || M6800Isa.InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic;
 
     /// <summary>
     ///  Gets an instruction's description, or null when the name is not a mnemonic.
@@ -135,6 +138,7 @@ internal static partial class InstructionDocs
         _ when ReferenceEquals(set.Description, Z80Isa.Description) => DescribeZ80(mnemonic, set),
         _ when ReferenceEquals(set.Description, M6809Isa.Description) => DescribeM6809(mnemonic, set),
         _ when ReferenceEquals(set.Description, I8080Isa.Description) => DescribeI8080(mnemonic, set),
+        _ when ReferenceEquals(set.Description, M6800Isa.Description) => DescribeM6800(mnemonic, set),
         _ => DescribeM6502(mnemonic, M6502Isa.VariantOf(set))
     };
 
@@ -147,6 +151,12 @@ internal static partial class InstructionDocs
     internal static (string Summary, string Flags)? Brief(string mnemonic, InstructionSet set)
     {
         if (set.IsMacroOnly) { return null; }
+        if (ReferenceEquals(set.Description, M6800Isa.Description))
+        {
+            string? m6800Summary = M6800Summary(mnemonic, set);
+            return m6800Summary is null ? null : (m6800Summary, MnemonicFlags(mnemonic, set));
+        }
+
         Dictionary<string, string> docs = s_docs;
         string key = mnemonic;
         if (ReferenceEquals(set.Description, Z80Isa.Description)) { docs = s_z80; }
@@ -256,18 +266,52 @@ internal static partial class InstructionDocs
         if (!s_docs.TryGetValue(key, out string? summary)) { return null; }
         InstructionSet set = M6502Isa.Get(variant);
         List<string> modes = [];
+        bool crosses = false;
         foreach ((AddressMode mode, byte code) in Encodings(variant, mnemonic))
         {
             string flags = set.TryDecode([code], out int encoding) ? EncodingFlags(set, encoding) : "";
-            modes.Add($"| {Syntax(mode)} | ${code:X2} | {flags} |");
+            string cycles = TableCycles(variant, code, out bool across);
+            crosses |= across;
+            modes.Add($"| {Syntax(mode)} | ${code:X2} | {cycles} | {flags} |");
         }
 
         string rows = string.Join('\n', modes);
+        string footnote = crosses ? "\n\n\\+ one cycle more when the index, or a branch taken, crosses a page." : "";
         string table = modes.Count == 0
             ? $"\n\nNot an instruction of the {variant}."
-            : $"\n\n| Mode | Opcode | Flags |\n| --- | --- | --- |\n{rows}";
+            : $"\n\n| Mode | Opcode | Cycles | Flags |\n| --- | --- | --- | --- |\n{rows}{footnote}";
 
         return $"**{mnemonic.ToUpperInvariant()}**: {summary}\n\nFlags: {MnemonicFlags(mnemonic, set)}{table}";
+    }
+
+    // Each 6502 family opcode's cycles in the modes table, which depend only on the CPU and the opcode, so that a hover
+    // does not run the CPU again for each form.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ProcessorVariant Variant, byte Code), (string Text, bool Across)> s_tableCycles = new();
+
+    // An opcode's cycles, run with operands of zero: taken/not for a branch, as the Z80's table gives them, with a +
+    // where crossing a page costs one more.
+    private static string TableCycles(ProcessorVariant variant, byte code, out bool across)
+    {
+        (string text, across) = s_tableCycles.GetOrAdd((variant, code), static key => RunTableCycles(key.Variant, key.Code));
+        return text;
+    }
+
+    private static (string Text, bool Across) RunTableCycles(ProcessorVariant variant, byte code)
+    {
+        if (!Disassembler.TryDecode([code, 0, 0], 0x0200, variant, out DisassembledInstruction instruction)
+            || InstructionCycles.Of(instruction) is not { } cycles)
+        {
+            return ("", false);
+        }
+
+        bool branch = instruction.Flow == DisassemblyFlow.ConditionalBranch || instruction.Form.RelativeField >= 0;
+        bool across = branch || InstructionCycles.AcrossPage(instruction) is not null;
+        string plus = across ? "+" : "";
+        string text = cycles.Cycles == cycles.Taken
+            ? $"{cycles.Cycles}{plus}"
+            : $"{cycles.Taken}{plus}/{cycles.Cycles}";
+
+        return (text, across);
     }
 
     /// <summary>
@@ -285,8 +329,12 @@ internal static partial class InstructionDocs
     internal static IEnumerable<string> MnemonicsFor(InstructionSet set) => set switch
     {
         { IsMacroOnly: true } => [],
-        _ when ReferenceEquals(set.Description, Z80Isa.Description) || ReferenceEquals(set.Description, I8080Isa.Description) =>
+        _ when ReferenceEquals(set.Description, Z80Isa.Description)
+            || ReferenceEquals(set.Description, I8080Isa.Description) =>
             Enumerable.Range(0, set.MnemonicCount).Select(set.MnemonicName),
+        _ when ReferenceEquals(set.Description, M6800Isa.Description) => Enumerable.Range(0, set.MnemonicCount)
+            .Select(set.MnemonicName)
+            .Concat(["LSL", "LSLA", "LSLB", "BHS", "BLO"]),
         _ when ReferenceEquals(set.Description, M6809Isa.Description) => Enumerable.Range(0, set.MnemonicCount)
             .Select(set.MnemonicName)
             .Concat(["LSL", "LSLA", "LSLB", "BHS", "BLO", "LBHS", "LBLO"]),
@@ -332,6 +380,18 @@ internal static partial class InstructionDocs
     }
 
     private const byte InstructionEncodingNop = 0xEA;
+
+    /// <summary>
+    ///  Gets an addressing mode's name, such as <c>zero page,X</c>, without its syntax.
+    /// </summary>
+    /// <param name="mode">The mode.</param>
+    /// <returns>The name.</returns>
+    internal static string ModeName(AddressMode mode)
+    {
+        string syntax = Syntax(mode);
+        int code = syntax.IndexOf(" `", StringComparison.Ordinal);
+        return code < 0 ? syntax : syntax[..code];
+    }
 
     private static string Syntax(AddressMode mode) => mode switch
     {

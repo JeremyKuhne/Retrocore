@@ -45,7 +45,7 @@ Tracing = NounStackNumberHigh
     sta HighMemory+1
 
     ; Try the next page: invert its first byte, then restore it, checking each.
-NextPage:
+    NextPage:
     inc HighMemory+1
     lda (HighMemory),y
     eor #$FF
@@ -57,7 +57,7 @@ NextPage:
     cmp (HighMemory),y
     beq NextPage
 
-ToNew:
+    ToNew:
     jmp Statements::New
 .endproc
 
@@ -106,9 +106,9 @@ StoppedLineHigh = NounStackHigh + 1
     ldx TokenPointer
     lda TokenPointer+1
 
-;; With the token address in X (low) and A (high) instead of <TokenPointer>.
-;; Also: CHKBREAKAT (UNKN)
-FromToken:
+    ;; With the token address in X (low) and A (high) instead of <TokenPointer>.
+    ;; Also: CHKBREAKAT (UNKN)
+    FromToken:
     ldy Keyboard
     cpy #CONTROL_C | $80
     bne ToTraceLine
@@ -155,7 +155,7 @@ FromToken:
     stx SavedX
     ldx #$FE
     sec
-Distance:
+    Distance:
     lda Accumulator+2,x
     sta Pointer2+2,x
     lda HighMemory+2,x
@@ -167,7 +167,7 @@ Distance:
 
     ; Lower: Pointer3 = the program's start, and Pointer2 = its new start. X = $FF, then 0.
     dex
-NewStart:
+    NewStart:
     lda ProgramStart+1,x
     sta Pointer3+1,x
     sbc Auxiliary+1,x
@@ -183,37 +183,37 @@ NewStart:
     sbc Pointer2+1
     bcc CheckCopyDown
 
-;; The MEM FULL error.
-;; Also: JmpMEMFULL (IBSM)
-ToMemoryFullError:
+    ;; The MEM FULL error.
+    ;; Also: JmpMEMFULL (IBSM)
+    ToMemoryFullError:
     jmp MemoryFullError
 
     ; Move the program down: copy from Pointer3, the old start, to Pointer2, the new one.
-CopyDown:
+    CopyDown:
     lda (Pointer3),y
     sta (Pointer2),y
     inc Pointer2
     bne StepSource
     inc Pointer2+1
-StepSource:
+    StepSource:
     inc Pointer3
     bne CheckCopyDown
     inc Pointer3+1
 
     ; Until Pointer3 reaches the old HIMEM.
-CheckCopyDown:
+    CheckCopyDown:
     lda Pointer3
     cmp HighMemory
     lda Pointer3+1
     sbc HighMemory+1
     bcc CopyDown
 
-;; Sets <HighMemory> to <Pointer2>, the new HIMEM, and <ProgramStart> to its old value less <Auxiliary>, the
-;; distance moved.
-;; Also: SETNEWHIMEM (UNKN)
-SetEnds:
+    ;; Sets <HighMemory> to <Pointer2>, the new HIMEM, and <ProgramStart> to its old value less <Auxiliary>, the
+    ;; distance moved.
+    ;; Also: SETNEWHIMEM (UNKN)
+    SetEnds:
     ldx #$FE
-SetNextByte:
+    SetNextByte:
     lda Pointer2+2,x
     sta HighMemory+2,x
     lda ProgramStart+2,x
@@ -224,27 +224,27 @@ SetNextByte:
     ldx SavedX
     rts
 
-;; Moves the program up, a byte at a time from <HighMemory> to <Accumulator>, both stepping down from the old and the
-;; new HIMEM (<Step> steps first), while HIMEM is below <ProgramStart>: the test that should end the copy.
-;;
-;; The test's low byte is <HighMemory>'s before the step, its high byte the one after.
-;; Also: SHIFTPROGUP (UNKN)
-CopyUp:
+    ;; Moves the program up, a byte at a time from <HighMemory> to <Accumulator>, both stepping down from the old and
+    ;; the new HIMEM (<Step> steps first), while HIMEM is below <ProgramStart>: the test that should end the copy.
+    ;;
+    ;; The test's low byte is <HighMemory>'s before the step, its high byte the one after.
+    ;; Also: SHIFTPROGUP (UNKN)
+    CopyUp:
     lda (HighMemory),y
     sta (Accumulator),y
 
-;; Steps both pointers down, then tests.
-;; Also: SHIFTUPSTEP (UNKN)
-Step:
+    ;; Steps both pointers down, then tests.
+    ;; Also: SHIFTUPSTEP (UNKN)
+    Step:
     lda Accumulator
     bne StepTarget
     dec Accumulator+1
-StepTarget:
+    StepTarget:
     dec Accumulator
     lda HighMemory
     bne StepHighMemory
     dec HighMemory+1
-StepHighMemory:
+    StepHighMemory:
     dec HighMemory
     cmp ProgramStart
     lda HighMemory+1
@@ -270,9 +270,9 @@ StepHighMemory:
     lda Accumulator+1
     sbc ProgramStart+1
 
-;; The MEM FULL error if the carry is set.
-;; Also: BcsJmpMEMFULL (IBSM)
-MemoryFullIfCarry:
+    ;; The MEM FULL error if the carry is set.
+    ;; Also: BcsJmpMEMFULL (IBSM)
+    MemoryFullIfCarry:
     bcs HiMem::ToMemoryFullError
     sty LowMemory
     lda Accumulator+1
@@ -292,7 +292,7 @@ MemoryFullIfCarry:
 ;; See: <Save>, <ReadCassette>
 ;; Also: LOAD (IBSM)
 .proc Load
-.assert * = $F0DF, "Statements::Load must stay at $F0DF, where Programmer's Aid calls it."
+    .assert * = $F0DF, "Statements::Load must stay at $F0DF, where Programmer's Aid calls it."
     stx SavedX
     jsr Cassette::PointAtLength
     jsr ReadCassette
@@ -300,7 +300,7 @@ MemoryFullIfCarry:
     ; Auxiliary = HIMEM less the length: the new start. X = $FF, then 0, and 1 after.
     ldx #$FF
     sec
-NewStart:
+    NewStart:
     lda HighMemory+1,x
     sbc Accumulator+1,x
     sta Auxiliary+1,x
@@ -322,7 +322,7 @@ NewStart:
     beq Empty
 
     ; Read the program into its place, from the new start to HIMEM.
-ReadProgram:
+    ReadProgram:
     lda Auxiliary
     sta ProgramStart
     lda Auxiliary+1
@@ -330,11 +330,11 @@ ReadProgram:
     jsr Cassette::PointAtProgram
     jsr ReadCassette
 
-Done:
+    Done:
     ldx SavedX
     rts
 
-Empty:
+    Empty:
     jsr Beep
     jmp Done
 .endproc
@@ -375,7 +375,7 @@ Empty:
     bne StepLow
     dec Address2High
 
-StepLow:
+    StepLow:
     dec Address2
     rts
 .endproc
@@ -403,7 +403,7 @@ StepLow:
     ; Accumulator = HIMEM - ProgramStart, the length. X = $FF, then 0.
     sec
     ldx #$FF
-Length:
+    Length:
     lda HighMemory+1,x
     sbc ProgramStart+1,x
     sta Accumulator+1,x
@@ -450,7 +450,7 @@ Length:
     bne Drop
     jmp Statements::Return
 
-Drop:
+    Drop:
     dec GoSubIndex
     rts
 .endproc
@@ -487,9 +487,9 @@ Drop:
     bit Tracing
     bpl GetLineAddress::Return
 
-;; Prints # and the line's number, then a blank, whatever the mode.
-;; Also: PRLINENUM (UNKN)
-PrintLineNumber:
+    ;; Prints # and the line's number, then a blank, whatever the mode.
+    ;; Also: PRLINENUM (UNKN)
+    PrintLineNumber:
     lda #'#'
     jsr CharacterOut
     ldy #1
@@ -512,7 +512,7 @@ PrintLineNumber:
     lda CurrentLine
     ldy CurrentLine+1
 
-Return:
+    Return:
     rts
 .endproc
 

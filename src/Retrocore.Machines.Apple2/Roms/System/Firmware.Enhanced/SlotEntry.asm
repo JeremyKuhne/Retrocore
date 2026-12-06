@@ -45,7 +45,7 @@ SelectInterruptRom = $FC7A
 ;; In: A = the character to print
 ;; Also: BASICINT (IIEROM82, IIETRM85), CN00 (IIEROM82, IIETRM85)
 .proc BasicInitialize
-.assert * = $C300, "BasicInitialize must stay at $C300."
+    .assert * = $C300, "BasicInitialize must stay at $C300."
     bit Screen::OverflowByte
     bvs CharacterIo::Enter
 .endproc
@@ -59,7 +59,7 @@ SelectInterruptRom = $FC7A
 ;; Out: A = the key
 ;; Also: BASICIN (IIEROM82, IIETRM85)
 .proc BasicInput
-.assert * = $C305, "BasicInput must stay at $C305."
+    .assert * = $C305, "BasicInput must stay at $C305."
     sec
     ; Falls into BasicOutput past its clc, which this bcc takes as its offset.
     .byte OPCODE_BCC
@@ -71,7 +71,7 @@ SelectInterruptRom = $FC7A
 ;; In: A = the character to print
 ;; Also: BASICOUT (IIEROM82, IIETRM85)
 .proc BasicOutput
-.assert * = $C307, "BasicOutput must stay at $C307."
+    .assert * = $C307, "BasicOutput must stay at $C307."
     clc
     clv
     bvc CharacterIo::Enter
@@ -102,7 +102,7 @@ PascalOffsets:
 ;; Keeps: A, X, Y
 ;; Also: AUXMOVE (IIETRM85)
 .proc AuxMove
-.assert * = $C311, "AuxMove must stay at $C311."
+    .assert * = $C311, "AuxMove must stay at $C311."
     jmp CopyMainAux
 .endproc
 
@@ -113,7 +113,7 @@ PascalOffsets:
 ;;     clear for main's
 ;; Also: XFER (IIETRM85)
 .proc AuxTransfer
-.assert * = $C314, "AuxTransfer must stay at $C314."
+    .assert * = $C314, "AuxTransfer must stay at $C314."
     jmp JumpMainAux
 .endproc
 
@@ -149,9 +149,9 @@ PascalOffsets:
     ora #MODE_ESCAPES
     sta EightyColumns::Mode
 
-;; Claims the $C800 ROM, then goes by V and the carry. A is the mode.
-;; Also: BASICENT2 (IIEROM82), NOGETLN (IIETRM85)
-ClaimRom:
+    ;; Claims the $C800 ROM, then goes by V and the carry. A is the mode.
+    ;; Also: BASICENT2 (IIEROM82), NOGETLN (IIETRM85)
+    ClaimRom:
     jsr ClaimExpansionRom
     plp
     bvs ToInitialize
@@ -168,14 +168,14 @@ ClaimRom:
     lda EightyColumns::CurrentCharacter
     jmp (InputHook)
 
-;; Input or output, in the $C800 ROM.
-;; Also: C3CHARIO (UNKN), JC8 (IIETRM85)
-ToInputOrOutput:
+    ;; Input or output, in the $C800 ROM.
+    ;; Also: C3CHARIO (UNKN), JC8 (IIETRM85)
+    ToInputOrOutput:
     jmp InputOrOutput
 
-;; Initializes the firmware, after `PR#3`.
-;; Also: JBASINIT (IIEROM82, IIETRM85), C3GOINIT (UNKN)
-ToInitialize:
+    ;; Initializes the firmware, after `PR#3`.
+    ;; Also: JBASINIT (IIEROM82, IIETRM85), C3GOINIT (UNKN)
+    ToInitialize:
     jmp Initialize
 .endproc
 
@@ -237,17 +237,17 @@ ToInitialize:
     bit Keyboard
     bpl NotReady
 
-;; Also: PIORDY (IIETRM85)
-Ready:
+    ;; Also: PIORDY (IIETRM85)
+    Ready:
     sec
     rts
 
-;; Also: PSTERR (IIETRM85)
-BadRequest:
+    ;; Also: PSTERR (IIETRM85)
+    BadRequest:
     ldx #PASCAL_BAD_REQUEST
 
-;; Also: PNOTRDY (IIETRM85)
-NotReady:
+    ;; Also: PNOTRDY (IIETRM85)
+    NotReady:
     clc
     rts
 .endproc
@@ -290,29 +290,29 @@ NotReady:
     sta AuxWriteOn
     bcs Start
 
-;; Carry clear: reads auxiliary, writes main.
-;; Also: MOVEC2M (IIEROM82, IIETRM85)
-AuxToMain:
+    ;; Carry clear: reads auxiliary, writes main.
+    ;; Also: MOVEC2M (IIEROM82, IIETRM85)
+    AuxToMain:
     sta AuxWriteOff
     sta AuxReadOn
 
-;; Also: MOVESTRT (IIEROM82, IIETRM85)
-Start:
+    ;; Also: MOVESTRT (IIEROM82, IIETRM85)
+    Start:
     ldy #0
 
-;; Copies a byte and steps A4.
-;; Also: MOVELOOP (IIEROM82, IIETRM85)
-Loop:
+    ;; Copies a byte and steps A4.
+    ;; Also: MOVELOOP (IIEROM82, IIETRM85)
+    Loop:
     lda (Address1),y
     sta (Address4),y
     inc Address4
     bne NextSource
     inc Address4High
 
-;; Compares A1 with A2, then steps A1. Apple's listing calls it NXTA1, a name left out of Also: because the
-;; Monitor's <NextInRange> has it.
-;; Also: C3_NXTA1 (UNKN)
-NextSource:
+    ;; Compares A1 with A2, then steps A1. Apple's listing calls it NXTA1, a name left out of Also: because the
+    ;; Monitor's <NextInRange> has it.
+    ;; Also: C3_NXTA1 (UNKN)
+    NextSource:
     lda Address1
     cmp Address2
     lda Address1High
@@ -322,24 +322,24 @@ NextSource:
     inc Address1High
 
     ; Goes on until A1 was A2, then puts RAMWRT back.
-;; Also: C01 (IIEROM82, IIETRM85)
-CheckEnd:
+    ;; Also: C01 (IIEROM82, IIETRM85)
+    CheckEnd:
     bcc Loop
     sta AuxWriteOff
     pla
     bpl RestoreRead
     sta AuxWriteOn
 
-;; Puts RAMRD back.
-;; Also: C03 (IIEROM82, IIETRM85)
-RestoreRead:
+    ;; Puts RAMRD back.
+    ;; Also: C03 (IIEROM82, IIETRM85)
+    RestoreRead:
     sta AuxReadOff
     pla
     bpl Done
     sta AuxReadOn
 
-;; Also: MOVERET (IIEROM82, IIETRM85)
-Done:
+    ;; Also: MOVERET (IIEROM82, IIETRM85)
+    Done:
     pla
     tay
     pla
@@ -368,15 +368,15 @@ Done:
     sta AuxWriteOn
     bcs ZeroPage
 
-;; Carry clear: main memory.
-;; Also: XFERC2M (IIEROM82, IIETRM85)
-Main:
+    ;; Carry clear: main memory.
+    ;; Also: XFERC2M (IIEROM82, IIETRM85)
+    Main:
     sta AuxReadOff
     sta AuxWriteOff
 
-;; Stores the address in this bank, then picks the zero page and stack by V.
-;; Also: XFERZP (IIETRM85)
-ZeroPage:
+    ;; Stores the address in this bank, then picks the zero page and stack by V.
+    ;; Also: XFERZP (IIETRM85)
+    ZeroPage:
     pla
     sta TransferAddressHigh
     pla
@@ -386,12 +386,12 @@ ZeroPage:
     sta AuxZeroPageOff
     bvc Jump
 
-;; Also: XFERAZP (IIEROM82, IIETRM85)
-AuxZeroPage:
+    ;; Also: XFERAZP (IIEROM82, IIETRM85)
+    AuxZeroPage:
     sta AuxZeroPageOn
 
-;; Also: JMPDEST (IIETRM85)
-Jump:
+    ;; Also: JMPDEST (IIETRM85)
+    Jump:
     jmp (TransferAddress)
 .endproc
 
@@ -406,7 +406,7 @@ Jump:
 ;; enabling as it was.
 ;; Also: IRQRETURN (UNKN), IRQDONE (IIETRM85)
 .proc InterruptReturn
-.assert * = $C3F4, "InterruptReturn must stay at $C3F4."
+    .assert * = $C3F4, "InterruptReturn must stay at $C3F4."
     sta LanguageCardRomWriteBank2
     jmp SelectInterruptRom
 .endproc

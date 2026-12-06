@@ -46,10 +46,10 @@ KEYBOARD_CONTROL_C = CONTROL_C | $80
     sta StoppedText
     sty StoppedText+1
 
-;; Reads the byte at <TextPointer>: a nonzero byte goes to <CheckStatementSeparator>, and a zero one reads the next
-;; line's link and number.
-;; Also: DIRCON (M6502)
-TestSeparator:
+    ;; Reads the byte at <TextPointer>: a nonzero byte goes to <CheckStatementSeparator>, and a zero one reads the next
+    ;; line's link and number.
+    ;; Also: DIRCON (M6502)
+    TestSeparator:
     ldy #$00
     lda (TextPointer),y
     bne CheckStatementSeparator
@@ -69,9 +69,9 @@ TestSeparator:
     bcc TraceLine
     inc TextPointer+1
 
-;; Prints `#` and the line number when `TRACE` is on and a program is running, then falls into <ExecuteStatement>.
-;; Also: TRCLIN (UNKN)
-TraceLine:
+    ;; Prints `#` and the line number when `TRACE` is on and a program is running, then falls into <ExecuteStatement>.
+    ;; Also: TRCLIN (UNKN)
+    TraceLine:
     bit TraceMode
     bpl ExecuteStatement
     ldx CurrentLine+1
@@ -97,9 +97,9 @@ TraceLine:
     jsr DispatchStatement
     jmp NextStatementSavingStack
 
-;; Goes on to <Statements::StopOrEnd::Finish>, the end of the program.
-;; Also: GONE1 (UNKN)
-ToEndOfProgram:
+    ;; Goes on to <Statements::StopOrEnd::Finish>, the end of the program.
+    ;; Also: GONE1 (UNKN)
+    ToEndOfProgram:
     beq Statements::StopOrEnd::Finish
 .endproc
 
@@ -113,10 +113,10 @@ ToEndOfProgram:
 .proc DispatchStatement
     beq Statements::Restore::Done
 
-;; Subtracts <TOKEN_END> and dispatches. <GetNextCharacter> leaves carry clear for a digit, so the subtraction
-;; borrows and the digit goes to `ToLet`, where LET reports the syntax error.
-;; Also: GONE2 (M6502)
-WithToken:
+    ;; Subtracts <TOKEN_END> and dispatches. <GetNextCharacter> leaves carry clear for a digit, so the subtraction
+    ;; borrows and the digit goes to `ToLet`, where LET reports the syntax error.
+    ;; Also: GONE2 (M6502)
+    WithToken:
     sbc #TOKEN_END
     bcc ToLet
     cmp #TOKEN_TAB - TOKEN_END      ; TAB( is the first token that is not a statement
@@ -129,9 +129,9 @@ WithToken:
     pha
     jmp GetNextCharacter
 
-;; Jumps on to <Statements::Let> for a character below <TOKEN_END>.
-;; Also: GLET (M6502)
-ToLet:
+    ;; Jumps on to <Statements::Let> for a character below <TOKEN_END>.
+    ;; Also: GLET (M6502)
+    ToLet:
     jmp Statements::Let
 .endproc
 
@@ -144,9 +144,9 @@ ToLet:
     cmp #':'
     beq NextStatement::TraceLine
 
-;; Jumps on to <SyntaxError>.
-;; Also: SNERR1 (M6502)
-ToSyntaxError:
+    ;; Jumps on to <SyntaxError>.
+    ;; Also: SNERR1 (M6502)
+    ToSyntaxError:
     jmp SyntaxError
 .endproc
 
@@ -163,9 +163,9 @@ ToSyntaxError:
     beq ConsumeKey
     rts
 
-;; Consumes the Control-C key through <InputCharacter>.
-;; Also: ISCCAP (M6502)
-ConsumeKey:
+    ;; Consumes the Control-C key through <InputCharacter>.
+    ;; Also: ISCCAP (M6502)
+    ConsumeKey:
     jsr InputCharacter
     ; Falls into HandleBreak.
 .endproc
@@ -180,9 +180,9 @@ ConsumeKey:
     bpl NoHandler
     jmp TrapError
 
-;; No `ONERR` handler is active: sets the flags for the shared STOP code from A.
-;; Also: ISCCA2 (UNKN)
-NoHandler:
+    ;; No `ONERR` handler is active: sets the flags for the shared STOP code from A.
+    ;; Also: ISCCA2 (UNKN)
+    NoHandler:
     cmp #CONTROL_C
     ; Falls into Statements::Stop.
 .endproc
@@ -231,9 +231,9 @@ NoHandler:
     bpl ToClearAndRelink
     jmp ResetProgramState
 
-;; Jumps on to <ClearAndRelink> when <RunOnly> is clear.
-;; Also: LOAD1 (UNKN)
-ToClearAndRelink:
+    ;; Jumps on to <ClearAndRelink> when <RunOnly> is clear.
+    ;; Also: LOAD1 (UNKN)
+    ToClearAndRelink:
     jmp ClearAndRelink
 .endproc
 

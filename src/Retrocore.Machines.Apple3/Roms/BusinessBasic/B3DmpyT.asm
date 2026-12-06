@@ -44,17 +44,17 @@ LETTER_OFFSET = 'A' - '9' - 1
     ldx #Hexadecimal::DIGITS
     lda #'0'
 
-;; Fills the four-character work area at <Result1> with zeros.
-;; Also: STARTAT0 (BB13)
-FillZeros:
+    ;; Fills the four-character work area at <Result1> with zeros.
+    ;; Also: STARTAT0 (BB13)
+    FillZeros:
     sta Result1-1,X
     dex
     bne FillZeros
     ldx #Hexadecimal::DIGITS
 
-;; Copies up to four characters from the string's end into <Result1>, right-aligned.
-;; Also: PUTINUM (BB13)
-CopyCharacters:
+    ;; Copies up to four characters from the string's end into <Result1>, right-aligned.
+    ;; Also: PUTINUM (BB13)
+    CopyCharacters:
     tya
     beq Convert
     dey
@@ -63,15 +63,16 @@ CopyCharacters:
     dex
     bne CopyCharacters
 
-;; Converts the four characters at <Result1> into <FacMantissa3> (the high byte) and <FacMantissa4>, two digits a byte.
-;; Also: GOTANUM (BB13)
-Convert:
+    ;; Converts the four characters at <Result1> into <FacMantissa3> (the high byte) and <FacMantissa4>, two digits a
+    ;; byte.
+    ;; Also: GOTANUM (BB13)
+    Convert:
     ldy #Hexadecimal::DIGITS
     ldx #2
 
-;; Converts two characters, low digit first, into one byte of the result.
-;; Also: GETAHEX (BB13)
-ConvertByte:
+    ;; Converts two characters, low digit first, into one byte of the result.
+    ;; Also: GETAHEX (BB13)
+    ConvertByte:
     lda Result1-1,Y
     jsr Hexadecimal::DigitValue             ; the low digit
     ora FacMantissa3-1,X
@@ -119,9 +120,9 @@ ConvertByte:
     cmp #10                                 ; between '9' and 'A'
     bcc ReportIllegalQuantity
 
-;; Returns the digit's value.
-;; Also: DECDN (BB13)
-Done:
+    ;; Returns the digit's value.
+    ;; Also: DECDN (BB13)
+    Done:
     rts
 .endproc
 
@@ -145,9 +146,9 @@ Done:
     ldy #Hexadecimal::DIGITS - 1            ; the last digit first
     ldx #2                                  ; FacMantissa4 first, then FacMantissa3
 
-;; Writes one byte of the number as two digits, right to left.
-;; Also: MAKHEX (BB13)
-WriteByte:
+    ;; Writes one byte of the number as two digits, right to left.
+    ;; Also: MAKHEX (BB13)
+    WriteByte:
     lda FacMantissa3-1,X
     pha
     and #$0F
@@ -183,9 +184,9 @@ WriteByte:
     bcc Done
     adc #LETTER_OFFSET - 1                  ; with the carry, LETTER_OFFSET: past the characters between '9' and 'A'
 
-;; Returns the digit.
-;; Also: GOTNIB (BB13)
-Done:
+    ;; Returns the digit.
+    ;; Also: GOTNIB (BB13)
+    Done:
     rts
 .endproc
 
@@ -238,14 +239,14 @@ Done:
     cmp IntegerType
     beq SameType
 
-;; Ends the statement with a type mismatch error (<RequireString::Mismatch>).
-;; Also: MISERR (BB13)
-ToTypeMismatch:
+    ;; Ends the statement with a type mismatch error (<RequireString::Mismatch>).
+    ;; Also: MISERR (BB13)
+    ToTypeMismatch:
     jmp RequireString::Mismatch
 
-;; Checks the value types match, then takes the first variable's address back into <Pointer1>.
-;; Also: SWAP1 (BB13)
-SameType:
+    ;; Checks the value types match, then takes the first variable's address back into <Pointer1>.
+    ;; Also: SWAP1 (BB13)
+    SameType:
     pla
     cmp ValueType
     bne ToTypeMismatch
@@ -260,9 +261,9 @@ SameType:
     ldy VariableSizes                       ; FindVariable leaves the value's size here
     dey
 
-;; Exchanges Y + 1 bytes between (<Pointer1>) and (<VariablePointer>).
-;; Also: TRNSFR (BB13)
-Exchange:
+    ;; Exchanges Y + 1 bytes between (<Pointer1>) and (<VariablePointer>).
+    ;; Also: TRNSFR (BB13)
+    Exchange:
     lda (Pointer1),Y
     tax
     lda (VariablePointer),Y
@@ -290,10 +291,10 @@ Exchange:
     jsr Strings::SwapPointers               ; then put it in Pointer1
     jmp RebuildBackPointer
 
-;; The first descriptor's string has text: exchanges info bytes if the second's has too, or else rebuilds the first's
-;; back pointer.
-;; Also: ONEISGD (BB13)
-FirstHasText:
+    ;; The first descriptor's string has text: exchanges info bytes if the second's has too, or else rebuilds the
+    ;; first's back pointer.
+    ;; Also: ONEISGD (BB13)
+    FirstHasText:
     lda (VariablePointer),Y
     bne BothHaveText
     lda Pointer1                            ; only Pointer1's string has text: keep its descriptor
@@ -305,10 +306,10 @@ FirstHasText:
     lda Temporary                           ; and its array flag
     pha
 
-;; Points the string in <Pointer1>'s descriptor back at that descriptor, from the descriptor address and array flag on
-;; the stack (<AssignString::SetBackPointer>).
-;; Also: MAKNUL (BB13)
-RebuildBackPointer:
+    ;; Points the string in <Pointer1>'s descriptor back at that descriptor, from the descriptor address and array flag
+    ;; on the stack (<AssignString::SetBackPointer>).
+    ;; Also: MAKNUL (BB13)
+    RebuildBackPointer:
     jsr Strings::PointAtInfoBytes           ; Pointer1 to the string's info bytes
     lda Pointer1
     sta DestinationEnd                      ; where AssignString::SetBackPointer writes them
@@ -326,9 +327,9 @@ RebuildBackPointer:
     sta AssignedVariable
     jmp AssignString::SetBackPointer
 
-;; Both strings have text: exchanges their three info bytes, so each points back at its new descriptor.
-;; Also: OLDSWAP (BB13)
-BothHaveText:
+    ;; Both strings have text: exchanges their three info bytes, so each points back at its new descriptor.
+    ;; Also: OLDSWAP (BB13)
+    BothHaveText:
     jsr Strings::PointAtInfoBytes           ; Pointer1 to the first string's info bytes
     jsr Strings::SwapPointers               ; and over to VariablePointer
     jsr Strings::PointAtInfoBytes           ; Pointer1 to the second string's
@@ -336,9 +337,9 @@ BothHaveText:
     sty ValueType                           ; anything but $FF, so Exchange stops after these
     bne Exchange                            ; always
 
-;; Returns.
-;; Also: SWPRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: SWPRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -384,9 +385,9 @@ Done:
     inc Pointer1XByte
     sta Pointer1+1
 
-;; Returns.
-;; Also: INCNDRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: INCNDRTS (BB13)
+    Done:
     rts
 .endproc
 

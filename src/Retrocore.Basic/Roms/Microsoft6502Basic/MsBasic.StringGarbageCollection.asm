@@ -42,244 +42,244 @@
     ;;   leaves it (the temporaries' scan reads it before the pass sets it), decimal = clear
     ;; Out: StringsBottom = lower boundary after collection
     ;; See: <Strings::CollectGarbage::ConsiderDescriptor>, <Strings::CollectGarbage::MoveBest>, <MoveRangeUp::Unchecked>
-    ;; Also: GARBA2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: GARBA2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc CollectGarbage
-    ldx MemoryTop
-    lda MemoryTop+1
+        ldx MemoryTop
+        lda MemoryTop+1
 
-;; Sets <StringsBottom> to the top of the collected strings, clears the best candidate and starts at the
-;; temporaries.
-;; Also: FNDVAR (M6502, HV1, HV1R, HV2, BV20)
-NextPass:
-    stx StringsBottom
-    sta StringsBottom+1
-    ldy #$00
-    sty CollectorPointer+1
-    .if fullDescriptorPointer
-        sty CollectorPointer
-    .endif
-    lda ArraysEnd
-    ldx ArraysEnd+1
-    sta CollectorTop
-    stx CollectorTop+1
-    lda #<TemporaryDescriptors
-    ldx #$00
-    sta Pointer1
-    stx Pointer1+1
-
-;; Considers each temporary descriptor up to <NextTemporary>.
-;; Also: TVAR (M6502, HV1, HV1R, HV2, BV20)
-ScanTemporaries:
-    cmp NextTemporary
-    beq StartScalars
-    jsr ConsiderDescriptor
-    beq ScanTemporaries
-
-;; Sets the step to a scalar entry's size and starts at <VariablesStart>.
-;; Also: SVARS (M6502, HV1, HV1R, HV2, BV20)
-StartScalars:
-    lda #.sizeof(Variable)
-    sta CollectorStep
-    lda VariablesStart
-    ldx VariablesStart+1
-    sta Pointer1
-    stx Pointer1+1
-
-;; Stops at <ArraysStart>.
-;; Also: SVAR (M6502, HV1, HV1R, HV2, BV20)
-ScanScalars:
-    cpx ArraysStart+1
-    bne CheckScalar
-    cmp ArraysStart
-    beq StartArrays
-
-;; Considers one scalar if it is a string variable.
-;; Also: SVARGO (M6502, HV1, HV1R, HV2, BV20)
-CheckScalar:
-    jsr ConsiderScalar
-    beq ScanScalars
-
-;; Sets <ArrayPointer> to the arrays and the step to a descriptor's size.
-;; Also: ARYVAR (M6502, HV1, HV1R, HV2, BV20)
-StartArrays:
-    sta ArrayPointer
-    stx ArrayPointer+1
-    lda #<DESCRIPTOR_SIZE
-    sta CollectorStep
-
-;; Loads the next array's address.
-NextArray:
-    lda ArrayPointer
-    ldx ArrayPointer+1
-
-;; At <ArraysEnd> the scan is over: moves the best string.
-CheckArraysEnd:
-    cpx ArraysEnd+1
-    bne ReadArray
-    cmp ArraysEnd
-    bne ReadArray
-    jmp MoveBest
-
-;; Advances <ArrayPointer> past this array and, for a string array, points <Pointer1> at its first element.
-ReadArray:
-    sta Pointer1
-    stx Pointer1+1
-    ldy #$00
-    lda (Pointer1),y
-    tax
-    iny
-    lda (Pointer1),y
-    php
-    iny
-    lda (Pointer1),y
-    adc ArrayPointer
-    sta ArrayPointer
-    iny
-    lda (Pointer1),y
-    adc ArrayPointer+1
-    sta ArrayPointer+1
-    plp
-    bpl NextArray
-    txa
-    bmi NextArray
-    iny
-    lda (Pointer1),y
-    .if patchedArrayStep
-        jsr ArrayHeaderSize
-    .else
+        ;; Sets <StringsBottom> to the top of the collected strings, clears the best candidate and starts at the
+        ;; temporaries.
+        ;; Also: FNDVAR (M6502, HV1, HV1R, HV2, BV20, BC64)
+        NextPass:
+        stx StringsBottom
+        sta StringsBottom+1
         ldy #$00
-        asl a
-        adc #.sizeof(ArrayHeader)
-    .endif
-    adc Pointer1
-    sta Pointer1
-    bcc ElementsReady
-    inc Pointer1+1
+        sty CollectorPointer+1
+        .if fullDescriptorPointer
+            sty CollectorPointer
+        .endif
+        lda ArraysEnd
+        ldx ArraysEnd+1
+        sta CollectorTop
+        stx CollectorTop+1
+        lda #<TemporaryDescriptors
+        ldx #$00
+        sta Pointer1
+        stx Pointer1+1
 
-;; Loads <Pointer1>'s high byte for the element loop.
-ElementsReady:
-    ldx Pointer1+1
+        ;; Considers each temporary descriptor up to <NextTemporary>.
+        ;; Also: TVAR (M6502, HV1, HV1R, HV2, BV20, BC64)
+        ScanTemporaries:
+        cmp NextTemporary
+        beq StartScalars
+        jsr ConsiderDescriptor
+        beq ScanTemporaries
 
-;; Stops at the array's end (<ArrayPointer>).
-;; Also: ARYSTR (M6502, HV1, HV1R, HV2, BV20)
-ScanElements:
-    cpx ArrayPointer+1
-    bne CheckElement
-    cmp ArrayPointer
-    beq CheckArraysEnd
+        ;; Sets the step to a scalar entry's size and starts at <VariablesStart>.
+        ;; Also: SVARS (M6502, HV1, HV1R, HV2, BV20, BC64)
+        StartScalars:
+        lda #.sizeof(Variable)
+        sta CollectorStep
+        lda VariablesStart
+        ldx VariablesStart+1
+        sta Pointer1
+        stx Pointer1+1
 
-;; Considers one element's descriptor.
-CheckElement:
-    jsr ConsiderDescriptor
-    beq ScanElements
+        ;; Stops at <ArraysStart>.
+        ;; Also: SVAR (M6502, HV1, HV1R, HV2, BV20, BC64)
+        ScanScalars:
+        cpx ArraysStart+1
+        bne CheckScalar
+        cmp ArraysStart
+        beq StartArrays
 
-;; Considers a scalar string descriptor during garbage collection, skipping other scalar types.
-;; Also: DVARS (M6502, HV1, HV1R, HV2, BV20)
-ConsiderScalar:
-    lda (Pointer1),y
-    bmi Advance
-    iny
-    lda (Pointer1),y
-    bpl Advance
-    iny
+        ;; Considers one scalar if it is a string variable.
+        ;; Also: SVARGO (M6502, HV1, HV1R, HV2, BV20, BC64)
+        CheckScalar:
+        jsr ConsiderScalar
+        beq ScanScalars
 
-;; Considers the descriptor at <Pointer1> for the current garbage-collection pass.
-;;
-;; <CollectorStep> is the descriptor stride, either three bytes for a temporary or array element or seven for
-;; a scalar variable. Empty strings need no storage moved.
-;; Also: DVAR (M6502, HV1, HV1R, HV2, BV20)
-ConsiderDescriptor:
-    lda (Pointer1),y
-    beq Advance
-    iny
-    lda (Pointer1),y
-    tax
-    iny
-    lda (Pointer1),y
-    cmp StringsBottom+1
-    bcc CheckBest
-    bne Advance
-    cpx StringsBottom
-    bcs Advance
+        ;; Sets <ArrayPointer> to the arrays and the step to a descriptor's size.
+        ;; Also: ARYVAR (M6502, HV1, HV1R, HV2, BV20, BC64)
+        StartArrays:
+        sta ArrayPointer
+        stx ArrayPointer+1
+        lda #<DESCRIPTOR_SIZE
+        sta CollectorStep
 
-;; Compares the string's address with <CollectorTop> (the best so far).
-;; Also: DVAR2 (M6502, HV1, HV1R, HV2, BV20)
-CheckBest:
-    cmp CollectorTop+1
-    bcc Advance
-    bne NewBest
-    cpx CollectorTop
-    bcc Advance
+        ;; Loads the next array's address.
+        NextArray:
+        lda ArrayPointer
+        ldx ArrayPointer+1
 
-;; Records the string's address in <CollectorTop>, the descriptor in <CollectorPointer> and the step in
-;; <CollectorOffset>.
-;; Also: DVAR3 (M6502, HV1, HV1R, HV2, BV20)
-NewBest:
-    stx CollectorTop
-    sta CollectorTop+1
-    lda Pointer1
-    ldx Pointer1+1
-    sta CollectorPointer
-    stx CollectorPointer+1
-    lda CollectorStep
-    sta CollectorOffset
+        ;; At <ArraysEnd> the scan is over: moves the best string.
+        CheckArraysEnd:
+        cpx ArraysEnd+1
+        bne ReadArray
+        cmp ArraysEnd
+        bne ReadArray
+        jmp MoveBest
 
-;; Adds the step (<CollectorStep>) to <Pointer1>.
-Advance:
-    lda CollectorStep
-    clc
-    adc Pointer1
-    sta Pointer1
-    bcc Return
-    inc Pointer1+1
+        ;; Advances <ArrayPointer> past this array and, for a string array, points <Pointer1> at its first element.
+        ReadArray:
+        sta Pointer1
+        stx Pointer1+1
+        ldy #$00
+        lda (Pointer1),y
+        tax
+        iny
+        lda (Pointer1),y
+        php
+        iny
+        lda (Pointer1),y
+        adc ArrayPointer
+        sta ArrayPointer
+        iny
+        lda (Pointer1),y
+        adc ArrayPointer+1
+        sta ArrayPointer+1
+        plp
+        bpl NextArray
+        txa
+        bmi NextArray
+        iny
+        lda (Pointer1),y
+        .if patchedArrayStep
+            jsr ArrayHeaderSize
+        .else
+            ldy #$00
+            asl a
+            adc #.sizeof(ArrayHeader)
+        .endif
+        adc Pointer1
+        sta Pointer1
+        bcc ElementsReady
+        inc Pointer1+1
 
-;; Returns with X = <Pointer1>'s high byte and Y = 0 (also the collector's exit when nothing is left to move).
-;; Also: GRBRTS (M6502, HV1, HV1R, HV2, BV20)
-Return:
-    ldx Pointer1+1
-    ldy #$00
-    rts
+        ;; Loads <Pointer1>'s high byte for the element loop.
+        ElementsReady:
+        ldx Pointer1+1
 
-;; Moves the string chosen by the completed scan and rewrites its descriptor.
-;; Also: GRBPAS (M6502, HV1, HV1R, HV2, BV20)
-MoveBest:
-    .if fullDescriptorPointer
-        lda CollectorPointer+1
-        ora CollectorPointer
-    .else
-        ldx CollectorPointer+1
-    .endif
-    beq Return
-    lda CollectorOffset
-    .if subtractDescriptorOffset
-        sbc #$03
-    .else
-        and #$04
-    .endif
-    lsr a
-    tay
-    sta CollectorOffset
-    lda (CollectorPointer),y
-    adc CollectorTop
-    sta SourceEnd
-    lda CollectorTop+1
-    adc #$00
-    sta SourceEnd+1
-    lda StringsBottom
-    ldx StringsBottom+1
-    sta DestinationEnd
-    stx DestinationEnd+1
-    jsr MoveRangeUp::Unchecked
-    ldy CollectorOffset
-    iny
-    lda DestinationEnd
-    sta (CollectorPointer),y
-    tax
-    inc DestinationEnd+1
-    lda DestinationEnd+1
-    iny
-    sta (CollectorPointer),y
-    jmp NextPass
+        ;; Stops at the array's end (<ArrayPointer>).
+        ;; Also: ARYSTR (M6502, HV1, HV1R, HV2, BV20, BC64)
+        ScanElements:
+        cpx ArrayPointer+1
+        bne CheckElement
+        cmp ArrayPointer
+        beq CheckArraysEnd
+
+        ;; Considers one element's descriptor.
+        CheckElement:
+        jsr ConsiderDescriptor
+        beq ScanElements
+
+        ;; Considers a scalar string descriptor during garbage collection, skipping other scalar types.
+        ;; Also: DVARS (M6502, HV1, HV1R, HV2, BV20, BC64)
+        ConsiderScalar:
+        lda (Pointer1),y
+        bmi Advance
+        iny
+        lda (Pointer1),y
+        bpl Advance
+        iny
+
+        ;; Considers the descriptor at <Pointer1> for the current garbage-collection pass.
+        ;;
+        ;; <CollectorStep> is the descriptor stride, either three bytes for a temporary or array element or seven for
+        ;; a scalar variable. Empty strings need no storage moved.
+        ;; Also: DVAR (M6502, HV1, HV1R, HV2, BV20, BC64)
+        ConsiderDescriptor:
+        lda (Pointer1),y
+        beq Advance
+        iny
+        lda (Pointer1),y
+        tax
+        iny
+        lda (Pointer1),y
+        cmp StringsBottom+1
+        bcc CheckBest
+        bne Advance
+        cpx StringsBottom
+        bcs Advance
+
+        ;; Compares the string's address with <CollectorTop> (the best so far).
+        ;; Also: DVAR2 (M6502, HV1, HV1R, HV2, BV20, BC64)
+        CheckBest:
+        cmp CollectorTop+1
+        bcc Advance
+        bne NewBest
+        cpx CollectorTop
+        bcc Advance
+
+        ;; Records the string's address in <CollectorTop>, the descriptor in <CollectorPointer> and the step in
+        ;; <CollectorOffset>.
+        ;; Also: DVAR3 (M6502, HV1, HV1R, HV2, BV20, BC64)
+        NewBest:
+        stx CollectorTop
+        sta CollectorTop+1
+        lda Pointer1
+        ldx Pointer1+1
+        sta CollectorPointer
+        stx CollectorPointer+1
+        lda CollectorStep
+        sta CollectorOffset
+
+        ;; Adds the step (<CollectorStep>) to <Pointer1>.
+        Advance:
+        lda CollectorStep
+        clc
+        adc Pointer1
+        sta Pointer1
+        bcc Return
+        inc Pointer1+1
+
+        ;; Returns with X = <Pointer1>'s high byte and Y = 0 (also the collector's exit when nothing is left to move).
+        ;; Also: GRBRTS (M6502, HV1, HV1R, HV2, BV20, BC64)
+        Return:
+        ldx Pointer1+1
+        ldy #$00
+        rts
+
+        ;; Moves the string chosen by the completed scan and rewrites its descriptor.
+        ;; Also: GRBPAS (M6502, HV1, HV1R, HV2, BV20, BC64)
+        MoveBest:
+        .if fullDescriptorPointer
+            lda CollectorPointer+1
+            ora CollectorPointer
+        .else
+            ldx CollectorPointer+1
+        .endif
+        beq Return
+        lda CollectorOffset
+        .if subtractDescriptorOffset
+            sbc #$03
+        .else
+            and #$04
+        .endif
+        lsr a
+        tay
+        sta CollectorOffset
+        lda (CollectorPointer),y
+        adc CollectorTop
+        sta SourceEnd
+        lda CollectorTop+1
+        adc #$00
+        sta SourceEnd+1
+        lda StringsBottom
+        ldx StringsBottom+1
+        sta DestinationEnd
+        stx DestinationEnd+1
+        jsr MoveRangeUp::Unchecked
+        ldy CollectorOffset
+        iny
+        lda DestinationEnd
+        sta (CollectorPointer),y
+        tax
+        inc DestinationEnd+1
+        lda DestinationEnd+1
+        iny
+        sta (CollectorPointer),y
+        jmp NextPass
     .endproc
     .endscope
 

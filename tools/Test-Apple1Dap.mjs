@@ -5,7 +5,8 @@
 // Apple-1 DAP integration: boots the Monitor to its prompt, examines memory, stops at a breakpoint in the SDK's
 // Monitor source with the 6502 call stack, stops where the machine resets, clears the screen, saves and loads memory
 // on a WAV tape through the cassette interface, and runs a launched source that prints through the Monitor's ECHO.
-// The ROMs are assembled from the SDK's sources unless RETROCORE_APPLE1_ROMS names the dumps.
+// The ROMs are the host's choice: the dumps from RETROCORE_APPLE1_ROMS or the cache's apple1-roms, or the SDK's build
+// of the same PROMs.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -96,7 +97,8 @@ try {
     await screen(screen => screen.startsWith("\\"), "the Monitor's prompt");
     assert.equal((await request("threads")).threads[0].name, "Apple-1 CPU");
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
-    assert.deepEqual(Object.keys(hardware), ["model", "memory", "terminal", "cassette"]);
+    assert.deepEqual(Object.keys(hardware), ["model", "rom", "memory", "terminal", "cassette"]);
+    assert.match(hardware.rom.value, /^Woz Monitor/, "the Monitor, its dump or the SDK's build");
     assert.equal(hardware.memory.value, "4 KB at $0000, 4 KB at $E000 with BASIC");
     assert.deepEqual(hardware.cassette.devices, ["cassette"]);
 
@@ -169,20 +171,22 @@ try {
     assert.equal(reset.line, lineOf("RESET"));
     await request("continue", { threadId: 1 });
     await request("setExceptionBreakpoints", { filters: [] });
-    // The Monitor shows its backslash after the reset, before the screen is cleared.
-    await new Promise(resolve => setTimeout(resolve, 500));
+    // The Monitor shows its backslash and a Return after the reset, and again for an Escape still to be read, each
+    // before or after the screen is cleared: what lands after the clear, a backslash line or only the Return's blank
+    // line, is above what is typed, as the Monitor reads keys only after its prompt.
 
     // CLEAR SCREEN blanks the screen and puts the cursor at the top left.
     await request("apple1/clearScreen");
     await type("300: 11 22 33 44\r");
-    await screen(screen => screen.startsWith("300: 11 22 33 44\n\n0300: "), "the store after CLEAR SCREEN");
+    await screen(screen => /^(\\?\n)*300: 11 22 33 44\n\n0300: /.test(screen), "the store after CLEAR SCREEN");
 
     // The cassette interface writes the bytes to a tape whose WAV file is written blank as the recording starts. The
-    // recording is a changed tape, which an eject holds back until it is saved.
-    await request("retro/media", { device: "cassette", action: "record", path: tape });
-    assert.equal(readFileSync(tape).subarray(0, 4).toString(), "RIFF", "the recording's blank file");
+    // recording is a changed tape, which an eject holds back until it is saved. It starts at the interface's prompt,
+    // so the silence before its leader is only the keys of the write command.
     await type("C100R\r");
     await screen(screen => screen.includes("C100: A9*"), "the cassette interface's prompt");
+    await request("retro/media", { device: "cassette", action: "record", path: tape });
+    assert.equal(readFileSync(tape).subarray(0, 4).toString(), "RIFF", "the recording's blank file");
     await type("300.303W\r");
     await screen(screen => /300\.303W\n\\/.test(screen), "the Monitor again after writing");
     assert.equal((await request("retro/devices")).devices.find(device => device.id === "cassette").media.changed, true);
@@ -193,13 +197,17 @@ try {
     await request("retro/media", { device: "cassette", action: "eject" });
     assert.ok(readFileSync(tape).length > 1000, "the recording is saved");
 
-    // Reading it back restores the bytes.
+    // Reading it back restores the bytes. The tape plays from the moment it goes in, as the Apple-1's has no motor
+    // control, and a read that starts after the leader's first eight emulated seconds misses it, which at max speed is
+    // under half a second of wall time spent typing (a run here measured about 20 million cycles a second). The read
+    // waits for the tape's first change of level, so the tape goes in right after the read command, and only the keys
+    // the Monitor has still to read take part of the leader.
     await request("apple1/clearScreen");
     await type("300: 0 0 0 0\r");
-    await request("retro/media", { device: "cassette", action: "insert", path: tape });
     await type("C100R\r");
     await screen(screen => screen.includes("C100: A9*"), "the cassette interface's prompt again");
     await type("300.303R\r");
+    await request("retro/media", { device: "cassette", action: "insert", path: tape });
     await screen(screen => /300\.303R\n\\/.test(screen), "the Monitor again after reading");
     await type("300.303\r");
     await screen(screen => screen.includes("0300: 11 22 33 44"), "the bytes read from tape");
@@ -214,6 +222,7 @@ try {
     await assert.rejects(request("retro/media", { device: "cassette", action: "record", path: tmpdir() }), "a folder is no file");
     const recorder = (await request("retro/devices")).devices.find(device => device.id === "cassette");
     assert.equal(recorder.media?.label, resolve(second), "the recording is still in");
+    await request("apple1/clearScreen");
     await type("C100R\r");
     await screen(screen => screen.includes("C100: A9*"), "the cassette interface's prompt for the second tape");
     await type("300.303W\r");

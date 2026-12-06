@@ -17,14 +17,14 @@
 ;; Out: X = low product byte, A = high product byte, Y = high product byte
 ;; Errors: OUT OF MEMORY on 16-bit overflow
 ;; Uses: Addend, DigitCount, LinearIndex, Pointer1
-;; Also: UMULT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: UMULT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 .proc MultiplyByBound
     sty Pointer1
     lda (SourceStart),y
     sta Addend
     dey
     lda (SourceStart),y
-; Falls into MultiplyUnsigned.
+    ; Falls into MultiplyUnsigned.
 .endproc
 
 ;; Multiplies <LinearIndex> by A:<Addend>, with A holding the high byte.
@@ -34,7 +34,7 @@
 ;; Out: X = low product byte, A = high product byte, Y = high product byte
 ;; Errors: OUT OF MEMORY on 16-bit overflow
 ;; Uses: Addend, DigitCount, LinearIndex
-;; Also: UMULTD (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: UMULTD (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 .proc MultiplyUnsigned
     sta Addend+1
     lda #$10
@@ -42,9 +42,9 @@
     ldx #$00
     ldy #$00
 
-;; Doubles the partial product in X/Y and adds the multiplier when the bit shifted out of <LinearIndex> is set.
-;; Also: UMULTC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-NextBit:
+    ;; Doubles the partial product in X/Y and adds the multiplier when the bit shifted out of <LinearIndex> is set.
+    ;; Also: UMULTC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+    NextBit:
     ; Shift the partial product and add the multiplier for each set bit of LinearIndex.
     txa
     asl a
@@ -65,15 +65,15 @@ NextBit:
     tay
     bcs ElementAddress::ToOutOfMemoryError
 
-;; Counts down <DigitCount>, once for each of the 16 bits, and loops to <NextBit>.
-;; Also: UMLCNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-CountBit:
+    ;; Counts down <DigitCount>, once for each of the 16 bits, and loops to <NextBit>.
+    ;; Also: UMLCNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+    CountBit:
     dec DigitCount
     bne NextBit
 
-;; The routine's RTS; nothing branches here, and the label is kept for its old name.
-;; Also: UMLRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-Done:
+    ;; The routine's RTS; nothing branches here, and the label is kept for its old name.
+    ;; Also: UMLRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+    Done:
     rts
 .endproc
 .endscope

@@ -268,7 +268,27 @@ internal sealed class MainWindow : Window
     /// </summary>
     /// <param name="message">The message.</param>
     /// <param name="icon"><c>error</c>, <c>warning</c> or <c>info</c>.</param>
-    internal void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
+    /// <param name="actions">The notification's buttons, first the primary one; or none.</param>
+    internal void Notify(string message, string icon = "error", IReadOnlyList<(string Label, Action Act)>? actions = null) =>
+        Notification.Show(_notifications, message, icon, actions);
+
+    /// <summary>
+    ///  Shows the machine's view in the side pane, where its Drives section is, as Review does.
+    /// </summary>
+    internal void ShowDrives()
+    {
+        if (!_pane.IsVisible || _settingsShown) { ShowView(settings: false); }
+    }
+
+    /// <summary>
+    ///  Offers the disks and tapes kept by the machine's last session, which did not end cleanly, as the app starts.
+    /// </summary>
+    internal void OfferRecovery() => _machinePane.OfferRecovery();
+
+    /// <summary>
+    ///  Offers the disks and tapes the machines set aside for another keep, as the app starts.
+    /// </summary>
+    internal void OfferSetAside() => _machinePane.OfferSetAside();
 
     /// <summary>
     ///  Gets the messages of the notifications showing now, oldest first, as a screen reader names them.
@@ -597,6 +617,9 @@ internal sealed class MainWindow : Window
         Text = label
     }, tip, press);
 
+    // The 64's Joystick button's label: the port the numeric keypad drives, or off.
+    private string JoystickLabel() => _screen.JoystickPort == 0 ? "Joystick: off" : $"Joystick: port {_screen.JoystickPort}";
+
     // The machine's own keys, as the display panel's key bar has them for each machine.
     private void BuildKeys(MachineHost host)
     {
@@ -677,6 +700,11 @@ internal sealed class MainWindow : Window
                 Reset("Reset", "The front panel's RESET (or Ctrl+F12 or Ctrl+Break): the 8080 starts again at $0000, keeping memory");
                 Clear();
                 break;
+            case "osi400":
+                Code("Esc", 27, "ESC (or Esc)");
+                Reset("Reset", "The board's RESET (or Ctrl+F12 or Ctrl+Break): the monitor starts again, keeping memory");
+                Clear();
+                break;
             case "pet":
                 Code("Stop", 3, "STOP (or Esc)");
                 Code("Clr", 147, "CLR, the shifted HOME: clears the screen");
@@ -689,6 +717,24 @@ internal sealed class MainWindow : Window
                 Code("Clr", 147, "CLR, the shifted CLR/HOME: clears the screen and homes the cursor");
                 Code("C= Shift", 258, "SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones");
                 Reset("Reset", "A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6502, the VIAs and the drives reset, keeping memory");
+                break;
+            case "c64":
+                Code("Run/Stop", 3, "RUN/STOP (or Esc)");
+                Code("Restore", 256, "RESTORE: the NMI, which does nothing unless a program asks it to, or RUN/STOP is down");
+                Code("Stop+Restore", 257, "RUN/STOP and RESTORE together: the kernal's warm start, back to READY. with the program kept");
+                Code("Clr", 147, "CLR, the shifted CLR/HOME: clears the screen and homes the cursor");
+                Code("C= Shift", 258, "SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones");
+                TextBlock joystick = new() { Text = JoystickLabel() };
+                string tip = "The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and "
+                    + "0, 5 or the keypad's Enter fire. Off, then control port 2, which most games read, then port 1.";
+
+                _keys.Children.Add(StatusItem(joystick, tip, () =>
+                {
+                    _screen.JoystickPort = _screen.JoystickPort switch { 0 => 2, 2 => 1, _ => 0 };
+                    joystick.Text = JoystickLabel();
+                }));
+
+                Reset("Reset", "A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6510, the CIAs and the SID reset, keeping memory");
                 break;
             case "atari800":
                 Code("Start", 0xF0, "START (or F2)");
@@ -723,8 +769,9 @@ internal sealed class MainWindow : Window
                 "trs80-model100" => "Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · F1-F8: the function keys · Pause: PAUSE · Ctrl+F12: RESET",
                 "apple3" => "Ctrl+letter: control character · arrows and Esc: the arrow and ESCAPE keys · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Solid Apple",
                 "apple1" => "Backspace: the back arrow (_) · Esc: ESC · Ctrl+F12: RESET · letters arrive as capitals",
-                "altair" => "Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET",
+                "altair" or "osi400" => "Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET",
                 "vic20" => "Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · F1-F8: f1-f8 · Ctrl+F12: reset",
+                "c64" => "Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · F1-F8: f1-f8 · Joystick: the numeric keypad · Ctrl+F12: reset",
                 "bbc" => "Esc: ESCAPE · End: COPY · arrows: the cursor keys · F1-F9 and F10: f1-f9 and f0 · Ctrl+F12: BREAK",
                 "atari800" => "Backspace: BACK S · Home: CLEAR · arrows: the cursor keys · F2-F4: START, SELECT, OPTION · Pause: BREAK · Ctrl+F12: power",
                 _ => "",
@@ -796,8 +843,9 @@ internal sealed class MainWindow : Window
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The machine holds still first, so it cannot change a disk as the window closes. A disk with changes not
-    ///   saved to its image then asks, as closing would lose them; the window closes once each is saved or let go.
+    ///   The machine holds still first, so it cannot change a disk as the window closes. Its recovery journal keeps
+    ///   its changed disks and tapes for the next time it starts; one the journal cannot keep, or every one when the
+    ///   machine keeps no journal, then asks, as closing would lose it; the window closes once each is saved or let go.
     ///   One close asks at a time, and not while Stop, Restart or another change asks: a close request then waits on
     ///   its answer.
     ///  </para>
@@ -813,7 +861,7 @@ internal sealed class MainWindow : Window
         }
 
         _machinePane.Hold();
-        if (!_machinePane.HasUnsaved) { return; }
+        if (!_machinePane.HasUnsavedToLose) { return; }
         e.Cancel = true;
         _ = CloseAfterAsking();
     }
@@ -823,7 +871,7 @@ internal sealed class MainWindow : Window
         _closing = true;
         try
         {
-            if (!await _machinePane.ReleaseMedia("closing")) { return; }
+            if (!await _machinePane.ReleaseMedia("closing", keeping: true)) { return; }
             _mayClose = true;
         }
         finally

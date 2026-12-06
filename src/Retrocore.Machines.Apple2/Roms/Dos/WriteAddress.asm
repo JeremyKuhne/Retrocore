@@ -46,10 +46,10 @@ WriteAddressCodeStart:
     pha                             ; delay
     pla
 
-;; Writes the next self-sync nibble, 40 cycles after the one before: the two calls to an RTS are 12 cycles of
-;; delay each.
-;; Also: WSYNC1 (DOS33)
-SyncLoop:
+    ;; Writes the next self-sync nibble, 40 cycles after the one before: the two calls to an RTS are 12 cycles of
+    ;; delay each.
+    ;; Also: WSYNC1 (DOS33)
+    SyncLoop:
     jsr Return
     jsr Return
     sta LoadLatch,x
@@ -95,15 +95,15 @@ SyncLoop:
     jsr WriteFieldNibble::Shorter
     clc                             ; success
 
-;; Leaves write mode and goes back to read mode; also the exit for a write-protected disk.
-;; Also: WADRTS (DOS33)
-ToReadMode:
+    ;; Leaves write mode and goes back to read mode; also the exit for a write-protected disk.
+    ;; Also: WADRTS (DOS33)
+    ToReadMode:
     lda ReadMode,x                  ; out of write mode
     lda DataLatch,x                 ; read mode
 
-;; Returns; a JSR to it is a 12-cycle delay.
-;; Also: WADRTS1 (DOS33)
-Return:
+    ;; Returns; a JSR to it is a 12-cycle delay.
+    ;; Also: WADRTS1 (DOS33)
+    Return:
     rts
 .endproc
 

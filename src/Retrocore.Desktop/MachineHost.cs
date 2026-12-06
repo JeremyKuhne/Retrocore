@@ -4,7 +4,10 @@
 
 using Retrocore.Basic;
 using Retrocore.Debug;
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
+using Retrocore.Media;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Touki;
@@ -65,6 +68,17 @@ internal sealed class MachineHost : DisposableBase
     private int _frameHeight;
     private long _frameNumber;
 
+    // The machine's recovery journal, when it keeps one: held from building the machine to disposing it, taken for a
+    // session as the machine starts, and checkpointed while it runs. What it had to say, for the window to tell once.
+    private RecoveryJournal? _journal;
+    private readonly string? _name;
+    private JournalCheckpoints? _checkpoints;
+
+    // The machine's recovery id, which names the history of a disk its launch built.
+    private string? _recoveryId;
+    private bool _journalFailing;
+    private readonly ConcurrentQueue<string> _journalNotes = new();
+
     // Measured on the run thread over the last second.
     private long _measureStart = Stopwatch.GetTimestamp();
     private ulong _measureCycles;
@@ -75,13 +89,56 @@ internal sealed class MachineHost : DisposableBase
     /// </summary>
     /// <param name="configuration">The launch arguments, such as <c>{ "machine": "apple2" }</c>.</param>
     /// <param name="saved">
-    ///  The saved machine it will be restored to, or null: slot 7's image comes from the launch, so one a Save As moved
-    ///  builds the machine, while <see cref="Configuration"/> stays the launch's own, the base the saved changes are on.
+    ///  The saved machine it will be restored to, or null: slot 7's card comes from the launch's image, so one a Save
+    ///  As moved builds the machine, while <see cref="Configuration"/> stays the launch's own, the base the saved
+    ///  changes are on.
     /// </param>
-    internal MachineHost(JsonObject configuration, JsonObject? saved = null)
+    /// <param name="recoveryId">
+    ///  The recovery journal's id, or null to keep none: the journal is held from here until the host lets it go
+    ///  (<see cref="CloseJournal"/>, which disposing it does too), so no other host or debug session takes it meanwhile,
+    ///  and a launch image that is gone, of a disk it kept, leaves its drive empty for the kept disk
+    ///  (<see cref="Recover"/>), as the extension's off machine has it.
+    /// </param>
+    /// <param name="name">The machine's name, which the journal's session keeps for a notice about it later.</param>
+    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null)
     {
         Configuration = configuration;
-        _target = OffMachine.Build(LaunchMedia.WithSaved(configuration, saved));
+        _name = name;
+        List<string> problems = [];
+        JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
+        if (recoveryId is not null)
+        {
+            try
+            {
+                // Only looked at until the machine starts, so a session that did not end cleanly stays as it left it.
+                _journal = RecoveryJournal.Open(recoveryId, problems, name, claim: false);
+                if (_journal is null)
+                {
+                    problems.Add("Another Retrocore session keeps this machine's recovery journal, so this one keeps none: "
+                        + "its changed disks and tapes are not kept when it stops.");
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                problems.Add($"The recovery journal cannot be kept, so changed disks and tapes are not kept when the machine stops: {exception.Message}");
+            }
+        }
+
+        try
+        {
+            _target = OffMachine.Build(_journal is null ? launch : OffMachine.WithoutGoneImages(launch, _journal, problems));
+
+            // A built disk's history is its drive's in this machine, whether or not it gets the journal.
+            _recoveryId = recoveryId;
+            MediaActions.MachineOf(_target.Devices, recoveryId);
+        }
+        catch
+        {
+            _journal?.Release();
+            throw;
+        }
+
+        JournalProblems = problems;
         _mediaSpeed = new(_target);
         _measureCycles = _target.CycleCount;
         _thread = new(Run) { IsBackground = true, Name = "Machine" };
@@ -333,9 +390,35 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Starts the machine running.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The recovery journal is taken for the machine's session, which says it has not ended cleanly until the host
+    ///   closes it (<see cref="CloseJournal"/>), and its changed disks and tapes are kept from then on: every 30
+    ///   seconds, and as the machine ejects a disk. A journal that cannot be taken is said once; the machine runs
+    ///   without one.
+    ///  </para>
+    /// </remarks>
     internal void Start()
     {
-        if (_thread.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)) { _thread.Start(); }
+        if (!_thread.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)) { return; }
+        if (_journal is { } journal)
+        {
+            try
+            {
+                journal.Claim(_name);
+                _checkpoints = new(journal, UnderMachine, Kept);
+                using (Gate()) { _checkpoints.History.Look(_target.Devices); }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                journal.Release();
+                _journal = null;
+                LetGoOfJournal = true;
+                _journalNotes.Enqueue($"The recovery journal cannot be kept, so changed disks and tapes are not kept when the machine stops: {exception.Message}");
+            }
+        }
+
+        _thread.Start();
     }
 
     /// <summary>
@@ -450,6 +533,28 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Sets a control port's joystick on the 64, as the numeric keypad holds it; nothing on another machine.
+    /// </summary>
+    /// <param name="port">The port, 1 or 2.</param>
+    /// <param name="stick">The switches held.</param>
+    internal void Joystick(int port, CommodoreJoystick stick)
+    {
+        using (Gate())
+        {
+            if (!_target.Requests.TryGetValue("retro/joystick", out Func<JsonObject, JsonObject>? joystick)) { return; }
+            joystick(new JsonObject
+            {
+                ["port"] = port,
+                ["up"] = stick.HasFlag(CommodoreJoystick.Up),
+                ["down"] = stick.HasFlag(CommodoreJoystick.Down),
+                ["left"] = stick.HasFlag(CommodoreJoystick.Left),
+                ["right"] = stick.HasFlag(CommodoreJoystick.Right),
+                ["fire"] = stick.HasFlag(CommodoreJoystick.Fire)
+            });
+        }
+    }
+
+    /// <summary>
     ///  Puts the mouse card's mouse at a place within the bounds the program set, and sets its button when given.
     /// </summary>
     /// <param name="across">
@@ -503,7 +608,223 @@ internal sealed class MachineHost : DisposableBase
     /// <returns>The devices, in the machine's order.</returns>
     internal IReadOnlyList<DeviceState> DeviceStates()
     {
-        using (Gate()) { return [.. _target.Devices.Select(DeviceState.Of)]; }
+        // How the journal keeps each changed disk, while the machine runs and checkpoints it.
+        RecoveryJournal? checkpointed = _checkpoints?.Journal;
+        using (Gate())
+        {
+            return [.. _target.Devices.Select(device => DeviceState.Of(device) with
+            {
+                Kept = device is IMediumSlot { Medium: { IsDirty: true } medium } && MediaActions.IsKept(medium),
+                Recovery = checkpointed is null ? null : MediaActions.RecoveryOf(device, checkpointed, JournalCheckpoints.Interval),
+            })];
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the machine keeps its changed disks and tapes past stopping and closing, in its recovery journal:
+    ///  it has one, and the journal's last commit went through, so Stop, Restart and closing need not ask about them.
+    /// </summary>
+    internal bool KeepsChanges => _journal is { Failure: null };
+
+    /// <summary>
+    ///  Gets whether the host holds the machine's recovery journal, which no other host or session can take meanwhile.
+    /// </summary>
+    internal bool HasJournal => _journal is not null;
+
+    /// <summary>
+    ///  Gets whether the host held the journal and let go of it: as the machine started, not able to take it for the
+    ///  machine's session, or as another machine was to replace it (<see cref="CloseJournal"/>). Its disks are still
+    ///  this machine's, for another machine to empty; a journal another process had all along is not.
+    /// </summary>
+    internal bool LetGoOfJournal { get; private set; }
+
+    /// <summary>
+    ///  Gets the journal's revision as the host holds it, which changes whenever what it keeps changes, or null: what
+    ///  a question about its kept disks names, so a disk kept since is not let go unasked. It is null with no journal, or
+    ///  when the journal cannot be read now, and matches no question.
+    /// </summary>
+    internal string? JournalRevision
+    {
+        get
+        {
+            try
+            {
+                return _journal?.Revision();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the recovery journal keeps the changed medium in a drive: one read from an image, in a drive the
+    ///  machine can put it back in. A disk the machine ejected is kept when it was read from an image
+    ///  (<see cref="UnsavedEjected"/>).
+    /// </summary>
+    /// <param name="id">The drive's id.</param>
+    /// <returns>True when the journal keeps it.</returns>
+    internal bool Keeps(string id)
+    {
+        if (!KeepsChanges) { return false; }
+        using (Gate())
+        {
+            return _target.Devices.FirstOrDefault(device => device.Id == id) is { } device
+                && device is IMediumSlot { Medium: { } medium }
+                && device.Info.Operations.HasFlag(MediaOperations.Insert)
+                && MediaActions.Source(medium) is not null;
+        }
+    }
+
+    /// <summary>
+    ///  Gets what was wrong with the recovery journal as the host was built: one another session has, one that could
+    ///  not be read and was set aside, a launch image that is gone.
+    /// </summary>
+    internal IReadOnlyList<string> JournalProblems { get; }
+
+    /// <summary>
+    ///  Puts the disks and tapes the recovery journal kept from the machine's last run back in their drives, or among
+    ///  their ejected disks, changed against their images, once the saved machine has set it up.
+    /// </summary>
+    /// <returns>What could not be put back, which the journal keeps as it was.</returns>
+    internal List<string> Recover()
+    {
+        if (_journal is not { } journal) { return []; }
+        using (Gate()) { return MediaActions.Recover(_target.Devices, journal); }
+    }
+
+    /// <summary>
+    ///  Takes what the recovery journal had to say since the last call: that it could not be written, or can be again.
+    /// </summary>
+    /// <returns>The notes, each to tell the person once.</returns>
+    internal List<string> TakeJournalNotes()
+    {
+        List<string> notes = [];
+        while (_journalNotes.TryDequeue(out string? note)) { notes.Add(note); }
+        return notes;
+    }
+
+    /// <summary>
+    ///  Lets go of the recovery journal before another host takes it: a running machine's changed disks and tapes are
+    ///  kept one last time and its session closed as cleanly ended; an off machine's journal, which every change to it
+    ///  has committed, is let go as it is.
+    /// </summary>
+    /// <returns>
+    ///  What went wrong, when the last commit could not be written and the journal keeps the disks as of its last
+    ///  checkpoint; or null.
+    /// </returns>
+    internal string? CloseJournal()
+    {
+        JournalCheckpoints? checkpoints = _checkpoints;
+        _checkpoints = null;
+        if (_journal is not { } journal) { return null; }
+        _journal = null;
+        LetGoOfJournal = true;
+        if (checkpoints is null)
+        {
+            journal.Release();
+            return null;
+        }
+
+        try
+        {
+            IReadOnlyList<IDevice> devices;
+            using (Gate())
+            {
+                // The last checkpoint takes every changed disk whole: one still being written may drop a snapshot
+                // this one would reuse.
+                devices = _target.Devices;
+                checkpoints.Dispose();
+                journal.Commit(checkpoints.Last(devices), close: true);
+            }
+
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return $"The recovery journal could not be written as the machine stopped; it keeps the disks and tapes as of its last checkpoint: {exception.Message}";
+        }
+        finally
+        {
+            // The versions the run took are written before the next machine takes the history.
+            checkpoints.History.Finish(JournalCheckpoints.FinishTimeout);
+        }
+    }
+
+    /// <summary>
+    ///  Keeps the running machine's changed disks and tapes in its journal now, as its next checkpoint would, and
+    ///  returns once they are committed as of the call, after any checkpoint already running. The window closing asks
+    ///  for one, holding the machine still first so a running checkpoint stops waiting for a drive, and a journal that
+    ///  cannot be written is known before the app goes; the tests ask for one rather than wait 30 seconds.
+    /// </summary>
+    internal void CheckpointNow() => _checkpoints?.CheckpointAndWait();
+
+    /// <summary>
+    ///  Ends the host as the process ending would, for the tests of a crash: the run thread stops and the journal's lock
+    ///  goes, with nothing written, so its session still says it has not ended.
+    /// </summary>
+    internal void Abandon()
+    {
+        _checkpoints?.Dispose();
+        _checkpoints?.History.Dispose();
+        _checkpoints = null;
+        _stopping = true;
+        if (_thread.IsAlive) { _thread.Join(); }
+        _journal?.Release();
+        _journal = null;
+    }
+
+    // Runs a checkpoint's look at the machine under the gate, while it still keeps the journal.
+    private List<JournalDisk>? UnderMachine(Func<IReadOnlyList<IDevice>, bool, List<JournalDisk>> take)
+    {
+        using (Gate())
+        {
+            if (_checkpoints is null) { return null; }
+            bool running = _stopped is null && _target.CycleCount < _holdAt;
+            return take(_target.Devices, running);
+        }
+    }
+
+    // After a commit, says when the journal cannot be written, and when it can again.
+    private void Kept(RecoveryJournal journal)
+    {
+        string? failure = journal.Failure;
+        lock (_journalNotes)
+        {
+            if ((failure is not null) == _journalFailing) { return; }
+            _journalFailing = failure is not null;
+        }
+
+        _journalNotes.Enqueue(failure is null
+            ? "The recovery journal can be written again."
+            : $"The recovery journal could not be written, so changes since its last checkpoint would be lost if Retrocore stopped unexpectedly: {failure}");
+    }
+
+    // An off machine's change, as a kept disk saved or let go, is committed to its journal at once, as the extension's
+    // off machine commits each; a running machine's waits for its next checkpoint.
+    private void CommitOff()
+    {
+        if (_checkpoints is not null || _journal is not { } journal) { return; }
+        try
+        {
+            journal.Commit(MediaActions.Journal(_target.Devices, journal));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _journalNotes.Enqueue($"The recovery journal could not be written: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    ///  Lists a drive's disk's versions in the media history, or compares two, as <c>retro/mediaHistory</c> does.
+    /// </summary>
+    /// <param name="args">The request's arguments: the drive's <c>id</c>, and <c>compare</c> to compare.</param>
+    /// <returns>The versions, or the comparison.</returns>
+    /// <exception cref="ArgumentException">There is no such device.</exception>
+    internal JsonObject History(JsonObject args)
+    {
+        using (Gate()) { return DebugSession.MediaHistoryRequest(_target.Devices, args); }
     }
 
     /// <summary>
@@ -527,8 +848,18 @@ internal sealed class MachineHost : DisposableBase
                 ?? throw new ArgumentException($"There is no device '{id}'.");
 
             // The host saves disks and holds back a changed disk that would leave its drive, as the debug adapter does.
-            JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => _target.DeviceAction(device, what, with));
-            if (answer is null) { _target.DeviceAction(device, action, args); }
+            JsonObject? answer;
+            try
+            {
+                answer = MediaActions.Device(device, action, args, (what, with) => _target.DeviceAction(device, what, with));
+                if (answer is null) { _target.DeviceAction(device, action, args); }
+                _checkpoints?.History.Look(_target.Devices);
+            }
+            finally
+            {
+                CommitOff();
+            }
+
             return answer;
         }
     }
@@ -548,8 +879,19 @@ internal sealed class MachineHost : DisposableBase
         using (Gate())
         {
             string[]? ids = _target.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
-            if (MediaActions.Hardware(ids, _target.Devices, action, args) is { } held) { return held; }
-            _target.HardwareAction(id, action, args);
+            try
+            {
+                if (MediaActions.Hardware(ids, _target.Devices, action, args) is { } held) { return held; }
+                Action? removed = MediaActions.Removed(ids, _target.Devices, action);
+                _target.HardwareAction(id, action, args);
+                removed?.Invoke();
+                MediaActions.MachineOf(_target.Devices, _recoveryId);
+                _checkpoints?.History.Look(_target.Devices);
+            }
+            finally
+            {
+                CommitOff();
+            }
         }
 
         _frameWanted = true;
@@ -575,13 +917,17 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Gets the changed disks the machine ejected from its drives, which the host keeps until they are saved or let go.
     /// </summary>
+    /// <param name="unkept">
+    ///  Whether only those the recovery journal does not keep: every one when it keeps none, or one with no image.
+    /// </param>
     /// <returns>Each one's drive, its id among the drive's ejected disks, and its label.</returns>
-    internal IReadOnlyList<(DeviceState Drive, string Ejected, string Label)> UnsavedEjected()
+    internal IReadOnlyList<(DeviceState Drive, string Ejected, string Label)> UnsavedEjected(bool unkept = false)
     {
+        bool keeps = KeepsChanges;
         using (Gate())
         {
             return [.. _target.Devices.SelectMany(device => MediaActions.Ejected(device)
-                .Where(kept => kept.Medium.IsDirty)
+                .Where(kept => kept.Medium.IsDirty && !(unkept && keeps && MediaActions.Source(kept.Medium) is not null))
                 .Select(kept => (DeviceState.Of(device), kept.Id, kept.Label)))];
         }
     }
@@ -873,6 +1219,12 @@ internal sealed class MachineHost : DisposableBase
                 // Held once the count it stops at is published, so the waiter reads it.
                 if (_target.CycleCount >= holdAt) { _held.Set(); }
                 Measure();
+
+                // A disk the machine ejected is kept in the journal as it goes, not at the next checkpoint.
+                if (_checkpoints is { } checkpoints && JournalCheckpoints.HasEjected(_target.Devices))
+                {
+                    checkpoints.Soon();
+                }
             }
 
             while (Volatile.Read(ref _waiting) != 0) { Thread.Yield(); }
@@ -915,8 +1267,12 @@ internal sealed class MachineHost : DisposableBase
         _audio.Dispose();
         _held.Dispose();
 
-        // After the run thread has stopped, so nothing the machine sends can come after the files close.
-        OutputNotes = MediaActions.CloseOutput(_target.Devices);
+        // After the run thread has stopped, so nothing the machine sends can come after the files close, and the last
+        // checkpoint keeps the machine as it stopped.
+        List<string> notes = MediaActions.CloseOutput(_target.Devices);
+        if (CloseJournal() is { } note) { notes.Add(note); }
+        notes.AddRange(TakeJournalNotes());
+        OutputNotes = notes;
         (_target as IDisposable)?.Dispose();
     }
 

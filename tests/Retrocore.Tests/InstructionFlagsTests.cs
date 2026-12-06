@@ -210,7 +210,7 @@ public sealed class InstructionFlagsTests
         string tfr = InstructionDocs.Describe("TFR", M6809Isa.InstructionSet) ?? "";
         tfr.Should().Contain("Flags: none or all, by operands\n").And.Contain("| none or all |");
         InstructionDocs.Describe("PULS", M6809Isa.InstructionSet).Should().Contain("| none or all |");
-        InstructionDocs.Describe("LDA", ProcessorVariant.Mos6502).Should().Contain("| immediate `#value` | $A9 | N Z |");
+        InstructionDocs.Describe("LDA", ProcessorVariant.Mos6502).Should().Contain("| immediate `#value` | $A9 | 2 | N Z |");
         InstructionDocs.Describe("DSUB", I8080Isa.InstructionSet).Should().Contain("Flags: all", "the 8080's hover finds the 8085's instruction");
     }
 

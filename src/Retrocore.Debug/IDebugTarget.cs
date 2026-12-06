@@ -115,8 +115,17 @@ internal interface IDebugTarget : IDebugMemory
     bool IsIdle => false;
 
     /// <summary>
-    ///  Gets whether a device holds the CPU part way through an instruction, as a Z80's WAIT line does, for as long
-    ///  as the device decides. The instruction finishes once the device lets go.
+    ///  Gets whether the CPU idles waiting for an interrupt or for power, as in <c>HALT</c>, <c>HLT</c>, <c>WAI</c>,
+    ///  <c>SYNC</c> or <c>CWAI</c>, rather than held by a device. A step that enters the wait stops there, as the wait
+    ///  may never end, and stepping and continuing check no breakpoint at the PC while the CPU waits, even a halted
+    ///  Z80's at its boundary.
+    /// </summary>
+    bool IsWaiting => IsIdle;
+
+    /// <summary>
+    ///  Gets whether a device holds the CPU part way through an instruction or at its opcode fetch, as a Z80's WAIT
+    ///  line or the VIC-II's RDY does, for as long as the device decides. The instruction goes on once the device lets
+    ///  go.
     /// </summary>
     bool IsHeld => false;
 
@@ -259,6 +268,12 @@ internal interface IDebugTarget : IDebugMemory
     IReadOnlyList<DebugMemoryBank> Banks => [];
 
     /// <summary>
+    ///  Gets the chips whose registers the Variables view lists under Chips, such as the 64's VIC-II, SID and CIAs;
+    ///  none on most machines.
+    /// </summary>
+    IReadOnlyList<DebugChip> Chips => [];
+
+    /// <summary>
     ///  Gets the largest code <see cref="Key"/> takes: 127, ASCII, on most machines; 255 where keys send codes with
     ///  bit 7 set, as the Kaypro's cursor keys do.
     /// </summary>
@@ -317,7 +332,8 @@ internal interface IDebugTarget : IDebugMemory
     /// <summary>
     ///  Gets whether <see cref="BasicRom"/> is given only while the interpreter's code is in memory, as a target
     ///  whose BASIC is a program checks, so that the debugger need not find <see cref="Debug.BasicRom.Gone"/>'s
-    ///  statement through the CPU's view of memory, which may have a ROM banked over it.
+    ///  statement, or <see cref="Debug.BasicRom.StatementStart"/>'s when it brings BASIC back to its prompt, through
+    ///  the CPU's view of memory, which may have a ROM banked over it, or where no loaded source covers it.
     /// </summary>
     bool BasicRomInMemory => false;
 
@@ -416,10 +432,13 @@ internal interface IDebugTarget : IDebugMemory
     void SetBasicStatement(int line, int textPointer) => throw new NotSupportedException("This machine has no BASIC.");
 
     /// <summary>
-    ///  Tests whether an address reads the machine's ROM now, rather than RAM.
+    ///  Tests whether an address is one a BASIC step into machine code steps over now: the machine's ROM, a
+    ///  cartridge's included, rather than RAM, and on some targets more, each saying which: the BBC Micro's I/O pages,
+    ///  the CoCo 3's copy of its ROM in RAM while its map is in place, or MBASIC and CP/M from the BDOS up on the Kaypro
+    ///  while MBASIC runs.
     /// </summary>
     /// <param name="address">The address.</param>
-    /// <returns>Whether it is ROM.</returns>
+    /// <returns>Whether it is ROM, or what the target counts with it.</returns>
     bool InRom(ushort address) => false;
 
     /// <summary>

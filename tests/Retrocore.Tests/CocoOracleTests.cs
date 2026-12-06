@@ -73,6 +73,54 @@ public class CocoOracleTests
     }
 
     /// <summary>
+    ///  The 1986 GIME's timer and border interrupts count as MAME's do, in a field timed by the vertical border: a
+    ///  machine-language loop, polling <c>$FF92</c> with interrupts masked, counts the timer's underflows at the slow
+    ///  input with a value of 1 (three lines each), then at the fast input with 1491 (417 µs each), then the
+    ///  horizontal border's lines; BASIC prints the timer's counts to the nearest ten, so a phase that moves one by
+    ///  one does not matter but the timer's offset and rates do, and the lines exactly, the GIME's 263.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The 263-line field is MAME's after 0.289 (its raster timing, 2026-11-02, b2f889a0a); 0.289 and older count
+    ///   262, so with them the test is inconclusive, as it is with a build from master, which reports 0.289 until the
+    ///   next release.
+    ///  </para>
+    /// </remarks>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void Coco3GimeTimerAndBordersMatchMame()
+    {
+        if (ExternalTestData.MameRelease(Mame(out _)) <= 289)
+        {
+            Assert.Inconclusive(
+                "MAME 0.289 and older give the GIME a 262-line field; MAME's raster timing (2026-11-02), with the 263 "
+                    + "lines Retrocore follows, comes after 0.289.");
+        }
+
+        Compare("coco3", bios: null, CocoModel.Coco3, 0, 0, GimeCountScript, finish: 64, landmark: " 9  4  263");
+    }
+
+    /// <summary>
+    ///  The script for <see cref="Coco3GimeTimerAndBordersMatchMame"/>, typed lowercase, as unshifted keys. The loop
+    ///  at <c>$7000</c>: <c>ORCC #$50</c>; acknowledge <c>$FF92</c>; <c>LDX #0</c>; wait for the vertical border;
+    ///  then until the next, <c>LEAX 1,X</c> for each read of <c>$FF92</c> with the bit at <c>$7013</c> set;
+    ///  <c>STX $7100</c>; <c>CLR $FF92</c>; <c>ANDCC #$AF</c>; <c>RTS</c>. On Retrocore it prints 9, 4 and 263 on the
+    ///  1986 GIME, and 13, 4 and 263 on the 1987 GIME.
+    /// </summary>
+    private static readonly (double At, string Text)[] GimeCountScript =
+    [
+        (4, "10 clear200,&h6fff\r"),
+        (7, "20 a$=\"1a50b6ff928e0000b6ff92850827f9b6ff92852027023001850827f3bf71007fff921caf39\"\r"),
+        (15, "30 fori=0to36:poke&h7000+i,val(\"&h\"+mid$(a$,i*2+1,2)):next\r"),
+        (22, "40 poke&hff91,0:poke&hff95,1:poke&hff94,0:poke&h7013,32:poke&hff92,40:exec&h7000:gosub90\r"),
+        (31, "50 poke&hff91,32:poke&hff95,211:poke&hff94,5:poke&hff92,40:exec&h7000:gosub90\r"),
+        (39, "60 poke&h7013,16:poke&hff92,24:exec&h7000:printpeek(&h7100)*256+peek(&h7101)\r"),
+        (47, "70 poke&hff94,0:poke&hff95,0:poke&hff91,0:end\r"),
+        (52, "90 printint((peek(&h7100)*256+peek(&h7101)+5)/10);:return\r"),
+        (59, "run\r")
+    ];
+
+    /// <summary>
     ///  Disk Extended Color BASIC 1.1 saves a program to a formatted disk byte for byte as MAME's FDC does.
     /// </summary>
     [TestMethod]

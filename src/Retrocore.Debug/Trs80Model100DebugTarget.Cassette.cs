@@ -65,7 +65,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </remarks>
     /// <param name="path">The WAV file.</param>
     /// <exception cref="ArgumentException">The file does not exist.</exception>
-    /// <exception cref="InvalidDataException">The file is not an 8 or 16-bit PCM WAV file.</exception>
+    /// <exception cref="InvalidDataException">The file is not a PCM or float WAV file.</exception>
     internal void Insert(string path)
     {
         string full = Path.GetFullPath(path);

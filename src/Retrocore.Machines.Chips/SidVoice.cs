@@ -68,6 +68,9 @@ internal sealed class SidVoice
     private bool _bit19;
     private bool _shiftPending;
     private int _countIn;
+    private int _quietCycles;
+    private byte _attackDecay;
+    private byte _sustainRelease;
     private bool _matchedLast;
     private bool _gate;
     private bool _gatePrevious;
@@ -93,12 +96,28 @@ internal sealed class SidVoice
     /// <summary>
     ///  Gets or sets the attack (bits 7-4) and decay (bits 3-0) rates.
     /// </summary>
-    public byte AttackDecay { get; set; }
+    public byte AttackDecay
+    {
+        get => _attackDecay;
+        set
+        {
+            _attackDecay = value;
+            _quietCycles = 0;
+        }
+    }
 
     /// <summary>
     ///  Gets or sets the sustain level (bits 7-4) and release rate (bits 3-0).
     /// </summary>
-    public byte SustainRelease { get; set; }
+    public byte SustainRelease
+    {
+        get => _sustainRelease;
+        set
+        {
+            _sustainRelease = value;
+            _quietCycles = 0;
+        }
+    }
 
     /// <summary>
     ///  Gets the 24-bit accumulator.
@@ -180,6 +199,11 @@ internal sealed class SidVoice
         else if ((Control & 8) != 0)
         {
             Noise = ((Noise << 1) | (~(Noise >> 17) & 1)) & 0x7FFFFF;
+        }
+
+        if (((Control ^ value) & 1) != 0)
+        {
+            _quietCycles = 0;
         }
 
         Control = value;
@@ -311,18 +335,37 @@ internal sealed class SidVoice
     ///  kept while it stays high, which lifts the freeze; release is that gate low with attack clear; decay is neither.
     ///  So a gate going on passes a cycle in decay, and one going off from attack a cycle still in attack.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Most cycles only advance the rate counter: no match, no count in the pipeline and a steady gate leave
+    ///   everything else as it was. So after such a cycle the voice notes how many follow before the counter meets
+    ///   its period or wraps, and runs those by counting alone. A write to the gate or either rate register ends the
+    ///   run, as they can change the state or the period.
+    ///  </para>
+    /// </remarks>
     public void ClockEnvelope()
     {
-        // The rate counter, against the period of the state the cycle began in.
-        int rate = State switch
+        if (_quietCycles > 0)
         {
-            SidEnvelopeState.Attack => AttackDecay >> 4,
-            SidEnvelopeState.Decay => AttackDecay & 15,
-            _ => SustainRelease & 15
-        };
+            _quietCycles--;
+            RateCounter++;
+            return;
+        }
 
+        ClockEnvelopeEvent();
+    }
+
+    private int RatePeriod() => s_ratePeriods[State switch
+    {
+        SidEnvelopeState.Attack => _attackDecay >> 4,
+        SidEnvelopeState.Decay => _attackDecay & 15,
+        _ => _sustainRelease & 15
+    }];
+
+    private void ClockEnvelopeEvent()
+    {
         RateCounter = (RateCounter + 1) % 0x7FFF;
-        bool matched = RateCounter == s_ratePeriods[rate];
+        bool matched = RateCounter == RatePeriod();
         if (matched)
         {
             RateCounter = 0;
@@ -386,6 +429,14 @@ internal sealed class SidVoice
         }
 
         _matchedLast = matched;
+
+        // The cycles until the counter meets the period of the state the next cycle begins in, or, run past it by
+        // the delay bug, until the wrap to 0.
+        if (!_matchedLast && _countIn == 0 && _gatePrevious == _gate)
+        {
+            int period = RatePeriod();
+            _quietCycles = (RateCounter < period ? period - 1 : 0x7FFE) - RateCounter;
+        }
     }
 
     /// <summary>

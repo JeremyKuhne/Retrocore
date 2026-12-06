@@ -278,7 +278,7 @@
       }
     },
     "cpu": {
-      "enum": ["6502", "65c02", "r65c02", "w65c02", "8080", "8085", "z80", "6809"],
+      "enum": ["6502", "65c02", "r65c02", "w65c02", "8080", "8085", "z80", "6809", "6800"],
       "enumDescriptions": [
         "The NMOS 6502.",
         "The instructions every 65C02 has (the 65SC02's).",
@@ -287,7 +287,8 @@
         "The Intel 8080.",
         "The Intel 8085.",
         "The Zilog Z80, which also runs 8080 code.",
-        "The Motorola 6809."
+        "The Motorola 6809.",
+        "The Motorola 6800, whose code the 6809 does not run."
       ]
     },
     "environment": {
@@ -312,8 +313,8 @@
         "apple2-iie-enhanced", "apple2-iie", "apple2-iiplus", "apple2-ii", "apple3",
         "trs80-model1-level2", "trs80-model1-level1", "trs80-model3", "trs80-model3-level1", "trs80-model4",
         "trs80-model4p", "trs80-model2", "trs80-model12", "trs80-model16", "trs80-model100", "tandy102", "apple1", "coco1", "coco2", "coco3",
-        "pet2001-basic2", "pet2001", "pet4032", "pet4032-business", "vic20", "bbcb", "bbca", "atari800", "atari400",
-        "altair", "kaypro2"
+        "pet2001-basic2", "pet2001", "pet4032", "pet4032-business", "vic20", "c64", "bbcb", "bbca", "atari800", "atari400",
+        "altair", "osi400-6502", "osi400-6800", "kaypro2"
       ]
     }
   }

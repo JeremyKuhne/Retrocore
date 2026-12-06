@@ -11,11 +11,13 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   A start or stop takes effect two cycles after the write, counting the write's own cycle as the first, through
-///   <c>_started</c> and <c>_counting</c>. A load requested in one cycle reaches the counter in the next, and the
+///   <c>_started</c> and <c>_counting</c>, and so does a change between counting φ2 and the other input, through
+///   <c>_cycles1</c> and <c>_cycles2</c>. A load requested in one cycle reaches the counter in the next, and the
 ///   cycle after loads the latch again rather than counting. The counter at 0 after a cycle's count is the underflow
-///   when the timer counts in the next cycle, through <c>_counting</c> and the input's two-cycle delay
-///   (<c>_event1</c>, <c>_event2</c>): it reloads the latch in place of showing 0, so a latch of N underflows every
-///   N + 1 cycles, and a timer that will not count next rests at 0.
+///   when the timer counts in the next cycle, through <c>_counting</c> and the input a cycle ahead (<c>_cycles1</c>,
+///   <c>_event1</c>), while the count takes the input from two cycles before (<c>_cycles2</c>, <c>_event2</c>): it
+///   reloads the latch in place of showing 0, so a latch of N underflows every N + 1 cycles, and a timer that will
+///   not count next rests at 0.
 ///  </para>
 /// </remarks>
 internal sealed class Cia6526Timer
@@ -36,6 +38,8 @@ internal sealed class Cia6526Timer
     private bool _loading;
     private bool _loaded;
     private bool _oneShot;
+    private bool _cycles1;
+    private bool _cycles2;
     private bool _event1;
     private bool _event2;
     private bool _pulse;
@@ -74,13 +78,15 @@ internal sealed class Cia6526Timer
 
     /// <summary>
     ///  Whether a cycle leaves the timer as it is but for counting down: no start, stop or load under way, no
-    ///  underflow's pulse to end, no CNT edge or timer A underflow on its way, and RUNMODE as it was.
+    ///  underflow's pulse to end, no CNT edge or timer A underflow on its way, and RUNMODE and the input as they were.
     /// </summary>
     /// <param name="control">The timer's control register.</param>
+    /// <param name="cycles">Whether the control register chooses φ2.</param>
     /// <returns>Whether the timer is settled.</returns>
-    public bool Settled(byte control)
+    public bool Settled(byte control, bool cycles)
     {
         bool steady = !_loading && !_loaded && !LoadRequested && !_pulse && !_event1 && !_event2;
+        steady = steady && _cycles1 == cycles && _cycles2 == cycles;
         bool runMode = _oneShot == ((control & OneShot) != 0);
         return steady && runMode && _counting == _started && _started == ((control & Start) != 0);
     }
@@ -96,15 +102,20 @@ internal sealed class Cia6526Timer
     ///  the counter, and the counter counts if it may.
     /// </summary>
     /// <param name="control">The timer's control register, whose START bit a one-shot underflow clears.</param>
-    /// <param name="cycles">Whether the timer counts φ2, every cycle.</param>
+    /// <param name="cycles">
+    ///  Whether the control register chooses φ2, every cycle, which the timer counts two cycles on.
+    /// </param>
     /// <param name="input">
     ///  Whether the timer's other input, a CNT edge or timer A's underflow, came this cycle; it counts two cycles on.
     /// </param>
     /// <returns>Whether the counter underflowed.</returns>
     public bool Tick(ref byte control, bool cycles, bool input)
     {
-        bool source = cycles || _event2;
-        bool sourceNext = cycles || _event1;
+        // The input, φ2 or the other, is chosen two cycles ahead, as a start or stop is.
+        bool source = _cycles2 || _event2;
+        bool sourceNext = _cycles1 || _event1;
+        _cycles2 = _cycles1;
+        _cycles1 = cycles;
         _event2 = _event1;
         _event1 = input;
 
@@ -168,6 +179,9 @@ internal sealed class Cia6526Timer
     {
         Latch = Counter = ushort.MaxValue;
         _started = _counting = _loading = _loaded = _oneShot = _event1 = _event2 = _pulse = LoadRequested = false;
+
+        // A cleared control register chooses φ2.
+        _cycles1 = _cycles2 = true;
         Toggle = false;
     }
 }

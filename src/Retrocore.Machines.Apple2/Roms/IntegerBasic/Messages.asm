@@ -7,7 +7,7 @@
 ;; INPUT reads a line and runs the tokenizer on it with a rule of its own, <Syntax::InputLineStart>: a list of
 ;; numbers, each with an optional sign, separated by commas. The numbers' tokens go after the line's text in
 ;; <InputBuffer>, as a program line's do, and each variable of the INPUT statement takes the next one. A line that is
-;; not a list of numbers is an error, which here asks for the line again: RETYPE LINE.
+;; not a list of numbers is an error, which here asks for the line again: `RETYPE LINE`.
 ;;
 ;; Part of IntegerBasic.asm; it follows VerbTables.asm, at $EB00.
 
@@ -161,7 +161,7 @@ QuestionMark:
     bcc Retype
     jmp Lines::Stop
 
-Retype:
+    Retype:
     ; Put back the noun stack and the 6502's stack INPUT had, print RETYPE LINE and ?, and read the line again.
     ldx Accumulator+1
     txs
@@ -179,7 +179,7 @@ Retype:
 ;; and assigns the first one.
 ;;
 ;; <InputNumberComma> comes back here, for a new line, when the variables outnumber the numbers typed. A line that
-;; is not a list of numbers prints its error and RETYPE LINE (<Messages::StopOrRetype>), and is read again from
+;; is not a list of numbers prints its error and `RETYPE LINE` (<Messages::StopOrRetype>), and is read again from
 ;; <InputNumber::ReadLine>; Control-C in the line goes back to BASIC's prompt (<ReadNumberLine>).
 ;;
 ;; The tokenizing leaves <Running> at $FF, as a running program has it, whatever it was before. A bug: in a line typed
@@ -198,8 +198,8 @@ Retype:
 .proc InputNumber
     ldy #<Messages::QuestionMark
 
-;; Also: READNUMLINE (UNKN)
-ReadLine:
+    ;; Also: READNUMLINE (UNKN)
+    ReadLine:
     jsr PrintMessage
 
     ; Keep the noun stack and the 6502's stack, for RETYPE LINE.
@@ -243,7 +243,7 @@ ReadLine:
     ldy TextIndex
     asl a
 
-SkipToNumber:
+    SkipToNumber:
     ; Step over the tokens before the next number, keeping the last one in Accumulator.
     sta Accumulator
     iny
@@ -272,7 +272,7 @@ SkipToNumber:
     bne Assign
     jsr Operators::Negate
 
-Assign:
+    Assign:
     jmp Statements::AssignNumber
 .endproc
 

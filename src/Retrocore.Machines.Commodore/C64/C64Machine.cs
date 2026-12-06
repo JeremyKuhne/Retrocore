@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Cpu.M6502;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Commodore.C64;
@@ -25,13 +26,40 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   a cycle after the chip raises it, which no program pins to the cycle yet.
 ///  </para>
 ///  <para>
-///   The 64 is unfinished: it has no devices, and the debugger and Desktop do not offer it, so
-///   it stays internal, seen only by its friends (the tests, the debugger and the benchmarks), until it is offered.
+///   1541s join the serial bus as devices 8-11 (<see cref="AddDisk"/>), each running at its own 1 MHz against the
+///   64's clock: a drive's cycle runs before the 64's when its access lands at or before the 64's, and each side's
+///   port reads the bus as it was half its cycle before its access.
+///  </para>
+///  <para>
+///   The 64 stays internal, seen only by its friends (the tests, the debugger, which offers it, and the benchmarks),
+///   until phase C2 adds the Datasette and cartridges beside the drives.
 ///  </para>
 /// </remarks>
 internal sealed class C64Machine
-    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
+    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IKeyMatrix, IMemoryInspection
 {
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for RESTORE, whose 556 timer pulses the NMI.
+    /// </summary>
+    public const int RestoreKey = 256;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for RUN/STOP and RESTORE together, the kernal's warm start: back to BASIC's
+    ///  READY with the program kept.
+    /// </summary>
+    public const int StopRestoreKey = 257;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for SHIFT and the Commodore key together, which switch the characters between
+    ///  the upper-case and graphics set and the lower-case set.
+    /// </summary>
+    public const int CommodoreShiftKey = 258;
+
+    /// <summary>
+    ///  The address a BASIC program file names: BASIC's program starts at <c>$0801</c> on every 64.
+    /// </summary>
+    public const int BasicStart = 0x0801;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<C64MemoryArea>();
 
     // The lines the machine drives: IRQ, NMI and RDY.
@@ -45,6 +73,17 @@ internal sealed class C64Machine
     private bool _nmi;
     private bool _stall;
 
+    // The drives' 1 MHz against the 64's clock, 14.318 MHz / 14 or 17.734 MHz / 18: each of the 64's cycles adds the
+    // first to the count, and each drive cycle takes the second off.
+    private readonly long _driveStep;
+    private readonly long _cpuStep;
+    private long _driveTime;
+
+    // The 64's access time this cycle on the clock the serial bus shares with the drives, in units of which a 64
+    // cycle takes _driveStep and a drive cycle _cpuStep.
+    private long _time;
+    private Cbm1541[] _disks = [];
+
     /// <summary>
     ///  Constructs a machine at power-on.
     /// </summary>
@@ -52,17 +91,84 @@ internal sealed class C64Machine
     /// <param name="model">The VIC-II, which sets the video standard and the clock.</param>
     /// <param name="sid">The SID: the 6581 the 64 shipped with, or the 64C's 8580.</param>
     /// <param name="cia">The CIAs: the first 64s' 6526, or the later 6526A and 8521.</param>
+    /// <param name="cartridge">
+    ///  A cartridge in the expansion port, or null. Its EXROM and GAME lines map its ROM in, and the kernal starts it
+    ///  when its ROML holds <c>CBM80</c>.
+    /// </param>
     public C64Machine(
         C64Roms roms,
         VicIIModel model = VicIIModel.Mos6567R8,
         SidModel sid = SidModel.Mos6581,
-        Cia6526Revision cia = Cia6526Revision.Mos6526)
+        Cia6526Revision cia = Cia6526Revision.Mos6526,
+        C64Cartridge? cartridge = null)
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
-        Bus = new(roms, model, sid, cia);
+        Bus = new(roms, model, sid, cia, cartridge);
         Processor = new(Bus, ProcessorVariant.Mos6502);
+        Bus.ProgramCounter = () => Processor.Registers.ProgramCounter;
         Processor.Reset();
+        Devices = [Bus.Cassette];
+        (_driveStep, _cpuStep) = Bus.Vic.CpuHertz == VicII.PalCpuHertz
+            ? (18_000_000L, 17_734_472L)
+            : (14_000_000L, 14_318_181L);
+    }
+
+    /// <summary>
+    ///  Gets the disk drives on the serial bus, by device number.
+    /// </summary>
+    public IReadOnlyList<Cbm1541> Disks => _disks;
+
+    /// <summary>
+    ///  Connects a 1541 to the serial bus, at power-on, as plugging one in and switching it on does.
+    /// </summary>
+    /// <param name="roms">The drive's ROMs.</param>
+    /// <param name="address">Its device number, 8-11.</param>
+    /// <returns>The drive.</returns>
+    /// <exception cref="ArgumentException">A drive already has the number.</exception>
+    public Cbm1541 AddDisk(Cbm1541Roms roms, int address = 8)
+    {
+        if (_disks.Any(unit => unit.Address == address))
+        {
+            throw new ArgumentException($"Device {address} is already on the bus.", nameof(address));
+        }
+
+        // The first drive starts its cycles afresh, so its first sample comes after every change the bus has kept,
+        // all stamped no later than the shared clock, which stands still while no drive runs.
+        if (_disks.Length == 0)
+        {
+            _driveTime = 0;
+        }
+
+        Cbm1541 added = new(roms, Bus.Serial, address);
+        _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
+        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
+        return added;
+    }
+
+    /// <summary>
+    ///  Takes a drive off the serial bus, with any disk in it.
+    /// </summary>
+    /// <param name="address">Its device number.</param>
+    /// <returns>Whether there was one.</returns>
+    public bool RemoveDisk(int address)
+    {
+        if (_disks.FirstOrDefault(unit => unit.Address == address) is not { } unit)
+        {
+            return false;
+        }
+
+        Bus.Serial.Detach(unit.Port);
+        _disks = [.. _disks.Where(other => other != unit)];
+        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
+
+        // With no drive left the 64 runs alone, and reads the bus as it is.
+        if (_disks.Length == 0)
+        {
+            Bus.Serial.ReadTime = long.MaxValue;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -108,10 +214,27 @@ internal sealed class C64Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   None yet: the Datasette and the drives join in phase C2.
+    ///   The Datasette, then each disk drive, by device number.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<IDevice> Devices => [];
+    public IReadOnlyList<IDevice> Devices { get; private set; }
+
+    /// <summary>
+    ///  Gets the cartridge in the expansion port, or null.
+    /// </summary>
+    public C64Cartridge? Cartridge => Bus.Cartridge;
+
+    /// <summary>
+    ///  Presses the cartridge's freeze button, as an Action Replay's or a Final Cartridge's: it pulls NMI and maps
+    ///  itself in Ultimax, and its code takes over.
+    /// </summary>
+    /// <returns>Whether the cartridge has the button.</returns>
+    public bool FreezeCartridge() => Bus.FreezeCartridge();
+
+    /// <summary>
+    ///  Gets the Datasette.
+    /// </summary>
+    public CommodoreDatasette Cassette => Bus.Cassette;
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;
@@ -122,12 +245,18 @@ internal sealed class C64Machine
     public Sid Sid => Bus.Sid;
 
     /// <summary>
-    ///  Resets the 6510, the CIAs and the SID, keeping RAM, as the reset line does.
+    ///  Resets the 6510, the CIAs, the SID and the drives on the serial bus, keeping RAM, as the reset line does.
     /// </summary>
     public void Reset()
     {
         Bus.ResetDevices();
         Processor.Reset();
+
+        // The reset line is on the serial bus too, and resets the drives.
+        foreach (Cbm1541 unit in _disks)
+        {
+            unit.Reset();
+        }
 
         // The lines as the devices now drive them, so a reset makes no edge on a line still held.
         _irqBefore = Bus.InterruptRequested;
@@ -172,8 +301,47 @@ internal sealed class C64Machine
             _stall = stall;
         }
 
+        // A drive's cycle whose bus access falls at or before the 64's in this cycle runs first, so neither sees the
+        // other's access before it happens: each drive access lands at the end of its microsecond, the 64's at the end
+        // of its cycle, and the drive cycles due by this cycle's end are those whose access comes first.
+        if (_disks.Length != 0)
+        {
+            StepDisks();
+        }
+
         Processor.StepCycle();
         Bus.Tick();
+    }
+
+    // Runs the drives' cycles due by this one of the 64's, telling the bus when each drive's access lands and when its
+    // port samples the lines, then sets the bus to the 64's own cycle, whose CIA 2 reads the lines as it reads them.
+    private void StepDisks()
+    {
+        SerialBus serial = Bus.Serial;
+        if (_time > 1L << 60)
+        {
+            serial.Rebase(_time);
+            _time = 0;
+        }
+
+        _time += _driveStep;
+        _driveTime += _driveStep;
+        while (_driveTime >= _cpuStep)
+        {
+            _driveTime -= _cpuStep;
+
+            // This drive cycle's access lands at its end, and its port samples the bus half a cycle before.
+            long access = _time - _driveTime;
+            serial.Time = access;
+            serial.ReadTime = access - (_cpuStep / 2);
+            foreach (Cbm1541 unit in _disks)
+            {
+                unit.StepCycle();
+            }
+        }
+
+        serial.Time = _time;
+        serial.ReadTime = _time - (_driveStep / 2);
     }
 
     /// <summary>
@@ -254,6 +422,71 @@ internal sealed class C64Machine
         return lines;
     }
 
+    /// <summary>
+    ///  Loads a <c>.prg</c> file as the kernal's LOAD does into RAM, under whatever the PLA maps over it.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A BASIC program, one whose address is <see cref="BasicStart"/>, goes to where <c>TXTTAB</c> (<c>$2B</c>) says
+    ///   BASIC's program starts, its lines are linked again for where they now are, and <c>VARTAB</c>, <c>ARYTAB</c>
+    ///   and <c>STREND</c> are set past it, so <c>RUN</c> runs it. Anything else is machine code and goes where its
+    ///   address says.
+    ///  </para>
+    /// </remarks>
+    /// <param name="prg">The file's bytes: the address, low byte first, then the program.</param>
+    /// <returns>Where it went, and the address past its last byte.</returns>
+    /// <exception cref="ArgumentException">The file is too short, or does not fit in RAM.</exception>
+    public (ushort Start, ushort End) LoadProgram(ReadOnlySpan<byte> prg)
+    {
+        if (prg.Length < 3)
+        {
+            throw new ArgumentException("A .prg file is its address and at least a byte.", nameof(prg));
+        }
+
+        int address = prg[0] | (prg[1] << 8);
+        bool basic = address == BasicStart;
+        int start = basic ? Bus.Peek(0x2B) | (Bus.Peek(0x2C) << 8) : address;
+        int end = start + prg.Length - 2;
+        if (start < 2 || end > 0x10000)
+        {
+            throw new ArgumentException("The program must fit in RAM from $0002 to $FFFF.", nameof(prg));
+        }
+
+        Bus.Load((ushort)start, prg[2..]);
+        if (!basic)
+        {
+            return ((ushort)start, (ushort)end);
+        }
+
+        // Each line is its link, its number, its text and a zero; a zero link ends the program. The links are written
+        // into RAM, as the program is, whatever is mapped over it.
+        Span<byte> link = stackalloc byte[2];
+        int line = start;
+        while (line + 4 < end && (Bus.PeekRam((ushort)line) | Bus.PeekRam((ushort)(line + 1))) != 0)
+        {
+            int next = line + 4;
+            while (next < end && Bus.PeekRam((ushort)next) != 0)
+            {
+                next++;
+            }
+
+            next++;
+            link[0] = (byte)next;
+            link[1] = (byte)(next >> 8);
+            Bus.Load((ushort)line, link);
+            line = next;
+        }
+
+        link[0] = (byte)end;
+        link[1] = (byte)(end >> 8);
+        foreach (ushort pointer in (ReadOnlySpan<ushort>)[0x2D, 0x2F, 0x31])
+        {
+            Bus.Load(pointer, link);
+        }
+
+        return ((ushort)start, (ushort)end);
+    }
+
     /// <inheritdoc/>
     string IMachine.Id => "c64";
 
@@ -314,10 +547,16 @@ internal sealed class C64Machine
     int? IKeyboard.Pending => null;
 
     /// <inheritdoc/>
+    bool IKeyMatrix.Press(int key) => Hold(key, pressed: true);
+
+    /// <inheritdoc/>
+    void IKeyMatrix.Release(int key) => Hold(key, pressed: false);
+
+    /// <inheritdoc/>
     Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.WriteArea(address);
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
@@ -354,6 +593,27 @@ internal sealed class C64Machine
 
     // The CPU's cycles a second, to the nearest, as budgets count them.
     private int ReferenceHertz => (int)Math.Round(CpuHertz);
+
+    // Holds or lets go of a key that types no character.
+    private bool Hold(int key, bool pressed)
+    {
+        switch (key)
+        {
+            case RestoreKey:
+                Keyboard.Restore = pressed;
+                return true;
+            case StopRestoreKey:
+                Keyboard.Set(CommodoreKey.Stop, pressed);
+                Keyboard.Restore = pressed;
+                return true;
+            case CommodoreShiftKey:
+                Keyboard.Set(CommodoreKey.LeftShift, pressed);
+                Keyboard.Set(CommodoreKey.Commodore, pressed);
+                return true;
+            default:
+                return false;
+        }
+    }
 
     private static MemoryKind Kind(C64MemoryArea area) => area switch
     {

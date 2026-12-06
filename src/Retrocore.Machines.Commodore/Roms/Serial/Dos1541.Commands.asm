@@ -29,15 +29,15 @@ PatchSpace:
     ora #LED_DRIVE1
     bne Store
 
-;; Drive 0: lights its LED bit.
-;; Also: LEDS0 (D1541)
-Drive0:
+    ;; Drive 0: lights its LED bit.
+    ;; Also: LEDS0 (D1541)
+    Drive0:
     pla
     ora #LED_DRIVE0
 
-;; Writes the new LED bits to <DriveControl>.
-;; Also: LEDS1 (D1541)
-Store:
+    ;; Writes the new LED bits to <DriveControl>.
+    ;; Also: LEDS1 (D1541)
+    Store:
     sta DriveControl
     cli
     rts
@@ -113,17 +113,17 @@ SHIFTED_RETURN = $8D
     beq CommandChannel
     jmp Files::Open
 
-;; A command: the tables are cleared and the length set (<Prepare>), and the first letter goes to <Character>.
-;; Also: PS05 (D1541)
-CommandChannel:
+    ;; A command: the tables are cleared and the length set (<Prepare>), and the first letter goes to <Character>.
+    ;; Also: PS05 (D1541)
+    CommandChannel:
     jsr Prepare
     lda (CommandPointer),y
     sta Character
     ldx #COUNT-1
 
-;; Looks for the letter in <CommandLetters>, from the last; none matches, and the command is a 31 SYNTAX ERROR.
-;; Also: PS10 (D1541)
-Search:
+    ;; Looks for the letter in <CommandLetters>, from the last; none matches, and the command is a 31 SYNTAX ERROR.
+    ;; Also: PS10 (D1541)
+    Search:
     lda CommandLetters,x
     cmp Character
     beq Found
@@ -132,17 +132,17 @@ Search:
     lda #ERROR_INVALID_COMMAND
     jmp Fail
 
-;; Found: <CommandNumber> = the command's index. From <FIRST_PARSED> on (R, S, N) the names are parsed first.
-;; Also: PS20 (D1541)
-Found:
+    ;; Found: <CommandNumber> = the command's index. From <FIRST_PARSED> on (R, S, N) the names are parsed first.
+    ;; Also: PS20 (D1541)
+    Found:
     stx CommandNumber
     cpx #FIRST_PARSED
     bcc Dispatch
     jsr ParseNames
 
-;; Jumps to the handler's address from <CommandRoutinesLow> and <CommandRoutinesHigh>, through <Temporary>.
-;; Also: PS30 (D1541)
-Dispatch:
+    ;; Jumps to the handler's address from <CommandRoutinesLow> and <CommandRoutinesHigh>, through <Temporary>.
+    ;; Also: PS30 (D1541)
+    Dispatch:
     ldx CommandNumber
     lda CommandRoutinesLow,x
     sta Temporary
@@ -162,29 +162,29 @@ Dispatch:
     lda #$00
     sta BamWriteDeferred
 
-;; OPEN ends here: as <Finish>, but <BamWriteDeferred> is left as it is. If <PendingError> holds an error, <Fail> ends
-;; the command; otherwise the message is 00, OK, with track 0 and sector 0.
-;; Also: ENDSAV (D1541)
-KeepBamFlag:
+    ;; OPEN ends here: as <Finish>, but <BamWriteDeferred> is left as it is. If <PendingError> holds an error, <Fail>
+    ;; ends the command; otherwise the message is 00, OK, with track 0 and sector 0.
+    ;; Also: ENDSAV (D1541)
+    KeepBamFlag:
     lda PendingError
     bne Fail
     ldy #$00
     tya
     sty Track
 
-;; The scratch command ends here: message A (1, FILES SCRATCHED) with <Track> as the count and Y as the sector. The
-;; error LED stops flashing.
-;; Also: SCREND (D1541)
-Report:
+    ;; The scratch command ends here: message A (1, `FILES SCRATCHED`) with <Track> as the count and Y as the sector.
+    ;; The error LED stops flashing.
+    ;; Also: SCREND (D1541)
+    Report:
     sty Sector
     sty CommandPointer
     jsr Errors::SetMessage
     jsr Errors::StopFlashing
 
-;; CLOSE ends here, with no message: <LastDrive> = <DriveNumber>, that drive's <NoDrive> flag is cleared,
-;; <CommandBuffer> is cleared and both internal channels are freed.
-;; Also: SCREN1 (D1541)
-NoMessage:
+    ;; CLOSE ends here, with no message: <LastDrive> = <DriveNumber>, that drive's <NoDrive> flag is cleared,
+    ;; <CommandBuffer> is cleared and both internal channels are freed.
+    ;; Also: SCREN1 (D1541)
+    NoMessage:
     lda DriveNumber
     sta LastDrive
     tax
@@ -202,9 +202,9 @@ NoMessage:
     ldy #COMMAND_LENGTH_MAX-1
     lda #$00
 
-;; Each byte, from the last.
-;; Also: CLRB2 (D1541)
-Loop:
+    ;; Each byte, from the last.
+    ;; Also: CLRB2 (D1541)
+    Loop:
     sta CommandBuffer,y
     dey
     bpl Loop
@@ -237,9 +237,9 @@ Loop:
     dey
     sty FileNameStart
 
-;; Jumps to <FindDrive>.
-;; Also: SP10 (D1541)
-ToFindDrive:
+    ;; Jumps to <FindDrive>.
+    ;; Also: SP10 (D1541)
+    ToFindDrive:
     jmp FindDrive
 .endproc
 
@@ -270,36 +270,36 @@ ToFindDrive:
     jsr FindColon
     bne AfterColon
 
-;; No ':', or a ',' before it: 34 SYNTAX ERROR, no file given.
-;; Also: TC25 (D1541)
-NoName:
+    ;; No ':', or a ',' before it: 34 SYNTAX ERROR, no file given.
+    ;; Also: TC25 (D1541)
+    NoName:
     lda #ERROR_NO_NAME
     jmp Fail
 
-;; With Y past the ':' and X its commas, as <FindColon> leaves them (C comes here): <FileNameStart> = the place before
-;; the ':', where the drive is.
-;; Also: TC30 (D1541)
-AfterColon:
+    ;; With Y past the ':' and X its commas, as <FindColon> leaves them (C comes here): <FileNameStart> = the place
+    ;; before the ':', where the drive is.
+    ;; Also: TC30 (D1541)
+    AfterColon:
     dey
     dey
     sty FileNameStart
     txa
     bne NoName
 
-;; With <FileNameStart> set (<Files::LoadDirectory> comes here): scans on for '='.
-;; Also: TC35 (D1541)
-Equals:
+    ;; With <FileNameStart> set (<Files::LoadDirectory> comes here): scans on for '='.
+    ;; Also: TC35 (D1541)
+    Equals:
     lda #$3D
     jsr ScanFor
     txa
     beq FirstNames
     lda #$40
 
-;; Sets <Structure>'s bit 5 and bit 0, and bit 6 too if there is more than one name. <FirstStreamEnd> and
-;; <SecondStreamEnd> are the names' count, so no second names yet. Bit 7 is set if any had a pattern, and <PatternFlag>
-;; is cleared.
-;; Also: TC40 (D1541)
-FirstNames:
+    ;; Sets <Structure>'s bit 5 and bit 0, and bit 6 too if there is more than one name. <FirstStreamEnd> and
+    ;; <SecondStreamEnd> are the names' count, so no second names yet. Bit 7 is set if any had a pattern, and
+    ;; <PatternFlag> is cleared.
+    ;; Also: TC40 (D1541)
+    FirstNames:
     ora #$21
     sta Structure
     inx
@@ -313,11 +313,11 @@ FirstNames:
     lda #$00
     sta PatternFlag
 
-;; Y = 0 means no '='. Otherwise the second names' start goes into <FileNameStart>, <SecondStreamStart> =
-;; <FirstStreamEnd>, and the rest of the string is scanned (for shifted RETURN, which ends it); <SecondStreamEnd> = the
-;; names in all.
-;; Also: TC50 (D1541)
-SecondNames:
+    ;; Y = 0 means no '='. Otherwise the second names' start goes into <FileNameStart>, <SecondStreamStart> =
+    ;; <FirstStreamEnd>, and the rest of the string is scanned (for shifted RETURN, which ends it); <SecondStreamEnd> =
+    ;; the names in all.
+    ;; Also: TC50 (D1541)
+    SecondNames:
     tya
     beq Check
     sta FileNameStart,x
@@ -332,32 +332,32 @@ SecondNames:
     beq CountSecond
     lda #$08
 
-;; Bit 2 if there is more than one second name.
-;; Also: TC60 (D1541)
-CountSecond:
+    ;; Bit 2 if there is more than one second name.
+    ;; Also: TC60 (D1541)
+    CountSecond:
     cpx FirstStreamEnd
     beq SecondGiven
     ora #$04
 
-;; Bit 1 set and bit 0 cleared (one EOR does both), with bits 3 and 2.
-;; Also: TC70 (D1541)
-SecondGiven:
+    ;; Bit 1 set and bit 0 cleared (one EOR does both), with bits 3 and 2.
+    ;; Also: TC70 (D1541)
+    SecondGiven:
     ora #$03
     eor Structure
     sta Structure
 
-;; <Structure> against the command's byte of <CommandPatterns>: a bit in both is a syntax error. Otherwise returns.
-;; Also: TC75 (D1541)
-Check:
+    ;; <Structure> against the command's byte of <CommandPatterns>: a bit in both is a syntax error. Otherwise returns.
+    ;; Also: TC75 (D1541)
+    Check:
     lda Structure
     ldx CommandNumber
     and PATTERN_ORIGIN,x
     bne BadSyntax
     rts
 
-;; <PendingError> = the clashing bits; 30 SYNTAX ERROR.
-;; Also: TC80 (D1541)
-BadSyntax:
+    ;; <PendingError> = the clashing bits; 30 SYNTAX ERROR.
+    ;; Also: TC80 (D1541)
+    BadSyntax:
     sta PendingError
     lda #ERROR_SYNTAX
     jmp Fail
@@ -373,9 +373,9 @@ BadSyntax:
 .proc ScanFor
     sta Character
 
-;; The next character; the string's end is the not-found case.
-;; Also: PR10 (D1541)
-Next:
+    ;; The next character; the string's end is the not-found case.
+    ;; Also: PR10 (D1541)
+    Next:
     cpy CommandLength
     bcs NotFound
     lda (CommandPointer),y
@@ -387,14 +387,14 @@ Next:
     cmp #$3F
     bne Comma
 
-;; '*' or '?': <PatternFlag> counts it.
-;; Also: PR20 (D1541)
-Pattern:
+    ;; '*' or '?': <PatternFlag> counts it.
+    ;; Also: PR20 (D1541)
+    Pattern:
     inc PatternFlag
 
-;; A ',' ends a name: the next one's start goes into <FileNameStart>+1,X.
-;; Also: PR25 (D1541)
-Comma:
+    ;; A ',' ends a name: the next one's start goes into <FileNameStart>+1,X.
+    ;; Also: PR25 (D1541)
+    Comma:
     cmp #$2C
     bne Next
     tya
@@ -406,21 +406,21 @@ Comma:
     sta FileNamePattern,x
     sta PatternFlag
 
-;; X on; at <FILE_NAME_COUNT>-1 names it stops as not found.
-;; Also: PR28 (D1541)
-NextName:
+    ;; X on; at <FILE_NAME_COUNT>-1 names it stops as not found.
+    ;; Also: PR28 (D1541)
+    NextName:
     inx
     cpx #FILE_NAME_COUNT-1
     bcc Next
 
-;; Not found: Y = 0.
-;; Also: PR30 (D1541)
-NotFound:
+    ;; Not found: Y = 0.
+    ;; Also: PR30 (D1541)
+    NotFound:
     ldy #$00
 
-;; The last name's end, <CommandLength>, goes into <FileNameStart>+1,X, with its pattern mark.
-;; Also: PR35 (D1541)
-Found:
+    ;; The last name's end, <CommandLength>, goes into <FileNameStart>+1,X, with its pattern mark.
+    ;; Also: PR35 (D1541)
+    Found:
     lda CommandLength
     sta FileNameStart+1,x
     lda PatternFlag
@@ -429,9 +429,9 @@ Found:
     lda #$80
     sta FileNamePattern,x
 
-;; A = Y, with zero set if it is 0.
-;; Also: PR40 (D1541)
-Return:
+    ;; A = Y, with zero set if it is 0.
+    ;; Also: PR40 (D1541)
+    Return:
     tya
     rts
 .endproc
@@ -460,14 +460,14 @@ Return:
     beq SetSize
     iny
 
-;; No RETURN: the whole count.
-;; Also: CS07 (D1541)
-Whole:
+    ;; No RETURN: the whole count.
+    ;; Also: CS07 (D1541)
+    Whole:
     iny
 
-;; <CommandLength> = Y, and the length is checked.
-;; Also: CS08 (D1541)
-SetSize:
+    ;; <CommandLength> = Y, and the length is checked.
+    ;; Also: CS08 (D1541)
+    SetSize:
     sty CommandLength
     cpy #COMMAND_LENGTH_MAX+1
     ldy #$FF
@@ -476,12 +476,13 @@ SetSize:
     lda #ERROR_LINE_TOO_LONG
     jmp Fail
 
-;; Clears the buffer's count, <RecordSize>, <FileType>, <MatchType>, <NameIndex>, <SecondStreamStart>, <FirstStreamEnd>,
-;; <SecondStreamEnd>, <PatternFlag> and <PendingError>, and the <FILE_NAME_COUNT> entries of each file name table
-;; (<FileNameStart>, <FileNameEntrySector>, <FileNameEntryIndex>, <FileNameDrive>, <FileNamePattern>, <FileNameTrack>
-;; and <FileNameSector>). <Files::LoadDirectory> enters here to search by name alone.
-;; Also: CMDRST (D1541)
-ClearTables:
+    ;; Clears the buffer's count, <RecordSize>, <FileType>, <MatchType>, <NameIndex>, <SecondStreamStart>,
+    ;; <FirstStreamEnd>, <SecondStreamEnd>, <PatternFlag> and <PendingError>, and the <FILE_NAME_COUNT> entries of each
+    ;; file name table (<FileNameStart>, <FileNameEntrySector>, <FileNameEntryIndex>, <FileNameDrive>,
+    ;; <FileNamePattern>, <FileNameTrack> and <FileNameSector>). <Files::LoadDirectory> enters here to search by name
+    ;; alone.
+    ;; Also: CMDRST (D1541)
+    ClearTables:
     ldy #$00
     tya
     sta CommandPointer
@@ -496,9 +497,9 @@ ClearTables:
     sta PendingError
     ldx #FILE_NAME_COUNT
 
-;; Each table's entry X-1, from the last.
-;; Also: CS10 (D1541)
-ClearEntry:
+    ;; Each table's entry X-1, from the last.
+    ;; Also: CS10 (D1541)
+    ClearEntry:
     sta FileNameStart-1,x
     sta FileNameEntrySector-1,x
     sta FileNameEntryIndex-1,x
@@ -533,9 +534,9 @@ ClearEntry:
     ldy LastDrive
     ldx #$00
 
-;; Each name, <NameIndex> keeping the index.
-;; Also: AD10 (D1541)
-Next:
+    ;; Each name, <NameIndex> keeping the index.
+    ;; Also: AD10 (D1541)
+    Next:
     stx NameIndex
     lda FileNameStart,x
     jsr DriveOfName
@@ -565,26 +566,26 @@ Next:
     bne NoColon
     inx
 
-;; Drive 0, not marked as defaulted.
-;; Also: SD20 (D1541)
-Default:
+    ;; Drive 0, not marked as defaulted.
+    ;; Also: SD20 (D1541)
+    Default:
     tya
 
-;; Bit 0 is the drive ('0' or '1', or 0).
-;; Also: SD22 (D1541)
-Number:
+    ;; Bit 0 is the drive ('0' or '1', or 0).
+    ;; Also: SD22 (D1541)
+    Number:
     and #$01
 
-;; Y = the drive, A = the place.
-;; Also: SD24 (D1541)
-Return:
+    ;; Y = the drive, A = the place.
+    ;; Also: SD24 (D1541)
+    Return:
     tay
     txa
     rts
 
-;; A ':' after the first character: the character before it, '0' or '1', is the drive.
-;; Also: SD40 (D1541)
-Colon:
+    ;; A ':' after the first character: the character before it, '0' or '1', is the drive.
+    ;; Also: SD40 (D1541)
+    Colon:
     lda CommandBuffer,x
     inx
     inx
@@ -594,10 +595,10 @@ Colon:
     beq Number
     bne Default
 
-;; No ':' after the name: drive 0 with bit 7 set, defaulted. The listing writes it as an equate (`=*`), but it is a
-;; label.
-;; Also: SD50 (D1541)
-NoColon:
+    ;; No ':' after the name: drive 0 with bit 7 set, defaulted. The listing writes it as an equate (`=*`), but it is a
+    ;; label.
+    ;; Also: SD50 (D1541)
+    NoColon:
     tya
     ora #$80
     and #$81
@@ -614,9 +615,9 @@ NoColon:
     sta Structure
     ldy FileNameStart
 
-;; Tests the character at Y; the next try is the last character.
-;; Also: SA05 (D1541)
-Try:
+    ;; Tests the character at Y; the next try is the last character.
+    ;; Also: SA05 (D1541)
+    Try:
     lda (CommandPointer),y
     jsr DriveDigit
     bpl Found
@@ -627,15 +628,15 @@ Try:
     dey
     bne Try
 
-;; No drive given: <Structure> = $FF, drive 0.
-;; Also: SA10 (D1541)
-Default:
+    ;; No drive given: <Structure> = $FF, drive 0.
+    ;; Also: SA10 (D1541)
+    Default:
     dec Structure
     lda #$00
 
-;; <DriveNumber> = bit 0, and the LED.
-;; Also: SA20 (D1541)
-Found:
+    ;; <DriveNumber> = bit 0, and the LED.
+    ;; Also: SA20 (D1541)
+    Found:
     and #$01
     sta DriveNumber
     jmp TurnOnActivityLed
@@ -675,17 +676,17 @@ Found:
     lda (CommandPointer),y
     ldy #TYPE_COUNT-1
 
-;; Each type letter but the first (D), from the last.
-;; Also: FS10 (D1541)
-Search:
+    ;; Each type letter but the first (D), from the last.
+    ;; Also: FS10 (D1541)
+    Search:
     cmp TypeFirstLetters,y
     beq Store
     dey
     bne Search
 
-;; <MatchType> = Y.
-;; Also: FS15 (D1541)
-Store:
+    ;; <MatchType> = Y.
+    ;; Also: FS15 (D1541)
+    Store:
     tya
     sta MatchType
     rts
@@ -702,9 +703,9 @@ Store:
     beq Mask
     ora #$80
 
-;; Keeps bits 7 and 0.
-;; Also: T0V1 (D1541)
-Mask:
+    ;; Keeps bits 7 and 0.
+    ;; Also: T0V1 (D1541)
+    Mask:
     and #$81
     rts
 .endproc
@@ -723,9 +724,9 @@ Mask:
     pha
     ldx SecondStreamEnd
 
-;; Each name, from the last: adds its drive bit to the mask on the stack.
-;; Also: OS10 (D1541)
-NextName:
+    ;; Each name, from the last: adds its drive bit to the mask on the stack.
+    ;; Also: OS10 (D1541)
+    NextName:
     pla
     ora Temporary
     pha
@@ -738,17 +739,17 @@ NextName:
     asl Temporary
     asl Temporary
 
-;; Drive 1's bit is the one for drive 0 shifted once.
-;; Also: OS15 (D1541)
-DriveBit:
+    ;; Drive 1's bit is the one for drive 0 shifted once.
+    ;; Also: OS15 (D1541)
+    DriveBit:
     lsr
     bcc NextName
     asl Temporary
     bne NextName
 
-;; The mask picks <SearchOrder>'s entry; <DriveSearches> is its bits 0 and 1.
-;; Also: OS30 (D1541)
-Choose:
+    ;; The mask picks <SearchOrder>'s entry; <DriveSearches> is its bits 0 and 1.
+    ;; Also: OS30 (D1541)
+    Choose:
     pla
     tax
     lda SearchOrder-1,x
@@ -760,9 +761,9 @@ Choose:
     bpl FixedDrive
     lda FileNameDrive
 
-;; <DriveNumber> = bit 0 of A. With one drive to search, it is checked alone.
-;; Also: OS35 (D1541)
-SetDrive:
+    ;; <DriveNumber> = bit 0 of A. With one drive to search, it is checked alone.
+    ;; Also: OS35 (D1541)
+    SetDrive:
     and #$01
     sta DriveNumber
     lda DriveSearches
@@ -775,16 +776,16 @@ SetDrive:
     jsr Bam::AutoInitialize
     beq Done
 
-;; 74 DRIVE NOT READY.
-;; Also: OS45 (D1541)
-NotReady:
+    ;; 74 DRIVE NOT READY.
+    ;; Also: OS45 (D1541)
+    NotReady:
     lda #ERROR_DRIVE_NOT_READY
     jsr Commands::Fail
 
-;; The first drive has a disk: the other is checked too (<DriveNumber> put back), and left out of the search if it has
-;; none.
-;; Also: OS50 (D1541)
-CheckOther:
+    ;; The first drive has a disk: the other is checked too (<DriveNumber> put back), and left out of the search if it
+    ;; has none.
+    ;; Also: OS50 (D1541)
+    CheckOther:
     jsr ToggleDrive
     jsr Bam::AutoInitialize
     php
@@ -795,20 +796,20 @@ CheckOther:
     sta DriveSearches
     beq Done
 
-;; One drive: error 74 if it has no disk.
-;; Also: OS60 (D1541)
-OneDrive:
+    ;; One drive: error 74 if it has no disk.
+    ;; Also: OS60 (D1541)
+    OneDrive:
     jsr Bam::AutoInitialize
     bne NotReady
 
-;; On to <TurnOnActivityLed>, which returns to the caller.
-;; Also: OS70 (D1541)
-Done:
+    ;; On to <TurnOnActivityLed>, which returns to the caller.
+    ;; Also: OS70 (D1541)
+    Done:
     jmp TurnOnActivityLed
 
-;; Bit 6 clear: the entry's bit 7 is the drive to start on.
-;; Also: OS40 (D1541)
-FixedDrive:
+    ;; Bit 6 clear: the entry's bit 7 is the drive to start on.
+    ;; Also: OS40 (D1541)
+    FixedDrive:
     rol
     jmp SetDrive
 .endproc
@@ -830,55 +831,55 @@ SearchOrder:
 .proc FindAll
     jsr ChooseDrives
 
-;; A search from the drive's first directory block (<FreeEntryIndex> = 0: entries in use only).
-;; Also: LK05 (D1541)
-SearchDrive:
+    ;; A search from the drive's first directory block (<FreeEntryIndex> = 0: entries in use only).
+    ;; Also: LK05 (D1541)
+    SearchDrive:
     lda #$00
     sta FreeEntryIndex
     jsr Search
     bne Compare
 
-;; The directory is used up: on to the other drive, if <DriveSearches> says so.
-;; Also: LK10 (D1541)
-NextDrive:
+    ;; The directory is used up: on to the other drive, if <DriveSearches> says so.
+    ;; Also: LK10 (D1541)
+    NextDrive:
     dec DriveSearches
     bpl OtherDrive
     rts
 
-;; <DriveSearchFlag> set, the drive toggled and its LED on.
-;; Also: LK15 (D1541)
-OtherDrive:
+    ;; <DriveSearchFlag> set, the drive toggled and its LED on.
+    ;; Also: LK15 (D1541)
+    OtherDrive:
     lda #$01
     sta DriveSearchFlag
     jsr ToggleDrive
     jsr TurnOnActivityLed
     jmp SearchDrive
 
-;; The next entry in use; zero set at the directory's end.
-;; Also: LK20 (D1541)
-NextEntry:
+    ;; The next entry in use; zero set at the directory's end.
+    ;; Also: LK20 (D1541)
+    NextEntry:
     jsr Search::Next
     beq EndOfDirectory
 
-;; The entry against the names not yet found.
-;; Also: LK25 (D1541)
-Compare:
+    ;; The entry against the names not yet found.
+    ;; Also: LK25 (D1541)
+    Compare:
     jsr MatchEntry
     lda Found
     beq NotAllFound
     rts
 
-;; When no name matched (<EntryFound> negative) the next entry follows; otherwise the same entry again, for the other
-;; names.
-;; Also: LK26 (D1541)
-NotAllFound:
+    ;; When no name matched (<EntryFound> negative) the next entry follows; otherwise the same entry again, for the
+    ;; other names.
+    ;; Also: LK26 (D1541)
+    NotAllFound:
     lda EntryFound
     bmi NextEntry
     bpl Compare
 
-;; The end of the directory: if not all are found, the other drive.
-;; Also: LK30 (D1541)
-EndOfDirectory:
+    ;; The end of the directory: if not all are found, the other drive.
+    ;; Also: LK30 (D1541)
+    EndOfDirectory:
     lda Found
     beq NextDrive
     rts
@@ -897,42 +898,43 @@ EndOfDirectory:
     beq EndOfDirectory
     bne Compare
 
-;; <DriveSearchFlag> set, the drive toggled and its LED on, then a search from its start.
-;; Also: FF15 (D1541)
-OtherDrive:
+    ;; <DriveSearchFlag> set, the drive toggled and its LED on, then a search from its start.
+    ;; Also: FF15 (D1541)
+    OtherDrive:
     lda #$01
     sta DriveSearchFlag
     jsr ToggleDrive
     jsr TurnOnActivityLed
 
-;; Finds the first matching entry, from the start of the directory (<Files::Open> and the scratch command enter here).
-;; Also: FFST (D1541)
-First:
+    ;; Finds the first matching entry, from the start of the directory (<Files::Open> and the scratch command enter
+    ;; here).
+    ;; Also: FFST (D1541)
+    First:
     lda #$00
     sta FreeEntryIndex
     jsr Search
     bne Compare
     sta Found
 
-;; Done if <Found> says so, else the other drive, if <DriveSearches> has one left.
-;; Also: FF10 (D1541)
-EndOfDirectory:
+    ;; Done if <Found> says so, else the other drive, if <DriveSearches> has one left.
+    ;; Also: FF10 (D1541)
+    EndOfDirectory:
     lda Found
     bne Done
     dec DriveSearches
     bpl OtherDrive
     rts
 
-;; Finds the next matching entry, going on with the search without reading the sector again (the transfer code enters
-;; here).
-;; Also: FNDFIL (D1541)
-Next:
+    ;; Finds the next matching entry, going on with the search without reading the sector again (the transfer code
+    ;; enters here).
+    ;; Also: FNDFIL (D1541)
+    Next:
     jsr Search::Next
     beq EndOfDirectory
 
-;; The entry against the names; no match, and not all found: the next entry.
-;; Also: FF25 (D1541)
-Compare:
+    ;; The entry against the names; no match, and not all found: the next entry.
+    ;; Also: FF25 (D1541)
+    Compare:
     jsr MatchEntry
     ldx EntryFound
     bpl CheckType
@@ -940,9 +942,9 @@ Compare:
     beq Next
     bne Done
 
-;; A match: with <MatchType> set, its type must be that one, or the search goes on.
-;; Also: FF30 (D1541)
-CheckType:
+    ;; A match: with <MatchType> set, its type must be that one, or the search goes on.
+    ;; Also: FF30 (D1541)
+    CheckType:
     lda MatchType
     beq Done
     lda FileNamePattern,x
@@ -950,9 +952,9 @@ CheckType:
     cmp MatchType
     bne Next
 
-;; Returns.
-;; Also: FF40 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: FF40 (D1541)
+    Done:
     rts
 .endproc
 
@@ -969,20 +971,20 @@ Done:
     jsr NextUnfound
     beq CheckDrive
 
-;; Every name found: returns.
-;; Also: CP02 (D1541)
-Done:
+    ;; Every name found: returns.
+    ;; Also: CP02 (D1541)
+    Done:
     rts
 
-;; The next name not yet found.
-;; Also: CP05 (D1541)
-NextName:
+    ;; The next name not yet found.
+    ;; Also: CP05 (D1541)
+    NextName:
     jsr NextUnfound::Continue
     bne Done
 
-;; The name's drive must be this one, or a default drive while both are searched.
-;; Also: CP10 (D1541)
-CheckDrive:
+    ;; The name's drive must be this one, or a default drive while both are searched.
+    ;; Also: CP10 (D1541)
+    CheckDrive:
     lda DriveNumber
     eor FileNameDrive,x
     lsr
@@ -993,18 +995,18 @@ CheckDrive:
     cmp DriveSearches
     beq NextName
 
-;; From the name's start (<FileNameStart>, <StringEnd> for its end) and the entry's byte 3.
-;; Also: CP20 (D1541)
-CompareName:
+    ;; From the name's start (<FileNameStart>, <StringEnd> for its end) and the entry's byte 3.
+    ;; Also: CP20 (D1541)
+    CompareName:
     lda FileNameStart,x
     tax
     jsr Commands::FindNameEnd
     ldy #$03
     jmp CheckPattern
 
-;; A character that differs fails, unless it is '?' and the entry's name has not ended (shifted space).
-;; Also: CP30 (D1541)
-CompareCharacter:
+    ;; A character that differs fails, unless it is '?' and the entry's name has not ended (shifted space).
+    ;; Also: CP30 (D1541)
+    CompareCharacter:
     lda CommandBuffer,x
     cmp (BufferPointer),y
     beq NextCharacter
@@ -1014,15 +1016,15 @@ CompareCharacter:
     cmp #$A0
     beq NextName
 
-;; Both indexes on.
-;; Also: CP32 (D1541)
-NextCharacter:
+    ;; Both indexes on.
+    ;; Also: CP32 (D1541)
+    NextCharacter:
     inx
     iny
 
-;; At the pattern's end (<StringEnd>), or a '*' that matches the rest.
-;; Also: CP33 (D1541)
-CheckPattern:
+    ;; At the pattern's end (<StringEnd>), or a '*' that matches the rest.
+    ;; Also: CP33 (D1541)
+    CheckPattern:
     cpx StringEnd
     bcs EndOfPattern
     lda CommandBuffer,x
@@ -1030,18 +1032,18 @@ CheckPattern:
     beq Matched
     bne CompareCharacter
 
-;; The pattern ended: the entry's name must end there too (16 characters or a shifted space).
-;; Also: CP34 (D1541)
-EndOfPattern:
+    ;; The pattern ended: the entry's name must end there too (16 characters or a shifted space).
+    ;; Also: CP34 (D1541)
+    EndOfPattern:
     cpy #$13
     bcs Matched
     lda (BufferPointer),y
     cmp #$A0
     bne NextName
 
-;; A match: <EntryFound>, <PatternFlag>, <FileNameEntryIndex> and <FileNameEntrySector> for it.
-;; Also: CP40 (D1541)
-Matched:
+    ;; A match: <EntryFound>, <PatternFlag>, <FileNameEntryIndex> and <FileNameEntrySector> for it.
+    ;; Also: CP40 (D1541)
+    Matched:
     ldx SecondStreamStart
     stx EntryFound
     lda FileNamePattern,x
@@ -1062,10 +1064,10 @@ Matched:
     bmi StoreType
     ora #$20
 
-;; <FileNamePattern> = the entry's type with its locked bit, bit 5 set for a file not closed, and the name's pattern bit
-;; kept; then the drive, the first track and sector, and the record size if <RecordSize> has none.
-;; Also: CP42 (D1541)
-StoreType:
+    ;; <FileNamePattern> = the entry's type with its locked bit, bit 5 set for a file not closed, and the name's pattern
+    ;; bit kept; then the drive, the first track and sector, and the record size if <RecordSize> has none.
+    ;; Also: CP42 (D1541)
+    StoreType:
     and #$27
     ora Temporary
     sta Temporary
@@ -1104,25 +1106,25 @@ StoreType:
     lda SecondStreamEnd
     sta SecondStreamStart
 
-;; From the name before <SecondStreamStart>.
-;; Also: CC10 (D1541)
-Continue:
+    ;; From the name before <SecondStreamStart>.
+    ;; Also: CC10 (D1541)
+    Continue:
     dec SecondStreamStart
     bpl Check
     rts
 
-;; A pattern always counts as not found; a name with a track is found.
-;; Also: CC15 (D1541)
-Check:
+    ;; A pattern always counts as not found; a name with a track is found.
+    ;; Also: CC15 (D1541)
+    Check:
     ldx SecondStreamStart
     lda FileNamePattern,x
     bmi NotFound
     lda FileNameTrack,x
     bne Continue
 
-;; Not found: <Found> = 0.
-;; Also: CC20 (D1541)
-NotFound:
+    ;; Not found: <Found> = 0.
+    ;; Also: CC20 (D1541)
+    NotFound:
     lda #$00
     sta Found
     rts
@@ -1150,26 +1152,26 @@ NotFound:
     sta LastBlock
     jsr Files::OpenInternalRead
 
-;; Zero set (the end) when the last block (<LastBlock> 0) is used up.
-;; Also: SR10 (D1541)
-NextBlock:
+    ;; Zero set (the end) when the last block (<LastBlock> 0) is used up.
+    ;; Also: SR10 (D1541)
+    NextBlock:
     lda LastBlock
     bne ReadBlock
     rts
 
-;; Eight entries; <LastBlock> = the block's link track.
-;; Also: SR15 (D1541)
-ReadBlock:
+    ;; Eight entries; <LastBlock> = the block's link track.
+    ;; Also: SR15 (D1541)
+    ReadBlock:
     lda #$07
     sta EntriesLeft
     lda #$00
     jsr Files::PeekByte
     sta LastBlock
 
-;; The entry at the pointer: type 0 is a deleted one, noted in <FreeEntrySector> the first time, and returned if
-;; <FreeEntryIndex> asks for deleted entries.
-;; Also: SR20 (D1541)
-NextEntry:
+    ;; The entry at the pointer: type 0 is a deleted one, noted in <FreeEntrySector> the first time, and returned if
+    ;; <FreeEntryIndex> asks for deleted entries.
+    ;; Also: SR20 (D1541)
+    NextEntry:
     jsr Files::GetPointer
     dec EntriesLeft
     ldy #$00
@@ -1186,18 +1188,18 @@ NextEntry:
     beq Next
     rts
 
-;; An entry in use: returned, unless <FreeEntryIndex> = 1 asks only for deleted ones.
-;; Also: SR30 (D1541)
-InUse:
+    ;; An entry in use: returned, unless <FreeEntryIndex> = 1 asks only for deleted ones.
+    ;; Also: SR30 (D1541)
+    InUse:
     ldx #$01
     cpx FreeEntryIndex
     bne Found
     beq Next
 
-;; Reads the sector of the entry last returned (<SearchSector>) again, and goes on from it (<EntryOffset>); Validate and
-;; <FindFile> enter here.
-;; Also: SRRE (D1541)
-Again:
+    ;; Reads the sector of the entry last returned (<SearchSector>) again, and goes on from it (<EntryOffset>); Validate
+    ;; and <FindFile> enter here.
+    ;; Also: SRRE (D1541)
+    Again:
     lda DirectoryTrack
     sta Track
     lda SearchSector
@@ -1206,9 +1208,10 @@ Again:
     lda EntryOffset
     jsr Files::SetPointer
 
-;; The entry after the last returned, <EntryFound> cleared (<FindAll>, <FindFile> and <Directory::AddEntry> enter here).
-;; Also: SEARCH (D1541)
-Next:
+    ;; The entry after the last returned, <EntryFound> cleared (<FindAll>, <FindFile> and <Directory::AddEntry> enter
+    ;; here).
+    ;; Also: SEARCH (D1541)
+    Next:
     lda #$FF
     sta EntryFound
     lda EntriesLeft
@@ -1217,15 +1220,15 @@ Next:
     jsr Files::AdvancePointer
     jmp NextEntry
 
-;; The block's eighth entry was the last: the next block (<Files::FollowLink>).
-;; Also: SR40 (D1541)
-EndOfBlock:
+    ;; The block's eighth entry was the last: the next block (<Files::FollowLink>).
+    ;; Also: SR40 (D1541)
+    EndOfBlock:
     jsr Files::FollowLink
     jmp NextBlock
 
-;; <EntryOffset> and <SearchSector> = the entry's place; zero clear.
-;; Also: SR50 (D1541)
-Found:
+    ;; <EntryOffset> and <SearchSector> = the entry's place; zero clear.
+    ;; Also: SR50 (D1541)
+    Found:
     lda BufferPointer
     sta EntryOffset
     jsr Files::GetChannelBlock
@@ -1260,18 +1263,18 @@ Found:
     beq SetNoDrive
     ldy #$00
 
-;; <NoDrive> = Y; a drive with a disk is initialized.
-;; Also: AUTO1 (D1541)
-SetNoDrive:
+    ;; <NoDrive> = Y; a drive with a disk is initialized.
+    ;; Also: AUTO1 (D1541)
+    SetNoDrive:
     ldx DriveNumber
     tya
     sta NoDrive,x
     bne Done
     jsr InitializeDrive
 
-;; A = <NoDrive> for <DriveNumber>.
-;; Also: AUTO2 (D1541)
-Done:
+    ;; A = <NoDrive> for <DriveNumber>.
+    ;; Also: AUTO2 (D1541)
+    Done:
     ldx DriveNumber
     lda NoDrive,x
     rts
@@ -1295,17 +1298,17 @@ Done:
     bcc Return
     lda #$A0
 
-;; Each shifted space.
-;; Also: TN10 (D1541)
-Pad:
+    ;; Each shifted space.
+    ;; Also: TN10 (D1541)
+    Pad:
     sta (BufferPointer),y
     iny
     dex
     bne Pad
 
-;; Returns; the name filled the field.
-;; Also: TN20 (D1541)
-Return:
+    ;; Returns; the name filled the field.
+    ;; Also: TN20 (D1541)
+    Return:
     rts
 .endproc
 
@@ -1324,9 +1327,9 @@ Return:
     sta BufferPointer+1
     ldy #$00
 
-;; Each character.
-;; Also: TR10 (D1541)
-Loop:
+    ;; Each character.
+    ;; Also: TR10 (D1541)
+    Loop:
     lda CommandBuffer,x
     sta (BufferPointer),y
     iny
@@ -1335,9 +1338,9 @@ Loop:
     cpx StringEnd
     bcc Loop
 
-;; Returns.
-;; Also: TR20 (D1541)
-Return:
+    ;; Returns.
+    ;; Also: TR20 (D1541)
+    Return:
     rts
 .endproc
 
@@ -1352,9 +1355,9 @@ Return:
     txa
     pha
 
-;; Each character.
-;; Also: FL05 (D1541)
-Next:
+    ;; Each character.
+    ;; Also: FL05 (D1541)
+    Next:
     lda CommandBuffer,x
     cmp #$2C
     beq Done
@@ -1368,9 +1371,9 @@ Next:
     cpx CommandLength
     bcc Next
 
-;; <StringEnd> set; X back.
-;; Also: FL10 (D1541)
-Done:
+    ;; <StringEnd> set; X back.
+    ;; Also: FL10 (D1541)
+    Done:
     stx StringEnd
     pla
     tax
@@ -1413,16 +1416,16 @@ Done:
     clc
     rts
 
-;; An entry: <DriveSearchFlag> 0 means its line.
-;; Also: GN05 (D1541)
-More:
+    ;; An entry: <DriveSearchFlag> 0 means its line.
+    ;; Also: GN05 (D1541)
+    More:
     lda DriveSearchFlag
     beq Entry
 
-;; <DriveSearchFlag> counts down: at 0, this drive's blocks-free line (the other drive's <DriveNumber> for the count)
-;; and carry set; otherwise the next header.
-;; Also: GN050 (D1541)
-Pending:
+    ;; <DriveSearchFlag> counts down: at 0, this drive's blocks-free line (the other drive's <DriveNumber> for the
+    ;; count) and carry set; otherwise the next header.
+    ;; Also: GN050 (D1541)
+    Pending:
     dec DriveSearchFlag
     bne Header
     dec DriveSearchFlag
@@ -1431,9 +1434,9 @@ Pending:
     sec
     jmp ToggleDrive
 
-;; A drive's header line (<HeaderLine>), with <DriveSearchFlag> and the line number's high byte cleared; carry set.
-;; Also: GN051 (D1541)
-Header:
+    ;; A drive's header line (<HeaderLine>), with <DriveSearchFlag> and the line number's high byte cleared; carry set.
+    ;; Also: GN051 (D1541)
+    Header:
     lda #$00
     sta BlockTotal+1
     sta DriveSearchFlag
@@ -1441,10 +1444,10 @@ Header:
     sec
     rts
 
-;; A file's line: the blocks (entry bytes 28 and 29) as its line number in <BlockTotal>, and X where the name ends, one
-;; place less for 10 or more blocks and another for 100 or more, so the names line up.
-;; Also: GN10 (D1541)
-Entry:
+    ;; A file's line: the blocks (entry bytes 28 and 29) as its line number in <BlockTotal>, and X where the name ends,
+    ;; one place less for 10 or more blocks and another for 100 or more, so the names line up.
+    ;; Also: GN10 (D1541)
+    Entry:
     ldx #BLOCK_COUNT_END
     ldy #$1D
     lda (BufferPointer),y
@@ -1452,9 +1455,9 @@ Entry:
     beq Low
     ldx #BLOCK_COUNT_END-2
 
-;; The low byte of the block count.
-;; Also: GN12 (D1541)
-Low:
+    ;; The low byte of the block count.
+    ;; Also: GN12 (D1541)
+    Low:
     dey
     lda (BufferPointer),y
     sta BlockTotal
@@ -1467,10 +1470,10 @@ Low:
     bcc Type
     dex
 
-;; <ListingLine> blanked; the entry's type byte: '<' after a locked file (bit 6), then its three letters from
-;; <TypeFirstLetters>, <TypeSecondLetters> and <TypeThirdLetters>.
-;; Also: GN14 (D1541)
-Type:
+    ;; <ListingLine> blanked; the entry's type byte: '<' after a locked file (bit 6), then its three letters from
+    ;; <TypeFirstLetters>, <TypeSecondLetters> and <TypeThirdLetters>.
+    ;; Also: GN14 (D1541)
+    Type:
     jsr BlankLine
     lda (BufferPointer),y
     pha
@@ -1479,9 +1482,9 @@ Type:
     lda #$3C
     sta ListingLine+1,x
 
-;; The type's three letters, backwards.
-;; Also: GN15 (D1541)
-TypeLetters:
+    ;; The type's three letters, backwards.
+    ;; Also: GN15 (D1541)
+    TypeLetters:
     pla
     and #$0F
     tay
@@ -1499,17 +1502,18 @@ TypeLetters:
     lda #$2A
     sta ListingLine+1,x
 
-;; A '*' before the type of a file never closed (bit 7 clear), a space, then the 16 characters of the name, backwards.
-;; Also: GN20 (D1541)
-Name:
+    ;; A '*' before the type of a file never closed (bit 7 clear), a space, then the 16 characters of the name,
+    ;; backwards.
+    ;; Also: GN20 (D1541)
+    Name:
     lda #$A0
     sta ListingLine,x
     dex
     ldy #$12
 
-;; Each character, from the 16th.
-;; Also: GN22 (D1541)
-NameCharacters:
+    ;; Each character, from the 16th.
+    ;; Also: GN22 (D1541)
+    NameCharacters:
     lda (BufferPointer),y
     sta ListingLine,x
     dex
@@ -1519,9 +1523,9 @@ NameCharacters:
     lda #$22
     sta ListingLine,x
 
-;; A '"' before the name, then a search for its end: a shifted space, a '"' or the line's end.
-;; Also: GN30 (D1541)
-Quote:
+    ;; A '"' before the name, then a search for its end: a shifted space, a '"' or the line's end.
+    ;; Also: GN30 (D1541)
+    Quote:
     inx
     cpx #$20
     bcs CloseQuote
@@ -1531,15 +1535,15 @@ Quote:
     cmp #$A0
     bne Quote
 
-;; The closing '"'.
-;; Also: GN35 (D1541)
-CloseQuote:
+    ;; The closing '"'.
+    ;; Also: GN35 (D1541)
+    CloseQuote:
     lda #$22
     sta ListingLine,x
 
-;; Bit 7 off for the rest, so shifted spaces print as spaces.
-;; Also: GN37 (D1541)
-Unshift:
+    ;; Bit 7 off for the rest, so shifted spaces print as spaces.
+    ;; Also: GN37 (D1541)
+    Unshift:
     inx
     cpx #$20
     bcs NextEntry
@@ -1548,9 +1552,9 @@ Unshift:
     sta ListingLine,x
     bpl Unshift
 
-;; The next matching entry (<FindFile::Next>); carry set.
-;; Also: GN40 (D1541)
-NextEntry:
+    ;; The next matching entry (<FindFile::Next>); carry set.
+    ;; Also: GN40 (D1541)
+    NextEntry:
     jsr FindFile::Next
     sec
     rts
@@ -1562,9 +1566,9 @@ NextEntry:
     ldy #LISTING_TEXT_LENGTH
     lda #$20
 
-;; Each byte, from the last.
-;; Also: BLKNB1 (D1541)
-Loop:
+    ;; Each byte, from the last.
+    ;; Also: BLKNB1 (D1541)
+    Loop:
     sta ListingLine-1,y
     dey
     bne Loop
@@ -1598,17 +1602,17 @@ Loop:
     ; BIT absolute: skips the next instruction's two bytes, so a missing format letter is stored as '1'.
     .byte OPCODE_BIT
 
-;; Each byte down to the first: a shifted space becomes a space.
-;; Also: ND15 (D1541)
-Next:
+    ;; Each byte down to the first: a shifted space becomes a space.
+    ;; Also: ND15 (D1541)
+    Next:
     lda (BufferPointer),y
     cmp #$A0
     bne Store
     lda #$20
 
-;; Into <ListingLine>+2 on.
-;; Also: ND20 (D1541)
-Store:
+    ;; Into <ListingLine>+2 on.
+    ;; Also: ND20 (D1541)
+    Store:
     sta ListingLine+2,y
     dey
     bpl Next
@@ -1622,15 +1626,15 @@ Store:
     rts
 .endproc
 
-;; Builds the line 'BLOCKS FREE.' in <ListingLine>, with the free count as its line number (<Bam::CopyFreeBlocks>).
+;; Builds the line `BLOCKS FREE.` in <ListingLine>, with the free count as its line number (<Bam::CopyFreeBlocks>).
 ;; Also: MSGFRE (D1541)
 .proc FreeLine
     jsr BlankLine
     ldy #BLOCKS_FREE_LENGTH-1
 
-;; Each character, from the last.
-;; Also: MSG1 (D1541)
-Loop:
+    ;; Each character, from the last.
+    ;; Also: MSG1 (D1541)
+    Loop:
     lda FreeText,y
     sta ListingLine,y
     dey
@@ -1638,7 +1642,7 @@ Loop:
     jmp Bam::CopyFreeBlocks
 .endproc
 
-;; The text 'BLOCKS FREE.', <BLOCKS_FREE_LENGTH> characters.
+;; The text `BLOCKS FREE.`, <BLOCKS_FREE_LENGTH> characters.
 ;; Also: FREMSG (D1541)
 FreeText:
     .byte "BLOCKS FREE."
@@ -1647,7 +1651,7 @@ FreeText:
 
 ;; S: scratches (deletes) files. A type filter (<TakeType>), the drives, then each matching entry, unless its file is
 ;; open or locked (bit 6): the entry is cleared and written, a relative file's side-sector chain freed, then the file's
-;; chain, unless the file was never closed. Ends with message 01, FILES SCRATCHED, <Track> the count. Reached through
+;; chain, unless the file was never closed. Ends with message 01, `FILES SCRATCHED`, <Track> the count. Reached through
 ;; the command table.
 ;; Also: SCRTCH (D1541)
 .proc Scratch
@@ -1659,9 +1663,9 @@ FreeText:
     jsr Directory::FindFile::First
     bmi Done
 
-;; An entry that matches: open or locked is left.
-;; Also: SC15 (D1541)
-Match:
+    ;; An entry that matches: open or locked is left.
+    ;; Also: SC15 (D1541)
+    Match:
     jsr Files::TestEntryOpen
     bcc NextMatch
     ldy #$00
@@ -1678,10 +1682,10 @@ Match:
     sta Sector
     jsr Bam::FreeChain
 
-;; The file's own chain from <FileNameTrack> and <FileNameSector>, unless <FileNamePattern>'s bit 5 says it was never
-;; closed.
-;; Also: SC17 (D1541)
-Chain:
+    ;; The file's own chain from <FileNameTrack> and <FileNameSector>, unless <FileNamePattern>'s bit 5 says it was
+    ;; never closed.
+    ;; Also: SC17 (D1541)
+    Chain:
     ldx EntryFound
     lda #$20
     and FileNamePattern,x
@@ -1692,20 +1696,20 @@ Chain:
     sta Sector
     jsr Bam::FreeChain
 
-;; <Work0>, the count, up one.
-;; Also: SC20 (D1541)
-Count:
+    ;; <Work0>, the count, up one.
+    ;; Also: SC20 (D1541)
+    Count:
     inc Work0
 
-;; The next match (<Directory::FindFile>).
-;; Also: SC25 (D1541)
-NextMatch:
+    ;; The next match (<Directory::FindFile>).
+    ;; Also: SC25 (D1541)
+    NextMatch:
     jsr Directory::FindFile
     bpl Match
 
-;; <Track> = the count; to <Finish::Report> with message 1.
-;; Also: SC30 (D1541)
-Done:
+    ;; <Track> = the count; to <Finish::Report> with message 1.
+    ;; Also: SC30 (D1541)
+    Done:
     lda Work0
     sta Track
     lda #$01
@@ -1731,10 +1735,10 @@ Done:
     ora #$40
     sta BamWriteDeferred
 
-;; Each block: the link at its start goes into <Track> and <Sector>; track 0 is the last. One address with the listing's
-;; DEL2, so both names are given.
-;; Also: DEL10 (D1541), DEL2 (D1541)
-Next:
+    ;; Each block: the link at its start goes into <Track> and <Sector>; track 0 is the last. One address with the
+    ;; listing's DEL2, so both names are given.
+    ;; Also: DEL10 (D1541), DEL2 (D1541)
+    Next:
     lda #$00
     jsr Files::SetPointer
     jsr Files::ReadByte
@@ -1746,9 +1750,9 @@ Next:
     jsr WriteForChannel
     jmp Files::FreeChannel
 
-;; Frees the next block and reads it.
-;; Also: DEL1 (D1541)
-FreeNext:
+    ;; Frees the next block and reads it.
+    ;; Also: DEL1 (D1541)
+    FreeNext:
     jsr MarkFree
     jsr Files::FollowLink
     jmp Next
@@ -1798,9 +1802,9 @@ FreeNext:
     ora #JOB_EXECUTE
     sta JobQueue+3
 
-;; Until the job's bit 7 clears.
-;; Also: FMT105 (D1541)
-Wait:
+    ;; Until the job's bit 7 clears.
+    ;; Also: FMT105 (D1541)
+    Wait:
     lda JobQueue+3
     bmi Wait
     cmp #$02
@@ -1809,9 +1813,9 @@ Wait:
     ldx #$00
     jmp Errors::JobError
 
-;; Done.
-;; Also: FMT110 (D1541)
-Return:
+    ;; Done.
+    ;; Also: FMT110 (D1541)
+    Return:
     rts
 .endproc
 
@@ -1838,9 +1842,9 @@ Return:
     bne Parse
     jmp Duplicate
 
-;; The names (<ParseNames::AfterColon>) and their drives.
-;; Also: DX0000 (D1541)
-Parse:
+    ;; The names (<ParseNames::AfterColon>) and their drives.
+    ;; Also: DX0000 (D1541)
+    Parse:
     jsr ParseNames::AfterColon
     jsr SetDrives
     lda Structure
@@ -1851,15 +1855,15 @@ Parse:
     cmp #$2A
     bne NoPatterns
 
-;; 30 SYNTAX ERROR.
-;; Also: DX0010 (D1541)
-BadSyntax:
+    ;; 30 SYNTAX ERROR.
+    ;; Also: DX0010 (D1541)
+    BadSyntax:
     lda #ERROR_SYNTAX
     jmp Fail
 
-;; <Structure>: no pattern, one destination, second names given; then <CopyFiles>.
-;; Also: DX0020 (D1541)
-NoPatterns:
+    ;; <Structure>: no pattern, one destination, second names given; then <CopyFiles>.
+    ;; Also: DX0020 (D1541)
+    NoPatterns:
     lda Structure
     and #$D9
     bne BadSyntax
@@ -1887,12 +1891,12 @@ NoPatterns:
 .endproc
 
 ;; Looks the names up. With two or more sources, the first of which is the destination itself (same drive, entry sector
-;; and index), the rest are appended to it; a relative file or a program cannot be (64 FILE TYPE MISMATCH). Otherwise
+;; and index), the rest are appended to it; a relative file or a program cannot be (64 `FILE TYPE MISMATCH`). Otherwise
 ;; <CreateCopy> makes a new file. Then <Finish>.
 ;; Errors:
-;;   62 = FILE NOT FOUND, a source is missing, through <CheckSources>
-;;   63 = FILE EXISTS, a destination exists, through <CheckFiles>
-;;   64 = FILE TYPE MISMATCH, the destination to append to is a relative file or a program
+;;   62 = `FILE NOT FOUND`, a source is missing, through <CheckSources>
+;;   63 = `FILE EXISTS`, a destination exists, through <CheckFiles>
+;;   64 = `FILE TYPE MISMATCH`, the destination to append to is a relative file or a program
 ;; Also: COPY (D1541)
 .proc CopyFiles
     jsr Directory::FindAll
@@ -1917,16 +1921,16 @@ NoPatterns:
     cmp #TYPE_PROGRAM
     bne Append
 
-;; 64 FILE TYPE MISMATCH.
-;; Also: COP01 (D1541)
-Mismatch:
+    ;; 64 `FILE TYPE MISMATCH`.
+    ;; Also: COP01 (D1541)
+    Mismatch:
     lda #ERROR_FILE_TYPE_MISMATCH
     jsr Fail
 
-;; APPEND: the destination's channel is moved from the internal read address to the write one, positioned at its end,
-;; then <CreateCopy::CopySources> goes on from the second source.
-;; Also: COP05 (D1541)
-Append:
+    ;; APPEND: the destination's channel is moved from the internal read address to the write one, positioned at its
+    ;; end, then <CreateCopy::CopySources> goes on from the second source.
+    ;; Also: COP05 (D1541)
+    Append:
     lda #INTERNAL_WRITE_SECONDARY
     sta SecondaryAddress
     lda SecondaryChannels + INTERNAL_READ_SECONDARY
@@ -1938,9 +1942,9 @@ Append:
     jsr CreateCopy::CopySources
     jmp Finish
 
-;; An ordinary copy: <CreateCopy>, then <Finish>.
-;; Also: COP10 (D1541)
-ToNew:
+    ;; An ordinary copy: <CreateCopy>, then <Finish>.
+    ;; Also: COP10 (D1541)
+    ToNew:
     jsr CreateCopy
     jmp Finish
 .endproc
@@ -1960,10 +1964,10 @@ ToNew:
     jsr Directory::AddEntry
     ldx FirstStreamEnd
 
-;; For each source from X to <SecondStreamEnd>-1: it is opened (<OpenSource>), a relative one's records are made first
-;; (<CopyRelative>), then its bytes are put to the write channel; the write channel is closed after the last.
-;; Also: CY10 (D1541)
-CopySources:
+    ;; For each source from X to <SecondStreamEnd>-1: it is opened (<OpenSource>), a relative one's records are made
+    ;; first (<CopyRelative>), then its bytes are put to the write channel; the write channel is closed after the last.
+    ;; Also: CY10 (D1541)
+    CopySources:
     stx SecondStreamStart
     jsr OpenSource
     lda #INTERNAL_READ_SECONDARY
@@ -1973,21 +1977,21 @@ CopySources:
     bne Start
     jsr CopyRelative
 
-;; <MoreBytes> = 'not the end'.
-;; Also: CY10A (D1541)
-Start:
+    ;; <MoreBytes> = 'not the end'.
+    ;; Also: CY10A (D1541)
+    Start:
     lda #CHANNEL_MORE
     sta MoreBytes
     jmp NextByte
 
-;; The byte to the write channel.
-;; Also: CY15 (D1541)
-Put:
+    ;; The byte to the write channel.
+    ;; Also: CY15 (D1541)
+    Put:
     jsr Files::AcceptInternalByte
 
-;; The next byte (<GetInternalByte>), until the last-record flag is set.
-;; Also: CY20 (D1541)
-NextByte:
+    ;; The next byte (<GetInternalByte>), until the last-record flag is set.
+    ;; Also: CY20 (D1541)
+    NextByte:
     jsr GetInternalByte
     lda #RELATIVE_LAST_RECORD
     jsr Files::TestFlag
@@ -1996,9 +2000,9 @@ NextByte:
     beq NextFile
     jsr Files::AcceptInternalByte
 
-;; The next source, if any; else the copy's channel and file are closed.
-;; Also: CY30 (D1541)
-NextFile:
+    ;; The next source, if any; else the copy's channel and file are closed.
+    ;; Also: CY30 (D1541)
+    NextFile:
     ldx SecondStreamStart
     inx
     cpx SecondStreamEnd
@@ -2037,9 +2041,9 @@ NextFile:
     beq SetPointer
     iny
 
-;; The pointer to Y.
-;; Also: OPIR10 (D1541)
-SetPointer:
+    ;; The pointer to Y.
+    ;; Also: OPIR10 (D1541)
+    SetPointer:
     tya
     jmp Files::SetPointer
 .endproc
@@ -2053,10 +2057,10 @@ SetPointer:
     lda #INTERNAL_READ_SECONDARY
     sta SecondaryAddress
 
-;; The same from the channel <SecondaryAddress> selects (APPEND comes here): <DataByte> = the byte, <MoreBytes> = 0 if
-;; it was the last, and then, for a file that is not relative, the channel's last-record flag is set.
-;; Also: GCBYTE (D1541)
-AnyChannel:
+    ;; The same from the channel <SecondaryAddress> selects (APPEND comes here): <DataByte> = the byte, <MoreBytes> = 0
+    ;; if it was the last, and then, for a file that is not relative, the channel's last-record flag is set.
+    ;; Also: GCBYTE (D1541)
+    AnyChannel:
     jsr Files::ReadChannelByte
     sta DataByte
     ldx Channel
@@ -2069,9 +2073,9 @@ AnyChannel:
     lda #RELATIVE_LAST_RECORD
     jsr Files::SetFlag
 
-;; Returns.
-;; Also: GIB20 (D1541)
-Return:
+    ;; Returns.
+    ;; Also: GIB20 (D1541)
+    Return:
     rts
 .endproc
 
@@ -2110,8 +2114,8 @@ Return:
 ;; exist and the new not (<CheckFiles>). The old entry's sector is read, the new name written over the old (16
 ;; characters, padded), and the sector written back. Reached through the command table.
 ;; Errors:
-;;   62 = FILE NOT FOUND, the old name does not exist, through <CheckFiles>
-;;   63 = FILE EXISTS, the new name does, through <CheckFiles>
+;;   62 = `FILE NOT FOUND`, the old name does not exist, through <CheckFiles>
+;;   63 = `FILE EXISTS`, the new name does, through <CheckFiles>
 ;; Also: RENAME (D1541)
 .proc Rename
     jsr SetDrives
@@ -2122,9 +2126,9 @@ Return:
     beq LookUp
     ora #$80
 
-;; <FileNameDrive> set; both names looked up.
-;; Also: RN10 (D1541)
-LookUp:
+    ;; <FileNameDrive> set; both names looked up.
+    ;; Also: RN10 (D1541)
+    LookUp:
     sta FileNameDrive
     jsr Directory::FindAll
     jsr CheckFiles
@@ -2152,7 +2156,7 @@ LookUp:
 ;; Checks the sources of a copy or rename. <FileType> = the first source's type; each source, <SecondStreamEnd>-1 down
 ;; to <FirstStreamEnd>, must have been found (<FileNameTrack> not 0).
 ;; Out: X = <FirstStreamEnd> - 1
-;; Errors: 62 = FILE NOT FOUND, a source was not found, through <Fail>
+;; Errors: 62 = `FILE NOT FOUND`, a source was not found, through <Fail>
 ;; Also: CHKIN (D1541)
 .proc CheckSources
     lda FileNamePattern+1
@@ -2160,9 +2164,9 @@ LookUp:
     sta FileType
     ldx SecondStreamEnd
 
-;; Each source.
-;; Also: CK10 (D1541)
-Next:
+    ;; Each source.
+    ;; Also: CK10 (D1541)
+    Next:
     dex
     cpx FirstStreamEnd
     bcc Return
@@ -2171,29 +2175,29 @@ Next:
     lda #ERROR_FILE_NOT_FOUND
     jmp Fail
 
-;; All found.
-;; Also: CK20 (D1541)
-Return:
+    ;; All found.
+    ;; Also: CK20 (D1541)
+    Return:
     rts
 .endproc
 
 ;; Checks the sources (<CheckSources>), then each destination name, <FirstStreamEnd>-1 down to 0, which must not exist.
-;; Errors: 62 = FILE NOT FOUND, a source was not found; 63 = FILE EXISTS, a destination exists; both through <Fail>
+;; Errors: 62 = `FILE NOT FOUND`, a source was not found; 63 = `FILE EXISTS`, a destination exists; both through <Fail>
 ;; Also: CHKIO (D1541)
 .proc CheckFiles
     jsr CheckSources
 
-;; A name found is the error.
-;; Also: CK25 (D1541)
-Test:
+    ;; A name found is the error.
+    ;; Also: CK25 (D1541)
+    Test:
     lda FileNameTrack,x
     beq Next
     lda #ERROR_FILE_EXISTS
     jmp Fail
 
-;; The next name down.
-;; Also: CK30 (D1541)
-Next:
+    ;; The next name down.
+    ;; Also: CK30 (D1541)
+    Next:
     dex
     bpl Test
     rts
@@ -2226,12 +2230,13 @@ Next:
     bne BadSyntax
     jmp (Temporary)
 
-;; M-R: the byte at the address goes into <DataByte>. With a count (character 5) of 0 or 2 or more, the error channel's
-;; pointer is set to the address plus one (the first byte goes through <DataByte>; only the low byte moves, so an
-;; address ending $FF wraps in its page) and its last byte to the address plus the count less one (0 gives 256 bytes),
-;; so the bytes are read on channel 15 straight from memory. A count of 1, or none, takes <OneByte>.
-;; Also: MEMRD (D1541)
-Read:
+    ;; M-R: the byte at the address goes into <DataByte>. With a count (character 5) of 0 or 2 or more, the error
+    ;; channel's pointer is set to the address plus one (the first byte goes through <DataByte>; only the low byte
+    ;; moves, so an address ending $FF wraps in its page) and its last byte to the address plus the count less one (0
+    ;; gives 256 bytes), so the bytes are read on channel 15 straight from memory. A count of 1, or none, takes
+    ;; <OneByte>.
+    ;; Also: MEMRD (D1541)
+    Read:
     lda (Temporary),y
     sta DataByte
     lda CommandLength
@@ -2251,24 +2256,24 @@ Read:
     sta CommandPointer+3
     jmp Files::NextByte::ErrorReady
 
-;; One byte: <Files::NextByte::ErrorEnd> resets the error channel's pointer to its buffer less one, and
-;; <Files::NextByte::ErrorReady> makes <DataByte> ready to talk.
-;; Also: M30 (D1541)
-OneByte:
+    ;; One byte: <Files::NextByte::ErrorEnd> resets the error channel's pointer to its buffer less one, and
+    ;; <Files::NextByte::ErrorReady> makes <DataByte> ready to talk.
+    ;; Also: M30 (D1541)
+    OneByte:
     jsr Files::FindReadChannel
     jmp Files::NextByte::ErrorEnd
 
-;; 31 SYNTAX ERROR.
-;; Also: MEMERR (D1541)
-BadSyntax:
+    ;; 31 SYNTAX ERROR.
+    ;; Also: MEMERR (D1541)
+    BadSyntax:
     lda #ERROR_INVALID_COMMAND
     jmp Fail
 
-;; M-W: copies the bytes of the command from character 6 on to the address, as many as character 5 says (a count of 0
-;; writes one, the loop being a do-while). Then returns to the idle loop without <Finish>. The listing's second name,
-;; MEMWRT, is the same address as M10.
-;; Also: MEMWRT (D1541), M10 (D1541)
-Write:
+    ;; M-W: copies the bytes of the command from character 6 on to the address, as many as character 5 says (a count of
+    ;; 0 writes one, the loop being a do-while). Then returns to the idle loop without <Finish>. The listing's second
+    ;; name, MEMWRT, is the same address as M10.
+    ;; Also: MEMWRT (D1541), M10 (D1541)
+    Write:
     lda CommandBuffer+6,y
     sta (Temporary),y
     iny
@@ -2287,18 +2292,18 @@ Write:
     cpy #$30
     bne Run
 
-;; Sets <UserVectorsPointer> to <UserCommandVectors>, the ROM's table. Start-up calls it.
-;; Also: USRINT (D1541)
-Reset:
+    ;; Sets <UserVectorsPointer> to <UserCommandVectors>, the ROM's table. Start-up calls it.
+    ;; Also: USRINT (D1541)
+    Reset:
     lda #<UserCommandVectors
     sta UserVectorsPointer
     lda #>UserCommandVectors
     sta UserVectorsPointer+1
     rts
 
-;; The entry for the character, then <Finish>.
-;; Also: US10 (D1541)
-Run:
+    ;; The entry for the character, then <Finish>.
+    ;; Also: US10 (D1541)
+    Run:
     jsr UserJump
     jmp Finish
 .endproc
@@ -2343,16 +2348,16 @@ Run:
     jsr GetReadChannel
     jmp SetChannel
 
-;; 70 NO CHANNEL.
-;; Also: OB05 (D1541)
-NoChannel:
+    ;; 70 NO CHANNEL.
+    ;; Also: OB05 (D1541)
+    NoChannel:
     lda #ERROR_NO_CHANNEL
     jmp Commands::Fail
 
-;; '#n': n from character 1 (parsed by <Commands::BlockParameters::FromY>) into <Commands::Parameters>; marked used in
-;; <BuffersInUse> if it was free, and given the drive's job.
-;; Also: OB10 (D1541)
-Requested:
+    ;; '#n': n from character 1 (parsed by <Commands::BlockParameters::FromY>) into <Commands::Parameters>; marked used
+    ;; in <BuffersInUse> if it was free, and given the drive's job.
+    ;; Also: OB10 (D1541)
+    Requested:
     ldy #$01
     jsr Commands::BlockParameters::FromY
     ldx Commands::Parameters
@@ -2363,9 +2368,9 @@ Requested:
     sta Temporary+1
     sec
 
-;; The buffer's bit in <Temporary>.
-;; Also: OB15 (D1541)
-Bit:
+    ;; The buffer's bit in <Temporary>.
+    ;; Also: OB15 (D1541)
+    Bit:
     rol Temporary
     rol Temporary+1
     dex
@@ -2392,10 +2397,11 @@ Bit:
     sta JobQueue,x
     sta LastJobs,x
 
-;; The channel is set up: <SecondaryChannels>' bit 6 (reads and writes), <ChannelLastByte> $FF, ready to talk and
-;; listen, the buffer's number as the first byte to read, the pointer at 1, the direct type. Then <Commands::Finish>.
-;; Also: OB30 (D1541)
-SetChannel:
+    ;; The channel is set up: <SecondaryChannels>' bit 6 (reads and writes), <ChannelLastByte> $FF, ready to talk and
+    ;; listen, the buffer's number as the first byte to read, the pointer at 1, the direct type. Then
+    ;; <Commands::Finish>.
+    ;; Also: OB30 (D1541)
+    SetChannel:
     ldx SecondaryAddress
     lda SecondaryChannels,x
     ora #$40
@@ -2434,39 +2440,39 @@ SetChannel:
     jsr ScanFor
     bne Dash
 
-;; 31 SYNTAX ERROR (no '-' or an unknown letter).
-;; Also: BLK10 (D1541)
-BadCommand:
+    ;; 31 SYNTAX ERROR (no '-' or an unknown letter).
+    ;; Also: BLK10 (D1541)
+    BadCommand:
     lda #ERROR_INVALID_COMMAND
     jmp Fail
 
-;; 30 SYNTAX ERROR. An entry of <Block>, since <BlockParameters> (BCS at $CC9F, outside <Block>) comes here with too
-;; many numbers.
-;; Also: BLK30 (D1541)
-BadSyntax:
+    ;; 30 SYNTAX ERROR. An entry of <Block>, since <BlockParameters> (BCS at $CC9F, outside <Block>) comes here with too
+    ;; many numbers.
+    ;; Also: BLK30 (D1541)
+    BadSyntax:
     lda #ERROR_SYNTAX
     jmp Fail
 
-;; The '-': no ',' before it, then the letter after.
-;; Also: BLK40 (D1541)
-Dash:
+    ;; The '-': no ',' before it, then the letter after.
+    ;; Also: BLK40 (D1541)
+    Dash:
     txa
     bne BadSyntax
     ldx #BLOCK_SUBCOMMAND_COUNT-1
     lda CommandBuffer,y
 
-;; Each letter, from the last.
-;; Also: BLK50 (D1541)
-Search:
+    ;; Each letter, from the last.
+    ;; Also: BLK50 (D1541)
+    Search:
     cmp Subcommands,x
     beq Dispatch
     dex
     bpl Search
     bmi BadCommand
 
-;; The handler from <SubcommandHandlers> into <Temporary>, and jumps there.
-;; Also: BLK60 (D1541)
-Dispatch:
+    ;; The handler from <SubcommandHandlers> into <Temporary>, and jumps there.
+    ;; Also: BLK60 (D1541)
+    Dispatch:
     txa
     ora #$80
     sta CommandNumber
@@ -2480,15 +2486,15 @@ Dispatch:
     sta Temporary
     jmp (Temporary)
 
-;; The block commands' letters: A, F, R, W, E, P.
-;; Also: BCTAB (D1541)
-Subcommands:
+    ;; The block commands' letters: A, F, R, W, E, P.
+    ;; Also: BCTAB (D1541)
+    Subcommands:
     .byte "AFRWEP"
 
-;; Their handlers, in <Subcommands>' order: <BlockAllocate>, <BlockFree>, <BlockRead>, <BlockWrite>, <BlockExecute>,
-;; <SetBufferPosition>.
-;; Also: BCJMP (D1541)
-SubcommandHandlers:
+    ;; Their handlers, in <Subcommands>' order: <BlockAllocate>, <BlockFree>, <BlockRead>, <BlockWrite>, <BlockExecute>,
+    ;; <SetBufferPosition>.
+    ;; Also: BCJMP (D1541)
+    SubcommandHandlers:
     .word BlockAllocate
     .word BlockFree
     .word BlockRead
@@ -2511,9 +2517,9 @@ SubcommandHandlers:
     bne FromY
     ldy #$03
 
-;; From character Y (<Files::OpenDirect> comes here for "#n").
-;; Also: BP05 (D1541)
-FromY:
+    ;; From character Y (<Files::OpenDirect> comes here for "#n").
+    ;; Also: BP05 (D1541)
+    FromY:
     lda CommandBuffer,y
     cmp #$20
     beq Skip
@@ -2522,17 +2528,17 @@ FromY:
     cmp #$2C
     bne Number
 
-;; Past a separator; at the string's end, returns.
-;; Also: BP10 (D1541)
-Skip:
+    ;; Past a separator; at the string's end, returns.
+    ;; Also: BP10 (D1541)
+    Skip:
     iny
     cpy CommandLength
     bcc FromY
     rts
 
-;; A number, then the next.
-;; Also: BP20 (D1541)
-Number:
+    ;; A number, then the next.
+    ;; Also: BP20 (D1541)
+    Number:
     jsr ParseNumber
     inc FirstStreamEnd
     ldy SecondStreamStart
@@ -2553,9 +2559,9 @@ Number:
     sta Temporary+3
     ldx #$FF
 
-;; Each digit, the earlier ones moved up through <Temporary>, <Temporary1> and <Temporary2>.
-;; Also: AH10 (D1541)
-Digit:
+    ;; Each digit, the earlier ones moved up through <Temporary>, <Temporary1> and <Temporary2>.
+    ;; Also: AH10 (D1541)
+    Digit:
     lda CommandBuffer,y
     cmp #$40
     bcs Convert
@@ -2573,25 +2579,25 @@ Digit:
     cpy CommandLength
     bcc Digit
 
-;; <SecondStreamStart> = Y; the digits times their place values are summed.
-;; Also: AH20 (D1541)
-Convert:
+    ;; <SecondStreamStart> = Y; the digits times their place values are summed.
+    ;; Also: AH20 (D1541)
+    Convert:
     sty SecondStreamStart
     clc
     lda #$00
 
-;; Each place, units first (X from $FF; the first INX gives 0, <PlaceValues> entry 0 is 1; <Temporary> holds the last
-;; digit), then tens and hundreds.
-;; Also: AH30 (D1541)
-Place:
+    ;; Each place, units first (X from $FF; the first INX gives 0, <PlaceValues> entry 0 is 1; <Temporary> holds the
+    ;; last digit), then tens and hundreds.
+    ;; Also: AH30 (D1541)
+    Place:
     inx
     cpx #$03
     bcs Store
     ldy Temporary,x
 
-;; Adds the place value once per unit of the digit, carrying into <Temporary3>.
-;; Also: AH35 (D1541)
-Add:
+    ;; Adds the place value once per unit of the digit, carrying into <Temporary3>.
+    ;; Also: AH35 (D1541)
+    Add:
     dey
     bmi Place
     adc PlaceValues,x
@@ -2600,9 +2606,9 @@ Add:
     inc Temporary+3
     bne Add
 
-;; Into the parameter list at <FirstStreamEnd>.
-;; Also: AH40 (D1541)
-Store:
+    ;; Into the parameter list at <FirstStreamEnd>.
+    ;; Also: AH40 (D1541)
+    Store:
     pha
     ldx FirstStreamEnd
     lda Temporary+3
@@ -2644,14 +2650,14 @@ PlaceValues:
     jsr Bam::FlushAndMarkUsed
     jmp Finish
 
-;; None free above it on this track: the sector off the stack.
-;; Also: BA15 (D1541)
-NextTrack:
+    ;; None free above it on this track: the sector off the stack.
+    ;; Also: BA15 (D1541)
+    NextTrack:
     pla
 
-;; Sector 0 of each later track, up to <TrackLimit>, for a free one.
-;; Also: BA20 (D1541)
-Search:
+    ;; Sector 0 of each later track, up to <TrackLimit>, for a free one.
+    ;; Also: BA20 (D1541)
+    Search:
     lda #$00
     sta Sector
     inc Track
@@ -2661,15 +2667,15 @@ Search:
     jsr Bam::FindFreeSector
     beq Search
 
-;; 65 NO BLOCK, with the free block's track and sector (<Errors::Abort> keeps them).
-;; Also: BA30 (D1541)
-Taken:
+    ;; 65 NO BLOCK, with the free block's track and sector (<Errors::Abort> keeps them).
+    ;; Also: BA30 (D1541)
+    Taken:
     lda #ERROR_NO_BLOCK
     jsr Errors::Abort
 
-;; 65 NO BLOCK, track and sector 0.
-;; Also: BA40 (D1541)
-Full:
+    ;; 65 NO BLOCK, track and sector 0.
+    ;; Also: BA40 (D1541)
+    Full:
     lda #ERROR_NO_BLOCK
     jsr Fail
 .endproc
@@ -2738,9 +2744,9 @@ Full:
     bcs SetCount
     ldy #$01
 
-;; The count into byte 0.
-;; Also: BW10 (D1541)
-SetCount:
+    ;; The count into byte 0.
+    ;; Also: BW10 (D1541)
+    SetCount:
     lda #$00
     jsr Files::SetPointer
     tya
@@ -2777,9 +2783,9 @@ SetCount:
     jsr Call
     jmp Finish
 
-;; JMP (<Temporary>), which the JSR before it makes a call.
-;; Also: BE10 (D1541)
-Call:
+    ;; JMP (<Temporary>), which the JSR before it makes a call.
+    ;; Also: BE10 (D1541)
+    Call:
     jmp (Temporary)
 .endproc
 
@@ -2812,15 +2818,15 @@ Call:
     cpy #$0C
     bcc Valid
 
-;; 70 NO CHANNEL.
-;; Also: BT15 (D1541)
-NoChannel:
+    ;; 70 NO CHANNEL.
+    ;; Also: BT15 (D1541)
+    NoChannel:
     lda #ERROR_NO_CHANNEL
     jmp Fail
 
-;; <SecondaryAddress> set and the channel found.
-;; Also: BT20 (D1541)
-Valid:
+    ;; <SecondaryAddress> set and the channel found.
+    ;; Also: BT20 (D1541)
+    Valid:
     sta SecondaryAddress
     jsr Files::FindReadChannel
     bcs NoChannel

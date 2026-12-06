@@ -19,8 +19,9 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///  <para>
 ///   VIA 1 (<c>$1800</c>) is the bus: PB0 reads DATA, PB1 pulls it, PB2 reads CLK, PB3 pulls it, PB4 is ATNA, PB5
 ///   and PB6 read the device number's jumpers, and PB7 and CA1 read ATN, whose rise (the line falling) interrupts.
-///   The bus's inputs are inverted, so a 1 is a line held low. While ATN is held and ATNA has not followed it, an
-///   XOR gate pulls DATA, so every device answers ATN in hardware.
+///   The bus's inputs are inverted, so a 1 is a line held low. While ATNA differs from whether ATN is held, set with
+///   ATN let go or clear with it held, an XOR gate pulls DATA, so every device answers ATN in hardware; the bus works
+///   the gate out from ATN and ATNA as either changes (<see cref="SerialPort.AnswersAtn"/>).
 ///  </para>
 ///  <para>
 ///   VIA 2 (<c>$1C00</c>) is the disk: port A is the gate array's byte, PB0 and PB1 the stepper's phases, PB2 the
@@ -84,7 +85,7 @@ public sealed class Cbm1541
         _bus = bus;
         Address = address;
         Model = roms.Model;
-        Port = bus.Attach();
+        Port = bus.Attach(answersAtn: true);
         Drive = new(
             $"disk{address}",
             $"Drive {address}",
@@ -227,7 +228,8 @@ public sealed class Cbm1541
     /// </summary>
     internal void UpdateInputs()
     {
-        SerialLines low = _bus.Low;
+        // VIA 1 samples its pins half a cycle before the drive's access, so it reads the lines as they were then.
+        SerialLines low = _bus.SampledBy(Port);
         bool atn = (low & SerialLines.Atn) != 0;
         int data = (low & SerialLines.Data) != 0 ? 0x01 : 0;
         int clock = (low & SerialLines.Clock) != 0 ? 0x04 : 0;
@@ -236,7 +238,6 @@ public sealed class Cbm1541
         if (Via1.PortBInput != portB) { Via1.PortBInput = portB; }
         if (Via1.CA1 != atn) { Via1.CA1 = atn; }
         LookAtVias();
-        UpdateBusOutputs(atn);
     }
 
     /// <summary>
@@ -244,12 +245,12 @@ public sealed class Cbm1541
     /// </summary>
     internal void UpdateOutputs()
     {
-        // ATN comes from the computer, which doesn't run within the drive's cycle, so the bus's outputs only need
-        // carrying again if VIA 1's changed since UpdateInputs carried them.
+        // The bus works the XOR gate out from ATN as it changes, so the bus's outputs only need carrying again if VIA
+        // 1's changed since they were last carried.
         LookAtVias();
         if (_via1Version != _busOutputs)
         {
-            UpdateBusOutputs((_bus.Low & SerialLines.Atn) != 0);
+            UpdateBusOutputs();
         }
 
         // The mechanism and the gate array's controls follow VIA 2's outputs alone: port B's pins that they read are
@@ -295,14 +296,15 @@ public sealed class Cbm1541
         _viaClock.Wake(Via2.NextEventCycle);
     }
 
-    // DATA is pulled by PB1, or by the XOR of ATN held and ATNA; CLK by PB3. The VIAs have been looked at.
-    private void UpdateBusOutputs(bool atn)
+    // DATA is pulled by PB1 and CLK by PB3; PB4 is ATNA, which the bus's XOR gate compares with ATN held. The VIAs
+    // have been looked at.
+    private void UpdateBusOutputs()
     {
         _busOutputs = _via1Version;
         byte bus = _busDrive;
-        bool acknowledge = (bus & 0x10) != 0;
-        Port.Pull(SerialLines.Data, (bus & 0x02) != 0 || (atn ^ acknowledge));
-        Port.Pull(SerialLines.Clock, (bus & 0x08) != 0);
+        SerialLines low = (bus & 0x02) != 0 ? SerialLines.Data : SerialLines.None;
+        if ((bus & 0x08) != 0) { low |= SerialLines.Clock; }
+        Port.Drive(low, atnAcknowledge: (bus & 0x10) != 0);
     }
 
     // VIA 2 reads the gate array: its byte, SYNC and write protect.

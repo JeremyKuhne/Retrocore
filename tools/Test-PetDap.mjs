@@ -25,7 +25,8 @@ const sharedBasic = join(root, "src", "Retrocore.Basic", "Roms", "Microsoft6502B
 const nativeInit = join(sdkRoms, "Basic", "Commodore.Initialization.asm");
 const nativeOutput = join(sharedBasic, "MsBasic.OutputCore.asm");
 const macroBasic = join(sharedBasic, "m6502.asm");
-const petRoms = process.env.RETROCORE_PET_ROMS || join(homedir(), "Retrocore", "pet-roms", "extract");
+const petRoms = process.env.RETROCORE_PET_ROMS
+    || join(process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"), "pet-roms", "extract");
 const driveRoms = join(petRoms, "c4040");
 
 const { request, event, events, fail, close, failure } = startDap(root);
@@ -81,7 +82,8 @@ async function command(line, what) {
 async function launch(args, filters) {
     events.length = 0;
     await request("setExceptionBreakpoints", { filters: filters ?? [] });
-    await request("launch", { machine: "pet", sdkRoms, stopOnEntry: false, speed: "max", ...args });
+    // The SDK's builds, which the source breakpoints and the ROM row check, whatever dumps the host could find.
+    await request("launch", { machine: "pet", roms: "sdk", sdkRoms, stopOnEntry: false, speed: "max", ...args });
     await request("configurationDone");
 }
 

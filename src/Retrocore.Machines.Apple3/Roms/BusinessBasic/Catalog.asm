@@ -151,15 +151,15 @@ STAGE_DONE = 6
     jsr Files::OpenNamed::WithName
     jmp Opened
 
-;; Opens the directory named.
-;; Also: ISANAM (BB13)
-Named:
+    ;; Opens the directory named.
+    ;; Also: ISANAM (BB13)
+    Named:
     lda #Files::OPEN_READ                   ; read only
     jsr Files::OpenNamed
 
-;; Checks the file is a directory.
-;; Also: CG0 (BB13)
-Opened:
+    ;; Checks the file is a directory.
+    ;; Also: CG0 (BB13)
+    Opened:
     ldy #FILE_CONTROL_BLOCK_SIZE
     lda SosCalls::FileStorageType
     cmp #Files::STORAGE_SUBDIRECTORY
@@ -167,9 +167,9 @@ Opened:
     cmp #Files::STORAGE_VOLUME
     bne NotDirectory
 
-;; Clears the catalog's control block and sets it up.
-;; Also: CG1 (BB13)
-ClearBlock:
+    ;; Clears the catalog's control block and sets it up.
+    ;; Also: CG1 (BB13)
+    ClearBlock:
     lda #0
     sta CatalogControlBlock-1,Y
     dey
@@ -180,9 +180,9 @@ ClearBlock:
     lda SosCalls::Reference
     sta FileControlBlocks+FileControlBlock::REFERENCE_NUMBER,Y
 
-;; Prints the next line, until the catalog is done.
-;; Also: CG2 (BB13)
-NextLine:
+    ;; Prints the next line, until the catalog is done.
+    ;; Also: CG2 (BB13)
+    NextLine:
     jsr PrintNewline
     ldy #Directory::CATALOG_INDEX
     sty FileControlBlockIndex
@@ -196,15 +196,15 @@ NextLine:
     jsr PrintText
     jmp NextLine
 
-;; Closes the file and ends the statement with SOS's bad path error, <SOS_ERROR_BAD_PATH>.
-;; Also: CATERR (BB13)
-NotDirectory:
+    ;; Closes the file and ends the statement with SOS's bad path error, <SOS_ERROR_BAD_PATH>.
+    ;; Also: CATERR (BB13)
+    NotDirectory:
     lda #SOS_ERROR_BAD_PATH
     jmp Files::CloseWithError
 
-;; Prints a blank line and closes the directory.
-;; Also: CATDON (BB13)
-Done:
+    ;; Prints a blank line and closes the directory.
+    ;; Also: CATDON (BB13)
+    Done:
     jsr PrintNewline                        ; a blank line at the end
     ldy #Directory::CATALOG_INDEX
     jmp Files::CloseControlBlock
@@ -247,9 +247,9 @@ Done:
     lda SosCalls::FileBlocks+1
     sta FileControlBlocks+FileControlBlock::BLOCKS_USED+1,Y
 
-;; Returns.
-;; Also: NTROOT (BB13)
-Done:
+    ;; Returns.
+    ;; Also: NTROOT (BB13)
+    Done:
     rts
 .endproc
 
@@ -266,9 +266,9 @@ Done:
     ldy #LINE_LENGTH+1
     lda #' '
 
-;; Fills the line with spaces.
-;; Also: NCL1 (BB13)
-Blank:
+    ;; Fills the line with spaces.
+    ;; Also: NCL1 (BB13)
+    Blank:
     sta CatalogBuffer-1,Y
     dey
     bne Blank
@@ -278,9 +278,9 @@ Blank:
     bne Dispatch
     inc FileControlBlocks+FileControlBlock::RECORD_NUMBER+1,X
 
-;; Goes to the stage's routine, through an RTS.
-;; Also: NCL2 (BB13)
-Dispatch:
+    ;; Goes to the stage's routine, through an RTS.
+    ;; Also: NCL2 (BB13)
+    Dispatch:
     lda FileControlBlocks+FileControlBlock::FLAGS,X
     asl                                     ; the stage's routine, through an RTS
     tay
@@ -313,14 +313,14 @@ Stages:
 ;; Out: carry = clear
 ;; Also: CATL1 (BB13)
 .proc NameLine
-;; Where the first read puts the header.
-Header = EntryBuffer+FirstRead::HEADER
+    ;; Where the first read puts the header.
+    Header = EntryBuffer+FirstRead::HEADER
 
-;; The column of the creation date, after its parenthesis.
-DATE_COLUMN = 18
+    ;; The column of the creation date, after its parenthesis.
+    DATE_COLUMN = 18
 
-;; The column of the version's V.
-VERSION_COLUMN = 28
+    ;; The column of the version's V.
+    VERSION_COLUMN = 28
 
     inc FileControlBlocks+FileControlBlock::FLAGS,X
     lda #.sizeof(FirstRead)
@@ -329,9 +329,9 @@ VERSION_COLUMN = 28
     and #NAME_LENGTH_MASK
     tay
 
-;; Copies the name, from its end.
-;; Also: CL12 (BB13)
-CopyName:
+    ;; Copies the name, from its end.
+    ;; Also: CL12 (BB13)
+    CopyName:
     lda Header+HeaderEntry::NAME-1,Y
     sta CatalogBuffer,Y
     dey
@@ -351,9 +351,9 @@ CopyName:
     jsr Float::FormatFac
     ldy #$FF
 
-;; Copies the version's digits, then finishes through <CheckDone>.
-;; Also: TPL (BB13)
-CopyVersion:
+    ;; Copies the version's digits, then finishes through <CheckDone>.
+    ;; Also: TPL (BB13)
+    CopyVersion:
     iny
     lda NumberBuffer,Y
     beq CheckDone
@@ -387,9 +387,9 @@ CopyVersion:
 .proc HeadingLine
     ldy #HEADINGS_LENGTH
 
-;; Copies the headings, from their end.
-;; Also: CHD2 (BB13)
-Copy:
+    ;; Copies the headings, from their end.
+    ;; Also: CHD2 (BB13)
+    Copy:
     lda a:Headings-1,Y
     sta CatalogBuffer,Y
     dey
@@ -418,38 +418,38 @@ HEADINGS_LENGTH = *-Headings
 ;; See: <ReadEntry>, <WriteDate>, <WriteTime>
 ;; Also: CMP (BB13)
 .proc FileLine
-;; The column of the access's mark.
-ACCESS_COLUMN = 1
+    ;; The column of the access's mark.
+    ACCESS_COLUMN = 1
 
-;; The column of the type's name.
-TYPE_COLUMN = 2
+    ;; The column of the type's name.
+    TYPE_COLUMN = 2
 
-;; The first of the blocks' five columns.
-BLOCKS_COLUMN = 9
+    ;; The first of the blocks' five columns.
+    BLOCKS_COLUMN = 9
 
-;; The digits of the blocks' column.
-BLOCKS_DIGITS = 5
+    ;; The digits of the blocks' column.
+    BLOCKS_DIGITS = 5
 
-;; The column of the name.
-NAME_COLUMN = 15
+    ;; The column of the name.
+    NAME_COLUMN = 15
 
-;; The column of the date modified.
-MODIFIED_DATE_COLUMN = 31
+    ;; The column of the date modified.
+    MODIFIED_DATE_COLUMN = 31
 
-;; The column of the time modified.
-MODIFIED_TIME_COLUMN = 40
+    ;; The column of the time modified.
+    MODIFIED_TIME_COLUMN = 40
 
-;; The column of the date created.
-CREATED_DATE_COLUMN = 46
+    ;; The column of the date created.
+    CREATED_DATE_COLUMN = 46
 
-;; The column of the time created.
-CREATED_TIME_COLUMN = 55
+    ;; The column of the time created.
+    CREATED_TIME_COLUMN = 55
 
-;; The column of the end of file.
-END_OF_FILE_COLUMN = 62
+    ;; The column of the end of file.
+    END_OF_FILE_COLUMN = 62
 
-;; The first of ProDOS's file types.
-PRODOS_TYPES = $E0
+    ;; The first of ProDOS's file types.
+    PRODOS_TYPES = $E0
 
     jsr ReadEntry
     bcs BlankLine                           ; the end of the directory
@@ -463,28 +463,28 @@ PRODOS_TYPES = $E0
     lda #'*'
     bne StoreAccess
 
-;; Shows nothing for full access, `+` for anything but read only.
-;; Also: NTLKD (BB13)
-NotLocked:
+    ;; Shows nothing for full access, `+` for anything but read only.
+    ;; Also: NTLKD (BB13)
+    NotLocked:
     cmp #Files::FILE_ACCESS_UNLOCKED        ; everything: unlocked
     beq CopyName
     lda #'+'                                ; anything else
 
-;; Stores the access's mark.
-;; Also: STUFACS (BB13)
-StoreAccess:
+    ;; Stores the access's mark.
+    ;; Also: STUFACS (BB13)
+    StoreAccess:
     sta CatalogBuffer+ACCESS_COLUMN
 
-;; Copies the name, then the type's name.
-;; Also: ALLOK (BB13)
-CopyName:
+    ;; Copies the name, then the type's name.
+    ;; Also: ALLOK (BB13)
+    CopyName:
     lda EntryBuffer+FileEntry::STORAGE_AND_NAME_LENGTH
     and #NAME_LENGTH_MASK
     tay
 
-;; Copies the name's next character, from its end.
-;; Also: CMP1 (BB13)
-NameCharacter:
+    ;; Copies the name's next character, from its end.
+    ;; Also: CMP1 (BB13)
+    NameCharacter:
     lda EntryBuffer+FileEntry::NAME-1,Y
     sta CatalogBuffer+NAME_COLUMN-1,Y
     dey
@@ -498,9 +498,9 @@ NameCharacter:
     adc EntryBuffer+FileEntry::FILE_TYPE
     tax
 
-;; Copies the type's name from <TypeNames>.
-;; Also: CMP2 (BB13)
-TypeName:
+    ;; Copies the type's name from <TypeNames>.
+    ;; Also: CMP2 (BB13)
+    TypeName:
     lda a:TypeNames,X
     sta CatalogBuffer+TYPE_COLUMN,Y
     lda #0                                  ; and clear the Fac for the end of file
@@ -511,25 +511,25 @@ TypeName:
     bcc TypeName
     bcs EndOfFile
 
-;; Writes a type beyond <TypeNames> as `TYP=` and two hex digits, or `PRO=` from $E0, through <OtherTypeText> and
-;; <ProDosTypeText>.
-;; Also: FORNFILE (BB13)
-OtherType:
+    ;; Writes a type beyond <TypeNames> as `TYP=` and two hex digits, or `PRO=` from $E0, through <OtherTypeText> and
+    ;; <ProDosTypeText>.
+    ;; Also: FORNFILE (BB13)
+    OtherType:
     ldx #2
     lda EntryBuffer+FileEntry::FILE_TYPE    ; the low digit first
     and #$0F
 
-;; Makes a hex digit.
-;; Also: FRNLP2 (BB13)
-HexDigit:
+    ;; Makes a hex digit.
+    ;; Also: FRNLP2 (BB13)
+    HexDigit:
     ora #'0'
     cmp #'9'+1
     bcc StoreDigit
     adc #'A'-'9'-2                          ; A to F, with the carry set
 
-;; Stores the digit in both texts.
-;; Also: FRNLP1 (BB13)
-StoreDigit:
+    ;; Stores the digit in both texts.
+    ;; Also: FRNLP1 (BB13)
+    StoreDigit:
     sta a:OtherTypeText+3,X                 ; into both texts
     sta a:ProDosTypeText+3,X
     dex
@@ -541,18 +541,18 @@ StoreDigit:
     lsr
     jmp HexDigit
 
-;; Copies the text for the type.
-;; Also: FRNFL (BB13)
-CopyOtherType:
+    ;; Copies the text for the type.
+    ;; Also: FRNFL (BB13)
+    CopyOtherType:
     lda EntryBuffer+FileEntry::FILE_TYPE
     cmp #PRODOS_TYPES                       ; ProDOS's types
     lda a:ProDosTypeText,Y
     bcs StoreTypeCharacter
     lda a:OtherTypeText,Y
 
-;; Stores the text's next character.
-;; Also: ISPRO (BB13)
-StoreTypeCharacter:
+    ;; Stores the text's next character.
+    ;; Also: ISPRO (BB13)
+    StoreTypeCharacter:
     sta CatalogBuffer+TYPE_COLUMN,Y
     lda #0                                  ; and clear the Fac for the end of file
     sta Fac,Y
@@ -560,9 +560,9 @@ StoreTypeCharacter:
     cpy #TYPE_NAME_LENGTH
     bcc CopyOtherType
 
-;; Writes the end of file, as a long integer through <LongInteger::FormatFac>.
-;; Also: NOWEOF (BB13)
-EndOfFile:
+    ;; Writes the end of file, as a long integer through <LongInteger::FormatFac>.
+    ;; Also: NOWEOF (BB13)
+    EndOfFile:
     lda EntryBuffer+FileEntry::END_OF_FILE  ; the end of file, as a long integer
     sta Fac+7
     lda EntryBuffer+FileEntry::END_OF_FILE+1
@@ -572,35 +572,35 @@ EndOfFile:
     jsr LongInteger::FormatFac
     ldy #0
 
-;; Copies the end of file's next digit, and its 0.
-;; Also: OEOF (BB13)
-CopyEndOfFile:
+    ;; Copies the end of file's next digit, and its 0.
+    ;; Also: OEOF (BB13)
+    CopyEndOfFile:
     lda LongText,Y
     sta CatalogBuffer+END_OF_FILE_COLUMN,Y
     beq Blocks
     iny
     bne CopyEndOfFile
 
-;; Writes the blocks used, right-aligned in five columns with zeros to the left.
-;; Also: NMREOF (BB13)
-Blocks:
+    ;; Writes the blocks used, right-aligned in five columns with zeros to the left.
+    ;; Also: NMREOF (BB13)
+    Blocks:
     ldy EntryBuffer+FileEntry::BLOCKS_USED  ; the blocks used
     lda EntryBuffer+FileEntry::BLOCKS_USED+1
     jsr ReturnSignedWord
     jsr Float::FormatFac
     ldy #$FF
 
-;; Finds the last digit.
-;; Also: CNTLN (BB13)
-FindLastDigit:
+    ;; Finds the last digit.
+    ;; Also: CNTLN (BB13)
+    FindLastDigit:
     iny
     lda NumberBuffer+1,Y
     bne FindLastDigit
     ldx #BLOCKS_DIGITS
 
-;; Copies the digits, from the last.
-;; Also: MVBCNT (BB13)
-CopyBlocks:
+    ;; Copies the digits, from the last.
+    ;; Also: MVBCNT (BB13)
+    CopyBlocks:
     lda NumberBuffer,Y
     sta CatalogBuffer+BLOCKS_COLUMN-1,X
     dex
@@ -608,17 +608,17 @@ CopyBlocks:
     bpl CopyBlocks
     lda #'0'                                ; zeros to the left
 
-;; Pads the columns to the left with zeros.
-;; Also: ZBC (BB13)
-PadZeros:
+    ;; Pads the columns to the left with zeros.
+    ;; Also: ZBC (BB13)
+    PadZeros:
     dex
     bmi Dates
     sta CatalogBuffer+BLOCKS_COLUMN,X
     bpl PadZeros
 
-;; Writes the dates and times.
-;; Also: CMP3 (BB13)
-Dates:
+    ;; Writes the dates and times.
+    ;; Also: CMP3 (BB13)
+    Dates:
     lda EntryBuffer+FileEntry::MODIFIED_DATE+1
     ldx EntryBuffer+FileEntry::MODIFIED_DATE
     ldy #MODIFIED_DATE_COLUMN
@@ -648,23 +648,23 @@ Dates:
 ;; See: <Prepare>, <WriteNumber>
 ;; Also: CEND (BB13)
 .proc SummaryLine
-;; The column of the blocks free.
-FREE_COLUMN = 14
+    ;; The column of the blocks free.
+    FREE_COLUMN = 14
 
-;; The column of the blocks used.
-USED_COLUMN = 33
+    ;; The column of the blocks used.
+    USED_COLUMN = 33
 
-;; The column of the total.
-TOTAL_COLUMN = 53
+    ;; The column of the total.
+    TOTAL_COLUMN = 53
 
     lda FileControlBlocks+FileControlBlock::RECORD_LENGTH,X ; a total, for a volume directory?
     ora FileControlBlocks+FileControlBlock::RECORD_LENGTH+1,X
     beq NoSummary
     ldy #SUMMARY_LENGTH
 
-;; Copies the summary's words, from their end.
-;; Also: CEN2 (BB13)
-CopyWords:
+    ;; Copies the summary's words, from their end.
+    ;; Also: CEN2 (BB13)
+    CopyWords:
     lda a:Summary-1,Y
     sta CatalogBuffer,Y
     dey
@@ -692,9 +692,9 @@ CopyWords:
     ldx FileControlBlockIndex
     dec FileControlBlocks+FileControlBlock::FLAGS,X ; cancels the next INC: one stage on, not two
 
-;; Moves the stage on, twice without a summary.
-;; Also: CEND2 (BB13)
-NoSummary:
+    ;; Moves the stage on, twice without a summary.
+    ;; Also: CEND2 (BB13)
+    NoSummary:
     inc FileControlBlocks+FileControlBlock::FLAGS,X
     jmp BlankLine
 .endproc
@@ -761,9 +761,9 @@ TypeNames:
     jsr ReadBytes
     bcs ReadBytes::EndOfDirectory
 
-;; Reads the entry.
-;; Also: RDCAT3 (BB13)
-ReadFull:
+    ;; Reads the entry.
+    ;; Also: RDCAT3 (BB13)
+    ReadFull:
     lda #.sizeof(FileEntry)
     ; Falls into ReadBytes.
 .endproc
@@ -793,20 +793,20 @@ ReadFull:
     cmp #SOS_ERROR_END_OF_FILE
     bne ToCloseWithError
 
-;; Returns with carry set: the end of the directory.
-;; Also: NMCAT (BB13)
-EndOfDirectory:
+    ;; Returns with carry set: the end of the directory.
+    ;; Also: NMCAT (BB13)
+    EndOfDirectory:
     sec
     rts
 
-;; Moves the offset past the bytes read.
-;; Also: OKCAT (BB13)
-Read:
+    ;; Moves the offset past the bytes read.
+    ;; Also: OKCAT (BB13)
+    Read:
     jmp Files::AdvanceOffset
 
-;; Closes the directory and ends the statement with the error.
-;; Also: CTR2 (BB13)
-ToCloseWithError:
+    ;; Closes the directory and ends the statement with the error.
+    ;; Also: CTR2 (BB13)
+    ToCloseWithError:
     jmp Files::CloseWithError
 .endproc
 
@@ -823,23 +823,23 @@ ToCloseWithError:
 ;; See: <WriteTwoDigits>
 ;; Also: GENDATE (BB13)
 .proc WriteDate
-;; The date's low byte, while it is taken apart.
-DateLow = EntryBuffer
+    ;; The date's low byte, while it is taken apart.
+    DateLow = EntryBuffer
 
-;; The date's high byte.
-DateHigh = EntryBuffer+1
+    ;; The date's high byte.
+    DateHigh = EntryBuffer+1
 
-;; The bits of the date's low byte that hold the day.
-DAY_MASK = $1F
+    ;; The bits of the date's low byte that hold the day.
+    DAY_MASK = $1F
 
-;; Where the month goes, from the column.
-MONTH_OFFSET = 0
+    ;; Where the month goes, from the column.
+    MONTH_OFFSET = 0
 
-;; Where the day goes, after the month and a slash.
-DAY_OFFSET = 3
+    ;; Where the day goes, after the month and a slash.
+    DAY_OFFSET = 3
 
-;; Where the year goes, after the day and a slash.
-YEAR_OFFSET = 6
+    ;; Where the year goes, after the day and a slash.
+    YEAR_OFFSET = 6
 
     sta DateHigh
     stx DateLow
@@ -892,9 +892,9 @@ YEAR_OFFSET = 6
     sta CatalogBuffer+1,Y
     rts
 
-;; Puts a 0 before a one-digit number.
-;; Also: AZERH (BB13)
-LeadingZero:
+    ;; Puts a 0 before a one-digit number.
+    ;; Also: AZERH (BB13)
+    LeadingZero:
     lda #'0'
     sta CatalogBuffer,Y
     rts
@@ -906,14 +906,14 @@ LeadingZero:
 ;; See: <WriteTwoDigits>
 ;; Also: GENTIME (BB13)
 .proc WriteTime
-;; The minute, while the hour is written.
-Minute = EntryBuffer
+    ;; The minute, while the hour is written.
+    Minute = EntryBuffer
 
-;; Where the hour goes, from the column.
-HOUR_OFFSET = 0
+    ;; Where the hour goes, from the column.
+    HOUR_OFFSET = 0
 
-;; Where the minute goes, after the hour and a colon.
-MINUTE_OFFSET = 3
+    ;; Where the minute goes, after the hour and a colon.
+    MINUTE_OFFSET = 3
 
     stx Minute
     sty DigitColumn
@@ -939,9 +939,9 @@ MINUTE_OFFSET = 3
     ldy #0
     ldx SavedX
 
-;; Copies the next digit.
-;; Also: DONUM2 (BB13)
-CopyDigit:
+    ;; Copies the next digit.
+    ;; Also: DONUM2 (BB13)
+    CopyDigit:
     lda NumberBuffer,Y
     beq Done
     sta CatalogBuffer,X
@@ -949,9 +949,9 @@ CopyDigit:
     inx
     bne CopyDigit                           ; always
 
-;; Returns.
-;; Also: DONUMR (BB13)
-Done:
+    ;; Returns.
+    ;; Also: DONUMR (BB13)
+    Done:
     rts
 .endproc
 

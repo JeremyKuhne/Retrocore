@@ -20,7 +20,7 @@
 ; Constants
 ; ---------------------------------------------------------------------------------------------------------------------
 
-NFS_CR = $0D                        ;; carriage return, which ends names and commands sent to the file server
+NFS_CR = Ascii::CR                  ;; carriage return, which ends names and commands sent to the file server
 
 ; The file server's function codes, in <NFS_REQUEST_FUNCTION>.
 NFS_FS_EXAMINE = $03                ;; list a directory's entries, from a given one, in a given format

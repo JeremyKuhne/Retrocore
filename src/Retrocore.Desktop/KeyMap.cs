@@ -147,6 +147,28 @@ internal static class KeyMap
             [Key.F7] = 136,
             [Key.F8] = 140
         },
+        // The 64's are the VIC-20's.
+        ["c64"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 20,
+            [Key.Delete] = 20,
+            [Key.Insert] = 148,
+            [Key.Left] = 157,
+            [Key.Right] = 29,
+            [Key.Up] = 145,
+            [Key.Down] = 17,
+            [Key.Home] = 19,
+            [Key.Escape] = 3,
+            [Key.F1] = 133,
+            [Key.F2] = 137,
+            [Key.F3] = 134,
+            [Key.F4] = 138,
+            [Key.F5] = 135,
+            [Key.F6] = 139,
+            [Key.F7] = 136,
+            [Key.F8] = 140
+        },
         // The Atari types ATASCII: BACK S is $7E, TAB $7F, CLEAR $7D and the cursor keys $1C-$1F; the keys that type
         // nothing are the debug host's codes from $F0, F2-F4 for START, SELECT and OPTION, and Pause for BREAK.
         ["atari800"] = new()
@@ -167,6 +189,20 @@ internal static class KeyMap
             [Key.Pause] = 0xF3
         },
         ["altair"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.Delete] = 127,
+            [Key.Left] = 8,
+            [Key.Right] = 12,
+            [Key.Up] = 11,
+            [Key.Down] = 10
+        },
+
+        // The Model 400's terminal is the Altair's ADM-3A.
+        ["osi400"] = new()
         {
             [Key.Enter] = 13,
             [Key.Back] = 8,

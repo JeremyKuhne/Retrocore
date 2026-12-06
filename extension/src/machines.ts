@@ -308,6 +308,37 @@ const vic20Sound: MachineChoice = {
     ],
     default: "speaker"
 };
+// The 64's choices: the video standard, which picks the VIC-II and the clock, the SID, and its sound.
+const c64Video: MachineChoice = {
+    option: "video",
+    label: "Video",
+    values: [
+        { label: "NTSC", detail: "The 6567R8: 60 Hz and a 1.02 MHz 6510", value: "ntsc" },
+        { label: "PAL", detail: "The 6569: 50 Hz and a 0.99 MHz 6510", value: "pal" }
+    ],
+    default: "ntsc"
+};
+
+const c64Sid: MachineChoice = {
+    option: "sid",
+    label: "SID",
+    values: [
+        { label: "6581", detail: "The 64's first SID, with its filter and the volume register's samples", value: "6581" },
+        { label: "8580", detail: "The 64C's SID", value: "8580" }
+    ],
+    default: "6581"
+};
+
+const c64Sound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The SID's three voices, as the TV plays them", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The Atari 400's and 800's choices: Atari BASIC's revision in the left slot, the video standard (PAL brings the
 // PAL OS), how the disk drives are emulated, and sound.
 const atariChoices: MachineChoice[] = [
@@ -622,7 +653,7 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 1.1 and 16 KB",
         configuration: { machine: "coco", model: "coco1" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
         dos: false,
         choices: [
@@ -647,7 +678,7 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 1.1 and 64 KB",
         configuration: { machine: "coco", model: "coco2" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
         dos: false,
         choices: [
@@ -670,8 +701,8 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 2.0, the GIME and 128 KB",
         configuration: { machine: "coco", model: "coco3" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
-        basicDialects: [],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["colorbasic"],
         dos: false,
         choices: [
             {
@@ -691,6 +722,15 @@ export const machines: readonly Machine[] = [
                     { label: "RGB", detail: "The CM-8 RGB monitor", value: "rgb" }
                 ],
                 default: "composite"
+            },
+            {
+                option: "gime",
+                label: "GIME",
+                values: [
+                    { label: "1986", detail: "The first CoCo 3s' and MAME's: the timer counts its value plus two", value: "1986" },
+                    { label: "1987", detail: "Later CoCo 3s': the timer counts its value plus one", value: "1987" }
+                ],
+                default: "1986"
             },
             cocoDisk,
             cocoSound
@@ -765,6 +805,21 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["a0", "20", "40", "60", "70", "prg", "crt", "bin"],
         dos: false,
         choices: [vic20Video, vic20Ram, vic20Sound]
+    },
+    // The 64 runs MAME's c64 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
+    // 1541 as device 8, a tape in the Datasette and a cartridge in the expansion port.
+    {
+        id: "c64",
+        label: "Commodore 64",
+        detail: "6510, BASIC 2, 64 KB, the VIC-II's 40x25 colour screen and sprites, and the SID",
+        configuration: { machine: "c64" },
+        diskFormats: ["d64", "g64"],
+        tapeFormats: ["tap", "wav", "prg", "t64"],
+        programFormats: ["prg", "bin"],
+        cartridgeFormats: ["crt", "bin"],
+        basicDialects: ["cbmbasic"],
+        dos: false,
+        choices: [c64Video, c64Sid, c64Sound]
     },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.
@@ -884,8 +939,64 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
-    // The Kaypro II boots CP/M 2.2 from drive A, with its monitor ROM a dump from romDirectory (or
-    // RETROCORE_KAYPRO_ROMS) or the SDK's build.
+    // The Model 400 is a bare board with a serial terminal: reset starts OSI's monitor, its PROM a dump from
+    // romDirectory (or RETROCORE_OSI_ROMS) or the SDK's build, and a launched source or program runs from its 1 KB.
+    {
+        id: "osi400-6502",
+        label: "OSI Model 400 (6502)",
+        detail: "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
+        configuration: { machine: "osi400", model: "6502" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [
+            {
+                option: "bootProm",
+                label: "Second PROM",
+                values: [
+                    { label: "None", detail: "The 65A answers $FF00 too", value: false },
+                    { label: "H/D/M boot", detail: "At $FF00: H jumps to $FD00, D boots the floppy, any other key starts the monitor", value: true }
+                ],
+                default: false
+            },
+            {
+                option: "pia",
+                label: "PIA",
+                values: [{ label: "None", value: false }, { label: "MC6821 at $FD00", value: true }],
+                default: false
+            }
+        ]
+    },
+    {
+        id: "osi400-6800",
+        label: "OSI Model 400 (6800)",
+        detail: "6800, the 68A serial monitor, an ACIA terminal and 1 KB",
+        configuration: { machine: "osi400", model: "6800" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [
+            {
+                option: "monitor",
+                label: "Monitor",
+                values: [
+                    { label: "68A 8K", detail: "At $FE00", value: "68a" },
+                    { label: "68A2", detail: "The same monitor at $FF00", value: "68a2" }
+                ],
+                default: "68a"
+            },
+            {
+                option: "pia",
+                label: "PIA",
+                values: [{ label: "None", value: false }, { label: "MC6821 at $FD00", value: true }],
+                default: false
+            }
+        ]
+    },
+    // The Kaypro II boots CP/M 2.2 from drive A, with its monitor ROM a dump or the SDK's build, as the launch's
+    // roms option chooses.
     {
         id: "kaypro2",
         label: "Kaypro II",
@@ -921,6 +1032,7 @@ const models: Record<string, Record<string, string>> = {
     pet: { "": "pet2001-basic2" },
     bbc: { "": "bbcb" },
     atari800: { "": "atari800" },
+    osi400: { "": "6502" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },
     "trs80-model100": { "": "100", m100: "100", model100: "100", t102: "102", tandy102: "102" }
@@ -947,6 +1059,31 @@ export function catalogMachine(configuration: Record<string, unknown>): Machine 
     return machines.find(machine => machine.configuration.machine === kind
         && (machine.configuration.model ?? "") === model
         && (!roms || (machine.configuration.rom ?? "level2") === rom));
+}
+
+/** A Color Computer launch's multiPak slots, when it has a Multi-Pak; the disk controller is then one of them. */
+function multiPakSlots(configuration: Record<string, unknown>): unknown[] | undefined {
+    const multiPak = configuration.multiPak;
+    if (typeof multiPak !== "object" || multiPak === null) return undefined;
+    const slots = (multiPak as Record<string, unknown>).slots;
+    return Array.isArray(slots) ? slots : [];
+}
+
+/**
+ * A Color Computer launch with its Multi-Pak's disk controller put in or taken out: put in slot 4, where the owner's
+ * manual suggests, or the first free slot; unchanged when the slots are full.
+ */
+function withMultiPakDisk(configuration: Record<string, unknown>, slots: unknown[], fitted: boolean): Record<string, unknown> {
+    const next = [...slots, null, null, null, null].slice(0, 4);
+    const at = next.indexOf("diskController");
+    if (fitted === at >= 0) return configuration;
+    if (!fitted) {
+        if (at >= 0) next[at] = null;
+    } else if (at < 0) {
+        const free = next[3] === null || next[3] === undefined ? 3 : next.findIndex(slot => slot === null || slot === undefined);
+        if (free >= 0) next[free] = "diskController";
+    }
+    return { ...configuration, multiPak: { ...configuration.multiPak as Record<string, unknown>, slots: next } };
 }
 
 /** Whether a launch configuration starts with disks in its drives, which brings a disk controller with them. */
@@ -981,10 +1118,13 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * disks given bring their disk controller, an Atari cartridge takes BASIC's place in the left slot, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given bring theirs, an Atari cartridge takes BASIC's place in the left slot, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
+    // With a Multi-Pak, the disk controller is there when one of its slots holds it.
+    const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
+    if (slots !== undefined) return slots.includes("diskController");
     if (choice.option === "diskController" && startsWithDisks(configuration)) return true;
     if (choice.option === "basicCartridge" && typeof configuration.cartridge === "string") return "none";
     if (choice.option === "rom" && isRomMachine(configuration)) return "level2";
@@ -1016,6 +1156,9 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * follows the new ROM's unless the launch gives its own.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
+    // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
+    const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
+    if (slots !== undefined) return withMultiPakDisk(configuration, slots, value === true);
     const changed = { ...configuration };
     const rom = choice.option === "rom" && isRomMachine(configuration);
     if (rom) {

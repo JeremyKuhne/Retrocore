@@ -65,9 +65,19 @@ internal static class DebugMachines
     internal const string Vic20 = "vic20";
 
     /// <summary>
+    ///  The Commodore 64; the launch's <c>video</c> says NTSC or PAL.
+    /// </summary>
+    internal const string C64 = "c64";
+
+    /// <summary>
     ///  The MITS Altair 8800.
     /// </summary>
     internal const string Altair = "altair";
+
+    /// <summary>
+    ///  The Ohio Scientific Model 400 Superboard, with a 6502 or a 6800; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Osi400 = "osi400";
 
     /// <summary>
     ///  The BBC Micro, Model B or A; the launch's <c>model</c> says which.
@@ -106,7 +116,9 @@ internal static class DebugMachines
         Coco => Coco,
         Pet => Pet,
         Vic20 => Vic20,
+        C64 => C64,
         Altair => Altair,
+        Osi400 => Osi400,
         Kaypro2 => Kaypro2,
         Trs80Model100 => Trs80Model100,
         Bbc => Bbc,
@@ -114,6 +126,7 @@ internal static class DebugMachines
         null => throw new ArgumentException($"machine is required, such as \"{Apple2}\", \"{Apple3}\", \"{Trs80Model1}\" or \"{Coco}\"."),
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
-                + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", \"{Pet}\", \"{Vic20}\", \"{Altair}\", \"{Kaypro2}\", \"{Bbc}\" and \"{Atari}\".")
+                + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
+                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\" and \"{Atari}\".")
     };
 }

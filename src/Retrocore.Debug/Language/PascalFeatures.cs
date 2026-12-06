@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Documentation;
 using Retrocore.Pascal.Source;
 using System.Text.RegularExpressions;
 
@@ -25,7 +24,6 @@ internal static partial class PascalFeatures
     {
         if (Find(program, path, position) is not { } found) { return null; }
         (PascalDeclaration declaration, bool historical, LspRange range, string name) = found;
-        DocumentationBibliography? bibliography = PascalDocuments.Bibliography(program);
 
         // Paragraphs, a blank line between each.
         List<string> parts = [$"```pascal\n{Heading(declaration)}\n```"];
@@ -42,7 +40,7 @@ internal static partial class PascalFeatures
             foreach (PascalDocSection section in doc.DocSections)
             {
                 string body = section.Name == "Also"
-                    ? string.Join("; ", section.Items.Select(item => DocumentationMarkdown.Also(item, bibliography)))
+                    ? string.Join("; ", section.Items.Select(DocumentationMarkdown.HistoricalName))
                     : Prose(section.Text);
 
                 string title = section.Name == "See" ? "See also" : section.Name;

@@ -175,7 +175,7 @@ COMMAND_WRITE_BLOCK = $02
 ;; SmartPort FORMAT, and ProDOS's format.
 COMMAND_FORMAT = $03
 
-;; SmartPort CONTROL.
+;; SmartPort `CONTROL`.
 COMMAND_CONTROL = $04
 
 ;; SmartPort INIT.

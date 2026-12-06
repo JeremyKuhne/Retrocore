@@ -19,15 +19,15 @@ SetsEqualOffset:
 ;;   Stack = the sets, as far as the bytes compared were pulled; <CompareSets> drops them
 .proc SetsEqualTail
 
-;; How many bytes longer the set below is than the set on top, which <PopSets> leaves here: negative when it is
-;; shorter.
-LengthDifference = Work1
+    ;; How many bytes longer the set below is than the set on top, which <PopSets> leaves here: negative when it is
+    ;; shorter.
+    LengthDifference = Work1
 
-;; <SetsEqual>'s return address, less 1, which <SetsEqual> pulls from the stack and keeps here.
-CallerReturn = Work4
+    ;; <SetsEqual>'s return address, less 1, which <SetsEqual> pulls from the stack and keeps here.
+    CallerReturn = Work4
 
     ; Compare a byte of the set on top, pulling it, with the set below's.
-CompareByte:
+    CompareByte:
     pla
     cmp Stack,x
     bne Different
@@ -37,26 +37,26 @@ CompareByte:
 
     ; Check that the rest of the longer set is empty: the set below's from X, or the set on top's, still on the
     ; stack.
-CheckRest:
+    CheckRest:
     lda LengthDifference
     bmi TopLonger
     jsr RestOfSecondEmpty
     jmp Return
-TopLonger:
+    TopLonger:
     tsx
     inx
     jsr RestOfFirstEmpty
     jmp Return
 
-Different:
+    Different:
     clc
 
     ; Return to the byte after SetsEqual's JSR.
-Return:
+    Return:
     inc CallerReturn
     bne JumpBack
     inc CallerReturn+1
-JumpBack:
+    JumpBack:
     jmp (CallerReturn)
 .endproc
 
@@ -70,55 +70,55 @@ JumpBack:
 ;; Also: CMPSET (WK11)
 .proc CompareSets
 
-;; The stack pointer once both sets are dropped, which <PopSets> leaves here.
-StackAfter = Result
+    ;; The stack pointer once both sets are dropped, which <PopSets> leaves here.
+    StackAfter = Result
 
-;; The boolean, as a word, before it is pushed.
-Boolean = Result + 4
+    ;; The boolean, as a word, before it is pushed.
+    Boolean = Result + 4
 
-;; The <Stack> index of the set below's first byte, which <PopSets> leaves here.
-BelowStart = Pointer
+    ;; The <Stack> index of the set below's first byte, which <PopSets> leaves here.
+    BelowStart = Pointer
 
-;; The shorter set's length in bytes, which <PopSets> leaves here.
-ShorterLength = Mark
+    ;; The shorter set's length in bytes, which <PopSets> leaves here.
+    ShorterLength = Mark
 
     ; Which comparison?
     lda Comparison
     cmp #COMPARISON_EQUAL
     bne NotEqu
     jmp Equal
-NotEqu:
+    NotEqu:
     cmp #COMPARISON_NOT_EQUAL
     bne NotNeq
     jmp NotEqual
-NotNeq:
+    NotNeq:
     cmp #COMPARISON_LESS_OR_EQUAL
     bne Superset
     beq Subset
 
     ; EQU: the sets are equal.
-Equal:
+    Equal:
     jsr SetsEqual
     jmp Push
 
     ; NEQ: the sets are not equal.
-NotEqual:
+    NotEqual:
     jsr SetsEqual
     bcs Same
     sec
     bcs NeqDone
-Same:
+    Same:
     clc
-NeqDone:
+    NeqDone:
     jmp Push
 
     ; LEQ: no byte of the set below has a bit the set on top's lacks, pulling the set on top's bytes as it goes.
-Subset:
+    Subset:
     jsr PopSets
     ldx BelowStart
     ldy ShorterLength
     beq SubsetRest
-SubsetByte:
+    SubsetByte:
     pla
     eor #$FF
     and Stack,x
@@ -128,19 +128,19 @@ SubsetByte:
     bne SubsetByte
 
     ; The set below's bytes past the set on top's must be empty.
-SubsetRest:
+    SubsetRest:
     jsr RestOfSecondEmpty
     jmp Push
 
     ; GEQ: no byte of the set on top has a bit the set below's lacks.
-Superset:
+    Superset:
     jsr PopSets
     ldy BelowStart
     tsx
     inx
     lda ShorterLength
     beq SupersetRest
-SupersetByte:
+    SupersetByte:
     lda Stack,y
     eor #$FF
     and Stack,x
@@ -151,23 +151,23 @@ SupersetByte:
     bne SupersetByte
 
     ; The set on top's bytes past the set below's must be empty.
-SupersetRest:
+    SupersetRest:
     jsr RestOfFirstEmpty
     jmp Push
 
-False:
+    False:
     clc
 
-;; Drops both sets, and pushes carry as a boolean.
-;; Also: STOANS (WK11)
-Push:
+    ;; Drops both sets, and pushes carry as a boolean.
+    ;; Also: STOANS (WK11)
+    Push:
     ldx StackAfter
     txs
     ldy #0
     sty Boolean+1
     bcc PushBoolean
     iny
-PushBoolean:
+    PushBoolean:
     sty Boolean
     lda Boolean+1
     pha

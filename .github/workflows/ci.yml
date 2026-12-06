@@ -86,6 +86,8 @@ jobs:
           node tools/Test-PetBasicDap.mjs
           node tools/Test-Vic20Dap.mjs
           node tools/Test-Vic20BasicDap.mjs
+          node tools/Test-C64Dap.mjs
+          node tools/Test-C64BasicDap.mjs
           node tools/Test-IntegerBasicDap.mjs
           node tools/Test-Breakpoints.mjs
           node tools/Test-InterruptHitsDap.mjs

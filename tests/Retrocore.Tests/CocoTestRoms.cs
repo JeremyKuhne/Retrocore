@@ -17,6 +17,8 @@ internal static class CocoTestRoms
 {
     private static readonly ConcurrentDictionary<(string Source, int Version), Lazy<byte[]>> s_built = new();
     private static readonly Lazy<byte[]> s_coco3 = new(() => CocoSdkModules.AssembleCoco3(SourceDirectory).Image);
+    private static readonly Lazy<byte[]> s_rs232Pak = new(
+        () => CocoSdkModules.AssembleRs232Pak(Path.Join(SourceDirectory, "Rs232Pak.asm")).Sections[0].Bytes.ToArray());
 
     /// <summary>
     ///  Gets the directory of the dumps, or null when there is none.
@@ -55,6 +57,14 @@ internal static class CocoTestRoms
     /// <returns>The 8 KB ROM.</returns>
     internal static byte[] DiskBasic(int version = 11) =>
         Dumps is { } directory ? CocoRoms.LoadDiskBasic(directory, version) : Built("DiskBasic.asm", version);
+
+    /// <summary>
+    ///  Gets the Deluxe RS-232 Program Pak's terminal ROM: the dump when it is with the others, and otherwise built
+    ///  from <c>Rs232Pak.asm</c>.
+    /// </summary>
+    /// <returns>The 4 KB ROM.</returns>
+    internal static byte[] Rs232Pak() =>
+        (Dumps is { } directory ? CocoRoms.LoadRs232Pak(directory) : null) ?? s_rs232Pak.Value;
 
     private static string SourceDirectory => Path.Join(AppContext.BaseDirectory, "Inputs", "Coco");
 

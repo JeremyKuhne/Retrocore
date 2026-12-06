@@ -79,6 +79,24 @@ public partial class AssemblyPreprocessorTests
     }
 
     /// <summary>
+    ///  The SDK ASCII header can be included twice without emitting code or remapping its constants.
+    /// </summary>
+    [TestMethod]
+    public void AsciiHeaderProvidesRawControlCodes()
+    {
+        AssemblyResult result = Assemble("""
+            .include <ascii.inc>
+            .charmap $0D, $8D
+            .include <ascii.inc>
+            cmp #Ascii::CR
+            .byte Ascii::NUL, Ascii::BEL, Ascii::LF, Ascii::ESC, Ascii::SP, Ascii::DEL
+            """);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Sections[0].Bytes.Span[..8].ToArray().Should().Equal(0xC9, 0x0D, 0, 7, 10, 27, 32, 127);
+    }
+
+    /// <summary>
     ///  Quoted paths resolve beside the includer, then through explicit include paths.
     /// </summary>
     [TestMethod]

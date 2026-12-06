@@ -21,8 +21,10 @@ namespace Retrocore.Debug;
 ///   a configuration from before the default lock gives <c>writeProtected</c>, the lock the drive had, which is a
 ///   choice except for a Disk II disk's lock, which every one loaded with. Media the
 ///   host cannot insert again, such as a disk a DOS launch built, is left out, so the launch's own stays; a tape being
-///   recorded is its file, which goes back in to play. Slot 7's image, which comes from the launch, is kept too; the
-///   launch takes it from there (<see cref="LaunchMedia"/>), and only its lock is restored here.
+///   recorded is its file, which goes back in to play. Slot 7's image is kept as any drive's; a launch also builds the
+///   machine with it in place of its own <c>diskImage</c> (<see cref="LaunchMedia"/>). Slot 7's disk loaded locked
+///   before it took the default lock, so a configuration from then with no <c>lock</c> for it, which cannot be told
+///   from one now, restores with the default lock, unlocked for an image that keeps none.
 ///  </para>
 ///  <para>
 ///   Hardware with switches adds <c>"settings": { "slot4": { "translation": true, "refresh": false } }</c>, by
@@ -41,8 +43,7 @@ internal static class MachineConfiguration
         JsonObject media = [];
         foreach (IDevice device in target.Devices)
         {
-            bool kept = device.Info.Operations.HasFlag(MediaOperations.Insert) || LaunchMedia.FromLaunch(device);
-            if (!kept) { continue; }
+            if (!device.Info.Operations.HasFlag(MediaOperations.Insert)) { continue; }
             if (device.Media is not { } state)
             {
                 media[device.Id] = null;
@@ -152,9 +153,6 @@ internal static class MachineConfiguration
 
         if (!File.Exists(path)) { throw new IOException($"{path} no longer exists."); }
         bool same = string.Equals(device.Media?.Label, path, LaunchMedia.PathComparison);
-
-        // Media from the launch cannot be inserted; their lock is theirs only while they are the saved ones.
-        if (LaunchMedia.FromLaunch(device) && !same) { return; }
         if (!same)
         {
             target.DeviceAction(device, "insert", new JsonObject { ["path"] = path });
@@ -164,12 +162,7 @@ internal static class MachineConfiguration
         if (Lock(device, saved) is not { } writeProtected) { return; }
         if (device.Info.Operations.HasFlag(MediaOperations.WriteProtect) && device.Media?.WriteProtected != writeProtected)
         {
-            // A saved machine is restored before it runs, so the lock is the one it starts with: slot 7's ROM says so.
-            JsonObject lockArgs = new()
-            {
-                ["writeProtected"] = writeProtected,
-                ["powerOn"] = true,
-            };
+            JsonObject lockArgs = new() { ["writeProtected"] = writeProtected };
 
             // The drive's choice is the machine's state, not a change to the disk, though its image keeps a lock.
             IImageLock? image = (device as IMediumSlot)?.Medium as IImageLock;

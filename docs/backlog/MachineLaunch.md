@@ -8,14 +8,32 @@ the next round:
 
 - **Better starter configurations and snippets**, generated from the catalog: one per machine, without this
   repository's paths, so a new launch.json is useful. Today's `initialConfigurations` point at
-  `${workspaceFolder}\artifacts\...` and the `RETROCORE_IIE_ROMS` variable, and there is one snippet, for a BASIC
-  file.
+  `${workspaceFolder}\artifacts\...`, and there is one snippet, for a BASIC file.
 - **Choosing the machine from the file being debugged**: a Z80 source to the Model I, an AppleSoft or Integer BASIC
   file to a matching Apple II, a quick pick when it cannot tell.
 - **A machine setup panel**: a webview form for the whole machine, sharing the catalog and the start flow
   ([startFlow.ts](../../extension/src/startFlow.ts)).
 - **Named machine profiles**, chosen from the dropdown or a status bar item. Agreed below, as favorites.
 - **Configuring from the Retro Devices view** before a session starts. Agreed below, as the powered-off machine.
+
+## Agreed: one ROM rule for every machine
+
+Every machine whose ROMs the SDK can build is to choose between MAME's dumps and that build by one rule,
+[`LaunchRoms`](../../src/Retrocore.Debug/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
+never decide for themselves: the launch's `roms` option, `auto` (the default), `sdk` or `dumps`; then `romDirectory`,
+else the machine's `RETROCORE_*_ROMS` variable, which must hold the dumps; else the machine's folder in the cache, the
+one its tests use (such as `c64-roms/extract`), used when the dumps load from it; else the SDK's build, which `dumps`
+refuses. A chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's build under `auto`,
+so a folder holding some of a machine's sets and not others serves the ones it holds.
+
+- **Done:** the PET, the VIC-20 and the 64 (phase C4f of the [Commodore plan](Commodore.md)); the Apple II family, each
+  model in its own folder in the cache (`apple2-roms/APPLE II`, `APPLE II+` and `APPLE IIe`); the Color Computer, from
+  `coco-roms/extract`, with its disk controller's and RS-232 Pak's ROMs found beside the machine's whatever `roms` says,
+  as the Commodores' drives are; the Kaypro II, from the `kaypro` folder its tests use; the Altair 8800's PROMs, with
+  `RETROCORE_ALTAIR_ROMS` and the cache's `altair-disk`; and the Apple III and the Apple-1.
+- **To follow:** the TRS-80 Model I, III, 4 and II families, the BBC Micro, and the Atari 400 and 800, each with its
+  tests and DAP scripts passing no `romDirectory` of their own and `roms` where they need one kind. Each machine keeps
+  its own variable and folder; the Model 100, whose ROM has no SDK source, takes `roms` only as `dumps`.
 
 ## Agreed: the powered-off machine and favorites
 

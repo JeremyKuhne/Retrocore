@@ -16,13 +16,13 @@ internal sealed partial class AssemblyPreprocessor
     /// <param name="label">The label before a colon, or empty.</param>
     /// <param name="operation">The first word after the label.</param>
     /// <param name="operand">The remaining text without its comment.</param>
-    private static void Split(
+    private void Split(
         ReadOnlySpan<char> line,
         out ReadOnlySpan<char> label,
         out ReadOnlySpan<char> operation,
         out ReadOnlySpan<char> operand)
     {
-        ReadOnlySpan<char> text = AssemblySyntax.WithoutComment(line).Trim();
+        ReadOnlySpan<char> text = AssemblySyntax.WithoutComment(line, _stringEscapes).Trim();
         label = default;
         int identifier = AssemblySyntax.IdentifierLength(text);
         if (!text.IsEmpty && text[0] == ':' && (text.Length == 1 || text[1] != ':'))
@@ -49,7 +49,7 @@ internal sealed partial class AssemblyPreprocessor
         return result;
     }
 
-    private static List<string> Arguments(string operand)
+    private List<string> Arguments(string operand)
     {
         List<string> result = [];
         if (string.IsNullOrWhiteSpace(operand)) { return result; }
@@ -59,6 +59,7 @@ internal sealed partial class AssemblyPreprocessor
         for (int index = 0; index < operand.Length; index++)
         {
             char character = operand[index];
+            if (AssemblySyntax.IsStringEscape(character, quote, _stringEscapes)) { index++; continue; }
             if (AssemblySyntax.TogglesQuote(operand, index, quote)) { quote = quote == '\0' ? character : '\0'; }
             if (quote != '\0') { continue; }
             if (character == '(') { depth++; }
@@ -81,6 +82,7 @@ internal sealed partial class AssemblyPreprocessor
         for (int index = 0; index < operand.Length; index++)
         {
             char character = operand[index];
+            if (AssemblySyntax.IsStringEscape(character, quote, _stringEscapes)) { index++; continue; }
             if (AssemblySyntax.TogglesQuote(operand, index, quote)) { quote = quote == '\0' ? character : '\0'; }
             if (quote != '\0') { continue; }
             if (character == '(') { depth++; }
@@ -103,11 +105,11 @@ internal sealed partial class AssemblyPreprocessor
     /// <param name="names">Macro parameters and repeat counters visible to this line.</param>
     /// <param name="frame">The enclosing macro invocation, supplying locals and .paramcount.</param>
     /// <returns>The substituted line, or the original instance when nothing changed.</returns>
-    private static string Substitute(string text, Dictionary<string, string>? names, MacroFrame? frame) =>
+    private string Substitute(string text, Dictionary<string, string>? names, MacroFrame? frame) =>
         names is null && frame is null ? text : AssemblySyntax.AsString(Substitute(text.AsMemory(), names, frame));
 
     // Reads the line in place: a name is looked up by its text, and the line is copied only when one is replaced.
-    private static ReadOnlyMemory<char> Substitute(ReadOnlyMemory<char> text, Dictionary<string, string>? names, MacroFrame? frame)
+    private ReadOnlyMemory<char> Substitute(ReadOnlyMemory<char> text, Dictionary<string, string>? names, MacroFrame? frame)
     {
         if (names is null && frame is null) { return text; }
 
@@ -120,7 +122,7 @@ internal sealed partial class AssemblyPreprocessor
 
         StringBuilder? result = null;
         int copied = 0;
-        AssemblyNameReferences references = new(text, qualified: false);
+        AssemblyNameReferences references = new(text, qualified: false, stringEscapes: _stringEscapes);
         while (references.MoveNext())
         {
             int index = references.Start;

@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
+using Retrocore.Isa;
+
 namespace Retrocore.Debug.Project;
 
 /// <summary>
@@ -67,10 +70,15 @@ internal sealed class ProjectCpu
     internal static ProjectCpu M6809 { get; } = new("6809", "M6809");
 
     /// <summary>
+    ///  Gets the Motorola 6800, whose code the 6809 does not run: their encodings differ.
+    /// </summary>
+    internal static ProjectCpu M6800 { get; } = new("6800", "M6800");
+
+    /// <summary>
     ///  Gets every CPU a project can name.
     /// </summary>
     internal static IReadOnlyList<ProjectCpu> All { get; } =
-        [Mos6502, Cmos65C02, Rockwell65C02, Wdc65C02, I8080, I8085, Z80, M6809];
+        [Mos6502, Cmos65C02, Rockwell65C02, Wdc65C02, I8080, I8085, Z80, M6809, M6800];
 
     /// <summary>
     ///  Gets the name a project gives it, such as <c>6502</c> or <c>z80</c>.
@@ -97,6 +105,26 @@ internal sealed class ProjectCpu
     /// <param name="name">The name, such as <c>65c02</c>.</param>
     /// <returns>The CPU, or null for a name a project cannot give.</returns>
     internal static ProjectCpu? Named(string name) => All.FirstOrDefault(cpu => cpu.Name == name);
+
+    /// <summary>
+    ///  Tests a source's CPU against a machine's CPUs, leaving unknown and macro-only names to the assembler.
+    /// </summary>
+    /// <param name="name">The source's CPU name.</param>
+    /// <param name="machineCpus">The machine's CPU names.</param>
+    /// <returns>Whether the source can use the name on the machine.</returns>
+    internal static bool Allows(string name, IReadOnlyList<string> machineCpus)
+    {
+        ProjectCpu? requested = Find(name);
+        if (machineCpus.Any(machine =>
+            string.Equals(machine, name, StringComparison.OrdinalIgnoreCase)
+                || (requested is not null && Find(machine)?.Runs(requested) == true)))
+        {
+            return true;
+        }
+
+        return requested is null
+            && (!CpuCatalog.InstructionSets.TryGetValue(name, out InstructionSet? set) || set.IsMacroOnly);
+    }
 
     /// <summary>
     ///  Tests whether this CPU runs another's code: whether it has every instruction the other has.

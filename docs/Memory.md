@@ -252,7 +252,7 @@ switched out.
 | `bank1` | all | Main RAM's language-card bank 1 | $D000-$DFFF |
 | `auxbank1` | IIe | Auxiliary RAM's language-card bank 1 | $D000-$DFFF |
 | `rom` | all | The system ROM (read-only): the IIe's internal firmware, AppleSoft and Monitor; on the II and II Plus, the board's ROM (or the slot-0 firmware card's while active) | $C100-$FFFF (IIe); $D000-$FFFF (II, II Plus) |
-| `slot1`-`slot7` | all | A slot's ROM, while its card has one: a Disk II's boot ROM, the mouse or ProFile card's firmware, or slot 7's block storage (read-only) | $Cn00-$CnFF |
+| `slot1`-`slot7` | all | A slot's ROM, while its card has one: a Disk II's boot ROM, the mouse or ProFile card's firmware, or the Retrocore Block Controller's in slot 7 (read-only) | $Cn00-$CnFF |
 | `z80` | all, with the SoftCard | Memory as the Z80 SoftCard's Z80 sees it, through the card's address translation; it disassembles as Z80 code | $0000-$FFFF |
 
 A bank's addresses are the CPU addresses its bytes answer at when it is mapped, so `aux:$0400` is auxiliary
@@ -340,7 +340,7 @@ Z80's 16-bit registers except AF, the memory scope's bytes and Pascal's variable
 `node tools/Test-Memory.mjs` checks memory references, unreadable bytes, `retro/memory/read`'s gaps and read-only
 runs, labels and the character set, Level II's floats for find by value, freezing, writes and their rollback, memory events for changed views and variables on
 the Model I, which needs nothing external, along with resuming after a data breakpoint, a step landing on a
-breakpoint and the logpoint limit. With `RETROCORE_IIE_ROMS` set, it checks the IIe's banks, their mapping, bank
+breakpoint and the logpoint limit. With the ca65-built sample in `artifacts/iie-sample`, it checks the IIe's banks, their mapping, bank
 expressions, disassembly and data, function and instruction breakpoints. The extension's editor test opens the
 Model I's video memory in Retrocore Memory and types, undoes and inspects bytes there, with their labels, characters and read-only ROM.
 On the IIe it built from the SDK's sources, it also checks `retro/memory/inspect`'s regions, screen positions,

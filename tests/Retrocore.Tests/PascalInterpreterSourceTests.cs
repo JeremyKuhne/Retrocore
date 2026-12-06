@@ -5,7 +5,6 @@
 using Retrocore.Assembler;
 using Retrocore.Debug;
 using Retrocore.Debug.Language;
-using Retrocore.Documentation;
 using Retrocore.Media;
 using System.Security.Cryptography;
 
@@ -68,24 +67,40 @@ public sealed class PascalInterpreterSourceTests
     }
 
     /// <summary>
-    ///  The source passes the documentation lint as the editor runs it.
+    ///  Opening an interpreter include publishes no problems for the interpreter, including historical-name hints.
     /// </summary>
+    /// <returns>The test.</returns>
     [TestMethod]
-    public void InterpreterDocumentationIsClean()
+    public async Task InterpreterDocumentationIsClean()
     {
-        // Its links reach the IIe's SDK modules, as the editor's do: IIeEquates.asm names the Monitor's routines.
-        string roms = Path.Join(AppContext.BaseDirectory, "Inputs");
-        List<SourceAnalysis> sdk = [.. SdkDocumentationTests.SdkRoots(roms).Select(Analyze)];
-        SourceAnalysis analysis = Analyze(SourcePath());
-        DocumentationResolver resolver = new(
-            analysis.Documentation,
-            analysis.OtherModules(sdk).Select(other => other.Documentation),
-            isDirective: name => DirectiveDocs.Describe(name) is not null,
-            isInstruction: InstructionDocs.IsMnemonic);
+        string root = SourcePath();
+        string folder = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("The interpreter has no directory.");
+        string bios = Path.Join(folder, "Bios.asm");
+        string text = File.ReadAllText(bios);
+        DocumentUri uri = DocumentUri.FromFileSystemPath(bios);
+        RecordingLanguageClient client = new();
+        LanguageWorkspace workspace = new(client);
+        workspace.SetUnlinkedWords([with(StringComparer.OrdinalIgnoreCase), "Clear", "RAM", "ROM"], []);
 
-        List<string> problems = [.. resolver.Lint()
-            .Select(problem => $"{Path.GetFileName(problem.Path)}:{problem.Line + 1}: {problem.Text}")
-            .Order()];
+        // The first publication can precede SDK indexing. Wait for a documentation diagnostic before checking the
+        // unchanged source, so a publication with only assembly diagnostics cannot pass the test.
+        const string Probe = "MissingInterpreterLintProbe";
+        workspace.Update(bios, text + $"\n\n;; See <{Probe}>.\nInterpreterLintProbe = 0\n");
+        (await client.Wait(uri, diagnostics => diagnostics.Any(diagnostic => diagnostic.Message.Contains(Probe))))
+            .Should().Contain(diagnostic => diagnostic.Message.Contains(Probe));
+
+        workspace.Update(bios, text);
+        await workspace.IdleRootAsync(root, CancellationToken.None);
+        (workspace.AnalysisOf(bios)?.Root).Should().Be(root);
+
+        List<string> problems = [];
+        foreach (string file in Directory.EnumerateFiles(folder, "*.asm"))
+        {
+            DocumentUri member = DocumentUri.FromFileSystemPath(file);
+            client.HasPublished(member).Should().BeTrue($"{Path.GetFileName(file)} was checked by the language server");
+            problems.AddRange((await client.Wait(member, _ => true))
+                .Select(problem => $"{Path.GetFileName(file)}:{problem.Range.Start.Line + 1}: {problem.Message}"));
+        }
 
         problems.Should().BeEmpty($"the lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }
@@ -104,8 +119,6 @@ public sealed class PascalInterpreterSourceTests
             origin: 0xD000,
             Path.Join(Path.GetDirectoryName(path), "SYSTEM.APPLE.cfg"));
     }
-
-    private static SourceAnalysis Analyze(string path) => SourceAnalysis.Assemble(path, _ => null);
 
     // The SDK's copy beside the tests.
     private static string SourcePath() =>

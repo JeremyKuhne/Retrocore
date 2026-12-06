@@ -14,6 +14,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Vic20;
 using Retrocore.Machines.Kaypro;
+using Retrocore.Machines.Osi;
 using Retrocore.Machines.Trs80;
 using Retrocore.Machines.Trs80Model100;
 
@@ -26,8 +27,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Blank ROMs make every 6502 and 6809 vector zero, but for the Commodore 64's reset and IRQ vectors, $0200, as
-///   its $0000 is the processor port, and give the Z80s and the 8080 a ROM of NOPs; the reset tests put NOPs in RAM where the 6502s
+///   Blank ROMs make every 6502, 6800 and 6809 vector zero, but for the Commodore 64's reset and IRQ vectors, $0200,
+///   as its $0000 is the processor port, and give the Z80s and the 8080 a ROM of NOPs; the 6800 Model 400 starts with
+///   a <c>BRA *</c> at $0000, as its core refuses opcode $00. The reset tests put NOPs in RAM where the 6502s, the 6800
 ///   and the 6809 start, so no firmware is needed.
 ///  </para>
 /// </remarks>
@@ -61,6 +63,8 @@ public class MachineCapabilityTests
             CocoRoms.ForCoco12(new byte[CocoRoms.BasicSize], new byte[CocoRoms.BasicSize])),
         ["kaypro2"] = () => new KayproMachine(
             new KayproRoms(new byte[KayproRoms.MonitorSize], new byte[KayproRoms.CharacterGeneratorSize])),
+        ["osi400-6502"] = () => new Osi400M6502Machine(new Osi400Configuration(), new Osi400Roms(new byte[Osi400Roms.PromSize])),
+        ["osi400-6800"] = () => Osi400M6800(),
         ["pet"] = () => new PetMachine(new PetRoms(new byte[0x7000], new byte[0x800])),
         ["trs80-model1"] = () => new Trs80Machine(
             new Trs80Configuration(),
@@ -106,8 +110,8 @@ public class MachineCapabilityTests
 
     /// <summary>
     ///  Every machine has every capability but sound, which only the machines with a speaker or a sound chip the
-    ///  debugger plays have, the key matrix, which only the Atari and the VIC-20 have, and port inspection, which only
-    ///  the CPUs with an I/O space whose devices can be read without side effects have.
+    ///  debugger plays have, the key matrix, which only the Atari, the VIC-20 and the 64 have, and port inspection,
+    ///  which only the CPUs with an I/O space whose devices can be read without side effects have.
     /// </summary>
     /// <param name="id">The machine.</param>
     [TestMethod]
@@ -120,7 +124,7 @@ public class MachineCapabilityTests
         machine.Should().BeAssignableTo<IKeyboard>();
         machine.Should().BeAssignableTo<IMemoryInspection>();
         (machine is IAudioSource).Should().Be(s_channels.ContainsKey(id));
-        (machine is IKeyMatrix).Should().Be(id is "atari800" or "vic20");
+        (machine is IKeyMatrix).Should().Be(id is "atari800" or "vic20" or "c64");
         (machine is IPortInspection).Should().Be(id is "altair" or "trs80-model100");
         ((IMachineLifecycle)machine).Supported.Should().Be(s_resets.GetValueOrDefault(id, ResetKind.Warm));
     }
@@ -192,7 +196,7 @@ public class MachineCapabilityTests
         // port; on the Z80s and the 8080 the reset starts at $0000 too. NOPs from there take the CPU away, where it
         // would take thousands of cycles to come back but for a reset.
         IMemoryInspection memory = (IMemoryInspection)machine;
-        byte nop = id == "coco" ? (byte)0x12 : s_z80s.Contains(id) ? (byte)0x00 : (byte)0xEA;
+        byte nop = Nop(id);
         for (int address = 0; address < 0x1000; address++)
         {
             ushort at = (ushort)address;
@@ -520,6 +524,24 @@ public class MachineCapabilityTests
     private static void Run(IMachine machine, int cycles)
     {
         for (int cycle = 0; cycle < cycles; cycle++) { machine.StepCycle(); }
+    }
+
+    // The NOP of the machine's CPU.
+    private static byte Nop(string id) => id switch
+    {
+        "coco" => 0x12,
+        "osi400-6800" => 0x01,
+        _ when s_z80s.Contains(id) => 0x00,
+        _ => 0xEA
+    };
+
+    // A blank PROM, whose reset vector is $0000, where a BRA * holds the 6800, as it has no opcode $00 to run.
+    private static Osi400M6800Machine Osi400M6800()
+    {
+        Osi400M6800Machine machine = new(new Osi400Configuration(), new Osi400Roms(new byte[Osi400Roms.PromSize]));
+        machine.Bus.Write(0x0000, 0x20);
+        machine.Bus.Write(0x0001, 0xFE);
+        return machine;
     }
 
     private static Apple2Machine Apple2() => new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[16384], new byte[4096]));

@@ -357,6 +357,13 @@ public class PetTapeTests
             Assert.Inconclusive("MAME or the PET ROM sets are missing.");
         }
 
+        if (format == "TAP" && ExternalTestData.MameRelease(mame) <= 289)
+        {
+            Assert.Inconclusive(
+                "MAME 0.289 and older read a PET's TAP at the 64's clock, in 8-cycle units at 44.1 kHz, and lose the saved pulses; "
+                    + "MAME's cycle-exact TAP reader (2026-10-14) comes after 0.289.");
+        }
+
         PetMachine machine = PetMachineTests.Machine();
         PetMachineTests.RunToReady(machine);
         CommodoreTape tape = Save(machine, machine.Bus.Cassette1);

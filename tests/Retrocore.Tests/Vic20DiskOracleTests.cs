@@ -183,7 +183,7 @@ public class Vic20DiskOracleTests
             main.Add(interrupts == 0 ? row : row with { P = (byte)(row.P | Pet4040OracleTests.Loose) });
         }
 
-        return (Collapse(LooseFromTheFirstPortRead(main, peek)), handlers);
+        return (DropWaitPasses(Collapse(LooseFromTheFirstPortRead(main, peek)), peek), handlers);
     }
 
     // The controller's passes agree by address. Where they part, up to 100 passes (1.5 seconds) are skipped on either
@@ -244,9 +244,8 @@ public class Vic20DiskOracleTests
     }
 
     // Like the PET drive oracle's Collapse, which takes loops of up to 8 rows, but for up to 64: the DOS's idle loop is
-    // longer than 8, and the
-    // VIC-20's ATN or a job's end comes in one pass of it or the next, as the two computers race. A pass whose
-    // addresses repeat the pass before it replaces it, its first row marked loose.
+    // longer than 8, and the VIC-20's ATN or a job's end comes in one pass of it or the next, as the two computers
+    // race. A pass whose addresses repeat the pass before it replaces it, its first row marked loose.
     private static List<Row> Collapse(List<Row> rows)
     {
         const int Longest = 64;
@@ -279,6 +278,71 @@ public class Vic20DiskOracleTests
 
         return collapsed;
     }
+
+    // Drops a wait's full passes, leaving the one that leaves it. A wait's pass is up to 16 rows of polls (IsPoll's
+    // reads, which write no memory and no register but A and the flags) and branches;
+    // its last row is a branch or JMP, and the next row is its own first row. The pass after it takes the same
+    // addresses for at least one row and then leaves the pass's address range, as a wait does once its poll succeeds.
+    // The collapsed stream keeps one such pass of however many a side polled, so a wait such as $E902's for ATN to go,
+    // which one side polls once more than the other, then matches. A loop that changes anything but A, such as one
+    // that counts or moves a pointer, is kept.
+    private static List<Row> DropWaitPasses(List<Row> rows, Func<ushort, byte> peek)
+    {
+        const int Longest = 16;
+        List<Row> kept = [];
+        int i = 0;
+        while (i < rows.Count)
+        {
+            int length = WaitPass(rows, i, Longest, peek);
+            if (length != 0)
+            {
+                i += length;
+                rows[i] = rows[i] with { P = (byte)(rows[i].P | Pet4040OracleTests.Loose) };
+                continue;
+            }
+
+            kept.Add(rows[i]);
+            i++;
+        }
+
+        return kept;
+
+        static int WaitPass(List<Row> stream, int at, int longest, Func<ushort, byte> read)
+        {
+            if (!IsPoll(read(stream[at].Pc))) { return 0; }
+            for (int length = 2; length <= longest && at + length < stream.Count; length++)
+            {
+                byte opcode = read(stream[at + length - 1].Pc);
+                if (!IsBranchOrJump(opcode) && !IsPoll(opcode)) { return 0; }
+                Row last = stream[at + length - 1];
+                if (stream[at + length].Pc != stream[at].Pc || stream[at].Pc >= last.Pc || !IsBranchOrJump(opcode))
+                {
+                    continue;
+                }
+
+                ushort low = stream[at].Pc;
+                ushort high = last.Pc;
+                for (int k = 1; k < length && at + length + k < stream.Count; k++)
+                {
+                    if (stream[at + length + k].Pc == stream[at + k].Pc) { continue; }
+                    ushort exit = stream[at + length + k].Pc;
+                    return exit < low || exit > high ? length : 0;
+                }
+
+                return 0;
+            }
+
+            return 0;
+        }
+    }
+
+    // A relative branch (BPL, BMI, BVC, BVS, BCC, BCS, BNE, BEQ) or JMP absolute.
+    private static bool IsBranchOrJump(byte opcode) => (opcode & 0x1F) == 0x10 || opcode == 0x4C;
+
+    // A read that writes no memory and no register but A and the flags: BIT zero page or absolute, or LDA, AND or CMP
+    // immediate, zero page or absolute.
+    private static bool IsPoll(byte opcode) =>
+        opcode is 0x24 or 0x2C or 0xA9 or 0xA5 or 0xAD or 0x29 or 0x25 or 0x2D or 0xC9 or 0xC5 or 0xCD;
 
     private static List<Row> Run(Vic20Machine machine, Cbm1541 unit, int seconds, string? text, int typeAt)
     {

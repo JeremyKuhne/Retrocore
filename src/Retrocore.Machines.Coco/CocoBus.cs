@@ -31,6 +31,12 @@ namespace Retrocore.Machines.Coco;
 ///   3-7 set the VDG's CSS, GM0-GM2 and A/G; CA2 runs the cassette motor and CB2 enables sound; both IRQ outputs
 ///   drive FIRQ; CB1 is the cartridge's CART line.
 ///  </para>
+///  <para>
+///   PA1 and PB0 are the serial I/O port's (<see cref="CocoSerialPort"/>). The cartridge port (<see cref="CartridgePort"/>)
+///   holds one pak, or a Multi-Pak with four: it sees <c>$FF40-$FF9F</c> (<c>$FF40-$FF8F</c> on a CoCo 3), with SCS
+///   for <c>$FF40-$FF5F</c>, and the
+///   RS-232 Pak answers at <c>$FF68-$FF6B</c>, its interrupt on CART.
+///  </para>
 /// </remarks>
 public sealed partial class CocoBus : IProcessorBus
 {
@@ -43,10 +49,13 @@ public sealed partial class CocoBus : IProcessorBus
     private readonly CocoVideo? _video;
     private readonly Coco3Video? _video3;
     private int _keyboardVersion = -1;
+    private byte _keyboardButtons;
 
     // Whether this cycle's access, on a CoCo 1 or 2, is to RAM or PIA 0, which the address-dependent rate runs slow.
     private bool _slowAccess;
-    private bool _cartLine = true;
+
+    // The Q clock's level, which a ROM pack that starts itself ties CART to.
+    private bool _q = true;
 
     /// <summary>
     ///  Builds the bus for a configuration and its ROMs.
@@ -68,8 +77,8 @@ public sealed partial class CocoBus : IProcessorBus
         {
             _rom3 = roms.Coco3.ToArray();
             _floating = _rom3[0x7FFF];
-            Gime = new();
-            _video3 = new(this, Gime, configuration.RgbMonitor);
+            Gime = new(configuration.GimeRevision);
+            _video3 = new(this, Gime, configuration.RgbMonitor, configuration.ArtifactColors);
             VideoOutput = _video3;
         }
         else
@@ -155,22 +164,101 @@ public sealed partial class CocoBus : IProcessorBus
     public ulong TimeUnits { get; private set; }
 
     /// <summary>
-    ///  Gets or sets the ROM pack in the cartridge port, or null.
-    /// </summary>
-    public CocoCartridge? Cartridge { get; set; }
-
-    /// <summary>
-    ///  Gets or sets the disk controller cartridge, or null; a ROM pack in <see cref="Cartridge"/> takes the slot's
-    ///  ROM space from it, as a Multi-Pak's switch would.
+    ///  Gets or sets what is in the cartridge port: a pak, a Multi-Pak with up to four, or null.
     /// </summary>
     /// <remarks>
-    ///  Replacing this reference does not eject or save the outgoing controller's caller-owned media. The caller
-    ///  retains responsibility for that controller and its media.
+    ///  <para>
+    ///   Replacing it does not eject or save an outgoing disk controller's media; the caller keeps that responsibility.
+    ///  </para>
     /// </remarks>
-    public CocoDiskController? DiskController { get; set; }
+    public CocoPak? CartridgePort { get; set; }
 
-    // The ROM in the cartridge slot.
-    private CocoCartridge? Slot => Cartridge ?? DiskController?.Rom;
+    /// <summary>
+    ///  Gets the Multi-Pak in the cartridge port, or null.
+    /// </summary>
+    public CocoMultiPak? MultiPak => CartridgePort as CocoMultiPak;
+
+    /// <summary>
+    ///  Gets or sets the ROM pack in the cartridge port or a Multi-Pak's slot (the first, with several), or null.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///  Another pak is in the cartridge port, without a Multi-Pak, or the Multi-Pak has no free slot.
+    /// </exception>
+    /// <exception cref="ArgumentException">The pak is in another of the Multi-Pak's slots already.</exception>
+    /// <remarks>
+    ///  <para>
+    ///   Setting it replaces the ROM pack where it is: in the port, or in its Multi-Pak slot; a Multi-Pak takes a new one
+    ///   in slot 3, or the first free slot. Null takes it out.
+    ///  </para>
+    /// </remarks>
+    public CocoCartridge? Cartridge
+    {
+        get => Find<CocoCartridge>();
+        set => Replace(Find<CocoCartridge>(), value, CartridgeSlot);
+    }
+
+    /// <summary>
+    ///  Gets or sets the disk controller cartridge in the cartridge port or a Multi-Pak's slot, or null.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///  Another pak is in the cartridge port, without a Multi-Pak, or the Multi-Pak has no free slot.
+    /// </exception>
+    /// <exception cref="ArgumentException">The pak is in another of the Multi-Pak's slots already.</exception>
+    /// <remarks>
+    ///  <para>
+    ///   Setting it replaces the controller where it is; a Multi-Pak takes a new one in slot 4, as its owner's manual
+    ///   suggests, or the first free slot. Null takes it out.
+    ///  </para>
+    ///  <para>
+    ///   Replacing this reference does not eject or save the outgoing controller's caller-owned media. The caller
+    ///   retains responsibility for that controller and its media.
+    ///  </para>
+    /// </remarks>
+    public CocoDiskController? DiskController
+    {
+        get => Find<CocoDiskController>();
+        set => Replace(Find<CocoDiskController>(), value, DiskControllerSlot);
+    }
+
+    /// <summary>
+    ///  Gets the serial I/O port, on PIA 1's PA1 and PB0.
+    /// </summary>
+    public CocoSerialPort SerialPort { get; } = new();
+
+    /// <summary>
+    ///  Gets or sets the RS-232 Pak in the cartridge port or a Multi-Pak's slot, or null.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///  Another pak is in the cartridge port, without a Multi-Pak, or the Multi-Pak has no free slot.
+    /// </exception>
+    /// <exception cref="ArgumentException">The pak is in another of the Multi-Pak's slots already.</exception>
+    /// <remarks>
+    ///  <para>
+    ///   Setting it replaces the pak where it is; a Multi-Pak takes a new one in slot 1, or the first free slot.
+    ///  </para>
+    ///  <para>
+    ///   Its pull-up holds CART high from the next cycle, while it has CART: in the port, or in a Multi-Pak's CTS slot.
+    ///   Fitted at power on, as a launch fits it, that sets no flag; fitted while Color BASIC runs, CB1 is set for the
+    ///   rising edge, so the rise takes BASIC's FIRQ to <c>$C000</c>, as plugging in a cartridge would. Taken out, it
+    ///   leaves CART where it was, as nothing drives it.
+    ///  </para>
+    /// </remarks>
+    public CocoRs232Pak? Rs232Pak
+    {
+        get => Find<CocoRs232Pak>();
+        set => Replace(Find<CocoRs232Pak>(), value, Rs232PakSlot);
+    }
+
+    /// <summary>
+    ///  Gets the ROM the cartridge port's CTS selects: the pak's, or in a Multi-Pak the CTS slot's; null when none.
+    /// </summary>
+    public CocoCartridge? CartridgeRom => CartridgePort?.CtsRom;
+
+    // The Multi-Pak slots each kind of pak goes in when a property fits it: the disk controller where the owner's
+    // manual suggests, the others apart from it.
+    private const int Rs232PakSlot = 1;
+    private const int CartridgeSlot = 3;
+    private const int DiskControllerSlot = 4;
 
     /// <summary>
     ///  Gets the analog multiplexer's selection, PIA 0's CA2 in bit 0 and CB2 in bit 1: the joystick axis the
@@ -253,6 +341,16 @@ public sealed partial class CocoBus : IProcessorBus
         Pia1.InterruptA || Pia1.InterruptB || Gime is { FastInterruptRequested: true };
 
     /// <summary>
+    ///  Gets whether a pak in the cartridge port, or in any of a Multi-Pak's slots, drives NMI.
+    /// </summary>
+    public bool NonMaskableInterruptRequested => CartridgePort is { DrivesNonMaskableInterrupt: true };
+
+    /// <summary>
+    ///  Gets whether a pak in the cartridge port, or in any of a Multi-Pak's slots, drives HALT.
+    /// </summary>
+    public bool HaltRequested => CartridgePort is { DrivesHalt: true };
+
+    /// <summary>
     ///  Gets the time units the last access takes at the SAM's rate: 2 at the slow rate, 1 at the fast rate, and in
     ///  the address-dependent rate 2 for RAM and PIA 0 and 1 elsewhere.
     /// </summary>
@@ -275,6 +373,10 @@ public sealed partial class CocoBus : IProcessorBus
     ///  Starts a CPU cycle, which has made no access yet.
     /// </summary>
     internal void BeginCycle() => _slowAccess = false;
+
+    // The end of the I/O the cartridge port sees on a CoCo 1 or 2: the SAM leaves $FF40-$FFBF to it, and a Multi-Pak's
+    // data buffer passes $FF40-$FF9F, its slot-select register's two addresses among them.
+    private const ushort PortIoEnd = 0xFFA0;
 
     // Whether ReadHigh and writes above $8000 reach RAM: the all-RAM map with 64K.
     private bool HighRam => Sam.MapType1 && Sam.MemorySize >= 2;
@@ -301,7 +403,7 @@ public sealed partial class CocoBus : IProcessorBus
         {
             < 0xFF20 => ReadPia0(address),
             < 0xFF40 => Pia1.Read(address & 3),
-            < 0xFF60 => DiskController is { } disk ? disk.Read(address, _floating) : _floating,
+            < PortIoEnd => CartridgePort?.Read(address, IsScs(address), _floating) ?? _floating,
             < 0xFFE0 => _floating,
             _ => _colorBasic[0x1FE0 + (address & 0x1F)]
         };
@@ -341,9 +443,9 @@ public sealed partial class CocoBus : IProcessorBus
         {
             Pia1.Write(address & 3, value);
         }
-        else if (address < 0xFF60)
+        else if (address < PortIoEnd)
         {
-            DiskController?.Write(address, value);
+            CartridgePort?.Write(address, value, IsScs(address));
         }
         else if (address is >= 0xFFC0 and < 0xFFE0)
         {
@@ -365,7 +467,7 @@ public sealed partial class CocoBus : IProcessorBus
         {
             < 0xFF20 => Pia0.Peek(address & 3),
             < 0xFF40 => Pia1.Peek(address & 3),
-            < 0xFF60 => DiskController is { } disk ? disk.Peek(address, _floating) : _floating,
+            < PortIoEnd => CartridgePort?.Peek(address, IsScs(address), _floating) ?? _floating,
             < 0xFFE0 => _floating,
             _ => _colorBasic[0x1FE0 + (address & 0x1F)]
         };
@@ -382,9 +484,9 @@ public sealed partial class CocoBus : IProcessorBus
         < 0xFF00 when Sam.MapType1 && Sam.MemorySize >= 2 => CocoMemoryArea.Ram,
         < 0xA000 => _extendedBasic.Length == 0 ? CocoMemoryArea.None : CocoMemoryArea.ExtendedBasic,
         < 0xC000 => CocoMemoryArea.ColorBasic,
-        < 0xFF00 => Slot is null ? CocoMemoryArea.None : CocoMemoryArea.Cartridge,
+        < 0xFF00 => CartridgeRom is null ? CocoMemoryArea.None : CocoMemoryArea.Cartridge,
         < 0xFF40 => CocoMemoryArea.Io,
-        < 0xFF60 when DiskController is not null => CocoMemoryArea.Io,
+        < PortIoEnd when PortDecodes(address) => CocoMemoryArea.Io,
         < 0xFFC0 => CocoMemoryArea.None,
         < 0xFFE0 => CocoMemoryArea.Io,
         _ => CocoMemoryArea.ColorBasic
@@ -432,15 +534,23 @@ public sealed partial class CocoBus : IProcessorBus
         Cassette.Tick(units, CassetteMotor, DacValue);
         Pia1.PortAInput = (byte)(Cassette.Input ? 0xFF : 0xFE);
 
-        // A ROM pack ties CART to the Q clock, so CB1 sees an edge every cycle.
-        if (Cartridge is { Autostart: true })
+        // The serial input reaches the GIME too, which interrupts as it falls, at a start bit.
+        if (SerialPort.Tick(TimeUnits, (Pia1.PortAOutput & 0x02) != 0)) { Gime?.Raise(CocoGime.SerialInterrupt); }
+
+        // A ROM pack that starts itself ties CART to the Q clock, so CB1 sees an edge every cycle. The RS-232 Pak's
+        // pull-up holds CART high and its ACIA's IRQ, active low, pulls it down while it interrupts, as the pak's
+        // schematic has it. (MAME's coco_rs232 drives CART high.) A Multi-Pak passes the CTS slot's CART alone. CART
+        // nothing drives stays where it was. The GIME's cartridge interrupt is raised on each of Q's rises, and as the
+        // pak's CART falls.
+        _q = !_q;
+        CartridgePort?.Tick(units);
+        if (CartridgePort?.Cart(_q) is { } cart && cart != Pia1.CB1)
         {
-            _cartLine = !_cartLine;
-            Pia1.CB1 = _cartLine;
-            if (_cartLine) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
+            Pia1.CB1 = cart;
+            bool qDriven = CartridgeRom is { Autostart: true };
+            if (cart == qDriven) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
         }
 
-        DiskController?.Tick(units);
         Audio.Tick(units, Audio.Listening ? SoundLevel : 0);
     }
 
@@ -449,11 +559,15 @@ public sealed partial class CocoBus : IProcessorBus
     /// </summary>
     internal void Reset()
     {
+        // RESET reaches the cartridge port: it clears the RS-232 Pak's ACIA, which lets CART rise to the pak's pull-up
+        // on the next cycle, after PIA 1's reset has selected CB1's falling edge, so the rise sets no flag; it stops
+        // the disk controller's motors; and it hands a Multi-Pak's selection back to its switch.
+        CartridgePort?.Reset();
+
         Sam.Reset();
         Pia0.Reset();
         Pia1.Reset();
         Gime?.Reset();
-        DiskController?.Reset();
         _video?.Reset();
         _video3?.Reset();
         UpdatePia1Inputs();
@@ -479,8 +593,75 @@ public sealed partial class CocoBus : IProcessorBus
         if (Sam.MapType1 && Sam.MemorySize >= 2) { return _ram[address & _ramMask]; }
         if (address < 0xA000) { return _extendedBasic.Length == 0 ? _floating : _extendedBasic[address - 0x8000]; }
         if (address < 0xC000) { return _colorBasic[address - 0xA000]; }
-        return Slot is { } cartridge ? cartridge.Read(address - 0xC000) : _floating;
+        return CartridgeRom is { } cartridge ? cartridge.Read(address - 0xC000) : _floating;
     }
+
+    // The pak of a kind in the port, or in a Multi-Pak's slots, the first of several.
+    private T? Find<T>()
+        where T : CocoPak
+    {
+        switch (CartridgePort)
+        {
+            case T pak:
+                return pak;
+            case CocoMultiPak multiPak:
+                foreach (CocoPak? pak in multiPak.Slots)
+                {
+                    if (pak is T found) { return found; }
+                }
+
+                break;
+        }
+
+        return null;
+    }
+
+    // Puts a pak in place of another of its kind: where that one is, or in a Multi-Pak's slot for its kind, or the
+    // first free one; without a Multi-Pak, only into an empty port or in place of the pak there.
+    private void Replace(CocoPak? current, CocoPak? replacement, int preferredSlot)
+    {
+        if (ReferenceEquals(current, replacement)) { return; }
+        if (CartridgePort is CocoMultiPak multiPak)
+        {
+            int slot = current is null ? 0 : multiPak.SlotOf(current);
+            if (slot == 0)
+            {
+                if (replacement is null) { return; }
+                slot = multiPak.Slots[preferredSlot - 1] is null ? preferredSlot : FreeSlot(multiPak);
+            }
+
+            multiPak.Fit(slot, replacement);
+            return;
+        }
+
+        if (CartridgePort is null || ReferenceEquals(CartridgePort, current))
+        {
+            CartridgePort = replacement;
+            return;
+        }
+
+        if (replacement is not null)
+        {
+            throw new InvalidOperationException(
+                "The cartridge port has another pak in it; a Multi-Pak (CartridgePort) holds more than one.");
+        }
+    }
+
+    private static int FreeSlot(CocoMultiPak multiPak)
+    {
+        for (int slot = 1; slot <= CocoMultiPak.SlotCount; slot++)
+        {
+            if (multiPak.Slots[slot - 1] is null) { return slot; }
+        }
+
+        throw new InvalidOperationException("The Multi-Pak's four slots are full.");
+    }
+
+    // SCS selects the cartridge port's $FF40-$FF5F.
+    private static bool IsScs(ushort address) => address is >= 0xFF40 and < 0xFF60;
+
+    // Whether a pak in the port answers an I/O address.
+    private bool PortDecodes(ushort address) => CartridgePort?.Peek(address, IsScs(address), _floating) is not null;
 
     private byte ReadPia0(ushort address)
     {
@@ -492,21 +673,29 @@ public sealed partial class CocoBus : IProcessorBus
     // joystick buttons pull rows low too, and PA7 reads the comparator.
     private void RefreshKeyboard(bool force)
     {
-        if (!force && _keyboardVersion == Keyboard.Version) { return; }
-        _keyboardVersion = Keyboard.Version;
+        // A joystick button pulls a row low as a key does, so a change of either rescans.
         byte buttons = Joysticks.Buttons;
+        if (!force && _keyboardVersion == Keyboard.Version && _keyboardButtons == buttons) { return; }
+        _keyboardVersion = Keyboard.Version;
+        _keyboardButtons = buttons;
         Keyboard.Scan(Pia0.PortBOutput, (byte)(Pia0.PortAOutput & ~buttons), out byte rows, out byte columns);
         bool comparator = Joysticks.Axis(MultiplexerSelection) >= DacValue;
         byte input = (byte)(rows & ~buttons & 0x7F);
 
-        // The GIME's keyboard interrupt fires as a row goes low.
-        if (Gime is not null && (Pia0.PortAInput & ~input & 0x7F) != 0) { Gime.Raise(CocoGime.KeyboardInterrupt); }
+        // The GIME sees the seven rows as one line, low while any row is, and its keyboard interrupt fires as that
+        // line falls: a key in a strobed column, or a joystick button, going down while no other row is low. MAME
+        // instead fires as the first key or button goes down and as the last comes up, whatever port B strobes.
+        if (Gime is not null && (Pia0.PortAInput & 0x7F) == 0x7F && input != 0x7F)
+        {
+            Gime.Raise(CocoGime.KeyboardInterrupt);
+        }
+
         Pia0.PortAInput = (byte)((comparator ? 0x80 : 0) | input);
         Pia0.PortBInput = columns;
     }
 
-    // RAMSZ (PIA 1 PB2) is strapped for the RAM chips: low for 4 KB chips, high for 16 KB, and PIA 0's PB6 for
-    // 64 KB chips, which Color BASIC reads to choose the SAM's memory size.
+    // PB0 reads the serial port's input. RAMSZ (PIA 1 PB2) is strapped for the RAM chips: low for 4 KB chips, high
+    // for 16 KB, and PIA 0's PB6 for 64 KB chips, which Color BASIC reads to choose the SAM's memory size.
     private void UpdatePia1Inputs()
     {
         bool sense = _ram.Length switch
@@ -516,7 +705,7 @@ public sealed partial class CocoBus : IProcessorBus
             _ => (Pia0.PortBOutput & 0x40) != 0
         };
 
-        Pia1.PortBInput = (byte)(sense ? 0xFF : 0xFB);
+        Pia1.PortBInput = (byte)((sense ? 0xFF : 0xFB) & (SerialPort.Input ? 0xFF : 0xFE));
     }
 
     /// <summary>

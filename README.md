@@ -128,13 +128,14 @@ Hardware details, system sources, media formats, and launch options are covered 
 
 - **MOS 6502 / 65C02:** [Apple-1](docs/Apple1.md) · [Apple II, II Plus, and IIe (original and enhanced)](docs/Apple2.md) ·
   [Apple III](docs/Apple3.md) ([SOS](docs/Sos.md), [Business BASIC](docs/BusinessBasic.md)) ·
-  [Commodore PET 2001 and 4032](docs/Pet.md) · [Commodore VIC-20](docs/Vic20.md) ·
+  [Commodore PET 2001 and 4032](docs/Pet.md) · [Commodore VIC-20](docs/Vic20.md) · [Commodore 64](docs/C64.md) ·
   [BBC Micro Model B and Model A](docs/BbcMicro.md) ·
-  [Atari 400 and 800](docs/Atari800.md)
+  [Atari 400 and 800](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
   [Kaypro II](docs/Kaypro.md) · Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
 - **Motorola 6809E:** [TRS-80 Color Computer 1, 2, and 3](docs/Coco.md)
+- **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
 - **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) ·
   [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md)
 

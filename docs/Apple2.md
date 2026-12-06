@@ -53,8 +53,8 @@ floating bus and writes go nowhere, so BASIC finds the top of memory where the R
 | 1, 2, 5 | Disk II controllers, the mouse card, ProFile cards, the 3.5 disk controller or the Z80 SoftCard | The same as the II Plus |
 | 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard | The 80-column firmware |
 | 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard | The same as the II Plus |
-| 6 | The Disk II (`diskImage`, `dos`), a ProFile card or the 3.5 disk controller | The same as the II Plus |
-| 7 | Block storage (a `.po` `diskImage`), a Disk II, a ProFile card or the 3.5 disk controller | The same as the II Plus |
+| 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card or the 3.5 disk controller | The same as the II Plus |
+| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card or the 3.5 disk controller | The same as the II Plus |
 
 **The language card** is 16 KB of RAM at $D000-$FFFF, its first 4 KB in two banks, switched at $C080-$C08F. The II
 Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the other BASIC into it.
@@ -62,9 +62,10 @@ Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the ot
 **A firmware card** holds the other model's BASIC and Monitor in 12 KB of ROM: AppleSoft and the Autostart Monitor on
 a II, Integer BASIC and the original Monitor on a II Plus. Any access to $C080 selects the card's ROM and $C081 the
 board's, as DOS 3.3's FP and INT do, and RESET selects what the card's switch says: up (the card) for the AppleSoft
-card, down (the board) for the Integer card. The ROM is the other model's dumps (`firmwareCardRoms`, or
-`RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, or the other model's folder beside `romDirectory`), or else the
-SDK's build of them.
+card, down (the board) for the Integer card. The ROM is `firmwareCardRoms` when the launch gives it. Otherwise it
+follows the board: when the board's ROMs are dumps, the card's are the other model's (`RETROCORE_IIPLUS_ROMS` or
+`RETROCORE_II_ROMS`, or the other model's folder beside the board's, as `apple2-roms` lays them out, when it holds
+the whole set); when they are the SDK's build, or no whole set is found, the card's are the SDK's build too.
 
 DOS 3.3 ends its boot with two reads of $C081, to leave a language card reading ROM. On a firmware card the same reads
 select the board's ROM, so a II with the AppleSoft card boots a DOS 3.3 disk into its own Integer BASIC, and FP selects
@@ -99,7 +100,7 @@ Datasoft's 2.23B (63K) all reach `A>`.
 is the SDK's own, not Apple's: it has the AppleMouse II's identification bytes ($38 at $Cn05, $18 at $Cn07, $01 and
 $20 at $Cn0B-$Cn0C, $D6 at $CnFB) and its routines at the offsets in $Cn12-$Cn19 (`SetMouse`, `ServeMouse`, `ReadMouse`,
 `ClearMouse`, `PositionMouse`, `ClampMouse`, `HomeMouse` and `InitializeMouse`: Apple's SETMOUSE ... INITMOUSE), which use the slot's screen holes as Apple documents. Each
-routine hands the call to the card through its ports at $C080 plus 16 times the slot, as slot 7's block storage does,
+routine hands the call to the card through its ports at $C080 plus 16 times the slot, as the Retrocore Block Controller does,
 so it runs in any slot. Position starts clamped to 0-1023. Interrupts come as vertical blanking starts: every frame
 with mode bit 3, and when the mouse moved or its button changed with bits 1 and 2. After `IN#n`, BASIC's `INPUT X,Y,B`
 reads the position and the button (B 1 held, 2 pressed, 3 released, 4 up; negative when a key is waiting); after
@@ -154,6 +155,26 @@ Autostart Monitor's startup scan from the next lower slot, as an empty Disk II d
 Monitor, which has no scan, it stops. The emulated ProFile answers at once, with no seek or rotation time, and
 keeps no block tags.
 
+**The Retrocore Block Controller** (formerly slot 7's block storage) is Retrocore's own ProDOS block device card,
+which a launch's `.po`, `.hdv` or `.2mg` `diskImage` installs in slot 7 (unless `diskController: "diskII"`, or
+`diskBootRom` with no `diskController`, asks for the Disk II; `blockController` is its `diskController` value, its
+device's id and its saved card). `diskController: "blockController"` with no `diskImage` (and no `dos`) installs it
+with its slot empty, for a disk to go in later, as `diskII` does the Disk II. Its 256-byte
+firmware (`BlockController.rom.asm`) is a ProDOS block device ($20, $00, $03 and $3C at $C701-$C707, its driver's offset at $C7FF) that reads and writes
+whole blocks through three ports: reading $C0F0 performs the command in ProDOS's mailbox at $42-$47 and returns its
+error, and $C0F1-$C0F2 give the disk's size in blocks, at most 65535. Its disk goes in and comes out while the machine
+runs, from the Drives view, Retrocore Desktop, a saved machine, the recovery journal or the history, as a ProFile's
+does: each command finds the slot as it is then. With no disk, every command for drive 1 answers $2F, device off-line
+(ProDOS Technical Note #21's error for a drive with no disk in it), and the block count is 0; drive 2 is never there
+($28). A boot with no disk goes on with the Monitor's startup scan from slot 6, as a ProFile's does, rather than run what
+its failed read left at $0801: it checks the first read, of block 0. A write to a locked disk answers $2B, write protected, at once. The capability byte at
+$C7FE says whether the device writes and follows the lock at once too. ProDOS reads that byte as it starts, to install
+the driver from its read and status bits; neither its Technical Reference Manual (6.3.1) nor Technical Note #21 has it
+read the byte again or use the write bit, so a lock changed while ProDOS runs takes effect at its next write, not its
+next start. STATUS reports only the size, as before: the manual does not say that STATUS reports write protection, and
+ProDOS learns of it from the write's error. The byte's removable bit stays clear, as the ProFile card's does, for the
+same reason.
+
 **The 3.5 disk controller** goes in any free slot (`disk35`, or Add Card), one per machine, and emulates the host-side
 SmartPort and ProDOS behavior of Apple's Apple II 3.5 Disk Controller Card (1991, the "SuperDrive card") with two
 SuperDrives, `disk35d1` and `disk35d2`, which take 400K and 800K Apple disks and 720K and 1440K MFM disks as `.po`,
@@ -206,14 +227,27 @@ describes the view and its requests. Each launch configuration remembers the car
 
 ## ROMs
 
-Without dumps, every model's ROMs are assembled from the SDK's sources, byte-identical to the chips. A launch can give
-dumps instead, in `romDirectory` or the model's variable:
+Each model's ROMs are its chip dumps or the SDK's build of the same chips, byte-identical to them, by the rule every
+machine shares (see [`LaunchRoms`](../src/Retrocore.Debug/LaunchRoms.cs)). The launch's `roms` option is `auto`
+(the default), `sdk` or `dumps`:
 
-| Model | Variable | Chips |
-| --- | --- | --- |
-| II | `RETROCORE_II_ROMS` | Integer BASIC 341-0001 to 341-0003 and the original Monitor 341-0004; the 7341-0036 character generator and the Autostart Monitor 341-0020 come from an `APPLE II+` folder beside them when they are not there |
-| II Plus | `RETROCORE_IIPLUS_ROMS` | AppleSoft 341-0011 to 341-0015, the Autostart Monitor 341-0020 and the 7341-0036 character generator |
-| IIe | `RETROCORE_IIE_ROMS` | The CD and EF system ROMs and the video ROM, original or enhanced |
+- `sdk` builds the ROMs from the SDK's sources, whatever dumps there are.
+- Otherwise `romDirectory`, else the model's variable, names a folder that must hold the model's dumps.
+- Without either, the model's folder in the cache (`RETROCORE_CACHE`, else `%USERPROFILE%\Retrocore`) is used when the
+  model's whole set loads from it. A missing or wrong-sized chip falls back to the SDK's build under `auto`, so
+  `apple2-roms` can hold some models' sets and not others; `dumps` refuses the launch instead.
+
+| Model | Variable | Folder in the cache | Chips |
+| --- | --- | --- | --- |
+| II | `RETROCORE_II_ROMS` | `apple2-roms\APPLE II` | Integer BASIC 341-0001 to 341-0003 and the original Monitor 341-0004; the 7341-0036 character generator and the Autostart Monitor 341-0020 come from an `APPLE II+` folder beside them when they are not there |
+| II Plus | `RETROCORE_IIPLUS_ROMS` | `apple2-roms\APPLE II+` | AppleSoft 341-0011 to 341-0015, the Autostart Monitor 341-0020 and the 7341-0036 character generator |
+| IIe | `RETROCORE_IIE_ROMS` | `apple2-roms\APPLE IIe` | The CD and EF system ROMs and the video ROM, original or enhanced, side by side |
+
+Programmer's Aid #1 in the II's D0 socket is the dump (341-0016) in the II's dumps' folder when the board's ROMs are
+dumps and it is there, and otherwise the SDK's build; one that is the wrong size or cannot be read refuses the launch
+from a folder `romDirectory` or `RETROCORE_II_ROMS` names, and is passed over for the build in the cache's.
+`basicSource` chooses the AppleSoft source the SDK's build assembles, so it applies only when the ROMs are the SDK's
+build.
 
 ## The ROM sources
 
@@ -228,7 +262,7 @@ the tests pin every build by digest.
 | [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) and its modules | AppleSoft II, fully documented in Retrocore's native assembly; shared interpreter and floating-point routines are in [`Microsoft6502Basic`](../src/Retrocore.Basic/Roms/Microsoft6502Basic). `APLPLS` 1 selects the II Plus (341-0011 to 341-0015), whose AppleSoft differs from the original IIe only in its last byte; `ENHNCD` selects the enhanced IIe. The launch option `basicSource: "macro10"` selects the retained [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac) overlay and Microsoft's original source for ROM assembly and debugger mapping. |
 | [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm) | `IIBOARD` 1: the II and II Plus's 7341-0036; else the IIe's video ROM, with `ENHANCED` |
 | [`Firmware.Original.asm`, `Firmware.Enhanced.asm`](../src/Retrocore.Machines.Apple2/Roms/System) | The IIe's internal firmware, $C100-$CFFF |
-| [`Slot7.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Slot7.rom.asm) | The emulated slot-7 ProDOS block device's firmware, $C700-$C7FF |
+| [`BlockController.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/BlockController.rom.asm) | The Retrocore Block Controller's firmware, $C700-$C7FF |
 | [`Mouse.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Mouse.rom.asm) | The emulated mouse card's firmware, $Cn00-$CnFF in any slot |
 | [`ProFile.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/ProFile.rom.asm) | The emulated ProFile card's firmware, $Cn00-$CnFF in any slot |
 | [`Disk35.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35.rom.asm) | The emulated 3.5 disk controller's firmware, $Cn00-$CnFF in any slot |
@@ -264,18 +298,19 @@ rest, in the [extension README](../extension/README.md)):
 | `model` | all | `ii`, `iiplus`, `iie` or `iie-enhanced` (the default) |
 | `monitor` | II | `original` (the default) or `autostart` |
 | `boardRevision` | II | 1 (the default) or 0, the first boards' four hi-res colors |
-| `programmersAid` | II | `true` puts Programmer's Aid #1 in the D0 socket, from `romDirectory`'s dump or the SDK's build (`false` by default) |
+| `programmersAid` | II | `true` puts Programmer's Aid #1 in the D0 socket, from the II's dumps' folder when its ROMs are dumps, or the SDK's build (`false` by default) |
 | `ramKilobytes` | II, II Plus | 16, 32 or 48 (the default) |
 | `slot0` | II, II Plus | `languageCard` (the II Plus's default), `firmwareCard` or `empty` (the II's default) |
 | `firmwareCardRoms` | II, II Plus | The other model's dumps for the firmware card |
-| `romDirectory` | all | The model's ROM dumps, in place of the SDK's builds |
+| `roms` | all | `auto` (the default), `sdk` or `dumps`: whether the ROMs are the model's dumps or the SDK's build (see [ROMs](#roms)) |
+| `romDirectory` | all | A folder of the model's ROM dumps, in place of its variable and its folder in the cache |
 | `mockingboard`, `sound` | all | The Mockingboard in slot 4 (defaulting on when `sound` is `mockingboard`), and what the panel plays (`speaker`, `mockingboard` or `off`; `speaker` by default) |
 | `mouse` | all | The mouse card in that slot, 1 to 7 (none by default) |
 | `disk35`, `disk35Images` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), and the disks in its drives 1 and 2 |
 | `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
-| `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`slot7`, the default for `.po`), and 16- or 13-sector Disk II firmware |
-| `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)) |
+| `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
+| `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |
 | `dos`, `dosYear` | all | Boot a program from a fresh DOS `3.3` (`1983` or `1980`) or `3.2` disk ([Dos.md](Dos.md)) |
 | `diskSpeed` | all | [Normal, Fast or Skip](Devices.md#media-speed) in the display's **Disk speed** control. Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
 | `controllers` | all | Game controllers on the game port (`true` by default), or `false` for none |
@@ -349,6 +384,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 
 Dumps are looked for in `RETROCORE_IIE_ROMS`, and in `RETROCORE_IIPLUS_ROMS` and `RETROCORE_II_ROMS` (which default to
 `<cache>\apple2-roms\APPLE II+` and `<cache>\apple2-roms\APPLE II` under `RETROCORE_CACHE`, `%USERPROFILE%\Retrocore` by
-default); without them dump-dependent tests are inconclusive, and the SDK's builds are still checked by digest. The CP/M disks are looked for in
+default); the DAP scripts leave finding them to the debug host, asking for `roms: "dumps"` or `"sdk"` where a check
+needs one kind. Without them dump-dependent tests are inconclusive, and the SDK's builds are still checked by digest. The CP/M disks are looked for in
 `RETROCORE_SOFTCARD_DISKS` (or `softcard-disks` under `RETROCORE_CACHE`), and the MAME comparison wants a II Plus ROM
 path in `apple2-roms\mame`.

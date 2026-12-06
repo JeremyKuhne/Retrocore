@@ -26,7 +26,9 @@ public sealed record CocoConfiguration
     public bool LowercaseVdg { get; init; }
 
     /// <summary>
-    ///  Gets the artifact colors a composite monitor shows in 256-dot two-color graphics.
+    ///  Gets the artifact colors a composite monitor shows in 256-dot two-color graphics; on a CoCo 3, also in the
+    ///  GIME's 256 and 320-dot two-color and 512 and 640-dot two and four-color graphics, in the order
+    ///  <c>$FF98</c>'s burst phase bit leaves.
     /// </summary>
     public CocoArtifactColors ArtifactColors { get; init; }
 
@@ -34,6 +36,11 @@ public sealed record CocoConfiguration
     ///  Gets whether a CoCo 3 shows its colors on the RGB monitor (the CM-8) rather than a composite one.
     /// </summary>
     public bool RgbMonitor { get; init; }
+
+    /// <summary>
+    ///  Gets which GIME a CoCo 3 has: the 1986 one, the default, or the 1987 one, whose timer counts one less.
+    /// </summary>
+    public CocoGimeRevision GimeRevision { get; init; }
 
     /// <summary>
     ///  Gets the RAM in bytes, the default applied.
@@ -79,6 +86,11 @@ public sealed record CocoConfiguration
         if (LowercaseVdg && Model == CocoModel.Coco3)
         {
             throw new ArgumentException("The CoCo 3's GIME has its own character set; the MC6847T1 is a CoCo 1 or 2 option.");
+        }
+
+        if (GimeRevision != CocoGimeRevision.Gime1986 && Model != CocoModel.Coco3)
+        {
+            throw new ArgumentException("Only the CoCo 3 has a GIME.");
         }
     }
 }

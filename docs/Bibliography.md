@@ -1,8 +1,8 @@
 # Bibliography
 
 The documents that the SDK's sources take historical names from. A `;; Also:` entry cites them by key, as
-`;; Also: COUT (A2RM78)`: hover shows the document, and the lint reports a key that is not in this table. See
-[DocComments.md](DocComments.md) (section 2.4).
+`;; Also: COUT (A2RM78)`: hover on the key for a link to this bibliography in Markdown Preview. The lint
+reports a key that is not in this table. See [DocComments.md](DocComments.md) (section 2.4).
 
 The language server reads this table from the SDK's copy of this file. A `Bibliography.md` at the root of a
 workspace adds documents of its own, or replaces a key, with the same columns.
@@ -20,6 +20,10 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | IIETRM85 | Apple IIe Technical Reference Manual | 1985 | Addison-Wesley | <https://archive.org/details/a2etrm> |
 | LDOS51 | LDOS Version 5.1 Operating System Reference Manual | 1981 | Logical Systems | |
 | M100TR | TRS-80 Model 100 Technical Reference Manual | 1984 | Tandy Corporation | <https://archive.org/details/trs-80-model-100-technical-reference-manual> |
+| RS232PAK83 | Deluxe RS-232 Program Pak Operation Manual (26-2226) | 1983 | Tandy Corporation | <https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf> |
+| OSIPM | PROM monitor instructions for the 65V and 65A, with checkout with the 65A (manual pages B-11 to B-16) | | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI_PROM_Monitor.pdf> |
+| OSI68A | OSI 68A 8K PROM Monitor, with the 68A2 note and the PROM's listing | 1976 | Ohio Scientific Instruments | <https://osi.marks-lab.com/reference/files/OSI%2068A%208K%20PROM%20Monitor.pdf> |
+| OSI65V | Ohio Scientific's 65V monitor operator's manual, with the 65V Mod 2 listing (appendix H) | 1980 | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI-65V.pdf> |
 | P8TRM | ProDOS 8 Technical Reference Manual | 1987 | Addison-Wesley | |
 | TRSDOS6 | The Programmer's Guide to TRSDOS Version 6 | 1983 | Tandy Corporation | |
 | CPM22OSM | CP/M 2.2 Operating System Manual, with its Interface Guide | 1982 | Digital Research | |
@@ -37,6 +41,10 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | HVK4 | PET operating system 4.0 (901465-21, 901447-29, 901465-22), reconstructed source | | Martin Hoffmann-Vetter | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_PET_4.0_REC> |
 | KV20 | VIC-20 kernal source, listing of October 9, 1980 | 1980 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_VIC_04> |
 | BV20 | VIC-20 BASIC source, with revisions to March 6, 1981 | 1981 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_VIC> |
+| BC64 | Commodore 64 BASIC source, with revisions to July 2, 1982 | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_C64> |
+| K64R1 | Commodore 64 kernal source, 901227-01, listing of May 14, 1982 (`KERNAL_C64_01` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_01> |
+| K64R2 | Commodore 64 kernal source, 901227-02, listing of July 6, 1982 (`KERNAL_C64_02` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_02> |
+| K64R3 | Commodore 64 kernal source, 901227-03, listing of August 5, 1983 (`KERNAL_C64_03` in mist64/cbmsrc) | 1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_03> |
 | V20PRG | VIC-20 Programmer's Reference Guide, first edition, sixth printing | 1982 | Commodore | <https://archive.org/details/VIC-20ProgrammersReferenceGuide1stEdition6thPrinti> |
 | MTV | COMPUTE!'s Mapping the VIC, by Russ Davies | 1984 | COMPUTE! Books | <https://archive.org/details/Computes_Mapping_the_VIC> |
 | D1541 | Commodore 1541 DOS source, 901229-05 and 325302-01 | 1982-1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_1541_05> |
@@ -103,6 +111,15 @@ where the check found that the document gives that name for that thing:
 - **BV20:** assembled by a script, which puts each label where the ROMs have its code (901486-01 and the start of
   901486-06); a name is cited where its address or value equals the SDK's VIC-20 build's, and, under the lineage rule
   below, on the same definition in the PET builds, since the VIC-20's BASIC is in the PET's line.
+- **BC64:** assembled by a script, which puts each label where 901226-01 and the start of 901227-03 have its code (all
+  of the listing's 9,369 bytes match but the two checksum bytes, which it leaves as zeros); a name is cited where its
+  address or value equals the SDK's 64 build's, and, under the lineage rule below, on the same definition in the PET and
+  VIC-20 builds, since the 64's BASIC is in the PET's line.
+- **K64R1, K64R2, K64R3:** each assembled by a script, which puts each label where its chip has the code: the -01 and
+  -02 listings match 901227-01 and -02 at every byte, and -03's all but one, the jump at `$FF7D`, which the chip
+  aims at CLKLO where the listing says CLKHI. A name cites a listing where that listing puts the label at the
+  definition's address in the SDK's build of the same revision, or gives the constant its value; the two table ends
+  the code uses only for a length (TBLA0E, VECTSE) are cited on those lengths, as KV20's are.
 - **KV20:** assembled by a script, which puts each label where 901486-06 has its code; a name is cited where its
   address or value equals the SDK build's. Where 901486-06 changed the listing's code, the ROM's code is what the source
   has, and the listing's names for code it removed are given in prose.

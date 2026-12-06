@@ -9,6 +9,7 @@ import { restartLanguageClient, shadowCopy, stopLanguageClient } from "./languag
 import { defaultHost, isBundled } from "./host";
 import { registerLaunchBreakpoints } from "./launchBreakpoints";
 import { registerDevices } from "./devices";
+import { registerSerialTerminals } from "./serialTerminal";
 import { registerFavorites } from "./favorites";
 import { OffMachine } from "./offMachine";
 import { registerSavedMachines } from "./savedMachine";
@@ -23,11 +24,12 @@ import { registerProjectLanguage } from "./projectLanguage";
 import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
 import { registerToolStatus } from "./toolStatus";
-import { panelKeyCode, webviewHtml } from "./display";
+import { panelJoystick, panelKeyCode, webviewHtml } from "./display";
 import { PictureCache } from "./pictures";
 import { groupCycleLines, type CycleLine } from "./cycles";
+import { extendMarkdownIt } from "./bibliographyPreview";
 
-export function activate(context: vscode.ExtensionContext): void {
+export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: typeof extendMarkdownIt } {
     const targets = registerActiveTarget(context);
     registerProjectLanguage(context, targets);
     // The first start, queued as a restart is, so a restart asked for during it waits for it.
@@ -43,6 +45,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const saved = registerSavedMachines(context);
     const off = new OffMachine(context.workspaceState, saved);
     registerDevices(context, basic, saved, off, registerFavorites(context, off, saved));
+    registerSerialTerminals(context);
     registerMachineMenu(context);
     registerStartMachine(context);
     registerBreakpoints(context);
@@ -182,11 +185,11 @@ export function activate(context: vscode.ExtensionContext): void {
     const openFile = async (title: string, filters: Record<string, string[]>): Promise<string | undefined> =>
         (await vscode.window.showOpenDialog({ title, canSelectMany: false, filters }))?.[0]?.fsPath;
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.insertCassette", async () => {
-        const path = await openFile("Insert cassette", { "Cassette images": ["cas"] });
+        const path = await openFile("Insert cassette", { "Cassette images": ["cas", "wav"] });
         if (path !== undefined) await media({ device: "cassette", action: "insert", path });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.recordCassette", async () => {
-        const path = (await vscode.window.showSaveDialog({ title: "Record cassette to", filters: { "Cassette images": ["cas"] } }))?.fsPath;
+        const path = (await vscode.window.showSaveDialog({ title: "Record cassette to", filters: { "Cassette images": ["cas", "wav"] } }))?.fsPath;
         if (path !== undefined) await media({ device: "cassette", action: "record", path });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectCassette", () => media({ device: "cassette", action: "eject" })));
@@ -226,6 +229,9 @@ export function activate(context: vscode.ExtensionContext): void {
                 if (isMediaSpeed(mode)) defaults[kind] = mode;
             }
             if (Object.keys(defaults).length !== 0) configuration.mediaSpeedDefaults = defaults;
+            // The media history's settings, which the session takes as it starts; a change later is sent to it.
+            const history = vscode.workspace.getConfiguration("retrocore.media.history");
+            configuration.mediaHistory = { enabled: history.get<boolean>("enabled", true), size: history.get<number>("size", 1024) };
             return configuration;
         }
     }));
@@ -296,15 +302,18 @@ export function activate(context: vscode.ExtensionContext): void {
                             : machine === "apple1" ? "Apple-1"
                                 : machine === "pet" ? petTitle(model)
                                 : machine === "vic20" ? (standard === "pal" ? "Commodore VIC-20 (PAL)" : "Commodore VIC-20")
+                                : machine === "c64" ? (standard === "pal" ? "Commodore 64 (PAL)" : "Commodore 64")
                                     : machine === "bbc" ? `BBC Micro ${model ?? "Model B"}`
                                         : machine === "atari800" ? model ?? "Atari 800"
-                                            : machine === "altair" ? "Altair 8800" : model ?? "Apple IIe";
+                                            : machine === "altair" ? "Altair 8800"
+                                                : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
                     // The Model III and 4 have white phosphor like the Model I, as the Altair's ADM-3A terminal and the
                     // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
                     // its title.
-                    const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "pet" ? "trs80-model1"
+                    const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "osi400"
+                        || machine === "pet" ? "trs80-model1"
                         : machine === "apple1" || machine === "coco" ? machine
-                            : machine === "bbc" || machine === "atari800" || machine === "vic20" ? "coco" : "apple2";
+                            : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64" ? "coco" : "apple2";
                     // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
                     const running = typeof message.body === "object" && message.body !== null && "running" in message.body && message.body.running === true;
                     const screen = running ? phosphor : "off";
@@ -337,6 +346,11 @@ export function activate(context: vscode.ExtensionContext): void {
                             if (panelKeyCode(input) !== undefined) {
                                 if (displaySession !== undefined) {
                                     void displaySession.customRequest("retro/key", { code: panelKeyCode(input) }).then(undefined, showError);
+                                }
+                            } else if (panelJoystick(input) !== undefined) {
+                                // The 64's joystick, from the numeric keypad.
+                                if (displaySession !== undefined) {
+                                    void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
                                 }
                             } else if (typeof input === "object" && input !== null && "button" in input && typeof input.button === "number"
                                 && Number.isInteger(input.button) && input.button >= 0 && input.button <= 1
@@ -373,8 +387,9 @@ export function activate(context: vscode.ExtensionContext): void {
                                 }
                             } else if (typeof input === "object" && input !== null && "command" in input && input.command === "clearScreen") {
                                 if (displaySession !== undefined) {
-                                    // The Apple-1's CLEAR SCREEN button, or the Altair terminal's.
-                                    const clear = displaySession.configuration.machine === "altair" ? "altair" : "apple1";
+                                    // The Apple-1's CLEAR SCREEN button, or the Altair's or Model 400's terminal's.
+                                    const machine = displaySession.configuration.machine;
+                                    const clear = machine === "altair" || machine === "osi400" ? machine : "apple1";
                                     void displaySession.customRequest(`${clear}/clearScreen`).then(undefined, showError);
                                 }
                             } else if (typeof input === "object" && input !== null && "command" in input && input.command === "sound"
@@ -420,6 +435,7 @@ export function activate(context: vscode.ExtensionContext): void {
             };
         }
     }));
+    return { extendMarkdownIt };
 }
 
 /** The prefix of an Apple session's own requests: apple3 for the Apple III, apple2 for the II family. */

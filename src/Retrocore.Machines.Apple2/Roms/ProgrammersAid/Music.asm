@@ -55,7 +55,7 @@ Pitch = $02FF
 ;; Keeps: X
 ;; Also: ENTRY (PA1)
 .proc PlayNote
-.assert * = $D717, "Music::PlayNote must stay at $D717, CALL -10473."
+    .assert * = $D717, "Music::PlayNote must stay at $D717, CALL -10473."
     jmp LookUp
 .endproc
 
@@ -64,7 +64,7 @@ Pitch = $02FF
 ;;
 ;; The paths through a loop take nearly the same time: where <NoteLength>'s low byte does not carry, a NOP and a JMP
 ;; stand for the INC of its high byte, and the JMPs to the next line stand for a taken branch; the carry, once in 256
-;; loops, takes 2 cycles more. Apple's listing calls the second half DOWN, which here would clash with
+;; loops, takes 2 cycles more. Apple's listing calls the second half `DOWN`, which here would clash with
 ;; <HiResGraphics::Step::Down>'s.
 ;; In: FirstHalfCount = the loops of the first half, SecondHalfCount = of the second, NoteLength = the length, as a
 ;;   negative count
@@ -76,8 +76,8 @@ Pitch = $02FF
     ldy FirstHalfCount
     lda Speaker
 
-;; Also: PLAY2 (PA1)
-FirstHalfLoop:
+    ;; Also: PLAY2 (PA1)
+    FirstHalfLoop:
     inc NoteLength
     bne FirstNotCarried
     inc NoteLength + 1
@@ -85,47 +85,47 @@ FirstHalfLoop:
     ; The note is over.
     rts
 
-;; Also: PATH1 (PA1)
-FirstNotCarried:
+    ;; Also: PATH1 (PA1)
+    FirstNotCarried:
     nop
     jmp CountFirstHalf
 
-;; Also: PATH2 (PA1)
-CountFirstHalf:
+    ;; Also: PATH2 (PA1)
+    CountFirstHalf:
     dey
     beq SecondHalf
     jmp NextFirstHalf
 
-;; Also: PATH3 (PA1)
-NextFirstHalf:
+    ;; Also: PATH3 (PA1)
+    NextFirstHalf:
     ; Always taken, as long as the branch to SecondHalf.
     bne FirstHalfLoop
 
-SecondHalf:
+    SecondHalf:
     ldy SecondHalfCount
     lda Speaker
 
-;; Also: PLAY3 (PA1)
-SecondHalfLoop:
+    ;; Also: PLAY3 (PA1)
+    SecondHalfLoop:
     inc NoteLength
     bne SecondNotCarried
     inc NoteLength + 1
     bne CountSecondHalf
     rts
 
-;; Also: PATH4 (PA1)
-SecondNotCarried:
+    ;; Also: PATH4 (PA1)
+    SecondNotCarried:
     nop
     jmp CountSecondHalf
 
-;; Also: PATH5 (PA1)
-CountSecondHalf:
+    ;; Also: PATH5 (PA1)
+    CountSecondHalf:
     dey
     beq Play
     jmp NextSecondHalf
 
-;; Also: PATH6 (PA1)
-NextSecondHalf:
+    ;; Also: PATH6 (PA1)
+    NextSecondHalf:
     ; Always taken.
     bne SecondHalfLoop
 .endproc
@@ -147,16 +147,16 @@ NextSecondHalf:
     sta SecondHalfCount
     lda Timbre
 
-;; Shifts the period right once for each halving that takes the timbre down to 1.
-;; Also: SHIFT (PA1)
-ShiftByTimbre:
+    ;; Shifts the period right once for each halving that takes the timbre down to 1.
+    ;; Also: SHIFT (PA1)
+    ShiftByTimbre:
     lsr
     beq SplitPeriod
     lsr SecondHalfCount
     bne ShiftByTimbre
 
-;; Apple's listing calls it DONE, which here would clash with <Renumber::Append::Done>.
-SplitPeriod:
+    ;; Apple's listing calls it DONE, which here would clash with <Renumber::Append::Done>.
+    SplitPeriod:
     lda NotePeriods,y
     sec
     sbc SecondHalfCount
@@ -188,21 +188,21 @@ SplitPeriod:
     nop
     jmp CountRest
 
-;; Also: REST2 (PA1)
-CountRest:
+    ;; Also: REST2 (PA1)
+    CountRest:
     inc NoteLength
     bne RestNotCarried
     inc NoteLength + 1
     bne NextRest
     rts
 
-;; Also: REST3 (PA1)
-RestNotCarried:
+    ;; Also: REST3 (PA1)
+    RestNotCarried:
     nop
     jmp NextRest
 
-;; Also: REST4 (PA1)
-NextRest:
+    ;; Also: REST4 (PA1)
+    NextRest:
     ; Always taken.
     bne Rest
 .endproc

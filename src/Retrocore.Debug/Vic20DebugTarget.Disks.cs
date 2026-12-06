@@ -88,12 +88,12 @@ internal sealed partial class Vic20DebugTarget
     ///   default) or 1540; <c>disks</c> lists images (<c>.d64</c> or <c>.g64</c>) for those drives in the order
     ///   <c>diskUnits</c> lists them, a null leaving a drive empty. Disks without units connect as many drives, from 8,
     ///   as they need. With neither, no drive is connected, as a VIC-20 came without one. The ROMs are MAME's
-    ///   <c>c1541</c> (901229-06) or <c>c1540</c> set, in <c>driveRomDirectory</c>, else <c>romDirectory</c> or
-    ///   <c>RETROCORE_VIC20_ROMS</c>; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
+    ///   <c>c1541</c> (901229-06) or <c>c1540</c> set, in <c>driveRomDirectory</c>, else the folder the VIC-20's dumps
+    ///   are looked for in (<see cref="LaunchRoms.Folder"/>), whichever ROMs it runs; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
-    /// <param name="romDirectory">The VIC-20's ROM directory, or null.</param>
+    /// <param name="romDirectory">The folder the VIC-20's dumps are looked for in, or null.</param>
     /// <exception cref="ArgumentException">A number, model or path is invalid.</exception>
     /// <exception cref="IOException">MAME's set is missing and the SDK's DOS source cannot be read.</exception>
     /// <exception cref="InvalidDataException">MAME's set is missing and the SDK's DOS source has errors.</exception>
@@ -108,6 +108,26 @@ internal sealed partial class Vic20DebugTarget
         if (!DiskModels.Contains(model)) { throw new ArgumentException("diskModel is 1541 or 1540."); }
 
         string?[] disks = args.ImagePaths("disks", "game.d64");
+        List<int> units = DiskUnits(args, disks.Length);
+        if (units.Count == 0) { return; }
+        Cbm1541Roms driveRoms = RomsFor(model);
+        List<Cbm1541> added = [.. units.Select(address => _machine.AddDisk(driveRoms, address))];
+        for (int index = 0; index < disks.Length; index++)
+        {
+            if (disks[index] is { } path) { Insert(added[index].Drive, path); }
+        }
+    }
+
+    /// <summary>
+    ///  Reads a launch's <c>diskUnits</c>, the serial bus's device numbers its drives take, 8-11: as many drives as
+    ///  <c>disks</c> names images, from 8, when it lists none.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="disks">How many images <c>disks</c> lists.</param>
+    /// <returns>The device numbers.</returns>
+    /// <exception cref="ArgumentException">A number is invalid, or there are more images than drives.</exception>
+    internal static List<int> DiskUnits(JsonObject args, int disks)
+    {
         List<int> units = [];
 
         // Anything but a list of numbers is a mistake, not a request for the default units.
@@ -134,21 +154,15 @@ internal sealed partial class Vic20DebugTarget
         }
         else
         {
-            for (int unit = 0; unit < disks.Length; unit++) { units.Add(FirstDiskAddress + unit); }
+            for (int unit = 0; unit < disks; unit++) { units.Add(FirstDiskAddress + unit); }
         }
 
-        if (disks.Length > units.Count)
+        if (disks > units.Count)
         {
-            throw new ArgumentException($"disks names {disks.Length} images for {units.Count} drives.");
+            throw new ArgumentException($"disks names {disks} images for {units.Count} drives.");
         }
 
-        if (units.Count == 0) { return; }
-        Cbm1541Roms driveRoms = RomsFor(model);
-        List<Cbm1541> added = [.. units.Select(address => _machine.AddDisk(driveRoms, address))];
-        for (int index = 0; index < disks.Length; index++)
-        {
-            if (disks[index] is { } path) { Insert(added[index].Drive, path); }
-        }
+        return units;
     }
 
     // A model's ROMs: MAME's set when the launch found it, else the SDK's build of the DOS (901229-06 for a 1541,
@@ -261,9 +275,13 @@ internal sealed partial class Vic20DebugTarget
         return problems;
     }
 
-    // Puts a disk in a drive, a G64 or D64 image, which saves back to its file. The image is read before the disk in
-    // the drive comes out, so a file that cannot be read leaves it in.
-    private static void Insert(CommodoreFloppyDrive drive, string path)
+    /// <summary>
+    ///  Puts a disk in a serial-bus drive, a G64 or D64 image, which saves back to its file. The image is read before
+    ///  the disk in the drive comes out, so a file that cannot be read leaves it in.
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <param name="path">The image's path.</param>
+    internal static void Insert(CommodoreFloppyDrive drive, string path)
     {
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
@@ -273,8 +291,14 @@ internal sealed partial class Vic20DebugTarget
         MediaActions.Register(disk, full, codec, bytes);
     }
 
-    // A drive's actions: insert, eject and writeProtect; saving is the session's.
-    private static void DriveAction(CommodoreFloppyDrive drive, string action, JsonObject args)
+    /// <summary>
+    ///  Does a serial-bus drive's action: insert, eject or writeProtect; saving is the session's.
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <param name="action">The action.</param>
+    /// <param name="args">The action's arguments: <c>path</c> or <c>writeProtected</c>.</param>
+    /// <exception cref="ArgumentException">The action or its arguments are invalid.</exception>
+    internal static void DriveAction(CommodoreFloppyDrive drive, string action, JsonObject args)
     {
         switch (action)
         {
@@ -292,7 +316,14 @@ internal sealed partial class Vic20DebugTarget
         }
     }
 
-    private JsonArray DiskState() => _machine.Disks.Select(unit => unit.Drive)
+    private JsonArray DiskState() => DiskState(_machine.Disks);
+
+    /// <summary>
+    ///  Describes serial-bus drives for <c>retro/media</c>: each one's device, disk, write protection, track and motor.
+    /// </summary>
+    /// <param name="disks">The drives.</param>
+    /// <returns>A state for each drive.</returns>
+    internal static JsonArray DiskState(IEnumerable<Cbm1541> disks) => disks.Select(unit => unit.Drive)
         .Select(drive => (JsonNode)new JsonObject
         {
             ["device"] = drive.Id,

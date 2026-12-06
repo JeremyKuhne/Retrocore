@@ -57,14 +57,14 @@ TREE_GREATER = 1
 ;; Also: TREES (WK11), TREESEARCH (A2POSRM, UCSD20), TRS (A2POSRM, UCSD20)
 .proc TreeSearch
 
-;; The name to find.
-Name = ProcedureNumber
+    ;; The name to find.
+    Name = ProcedureNumber
 
-;; The variable <TRS at StandardProcedures::TreeSearch> sets to the last node it reached.
-FoundNode = Pointer
+    ;; The variable <TRS at StandardProcedures::TreeSearch> sets to the last node it reached.
+    FoundNode = Pointer
 
-;; The node it is at.
-Node = Pointer2
+    ;; The node it is at.
+    Node = Pointer2
 
     ; Pull the parameters.
     pla
@@ -81,10 +81,10 @@ Node = Pointer2
     sta Node+1
 
     ; Compare the names a byte at a time, Y starting one before the first.
-CompareNode:
+    CompareNode:
     ldx #TREE_NAME_LENGTH
     ldy #$FF
-CompareByte:
+    CompareByte:
     dex
     bmi Found
     iny
@@ -103,13 +103,13 @@ CompareByte:
     bne FollowGreater
     cpx #0
     beq Greater
-FollowGreater:
+    FollowGreater:
     stx Node
     sta Node+1
     jmp CompareNode
 
     ; Less: on along the less link, unless it is NIL.
-GoLess:
+    GoLess:
     ldy #TREE_LESS_LINK
     lda (Node),y
     tax
@@ -119,30 +119,30 @@ GoLess:
     bne FollowLess
     cpx #0
     beq Less
-FollowLess:
+    FollowLess:
     stx Node
     sta Node+1
     jmp CompareNode
 
     ; Push the result.
-Found:
+    Found:
     lda #TREE_FOUND
     pha
     pha
     jmp SetFound
-Less:
+    Less:
     lda #TREE_LESS
     pha
     pha
     jmp SetFound
-Greater:
+    Greater:
     lda #0
     pha
     lda #TREE_GREATER
     pha
 
     ; Set the variable to the node.
-SetFound:
+    SetFound:
     ldy #0
     lda Node
     sta (FoundNode),y
@@ -158,8 +158,8 @@ SetFound:
 ;; Also: FILLC (WK11), FILLCHAR (A2POSRM, UCSD20), FLC (A2POSRM, UCSD20)
 .proc FillCharacters
 
-;; How many bytes to fill.
-Count = Offset
+    ;; How many bytes to fill.
+    Count = Offset
 
     ; Pull the character, in X, and the count.
     pla
@@ -177,7 +177,7 @@ Count = Offset
     jmp Fetch::Skip2
 
     ; Target = the sum of the two words.
-Fill:
+    Fill:
     pla
     sta Target
     pla
@@ -194,11 +194,11 @@ Fill:
     txa
     ldx Count+1
     ldy #0
-NextPage:
+    NextPage:
     cpx #0
     beq LastPart
     dex
-FillPage:
+    FillPage:
     sta (Target),y
     iny
     bne FillPage
@@ -206,14 +206,14 @@ FillPage:
     jmp NextPage
 
     ; Then the bytes left.
-LastPart:
+    LastPart:
     ldx Count
     jmp CountByte
-FillByte:
+    FillByte:
     sta (Target),y
     iny
     dex
-CountByte:
+    CountByte:
     bne FillByte
     jmp Fetch::Skip2
 .endproc
@@ -227,27 +227,27 @@ CountByte:
 ;; Also: SCAN (A2POSRM, UCSD20, WK11), SCN (A2POSRM, UCSD20)
 .proc Scan
 
-;; The byte being checked.
-Cursor = Procedure
+    ;; The byte being checked.
+    Cursor = Procedure
 
-;; Where the scan stops, the start plus the limit.
-Limit = Result
+    ;; Where the scan stops, the start plus the limit.
+    Limit = Result
 
-;; Where the scan starts.
-Start = Result + 4
+    ;; Where the scan starts.
+    Start = Result + 4
 
-;; The character the bytes are compared with.
-Wanted = Work2
+    ;; The character the bytes are compared with.
+    Wanted = Work2
 
-;; 0 to stop at a byte that is the character, or else at one that is not.
-Mode = Work3
+    ;; 0 to stop at a byte that is the character, or else at one that is not.
+    Mode = Work3
 
-;; The limit's high byte: negative to scan down.
-Direction = Work1
+    ;; The limit's high byte: negative to scan down.
+    Direction = Work1
 
-;; The limit. When the scan's end address is $8000 or above, the low byte is replaced by its two's complement, and the
-;; high byte by the end address's high byte's complement plus that carry. Nothing reads it.
-Distance = Offset
+    ;; The limit. When the scan's end address is $8000 or above, the low byte is replaced by its two's complement, and
+    ;; the high byte by the end address's high byte's complement plus that carry. Nothing reads it.
+    Distance = Offset
 
     ; Pull the parameters.
     pla
@@ -294,21 +294,21 @@ Distance = Offset
     sta Distance+1
 
     ; Does this byte stop the scan?
-Scan:
+    Scan:
     ldy #0
-CheckByte:
+    CheckByte:
     lda (Cursor),y
     cmp Wanted
     bne NotCharacter
     lda Mode
     beq Done
     jmp CheckLimit
-NotCharacter:
+    NotCharacter:
     lda Mode
     bne Done
 
     ; Or is it the last?
-CheckLimit:
+    CheckLimit:
     lda Limit
     cmp Cursor
     bne Step
@@ -317,14 +317,14 @@ CheckLimit:
     beq Done
 
     ; On to the next byte, up or down.
-Step:
+    Step:
     lda Direction
     bmi StepDown
     inc Cursor
     bne CheckByte
     inc Cursor+1
     jmp CheckByte
-StepDown:
+    StepDown:
     lda Cursor
     sec
     sbc #1
@@ -334,7 +334,7 @@ StepDown:
     jmp CheckByte
 
     ; Push how far it went.
-Done:
+    Done:
     lda Cursor
     sec
     sbc Start
@@ -356,21 +356,21 @@ Done:
 ;; Also: EXIT (A2POSRM, UCSD20, WK11)
 .proc ExitProcedure
 
-;; The procedure to leave.
-ExitProcedure = ProcedureNumber
+    ;; The procedure to leave.
+    ExitProcedure = ProcedureNumber
 
-;; Its segment.
-ExitSegment = Work1
+    ;; Its segment.
+    ExitSegment = Work1
 
-;; A frame on the way back through the dynamic links, whose <JumpTable>, <ProcedureDictionary> and dynamic link are its
-;; caller's.
-CallerFrame = Work2
+    ;; A frame on the way back through the dynamic links, whose <JumpTable>, <ProcedureDictionary> and dynamic link are
+    ;; its caller's.
+    CallerFrame = Work2
 
-;; The <JumpTable> of <CallerFrame>'s caller, then its exit word.
-CallerJtab = Pointer2
+    ;; The <JumpTable> of <CallerFrame>'s caller, then its exit word.
+    CallerJtab = Pointer2
 
-;; The current procedure's exit word, then <CallerFrame>'s caller's <ProcedureDictionary>.
-Word = Pointer
+    ;; The current procedure's exit word, then <CallerFrame>'s caller's <ProcedureDictionary>.
+    Word = Pointer
 
     ; Pull the parameters.
     pla
@@ -387,7 +387,7 @@ Word = Pointer
     jmp Pcodes::ExitSystem
 
     ; Send the current procedure to its exit code.
-ExitCurrent:
+    ExitCurrent:
     lda JumpTable
     sec
     sbc #ATTR_PROCEDURE_NUMBER - ATTR_EXIT
@@ -416,13 +416,13 @@ ExitCurrent:
     jmp Fetch::Next
 
     ; Go back from the current frame through the dynamic links.
-FindCaller:
+    FindCaller:
     lda LocalFrame
     sta CallerFrame
     lda LocalFrame+1
     sta CallerFrame+1
     jmp CheckCaller
-NextFrame:
+    NextFrame:
     ldy #MarkStack::DYNAMIC_LINK
     lda (CallerFrame),y
     tax
@@ -432,7 +432,7 @@ NextFrame:
     stx CallerFrame
 
     ; The frame's caller: an error when it is the system's outer block.
-CheckCaller:
+    CheckCaller:
     ldy #MarkStack::JUMP_TABLE
     lda (CallerFrame),y
     sta CallerJtab
@@ -445,14 +445,14 @@ CheckCaller:
     jmp ExecutionError::ExitFromUncalledProc
 
     ; Return into the caller's exit code.
-ExitCaller:
+    ExitCaller:
     lda CallerJtab
     sec
     sbc #ATTR_PROCEDURE_NUMBER - ATTR_EXIT
     sta CallerJtab
     bcs SetIpc
     dec CallerJtab+1
-SetIpc:
+    SetIpc:
     ldy #0
     lda CallerJtab
     sec
@@ -509,7 +509,7 @@ SetIpc:
     sta InstructionPointer
     bcc Report
     inc InstructionPointer+1
-Report:
+    Report:
     jmp ExecutionError::Interrupted
 .endproc
 
@@ -518,11 +518,11 @@ Report:
 ;; Also: TIM (A2POSRM, UCSD20), TIME (A2POSRM, UCSD20, WK11)
 .proc Time
 
-;; The variable on top.
-First = Pointer
+    ;; The variable on top.
+    First = Pointer
 
-;; The variable below it.
-Second = Pointer2
+    ;; The variable below it.
+    Second = Pointer2
 
     ; Pull the variables.
     pla
@@ -551,8 +551,8 @@ Second = Pointer2
 ;; In: <Source>, Target = the first bytes, MoveBytesBackward::Count = how many
 .proc MoveBytesBackward
 
-;; How many bytes to copy.
-Count = Offset
+    ;; How many bytes to copy.
+    Count = Offset
 
     ; Point past the last bytes.
     lda Source
@@ -573,13 +573,13 @@ Count = Offset
     ; Copy the whole pages, each from its byte $FF down, the page below the pointers.
     ldy #$FF
     ldx Count+1
-NextPage:
+    NextPage:
     dec Source+1
     dec Target+1
     cpx #0
     beq LastPart
     dex
-CopyPage:
+    CopyPage:
     lda (Source),y
     sta (Target),y
     dey
@@ -588,15 +588,15 @@ CopyPage:
     jmp NextPage
 
     ; Then the bytes left.
-LastPart:
+    LastPart:
     ldx Count
     jmp CountByte
-CopyByte:
+    CopyByte:
     lda (Source),y
     sta (Target),y
     dey
     dex
-CountByte:
+    CountByte:
     bne CopyByte
     jmp Fetch::Skip2
 .endproc
@@ -611,8 +611,8 @@ CountByte:
 ;;   MVR (A2POSRM, UCSD20)
 .proc MoveLeftOrRight
 
-;; How many bytes to copy.
-Count = Offset
+    ;; How many bytes to copy.
+    Count = Offset
 
     ; Pull the count.
     pla
@@ -631,7 +631,7 @@ Count = Offset
     jmp Fetch::Skip2
 
     ; Target and Source, each the sum of its two words.
-Move:
+    Move:
     pla
     sta Target
     pla
@@ -668,17 +668,17 @@ Move:
 ;; In: <Source>, Target = the first bytes, MoveBytes::Count = how many
 .proc MoveBytes
 
-;; How many bytes to copy.
-Count = Offset
+    ;; How many bytes to copy.
+    Count = Offset
 
     ; Copy the whole pages.
     ldx Count+1
     ldy #0
-NextPage:
+    NextPage:
     cpx #0
     beq LastPart
     dex
-CopyPage:
+    CopyPage:
     lda (Source),y
     sta (Target),y
     iny
@@ -688,15 +688,15 @@ CopyPage:
     jmp NextPage
 
     ; Then the bytes left.
-LastPart:
+    LastPart:
     ldx Count
     jmp CountByte
-CopyByte:
+    CopyByte:
     lda (Source),y
     sta (Target),y
     iny
     dex
-CountByte:
+    CountByte:
     bne CopyByte
     jmp Fetch::Skip2
 .endproc
@@ -718,7 +718,7 @@ CountByte:
     lda ProgramStackTop+1
     sbc Syscom::Directory+1
     jmp Push
-NoDirectory:
+    NoDirectory:
     lda ProgramStackTop
     sbc HeapTop
     tax
@@ -726,7 +726,7 @@ NoDirectory:
     sbc HeapTop+1
 
     ; Push it in words.
-Push:
+    Push:
     lsr a
     pha
     txa

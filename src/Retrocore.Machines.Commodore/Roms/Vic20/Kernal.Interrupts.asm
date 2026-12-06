@@ -74,27 +74,27 @@ BREAK_FLAG = %00010000
     bne StopKey
     jmp (CartridgeWarmStart)
 
-;; RESTORE without a cartridge: only with STOP down does the warm start follow.
-;; Also: NNMI19 (KV20)
-StopKey:
+    ;; RESTORE without a cartridge: only with STOP down does the warm start follow.
+    ;; Also: NNMI19 (KV20)
+    StopKey:
     bit Via1PortAHandshake          ; clears CA1's flag
     jsr Clock::Tick
     jsr KernalTestStopKey
     bne ToReturn
 
-;; The default of <BreakVector>, and RESTORE with STOP: restores the RAM vectors, the I/O and the screen, and
-;; warm-starts BASIC.
-;; Also: TIMB (KV20)
-Break:
+    ;; The default of <BreakVector>, and RESTORE with STOP: restores the RAM vectors, the I/O and the screen, and
+    ;; warm-starts BASIC.
+    ;; Also: TIMB (KV20)
+    Break:
     jsr Startup::RestoreVectors
     jsr Startup::InitializeIo
     jsr Editor::Initialize
     jmp (BasicWarmStart)
 
-;; RS-232's NMIs. The interrupts turned on are saved, to be turned on again, and all are turned off meanwhile; then
-;; timer 1's, sending. (Named so as not to shadow the Rs232 scope.)
-;; Also: NNMI20 (KV20)
-Rs232Bits:
+    ;; RS-232's NMIs. The interrupts turned on are saved, to be turned on again, and all are turned off meanwhile; then
+    ;; timer 1's, sending. (Named so as not to shadow the Rs232 scope.)
+    ;; Also: NNMI20 (KV20)
+    Rs232Bits:
     lda Via1InterruptEnable
     ora #VIA_INTERRUPTS_ON
     pha
@@ -113,15 +113,15 @@ Rs232Bits:
     sta Via1InterruptEnable
     jsr Rs232::SendNextBit
 
-;; On to <NmiHandler::Return>.
-;; Also: NMIRTN (KV20)
-ToReturn:
+    ;; On to <NmiHandler::Return>.
+    ;; Also: NMIRTN (KV20)
+    ToReturn:
     jmp Return
 
-;; Timer 2: samples the received bit, and reloads the timer to reach the next bit's middle, one bit time from this
-;; one, less the cycles the reload takes.
-;; Also: NNMI30 (KV20)
-ReceiveTimer:
+    ;; Timer 2: samples the received bit, and reloads the timer to reach the next bit's middle, one bit time from this
+    ;; one, less the cycles the reload takes.
+    ;; Also: NNMI30 (KV20)
+    ReceiveTimer:
     txa
     and #Rs232::RECEIVE_INTERRUPT
     beq StartBitEdge
@@ -140,9 +140,9 @@ ReceiveTimer:
     jsr Rs232::ReceiveBit
     jmp Return
 
-;; CB1's edge, a start bit: timer 2 is started to reach its middle.
-;; Also: NNMI40 (KV20)
-StartBitEdge:
+    ;; CB1's edge, a start bit: timer 2 is started to reach its middle.
+    ;; Also: NNMI40 (KV20)
+    StartBitEdge:
     txa
     and #Rs232::START_BIT_INTERRUPT
     beq Return
@@ -150,10 +150,10 @@ StartBitEdge:
     and #Rs232::CONTROL_BAUD_RATE
     bne SetBaudTimer                ; to the next instruction either way
 
-;; Half a bit's time from <Rs232::BaudRates>, for the baud rate's code; then timer 2's interrupt on, CB1's off, and
-;; the bits to count.
-;; Also: NNMI42 (KV20)
-SetBaudTimer:
+    ;; Half a bit's time from <Rs232::BaudRates>, for the baud rate's code; then timer 2's interrupt on, CB1's off, and
+    ;; the bits to count.
+    ;; Also: NNMI42 (KV20)
+    SetBaudTimer:
     asl a
     tax
     lda Rs232::BaudRates-2,x
@@ -168,10 +168,10 @@ SetBaudTimer:
     ldx Rs232::WordBits
     stx Rs232::ReceiveBitCount
 
-;; Restores Y, X and A, as the NMI handler or the kernal's IRQ entry pushed them, and returns from the interrupt.
-;; The tape's interrupt routines end here too.
-;; Also: NMIRTI (KV20), PREND (KV20)
-Return:
+    ;; Restores Y, X and A, as the NMI handler or the kernal's IRQ entry pushed them, and returns from the interrupt.
+    ;; The tape's interrupt routines end here too.
+    ;; Also: NMIRTI (KV20), PREND (KV20)
+    Return:
     pla
     tay
     pla
@@ -242,9 +242,9 @@ BaudRates:
     beq NotBreak
     jmp (BreakVector)
 
-;; An IRQ: through <IrqVector>.
-;; Also: PULS1 (KV20)
-NotBreak:
+    ;; An IRQ: through <IrqVector>.
+    ;; Also: PULS1 (KV20)
+    NotBreak:
     jmp (IrqVector)
 .endproc
 

@@ -102,7 +102,7 @@ L_585A:
 L_585D:
     CALL L_5D70
     CALL L_5D64
-    CPI $0D
+    CPI Ascii::CR
     JZ L_58F7
     CPI $08
     JZ L_588E
@@ -762,7 +762,7 @@ L_5C6D:
 
 L_5C74:
     LDAX D
-    CPI $0D
+    CPI Ascii::CR
     INX D
     RNZ
     LDAX D
@@ -817,7 +817,7 @@ L_5CAE:
     RZ
     CPI $43
     RZ
-    CPI $0D
+    CPI Ascii::CR
     JNZ L_5CAE
     ADI $36
     RET

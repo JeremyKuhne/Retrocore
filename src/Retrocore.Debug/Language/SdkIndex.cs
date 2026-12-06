@@ -93,6 +93,10 @@ internal sealed class SdkIndex
     private void Build(string roms)
     {
         IEnumerable<string> roots = Directory.Exists(roms) ? SourceIncludes.Roots(roms) : [];
+        // Model3.asm includes Level II, but SDK headers link to the Model I ROM under its own module name.
+        string level2 = Path.Join(roms, "Trs80", "Level2.asm");
+        if (File.Exists(level2)) { roots = roots.Append(level2).Distinct(StringComparer.OrdinalIgnoreCase); }
+
         SourceFileCache files = new();
         foreach (string root in roots)
         {

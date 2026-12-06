@@ -88,8 +88,8 @@ public interface IMachine
     /// <param name="maximumCycles">The most cycles to run.</param>
     /// <returns>
     ///  Why it returned, a <see cref="StepStop"/>, and the cycles run. A 6502 machine runs on through an
-    ///  interrupt's or reset's sequence to the instruction after it, so it reports only instructions; a Z80, 8080
-    ///  or 6809 machine stops at the first boundary and names what reached it. docs/MachineTiming.md gives each
+    ///  interrupt's or reset's sequence to the instruction after it, so it reports only instructions; a Z80, 8080,
+    ///  6800 or 6809 machine stops at the first boundary and names what reached it. docs/MachineTiming.md gives each
     ///  machine's rules.
     /// </returns>
     ProcessorExecutionResult StepInstruction(int maximumCycles);

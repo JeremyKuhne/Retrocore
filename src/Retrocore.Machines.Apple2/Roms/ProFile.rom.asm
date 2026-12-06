@@ -11,10 +11,10 @@
 ; It makes Apple's ProFile hard disk a ProDOS block device: it boots from it, and
 ; ProDOS reads, writes and asks the status of its blocks through it. It is our own
 ; firmware, not a copy of Apple's card's ROM, so its names are its own. Unlike the
-; slot 7 block device, it does the card's work itself: it talks to the ProFile over
-; the card's ports with the same handshakes as Apple's SOS driver for the Apple
-; III's ProFile card (Apple3/Roms/Sos/Drivers/Profile), a byte at a time, and
-; ProFileDrive in C# plays the ProFile's part.
+; Retrocore Block Controller, it does the card's work itself: it talks to the
+; ProFile over the card's ports with the same handshakes as Apple's SOS driver for
+; the Apple III's ProFile card (Apple3/Roms/Sos/Drivers/Profile), a byte at a time,
+; and ProFileDrive in C# plays the ProFile's part.
 ;
 ; THE CARD
 ;
@@ -269,7 +269,7 @@ SIGNATURE_07 = $3C
     bcc Succeed                     ; carry is clear from the status
 
     ; A format or above succeeds; a read or a write starts with a handshake for the command.
-Transfer:
+    Transfer:
     cmp #COMMAND_FORMAT
     bcs Succeed                     ; a format or above, which a ProFile needs none of
     ldy #RESPONSE_READY_FOR_COMMAND
@@ -301,13 +301,13 @@ Transfer:
 ;; In:    X = the slot times 16
 .proc SendData
     ldy #0
-FirstPage:
+    FirstPage:
     lda (Buffer),y
     sta DataOut,x
     iny
     bne FirstPage
     inc BufferHigh
-SecondPage:
+    SecondPage:
     lda (Buffer),y
     sta DataOut,x
     iny
@@ -322,7 +322,7 @@ SecondPage:
 ;; In:    Y = the response expected, X = the slot times 16
 .proc Handshake
     lda CommandOn,x
-WaitForResponse:
+    WaitForResponse:
     lda CardStatus,x
     bmi WaitForResponse             ; until BSY is high, the response on the port
     tya
@@ -331,7 +331,7 @@ WaitForResponse:
     lda #ANSWER_GO_ON
     sta DataOut,x
     lda CommandOff,x
-WaitForDone:
+    WaitForDone:
     lda CardStatus,x
     bpl WaitForDone                 ; until BSY is low again
 
@@ -351,7 +351,7 @@ WaitForDone:
     lsr a
     bcs Fail                        ; the operation failed
     ldy #3
-OtherStatus:
+    OtherStatus:
     lda DataIn,x
     dey
     bne OtherStatus
@@ -360,19 +360,19 @@ OtherStatus:
     lda Command
     lsr a
     bcc Done                        ; a write
-FirstPage:
+    FirstPage:
     lda DataIn,x
     sta (Buffer),y
     iny
     bne FirstPage
     inc BufferHigh
-SecondPage:
+    SecondPage:
     lda DataIn,x
     sta (Buffer),y
     iny
     bne SecondPage
     dec BufferHigh
-Done:
+    Done:
     lda #0
     clc
     rts
@@ -403,10 +403,10 @@ Done:
 .proc FinishBoot
     bcs Failed
     jmp BootEntry
-Failed:
+    Failed:
     lda Startup::PowerUp::NextSlot
     cmp #OPCODE_LDY_IMMEDIATE
-Stop:
+    Stop:
     bne Stop                        ; the original Monitor
     jmp Startup::PowerUp::NextSlot
 .endproc

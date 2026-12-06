@@ -113,7 +113,7 @@ SEQOUT:
     POP AF
     PUSH AF
     LD D,[HL]                       ; D = the column
-    CP $0D
+    CP Ascii::CR
     LD [HL],B                       ; a return: back to column 0
     JP Z,SEQOUT_1
     ADD A,$E0                       ; carry = a printing character, from a space up
@@ -1282,7 +1282,7 @@ RNDOUT:
     ADD HL,BC
     LD D,[HL]
     LD [HL],$00
-    CP $0D
+    CP Ascii::CR
     JP Z,RNDOUT_1                   ; a return: back to column 0
     ADD A,$E0                       ; carry = a printing character
     LD A,D

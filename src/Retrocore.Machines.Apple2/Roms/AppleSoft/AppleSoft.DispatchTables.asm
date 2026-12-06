@@ -6,6 +6,8 @@
 ;; evaluation uses <FunctionTable> and <OperatorTable>. <ReportError> indexes <ErrorMessages> by byte offset, not by an
 ;; ordinal error number.
 
+.include <ascii.inc>
+
 ;; Handler addresses minus one for the 64 statements, indexed by token $80-$BF.
 ;;
 ;; <DispatchStatement> pushes the high and low bytes and returns through <GetNextCharacter>; the RTS increments the
@@ -478,7 +480,7 @@ LineNumberPrefix:
 ;; Break message: carriage return, `BREAK`, a bell and a zero terminator.
 ;; Also: BRKTXT (M6502)
 BreakMessage:
-    .byte $0D, "BREAK", $07, $00
+    .byte Ascii::CR, "BREAK", Ascii::BEL, 0
 
 ; Microsoft's REDDY, the READY message's offset, and GOTK, the GO token, are not defined: AppleSoft has neither
 ; the message nor the keyword, and nothing uses them.

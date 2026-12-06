@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Debug.Project;
 using System.Collections.Concurrent;
 
 namespace Retrocore.Debug.Language;
@@ -86,14 +87,19 @@ internal sealed partial class LanguageWorkspace
     /// <param name="text">The text.</param>
     internal void Update(string path, string text)
     {
-        _open[path] = text;
-        if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
+        // The text changes and its root is in flight together, so that IsCurrent never sees the new text with the old
+        // analysis as current.
+        lock (_scheduling)
         {
-            ConfigurationChanged(path);
-            return;
-        }
+            _open[path] = text;
+            if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
+            {
+                ConfigurationChanged(path);
+                return;
+            }
 
-        Schedule(RootOf(path));
+            Schedule(RootOf(path));
+        }
     }
 
     /// <summary>
@@ -102,24 +108,27 @@ internal sealed partial class LanguageWorkspace
     /// <param name="path">The full path.</param>
     internal void Close(string path)
     {
-        _open.TryRemove(path, out _);
-
-        // A root with no open document left keeps no analyses for the next edit, which a new open makes afresh, nor
-        // their last findings to carry, as the files may change on disk while closed.
-        string closed = RootOf(path);
-        if (!_open.Keys.Any(open => string.Equals(RootOf(open), closed, StringComparison.OrdinalIgnoreCase)))
+        lock (_scheduling)
         {
-            _lints.TryRemove(closed, out _);
-            _analysisPublished.TryRemove(closed, out _);
-        }
+            _open.TryRemove(path, out _);
 
-        if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
-        {
-            ConfigurationChanged(path);
-            return;
-        }
+            // A root with no open document left keeps no analyses for the next edit, which a new open makes afresh,
+            // nor their last findings to carry, as the files may change on disk while closed.
+            string closed = RootOf(path);
+            if (!_open.Keys.Any(open => string.Equals(RootOf(open), closed, StringComparison.OrdinalIgnoreCase)))
+            {
+                _lints.TryRemove(closed, out _);
+                _analysisPublished.TryRemove(closed, out _);
+            }
 
-        Schedule(RootOf(path));
+            if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
+            {
+                ConfigurationChanged(path);
+                return;
+            }
+
+            Schedule(RootOf(path));
+        }
     }
 
     /// <summary>
@@ -146,6 +155,51 @@ internal sealed partial class LanguageWorkspace
     }
 
     /// <summary>
+    ///  Reanalyzes the roots that read a file changed on disk, such as an include several roots share that no editor
+    ///  has open; an open file's text is the editor's, so its changes on disk change nothing.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A root is analyzed again when its latest analysis, or the last one that assembled, read the file. So is any
+    ///   root whose analysis is scheduled or running, as which files it reads is not known until it ends, and, when the
+    ///   file is new, a root whose latest analysis failed, as one may for the include that was missing, and a project
+    ///   target whose sources now include it. The SDK's ROM sources are indexed once and never change while the server
+    ///   runs.
+    ///  </para>
+    /// </remarks>
+    /// <param name="path">The file's full path.</param>
+    /// <param name="created">Whether the file was created, rather than changed or deleted.</param>
+    internal void SourceChanged(string path, bool created)
+    {
+        bool source = SourceIncludes.IsAssemblySource(path);
+
+        // Listing a target's sources walks the disk, so it is done before taking the lock, which edits wait on.
+        List<string> roots = created && source && !_open.ContainsKey(path)
+            ? [.. _analyses.Keys.Where(root => ProjectSources.AssemblesAfresh(root, path))]
+            : [];
+
+        lock (_scheduling)
+        {
+            if (_open.ContainsKey(path)) { return; }
+
+            // A target its project dropped since is not analyzed again.
+            roots.RemoveAll(root => !_analyses.ContainsKey(root));
+            foreach ((string root, SourceAnalysis latest) in _analyses)
+            {
+                if (latest.Members.Contains(path)
+                    || (_lastGood.TryGetValue(root, out SourceAnalysis? good) && good.Members.Contains(path))
+                    || (created && source && !latest.Result.Success))
+                {
+                    roots.Add(root);
+                }
+            }
+
+            if (source) { roots.AddRange(_inFlight.Keys); }
+            foreach (string root in roots.Distinct(StringComparer.OrdinalIgnoreCase)) { Schedule(root); }
+        }
+    }
+
+    /// <summary>
     ///  Analyzes a project's targets and open sources again, each source through the target it now belongs to, after
     ///  its file or its active target changed. Its targets' analyses are forgotten and their diagnostics cleared
     ///  first, since a source may now be analyzed through another target.
@@ -158,9 +212,15 @@ internal sealed partial class LanguageWorkspace
         bool IsTarget(string root) => root.EndsWith(ProjectSources.Extension, StringComparison.OrdinalIgnoreCase) && InProject(root);
 
         ProjectSources.Forget(folder);
+        List<string> releasedHeaders = [];
         foreach ((string path, string root) in _owners)
         {
-            if (IsTarget(root) || InProject(path)) { _owners.TryRemove(KeyValuePair.Create(path, root)); }
+            if ((IsTarget(root) || InProject(path))
+                && _owners.TryRemove(KeyValuePair.Create(path, root))
+                && SdkHeaderMarker(path) is not null)
+            {
+                releasedHeaders.Add(path);
+            }
         }
 
         List<string> dropped = [.. _analyses.Keys.Concat(_pending.Keys).Where(IsTarget).Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -202,6 +262,8 @@ internal sealed partial class LanguageWorkspace
             {
                 if (_pending.TryRemove(root, out CancellationTokenSource? waiting)) { waiting.Cancel(); }
             }
+
+            foreach (string header in releasedHeaders) { RecheckReleasedHeader(header); }
         }
     }
 
@@ -277,6 +339,38 @@ internal sealed partial class LanguageWorkspace
     }
 
     /// <summary>
+    ///  Gets whether an analysis is of a file's root as it is now: the latest, with no newer one scheduled or running,
+    ///  and assembled from the text each of its open files has now, which an edit to a file another root owns (an
+    ///  include several roots share) changes without scheduling this one.
+    /// </summary>
+    /// <param name="analysis">The analysis, as <see cref="AnalysisOf"/> gave it.</param>
+    /// <param name="path">The full path.</param>
+    /// <returns>Whether no edit since has yet to be analyzed.</returns>
+    internal bool IsCurrent(SourceAnalysis analysis, string path)
+    {
+        string root = RootOf(path);
+        lock (_scheduling)
+        {
+            if (_inFlight.ContainsKey(root)
+                || !_analyses.TryGetValue(root, out SourceAnalysis? latest)
+                || !ReferenceEquals(latest, analysis))
+            {
+                return false;
+            }
+
+            foreach (string member in analysis.Members)
+            {
+                if (OpenText(member) is { } text && !analysis.LinesOf(member).AsSpan().SequenceEqual(SourceText.Lines(text)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>
     ///  Gets the analysis a file belongs to, waiting for its first assembly when it has none yet.
     /// </summary>
     /// <remarks>
@@ -316,9 +410,16 @@ internal sealed partial class LanguageWorkspace
     /// <param name="path">The full path.</param>
     /// <param name="cancellation">Cancels the wait.</param>
     /// <returns>A task that completes when the root is idle.</returns>
-    internal async Task IdleAsync(string path, CancellationToken cancellation)
+    internal Task IdleAsync(string path, CancellationToken cancellation) => IdleRootAsync(RootOf(path), cancellation);
+
+    /// <summary>
+    ///  Waits for the given root's attempt, even if another root has since taken ownership of its file.
+    /// </summary>
+    /// <param name="root">The scheduled root's full path.</param>
+    /// <param name="cancellation">Cancels the wait.</param>
+    /// <returns>A task that completes when the root is idle.</returns>
+    internal async Task IdleRootAsync(string root, CancellationToken cancellation)
     {
-        string root = RootOf(path);
         while (true)
         {
             TaskCompletionSource released = Released(root);
@@ -358,7 +459,7 @@ internal sealed partial class LanguageWorkspace
         // target no longer lists can change without an analysis; files a source includes go by the last that did.
         if (ProjectSources.RootOf(path) is { } target) { return target; }
         if (_owners.TryGetValue(path, out string? root)) { return root; }
-        return SourceIncludes.RootOf(path);
+        return SdkHeaderMarker(path) is not null ? path : SourceIncludes.RootOf(path);
     }
 
     private void Schedule(string root)
@@ -404,19 +505,42 @@ internal sealed partial class LanguageWorkspace
     {
         bool target = root.EndsWith(ProjectSources.Extension, StringComparison.OrdinalIgnoreCase);
         if (!target && OpenText(root) is null && !File.Exists(root)) { return; }
-        SourceAnalysis analysis = SourceAnalysis.Assemble(root, OpenText);
-        cancellation.ThrowIfCancellationRequested();
-        _analyses[root] = analysis;
-        if (analysis.Result.Success) { _lastGood[root] = analysis; }
-
-        // A project's source in several targets belongs only to the one it prefers: the active target, or the first
-        // that assembles it.
-        foreach (string member in analysis.Members.Where(analysis.Owns))
+        string? headerMarker = SdkHeaderMarker(root);
+        bool standaloneHeader = headerMarker is not null;
+        SourceAnalysis analysis = SourceAnalysis.Assemble(root, OpenText, headerMarker: headerMarker);
+        List<string> releasedHeaders = [];
+        lock (_scheduling)
         {
-            _owners[member] = root;
+            if (!Current(root, cancellation)) { return; }
+            if (_analyses.TryGetValue(root, out SourceAnalysis? previous))
+            {
+                foreach (string member in previous.Members.Where(member => !analysis.Members.Contains(member)))
+                {
+                    if (_owners.TryRemove(KeyValuePair.Create(member, root))
+                        && SdkHeaderMarker(member) is not null)
+                    {
+                        releasedHeaders.Add(member);
+                    }
+                }
+            }
+
+            _analyses[root] = analysis;
+            if (analysis.Result.Success) { _lastGood[root] = analysis; }
+
+            // Browsing owns only the header, not its dependencies, and cannot take it away from an assembly.
+            if (standaloneHeader)
+            {
+                _owners.TryAdd(root, root);
+            }
+            else
+            {
+                foreach (string member in analysis.Members.Where(analysis.Owns)) { _owners[member] = root; }
+            }
+
+            foreach (string member in releasedHeaders) { RecheckReleasedHeader(member); }
+            Release(root);
         }
 
-        Release(root);
         // Until the analyses run again, what they found last stays, so their diagnostics do not flicker off with each
         // edit while typing; an assembly they will not run on, as one with errors, drops them.
         bool analyzing = _sdkIndexed && analysis.Result.Success;
@@ -438,7 +562,7 @@ internal sealed partial class LanguageWorkspace
                 last = Unmoved(analysis, earlier.Found, earlier.Lines);
             }
 
-            Send(analysis, Joined(published, last));
+            Send(analysis, Joined(published, last), standaloneHeader);
         }
 
         // The static analyses come after, off the edit path: the next edit cancels them, and what they find joins
@@ -456,7 +580,7 @@ internal sealed partial class LanguageWorkspace
             {
                 if (!Current(root, cancellation)) { return; }
                 _analysisPublished.TryRemove(root, out _);
-                Send(analysis, published);
+                Send(analysis, published, standaloneHeader);
             }
 
             return;
@@ -472,7 +596,7 @@ internal sealed partial class LanguageWorkspace
             if (!Current(root, cancellation)) { return; }
             _analysisPublished[root] = (found, found.Keys.ToDictionary(path => path, path => analysis.LinesOf(path).Length, StringComparer.OrdinalIgnoreCase));
             if (found.Count == 0 && last is not { Count: > 0 }) { return; }
-            Send(analysis, all);
+            Send(analysis, all, standaloneHeader);
         }
     }
 
@@ -520,9 +644,10 @@ internal sealed partial class LanguageWorkspace
     {
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string member in analysis.Members) { byFile[member] = []; }
+
         foreach (AssemblyDiagnostic diagnostic in analysis.Result.Diagnostics)
         {
-            (string path, Diagnostic item) = Convert(diagnostic, analysis.Root);
+            (string path, Diagnostic item) = Convert(diagnostic, analysis.Root, analysis);
             if (!byFile.TryGetValue(path, out List<Diagnostic>? list)) { byFile[path] = list = []; }
             list.Add(item);
         }
@@ -555,21 +680,57 @@ internal sealed partial class LanguageWorkspace
         return byFile;
     }
 
+    private static string? SdkHeaderMarker(string root)
+    {
+        if (!Path.GetExtension(root).Equals(".inc", LaunchMedia.PathComparison)) { return null; }
+        string? sdk = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(SdkModules.RomDirectory));
+        return TargetDefines.HeaderMarker(root, SdkModules.SdkDirectory)
+            ?? (sdk is not null ? TargetDefines.HeaderMarker(root, sdk) : null)
+            ?? (RepositoryRoot(root) is { } repository
+                ? TargetDefines.HeaderMarker(root, Path.Join(repository, "sdk")) : null);
+    }
+
+    // Called under _scheduling, after the previous owning analysis no longer includes the header.
+    private void RecheckReleasedHeader(string path)
+    {
+        string? including = _analyses.Values
+            .Where(other => other.Members.Contains(path) && other.Owns(path) && SdkHeaderMarker(other.Root) is null)
+            .Select(other => other.Root)
+            .Min(StringComparer.OrdinalIgnoreCase);
+
+        if (including is not null && _owners.TryAdd(path, including))
+        {
+            Schedule(including);
+        }
+        else if (OpenText(path) is not null)
+        {
+            Schedule(RootOf(path));
+        }
+    }
+
     // Publishes diagnostics by file: on the files the analysis owns, and none on those it reported on before but no
     // longer includes.
-    private void Send(SourceAnalysis analysis, Dictionary<string, List<Diagnostic>> diagnostics)
+    private void Send(SourceAnalysis analysis, Dictionary<string, List<Diagnostic>> diagnostics, bool standaloneHeader)
     {
         Dictionary<string, List<Diagnostic>> byFile = new(diagnostics, StringComparer.OrdinalIgnoreCase);
 
-        // A target reports only on the sources it owns, so a source two targets assemble shows its own target's.
-        foreach (string path in byFile.Keys.Where(path => !analysis.Owns(path)).ToList()) { byFile.Remove(path); }
+        bool NoOtherOwner(string path) => !_owners.TryGetValue(path, out string? owner)
+            || string.Equals(owner, analysis.Root, StringComparison.OrdinalIgnoreCase);
+
+        // Browsing owns only the header, and not even that if an including assembly has taken over.
+        bool Owns(string path) => standaloneHeader
+            ? string.Equals(path, analysis.Root, StringComparison.OrdinalIgnoreCase) && NoOtherOwner(path)
+            : analysis.Owns(path);
+
+        foreach (string path in byFile.Keys.Where(path => !Owns(path)).ToList()) { byFile.Remove(path); }
 
         // Files this root reported before but no longer includes get their diagnostics cleared.
         HashSet<string> previous = _published.GetOrAdd(analysis.Root, _ => [with(StringComparer.OrdinalIgnoreCase)]);
         lock (previous)
         {
             // A file that another target owns now is that target's to report on, so it is not cleared here.
-            foreach (string stale in previous.Where(path => !byFile.ContainsKey(path) && analysis.Owns(path)).ToList())
+            foreach (string stale in previous.Where(path =>
+                !byFile.ContainsKey(path) && Owns(path) && NoOtherOwner(path)).ToList())
             {
                 byFile[stale] = [];
             }
@@ -612,7 +773,8 @@ internal sealed partial class LanguageWorkspace
         });
     }
 
-    private (string Path, Diagnostic Diagnostic) Convert(AssemblyDiagnostic diagnostic, string root)
+    private (string Path, Diagnostic Diagnostic) Convert(
+        AssemblyDiagnostic diagnostic, string root, SourceAnalysis? analysis = null)
     {
         // Report where the error is; the include and macro chain is the related information.
         AssemblyLocation? location = diagnostic.Location;
@@ -623,6 +785,7 @@ internal sealed partial class LanguageWorkspace
 
         string path = location is null || location.Path.Length == 0 ? root : Path.GetFullPath(location.Path);
         int line = location?.Line ?? 0;
+        int column = location?.Column ?? 0;
         List<DiagnosticRelatedInformation> related = [];
         for (AssemblyLocation? from = location?.ExpandedFrom; from is not null; from = from.ExpandedFrom)
         {
@@ -639,9 +802,26 @@ internal sealed partial class LanguageWorkspace
             });
         }
 
+        // A borrowed equates file is linted in its own ROM, but assembly errors in the borrowing ROM still matter.
+        if (analysis is { IsTarget: false } && !analysis.Owns(path))
+        {
+            DiagnosticRelatedInformation? include = related.Find(item =>
+                string.Equals(item.Location.Uri.GetFileSystemPath(), root, StringComparison.OrdinalIgnoreCase));
+
+            related.Add(new()
+            {
+                Location = new() { Uri = DocumentUri.FromFileSystemPath(path), Range = LineRange(path, line, column) },
+                Message = "error in the included file"
+            });
+
+            path = root;
+            line = include?.Location.Range.Start.Line ?? 0;
+            column = include?.Location.Range.Start.Character ?? 0;
+        }
+
         return (path, new Diagnostic
         {
-            Range = LineRange(path, line, location?.Column ?? 0),
+            Range = LineRange(path, line, column),
             Severity = DiagnosticSeverity.Error,
             Code = diagnostic.Code,
             Source = "retrocore",

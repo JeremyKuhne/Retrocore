@@ -67,26 +67,26 @@ QUOTE_CODE = ((KEY_QUOTE ^ '0') + KEY_CODE_OFFSET) & $FF
 ;;   Loop = copies X + 1 bytes of A1 to PC: X = 1 for both
 ;; Also: A1PC (A2RM78, A2RM79, IIEROM82)
 .proc SetPcFromA1
-.assert * = $FE75, "SetPcFromA1 must stay at $FE75."
+    .assert * = $FE75, "SetPcFromA1 must stay at $FE75."
     txa
     beq Done
 
-;; Copies X + 1 bytes of A1 to PC: X = 1 for both.
-;;
-;; $FE78 in every build, which the Enhanced IIe's mini-assembler calls.
-;; In: X = the index of the last byte
-;; Out: X = $FF
-;; Also: A1PCLP (A2RM78, IIEROM82)
-Loop:
-.assert * = $FE78, "SetPcFromA1::Loop must stay at $FE78, where the Enhanced IIe's firmware calls it."
+    ;; Copies X + 1 bytes of A1 to PC: X = 1 for both.
+    ;;
+    ;; $FE78 in every build, which the Enhanced IIe's mini-assembler calls.
+    ;; In: X = the index of the last byte
+    ;; Out: X = $FF
+    ;; Also: A1PCLP (A2RM78, IIEROM82)
+    Loop:
+    .assert * = $FE78, "SetPcFromA1::Loop must stay at $FE78, where the Enhanced IIe's firmware calls it."
     lda Address1,x
     sta ProgramCounter,x
     dex
     bpl Loop
 
-;; The return.
-;; Also: A1PCRTS (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Done:
+    ;; The return.
+    ;; Also: A1PCRTS (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -97,7 +97,7 @@ Done:
 ;; Keeps: A, X
 ;; Also: SETINV (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetInverse
-.assert * = $FE80, "SetInverse must stay at $FE80."
+    .assert * = $FE80, "SetInverse must stay at $FE80."
     ldy #TEXT_INVERSE
     bne SetNormal::Store
 .endproc
@@ -111,13 +111,13 @@ Done:
 ;;   Store = sets <InverseMask> to Y
 ;; Also: SETNORM (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetNormal
-.assert * = $FE84, "SetNormal must stay at $FE84."
+    .assert * = $FE84, "SetNormal must stay at $FE84."
     ldy #TEXT_NORMAL
 
-;; Sets <InverseMask> to Y.
-;; In: Y = the mask
-;; Also: SETIFLG (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Store:
+    ;; Sets <InverseMask> to Y.
+    ;; In: Y = the mask
+    ;; Also: SETIFLG (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Store:
     sty InverseMask
     rts
 .endproc
@@ -127,7 +127,7 @@ Store:
 ;; At $FE89.
 ;; Also: SETKBD (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetKeyboard
-.assert * = $FE89, "SetKeyboard must stay at $FE89."
+    .assert * = $FE89, "SetKeyboard must stay at $FE89."
     lda #0
     ; Falls into SetInput.
 .endproc
@@ -140,13 +140,13 @@ Store:
 ;;   FromA2 = control-K: sets the input hook to the slot in <Address2>, the number before it
 ;; Also: INPORT (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetInput
-.assert * = $FE8B, "SetInput must stay at $FE8B."
+    .assert * = $FE8B, "SetInput must stay at $FE8B."
     sta Address2
 
-;; Control-K: sets the input hook to the slot in <Address2>, the number before it.
-;; In: Address2 = the slot
-;; Also: INPRT (A2RM78, A2RM79, IIEROM82, IIETRM85)
-FromA2:
+    ;; Control-K: sets the input hook to the slot in <Address2>, the number before it.
+    ;; In: Address2 = the slot
+    ;; Also: INPRT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    FromA2:
     ldx #InputHook
     ldy #<KeyboardIn
     bne SetHook
@@ -157,7 +157,7 @@ FromA2:
 ;; At $FE93.
 ;; Also: SETVID (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetScreen
-.assert * = $FE93, "SetScreen must stay at $FE93."
+    .assert * = $FE93, "SetScreen must stay at $FE93."
     lda #0
     ; Falls into SetOutput.
 .endproc
@@ -170,13 +170,13 @@ FromA2:
 ;;   FromA2 = control-P: sets the output hook to the slot in <Address2>, the number before it
 ;; Also: OUTPORT (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetOutput
-.assert * = $FE95, "SetOutput must stay at $FE95."
+    .assert * = $FE95, "SetOutput must stay at $FE95."
     sta Address2
 
-;; Control-P: sets the output hook to the slot in <Address2>, the number before it.
-;; In: Address2 = the slot
-;; Also: OUTPRT (A2RM78, A2RM79, IIEROM82, IIETRM85)
-FromA2:
+    ;; Control-P: sets the output hook to the slot in <Address2>, the number before it.
+    ;; In: Address2 = the slot
+    ;; Also: OUTPRT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    FromA2:
     ldx #OutputHook
     ldy #<ScreenOut
     ; Falls into SetHook.
@@ -197,38 +197,38 @@ FromA2:
 ;;     the slot
 ;; Also: IOPRT (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetHook
-.assert * = $FE9B, "SetHook must stay at $FE9B."
+    .assert * = $FE9B, "SetHook must stay at $FE9B."
     lda Address2
     and #SLOT_NUMBER_MASK
-.if ENHANCED
+    .if ENHANCED
     beq Store
-.else
+    .else
     beq Default
-.endif
+    .endif
 
     ; A slot: $Cn00.
     ora #SLOT_ROM_PAGE
     ldy #0
-.if .not ENHANCED
+    .if .not ENHANCED
     beq Store
 
-;; Slot 0: the page of the Monitor's keyboard and screen routines.
-;; Also: IOPRT1 (A2RM78, A2RM79, IIEROM82)
-Default:
+    ;; Slot 0: the page of the Monitor's keyboard and screen routines.
+    ;; Also: IOPRT1 (A2RM78, A2RM79, IIEROM82)
+    Default:
     lda #>ScreenOut
-.endif
+    .endif
 
-;; Stores the hook, which on the Enhanced IIe the firmware then finishes.
-;; Also: IOPRT2 (A2RM78, A2RM79, IIEROM82)
-Store:
+    ;; Stores the hook, which on the Enhanced IIe the firmware then finishes.
+    ;; Also: IOPRT2 (A2RM78, A2RM79, IIEROM82)
+    Store:
     sty SlotPointer,x
     sta LOC1,x
-.if ENHANCED
+    .if ENHANCED
     ldy #FIRMWARE_SET_HOOK
     jmp CallFirmware
-.else
+    .else
     rts
-.endif
+    .endif
 .endproc
 
     ; An unused byte.
@@ -328,7 +328,7 @@ ChecksumFix:
 ;; Also: STEPZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Step
     rts
-.if MONITOR = MONITOR_AUTOSTART
+    .if MONITOR = MONITOR_AUTOSTART
 
     ; The Control-Y entry: five NOPs into User.
     nop
@@ -336,7 +336,7 @@ ChecksumFix:
     nop
     nop
     nop
-.endif
+    .endif
 .endproc
 .if MONITOR = MONITOR_IIE && .not ENHANCED
 
@@ -364,13 +364,13 @@ ChecksumFix:
 ;;   Done = the return, which the firmware jumps to at $FEC8
 ;; Also: SLOTRTS (UNKN), FUNCEXIT (IIETRM85), RETCX1 (IIETRM85)
 .proc SelectSlotRom
-.assert * = $FEC5, "SelectSlotRom must stay at $FEC5, where the firmware returns through it."
+    .assert * = $FEC5, "SelectSlotRom must stay at $FEC5, where the firmware returns through it."
     sta InternalCxRomOff
 
-;; The return, which the firmware jumps to at $FEC8.
-;; Also: RETCX2 (IIETRM85)
-Done:
-.assert * = $FEC8, "SelectSlotRom::Done must stay at $FEC8, where the firmware jumps to it."
+    ;; The return, which the firmware jumps to at $FEC8.
+    ;; Also: RETCX2 (IIETRM85)
+    Done:
+    .assert * = $FEC8, "SelectSlotRom::Done must stay at $FEC8, where the firmware jumps to it."
     rts
 
     ; An unused byte.
@@ -396,7 +396,7 @@ Done:
 ;; In: Address1/Address1High = the first address, Address2/Address2High = the last
 ;; Also: WRITE (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc WriteCassette
-.assert * = $FECD, "WriteCassette must stay at $FECD."
+    .assert * = $FECD, "WriteCassette must stay at $FECD."
     lda #WRITE_HEADER_LENGTH
     sta InternalCxRomOn
     jsr WriteCassetteData
@@ -414,16 +414,16 @@ Done:
 ;; Out: Address1/Address1High = the address after A2
 ;; Also: WRITE (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc WriteCassette
-.assert * = $FECD, "WriteCassette must stay at $FECD."
+    .assert * = $FECD, "WriteCassette must stay at $FECD."
     lda #WRITE_HEADER_LENGTH
     jsr Cassette::WriteHeader
 
     ; Cassette::WriteHeader leaves A at $FF, where the checksum starts.
     ldy #WRITE_FIRST_COUNT
 
-;; Writes the byte at A1, keeping the checksum on the stack, and steps A1 to the next until it passes A2.
-;; Also: WR1 (A2RM78, A2RM79, IIEROM82)
-NextByte:
+    ;; Writes the byte at A1, keeping the checksum on the stack, and steps A1 to the next until it passes A2.
+    ;; Also: WR1 (A2RM78, A2RM79, IIEROM82)
+    NextByte:
     ldx #0
     eor (Address1,x)
     pha
@@ -439,16 +439,16 @@ NextByte:
     jsr Byte
     beq Beep
 
-;; Writes the 8 bits of A, high bit first.
-;; In: A = the byte, Y = the count for the first bit
-;; Out: X = 0, zero = set
-;; Also: WRBYTE (A2RM78, A2RM79, IIEROM82)
-Byte:
+    ;; Writes the 8 bits of A, high bit first.
+    ;; In: A = the byte, Y = the count for the first bit
+    ;; Out: X = 0, zero = set
+    ;; Also: WRBYTE (A2RM78, A2RM79, IIEROM82)
+    Byte:
     ldx #HALF_CYCLES_PER_BYTE
 
-;; Writes one bit, from the carry.
-;; Also: WRBYT2 (A2RM78, A2RM79, IIEROM82)
-NextBit:
+    ;; Writes one bit, from the carry.
+    ;; Also: WRBYT2 (A2RM78, A2RM79, IIEROM82)
+    NextBit:
     asl a
     jsr Cassette::WriteBit
     bne NextBit
@@ -474,13 +474,13 @@ NextBit:
     beq CompareLow
     cmp (Address1),y
     bne Next
-CompareLow:
+    CompareLow:
     dey
     lda Address4
     cmp (Address1),y
     bne Next
     jsr PrintAddress
-Next:
+    Next:
     jsr NextInRange
     bcc Search
     rts
@@ -521,13 +521,13 @@ Next:
 ;;   Finish = switches slot ROM back in and reports: <Beep> when zero is set, or <PrintError>
 ;; Also: READ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ReadCassette
-.assert * = $FEFD, "ReadCassette must stay at $FEFD."
+    .assert * = $FEFD, "ReadCassette must stay at $FEFD."
     sta InternalCxRomOn
     jsr ReadCassetteData
 
-;; Switches slot ROM back in and reports: <Beep> when zero is set, or <PrintError>.
-;; In: zero = set when the checksum matched
-Finish:
+    ;; Switches slot ROM back in and reports: <Beep> when zero is set, or <PrintError>.
+    ;; In: zero = set when the checksum matched
+    Finish:
     sta InternalCxRomOff
     beq Beep
     bne PrintError
@@ -550,7 +550,7 @@ TitleEnhanced:
 ;; Out: A = the character, Y = the index after it
 ;; Also: SKIPBLNK (UNKN), NNBL (IIETRM85)
 .proc SkipBlanks
-.assert * = $FF13, "SkipBlanks must stay at $FF13, where the Enhanced IIe's firmware calls it."
+    .assert * = $FF13, "SkipBlanks must stay at $FF13, where the Enhanced IIe's firmware calls it."
     jsr NextInputCharacter
     cmp #' '
     beq SkipBlanks
@@ -591,11 +591,11 @@ TitleEnhanced:
 ;; Out: Address1/Address1High = the address after A2
 ;; Also: READ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ReadCassette
-.assert * = $FEFD, "ReadCassette must stay at $FEFD."
+    .assert * = $FEFD, "ReadCassette must stay at $FEFD."
 
-;; The checksum of the bytes read: <PlotMask>'s byte.
-;; Also: CHKSUM (A2RM78, A2RM79, IIEROM82)
-Checksum = PlotMask
+    ;; The checksum of the bytes read: <PlotMask>'s byte.
+    ;; Also: CHKSUM (A2RM78, A2RM79, IIEROM82)
+    Checksum = PlotMask
     ; Waits for the tape's tone, then lets the header play.
     jsr Cassette::ReadBit
     lda #READ_HEADER_DELAY
@@ -605,18 +605,18 @@ Checksum = PlotMask
     sta Checksum
     jsr Cassette::ReadBit
 
-;; Waits out the header's half cycles for the shorter one of the sync bit.
-;; Also: RD2 (A2RM78, A2RM79, IIEROM82)
-FindSync:
+    ;; Waits out the header's half cycles for the shorter one of the sync bit.
+    ;; Also: RD2 (A2RM78, A2RM79, IIEROM82)
+    FindSync:
     ldy #READ_SYNC_COUNT
     jsr Cassette::ReadHalfCycle
     bcs FindSync
     jsr Cassette::ReadHalfCycle
     ldy #READ_FIRST_COUNT
 
-;; Reads a byte into A1, keeping the checksum in <Checksum>, and steps A1 to the next until it passes A2.
-;; Also: RD3 (A2RM78, A2RM79, IIEROM82)
-NextByte:
+    ;; Reads a byte into A1, keeping the checksum in <Checksum>, and steps A1 to the next until it passes A2.
+    ;; Also: RD3 (A2RM78, A2RM79, IIEROM82)
+    NextByte:
     jsr Cassette::ReadByte
     ; Cassette::ReadByte leaves X at 0.
     sta (Address1,x)
@@ -640,7 +640,7 @@ NextByte:
 ;; inverse or flashing text the second R shows as the first does; another hook may leave something else.
 ;; Also: PRERR (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc PrintError
-.assert * = $FF2D, "PrintError must stay at $FF2D."
+    .assert * = $FF2D, "PrintError must stay at $FF2D."
     lda #'E'
     jsr CharacterOut
     lda #'R'
@@ -654,7 +654,7 @@ NextByte:
 ;; At $FF3A.
 ;; Also: BELL (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Beep
-.assert * = $FF3A, "Beep must stay at $FF3A."
+    .assert * = $FF3A, "Beep must stay at $FF3A."
     lda #KEY_BELL
     jmp CharacterOut
 .endproc
@@ -667,21 +667,21 @@ NextByte:
 ;;   Done = the return, which the Enhanced IIe's `Commands::LetterOrQuote` returns through too
 ;; Also: RESTORE (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc RestoreRegisters
-.assert * = $FF3F, "RestoreRegisters must stay at $FF3F."
+    .assert * = $FF3F, "RestoreRegisters must stay at $FF3F."
     lda SavedStatus
     pha
     lda SavedA
 
-;; Restores X and Y, then P from the stack.
-;; In: P = on the stack
-;; Also: RESTR1 (A2RM78, A2RM79, IIEROM82)
-ExceptA:
+    ;; Restores X and Y, then P from the stack.
+    ;; In: P = on the stack
+    ;; Also: RESTR1 (A2RM78, A2RM79, IIEROM82)
+    ExceptA:
     ldx SavedX
     ldy SavedY
     plp
 
-;; The return, which the Enhanced IIe's `Commands::LetterOrQuote` returns through too.
-Done:
+    ;; The return, which the Enhanced IIe's `Commands::LetterOrQuote` returns through too.
+    Done:
     rts
 .endproc
 
@@ -696,12 +696,12 @@ Done:
 ;;   Return = returns: a routine that does nothing
 ;; Also: SAVE (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SaveRegisters
-.assert * = $FF4A, "SaveRegisters must stay at $FF4A."
+    .assert * = $FF4A, "SaveRegisters must stay at $FF4A."
     sta SavedA
 
-;; Saves X, Y, P and S, then clears decimal mode.
-;; Also: SAV1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-ExceptA:
+    ;; Saves X, Y, P and S, then clears decimal mode.
+    ;; Also: SAV1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    ExceptA:
     stx SavedX
     sty SavedY
     php
@@ -711,13 +711,13 @@ ExceptA:
     stx SavedStackPointer
     cld
 
-;; Returns: a routine that does nothing.
-;;
-;; At $FF58. Programs and cards point a vector here, or call it, when there is nothing to do; and since the rts is
-;; $60, which has bit 6 set, BIT on it sets overflow.
-;; Keeps: A, X, Y
-;; Also: IORTS (IIEROM82)
-Return:
-.assert * = $FF58, "SaveRegisters::Return must stay at $FF58."
+    ;; Returns: a routine that does nothing.
+    ;;
+    ;; At $FF58. Programs and cards point a vector here, or call it, when there is nothing to do; and since the rts is
+    ;; $60, which has bit 6 set, BIT on it sets overflow.
+    ;; Keeps: A, X, Y
+    ;; Also: IORTS (IIEROM82)
+    Return:
+    .assert * = $FF58, "SaveRegisters::Return must stay at $FF58."
     rts
 .endproc

@@ -35,45 +35,45 @@
 ;; Also: WRITE16 (DOS33), WRITE (DOS31)
 .proc WriteDataField
 
-;; <LowBits>' first value, copied to zero page so that the loop after the low bits can load it in 3 cycles
-;; instead of 4.
-;; Also: WTEMP (DOS33, DOS31)
-FirstValue = LowResBase
+    ;; <LowBits>' first value, copied to zero page so that the loop after the low bits can load it in 3 cycles
+    ;; instead of 4.
+    ;; Also: WTEMP (DOS33, DOS31)
+    FirstValue = LowResBase
 
-;; The slot times 16, in zero page so that the loops can load it in 3 cycles.
-;;
-;; With <AbsoluteSlot>, it lets each loop reload X in the number of cycles that makes the loop last exactly 32.
-;; Also: SLOTZ (DOS33, DOS31)
-ZeroPageSlot = LowResBaseHigh
+    ;; The slot times 16, in zero page so that the loops can load it in 3 cycles.
+    ;;
+    ;; With <AbsoluteSlot>, it lets each loop reload X in the number of cycles that makes the loop last exactly 32.
+    ;; Also: SLOTZ (DOS33, DOS31)
+    ZeroPageSlot = LowResBaseHigh
 
-;; The slot times 16 again, outside zero page so that a loop can load it in 4 cycles: slot 0's screen-hole byte
-;; at $0678.
-;; Also: SLOTABS (DOS33, DOS31)
-AbsoluteSlot = $0678
+    ;; The slot times 16 again, outside zero page so that a loop can load it in 4 cycles: slot 0's screen-hole byte
+    ;; at $0678.
+    ;; Also: SLOTABS (DOS33, DOS31)
+    AbsoluteSlot = $0678
 
-.if DOS32
-;; The self-sync nibbles written after the first: 10 in DOS 3.2.
-SYNC_COUNT = 10
-.else
-;; The self-sync nibbles written after the first.
-SYNC_COUNT = 4
-.endif
+    .if DOS32
+    ;; The self-sync nibbles written after the first: 10 in DOS 3.2.
+    SYNC_COUNT = 10
+    .else
+    ;; The self-sync nibbles written after the first.
+    SYNC_COUNT = 4
+    .endif
 
     sec                             ; the error, in case of write protection
-.if DOS32
+    .if DOS32
     ; DOS 3.2 tests for write protection first, and only then keeps the slot.
     lda LoadLatch,x                 ; Q6 on, Q7 off: sense write protect...
     lda ReadMode,x                  ; ...and read it in the latch's top bit
     bmi ToReadMode
     stx ZeroPageSlot
     stx AbsoluteSlot
-.else
+    .else
     stx ZeroPageSlot
     stx AbsoluteSlot
     lda LoadLatch,x                 ; Q6 on, Q7 off: sense write protect...
     lda ReadMode,x                  ; ...and read it in the latch's top bit
     bmi ToReadMode
-.endif
+    .endif
     lda a:LowBits
     sta FirstValue
     lda #SELF_SYNC
@@ -87,19 +87,19 @@ SYNC_COUNT = 4
     nop
     ldy #SYNC_COUNT
 
-;; Writes the next self-sync nibble, 40 cycles after the one before (36 in DOS 3.2).
-;;
-;; In DOS 3.3 each self-sync nibble is $FF followed by two 0 bits: 40 cycles. The fifth is followed by only one, as
-;; the path from the last to the D5 takes 36 cycles. In DOS 3.2 each is $FF followed by one 0 bit, 36 cycles: the
-;; sync pattern of 13-sector disks.
-;; Also: WSYNC (DOS33, DOS31)
-SyncLoop:
-.if DOS32
+    ;; Writes the next self-sync nibble, 40 cycles after the one before (36 in DOS 3.2).
+    ;;
+    ;; In DOS 3.3 each self-sync nibble is $FF followed by two 0 bits: 40 cycles. The fifth is followed by only one, as
+    ;; the path from the last to the D5 takes 36 cycles. In DOS 3.2 each is $FF followed by one 0 bit, 36 cycles: the
+    ;; sync pattern of 13-sector disks.
+    ;; Also: WSYNC (DOS33, DOS31)
+    SyncLoop:
+    .if DOS32
     ora FirstValue                  ; A stays $FF; a 3-cycle delay
-.else
+    .else
     pha                             ; delay
     pla
-.endif
+    .endif
     jsr WriteNibble::KeepCarry
     dey
     bne SyncLoop
@@ -119,14 +119,14 @@ SyncLoop:
     ldy #LOW_BITS_SIZE
     bne LowBitsFirst                ; always
 
-;; Loads the <LowBits> value just written, to exclusive-or it with the next.
-;; Also: WDATA0 (DOS33, DOS31)
-LowBitsLoop:
+    ;; Loads the <LowBits> value just written, to exclusive-or it with the next.
+    ;; Also: WDATA0 (DOS33, DOS31)
+    LowBitsLoop:
     lda a:LowBits,y
 
-;; Exclusive-ors A with the next <LowBits> value and writes the result's nibble; entered with A = 0 for the first.
-;; Also: WDATA1 (DOS33, DOS31)
-LowBitsFirst:
+    ;; Exclusive-ors A with the next <LowBits> value and writes the result's nibble; entered with A = 0 for the first.
+    ;; Also: WDATA1 (DOS33, DOS31)
+    LowBitsFirst:
     eor a:LowBits-1,y               ; LowBits - 1 + Y always crosses a page, taking 5 cycles
     tax
     lda a:WriteTranslate,x
@@ -141,9 +141,9 @@ LowBitsFirst:
     lda FirstValue                  ; LowBits' first value, the one just written
     nop                             ; delay
 
-;; Exclusive-ors A with the next <HighBits> value and writes the result's nibble.
-;; Also: WDATA2 (DOS33, DOS31)
-HighBitsLoop:
+    ;; Exclusive-ors A with the next <HighBits> value and writes the result's nibble.
+    ;; Also: WDATA2 (DOS33, DOS31)
+    HighBitsLoop:
     eor a:HighBits,y
     tax
     lda a:WriteTranslate,x
@@ -169,15 +169,15 @@ HighBitsLoop:
     jsr WriteNibble
     lda #EPILOGUE_THIRD
     jsr WriteNibble                 ; WriteNibble also cleared the carry: success
-.if DOS32 = 0
+    .if DOS32 = 0
     lda #SELF_SYNC
     jsr WriteNibble
-.endif
+    .endif
     lda ReadMode,x                  ; Q7 off: out of write mode
 
-;; Turns Q6 off, back to read mode, and returns; also the exit for a write-protected disk.
-;; Also: WEXIT (DOS33, DOS31)
-ToReadMode:
+    ;; Turns Q6 off, back to read mode, and returns; also the exit for a write-protected disk.
+    ;; Also: WEXIT (DOS33, DOS31)
+    ToReadMode:
     lda DataLatch,x
     rts
 .endproc
@@ -197,15 +197,15 @@ ToReadMode:
 .proc WriteNibble
     clc
 
-;; Writes the nibble 2 cycles sooner, keeping the carry.
-;; Also: WNIBL7 (DOS33, DOS31)
-KeepCarry:
+    ;; Writes the nibble 2 cycles sooner, keeping the carry.
+    ;; Also: WNIBL7 (DOS33, DOS31)
+    KeepCarry:
     pha                             ; delay
     pla
 
-;; Writes the nibble at once.
-;; Also: WNIBL (DOS33, DOS31)
-Now:
+    ;; Writes the nibble at once.
+    ;; Also: WNIBL (DOS33, DOS31)
+    Now:
     sta LoadLatch,x                 ; load the nibble
     ora DataLatch,x                 ; and shift it out
     rts

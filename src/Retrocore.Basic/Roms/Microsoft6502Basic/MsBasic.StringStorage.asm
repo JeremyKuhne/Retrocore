@@ -28,13 +28,13 @@
     ;; Allocates space for a result string, saving the current descriptor pointer in <DescriptorPointer>.
     ;; In: A = string length, FacMantissa3 = descriptor address (low byte), FacMantissa4 = its high byte
     ;; Out: DescriptorPointer = original descriptor address, NewDescriptor = length and character address
-    ;; Also: STRINI (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: STRINI (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc AllocateForFac
-    ldx FacMantissa3
-    ldy FacMantissa4
-    stx DescriptorPointer
-    sty DescriptorPointer+1
-    ; Falls into Allocate.
+        ldx FacMantissa3
+        ldy FacMantissa4
+        stx DescriptorPointer
+        sty DescriptorPointer+1
+        ; Falls into Allocate.
     .endproc
 
     ;; Allocates space and builds a temporary descriptor without saving the previous descriptor.
@@ -44,13 +44,13 @@
     ;; In: A = string length
     ;; Out: NewDescriptor = length and character address, A = the length, X = the address's low byte, Y = its high byte
     ;; Errors: OUT OF MEMORY if the string does not fit after collection
-    ;; Also: STRSPA (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: STRSPA (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Allocate
-    jsr ReserveSpace
-    stx NewDescriptor+1
-    sty NewDescriptor+2
-    sta NewDescriptor
-    rts
+        jsr ReserveSpace
+        stx NewDescriptor+1
+        sty NewDescriptor+2
+        sta NewDescriptor
+        rts
     .endproc
 
     ;; Builds a temporary string from text beginning at A:Y, stopping at a quote or zero.
@@ -61,12 +61,12 @@
     ;; Out: FacMantissa3 = temporary descriptor pointer (low byte), FacMantissa4 = 0,
     ;;   SecondStringPointer = position after a quote or at zero
     ;; Errors: FORMULA TOO COMPLEX if no temporary descriptor is available, or OUT OF MEMORY while copying
-    ;; Also: STRLIT (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: STRLIT (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FromText
-    ldx #'"'
-    stx Delimiter
-    stx EndDelimiter
-    ; Falls into FromTextUntil.
+        ldx #'"'
+        stx Delimiter
+        stx EndDelimiter
+        ; Falls into FromTextUntil.
     .endproc
 
     ;; Scans a literal using <Delimiter> and <EndDelimiter> as additional terminators.
@@ -78,69 +78,69 @@
     ;; Out: FacMantissa3 = temporary descriptor pointer (low byte), FacMantissa4 = 0,
     ;;   SecondStringPointer = position after a quote or at another terminator
     ;; Errors: FORMULA TOO COMPLEX if no temporary descriptor is available, or OUT OF MEMORY while copying
-    ;; Also: STRLT2 (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: STRLT2 (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FromTextUntil
-    sta StringPointer
-    sty StringPointer+1
-    sta NewDescriptor+1
-    sty NewDescriptor+2
-    ldy #$FF
+        sta StringPointer
+        sty StringPointer+1
+        sta NewDescriptor+1
+        sty NewDescriptor+2
+        ldy #$FF
 
-;; Reads characters until a terminator.
-;; Also: STRGET (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-Scan:
-    iny
-    lda (StringPointer),y
-    beq AtZero
-    cmp Delimiter
-    beq AtDelimiter
-    cmp EndDelimiter
-    bne Scan
+        ;; Reads characters until a terminator.
+        ;; Also: STRGET (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Scan:
+        iny
+        lda (StringPointer),y
+        beq AtZero
+        cmp Delimiter
+        beq AtDelimiter
+        cmp EndDelimiter
+        bne Scan
 
-;; Sets carry to skip a closing quote.
-;; Also: STRFIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-AtDelimiter:
-    cmp #'"'
-    beq SetLength
+        ;; Sets carry to skip a closing quote.
+        ;; Also: STRFIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        AtDelimiter:
+        cmp #'"'
+        beq SetLength
 
-;; Clears carry: the terminator is not skipped.
-;; Also: STRFI1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-AtZero:
-    clc
+        ;; Clears carry: the terminator is not skipped.
+        ;; Also: STRFI1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        AtZero:
+        clc
 
-;; Stores the length and the end position in <SecondStringPointer>.
-;; Also: STRFI2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-SetLength:
-    sty NewDescriptor
-    tya
-    adc StringPointer
-    sta SecondStringPointer
-    ldx StringPointer+1
-    bcc CheckPage
-    inx
+        ;; Stores the length and the end position in <SecondStringPointer>.
+        ;; Also: STRFI2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SetLength:
+        sty NewDescriptor
+        tya
+        adc StringPointer
+        sta SecondStringPointer
+        ldx StringPointer+1
+        bcc CheckPage
+        inx
 
-;; Chooses copying by the text's page.
-;; Also: STRST2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-CheckPage:
-    stx SecondStringPointer+1
-    lda StringPointer+1
-    ; Where the input buffer is outside page zero (all but BASIC 1, by default), text in page zero or the buffer's page
-    ; is copied.
-    .if bufferPage
-        beq CopyText
-        cmp #bufferPage
-    .endif
-    bne PushTemporary
+        ;; Chooses copying by the text's page.
+        ;; Also: STRST2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        CheckPage:
+        stx SecondStringPointer+1
+        lda StringPointer+1
+        ; Where the input buffer is outside page zero (all but BASIC 1, by default), text in page zero or the buffer's
+        ; page is copied.
+        .if bufferPage
+            beq CopyText
+            cmp #bufferPage
+        .endif
+        bne PushTemporary
 
-;; Allocates and copies the text into string space.
-;; Also: STRCP (M6502, CBM4S79, HV2, HV4, HV4R, BV20)
-CopyText:
-    tya
-    jsr AllocateForFac
-    ldx StringPointer
-    ldy StringPointer+1
-    jsr CopyFrom
-    ; Falls into PushTemporary.
+        ;; Allocates and copies the text into string space.
+        ;; Also: STRCP (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
+        CopyText:
+        tya
+        jsr AllocateForFac
+        ldx StringPointer
+        ldy StringPointer+1
+        jsr CopyFrom
+        ; Falls into PushTemporary.
     .endproc
 
     ;; Copies <NewDescriptor> to the next temporary descriptor and marks the result as a string.
@@ -150,42 +150,42 @@ CopyText:
     ;; Out: FacMantissa3 = temporary descriptor pointer (low byte), FacMantissa4 = 0, ValueType = string ($FF)
     ;; Errors: FORMULA TOO COMPLEX if no temporary descriptor is available
     ;; Entry:
-    ;;   ToError = jumps to <ReportError> with the error in X; both allocators branch here with OUT OF MEMORY
-    ;; Also: PUTNEW (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;;   ToError = jumps to <ReportError> with the error in X; both allocators branch here with `OUT OF MEMORY`
+    ;; Also: PUTNEW (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc PushTemporary
-    ldx NextTemporary
-    cpx #<(TemporaryDescriptors+DESCRIPTOR_SIZE*TEMPORARY_COUNT)
-    bne Store
-    ldx #<ERROR_FORMULA_TOO_COMPLEX
+        ldx NextTemporary
+        cpx #<(TemporaryDescriptors+DESCRIPTOR_SIZE*TEMPORARY_COUNT)
+        bne Store
+        ldx #<ERROR_FORMULA_TOO_COMPLEX
 
-;; Jumps to <ReportError> with the error in X; both allocators branch here with OUT OF MEMORY.
-;; Also: ERRGO2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-ToError:
-    jmp ReportError
+        ;; Jumps to <ReportError> with the error in X; both allocators branch here with `OUT OF MEMORY`.
+        ;; Also: ERRGO2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ToError:
+        jmp ReportError
 
-;; Stores the descriptor and advances <NextTemporary> and <LastTemporary>.
-;; Also: PUTNW1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-Store:
-    lda NewDescriptor
-    sta StringDescriptor::LENGTH,x
-    lda NewDescriptor+1
-    sta StringDescriptor::ADDRESS,x
-    lda NewDescriptor+2
-    sta StringDescriptor::ADDRESS+1,x
-    ldy #$00
-    stx FacMantissa3
-    sty FacMantissa4
-    .if clearFacOverflow
-        sty FacExtension
-    .endif
-    dey
-    sty ValueType
-    stx LastTemporary
-    inx
-    inx
-    inx
-    stx NextTemporary
-    rts
+        ;; Stores the descriptor and advances <NextTemporary> and <LastTemporary>.
+        ;; Also: PUTNW1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Store:
+        lda NewDescriptor
+        sta StringDescriptor::LENGTH,x
+        lda NewDescriptor+1
+        sta StringDescriptor::ADDRESS,x
+        lda NewDescriptor+2
+        sta StringDescriptor::ADDRESS+1,x
+        ldy #$00
+        stx FacMantissa3
+        sty FacMantissa4
+        .if clearFacOverflow
+            sty FacExtension
+        .endif
+        dey
+        sty ValueType
+        stx LastTemporary
+        inx
+        inx
+        inx
+        stx NextTemporary
+        rts
     .endproc
     .endscope
 

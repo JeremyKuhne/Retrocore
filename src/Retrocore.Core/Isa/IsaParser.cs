@@ -437,6 +437,7 @@ public static partial class IsaParser
         bool exclusive = false;
         bool narrow = false;
         bool indexed = false;
+        bool registerRelative = false;
         OperandRole role = OperandRole.None;
         int narrowOf = -1;
         string? message = null;
@@ -458,6 +459,10 @@ public static partial class IsaParser
             else if (token == "indexed")
             {
                 indexed = true;
+            }
+            else if (token == "register-relative")
+            {
+                registerRelative = true;
             }
             else if (token is "memory" or "pointer")
             {
@@ -502,6 +507,11 @@ public static partial class IsaParser
         }
 
         if (patterns.Count == 0) { throw Error(number, $"Form '{tokens[0]}' needs a quoted pattern."); }
+        if (registerRelative && (!indexed || fields.Count != 1))
+        {
+            throw Error(number, "A register-relative form needs one indexed field.");
+        }
+
         foreach (string pattern in patterns)
         {
             int holes = OperandForm.HoleCount(pattern);
@@ -525,6 +535,7 @@ public static partial class IsaParser
             IsNarrow = narrow || narrowOf >= 0,
             Role = role,
             IsIndexed = indexed,
+            IsRegisterRelative = registerRelative,
             FieldMessage = message
         };
 

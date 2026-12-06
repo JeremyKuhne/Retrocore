@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, and the MITS Altair 8800 in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800 and the Ohio Scientific Model 400 in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -9,14 +9,13 @@ which starts when a `retrocore-asm` document opens; see
 
 ## Select the assembly language
 
-`*.asm` files open as **Retrocore Assembly** (`retrocore-asm`), and `*.mac` files as
-**MACRO-10 Assembly**. `*.s` and `*.inc` are not claimed, as ca65 and the GNU
-assembler use them, except in a Retrocore project: a `*.s` or `*.inc` in the folder of
-a project's `retrocore.json` (one with targets), or below it, opens as Retrocore
-Assembly whenever it is plain text: as it opens, and as the projects are read again
-(a project file changes, or a target is picked). To use
-another language for one, map it to that language (not plain text) in
-`files.associations`.
+`*.asm` and `*.inc` files open as **Retrocore Assembly** (`retrocore-asm`), and
+`*.mac` files as **MACRO-10 Assembly**. `*.s` is not claimed, as ca65 and the GNU
+assembler use it too, except in a Retrocore project: a plain-text `*.s` or `*.inc`
+in the folder of a project's `retrocore.json` (one with targets), or below it,
+opens as Retrocore Assembly as it opens, and as the projects are read again (a
+project file changes, or a target is picked). To use another language for one,
+map it to that language (not plain text) in `files.associations`.
 Elsewhere, select the language with the status-bar language selector or
 **Change Language Mode**, or add a workspace setting:
 
@@ -28,11 +27,17 @@ Elsewhere, select the language with the status-bar language selector or
 }
 ```
 
-Other assembly extensions claim `*.asm` too, and when two do, VS Code picks one.
-A `files.associations` entry settles it either way: map `*.asm` to
+Other assembly extensions claim `*.asm` and `*.inc` too, and when two do, VS Code
+picks one. A `files.associations` entry settles it either way: map `*.asm` or `*.inc` to
 `retrocore-asm` in a workspace that should use this extension, or to the other
 extension's language where it should not. This extension does not edit your
 settings automatically.
+
+Opening one of the SDK's CPU, machine, or environment headers on its own
+supplies the header's target marker for browsing, so its target assertion does
+not fail. Other diagnostics in the header still appear; files it includes are
+checked in their own assembly context. An assembly that includes the header uses
+its own defines.
 
 MACRO-10 sources, including the retained AppleSoft source (`m6502.asm` and
 its `applesoft.mac` overlay), can use **MACRO-10 Assembly** (`retrocore-macro10`)
@@ -112,7 +117,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102 (from your ROM), Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -122,10 +127,10 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - just the machine;
    - a source file, which is assembled and loaded, then stops at its start;
    - a binary program, loaded at the machine's usual address (on the PET and the
-     VIC-20, a `.prg` too, which loads where its first two bytes say);
+     VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
    - a BASIC file, for the machine's own BASIC;
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
-     the VIC-20, in a 1541 as device 8);
+     the VIC-20 and the 64, in a 1541 as device 8);
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down) and the VIC-20 (in its Datasette);
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
@@ -140,7 +145,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      last ran with come back, as [Machine and Drives](#machine-and-drives) describes.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, and the Atari's BASIC revision, video standard, disk drives and sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, and the Atari's BASIC revision, video standard, disk drives and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its
@@ -220,6 +225,8 @@ warning.
 - From a `.cpu Z80` line to the next `.cpu` of another CPU, the Z80's mnemonics
   (including `SLL`), its registers anywhere in an operand (`AF'` included) and
   the condition after a jump, call or return.
+- From a `.cpu M6800` or `.cpu M6809` line to the next `.cpu`, the selected
+  Motorola CPU's mnemonics and registers.
 - From a `.cpu I8080` or `.cpu I8085` line to the next `.cpu` of another CPU,
   Intel's mnemonics and registers, `M` and `PSW` included.
 - Instructions only at the start of a statement or after its label. A label
@@ -276,6 +283,16 @@ includes and macros:
     above its definition when it has none;
   - for an instruction: what it does, the flags it changes, and its addressing modes
     and opcodes for the CPU selected by the nearest `.cpu`;
+  - for an assembled 6502 family instruction: that instruction instead, as it was
+    assembled: its operand and addressing mode, the operand's value (in hex, decimal
+    and as a character, or the symbol's address), what each flag it changes then
+    says, its bytes and cycles, and its address in each expansion of its macro.
+    A branch says when it is taken after the `CMP`, `CPX`, `CPY` or `SBC` just
+    before it, unless a label or `.proc` lets other code reach it, or data just
+    before could run that instruction as an operand (`.byte $2C`). On the NMOS
+    6502, `ADC` and `SBC` set negative, overflow and zero from the binary result,
+    so those say "in binary mode". **All *mnemonic* modes**
+    opens every form in a Markdown preview;
   - for a directive: what it does;
   - for any line that emits code: its address and bytes.
 
@@ -307,6 +324,12 @@ are found from the machine ROM roots across projects, as they are from the SDK's
 sibling folders. If the root has a same-named `.cfg` beside it, the server
 uses that linker configuration when assembling and reanalyzes on open-document
 edits and watched workspace file changes (subject to `files.watcherExclude`).
+An assembly source or include changed, created or deleted on disk (`.asm`, `.s`,
+`.mac`, `.inc`), such as an include several roots share that no editor has open,
+reanalyzes every root that read it, and, for a new file, any root whose assembly
+failed, as one may for the missing include, and any project target whose sources
+now include it; an open file's editor text wins over disk. Binary `.incbin` inputs are not watched: a root reads one again on its next
+edit.
 In a `.rom.asm` source, `.rom` metadata supplies the image's origin and size, as
 it does for the source generator; a companion ca65 configuration takes precedence
 for linking. The metadata is read before conditional assembly.
@@ -352,7 +375,7 @@ The native dialect, Retrocore's own, is specified in
 
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
-- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6809`, `I8080` or `I8085`; one
+- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6809`, `I8080` or `I8085`; one
   source may switch between families.
 - 8080 and 8085 operands are Intel's: `MOV A,M`, `LXI H,Table`, `PUSH PSW`, and `RST` with its number 0-7.
 - The 6502 chooses zero page by value, with `a:`, `!`, `.w` and `z:` to force a width.
@@ -361,8 +384,9 @@ The native dialect, Retrocore's own, is specified in
 - Macros, conditionals, `.repeat`, `.define`, `.struct`, `.enum`, `.charmap`, includes, `.incbin`, scopes,
   cheap `@` locals and `:` anonymous labels work as ca65's do, with native expressions.
 
-Hover help lists each instruction's opcode bytes and cycles, and each directive's syntax. The disassembler writes
-the same syntax.
+Hover help lists each instruction's opcode bytes and cycles, and each directive's syntax. For assembled instructions
+on the 6502, Z80, 8080/8085 and MC6809, it describes that instruction with its operand; 6809 direct-page and indexed
+effective addresses are identified as depending on DP or register state. The disassembler writes the same syntax.
 
 ### ca65 and single-object ld65 support
 
@@ -692,7 +716,8 @@ for using the plain file resolver on the repository's native root.
 
 With the Monitor, the internal firmware and the video ROM
 (`Roms/System/CharacterGenerator.asm`, the font for either model, MouseText included),
-the SDK builds the whole IIe: a launch without `romDirectory` or `RETROCORE_IIE_ROMS`
+the SDK builds the whole IIe: a launch with `roms` set to `sdk`, or one that finds no
+dumps (in `romDirectory`, `RETROCORE_IIE_ROMS` or the cache's `apple2-roms\APPLE IIe`),
 assembles the ROMs from `sdkRoms` (or the copy beside the debug host) and runs them, so
 the machine runs exactly the sources you debug.
 
@@ -706,8 +731,9 @@ the chip is wired. [DiskII.md](../docs/DiskII.md) explains the card and its sour
 A WOZ, `.dsk` or `.do`
 `diskImage` boots through the 16-sector card built from them (`diskSectors: 13` for the
 older card; a `.d13` image, 13-sector sectors in order, picks it by itself), and the boot
-ROM debugs at source level in slot 6. A `.po` image still goes
-to the slot 7 block device unless `diskController` is `diskII`. Dumps given as
+ROM debugs at source level in slot 6. A `.po`, `.hdv` or `.2mg` image still goes
+to the Retrocore Block Controller in slot 7 unless `diskController` is `diskII`, or `diskBootRom` is given with no
+`diskController`. Dumps given as
 `diskBootRom` and `diskSequencerRom` replace the SDK's; the known 341-0010 dump was read
 from the boot ROM's socket, so it takes `sequencerLayout: "boot-socket"`. `DiskIISourceTests` pin
 each chip by digest, and compare against the dumps in `%USERPROFILE%\Retrocore\disk2-roms`
@@ -773,9 +799,12 @@ SDK's sources of them.
 
 The II and II Plus have an NMOS 6502 and 48 KB, and no auxiliary memory, 80-column text
 or double hi-res; their keyboards type only capitals, and slot 3 takes a card like the
-others. Their ROMs are assembled from the SDK's sources unless the launch gives dumps:
-`romDirectory`, or `RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, naming a folder of
-2716 chips. The II Plus's are its five AppleSoft chips (341-0011 to 341-0015), the
+others. Their ROMs are the dumps or the SDK's build of the same chips, by the rule
+every machine shares: `roms` is `auto` (the default), `sdk` or `dumps`; `romDirectory`,
+or `RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, names a folder of 2716 chips that
+must hold them; without either, the debug host looks in the cache's
+`apple2-roms\APPLE II+` or `apple2-roms\APPLE II` and, under `auto`, uses the SDK's
+build when the model's whole set is not there. The II Plus's are its five AppleSoft chips (341-0011 to 341-0015), the
 Autostart Monitor (341-0020) and the 7341-0036 character generator; the II's are its
 three Integer BASIC chips (341-0001 to 341-0003) and its original Monitor (341-0004),
 with the character generator and Autostart Monitor taken from an `APPLE II+` folder
@@ -825,13 +854,16 @@ The `retrocore` debugger steps through source in every dialect. A launch
 configuration with `source` assembles a native, ca65 or Merlin file with retrocore
 (`dialect` selects the front end, `linkerConfiguration` an ld65-style config),
 loads each section at its address, and starts at `entryAddress` or the first
-section; the debugger reads the assembly's source map directly. `program` and
+section; the debugger reads the assembly's source map directly. A source may select
+a CPU the machine has, including an installed SoftCard, but a `.cpu` naming an
+unsupported CPU fails the launch. A source starting with `.cpu Z80` or `.cpu I8080`
+uses the SoftCard's address map and starts on its Z80 thread. Macro-only sets such as `Pcode` remain allowed. `program` and
 `debugFile` instead load a prebuilt binary with a cc65 `.dbg` file or VICE labels.
 
 SDK ROM sources shipped with the debugger are assembled at launch, each for the
 launched model. Today they are:
 
-- the slot-seven block device's firmware;
+- the Retrocore Block Controller's firmware (slot 7);
 - AppleSoft II;
 - the Monitor;
 - the internal $C100-$CFFF firmware;
@@ -1003,9 +1035,11 @@ remembers it while it stays open.
 ## Debugging on the Apple III
 
 `"machine": "apple3"` debugs an Apple III: `ramKilobytes` (128, 256 or 512), `disks` for
-.D1-.D4, `fastDisk` and `sound`. The boot ROM is `apple3.rom` from `romDirectory` or
-`RETROCORE_APPLE3_ROMS`, or else assembled from the SDK's `BootRom.asm`, which is
-byte-identical to it and debugs as a ROM module. Memory references can name a bank:
+.D1-.D4, `fastDisk` and `sound`. The boot ROM is `apple3.rom` from `romDirectory`,
+`RETROCORE_APPLE3_ROMS` or the cache's `apple3-roms/mame/apple3`, or else assembled from
+the SDK's `BootRom.asm`, which is byte-identical to the chip and debugs as a ROM module (a
+dump that differs from it, as MAME's archived sets do at $FFC0-$FFEF, runs without its source);
+`roms` chooses (`auto`, `sdk` or `dumps`), as on the Commodores. Memory references can name a bank:
 `system`, `bank0` and up, `rom`, or an X-byte such as `x81` for SOS's extended
 addresses. See [the Apple III guide](../docs/Apple3.md).
 
@@ -1074,8 +1108,9 @@ stack, cycle counts and `Keeps:` checks. The machine is configured by:
 - `loadBasic`: Apple-1 BASIC in the `$E000` bank at power-on, as if its tape had
   been loaded, so `E000R` starts it (on by default with `highRam`).
 
-The Monitor, the cassette interface's PROM and BASIC are `wozmon.bin`, `aci.bin` and
-`basic.bin` from `romDirectory` or `RETROCORE_APPLE1_ROMS` when they are there.
+The Monitor is `wozmon.bin` from `romDirectory`, `RETROCORE_APPLE1_ROMS` or the
+cache's `apple1-roms`, with the cassette interface's PROM and BASIC, `aci.bin` and
+`basic.bin`, beside it where they are there; `roms` chooses (`auto`, `sdk` or `dumps`).
 Otherwise they are assembled from the SDK's sources, as the terminal's character
 generator always is, so the Apple-1 needs no external files. `WozMonitor.asm` and
 `Aci.asm` also debug as ROM modules: a breakpoint on `ECHO` stops as each character
@@ -1144,7 +1179,11 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD;
 - `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given);
 - `proms`: the boot PROMs, `dbl` (MITS's disk boot loader at `$FF00`, fitted with the
-  controller) and `mbl` (the multi-boot loader at `$FE00`).
+  controller) and `mbl` (the multi-boot loader at `$FE00`);
+- `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin` and
+  `mbl.bin`, from `romDirectory` or `RETROCORE_ALTAIR_ROMS`, and without either, those
+  in the cache's `altair-disk` folder when they load; otherwise the SDK's build of the
+  same PROMs. `roms` chooses, as on the PET: `auto` (the default), `sdk` or `dumps`.
 
 The Altair has no ROM of its own. A program (`source` or `program`, loaded at `$0100` by default)
 starts there; on the 88-2SIO it sets up the first ACIA (`$03`, then `$15`, to port
@@ -1164,6 +1203,29 @@ A launch with `disks` starts at DBL's `$FF00`, which boots the disk in drive 0, 
 CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
 and out and a disk CP/M has changed is saved back to its image.
 
+## Debugging on the Ohio Scientific Model 400
+
+`"machine": "osi400"` debugs an Ohio Scientific Model 400 Superboard, a single board with 1 KB of RAM, an ACIA with a
+terminal, and OSI's serial monitor in a 1702A PROM, with the same source debugging, cycle counts and `Keeps:` checks.
+The machine is configured by:
+
+- `model`: the CPU, `6502` (the default, OSI's 414A kit) or `6800` (the 415A kit);
+- `monitor`: the monitor PROM, the 6502's `65a`, or the 6800's `68a` (the 68A 8K at `$FE00`, the default) or `68a2`
+  (the same monitor at `$FF00`);
+- `bootProm`: on the 6502, OSI's H/D/M boot PROM at `$FF00`;
+- `pia`: the optional PIA at `$FD00`;
+- `baudRate`: the ACIA's, 1 to 9600 (the default);
+- `romDirectory`: PROM images in place of the SDK's builds (`65A_FE00.bin`, `65A_boot_FF00.bin` and `68A2.bin`),
+  `RETROCORE_OSI_ROMS` by default.
+
+A launch stops at the reset entry, the monitor's or with `bootProm` the boot PROM's, in its SDK source. A program (`source` or `program`, loaded at `$0200`
+by default) starts there once the monitor has set up the ACIA, and must fit in `$0000`-`$03FF` or a mirror of it; it can print through the
+monitor's `WriteCharacter` (`$FE0B` on the 6502, `$FE88` in the 68A 8K). The 6800's call stack follows `JSR`, `BSR`,
+`SWI` and interrupts; a step over `WAI` stops at the wait, which nothing on the board would end. The exception filters stop at the 6502's `BRK` or
+the 6800's `SWI`. The panel shows the 80x24 terminal with the ADM-3A's controls, as the Altair's does, and the key bar
+has **Esc**, **Reset** and **Clear Screen**. [The Model 400 guide](../docs/Osi400.md) has the hardware and the
+monitors' commands.
+
 ## Debugging on the TRS-80 Color Computer
 
 `"machine": "coco"` debugs a Color Computer 1, 2 or 3, chosen by `model` (`coco1`,
@@ -1173,18 +1235,29 @@ interrupts on the 6809's S stack. The machine is configured by:
 
 - `ramKilobytes`: 4, 16, 32 or 64 on a CoCo 1 or 2, 128 or 512 on a CoCo 3;
 - `colorBasic` and `extendedBasic`, the CoCo 1 and 2's ROM versions;
-- `lowercase` (the MC6847T1 VDG), `artifacts` (`blue-red`, `red-blue` or `none`)
-  and, on a CoCo 3, `monitor` (`composite` or `rgb`);
+- `lowercase` (the MC6847T1 VDG), `artifacts` (`blue-red`, `red-blue` or `none`; on a CoCo 3, on the composite
+  monitor, with `$FF98`'s burst phase bit clear)
+  and, on a CoCo 3, `monitor` (`composite` or `rgb`) and `gime` (`1986`, the default, or `1987`,
+  whose timer counts one less);
 - `cartridge` and `autostart`, a ROM pack;
+- `multiPak`, the Multi-Pak Interface: `{ "slots": [...], "switch": 1-4 }`, each slot `null`, `"diskController"`,
+  `"rs232Pak"` or a ROM pack (its path, or `{ "path": ..., "autostart": false }`), in place of `cartridge`,
+  `diskController` and `rs232Pak`; without it, two or more of those go in a Multi-Pak themselves (the RS-232 Pak in
+  slot 1, a ROM pack in slot 3, the disk controller in slot 4), its switch on the pack's slot or else the controller's.
+  Machine shows the Multi-Pak's selection and each slot, the disk controller's with its drives;
 - `diskController`, `diskBasic` and `disks` (JVC `.dsk` images for drives 0-3);
-- `cassette`, `fastCassette` and `sound` (`speaker` or `off`).
+- `cassette`, `fastCassette` and `sound` (`speaker` or `off`);
+- `serialCable` (`printer`, the default, or `line`) and `serialBaud` (600 by default) for the serial I/O port,
+  and `rs232Pak`, the Deluxe RS-232 Program Pak at `$FF68`, with its terminal ROM (`EXEC &HC000`); what each
+  sends goes to the file Record names in Retro Devices.
 
 Color, Extended and Disk BASIC are the SDK sources `ColorBasic.asm`, `ExtendedBasic.asm`
-and `DiskBasic.asm`, and the CoCo 3's ROM is those with its patches and `Coco3.asm`, so
-every model needs nothing else, disk controller included, and debugging steps into the
-sources, on a CoCo 3 in the copy of its ROM it runs from RAM. Dumps from `romDirectory`
-or `RETROCORE_COCO_ROMS`, under MAME's names (such as `coco3.rom`), replace the sources'
-ROMs when given. A program
+and `DiskBasic.asm`, the CoCo 3's ROM is those with its patches and `Coco3.asm`, and the RS-232 Pak's terminal
+ROM is `Rs232Pak.asm`, so every model needs nothing else, disk controller and pak included, and debugging steps into the
+sources, on a CoCo 3 in the copy of its ROM it runs from RAM. Every model runs `.colorbasic.bas`
+files on the BASIC thread with `basic`, the CoCo 3 on Super Extended Color BASIC. `roms` chooses between
+the SDK's build and MAME's dumps (such as `coco3.rom`), from `romDirectory`, `RETROCORE_COCO_ROMS` or the
+cache's `coco-roms/extract`; by default the dumps when they are there. A program
 (`source` or `program`, loaded at `$3000` by default) runs after BASIC has started for
 `bootSeconds` (2 by default); [the sample](../sample/coco/hello.asm) prints through
 Color BASIC's `CHROUT` vector.
@@ -1251,7 +1324,8 @@ by:
   unit's (without `diskUnits`, as many units as they need, from device 8, and on a 4032
   at least one; `[]` leaves it out). A 4040 runs
   its own DOS 2.0 and controller ROMs, MAME's `c4040` set, and a 2040 DOS 1.2, its
-  `c2040` set, from `driveRomDirectory`, else `romDirectory` or `RETROCORE_PET_ROMS`.
+  `c2040` set, from `driveRomDirectory`, else the folder the PET's dumps are looked for
+  in, whatever `roms` says.
 
 BASIC, the screen editor and the kernal are the SDK sources `Basic1.asm`,
 `Basic2.asm` and `Basic4.asm`, `Editor1.asm`, `Editor2.asm` and `Editor4.asm`, and
@@ -1260,7 +1334,10 @@ chips, so the PET needs no external files, and debugging steps into the sources 
 modules. `basicSource: "macro10"` instead selects the original Microsoft source with the
 PET's `Basic1.mac`, `Basic2.mac` or `Basic4.mac` overlay. Dumps from `romDirectory` or `RETROCORE_PET_ROMS`, MAME's `pet2001`,
 `pet2001n`, `pet4016` and `pet4032b` chips, in the folder or its folder for the set,
-replace the sources' ROMs when given.
+replace the sources' ROMs when given, and without either, those in the cache's
+`pet-roms/extract` folder when they load. `roms` chooses: `auto` (the default), `sdk`
+to build from the sources whatever dumps there are, or `dumps` to refuse the launch
+without them.
 
 A `program` that is a `.prg` loads where its first two bytes say. One at `$0401` is a
 BASIC program: BASIC's pointers are set and `RUN` is typed (`"run": false` leaves it
@@ -1270,7 +1347,7 @@ machine-language monitor; ticking the Breakpoints view's BRK filter stops there 
 
 A `basic` launch runs a Commodore BASIC file: `.cbmbasic.bas`, or a `.bas` whose first
 line is `REM retrocore cbmbasic` (`petbasic`, the dialect's old name, still works in
-both). One dialect serves every PET and the VIC-20: the machine's ROMs decide, BASIC 1
+both). One dialect serves every PET, the VIC-20 and the 64: the machine's ROMs decide, BASIC 1
 on a `pet2001`, BASIC 4 on a 4032 and BASIC 2 otherwise. The editor knows BASIC 4's
 words, `DLOAD`, `DIRECTORY` and the rest, which have hovers. These files' language id
 is now `retrocore-cbmbasic`; a `files.associations` entry or `[retrocore-petbasic]`
@@ -1318,8 +1395,8 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   and `diskModel`, `1541` (the default) or `1540`; `disks`: `.d64` or `.g64` images for
   those drives in the order `diskUnits` lists them (without `diskUnits`, as many drives
   as they need, from device 8). Each drive runs its own DOS on its own 6502, from MAME's
-  `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else `romDirectory`
-  or `RETROCORE_VIC20_ROMS`.
+  `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else the folder the
+  VIC-20's dumps are looked for in, whatever `roms` says.
 
 BASIC, the kernal and the character ROM are the SDK sources `Vic20/Basic.asm`,
 `Vic20/Kernal.asm` and `Vic20/CharacterGenerator.asm`, which assemble byte-identically
@@ -1327,7 +1404,8 @@ to the chips, so the VIC-20 needs no external files, and debugging steps into th
 sources as ROM modules: BASIC in the shared Commodore and Microsoft modules, through its
 end in the kernal's chip, and the kernal in its own files. Dumps from `romDirectory` or
 `RETROCORE_VIC20_ROMS`, MAME's `vic20` or `vic20p` chips, in the folder or its folder
-for the set, replace the sources' ROMs when given.
+for the set, replace the sources' ROMs when given, and without either, those in the
+cache's `vic20-roms/extract` folder when they load; `roms` chooses, as on the PET.
 
 A `program` that is a `.prg` loads as the kernal's LOAD does. A BASIC program, one at
 BASIC's start on some VIC-20 (`$0401`, `$1001` or `$1201`), moves to this machine's
@@ -1354,6 +1432,66 @@ the 6502, the VIAs and the drives and keeping memory. The Datasette's row in the
 11** row connects a 1541 or a 1540 there: `OPEN 15,8,15,"N:NAME,ID"` formats a disk,
 and `SAVE "NAME",8` and `LOAD "$",8` work as on a VIC-20. A disk the drive wrote is a
 changed disk, which saves back to its D64 or G64 image.
+
+## Debugging on the Commodore 64
+
+`"machine": "c64"` debugs a 64, with the same source debugging, 6502 call stack, cycle
+counts and `Keeps:` checks. Its ROMs are MAME's `c64` set when the debug host finds it
+(BASIC 901226-01, the kernal 901227-01, -02 or -03, and the characters 901225-01), from `romDirectory`,
+`RETROCORE_C64_ROMS` or the cache's `c64-roms/extract`, in the folder or its `c64`
+folder; without them, the SDK's build of the same chips, and `roms` chooses, as on the
+PET. Debugging steps into BASIC's source,
+`C64/Basic.asm` and the shared modules (its chip's part while BASIC is mapped, and its
+part of the kernal's chip while the kernal is), and the kernal's, `C64/Kernal.asm`, while
+the kernal is mapped, when their builds are the machine's ROMs. The machine is configured by:
+
+- `video`: `ntsc` (the default: the 6567R8 and a 1.02 MHz 6510) or `pal` (the 6569 and a
+  0.99 MHz 6510), and `vicModel` `6567r56a` for the first NTSC VIC-II;
+- `kernal`: the kernal's revision, `1`, `2` or `3` (the default);
+- `sid`: `6581` (the default) or `8580`, and `sound`: `speaker` (the default; the SID)
+  or `off`;
+- `cia`: `6526` (the default) or `8521`;
+- `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
+- `cartridge`: a `.crt` (any type the 64 has: normal, the bank-switching ones, the
+  Action Replay, the Final Cartridges and EasyFlash) or a raw 8K or 16K ROM, with
+  `cartridgeUltimax` for a raw 4K or 8K Ultimax one;
+- `diskUnits` and `disks`: 1541s on the serial bus as devices 8 to 11, and `.d64` or
+  `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
+  `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
+  of its DOS;
+- `controllers` (on by default) and `joystickPort`: the first game controller's left
+  stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
+  and any of A, B, X and Y fires; a second controller is the other port's;
+- `screen`: `color` (the default), `white`, `green` or `amber`.
+
+Each address reads what the PLA maps there now, as the 6510's port at `$01` chooses,
+and the [Memory](#memory) view names `$A000`, `$D000` and `$E000` by it. Memory
+references and breakpoints can name a bank: `ram:`, `basic:`, `kernal:`, `char:` (the
+character ROM) and `io:` read their own bytes wherever they are mapped, so a function
+breakpoint on `basic:$A7AE` stops only while BASIC is mapped, and one on `ram:$A7AE`
+only while the RAM under it is. The Variables view's **Chips** scope lists the VIC-II's,
+the SID's and both CIAs' registers, decoded, with what no read shows, such as the raster
+interrupt's line, the timers' latches and the SID's write-only registers.
+
+A `program` that is a `.prg` loads as the kernal's LOAD does: one at `$0801` is a BASIC
+program, whose lines are linked where BASIC starts, BASIC's pointers set, and `RUN` typed
+(`"run": false` leaves it at the prompt). Any other starts at its load address, or
+`entryAddress`. A plain binary, or a `source`, loads at `$C000` by default. A `basic`
+launch runs a Commodore BASIC file in the 64's BASIC 2, on the BASIC thread, while BASIC
+is mapped.
+
+The panel shows the VIC-II's picture in colour. The keys are the VIC-20's: **Escape** is
+RUN/STOP, **Home** HOME, the arrows the cursor keys, **Backspace** DEL and **Insert**
+INST. The key bar has **Run/Stop**, **Restore**, **Stop+Restore**, **Clr**, **Home**,
+**C= Shift**, **f1** to **f8**, **Joystick**, **Freeze** (a freezer cartridge's button)
+and **Reset**: the 64 has no RESET key, so Reset, **Ctrl+F12** and **Ctrl+Break** pull the expansion port's reset line. **Joystick**
+makes the numeric keypad a joystick: off, then control port 2, then port 1. 8, 2, 4 and 6
+push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's Enter fire. As on a 64, a stick held in
+either port shares the keyboard's lines, so typing while it is held reads extra keys.
+
+The Machine view lists the Datasette, whose keys and tape work from its row in the Drives
+view, and the cartridge; its **Add Card** puts a 1541 on a free device, 8 to 11.
+**Start Machine** takes a tape, a cartridge or a disk for the 64 too.
 
 ## Debugging on the Atari 400 and 800
 
@@ -1412,9 +1550,10 @@ the [Model III, 4 and II guide](../docs/Trs80Model3And2.md) for what is emulated
 with the same source debugging, cycle counts, `Keeps:` checks and I/O port watchpoints as
 the other Z80 machines. Without dumps it runs the SDK's builds of its monitor ROM and
 character generator (`Kaypro2.asm` and `Kaypro2CharacterGenerator.asm`; `sdkRoms` names
-another copy's directory); `romDirectory` or `RETROCORE_KAYPRO_ROMS` can hold MAME's dumps instead,
-`81-149c.u47` (or `81-149c.rom`) and `81-146.u43` (or `81-146a.bin`), in the directory
-or its `kayproii` folder, and `rom` names another monitor dump there. The options are:
+another copy's directory); `roms` chooses between that build and MAME's dumps,
+`81-149c.u47` (or `81-149c.rom`) and `81-146.u43` (or `81-146a.bin`), from `romDirectory`,
+`RETROCORE_KAYPRO_ROMS` or the cache's `kaypro` folder, in the folder or its `kayproii`
+folder; by default the dumps when they are there. `rom` names another monitor dump there. The options are:
 
 - `disks`: images for drive A, then drive B: raw `.img` (or `.dsk`), IMD or DMK images
   of single-sided double-density 5.25-inch disks; changes save as `.img` or DMK;
@@ -1496,9 +1635,9 @@ protocol.
 
 **Retrocore: Open BASIC Program** opens the BASIC program in the running machine as
 text: AppleSoft on the Apple II Plus and IIe, Integer BASIC on the II, Level II on the
-Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1 and 2, with
-Extended and Disk Extended Color BASIC's words when their ROMs are fitted, BBC BASIC II on the BBC Micro, and Atari BASIC
-on the Atari. The CoCo 3's BASIC is not supported yet. It is in three places besides the Command Palette:
+Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
+Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
+BBC BASIC II on the BBC Micro, and Atari BASIC on the Atari. It is in three places besides the Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
 - the **BASIC program** row under the machine in the Machine view, which shows the
@@ -1549,12 +1688,14 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   moves the program to another statement, as GOTO would.
 - **Exception filters** in the Breakpoints view: **BASIC program start** (on by
   default) stops at the first statement RUN runs and where CONT resumes; **BASIC
-  errors** (on by default) at errors no ONERR GOTO or ON ERROR GOTO will take;
+  errors** (on by default) at errors no ONERR GOTO, ON ERROR GOTO or ON ERR GOTO will take;
   **Handled BASIC errors** at those they will; and **BASIC program end** at STOP,
-  END, the end of the program and Ctrl-C or BREAK. Integer BASIC and Color BASIC
-  have no error handler, so their errors, such as `*** BAD BRANCH ERR` or `?UL ERROR`,
-  always stop. Level I has none either: its HOW?, WHAT? and SORRY stop as BASIC errors,
-  except a mistyped answer to INPUT, which INPUT asks for again, so it counts as handled. An
+  END, the end of the program and Ctrl-C or BREAK. Integer BASIC and the CoCo 1 and 2's
+  Color BASIC have no error handler, so their errors, such as `*** BAD BRANCH ERR` or
+  `?UL ERROR`, always stop; the CoCo 3's ON ERR GOTO takes errors in a running program,
+  which then count as handled. Level I has no error handler either: its HOW?, WHAT? and
+  SORRY stop as BASIC errors, except a mistyped answer to INPUT, which INPUT asks for
+  again, so it counts as handled. An
   error in a DATA item READ takes stops in the READ's line, though Level I reports it with no line.
 - **Variables:** a BASIC frame has **Variables**, **Arrays** (each expanding to its
   elements), **Functions** (AppleSoft's DEF FN), **Loops** (the FOR loops in
@@ -1571,7 +1712,10 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 - **Color BASIC** finds reserved words only in capitals, and never inside a name: a
   name runs from a capital through the letters and digits after it, so `IFA=BTHEN10`
   compares A with the variable BTHEN10. GOTO and GOSUB are stored as GO and then TO or
-  SUB, and its numbers and pointers are high byte first, as the 6809 keeps them.
+  SUB, and its numbers and pointers are high byte first, as the 6809 keeps them. The CoCo 3's
+  Super Extended BASIC runs from the copy of its ROM in RAM, and its words (WIDTH, HSCREEN, LOCATE,
+  ON ERR, ERNO and the rest) take the same tokens with or without Disk BASIC; a program's
+  output shows on the 32, 40 or 80-column screen WIDTH chose.
 - **BBC BASIC** also finds reserved words only in capitals, and keeps names whole, with
   small letters and `_`. A line keeps the spaces typed after its number, so it lists as
   typed. Its call stack shows each PROC and FN beside the GOSUBs, and Step Over and Step
@@ -1595,8 +1739,8 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the Kaypro II's CP/M
 BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC and Atari BASIC. Business BASIC and MBASIC take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and their names count in full, dots included
-(MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC; a machine without those
-ROMs stores the words they add as letters. A plain `.bas` file takes its dialect from a first line such as
+(MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
+Color BASIC; a machine without those ROMs stores the words they add as letters. A plain `.bas` file takes its dialect from a first line such as
 `REM retrocore applesoft` or `' retrocore level2`, else the `retrocore.basic.dialect` setting, else the BASIC of the
 machine being debugged.
 
@@ -1688,7 +1832,7 @@ While a Retrocore session runs, the Machine view is headed by the machine, such 
 it is stopped in the debugger. Under it is the machine's installed hardware. On the
 IIe that's memory, the extended 80-column card every launch has, and slots 1 to 7,
 empty ones included (and dimmed): the Mockingboard in slot 4, the Z80 SoftCard, the
-Disk II in slot 6, and block storage in slot 7 when the launch installs them. On the Model I it's the
+Disk II in slot 6, and the Retrocore Block Controller in slot 7 when the launch installs them. On the Model I it's the
 ROM, memory, cassette, Expansion Interface, disk controller, and the lowercase
 modification. A part with drives says how many, and hovering a row says which launch
 option installs or changes it. Its title bar opens memory and refreshes the views.
@@ -1703,12 +1847,25 @@ says what its tape holds, a Level I tape, a Level II BASIC program or a Level II
 tape, and a tape the machine's ROM cannot read, such as a Level I tape in Level II, is
 marked ⚠ with the reason in its tooltip, and in the debug console as it goes in.
 
-A printer or serial port (the TRS-80s' and the Kaypro's) is listed with the drives. **Record to...** names a file
+A printer or serial port (the TRS-80s', the Kaypro's and the Color Computer's) is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
 the file meanwhile. Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
 held for no file.
+
+A serial port has **Open Serial Terminal** while the machine runs, on its row or as **Retrocore: Open Serial Terminal**
+in the Command Palette: a VS Code terminal for the other end of its line, which shows what the port sends (bit 7
+ignored, CR or LF a new line) and, on a port the machine receives on, sends what you type or paste into it, Enter as
+CR and Backspace as BS, at the port's line rate. The Command Palette opens the one port that takes typing, or asks,
+a card's or pak's port before the machine's own. When the debug session ends, the terminal says so and keeps what
+it showed; opening the port's terminal again, as after a restart, opens a new one.
+
+A serial port the machine receives on (the Color Computer's serial I/O port on a line's cable, and its RS-232 Pak) also
+has **Send File...** while the machine runs: the file goes into the port at its line's rate, as the far end of the line
+would send it, as text with its line endings as CR or as its bytes, as you pick (a text file's extension offers text
+first). The row says how many characters wait, and **Stop Sending** forgets them. A port that cannot take anything as
+the launch set it up, such as the serial I/O port on a printer's cable, says why in its tooltip.
 
 The machine's row has a heart, running or off. Empty, the machine is not in your
 favorites, and clicking it saves it at once, named for the machine (such as **Apple II
@@ -1860,7 +2017,8 @@ multiple memory-editor subscriptions; it needs the SDK ROM sources but no extern
 `npm test` builds and runs both tokenization and the full debugger integration
 tests, which include booting the Model I to Level II's READY. The full integration suite also needs
 a built Release debug host and the existing sample binary/debug metadata; it runs the IIe
-on `RETROCORE_IIE_ROMS` when that is set, and otherwise on ROMs built from the SDK. It checks source breakpoints with a `retrocore-asm` document alongside the
+on the ROMs the debug host chooses: the dumps in `RETROCORE_IIE_ROMS` or the cache's
+`apple2-roms\APPLE IIe` when they are there, and otherwise ROMs built from the SDK. It checks source breakpoints with a `retrocore-asm` document alongside the
 existing call-stack, video, cycle and beam behavior, and a function breakpoint's hit
 count on the Model I, and reads and writes memory through VS Code's debug memory file
 system. `node tools/Test-Breakpoints.mjs` checks every breakpoint kind through the

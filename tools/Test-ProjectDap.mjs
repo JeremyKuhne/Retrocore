@@ -17,6 +17,16 @@ import assert from "node:assert/strict";
 const root = resolve(import.meta.dirname, "..");
 const project = join(root, "sample", "project");
 const source = join(project, "src", "hello.s");
+const sourceLines = readFileSync(source, "utf8").split(/\r?\n/);
+const firstInstruction = label => {
+    const definition = sourceLines.findIndex(line => line.trim() === `${label}:`);
+    assert.ok(definition >= 0, `the project sample defines ${label}`);
+    const instruction = sourceLines.findIndex((line, index) => index > definition && /^\s+[^;\s]/.test(line));
+    assert.ok(instruction >= 0, `${label} has an instruction`);
+    return instruction + 1;
+};
+const entryLine = firstInstruction("START");
+const doneLine = firstInstruction("DONE");
 const binary = join(project, "artifacts", "apple2-iiplus", "hello.bin");
 const host = join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Retrocore.Debug.dll");
 const build = (...args) => process.env.RETROCORE_DAP_HOST
@@ -54,20 +64,20 @@ try {
     assert.equal(launched.project.machine, "apple2");
     assert.equal(launched.project.model, "iiplus");
     assert.deepEqual(readFileSync(binary), cli, "the launch builds the bytes retrocore build does");
-    const breakpoints = await request("setBreakpoints", { source: { path: source }, breakpoints: [{ line: 18 }] });
+    const breakpoints = await request("setBreakpoints", { source: { path: source }, breakpoints: [{ line: doneLine }] });
     assert.equal(breakpoints.breakpoints[0].verified, true, "a breakpoint at DONE binds in the project's source");
     await request("configurationDone");
 
     assert.equal((await event("stopped")).reason, "entry");
     let frame = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
     assert.equal(frame.source.path, source);
-    assert.equal(frame.line, 10, "the entry is START's first instruction");
+    assert.equal(frame.line, entryLine, "the entry is START's first instruction");
 
     await request("continue", { threadId: 1 });
     const stop = await event("stopped");
     assert.equal(stop.reason, "breakpoint", JSON.stringify(stop));
     frame = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
-    assert.equal(frame.line, 18);
+    assert.equal(frame.line, doneLine, "the breakpoint stops at DONE's first instruction");
     await waitFor("HELLO FROM A PROJECT", "the program's line");
     await request("disconnect");
 

@@ -9,8 +9,8 @@
 ;; Also: AND (UCSD20), LAND (A2POSRM, WK11)
 .proc LogicalAnd
 
-;; The top word.
-Operand = Pointer
+    ;; The top word.
+    Operand = Pointer
 
     ; Pop the top word.
     pla
@@ -34,8 +34,8 @@ Operand = Pointer
 ;; Also: LOR (A2POSRM, WK11)
 .proc LogicalOr
 
-;; The top word.
-Operand = Pointer
+    ;; The top word.
+    Operand = Pointer
 
     ; Pop the top word.
     pla

@@ -68,6 +68,9 @@ public sealed class Sid
     private int _potCycle;
     private int _pendingRegister = -1;
     private byte _pendingValue;
+    // The voices whose control register sets SYNC, and those that select noise with another waveform, a bit each.
+    private int _syncVoices;
+    private int _combinedNoiseVoices;
     private byte _potX = 0xFF;
     private byte _potY = 0xFF;
     private float _lowPass;
@@ -99,6 +102,42 @@ public sealed class Sid
     ///  Gets the chip.
     /// </summary>
     public SidModel Model { get; }
+
+    /// <summary>
+    ///  Gets a write-only register's value as the chip holds it, which a read does not show: a voice's frequency,
+    ///  pulse width, control and envelope (<c>$00-$14</c>), the filter's cutoff, resonance and routing, and the mode
+    ///  and volume (<c>$15-$18</c>). A write reaches its register after the next <see cref="Tick"/>, so it shows from
+    ///  then. The read-only registers (<c>$19-$1C</c>) read as <see cref="Peek"/> does.
+    /// </summary>
+    /// <param name="register">The register; the low five bits are decoded.</param>
+    /// <returns>Its value.</returns>
+    public byte Written(int register)
+    {
+        register &= 0x1F;
+        if (register < 21)
+        {
+            SidVoice voice = _voices[register / 7];
+            return (register % 7) switch
+            {
+                0 => (byte)voice.Frequency,
+                1 => (byte)(voice.Frequency >> 8),
+                2 => (byte)voice.PulseWidth,
+                3 => (byte)(voice.PulseWidth >> 8),
+                4 => voice.Control,
+                5 => voice.AttackDecay,
+                _ => voice.SustainRelease
+            };
+        }
+
+        return register switch
+        {
+            21 => (byte)(_cutoff & 7),
+            22 => (byte)(_cutoff >> 3),
+            23 => _resonanceRouting,
+            24 => _modeVolume,
+            _ => Peek(register)
+        };
+    }
 
     /// <summary>
     ///  Gets or sets the X paddle's position, 0-255, which POTX takes every 512 cycles; with none connected it reads
@@ -222,6 +261,9 @@ public sealed class Sid
                     break;
                 case 4:
                     voice.WriteControl(value, _voices[((register / 7) + 2) % 3]);
+                    int bit = 1 << (register / 7);
+                    _syncVoices = (_syncVoices & ~bit) | ((value & 2) != 0 ? bit : 0);
+                    _combinedNoiseVoices = (_combinedNoiseVoices & ~bit) | (value > 0x8F ? bit : 0);
                     break;
                 case 5:
                     voice.AttackDecay = value;
@@ -266,28 +308,36 @@ public sealed class Sid
         two.ClockOscillator();
         three.ClockOscillator();
 
-        // Each voice syncs from the cycle's rises; a voice reset by its own sync makes no rise for the next.
-        bool first = one.Syncs && three.MsbRose;
-        bool second = two.Syncs && one.MsbRose;
-        bool third = three.Syncs && two.MsbRose;
-        if (first && !third)
+        // Each voice syncs from the cycle's rises; a voice reset by its own sync makes no rise for the next. Most
+        // tunes set no SYNC and no noise with another waveform, so both passes wait for a voice in the masks.
+        if (_syncVoices != 0)
         {
-            one.ResetBySync();
+            bool first = (_syncVoices & 1) != 0 && three.MsbRose;
+            bool second = (_syncVoices & 2) != 0 && one.MsbRose;
+            bool third = (_syncVoices & 4) != 0 && two.MsbRose;
+            if (first && !third)
+            {
+                one.ResetBySync();
+            }
+
+            if (second && !first)
+            {
+                two.ResetBySync();
+            }
+
+            if (third && !second)
+            {
+                three.ResetBySync();
+            }
         }
 
-        if (second && !first)
+        if (_combinedNoiseVoices != 0)
         {
-            two.ResetBySync();
+            one.Settle(three);
+            two.Settle(one);
+            three.Settle(two);
         }
 
-        if (third && !second)
-        {
-            three.ResetBySync();
-        }
-
-        one.Settle(three);
-        two.Settle(one);
-        three.Settle(two);
         one.ClockEnvelope();
         two.ClockEnvelope();
         three.ClockEnvelope();
@@ -330,6 +380,7 @@ public sealed class Sid
         _potCycle = 0;
         _pendingRegister = -1;
         _pendingValue = 0;
+        _syncVoices = _combinedNoiseVoices = 0;
         _potX = _potY = 0xFF;
         _lowPass = _bandPass = 0;
         UpdateFilter();

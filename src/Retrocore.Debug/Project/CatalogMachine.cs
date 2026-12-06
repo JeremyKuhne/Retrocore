@@ -58,11 +58,14 @@ internal sealed record CatalogMachine(string Id, string Machine, string? Model, 
         Of("pet4032", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032"),
         Of("pet4032-business", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032-business"),
         Of("vic20", "vic20", "vic20", ProjectCpu.Mos6502, 0x1400),
+        Of("c64", "c64", "c64", ProjectCpu.Mos6502, 0xC000),
         Of("bbcb", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbcb"),
         Of("bbca", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbca"),
         Of("atari800", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari800"),
         Of("atari400", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari400"),
         Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100),
+        Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502"),
+        Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800"),
         Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100)
     ];
 

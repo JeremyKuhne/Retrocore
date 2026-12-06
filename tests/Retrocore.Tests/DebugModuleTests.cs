@@ -233,12 +233,13 @@ public sealed partial class DebugModuleTests
     }
 
     /// <summary>
-    ///  The SDK's slot-seven firmware source describes the slot's ROM while it is mapped, and not internal ROM.
+    ///  The SDK's Retrocore Block Controller firmware source describes the slot's ROM while it is mapped, and not
+    ///  internal ROM.
     /// </summary>
     [TestMethod]
-    public void SlotSevenSourceDescribesTheSlotRom()
+    public void BlockControllerSourceDescribesTheSlotRom()
     {
-        string source = Path.Join(AppContext.BaseDirectory, "Inputs", "Slot7.rom.asm");
+        string source = Path.Join(AppContext.BaseDirectory, "Inputs", "BlockController.rom.asm");
         Apple2Bus bus = new(new Apple2Roms(new byte[16384], new byte[4096]), new BlockDevice());
         DebugInfo debug = new();
         debug.Add(new SourceMapModule(SdkModules.AssembleRom(source), Apple2MemoryArea.Slot7Rom));
@@ -246,7 +247,7 @@ public sealed partial class DebugModuleTests
         DebugPosition? entry = debug.Position(new Apple2TestMemory(bus), 0xC700);
         entry.Should().NotBeNull();
         entry?.Chain[0].Path.Should().Be(Path.GetFullPath(source));
-        debug.Resolve("Slot7Driver").Should().BeInRange(0xC700, 0xC7FF);
+        debug.Resolve("BlockControllerDriver").Should().BeInRange(0xC700, 0xC7FF);
 
         bus.Write(0xC007, 0);
         debug.Position(new Apple2TestMemory(bus), 0xC700).Should().BeNull();

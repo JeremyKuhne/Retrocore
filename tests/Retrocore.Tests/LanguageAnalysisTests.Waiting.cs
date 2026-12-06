@@ -4,6 +4,7 @@
 
 using Retrocore.Debug;
 using Retrocore.Debug.Language;
+using Retrocore.Debug.Project;
 using Retrocore.Documentation;
 using System.Text.Json.Nodes;
 
@@ -13,6 +14,225 @@ namespace Retrocore.Tests;
 // documentation set.
 public sealed partial class LanguageAnalysisTests
 {
+    /// <summary>
+    ///  A stock header's documentation links resolve with the shipped ROM index, even outside a target build.
+    /// </summary>
+    /// <param name="section">The kind of header.</param>
+    /// <param name="name">The header's directory.</param>
+    /// <param name="file">The header's file name.</param>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    [DataRow("environments", "dfs", "environment.inc")]
+    [DataRow("environments", "dos33", "environment.inc")]
+    [DataRow("environments", "trsdos", "environment.inc")]
+    [DataRow("machines", "trs80", "machine.inc")]
+    public async Task StandaloneSdkHeaderLinksResolve(string section, string name, string file)
+    {
+        string sdk = SdkModules.SdkDirectory;
+        string header = Path.Join(sdk, "1", section, name, file);
+        await SdkIndex.For(SdkModules.RomDirectory).Completion;
+        LanguageWorkspace workspace = new(new RecordingLanguageClient());
+        SourceAnalysis analysis = SourceAnalysis.Assemble(header, _ => null, headerMarker: TargetDefines.HeaderMarker(header, sdk));
+        workspace.ResolverFor(analysis).Lint()
+            .Where(diagnostic => string.Equals(diagnostic.Path, header, StringComparison.OrdinalIgnoreCase))
+            .Where(diagnostic => diagnostic.Rule != DocumentationRules.UnlinkedName)
+            .Select(diagnostic => diagnostic.Text).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Browsing shared Color BASIC equates resolves links in the ROM that defines their routines, even when
+    ///  another ROM that borrows those equates is opened afterward.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task ColorBasicEquatesResolveLinksWhenOpenedAlone()
+    {
+        string folder = Path.Join(SdkModules.RomDirectory, "Coco");
+        string equates = Path.Join(folder, "ColorBasicEquates.asm");
+        string owner = Path.Join(folder, "ColorBasic.asm");
+        string extended = Path.Join(folder, "ExtendedBasic.asm");
+        string coco3 = Path.Join(folder, "Coco3.asm");
+        await SdkIndex.For(SdkModules.RomDirectory).Completion;
+        RecordingLanguageClient client = new();
+        LanguageWorkspace workspace = new(client);
+        DocumentUri uri = DocumentUri.FromFileSystemPath(equates);
+        workspace.Update(equates, File.ReadAllText(equates) + "\n;; See <MissingEquatesLink>.\nLintProbe = 0\n");
+        List<Diagnostic> initial = await client.Wait(uri, diagnostics => diagnostics.Any(diagnostic =>
+            diagnostic.Code == DocumentationRules.Link && diagnostic.Message.Contains("MissingEquatesLink")));
+
+        initial.Where(IsLink).Should().ContainSingle().Which.Message.Should().Contain("MissingEquatesLink");
+        (workspace.AnalysisOf(equates)?.Root).Should().Be(owner);
+
+        foreach (string consumer in new[] { extended, coco3 })
+        {
+            workspace.Update(consumer, File.ReadAllText(consumer));
+            await workspace.IdleRootAsync(consumer, CancellationToken.None);
+            (workspace.AnalysisOf(equates)?.Root).Should().Be(owner);
+            (await client.Wait(uri, _ => true)).Where(IsLink)
+                .Should().ContainSingle().Which.Message.Should().Contain("MissingEquatesLink");
+        }
+
+        workspace.Update(equates, File.ReadAllText(equates)
+            + "\n.if .defined(LINT_BORROWER)\n    .byte MissingBorrowedByte\n.endif\n");
+
+        workspace.Update(extended, "LINT_BORROWER = 1\n" + File.ReadAllText(extended));
+        List<Diagnostic> errors = await client.Wait(DocumentUri.FromFileSystemPath(extended), diagnostics =>
+            diagnostics.Any(diagnostic => diagnostic.Code == "RETROCOREASM001"));
+
+        Diagnostic error = errors.Should().ContainSingle(diagnostic => diagnostic.Message.Contains("MissingBorrowedByte")).Which;
+        error.RelatedInformation.Should().Contain(item => item.Location.Uri.GetFileSystemPath() == equates);
+
+        static bool IsLink(Diagnostic diagnostic) => diagnostic.Code is DocumentationRules.Link or DocumentationRules.AmbiguousLink;
+    }
+
+    /// <summary>
+    ///  Browsing a stock SDK header supplies its own target marker. Real assembly errors and documentation problems
+    ///  still show when browsing; the marker is not supplied to a source that includes the header.
+    /// </summary>
+    /// <param name="kind">The SDK header's category.</param>
+    /// <param name="id">The CPU, machine, or environment's id.</param>
+    /// <param name="name">The header's file name.</param>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    [DataRow("environments", "sos", "environment.inc")]
+    [DataRow("cpus", "z80", "cpu.inc")]
+    [DataRow("machines", "trs80", "machine.inc")]
+    public async Task SdkHeaderBrowsingSuppliesOnlyItsTargetMarker(string kind, string id, string name)
+    {
+        string header = Path.Join(SdkModules.SdkDirectory, "1", kind, id, name);
+        DocumentUri uri = DocumentUri.FromFileSystemPath(header);
+        RecordingLanguageClient client = new();
+        LanguageWorkspace workspace = new(client);
+        workspace.Update(header, File.ReadAllText(header) + "\n\n;; See <MissingSdkHeaderDocTarget>.\nLintProbe = 0\n");
+
+        (await client.Wait(uri, _ => true)).Should().NotContain(diagnostic => diagnostic.Code == "RETROCOREASM001");
+        List<Diagnostic> standalone = await client.Wait(uri, items => items.Any(diagnostic => diagnostic.Code == "link"));
+        standalone.Should().Contain(diagnostic => diagnostic.Code == "link"
+            && diagnostic.Message.Contains("MissingSdkHeaderDocTarget"));
+
+        standalone.Should().NotContain(diagnostic => diagnostic.Code == "RETROCOREASM001");
+
+        workspace.Update(header, File.ReadAllText(header) + "\n    .byte MissingHeaderSymbol\n");
+        await workspace.IdleAsync(header, CancellationToken.None);
+        List<Diagnostic> errors = await client.Wait(uri, _ => true);
+        errors.Should().Contain(diagnostic => diagnostic.Code == "RETROCOREASM001"
+            && diagnostic.Message.Contains("MissingHeaderSymbol"));
+
+        errors.Should().NotContain(diagnostic => diagnostic.Message.StartsWith("Assembly assertion failed:", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  The including assembly owns the header while it includes it, even when a standalone recheck was scheduled.
+    ///  Removing the include hands the header back to another including assembly, or to browsing if none remain.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task SdkHeaderOwnershipReturnsToBrowsingAfterIncludeRemoval()
+    {
+        string header = Path.Join(SdkModules.SdkDirectory, "1", "environments", "sos", "environment.inc");
+        DocumentUri uri = DocumentUri.FromFileSystemPath(header);
+        RecordingLanguageClient client = new();
+        LanguageWorkspace workspace = new(client);
+        workspace.Update(header, File.ReadAllText(header));
+        await workspace.IdleAsync(header, CancellationToken.None);
+
+        string directory = Directory.CreateTempSubdirectory("retrocore-sdk-header").FullName;
+        try
+        {
+            string root = Path.Join(directory, "main.asm");
+            string text = $".include \"{header.Replace('\\', '/')}\"";
+            File.WriteAllText(root, text);
+            workspace.Update(root, text);
+
+            List<Diagnostic> diagnostics = await client.Wait(uri, items =>
+                items.Any(diagnostic => diagnostic.Code == "RETROCOREASM001"));
+
+            diagnostics.Should().Contain(diagnostic => diagnostic.Message.Contains("whose environment is sos"));
+            await workspace.IdleAsync(root, CancellationToken.None);
+
+            // A recheck of the old browsing root can finish after the including root has published its error.
+            workspace.ConfigurationChanged(Path.ChangeExtension(header, ".cfg"));
+            await workspace.IdleRootAsync(header, CancellationToken.None);
+            (await client.Wait(uri, _ => true)).Should().Contain(diagnostic => diagnostic.Code == "RETROCOREASM001");
+            (workspace.AnalysisOf(header)?.Root).Should().Be(root);
+
+            string second = Path.Join(directory, "second.asm");
+            File.WriteAllText(second, text);
+            workspace.Update(second, text);
+            await workspace.IdleAsync(second, CancellationToken.None);
+            (workspace.AnalysisOf(header)?.Root).Should().Be(second);
+
+            workspace.Update(second, "    rts");
+            await workspace.IdleAsync(second, CancellationToken.None);
+            await workspace.IdleAsync(header, CancellationToken.None);
+            (workspace.AnalysisOf(header)?.Root).Should().Be(root);
+            (await client.Wait(uri, _ => true)).Should().Contain(diagnostic => diagnostic.Code == "RETROCOREASM001");
+
+            workspace.Update(root, "    rts");
+            await workspace.IdleAsync(root, CancellationToken.None);
+            await workspace.IdleAsync(header, CancellationToken.None);
+            (workspace.AnalysisOf(header)?.Root).Should().Be(header);
+            (await client.Wait(uri, _ => true)).Should().NotContain(diagnostic => diagnostic.Code == "RETROCOREASM001");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Browsing a machine header does not make it the editor's root for the firmware it includes.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task SdkHeaderBrowsingDoesNotClaimFirmwareDependencies()
+    {
+        string header = Path.Join(SdkModules.SdkDirectory, "1", "machines", "apple2", "machine.inc");
+        string dependency = Path.Join(SdkModules.SdkDirectory, "Roms", "System", "MonitorEntries.asm");
+        LanguageWorkspace workspace = new(new RecordingLanguageClient());
+        workspace.Update(header, File.ReadAllText(header));
+        await workspace.IdleAsync(header, CancellationToken.None);
+        (workspace.AnalysisOf(header)?.Members).Should().Contain(dependency);
+
+        workspace.Update(dependency, File.ReadAllText(dependency));
+        await workspace.IdleAsync(dependency, CancellationToken.None);
+        (workspace.AnalysisOf(dependency)?.Root).Should().Be(SourceIncludes.RootOf(dependency)).And.NotBe(header);
+    }
+
+    /// <summary>
+    ///  Standalone SDK header analysis reports errors in the header, not on unopened files it includes.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task SdkHeaderBrowsingPublishesOnlyOnTheHeader()
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-sdk-header").FullName;
+        try
+        {
+            string header = Path.Join(SdkModules.SdkDirectory, "1", "environments", "sos", "environment.inc");
+            string dependency = Path.Join(directory, "dependency.asm");
+            File.WriteAllText(dependency, "    .byte MissingDependencySymbol");
+            string text = File.ReadAllText(header)
+                + $"\n.include \"{dependency.Replace('\\', '/')}\"\n    .byte MissingHeaderSymbol\n";
+
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            workspace.Update(header, text);
+            await workspace.IdleAsync(header, CancellationToken.None);
+
+            (workspace.AnalysisOf(header)?.Result.Diagnostics).Should().Contain(diagnostic =>
+                diagnostic.Message.Contains("MissingDependencySymbol"));
+
+            List<Diagnostic> diagnostics = await client.Wait(DocumentUri.FromFileSystemPath(header), _ => true);
+            diagnostics.Should().Contain(diagnostic => diagnostic.Message.Contains("MissingHeaderSymbol"));
+            client.HasPublished(DocumentUri.FromFileSystemPath(dependency)).Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     /// <summary>
     ///  The comment's folder selects its words, even in an include: a nested folder wins over its parent, and a
     ///  similarly named sibling is not part of that parent.

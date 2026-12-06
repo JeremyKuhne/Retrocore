@@ -9,6 +9,7 @@ using Retrocore.Isa;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -45,8 +46,10 @@ internal sealed partial class DebugSession
         "apple3/fastDisk",
         "retro/media",
         "retro/sound",
+        "retro/joystick",
         "apple1/clearScreen",
-        "altair/clearScreen"
+        "altair/clearScreen",
+        "osi400/clearScreen"
     ];
 
     private readonly object _gate = new();
@@ -152,29 +155,23 @@ internal sealed partial class DebugSession
     // Target.Peek, made once rather than at every instruction the contracts observe.
     private Func<ushort, byte>? _peek;
 
-    // How often the machine's changed disks are kept in its recovery journal: every 30 seconds, or as
-    // RETROCORE_CHECKPOINT_SECONDS says, as the tests that end a host without stopping it do.
-    private static readonly int s_checkpointMilliseconds =
-        int.TryParse(Environment.GetEnvironmentVariable("RETROCORE_CHECKPOINT_SECONDS"), out int seconds) && seconds > 0
-            ? seconds * 1000
-            : 30_000;
-
-    // How long a checkpoint waits for a drive that is writing to stop, before it takes the disk as it is, marked as
-    // caught mid-write; and how often it looks meanwhile, letting the machine run.
-    private const int IdleWaitMilliseconds = 5000;
-    private const int IdleLookMilliseconds = 50;
-
-    // The machine's recovery journal, when its launch gave a recoveryId, and the timer that checkpoints it.
+    // The machine's recovery journal, when its launch gave a recoveryId, and the checkpoints that keep it.
     private RecoveryJournal? _journal;
 
     // The journal a launch looked at before building its machine, held until the launch takes it or fails.
     private RecoveryJournal? _looked;
-    private Timer? _checkpoints;
-    private readonly Lock _checkpointing = new();
+    private JournalCheckpoints? _checkpoints;
 
-    // Whether a checkpoint is asked for, as the timer or the machine's own eject asks, until one starts after it; and
-    // whether the console last said the journal cannot be written.
-    private int _checkpointWanted;
+    // The launch's recovery id, which names the history of a disk it built.
+    private string? _recoveryId;
+
+    // The file the launch built its disk from, such as hello.s, which the notice of a rebuilt disk names; or null.
+    private string? _builtFrom;
+
+    // The disks the launch built afresh, for the keeper to keep each drive's last run as rebuilt when it changed.
+    private readonly List<IMedium> _launchDisks = [];
+
+    // Whether the console last said the journal cannot be written.
     private bool _journalFailing;
 
     // The run whose worker is running the machine now, under the lock: a stop the worker makes itself, at a
@@ -182,6 +179,9 @@ internal sealed partial class DebugSession
     private CancellationToken _running;
     private bool _stopOnContracts;
     private ushort _instructionStart;
+
+    // Whether the last Execute returned where a device's hold on the CPU ended, before the held instruction.
+    private bool _holdReleased;
     private int _instructionStack;
 
     /// <summary>
@@ -472,9 +472,16 @@ internal sealed partial class DebugSession
             // The host saves disks, and holds back a changed disk that would leave its drive; the machine does the rest.
             JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => Target.DeviceAction(device, what, with));
             if (answer is null) { Target.DeviceAction(device, action, args); }
+
+            // A disk or tape that went in is kept in the history as it went in.
+            _checkpoints?.History.Look(Target.Devices);
             NotifyDevices();
             return WithAnswer(DevicesBody(), answer);
         }));
+
+        // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; the history's settings,
+        // { enabled, size }, which apply at once; and clearAll, which empties every medium's history.
+        transport.On("retro/mediaHistory", args => Reply(() => MediaHistoryRequest(Target.Devices, args)));
 
         // retro/speed: the speed running keeps to, from now on: 1, 2, 4 or 8 times the machine's clock, or "max".
         transport.On("retro/speed", args => Reply(() =>
@@ -500,8 +507,12 @@ internal sealed partial class DebugSession
                 return WithAnswer(DevicesBody(), held);
             }
 
+            Action? removed = MediaActions.Removed(ids, Target.Devices, action);
             Target.HardwareAction(id, action, args);
+            removed?.Invoke();
             Invalidate();
+            MediaActions.MachineOf(Target.Devices, _recoveryId);
+            _checkpoints?.History.Look(Target.Devices);
 
             // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
             bool hasCoprocessor = Target.Coprocessor is not null;
@@ -616,6 +627,38 @@ internal sealed partial class DebugSession
         return body;
     }
 
+    /// <summary>
+    ///  Answers <c>retro/mediaHistory</c>, as the debug adapter, the off machine and Retrocore Desktop take it: the
+    ///  history's <c>settings</c>, <c>{ enabled, size }</c>, applied at once; <c>clearAll</c>, which empties every
+    ///  medium's history; and with a drive's <c>id</c>, its disk's versions, or a comparison of two
+    ///  (<see cref="MediaActions.History"/>). Without an id it answers how large the whole history is.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <param name="args">The request's arguments.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="ArgumentException">There is no such device.</exception>
+    internal static JsonObject MediaHistoryRequest(IReadOnlyList<IDevice> devices, JsonObject args)
+    {
+        MediaHistory.Configure(args.Object("settings"));
+        MediaHistory store = new();
+        JsonObject answer = [];
+        if (args.Bool("clearAll") == true)
+        {
+            answer["cleared"] = store.Clear(medium: null);
+            MediaActions.ForgetHistory(devices);
+        }
+
+        if (args.String("id") is not { } id)
+        {
+            answer["enabled"] = MediaHistory.Enabled;
+            answer["total"] = store.Size(MediaHistory.TargetBytes).ToJson();
+            return answer;
+        }
+
+        IDevice device = devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
+        return WithAnswer(answer, MediaActions.History(device, args));
+    }
+
     // The display as the panel draws it, while running or stopped.
     private JsonObject DisplayNow() => Target.DisplayFrame(running: _run is { IsCancellationRequested: false });
 
@@ -639,7 +682,8 @@ internal sealed partial class DebugSession
         if (name == "retro/media") { NotifyDevices(); }
 
         // Clearing the screen changes the picture, so a stopped machine sends the panel a frame showing it.
-        if (name is "apple1/clearScreen" or "altair/clearScreen" && _run is not { IsCancellationRequested: false })
+        if (name is "apple1/clearScreen" or "altair/clearScreen" or "osi400/clearScreen"
+            && _run is not { IsCancellationRequested: false })
         {
             NotifyFrame(running: false);
         }
@@ -697,7 +741,12 @@ internal sealed partial class DebugSession
     private void OpenJournal(JsonObject args)
     {
         _journalFailing = false;
+        MediaHistory.Configure(args.Object("mediaHistory"));
         if (args.String("recoveryId") is not { } id) { return; }
+
+        // A built disk's history is its drive's in this machine, whether or not the session gets the journal.
+        _recoveryId = id;
+        MediaActions.MachineOf(Target.Devices, id);
         RecoveryJournal? looked = _looked;
         _looked = null;
         List<string> problems = [];
@@ -712,7 +761,13 @@ internal sealed partial class DebugSession
             else
             {
                 problems.AddRange(MediaActions.Recover(Target.Devices, _journal));
-                _checkpoints = new(_ => Checkpoint(), state: null, s_checkpointMilliseconds, s_checkpointMilliseconds);
+                RecoveryJournal journal = _journal;
+                _checkpoints = new(journal, take => UnderMachine(journal, take), Kept);
+                _checkpoints.History.Rebuilt = (device, label, version) => Rebuilt(journal, device, label, version);
+                foreach (IMedium disk in _launchDisks) { _checkpoints.History.LaunchBuilt(disk); }
+
+                // The disks and tapes as the launch put them in, the first versions of their history this session.
+                _checkpoints.History.Look(Target.Devices);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -726,84 +781,26 @@ internal sealed partial class DebugSession
         foreach (string problem in problems) { Say(problem); }
     }
 
-    // Keeps the machine's changed disks in its journal: snapshots under the lock, written off the machine's thread. One
-    // checkpoint at a time, from taking its snapshots to committing them, so an older one never commits after a newer;
-    // one asked for while another runs follows it.
-    private void Checkpoint()
+    // Runs a checkpoint's look at the machine under the lock, while the journal is still the machine's and it runs.
+    private List<JournalDisk>? UnderMachine(RecoveryJournal journal, Func<IReadOnlyList<IDevice>, bool, List<JournalDisk>> take)
     {
-        Volatile.Write(ref _checkpointWanted, 1);
-        do
+        List<JournalDisk>? disks = null;
+        Reply(() =>
         {
-            if (!_checkpointing.TryEnter()) { return; }
-            try
+            if (ReferenceEquals(journal, _journal) && _target is not null && !_ended)
             {
-                while (Interlocked.Exchange(ref _checkpointWanted, 0) == 1) { CheckpointOnce(); }
+                bool running = _running is { CanBeCanceled: true, IsCancellationRequested: false };
+                disks = take(_target.Devices, running);
             }
-            finally
-            {
-                _checkpointing.Exit();
-            }
-        }
-        while (Volatile.Read(ref _checkpointWanted) == 1);
+
+            return [];
+        });
+
+        return disks;
     }
 
     // A checkpoint soon, off the machine's thread, as the machine ejects a disk.
-    private void CheckpointSoon() => ThreadPool.QueueUserWorkItem(_ => Checkpoint());
-
-    // One checkpoint. A disk whose drive is writing waits for it to stop, while the machine runs, for up to five
-    // seconds; then, or at once when the machine is stopped, it is taken as it is, marked as caught mid-write. The
-    // disks that can be kept now are committed meanwhile, so a disk the machine ejected waits for no other drive.
-    private void CheckpointOnce()
-    {
-        long deadline = Environment.TickCount64 + IdleWaitMilliseconds;
-        for (bool first = true; ; first = false)
-        {
-            RecoveryJournal? journal = null;
-            List<JournalDisk>? disks = null;
-            try
-            {
-                Reply(() =>
-                {
-                    journal = _journal;
-                    if (journal is not null && _target is not null && !_ended)
-                    {
-                        bool running = _running is { CanBeCanceled: true, IsCancellationRequested: false };
-                        disks = MediaActions.Journal(_target.Devices, journal, idle: running && Environment.TickCount64 < deadline);
-                    }
-
-                    return [];
-                });
-
-                if (journal is null || disks is null) { return; }
-                bool waiting = disks.Any(disk => disk.Waiting);
-                if (first || disks.Any(disk => disk.Snapshot is not null))
-                {
-                    try
-                    {
-                        journal.Commit(disks);
-                    }
-                    finally
-                    {
-                        Kept(journal);
-                    }
-                }
-
-                if (!waiting) { return; }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // The previous commit stands; the next checkpoint tries again, and the drives say they are behind.
-                return;
-            }
-            catch (Exception exception) when (exception is ObjectDisposedException or InvalidOperationException)
-            {
-                // The session is ending or between machines, which keeps the journal itself.
-                return;
-            }
-
-            Thread.Sleep(IdleLookMilliseconds);
-        }
-    }
+    private void CheckpointSoon() => _checkpoints?.Soon();
 
     // After a commit, tells the client how its drives are kept, and says in the console when the journal cannot be
     // written, and when it can again. A checkpoint of a journal closed meanwhile says nothing.
@@ -834,32 +831,66 @@ internal sealed partial class DebugSession
         }
     }
 
-    // Whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once.
-    private bool HasEjected()
-    {
-        if (_journal is null || _target is null) { return false; }
-        IReadOnlyList<IDevice> devices = _target.Devices;
-        for (int index = 0; index < devices.Count; index++)
-        {
-            if (devices[index] is IEjectingSlot { HasEjected: true }) { return true; }
-        }
+    // The media in a machine's drives.
+    private static IEnumerable<IMedium> MediaIn(IEnumerable<IDevice> devices) =>
+        devices.OfType<IMediumSlot>().Select(slot => slot.Medium).OfType<IMedium>();
 
-        return false;
-    }
+    // Says that a launch built a drive's disk afresh while the last run's had changes, which the history keeps: in the
+    // console, and to the client as retro/rebuilt, { id, drive, built, source, version, history }, for its notice
+    // with Save Disk As... and Show. The keeper tells it on its own thread, which must not wait for the session's lock
+    // (the session's end holds it while it waits for the keeper), so it is said from the thread pool.
+    private void Rebuilt(RecoveryJournal journal, IDevice device, string label, HistoryVersion version) =>
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                Reply(() =>
+                {
+                    if (!ReferenceEquals(journal, _journal) || _target is null || _ended) { return []; }
+                    string built = _builtFrom is { } from ? Path.GetFileName(from) : label;
+                    Say($"{device.Info.Name} has a fresh build of {built}. The last run's disk had changes; it is in History.");
+                    Notify("retro/rebuilt", new JsonObject
+                    {
+                        ["id"] = device.Id,
+                        ["drive"] = device.Info.Name,
+                        ["built"] = built,
+                        ["source"] = _builtFrom,
+                        ["version"] = version.Id,
+                        ["history"] = $"{version.Medium:N}",
+                    });
+
+                    return [];
+                });
+            }
+            catch (Exception gone) when (gone is IOException or ObjectDisposedException or InvalidOperationException)
+            {
+                // The client has gone; the history still keeps the last run's disk.
+            }
+        });
+
+    // Whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once.
+    private bool HasEjected() => _journal is not null && _target is not null && JournalCheckpoints.HasEjected(_target.Devices);
 
     // Keeps the machine's changed disks one last time and closes its journal as cleanly ended, as the machine stops or
     // another launch replaces it.
     private void CloseJournal()
     {
-        _checkpoints?.Dispose();
+        JournalCheckpoints? checkpoints = _checkpoints;
         _checkpoints = null;
         if (_journal is not { } journal) { return; }
         _journal = null;
         _journalFailing = false;
         try
         {
-            // Every changed disk whole: a checkpoint still being written may drop a snapshot this one would reuse.
-            journal.Commit(_target is null ? [] : MediaActions.Journal(_target.Devices, journal, whole: true), close: true);
+            if (checkpoints is not null)
+            {
+                checkpoints.Close(_target?.Devices);
+            }
+            else
+            {
+                // Every changed disk whole: a checkpoint still being written may drop a snapshot this one would reuse.
+                journal.Commit(_target is null ? [] : MediaActions.Journal(_target.Devices, journal, whole: true), close: true);
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -1034,8 +1065,8 @@ internal sealed partial class DebugSession
     }
 
     // Puts a project target's cards in the machine's slots, as a saved machine's go in: every one must, or the launch
-    // fails naming the target. A Disk II and block storage come with their media from the launch's options, which
-    // a saved machine leaves to the launch, so they cannot be cards.
+    // fails naming the target. A Disk II and the Retrocore Block Controller come with their media from the launch's
+    // options, which a saved machine leaves to the launch, so they cannot be cards.
     private void PutCards(ProjectTarget target, JsonObject cards)
     {
         if (Target.Cards() is null)
@@ -1054,8 +1085,8 @@ internal sealed partial class DebugSession
                     $"{target.Project.File}: target {target.Name}: slot {slot}'s {card} comes with its media from the target's options, such as diskImage, not from its cards.");
             }
 
-            // A slot the options filled with a Disk II or block storage keeps it: a target that wants another card
-            // there, or none, leaves that option out.
+            // A slot the options filled with a Disk II or the Retrocore Block Controller keeps it: a target that wants
+            // another card there, or none, leaves that option out.
             if (current?[slot] is JsonValue held && held.GetValueKind() == JsonValueKind.String && LaunchOwned(held.GetValue<string>()))
             {
                 throw new ProjectException(
@@ -1071,7 +1102,8 @@ internal sealed partial class DebugSession
     }
 
     // The cards a launch's media options put in, which a saved machine and a target's cards leave to the launch.
-    private static bool LaunchOwned(string card) => card.StartsWith("diskII", StringComparison.Ordinal) || card == "blockStorage";
+    private static bool LaunchOwned(string card) =>
+        card.StartsWith("diskII", StringComparison.Ordinal) || card == "blockController";
 
     // A launch that fails before taking the journal it looked at lets it go.
     private JsonObject LaunchHolding(JsonObject args, out bool configured)
@@ -1168,7 +1200,9 @@ internal sealed partial class DebugSession
             DebugMachines.Coco => LaunchCoco(args, loads),
             DebugMachines.Pet => LaunchPet(args, loads),
             DebugMachines.Vic20 => LaunchVic20(args, loads),
+            DebugMachines.C64 => LaunchC64(args, loads),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Osi400 => LaunchOsi400(args, loads),
             DebugMachines.Bbc => LaunchBbc(args, loads),
             DebugMachines.Kaypro2 => LaunchKaypro(args),
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
@@ -1213,6 +1247,8 @@ internal sealed partial class DebugSession
         }
 
         _devices = null;
+        _builtFrom = null;
+        _launchDisks.Clear();
         _basicVersion = null;
         _basicStatement = null;
         _basicGoal = null;
@@ -1243,8 +1279,8 @@ internal sealed partial class DebugSession
             // A project's target is already built, each of its sources in its own dialect.
             AssemblyDialect? dialect = built is null ? SourceBuild.Dialect(args.String("dialect")) : null;
 
-            // A .cpu Z80 source on a machine with the SoftCard is the Z80's: it loads where the Z80's addresses reach,
-            // and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
+            // A .cpu Z80 or I8080 source on a machine with the SoftCard is the Z80's: it loads where the Z80's
+            // addresses reach, and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
             SoftCardDebugTarget? z80 = null;
             if (sourceFile is not null
                 && Target.Coprocessor is SoftCardDebugTarget softCard
@@ -1261,11 +1297,14 @@ internal sealed partial class DebugSession
                 dialect,
                 Target.Cpu,
                 args.Int("loadAddress") ?? loader.DefaultLoadAddress,
-                args.String("linkerConfiguration"));
+                args.String("linkerConfiguration"),
+                supportedCpus: Target.Coprocessor is { } coprocessor ? [Target.Cpu, coprocessor.Cpu] : [Target.Cpu]);
 
             if (sourceFile is not null && z80 is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, SourceBuild.Emitted(result), args.Int("entryAddress"), sourceFile);
+                _builtFrom = sourceFile;
+                if (((IMediumSlot)dosTarget.BootDrive).Medium is { } disk) { _launchDisks.Add(disk); }
             }
             else if (booted)
             {
@@ -1299,6 +1338,8 @@ internal sealed partial class DebugSession
             if (Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, [(address, File.ReadAllBytes(program))], args.Int("entryAddress"), program);
+                _builtFrom = program;
+                if (((IMediumSlot)dosTarget.BootDrive).Medium is { } disk) { _launchDisks.Add(disk); }
             }
             else if (Target is PetDebugTarget pet && Path.GetExtension(program).Equals(".prg", StringComparison.OrdinalIgnoreCase))
             {
@@ -1309,6 +1350,12 @@ internal sealed partial class DebugSession
             {
                 // As on the PET; a BASIC program moves to where this machine's BASIC starts, which its RAM decides.
                 vic20.LoadPrg(File.ReadAllBytes(program), args.Bool("run") ?? true, args.Int("entryAddress"));
+            }
+            else if (Target is C64DebugTarget c64
+                && Path.GetExtension(program).Equals(".prg", StringComparison.OrdinalIgnoreCase))
+            {
+                // As on the VIC-20: a BASIC program, at $0801, goes where BASIC's program starts.
+                c64.LoadPrg(File.ReadAllBytes(program), args.Bool("run") ?? true, args.Int("entryAddress"));
             }
             else
             {
@@ -1332,8 +1379,22 @@ internal sealed partial class DebugSession
         {
             try
             {
+                _builtFrom = built.Media.Image;
+                HashSet<IMedium> before = [with(ReferenceEqualityComparer.Instance), .. MediaIn(Target.Devices)];
                 BootImage(built);
                 _transport?.ThrowIfLaunchCancelled();
+
+                // The disk it booted is kept in the history as built, after the last run's disk if that one changed; a
+                // tape it booted is not a disk the notice speaks of.
+                foreach (IMedium medium in MediaIn(Target.Devices))
+                {
+                    if (!before.Contains(medium) && MediaActions.Source(medium) is null && !MediaActions.IsTape(medium.GetType().Name))
+                    {
+                        _checkpoints?.History.LaunchBuilt(medium);
+                    }
+                }
+
+                _checkpoints?.History.Look(Target.Devices);
             }
             catch (OperationCanceledException)
             {
@@ -1413,7 +1474,7 @@ internal sealed partial class DebugSession
                 ["supportsSetVariable"] = HasBasicThread,
                 ["supportsSetExpression"] = HasBasicThread,
                 ["supportsGotoTargetsRequest"] = HasBasicThread,
-                ["exceptionBreakpointFilters"] = FilterJson(ExceptionFilters(machine, _contracts is not null, HasBasicThread))
+                ["exceptionBreakpointFilters"] = FilterJson(ExceptionFilters(machine, _contracts is not null, HasBasicThread, Target.Cpu))
 }
         });
 
@@ -1448,6 +1509,15 @@ internal sealed partial class DebugSession
     {
         Apple1DebugTarget target = Apple1DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? 0.05 : 0));
+        return target;
+    }
+
+    // The monitor sets up the ACIA as it starts, so a loaded program's output through it reaches the terminal: it runs
+    // briefly first when a program loads.
+    private static IDebugTarget LaunchOsi400(JsonObject args, bool loads)
+    {
+        IDebugTarget target = Osi400Launch.Launch(args);
+        ((IOsi400DebugTarget)target).Boot(args.Double("bootSeconds") ?? (loads ? 0.05 : 0));
         return target;
     }
 
@@ -1535,6 +1605,14 @@ internal sealed partial class DebugSession
     private static Vic20DebugTarget LaunchVic20(JsonObject args, bool loads)
     {
         Vic20DebugTarget target = Vic20DebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? 4 : 0));
+        return target;
+    }
+
+    // As on the VIC-20: the kernal tests RAM, about two seconds, and BASIC starts before a program loads.
+    private static C64DebugTarget LaunchC64(JsonObject args, bool loads)
+    {
+        C64DebugTarget target = C64DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? 4 : 0));
         return target;
     }
@@ -1700,6 +1778,17 @@ internal sealed partial class DebugSession
             },
         ];
 
+        // The machine's chips, as they are now, beside the frame the machine stopped in.
+        if (FrameIndex(frameId) is (1, 0) && Target.Chips.Count != 0)
+        {
+            scopes.Add(new JsonObject
+            {
+                ["name"] = "Chips",
+                ["variablesReference"] = ChipScope,
+                ["expensive"] = false
+            });
+        }
+
         // The documented routine the frame is in: its summary names the scope, and its sections fill it.
         if (FrameTopic(frameId) is { } topic)
         {
@@ -1718,6 +1807,9 @@ internal sealed partial class DebugSession
 
     // Variables references at and above this are documentation scopes, by frame.
     private const int DocumentationScope = 100000;
+
+    // The Chips scope's variables reference; each chip's registers are the ones after it, by the chip's place.
+    private const int ChipScope = 500000;
 
     /// <summary>
     ///  Gets the <c>;;</c> summary of a name the program's or the ROMs' sources document, inheritance followed, as
@@ -1781,7 +1873,7 @@ internal sealed partial class DebugSession
             {
                 bool before = topic.Kind == DocumentationKind.Routine && topic.Value is { } value && value <= pc;
                 if (!before || (best is { } found && found.Topic.Value >= topic.Value)) { continue; }
-                if (DebugInfo.Active(module, view, pc)) { best = (topic, module); }
+                if (module.DocumentsAt(pc) && DebugInfo.Active(module, view, pc)) { best = (topic, module); }
             }
         }
 
@@ -1843,6 +1935,7 @@ internal sealed partial class DebugSession
     {
         if (reference >= PascalReferences) { return PascalVariablesOf(reference); }
         if (reference >= BasicReferences) { return BasicVariablesOf(reference); }
+        if (reference >= ChipScope) { return ChipVariables(reference - ChipScope); }
         if (reference > DocumentationScope) { return DocumentationVariables(reference - DocumentationScope); }
         List<JsonNode?> variables = [];
         int frameId = (reference + 1) / 2;
@@ -1891,6 +1984,29 @@ internal sealed partial class DebugSession
         return new JsonObject { ["variables"] = variables.ToJsonArray() };
     }
 
+    // The Chips scope (0): each chip with what it is doing; or a chip's registers (its place from 1).
+    private JsonObject ChipVariables(int index)
+    {
+        IReadOnlyList<DebugChip> chips = Target.Chips;
+        if (index < 0 || index > chips.Count) { throw new ArgumentOutOfRangeException(nameof(index)); }
+        IEnumerable<JsonObject> variables = index == 0
+            ? chips.Select((chip, place) => new JsonObject
+            {
+                ["name"] = chip.Name,
+                ["value"] = chip.Summary(),
+                ["variablesReference"] = ChipScope + place + 1
+            })
+            : chips[index - 1].Registers().Select(register => new JsonObject
+            {
+                ["name"] = register.Name,
+                ["value"] = register.Value,
+                ["variablesReference"] = 0,
+                ["memoryReference"] = register.Address is { } address ? Reference(chips[index - 1].Bank, address) : null
+            });
+
+        return new JsonObject { ["variables"] = variables.ToJsonArray() };
+    }
+
     // Whether a request is for the BASIC thread.
     private bool OnBasic(JsonObject args) => args.Int("threadId") == BasicThread && _target is not null && HasBasicThread;
 
@@ -1905,8 +2021,12 @@ internal sealed partial class DebugSession
         // breakpoints stop the step.
         IDebugTarget cpu = ThreadTarget(thread);
         bool running = ReferenceEquals(cpu, Cpu);
-        bool boundary = cpu.IsInstructionBoundary;
-        ushort start = boundary || !running ? cpu.ProgramCounter : _instructionStart;
+
+        // A CPU waiting for an interrupt has not reached the instruction at its PC, as a halted Z80 waits at the one
+        // after its HALT, so its breakpoints are neither checked nor passed until it goes on.
+        bool waits = cpu.IsWaiting;
+        bool boundary = cpu.IsInstructionBoundary && !waits;
+        ushort start = boundary || waits || !running ? cpu.ProgramCounter : _instructionStart;
         bool check = Resume(boundary);
         if (check && running && Hit(start) is { } waiting)
         {
@@ -1939,16 +2059,61 @@ internal sealed partial class DebugSession
         }
 
         int depth = cpu.CallStack.Depth();
-        for (int count = 0; count < 1_000_000; count++)
+        ulong? heldSince = null;
+
+        // A step that starts held runs the held instruction once the device lets go.
+        bool startedHeld = Held(cpu);
+        for (int count = 0; count < StepInstructionBudget;)
         {
             IDebugTarget ran = Cpu;
             if (!Execute() || StopOnCaptureOverflow()) { return; }
 
-            // The other CPU's instruction: only its breakpoints can stop the step. While the stepping CPU is idle off
-            // a boundary no instruction of its has finished, so the step neither ends nor meets a breakpoint of its own.
-            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary)
+            // A device that holds the CPU, as a disk controller's HALT or the VIC-II's RDY does, lets it go in its own
+            // time, so the step waits it out without counting its cycles; a hold that lasts five seconds of the
+            // machine's time pauses the step. Where a hold the step started in ends, at a boundary, the step goes on
+            // into the held instruction; where one that began during the step ends, the step is judged as at any
+            // boundary.
+            bool own = ReferenceEquals(ran, cpu);
+            bool stillHeld = own && Held(cpu);
+            bool deferred = own && !stillHeld && _holdReleased && startedHeld;
+            if (own && !stillHeld) { startedHeld = false; }
+            bool held = stillHeld || deferred;
+            if (stillHeld)
             {
-                if (Cpu.IsInstructionBoundary && Hit(Cpu.ProgramCounter) is { } other)
+                heldSince ??= Target.MachineTicks;
+                if (Target.MachineTicks - heldSince.Value >= (ulong)(Target.MachineHertz * HoldSeconds))
+                {
+                    Stopped(
+                        "pause",
+                        description: "The CPU is still held by a device; step or continue to go on.",
+                        threadId: ThreadOf(cpu));
+
+                    return;
+                }
+            }
+            else
+            {
+                // Each hold is timed from its start. The release of a hold the step started in is not an instruction.
+                heldSince = null;
+                if (!deferred) { count++; }
+            }
+
+            // A step that puts its CPU into a wait for an interrupt stops at the wait, which may never end: over HALT,
+            // HLT, WAI, SYNC or CWAI, or a routine that waits. A step that starts in a wait runs until the wait ends,
+            // and then as it would have; if nothing ends the wait, the budget pauses it.
+            if (!cpu.IsWaiting) { waits = false; }
+            else if (!waits && ReferenceEquals(ran, cpu))
+            {
+                Stopped("step", threadId: ThreadOf(cpu));
+                return;
+            }
+
+            // The other CPU's instruction: only its breakpoints can stop the step. While the stepping CPU is idle no
+            // instruction of its has finished, so the step neither ends nor meets a breakpoint of its own; a halted
+            // Z80 waits at a boundary, but has not reached the instruction there.
+            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary || cpu.IsWaiting || held)
+            {
+                if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } other)
                 {
                     Stopped(other);
                     return;
@@ -1976,7 +2141,7 @@ internal sealed partial class DebugSession
             // A breakpoint inside what the step runs over stops it, as it would stop running; so does one where the
             // step ends, which counts the hit, applies its condition and writes its log message. The other CPU may
             // have the bus now, after an instruction that handed it over.
-            if (Cpu.IsInstructionBoundary && Hit(Cpu.ProgramCounter) is { } hit)
+            if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } hit)
             {
                 Stopped(hit);
                 return;
@@ -1989,8 +2154,23 @@ internal sealed partial class DebugSession
             }
         }
 
-        throw new InvalidOperationException("Source stepping exceeded its explicit instruction budget.");
+        // The step pauses where it is, between instructions, as a pause request would; stepping or continuing goes on.
+        Stopped(
+            "pause",
+            description: $"The step did not finish within {StepInstructionBudget.ToString("N0", CultureInfo.InvariantCulture)} "
+                + "instructions and waiting cycles; step or continue to go on.",
+            threadId: ThreadOf(cpu));
     }
+
+    // The instructions and waiting cycles a step runs before it pauses, as its pause message says. On the SoftCard the
+    // other CPU's instructions count too. Cycles its own CPU is held by a device count toward HoldSeconds instead.
+    private const int StepInstructionBudget = 1_000_000;
+
+    // The machine time a step waits for a device to let its CPU go before it pauses.
+    private const double HoldSeconds = 5;
+
+    // Whether a device holds the CPU: by its WAIT, RDY or HALT line, rather than waiting for an interrupt or power.
+    private static bool Held(IDebugTarget cpu) => cpu.IsHeld || (cpu.IsIdle && !cpu.IsWaiting);
 
     /// <summary>
     ///  Gets the levels shown on arriving at a position: from the line making the calls that start there.
@@ -2026,6 +2206,7 @@ internal sealed partial class DebugSession
     private bool Execute(bool allowMediaSkip = false)
     {
         Invalidate();
+        _holdReleased = false;
 
         // Pasted keys go in as the machine runs, whether continuing or stepping.
         if (_typing.Count != 0 || _interaction?.Input is { GuestDemand: false, Pending: > 0 }) { TypeNext(); }
@@ -2044,8 +2225,8 @@ internal sealed partial class DebugSession
         if (!atBoundary && !cpu.IsIdle) { LeftBoundary(cpu); }
         IDebugTarget? host = cpu is SoftCardDebugTarget && !IsMachineCpu(cpu) ? Target : null;
 
-        // An interrupt's response that fetches no opcode, as on the 6502 and 6809, is not an instruction.
-        bool responding = false;
+        // A held CPU can resume on the last cycle of an interrupt response, which clears IsTakingInterrupt.
+        bool responding = !instruction && !atBoundary && cpu.IsTakingInterrupt;
 
         // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, each as it
         // ends, as the 6502's own steps do; the Z80's line counts the rest of its instruction's T-states (_z80Tail).
@@ -2108,6 +2289,8 @@ internal sealed partial class DebugSession
             }
 
             ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
+            bool wasWaiting = cpu.IsWaiting;
+            bool wasHeld = Held(cpu);
             instruction |= cpu.StepCycle();
             CountZ80Tail();
             if (host is { IsInstructionBoundary: false, IsIdle: false } && hostBoundary is { } hostAddress)
@@ -2139,6 +2322,17 @@ internal sealed partial class DebugSession
             if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
 
             if (instruction && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
+
+            // A wait or a device's hold can end at a boundary with neither an instruction nor an interrupt's response,
+            // as a masked interrupt ends SYNC or a disk controller lets HALT go; the caller checks the breakpoints there
+            // before the next instruction starts. A step goes on from a hold into the held instruction.
+            bool waitEnded = wasWaiting && !cpu.IsWaiting;
+            bool holdEnded = wasHeld && !Held(cpu);
+            if (cpu.IsInstructionBoundary && !responding && (waitEnded || holdEnded))
+            {
+                _holdReleased = holdEnded;
+                return _dataHits.Count == 0 || DataStop(cpu);
+            }
 
             // That response ends at the handler's first instruction, whose breakpoints the caller checks. The
             // watchpoints its stacking hit stop now.
@@ -2272,7 +2466,7 @@ internal sealed partial class DebugSession
 
     private void Continue()
     {
-        bool check = Resume(Cpu.IsInstructionBoundary);
+        bool check = Resume(Cpu.IsInstructionBoundary && !Cpu.IsWaiting);
         bool trapReported = _exception is ("brk", _);
         RetireWorker();
         CancellationTokenSource source = new();
@@ -2333,10 +2527,11 @@ internal sealed partial class DebugSession
                             }
 
                             // Each check runs once at a boundary, and not again where an interrupt taken there
-                            // returns, or while the CPU idles there. Continuing passes the boundary it starts at.
+                            // returns, or while the CPU idles there. Continuing passes the boundary it starts at. A
+                            // CPU waiting for an interrupt has not reached the instruction at its PC.
                             IDebugTarget cpu = Cpu;
                             ushort pc = cpu.ProgramCounter;
-                            bool boundary = cpu.IsInstructionBoundary;
+                            bool boundary = cpu.IsInstructionBoundary && !cpu.IsWaiting;
                             interaction?.Input?.Observe();
                             long here = boundary ? BoundaryToken(cpu, pc) : 0;
                             if (boundary && first) { PassBoundary(cpu, pc); }
@@ -2681,6 +2876,13 @@ internal sealed partial class DebugSession
     {
         foreach ((string name, JsonObject body) in Target.StatusEvents()) { Notify(name, body); }
         MediaActions.FlushOutput(Target.Devices);
+
+        // retro/serial: what each serial port a terminal watches sent since the last, as base64.
+        foreach ((string id, byte[] bytes) in MediaActions.TakeWatched(Target.Devices))
+        {
+            Notify("retro/serial", new JsonObject { ["id"] = id, ["data"] = Convert.ToBase64String(bytes) });
+        }
+
         NotifyDevices();
         NotifyMediaSpeed();
         NotifyHits();
@@ -2700,7 +2902,7 @@ internal sealed partial class DebugSession
         body["recovery"] = _journal is not null;
         if (_journal is { } journal)
         {
-            MediaActions.Recovery(body, Target.Devices, journal, TimeSpan.FromMilliseconds(s_checkpointMilliseconds));
+            MediaActions.Recovery(body, Target.Devices, journal, JournalCheckpoints.Interval);
         }
 
         return body;

@@ -5,6 +5,8 @@
 using Retrocore.Machines;
 using System.Text.Json.Nodes;
 
+using Touki;
+
 namespace Retrocore.Debug;
 
 /// <summary>
@@ -23,7 +25,7 @@ namespace Retrocore.Debug;
 ///  generic over the machine, a class, it would be shared by every target. The machine is held through its
 ///  capabilities, which are not used each cycle.
 /// </typeparam>
-internal abstract class MachineDebugTarget<TStepper> where TStepper : struct, IStepper
+internal abstract class MachineDebugTarget<TStepper> : DisposableBase where TStepper : struct, IStepper
 {
     private readonly IMachine _machine;
     private readonly IMachineClock _clock;
@@ -79,6 +81,9 @@ internal abstract class MachineDebugTarget<TStepper> where TStepper : struct, IS
 
     /// <inheritdoc cref="IDebugTarget.IsIdle"/>
     public bool IsIdle => _stepper.IsIdle;
+
+    /// <inheritdoc cref="IDebugTarget.IsWaiting"/>
+    public bool IsWaiting => _stepper.IsWaiting;
 
     /// <inheritdoc cref="IDebugTarget.InInstruction"/>
     public bool InInstruction => _stepper.InInstruction;
@@ -177,6 +182,17 @@ internal abstract class MachineDebugTarget<TStepper> where TStepper : struct, IS
 
         audio.Attach(_sound);
         SoundMode = mode;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Nothing to let go of on most machines; a target that holds something outside the machine, such as a thread
+    ///   reading game controllers, lets go of it.
+    ///  </para>
+    /// </remarks>
+    protected override void Dispose(bool disposing)
+    {
     }
 
     private static ArgumentException Missing(string capability) =>

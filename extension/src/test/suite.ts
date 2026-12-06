@@ -18,6 +18,7 @@ import { testOffMachine } from "./offMachine";
 import { testFavorites } from "./favorites";
 import { testProgramBreakpoints } from "./basicBreakpoints";
 import { testDrivesView } from "./drivesView";
+import { testSerialTerminal } from "./serialTerminalView";
 import type { BreakpointHits } from "../breakpoints";
 import type { HardwareRow } from "../hardware";
 import { openMemory, type MemoryBank } from "../memory";
@@ -55,11 +56,11 @@ export async function run(): Promise<void> {
     await testFavorites(workspace);
     await testProgramBreakpoints(workspace);
     await testDrivesView(workspace);
+    await testSerialTerminal(workspace);
     await testMemorySubscriptions(workspace);
     await testMemoryRestart(workspace);
     await testProjectLaunch(workspace);
     await testTargetDimming(workspace);
-    const romDirectory = process.env.RETROCORE_IIE_ROMS;
     const root = workspace.uri.fsPath;
     const stops: { reason: string }[] = [];
     const waiters: ((reason: string) => void)[] = [];
@@ -94,7 +95,7 @@ export async function run(): Promise<void> {
         vscode.debug.addBreakpoints([breakpoint]);
         assert.equal(await vscode.debug.startDebugging(workspace, {
             type: "retrocore", request: "launch", name: "M1 integration",
-            machine: "apple2", ...(romDirectory === undefined ? {} : { romDirectory }), stopOnEntry: true, model: "iie-enhanced",
+            machine: "apple2", stopOnEntry: true, model: "iie-enhanced",
             tapeSpeed: "normal", diskSpeed: "normal",
             debugHost: path.join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Retrocore.Debug.dll"),
             program: path.join(root, "artifacts", "iie-sample", "main.bin"),
@@ -379,7 +380,7 @@ export async function run(): Promise<void> {
 
         // A labeled BASIC file launched and debugged in place.
         await testBasicLaunch(root, stop);
-        await testAppleSoftLaunch(root, romDirectory, stop);
+        await testAppleSoftLaunch(root, stop);
         console.log("Isolated VS Code passed: a labeled Level II file and an AppleSoft file launch, stop on their first statements and debug in their own lines.");
 
         // The SoftCard sample: a Z80 source on a II Plus stops at its entry on the SoftCard Z80 thread, and a source

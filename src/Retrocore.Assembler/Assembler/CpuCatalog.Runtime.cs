@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.I8080;
 using Retrocore.Cpu.M6502;
+using Retrocore.Cpu.M6800;
 using Retrocore.Cpu.M6809;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
@@ -18,7 +19,7 @@ public static class CpuCatalog
     private static readonly Dictionary<string, InstructionSet> s_sets = Create();
 
     /// <summary>
-    ///  Gets every instruction set by name, such as <c>Mos6502</c>, <c>65SC02</c>, <c>Z80</c>, <c>M6809</c>, <c>I8080</c> or
+    ///  Gets every instruction set by name, such as <c>Mos6502</c>, <c>65SC02</c>, <c>Z80</c>, <c>M6800</c>, <c>M6809</c>, <c>I8080</c> or
     ///  <c>Pcode</c>; names ignore case.
     /// </summary>
     public static IReadOnlyDictionary<string, InstructionSet> InstructionSets => s_sets;
@@ -37,7 +38,7 @@ public static class CpuCatalog
     private static Dictionary<string, InstructionSet> Create()
     {
         Dictionary<string, InstructionSet> sets = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach (IsaDescription description in (IsaDescription[])[M6502Isa.Description, Z80Isa.Description, M6809Isa.Description, I8080Isa.Description])
+        foreach (IsaDescription description in (IsaDescription[])[M6502Isa.Description, Z80Isa.Description, M6800Isa.Description, M6809Isa.Description, I8080Isa.Description])
         {
             foreach (KeyValuePair<string, InstructionSet> pair in description.InstructionSets)
             {

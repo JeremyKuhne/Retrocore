@@ -69,17 +69,17 @@ BiosPointers:
 ;; Also: CLRMEM (WK11), START (A2PBIOS)
 .proc Startup
 
-;; The page <Startup> is clearing.
-;; Also: ZEROH (A2PBIOS), ZEROL (A2PBIOS)
-ClearPointer = FirstSector
+    ;; The page <Startup> is clearing.
+    ;; Also: ZEROH (A2PBIOS), ZEROL (A2PBIOS)
+    ClearPointer = FirstSector
 
-;; $Cn00, the ROM of the slot <Startup> is identifying: <SumSlotRom> adds up the page it points at.
-;; Also: CKPTRH (A2PBIOS), CKPTRL (A2PBIOS)
-SlotRom = PartialDest + 1
+    ;; $Cn00, the ROM of the slot <Startup> is identifying: <SumSlotRom> adds up the page it points at.
+    ;; Also: CKPTRH (A2PBIOS), CKPTRL (A2PBIOS)
+    SlotRom = PartialDest + 1
 
-;; The slot ROM's first sum, which the second must match.
-;; Also: CHECKH (A2PBIOS), CHECKL (A2PBIOS)
-RomSum = SectorDone
+    ;; The slot ROM's first sum, which the second must match.
+    ;; Also: CHECKH (A2PBIOS), CHECKL (A2PBIOS)
+    RomSum = SectorDone
 
     cld
     sei
@@ -91,9 +91,9 @@ RomSum = SectorDone
     tay
     tax
 
-;; Clears a page of memory.
-;; Also: ZERLP (A2PBIOS)
-ClearPage:
+    ;; Clears a page of memory.
+    ;; Also: ZERLP (A2PBIOS)
+    ClearPage:
     sta (ClearPointer),y
     iny
     bne ClearPage
@@ -105,9 +105,9 @@ ClearPage:
     ; Identify the slots' cards from slot 7 down. SlotRom's low byte is 0, from the clearing.
     ldy #SLOT_ROM_BASE + LAST_SLOT
 
-;; Identifies the card in the next slot, from slot 7 down.
-;; Also: NXTCRD (A2PBIOS)
-NextSlot:
+    ;; Identifies the card in the next slot, from slot 7 down.
+    ;; Also: NXTCRD (A2PBIOS)
+    NextSlot:
     sty SlotRom+1
 
     ; A card's ROM adds up to more than 255, and to the same twice; an empty slot reads what is on the bus.
@@ -125,30 +125,30 @@ NextSlot:
     ; The sums match, so this always branches.
     beq Identify
 
-;; The byte at <ROM_ID_1> in each card type's ROM, by type from <CARD_DISK_II>.
-;; Also: CN05BYTS (A2PBIOS), CN05T (WK11)
-CardId05:
+    ;; The byte at <ROM_ID_1> in each card type's ROM, by type from <CARD_DISK_II>.
+    ;; Also: CN05BYTS (A2PBIOS), CN05T (WK11)
+    CardId05:
     CardId CardId05, CARD_DISK_II, $03
     CardId CardId05, CARD_SERIAL, $18
     CardId CardId05, CARD_PASCAL_FIXED, $38
     CardId CardId05, CARD_PARALLEL, $48
 
-;; The byte at <ROM_ID_2> in each card type's ROM, by type from <CARD_DISK_II>.
-;; Also: CN07BYTS (A2PBIOS), CN07T (WK11)
-CardId07:
+    ;; The byte at <ROM_ID_2> in each card type's ROM, by type from <CARD_DISK_II>.
+    ;; Also: CN07BYTS (A2PBIOS), CN07T (WK11)
+    CardId07:
     CardId CardId07, CARD_DISK_II, $3C
     CardId CardId07, CARD_SERIAL, $38
     CardId CardId07, CARD_PASCAL_FIXED, $18
     CardId CardId07, CARD_PARALLEL, $48
 
-;; Finds the type whose two bytes the ROM has, from <CARD_PARALLEL> down; no match leaves X = <CARD_UNKNOWN>.
-;; Also: SKIPIORTS (A2PBIOS)
-Identify:
+    ;; Finds the type whose two bytes the ROM has, from <CARD_PARALLEL> down; no match leaves X = <CARD_UNKNOWN>.
+    ;; Also: SKIPIORTS (A2PBIOS)
+    Identify:
     ldx #CARD_PARALLEL
 
-;; Compares the ROM's two identifying bytes with a card type's.
-;; Also: NXTYP (A2PBIOS)
-CompareType:
+    ;; Compares the ROM's two identifying bytes with a card type's.
+    ;; Also: NXTYP (A2PBIOS)
+    CompareType:
     ldy #ROM_ID_1
     lda (SlotRom),y
     cmp CardId05-CARD_DISK_II,x
@@ -158,16 +158,16 @@ CompareType:
     cmp CardId07-CARD_DISK_II,x
     beq Matched
 
-;; Tries the next card type down.
-;; Also: TRYNXT (A2PBIOS)
-NextType:
+    ;; Tries the next card type down.
+    ;; Also: TRYNXT (A2PBIOS)
+    NextType:
     dex
     cpx #CARD_DISK_II
     bcs CompareType
 
-;; Takes a Pascal card with the firmware byte as one with the firmware entries.
-;; Also: STOR (A2PBIOS)
-Matched:
+    ;; Takes a Pascal card with the firmware byte as one with the firmware entries.
+    ;; Also: STOR (A2PBIOS)
+    Matched:
     cpx #CARD_PASCAL_FIXED
     bne Record
     ldy #ROM_FIRMWARE_ID
@@ -176,16 +176,16 @@ Matched:
     bne Record
     ldx #CARD_PASCAL_FIRMWARE
 
-;; Records the type: slot n's is at <SlotTypes> + n - 1.
-;; Also: STOR1 (A2PBIOS)
-Record:
+    ;; Records the type: slot n's is at <SlotTypes> + n - 1.
+    ;; Also: STOR1 (A2PBIOS)
+    Record:
     ldy SlotRom+1
     txa
     sta SlotTypes - SLOT_ROM_BASE - 1,y
 
-;; Goes on down to slot 1.
-;; Also: NOPROM (A2PBIOS)
-SlotDone:
+    ;; Goes on down to slot 1.
+    ;; Also: NOPROM (A2PBIOS)
+    SlotDone:
     ldy SlotRom+1
     dey
     cpy #SLOT_ROM_BASE
@@ -194,21 +194,21 @@ SlotDone:
     ; Y is SLOT_ROM_BASE, so this always branches.
     beq InstallHook
 
-;; The 4 bytes <Startup> copies to <ConsoleCheckHook>: a JSR to the BIOS's <ConsoleCheck> stub, and an RTS.
-ConsoleCheckImage:
+    ;; The 4 bytes <Startup> copies to <ConsoleCheckHook>: a JSR to the BIOS's <ConsoleCheck> stub, and an RTS.
+    ConsoleCheckImage:
     jsr BiosConsoleCheck
     rts
 
     ; Copy ConsoleCheckImage to ConsoleCheckHook, and BiosPointers to BiosPointersCopy.
-InstallHook:
+    InstallHook:
     ldy #InstallHook - ConsoleCheckImage - 1
-CopyHook:
+    CopyHook:
     lda ConsoleCheckImage,y
     sta ConsoleCheckHook,y
     dey
     bpl CopyHook
     ldy #Startup - BiosPointers - 1
-CopyPointers:
+    CopyPointers:
     lda BiosPointers,y
     sta BiosPointersCopy,y
     dey
@@ -219,11 +219,11 @@ CopyPointers:
     sta KeyboardCase
 
     ; Show text page 1 on the whole screen (with hi-res, which text hides), and clear the keyboard's strobe.
-    lda TXTSET
-    lda MIXCLR
-    lda LOWSCR
-    lda HIRES
-    lda KBDSTRB
+    lda TextOn
+    lda MixedOff
+    lda Page2Off
+    lda HiResOn
+    lda KeyboardStrobe
 
     ; Clear the screen and show the cursor, and reset the disks.
     jsr ClearScreen
@@ -239,9 +239,9 @@ CopyPointers:
     lda #CONSOLE_CARD_READY
     sta ConsoleCardFlag
 
-;; Goes on to <Restart>.
-;; Also: STARTUP (A2PBIOS)
-Done:
+    ;; Goes on to <Restart>.
+    ;; Also: STARTUP (A2PBIOS)
+    Done:
     jmp EnterRestart
 .endproc
 
@@ -254,17 +254,17 @@ Done:
     tax
     tay
 
-;; Adds a byte of the ROM.
-;; Also: CKNX (A2PBIOS, WK11)
-Add:
+    ;; Adds a byte of the ROM.
+    ;; Also: CKNX (A2PBIOS, WK11)
+    Add:
     clc
     adc (Startup::SlotRom),y
     bcc NoCarry
     inx
 
-;; Steps to the next byte.
-;; Also: NOCRY (A2PBIOS, WK11)
-NoCarry:
+    ;; Steps to the next byte.
+    ;; Also: NOCRY (A2PBIOS, WK11)
+    NoCarry:
     iny
     bne Add
     rts
@@ -277,9 +277,9 @@ NoCarry:
 ;; Also: TDELAY (WK11)
 .proc Wait
     sec
-Outer:
+    Outer:
     pha
-Inner:
+    Inner:
     sbc #1
     bne Inner
     pla

@@ -15,7 +15,7 @@
 .assert TEST_GAME = 0, "A dos33 target loads Pirate Adventure, PIRATE.DAT, from its disk."
 
 ;; A Return, with its high bit set, as <CharacterOut> takes it, which ends DOS's command.
-COMMAND_END = $8D
+COMMAND_END = Ascii::CR | $80
 
 ;; The high bit <CharacterOut> takes characters with.
 SCREEN_BIT = $80
@@ -33,14 +33,14 @@ Game:
 ;; program at DOS's error, in BASIC.
 .proc LoadGame
     ldx #0
-NextCharacter:
+    NextCharacter:
     lda Command,x
     beq Address
     ora #SCREEN_BIT
     jsr CharacterOut
     inx
     bne NextCharacter
-Address:
+    Address:
     lda #>Game
     jsr PrintHexByte
     lda #<Game

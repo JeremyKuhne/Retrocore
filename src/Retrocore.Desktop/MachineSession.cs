@@ -401,13 +401,15 @@ internal sealed class MachineSession : DisposableBase
     /// </summary>
     /// <param name="choice">The setting.</param>
     /// <param name="value">Its new value.</param>
-    /// <exception cref="InvalidOperationException">The machine runs, or cannot drop what its disks need.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The machine runs, or cannot drop what its disks need, or would put BASIC in the slot its cartridge has.
+    /// </exception>
     internal void SetSetting(MachineChoice choice, object value)
     {
         if (Host.Running) { throw new InvalidOperationException("Stop the machine to change its settings."); }
-        if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && MachineCatalog.StartsWithDisks(Configuration))
+        if (MachineCatalog.Refusal(Name, Configuration, choice, value) is { } refusal)
         {
-            throw new InvalidOperationException($"{Name} starts with disks in its drives, so it keeps its {choice.Label.ToLowerInvariant()}.");
+            throw new InvalidOperationException(refusal);
         }
 
         JsonObject saved = Host.Capture();
@@ -503,7 +505,7 @@ internal sealed class MachineSession : DisposableBase
         MediaSpeed tape = MediaSpeedPolicy.LaunchMode(configuration, tape: true) ?? _settings.TapeSpeed;
         MediaSpeed disk = MediaSpeedPolicy.LaunchMode(configuration, tape: false) ?? _settings.DiskSpeed;
         MachineHost host = new(configuration, saved, _recoveryId, NameOf(configuration));
-        List<string> problems = [.. host.JournalProblems];
+        List<string> problems = [.. host.BuildProblems];
 
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
         if (saved is not null) { problems.AddRange(host.Restore(saved)); }

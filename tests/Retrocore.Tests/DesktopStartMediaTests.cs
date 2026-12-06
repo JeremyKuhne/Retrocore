@@ -1,0 +1,462 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Retrocore.Desktop;
+using Retrocore.Machines.Devices;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Retrocore Desktop's Start Machine starts a machine with a disk, a tape, a cartridge or an executable, as the
+///  extension's does: each machine offers the files <c>machines.ts</c> lists for it, a chosen file becomes the launch
+///  options <c>startFlow.ts</c>'s <c>setupConfiguration</c> makes, and the machine built from them has it in.
+/// </summary>
+[TestClass]
+public sealed partial class DesktopStartMediaTests
+{
+    private static readonly string s_repository = RepositoryRoot();
+    private static string s_root = "";
+
+    /// <summary>
+    ///  Makes the tests' folder.
+    /// </summary>
+    /// <param name="context">The test context.</param>
+    [ClassInitialize]
+    public static void Initialize(TestContext context)
+    {
+        _ = context;
+        s_root = Path.Join(Path.GetTempPath(), $"retrocore-desktop-start-{Environment.ProcessId}");
+        Directory.CreateDirectory(s_root);
+    }
+
+    /// <summary>
+    ///  Removes the tests' folder.
+    /// </summary>
+    [ClassCleanup]
+    public static void Cleanup() => Directory.Delete(s_root, recursive: true);
+
+    /// <summary>
+    ///  Each machine's disk, tape, cartridge and executable formats, and the option its tape goes in, are the
+    ///  extension's catalog's, so the two hosts start the same machines with the same files.
+    /// </summary>
+    [TestMethod]
+    public void MediaMatchesTheExtensionsCatalog()
+    {
+        string machines = File.ReadAllText(Path.Join(s_repository, "extension", "src", "machines.ts"));
+        Dictionary<string, string[]> constants = [];
+        foreach (Match constant in ListConstant().Matches(machines))
+        {
+            constants[constant.Groups["name"].Value] = Formats(constant.Groups["list"].Value);
+        }
+
+        List<string> ids = [];
+        foreach (Match entry in CatalogEntry().Matches(machines))
+        {
+            string id = entry.Groups["id"].Value;
+            string body = entry.Groups["body"].Value;
+            ids.Add(id);
+            CatalogMachine machine = MachineCatalog.ById(id) ?? throw new AssertFailedException($"The Desktop's catalog has no {id}.");
+            MachineMedia media = MachineCatalog.Media(machine);
+            media.Disks.Should().Equal(List(body, "diskFormats", constants), id);
+            media.Tapes.Should().Equal(List(body, "tapeFormats", constants), id);
+            media.Cartridges.Should().Equal(List(body, "cartridgeFormats", constants), id);
+            media.Executables.Should().Equal(List(body, "executableFormats", constants), id);
+            Match tapeOption = TapeOption().Match(body);
+            media.TapeOption.Should().Be(tapeOption.Success ? tapeOption.Groups["option"].Value : "cassette", id);
+        }
+
+        ids.Should().Equal(MachineCatalog.Machines.Select(machine => machine.Id));
+
+        // The mapping below is startFlow.ts's, which these lines of it make.
+        string startFlow = File.ReadAllText(Path.Join(s_repository, "extension", "src", "startFlow.ts"));
+        startFlow.Should().Contain("""machine.configuration.machine === "apple2" ? { diskImage: path } : { disks: [path] }""");
+        startFlow.Should().Contain("""if (machine.configuration.machine === "bbc") configuration.boot = true;""");
+        startFlow.Should().Contain("""configuration[machine.tapeOption ?? "cassette"] = path;""");
+        startFlow.Should().Contain("{ cartridge: path, basicCartridge: \"none\" }");
+        startFlow.Should().Contain("Object.assign(configuration, { executable: path });");
+    }
+
+    /// <summary>
+    ///  Each machine offers itself first, then each kind of file it takes, and only those.
+    /// </summary>
+    [TestMethod]
+    public void EachMachineOffersWhatItTakes()
+    {
+        foreach (CatalogMachine machine in MachineCatalog.Machines)
+        {
+            MachineMedia media = MachineCatalog.Media(machine);
+            IReadOnlyList<StartChoice> choices = MachineCatalog.StartChoices(machine);
+            choices[0].Should().Be(new StartChoice(StartKind.Machine, "Just the machine", "Boots it as it is", []), machine.Id);
+            List<StartKind> expected = [StartKind.Machine];
+            if (media.Executables.Count != 0) { expected.Add(StartKind.Executable); }
+            if (media.Cartridges.Count != 0) { expected.Add(StartKind.Cartridge); }
+            if (media.Disks.Count != 0) { expected.Add(StartKind.Disk); }
+            if (media.Tapes.Count != 0) { expected.Add(StartKind.Tape); }
+            choices.Select(choice => choice.Kind).Should().Equal(expected, machine.Id);
+            choices.Where(choice => choice.Kind != StartKind.Machine).Should().OnlyContain(choice => choice.Formats.Count != 0, machine.Id);
+        }
+
+        // Every machine but the OSI boards starts with something.
+        MachineCatalog.Machines.Where(machine => MachineCatalog.StartChoices(machine).Count == 1).Select(machine => machine.Id)
+            .Should().BeEquivalentTo("osi400-6502", "osi400-6800");
+
+        StartChoice Choice(string id, StartKind kind) => MachineCatalog.StartChoices(Machine(id)).Single(choice => choice.Kind == kind);
+        Choice("c64", StartKind.Cartridge).Detail.Should().Be("Plugs it into the expansion port; one that starts itself runs at power-on");
+        Choice("atari800", StartKind.Cartridge).Detail.Should().Be("Plugs it into the left slot in place of BASIC");
+        Choice("c64", StartKind.Tape).Detail.Should().Be("Puts it in the Datasette, with PLAY down");
+        Choice("coco2", StartKind.Tape).Detail.Should().Be("Puts it in the cassette player");
+        Choice("vic20", StartKind.Disk).Detail.Should().Be("Puts it in a 1541 on the serial bus as device 8");
+        Choice("pet4032", StartKind.Disk).Detail.Should().Be("Puts it in drive 0 of the 4040 at device 8");
+        Choice("bbcb", StartKind.Disk).Detail.Should().Be("Boots it from drive 0, as SHIFT-BREAK does");
+        Choice("kaypro2", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
+    }
+
+    /// <summary>
+    ///  A chosen file becomes the launch options the extension's Start Machine gives it, named for the machine and the
+    ///  file, and still the catalog's machine.
+    /// </summary>
+    [TestMethod]
+    public void AFileBecomesTheExtensionsLaunchOptions()
+    {
+        Started("apple2-iie-enhanced", StartKind.Disk, "/disks/game.woz")
+            .Should().Be("diskImage=/disks/game.woz");
+
+        Started("kaypro2", StartKind.Disk, "/disks/cpm.img")
+            .Should().Be("disks=[\"/disks/cpm.img\"]");
+
+        Started("bbcb", StartKind.Disk, "/disks/elite.ssd")
+            .Should().Be("disks=[\"/disks/elite.ssd\"]; boot=true");
+
+        Started("c64", StartKind.Tape, "/tapes/game.tap")
+            .Should().Be("cassette=/tapes/game.tap");
+
+        Started("pet2001", StartKind.Tape, "/tapes/game.prg")
+            .Should().Be("cassette1=/tapes/game.prg");
+
+        Started("c64", StartKind.Cartridge, "/carts/game.crt")
+            .Should().Be("cartridge=/carts/game.crt");
+
+        Started("vic20", StartKind.Cartridge, "/carts/game.a0")
+            .Should().Be("cartridge=/carts/game.a0");
+
+        Started("atari400", StartKind.Cartridge, "/carts/star.rom")
+            .Should().Be("cartridge=/carts/star.rom; basicCartridge=none");
+
+        Started("atari800", StartKind.Executable, "/games/game.xex")
+            .Should().Be("executable=/games/game.xex");
+
+        // An extension in capitals is the same format: GAME.CRT is a .crt.
+        JsonObject named = MachineCatalog.Configuration(Machine("c64"), StartKind.Cartridge, "/carts/GAME.CRT");
+        Text(named, "name").Should().Be("Commodore 64: GAME.CRT");
+        MachineCatalog.Find(named).Should().Be(Machine("c64"));
+
+        // The bare machine is the catalog's configuration, with or without a path.
+        MachineCatalog.Configuration(Machine("c64"), StartKind.Machine, path: null).ToJsonString()
+            .Should().Be(MachineCatalog.Configuration(Machine("c64")).ToJsonString());
+    }
+
+    /// <summary>
+    ///  A file the machine does not take that way, a kind it does not take, or no file, is refused with a reason.
+    /// </summary>
+    [TestMethod]
+    public void AFileTheMachineDoesNotTakeIsRefused()
+    {
+        Action wrongFormat = () => MachineCatalog.Configuration(Machine("c64"), StartKind.Cartridge, "/carts/game.rom");
+        wrongFormat.Should().Throw<ArgumentException>().WithMessage("Commodore 64 does not take game.rom as a cartridge; it takes .crt, .bin.*");
+        Action noTapes = () => MachineCatalog.Configuration(Machine("apple2-iie"), StartKind.Tape, "/tapes/game.wav");
+        noTapes.Should().Throw<ArgumentException>().WithMessage("Apple IIe does not start with a tape.*");
+        Action noDisks = () => MachineCatalog.Configuration(Machine("trs80-model1-level1"), StartKind.Disk, "/disks/game.dsk");
+        noDisks.Should().Throw<ArgumentException>().WithMessage("TRS-80 Model I (Level I) does not start with a disk image.*");
+        Action noFile = () => MachineCatalog.Configuration(Machine("coco2"), StartKind.Disk, path: null);
+        noFile.Should().Throw<ArgumentException>().WithMessage("Choose a disk image for TRS-80 Color Computer 2.*");
+        Action noExtension = () => MachineCatalog.Configuration(Machine("coco2"), StartKind.Disk, "/disks/game");
+        noExtension.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  A machine started with a cartridge in BASIC's slot keeps BASIC out, and one started with disks keeps its
+    ///  drives, as the extension refuses those settings.
+    /// </summary>
+    [TestMethod]
+    public void SettingsKeepWhatTheFileNeeds()
+    {
+        JsonObject atari = MachineCatalog.Configuration(Machine("atari800"), StartKind.Cartridge, "/carts/star.rom");
+        MachineChoice basic = Machine("atari800").Choices.Single(choice => choice.Option == "basicCartridge");
+        MachineCatalog.Refusal("Atari 800", atari, basic, value: "c").Should().Be("Atari 800 starts with a cartridge in BASIC's slot, so BASIC stays out.");
+        MachineCatalog.Refusal("Atari 800", atari, basic, value: "none").Should().BeNull();
+        MachineCatalog.Refusal("Atari 800", MachineCatalog.Configuration(Machine("atari800")), basic, value: "c").Should().BeNull();
+
+        // The 64's cartridge goes in the expansion port, beside BASIC, so its settings are its own.
+        JsonObject c64 = MachineCatalog.Configuration(Machine("c64"), StartKind.Cartridge, "/carts/game.crt");
+        foreach (MachineChoice choice in Machine("c64").Choices)
+        {
+            MachineCatalog.Refusal("Commodore 64", c64, choice, choice.Values[^1].Value).Should().BeNull();
+        }
+
+        JsonObject coco = MachineCatalog.Configuration(Machine("coco2"), StartKind.Disk, "/disks/game.dsk");
+        MachineChoice controller = Machine("coco2").Choices.Single(choice => choice.Option == "diskController");
+        MachineCatalog.Value(controller, coco).Should().Be(expected: true, "disks bring their controller");
+        MachineCatalog.Refusal("TRS-80 Color Computer 2", coco, controller, value: false)
+            .Should().Be("TRS-80 Color Computer 2 starts with disks in its drives, so it keeps its disk controller.");
+
+        MachineCatalog.Refusal("TRS-80 Color Computer 2", MachineCatalog.Configuration(Machine("coco2"), StartKind.Tape, "/t.cas"), controller, value: false)
+            .Should().BeNull();
+    }
+
+    /// <summary>
+    ///  Each machine, built with its drives, has drives that take every disk and tape format the catalog offers it, so
+    ///  the file chooser offers nothing the machine cannot load.
+    /// </summary>
+    [TestMethod]
+    public void TheMachinesDrivesTakeTheOfferedFormats()
+    {
+        List<string> unbuilt = [];
+        foreach (CatalogMachine machine in MachineCatalog.Machines)
+        {
+            MachineMedia media = MachineCatalog.Media(machine);
+            if (media.Disks.Count == 0 && media.Tapes.Count == 0) { continue; }
+            JsonObject configuration = MachineCatalog.Configuration(machine);
+
+            // Drives the machine has only with a disk, which a disk it starts with brings.
+            string family = machine.Configuration["machine"];
+            if (media.Disks.Count != 0)
+            {
+                // The Commodores' drives are units on their buses, and an Apple II's are its Disk II's; the others
+                // have a drive for each of the launch's disks, an empty one too, and the controller they bring.
+                if (family is "pet" or "vic20" or "c64")
+                {
+                    configuration["diskUnits"] = new JsonArray(8);
+                }
+                else if (family == "apple2")
+                {
+                    configuration["diskController"] = "diskII";
+                }
+                else
+                {
+                    configuration["disks"] = new JsonArray((JsonNode?)null);
+                }
+            }
+
+            IReadOnlyList<DeviceState> devices;
+            try
+            {
+                devices = Devices(configuration);
+            }
+            catch (ArgumentException exception) when (family == "trs80-model100")
+            {
+                // The Model 100 and Tandy 102 are built only from the user's ROM, which a test machine may not have.
+                unbuilt.Add($"{machine.Id}: {exception.Message}");
+                continue;
+            }
+
+            HashSet<string> disks = Taken(devices, DeviceKind.FloppyDrive, DeviceKind.BlockStorage);
+            HashSet<string> tapes = Taken(devices, DeviceKind.TapeDrive);
+
+            // A Datasette takes a .prg too, which goes in as the tape SAVE writes (MachinePane's InsertFormats).
+            if (family is "pet" or "vic20" or "c64") { tapes.Add("prg"); }
+            // An Apple II's .d13 is the launch's: it installs the 13-sector Disk II, whose drives list no .d13 for
+            // Insert, so TheMachineStartsWithTheFile starts one instead.
+            if (family == "apple2") { disks.Add("d13"); }
+            media.Disks.Except(disks).Should().BeEmpty($"{machine.Id}'s drives take {string.Join(", ", disks)}");
+            media.Tapes.Except(tapes).Should().BeEmpty($"{machine.Id}'s decks take {string.Join(", ", tapes)}");
+        }
+
+        // What could not be built is said, rather than passed over.
+        Console.WriteLine(unbuilt.Count == 0 ? "Every machine was built." : $"Not built here: {string.Join("; ", unbuilt)}");
+        unbuilt.Should().OnlyContain(line => line.StartsWith("trs80-model100") || line.StartsWith("tandy102"), string.Join("; ", unbuilt));
+    }
+
+    /// <summary>
+    ///  A machine built from what Start Machine makes of a file has it in: a disk in its drive, a tape in its deck and a
+    ///  cartridge plugged in.
+    /// </summary>
+    [TestMethod]
+    public void TheMachineStartsWithTheFile()
+    {
+        string disk = Write("game.dsk", new byte[35 * 16 * 256]);
+        using (MachineHost apple = new(MachineCatalog.Configuration(Machine("apple2-iie-enhanced"), StartKind.Disk, disk)))
+        {
+            Mounted(apple, DeviceKind.FloppyDrive).Should().Contain(Path.GetFileName(disk));
+        }
+
+        string thirteen = Write("dos32.d13", new byte[35 * 13 * 256]);
+        using (MachineHost apple = new(MachineCatalog.Configuration(Machine("apple2-iiplus"), StartKind.Disk, thirteen)))
+        {
+            Mounted(apple, DeviceKind.FloppyDrive).Should().Contain(Path.GetFileName(thirteen));
+        }
+
+        // A .prg's first two bytes are its load address, $0801 for a BASIC program.
+        string program = Write("hello.prg", [0x01, 0x08, 0x00, 0x00, 0x00]);
+        using (MachineHost c64 = new(MachineCatalog.Configuration(Machine("c64"), StartKind.Tape, program)))
+        {
+            Mounted(c64, DeviceKind.TapeDrive).Should().Contain(Path.GetFileName(program));
+        }
+
+        string ssd = Write("blank.ssd", new byte[80 * 10 * 256]);
+        using (MachineHost bbc = new(MachineCatalog.Configuration(Machine("bbcb"), StartKind.Disk, ssd)))
+        {
+            Mounted(bbc, DeviceKind.FloppyDrive).Should().Contain(Path.GetFileName(ssd));
+            bbc.Configuration["boot"].Should().BeAssignableTo<JsonValue>().Which.GetValue<bool>().Should().BeTrue();
+        }
+
+        string cocoDisk = Write("game.dsk", new byte[35 * 18 * 256]);
+        using (MachineHost coco = new(MachineCatalog.Configuration(Machine("coco2"), StartKind.Disk, cocoDisk)))
+        {
+            Mounted(coco, DeviceKind.FloppyDrive).Should().Contain(Path.GetFileName(cocoDisk));
+        }
+
+        // An 8 KB cartridge: the 64's at $8000 and the Atari's in the left slot, in place of BASIC.
+        string c64Cartridge = Write("game.bin", new byte[8192]);
+        using (MachineHost c64 = new(MachineCatalog.Configuration(Machine("c64"), StartKind.Cartridge, c64Cartridge)))
+        {
+            Row(c64, "cartridge").Should().Contain(Path.GetFileName(c64Cartridge), "the expansion port has the file's cartridge");
+        }
+
+        string atariCartridge = Write("star.rom", new byte[8192]);
+        using (MachineHost atari = new(MachineCatalog.Configuration(Machine("atari800"), StartKind.Cartridge, atariCartridge)))
+        {
+            Row(atari, "rom").Should().Contain("left cartridge, 8 KB").And.NotContain("Atari BASIC", "the cartridge takes BASIC's slot");
+        }
+
+        // Without basicCartridge none, the Atari's BASIC and the cartridge would both want the left slot.
+        JsonObject crowded = MachineCatalog.Configuration(Machine("atari800"), StartKind.Cartridge, atariCartridge);
+        crowded["basicCartridge"] = "c";
+        Action both = () => new MachineHost(crowded).Dispose();
+        both.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  A machine kept with a start file that has since gone is still built, without it, saying which file is gone,
+    ///  and its configuration still names the file, so the app starts and the file is used again once it is back.
+    /// </summary>
+    [TestMethod]
+    public void AGoneStartFileLeavesTheMachineWithoutIt()
+    {
+        string folder = Path.Join(s_root, Guid.NewGuid().ToString("N"));
+        foreach ((string id, StartKind kind, string name) in (List<(string, StartKind, string)>)
+        [
+            ("c64", StartKind.Cartridge, "gone.crt"),
+            ("pet2001", StartKind.Tape, "gone.tap"),
+            ("apple2-iie-enhanced", StartKind.Disk, "gone.woz"),
+            ("coco2", StartKind.Disk, "gone.dsk"),
+            ("atari800", StartKind.Executable, "gone.xex"),
+        ])
+        {
+            string path = Path.Join(folder, name);
+            JsonObject configuration = MachineCatalog.Configuration(Machine(id), kind, path);
+            using MachineSession session = new(configuration, saved: null, DesktopSettings.Load(path: null), keep: false);
+            session.Problems.Should().Contain($"{path} is gone, so the machine is built without it.", id);
+            session.Configuration.ToJsonString().Should().Be(configuration.ToJsonString(), "the kept configuration still names the file");
+        }
+
+        // A disk's drive stays, empty, for the disk once it is back: the Apple II's Disk II, the Color Computer's controller.
+        JsonObject apple = MachineCatalog.Configuration(Machine("apple2-iie"), StartKind.Disk, Path.Join(folder, "gone.dsk"));
+        using MachineHost host = new(apple);
+        host.DeviceStates().Where(device => device.Kind == DeviceKind.FloppyDrive && device.Media is null).Should().NotBeEmpty();
+
+        // A disk image for a card the launch names itself goes too, rather than failing the build.
+        JsonObject block = MachineCatalog.Configuration(Machine("apple2-iie"), StartKind.Disk, Path.Join(folder, "named.dsk"));
+        block["diskController"] = "blockController";
+        List<string> said = [];
+        MachineCatalog.WithoutGoneMedia(block, said).ContainsKey("diskImage").Should().BeFalse();
+        said.Should().Equal($"{Path.Join(folder, "named.dsk")} is gone, so the machine is built without it.");
+
+        // An Atari's first disk beside its executable is the launch's to refuse, so it is not said to be left out.
+        JsonObject shared = MachineCatalog.Configuration(Machine("atari800"), StartKind.Executable, Write("here.xex", new byte[16]));
+        shared["disks"] = new JsonArray(Path.Join(folder, "first.atr"));
+        said.Clear();
+        Text(MachineCatalog.WithoutGoneMedia(shared, said)["disks"]?[0]).Should().Be(Path.Join(folder, "first.atr"));
+        said.Should().BeEmpty();
+
+        // A file that is there is not touched.
+        List<string> problems = [];
+        string tape = Write("here.tap", new byte[32]);
+        JsonObject kept = MachineCatalog.Configuration(Machine("c64"), StartKind.Tape, tape);
+        MachineCatalog.WithoutGoneMedia(kept, problems).Should().BeSameAs(kept);
+        problems.Should().BeEmpty();
+    }
+
+    // The options a file adds to the machine's own, as key=value, once the configuration is checked to be named for both.
+    private static string Started(string id, StartKind kind, string path)
+    {
+        CatalogMachine machine = Machine(id);
+        JsonObject configuration = MachineCatalog.Configuration(machine, kind, path);
+        Text(configuration, "name").Should().Be($"{machine.Label}: {Path.GetFileName(path)}");
+        MachineCatalog.Find(configuration).Should().Be(machine, "the configuration still starts the catalog's machine");
+        JsonObject bare = MachineCatalog.Configuration(machine);
+        return string.Join("; ", configuration
+            .Where(pair => !bare.ContainsKey(pair.Key))
+            .Select(pair => $"{pair.Key}={(pair.Value is JsonValue value && value.TryGetValue(out string? text) ? text : pair.Value?.ToJsonString())}"));
+    }
+
+    private static string? Text(JsonObject configuration, string key) => Text(configuration[key]);
+
+    private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+
+    private static CatalogMachine Machine(string id) => MachineCatalog.ById(id) ?? throw new AssertFailedException($"No machine {id}.");
+
+    private static HashSet<string> Taken(IEnumerable<DeviceState> devices, params DeviceKind[] kinds) =>
+        [.. devices.Where(device => kinds.Contains(device.Kind)).SelectMany(device => device.Info.Formats).Select(format => format.TrimStart('.').ToLowerInvariant())];
+
+    // A hardware row's value, as the Machine view shows it.
+    private static string Row(MachineHost host, string id) =>
+        host.Hardware().SingleOrDefault(row => row.Id == id)?.Value ?? throw new AssertFailedException($"No {id} row.");
+
+    private static IReadOnlyList<DeviceState> Devices(JsonObject configuration)
+    {
+        using MachineHost host = new(configuration);
+        return host.DeviceStates();
+    }
+
+    private static IEnumerable<string> Mounted(MachineHost host, DeviceKind kind) =>
+        host.DeviceStates().Where(device => device.Kind == kind && device.Media is not null).Select(device => Path.GetFileName(device.Media?.Label ?? ""));
+
+    private static string Write(string name, byte[] bytes)
+    {
+        string folder = Path.Join(s_root, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string path = Path.Join(folder, name);
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    private static string[] List(string body, string property, Dictionary<string, string[]> constants)
+    {
+        Match match = Regex.Match(body, $@"\b{property}: (?:\[(?<list>[^\]]*)\]|(?<name>[A-Za-z0-9]+))");
+        if (!match.Success)
+        {
+            return [];
+        }
+
+        return match.Groups["name"].Success ? constants[match.Groups["name"].Value] : Formats(match.Groups["list"].Value);
+    }
+
+    private static string[] Formats(string list) => [.. FormatName().Matches(list).Select(format => format.Groups["format"].Value)];
+
+    private static string RepositoryRoot()
+    {
+        string? root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Join(root, "Retrocore.slnx")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        return root ?? throw new InvalidOperationException("The repository root was not found.");
+    }
+
+    // A machine's entry, from its id to its choices, which come last.
+    [GeneratedRegex("""\bid: "(?<id>[^"]+)",(?<body>.*?)\bchoices:""", RegexOptions.Singleline)]
+    private static partial Regex CatalogEntry();
+
+    [GeneratedRegex("""^const (?<name>[A-Za-z0-9]+) = \[(?<list>[^\]]*)\];""", RegexOptions.Multiline)]
+    private static partial Regex ListConstant();
+
+    [GeneratedRegex("\"(?<format>[^\"]+)\"")]
+    private static partial Regex FormatName();
+
+    [GeneratedRegex("\\btapeOption: \"(?<option>[^\"]+)\"")]
+    private static partial Regex TapeOption();
+}

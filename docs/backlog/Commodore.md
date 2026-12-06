@@ -1198,8 +1198,9 @@ A saved machine's fingerprint lists the options it always did and names an added
 and `cartridgeUltimax`) only when the launch gives it, so adding options no longer starts every saved machine afresh, as
 C4f's `roms` did; machines saved in the hour between C4f's merge and this step's start afresh once more, and those saved
 before C4f restore again, unless their launch gives `cartridge` or `cartridgeUltimax`, which now count. The Desktop runs
-these launch options from its `--machine` configuration, but its machine picker offers no tape or cartridge for any
-machine, so that is left for the Desktop's own backlog. Not done: saving EasyFlash's flash, which C2d does not model.
+these launch options from its `--machine` configuration, and since 2026-12-05 its Start Machine starts the 64 with a
+tape or a cartridge too ([its backlog's phase 3](Desktop.md#phase-3-machine-files-and-media)). Not done: saving
+EasyFlash's flash, which C2d does not model.
 PGO: no refresh, assessed against the checklist's Desktop and debug-host execution paths: the launch and the Machine
 view run once, and `Key`, which the Desktop calls on a key press, gained one comparison, far from the profiled paths
 (the 6502, the Apple II's memory and devices, and frame stepping).
@@ -1210,8 +1211,9 @@ program runs through a launch, on NTSC and PAL as the 64 has no memory expansion
 Start Machine offers a `.bas` for the 64 (the extension's `startFlow` tests); both DAP scripts pass, and CI runs them
 without dumps. C4c's PGO revisit came with the Desktop's profile trained on the 64
 ([CoreOptimization.md](CoreOptimization.md#the-desktops-profile-trained-on-the-64-and-the-other-cores-2026-12-03));
-the Desktop's machine picker offering tapes and cartridges is in the Desktop's backlog. Saving EasyFlash's flash is
-not modelled, and the keypad joystick and key bar were not tried in a real editor window.
+the Desktop's Start Machine offers the 64's tapes and cartridges
+([its backlog's phase 3](Desktop.md#phase-3-machine-files-and-media)). Saving EasyFlash's flash is not modelled, and the
+keypad joystick and key bar were not tried in a real editor window.
 
 ### The Commodore 128
 

@@ -10,8 +10,8 @@
 ;; work through the job queue at $1003: read, write, verify, seek, bump, or jump to or execute code in a buffer, as
 ;; formatting does. The 2040 is the same board with DOS 1.2 and its own controller ROM.
 ;;
-;; THE LAYOUT (revision 1's addresses; revision 2's code moves by a few bytes from the idle loop, at $D4A7 in revision 1
-;; and $D4A6 in revision 2, on)
+;; THE LAYOUT (revision 1's addresses; revision 2's code moves by a byte or more from the idle loop, at $D4A7 in
+;; revision 1 and $D4A6 in revision 2, on)
 ;;
 ;; - $D000: the controller's format routine, 6504 code the DOS copies into buffers 0 to 2 (Dos4040.Format.asm).
 ;; - $D2A0: the ROM's tables, the controller's stop routine, start-up and the idle loop (Dos4040.Startup.asm).

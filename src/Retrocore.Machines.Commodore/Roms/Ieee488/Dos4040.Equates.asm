@@ -226,8 +226,8 @@ FileType = $C5
 ; before an abort, $434A) and RLINDX (the read channel, $4376) are bytes here that the DOS never uses.
 
 ;; The command channel's text, and an OPEN's name: <COMMAND_LENGTH_MAX> bytes, which <Commands::ClearBuffer> clears. A
-;; command is cut at 41 bytes in revision 1; revision 2 takes up to 59, its last byte past the buffer, so that a longer
-;; one is reported as too long.
+;; command is cut at 41 bytes in revision 1; revision 2 takes up to 59, so that a longer one is reported as too long:
+;; the 59th byte lands on <Commands::StringLength>, which the parser rejects before it uses that byte.
 ;; Also: CMDBUF (D4040)
 CommandBuffer = $4300
 ;; The job code being set up, and a sector number meanwhile.

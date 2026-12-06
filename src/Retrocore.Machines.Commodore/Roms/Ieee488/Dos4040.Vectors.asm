@@ -37,10 +37,10 @@ HighRomChecksum:
     .endif
 
 ;; The U commands' table, which <Commands::UserVectorsPointer> points to (a program can point it at its own): U1 to U9,
-;; then U:, U; and on, each the word at twice the digit less one (the digit is the character's low four bits, so UA is
-;; U1 and UI is U9). U1 and U2 read and write a block, U3 to U8 jump into buffer 2, and the last three words, read as U9
-;; (UI), U: (UJ) and U; (UK), are the 6502's NMI, reset and IRQ vectors: UI reinitializes, UJ resets the drive as at
-;; power-on, and UK runs the ATN interrupt.
+;; then U:, U; and on, each the word at the byte offset twice the digit less one (the digit is the character's low four
+;; bits, so UA is U1 and UI is U9). U1 and U2 read and write a block, U3 to U8 jump into buffer 2, and the last three
+;; words, read as U9 (UI), U: (UJ) and U; (UK), are the 6502's NMI, reset and IRQ vectors: UI reinitializes, UJ resets
+;; the drive as at power-on, and UK runs the ATN interrupt.
 ;; Also: UBLOCK (D4040)
 UserCommandVectors:
     .word Commands::UserRead

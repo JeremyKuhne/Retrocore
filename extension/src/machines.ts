@@ -1076,6 +1076,7 @@ function multiPakSlots(configuration: Record<string, unknown>): unknown[] | unde
 function withMultiPakDisk(configuration: Record<string, unknown>, slots: unknown[], fitted: boolean): Record<string, unknown> {
     const next = [...slots, null, null, null, null].slice(0, 4);
     const at = next.indexOf("diskController");
+    if (fitted === at >= 0) return configuration;
     if (!fitted) {
         if (at >= 0) next[at] = null;
     } else if (at < 0) {
@@ -1117,7 +1118,7 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * disks given bring their disk controller, an Atari cartridge takes BASIC's place in the left slot, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given bring theirs, an Atari cartridge takes BASIC's place in the left slot, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {

@@ -70,6 +70,27 @@ public sealed class AtariRoms
     /// <exception cref="InvalidDataException">A chip is the wrong size.</exception>
     public static AtariRoms LoadFromDirectory(string directory, char revision = 'B', string? diskDriveDirectory = null)
     {
+        byte[] image = LoadImageFromDirectory(directory, revision);
+        string beside = Path.Join(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))), "atari810");
+        byte[]? drive = Atari810Firmware.LoadFromDirectory(diskDriveDirectory ?? beside)
+            ?? Atari810Firmware.LoadFromDirectory(directory);
+
+        return new(image, drive);
+    }
+
+    /// <summary>
+    ///  Loads the OS's and the floating point package's chips from a folder holding MAME's <c>a800</c> or
+    ///  <c>a800pal</c> set, unzipped, as <see cref="LoadFromDirectory"/> does, without the 810's firmware.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <param name="revision">
+    ///  The OS revision, <c>'B'</c> or <c>'A'</c>; a folder with the PAL chips loads those whatever the revision.
+    /// </param>
+    /// <returns>The image, <c>$D800-$FFFF</c>.</returns>
+    /// <exception cref="FileNotFoundException">A chip is missing.</exception>
+    /// <exception cref="InvalidDataException">A chip is the wrong size.</exception>
+    public static byte[] LoadImageFromDirectory(string directory, char revision = 'B')
+    {
         ArgumentNullException.ThrowIfNull(directory);
         string fp = Path.Join(directory, "co12399b.rom");
         string pal = Path.Join(directory, "co15199.rom");
@@ -83,12 +104,7 @@ public sealed class AtariRoms
         Chip(fp, 0x0800).CopyTo(image, 0);
         Chip(os[0], 0x1000).CopyTo(image, 0x0800);
         Chip(os[1], 0x1000).CopyTo(image, 0x1800);
-
-        string beside = Path.Join(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))), "atari810");
-        byte[]? drive = Atari810Firmware.LoadFromDirectory(diskDriveDirectory ?? beside)
-            ?? Atari810Firmware.LoadFromDirectory(directory);
-
-        return new(image, drive);
+        return image;
 
         static byte[] Chip(string path, int size)
         {

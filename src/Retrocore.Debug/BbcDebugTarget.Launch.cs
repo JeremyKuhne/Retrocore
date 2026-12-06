@@ -86,6 +86,12 @@ internal sealed partial class BbcDebugTarget
     private static BbcRoms LoadRoms(string directory, bool diskInterface) => LaunchRoms.Load(
         () =>
         {
+            // A folder that is not there says so, rather than that a chip is missing from it.
+            if (!Directory.Exists(directory))
+            {
+                throw new DirectoryNotFoundException($"Could not find a part of the path '{directory}'.");
+            }
+
             try
             {
                 BbcRoms roms = new(Dump(directory, MosDump, "bbcb"), Dump(directory, CharacterDump, "saa5050"));

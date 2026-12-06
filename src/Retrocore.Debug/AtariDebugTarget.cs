@@ -99,9 +99,16 @@ internal sealed partial class AtariDebugTarget
     internal AtariGraphicsChip GraphicsChip { get; init; } = AtariGraphicsChip.Gtia;
 
     /// <summary>
-    ///  Gets or sets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
+    ///  Gets or sets whether the OS and the floating point package were built from the SDK's sources rather than
+    ///  loaded from dumps.
     /// </summary>
     internal bool SdkRoms { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether Atari BASIC, in the left slot, was built from the SDK's source rather than loaded from a
+    ///  dump, which it is on the dumps when they do not hold it.
+    /// </summary>
+    internal bool SdkBasic { get; set; }
 
     /// <inheritdoc/>
     public string ThreadName => _machine.Model == AtariModel.Atari400 ? "400 6502" : "800 6502";
@@ -452,8 +459,9 @@ internal sealed partial class AtariDebugTarget
 
         if (_machine.Bus.Left is { } left)
         {
+            // BASIC built beside the OS's dumps says so itself; built with the OS, the row's end says it of both.
             names.Add(AtariSdkModules.BasicVersionOf(left.Rom) is { } basic
-                ? $"Atari BASIC rev. {(char)('A' + basic - 1)}"
+                ? $"Atari BASIC rev. {(char)('A' + basic - 1)}" + (SdkBasic && !SdkRoms ? " from the SDK's source" : "")
                 : $"left cartridge, {left.Size / 1024} KB");
         }
 

@@ -14,6 +14,9 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class LaunchRomsTests
 {
+    // The variables a test of the cache's folder sets and restores.
+    private static readonly string[] s_variables = ["RETROCORE_CACHE", "RETROCORE_ATARI_ROMS", "RETROCORE_BBC_ROMS"];
+
     /// <summary>
     ///  <c>auto</c> takes a named folder's dumps, else the cache's when they load, else the SDK's build; <c>sdk</c>
     ///  always builds; <c>dumps</c> refuses without them; and a named folder must hold them.
@@ -228,7 +231,32 @@ public sealed class LaunchRomsTests
             }
 
             Action pal = () => AtariDebugTarget.Launch(Args(atari, ("video", "pal"))).Dispose();
-            pal.Should().Throw<ArgumentException>().WithMessage("* is missing; romDirectory needs MAME's a800pal set.");
+            pal.Should().Throw<ArgumentException>().WithMessage("co15199.rom is missing; romDirectory needs MAME's a800pal set.");
+
+            // A folder naming one set's own folder, as the tests' variable does, finds the other set beside it.
+            string a800pal = Path.Join(atari, "a800pal");
+            Directory.CreateDirectory(a800pal);
+            File.WriteAllBytes(Path.Join(a800pal, "co12399b.rom"), new byte[2048]);
+            File.WriteAllBytes(Path.Join(a800pal, "co15199.rom"), new byte[4096]);
+            File.WriteAllBytes(Path.Join(a800pal, "co15299.rom"), new byte[4096]);
+            using (AtariDebugTarget target = AtariDebugTarget.Launch(Args(a800, ("video", "pal"))))
+            {
+                target.SdkRoms.Should().BeFalse("a800pal is beside a800");
+            }
+
+            using (AtariDebugTarget target = AtariDebugTarget.Launch(Args(a800pal)))
+            {
+                target.SdkRoms.Should().BeFalse("a800 is beside a800pal, and an NTSC launch passes over the PAL chips");
+            }
+
+            // A folder that is not there is named.
+            string none = Path.Join(root, "none");
+            Action bbcNone = () => BbcDebugTarget.Launch(Args(none)).Dispose();
+            Action atariNone = () => AtariDebugTarget.Launch(Args(none)).Dispose();
+            string notThere = $"romDirectory's chips cannot be read: Could not find a part of the path '{none}'.";
+            bbcNone.Should().Throw<ArgumentException>().WithMessage(notThere);
+            atariNone.Should().Throw<ArgumentException>().WithMessage(notThere);
+
             File.WriteAllBytes(Path.Join(a800, "co14599b.rom"), new byte[100]);
             Action truncated = () => AtariDebugTarget.Launch(Args(atari)).Dispose();
             truncated.Should().Throw<ArgumentException>()
@@ -239,6 +267,83 @@ public sealed class LaunchRomsTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    /// <summary>
+    ///  The cache's folder serves the sets it holds whole: the BBC Micro's without its DFS builds them all; the Atari's
+    ///  OS without Atari BASIC runs with BASIC built, which the ROM row says of BASIC alone; and an 810 firmware there
+    ///  of the wrong size is passed over for the build, though a folder the launch names refuses it.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void TheCachesFolderServesTheSetsItHolds()
+    {
+        string root = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        string extract = Path.Join(root, "atari8-roms", "extract");
+        Directory.CreateDirectory(Path.Join(extract, "a800"));
+        Directory.CreateDirectory(Path.Join(extract, "atari810"));
+        Directory.CreateDirectory(Path.Join(root, "bbc-roms", "extract", "bbcb"));
+        string?[] saved = [.. s_variables.Select(Environment.GetEnvironmentVariable)];
+        try
+        {
+            Environment.SetEnvironmentVariable("RETROCORE_CACHE", root);
+            Environment.SetEnvironmentVariable("RETROCORE_ATARI_ROMS", value: null);
+            Environment.SetEnvironmentVariable("RETROCORE_BBC_ROMS", value: null);
+
+            File.WriteAllBytes(Path.Join(root, "bbc-roms", "extract", "bbcb", "os12.rom"), new byte[16384]);
+            using (BbcDebugTarget target = BbcDebugTarget.Launch(Quiet()))
+            {
+                target.SdkRoms.Should().BeTrue("the cache's folder holds only the MOS");
+            }
+
+            File.WriteAllBytes(Path.Join(extract, "a800", "co12399b.rom"), new byte[2048]);
+            File.WriteAllBytes(Path.Join(extract, "a800", "co12499b.rom"), new byte[4096]);
+            File.WriteAllBytes(Path.Join(extract, "a800", "co14599b.rom"), new byte[4096]);
+            File.WriteAllBytes(Path.Join(extract, "atari810", "810rom_b.bin"), new byte[100]);
+            JsonObject drive = new()
+            {
+                ["diskDrives"] = 1,
+                ["sound"] = "off"
+            };
+
+            using (AtariDebugTarget target = AtariDebugTarget.Launch(drive))
+            {
+                target.SdkRoms.Should().BeFalse("the cache's folder holds the OS");
+                Value(target.Hardware(), "rom").Should().Be("OS, floating point, Atari BASIC rev. C from the SDK's source");
+                Value(target.Hardware(), "disk").Should().Be("1 × 810, firmware rev. C", "the cache's 810 chip is short");
+            }
+
+            JsonObject sdk = new()
+            {
+                ["roms"] = "sdk",
+                ["sound"] = "off"
+            };
+
+            using (AtariDebugTarget target = AtariDebugTarget.Launch(sdk))
+            {
+                Value(target.Hardware(), "rom").Should().Be(
+                    "OS rev. B, floating point, Atari BASIC rev. C, from the SDK's sources");
+            }
+
+            Action named = () => AtariDebugTarget.Launch(Args(extract, ("diskDrives", 1))).Dispose();
+            named.Should().Throw<ArgumentException>()
+                .WithMessage("romDirectory's chips cannot be read: 810rom_b.bin is 100 bytes, not 2048.");
+        }
+        finally
+        {
+            for (int index = 0; index < s_variables.Length; index++)
+            {
+                Environment.SetEnvironmentVariable(s_variables[index], saved[index]);
+            }
+
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // A launch's arguments with the sound off.
+    private static JsonObject Quiet() => new()
+    {
+        ["sound"] = "off"
+    };
 
     // A launch's arguments with the sound off, on the dumps in a folder.
     private static JsonObject Args(string romDirectory, params (string Name, JsonNode Value)[] more)

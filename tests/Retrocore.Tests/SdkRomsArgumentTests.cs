@@ -35,7 +35,7 @@ public sealed class SdkRomsArgumentTests
     }
 
     /// <summary>
-    ///  A machine launched with an empty <c>sdkRoms</c> boots from the SDK's sources and stops on entry.
+    ///  A machine launched with an empty <c>sdkRoms</c> launches, where it used to fail, and stops on entry.
     /// </summary>
     /// <param name="machine">The machine's id.</param>
     /// <param name="model">The model, or null for the machine's default.</param>
@@ -58,6 +58,6 @@ public sealed class SdkRomsArgumentTests
         });
 
         client.Request("configurationDone", []);
-        client.Event("stopped");
+        client.Event("stopped").String("reason").Should().Be("entry");
     }
 }

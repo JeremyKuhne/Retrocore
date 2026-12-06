@@ -41,7 +41,7 @@ internal static class JsonArgs
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   An empty or blank value reads as no path, as a launch configuration's <c>""</c> means the default.
+    ///   An empty or blank value reads as no path, as an empty launch argument means the default.
     ///  </para>
     /// </remarks>
     /// <param name="node">The object, or null.</param>

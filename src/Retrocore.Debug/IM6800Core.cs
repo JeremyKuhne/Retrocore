@@ -38,6 +38,16 @@ internal interface IM6800Core
     bool FetchedOpcode { get; }
 
     /// <summary>
+    ///  Gets whether the 6800 is taking an interrupt, from the first cycle of its response.
+    /// </summary>
+    bool IsTakingInterrupt { get; }
+
+    /// <summary>
+    ///  Gets the last cycle's bus activity, read for the opcodes the 6800 fetches.
+    /// </summary>
+    ProcessorCycle LastCycle { get; }
+
+    /// <summary>
     ///  Gets the 6800's cycles since power-up.
     /// </summary>
     ulong CycleCount { get; }

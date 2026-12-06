@@ -37,6 +37,15 @@ export interface MediaVersion {
     missing?: number;
 }
 
+/** A version whose manifest cannot be read, as retro/mediaHistory lists it: it can only be deleted. */
+export interface DamagedVersion {
+    id: string;
+    /** The time its id was made for, or null when the id says none. */
+    when?: string | null;
+    /** Why its manifest cannot be read. */
+    reason: string;
+}
+
 /** The whole history's size against its target, in bytes. */
 export interface HistorySize { bytes: number; target: number; over: number }
 
@@ -47,6 +56,8 @@ export interface HistoryList {
     own: boolean | null;
     versions: MediaVersion[];
     unreadable?: string[];
+    /** The versions whose manifests cannot be read, newest first, each of which can be deleted. */
+    damaged?: DamagedVersion[];
     /** The bytes this disk's history takes. */
     size?: number;
     total?: HistorySize;
@@ -114,7 +125,8 @@ export function historyContext(state: MediaHistoryState | undefined): string {
 }
 
 /** A version's row label: its time, today's as the clock, an older one with its date. */
-export function versionLabel(version: MediaVersion, now: Date = new Date()): string {
+export function versionLabel(version: { id: string; when?: string | null }, now: Date = new Date()): string {
+    if (!version.when) return version.id;
     const time = new Date(version.when);
     if (Number.isNaN(time.getTime())) return version.when;
     const clock = time.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -155,6 +167,34 @@ export function versionTooltip(version: MediaVersion, now: Date = new Date()): s
     lines.push(version.writeProtected ? "Locked" : "Unlocked");
     if ((version.missing ?? 0) > 0) lines.push(`${version.missing} of its parts are gone from the history, so it cannot be restored`);
     return lines;
+}
+
+/** A damaged version's row summary. */
+export const damagedDescription = "damaged";
+
+/** A damaged version's tooltip lines: why it cannot be read, and that it can only be deleted. */
+export function damagedTooltip(damaged: DamagedVersion, now: Date = new Date()): string[] {
+    return [
+        `${versionLabel(damaged, now)}: damaged, so it cannot be restored or compared`,
+        `Why: ${damaged.reason}`,
+        "Delete removes it from the history; the other versions are kept."
+    ];
+}
+
+/** A damaged version's menu words: it offers Delete alone. */
+export const damagedContext = "damagedVersion";
+
+/**
+ * A drive's History rows, newest first: its versions, each knowing whether one is before it to compare with, and
+ * its damaged versions among them by time.
+ */
+export function historyRows(list: HistoryList): ({ version: MediaVersion; previous: boolean } | { damaged: DamagedVersion })[] {
+    const rows: ({ version: MediaVersion; previous: boolean } | { damaged: DamagedVersion })[] = list.versions.map((version, index) => ({ version, previous: index + 1 < list.versions.length }));
+    for (const damaged of list.damaged ?? []) {
+        const at = rows.findIndex(row => ("version" in row ? row.version.id : row.damaged.id) < damaged.id);
+        rows.splice(at < 0 ? rows.length : at, 0, { damaged });
+    }
+    return rows;
 }
 
 /** A version's menu words: pinned or not, whether there is one before it, and whether its disk has an image. */

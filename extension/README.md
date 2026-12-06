@@ -1210,7 +1210,7 @@ The machine is configured by:
 A launch stops at the reset entry, the monitor's or with `bootProm` the boot PROM's, in its SDK source. A program (`source` or `program`, loaded at `$0200`
 by default) starts there once the monitor has set up the ACIA, and must fit in `$0000`-`$03FF` or a mirror of it; it can print through the
 monitor's `WriteCharacter` (`$FE0B` on the 6502, `$FE88` in the 68A 8K). The 6800's call stack follows `JSR`, `BSR`,
-`SWI` and interrupts; a step over `WAI` goes on through the wait for now, and a later change makes it stop there. The exception filters stop at the 6502's `BRK` or
+`SWI` and interrupts; a step over `WAI` stops at the wait, which nothing on the board would end. The exception filters stop at the 6502's `BRK` or
 the 6800's `SWI`. The panel shows the 80x24 terminal with the ADM-3A's controls, as the Altair's does, and the key bar
 has **Esc**, **Reset** and **Clear Screen**. [The Model 400 guide](../docs/Osi400.md) has the hardware and the
 monitors' commands.
@@ -1229,6 +1229,11 @@ interrupts on the 6809's S stack. The machine is configured by:
   and, on a CoCo 3, `monitor` (`composite` or `rgb`) and `gime` (`1986`, the default, or `1987`,
   whose timer counts one less);
 - `cartridge` and `autostart`, a ROM pack;
+- `multiPak`, the Multi-Pak Interface: `{ "slots": [...], "switch": 1-4 }`, each slot `null`, `"diskController"`,
+  `"rs232Pak"` or a ROM pack (its path, or `{ "path": ..., "autostart": false }`), in place of `cartridge`,
+  `diskController` and `rs232Pak`; without it, two or more of those go in a Multi-Pak themselves (the RS-232 Pak in
+  slot 1, a ROM pack in slot 3, the disk controller in slot 4), its switch on the pack's slot or else the controller's.
+  Machine shows the Multi-Pak's selection and each slot, the disk controller's with its drives;
 - `diskController`, `diskBasic` and `disks` (JVC `.dsk` images for drives 0-3);
 - `cassette`, `fastCassette` and `sound` (`speaker` or `off`);
 - `serialCable` (`printer`, the default, or `line`) and `serialBaud` (600 by default) for the serial I/O port,

@@ -56,11 +56,17 @@ internal sealed class M6800CallStack : IDebugCallStack
     /// <param name="before">The registers before.</param>
     /// <param name="after">The registers after.</param>
     /// <param name="fromWait">Whether it started in <c>WAI</c>'s wait, which only an interrupt ends.</param>
-    /// <param name="interrupt">
-    ///  Whether the step fetched no opcode: an interrupt's response, or a step that only entered a HALT hold,
-    ///  which moves no stack, rather than an instruction.
+    /// <param name="interrupt">Whether it was an interrupt's response, rather than the instruction at PC.</param>
+    /// <param name="opcode">
+    ///  The opcode the CPU fetched, which memory may no longer hold; a tracker fed without the CPU's cycles leaves it
+    ///  null, and it is read from memory.
     /// </param>
-    internal void Complete(in DebugFrame before, in DebugFrame after, bool fromWait = false, bool interrupt = false)
+    internal void Complete(
+        in DebugFrame before,
+        in DebugFrame after,
+        bool fromWait = false,
+        bool interrupt = false,
+        byte? opcode = null)
     {
         _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
@@ -82,8 +88,7 @@ internal sealed class M6800CallStack : IDebugCallStack
             return;
         }
 
-        // A step that fetched no opcode is an interrupt's response, which stacks the instruction it comes before, whatever
-        // that instruction is, even an LDS; or one that entered a HALT hold, which leaves S alone.
+        // An interrupt's response stacks the instruction it comes before, whatever that instruction is, even an LDS.
         if (interrupt)
         {
             if (lowered == InterruptFrame && Word(slot) == pc) { Push(before, pc, slot, interrupt: true); }
@@ -92,8 +97,8 @@ internal sealed class M6800CallStack : IDebugCallStack
         }
 
         // SWI stacks the address after it. WAI's frame waits for the interrupt that ends it.
-        byte opcode = _memory.Peek(pc);
-        if (opcode == SwiOpcode && lowered == InterruptFrame && Word(slot) == (ushort)(pc + 1))
+        byte ran = opcode ?? _memory.Peek(pc);
+        if (ran == SwiOpcode && lowered == InterruptFrame && Word(slot) == (ushort)(pc + 1))
         {
             Push(before, (ushort)(pc + 1), slot, interrupt: false);
             Prune();
@@ -101,14 +106,14 @@ internal sealed class M6800CallStack : IDebugCallStack
         }
 
         // LDS in any mode, or TXS that moves S, starts another stack, even one seven below the old.
-        if (SwitchesStack(opcode) && (opcode != TxsOpcode || lowered != 0))
+        if (SwitchesStack(ran) && (ran != TxsOpcode || lowered != 0))
         {
             Reset();
             _stack = after.StackPointer;
             return;
         }
 
-        if (lowered == 2 && CallLength(pc) is int length)
+        if (lowered == 2 && CallLength(ran) is int length)
         {
             ushort stored = Word(after.StackPointer + 1);
             if (stored == (ushort)(pc + length)) { Push(before, stored, after.StackPointer + 1, interrupt: false); }
@@ -166,10 +171,13 @@ internal sealed class M6800CallStack : IDebugCallStack
     // LDS in any mode, and TXS.
     private static bool SwitchesStack(byte opcode) => opcode is 0x8E or 0x9E or 0xAE or 0xBE or TxsOpcode;
 
-    // JSR and BSR; SWI lowers S by seven.
-    private int? CallLength(ushort pc) => CallAt(_memory, pc) is { Length: var length } && _memory.Peek(pc) != SwiOpcode
-        ? length
-        : null;
+    // JSR extended and indexed and BSR, as CallAt gives them; SWI lowers S by seven.
+    private static int? CallLength(byte opcode) => opcode switch
+    {
+        0xBD => 3,
+        0xAD or 0x8D => 2,
+        _ => null
+    };
 
     private void Push(in DebugFrame caller, ushort returnAddress, int stack, bool interrupt)
     {

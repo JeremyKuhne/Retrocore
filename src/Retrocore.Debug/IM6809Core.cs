@@ -28,6 +28,11 @@ internal interface IM6809Core
     bool IsIdle { get; }
 
     /// <summary>
+    ///  Gets whether the 6809 waits in SYNC or CWAI for an interrupt, rather than being held by HALT.
+    /// </summary>
+    bool IsWaiting { get; }
+
+    /// <summary>
     ///  Gets whether the last cycle fetched an opcode.
     /// </summary>
     bool FetchedOpcode { get; }

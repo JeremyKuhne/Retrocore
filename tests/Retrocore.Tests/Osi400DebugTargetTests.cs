@@ -74,25 +74,60 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
-    ///  The machine's StepInstruction over a 6800 WAI stops at the wait, with the CPU idle after the WAI, and stays there
-    ///  while nothing interrupts it; the debugger's stepper doesn't count the wait as a boundary.
+    ///  A debugger step over a 6800 WAI stops at the wait, with the CPU idle after the WAI, as nothing on the board
+    ///  interrupts it; stepping again pauses at the step's budget, still at the wait, and the breakpoint on the
+    ///  instruction after it is not met.
     /// </summary>
     [TestMethod]
-    public void MachineStepInstructionOverWaiStopsAtTheWait()
+    public void StepOverWaiStopsAtTheWait()
     {
-        Osi400M6800DebugTarget target = Launch6800();
-        Osi400M6800Machine machine = (Osi400M6800Machine)target.Machine;
-        Start(target, [0x3E, 0x01]);
+        string folder = Directory.CreateTempSubdirectory("retrocore-osi400-").FullName;
+        try
+        {
+            string source = Path.Join(folder, "wait.s");
+            File.WriteAllText(source, """
+                .cpu M6800
+                        wai
+                        nop
+                """);
 
-        ProcessorExecutionResult waited = machine.StepInstruction();
-        waited.Stop.Should().Be(StepStop.Waiting);
-        machine.Processor.IsWaiting.Should().BeTrue();
-        target.ProgramCounter.Should().Be(0x0201, "WAI stacks the address after it and waits there");
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new JsonObject
+            {
+                ["machine"] = "osi400",
+                ["model"] = "6800",
+                ["sdkRoms"] = s_sources,
+                ["source"] = source,
+                ["stopOnEntry"] = true
+            });
 
-        machine.StepInstruction().Stop.Should().Be(StepStop.Waiting);
-        target.ProgramCounter.Should().Be(0x0201);
-        target.IsIdle.Should().BeTrue();
-        target.IsInstructionBoundary.Should().BeFalse("an idle CPU is not at a boundary the debugger stops at");
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0201" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            Evaluate(client, "PC").Should().Be(0x0200);
+            JsonObject instruction = new() { ["threadId"] = 1, ["granularity"] = "instruction" };
+            for (int step = 0; step < 2; step++)
+            {
+                client.Request("next", instruction.DeepClone().AsObject());
+                // A step over WAI stops at the wait; one starting in it runs to its budget, as nothing ends the wait.
+                client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause");
+                Evaluate(client, "PC").Should().Be(0x0201, "WAI stacks the address after it and waits there");
+            }
+
+            IDebugTarget target = Target(client);
+            target.IsIdle.Should().BeTrue();
+            target.IsWaiting.Should().BeTrue();
+            target.IsInstructionBoundary.Should().BeFalse("an idle CPU is not at a boundary the debugger stops at");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>
@@ -237,7 +272,10 @@ public sealed class Osi400DebugTargetTests
             client.Event("stopped");
             Evaluate(client, "PC").Should().Be(0x0203);
 
-            // An NMI ends the wait; a step in goes through the wait to the handler.
+            // A step in over the WAI stops at the wait; once an NMI ends it, the next step goes to the handler.
+            client.Request("stepIn", instruction.DeepClone().AsObject());
+            client.Event("stopped").String("reason").Should().Be("step");
+            Evaluate(client, "PC").Should().Be(0x0204);
             Osi400M6800Machine machine = (Osi400M6800Machine)((IOsi400DebugTarget)Target(client)).Machine;
             machine.Processor.Signals |= M6800Signals.NonMaskableInterrupt;
             client.Request("stepIn", instruction.DeepClone().AsObject());

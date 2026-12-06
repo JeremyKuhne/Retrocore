@@ -184,9 +184,10 @@ internal sealed partial class DebugSession
         }
 
         if (!rom.Stops.TryGetValue(pc, out string? kind)) { return false; }
-        if (kind == BasicRom.IntegerRanOff)
+        if (kind is BasicRom.IntegerRanOff or BasicRom.UnhookedError)
         {
-            // Running off the last line is an error, reported once BASIC has left the program: stop for it here.
+            // Running off the last line is an error, reported once BASIC has left the program, and an error raised
+            // past the error routine's entry never reaches it: stop for either here.
             _basicEnded = true;
             return ErrorStops();
         }

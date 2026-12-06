@@ -72,6 +72,54 @@ public sealed class CocoBasicThreadTests
     }
 
     /// <summary>
+    ///  An error whose ON ERR line is missing raises ?UL ERROR in the line that set ON ERR, past ERROR's hook, so no
+    ///  handler takes it: the first error is seen at ERROR as handled, then the ?UL ERROR at <c>ONTRAP_UL_RAISE</c>,
+    ///  where the BASIC thread stops for it, as not handled.
+    /// </summary>
+    [TestMethod]
+    public void Coco3MissingOnErrLineRaisesUnhandledError()
+    {
+        (CocoMachine machine, CocoDebugTarget target) = Boot();
+        BasicRom rom = target.BasicRom ?? throw new AssertFailedException("the CoCo 3's BASIC has its hooks");
+        CocoMachineTests.Type(machine, "10 ON ERR GOTO 100\r20 A=1/0\r30 END\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => machine.Processor.Registers.PC == rom.Error);
+        target.BasicError().Should().Be((20, "?/0 ERROR", true));
+
+        ushort raise = UnhookedError(rom);
+        Until(machine, () => machine.Processor.Registers.PC == raise);
+        target.BasicError().Should().Be((14, "?UL ERROR", false));
+        target.BasicCurrentLine.Should().Be(10, "the line that set ON ERR");
+
+        Until(machine, () => machine.Processor.Registers.PC == rom.Prompt);
+        CocoMachineTests.Screen(machine).Should().Contain("?UL ERROR IN 10");
+    }
+
+    /// <summary>
+    ///  BREAK with ON BRK's line missing raises ?UL ERROR in the line that set ON BRK, past ERROR's hook, where the
+    ///  BASIC thread stops for it, though ON ERR is set.
+    /// </summary>
+    [TestMethod]
+    public void Coco3MissingOnBrkLineRaisesUnhandledError()
+    {
+        (CocoMachine machine, CocoDebugTarget target) = Boot();
+        BasicRom rom = target.BasicRom ?? throw new AssertFailedException("the CoCo 3's BASIC has its hooks");
+        CocoMachineTests.Type(machine, "10 ON ERR GOTO 40\r20 ON BRK GOTO 100\r30 GOTO 30\r40 END\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (30, _));
+        Press(machine, "\u001B");
+
+        ushort raise = UnhookedError(rom);
+        Until(machine, () => machine.Processor.Registers.PC == raise || machine.Processor.Registers.PC == rom.Error);
+        machine.Processor.Registers.PC.Should().Be(raise, "a missing ON BRK line raises ?UL ERROR past ERROR's entry");
+        target.BasicError().Should().Be((14, "?UL ERROR", false));
+        target.BasicCurrentLine.Should().Be(20, "the line that set ON BRK");
+
+        Until(machine, () => machine.Processor.Registers.PC == rom.Prompt);
+        CocoMachineTests.Screen(machine).Should().Contain("?UL ERROR IN 20");
+    }
+
+    /// <summary>
     ///  Putting BASIC at its prompt, as the debugger does after writing a program, turns ON ERR and ON BRK off as
     ///  the CoCo 3's RSTSTK20 does, so a handler from the program before does not take the next one's errors.
     /// </summary>
@@ -105,6 +153,15 @@ public sealed class CocoBasicThreadTests
         Press(machine, "HSET(1,1)\r");
         Until(machine, () => machine.Processor.Registers.PC == rom.Error);
         target.BasicError().Should().Be((76, "?HR ERROR", false));
+    }
+
+    // ONTRAP_UL_RAISE, where the CoCo 3 raises ?UL ERROR past ERROR's hook: the BASIC thread stops there for it.
+    private static ushort UnhookedError(BasicRom rom)
+    {
+        Coco3Assembly assembly = CocoSdkModules.AssembleCoco3(Path.Join(AppContext.BaseDirectory, "Inputs", "Coco"));
+        long raise = assembly.Coco3.Symbols["ONTRAP_UL_RAISE"];
+        rom.Stops.Should().ContainKey((ushort)raise, "the BASIC thread stops for the error raised there");
+        return (ushort)raise;
     }
 
     private static (CocoMachine Machine, CocoDebugTarget Target) Boot(bool disk = false)

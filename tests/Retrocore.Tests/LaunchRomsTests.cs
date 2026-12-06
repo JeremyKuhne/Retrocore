@@ -309,8 +309,12 @@ public sealed class LaunchRomsTests
 
             // And the Model I's.
             Write("rom-a_alt.z1", 0x2000);
-            Write("rom-b_alt.z2", 0x1000);
+            Write("rom-b_alt.z2", 0x0800);
             Write("rom-c_alt.z3", 0x0800);
+            Trs80DebugTarget.Launch(Args()).SdkRoms.Should().BeTrue("one chip's extra bytes do not make up another's");
+            Write("rom-a_alt.z1", 0x1000);
+            Write("rom-b_alt.z2", 0x1000);
+            Write("rom-c_alt.z3", 0x1000);
             Trs80DebugTarget.Launch(Args()).SdkRoms.Should().BeFalse("the cache holds the Model I's set");
             Write("mcm6670p.z29", 3);
             Trs80DebugTarget.Launch(Args()).SdkRoms.Should().BeTrue("its character generator cannot be read");

@@ -142,15 +142,18 @@ internal sealed partial class Trs80DebugTarget
     private static byte[] DumpSystem(string directory, bool level1, int revision)
     {
         string suffix = revision == 13 ? "_alt" : "";
-        string[] names = level1 ? [Level1Dump] : [$"rom-a{suffix}.z1", $"rom-b{suffix}.z2", $"rom-c{suffix}.z3"];
-        byte[] system = [.. names.SelectMany(name => File.ReadAllBytes(Path.Join(directory, name)))];
-        int size = level1 ? Trs80SdkModules.Level1Size : Trs80SdkModules.Level2Size;
-        if (level1 ? system.Length != size : system.Length < size)
-        {
-            throw new InvalidDataException($"{string.Join(", ", names)} hold {system.Length} bytes; the ROM is {size}.");
-        }
+        (string Name, int Size)[] chips = level1
+            ? [(Level1Dump, Trs80SdkModules.Level1Size)]
+            : [($"rom-a{suffix}.z1", 0x1000), ($"rom-b{suffix}.z2", 0x1000), ($"rom-c{suffix}.z3", 0x1000)];
 
-        return system[..size];
+        // Each chip is checked on its own, so one chip's extra bytes cannot make up for another's missing ones.
+        return [.. chips.SelectMany(chip => Chip(directory, chip.Name, chip.Size))];
+    }
+
+    private static byte[] Chip(string directory, string name, int size)
+    {
+        byte[] chip = File.ReadAllBytes(Path.Join(directory, name));
+        return chip.Length == size ? chip : throw new InvalidDataException($"{name} is {chip.Length} bytes; it should be {size}.");
     }
 
     // The dumps' character generator, or null when the folder does not hold it.

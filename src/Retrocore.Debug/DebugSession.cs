@@ -1746,14 +1746,16 @@ internal sealed partial class DebugSession
         int frameBase = thread == SoftCardThread ? SoftCardFrameBase : 0;
         List<JsonNode?> frames = [];
         int end = levels == 0 ? display.Length : (int)Math.Min(display.Length, (long)start + levels);
+        int stackPointer = FramesOf(thread)[0].StackPointer;
         for (int index = start; index < end; index++)
         {
             (int cpu, ushort pc, SourceLine? line) = display[index];
 
             // A macro body frame is named by its invocation; other frames by the closest label. A caller on a stack the
-            // CPU has moved away from is suspended, and comes back once the stack does.
+            // CPU has moved away from is suspended, and comes back once the stack does. The stack pointer is the one
+            // shown, so one set while stopped marks the callers it moves away from.
             string name = line?.Name ?? _debug.Label(view, pc) ?? $"${pc:X4}";
-            bool suspended = cpu != 0 && view.CallStack.IsSuspended(cpu);
+            bool suspended = cpu != 0 && view.CallStack.IsSuspended(cpu, stackPointer);
             if (suspended) { name += " (suspended)"; }
             frames.Add(new JsonObject
             {

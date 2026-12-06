@@ -63,11 +63,14 @@ internal abstract class FrameTracker : IDebugCallStack
     }
 
     /// <inheritdoc/>
-    public bool IsSuspended(int index)
+    public bool IsSuspended(int index) => IsSuspended(index, StackPointer);
+
+    /// <inheritdoc/>
+    public bool IsSuspended(int index, int stackPointer)
     {
         IReadOnlyList<CallFrame> all = Calls.All;
-        if (index < 1 || index > all.Count || StackPointer < 0) { return false; }
-        return Calls.IsSuspended(all[all.Count - index], StackPointer, CurrentStack);
+        if (index < 1 || index > all.Count || stackPointer < 0) { return false; }
+        return Calls.IsSuspended(all[all.Count - index], stackPointer, CurrentStack);
     }
 
     /// <inheritdoc/>

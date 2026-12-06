@@ -293,7 +293,7 @@ MessagesEnd:
 ;; Also: CMDER3 (D4040)
 .proc Recover
     ; The command and its held error are dropped; the error LED is lit, until the next command, the message's read or
-    ; UI.
+    ; UI or U9.
     jsr Commands::ClearBuffer
     lda #0
     sta PendingError

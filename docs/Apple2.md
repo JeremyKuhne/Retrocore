@@ -62,9 +62,10 @@ Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the ot
 **A firmware card** holds the other model's BASIC and Monitor in 12 KB of ROM: AppleSoft and the Autostart Monitor on
 a II, Integer BASIC and the original Monitor on a II Plus. Any access to $C080 selects the card's ROM and $C081 the
 board's, as DOS 3.3's FP and INT do, and RESET selects what the card's switch says: up (the card) for the AppleSoft
-card, down (the board) for the Integer card. The ROM is the other model's dumps (`firmwareCardRoms`, or
-`RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, or the other model's folder beside `romDirectory`), or else the
-SDK's build of them.
+card, down (the board) for the Integer card. The ROM is `firmwareCardRoms` when the launch gives it. Otherwise it
+follows the board: when the board's ROMs are dumps, the card's are the other model's (`RETROCORE_IIPLUS_ROMS` or
+`RETROCORE_II_ROMS`, or the other model's folder beside the board's, as `apple2-roms` lays them out, when it holds
+the whole set); when they are the SDK's build, or no whole set is found, the card's are the SDK's build too.
 
 DOS 3.3 ends its boot with two reads of $C081, to leave a language card reading ROM. On a firmware card the same reads
 select the board's ROM, so a II with the AppleSoft card boots a DOS 3.3 disk into its own Integer BASIC, and FP selects
@@ -226,14 +227,27 @@ describes the view and its requests. Each launch configuration remembers the car
 
 ## ROMs
 
-Without dumps, every model's ROMs are assembled from the SDK's sources, byte-identical to the chips. A launch can give
-dumps instead, in `romDirectory` or the model's variable:
+Each model's ROMs are its chip dumps or the SDK's build of the same chips, byte-identical to them, by the rule every
+machine shares (see [`LaunchRoms`](../src/Retrocore.Debug/LaunchRoms.cs)). The launch's `roms` option is `auto`
+(the default), `sdk` or `dumps`:
 
-| Model | Variable | Chips |
-| --- | --- | --- |
-| II | `RETROCORE_II_ROMS` | Integer BASIC 341-0001 to 341-0003 and the original Monitor 341-0004; the 7341-0036 character generator and the Autostart Monitor 341-0020 come from an `APPLE II+` folder beside them when they are not there |
-| II Plus | `RETROCORE_IIPLUS_ROMS` | AppleSoft 341-0011 to 341-0015, the Autostart Monitor 341-0020 and the 7341-0036 character generator |
-| IIe | `RETROCORE_IIE_ROMS` | The CD and EF system ROMs and the video ROM, original or enhanced |
+- `sdk` builds the ROMs from the SDK's sources, whatever dumps there are.
+- Otherwise `romDirectory`, else the model's variable, names a folder that must hold the model's dumps.
+- Without either, the model's folder in the cache (`RETROCORE_CACHE`, else `%USERPROFILE%\Retrocore`) is used when the
+  model's whole set loads from it. A missing or wrong-sized chip falls back to the SDK's build under `auto`, so
+  `apple2-roms` can hold some models' sets and not others; `dumps` refuses the launch instead.
+
+| Model | Variable | Folder in the cache | Chips |
+| --- | --- | --- | --- |
+| II | `RETROCORE_II_ROMS` | `apple2-roms\APPLE II` | Integer BASIC 341-0001 to 341-0003 and the original Monitor 341-0004; the 7341-0036 character generator and the Autostart Monitor 341-0020 come from an `APPLE II+` folder beside them when they are not there |
+| II Plus | `RETROCORE_IIPLUS_ROMS` | `apple2-roms\APPLE II+` | AppleSoft 341-0011 to 341-0015, the Autostart Monitor 341-0020 and the 7341-0036 character generator |
+| IIe | `RETROCORE_IIE_ROMS` | `apple2-roms\APPLE IIe` | The CD and EF system ROMs and the video ROM, original or enhanced, side by side |
+
+Programmer's Aid #1 in the II's D0 socket is the dump (341-0016) in the II's dumps' folder when the board's ROMs are
+dumps and it is there, and otherwise the SDK's build; one that is the wrong size or cannot be read refuses the launch
+from a folder `romDirectory` or `RETROCORE_II_ROMS` names, and is passed over for the build in the cache's.
+`basicSource` chooses the AppleSoft source the SDK's build assembles, so it applies only when the ROMs are the SDK's
+build.
 
 ## The ROM sources
 
@@ -284,11 +298,12 @@ rest, in the [extension README](../extension/README.md)):
 | `model` | all | `ii`, `iiplus`, `iie` or `iie-enhanced` (the default) |
 | `monitor` | II | `original` (the default) or `autostart` |
 | `boardRevision` | II | 1 (the default) or 0, the first boards' four hi-res colors |
-| `programmersAid` | II | `true` puts Programmer's Aid #1 in the D0 socket, from `romDirectory`'s dump or the SDK's build (`false` by default) |
+| `programmersAid` | II | `true` puts Programmer's Aid #1 in the D0 socket, from the II's dumps' folder when its ROMs are dumps, or the SDK's build (`false` by default) |
 | `ramKilobytes` | II, II Plus | 16, 32 or 48 (the default) |
 | `slot0` | II, II Plus | `languageCard` (the II Plus's default), `firmwareCard` or `empty` (the II's default) |
 | `firmwareCardRoms` | II, II Plus | The other model's dumps for the firmware card |
-| `romDirectory` | all | The model's ROM dumps, in place of the SDK's builds |
+| `roms` | all | `auto` (the default), `sdk` or `dumps`: whether the ROMs are the model's dumps or the SDK's build (see [ROMs](#roms)) |
+| `romDirectory` | all | A folder of the model's ROM dumps, in place of its variable and its folder in the cache |
 | `mockingboard`, `sound` | all | The Mockingboard in slot 4 (defaulting on when `sound` is `mockingboard`), and what the panel plays (`speaker`, `mockingboard` or `off`; `speaker` by default) |
 | `mouse` | all | The mouse card in that slot, 1 to 7 (none by default) |
 | `disk35`, `disk35Images` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), and the disks in its drives 1 and 2 |
@@ -369,6 +384,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 
 Dumps are looked for in `RETROCORE_IIE_ROMS`, and in `RETROCORE_IIPLUS_ROMS` and `RETROCORE_II_ROMS` (which default to
 `<cache>\apple2-roms\APPLE II+` and `<cache>\apple2-roms\APPLE II` under `RETROCORE_CACHE`, `%USERPROFILE%\Retrocore` by
-default); without them dump-dependent tests are inconclusive, and the SDK's builds are still checked by digest. The CP/M disks are looked for in
+default); the DAP scripts leave finding them to the debug host, asking for `roms: "dumps"` or `"sdk"` where a check
+needs one kind. Without them dump-dependent tests are inconclusive, and the SDK's builds are still checked by digest. The CP/M disks are looked for in
 `RETROCORE_SOFTCARD_DISKS` (or `softcard-disks` under `RETROCORE_CACHE`), and the MAME comparison wants a II Plus ROM
 path in `apple2-roms\mame`.

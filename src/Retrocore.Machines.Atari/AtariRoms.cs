@@ -67,7 +67,10 @@ public sealed class AtariRoms
     /// </param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="FileNotFoundException">A chip is missing.</exception>
-    /// <exception cref="InvalidDataException">A chip is the wrong size.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The OS's or the floating point package's chip is the wrong size.
+    /// </exception>
+    /// <exception cref="ArgumentException">The 810's firmware is not 2 KB.</exception>
     public static AtariRoms LoadFromDirectory(string directory, char revision = 'B', string? diskDriveDirectory = null)
     {
         byte[] image = LoadImageFromDirectory(directory, revision);

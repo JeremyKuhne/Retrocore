@@ -16,8 +16,8 @@
 ; The directory's layout and the listing's program, which these routines share.
 .scope Directory continued
 
-;; Where the listing loads, written in its first two bytes as a program file's load address is: $0401 is where BASIC
-;; keeps its program on a PET, and LOAD "$" relocates the listing to the PET's own start anyway.
+;; Where the listing loads, written in its first two bytes as a program file's load address is: $0401 is where a PET
+;; keeps its BASIC program, so LOAD "$" puts the listing where LIST finds it.
 LISTING_LOAD_ADDRESS = $0401
 
 ;; Each byte of a listing line's link word, which so reads $0101: a placeholder, since the drive cannot know where the
@@ -136,8 +136,8 @@ NAME_PADDING = $A0
 .scope Errors continued
 
 ;; Turns the error LED off: clears its bit in RIOT 2's port B (<Riot2PortB>). On the 4040 the LED does not flash: an
-;; error lights it (<Errors::Recover>), and it stays lit until the next command ends well or the error channel's
-;; message has been read.
+;; error lights it (<Errors::Recover>), and it stays lit until the next command starts (<Errors::SetOk>) or the
+;; error channel's message has been read.
 ;; Out: Riot2PortB = the error LED's bit clear
 ;; Keeps: X, Y
 ;; Also: ERROFF (D4040)
@@ -966,7 +966,7 @@ SHIFTED_RETURN = $8D
 ;; Takes the file type off the names. With second names, the last is taken off (<SecondStreamEnd> down one) as a file
 ;; type: its first letter is looked up in <TypeFirstLetters> and <MatchType> = the type's number times 2, the way the
 ;; type sits in a found name's <FileNameDrive> (bits 1 to 4). Without second names, or for a letter not there (D is not
-;; looked for), <MatchType> = 0, any type: S0:NAME*=P scratches only the programs.
+;; looked for), <MatchType> = 0, any type: S0:*=P scratches only the programs.
 ;; Out: MatchType = the type times 2, or 0
 ;; Also: FS1SET (D4040)
 .proc TakeType
@@ -1100,10 +1100,8 @@ SHIFTED_RETURN = $8D
 
 .scope Directory continued
 
-;; Bits of a name's <FileNameDrive> entry once <MatchEntry> has found its file. Bit 7 (defaulted) and bit 0 (the
-;; drive) are <Commands::SetDrives>'s, and bits 1 to 4 are the file's type times 2.
-;; The file is locked: its entry's type has <ENTRY_LOCKED>.
-NAME_LOCKED = $40
+; Bits of a name's FileNameDrive entry once MatchEntry has found its file. Bit 7 (defaulted) and bit 0 (the drive) are
+; SetDrives', bit 6 is the entry's locked bit (ENTRY_LOCKED), and bits 1 to 4 are the file's type times 2.
 
 ;; The file was never closed: its entry's type lacks <ENTRY_CLOSED>.
 NAME_NOT_CLOSED = $20
@@ -1552,7 +1550,7 @@ SearchOrder:
 ;;   Again = reads the block of the entry last found (<SearchSector>) again, and goes on after it
 ;;   Next = goes on with the entry after the last one found, in the block in the channel
 ;; In: DriveNumber = the drive, FreeEntryIndex = 0 to find entries in use, 1 to find a free one
-;; Out: zero clear when an entry was found, with BufferPointer at it, EntryOffset = its offset in the block and
+;; Out: zero = clear when an entry was found, with BufferPointer at it, EntryOffset = its offset in the block and
 ;;   SearchSector = its block's sector (the free entry's offset in FreeEntryIndex instead, for a free one); zero set at
 ;;   the directory's end. EntryFound = $FF
 ;; Errors: those of reading the directory
@@ -2337,8 +2335,8 @@ LAST_COPY_BUFFER = 10
 COPY_ALL_END = 40
 
 ;; The D command, D1=0: duplicates the disk in one drive (after the '=') onto the disk in the other, track by track.
-;; Unlike the 1541's, the 4040's D really copies: both drives are real, so it formats the destination disk
-;; with the source's ID and then copies every block of every track, 1 to 35, the BAM and directory with the rest.
+;; Unlike the 1541's, the 4040's D really copies: both drives are real, so it formats the destination disk with the
+;; source's ID and then copies every block of every track, 1 to 35, the BAM and directory with the rest.
 ;;
 ;; Both drives' LEDs are lit. The source's BAM is read (<Bam::InitializeDrive>, which frees the source's channels), and
 ;; its disk must have this DOS's format letter, else 73. The source's ID becomes the destination's in <DiskId>, so that
@@ -2347,8 +2345,8 @@ COPY_ALL_END = 40
 ;; (<Format>). Each track is then read and written (<CopyTrack>), up to 11 blocks at a time, through buffers 0 to 10.
 ;; At the end the destination's new BAM is read, and the command ends with <Finish>, which returns to the caller.
 ;; Errors: 30, SYNTAX ERROR, for a command without '=' or two drive digits (<ParseEquals>); 73, CBM DOS V2, for a
-;;   source of another format; the errors of reading the BAM, of <Format>, and of reading and writing each block (21,
-;;   READ ERROR, for a source block that cannot be read, which ends the copy)
+;;   source of another format; the errors of reading the BAM, of <Format>, and of reading and writing each block (a
+;;   READ ERROR, 20 to 24 or 27, for a source block that cannot be read, which ends the copy part way)
 ;; Also: DUPLCT (D4040)
 .proc Duplicate
     ; The drives: the source is the one after the '='. Both LEDs on.
@@ -2456,8 +2454,8 @@ COPY_ALL_END = 40
 .endproc
 
 ;; Reads the blocks whose headers <SetCopyHeaders> set, from the source drive: a read job is started for each buffer
-;; from <Temporary2> to <LAST_COPY_BUFFER> (<Jobs::Start>), so the controller reads them in the order it meets them,
-;; then each is waited for (<Jobs::Wait>).
+;; from <Temporary2> to <LAST_COPY_BUFFER> (<Jobs::Start>), all queued at once for the controller, then each is waited
+;; for (<Jobs::Wait>).
 ;; In: Temporary2 = the lowest buffer, JobCommand = the source's drive
 ;; Out: JobCommand = the read job's command, X = <LAST_COPY_BUFFER>
 ;; Errors: those of reading the blocks, through <Jobs::Wait>
@@ -2556,8 +2554,9 @@ COPY_ALL_END = 40
 ;; <FormatCode> are copied to <Buffers>, buffers 0 to 2 (which the controller sees at $0500, where the code is built to
 ;; run); buffer 0's header gets <Track> and the drive's <DiskId>, the ID every header will carry; and an execute job
 ;; (<JOB_EXECUTE>) for the drive is put in buffer 0's place in <JobQueue> directly, with no retries. The DOS waits for
-;; the controller to finish. Buffers 0 to 2 are overwritten whatever holds them, but buffers are taken from 11 down
-;; (<Files::GetBuffer>), so only a ninth channel buffer would be one of them.
+;; the controller to finish. Buffers 0 to 2 are overwritten whatever holds them, but a channel gets the highest free
+;; buffer (<Files::GetBuffer>), so one of them is in use only when nine others are, or when OPEN "#0" to "#2" asked for
+;; it.
 ;; In: DriveNumber = the drive, Track = 1, the first track
 ;; Errors: a job code other than 1, OK, ends the command as code 3 would, 21, READ ERROR, with buffer 0's header's
 ;;   track and sector, through <Errors::JobError>
@@ -2980,7 +2979,7 @@ COPY_ALL_END = 40
 ;; the sector in <FileNameEntry>) and place, <FileType> from <FileNameDrive>, and any record size, then
 ;; <Files::OpenRead>. The pointer is set to its first data byte (1 for a relative file, 2 for others).
 ;; In: SecondStreamStart = the source's index
-;; Out: DriveNumber = the source's drive, FileType = its type, RecordSize = its entry's record size
+;; Out: DriveNumber = the source's drive, RecordSize = its entry's record size
 ;; Errors: those of reading the blocks and of opening the channel
 ;; Also: OPIRFL (D4040)
 .proc OpenSource
@@ -3169,8 +3168,10 @@ COPY_ALL_END = 40
 ;; An entry of a file that was never closed is deleted, so its blocks stay free. The BAM is then checked
 ;; (<Bam::WriteForChannel::ForDrive>) and written.
 ;;
-;; A read error during the rebuild leaves the disk's BAM as it was: <Errors::JobError> reads it again for this
-;; command. The command ends by jumping to <Commands::Finish>, which returns to the caller.
+;; A read error during the rebuild leaves the drive's BAM as it was: <Errors::JobError> reads it again for this
+;; command. A 66, which <Jobs::Start> reports before any job runs, does not: the half-rebuilt BAM stays in RAM, to be
+;; written with the next write of the BAM. The command ends by jumping to <Commands::Finish>, which returns to the
+;; caller.
 ;; Errors: 66, ILLEGAL TRACK OR SECTOR, for a link off the disk; 71, DIR ERROR, for a track whose count does not
 ;;   match its bits; and the errors of reading the directory and the chains and of writing the BAM
 ;; Also: VERDIR (D4040)
@@ -3587,7 +3588,7 @@ MEMORY_COUNT = 5
 .scope Commands continued
 
 ;; The cursor-right character ($1D), which the block commands accept between their numbers, as they do spaces and
-;; commas: PRINT# with a comma between numbers sends one.
+;; commas.
 CURSOR_RIGHT = $1D
 
 ;; B-: the block commands, B-A, B-F, B-R, B-W, B-E and B-P. It finds the '-', looks the next letter up in

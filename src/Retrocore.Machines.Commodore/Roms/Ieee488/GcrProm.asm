@@ -99,7 +99,7 @@ EncodeTable:
     .elseif address & SYNC_MODE
     .byte $FF
     .else
-    Pair .set (.ident(.sprintf("GCR_%d", (address >> 5) & $0F)) << 5) | .ident(.sprintf("GCR_%d", address & $0F))
+Pair .set (.ident(.sprintf("GCR_%d", (address >> 5) & $0F)) << 5) | .ident(.sprintf("GCR_%d", address & $0F))
     .byte ((Pair >> 2) & %11000000) | ((Pair >> 1) & %00111100) | (Pair & %00000011)
     .endif
 .endrepeat
@@ -107,14 +107,14 @@ EncodeTable:
 ;; Decoding: an entry for each ten bits read.
 DecodeTable:
 .repeat $400, bits
-    High .set .ident(.sprintf("NIBBLE_OF_%d", bits >> 5))
-    Low .set .ident(.sprintf("NIBBLE_OF_%d", bits & %11111))
+High .set .ident(.sprintf("NIBBLE_OF_%d", bits >> 5))
+Low .set .ident(.sprintf("NIBBLE_OF_%d", bits & %11111))
     .if bits = ODD_PATTERN
     .byte ODD_ENTRY
     .elseif High = NO_CODE || Low = NO_CODE
     .byte 0
     .else
-    Value .set (High << 4) | Low
+Value .set (High << 4) | Low
     .byte DECODED | ((Value >> 1) & %01000000) | (Value & %00110011) | GOOD_CODE | ((Value >> 1) & %00000100)
     .endif
 .endrepeat

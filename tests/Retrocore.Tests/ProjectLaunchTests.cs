@@ -621,6 +621,7 @@ public sealed class ProjectLaunchTests
         client.Request("initialize", []);
         client.Fails("launch", Launch("disk")).Should().EndWith(
             "a colorbasic target boots Color BASIC with no disk controller, as Disk BASIC is the diskbasic environment, so its options and its launch cannot give 'diskController'.");
+
         client.Fails("launch", Launch("slots")).Should().EndWith(
             "a colorbasic target loads its own tape with CLOADM under Color BASIC, so its options and its launch cannot give 'multiPak'.");
 
@@ -704,6 +705,7 @@ public sealed class ProjectLaunchTests
 
         client.Fails("launch", Launch("pack")).Should().EndWith(
             "a diskbasic target boots Disk BASIC from the cartridge port, which a cartridge would take over, so its options and its launch cannot give 'cartridge'.");
+
         client.Fails("launch", Launch("slots")).Should().EndWith(
             "a diskbasic target boots Disk BASIC from the cartridge port, which a cartridge would take over, so its options and its launch cannot give 'multiPak'.");
 

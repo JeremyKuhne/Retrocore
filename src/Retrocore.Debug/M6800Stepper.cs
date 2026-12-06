@@ -27,6 +27,8 @@ internal struct M6800Stepper<TCore> : IStepper where TCore : struct, IM6800Core
     private bool _fromWait;
     private bool _fromIdle;
     private bool _fetched;
+    private bool _interrupt;
+    private byte _opcode;
 
     /// <summary>
     ///  Creates the stepper.
@@ -73,20 +75,30 @@ internal struct M6800Stepper<TCore> : IStepper where TCore : struct, IM6800Core
             _fromWait = _core.IsWaiting;
             _fromIdle = _core.IsIdle;
             _fetched = false;
+            _interrupt = false;
         }
 
         _core.StepCycle();
         bool fetched = _core.FetchedOpcode;
+
+        // The opcode the instruction fetched is what ran, whatever memory holds after it.
+        if (fetched && !_fetched) { _opcode = _core.LastCycle.Value; }
         _fetched |= fetched;
+        _interrupt |= _core.IsTakingInterrupt;
         if (_core.IsInstructionBoundary && _instruction)
         {
             _instruction = false;
 
-            // A cycle spent waiting does nothing to follow. A step that fetched no opcode is an interrupt's response, or
-            // one that only entered a HALT hold.
-            if (!(_fromIdle && _core.IsIdle))
+            // A cycle spent waiting does nothing to follow, nor does a step that only entered a HALT hold, which
+            // neither fetches nor takes an interrupt.
+            if (!(_fromIdle && _core.IsIdle) && (_fetched || _interrupt || _fromWait))
             {
-                Calls.Complete(M6800Frames.Of(_before), M6800Frames.Of(_core.Registers), _fromWait, interrupt: !_fetched);
+                Calls.Complete(
+                    M6800Frames.Of(_before),
+                    M6800Frames.Of(_core.Registers),
+                    _fromWait,
+                    _interrupt,
+                    _fetched ? _opcode : null);
             }
         }
 

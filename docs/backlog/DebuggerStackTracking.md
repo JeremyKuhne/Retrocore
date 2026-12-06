@@ -1,9 +1,9 @@
 # Backlog: debugger stepping through waits, holds and stack changes
 
-Status: **designed 2026-12-05; PRs 1 (waits) and 2 (holds) built, PRs 3-5 not yet.** Closed PR #465 ("debugger: stop
-stepping when a CPU waits", branch `agents/debug-idle-stepping`, 7,120 added lines in 40 files) began as one fix and
-grew, Copilot round by round, into caller tracking for every CPU. This plan separates what it fixed into real bugs, each
-with its smallest fix on main, and replaces its step-out heuristics with a stated contract.
+Status: **designed 2026-12-05; PRs 1 (waits), 2 (holds) and 3 (fetched bytes) built, PRs 4-5 not yet.** Closed PR #465
+("debugger: stop stepping when a CPU waits", branch `agents/debug-idle-stepping`, 7,120 added lines in 40 files) began
+as one fix and grew, Copilot round by round, into caller tracking for every CPU. This plan separates what it fixed into
+real bugs, each with its smallest fix on main, and replaces its step-out heuristics with a stated contract.
 
 #465's tests are the evidence. Its 79 added test methods were run against main `c8df533` with its test files copied
 in and no product code: 46 fail on main, 20 pass, 13 need APIs #465 added and could not be compiled, none was skipped,
@@ -52,15 +52,20 @@ new wording, not a wrong stop.
    meets a hold is judged where the hold ends. `Execute` returns when a hold ends at a boundary, so stepping and
    continuing check the breakpoint there, as for a wait. A SoftCard CPU waiting for the other to give back the bus is
    not `IsHeld` on main, so it is left to PR 5. Files: `DebugSession.cs`, `docs/Breakpoints.md`.
-3. **Fetched bytes and interrupt responses (4).** Each stepper records the opcode (and Z80 `DD`/`FD`/`ED` prefix and
-   6809 page byte) from the opcode-fetch cycles it already sees, plus the device's IM 0 byte, and ORs the core's
-   `IsTakingInterrupt` over the instruction; the trackers classify from those instead of `Peek(pc)`. The cores
-   already have `IsTakingInterrupt`; only `IZ80Core` and `IM6809Core` and their forwarding structs gain it and
-   `LastCycle`. The 6800 moves from its stepper's no-fetch flag to the same fetched bytes and `IsTakingInterrupt`.
-   Files: `Z80Stepper.cs`, `M6809Stepper.cs`, `M6800Stepper.cs`, `I8080Stepper.cs`, their four `*CallStack.cs`,
-   `IZ80Core.cs`, `IM6809Core.cs`, a small `Z80InstructionFetch` struct, and the `*DebugTarget.Core.cs` forwarding.
-4. **CWAI (5).** `M6809CallStack` records `CWAI`'s twelve-byte push as an interrupt frame returning to `pc + 2`; the
-   waking IRQ, which moves no stack, uses it. Files: `M6809CallStack.cs`, `M6809Stepper.cs`.
+3. **Fetched bytes and interrupt responses (4).** Each stepper records what ran from the cycles it already sees: the
+   opcode, with the Z80's index or `ED` prefix and the 6809's page byte, and whether the core was taking an interrupt
+   (`IsTakingInterrupt`, ORed over the instruction). The trackers classify from those instead of `Peek(pc)`. In mode 0
+   a Z80 device supplies the bytes of its acknowledges and the CPU reads the rest at PC, so a supplied `RST` or `CALL`
+   pushes PC past what was read from memory; the 8080's INTR `CALL` reads its address at PC the same way, and a
+   supplied `PUSH` is no frame. An index prefix before `CALL`, `RST` or `LD SP` is spent, a byte longer. A halted Z80's
+   refresh fetches between boundaries are not followed. The cores already have `IsTakingInterrupt`; the debugger's
+   core interfaces gain it and `LastCycle`, and the SoftCard's `Z80Card` calls a `TStateStepped` hook after each
+   T-state so its target can follow the fetches. Files: the Z80, 8080, 6809 and 6800 steppers and trackers, a
+   `Z80Instruction` record, `IZ80Core.cs`, `II8080Core.cs`, `IM6809Core.cs`, `IM6800Core.cs`, the `*DebugTarget.Core.cs`
+   forwarding, `SoftCardDebugTarget.cs` and `Z80Card.cs`.
+4. **CWAI (5).** `CWAI` stacks the whole set, E set, and waits; the interrupt that wakes it stacks nothing, so
+   `M6809CallStack` takes that response's frame from the one `CWAI` left, with the caller's S above it, as the 6800's
+   tracker does for `WAI`. Files: `M6809CallStack.cs`, `M6809Stepper.cs`.
 5. **Lost callers (6).** Part of the contract below: step out stops with an explicit message when its frame is lost.
 6. **SoftCard handoffs (8).** `Execute` tracks the requested CPU leaving and reaching its boundary even when it
    began held there; a data hit belongs to the CPU whose cycle made it, waits for that CPU's instruction to finish,
@@ -126,11 +131,12 @@ trace marked "(suspended)", and active again once SP is back below its slot. A f
 ### Interrupt frames
 
 - Z80: NMI, IM 1 and IM 2 push PC; IM 0 runs the opcode the device supplied, and `RST` and `CALL` there are frames
-  with the return address they push, `PUSH` and others are not.
+  with the return address they push (past what the CPU read from memory), `PUSH` and others are not.
 - 6809: IRQ, NMI and `SWI`s stack twelve bytes, FIRQ three; `CWAI` stacks first (fix 4).
 - 8080/8085: `RST` from INTR, and TRAP/RST n.5 without a fetch, as main does; a vector opcode never run is no fetch.
 - 6800: `SWI`, IRQ and NMI push seven bytes; `WAI` stacks first and the waking interrupt uses that frame, which
-  main's `M6800CallStack` already does from the stepper's no-fetch flag. It still peeks its opcode, as the others do.
+  main's `M6800CallStack` already did from the stepper's no-fetch flag; PR 3 moves it to `IsTakingInterrupt` and the
+  fetched opcode.
 - 6502: unchanged; it already reads its cycles.
 
 ### #465 tests to keep
@@ -163,8 +169,9 @@ from #465's diff, tests included.
 2. **Let device holds finish the held instruction** (fix 2; row 3; about 900 lines). PGO: `DebugSession.Step` and
    `Execute` only, which the Desktop does not run; no retraining.
 3. **Classify instructions by their fetched bytes and the core's interrupt response** (fixes 3, 4; rows 4, 5; about
-   2,000 lines). PGO: the Z80, 6809, 6800 and 8080 steppers' `Step`, which is the debug host's per-cycle path but not the
-   Desktop's (`Run` is untouched); cores unchanged. No retraining; measure the debug path's speed.
+   2,000 lines). PGO: the Z80, 6809, 6800 and 8080 steppers' `Step`, which is the debug host's per-cycle path but not
+   the Desktop's (`Run` is untouched); cores unchanged. `Z80Card.StepTState` gains a null-checked hook, run only with
+   a SoftCard, which no training workload has. No retraining; measure the debug path's speed.
 4. **Frame lifecycle contract** (rows 6, 7, 10; about 2,500 lines): frame identity and the four endings in all five
    trackers, suspension, step out and over by identity, the lost-caller stop, the 4,096 cap, and `Breakpoints.md`.
    If it runs over, split the 6502 tracker into its own PR after the other four. PGO: trackers and `Step` only;

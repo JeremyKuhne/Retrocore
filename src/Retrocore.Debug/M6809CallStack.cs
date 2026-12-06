@@ -11,7 +11,10 @@ namespace Retrocore.Debug;
 ///  <para>
 ///   A call is an instruction that lowers S by two and leaves its return address there, big-endian. An interrupt or
 ///   <c>SWI</c> stacks the whole register set, twelve bytes with PC on top of the rest, or FIRQ three bytes, CC and
-///   PC. A call is dropped once S rises past it or its return address is overwritten; <c>LDS</c> starts a new stack.
+///   PC; <c>CWAI</c> stacks the whole set before it waits, and the interrupt that wakes it uses that frame. What ran
+///   is judged from the opcode the CPU fetched and whether it was taking an interrupt, not from memory read
+///   afterwards, so an interrupt taken before an <c>LDS</c> is not that <c>LDS</c>. A call is dropped once S rises
+///   past it or its return address is overwritten; <c>LDS</c> starts a new stack.
 ///  </para>
 /// </remarks>
 internal sealed class M6809CallStack : IDebugCallStack
@@ -20,6 +23,9 @@ internal sealed class M6809CallStack : IDebugCallStack
 
     // The frame's S and PC entries, in the instruction set's register order A B D X Y U S DP CC PC.
     private const int RegisterS = 6;
+
+    // The bytes an IRQ, NMI, SWI or CWAI stacks: CC, A, B, DP, X, Y, U and PC.
+    private const int WholeFrame = 12;
 
     private readonly IDebugMemory _memory;
     private readonly List<(DebugFrame Caller, ushort Return, int Stack, bool Interrupt)> _calls = [];
@@ -43,37 +49,77 @@ internal sealed class M6809CallStack : IDebugCallStack
     /// </summary>
     /// <param name="before">The registers before.</param>
     /// <param name="after">The registers after.</param>
-    internal void Complete(in DebugFrame before, in DebugFrame after)
+    /// <param name="interrupt">Whether it was an interrupt's response, rather than the instruction at PC.</param>
+    /// <param name="opcode">
+    ///  The opcode the CPU fetched, which memory may no longer hold; a tracker fed without the CPU's cycles leaves it
+    ///  null, and it and its page byte are read from memory.
+    /// </param>
+    /// <param name="page">The byte after a <c>$10</c> or <c>$11</c> opcode, as the CPU read it.</param>
+    internal void Complete(
+        in DebugFrame before,
+        in DebugFrame after,
+        bool interrupt = false,
+        byte? opcode = null,
+        byte page = 0)
     {
         _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
-        byte opcode = _memory.Peek(pc);
-        byte next = _memory.Peek((ushort)(pc + 1));
+        int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
+        if (interrupt)
+        {
+            // A response stacks the instruction it comes before, whatever that instruction is, even an LDS: the whole
+            // set with PC above CC, A, B, DP, X, Y and U, or FIRQ's CC and PC. One that wakes CWAI stacks nothing, as
+            // CWAI stacked the whole set, E set, before it waited; the caller's S is above that frame.
+            int slot = lowered switch
+            {
+                12 => after.StackPointer + 10,
+                3 => after.StackPointer + 1,
+                0 when (_memory.Peek((ushort)after.StackPointer) & 0x80) != 0 => after.StackPointer + 10,
+                _ => -1
+            };
+
+            if (slot >= 0 && Word(slot) == pc)
+            {
+                DebugFrame caller = before;
+                if (lowered == 0)
+                {
+                    caller.StackPointer = (before.StackPointer + WholeFrame) & 0xFFFF;
+                    caller[RegisterS] = (ushort)caller.StackPointer;
+                }
+
+                Push(caller, pc, slot, interrupt: true);
+            }
+
+            Prune();
+            return;
+        }
+
+        byte ran = opcode ?? _memory.Peek(pc);
+        byte next = opcode is null ? _memory.Peek((ushort)(pc + 1)) : page;
 
         // LDS in any mode moves to another stack.
-        if (opcode == 0x10 && next is 0xCE or 0xDE or 0xEE or 0xFE)
+        if (ran == 0x10 && next is 0xCE or 0xDE or 0xEE or 0xFE)
         {
             Reset();
             _stack = after.StackPointer;
             return;
         }
 
-        int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
+        int length = CallLength(ran, next, pc);
         switch (lowered)
         {
-            case 2 when CallLength(pc) is int length && length != 0:
+            case 2 when length != 0 && !IsSoftwareInterrupt(ran, next):
                 ushort stored = Word(after.StackPointer);
                 if (stored == (ushort)(pc + length)) { Push(before, stored, after.StackPointer, interrupt: false); }
                 break;
-            case 12:
-                // PC sits above CC, A, B, DP, X, Y and U.
+            case WholeFrame when IsSoftwareInterrupt(ran, next):
+                // SWI stacks the whole set, with PC the address after it.
                 ushort entire = Word(after.StackPointer + 10);
-                bool software = CallLength(pc) is int swi && swi != 0 && entire == (ushort)(pc + swi);
-                if (software || entire == pc) { Push(before, entire, after.StackPointer + 10, interrupt: !software); }
-                break;
-            case 3:
-                ushort fast = Word(after.StackPointer + 1);
-                if (fast == pc) { Push(before, fast, after.StackPointer + 1, interrupt: true); }
+                if (entire == (ushort)(pc + length))
+                {
+                    Push(before, entire, after.StackPointer + 10, interrupt: false);
+                }
+
                 break;
         }
 
@@ -146,7 +192,20 @@ internal sealed class M6809CallStack : IDebugCallStack
         };
     }
 
-    private int? CallLength(ushort pc) => CallAt(_memory, pc, directPage: 0)?.Length;
+    // The length of the call the CPU ran, from its opcode and page byte; JSR indexed adds its postbyte's operand.
+    private int CallLength(byte opcode, byte page, ushort pc) => (opcode, page) switch
+    {
+        (0xBD or 0x17, _) => 3,
+        (0x9D or 0x8D, _) => 2,
+        (0xAD, _) => 1 + IndexedSize(_memory.Peek((ushort)(pc + 1))),
+        (0x3F, _) => 1,
+        (0x10 or 0x11, 0x3F) => 2,
+        _ => 0
+    };
+
+    // SWI, SWI2 and SWI3.
+    private static bool IsSoftwareInterrupt(byte opcode, byte page) =>
+        opcode == 0x3F || (opcode is 0x10 or 0x11 && page == 0x3F);
 
     private void Push(in DebugFrame caller, ushort returnAddress, int stack, bool interrupt)
     {

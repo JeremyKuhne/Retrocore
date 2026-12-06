@@ -22,6 +22,11 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
     private readonly TCore _core;
     private M6809Registers _before;
     private bool _instruction;
+    private bool _fetched;
+    private bool _interrupt;
+    private bool _pagePending;
+    private byte _opcode;
+    private byte _page;
 
     /// <summary>
     ///  Creates the stepper.
@@ -65,16 +70,47 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
         {
             _before = _core.Registers;
             _instruction = true;
+            _fetched = false;
+            _interrupt = false;
+            _pagePending = false;
+            _page = 0;
         }
 
         _core.StepCycle();
+        bool fetched = _core.FetchedOpcode;
+
+        // What ran is the opcode the instruction fetched, and for $10 and $11 the page byte read after it, whatever
+        // memory holds afterwards.
+        if (fetched && !_fetched)
+        {
+            _opcode = _core.LastCycle.Value;
+            _pagePending = _opcode is 0x10 or 0x11;
+        }
+        else if (_pagePending && _core.LastCycle is { Operation: BusOperation.Read } read)
+        {
+            _page = read.Value;
+            _pagePending = false;
+        }
+
+        _fetched |= fetched;
+        _interrupt |= _core.IsTakingInterrupt;
         if (_core.IsInstructionBoundary && _instruction)
         {
             _instruction = false;
-            Calls.Complete(CocoDebugTarget.FrameOf(_before), CocoDebugTarget.FrameOf(_core.Registers));
+
+            // A cycle spent waiting or held between instructions fetches nothing and takes no interrupt: nothing ran.
+            if (_fetched || _interrupt)
+            {
+                Calls.Complete(
+                    CocoDebugTarget.FrameOf(_before),
+                    CocoDebugTarget.FrameOf(_core.Registers),
+                    _interrupt,
+                    _fetched ? _opcode : null,
+                    _page);
+            }
         }
 
-        return _core.FetchedOpcode;
+        return fetched;
     }
 
     /// <inheritdoc/>

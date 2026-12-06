@@ -76,6 +76,18 @@ internal sealed partial class CocoDebugTarget
     public DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The reset resets the 6809, abandoning the instruction it was in.
+    ///  </para>
+    /// </remarks>
+    public override void Reset()
+    {
+        base.Reset();
+        Stepper.Forget();
+    }
+
+    /// <inheritdoc/>
     public DebugFrame Frame => FrameOf(_machine.Processor.Registers);
 
     /// <inheritdoc/>

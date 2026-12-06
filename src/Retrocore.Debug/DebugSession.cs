@@ -2087,9 +2087,11 @@ internal sealed partial class DebugSession
             IDebugTarget ran = Cpu;
             bool own = ReferenceEquals(ran, cpu);
 
-            // A SoftCard CPU halted without the bus cannot be woken until it has the bus again, so the step stops
-            // there before the other CPU runs.
-            if (!own && cpu.IsWaiting)
+            // A SoftCard Z80 halted without the bus cannot be woken until it has the bus again, so the step stops
+            // there before the other CPU runs, unless the card starts it from zero when it next has the bus, as after
+            // the Apple's RESET: that step waits for the bus as for a hold. A 6502 waiting in WAI wakes in its own
+            // time once it has the bus, so its step waits for the bus and then for the wait to end.
+            if (!own && cpu.IsWaiting && cpu is SoftCardDebugTarget { Card.RestartPending: false })
             {
                 Stopped("step", threadId: ThreadOf(cpu));
                 return;
@@ -2179,6 +2181,15 @@ internal sealed partial class DebugSession
             if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } hit)
             {
                 Stopped(hit);
+                return;
+            }
+
+            // A stepped CPU that finished its instruction beside the one with the bus meets its own breakpoints there,
+            // as at the end of a step on its own. Each is met once at that boundary, so it does not count again when
+            // the CPU goes on from there with the bus.
+            if (beside && !ReferenceEquals(Cpu, cpu) && Hit(cpu.ProgramCounter, cpu) is { } mine)
+            {
+                Stopped(mine, ThreadOf(cpu));
                 return;
             }
 
@@ -2299,7 +2310,11 @@ internal sealed partial class DebugSession
 
             // A reset sequence ends at its handler with neither an instruction nor an interrupt's response: the
             // watchpoints its vector reads hit stop there, as that reset's stop.
-            if (IsMachineCpu(cpu) && cpu.IsInstructionBoundary && !DataStop(cpu)) { return false; }
+            if (_dataHits.Count != 0 && IsMachineCpu(cpu) && cpu.IsInstructionBoundary && !DataStop(cpu))
+            {
+                return false;
+            }
+
             if (cpu.IsInstructionBoundary && (ResetStops() || !Observe(cpu))) { return false; }
 
             if (allowMediaSkip
@@ -2342,7 +2357,8 @@ internal sealed partial class DebugSession
             bool wasHeld = Held(cpu);
             instruction |= cpu.StepCycle();
             CountZ80Tail();
-            bool hostFetched = cpu is SoftCardDebugTarget { HostCycle: { IsOpcodeFetch: true, IsStalled: false } };
+            ProcessorCycle? hostCycle = host is null ? null : ((SoftCardDebugTarget)cpu).HostCycle;
+            bool hostFetched = hostCycle is { IsOpcodeFetch: true, IsStalled: false };
             if (host is not null
                 && (hostFetched || host is { IsInstructionBoundary: false, IsIdle: false })
                 && hostBoundary is { } hostAddress)
@@ -2380,8 +2396,8 @@ internal sealed partial class DebugSession
             if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
 
             // Either CPU's instruction may end in the other's steps; its watchpoints stop then, on its own thread.
-            if (!CoprocessorDataStop()) { return false; }
-            if (host is { IsInstructionBoundary: true } && !DataStop(host)) { return false; }
+            if (_coprocessorDataHits.Count != 0 && !CoprocessorDataStop()) { return false; }
+            if (_dataHits.Count != 0 && host is { IsInstructionBoundary: true } && !DataStop(host)) { return false; }
             if (stepped is not null)
             {
                 steppedLeft |= hostFetched || stepped is { IsInstructionBoundary: false, IsIdle: false };
@@ -2390,7 +2406,7 @@ internal sealed partial class DebugSession
                     : steppedLeft && stepped.IsInstructionBoundary;
             }
 
-            if (instruction && cpu.IsInstructionBoundary) { return DataStop(cpu); }
+            if (instruction && cpu.IsInstructionBoundary) { return HitsStop(cpu); }
 
             // A wait or a device's hold can end at a boundary with neither an instruction nor an interrupt's response,
             // as a masked interrupt ends SYNC or a disk controller lets HALT go; the caller checks the breakpoints there
@@ -2400,12 +2416,12 @@ internal sealed partial class DebugSession
             if (cpu.IsInstructionBoundary && !responding && (waitEnded || holdEnded))
             {
                 _holdReleased = holdEnded;
-                return DataStop(cpu);
+                return HitsStop(cpu);
             }
 
             // That response ends at the handler's first instruction, whose breakpoints the caller checks. The
             // watchpoints its stacking hit stop now.
-            if (responding && cpu.IsInstructionBoundary) { return DataStop(cpu); }
+            if (responding && cpu.IsInstructionBoundary) { return HitsStop(cpu); }
 
             // The stepped CPU finished its instruction beside this one, which may still be in the middle of its own.
             if (_steppedFinished) { return true; }
@@ -2418,7 +2434,7 @@ internal sealed partial class DebugSession
             // instruction is observed once the CPU goes on. An instruction that ends by waiting, as CWAI does, has
             // made its writes, so the watchpoints they hit stop now. A CPU idle at a boundary stays at it, with what
             // was checked there.
-            if (cpu.IsIdle) { return !instruction || DataStop(cpu); }
+            if (cpu.IsIdle) { return !instruction || HitsStop(cpu); }
 
             // A held CPU may stay so for any time too. Its instruction has not finished, so the watchpoints it hit
             // wait for the instruction's end.
@@ -2448,7 +2464,8 @@ internal sealed partial class DebugSession
         }
     }
 
-    // Stops where a reset reaches its handler, at a breakpoint there if one hits, so that the two stop once.
+    // Stops where a reset reaches its handler, at a breakpoint there if one hits, so that the two stop once. A data
+    // breakpoint its vector reads hit has stopped there first, in Execute, and that stop took the reset's.
     private bool ResetStops()
     {
         if (!Target.TakeResetStop()) { return false; }

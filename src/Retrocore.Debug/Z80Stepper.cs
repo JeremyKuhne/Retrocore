@@ -40,7 +40,13 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
     public readonly IDebugCallStack CallStack => Calls;
 
     /// <inheritdoc/>
-    public readonly bool InInstruction => _instruction;
+    /// <remarks>
+    ///  <para>
+    ///   A reset of the Z80 abandons the instruction a step began, leaving the core between instructions; the NMI
+    ///   that is the Model I's and Model III's reset waits for it to finish.
+    ///  </para>
+    /// </remarks>
+    public readonly bool InInstruction => _instruction && !_core.IsInstructionBoundary;
 
     /// <inheritdoc/>
     public readonly ulong CycleCount => _core.CycleCount;

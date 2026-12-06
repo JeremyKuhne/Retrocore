@@ -78,6 +78,9 @@ public sealed class SoftCard : Z80Card
     }
 
     /// <inheritdoc/>
+    public override bool RestartPending => _resetPending;
+
+    /// <inheritdoc/>
     public override void TakeBus()
     {
         _resetPending = false;

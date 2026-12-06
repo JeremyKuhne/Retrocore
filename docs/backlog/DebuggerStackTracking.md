@@ -73,7 +73,8 @@ new wording, not a wrong stop.
 6. **SoftCard handoffs (8).** `Execute` tracks the requested CPU leaving and reaching its boundary even when it
    began held there; a data hit belongs to the CPU whose cycle made it, waits for that CPU's instruction to finish,
    and is discarded if that instruction is abandoned (Z80 reset, card replaced). Files: `DebugSession.cs`,
-   `DebugSession.Breakpoints.cs`, `SoftCardDebugTarget.cs`, `Z80Card.cs` (a completion/abandon counter).
+   `DebugSession.Breakpoints.cs`, `SoftCardDebugTarget.cs` (`Instructions`, the Z80's count of finished
+   instructions) and `Z80Card.cs` (`Restarts`, its count of resets that start the Z80 over).
 
 ## Step-out caller tracking: a contract instead of heuristics
 

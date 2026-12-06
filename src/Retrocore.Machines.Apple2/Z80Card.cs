@@ -139,6 +139,12 @@ public abstract class Z80Card
     public int Restarts { get; private set; }
 
     /// <summary>
+    ///  Gets whether the card starts its Z80 from zero when it next gives it the bus, as after the host's RESET, so a
+    ///  halted Z80 without the bus can run again.
+    /// </summary>
+    public virtual bool RestartPending => false;
+
+    /// <summary>
     ///  Gives the Z80 the bus, as the 6502's switch does, unless it has it; a debugger starting a Z80 program uses
     ///  it. The Z80 goes on from where it is, and a reset the card has waiting for its next switch is spent.
     /// </summary>

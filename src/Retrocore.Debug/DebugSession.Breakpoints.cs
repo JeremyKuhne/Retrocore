@@ -969,7 +969,8 @@ internal sealed partial class DebugSession
         }
     }
 
-    private void Stopped(BreakpointStop stop) => Stopped(stop.Reason, stop.Ids, stop.Description, stop.Hidden);
+    private void Stopped(BreakpointStop stop, int? threadId = null) =>
+        Stopped(stop.Reason, stop.Ids, stop.Description, stop.Hidden, threadId: threadId);
 
     /// <summary>
     ///  Finds the breakpoints that stop at an address: each counts a hit where its module applies and its
@@ -977,15 +978,39 @@ internal sealed partial class DebugSession
     /// </summary>
     /// <param name="pc">The instruction address.</param>
     /// <returns>The stop, or null.</returns>
-    private BreakpointStop? Hit(ushort pc)
+    private BreakpointStop? Hit(ushort pc) => Hit(pc, Cpu);
+
+    /// <summary>
+    ///  Finds the breakpoints that stop a CPU at an address, as <see cref="Hit(ushort)"/> does for the CPU with the
+    ///  bus: on the SoftCard, the other CPU can finish an instruction beside it.
+    /// </summary>
+    /// <param name="pc">The instruction address.</param>
+    /// <param name="cpu">The CPU at that address, between instructions.</param>
+    /// <returns>The stop, or null.</returns>
+    private BreakpointStop? Hit(ushort pc, IDebugTarget cpu)
     {
         List<BreakpointSite> sites = _breakpoints.GetValueOrDefault(pc) ?? s_noSites;
         if (sites.Count == 0 && _systemCallBreakpoints.Count == 0) { return null; }
 
+        // Their conditions and log messages are evaluated on that CPU.
+        IDebugTarget? triggering = _triggering;
+        _triggering = cpu;
+        try
+        {
+            return Hit(pc, cpu, sites);
+        }
+        finally
+        {
+            _triggering = triggering;
+        }
+    }
+
+    // Finds the breakpoints at an address's sites that stop a CPU there.
+    private BreakpointStop? Hit(ushort pc, IDebugTarget cpu, List<BreakpointSite> sites)
+    {
         // Breakpoints apply to the CPU running: an address with no bank or module is the machine CPU's, and a
         // coprocessor's are in its bank, such as z80:0x0100, or in its modules. Each is met once at a boundary, so
         // not again where an interrupt taken there returns, or while the CPU idles there.
-        IDebugTarget cpu = Cpu;
         long here = BoundaryToken(cpu, pc);
         bool machineCpu = IsMachineCpu(cpu);
         List<BreakpointState> stops = [];
@@ -1120,8 +1145,15 @@ internal sealed partial class DebugSession
         return false;
     }
 
+    // Stops for the data breakpoints a CPU's instruction hit, as DataStop does, at once when no CPU has any.
+    private bool HitsStop(IDebugTarget cpu) =>
+        (_dataHits.Count == 0 && _coprocessorDataHits.Count == 0) || DataStop(cpu);
+
     // Notes the data breakpoints a Z80 T-state hits, in its own addresses or, through the card, the Apple's, for when
-    // its instruction finishes.
+    // its instruction finishes. The count of finished instructions is read after the T-state's boundary has counted,
+    // so a hit on an instruction's last T-state is stamped with the count after it: CoprocessorDataStop waits for the
+    // next instruction to end, and that hit stops instead where the Z80's own Execute returns at the boundary
+    // (instruction && cpu.IsInstructionBoundary). Moving that return, or this read, breaks it.
     private void WatchCoprocessor(SoftCardDebugTarget z80)
     {
         List<(BreakpointState Breakpoint, string Description)> hits = CoprocessorHits(z80);

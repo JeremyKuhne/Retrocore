@@ -1260,4 +1260,225 @@ public class SoftCardStepTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    /// <summary>
+    ///  Stepping a Z80 halted without the bus, whose card starts it from zero at the next switch after the Apple's
+    ///  RESET, waits for the bus as for a hold: it runs the Z80's first instruction once the Apple switches, or pauses.
+    /// </summary>
+    /// <param name="release">Whether the Apple's reset code gives the Z80 the bus.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    [Timeout(60000)]
+    public void SteppingHaltedZ80WithAQueuedRestartWaitsForItsBus(bool release)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            // LDA #0, STA $C400 and JMP $0205; at $0210 the warm start: the same switch, or a loop.
+            byte[] code = new byte[0x18];
+            byte[] start = [0xA9, 0x00, 0x8D, 0x00, 0xC4, 0x4C, 0x05, 0x02];
+            byte[] warm = release ? [0xA9, 0x00, 0x8D, 0x00, 0xC4, 0x4C, 0x15, 0x02] : [0x4C, 0x10, 0x02];
+            start.CopyTo(code, 0);
+            warm.CopyTo(code, 0x10);
+
+            File.WriteAllBytes(program, code);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple2",
+                ["model"] = "iiplus",
+                ["controllers"] = false,
+                ["softCard"] = 4,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            // NOP and HALT; RESET warm-starts the Apple at $0210 through the soft entry vector.
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0000", ["data"] = Convert.ToBase64String([0x00, 0x76])
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "0x03F2", ["data"] = Convert.ToBase64String([0x10, 0x02, 0x02 ^ 0xA5])
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            Step(1).String("reason").Should().Be("step");
+            Step(1).String("reason").Should().Be("step");
+            Step(4).String("reason").Should().Be("step");
+            Step(4).String("reason").Should().Be("step");
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                .String("memoryReference").Should().Be("z80:0x0002", "the Z80 has halted");
+
+            client.Request("retro/reset", []);
+            JsonObject stop = Step(4);
+            stop.Int("threadId").Should().Be(4);
+            if (release)
+            {
+                stop.String("reason").Should().Be("step");
+                client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                    .String("memoryReference").Should().Be("z80:0x0001", "the Z80 started over and ran its NOP");
+            }
+            else
+            {
+                stop.String("reason").Should().Be("pause");
+                stop.String("description").Should().Contain("held by a device");
+            }
+
+            JsonObject Step(int thread)
+            {
+                client.Request("stepIn", new() { ["threadId"] = thread, ["granularity"] = "instruction" });
+                return client.Event("stopped");
+            }
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  Stepping the held Apple runs its next instruction once the Z80 gives the bus back.
+    /// </summary>
+    /// <param name="apple3">Whether the host is an Apple III.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    [Timeout(30000)]
+    public void SteppingAppleRunsOnceTheZ80GivesTheBusBack(bool apple3)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(program, apple3
+                ? ".cpu Z80\n.org $FE00\n    ld b,$10\nwait: djnz wait\n    out [$00],a\nloop: jr loop\n"
+                : ".cpu Z80\n.org $FE00\n    ld b,$10\nwait: djnz wait\n    ld [$E400],a\nloop: jr loop\n");
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = new()
+            {
+                ["machine"] = apple3 ? "apple3" : "apple2",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["source"] = program,
+                ["loadAddress"] = 0xFE00,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            };
+
+            if (apple3) { launch["softCard3"] = 4; }
+            else
+            {
+                launch["model"] = "iiplus";
+                launch["controllers"] = false;
+                launch["softCard"] = 4;
+            }
+
+            client.Request("launch", launch);
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            string before = client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1 })
+                .String("memoryReference") ?? throw new AssertFailedException("No Apple PC.");
+
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("step");
+            stop.Int("threadId").Should().Be(1);
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1 })
+                .String("memoryReference").Should().NotBe(before, "the Apple ran its instruction");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  A step of the Z80 that finishes its instruction beside the Apple meets a breakpoint where it ends, once: going
+    ///  on with the bus does not stop there again.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void SteppingZ80BesideTheAppleMeetsItsBreakpointOnce()
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            // LDA #0, STA $C400, NOP, STA $C400 and JMP $0209.
+            File.WriteAllBytes(program, [0xA9, 0x00, 0x8D, 0x00, 0xC4, 0xEA, 0x8D, 0x00, 0xC4, 0x4C, 0x09, 0x02]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple2",
+                ["model"] = "iiplus",
+                ["controllers"] = false,
+                ["softCard"] = 4,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            // LD A,$5A; LD B,0; LD ($E400),A, which gives the bus back and finishes beside the Apple; INC A; HALT.
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0000",
+                ["data"] = Convert.ToBase64String([0x3E, 0x5A, 0x06, 0x00, 0x32, 0x00, 0xE4, 0x3C, 0x76])
+            });
+
+            Breakpoints("0x0205");
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            Step(1).String("reason").Should().Be("step");
+            Step(1).String("reason").Should().Be("step");
+            Step(4).String("reason").Should().Be("step");
+            Step(4).String("reason").Should().Be("step");
+            JsonObject handoff = Step(4);
+            handoff.String("reason").Should().Be("instruction breakpoint");
+            handoff.Int("threadId").Should().Be(1);
+
+            Breakpoints("z80:0x0007", "z80:0x0008");
+            JsonObject beside = Step(4);
+            beside.String("reason").Should().Be("instruction breakpoint");
+            beside.Int("threadId").Should().Be(4);
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                .String("memoryReference").Should().Be("z80:0x0007");
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject next = client.Event("stopped");
+            next.String("reason").Should().Be("instruction breakpoint");
+            next.Int("threadId").Should().Be(4);
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                .String("memoryReference").Should().Be("z80:0x0008", "the breakpoint at $0007 was met once");
+
+            void Breakpoints(params string[] addresses) => client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray([.. addresses.Select(address =>
+                    (JsonNode)new JsonObject { ["instructionReference"] = address })])
+            });
+
+            JsonObject Step(int thread)
+            {
+                client.Request("stepIn", new() { ["threadId"] = thread, ["granularity"] = "instruction" });
+                return client.Event("stopped");
+            }
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
 }

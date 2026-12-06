@@ -347,6 +347,66 @@ public class VicIITests
     }
 
     /// <summary>
+    ///  Leaving the invalid ECM and BMM mode by clearing BMM shows the new mode a dot sooner than clearing BMM alone
+    ///  does, as modesplit's and vicii_reg_timing's references have it.
+    /// </summary>
+    [TestMethod]
+    public void LeavingTheInvalidBitmapModeShowsTheNewModeADotSooner()
+    {
+        int FirstNewDot(byte before)
+        {
+            VicIITestMemory memory = new();
+            Array.Fill(memory.Bytes, (byte)0xFF, 0x2000, 0x2000);
+            Array.Fill(memory.Bytes, (byte)0x25, 0x0400, 0x400);
+            Array.Fill(memory.Colours, (byte)7);
+            VicII vic = new(memory, VicIIModel.Mos6569);
+            vic.Write(0x11, before);
+            vic.Write(0x16, 0x08);
+            vic.Write(0x18, 0x1C);
+            vic.Write(0x21, 6);
+            Advance(vic, vic.CyclesPerFrame);
+            AdvanceTo(vic, 0x3C, 30);
+            vic.Write(0x11, 0x1B);
+            AdvanceTo(vic, 0x3D, 1);
+
+            // Text draws its set dots in colour RAM's 7; the bitmap in its matrix byte's 2, and the invalid mode black.
+            return Enumerable.Range(0, 320).First(x => vic.ScannedColour(32 + x, 35 + 9) == 7);
+        }
+
+        int fromBitmap = FirstNewDot(0x3B);
+        FirstNewDot(0x7B).Should().Be(fromBitmap - 1);
+    }
+
+    /// <summary>
+    ///  A g-access in the cycle BMM sets while ECM clears still takes ECM's clearing of address bits 9 and 10, as
+    ///  videomode-v's and modesplit's references have it; the next cycle's does not.
+    /// </summary>
+    [TestMethod]
+    public void BitmapTurnedOnKeepsTheExtendedColourAddressACycle()
+    {
+        VicIITestMemory memory = new();
+        Array.Fill(memory.Bytes, (byte)0xFF, 0x2000, 0x2000);
+        VicII vic = new(memory, VicIIModel.Mos6569);
+        vic.Write(0x11, 0x5B);
+        vic.Write(0x16, 0x08);
+        vic.Write(0x18, 0x1C);
+        Advance(vic, vic.CyclesPerFrame);
+
+        // Line $3C is row 1's second line: column 24's matrix index is 64, so its bitmap byte is at $2201, $2001 with
+        // ECM's mask.
+        memory.Bytes[0x2201] = 0x55;
+        memory.Bytes[0x2001] = 0xAA;
+        memory.Bytes[0x2209] = 0x66;
+        memory.Bytes[0x2009] = 0x99;
+        AdvanceTo(vic, 0x3C, 39);
+        vic.Write(0x11, 0x3B);
+        AdvanceTo(vic, 0x3C, 40);
+        vic.LastFetch.Should().Be(0xAA);
+        AdvanceTo(vic, 0x3C, 41);
+        vic.LastFetch.Should().Be(0x66);
+    }
+
+    /// <summary>
     ///  XSCROLL moves the graphics right, leaving the background in the gap, and 38 columns cover seven dots on the
     ///  left and nine on the right with border.
     /// </summary>

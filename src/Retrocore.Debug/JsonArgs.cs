@@ -37,6 +37,21 @@ internal static class JsonArgs
     };
 
     /// <summary>
+    ///  Reads a directory or file path, made full against the current directory.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   An empty or blank value reads as no path, as a launch configuration's <c>""</c> means the default.
+    ///  </para>
+    /// </remarks>
+    /// <param name="node">The object, or null.</param>
+    /// <param name="name">The property.</param>
+    /// <returns>The full path, or null when the value is missing, null, empty or blank.</returns>
+    /// <exception cref="ArgumentException">The value is not a string, or not a valid path.</exception>
+    internal static string? FullPath(this JsonNode? node, string name) =>
+        String(node, name) is { } path && !string.IsNullOrWhiteSpace(path) ? Path.GetFullPath(path) : null;
+
+    /// <summary>
     ///  Reads a whole number, from a JSON number or a string holding one.
     /// </summary>
     /// <param name="node">The object, or null.</param>

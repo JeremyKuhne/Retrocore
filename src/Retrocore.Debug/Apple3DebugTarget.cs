@@ -1086,7 +1086,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
         int ram = args.Int("ramKilobytes") ?? 256;
         if (ram is not (128 or 256 or 512)) { throw new ArgumentException("ramKilobytes must be 128, 256 or 512."); }
 
-        string? sdk = args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null;
+        string? sdk = args.FullPath("sdkRoms");
 
         // The Disk II's sources sit beside the Apple III's in the SDK.
         string sources = Apple3SdkModules.Directory(sdk);

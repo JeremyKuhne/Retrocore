@@ -168,7 +168,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             _ => throw new ArgumentException("basicSource must be native or macro10.")
         };
 
-        string? sdk = args.String("sdkRoms") is { } sdkRoms ? Path.GetFullPath(sdkRoms) : null;
+        string? sdk = args.FullPath("sdkRoms");
         string? diskImage = args.String("diskImage");
         string? dos = args.String("dos");
         if (dos is not (null or "3.3" or "3.2")) { throw new ArgumentException("dos must be 3.3 or 3.2."); }

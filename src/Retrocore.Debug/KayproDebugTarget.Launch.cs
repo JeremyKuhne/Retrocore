@@ -36,7 +36,7 @@ internal sealed partial class KayproDebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static KayproDebugTarget Launch(JsonObject args)
     {
-        string sdk = KayproSdkModules.SourceDirectory(args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null);
+        string sdk = KayproSdkModules.SourceDirectory(args.FullPath("sdkRoms"));
         string[] monitors = args.String("rom") is { } named ? [named] : s_monitorDumps;
         // The character generator loads with the monitor, so a dump of it that is the wrong size or cannot be read
         // fails the set as a bad monitor does: auto falls back to the SDK's build of both.

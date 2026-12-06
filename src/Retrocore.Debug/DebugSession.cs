@@ -1431,9 +1431,9 @@ internal sealed partial class DebugSession
 
         // The SDK's ROM sources follow the program, each applying only where its memory area is mapped.
         // The SDK's sources can come from the repository instead, so breakpoints set in the files being edited bind.
-        string? sdkRoms = args.String("sdkRoms");
+        string? sdkRoms = args.FullPath("sdkRoms");
         _firstSdkModule = _debug.Modules.Count;
-        Target.AddSdkModules(_debug, sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
+        Target.AddSdkModules(_debug, sdkRoms);
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
         _contracts = contracts == "off" ? null : Contracts(Target.ContractModel, args.Bool("checkUses") ?? false);

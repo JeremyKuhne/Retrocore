@@ -58,7 +58,7 @@ internal sealed partial class Vic20DebugTarget
             _ => throw new ArgumentException("ramExpansion must be none, 3k, 8k, 16k, 24k or 32k.")
         };
 
-        string sdk = SdkDirectory(args.String("sdkRoms") is { } given ? Path.GetFullPath(given) : null);
+        string sdk = SdkDirectory(args.FullPath("sdkRoms"));
         (Vic20Roms roms, string? directory) = LaunchRoms.Choose(
             args,
             "RETROCORE_VIC20_ROMS",

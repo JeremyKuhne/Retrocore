@@ -621,9 +621,9 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets a launch configuration without the start files it names that are gone: its disk image, disks, tapes,
-    ///  cartridge and executable, as Start Machine puts them there, given as full paths. A gone disk leaves its drive
-    ///  empty and an Apple II's <c>diskImage</c> its card, as <see cref="OffMachine"/> leaves out a journal's gone
-    ///  images; any other gone file, an executable with the drive it would have made, is left out.
+    ///  cartridge and executable, as Start Machine or a launch puts them there, given as full paths. A gone disk
+    ///  leaves its drive empty and an Apple II's <c>diskImage</c> its card, as <see cref="OffMachine"/> leaves out a
+    ///  journal's gone images; any other gone file, an executable with the drive it would have made, is left out.
     /// </summary>
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="problems">Where to say which files are gone.</param>

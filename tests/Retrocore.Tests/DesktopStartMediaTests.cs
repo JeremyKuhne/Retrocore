@@ -299,7 +299,7 @@ public sealed partial class DesktopStartMediaTests
         using (MachineHost bbc = new(MachineCatalog.Configuration(Machine("bbcb"), StartKind.Disk, ssd)))
         {
             Mounted(bbc, DeviceKind.FloppyDrive).Should().Contain(Path.GetFileName(ssd));
-            bbc.Configuration["boot"]?.GetValue<bool>().Should().BeTrue();
+            bbc.Configuration["boot"].Should().BeAssignableTo<JsonValue>().Which.GetValue<bool>().Should().BeTrue();
         }
 
         string cocoDisk = Write("game.dsk", new byte[35 * 18 * 256]);
@@ -368,7 +368,7 @@ public sealed partial class DesktopStartMediaTests
         JsonObject shared = MachineCatalog.Configuration(Machine("atari800"), StartKind.Executable, Write("here.xex", new byte[16]));
         shared["disks"] = new JsonArray(Path.Join(folder, "first.atr"));
         said.Clear();
-        MachineCatalog.WithoutGoneMedia(shared, said)["disks"]?.ToJsonString().Should().Contain("first.atr");
+        Text(MachineCatalog.WithoutGoneMedia(shared, said)["disks"]?[0]).Should().Be(Path.Join(folder, "first.atr"));
         said.Should().BeEmpty();
 
         // A file that is there is not touched.
@@ -392,8 +392,9 @@ public sealed partial class DesktopStartMediaTests
             .Select(pair => $"{pair.Key}={(pair.Value is JsonValue value && value.TryGetValue(out string? text) ? text : pair.Value?.ToJsonString())}"));
     }
 
-    private static string? Text(JsonObject configuration, string key) =>
-        configuration[key] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+    private static string? Text(JsonObject configuration, string key) => Text(configuration[key]);
+
+    private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
     private static CatalogMachine Machine(string id) => MachineCatalog.ById(id) ?? throw new AssertFailedException($"No machine {id}.");
 

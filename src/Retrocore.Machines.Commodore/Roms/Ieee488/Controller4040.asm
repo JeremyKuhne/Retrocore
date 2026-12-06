@@ -482,9 +482,10 @@ ZoneStarts:
 ;; Reads, writes or verifies the job's sector: a read finds its data block, reads its 256 bytes into the buffer and
 ;; checks them; a write or a verify goes to <Write>.
 ;;
-;; While ERROR is in the interrupt flags (a write that fails to find its header leaves it out until a later write ends),
-;; each wait for a byte also ends on an ERROR flag (<VIA_ERROR>), which nothing clears until the block ends: after a bad
-;; code, the rest of the block is read as fast as the loop runs, and the checksum or the decoding check fails it.
+;; While ERROR is in the interrupt flags (a write that fails to find its header leaves it out until a later write ends,
+;; the format stops writing or the controller resets), each wait for a byte also ends on an ERROR flag (<VIA_ERROR>),
+;; which nothing clears until the block ends: after a bad code, the rest of the block is read as fast as the loop runs,
+;; and the checksum or the decoding check fails it.
 ;; In: A = the job's type, BufferPointer = its buffer, HeaderPointer = its header
 ;; Out: JobQueue = the job's result, through <FinishJob> (a write's job is left a verify, whose result it gets)
 ;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_NO_DATA_BLOCK, RESULT_CHECKSUM, RESULT_DECODING; and a write's or
@@ -529,11 +530,10 @@ ZoneStarts:
 ;;
 ;; The disk must not be write protected. ERROR is left out of the interrupt flags from here until <EndWrite>; when the
 ;; header or its sync isn't found, the job fails without reaching <EndWrite>, and ERROR stays out until a later write
-;; ends. The
-;; header found, the write skips all but the last byte of the gap, then writes a sync (four bytes' time in sync mode),
-;; the data block's ID, the 256 bytes and their checksum, and <EndWrite> finishes. The job then waits again, as a
-;; verify, and <ContinueTrack> serves the track's jobs from this sector on, so the verify comes when the sector next
-;; passes, after the others.
+;; ends, the format stops writing or the controller resets. The header found, the write skips all but the last byte of
+;; the gap, then writes a sync (four bytes' time in sync mode), the data block's ID, the 256 bytes and their checksum,
+;; and <EndWrite> finishes. The job then waits again, as a verify, and <ContinueTrack> serves the track's jobs from this
+;; sector on, so the verify comes when the sector next passes, after the others.
 ;; In: A = the job's type, not a read; BufferPointer = its buffer, HeaderPointer = its header, JobSlot = the job
 ;; Out: JobQueue = the job, now a verify on the same drive
 ;; Errors: RESULT_WRITE_PROTECTED, RESULT_NO_HEADER, RESULT_NO_SYNC, through <FinishJob>

@@ -39,8 +39,8 @@ internal interface IZ80Core
     bool FetchedOpcode { get; }
 
     /// <summary>
-    ///  Gets whether the Z80 is taking an interrupt or NMI, from the first T-state of its response through the
-    ///  acknowledge, as <c>Z80Processor.IsTakingInterrupt</c>.
+    ///  Gets whether the Z80 is taking an interrupt or NMI, from the first T-state of its response through the rest of
+    ///  it, or in mode 0 through the acknowledge, as <c>Z80Processor.IsTakingInterrupt</c>.
     /// </summary>
     bool IsTakingInterrupt { get; }
 

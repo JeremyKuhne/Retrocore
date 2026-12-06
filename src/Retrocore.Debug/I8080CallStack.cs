@@ -14,9 +14,9 @@ namespace Retrocore.Debug;
 ///   <c>RSTV</c>, when the word pushed is the address after it. An interrupt, which the target reports, pushes the
 ///   address of the instruction it comes before; the opcode there did not run, so it is not judged. An INTR runs the
 ///   opcode its device supplies instead, judged as fetched: its <c>RST</c> or <c>CALL</c> (whose address the CPU reads
-///   from memory at PC) is the interrupt's frame, its <c>PUSH</c> none. Instructions are judged by the opcode the CPU fetched, not memory read afterwards.
-///   <c>PUSH</c> also lowers SP by two and is neither. <c>LXI SP</c> and <c>SPHL</c> move to another stack, which
-///   forgets the calls.
+///   from memory at PC) is the interrupt's frame, its <c>PUSH</c> none. Instructions are judged by the opcode the CPU
+///   fetched, not memory read afterwards. <c>PUSH</c> also lowers SP by two and is neither. <c>LXI SP</c> and
+///   <c>SPHL</c> move to another stack, which forgets the calls.
 ///  </para>
 /// </remarks>
 internal sealed class I8080CallStack : IDebugCallStack

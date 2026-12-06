@@ -62,7 +62,7 @@ new wording, not a wrong stop.
    are not followed. The cores already have `IsTakingInterrupt`; the Z80's, 6809's and 6800's debugger core
    interfaces gain it and `LastCycle`, the 8080's `LastCycle`, and the SoftCard's `Z80Card` calls a `TStateStepped`
    hook after each T-state so its target can follow the fetches. Files: the Z80, 8080, 6809 and 6800 steppers and
-   trackers, a `Z80Instruction` record, `IZ80Core.cs`, `II8080Core.cs`, `IM6809Core.cs`, `IM6800Core.cs`, the
+   trackers, a `Z80Instruction` struct, `IZ80Core.cs`, `II8080Core.cs`, `IM6809Core.cs`, `IM6800Core.cs`, the
    `*DebugTarget.Core.cs` forwarding, `SoftCardDebugTarget.cs` and `Z80Card.cs`.
 4. **CWAI (5).** `CWAI` stacks the whole set, E set, and waits; the interrupt that wakes it stacks nothing, so
    `M6809CallStack` takes that response's frame from the one `CWAI` left, with the caller's S above it, as the 6800's

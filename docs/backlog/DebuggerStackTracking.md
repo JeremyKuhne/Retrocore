@@ -103,17 +103,17 @@ one of four ways, each observed, never inferred:
 4. **Forgotten**: reset, `RunCycles` (which follows no calls), a 6502 stack page that wraps, or the cap on frames.
 
 An SP load ends nothing (`TXS`; `LD SP`, `LXI SP`, `SPHL`; `LDS`, `TFR`/`EXG` into S, `PULU` of S, `LEAS` from
-another register or indirect; the 6800's `LDS` and `TXS`). A frame whose base is below SP after a load, or on a
-stack not in use, is *suspended*: kept, shown in the stack trace marked "(suspended)", and active again once SP is
-back at or below its base. A frame that ends by
-2, 3 or 4 is **lost**.
+another register, PC-relative, from an address or indirect; the 6800's `LDS` and `TXS`). A frame whose base is below
+SP after a load, or on a stack not in use, is *suspended*: kept, shown in the stack trace marked "(suspended)", and
+active again once SP is back at or below its base. A frame that ends by 2, 3 or 4 is **lost**.
 
 ### What steps do with it
 
 - **Step out** records the innermost frame's identity, suspended or not. It completes at the first boundary after that
   frame *returned*, wherever execution went: the return address, past it (BASIC's `RST $08` skipping its inline byte) or
   a rewritten address; no SP or address comparison is needed. If the frame is lost, it stops there with "The tracked
-  caller was lost", naming the usual ways. With no caller, the request fails, as now.
+  caller was lost", naming the ways (a run that follows no calls counts as a reset, the cap as an overflow). With no
+  caller, the request fails, as now.
 - **Step over** completes at a boundary where every frame created during the step has ended; stepping over a return
   ends the start frame too, and completes. A suspended frame has not ended, so stepping over
   `CALL 5` waits for BDOS to restore SP and return instead of stopping inside it.

@@ -183,8 +183,8 @@ internal sealed class M6809CallStack : FrameTracker
         _ => false
     };
 
-    // Whether an indexed postbyte is S plus an offset, or a register: S as its base, not indirect, and not a mode that
-    // ignores the register (PC-relative, 12 and 13; the undocumented $FFFF, 14; or an address, 15).
+    // Whether an indexed postbyte is S plus an offset, or a register: S as its base, not indirect, and not a mode the
+    // core resolves without the register (PC-relative, 12 and 13; the undocumented $FFFF, 14; or an address, 15).
     private static bool OffsetsS(byte postbyte) =>
         (postbyte & 0x60) == 0x60 && ((postbyte & 0x80) == 0 || ((postbyte & 0x10) == 0 && (postbyte & 0x0F) < 0x0C));
 

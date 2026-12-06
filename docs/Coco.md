@@ -191,7 +191,7 @@ passes `$FF40-$FF9F` from all of them: the RS-232 Pak answers `$FF68` from any s
 | `POKE 65407` 0, 17, 34 and 51 select slots 1 to 4 for both. | Owner's manual, *Selecting a Program Pak slot via software*; service manual. |
 | The register answers `$FF9F` as well as `$FF7F` on a CoCo 1 or 2. | Service manual (the PAL's LOADREG and ENREAD, and the checkout's PEEK of 65439). MAME decodes `$FF7F` alone and notes Tandy's upgrade for the CoCo 3, whose GIME is at `$FF9F`. |
 | NMI and HALT from every slot. | MAME (they always propagate); the service manual switches only SCS, CTS and CART. |
-| The disk controller in slot 4. | Owner's manual, *Using the Multi-Pak Interface*. |
+| Any pak in any slot, and the disk controller suggested for slot 4. | Service manual, *Introduction* (any module in any slot); owner's manual, *Using the Multi-Pak Interface*. MAME offers the disk controller in slot 4 alone. |
 
 On a CoCo 3 the bus passes the port `$FF40-$FF8F` only, so `$FF9F` is the GIME's, as a Multi-Pak with the PAL Tandy
 fitted for the CoCo 3 has it; a 26-3024 with its original PAL would also latch the GIME's `$FF9F` writes, which is not

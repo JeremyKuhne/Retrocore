@@ -1061,6 +1061,30 @@ export function catalogMachine(configuration: Record<string, unknown>): Machine 
         && (!roms || (machine.configuration.rom ?? "level2") === rom));
 }
 
+/** A Color Computer launch's multiPak slots, when it has a Multi-Pak; the disk controller is then one of them. */
+function multiPakSlots(configuration: Record<string, unknown>): unknown[] | undefined {
+    const multiPak = configuration.multiPak;
+    if (typeof multiPak !== "object" || multiPak === null) return undefined;
+    const slots = (multiPak as Record<string, unknown>).slots;
+    return Array.isArray(slots) ? slots : [];
+}
+
+/**
+ * A Color Computer launch with its Multi-Pak's disk controller put in or taken out: put in slot 4, where the owner's
+ * manual suggests, or the first free slot; unchanged when the slots are full.
+ */
+function withMultiPakDisk(configuration: Record<string, unknown>, slots: unknown[], fitted: boolean): Record<string, unknown> {
+    const next = [...slots, null, null, null, null].slice(0, 4);
+    const at = next.indexOf("diskController");
+    if (!fitted) {
+        if (at >= 0) next[at] = null;
+    } else if (at < 0) {
+        const free = next[3] === null || next[3] === undefined ? 3 : next.findIndex(slot => slot === null || slot === undefined);
+        if (free >= 0) next[free] = "diskController";
+    }
+    return { ...configuration, multiPak: { ...configuration.multiPak as Record<string, unknown>, slots: next } };
+}
+
 /** Whether a launch configuration starts with disks in its drives, which brings a disk controller with them. */
 export function startsWithDisks(configuration: Record<string, unknown>): boolean {
     return Array.isArray(configuration.disks) && configuration.disks.length !== 0;
@@ -1097,6 +1121,9 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
+    // With a Multi-Pak, the disk controller is there when one of its slots holds it.
+    const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
+    if (slots !== undefined) return slots.includes("diskController");
     if (choice.option === "diskController" && startsWithDisks(configuration)) return true;
     if (choice.option === "basicCartridge" && typeof configuration.cartridge === "string") return "none";
     if (choice.option === "rom" && isRomMachine(configuration)) return "level2";
@@ -1128,6 +1155,9 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * follows the new ROM's unless the launch gives its own.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
+    // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
+    const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
+    if (slots !== undefined) return withMultiPakDisk(configuration, slots, value === true);
     const changed = { ...configuration };
     const rom = choice.option === "rom" && isRomMachine(configuration);
     if (rom) {

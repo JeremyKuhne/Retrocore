@@ -423,20 +423,23 @@ internal sealed partial class CocoDebugTarget
                 "cartridge",
                 "Cartridge",
                 CartridgeText(disk),
-                "The ROM CTS selects: the launch's cartridge (a ROM pack image), diskController or rs232Pak; with two or more in a Multi-Pak, the one in the slot its switch or $FF7F selects."),
+                "The ROM CTS selects: the launch's cartridge (a ROM pack image), diskController or rs232Pak alone, or in a Multi-Pak (multiPak, or two or more of those) the one in the slot its switch or $FF7F selects."),
             new(
                 "disk",
                 "Disk controller",
                 disk is not null ? DiskText(disk) : "none",
-                multiPak is not null && disk is not null
-                    ? $"In the Multi-Pak's slot {multiPak.SlotOf(disk)}, whose row lists its drives."
-                    : "The launch's diskController option, on by default when disks are given.",
+                (multiPak, disk) switch
+                {
+                    (not null, not null) => $"In the Multi-Pak's slot {multiPak.SlotOf(disk)}, whose row lists its drives.",
+                    (not null, null) => "None of the Multi-Pak's slots holds one.",
+                    _ => "The launch's diskController option, on by default when disks are given."
+                },
                 disk is not null && multiPak is null ? [.. disk.Drives.Select(drive => drive.Id)] : null),
             new(
                 "serial",
                 "Serial",
                 SerialText(),
-                "The serial I/O port (the launch's serialCable and serialBaud) and the RS-232 Pak (rs232Pak) send to a file named with Record, and hold what they get until there is one.",
+                "The serial I/O port (the launch's serialCable and serialBaud) and the RS-232 Pak (rs232Pak, or in a Multi-Pak's slot, whose row lists it) send to a file named with Record, and hold what they get until there is one.",
                 serial)
         ];
 
@@ -478,7 +481,7 @@ internal sealed partial class CocoDebugTarget
                 $"multiPakSlot{slot}",
                 $"Multi-Pak slot {slot}",
                 value,
-                slot == 1 ? "Slot 1, at the front." : slot == 4 ? "Slot 4, at the back, the disk controller's in the owner's manual." : $"Slot {slot}.",
+                slot == 1 ? "Slot 1, at the front." : slot == 4 ? "Slot 4, at the back, where the owner's manual suggests the disk controller." : $"Slot {slot}.",
                 devices);
         }
     }

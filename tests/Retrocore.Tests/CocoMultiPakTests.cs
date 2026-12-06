@@ -384,7 +384,12 @@ public class CocoMultiPakTests
     public void LaunchOptionFitsSlotsAndSetsTheSwitch()
     {
         string pack = Path.Join(Path.GetTempPath(), $"retrocore-multipak-{Guid.NewGuid():N}.rom");
-        File.WriteAllBytes(pack, [0x12, 0x34]);
+        string image = Path.ChangeExtension(pack, ".dsk");
+        byte[] rom = new byte[0x800];
+        rom[0] = 0x12;
+        rom[1] = 0x34;
+        File.WriteAllBytes(pack, rom);
+        File.WriteAllBytes(image, JvcFormat.Write(JvcFormat.Formatted()));
         try
         {
             CocoDebugTarget target = CocoDebugTarget.Launch(new()
@@ -398,7 +403,8 @@ public class CocoMultiPakTests
                         "diskController"),
                     ["switch"] = 2
                 },
-                ["diskBasic"] = "1.0"
+                ["diskBasic"] = "1.0",
+                ["disks"] = new JsonArray(image)
             });
 
             CocoBus bus = target.Machine.Bus;
@@ -408,17 +414,19 @@ public class CocoMultiPakTests
             multiPak.Slots[1].Should().BeOfType<CocoCartridge>().Which.Autostart.Should().BeFalse();
             multiPak.Slots[2].Should().BeOfType<CocoCartridge>().Which.Autostart.Should().BeTrue();
             multiPak.Slots[3].Should().BeSameAs(bus.DiskController);
+            CocoDiskController disk = bus.DiskController ?? throw new AssertFailedException("No disk controller.");
+            disk.Drives[0].Disk.Should().NotBeNull("disks go in the drives of the Multi-Pak's controller");
             bus.CartridgeRom.Should().BeSameAs(multiPak.Slots[1]);
             bus.Peek(0xC001).Should().Be(0x34);
 
             IReadOnlyList<HardwareRow> rows = target.Hardware();
             rows.Single(row => row.Id == "multiPak").Value.Should().Be("Switch on slot 2, slot 2 selected");
             rows.Single(row => row.Id == "multiPakSlot1").Devices.Should().Equal("rs232");
-            rows.Single(row => row.Id == "multiPakSlot2").Value.Should().Be("ROM pack, 0 KB");
+            rows.Single(row => row.Id == "multiPakSlot2").Value.Should().Be("ROM pack, 2 KB");
             rows.Single(row => row.Id == "multiPakSlot3").Value.Should().EndWith("starts itself");
             HardwareRow diskSlot = rows.Single(row => row.Id == "multiPakSlot4");
             diskSlot.Value.Should().Be("Disk controller, WD1793, Disk Extended Color BASIC 1.0");
-            diskSlot.Devices.Should().Equal(bus.DiskController?.Drives.Select(drive => drive.Id));
+            diskSlot.Devices.Should().Equal(disk.Drives.Select(drive => drive.Id));
             rows.Single(row => row.Id == "disk").Devices.Should().BeNull("its slot's row lists the drives");
             rows.Single(row => row.Id == "serial").Devices.Should().Equal("serial");
 
@@ -437,6 +445,7 @@ public class CocoMultiPakTests
         finally
         {
             File.Delete(pack);
+            File.Delete(image);
         }
     }
 

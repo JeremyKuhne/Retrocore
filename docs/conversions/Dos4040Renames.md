@@ -23,8 +23,8 @@ The columns:
   [the bibliography](../Bibliography.md)).
 - **Used in**: the listing's files whose lines use the name.
 - **Reason**: the first sentence of the definition's documentation in the source. Where a routine's comment runs on
-  from one label to the next, the cell ends at "..." and the next row goes on; a blank cell is a label whose comment
-  has only its old name.
+  past the label, the cell ends at "..." and the sentence goes on in a later comment of the routine (usually the next
+  row's); a blank cell is a label whose comment has only its old name.
 
 | # | Old | Address | New | Kind | Documents (checked) | Used in | Reason |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -301,7 +301,7 @@ The columns:
 | 271 | RA30 | $D3B8 | `Startup::Reset::CheckRamPage` | local | D4040 | dskint | ...then, from the top down, checks each byte, writes its inverse and checks that, and leaves it 0. |
 | 272 | RA40 | $D3BA | `Startup::Reset::CheckRamByte` | local | D4040 | dskint | Checks a byte, downward. |
 | 273 | DIAGOK | $D3DC | `Startup::Reset::Initialize` | local | D4040 | dskint | The set-up, which UI and U9 enter through <NmiVector>: a new stack, and the LEDs off. |
-| 274 | INTTAB | $D3F4 | `Startup::Reset::SetBufferPointers` | local | D4040 |  | <BufferPositions>: each buffer's pointer to its page's start, from <BufferPages>... |
+| 274 | INTTAB | $D3F4 | `Startup::Reset::SetBufferPointers` | local | D4040 |  | Sets <BufferPositions>: each buffer's pointer to its page's start, from <BufferPages>. |
 | 275 | INTT1 | $D3F8 | `Startup::Reset::NextBuffer` | local | D4040 | dskint | Sets buffer Y's pointer, at X. |
 | 276 | DSKIN1 | $D41F | `Startup::Reset::ClearChannelTable` | local | D4040 | dskint | Clears an entry of <SecondaryChannels>. |
 | 277 | DSKIN2 | $D426 | `Startup::Reset::FreeBuffers` | local | D4040 | dskint | Frees a channel's buffers and side sector. |

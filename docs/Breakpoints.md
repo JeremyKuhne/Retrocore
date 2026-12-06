@@ -110,8 +110,8 @@ the editor shows it. A port below `$100` matches whatever the CPU drives on the 
 8-bit port decoders inspect only the low byte.
 
 A data breakpoint hit by an instruction that never finishes does not stop. A reset that resets the CPU, as on most
-machines, cuts the instruction short and drops its hits, though the reset's own reads of a reset vector, on CPUs
-that read one, can stop where it reaches its handler; the Model I's and Model III's reset is a non-maskable
+machines, cuts the instruction short and drops its hits, though the reset sequence's own reads, such as its
+vector's, can stop where it reaches its handler; the Model I's and Model III's reset is a non-maskable
 interrupt, taken once the instruction finishes, so its hits stop then. Removing a data breakpoint, making it
 invalid, or changing its access type, which makes it a new breakpoint, while stopped part way through an
 instruction drops its hit; a changed condition is checked when the instruction finishes. On a machine with a

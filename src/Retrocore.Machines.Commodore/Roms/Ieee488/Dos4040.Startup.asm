@@ -139,7 +139,7 @@ ControllerTables:
 ;; jump job before it tests the shared RAM. It clears job 0's queue byte, which tells the DOS the controller answered,
 ;; then waits with interrupts off in the controller ROM's halt loop (<Controller::HaltEntry>) until the RAM test leaves
 ;; <Controller::ControllerId> 0, when the controller falls into its reset and starts afresh. <Commands::Format>'s copy
-;; puts it at $07F8 too, where nothing runs it.
+;; puts its first eight bytes at $07F8 too (the copy ends before its last), where nothing runs it.
 ;; Also: TABJMP (D4040), ROM1 (D4040)
 .proc Stop
     sei
@@ -604,10 +604,10 @@ DriveUse = Temporary
 ;; The secondary address the scan looks at.
 SecondaryIndex = Temporary3
 
-;; The idle loop, where the DOS waits for the bus: it runs a command waiting from the command channel, then, forever,
-;; lights each drive's LED while a file is open on it (on secondary addresses 0-14) or a job of the job queue runs on
-;; it. The ATN interrupt (<Ieee::AtnInterrupt>) leaves it, and ends by jumping back here, so a command written to the
-;; command channel runs after the bus's next ATN, its UNLISTEN.
+;; The idle loop, where the DOS waits for the bus: it runs a command waiting from the command channel or an OPEN's name,
+;; then, forever, lights each drive's LED while a file is open on it (on secondary addresses 0-14) or a job of the job
+;; queue runs on it. The ATN interrupt (<Ieee::AtnInterrupt>) leaves it, and ends by jumping back here, so a command
+;; written to the command channel runs after the bus's next ATN, its UNLISTEN.
 ;; Also: IDLE (D4040)
 .proc Loop
     lda CommandWaiting

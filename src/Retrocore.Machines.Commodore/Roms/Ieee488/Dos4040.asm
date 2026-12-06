@@ -40,7 +40,7 @@
 ;;
 ;; Revision 2 changed little: it waits for a buffer's last job to end before handing the buffer out
 ;; (`Files::GetBuffer`), writes the BAM when it creates a relative file, returns the listing's byte across a buffer
-;; refill (`Commands::NextListingByte`, where revision 1 returns what the refill leaves in A), sets Y to the channel
+;; refill (`Directory::NextListingByte`, where revision 1 returns what the refill leaves in A), sets Y to the channel
 ;; before B-W's next byte, clears the record size when C copies a disk's files (`Commands::SetUpCopyAll`), takes a
 ;; command's text up to 59 bytes, so that a command longer than its 58 is a 32 SYNTAX ERROR, where revision 1 cuts it at
 ;; 41 characters, and swaps a relative file's buffers before reading the block it wants (`Relative::LoadBlocks`). It

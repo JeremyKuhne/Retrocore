@@ -581,8 +581,10 @@ was found, so their names are the SDK's; a later controller's listing, for the T
   data would be a dump in the repository, which the fixture rule forbids, and would explain nothing.
 - **`Ieee488/Dos2040.asm` and `Controller2040.asm`:** the 2040's DOS 1.2 (901468-06 and -07, 8K at `$E000-$FFFF`) and
   its 901466-01, sharing the 4040's modules where the code is shared.
-- **The debugger:** a unit whose model's MAME set is not found runs the SDK's build (`Cbm4040SdkModules`), as the PET
-  runs from its SDK ROMs, so a BASIC 4 PET always has its 4040 at device 8 and Add Card always offers one.
+- **The debugger:** a 4040 whose MAME set is not found runs the SDK's build (`Cbm4040SdkModules`), as the PET runs
+  from its SDK ROMs, when the sources are beside the PET's (as in the SDK and the repository): a BASIC 4 PET then has
+  its 4040 at device 8, Add Card offers one, and a `basic` project target that boots its disk boots it. A 2040 needs
+  its dumps until its sources land.
 - **Done when:**
   - every build is byte-identical to its chip, pinned by digest (`Dos4040SourceTests`, and the 2040's);
   - the SDK's documentation lint passes (`SdkDocumentationIsClean`, `EveryRepositorySourceIsCleanInTheEditor`,

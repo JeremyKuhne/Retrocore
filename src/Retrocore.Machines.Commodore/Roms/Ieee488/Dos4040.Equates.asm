@@ -184,7 +184,8 @@ SideSectorNumber = $83
 ;; Where in that side sector the block's pointer is.
 ;; Also: SSIND (D4040)
 SideSectorIndex = $84
-;; Where in its data block the record starts.
+;; Where in its data block the record starts, or after a P with a byte position, the wanted byte (the position's
+;; offset added).
 ;; Also: RELPTR (D4040)
 BlockOffset = $85
 ;; For each file name, where its directory entry was found, in one byte: the entry's place in its sector in bits 5-7
@@ -687,7 +688,8 @@ ERROR_DOS_VERSION = $73
 ;; memory write sets it.
 ;; Also: AUTOFG (D4040)
 AutoInitializeOff = $10F3
-;; The free-block search's highest sector on the track.
+;; The free-block search's limit on the track: its count of sectors, one past the highest (the search tries that
+;; sector too, which doesn't exist).
 ;; Also: LSTSEC (D4040)
 LastSector = $433D
 .endscope

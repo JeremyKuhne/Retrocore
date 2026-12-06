@@ -74,7 +74,7 @@ The columns:
 | 44 | RECPTR | = $82 | `RecordOffset` | location | D4040 | addrel, fndrel, record | The position within the record that P set. |
 | 45 | SSNUM | = $83 | `SideSectorNumber` | location | D4040 | addrel, close, fndrel, ssend, sstest | Which side sector lists the record's block, 0-5. |
 | 46 | SSIND | = $84 | `SideSectorIndex` | location | D4040 | addrel, close, fndrel, ssend, sstest, ssutil | Where in that side sector the block's pointer is. |
-| 47 | RELPTR | = $85 | `BlockOffset` | location | D4040 | addrel, fndrel, record | Where in its data block the record starts. |
+| 47 | RELPTR | = $85 | `BlockOffset` | location | D4040 | addrel, fndrel, record | Where in its data block the record starts, or after a P with a byte position, the wanted byte (the position's offset added). |
 | 48 | FILENT | = $86 | `FileNameEntry` | location | D4040 | addfil, lookup, open, parsex, rename, tstflg | For each file name, where its directory entry was found, in one byte: the entry's place in its sector in bits 5-7 (its offset divided by 32), the directory sector in bits 0-4. |
 | 49 | FILDAT | = $8B | `FileNameDrive` | location | D4040 | addfil, copyall, copysetup, duplct, lookup, new, open, parsex, rename, scrtch, setdrv, tstflg | For each file name, its drive in bit 0, bit 7 set when it was the default, with the entry's type and flags once found. |
 | 50 | FILTYP | = $90 | `ChannelFileType` | location | D4040 | block, close, opchnl, open, record, ssutil, tst2, tstflg | Each channel's drive in bit 0 and file type in bits 1-3, with the RELATIVE_ flags in bits 5-7. |
@@ -211,7 +211,7 @@ The columns:
 | 181 | DSKFUL | = $72 | `ERROR_DISK_FULL` | constant | D4040 | tstfnd | 72 DISK FULL. |
 | 182 | CBMV2 | = $73 | `ERROR_DOS_VERSION` | constant | D4040 | jobs | 73 `CBM DOS V2`: the start-up message, and the error for writing a disk of another format. |
 | 183 | AUTOFG | $10F3 | `Bam::AutoInitializeOff` | location | D4040 | lookup | Non-zero to stop a changed disk being initialized on its next use; the start-up's RAM test clears it, and only a memory write sets it. |
-| 184 | LSTSEC | $433D | `Bam::LastSector` | location | D4040 | tstfnd | The free-block search's highest sector on the track. |
+| 184 | LSTSEC | $433D | `Bam::LastSector` | location | D4040 | tstfnd | The free-block search's limit on the track: its count of sectors, one past the highest (the search tries that sector too, which doesn't exist). |
 | 185 | DOSVER | = $02 | `Commands::DOS_VERSION` | constant | D4040 | new | The DOS version, 2, which NEW writes in the BAM beside the format's letter. |
 | 186 | USRJMP | = $00 | `Commands::UserVectorsPointer` | location | D4040 | block | A pointer to the U commands' jump table, <UserCommandVectors> from the start-up and U0. |
 | 187 | F1PTR | = $81 | `Commands::NameIndex` | location | D4040 | block, parsex, setdrv | The file name being set up, or the block command's next parameter. |
@@ -312,7 +312,7 @@ The columns:
 | 282 | SETS40 | $D481 | `Startup::SetControllerTables::CopyTable` | local | D4040 | dskint | Copies a byte. |
 | 283 | SETERR | $D48D | `Startup::SetControllerTables::PowerOnMessage` | local | D4040 |  | The start-up message, 73, `CBM DOS V2`, for the error channel. |
 | 284 | PONBMP | $D492 | `Startup::BumpBothDrives` | routine | D4040 |  | Bumps both drives' heads, to find track 1 (each job's header's track is set to 1), and lets ATN interrupt; the bumps run while the idle loop waits. |
-| 285 | IDLE | $D4A7 (2: $D4A6) | `Idle::Loop` | routine | D4040 | erproc, ieee | The idle loop, where the DOS waits for the bus: it runs a command waiting from the command channel, then, forever, lights each drive's LED while a file is open on it (on secondary addresses 0-14) or a job of the job queue runs on it. |
+| 285 | IDLE | $D4A7 (2: $D4A6) | `Idle::Loop` | routine | D4040 | erproc, ieee | The idle loop, where the DOS waits for the bus: it runs a command waiting from the command channel or an OPEN's name, then, forever, lights each drive's LED while a file is open on it (on secondary addresses 0-14) or a job of the job queue runs on it. |
 | 286 | IDLE2 | $D4B8 (2: $D4B7) | `Idle::Loop::Scan` | local | D4040 | idle | The LEDs' scan, with ATN's interrupt on. |
 | 287 | FILO1 | $D4C3 (2: $D4C2) | `Idle::Loop::CheckSecondary` | local | D4040 | idle | Counts a secondary address's open file on its drive: the drive of its active buffer's last job. |
 | 288 | FILO2 | $D4DB (2: $D4DA) | `Idle::Loop::NextSecondary` | local | D4040 | idle | The next secondary address down. |
@@ -440,7 +440,7 @@ The columns:
 | 410 | CLRCB | $DBBE (2: $DBB8) | `Commands::ClearBuffer` | routine | D4040 | erproc, parsex | Zeroes the <CommandBuffer>'s bytes, all <COMMAND_LENGTH_MAX> of them. |
 | 411 | CLRB2 | $DBC2 (2: $DBBC) | `Commands::ClearBuffer::Loop` | local | D4040 | parsex | Each byte, from the last. |
 | 412 | CMDERR | $DBC9 (2: $DBC3) | `Commands::Fail` | routine | D4040 | addrel, block, copysetup, memrw, new, open, parsex, record, rel2, rel3, rename, tst2, tst3, tstfnd | Ends a command with error A: track and sector 0 in the message, then the error channel's handling in <Errors::Abort>, which lights the error LED, frees the internal channels and goes back to the idle loop. |
-| 413 | SIMPRS | $DBD2 (2: $DBCC) | `Commands::ParseDriveOnly` | routine | D4040 | open, tst2, verdir | Finds the drive of a string that names at most a drive (I, V, B-P's channel, OPEN of "#"). |
+| 413 | SIMPRS | $DBD2 (2: $DBCC) | `Commands::ParseDriveOnly` | routine | D4040 | open, tst2, verdir | Finds the drive of a string that names at most a drive (I, V, and OPEN of "$" read as a file). |
 | 414 | SP10 | $DBE3 (2: $DBDD) | `Commands::ParseDriveOnly::ToFindDrive` | local | D4040 | parsex | Jumps to <FindDrive>. |
 | 415 | PRSCLN | $DBE6 (2: $DBE0) | `Commands::FindColon` | routine | D4040 | copysetup, open, parsex | Scans the string from its start for ':' (<ScanFor>). |
 | 416 | TAGCMD | $DBEF (2: $DBE9) | `Commands::ParseNames` | routine | D4040 | parsex | Works out the names of a string with ':' and perhaps '=': each name's start in <FileNameStart>, the counts in <FirstStreamEnd> and <SecondStreamEnd>, <SecondStreamStart>, and <Structure>, the string's shape. |
@@ -543,7 +543,7 @@ The columns:
 | 513 | TRNAME | $E069 (2: $E05F) | `Commands::CopyName` | routine | D4040 | addfil, new, rename | Copies a name from <CommandBuffer> into a buffer at its pointer, and pads it with shifted spaces ($A0) to a field of A bytes: a directory entry's 16-character name (R), or the 27 bytes of a disk's label (N). |
 | 514 | TN10 | $E07C (2: $E072) | `Commands::CopyName::Pad` | local | D4040 | trnsfr | Pads the rest of the field. |
 | 515 | TN20 | $E082 (2: $E078) | `Commands::CopyName::Return` | local | D4040 | trnsfr | Returns. |
-| 516 | TRCMBF | $E083 (2: $E079) | `Commands::CopyToBuffer` | routine | D4040 | trnsfr | Copies the bytes of <CommandBuffer> from X up to <StringEnd> (at least one) into buffer Y, from its pointer (<BufferPositions>) on, stopping at the buffer's end. |
+| 516 | TRCMBF | $E083 (2: $E079) | `Commands::CopyToBuffer` | routine | D4040 | trnsfr | Copies the bytes of <CommandBuffer> from X up to <StringEnd> (at least one) into buffer Y, from its pointer (<BufferPositions>) on, stopping after 256 bytes (the buffer's end only from a pointer of 0). |
 | 517 | TR10 | $E092 (2: $E088) | `Commands::CopyToBuffer::Loop` | local | D4040 | trnsfr | Each byte. |
 | 518 | TR20 | $E0A0 (2: $E096) | `Commands::CopyToBuffer::Return` | local | D4040 | trnsfr | Returns. |
 | 519 | FNDLMT | $E0A1 (2: $E097) | `Commands::FindNameEnd` | routine | D4040 | lookup, trnsfr | Finds where the name at X in <CommandBuffer> ends: at a ',' or '=', the command's end, or after 16 characters, the most a file's name has (<Directory::NAME_LENGTH>). |
@@ -632,7 +632,7 @@ The columns:
 | 602 | EXLP2 | $E543 (2: $E539) | `Commands::CopyAllFiles::MakeCopy` | local | D4040 |  | The entry's name as name 0, looked up on the destination alone; then the copy, from name 1, the entry found. |
 | 603 | TRFNME | $E561 (2: $E557) | `Commands::CopyEntryName` | routine | D4040 | copyall | Copies the 16 characters of the name of the entry at <BufferPointer>, padding included, to <CommandBuffer> at the same places, 3 to 18, and makes it name 0. |
 | 604 | TRF0 | $E566 (2: $E55C) | `Commands::CopyEntryName::Loop` | local | D4040 | copyall | Each character. |
-| 605 | PUPS1 | $E571 (2: $E567) | `Commands::SetUpCopyAll` | routine | D4040 | copyall | Sets up the copy of all's search for the next file: one pass, on the source's drive (name 1's), for the pattern, which becomes name 0's as well; both names not yet found; and <FreeEntrySector> nonzero, so that the search passes free entries without noting them in <FreeEntryIndex>, which is part of the search's state. |
+| 605 | PUPS1 | $E571 (2: $E567) | `Commands::SetUpCopyAll` | routine | D4040 | copyall | Sets up the copy of all's search for the next file: one pass, on the source's drive (name 1's), for the pattern, which becomes name 0's as well; both names not yet found; and <FreeEntrySector> nonzero, so that the searches that go on from an entry pass free entries without noting them in <FreeEntryIndex>, which is part of the search's state (the first file's search sets it back to 0, harmlessly). |
 | 606 | COPY | $E58E (2: $E587) | `Commands::CopyFiles` | routine | D4040 | copysetup | Copies named files: looks the names up (<Directory::FindAll>). |
 | 607 | COP01 | $E5B8 (2: $E5B1) | `Commands::CopyFiles::Mismatch` | local | D4040 | rename | 64 FILE TYPE MISMATCH (<Fail> does not return). |
 | 608 | COP05 | $E5BD (2: $E5B6) | `Commands::CopyFiles::Append` | local | D4040 | rename | The append: the destination's channel is moved from the internal read address to the write one and positioned at its end (<Files::Append>), then <CreateCopy::CopySources> goes on from the second source. |
@@ -866,7 +866,7 @@ The columns:
 | 836 | GET0 | $EFC7 | `Files::NextByte::NotReady` | local | D4040 | tst4 | The last byte went with EOI: the channel is marked not ready. |
 | 837 | GET1 | $EFCC | `Files::NextByte::More` | local | D4040 | tst4 | Not after EOI: secondary address 0, a load, is the listing or the file; others by type. |
 | 838 | GET2 | $EFD0 | `Files::NextByte::ByType` | local | D4040 |  | By type: below relative, a file read a block at a time; above it, the direct channel. |
-| 839 | RNDGET | $EFD7 | `Files::NextByte::RandomByte` | local | D4040 | tst4 | A direct channel's next byte; after the last the pointer wraps to the buffer's start. |
+| 839 | RNDGET | $EFD7 | `Files::NextByte::RandomByte` | local | D4040 | tst4 | A direct channel's next byte; after the last the pointer wraps to 0, then steps to byte 1 before the read. |
 | 840 | RNGET1 | $EFE5 | `Files::NextByte::NextRandom` | local | D4040 | block, tst4 | The pointer on, then the byte (the block commands enter here). |
 | 841 | RNGET2 | $EFE7 | `Files::NextByte::RandomAtPointer` | local | D4040 | block, tst2 | The byte at the pointer (<AcceptByte> and the block commands enter here)... |
 | 842 | RNGET4 | $EFE9 | `Files::NextByte::StoreRandom` | local | D4040 |  | ...goes into <ChannelByte>, and the channel is marked ready, with EOI at <ChannelLastByte>. |
@@ -947,7 +947,7 @@ The columns:
 | 917 | OP125 | $F44B | `Files::Open::ReadIt` | local | D4040 | open | The file opened to read; to append, read to its end and turned into a write channel. |
 | 918 | OPREAD | $F45B | `Files::OpenRead` | routine | D4040 | open, rename | Opens a read channel on the file the search found: the side sector and record size from its directory entry, and the entry's place for the channel. |
 | 919 | OP130 | $F47E | `Files::OpenRead::OpenChannel` | local | D4040 | open | The channel on the file's first block, and the entry's place for it. |
-| 920 | OPWRIT | $F49B | `Files::OpenWrite` | routine | D4040 | open | Opens a write channel on the drive of the name, and adds its directory entry; it falls into the end of <Open>. |
+| 920 | OPWRIT | $F49B | `Files::OpenWrite` | routine | D4040 | open | Opens a write channel on the drive of the name, and adds its directory entry; it falls into its `Finish`, which <Open> enters too. |
 | 921 | OPFIN | $F4A7 | `Files::OpenWrite::Finish` | local | D4040 | open | A LOAD or SAVE keeps the file's first block in <LastProgramTrack> (its track times 2, and its drive) and <LastProgramSector>, for "*"; the command ends (<Open> enters here). |
 | 922 | OPF1 | $F4BC | `Files::OpenWrite::Done` | local | D4040 | open | On to the command's end. |
 | 923 | CKTM | $F4BF | `Files::ParseTypeAndMode` | routine | D4040 | open | Reads one part of the name, after its first, as a mode letter (R, W, A, M, in <FileModes>) or a file type letter (D, S, P, U, L, in <OpenTypeLetters>), and sets the mode or the type when it is one. |
@@ -1121,7 +1121,7 @@ The columns:
 | 1091 | P80 | $FDAA (2: $FDAC) | `Relative::LoadBlocks::ReadWanted` | local | D4040 | record | Reads the block wanted, and the one after into the other buffer (<Files::StartDoubleRead>); revision 2 swaps the buffers first. |
 | 1092 | BHERE | $FDB8 (2: $FDBD) | `Relative::IsInBuffer` | routine | D4040 | record | Tests whether the active buffer holds the block named at (<Work3>): its header's block (<Files::GetBufferBlock>), against the track and sector there. |
 | 1093 | BH10 | $FDC4 (2: $FDC9) | `Relative::IsInBuffer::TestSector` | local | D4040 | record | The track matches: the sector. |
-| 1094 | NULBUF | $FDCA (2: $FDCF) | `Relative::FillEmptyRecords` | routine | D4040 | addrel, opchnl | Makes the active buffer a block of empty records: zeros after the link, with $FF at each record's start, from <ChannelNextRecord> (where the last record ended in the block before). |
+| 1094 | NULBUF | $FDCA (2: $FDCF) | `Relative::FillEmptyRecords` | routine | D4040 | addrel, opchnl | Makes the active buffer a block of empty records: zeros after the link, with $FF at each record's start, from <ChannelNextRecord> (the place of the last record in the block before, to which it adds the record's size). |
 | 1095 | NB10 | $FDD1 (2: $FDD6) | `Relative::FillEmptyRecords::ClearByte` | local | D4040 | nulbuf | Each byte from 2 to the block's end. |
 | 1096 | NB20 | $FDD9 (2: $FDDE) | `Relative::FillEmptyRecords::MarkRecord` | local | D4040 | nulbuf | Each record in the block: $FF at its start. |
 | 1097 | NB30 | $FDEB (2: $FDF0) | `Relative::FillEmptyRecords::Done` | local | D4040 | nulbuf | Done. |
@@ -1157,6 +1157,6 @@ The columns:
 | 1127 | CMDIND | = $1E | DROP | constant | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |
 | 1128 | TALKER | = $80 | DROP | constant | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |
 | 1129 | LISNER | = $01 | DROP | constant | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |
-| 1130 | ACTJOB | $10A0 | DROP | constant | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |
-| 1131 | ERBLKS | $434A | DROP | constant | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |
-| 1132 | RLINDX | $4376 | DROP | constant | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |
+| 1130 | ACTJOB | $10A0 | DROP | location | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |
+| 1131 | ERBLKS | $434A | DROP | location | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |
+| 1132 | RLINDX | $4376 | DROP | location | D4040 | - | Nothing assembled uses it; named in prose in `Dos4040.Equates.asm` (E9). |

@@ -34,7 +34,7 @@ internal sealed partial class PetDebugTarget
     ///  <para>
     ///   <c>diskUnits</c>, <c>diskModel</c> and <c>disks</c> connect 4040 or 2040 dual drives to the IEEE-488 bus and
     ///   put disks in them; see <see cref="LaunchDisks"/>. A 4032 comes with a 4040 as device 8: from MAME's set when
-    ///   it is found, else from the SDK's build.
+    ///   it is found, else from the SDK's build when its sources are there.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>

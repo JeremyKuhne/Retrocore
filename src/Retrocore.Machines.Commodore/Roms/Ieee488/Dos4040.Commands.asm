@@ -331,7 +331,8 @@ NAME_PADDING = $A0
     ;; <Files::ReadByte>, which stores the last byte of the block just left (the high byte of its eighth entry's block
     ;; count) in <DataByte>. The listing's byte, the 0 that ends the buffer's last line, is then replaced by that
     ;; byte: harmless while it is 0, but a file of 256 blocks or more in that place corrupts the line BASIC loads.
-    ;; Revision 2 keeps the byte on the stack across the refill.
+    ;; Revision 2 pushes A across the refill: the 0 the test above left, which is the byte, since a full buffer always
+    ;; ends with a line's 0.
     ;; Also: GD1 (D4040)
     Refill:
     .if REVISION = 1
@@ -520,7 +521,7 @@ SHIFTED_RETURN = $8D
     jmp Errors::Abort
 .endproc
 
-;; Finds the drive of a string that names at most a drive (I, V, B-P's channel, OPEN of "#"). <FileNameStart> is the
+;; Finds the drive of a string that names at most a drive (I, V, and OPEN of "$" read as a file). <FileNameStart> is the
 ;; place before the ':', where a drive's digit is, or 0 when there is no ':'; then <FindDrive> sets <DriveNumber>.
 ;; Out: DriveNumber = the drive, Structure = $FF when none was given, else 0
 ;; Also: SIMPRS (D4040)
@@ -1692,9 +1693,9 @@ SearchOrder:
 .endproc
 
 ;; Copies the bytes of <CommandBuffer> from X up to <StringEnd> (at least one) into buffer Y, from its pointer
-;; (<BufferPositions>) on, stopping at the buffer's end.
+;; (<BufferPositions>) on, stopping after 256 bytes (the buffer's end only from a pointer of 0).
 ;; In: X = the place of the first byte, Y = the buffer's number, StringEnd = the place after the last
-;; Out: BufferPointer = the buffer's pointer, Y = the bytes copied, X = StringEnd
+;; Out: BufferPointer = the buffer's pointer, Y = the bytes copied, X = StringEnd (unless the 256 bytes ran out)
 ;; Also: TRCMBF (D4040)
 .proc CopyToBuffer
     tya
@@ -2617,7 +2618,7 @@ COPY_ALL_END = 40
     jsr FindColon
     bne Parse
 
-    ; No ':': copies all of one drive to the other. The source's name is a '*' at the end of the buffer, name 1, and
+    ; No ':': copies all of one drive to the other. The source's name is a '*' at <COPY_ALL_END> - 1, name 1, and
     ; there are two names, the destination's and the source's.
     jsr ParseEquals
     lda #'*'
@@ -2834,8 +2835,9 @@ COPY_ALL_END = 40
 .endproc
 
 ;; Sets up the copy of all's search for the next file: one pass, on the source's drive (name 1's), for the pattern,
-;; which becomes name 0's as well; both names not yet found; and <FreeEntrySector> nonzero, so that the search passes
-;; free entries without noting them in <FreeEntryIndex>, which is part of the search's state.
+;; which becomes name 0's as well; both names not yet found; and <FreeEntrySector> nonzero, so that the searches that
+;; go on from an entry pass free entries without noting them in <FreeEntryIndex>, which is part of the search's state
+;; (the first file's search sets it back to 0, harmlessly).
 ;;
 ;; Revision 2 also clears <RecordSize>. <Directory::MatchEntry> takes an entry's record size only while it is 0, and
 ;; <Files::OpenRead> leaves the last source's in it, so in revision 1 a relative file found after another relative file
@@ -3369,8 +3371,8 @@ MEMORY_COUNT = 5
 ;; None of them ends through <Finish>. M-W returns to the idle loop with the error channel as <Execute> set it, 00, OK.
 ;; M-R with a count points the error channel at the memory (<CommandPointer>+2 and +3,
 ;; <ChannelLastByte>+<MESSAGE_CHANNEL>, through <Files::NextByte::ErrorReady>), so the bytes are read on channel 15;
-;; with one byte it sends <DataByte> and then the message. M-E returns only if the code it calls does. Reached through
-;; the command table.
+;; with one byte it sends <DataByte>, then a RETURN with EOI that ends the read, and the message is reset to 00, OK. M-E
+;; returns only if the code it calls does. Reached through the command table.
 ;; Errors: 31 = SYNTAX ERROR, no '-' or a letter other than R, W or E, through <Fail>
 ;; Also: MEM (D4040)
 .proc Memory

@@ -417,7 +417,8 @@
 
 ;; Sets the channel's last character, <ChannelLastByte>, to the place of the record's last nonzero byte, looking in the
 ;; next buffer first if the record runs into it; an all-zero record ends at its first byte.
-;; In: Channel = the channel, with its pointer at the record's start and <ChannelNextRecord> past the record
+;; In: Channel = the channel, with its pointer at the record's start (or, from <SeekRecord>, at the wanted byte, which
+;;   then stands for the start: an all-zero record ends there) and <ChannelNextRecord> past the record
 ;; Out: ChannelLastByte = the place of the record's last nonzero byte
 ;; Also: SETLST (D4040)
 .proc FindRecordEnd
@@ -473,7 +474,8 @@
 ;; Looks back from byte <Work1> of the active buffer, down to byte 2 and for at most <Work2> bytes, for one that is not
 ;; zero.
 ;; In: Work1 = the place to start, Work2 = how many bytes to look at
-;; Out: carry = set if found, with A = its place; Work2 = counted down by the bytes looked at
+;; Out: carry = set if found, with A = its place; Work2 = counted down by the bytes looked at when Y drops below 2,
+;;   by one less when one is found, and to $FF when the count runs out
 ;; Also: FNDLST (D4040)
 .proc FindLastNonzero
     jsr PointAtBuffer
@@ -791,8 +793,8 @@
 .endproc
 
 ;; Makes the active buffer a block of empty records: zeros after the link, with $FF at each record's start, from
-;; <ChannelNextRecord> (where the last record ended in the block before). It leaves <ChannelNextRecord> at the last
-;; record's place, or 0 if it ends the block.
+;; <ChannelNextRecord> (the place of the last record in the block before, to which it adds the record's size). It leaves
+;; <ChannelNextRecord> at the last record's place, or 0 if it ends the block.
 ;; In: Channel = the channel, ChannelNextRecord = the place of the last record in the block before
 ;; Out: ChannelNextRecord = the place of the block's last record, or 0 if the records end exactly at the block's end
 ;; Also: NULBUF (D4040)

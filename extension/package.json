@@ -2222,7 +2222,7 @@
                   "maximum": 15
                 },
                 "uniqueItems": true,
-                "description": "PET: the device numbers of the dual disk drives on the IEEE-488 bus, such as [8, 9], each the diskModel. Each needs its ROMs, MAME's c4040 or c2040 set, in driveRomDirectory or beside the PET's dumps (romDirectory, RETROCORE_PET_ROMS or the cache's pet-roms/extract), whatever roms says. A 4032 has one as 8 when the ROMs are found; [] leaves it out. VIC-20 and 64: the device numbers, 8 to 11, of the drives on the serial bus, each the diskModel, with MAME's c1541 or c1540 set when it is found, else the SDK's build of the same DOS."
+                "description": "PET: the device numbers of the dual disk drives on the IEEE-488 bus, such as [8, 9], each the diskModel. Each runs its ROMs: MAME's c4040 or c2040 set, in driveRomDirectory or beside the PET's dumps (romDirectory, RETROCORE_PET_ROMS or the cache's pet-roms/extract), whatever roms says; without the c4040 set, a 4040 runs the SDK's build of its ROMs, and a 2040 needs its set. A 4032 has one as 8; [] leaves it out. VIC-20 and 64: the device numbers, 8 to 11, of the drives on the serial bus, each the diskModel, with MAME's c1541 or c1540 set when it is found, else the SDK's build of the same DOS."
               },
               "diskModel": {
                 "type": "string",
@@ -2475,7 +2475,7 @@
                   "The Color Computer 3: Extended Color BASIC 2.0, the GIME and 128 KB.",
                   "The PET 2001 with the BASIC 2 upgrade ROMs, the 2001-N's: a green screen by default.",
                   "The 1977 PET 2001: BASIC 1, the white screen and the chiclet keyboard.",
-                  "The PET 4032 (or, with 16 KB, the 4016): BASIC 4 with its disk commands, the graphics keyboard, and a 4040 as device 8 when its ROMs are found.",
+                  "The PET 4032 (or, with 16 KB, the 4016): BASIC 4 with its disk commands, the graphics keyboard, and a 4040 as device 8.",
                   "The PET 4032 with the business keyboard and its editor.",
                   "The BBC Micro Model B: MOS 1.20, BASIC II, 32 KB and, unless diskInterface is false, the 8271 with DNFS 1.20.",
                   "The BBC Micro Model A: MOS 1.20, BASIC II and 16 KB, with no disk interface.",

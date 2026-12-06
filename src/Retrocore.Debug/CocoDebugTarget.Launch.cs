@@ -89,6 +89,14 @@ internal sealed partial class CocoDebugTarget
         CocoRoms roms;
         CocoDiskController? disk = null;
         string?[] disks = args.ImagePaths("disks", "game.dsk");
+        MultiPakLayout? layout = MultiPakLayout.Parse(args);
+        bool fitsDisk = layout?.Has(MultiPakLayout.DiskController) ?? args.Bool("diskController") ?? disks.Length != 0;
+        bool fitsPak = layout?.Has(MultiPakLayout.Rs232Pak) ?? args.Bool("rs232Pak") ?? false;
+        if (layout is not null && disks.Length != 0 && !fitsDisk)
+        {
+            throw new ArgumentException("disks need a disk controller: put \"diskController\" in one of multiPak's slots.");
+        }
+
         if (directory is null)
         {
             // Without dumps, the ROMs are built from the SDK's sources: Color, Extended and Disk BASIC, or the
@@ -109,13 +117,13 @@ internal sealed partial class CocoDebugTarget
                 roms = CocoRoms.ForCoco12(colorBasic.Sections[0].Bytes.Span, extendedBasic);
             }
 
-            if (args.Bool("diskController") ?? disks.Length != 0)
+            if (fitsDisk)
             {
                 int version = Version(args.String("diskBasic") ?? "1.1", "diskBasic", "1.0", "1.1");
                 disk = new(CocoSdkModules.AssembleDiskBasic(Path.Join(sdk, "DiskBasic.asm"), version).Sections[0].Bytes.Span);
             }
 
-            CocoDebugTarget sdkTarget = Finish(args, configuration, roms, disk, disks, Rs232PakRom(args, sdk));
+            CocoDebugTarget sdkTarget = Finish(args, configuration, roms, disk, disks, fitsPak ? Rs232PakRom(sdk) : null, layout);
             sdkTarget.SdkRoms = true;
             return sdkTarget;
         }
@@ -123,7 +131,7 @@ internal sealed partial class CocoDebugTarget
         try
         {
             roms = CocoRoms.Load(model, directory, color, extended);
-            if (args.Bool("diskController") ?? disks.Length != 0)
+            if (fitsDisk)
             {
                 int version = Version(args.String("diskBasic") ?? "1.1", "diskBasic", "1.0", "1.1");
                 disk = new(CocoRoms.LoadDiskBasic(directory, version));
@@ -135,21 +143,20 @@ internal sealed partial class CocoDebugTarget
         }
 
         // The pak's ROM is the dump when it is there, and otherwise built from its source like the other ROMs.
-        byte[]? rs232Rom = args.Bool("rs232Pak") ?? false ? CocoRoms.LoadRs232Pak(directory) : null;
-        if (rs232Rom is null && (args.Bool("rs232Pak") ?? false))
+        byte[]? rs232Rom = fitsPak ? CocoRoms.LoadRs232Pak(directory) : null;
+        if (rs232Rom is null && fitsPak)
         {
             string? sdkRoms = args.String("sdkRoms");
             string sdk = CocoSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
-            rs232Rom = Rs232PakRom(args, sdk);
+            rs232Rom = Rs232PakRom(sdk);
         }
 
-        return Finish(args, configuration, roms, disk, disks, rs232Rom);
+        return Finish(args, configuration, roms, disk, disks, rs232Rom, layout);
     }
 
-    // The RS-232 Pak's ROM built from Rs232Pak.asm when the launch fits the pak, or null.
-    private static byte[]? Rs232PakRom(JsonObject args, string sdk) => args.Bool("rs232Pak") ?? false
-        ? CocoSdkModules.AssembleRs232Pak(Path.Join(sdk, "Rs232Pak.asm")).Sections[0].Bytes.ToArray()
-        : null;
+    // The RS-232 Pak's ROM built from Rs232Pak.asm.
+    private static byte[] Rs232PakRom(string sdk) =>
+        CocoSdkModules.AssembleRs232Pak(Path.Join(sdk, "Rs232Pak.asm")).Sections[0].Bytes.ToArray();
 
     // Builds the machine and puts in the media the launch names.
     private static CocoDebugTarget Finish(
@@ -158,15 +165,27 @@ internal sealed partial class CocoDebugTarget
         CocoRoms roms,
         CocoDiskController? disk,
         string?[] disks,
-        byte[]? rs232Rom)
+        byte[]? rs232Rom,
+        MultiPakLayout? layout)
     {
-        CocoMachine machine = new(configuration, roms, disk);
+        // The pak's ROM is there whenever the launch fits the pak, the dump or its build.
+        CocoRs232Pak? rs232 = rs232Rom is null ? null : new(rs232Rom);
+        CocoMachine machine = new(configuration, roms);
+        if (layout is not null)
+        {
+            machine.Bus.CartridgePort = layout.Build(disk, rs232);
+        }
+        else
+        {
+            CocoCartridge? pack = args.String("cartridge") is { } cartridge
+                ? new(File.ReadAllBytes(Path.GetFullPath(cartridge)), args.Bool("autostart") ?? true)
+                : null;
+
+            machine.Bus.CartridgePort = Port(pack, disk, rs232);
+        }
+
         CocoDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
         target.SetSound(args.String("sound") ?? "speaker");
-        if (args.String("cartridge") is { } cartridge)
-        {
-            machine.Bus.Cartridge = new(File.ReadAllBytes(Path.GetFullPath(cartridge)), args.Bool("autostart") ?? true);
-        }
 
         machine.Bus.SerialPort.Cable = (args.String("serialCable") ?? "printer") switch
         {
@@ -178,7 +197,6 @@ internal sealed partial class CocoDebugTarget
         int baud = args.Int("serialBaud") ?? CocoSerialPort.DefaultBaudRate;
         if (baud is < 50 or > 19_200) { throw new ArgumentException("serialBaud must be 50 to 19200."); }
         machine.Bus.SerialPort.BaudRate = baud;
-        if (args.Bool("rs232Pak") ?? false) { machine.Bus.Rs232Pak = new(rs232Rom); }
         if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
         if (disks.Length > WesternDigitalFloppyDiskController.DriveCount)
         {
@@ -194,6 +212,20 @@ internal sealed partial class CocoDebugTarget
         }
 
         return target;
+    }
+
+    // What the cartridge port holds: one pak alone, or two or more in a Multi-Pak, the RS-232 Pak in slot 1, a ROM pack
+    // in slot 3 and the disk controller in slot 4, where the Multi-Pak's owner's manual suggests. The switch selects the
+    // ROM pack, or else the disk controller, so that its ROM has the slot as it did with no Multi-Pak.
+    private static CocoPak? Port(CocoCartridge? pack, CocoDiskController? disk, CocoRs232Pak? rs232)
+    {
+        CocoPak?[] fitted = [rs232, pack, disk];
+        if (fitted.Count(pak => pak is not null) < 2) { return pack ?? disk ?? (CocoPak?)rs232; }
+        CocoMultiPak multiPak = new(pack is not null ? 3 : disk is not null ? 4 : 1);
+        multiPak.Fit(1, rs232);
+        multiPak.Fit(3, pack);
+        multiPak.Fit(4, disk);
+        return multiPak;
     }
 
     /// <summary>

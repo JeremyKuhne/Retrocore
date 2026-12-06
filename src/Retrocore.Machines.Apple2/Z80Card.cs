@@ -86,6 +86,12 @@ public abstract class Z80Card
     public Action<Z80Card>? InstructionBoundary { get; set; }
 
     /// <summary>
+    ///  Gets or sets what to call after each T-state the Z80 runs, before <see cref="InstructionBoundary"/>, such as a
+    ///  debugger following the opcodes it fetches.
+    /// </summary>
+    public Action<Z80Card>? TStateStepped { get; set; }
+
+    /// <summary>
     ///  Gets whether WAIT holds the Z80 at the opcode fetch of its next instruction, with the 6502 running, or held it
     ///  there and the Z80, given the bus back, has not stepped since: its PC is that instruction's address, and nothing
     ///  of it has run past its fetch's first T-state.
@@ -140,6 +146,7 @@ public abstract class Z80Card
     {
         if (!Running) { return; }
         Processor.StepCycle();
+        TStateStepped?.Invoke(this);
         if (Processor.FetchedOpcode) { _drained = false; }
         // The 6502's read comes in the refresh T-state of each opcode fetch, the one after the opcode's read.
         if (RefreshesHost && OwnsBus && Processor.IsRefreshing) { HostRead(heldAddress); }

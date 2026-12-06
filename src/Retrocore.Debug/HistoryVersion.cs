@@ -114,6 +114,16 @@ internal sealed record HistoryVersion(
     /// <returns>True when it can.</returns>
     internal static bool CanFollow(HistoryVersion version) => version.When < Latest.AddMilliseconds(-1);
 
+    /// <summary>
+    ///  Gets the time an id was made for, as a damaged version's row shows it when its manifest cannot be read.
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <returns>The time, in UTC; or null for an id this store does not make, or one whose time is no time.</returns>
+    internal static DateTime? TimeOf(string? id) =>
+        IsId(id) && DateTime.TryParseExact(id.AsSpan(0, 18), "yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTime when)
+            ? when
+            : null;
+
     // The part of an id its time makes: the time to the millisecond.
     private static string IdTime(DateTime when) => when.ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture);
 

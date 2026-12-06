@@ -591,7 +591,8 @@ public sealed class ProjectLaunchTests
             { "sdk": "1", "name": "bookshop", "cpu": "6809", "sources": ["src/*.s"], "entry": "START",
               "targets": { "tape": { "machine": "{{machine}}", "environment": "colorbasic" },
                            "disk": { "machine": "{{machine}}", "environment": "colorbasic", "options": { "diskController": true } },
-                           "alone": { "machine": "{{machine}}", "environment": "colorbasic", "options": { "extendedBasic": "none" } } } }
+                           "alone": { "machine": "{{machine}}", "environment": "colorbasic", "options": { "extendedBasic": "none" } },
+                           "slots": { "machine": "{{machine}}", "environment": "colorbasic", "options": { "multiPak": { "slots": ["game.ccc"] } } } } }
             """);
 
         string main = Write("src/main.s", """
@@ -620,6 +621,9 @@ public sealed class ProjectLaunchTests
         client.Request("initialize", []);
         client.Fails("launch", Launch("disk")).Should().EndWith(
             "a colorbasic target boots Color BASIC with no disk controller, as Disk BASIC is the diskbasic environment, so its options and its launch cannot give 'diskController'.");
+
+        client.Fails("launch", Launch("slots")).Should().EndWith(
+            "a colorbasic target keeps ROM packs and the disk controller out of its cartridge port (rs232Pak fits the RS-232 Pak alone), so its options and its launch cannot give 'multiPak'.");
 
         if (machine != "coco3")
         {
@@ -670,7 +674,8 @@ public sealed class ProjectLaunchTests
               "targets": { "disk": { "machine": "{{machine}}", "environment": "diskbasic", "files": [{ "path": "data.bin", "name": "DATA.DAT" }] },
                            "own": { "machine": "{{machine}}", "environment": "diskbasic", "options": { "disks": ["x.dsk"] } },
                            "tape": { "machine": "{{machine}}", "environment": "diskbasic", "options": { "cassette": "x.cas" } },
-                           "pack": { "machine": "{{machine}}", "environment": "diskbasic", "options": { "cartridge": "x.ccc" } } } }
+                           "pack": { "machine": "{{machine}}", "environment": "diskbasic", "options": { "cartridge": "x.ccc" } },
+                           "slots": { "machine": "{{machine}}", "environment": "diskbasic", "options": { "multiPak": { "slots": ["diskController"] } } } } }
             """);
 
         File.WriteAllBytes(Path.Join(_folder, "data.bin"), [1, 2, 3]);
@@ -700,6 +705,9 @@ public sealed class ProjectLaunchTests
 
         client.Fails("launch", Launch("pack")).Should().EndWith(
             "a diskbasic target boots Disk BASIC from the cartridge port, which a cartridge would take over, so its options and its launch cannot give 'cartridge'.");
+
+        client.Fails("launch", Launch("slots")).Should().EndWith(
+            "a diskbasic target fits the disk controller in the cartridge port itself, without a Multi-Pak, so its options and its launch cannot give 'multiPak'.");
 
         // At Normal the load is paced to the machine's speed, and reported as Normal.
         JsonObject paced = Launch("disk");

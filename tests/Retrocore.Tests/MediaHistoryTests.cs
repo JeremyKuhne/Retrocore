@@ -424,6 +424,57 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  A restore that meets a damaged chunk fails with a message that says so, before the drive's disk is touched; and
+    ///  the delete request takes that version, and one whose manifest cannot be read at all, each on its own.
+    /// </summary>
+    [TestMethod]
+    public void ADamagedVersionFailsToRestoreAndIsDeletedOnItsOwn()
+    {
+        // The image's bytes follow its name's length, which no other test's drive has, so the chunk damaged below is
+        // named by no other test's version in this run's local data.
+        (Apple2Disk35Drive drive, _) = Drive("a-damaged-version.po");
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe");
+        keeper.Look([drive]);
+        Write(drive, block: 7, 0x42);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        JsonObject listed = MediaActions.History(drive, []);
+        Guid history = Guid.ParseExact(listed.String("history") ?? "", "N");
+        JsonArray versions = listed.Array("versions") ?? [];
+        string checkpoint = versions[0].String("id") ?? "";
+        string inserted = versions[1].String("id") ?? "";
+
+        // The chunk that holds block 7 as it went in, which only the inserted version names, with one byte changed.
+        MediaHistory store = new();
+        string hash = store.Version(history, inserted).Chunks[7 * 512 / MediaHistory.ChunkSize];
+        string chunk = Path.Join(store.Root, "Chunks", hash[..2], hash);
+        byte[] damaged = File.ReadAllBytes(chunk);
+        damaged[0] ^= 0x01;
+        File.WriteAllBytes(chunk, damaged);
+
+        IMedium before = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Action restore = () => MediaActions.Device(drive, "restoreVersion", Args(inserted));
+        restore.Should().Throw<InvalidDataException>().WithMessage("1 of the * parts of this version are gone from the history or damaged*");
+        drive.Medium.Should().BeSameAs(before);
+        Block(drive, 7).Should().AllBeEquivalentTo((byte)0x42);
+
+        // The checkpoint's manifest torn, it is listed as unreadable, and deleted through the request as any version is.
+        File.WriteAllText(Path.Join(store.Root, "Media", $"{history:N}", checkpoint + ".json"), "{\"id\": ");
+        listed = MediaActions.History(drive, []);
+        listed.Array("unreadable")?.Select(entry => entry?.GetValue<string>()).Should().ContainSingle().Which.Should().StartWith(checkpoint);
+        JsonObject damagedVersion = (listed.Array("damaged") ?? []).OfType<JsonObject>().Should().ContainSingle().Which;
+        damagedVersion.String("id").Should().Be(checkpoint);
+        damagedVersion.String("reason").Should().NotBeNullOrEmpty();
+        When(damagedVersion).Should().BeCloseTo(When(versions[0]), TimeSpan.FromMilliseconds(1), "its time is the one its id was made for, to the millisecond");
+        MediaActions.Device(drive, "deleteVersion", Args(checkpoint))?.String("outcome").Should().Be("deleted");
+        MediaActions.Device(drive, "deleteVersion", Args(inserted))?.String("outcome").Should().Be("deleted");
+        listed = MediaActions.History(drive, []);
+        listed.Array("unreadable").Should().BeEmpty();
+        listed.Array("versions").Should().BeEmpty();
+    }
+
+    /// <summary>
     ///  Slot 7's running disk has a history as any drive's: a version restores to it while the machine runs, which the
     ///  machine then reads, and Undo puts back the disk it replaced.
     /// </summary>
@@ -994,6 +1045,11 @@ public sealed class MediaHistoryTests
         disk.ReadBlock(block, bytes);
         return bytes;
     }
+
+    private static DateTime When(JsonNode? version) => DateTime.Parse(
+        version.String("when") ?? "",
+        System.Globalization.CultureInfo.InvariantCulture,
+        System.Globalization.DateTimeStyles.RoundtripKind);
 
     private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
 }

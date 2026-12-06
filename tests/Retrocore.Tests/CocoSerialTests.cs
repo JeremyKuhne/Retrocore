@@ -180,7 +180,9 @@ public class CocoSerialTests
     ///  through a loopback, waiting on RDRF; the round trip takes the characters' time at the programmed rate.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="romPack">Whether a ROM pack that starts itself is in the cartridge slot too.</param>
+    /// <param name="romPack">
+    ///  Whether a ROM pack that starts itself is beside it in a Multi-Pak, selected, so its Q clock has CART.
+    /// </param>
     [TestMethod]
     [DataRow(CocoModel.Coco2, false)]
     [DataRow(CocoModel.Coco3, false)]
@@ -231,7 +233,14 @@ public class CocoSerialTests
             """);
 
         machine.Bus.Write(0x3300, 0);
-        if (romPack) { machine.Bus.Cartridge = new([0x12], autostart: true); }
+        if (romPack)
+        {
+            CocoMultiPak multiPak = new(3);
+            machine.Bus.CartridgePort = multiPak;
+            multiPak.Fit(1, pak);
+            multiPak.Fit(3, new CocoCartridge([0x12], autostart: true));
+        }
+
         ulong start = machine.Bus.TimeUnits;
         double character = 10 / 1200.0;
         ulong limit = start + (ulong)(2 * message.Length * character * CocoTiming.TimeRate.Hertz);
@@ -302,57 +311,6 @@ public class CocoSerialTests
         (machine.Bus.Pia1.ControlB & 0x80).Should().Be(0);
         machine.Run((ulong)(2 * CocoTiming.ClockHertz));
         CocoMachineTests.Screen(machine).Should().Contain("OK", "BASIC warm started rather than jumping to $C000");
-    }
-
-    /// <summary>
-    ///  With the pack taken out, the pak drives CART from where the pack left it: an idle pak's pull-up holds it high,
-    ///  and an interrupting one pulls it low, raising the GIME's cartridge interrupt on a CoCo 3 only then. Taken out
-    ///  too, the pak leaves CART low.
-    /// </summary>
-    /// <param name="model">The model.</param>
-    /// <param name="interrupting">Whether the pak interrupts as the pack comes out.</param>
-    [TestMethod]
-    [DataRow(CocoModel.Coco2, false)]
-    [DataRow(CocoModel.Coco2, true)]
-    [DataRow(CocoModel.Coco3, false)]
-    [DataRow(CocoModel.Coco3, true)]
-    public void PakDrivesCartOnceAPackIsTakenOut(CocoModel model, bool interrupting)
-    {
-        CocoMachine machine = model == CocoModel.Coco3
-            ? CocoMachineTests.Create(model, 0, 0, 128)
-            : CocoMachineTests.Create(model, 12, 11, 64);
-
-        CocoRs232Pak pak = new();
-        machine.Bus.Rs232Pak = pak;
-        machine.Bus.Cartridge = new([0x12], autostart: true);
-        machine.Bus.Write(0xFF6B, 0x18);
-        machine.Bus.Write(0xFF6A, 0x09);
-        if (interrupting) { pak.Receive(0x41); }
-
-        // On a cycle where the pack leaves CART high, so that an interrupting pak's fall shows.
-        for (int cycle = 0; cycle < 8 && machine.Bus.Pia1.CB1 != interrupting; cycle++) { machine.StepCycle(); }
-        machine.Bus.Pia1.CB1.Should().Be(interrupting);
-        if (machine.Bus.Gime is not null)
-        {
-            // The pack's own rises are acknowledged, so only the pak's fall can raise it again.
-            machine.Bus.Write(0xFF92, 0);
-            machine.Bus.Write(0xFF92, CocoGime.CartridgeInterrupt);
-        }
-
-        machine.Bus.Cartridge = null;
-        machine.StepCycle();
-        machine.Bus.Pia1.CB1.Should().Be(!interrupting);
-        if (machine.Bus.Gime is { } coco3)
-        {
-            (coco3.PendingIrq & CocoGime.CartridgeInterrupt).Should().Be(
-                interrupting ? CocoGime.CartridgeInterrupt : 0,
-                interrupting ? "CART fell with the pak's interrupt" : "an idle pak's pull-up raises nothing");
-        }
-
-        // Taken out, the pak leaves CART low.
-        machine.Bus.Rs232Pak = null;
-        machine.StepCycle();
-        machine.Bus.Pia1.CB1.Should().BeFalse();
     }
 
     /// <summary>
@@ -467,14 +425,14 @@ public class CocoSerialTests
     }
 
     /// <summary>
-    ///  The pak's 4 KB ROM answers the whole cartridge window, repeating, but only when no ROM pack or disk controller
-    ///  has the slot; without it the pak's ACIA still works and the window is empty.
+    ///  The pak's 4 KB ROM answers the whole cartridge window, repeating, when CTS selects it: alone in the port, or in
+    ///  a Multi-Pak's CTS slot. Without its ROM the pak's ACIA still works and the window is empty.
     /// </summary>
     /// <param name="model">The model.</param>
     [TestMethod]
     [DataRow(CocoModel.Coco2)]
     [DataRow(CocoModel.Coco3)]
-    public void Rs232PakRomHasTheSlotWhenNothingElseDoes(CocoModel model)
+    public void Rs232PakRomHasTheSlotWhenSelected(CocoModel model)
     {
         // The CoCo 3 is looked at as it comes out of reset, with the cartridge's ROM in the upper 16 KB, before BASIC
         // moves to RAM.
@@ -502,16 +460,25 @@ public class CocoSerialTests
 
         machine.Bus.Area(0xC000).Should().Be(CocoMemoryArea.Cartridge);
 
-        // A disk controller has the slot before it, and a ROM pack before both.
+        // Without a Multi-Pak, a disk controller has no room beside the pak.
         CocoDiskController disk = new(CocoTestRoms.DiskBasic());
-        machine.Bus.DiskController = disk;
+        FluentActions.Invoking(() => machine.Bus.DiskController = disk).Should().Throw<InvalidOperationException>();
+
+        // In a Multi-Pak, the slot CTS selects has the window.
+        CocoMultiPak multiPak = new(4);
+        machine.Bus.CartridgePort = multiPak;
+        multiPak.Fit(1, pak);
+        multiPak.Fit(3, new CocoCartridge([0x12, 0x34], autostart: false));
+        multiPak.Fit(4, disk);
         machine.Bus.Peek(0xC000).Should().Be((byte)'D');
         machine.Bus.Peek(0xC001).Should().Be((byte)'K');
-        machine.Bus.Cartridge = new([0x12, 0x34], autostart: false);
+        machine.Bus.Write(CocoMultiPak.SelectAddress, 0x23);
         machine.Bus.Peek(0xC001).Should().Be(0x34);
-        machine.Bus.Cartridge = null;
-        machine.Bus.DiskController = null;
+        machine.Bus.Write(CocoMultiPak.SelectAddress, 0x03);
         machine.Bus.Peek(0xC001).Should().Be(rom[1]);
+        machine.Bus.Area(0xC000).Should().Be(CocoMemoryArea.Cartridge);
+        machine.Bus.Write(CocoMultiPak.SelectAddress, 0x13);
+        machine.Bus.Area(0xC000).Should().Be(CocoMemoryArea.None, "slot 2 is empty");
 
         // Its ACIA is there as before.
         machine.Bus.Write(0xFF6B, 0x1E);

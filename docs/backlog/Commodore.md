@@ -982,7 +982,10 @@ behaviour and to match the 1541.
   them.
 - The 4040's MAME oracle tests (`Pet4040OracleTests`) and the PET disk tests still pass. The 2040's
   (`Pet2040DiskTests`, and the oracle's DOS 1.2 cases) need DOS 1.2's chips from zimmers.net, which the container
-  couldn't reach, so they were skipped.
+  couldn't reach, so they were skipped. They ran on 2026-12-06 with the noise in place, MAME 0.289 and the PET
+  fixtures restored from the fixture copies (whose DOS 1.2 chips match MAME 0.289's CRC and SHA-1), and pass:
+  `UnitIsA2040`, `DirectoryLists` and `FormatSaveLoadAndCommands`, and the oracle's `Dos12PowerOnMatchesMame` and
+  `Dos12InitializeMatchesMame`, with the rest of both classes.
 - The 1541's gate array reads exactly as before: over four emulated seconds of tracks with long gaps at each zone,
   with read select and the motor toggled, its outputs hash the same on the branch and on `main`, and differently with
   the noise seeded differently.

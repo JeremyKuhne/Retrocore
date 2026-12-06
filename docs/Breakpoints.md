@@ -169,8 +169,9 @@ wherever that returns: the address after the call, past it when the routine skip
 rewrote. Loading the stack pointer, to switch stacks or to make room for locals, ends no call: a caller left above the
 new stack pointer is suspended, shown so in the call stack, and comes back when the stack pointer does, so stepping over
 CP/M's `CALL 5` waits for BDOS to return on its own stack. A step out whose caller is lost (its stack reused while it
-was suspended, a 6502 stack page that wraps, or more than 4,096 calls) stops there and says so; one whose caller never
-comes back runs to the step's budget.
+was suspended, a 6502 stack page that wraps, or more than 4,096 calls) stops there and says so. A step out, or a step
+over a call, whose call never comes back, as when it switches to another task's stack, runs until that stack is reused
+or the step's budget pauses it.
 
 A device that holds the CPU for a while, as a disk controller's HALT or the VIC-II's bus requests do, lets it go in
 its own time, and a step waits for the hold to end; a breakpoint where the hold ends is checked first. A step that

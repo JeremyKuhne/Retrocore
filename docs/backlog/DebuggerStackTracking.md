@@ -102,8 +102,8 @@ one of four ways, each observed, never inferred:
 3. **Replaced**: a new call or interrupt pushes its return word at the same slot of the same stack.
 4. **Forgotten**: reset, `RunCycles` (which follows no calls), a 6502 stack page that wraps, or the cap on frames.
 
-An SP load ends nothing (`TXS`; `LD SP`, `LXI SP`, `SPHL`; `LDS`, `TFR`/`EXG` into S, `PULU` of S; the 6800's
-`LDS` and `TXS`). A frame whose base is below SP after a load, or on a stack not in use, is *suspended*: kept, shown
+An SP load ends nothing (`TXS`; `LD SP`, `LXI SP`, `SPHL`; `LDS`, `TFR`/`EXG` into S, `PULU` of S, `LEAS` from
+another register or indirect; the 6800's `LDS` and `TXS`). A frame whose base is below SP after a load, or on a stack not in use, is *suspended*: kept, shown
 in the stack trace marked "(suspended)", and active again once SP is back at or below its base. A frame that ends by
 2, 3 or 4 is **lost**.
 
@@ -112,9 +112,9 @@ in the stack trace marked "(suspended)", and active again once SP is back at or 
 - **Step out** records the innermost frame's identity, suspended or not. It completes at the first boundary after that
   frame *returned*, wherever execution went: the return address, past it (BASIC's `RST $08` skipping its inline byte) or
   a rewritten address; no SP or address comparison is needed. If the frame is lost, it stops there with "The tracked
-  caller was lost (overwritten, reset or overflowed)". With no caller, the request fails, as now.
-- **Step over** records the innermost frame at its start, or none. It completes at a boundary where every frame
-  created during the step has ended and the start frame has not. A suspended frame has not ended, so stepping over
+  caller was lost", naming the ways it can be. With no caller, the request fails, as now.
+- **Step over** completes at a boundary where every frame created during the step has ended; stepping over a return
+  ends the start frame too, and completes. A suspended frame has not ended, so stepping over
   `CALL 5` waits for BDOS to restore SP and return instead of stopping inside it.
 - **The budget** stops as a pause, as does a five-second device hold (fix 1 and 2).
 
@@ -128,8 +128,8 @@ in the stack trace marked "(suspended)", and active again once SP is back at or 
   16-bit SP compares within half its range, so a stack that crosses `$0000`, as CP/M's from SP = 0, keeps its frames.
   #465's 6502 depth counter, page-rollover identity and accumulator tracking go.
 - A switch to another stack that never comes back (a task switch, `longjmp` past the caller) leaves the caller
-  suspended. Step out then runs until the old slot is reused (lost) or the budget pauses; it does not stop at the
-  switch, as #465 did, because a load cannot tell a switch from BDOS's save-switch-restore. A switch to a stack below
+  suspended. Step out, and step over of the call that switched, then run until the old slot is reused (lost) or the
+  budget pauses; neither stops at the switch, as #465 did, because a load cannot tell a switch from BDOS's save-switch-restore. A switch to a stack below
   the caller looks like an allocation and leaves it active.
 - Coroutines that switch stacks within a call break rule 1's nesting: another coroutine's suspended frames pushed
   during the call are lost when it returns.

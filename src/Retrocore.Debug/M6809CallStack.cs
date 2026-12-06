@@ -14,10 +14,11 @@ namespace Retrocore.Debug;
 ///   PC; <c>CWAI</c> stacks the whole set before it waits, and the interrupt that wakes it uses that frame. What ran
 ///   is judged from the opcode and page byte the CPU fetched and whether it was taking an interrupt, not from memory
 ///   read afterwards, so an interrupt taken before an <c>LDS</c> is not that <c>LDS</c>; only <c>JSR</c> indexed, for
-///   its length, and <c>TFR</c>, <c>EXG</c> and <c>PULU</c>, for their registers, read their postbyte from memory. A call ends as
-///   <see cref="CallFrames"/> states: once an instruction other than a load of S moves S above it (<c>RTS</c>,
-///   <c>RTI</c>, <c>PULS</c>, <c>LEAS</c>), or its return address is overwritten. <c>LDS</c>, <c>TFR</c> or
-///   <c>EXG</c> into S, and <c>PULU</c> of S load S, which ends no call: frames above the new S are suspended.
+///   its length, and <c>TFR</c>, <c>EXG</c>, <c>PULU</c> and <c>LEAS</c>, for their registers, read their postbyte
+///   from memory. A call ends as <see cref="CallFrames"/> states: once an instruction other than a load of S moves S
+///   above it (<c>RTS</c>, <c>RTI</c>, <c>PULS</c>, <c>LEAS n,S</c>), or, while suspended, its return address is
+///   overwritten. <c>LDS</c>, <c>TFR</c> or <c>EXG</c> into S, <c>PULU</c> of S, and <c>LEAS</c> from another register
+///   or indirect load S, which ends no call: frames above the new S are suspended.
 ///  </para>
 /// </remarks>
 internal sealed class M6809CallStack : FrameTracker
@@ -170,15 +171,23 @@ internal sealed class M6809CallStack : FrameTracker
     private static bool IsSoftwareInterrupt(byte opcode, byte page) =>
         opcode == 0x3F || (opcode is 0x10 or 0x11 && page == 0x3F);
 
-    // LDS in any mode, TFR or EXG into S, whose postbyte names S as 4, and PULU with S in its postbyte.
+    // LDS in any mode, TFR or EXG into S, whose postbyte names S as 4, PULU with S in its postbyte, and LEAS from
+    // anything but S itself: only LEAS n,S moves S by an offset, a pull or an allocation.
     private bool LoadsS(byte opcode, byte next, ushort pc) => opcode switch
     {
         0x10 => next is 0xCE or 0xDE or 0xEE or 0xFE,
         0x37 => (_memory.Peek((ushort)(pc + 1)) & 0x40) != 0,
+        0x32 => !OffsetsS(_memory.Peek((ushort)(pc + 1))),
         0x1F => (_memory.Peek((ushort)(pc + 1)) & 0x0F) == 4,
         0x1E => _memory.Peek((ushort)(pc + 1)) is var registers && ((registers & 0x0F) == 4 || (registers >> 4) == 4),
         _ => false
     };
+
+    // Whether an indexed postbyte is S plus an offset, or a register: S as its base, not indirect, PC-relative or
+    // extended indirect.
+    private static bool OffsetsS(byte postbyte) =>
+        (postbyte & 0x60) == 0x60
+            && ((postbyte & 0x80) == 0 || ((postbyte & 0x10) == 0 && (postbyte & 0x0F) is not (0x0C or 0x0D)));
 
     /// <inheritdoc/>
     protected override bool Intact(CallFrame frame) => Word(frame.Slot) == frame.Return;

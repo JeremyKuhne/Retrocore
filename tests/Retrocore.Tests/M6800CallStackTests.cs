@@ -95,7 +95,7 @@ public class M6800CallStackTests
         calls.Complete(Frame(0x1001, InterruptStack), Frame(0x3000, InterruptStack), fromWait: true);
         calls.ReturnTarget().Should().Be(((ushort)0x1001, Top));
 
-        // The caller's frame shows S as the debugger shows its registers: its S entry, third in A B X S CC PC.
+        // The caller's frame shows S as the debugger shows its registers: its S entry, fourth in A B X S CC PC.
         DebugFrame caller = calls.Frames(Frame(0x3000, InterruptStack))[1];
         caller[3].Should().Be((ushort)Top);
     }

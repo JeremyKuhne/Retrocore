@@ -2133,8 +2133,8 @@ internal sealed partial class DebugSession
             DebugFrame r = cpu.Frame;
             DebugPosition? now = _debug.Position(cpu, r.ProgramCounter);
 
-            // Step over and out never stop inside a call or interrupt entered during the step, even one suspended
-            // while its routine runs on another stack. Step out ends once its caller's frame returns, wherever that
+            // Step over and out never stop inside a call or interrupt entered during the step while it is tracked,
+            // even suspended while its routine runs on another stack; one lost no longer holds them. Step out ends once its caller's frame returns, wherever that
             // goes: its return address, past it when the routine skips inline data, or a rewritten address.
             bool inner = cpu.CallStack.TrackedSince(begun);
             FrameEnding? ending = caller is { } frame ? cpu.CallStack.Ending(frame) : null;
@@ -2166,8 +2166,8 @@ internal sealed partial class DebugSession
             {
                 Stopped(
                     "step",
-                    description: "The tracked caller was lost (its return address was overwritten, a reset or a stack "
-                        + "overflow forgot it); step or continue from here.",
+                    description: "The tracked caller was lost: its stack was reused, it was abandoned when an outer call "
+                        + "returned, or a reset or stack overflow forgot it; step or continue from here.",
                     threadId: ThreadOf(cpu));
 
                 return;

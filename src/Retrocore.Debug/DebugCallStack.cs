@@ -16,9 +16,9 @@ namespace Retrocore.Debug;
 ///  </para>
 ///  <para>
 ///   A call ends as <see cref="CallFrames"/> states: once an instruction other than <c>TXS</c> moves S above it
-///   (<c>RTS</c>, <c>RTI</c>, <c>PLA</c>), or its return address is overwritten. <c>TXS</c> loads S, which ends no call:
-///   frames above the new S are suspended. A push or pull that wraps S past the page's end overflows the stack, which
-///   forgets the calls on it.
+///   (<c>RTS</c>, <c>RTI</c>, <c>PLA</c>), or, while suspended, its return address is overwritten. <c>TXS</c> loads S,
+///   which ends no call: frames above the new S are suspended. A push or pull that wraps S past the page's end
+///   overflows the stack, which forgets the calls on it.
 ///  </para>
 /// </remarks>
 internal sealed class DebugCallStack : FrameTracker

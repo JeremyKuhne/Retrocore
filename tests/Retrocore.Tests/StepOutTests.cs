@@ -116,7 +116,7 @@ public class StepOutTests
     }
 
     /// <summary>
-    ///  A 6809 instruction that moves S past the caller pops it, and step out ends there; one that loads S ends no call.
+    ///  A 6809 LEAS n,S that moves S past the caller pops it, and step out ends there; one that loads S ends no call.
     /// </summary>
     /// <param name="operation">The instruction that changes S.</param>
     [TestMethod]
@@ -185,10 +185,10 @@ public class StepOutTests
             client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             JsonObject stop = client.Event("stopped");
 
-            // LEAS moving S past the caller pops it, a return wherever it goes; TFR, EXG and PULU of S load S, which ends
-            // no call, so the step runs on to the breakpoint with the caller suspended. LEAS [,X] lowers S, as an
-            // allocation would, and keeps it active.
-            bool pops = operation is "leas" or "leas-x-discard" or "leas-s-discard";
+            // LEAS n,S moving S past the caller pops it, a return wherever it goes. TFR, EXG and PULU of S, and LEAS
+            // from X, load S, which ends no call, so the step runs on to the breakpoint with the caller suspended;
+            // LEAS [,X] lowers S, as an allocation would, and keeps it active.
+            bool pops = operation == "leas-s-discard";
             stop.String("reason").Should().Be(pops ? "step" : "instruction breakpoint");
             stop.String("description").Should().BeNull();
             client.Request("evaluate", new() { ["expression"] = "PC" })

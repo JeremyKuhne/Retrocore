@@ -38,11 +38,14 @@ ENTRY_SIZE = 32
 ;; entry's byte 0 is its file type.
 ENTRY_FIRST_BLOCK = 1
 
-;; The offset of the 16 characters of the file's name in an entry, padded with shifted spaces ($A0).
+;; The most characters a file's name has.
+NAME_LENGTH = 16
+
+;; The offset of the file's name in an entry, its <NAME_LENGTH> characters padded with shifted spaces ($A0).
 ENTRY_NAME = 3
 
 ;; The offset after the last character of an entry's name.
-ENTRY_NAME_END = ENTRY_NAME + 16
+ENTRY_NAME_END = ENTRY_NAME + NAME_LENGTH
 
 ;; The offset of a relative file's first side sector (track, then sector) in an entry: 0 for a file that is not
 ;; relative.
@@ -73,7 +76,7 @@ NAME_PADDING = $A0
 ;; The BAM is the block allocation map, track 18 sector 0, which the DOS keeps in RAM for each drive (<BamPages>) and
 ;; writes back to the disk later (<Bam::WriteForChannel>). For each track it holds four bytes from the track times 4:
 ;; the count of free sectors, then three bytes of bits, one a sector, set when the sector is free.
-;; In: DriveNumber = the drive, Track and Sector = the block
+;; In: DriveNumber = the drive, Track = the block's track, Sector = its sector
 ;; Out: carry = set, BamPointer = the drive's BAM, X = the sector's bit in <BitMasks>, Y = the offset of the track's
 ;;   count, or of the bit's byte when the block was already free
 ;; Also: FRETS (D4040)
@@ -322,12 +325,12 @@ NAME_PADDING = $A0
 
     ;; Puts the next lines in the buffer, and gives the byte.
     ;;
-    ;; Revision 1 jumps to the refill, whose end returns the byte as <DataByte>. But the refill reads the directory,
-    ;; and when it goes on to the next directory block, <Files::FollowLink> reads through <Files::ReadByte>, which stores
-    ;; the last byte of the block just left (the high byte of its eighth entry's block count) in <DataByte>. The listing
-    ;; byte, the 0 that ends the buffer's last line, is then replaced by that byte: harmless while it is 0, but a file of
-    ;; 256 blocks or more in that place corrupts the line BASIC loads. Revision 2 keeps the byte on the stack across the
-    ;; refill.
+    ;; Revision 1 jumps to the refill, whose end returns the byte as <DataByte>. But the refill reads the
+    ;; directory, and when it goes on to the next directory block, <Files::FollowLink> reads through
+    ;; <Files::ReadByte>, which stores the last byte of the block just left (the high byte of its eighth entry's block
+    ;; count) in <DataByte>. The listing's byte, the 0 that ends the buffer's last line, is then replaced by that
+    ;; byte: harmless while it is 0, but a file of 256 blocks or more in that place corrupts the line BASIC loads.
+    ;; Revision 2 keeps the byte on the stack across the refill.
     ;; Also: GD1 (D4040)
     Refill:
     .if REVISION = 1
@@ -341,20 +344,30 @@ NAME_PADDING = $A0
 .endproc
 
 .endscope
+
 .scope Bam continued
 
-;; TODO
+;; The bytes of a track's entry in the BAM: its count of free sectors, then three bytes of bits. A track's entry starts
+;; at the track times this.
+TRACK_ENTRY_SIZE = 4
+
+;; Adds up the free blocks of <DriveNumber>'s disk, from the free count of each track in its BAM (<BamPages>), and puts
+;; the sum in <BlockTotal>. The directory track, 18, is left out, as the directory's own: the listing's `BLOCKS FREE`
+;; counts only the blocks a file can have.
+;; In: DriveNumber = the drive
+;; Out: BlockTotal = the free blocks, low byte then high; A = the low byte, X = the high, Temporary = the BAM's address
 ;; Also: NUMFRE (D4040)
 .proc CopyFreeBlocks
+    ; Temporary points at the drive's BAM, and Y at track 1's count; X and A are the sum.
     ldx DriveNumber
     lda BamPages,x
     sta Temporary + 1
-    ldy #4
+    ldy #TRACK_ENTRY_SIZE
     lda #0
     sta Temporary
     tax
 
-    ;; TODO
+    ;; Adds the track's count, carrying into X.
     ;; Also: NUMF1 (D4040)
     Add:
     clc
@@ -362,16 +375,16 @@ NAME_PADDING = $A0
     bcc NextTrack
     inx
 
-    ;; TODO
+    ;; On to the next track's count, past the directory track, to the last track.
     ;; Also: NUMF2 (D4040)
     NextTrack:
     iny
     iny
     iny
     iny
-    cpy #$48
+    cpy #Directory::DIRECTORY_TRACK * TRACK_ENTRY_SIZE
     beq NextTrack
-    cpy #$90
+    cpy #TrackLimit * TRACK_ENTRY_SIZE
     bne Add
     sta BlockTotal
     stx BlockTotal + 1
@@ -382,18 +395,29 @@ NAME_PADDING = $A0
 
 .scope Commands continued
 
-;; TODO
+;; A carriage return with bit 7 set, which the scan for a command's second names looks for to read the rest of the
+;; string: a command line has none, so nothing ends the scan early.
+SHIFTED_RETURN = $8D
+
+;; Runs the string in <CommandBuffer>, which the PET sent to the command channel, or which came with an OPEN as a file
+;; name. It first sets the error channel to 00, OK. A string that came with an OPEN on a data channel (bit 7 of
+;; <SecondaryCommand> set, and a secondary address other than 15) is a file name, and goes to <Files::Open>. Any other
+;; is a command: its first letter is looked up in <CommandLetters>, R, S and N have their names parsed first
+;; (<ParseNames>), and the handler is reached through <CommandRoutinesLow> and <CommandRoutinesHigh>. Each handler ends
+;; the command itself, usually with <Finish>.
+;; In: CommandPointer = the string's length (its low byte, the command buffer's count)
+;; Errors: 31 = SYNTAX ERROR, the letter is not a command's, through <Fail>; and each command's own
 ;; Also: PARSXQ (D4040)
 .proc Execute
     jsr Errors::SetOk
     lda SecondaryCommand
     bpl CommandChannel
     and #$F
-    cmp #$F
+    cmp #COMMAND_SECONDARY
     beq CommandChannel
     jmp Files::Open
 
-    ;; TODO
+    ;; A command: the tables are cleared and the length set (<Prepare>), and the first letter goes to <Character>.
     ;; Also: PS05 (D4040)
     CommandChannel:
     jsr Prepare
@@ -401,7 +425,7 @@ NAME_PADDING = $A0
     sta Character
     ldx #COUNT - 1
 
-    ;; TODO
+    ;; Looks for the letter in <CommandLetters>, from the last; none matches, and the command is a 31 SYNTAX ERROR.
     ;; Also: PS10 (D4040)
     Search:
     lda CommandLetters,x
@@ -412,7 +436,7 @@ NAME_PADDING = $A0
     lda #ERROR_INVALID_COMMAND
     jmp Fail
 
-    ;; TODO
+    ;; Found: <CommandNumber> = the command's index. From <FIRST_PARSED> on (R, S, N) the names are parsed first.
     ;; Also: PS20 (D4040)
     Found:
     stx CommandNumber
@@ -420,7 +444,7 @@ NAME_PADDING = $A0
     bcc Dispatch
     jsr ParseNames
 
-    ;; TODO
+    ;; Jumps to the handler's address from <CommandRoutinesLow> and <CommandRoutinesHigh>, through <Temporary>.
     ;; Also: PS30 (D4040)
     Dispatch:
     ldx CommandNumber
@@ -431,7 +455,14 @@ NAME_PADDING = $A0
     jmp (Temporary)
 .endproc
 
-;; TODO
+;; Ends a command successfully. If <ErrorFlash> holds an error that a command left pending, <Fail> ends it with that
+;; error instead; otherwise the message is 00, OK, with track 0 and sector 0. The error LED goes off, <LastDrive> =
+;; <DriveNumber>, so that the next name without a drive goes to this drive, <CommandBuffer> is cleared and both internal
+;; channels are freed.
+;; Entry:
+;;   Report = the scratch command ends here, with its message number in A (1, `FILES SCRATCHED`), the count in <Track>
+;;     and Y as the sector
+;; Errors: the error in <ErrorFlash>, when there is one, through <Fail>
 ;; Also: ENDCMD (D4040)
 .proc Finish
     lda ErrorFlash
@@ -440,7 +471,8 @@ NAME_PADDING = $A0
     tya
     sty Track
 
-    ;; TODO
+    ;; The scratch command ends here: message A with <Track> as the count and Y as the sector. The command buffer's
+    ;; count is cleared too.
     ;; Also: SCREND (D4040)
     Report:
     sty Sector
@@ -453,13 +485,15 @@ NAME_PADDING = $A0
     jmp Files::FreeInternalChannels
 .endproc
 
-;; TODO
+;; Zeroes the <CommandBuffer>'s bytes, all <COMMAND_LENGTH_MAX> of them.
+;; Out: CommandBuffer = 0 throughout, A = 0, Y = $FF
+;; Keeps: X
 ;; Also: CLRCB (D4040)
 .proc ClearBuffer
     ldy #COMMAND_LENGTH_MAX - 1
     lda #0
 
-    ;; TODO
+    ;; Each byte, from the last.
     ;; Also: CLRB2 (D4040)
     Loop:
     sta CommandBuffer,y
@@ -468,16 +502,22 @@ NAME_PADDING = $A0
     rts
 .endproc
 
-;; TODO
+;; Ends a command with error A: track and sector 0 in the message, then the error channel's handling in
+;; <Errors::Abort>, which lights the error LED, frees the internal channels and goes back to the idle loop. It never
+;; returns.
+;; In: A = the error number, in BCD
 ;; Also: CMDERR (D4040)
 .proc Fail
     ldy #0
     sty Track
     sty Sector
+    ; Does not return: Errors::Abort ends the command.
     jmp Errors::Abort
 .endproc
 
-;; TODO
+;; Finds the drive of a string that names at most a drive (I, V, B-P's channel, OPEN of "#"). <FileNameStart> is the
+;; place before the ':', where a drive's digit is, or 0 when there is no ':'; then <FindDrive> sets <DriveNumber>.
+;; Out: DriveNumber = the drive, Structure = $FF when none was given, else 0
 ;; Also: SIMPRS (D4040)
 .proc ParseDriveOnly
     ldx #0
@@ -489,13 +529,14 @@ NAME_PADDING = $A0
     dey
     sty FileNameStart
 
-    ;; TODO
+    ;; Jumps to <FindDrive>.
     ;; Also: SP10 (D4040)
     ToFindDrive:
     jmp FindDrive
 .endproc
 
-;; TODO
+;; Scans the string from its start for ':' (<ScanFor>).
+;; Out: Y = the place just past it, or 0 with zero set when there is none; X = the commas before it
 ;; Also: PRSCLN (D4040)
 .proc FindColon
     ldy #0
@@ -504,19 +545,34 @@ NAME_PADDING = $A0
     jmp ScanFor
 .endproc
 
-;; TODO
+;; Works out the names of a string with ':' and perhaps '=': each name's start in <FileNameStart>, the counts in
+;; <FirstStreamEnd> and <SecondStreamEnd>, <SecondStreamStart>, and <Structure>, the string's shape. A command's names
+;; are two lists ("streams"): those before the '=' and those after it, as in C0:NEW=0:OLD1,0:OLD2.
+;;
+;; <Structure>'s bit 7 means a pattern ('*' or '?') in the first names, bit 6 more than one first name, bit 5 first
+;; names given; bits 3, 2 and 1 are the same for the second names, and bit 0 means no second names. A bit that the
+;; command's byte of <CommandPatterns> forbids is a syntax error.
+;; Entry:
+;;   AfterColon = with Y past the ':' and X its commas, as <FindColon> leaves them (C comes here)
+;;   Equals = with <FileNameStart> set (<Files::LoadDirectory> comes here)
+;; Out: X = the command's number, A = 0
+;; Errors:
+;;   30 = SYNTAX ERROR, the shape is forbidden for the command; <ErrorFlash> holds the clashing bits until
+;;     <Errors::Recover> clears it
+;;   34 = SYNTAX ERROR, no ':' or a ',' before it
 ;; Also: TAGCMD (D4040)
 .proc ParseNames
     jsr FindColon
     bne AfterColon
 
-    ;; TODO
+    ;; No ':', or a ',' before it: 34 SYNTAX ERROR, no file given.
     ;; Also: TC25 (D4040)
     NoName:
     lda #ERROR_NO_NAME
     jmp Fail
 
-    ;; TODO
+    ;; With Y past the ':' and X its commas, as <FindColon> leaves them (C comes here): <FileNameStart> = the place
+    ;; before the ':', where the drive is.
     ;; Also: TC30 (D4040)
     AfterColon:
     dey
@@ -525,7 +581,8 @@ NAME_PADDING = $A0
     txa
     bne NoName
 
-    ;; TODO
+    ;; With <FileNameStart> set (<Files::LoadDirectory> comes here): scans on for '='. Bit 6 if there is more than one
+    ;; first name.
     ;; Also: TC35 (D4040)
     Equals:
     lda #'='
@@ -534,7 +591,8 @@ NAME_PADDING = $A0
     beq FirstNames
     lda #%01000000
 
-    ;; TODO
+    ;; Sets <Structure>'s bit 5 and bit 0, with bit 6. <FirstStreamEnd> and <SecondStreamEnd> are the names' count, so
+    ;; no second names yet. Bit 7 is set if any had a pattern, and <PatternFlag> is cleared for the second names.
     ;; Also: TC40 (D4040)
     FirstNames:
     ora #%00100001
@@ -550,7 +608,9 @@ NAME_PADDING = $A0
     lda #0
     sta PatternFlag
 
-    ;; TODO
+    ;; Y = 0 means no '='. Otherwise the second names' start goes into <FileNameStart>, <SecondStreamStart> =
+    ;; <FirstStreamEnd>, and the rest of the string is scanned (for <SHIFTED_RETURN>, which is not there);
+    ;; <SecondStreamEnd> = the names in all. Bit 3 if they had a pattern.
     ;; Also: TC50 (D4040)
     SecondNames:
     tya
@@ -558,7 +618,7 @@ NAME_PADDING = $A0
     sta FileNameStart,x
     lda FirstStreamEnd
     sta SecondStreamStart
-    lda #$8D
+    lda #SHIFTED_RETURN
     jsr ScanFor
     inx
     stx SecondStreamEnd
@@ -567,21 +627,21 @@ NAME_PADDING = $A0
     beq CountSecond
     lda #%1000
 
-    ;; TODO
+    ;; Bit 2 if there is more than one second name.
     ;; Also: TC60 (D4040)
     CountSecond:
     cpx FirstStreamEnd
     beq SecondGiven
     ora #%0100
 
-    ;; TODO
+    ;; Bit 1 set and bit 0 cleared (one EOR does both), with bits 3 and 2.
     ;; Also: TC70 (D4040)
     SecondGiven:
     ora #%0011
     eor Structure
     sta Structure
 
-    ;; TODO
+    ;; <Structure> against the command's byte of <CommandPatterns>: a bit in both is a syntax error. Otherwise returns.
     ;; Also: TC75 (D4040)
     Check:
     lda Structure
@@ -590,7 +650,7 @@ NAME_PADDING = $A0
     bne BadSyntax
     rts
 
-    ;; TODO
+    ;; <ErrorFlash> = the clashing bits; 30 SYNTAX ERROR.
     ;; Also: TC80 (D4040)
     BadSyntax:
     sta ErrorFlash
@@ -598,12 +658,19 @@ NAME_PADDING = $A0
     jmp Fail
 .endproc
 
-;; TODO
+;; Scans <CommandBuffer> from Y to <CommandLength> for the character A. On the way it puts the start of each name after
+;; a ',' into <FileNameStart>+1,X, and marks the names with '*' or '?' by setting bit 7 of their <FileNameTrack> entry
+;; (<PatternFlag> counts the pattern characters, and becomes $80 once one is marked). Each ',' passed adds 1 to X; when
+;; X reaches <FILE_NAME_COUNT>-1 the scan stops as if the character were not there. Then <FileNameStart>+1,X =
+;; <CommandLength>, the end of the last name.
+;; In: A = the character to find, X = the index of the name being scanned, Y = where to start
+;; Out: Y = the place just past the character, or 0 with zero set when it was not found; X = X in + the commas passed;
+;;   A = Y
 ;; Also: PARSE (D4040)
 .proc ScanFor
     sta Character
 
-    ;; TODO
+    ;; The next character; the string's end is the not-found case.
     ;; Also: PR10 (D4040)
     Next:
     cpy CommandLength
@@ -617,12 +684,13 @@ NAME_PADDING = $A0
     cmp #'?'
     bne Comma
 
-    ;; TODO
+    ;; '*' or '?': <PatternFlag> counts it.
     ;; Also: PR20 (D4040)
     Pattern:
     inc PatternFlag
 
-    ;; TODO
+    ;; A ',' ends a name: the next one's start goes into <FileNameStart>+1,X, and the name just ended is marked if it
+    ;; had a pattern.
     ;; Also: PR25 (D4040)
     Comma:
     cmp #','
@@ -636,19 +704,19 @@ NAME_PADDING = $A0
     sta FileNameTrack,x
     sta PatternFlag
 
-    ;; TODO
+    ;; X on; at <FILE_NAME_COUNT>-1 names it stops as not found.
     ;; Also: PR28 (D4040)
     NextName:
     inx
     cpx #FILE_NAME_COUNT - 1
     bcc Next
 
-    ;; TODO
+    ;; Not found: Y = 0.
     ;; Also: PR30 (D4040)
     NotFound:
     ldy #0
 
-    ;; TODO
+    ;; The last name's end, <CommandLength>, goes into <FileNameStart>+1,X, with its pattern mark.
     ;; Also: PR35 (D4040)
     Found:
     lda CommandLength
@@ -659,14 +727,22 @@ NAME_PADDING = $A0
     lda #$80
     sta FileNameTrack,x
 
-    ;; TODO
+    ;; A = Y, with zero set if it is 0.
     ;; Also: PR40 (D4040)
     Return:
     tya
     rts
 .endproc
 
-;; TODO
+;; Sets <CommandLength> from the command buffer's count (the low byte of <CommandPointer>), without a RETURN at the end
+;; (or one before the last character). More than <COMMAND_LENGTH_MAX> characters is a 32 SYNTAX ERROR, line too long,
+;; with <CommandNumber> = $FF. Then falls into <Prepare::ClearTables>.
+;; Entry:
+;;   ClearTables = clears the buffer's count, the record size, file type and match type, the name counters,
+;;     <PatternFlag> and <ErrorFlash>, and the file name tables; <Files::LoadDirectory> enters here to search by name
+;;     alone
+;; Out: A = 0, X = 0, Y = 0, CommandPointer = the start of <CommandBuffer> (its low byte cleared)
+;; Errors: 32 = SYNTAX ERROR, the command is too long, through <Fail>
 ;; Also: CMDSET (D4040)
 .proc Prepare
     ldy BufferPositions + COMMAND_BUFFER_SLOT
@@ -682,12 +758,12 @@ NAME_PADDING = $A0
     beq SetSize
     iny
 
-    ;; TODO
+    ;; No RETURN: the whole count.
     ;; Also: CS07 (D4040)
     Whole:
     iny
 
-    ;; TODO
+    ;; <CommandLength> = Y, and the length is checked.
     ;; Also: CS08 (D4040)
     SetSize:
     sty CommandLength
@@ -698,7 +774,10 @@ NAME_PADDING = $A0
     lda #ERROR_LINE_TOO_LONG
     jmp Fail
 
-    ;; TODO
+    ;; Clears the buffer's count, <RecordSize>, <FileType>, <MatchType>, <NameIndex>, <SecondStreamStart>,
+    ;; <FirstStreamEnd>, <SecondStreamEnd>, <PatternFlag> and <ErrorFlash>, and the <FILE_NAME_COUNT> entries of each
+    ;; file name table (<FileNameStart>, <FileNameEntry>, <FileNameDrive>, <FileNameTrack> and <FileNameSector>).
+    ;; <Files::LoadDirectory> enters here to search by name alone.
     ;; Also: CMDRST (D4040)
     ClearTables:
     ldy #0
@@ -715,7 +794,7 @@ NAME_PADDING = $A0
     sta ErrorFlash
     ldx #FILE_NAME_COUNT
 
-    ;; TODO
+    ;; Each table's entry X-1, from the last.
     ;; Also: CS10 (D4040)
     ClearEntry:
     sta FileNameStart - 1,x
@@ -728,7 +807,9 @@ NAME_PADDING = $A0
     rts
 .endproc
 
-;; TODO
+;; Takes only the first name, for N and OPEN, whose ',' parts are not names: <FirstStreamEnd> = <SecondStreamEnd>, and
+;; <SecondStreamEnd> and <SecondStreamStart> = 1. Falls into <SetDrives>, for that one name.
+;; Out: FileNameDrive, FileNameStart = for the first name
 ;; Also: ONEDRV (D4040)
 .proc SetFirstDrive
     lda SecondStreamEnd
@@ -736,15 +817,20 @@ NAME_PADDING = $A0
     lda #1
     sta SecondStreamEnd
     sta SecondStreamStart
+    ; Falls into SetDrives.
 .endproc
 
-;; TODO
+;; Sets each name's drive, for names 0 to <SecondStreamEnd>-1: <DriveOfName>'s drive goes into <FileNameDrive>, bit
+;; 7 set if it was not given, and <FileNameStart> is moved past its ':'. A name without a drive takes the drive of the
+;; name before it, and the first <LastDrive>, the drive of the last command: so in C1:NEW=OLD1,0:OLD2,OLD3, OLD1 takes
+;; drive 1 and OLD3 drive 0, each marked as defaulted.
+;; Out: FileNameDrive, FileNameStart = for every name; NameIndex = the last name's index; Y = its drive
 ;; Also: ALLDRS (D4040)
 .proc SetDrives
     ldy LastDrive
     ldx #0
 
-    ;; TODO
+    ;; Each name, <NameIndex> keeping the index, and Y the drive it defaults to.
     ;; Also: AD10 (D4040)
     Next:
     stx NameIndex
@@ -760,7 +846,11 @@ NAME_PADDING = $A0
     rts
 .endproc
 
-;; TODO
+;; Finds the drive in a name. A "0:" or "1:" there gives its drive; a ':' alone, or another character before the ':',
+;; gives the default drive; a name with no ':' gives the default drive with bit 7 set, as defaulted.
+;; In: A = the place of a name in <CommandBuffer>, Y = the default drive (bit 0; bit 7 is ignored)
+;; Out: Y = the drive, with bit 7 set when it was not given; A = X = the place past the ':' when there is one, else the
+;;   place as it came in
 ;; Also: SETDRV (D4040)
 .proc DriveOfName
     tax
@@ -771,24 +861,24 @@ NAME_PADDING = $A0
     bne NoColon
     inx
 
-    ;; TODO
+    ;; The default drive, not marked as defaulted.
     ;; Also: SD20 (D4040)
     Default:
     tya
 
-    ;; TODO
+    ;; Bit 0 is the drive ('0' or '1', or the default).
     ;; Also: SD22 (D4040)
     Number:
     and #1
 
-    ;; TODO
+    ;; Y = the drive, A = the place.
     ;; Also: SD24 (D4040)
     Return:
     tay
     txa
     rts
 
-    ;; TODO
+    ;; A ':' after the first character: the character before it, '0' or '1', is the drive.
     ;; Also: SD40 (D4040)
     Colon:
     lda CommandBuffer,x
@@ -799,7 +889,9 @@ NAME_PADDING = $A0
     cmp #'1'
     beq Number
     bne Default
-    ;; TODO
+
+    ;; No ':' after the name: the default drive with bit 7 set, defaulted. The listing writes it as an equate (`=*`),
+    ;; but it is a label.
     ;; Also: SD50 (D4040)
     NoColon:
     tya
@@ -808,14 +900,18 @@ NAME_PADDING = $A0
     bne Return
 .endproc
 
-;; TODO
+;; Sets <DriveNumber> for a command with at most a drive, from the character at <FileNameStart> or else the string's
+;; last character, '0' or '1'. With neither, the drive is <LastDrive>, the last command's, and <Structure> = $FF. Then
+;; lights the drive's LED (<TurnOnActivityLed>), which returns to the caller.
+;; In: FileNameStart = where the drive's digit may be
+;; Out: DriveNumber = the drive, Structure = $FF when none was given, else 0
 ;; Also: SETANY (D4040)
 .proc FindDrive
     lda #0
     sta Structure
     ldy FileNameStart
 
-    ;; TODO
+    ;; Tests the character at Y; the next try is the last character.
     ;; Also: SA05 (D4040)
     Try:
     lda (CommandPointer),y
@@ -828,13 +924,13 @@ NAME_PADDING = $A0
     dey
     bne Try
 
-    ;; TODO
+    ;; No drive given: <Structure> = $FF, and the last command's drive.
     ;; Also: SA10 (D4040)
     Default:
     dec Structure
     lda LastDrive
 
-    ;; TODO
+    ;; <DriveNumber> = bit 0, and the LED.
     ;; Also: SA20 (D4040)
     Found:
     and #1
@@ -846,7 +942,10 @@ NAME_PADDING = $A0
 
 .scope Directory continued
 
-;; TODO
+;; Changes <DriveNumber> to the other drive, 0 or 1: a search of both drives goes on to the other one.
+;; In: DriveNumber = the drive
+;; Out: DriveNumber = the other drive, A = it, with zero set for drive 0
+;; Keeps: X, Y
 ;; Also: TOGDRV (D4040)
 .proc ToggleDrive
     lda DriveNumber
@@ -860,7 +959,11 @@ NAME_PADDING = $A0
 
 .scope Commands continued
 
-;; TODO
+;; Takes the file type off the names. With second names, the last is taken off (<SecondStreamEnd> down one) as a file
+;; type: its first letter is looked up in <TypeFirstLetters> and <MatchType> = the type's number times 2, the way the
+;; type sits in a found name's <FileNameDrive> (bits 1 to 4). Without second names, or for a letter not there (D is not
+;; looked for), <MatchType> = 0, any type: S0:NAME*=P scratches only the programs.
+;; Out: MatchType = the type times 2, or 0
 ;; Also: FS1SET (D4040)
 .proc TakeType
     ldy #0
@@ -874,7 +977,7 @@ NAME_PADDING = $A0
     lda (CommandPointer),y
     ldy #TYPE_COUNT - 1
 
-    ;; TODO
+    ;; Each type letter but the first (D), from the last.
     ;; Also: FS10 (D4040)
     Search:
     cmp TypeFirstLetters,y
@@ -882,7 +985,7 @@ NAME_PADDING = $A0
     dey
     bne Search
 
-    ;; TODO
+    ;; <MatchType> = Y times 2.
     ;; Also: FS15 (D4040)
     Store:
     tya
@@ -891,7 +994,10 @@ NAME_PADDING = $A0
     rts
 .endproc
 
-;; TODO
+;; Tells whether a character is '0' or '1', a drive's digit.
+;; In: A = a character
+;; Out: A = 0 or 1 for '0' or '1' with negative clear; any other character comes back with bit 7 set and negative set
+;; Keeps: X, Y
 ;; Also: TST0V1 (D4040)
 .proc DriveDigit
     cmp #'0'
@@ -900,38 +1006,53 @@ NAME_PADDING = $A0
     beq Mask
     ora #$80
 
-    ;; TODO
+    ;; Keeps bits 7 and 0.
     ;; Also: T0V1 (D4040)
     Mask:
     and #$81
     rts
 .endproc
 
-;; TODO
+;; Checks that the disk in <DriveNumber> is the one whose BAM the DOS holds, and reads the BAM again if the disk was
+;; changed: the initialization (I) a command would otherwise need, done for every directory search.
+;;
+;; A seek to track 18 (<Bam::ReadDiskId>) makes the controller read the first header it finds there, whose disk ID it
+;; leaves in the job's header in <JobHeaders>. The same ID as the one in <DiskId> means the same disk, and the job's
+;; header is set back to the drive's own; a different one means a new disk, and the BAM is read
+;; (<Bam::InitializeDrive>).
+;; A drive with no disk (job code 3, no sync: 21, READ ERROR) is passed over while the search may take both drives
+;; (<DriveSearches> nonzero): <DriveSearches> = 0, and the other drive is checked instead, so only it is searched.
+;; <JobErrorReturn> is set so that the seek's error comes back here instead of aborting the command.
+;; In: DriveNumber = the drive, DriveSearches = nonzero when the other drive may be searched instead
+;; Out: DriveNumber = the drive with the disk, DriveSearches = 0 when the first had none
+;; Errors: the seek's error (21, READ ERROR, when neither drive allowed has a disk), through <Errors::JobError>; and
+;;   those of reading the BAM
 ;; Also: AUTOIT (D4040)
 .proc AutoInitialize
     ldx #$FF
     stx JobErrorReturn
     jsr Bam::ReadDiskId
-    cmp #03
-    beq TbdCatid3
+    cmp #3
+    beq NoDisk
 
-    ;; TODO
+    ;; Any other code: 0 or 1 is a header found.
     ;; Also: CATID5 (D4040)
-    TbdCatid5:
+    CheckCode:
     cmp #2
-    bcc TbdCatid4
+    bcc CheckId
 
-    ;; TODO
+    ;; Any other error ends the command.
     ;; Also: CATID2 (D4040)
-    TbdCatid2:
+    ToJobError:
     jmp Errors::JobError
 
-    ;; TODO
+    ;; No disk: an error unless the other drive may be searched instead; then the other drive is checked, and the search
+    ;; keeps to it. Revision 1 flips the drive itself; revision 2 calls <Directory::ToggleDrive>, which does the same
+    ;; for a drive of 0 or 1 in three fewer bytes.
     ;; Also: CATID3 (D4040)
-    TbdCatid3:
+    NoDisk:
     ldy DriveSearches
-    beq TbdCatid2
+    beq ToJobError
     lda #0
     sta DriveSearches
     .if REVISION = 1
@@ -943,9 +1064,10 @@ NAME_PADDING = $A0
     .endif
     jmp AutoInitialize
 
-    ;; TODO
+    ;; A header found: its ID (the job's header, X being the job's buffer) against the drive's <DiskId>. The same ID
+    ;; puts the drive's own header back in the job (<Jobs::SetHeader::ForBuffer>) and returns.
     ;; Also: CATID4 (D4040)
-    TbdCatid4:
+    CheckId:
     txa
     asl a
     asl a
@@ -956,17 +1078,17 @@ NAME_PADDING = $A0
     tax
     lda JobHeaders,y
     cmp DiskId,x
-    bne TbdCatid1
+    bne ToInitializeDrive
     lda JobHeaders + 1,y
     cmp DiskId + 1,x
-    bne TbdCatid1
+    bne ToInitializeDrive
     lda JobNumber
     jsr Jobs::SetHeader::ForBuffer
     rts
 
-    ;; TODO
+    ;; Another disk: its BAM is read, by <Bam::InitializeDrive>, which returns to the caller.
     ;; Also: CATID1 (D4040)
-    TbdCatid1:
+    ToInitializeDrive:
     jmp Bam::InitializeDrive
 .endproc
 
@@ -974,7 +1096,35 @@ NAME_PADDING = $A0
 
 .scope Directory continued
 
-;; TODO
+;; Bits of a name's <FileNameDrive> entry once <MatchEntry> has found its file. Bit 7 (defaulted) and bit 0 (the
+;; drive) are <Commands::SetDrives>'s, and bits 1 to 4 are the file's type times 2.
+;; The file is locked: its entry's type has <ENTRY_LOCKED>.
+NAME_LOCKED = $40
+
+;; The file was never closed: its entry's type lacks <ENTRY_CLOSED>.
+NAME_NOT_CLOSED = $20
+
+;; The file's type, times 2, as <MatchType> holds a type to match.
+NAME_TYPE_BITS = $1E
+
+;; Of a name's <FileNameEntry>: the sector of the directory block that holds its entry. The other three bits, $E0, are
+;; the entry's place in the block, its offset with the low five bits cleared.
+ENTRY_SECTOR_BITS = $1F
+
+;; The entries of a directory block after the first, which <EntriesLeft> counts down from.
+ENTRIES_AFTER_FIRST = 7
+
+;; Chooses the drives to search for the stream's names: <DriveNumber>, the drive to search first, and <DriveSearches>,
+;; how many more passes the search makes, each on the other drive. Each name adds a bit to a mask, which picks an entry
+;; of <SearchOrder>: bit 0 for a name on drive 0 and bit 1 on drive 1, or bits 2 and 3 for a drive only defaulted.
+;; Names that give their drives search only those (both, for names on both); a defaulted drive searches it first and
+;; then the other.
+;;
+;; Unless <Bam::AutoInitializeOff> is set (no routine of the DOS sets it), each drive to search is checked for a
+;; changed disk (<Commands::AutoInitialize>), and a drive with no disk is left out of a search of both. Ends by
+;; lighting the drive's LED.
+;; Out: DriveNumber = the drive to search first, DriveSearches = 0, 1 or 2, DriveSearchFlag = 0
+;; Errors: those of <Commands::AutoInitialize>: 21, READ ERROR, when no drive searched has a disk
 ;; Also: OPTSCH (D4040)
 .proc ChooseDrives
     lda #0
@@ -983,7 +1133,8 @@ NAME_PADDING = $A0
     pha
     ldx SecondStreamEnd
 
-    ;; TODO
+    ;; Each name, from the last: adds the last name's drive bit to the mask on the stack, then works out this name's in
+    ;; <Temporary>: 1, shifted twice for a defaulted drive.
     ;; Also: OS10 (D4040)
     NextName:
     pla
@@ -998,7 +1149,7 @@ NAME_PADDING = $A0
     asl Temporary
     asl Temporary
 
-    ;; TODO
+    ;; Drive 1's bit is the one for drive 0 shifted once.
     ;; Also: OS15 (D4040)
     DriveBit:
     lsr a
@@ -1006,7 +1157,7 @@ NAME_PADDING = $A0
     asl Temporary
     bne NextName
 
-    ;; TODO
+    ;; The mask picks <SearchOrder>'s entry; <DriveSearches> is its bits 0 and 1, and its bit 6 or 7 the drive.
     ;; Also: OS30 (D4040)
     Choose:
     pla
@@ -1020,53 +1171,65 @@ NAME_PADDING = $A0
     bpl FixedDrive
     lda FileNameDrive
 
-    ;; TODO
+    ;; <DriveNumber> = bit 0 of A. Unless automatic initialization is off, the drive's disk is checked, and with
+    ;; another pass to make, the other drive's too, <DriveNumber> put back after it.
     ;; Also: OS35 (D4040)
     SetDrive:
     and #1
     sta DriveNumber
     lda Bam::AutoInitializeOff
-    bne TbdOx0000
+    bne Done
     jsr Commands::AutoInitialize
     lda DriveSearches
-    beq TbdOx0000
+    beq Done
     lda DriveNumber
     pha
     .if REVISION = 1
     eor #1
     sta DriveNumber
     .else
+    ; Revision 2 calls ToggleDrive, the same for a drive of 0 or 1, a byte shorter.
     jsr ToggleDrive
     .endif
     jsr Commands::AutoInitialize
     pla
     sta DriveNumber
 
-    ;; TODO
+    ;; On to <TurnOnActivityLed>, which returns to the caller.
     ;; Also: OX0000 (D4040)
-    TbdOx0000:
+    Done:
     jmp TurnOnActivityLed
 
-    ;; TODO
+    ;; Bit 6 clear: the entry's bit 7, now in carry, is the drive to start on.
     ;; Also: OS40 (D4040)
     FixedDrive:
     rol a
     jmp SetDrive
 .endproc
 
-;; TODO
+;; For each mask of drives the names ask for, 1 to 15 (bits 0 and 1 name drives 0 and 1, bits 2 and 3 the same drives
+;; by default): bits 0 and 1 are the passes after the first, each on the other drive; bit 6 set means start on the first
+;; name's drive, else bit 7 is the drive. Two passes after the first, for defaulted names on both drives, make a first
+;; pass that matches each name only on its own drive (<MatchEntry>).
 ;; Also: SCHTBL (D4040)
 SearchOrder:
     .byte 0, $80, $41
     .byte 1, 1, 1, 1
     .byte $81, $81, $81, $81
     .byte $42, $42, $42, $42
-;; TODO
+
+;; Looks up every name of the stream on the drives <ChooseDrives> picks, filling the tables (<FileNameTrack>,
+;; <FileNameSector>, <FileNameDrive>, <FileNameEntry>) for each found, until all are or the passes end.
+;;
+;; A name with a pattern is never found (<NextUnfound>), so it would match the same entry again and again: the callers,
+;; R and C, allow none.
+;; Out: Found = nonzero when every name was found
+;; Errors: those of <ChooseDrives> and of reading the directory
 ;; Also: LOOKUP (D4040)
 .proc FindAll
     jsr ChooseDrives
 
-    ;; TODO
+    ;; A search from the drive's first directory block (<FreeEntryIndex> = 0: entries in use only).
     ;; Also: LK05 (D4040)
     SearchDrive:
     lda #0
@@ -1074,30 +1237,31 @@ SearchOrder:
     jsr Search
     bne Compare
 
-    ;; TODO
+    ;; The directory is used up: on to the other drive, if <DriveSearches> says so.
     ;; Also: LK10 (D4040)
     NextDrive:
     dec DriveSearches
     bpl OtherDrive
     rts
 
-    ;; TODO
+    ;; <DriveSearchFlag> set, the drive toggled and its LED on, then its search.
     ;; Also: LK15 (D4040)
     OtherDrive:
     lda #1
     sta DriveSearchFlag
     jsr ToggleDrive
     jsr TurnOnActivityLed
+    ; The two branches make one that is always taken.
     beq SearchDrive
     bne SearchDrive
 
-    ;; TODO
+    ;; The next entry in use; zero set at the directory's end.
     ;; Also: LK20 (D4040)
     NextEntry:
     jsr Search::Next
     beq EndOfDirectory
 
-    ;; TODO
+    ;; The entry against the names not yet found.
     ;; Also: LK25 (D4040)
     Compare:
     jsr MatchEntry
@@ -1105,14 +1269,15 @@ SearchOrder:
     beq NotAllFound
     rts
 
-    ;; TODO
+    ;; When no name matched (<EntryFound> negative) the next entry follows; otherwise the same entry again, for the
+    ;; other names.
     ;; Also: LK26 (D4040)
     NotAllFound:
     lda EntryFound
     bmi NextEntry
     bpl Compare
 
-    ;; TODO
+    ;; The end of the directory: if not all are found, the other drive.
     ;; Also: LK30 (D4040)
     EndOfDirectory:
     lda Found
@@ -1120,14 +1285,22 @@ SearchOrder:
     rts
 .endproc
 
-;; TODO
+;; Finds the next entry that matches any name of the stream, after the one last found, whose block (<SearchSector>) is
+;; read again; its details go into the name's tables. With <MatchType> set, only a file of that type matches. A search
+;; that ends on one drive goes on to the other while <DriveSearches> allows.
+;; Entry:
+;;   First = finds the first matching entry, from the start of the directory (OPEN, LOAD "$", S and C enter here)
+;;   Next = goes on with the search without reading the block again (the directory listing enters here)
+;; Out: negative = clear when an entry matched, set when no entry is left to match; X = the matching name's index, as
+;;   in EntryFound
+;; Errors: those of reading the directory
 ;; Also: FFRE (D4040)
 .proc FindFile
     jsr Search::Again
     beq EndOfDirectory
     bne Compare
 
-    ;; TODO
+    ;; <DriveSearchFlag> set, the drive toggled and its LED on, then a search from its start.
     ;; Also: FF15 (D4040)
     OtherDrive:
     lda #1
@@ -1135,7 +1308,7 @@ SearchOrder:
     jsr ToggleDrive
     jsr TurnOnActivityLed
 
-    ;; TODO
+    ;; Finds the first matching entry, from the start of the directory (OPEN, LOAD "$", S and C enter here).
     ;; Also: FFST (D4040)
     First:
     lda #0
@@ -1144,7 +1317,7 @@ SearchOrder:
     bne Compare
     sta Found
 
-    ;; TODO
+    ;; Done if <Found> says so, else the other drive, if <DriveSearches> has one left.
     ;; Also: FF10 (D4040)
     EndOfDirectory:
     lda Found
@@ -1153,13 +1326,14 @@ SearchOrder:
     bpl OtherDrive
     rts
 
-    ;; TODO
+    ;; Finds the next matching entry, going on with the search without reading the block again (the directory listing
+    ;; enters here).
     ;; Also: FNDFIL (D4040)
     Next:
     jsr Search::Next
     beq EndOfDirectory
 
-    ;; TODO
+    ;; The entry against the names; no match, and not all found: the next entry.
     ;; Also: FF25 (D4040)
     Compare:
     jsr MatchEntry
@@ -1169,23 +1343,31 @@ SearchOrder:
     beq Next
     bne Done
 
-    ;; TODO
+    ;; A match: with <MatchType> set, its type must be that one, or the search goes on.
     ;; Also: FF30 (D4040)
     CheckType:
     lda MatchType
     beq Done
     lda FileNameDrive,x
-    and #$1E
+    and #NAME_TYPE_BITS
     cmp MatchType
     bne Next
 
-    ;; TODO
+    ;; Returns.
     ;; Also: FF40 (D4040)
     Done:
     rts
 .endproc
 
-;; TODO
+;; Compares the entry at <BufferPointer> with each name of the stream not yet found, on its drive, with '?' (any
+;; character) and '*' (any rest) as patterns. On a match <EntryFound> = the name's index, and the name's tables get the
+;; entry's place (<FileNameEntry>: its offset's top three bits and its block's sector), its file's type and state
+;; (<FileNameDrive>), its first block (<FileNameTrack>, keeping the pattern bit, and <FileNameSector>), and
+;; <RecordSize>, if not yet set, its record size. Falls into <NextUnfound>.
+;;
+;; A name's drive must be this drive; a defaulted name matches on the other drive too, except on the first pass of a
+;; search of both drives for defaulted names (<DriveSearches> = 2), which keeps to each name's own drive.
+;; Out: EntryFound = the matching name's index, or $FF for none; Found = as <NextUnfound> leaves it
 ;; Also: COMPAR (D4040)
 .proc MatchEntry
     ldx #$FF
@@ -1195,18 +1377,19 @@ SearchOrder:
     jsr NextUnfound
     beq CheckDrive
 
-    ;; TODO
+    ;; Every name found: returns.
     ;; Also: CP02 (D4040)
     Done:
     rts
 
-    ;; TODO
+    ;; The next name not yet found.
     ;; Also: CP05 (D4040)
     NextName:
     jsr NextUnfound::Continue
     bne Done
 
-    ;; TODO
+    ;; The name's drive must be this one, or a default drive (bit 7, shifted to bit 6), unless this is the first of two
+    ;; more passes.
     ;; Also: CP10 (D4040)
     CheckDrive:
     lda DriveNumber
@@ -1219,16 +1402,16 @@ SearchOrder:
     cmp DriveSearches
     beq NextName
 
-    ;; TODO
+    ;; From the name's start (<FileNameStart>, <StringEnd> for its end) and the entry's name, its byte 3.
     ;; Also: CP20 (D4040)
     CompareName:
     lda FileNameStart,x
     tax
     jsr Commands::FindNameEnd
-    ldy #3
+    ldy #ENTRY_NAME
     jmp CheckPattern
 
-    ;; TODO
+    ;; A character: equal, or a '?' against anything but the name's padding.
     ;; Also: CP30 (D4040)
     CompareCharacter:
     lda CommandBuffer,x
@@ -1237,16 +1420,16 @@ SearchOrder:
     cmp #'?'
     bne NextName
     lda (BufferPointer),y
-    cmp #$A0
+    cmp #NAME_PADDING
     beq NextName
 
-    ;; TODO
+    ;; Both on.
     ;; Also: CP32 (D4040)
     NextCharacter:
     inx
     iny
 
-    ;; TODO
+    ;; The name given ended, or has a '*', which matches the rest.
     ;; Also: CP33 (D4040)
     CheckPattern:
     cpx StringEnd
@@ -1256,16 +1439,17 @@ SearchOrder:
     beq Matched
     bne CompareCharacter
 
-    ;; TODO
+    ;; The name given has ended: so must the entry's, at its 16th character or its padding.
     ;; Also: CP34 (D4040)
     EndOfPattern:
-    cpy #19
+    cpy #ENTRY_NAME_END
     bcs Matched
     lda (BufferPointer),y
-    cmp #$A0
+    cmp #NAME_PADDING
     bne NextName
 
-    ;; TODO
+    ;; A match: <EntryFound> = the name's index, and its tables. <FileNameTrack> keeps only its pattern bit, also in
+    ;; <PatternFlag>, for the track to go in; <FileNameEntry> = the entry's place and the block's sector.
     ;; Also: CP40 (D4040)
     Matched:
     ldx SecondStreamStart
@@ -1275,24 +1459,27 @@ SearchOrder:
     sta PatternFlag
     sta FileNameTrack,x
     lda EntryOffset
-    and #$E0
+    and #$FF - ENTRY_SECTOR_BITS
     sta Temporary
     lda Sector
     ora Temporary
     sta FileNameEntry,x
+
+    ; The entry's type byte: bit 6, locked, as it is; bit 7, closed, into carry; the type times 2.
     ldy #0
     lda (BufferPointer),y
     iny
     pha
-    and #$40
+    and #ENTRY_LOCKED
     sta Temporary
     pla
     asl a
-    and #$1E
+    and #NAME_TYPE_BITS
     bcs StoreType
-    ora #$20
+    ora #NAME_NOT_CLOSED
 
-    ;; TODO
+    ;; <FileNameDrive> = the name's defaulted bit, this drive, and the type and state; then the file's first block, and
+    ;; the record size if not set yet.
     ;; Also: CP42 (D4040)
     StoreType:
     ora Temporary
@@ -1310,12 +1497,18 @@ SearchOrder:
     sta FileNameSector,x
     lda RecordSize
     bne NextUnfound
-    ldy #21
+    ldy #ENTRY_RECORD_SIZE
     lda (BufferPointer),y
     sta RecordSize
+    ; Falls into NextUnfound.
 .endproc
 
-;; TODO
+;; Finds a name of the stream still to be found, from the last down: one whose <FileNameTrack> is 0 (not found yet) or
+;; has bit 7 set (a pattern, which may match more entries, so is never done). <Found> = 0 when there is one, and $FF
+;; when every name is found.
+;; Entry:
+;;   Continue = goes on below the name at <SecondStreamStart>, leaving <Found> as it is
+;; Out: zero = set when a name is left, clear when none is; X = SecondStreamStart = the name's index ($FF for none)
 ;; Also: CP50 (D4040)
 ;; Also: CMPCHK (D4040)
 .proc NextUnfound
@@ -1324,14 +1517,14 @@ SearchOrder:
     lda SecondStreamEnd
     sta SecondStreamStart
 
-    ;; TODO
+    ;; The name below; none left returns, with zero clear.
     ;; Also: CC10 (D4040)
     Continue:
     dec SecondStreamStart
     bpl Check
     rts
 
-    ;; TODO
+    ;; A found name (track set, no pattern) is skipped.
     ;; Also: CC15 (D4040)
     Check:
     ldx SecondStreamStart
@@ -1339,7 +1532,7 @@ SearchOrder:
     bmi NotFound
     bne Continue
 
-    ;; TODO
+    ;; This one: <Found> = 0, and zero set.
     ;; Also: CC20 (D4040)
     NotFound:
     lda #0
@@ -1347,37 +1540,49 @@ SearchOrder:
     rts
 .endproc
 
-;; TODO
+;; Searches <DriveNumber>'s directory, track 18 from sector 1, through the internal read channel, for an entry in use
+;; or, with <FreeEntryIndex> nonzero, a free one. Each block holds eight entries of 32 bytes, and links to the next; a
+;; link to track 0 ends the directory. A search for entries in use notes the first free entry it passes, in
+;; <FreeEntrySector> and <FreeEntryIndex>, for a new file to take.
+;; Entry:
+;;   Again = reads the block of the entry last found (<SearchSector>) again, and goes on after it
+;;   Next = goes on with the entry after the last one found, in the block in the channel
+;; In: DriveNumber = the drive, FreeEntryIndex = 0 to find entries in use, 1 to find a free one
+;; Out: zero clear when an entry was found, with BufferPointer at it, EntryOffset = its offset in the block and
+;;   SearchSector = its block's sector (the free entry's offset in FreeEntryIndex instead, for a free one); zero set at
+;;   the directory's end. EntryFound = $FF
+;; Errors: those of reading the directory
 ;; Also: SRCHST (D4040)
 .proc Search
     ldy #0
     sty FreeEntrySector
     dey
     sty EntryFound
-    lda #18
+    lda #DIRECTORY_TRACK
     sta Track
-    lda #1
+    lda #FIRST_SECTOR
     sta Sector
     sta LastBlock
     jsr Files::OpenInternalRead
 
-    ;; TODO
+    ;; The next block, unless the last one's link was to track 0, which returns with zero set.
     ;; Also: SR10 (D4040)
     NextBlock:
     lda LastBlock
     bne ReadBlock
     rts
 
-    ;; TODO
+    ;; A block: eight entries, and its link's track, 0 for the last block, in <LastBlock>.
     ;; Also: SR15 (D4040)
     ReadBlock:
-    lda #7
+    lda #ENTRIES_AFTER_FIRST
     sta EntriesLeft
     lda #0
     jsr Files::PeekByte
     sta LastBlock
 
-    ;; TODO
+    ;; The entry at the channel's pointer: a type of 0 is a free entry. The first free one is noted, its block's sector
+    ;; and its offset; a search for a free entry returns there, with A its offset.
     ;; Also: SR20 (D4040)
     NextEntry:
     jsr Files::GetPointer
@@ -1393,10 +1598,11 @@ SearchOrder:
     lda BufferPointer
     ldx FreeEntryIndex
     sta FreeEntryIndex
+    ; Zero from FreeEntryIndex before: 0 is a search for entries in use, which goes on.
     beq Next
     rts
 
-    ;; TODO
+    ;; An entry in use: found, unless the search is for a free entry.
     ;; Also: SR30 (D4040)
     InUse:
     ldx #1
@@ -1404,10 +1610,11 @@ SearchOrder:
     bne Found
     beq Next
 
-    ;; TODO
+    ;; Reads the block of the entry last found again (track 18, sector <SearchSector>), with the pointer at the entry.
+    ;; Falls into <Next>.
     ;; Also: SRRE (D4040)
     Again:
-    lda #18
+    lda #DIRECTORY_TRACK
     sta Track
     lda SearchSector
     sta Sector
@@ -1415,24 +1622,24 @@ SearchOrder:
     lda EntryOffset
     jsr Files::SetPointer
 
-    ;; TODO
+    ;; The entry after the one at the pointer: 32 bytes on, or the next block after the eighth.
     ;; Also: SEARCH (D4040)
     Next:
     lda #$FF
     sta EntryFound
     lda EntriesLeft
     bmi EndOfBlock
-    lda #32
+    lda #ENTRY_SIZE
     jsr Files::AdvancePointer
     jmp NextEntry
 
-    ;; TODO
+    ;; The block's eighth entry is past: reads the block it links to, if any.
     ;; Also: SR40 (D4040)
     EndOfBlock:
     jsr Files::FollowLink
     jmp NextBlock
 
-    ;; TODO
+    ;; Found: <EntryOffset> and <SearchSector> keep its place; A = the sector, never 0, so zero is clear.
     ;; Also: SR50 (D4040)
     Found:
     lda BufferPointer
@@ -1447,7 +1654,11 @@ SearchOrder:
 
 .scope Commands continued
 
-;; TODO
+;; Copies a name from <CommandBuffer> into a buffer at its pointer, and pads it with shifted spaces ($A0) to a field of
+;; A bytes: a directory entry's 16-character name (R), or the 27 bytes of a disk's label (N). A name is at most 16
+;; characters (<FindNameEnd>); one longer than the field is copied whole, without padding.
+;; In: A = the field's length, X = the name's place in <CommandBuffer>, Y = the buffer's number
+;; Out: BufferPointer = the buffer's pointer, the field's start; Y = the bytes written
 ;; Also: TRNAME (D4040)
 .proc CopyName
     pha
@@ -1459,9 +1670,9 @@ SearchOrder:
     tax
     beq Return
     bcc Return
-    lda #$A0
+    lda #Directory::NAME_PADDING
 
-    ;; TODO
+    ;; Pads the rest of the field.
     ;; Also: TN10 (D4040)
     Pad:
     sta (BufferPointer),y
@@ -1469,13 +1680,16 @@ SearchOrder:
     dex
     bne Pad
 
-    ;; TODO
+    ;; Returns.
     ;; Also: TN20 (D4040)
     Return:
     rts
 .endproc
 
-;; TODO
+;; Copies the bytes of <CommandBuffer> from X up to <StringEnd> (at least one) into buffer Y, from its pointer
+;; (<BufferPositions>) on, stopping at the buffer's end.
+;; In: X = the place of the first byte, Y = the buffer's number, StringEnd = the place after the last
+;; Out: BufferPointer = the buffer's pointer, Y = the bytes copied, X = StringEnd
 ;; Also: TRCMBF (D4040)
 .proc CopyToBuffer
     tya
@@ -1487,7 +1701,7 @@ SearchOrder:
     sta BufferPointer + 1
     ldy #0
 
-    ;; TODO
+    ;; Each byte.
     ;; Also: TR10 (D4040)
     Loop:
     lda CommandBuffer,x
@@ -1498,13 +1712,17 @@ SearchOrder:
     cpx StringEnd
     bcc Loop
 
-    ;; TODO
+    ;; Returns.
     ;; Also: TR20 (D4040)
     Return:
     rts
 .endproc
 
-;; TODO
+;; Finds where the name at X in <CommandBuffer> ends: at a ',' or '=', the command's end, or after 16 characters, the
+;; most a file's name has (<Directory::NAME_LENGTH>).
+;; In: X = the name's place
+;; Out: StringEnd = the place after the name, StringLength = its length, A = X
+;; Keeps: X, Y
 ;; Also: FNDLMT (D4040)
 .proc FindNameEnd
     lda #0
@@ -1512,7 +1730,7 @@ SearchOrder:
     txa
     pha
 
-    ;; TODO
+    ;; Each character, until a ',' or '='; the 16th or the command's last ends the name too.
     ;; Also: FL05 (D4040)
     Next:
     lda CommandBuffer,x
@@ -1522,13 +1740,13 @@ SearchOrder:
     beq Done
     inc StringLength
     inx
-    lda #15
+    lda #Directory::NAME_LENGTH - 1
     cmp StringLength
     bcc Done
     cpx CommandLength
     bcc Next
 
-    ;; TODO
+    ;; <StringEnd> = X, and X back.
     ;; Also: FL10 (D4040)
     Done:
     stx StringEnd
@@ -1541,7 +1759,26 @@ SearchOrder:
 
 .scope Directory continued
 
-;; TODO
+;; Where the BAM sector holds the disk's label: its 16-character name, two shifted spaces, its two-character ID, a
+;; shifted space, then the DOS version ('2') and the format's letter, 23 bytes in all.
+DISK_LABEL_OFFSET = $90
+
+;; The bytes of the label that N writes as the name, padded with shifted spaces, before its ID and the rest are put in.
+DISK_LABEL_LENGTH = 27
+
+;; The offset of the disk's ID in its label.
+LABEL_ID_OFFSET = $12
+
+;; The bytes of the label the header line shows, from its name to its format letter.
+LABEL_SHOWN = 23
+
+;; The PET's reverse-video character, which starts the header line so that BASIC lists it in reverse.
+REVERSE_ON = $12
+
+;; Builds the directory listing's next line in <ListingLine> (<BuildLine>), keeping <SecondaryAddress> and <Channel>
+;; across it: the listing's own channel is the one being read.
+;; Out: carry = clear after the last line, BlockTotal = the line's number
+;; Errors: those of reading the directory
 ;; Also: GETNAM (D4040)
 .proc NextLine
     lda SecondaryAddress
@@ -1556,9 +1793,19 @@ SearchOrder:
     rts
 .endproc
 
-;; TODO
+;; Builds the next line on the internal read channel: the next entry's line or, after the last, the blocks-free line
+;; (carry clear). The line's number goes in <BlockTotal>: a file's blocks, or the drive for a header.
+;;
+;; A listing of both drives steps through <DriveSearchFlag>: <FindFile> sets it to 1 when the search moves to the other
+;; drive, and then the first drive's blocks-free line comes next ($FF after it), then the other drive's header (0 after
+;; it), then its entries.
+;; Out: carry = clear after the last line
+;; Errors: those of reading the directory
 ;; Also: GNSUB (D4040)
 .proc BuildLine
+    ;; The place where the search for the name's end and the unshifting stop: 32, five past the line's 27 bytes.
+    SCAN_END = 32
+
     lda #INTERNAL_READ_SECONDARY
     sta SecondaryAddress
     jsr Files::FindReadChannel
@@ -1569,15 +1816,16 @@ SearchOrder:
     bne Pending
     jsr FreeLine
     clc
-    jmp TbdGn45
+    jmp Return
 
-    ;; TODO
+    ;; An entry: <DriveSearchFlag> 0 means its line.
     ;; Also: GN05 (D4040)
     More:
     lda DriveSearchFlag
     beq Entry
 
-    ;; TODO
+    ;; <DriveSearchFlag> counts down: from 1, the first drive's blocks-free line (<DriveNumber> toggled back for the
+    ;; count) and carry set; otherwise the next drive's header.
     ;; Also: GN050 (D4040)
     Pending:
     dec DriveSearchFlag
@@ -1588,7 +1836,7 @@ SearchOrder:
     sec
     jmp ToggleDrive
 
-    ;; TODO
+    ;; A drive's header line (<HeaderLine>), with <DriveSearchFlag> and the line number's high byte cleared; carry set.
     ;; Also: GN051 (D4040)
     Header:
     lda #0
@@ -1598,17 +1846,19 @@ SearchOrder:
     sec
     rts
 
-    ;; TODO
+    ;; A file's line: the blocks (the entry's <ENTRY_BLOCKS>) as its line number in <BlockTotal>, and X where the type
+    ;; ends, one place less for 10 or more blocks and another for 100 or more (two for 256 or more), so the names line
+    ;; up after the number BASIC lists.
     ;; Also: GN10 (D4040)
     Entry:
     ldx #BLOCK_COUNT_END
-    ldy #29
+    ldy #ENTRY_BLOCKS + 1
     lda (BufferPointer),y
     sta BlockTotal + 1
     beq Low
     ldx #BLOCK_COUNT_END - 2
 
-    ;; TODO
+    ;; The low byte of the block count.
     ;; Also: GN12 (D4040)
     Low:
     dey
@@ -1623,7 +1873,8 @@ SearchOrder:
     bcc Type
     dex
 
-    ;; TODO
+    ;; <ListingLine> blanked (Y = 0); the entry's type byte: '<' after a locked file's type (bit 6), and bit 7, closed,
+    ;; into carry.
     ;; Also: GN14 (D4040)
     Type:
     jsr BlankLine
@@ -1634,7 +1885,8 @@ SearchOrder:
     lda #'<'
     sta ListingLine + 1,x
 
-    ;; TODO
+    ;; The type's three letters, backwards, from <TypeFirstLetters>, <TypeSecondLetters> and <TypeThirdLetters>
+    ;; (DEL, SEQ, PRG, USR, REL; a type above 4 reads past the tables). A '*' before them for a file never closed.
     ;; Also: GN15 (D4040)
     TypeLetters:
     pla
@@ -1654,74 +1906,78 @@ SearchOrder:
     lda #'*'
     sta ListingLine + 1,x
 
-    ;; TODO
+    ;; A shifted space, then the 16 characters of the name, backwards.
     ;; Also: GN20 (D4040)
     Name:
-    lda #$A0
+    lda #NAME_PADDING
     sta ListingLine,x
     dex
-    ldy #18
+    ldy #ENTRY_NAME_END - 1
 
-    ;; TODO
+    ;; Each character, from the 16th; then the '"' before the name.
     ;; Also: GN22 (D4040)
     NameCharacters:
     lda (BufferPointer),y
     sta ListingLine,x
     dex
     dey
-    cpy #3
+    cpy #ENTRY_NAME
     bcs NameCharacters
     lda #'"'
     sta ListingLine,x
 
-    ;; TODO
+    ;; A search for the name's end: a shifted space, a '"' or <SCAN_END>.
     ;; Also: GN30 (D4040)
     Quote:
     inx
-    cpx #$20
+    cpx #SCAN_END
     bcs CloseQuote
     lda ListingLine,x
     cmp #'"'
     beq CloseQuote
-    cmp #$A0
+    cmp #NAME_PADDING
     bne Quote
 
-    ;; TODO
+    ;; The closing '"'.
     ;; Also: GN35 (D4040)
     CloseQuote:
     lda #'"'
     sta ListingLine,x
 
-    ;; TODO
+    ;; Bit 7 off for the rest, so the shifted spaces print as spaces. The loop goes on to place 31, past the line's 27
+    ;; bytes, into bytes of drive 0's BAM page that the BAM does not use.
     ;; Also: GN37 (D4040)
     Unshift:
     inx
-    cpx #$20
+    cpx #SCAN_END
     bcs NextEntry
     lda #$7F
     and ListingLine,x
     sta ListingLine,x
     bpl Unshift
 
-    ;; TODO
+    ;; The next matching entry (<FindFile::Next>), found now for the next line; carry set.
     ;; Also: GN40 (D4040)
     NextEntry:
     jsr FindFile::Next
     sec
 
-    ;; TODO
+    ;; Returns.
     ;; Also: GN45 (D4040)
-    TbdGn45:
+    Return:
     rts
 .endproc
 
-;; TODO
+;; Fills <ListingLine>'s <LISTING_TEXT_LENGTH> bytes with spaces. The line is kept in the end of drive 0's BAM page
+;; (<BamPages>), past the bytes the BAM sector uses.
+;; Out: A = a space, Y = 0
+;; Keeps: X
 ;; Also: BLKNB (D4040)
 .proc BlankLine
     ldy #LISTING_TEXT_LENGTH
-    lda #$20
+    lda #' '
 
-    ;; TODO
+    ;; Each byte, from the last.
     ;; Also: BLKNB1 (D4040)
     Loop:
     sta ListingLine - 1,y
@@ -1730,7 +1986,11 @@ SearchOrder:
     rts
 .endproc
 
-;; TODO
+;; Builds the listing's header line from the drive's BAM in RAM: the drive as the line number, reverse on, then the
+;; disk's name in quotes, its ID, the DOS version and the format's letter, shifted spaces shown as spaces. The format's
+;; letter shows as '1' when it is a shifted space.
+;; In: DriveNumber = the drive
+;; Out: BlockTotal = the drive, BufferPointer = the drive's label, Temporary = $FF
 ;; Also: NEWDIR (D4040)
 .proc HeaderLine
     jsr BlankLine
@@ -1742,50 +2002,53 @@ SearchOrder:
     sta BlockTotal + 1
     lda BamPages,x
     sta BufferPointer + 1
-    lda #$90
+    lda #DISK_LABEL_OFFSET
     sta BufferPointer
-    ldy #22
+    ldy #LABEL_SHOWN - 1
 
-    ;; TODO
+    ;; The format's letter, the label's last byte shown: a shifted space shows as '1'.
     ;; Also: ND10 (D4040)
-    TbdNd10:
+    FormatLetter:
     lda (BufferPointer),y
-    cmp #$A0
+    cmp #NAME_PADDING
     bne Store
     lda #'1'
-    .byte $2C
+    .byte OPCODE_BIT                ; BIT absolute: skips Next's LDA, so the '1' is stored
 
-    ;; TODO
+    ;; Each byte down to the first: a shifted space becomes a space.
     ;; Also: ND15 (D4040)
     Next:
     lda (BufferPointer),y
-    cmp #$A0
+    cmp #NAME_PADDING
     bne Store
-    lda #$20
+    lda #' '
 
-    ;; TODO
+    ;; Into <ListingLine>+2 on. Then reverse on and the quotes around the name, and a space after it.
     ;; Also: ND20 (D4040)
     Store:
     sta ListingLine + 2,y
     dey
     bpl Next
-    lda #$12
+    lda #REVERSE_ON
     sta ListingLine
     lda #'"'
     sta ListingLine + 1
-    sta ListingLine + 18
-    lda #$20
-    sta ListingLine + 19
+    sta ListingLine + 2 + NAME_LENGTH
+    lda #' '
+    sta ListingLine + 3 + NAME_LENGTH
     rts
 .endproc
 
-;; TODO
+;; Builds the line `BLOCKS FREE.` in <ListingLine>, with the drive's free blocks as its number
+;; (<Bam::CopyFreeBlocks>).
+;; In: DriveNumber = the drive
+;; Out: BlockTotal = the free blocks
 ;; Also: MSGFRE (D4040)
 .proc FreeLine
     jsr BlankLine
     ldy #BLOCKS_FREE_LENGTH - 1
 
-    ;; TODO
+    ;; Each character, from the last.
     ;; Also: MSG1 (D4040)
     Loop:
     lda FreeText,y
@@ -1795,7 +2058,7 @@ SearchOrder:
     jmp Bam::CopyFreeBlocks
 .endproc
 
-;; TODO
+;; The text `BLOCKS FREE.`, <BLOCKS_FREE_LENGTH> characters.
 ;; Also: FREMSG (D4040)
 FreeText:
     .byte "BLOCKS FREE."

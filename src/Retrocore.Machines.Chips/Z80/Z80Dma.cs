@@ -365,6 +365,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
                 _status = 0x38;
                 _counter = 0;
                 _lastByte = false;
+                _matched = false;
                 _destinationStarted = false;
                 break;
             case 0xCF:
@@ -397,8 +398,9 @@ public sealed class Z80Dma : IZ80DaisyDevice
                 _readBack.Enqueue(_status);
                 break;
             case 0x8B:
-                // Reinitialize Status Byte sets bits 4 and 5 alone (Table 14).
+                // Reinitialize Status Byte sets bits 4 and 5 alone (Table 14), forgetting the match.
                 _status |= 0x30;
+                _matched = false;
                 break;
             case 0xA7:
                 StartReadSequence();

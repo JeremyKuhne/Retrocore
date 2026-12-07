@@ -466,6 +466,40 @@ public sealed class Z80PeripheralBusTests
         dma.PendingVector.Should().Be(0xAA, "bits 1-2 are 01, a match");
     }
 
+    /// <summary>
+    ///  Reinitialize Status Byte forgets a match: a search stopped on one with interrupts off, then resumed after
+    ///  <c>$8B</c>, interrupts at the end of the block with bits 1-2 10, the end of the block alone.
+    /// </summary>
+    [TestMethod]
+    public void DmaReinitializedStatusForgetsTheMatch()
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+        machine.Bus.Write(0x1001, 0x5A);
+
+        // Search only, A to B, port A $1000, length 3; A memory, incrementing; B memory, fixed; stop on match $5A;
+        // port B $3000, interrupting on a match and at the end of a block with vector $A8, status affecting it; RDY
+        // active low; load; force ready; enable, with interrupts off.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7E, 0x00, 0x10, 0x03, 0x00, 0x14, 0x20, 0x9C, 0x00, 0x5A, 0x9D, 0x00, 0x30, 0x33, 0xA8, 0x92, 0xCF,
+            0xB3, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        dma.AddressA.Should().Be(0x1002, "the match stopped it");
+        dma.PendingVector.Should().BeNull("interrupts are off");
+
+        // Reinitialize the status byte, enable interrupts and go on to the end of the block.
+        foreach (byte value in (byte[])[0x8B, 0xAB, 0x87]) { machine.Bus.Out(0xF8, value); }
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        dma.Enabled.Should().BeFalse("the block ended");
+        dma.PendingVector.Should().Be(0xAC, "bits 1-2 are 10: the block ended, and no byte matched since $8B");
+    }
+
     private static void FinishInstruction<TBus>(
         Z80Processor<TBus> processor, Action step, Action<ProcessorCycle> observe)
         where TBus : IProcessorBus, IIoBus

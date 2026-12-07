@@ -206,7 +206,7 @@ The IDs are M100.
   names (the table below). Each device's driver routines are named for the device and the job, open, close, output
   (`...OUT` or `...PUT`), input (`...IN` or `...GET`) and put back (`...BAK`), from the order DEVDSP's tables list
   them in, which L_5123 (Disk.asm) dispatches; LCD: and LPT: share `LCDOPN`, and COM: and MDM: their output, input and
-  put-back. The power's routines are `PWR...`: `PWROFF` saves the registers and stack pointer and marks the RAM ($9C0B
+  put-back. Most of the power's routines are `PWR...`: `PWROFF` saves the registers and stack pointer and marks the RAM ($9C0B
   in D_F5F2) so that COLD resumes the caller, and `PWRFAL` is the power failure's handler, which the RAM image's jump
   at $F602 reaches (its address is a byte in RAMIMG, not a label). `POPALL` and `POPBDH` are the common exits that pop
   AF, BC, DE and HL, or BC, DE and HL, used across modules. The RS-232 queue's RAM keeps its addresses' order:
@@ -246,8 +246,8 @@ The IDs are M100.
 | `SCRNUM`, `SCRLIN`, `SYSLIN`, `SCRLCK`, `CSRFLG`, `LCDCSR`, `ESCSTA`, `REVFLG`, `REVMAP`, `PRVBUF`, `LPTLST`, `LPTOK`, `PORTE8`, `KBTICK`, `KBIDLE`, `KBRAW`, `KBDEB`, `KBMOD`, `KBMDS`, `KBRPT`, `KBNEW`, `KBKEY`, `KBBIT`, `KBADR`, `KBCNT`, `KBSPC`, `CELBUF`, `CSRSTA`, `BLKCNT`, `CELROW`, `CELCOL`, `CELPTR`, `DRWSP`, `IOCCMD`, `IOCFLG` | The drivers' RAM (M100-21). |
 | `KEYGET`, `PSTKEY`, `PSTCHR`, `KEYWT`, `LBLKEY`, `LBLSET`, `KEYCON`, `KEYCOF` | CHGET's parts: a function key's text, the paste buffer, the wait for a key and the special keys (M100-22). |
 | `PWRREQ`, `PWRFAL`, `PWROFF`, `PWRHLT`, `PWRCON`, `PWRNUM`, `SETPWR`, `POPALL`, `POPBDH` | The power: the timer's request, the failure, POWER's forms, and the exits that resume (M100-22). |
-| `CASRDH`, `CASWRH`, `CTOERR`, `IOERR`, `CASBYT`, `CASBIT`, `CASZER`, `CASHLF`, `CASCYC`, `CASSHF`, `CASMTR`, `CASBLK` | The cassette: leaders, bits, half cycles, the motor and blocks (M100-22). |
-| `LCDOPN`, `OPNFIN`, `LCDOUT`, `DEVDON`, `CRTOPN`, `CRTOUT`, `RAMOPN`, `RAMCLS`, `RAMUNO`, `RAMOUT`, `RAMIN`, `RAMBAK`, `RAMWR`, `RAMPBK`, `CASOPN`, `CASCLS`, `CASPUT`, `CASGET`, `CASBAK`, `BUFCNT`, `BUFPUT`, `BUFGET`, `BUFADR`, `LPTPUT`, `COMOPN`, `MDMOPN`, `COMCLS`, `MDMCLS`, `COMPUT`, `COMGET`, `COMBAK`, `SETBAK`, `WNDOPN`, `WNDCLS`, `WNDGET`, `WNDBAK`, `DEVGET`, `GETBAK` | The devices' drivers' routines and their buffers' and put-back characters' helpers (M100-22). |
+| `CASRDL`, `CASWRL`, `CTOERR`, `IOERR`, `CASBYT`, `CASBIT`, `CASZER`, `CASHLF`, `CASCYC`, `CASSHF`, `CASMTR`, `CASBLK` | The cassette: leaders, bits, half cycles, the motor and blocks (M100-22). |
+| `LCDOPN`, `OPNFIN`, `LCDOUT`, `DEVDON`, `CRTOPN`, `CRTOUT`, `RAMOPN`, `RAMCLS`, `RAMUNO`, `RAMOUT`, `RAMIN`, `RAMBAK`, `RAMWR`, `RAMPBK`, `CASOPN`, `CASCLS`, `CASPUT`, `CASGET`, `CASBAK`, `BUFCNT`, `BUFPUT`, `BUFIDX`, `BUFADR`, `LPTPUT`, `COMOPN`, `MDMOPN`, `COMCLS`, `MDMCLS`, `COMPUT`, `COMGET`, `COMBAK`, `SETBAK`, `WNDOPN`, `WNDCLS`, `WNDGET`, `WNDBAK`, `DEVGET`, `GETBAK` | The devices' drivers' routines and their buffers' and put-back characters' helpers (M100-22). |
 | `STKINC`, `STKADJ`, `FN_TIME`, `FN_DATE`, `FN_DAY`, `DAYNAM`, `STRBUF`, `PUTDG2`, `PUTDG1`, `PUTDGA` | The FOR loops' addresses moved after the files move, and TIME$, DATE$ and DAY$ (M100-22). |
 | `RCVINT`, `RCVIDX`, `SDCHR`, `XONCHK`, `BAUDRS`, `BAUDTB`, `EDGWT`, `XONON`, `XONOFF`, `SERCLR` | The serial port: the receive interrupt and queue, XON/XOFF, the baud rate and the modem's carrier (M100-22). |
 | `IORSM`, `COLDIN`, `SIGNON`, `PRTFRE`, `HOOKIN`, `RAMSIZ`, `CLKINI`, `SETMAX`, `DBLARG`, `BUFCOM` | The cold start's parts, the sign-on, MAXFILES's room, and two helpers at the ROM's end (M100-22). |

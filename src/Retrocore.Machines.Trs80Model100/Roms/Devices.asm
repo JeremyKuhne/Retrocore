@@ -191,6 +191,7 @@ LBLSET:
 ;; Turns the power off (PWROFF) because the power-off timer ran out (PWRDUE), reloading the timer from PWRSET for when
 ;; it comes back on.
 ;;
+;; In:    HL = PWRDUE
 ;; Out:   A = 0
 PWRREQ:
     DI
@@ -275,9 +276,9 @@ ISCNTC_2:
 ;;
 ;; In:    A = the character after POWER, the CONT or OFF token or n's first, HL = its address
 ST_POWER:
-    SUI $A4
+    SUI TK_CONT
     JZ PWRCON
-    CPI $27
+    CPI TK_OFF-TK_CONT
     JNZ PWRNUM
     RST 2
     JZ PWRHLT
@@ -375,7 +376,7 @@ PNOTAB_1:
 ;; Turns the cassette's motor on (CTON) and reads a leader and its sync byte (SYNCR).
 ;;
 ;; Errors: I/O error, with the motor off, when SHIFT+BREAK stops it
-CASRDH:
+CASRDL:
     CALL CTON
     CALL SYNCR
     RNC
@@ -392,15 +393,17 @@ IOERR:
 
 ;; Turns the cassette's motor on (CTON), waits about two thirds of a second for it to reach speed, and writes a
 ;; leader and its sync byte (SYNCW).
-CASWRH:
+;;
+;; Out:   carry = set if SHIFT+BREAK is down
+CASWRL:
     CALL CTON
     LXI B,$0000
 
-CASWRH_1:
+CASWRL_1:
     DCX B
     MOV A,B
     ORA C
-    JNZ CASWRH_1
+    JNZ CASWRL_1
     JMP SYNCW
 
 ;; Turns the cassette's motor on, with interrupts off while the cassette is used.
@@ -545,7 +548,8 @@ RAMDEV:
 ;; Remarks: While EDIT runs (D_F651), input reads EDIT's own directory entry, $F9AF, instead of FILNAM's file.
 ;;
 ;; In:    HL = the file's block, E = the mode
-;; Errors: File already open, or File not found for input
+;; Errors: File already open, File not found for input, Bad file name for an extension other than DO, Out of
+;;   memory or Directory full when making the file (MAKTXT)
 RAMOPN:
     PUSH H
     PUSH D
@@ -705,7 +709,7 @@ RAMIN:
     CALL RAMPBK
     CALL GETBAK
     XCHG
-    CALL BUFGET
+    CALL BUFIDX
     JNZ RAMIN_2
     XCHG
     LHLD D_FC87
@@ -937,7 +941,7 @@ CASGET:
     LXI H,CASPBK
     CALL GETBAK
     XCHG
-    CALL BUFGET
+    CALL BUFIDX
     JNZ CASGET_2
     PUSH H
     CALL L_26D1
@@ -1035,7 +1039,7 @@ BUFPUT:
 ;; In:    HL = the file's block
 ;; Out:   A = the character's index, HL = the buffer, zero = set if the buffer was empty
 ;; Entry: BUFADR = steps HL from the count to the buffer, setting zero if A is 0
-BUFGET:
+BUFIDX:
     LXI B,$0006
     DAD B
     MOV A,M
@@ -1123,7 +1127,7 @@ COMPUT:
 
 ;; COM:'s and MDM:'s input: the put-back character if there is one (GETBAK), or else the next received (RV232C).
 ;;
-;; Out:   A = the character, or $FF with zero = clear for one received with an error (RV232C), carry = set for ^Z,
+;; Out:   A = the character, or $FF for one received with an error (RV232C), carry = set for ^Z,
 ;;   the file's end
 ;; Errors: I/O error for SHIFT+BREAK
 COMGET:
@@ -1309,7 +1313,8 @@ WNDBAK:
     RST 7
     .byte $4C                           ; the hook's offset in the table at $FADA
 
-;; EOF(n): -1 at the end of file n, else 0: reads a character (DEVGET) and keeps it as the file's put-back character.
+;; EOF(n): -1 at the end of file n, else 0: reads a character (DEVGET) and keeps it as the file's put-back character
+;; (WAND:'s in CASPBK).
 ;;
 ;; Remarks: The hook at offset $26 (HOOK) can take it over.
 ;;

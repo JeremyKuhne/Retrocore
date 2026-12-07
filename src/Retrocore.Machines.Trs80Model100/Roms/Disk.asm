@@ -105,8 +105,8 @@ PRGFIL:
 ;; Closes file A through its driver's close routine (DEVCAL), which ends at CLSFIN; a file that is not open has only
 ;; its block and PTRFIL cleared. File 0 is left open while a LOAD reads it (LODFLG's bit 0).
 ;;
-;; Remarks: A disk file goes to the hook at offset $1E, from FILIDX, and only a hook there that returns can reach the
-;; one at offset $14.
+;; Remarks: A disk file goes to the hook at offset $1E, from FILIDX, and only a hook there that returns to CLSFIL_1
+;; can reach the one at offset $14.
 ;;
 ;; In:    A = the file number
 ;; Errors: Bad file number above MAXFIL
@@ -309,8 +309,8 @@ BINLOD:
 
 ;; Closes every file, 0 to MAXFIL, unless a LOAD ,R is reading the program (LODFLG negative).
 ;;
-;; Entry: ST_CLOSE = CLOSE [[#]n[,[#]n]...]: closes the files listed, or every one with zero set at the statement's
-;;   end
+;; Entry: ST_CLOSE = CLOSE [[#]n[,[#]n]...]: closes the files listed, or every one when entered with zero set (nothing
+;;   after CLOSE)
 CLSALL:
     LDA LODFLG
     ORA A

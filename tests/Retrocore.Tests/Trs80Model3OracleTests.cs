@@ -351,7 +351,7 @@ public partial class Trs80Model3OracleTests
         ours[seconds + 1] = oracle[seconds + 1];
     }
 
-    // Each key of the text as its own entry, a tenth of a second apart from the time given.
+    // An entry for each key in the text, a tenth of a second apart from the time given.
     private static IEnumerable<(double At, string Text)> Keystrokes(double at, string text) =>
         text.Select((character, index) => (at + (index / 10.0), character.ToString()));
 

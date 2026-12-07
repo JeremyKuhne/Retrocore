@@ -253,12 +253,12 @@ The Model II's DOSes are not among those items. They are in MAME's `trs80m2` sof
 below with the file in it. The fixtures keep them under new names. TRSDOS 1.2, 2.0a and 2.0b boot, take the date and
 time and list their directories (`Trs80Model2RomTests.BootsItsDos`), and match MAME at their prompt in MAME 0.264 and
 0.289 (`Trs80Model3OracleTests.Model2DosMatchesMame`). Each copies a file on its one disk with
-`COPY HERZ50:0 TO SAVED:0` (`LPII` on 2.0, which asks for the source and destination disks in turn), and the image saved
-back boots and lists it (`Trs80Model2RomTests.DosSavesAFile`). TRSDOS checks each sector it writes by reading it back
-through a DMA search, with port A at its own code; while the DMA wrote what a search read, that overwrote TRSDOS's seek
-routine, and the copy stopped with `ERROR 128`, where MAME 0.289's, given the same keys by hand, finishes. LS-DOS 6.3.1
-boots, takes the date and lists its directory (`Trs80Model2Tests.BootsLsDos`), but is not yet compared with MAME.
-TRSDOS-II 4.2 is a Teledisk image, which the media library does not read (see the
+`COPY HERZ50:0 TO SAVED:0` (on 2.0 `LPII` in place of `HERZ50`; 2.0 asks for the source and destination disks in turn),
+and the image saved back boots and lists it (`Trs80Model2RomTests.DosSavesAFile`). TRSDOS checks each sector it writes
+by reading it back through a DMA search, with port A at its own code; while the DMA wrote what a search read, that
+overwrote TRSDOS's seek routine, and the copy stopped with `ERROR 128`, where MAME 0.289's, given the same keys by hand,
+finishes. LS-DOS 6.3.1 boots, takes the date and lists its directory (`Trs80Model2Tests.BootsLsDos`), but is not yet
+compared with MAME. TRSDOS-II 4.2 is a Teledisk image, which the media library does not read (see the
 [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
 TRSDOS's boot code checks the machine before it loads the DOS. One check copies 80 bytes to video RAM with the DMA,

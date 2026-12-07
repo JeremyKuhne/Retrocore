@@ -26,14 +26,15 @@ namespace Retrocore.Machines.Chips;
 ///   A search only reads each byte from the source and writes nothing: TRSDOS on the Model II checks a sector it has
 ///   written by reading it back through a search whose port A is its own code, which a write would overwrite.
 ///   Searching, each byte is compared with the match byte, ignoring the bits the mask byte sets. A match clears the
-///   status byte's bit 4 until a reset or Reinitialize Status Byte and, with stop on match, ends the operation; the
-///   byte counter then reads M after a search only stops on byte M, and M - 1 after a search and transfer, which does
-///   not count the byte that matched (Table 12, byte mode). The interrupt control byte's bit 0 interrupts on a match
-///   in the block when the operation stops, on the match or at the end of the block; a vector that status affects
-///   takes its cause from the block, though the status byte keeps an earlier block's match (UM008101-0601: the
-///   search class, page 59; the transfer and search of one byte, page 62; Write Register 3, Figure 43; Write Register
-///   4's interrupt control byte, Figure 44; the status byte, Figure 47). Force ready stays forced when the DMA stops,
-///   where Zilog's ends it.
+///   status byte's bit 4 until a reset or Reinitialize Status Byte and, with stop on match, ends the operation. When a
+///   search only stops on byte M, the byte counter reads M; when a search and transfer does, M - 1, as the byte that
+///   matched does not count (Table 12, which gives byte mode's counts, as this DMA's modes count alike). A match on the
+///   block's last byte ends the block too, and the counter reads the length (Table 11). The interrupt control byte's
+///   bit 0 interrupts on a match in the block when the operation stops, on the match or at the end of the block; a
+///   vector that status affects takes its cause from the block, though the status byte keeps an earlier block's match
+///   (UM008101-0601: the search class, page 59; the transfer and search of one byte, page 62; Write Register 3, Figure
+///   43; Write Register 4's interrupt control byte, Figure 44; the status byte, Figure 47). Force ready stays forced
+///   when the DMA stops, where Zilog's ends it.
 ///  </para>
 ///  <para>
 ///   It models what moves, not the bus: each tick, at most one in four clocks, reads a byte and writes it at once,
@@ -223,7 +224,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
 
         // The byte counter reaching the length ends the block after one more byte, which does not count; a length of 0
         // is reached when the counter wraps. A byte that stops a search and transfer on its match does not count, so
-        // after M bytes the counter reads M - 1, where a search only's reads M (Table 12).
+        // after M bytes the counter reads M - 1, where a search only's reads M (Table 12); on the block's last byte the
+        // end of the block's count holds (Table 11).
         bool endOfBlock = _lastByte;
         if (!endOfBlock && (!stopOnMatch || (_operation & Transfer) == 0))
         {
@@ -273,8 +275,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
     }
 
     // Ends the operation at the end of the block, at a match that stops it, or both. The status keeps whether a byte
-    // matched (bit 4 clear) and an earlier end of block (bit 5 clear), shows this end of the block (bit 5 clear) and
-    // RDY (bit 1 clear while active, as this DMA has always given it; the manual's text says set).
+    // matched (bit 4 clear) and an earlier end of block (bit 5 clear), shows this end of the block (bit 5 clear, unless
+    // it restarts) and RDY (bit 1 clear while active, as this DMA has always given it; the manual's text says set).
     private void Stop(bool endOfBlock)
     {
         Enabled = false;

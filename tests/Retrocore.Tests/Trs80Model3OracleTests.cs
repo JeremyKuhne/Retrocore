@@ -205,13 +205,13 @@ public partial class Trs80Model3OracleTests
     }
 
     /// <summary>
-    ///  Each Model II TRSDOS boots from drive 0, with version 5 of the boot ROM (MAME's <c>9733</c>), takes the date and
-    ///  time, and lists its directory, whose heading shows the time. MAME's port A reads the drive's two-sided and disk
-    ///  change signals inverted, which the script corrects (<c>RETRO_FLIP</c>); uncorrected, TRSDOS 1.2 in MAME restores
-    ///  the drive before each access it checks, and asks for the date about 13 seconds later. Each key is typed at its
-    ///  own time, a tenth of a second apart, so the clock is set at the same moment on both sides: MAME's natural
-    ///  keyboard types a string about that fast, where this side's keyboard sends each code at the end of a scan once
-    ///  the last is taken.
+    ///  Each Model II TRSDOS boots from drive 0, with version 5 of the boot ROM (MAME's <c>9733</c>), takes the date
+    ///  and time, and lists its directory, whose heading shows the time. MAME's port A reads the drive's two-sided and
+    ///  disk change signals active low, opposite to the Technical Reference Manual's, which the script corrects
+    ///  (<c>RETRO_FLIP</c>); uncorrected, TRSDOS 1.2 in MAME restores the drive before each access it checks, and asks
+    ///  for the date about 13 seconds later. Each key is typed at its own time, a tenth of a second apart, so the clock
+    ///  is set at the same moment on both sides: MAME's natural keyboard types a string about that fast, where this
+    ///  side's keyboard sends each code at the end of a scan once the last is taken.
     /// </summary>
     /// <param name="image">The image's file name, in <c>trs80-disks</c>.</param>
     [TestMethod]
@@ -610,11 +610,12 @@ public partial class Trs80Model3OracleTests
             start.Environment["RETRO_SHARE"] = share;
             start.Environment["RETRO_CPU"] = cpu;
 
-            // MAME's trs80m2 reads the drive's active-low two-sided and disk change signals into the PIO's port A
-            // as they are, so a single-sided diskette reads as two-sided and an unopened door as opened, where the
-            // Technical Reference Manual's Table 7 gives 1 for a two-sided diskette and for a door opened. TRSDOS
-            // then restores the drive before each access it checks, and lists its directory seconds later. An empty
-            // drive reads 0 for both in MAME, as here, so only a run with a disk is corrected.
+            // MAME's trs80m2 reads the drive's active-low two-sided and disk change signals into the PIO's port A as
+            // they are, so a single-sided diskette reads as two-sided and an unopened door as opened, where the
+            // Technical Reference Manual's Table 7 gives 1 for a two-sided diskette and for a door opened. TRSDOS then
+            // restores the drive before each access it checks, and lists its directory seconds later. An empty drive
+            // reads 0 for both in MAME (its twosid_r and dskchg_r with no image), as here, so only a run with a disk is
+            // corrected.
             if (driver == "trs80m2" && disk is not null) { start.Environment["RETRO_FLIP"] = "E0,06"; }
             else { start.Environment.Remove("RETRO_FLIP"); }
             using Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start.");

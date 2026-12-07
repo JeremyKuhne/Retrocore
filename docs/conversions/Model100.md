@@ -61,7 +61,8 @@ the first stage, where each name came from, and what is left.
    modules. The first round covers Interpreter.asm, Statements.asm, Evaluator.asm, Strings.asm and Tables.asm; the
    second Variables.asm, Misc.asm, LineInput.asm and List.asm; the third Commands.asm's statements, up to LCOPY;
    the fourth its RAM files' part; the fifth the math package, Math1.asm and Math2.asm, read by hand
-   (M100-20); the sixth the screen, keyboard and output drivers (M100-21).
+   (M100-20); the sixth the screen, keyboard and output drivers (M100-21); the seventh the devices' drivers, the
+   serial port, the cassette and the cold start (M100-22).
 
 ## Decisions
 
@@ -196,7 +197,25 @@ The IDs are M100.
   102's, `USGSTR`, is PRINT USING's. The Technical Reference calls POSIT a routine that gets the cursor's position; it
   sets it, by ESC Y. The routines these call in modules not yet named wait for those modules' rounds: `L_4F0A`,
   `L_5075` and `L_4E52` (Disk.asm), `L_2542` (Files.asm), `L_63CD` (Text.asm, SCRLIN plus SYSLIN, the last line ESC Y
-  allows), `L_6BDB` (Directory.asm), `L_14ED` (Devices.asm) and `L_6E83` (Io.asm).
+  allows), and `L_6BDB` (Directory.asm); `POPALL` (Devices.asm) and `BAUDRS` (Io.asm) are named in M100-22.
+- M100-22. The devices' drivers, the serial port, the cassette and the cold start, Devices.asm, Io.asm, Cassette.asm
+  and Startup.asm, are Tandy's own code, read by hand. The Technical Reference's names stay (CHGET, CHSNS, PNOTAB,
+  CTON, CTOFF, CASIN, CSOUT, SETSER, TIME, DATE, DAY, INITIO, IOINIT, PRINTR, RCVX, RV232C, SENDCQ, SENDCS, SD232C,
+  BAUDST, INZCOM, CLSCOM, CARDET, SYNCW, DATAW, SYNCR, DATAR), and `ISCNTC` is MBASIC's; the rest are SDK names (the
+  table below). Each device's driver routines are named for the device and the job, open, close, output (`...OUT` or
+  `...PUT`), input (`...IN` or `...GET`) and put back (`...BAK`), from the order DEVDSP's tables list them in, which
+  L_5123 (Disk.asm) dispatches; LCD: and LPT: share `LCDOPN`, and COM: and MDM: their output, input and put-back. The
+  power's routines are `PWR...`: `PWROFF` saves the registers and stack pointer and marks the RAM ($9C0B in D_F5F2) so
+  that COLD resumes the caller, and `PWRFAL` is the power failure's handler, which the RAM image's jump at $F602
+  reaches (its address is a byte in RAMIMG, not a label). `POPALL` and `POPBDH` are the common exits that pop AF, BC,
+  DE and HL, or BC, DE and HL, used across modules. The RS-232 queue's RAM keeps its addresses' order: `RMTXOF`,
+  `OWNXOF`, `XONENA`, `SEROPN`, `SNDOFF`, then `RCVBUF`, 64 bytes, `RCVCNT`, the read index at RCVCNT+1, `RCVIN`,
+  D_FF89 (the place of a character received with an error), `AUTXOF`, `BAUDPT` and `RCVMSK`. `BAUDTB` is the table
+  BAUDST reads from `BAUDTB-2`, for rates 1 to 9. The cold start's own setup is `COLDIN`, its RAM test `RAMSIZ` and
+  the hook table's filling `HOOKIN`. The callees in modules not yet named wait for their rounds: `L_4D59`, `L_4E8A`,
+  `L_5123`, `L_4E22` and `L_4F0A` (Disk.asm), `L_2542`, `L_260E`, `L_2635`, `L_2648`, `L_2653` and `L_26D1`
+  (Files.asm), `L_52E4` and `L_5316` (Telcom.asm), `L_5D53` and `L_5FDD` (Text.asm), `L_6C93` and the Tandy 102's
+  `L_6C2C` (Directory.asm) and `L_1BA8` (Commands.asm).
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -223,6 +242,14 @@ The IDs are M100.
 | `PIOBLK`, `USGSTR`, `RCVDEL` | The routines at $7304: the Model 100's block read from ports $70 to $73, and the Tandy 102's PRINT USING and TELCOM helpers (M100-21). |
 | `NAMSTR`, `NAMCHR`, `FILCUR` | Output.asm's: a file name in memory, and a file number made current (M100-21). |
 | `SCRNUM`, `SCRLIN`, `SYSLIN`, `SCRLCK`, `CSRFLG`, `LCDCSR`, `ESCSTA`, `REVFLG`, `REVMAP`, `PRVBUF`, `LPTLST`, `LPTOK`, `PORTE8`, `KBTICK`, `KBIDLE`, `KBRAW`, `KBDEB`, `KBMOD`, `KBMDS`, `KBRPT`, `KBNEW`, `KBKEY`, `KBBIT`, `KBADR`, `KBCNT`, `KBSPC`, `CELBUF`, `CSRSTA`, `BLKCNT`, `CELROW`, `CELCOL`, `CELPTR`, `DRWSP`, `IOCCMD`, `IOCFLG` | The drivers' RAM (M100-21). |
+| `KEYGET`, `PSTKEY`, `PSTCHR`, `KEYWT`, `LBLKEY`, `LBLSET`, `KEYCON`, `KEYCOF` | CHGET's parts: a function key's text, the paste buffer, the wait for a key and the special keys (M100-22). |
+| `PWRREQ`, `PWRFAL`, `PWROFF`, `PWRHLT`, `PWRCON`, `PWRNUM`, `SETPWR`, `POPALL`, `POPBDH` | The power: the timer's request, the failure, POWER's forms, and the exits that resume (M100-22). |
+| `CASRDH`, `CASWRH`, `CTOERR`, `IOERR`, `CASBYT`, `CASBIT`, `CASZER`, `CASHLF`, `CASCYC`, `CASSHF`, `CASMTR`, `CASBLK` | The cassette: leaders, bits, half cycles, the motor and blocks (M100-22). |
+| `LCDOPN`, `OPNFIN`, `LCDOUT`, `DEVDON`, `CRTOPN`, `CRTOUT`, `RAMOPN`, `RAMCLS`, `RAMUNO`, `RAMOUT`, `RAMIN`, `RAMBAK`, `RAMWR`, `RAMPBK`, `CASOPN`, `CASCLS`, `CASPUT`, `CASGET`, `CASBAK`, `BUFCNT`, `BUFPUT`, `BUFGET`, `BUFADR`, `LPTPUT`, `COMOPN`, `MDMOPN`, `COMCLS`, `MDMCLS`, `COMPUT`, `COMGET`, `COMBAK`, `SETBAK`, `WNDOPN`, `WNDCLS`, `WNDGET`, `WNDBAK`, `DEVGET`, `GETBAK` | The devices' drivers' routines and their buffers' and put-back characters' helpers (M100-22). |
+| `STKINC`, `STKADJ`, `FN_TIME`, `FN_DATE`, `FN_DAY`, `DAYNAM`, `STRBUF`, `PUTDG2`, `PUTDG1`, `PUTDGA` | The FOR loops' addresses moved after the files move, and TIME$, DATE$ and DAY$ (M100-22). |
+| `RCVINT`, `RCVIDX`, `SDCHR`, `XONCHK`, `BAUDRS`, `BAUDTB`, `EDGWT`, `XONON`, `XONOFF`, `SERCLR` | The serial port: the receive interrupt and queue, XON/XOFF, the baud rate and the modem's carrier (M100-22). |
+| `IORSM`, `COLDIN`, `SIGNON`, `BYTFRE`, `BYTMSG`, `SGNMSG`, `HOOKIN`, `RAMSIZ`, `CLKINI`, `SETMAX`, `DBLARG`, `BUFCOM` | The cold start's parts, the sign-on, MAXFILES's room, and two helpers at the ROM's end (M100-22). |
+| `FNKPTR`, `PSTPTR`, `PSTLST`, `CSRSAV`, `PWRSET`, `PWRCNT`, `PWRDUE`, `PWRSP`, `CASPBK`, `COMPBK`, `SERSET`, `RMTXOF`, `OWNXOF`, `XONENA`, `SEROPN`, `SNDOFF`, `RCVBUF`, `RCVCNT`, `RCVIN`, `AUTXOF`, `BAUDPT`, `RCVMSK`, `CASPOL` | The devices' RAM (M100-22). |
 | `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places (DDVEND also FACINT's) and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
 | `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `EXPDEN` | The functions' constants and coefficient tables. |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |

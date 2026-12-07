@@ -806,7 +806,7 @@ L_5CAE:
     CALL CHGET
     PUSH PSW
     SUB A
-    STA D_F62D
+    STA FNKPTR+1
     POP PSW
     CALL MAKUPS
     CPI $51

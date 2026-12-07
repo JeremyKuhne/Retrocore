@@ -2,7 +2,15 @@
 ;;
 ;; Runs at $7D33-$7FFF. Model100.asm describes the ROM as a whole and how it is named.
 
-
+;; The cold start, at power-on and reset: sets up the 8155, then resumes after POWER OFF,RESUME or a power failure if
+;; the RAM kept its state, or else initialises it (COLDIN).
+;;
+;; Remarks: The Model 100 first waits for 10000 loops. The Tandy 102 goes to L_1BA8 unless A is 1, then waits for port
+;; $D8's bit 7. Holding CTRL and BREAK at reset (port $E8's modifier row) forces COLDIN, as do a RAM image whose first
+;; word is not $8A4D (D_F5F0), RAM that starts elsewhere than before (RAMSIZ, D_FAC1) or D_F605's check. After PWROFF
+;; (D_F5F2 = $9C0B), the stack is restored (PWRSP), the screen redrawn and the caller resumed (POPALL), or the
+;; character being drawn (DRWCHR_4); while EDIT runs (D_F651) it goes back to it (L_5FDD); otherwise it goes to MENU,
+;; typing the text at $FAAF (FNKPTR).
 .if MODEL = 100
 COLD:
     DI
@@ -96,6 +104,8 @@ COLD_4:
     PUSH H
     .byte $F6                           ; ORI $AF: skips the next byte
 
+;; Initialises the I/O again (IOINIT, without a boot), clears D_F656, and turns the serial port back on with its
+;; settings (SETSER, from SERSET) if it was on (SEROPN).
 IORSM:
     XRA A
     CALL IOINIT
@@ -109,6 +119,12 @@ IORSM:
     CNC INXHRT
     JMP SETSER
 
+;; Initialises the RAM: finds where it starts (RAMSIZ), copies the RAM image from RAMIMG to $F5F0, sets the hooks
+;; (HOOKIN), the power-off timer, the function keys (STFNK) and the ROM programs' directory entries (ROMDIR), clears
+;; the rest of the directory, makes room for one file (SETMAX), an empty BASIC program and empty files, initialises
+;; the I/O (INITIO) and the clock (CLKINI), and goes to MENU.
+;;
+;; Remarks: With D_F605's hook returning zero, a directory entry at $F9BA is made from the 6 bytes at $FAA6.
 COLDIN:
     LXI SP,$F5E6
     CALL RAMSIZ
@@ -195,6 +211,9 @@ COLDIN_2:
     CALL CLKWR
     JMP MENU
 
+;; Prints BASIC's sign-on (SGNMSG) and the bytes free.
+;;
+;; Entry: BYTFRE = prints the bytes free, STKTOP less VARTAB less 14, and " Bytes free"
 SIGNON:
     LXI H,SGNMSG
     CALL STROUT
@@ -215,6 +234,8 @@ BYTFRE:
     LXI H,BYTMSG
     JMP STROUT
 
+;; Fills the hook table at $FADA: 29 hooks return at once (the RET at $7FF3, HOOK's last), the next 19 give an
+;; Illegal function call (FCERR).
 HOOKIN:
     LXI H,$FADA
     LXI B,$1D02
@@ -233,6 +254,10 @@ HOOKIN_1:
     JNZ HOOKIN_1
     RET
 
+;; Finds where RAM starts: tests a page at $C000, $A000 and $8000, each byte inverted and read back, and keeps the
+;; start, the lowest of $8000, $A000, $C000 and $E000 that has RAM above it, in D_FAC0.
+;;
+;; Out:   HL = the start, A = its high byte
 RAMSIZ:
     LXI H,$C000
 
@@ -258,9 +283,13 @@ RAMSIZ_2:
     SHLD D_FAC0
     RET
 
+;; The clock's setting at a cold start, for CLKWR: 00:00:00 on day 1 of month 1, a Sunday.
 CLKINI:
     .byte $00, $00, $00, $00, $00, $00, $01, $00, $00, $01
 
+;; MAXFILES = n: makes room for files 0 to n (SETMAX), n up to 15, after closing the files (L_4E22).
+;;
+;; Errors: Illegal function call for n above 15
 ST_MAX:
     RST 1
     .byte TK_FILES                      ; SYNCHR
@@ -278,6 +307,12 @@ ST_MAX:
     CALL CLEARC_1
     JMP NEWSTT
 
+;; Makes room below HIMEM for A files besides file 0, 267 bytes each, moving MEMSIZ, STKTOP and the stack down and
+;; keeping the string space's size: MAXFIL = A, D_FC83 = the files' table of block addresses, D_FC87 = file 0's
+;; buffer, and each block's mode cleared.
+;;
+;; In:    A = the number of files
+;; Errors: Out of memory
 SETMAX:
     PUSH PSW
     LHLD HIMEM
@@ -357,15 +392,19 @@ SETMAX_2:
     SHLD D_FC87
     RET
 
+;; The bytes-free message's end.
 BYTMSG:
     .byte " Bytes free", $00
 
+;; BASIC's sign-on.
 SGNMSG:
     .byte "TRS-80 Model 100"
     .byte " Software", Ascii::CR, Ascii::LF, "Copr."
     .byte " 1983 Microsoft", Ascii::CR
     .byte $0A, $00
 
+;; RST 7's handler: jumps to the hook whose offset is the byte after the RST, in the table at $FADA, keeping every
+;; register.
 HOOK:
     XTHL
     PUSH PSW
@@ -391,6 +430,7 @@ HOOK:
     XTHL
     RET
 
+;; Converts the FAC to double precision (FN_CDBL) and copies it into ARG (DMOVAF).
 DBLARG:
     CALL FN_CDBL
     JMP DMOVAF
@@ -398,6 +438,10 @@ DBLARG:
 .if MODEL = 100
     .byte $00, $00, $00, $00, $00, $00
 .else
+
+;; Puts a comma at BUFMIN, for INLIN's Return on the Tandy 102.
+;;
+;; Out:   HL = BUFMIN
 BUFCOM:
     LXI H,BUFMIN
     MVI M,$2C

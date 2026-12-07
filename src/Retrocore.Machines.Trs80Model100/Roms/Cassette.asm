@@ -2,6 +2,9 @@
 ;;
 ;; Runs at $6F46-$7054. Model100.asm describes the ROM as a whole and how it is named.
 
+;; Writes a leader, 512 bytes of $55, and the sync byte, $7F (CASBYT).
+;;
+;; Out:   carry = set if SHIFT+BREAK is down
 SYNCW:
     LXI B,$0200
 
@@ -17,9 +20,17 @@ SYNCW_1:
     MVI A,$7F
     JMP CASBYT
 
+;; Writes the byte in A to the cassette: a start bit, a 0's cycle (CASZER), then its 8 bits (CASBYT).
+;;
+;; In:    A = the byte
+;; Out:   carry = set if SHIFT+BREAK is down
 DATAW:
     CALL CASZER
 
+;; Writes the 8 bits of A, the highest first (CASBIT).
+;;
+;; In:    A = the byte
+;; Out:   carry = set if SHIFT+BREAK is down (SHFBRK)
 CASBYT:
     MVI B,$08
 
@@ -29,6 +40,12 @@ CASBYT_1:
     JNZ CASBYT_1
     JMP SHFBRK
 
+;; Writes the top bit of A as one cycle on the SOD line, short for a 1 and long for a 0, rotating A left.
+;;
+;; In:    A = the bits
+;; Out:   A = A rotated, D = A
+;; Keeps: BC, HL
+;; Entry: CASZER = writes a 0's cycle
 CASBIT:
     RLC
     LXI D,$1F24
@@ -52,6 +69,10 @@ CASZER_2:
     MOV A,D
     RET
 
+;; Reads a leader and its sync byte: waits for 128 half cycles of the leader's length, works out the signal's
+;; polarity from 64 cycles (CASPOL), then reads bits until the sync byte, $7F.
+;;
+;; Out:   carry = set if SHIFT+BREAK stopped it
 SYNCR:
     MVI B,$80
 
@@ -112,6 +133,13 @@ SYNCR_7:
     JNZ SYNCR_7
     RET
 
+;; Times a half cycle of the cassette's signal (the SID line): high when CASPOL is nonzero, else low, from its start;
+;; each clicks the beeper (BUZZ) unless SOUND is off (SNDOFF).
+;;
+;; Remarks: A half cycle too long for C starts the wait again.
+;;
+;; Out:   C = its length, A = 0, carry = set if SHIFT+BREAK stopped it
+;; Entry: CASHLF_2 = times a high level from now, CASHLF_5 = times a low level from now
 CASHLF:
     MVI C,$00
     LDA CASPOL
@@ -160,6 +188,9 @@ CASHLF_7:
     XRA A
     RET
 
+;; Times a whole cycle: lets the low level end, then times the next high and low levels together.
+;;
+;; Out:   C = the cycle's length, carry = set if SHIFT+BREAK stopped it
 CASCYC:
     CALL CASHLF_5
     RC
@@ -168,6 +199,11 @@ CASCYC:
     RC
     JMP CASHLF_5
 
+;; Shifts a bit into D: 1 for a short half cycle (C below $15), 0 for a long one.
+;;
+;; In:    C = the half cycle's length, D = the bits so far
+;; Out:   D = the bits, A = D
+;; Keeps: BC, E, HL
 CASSHF:
     MOV A,C
     CPI $15
@@ -176,6 +212,9 @@ CASSHF:
     MOV D,A
     RET
 
+;; Reads a byte from the cassette: waits for a long half cycle, the start bit, then shifts in 8 bits (CASSHF).
+;;
+;; Out:   D = the byte, carry = set if SHIFT+BREAK stopped it
 DATAR:
     CALL CASHLF
     RC
@@ -193,6 +232,12 @@ DATAR_1:
     XRA A
     RET
 
+;; Turns the cassette's motor on, for E nonzero, or off, by port $E8's bit 3, clearing bits 1 and 2, and keeps the
+;; port's value in PORTE8.
+;;
+;; In:    E = nonzero for on
+;; Out:   A = the port's value
+;; Keeps: BC, HL
 CASMTR:
     LDA PORTE8
     ANI $F1

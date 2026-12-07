@@ -2,6 +2,12 @@
 ;;
 ;; Runs at $12CB-$19AA. Model100.asm describes the ROM as a whole and how it is named.
 
+;; Waits for the next character and takes it (KEYGET): a function key's text, the paste buffer's or a key's, with the
+;; cursor shown while it waits.
+;;
+;; Out:   A = the character, carry = set for a key that TELCOM or TEXT handles itself (TELCOM's function keys, $F8
+;;   to $FF, and TEXT's PASTE)
+;; Keeps: BC, DE, HL
 CHGET:
     PUSH H
     PUSH D
@@ -9,6 +15,13 @@ CHGET:
     CALL KEYGET
     JMP POPBDH
 
+;; Takes the next character typed: the next of a function key's text while one is being typed (FNKPTR, whose high
+;; byte is 0 when none is), or else PSTCHR's.
+;;
+;; Remarks: The hook at offset $04 (HOOK) can take it over. FNKPTR's high byte is cleared at the text's last
+;; character.
+;;
+;; Out:   A = the character
 KEYGET:
     RST 7
     .byte $04                           ; the hook's offset in the table at $FADA
@@ -33,6 +46,15 @@ KEYGET_2:
     MOV A,B
     RET
 
+;; PASTE: starts typing the paste buffer, the text at D_F9A5, from its start, unless TEXT handles the key itself
+;; (bit 7 of D_F650).
+;;
+;; Remarks: PSTPTR is the offset of the next character, or $FFFF when nothing is being pasted; PSTLST is the last one
+;; typed, and after a carriage return the files are relinked (LNKFIL), since entering the line may have moved them.
+;; The paste ends at the ^Z that closes the buffer, after the character before it, or when CTRL-C is pressed (KEYX).
+;;
+;; Out:   A = the character, carry = set when TEXT handles PASTE
+;; Entry: PSTCHR = types the paste buffer's next character or, with nothing being pasted, takes a key (KEYWT)
 PSTKEY:
     LDA D_F650
     ADD A
@@ -79,6 +101,15 @@ PSTCHR_1:
     SHLD PSTPTR
     RET
 
+;; Takes a key, waiting with the cursor shown (KEYCON) when none waits, and acts on the special keys: PASTE (PSTKEY),
+;; SHIFT+PRINT, which types the text whose address is in D_F88A, PRINT (PRTLCD), LABEL (LBLKEY), and F1 to F8, which
+;; type their texts, 16 bytes each from $F789 (4 bytes in while TEXT runs).
+;;
+;; Remarks: D_F656 is $FF while it waits. A request from the power-off timer (PWRDUE) turns the power off first
+;; (PWRREQ), and each key reloads the timer (PWRRLD). In TELCOM (bit 6 of D_F650) a function key is returned as $F8 to
+;; $FF with carry set; the special keys after PASTE return A = 0.
+;;
+;; Out:   A = the character, carry = set for TELCOM's function keys
 KEYWT:
     CALL CHSNS
     JNZ KEYWT_2
@@ -140,6 +171,9 @@ KEYWT_4:
     LHLD D_F88A
     JMP KEYWT_3
 
+;; LABEL: erases the function keys' line if it is shown, or shows it (DSPFNK), unless D_FAAD is 0.
+;;
+;; Entry: LBLSET = erases the line when zero is set (ERAFNK), or shows it
 LBLKEY:
     LDA D_FAAD
     ANA A
@@ -151,6 +185,10 @@ LBLSET:
     JZ ERAFNK
     JMP DSPFNK
 
+;; Turns the power off (PWROFF) because the power-off timer ran out (PWRDUE), reloading the timer from PWRSET for when
+;; it comes back on.
+;;
+;; Out:   A = 0
 PWRREQ:
     DI
     MVI M,$00
@@ -163,6 +201,7 @@ PWRREQ_1:
     XRA A
     RET
 
+;; Shows the cursor while a key is awaited, unless it is on already, keeping its state in CSRSAV.
 KEYCON:
     LDA CSRFLG
     STA CSRSAV
@@ -171,6 +210,7 @@ KEYCON:
     CALL CURSON
     JMP ESCRSM
 
+;; Hides the cursor again after the key, unless it was on before (CSRSAV).
 KEYCOF:
     LDA CSRSAV
     ANA A
@@ -178,8 +218,14 @@ KEYCOF:
     CALL CUROFF
     JMP ESCRSM
 
+;; Tells whether a character waits: a function key's text being typed, a power-off request (PWRDUE), the paste
+;; buffer being typed, or a key (KEYX).
+;;
+;; Remarks: The hook at offset $06 (HOOK) can take over the keyboard's part.
+;;
+;; Out:   zero = set if none waits; for a key, carry = set for CTRL-C (KEYX)
 CHSNS:
-    LDA D_F62D
+    LDA FNKPTR+1
     ANA A
     RNZ
     LDA PWRDUE
@@ -196,6 +242,8 @@ CHSNS:
     .byte $06                           ; the hook's offset in the table at $FADA
     JMP KEYX
 
+;; Checks for BREAK while a program runs: CTRL-C stops it (ST_STOP), emptying the keyboard's queue; CTRL-S pauses,
+;; with the cursor shown, until CTRL-S again or CTRL-C.
 ISCNTC:
     CALL BRKCHK
     RZ
@@ -218,6 +266,11 @@ ISCNTC_2:
     STA KBCNT
     JMP ST_STOP
 
+;; POWER: POWER CONT (PWRCON), POWER OFF, POWER OFF,RESUME (PWROFF) or POWER n (PWRNUM).
+;;
+;; Remarks: POWER OFF turns the power off at once (PWRHLT), so the next power-on starts at the menu.
+;;
+;; In:    A = the statement's token, HL = the text after it
 ST_POWER:
     SUI $A4
     JZ PWRCON
@@ -232,6 +285,9 @@ ST_POWER:
     JNZ SNERR
     JMP PWROFF
 
+;; The power failure's interrupt (TRAP, through the jump at $F602): turns the power off, saving the state for a
+;; resume (PWROFF), or at once (PWRHLT) while a key is awaited (D_F656) or after a first failure, which sets D_F656 to
+;; 1.
 PWRFAL:
     PUSH PSW
     LDA D_F656
@@ -241,6 +297,11 @@ PWRFAL:
     JNZ PWRHLT
     POP PSW
 
+;; Turns the power off so that the next power-on resumes here: AF, BC, DE and HL are pushed, the stack pointer is kept
+;; in PWRSP and D_F5F2 is set to $9C0B, which the cold start (COLD) checks before it returns to the caller through
+;; POPALL, or goes back to drawing a character (DRWCHR_4).
+;;
+;; Entry: PWRHLT = turns the power off at once, by bit 4 of port $BA, and halts
 PWROFF:
     DI
     PUSH H
@@ -260,22 +321,37 @@ PWRHLT:
     OUT $BA
     HLT
 
+;; POWER CONT: turns the power-off timer off (PWRSET and PWRCNT = 0, PWRDUE = 0).
 PWRCON:
     CALL SETPWR
     STA PWRDUE
     RST 2
     RET
 
+;; POWER n: the power-off time, n from 10 to 255 tenths of a minute.
+;;
+;; Errors: Illegal function call for n below 10
 PWRNUM:
     CALL GETBYT
     CPI $0A
     JC FCERR
 
+;; Sets the power-off time and its timer (PWRSET, PWRCNT) to A.
+;;
+;; In:    A = the time, in tenths of a minute, or 0 for none
+;; Keeps: A, BC, DE, HL
 SETPWR:
     STA PWRSET
     STA PWRCNT
     RET
 
+;; Sends the character in A to the printer (PRINTR), without expanding a TAB; LPTOK is $FF once the printer has
+;; taken it.
+;;
+;; Remarks: The hook at offset $0A (HOOK) can take it over.
+;;
+;; In:    A = the character
+;; Errors: I/O error when SHIFT+BREAK stops the wait for the printer
 PNOTAB:
     RST 7
     .byte $0A                           ; the hook's offset in the table at $FADA
@@ -293,11 +369,17 @@ PNOTAB_1:
     POP PSW
     RET
 
+;; Turns the cassette's motor on (CTON) and reads a leader and its sync byte (SYNCR).
+;;
+;; Errors: I/O error, with the motor off, when SHIFT+BREAK stops it
 CASRDH:
     CALL CTON
     CALL SYNCR
     RNC
 
+;; Turns the cassette's motor off (CTOFF) and gives an I/O error.
+;;
+;; Entry: IOERR = gives the I/O error only
 CTOERR:
     CALL CTOFF
 
@@ -305,6 +387,8 @@ IOERR:
     MVI E,ERR_IO
     JMP ERROR
 
+;; Turns the cassette's motor on (CTON), waits about two thirds of a second for it to reach speed, and writes a
+;; leader and its sync byte (SYNCW).
 CASWRH:
     CALL CTON
     LXI B,$0000
@@ -316,6 +400,9 @@ CASWRH_1:
     JNZ CASWRH_1
     JMP SYNCW
 
+;; Turns the cassette's motor on, with interrupts off while the cassette is used.
+;;
+;; Entry: CTOFF = turns the motor off and interrupts back on
 CTON:
     DI
     .byte $11                           ; LXI D,$1EFB: skips the next two bytes
@@ -325,6 +412,12 @@ CTOFF:
     MVI E,$00
     JMP CASMTR
 
+;; Reads a byte from the cassette (DATAR), adding it to the checksum in C.
+;;
+;; In:    C = the checksum
+;; Out:   A = the byte, C = the checksum
+;; Errors: I/O error, with the motor off, when SHIFT+BREAK stops it
+;; Keeps: B, DE, HL
 CASIN:
     PUSH D
     PUSH H
@@ -340,6 +433,12 @@ CASIN:
     POP D
     RET
 
+;; Writes the byte in A to the cassette (DATAW), adding it to the checksum in C.
+;;
+;; In:    A = the byte, C = the checksum
+;; Out:   C = the checksum
+;; Errors: I/O error, with the motor off, when SHIFT+BREAK stops it
+;; Keeps: B, DE, HL
 CSOUT:
     PUSH D
     PUSH H
@@ -355,11 +454,23 @@ CSOUT:
     POP D
     RET
 
+;; LCD:'s driver: its open (LCDOPN), close (L_4D59) and output (LCDOUT) routines.
+;;
+;; Remarks: Each device's table lists its routines in the order open, close, output, input and put back a
+;; character; L_5123 (Disk.asm) dispatches them, with HL = the file's block. A file's block holds its mode at +0 (1
+;; input, 2 output, 8 append), its device at +4 ($F8 to $FF, DEVTAB), its buffer's count at +6 and the buffer, 256
+;; bytes, from +9.
 LCDDEV:
     .word LCDOPN                        ; the driver's routine 0
     .word L_4D59                        ; the driver's routine 1
     .word LCDOUT                        ; the driver's routine 2
 
+;; LCD:'s and LPT:'s open: output only.
+;;
+;; In:    HL = the file's block, E = the mode
+;; Errors: Bad file name for a mode other than output
+;; Entry: OPNFIN = ends an open: PTRFIL = the block, the mode stored in it, and returns with AF and HL taken from the
+;;   stack
 LCDOPN:
     MVI A,$02
     CMP E
@@ -372,6 +483,10 @@ OPNFIN:
     POP H
     RET
 
+;; LCD:'s output: shows the character on the stack (DSP_1).
+;;
+;; Entry: DEVDON = ends an output: reloads the power-off timer (PWRRLD), and returns with AF, BC, DE and HL from the
+;;   stack
 LCDOUT:
     POP PSW
     PUSH PSW
@@ -380,6 +495,9 @@ LCDOUT:
 DEVDON:
     CALL PWRRLD
 
+;; Returns with AF, BC, DE and HL taken from the stack, in that order.
+;;
+;; Entry: POPBDH = returns with BC, DE and HL from the stack
 POPALL:
     POP PSW
 
@@ -389,19 +507,27 @@ POPBDH:
     POP H
     RET
 
+;; CRT:'s driver: its open (CRTOPN), close (L_4D59) and output (CRTOUT) routines.
 CRTDEV:
     .word CRTOPN                        ; the driver's routine 0
     .word L_4D59                        ; the driver's routine 1
     .word CRTOUT                        ; the driver's routine 2
 
+;; CRT:'s open: only through the hook at offset $40 (HOOK), for an external screen.
 CRTOPN:
     RST 7
     .byte $40                           ; the hook's offset in the table at $FADA
 
+;; CRT:'s output: only through the hook at offset $44 (HOOK).
 CRTOUT:
     RST 7
     .byte $44                           ; the hook's offset in the table at $FADA
 
+;; RAM:'s driver: its open (RAMOPN), close (RAMCLS), output (RAMOUT), input (RAMIN) and put-back (RAMBAK)
+;; routines.
+;;
+;; Remarks: A RAM file's block also holds, at +2, the address of its directory entry's start address, and at +7 the
+;; offset in the file of the next block of 256 bytes.
 RAMDEV:
     .word RAMOPN                        ; the driver's routine 0
     .word RAMCLS                        ; the driver's routine 1
@@ -409,6 +535,13 @@ RAMDEV:
     .word RAMIN                        ; the driver's routine 3
     .word RAMBAK                        ; the driver's routine 4
 
+;; RAM:'s open: the DO file FILNAM names, marked open in its directory entry (bit 1), for output from its start,
+;; replacing it or making it (MAKTXT), for append from its end, or for input from its start.
+;;
+;; Remarks: While EDIT runs (D_F651), input reads EDIT's own directory entry, $F9AF, instead of FILNAM's file.
+;;
+;; In:    HL = the file's block, E = the mode
+;; Errors: File already open, or File not found for input
 RAMOPN:
     PUSH H
     PUSH D
@@ -504,6 +637,10 @@ RAMOPN_7:
     CALL KILASC_1
     JMP RAMOPN_1
 
+;; RAM:'s close: clears the file's open mark (RAMUNO), writes what an output file's buffer holds (RAMWR), clears the
+;; file's put-back character and ends the close (L_4D59).
+;;
+;; In:    HL = the file's block
 RAMCLS:
     PUSH H
     CALL RAMUNO
@@ -514,6 +651,11 @@ RAMCLS:
     MVI M,$00
     JMP L_4D59
 
+;; Clears the open mark, bit 1, of the directory entry of the RAM file whose block is at HL.
+;;
+;; In:    HL = the file's block
+;; Out:   HL = the directory entry
+;; Keeps: BC, DE
 RAMUNO:
     INX H
     INX H
@@ -527,6 +669,10 @@ RAMUNO:
     MOV M,A
     RET
 
+;; RAM:'s output: puts the character on the stack in the buffer (BUFPUT), ignoring NUL, ^Z and DEL, and adds the
+;; buffer to the file (RAMWR) when it holds 256.
+;;
+;; In:    HL = the file's block
 RAMOUT:
     POP PSW
     PUSH PSW
@@ -543,6 +689,13 @@ RAMOUT:
     LXI B,$0100
     JMP RAMWR
 
+;; RAM:'s input: the put-back character if there is one (GETBAK), or else the buffer's next character, reading the
+;; file's next 256 bytes into the buffer when it is empty.
+;;
+;; Remarks: ^Z, the file's end, is kept as the put-back character, so that later reads end too.
+;;
+;; In:    HL = the file's block
+;; Out:   A = the character, carry = set at the file's end
 RAMIN:
     XCHG
     CALL RAMPBK
@@ -608,10 +761,18 @@ RAMIN_2:
     STC
     JMP L_4E8A
 
+;; RAM:'s put-back: keeps the character in C as the file's put-back character (SETBAK).
 RAMBAK:
     CALL RAMPBK
     JMP SETBAK
 
+;; Writes BC bytes from a RAM file's buffer into the file at the block's offset (+7), advancing it: makes room
+;; (MAKHOL), moves the FOR loops' addresses past it (STKADJ), copies them and relinks the files (LNKFIL).
+;;
+;; Remarks: The files are relinked before and after, except for file 0's buffer (D_FC87).
+;;
+;; In:    HL = the file's buffer, BC = the count, 1 to 256 (0)
+;; Errors: Out of memory, after closing the file
 RAMWR:
     PUSH H
     PUSH B
@@ -677,6 +838,10 @@ RAMWR_2:
     CALL RAMUNO
     JMP OMERR
 
+;; Gives the address of the current RAM file's put-back character, in the table at $FA91 by D_FAA2.
+;;
+;; Out:   HL = the address
+;; Keeps: A, BC, DE
 RAMPBK:
     PUSH D
     LHLD D_FAA2
@@ -685,6 +850,8 @@ RAMPBK:
     POP D
     RET
 
+;; CAS:'s driver: its open (CASOPN), close (CASCLS), output (CASPUT), input (CASGET) and put-back (CASBAK)
+;; routines.
 CASDEV:
     .word CASOPN                        ; the driver's routine 0
     .word CASCLS                        ; the driver's routine 1
@@ -692,6 +859,10 @@ CASDEV:
     .word CASGET                        ; the driver's routine 3
     .word CASBAK                        ; the driver's routine 4
 
+;; CAS:'s open: reads the file's header for input (L_2653), or writes it for output (L_260E).
+;;
+;; In:    HL = the file's block, E = the mode
+;; Errors: Bad file name for append
 CASOPN:
     PUSH H
     PUSH D
@@ -716,6 +887,10 @@ CASOPN_2:
     CALL L_2653
     JMP CASOPN_1
 
+;; CAS:'s close: an output file's last block, padded with ^Z, is written (CASBLK) if its buffer holds any; CASPBK
+;; is cleared, and the close ends (L_4D59).
+;;
+;; In:    HL = the file's block
 CASCLS:
     CALL BUFCNT
     JZ CASCLS_2
@@ -735,6 +910,10 @@ CASCLS_2:
     STA CASPBK
     JMP L_4D59
 
+;; CAS:'s output: puts the character on the stack in the buffer (BUFPUT), writing a block (CASBLK) when it holds
+;; 256.
+;;
+;; In:    HL = the file's block
 CASPUT:
     POP PSW
     PUSH PSW
@@ -742,6 +921,13 @@ CASPUT:
     CZ CASBLK
     JMP DEVDON
 
+;; CAS:'s input: the put-back character if there is one (GETBAK), or else the buffer's next character, reading the
+;; next block when it is empty: its leader and mark, $8D (L_26D1), and 256 bytes, which with the checksum after them
+;; must add to 0.
+;;
+;; In:    HL = the file's block
+;; Out:   A = the character, carry = set at the file's end, ^Z
+;; Errors: I/O error for a bad mark or checksum, or SHIFT+BREAK
 CASGET:
     XCHG
     LXI H,CASPBK
@@ -781,10 +967,15 @@ CASGET_2:
     STC
     JMP L_4E8A
 
+;; CAS:'s put-back: keeps the character in C in CASPBK (SETBAK).
 CASBAK:
     LXI H,CASPBK
     JMP SETBAK
 
+;; Writes the 256 bytes at HL to the cassette as a block: a leader and the block's mark, $8D (L_2648), the bytes,
+;; then their checksum, negated, 20 zeros, and the motor off (L_2635).
+;;
+;; In:    HL = the buffer
 CASBLK:
     PUSH H
     CALL L_2648
@@ -799,6 +990,10 @@ CASBLK_1:
     JNZ CASBLK_1
     JMP L_2635
 
+;; Takes the count of an output file's buffer, clearing it; an input file's (mode 1) returns at once.
+;;
+;; In:    HL = the file's block
+;; Out:   C = the count, B = 0, HL = the buffer, zero = set if it was empty or the file is input
 BUFCNT:
     MOV A,M
     CPI $01
@@ -810,6 +1005,10 @@ BUFCNT:
     MVI M,$00
     JMP BUFADR
 
+;; Puts the character in A at the end of the file's buffer.
+;;
+;; In:    A = the character, HL = the file's block
+;; Out:   HL = the buffer, E = the character, zero = set when the buffer holds 256
 BUFPUT:
     MOV E,A
     LXI B,$0006
@@ -826,6 +1025,11 @@ BUFPUT:
     POP H
     RET
 
+;; Counts a character taken from the file's buffer.
+;;
+;; In:    HL = the file's block
+;; Out:   A = the character's index, HL = the buffer, zero = set if the buffer was empty
+;; Entry: BUFADR = steps HL from the count to the buffer, setting zero if A is 0
 BUFGET:
     LXI B,$0006
     DAD B
@@ -839,17 +1043,21 @@ BUFADR:
     ANA A
     RET
 
+;; LPT:'s driver: its open (LCDOPN), close (L_4D59) and output (LPTPUT) routines.
 LPTDEV:
     .word LCDOPN                        ; the driver's routine 0
     .word L_4D59                        ; the driver's routine 1
     .word LPTPUT                        ; the driver's routine 2
 
+;; LPT:'s output: prints the character on the stack, a TAB as spaces (PRTTAB).
 LPTPUT:
     POP PSW
     PUSH PSW
     CALL PRTTAB
     JMP DEVDON
 
+;; COM:'s driver: its open (COMOPN), close (COMCLS), output (COMPUT), input (COMGET) and put-back (COMBAK)
+;; routines.
 COMDEV:
     .word COMOPN                        ; the driver's routine 0
     .word COMCLS                        ; the driver's routine 1
@@ -857,6 +1065,10 @@ COMDEV:
     .word COMGET                        ; the driver's routine 3
     .word COMBAK                        ; the driver's routine 4
 
+;; MDM:'s open: as COM:'s, for the modem: the line is connected (L_52E4) after the settings.
+;;
+;; Entry: COMOPN = COM:'s open: disconnects the phone line (DISC) and sets the RS-232 port from the settings in FILNAM
+;;   (SETSER)
 MDMOPN:
     .byte $F6                           ; ORI $37: skips the next byte
 
@@ -888,18 +1100,24 @@ COMOPN_1:
     CALL L_5316
     JMP OPNFIN
 
+;; COM:'s close: turns the port off (CLSCOM), clears COMPBK and ends the close (L_4D59).
 COMCLS:
     CALL CLSCOM
     XRA A
     STA COMPBK
     JMP L_4D59
 
+;; COM:'s and MDM:'s output: sends the character on the stack (SD232C).
 COMPUT:
     POP PSW
     PUSH PSW
     CALL SD232C
     JMP DEVDON
 
+;; COM:'s and MDM:'s input: the put-back character if there is one (GETBAK), or else the next received (RV232C).
+;;
+;; Out:   A = the character, carry = set for ^Z, the file's end
+;; Errors: I/O error for SHIFT+BREAK
 COMGET:
     LXI H,COMPBK
     CALL GETBAK
@@ -913,6 +1131,9 @@ COMGET:
     STC
     JMP L_4E8A
 
+;; COM:'s and MDM:'s put-back: keeps the character in C in COMPBK.
+;;
+;; Entry: SETBAK = keeps the character in C at HL, and goes on at NOSKCR
 COMBAK:
     LXI H,COMPBK
 
@@ -920,6 +1141,8 @@ SETBAK:
     MOV M,C
     JMP NOSKCR
 
+;; MDM:'s driver: its open (MDMOPN), close (MDMCLS), output (COMPUT), input (COMGET) and put-back (COMBAK)
+;; routines.
 MDMDEV:
     .word MDMOPN                        ; the driver's routine 0
     .word MDMCLS                        ; the driver's routine 1
@@ -927,12 +1150,23 @@ MDMDEV:
     .word COMGET                        ; the driver's routine 3
     .word COMBAK                        ; the driver's routine 4
 
+;; MDM:'s close: L_5316 with A = 2, disconnects the line (DISC), then COM:'s close (COMCLS).
 MDMCLS:
     MVI A,$02
     CALL L_5316
     CALL DISC
     JMP COMCLS
 
+;; Sets the serial port from a STAT setting, such as 78E1E, and turns it on (INZCOM): the baud rate, 1 to 9 (for the
+;; RS-232 port only), the word length, 6 to 8, the parity, I, E, O or N, the stop bits, 1 or 2, and XON/XOFF, E or
+;; D.
+;;
+;; Remarks: The five characters are copied to SERSET, with M for the modem's baud rate. RCVMSK masks the characters
+;; received: $FF, or for parity I the word length's bits.
+;;
+;; In:    HL = the setting, carry = set for the RS-232 port, clear for the modem
+;; Out:   HL = the text after the setting
+;; Errors: Bad file name for a bad setting
 SETSER:
     PUSH PSW
     LXI B,NMERR
@@ -1038,6 +1272,8 @@ SETSER_6:
     POP H
     RET
 
+;; WAND:'s driver: its routines are the hooks at offsets $46, $48, $4A and $4C (HOOK), for a bar-code reader; output
+;; is an Illegal function call.
 WNDDEV:
     .word WNDOPN                        ; the driver's routine 0
     .word WNDCLS                        ; the driver's routine 1
@@ -1045,22 +1281,31 @@ WNDDEV:
     .word WNDGET                        ; the driver's routine 3
     .word WNDBAK                        ; the driver's routine 4
 
+;; WAND:'s open, through the hook at offset $46 (HOOK).
 WNDOPN:
     RST 7
     .byte $46                           ; the hook's offset in the table at $FADA
 
+;; WAND:'s close, through the hook at offset $48.
 WNDCLS:
     RST 7
     .byte $48                           ; the hook's offset in the table at $FADA
 
+;; WAND:'s input, through the hook at offset $4A.
 WNDGET:
     RST 7
     .byte $4A                           ; the hook's offset in the table at $FADA
 
+;; WAND:'s put-back, through the hook at offset $4C.
 WNDBAK:
     RST 7
     .byte $4C                           ; the hook's offset in the table at $FADA
 
+;; EOF(n): -1 at the end of file n, else 0: reads a character (DEVGET) and keeps it as the file's put-back character.
+;;
+;; Remarks: The hook at offset $26 (HOOK) can take it over.
+;;
+;; Errors: Bad file number for a closed file, Bad file name for a file not open for input
 FN_EOF:
     RST 7
     .byte $26                           ; the hook's offset in the table at $FADA
@@ -1093,6 +1338,11 @@ FN_EOF_1:
     MOV M,C
     RET
 
+;; Reads a character from the file whose block is at HL, through its driver's input routine (L_5123).
+;;
+;; In:    HL = the file's block
+;; Out:   A = the character, carry = set at the file's end
+;; Keeps: BC, DE, HL
 DEVGET:
     PUSH B
     PUSH H
@@ -1100,6 +1350,11 @@ DEVGET:
     MVI A,$06
     JMP L_5123
 
+;; Takes the put-back character at HL, clearing it: with one, it returns from the driver's input routine (L_4E8A).
+;;
+;; In:    HL = the put-back character's address
+;; Out:   zero = set for none; or, to the input routine's caller, A = the character, carry = set for ^Z, which stays
+;;   put back
 GETBAK:
     MOV A,M
     MVI M,$00
@@ -1115,6 +1370,9 @@ GETBAK:
     STC
     JMP L_4E8A
 
+;; Moves the FOR loops' variable addresses on BASIC's stack by 1 (STKADJ), for a byte inserted.
+;;
+;; Entry: STKADJ = moves them by BC, for the entries from SAVSTK up to STKTOP, after the files moved
 STKINC:
     LXI B,$0001
 
@@ -1150,6 +1408,7 @@ STKADJ_2:
     DAD D
     JMP STKADJ_1
 
+;; TIME$: the time as an 8-character string, hh:mm:ss (TIME).
 FN_TIME:
     RST 2
     PUSH H
@@ -1157,6 +1416,10 @@ FN_TIME:
     CALL TIME
     JMP PUTNEW
 
+;; Writes the time at HL as hh:mm:ss, from the clock chip (GETCLK).
+;;
+;; In:    HL = 8 bytes
+;; Out:   HL = the address after them
 TIME:
     CALL GETCLK
     LXI D,$F928
@@ -1170,6 +1433,7 @@ TIME_1:
     INX H
     JMP PUTDG2
 
+;; DATE$: the date as an 8-character string, mm/dd/yy (DATE).
 FN_DATE:
     RST 2
     PUSH H
@@ -1177,6 +1441,10 @@ FN_DATE:
     CALL DATE
     JMP PUTNEW
 
+;; Writes the date at HL as mm/dd/yy, from the clock chip (GETCLK).
+;;
+;; In:    HL = 8 bytes
+;; Out:   HL = the address after them
 DATE:
     CALL GETCLK
     LXI D,$F92C
@@ -1199,6 +1467,7 @@ DATE_1:
     LXI D,$F92E
     JMP TIME_1
 
+;; DAY$: the day of the week as a 3-character string (DAY).
 FN_DAY:
     RST 2
     PUSH H
@@ -1207,6 +1476,9 @@ FN_DAY:
     CALL DAY
     JMP PUTNEW
 
+;; Writes the day of the week at HL, Sun to Sat, from the clock chip (GETCLK).
+;;
+;; In:    HL = 3 bytes
 DAY:
     CALL GETCLK
     LDA D_F92B
@@ -1221,10 +1493,15 @@ DAY:
     MVI B,$03
     JMP L_2542
 
+;; The days of the week's names, 3 characters each, Sunday first.
 DAYNAM:
     .byte "SunMonTueWedThuF"
     .byte "riSat"
 
+;; Makes a string of 8 characters in string space (STRINI).
+;;
+;; Out:   HL = its text
+;; Entry: STRBUF_1 = of A characters
 STRBUF:
     MVI A,$08
 
@@ -1233,6 +1510,12 @@ STRBUF_1:
     LHLD DSCPTR
     RET
 
+;; Writes the two decimal digits at DE and DE-1, one to a byte, at HL as characters.
+;;
+;; In:    DE = the first digit's address, HL = the text
+;; Out:   DE = 2 less, HL = 2 more
+;; Keeps: BC
+;; Entry: PUTDG1 = writes the one at DE, PUTDGA = writes the digit in A
 PUTDG2:
     CALL PUTDG1
 

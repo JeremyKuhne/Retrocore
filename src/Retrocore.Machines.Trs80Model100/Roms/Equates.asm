@@ -19,7 +19,6 @@ D_F624 = $F624
 D_F62A = $F62A
 D_F62B = $F62B
 FNKPTR = $F62C                          ; SDK
-D_F62D = $F62D
 PSTPTR = $F62E                          ; SDK
 KEYTRP = $F630                          ; SDK
 SCRNUM = $F638                          ; SDK

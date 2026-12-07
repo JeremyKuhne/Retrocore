@@ -2,6 +2,8 @@
 ;;
 ;; Runs at $6CD6-$6F45. Model100.asm describes the ROM as a whole and how it is named.
 
+;; The I/O's cold start: clears the RS-232 port's and keyboard's RAM, $BD bytes from $FF40 (L_4F0A), and initialises
+;; the I/O (IOINIT) with A = 1, so that it may boot from the optional I/O controller.
 INITIO:
     DI
     LXI H,$FF40
@@ -9,6 +11,16 @@ INITIO:
     CALL L_4F0A
     INR A
 
+;; The I/O's warm start: initialises the interrupts (RST 7.5 and 6.5 on, 5.5 masked), the 8155's command register,
+;; port B and timer, the clock chip (CLKCMD), ports $E8 (PORTE8 = 0, the cassette's motor off) and $A8, the optional
+;; I/O controller (IOCPOL; on the Tandy 102, L_6C2C) and the ten LCD drivers (page 0, counting up, the display start
+;; and the display on).
+;;
+;; Remarks: The I/O controller's status (IOCSTA), or 0 if it is not there, is kept in D_FC81. With one there, D_FFFC
+;; 0, A nonzero and the BASIC program below $E000 (VARTAB), it boots from it (IOCBOT), and a refused boot leaves
+;; D_FC81 0.
+;;
+;; In:    A = nonzero to allow a boot
 IOINIT:
     PUSH PSW
     DI
@@ -70,6 +82,12 @@ IOINIT_3:
     POP PSW
     RET
 
+;; Sends the character in A to the printer: waits while it is busy (until port $BB's bits 1 and 2 read 1 and 0), puts
+;; it on port $B9 and strobes port $E8's bit 1, with the clock's interrupt masked (INTOFF) until it is done.
+;;
+;; In:    A = the character
+;; Out:   A = the character, carry = set if SHIFT+BREAK stopped the wait
+;; Keeps: BC
 PRINTR:
     PUSH B
     MOV C,A
@@ -103,6 +121,10 @@ PRINTR_3:
     POP B
     RET
 
+;; Tells how many characters the serial port's queue holds (RCVCNT), reporting none while XON/XOFF is on (XONENA) and
+;; the program has sent XOFF (OWNXOF).
+;;
+;; Out:   A = the count, zero = set for none
 RCVX:
     LDA XONENA
     ORA A
@@ -116,6 +138,11 @@ RCVX_1:
     ORA A
     RET
 
+;; Waits for a character from the serial port's queue and takes it, sending XON (SENDCQ) when fewer than 3 are left.
+;;
+;; Out:   A = the character, zero = clear for one received with a parity, framing or overrun error, carry = set if
+;;   SHIFT+BREAK stopped the wait
+;; Keeps: BC, DE, HL
 RV232C:
     PUSH H
     PUSH D
@@ -150,6 +177,12 @@ RV232C_2:
     ORI $FF
     RET
 
+;; The serial port's interrupt (RST 6.5, after the RAM hook at D_F5FC): queues the character received.
+;;
+;; Remarks: The character, from port $C8, is masked by RCVMSK, and port $D8's bits 1 to 3 report its errors. With
+;; XON/XOFF on, an error-free XOFF or XON sets or clears RMTXOF and is not queued. RCVBUF holds 64 characters; one
+;; more is dropped, and XOFF is sent (SENDCS) from 40. The first error's place is kept in D_FF89 for RV232C. It
+;; returns through INTRET_1.
 RCVINT:
     CALL D_F5FC
     PUSH H
@@ -205,6 +238,10 @@ RCVINT_2:
     MOV M,A
     RET
 
+;; Advances the queue's index at HL+1, wrapping at 64, and gives the old index's place in RCVBUF.
+;;
+;; In:    HL = the index's address less 1
+;; Out:   HL = the place, DE = the index's address, C = the old index, B = 0
 RCVIDX:
     INX H
     MOV C,M
@@ -218,6 +255,9 @@ RCVIDX:
     DAD B
     RET
 
+;; Sends XON (CTRL-Q) if XON/XOFF is on (XONENA) and the queue's XOFF was sent (AUTXOF), which it clears.
+;;
+;; Keeps: BC
 SENDCQ:
     LDA XONENA
     ANA A
@@ -230,6 +270,9 @@ SENDCQ:
     MVI C,$11
     JMP SDCHR
 
+;; Sends XOFF (CTRL-S) if XON/XOFF is on (XONENA) and it has not been sent already (AUTXOF), which it sets.
+;;
+;; Keeps: BC
 SENDCS:
     LDA XONENA
     ANA A
@@ -243,6 +286,14 @@ SENDCS:
     MVI C,$13
     JMP SDCHR
 
+;; Sends the character in A on the serial port (port $C8) once the UART can take it (port $D8's bit 4), with
+;; XON/XOFF: an XON or XOFF sent is noted (XONCHK), and anything else waits while the other end has sent XOFF
+;; (RMTXOF).
+;;
+;; In:    A = the character
+;; Out:   A = the character, carry = set if SHIFT+BREAK stopped it
+;; Keeps: BC
+;; Entry: SDCHR = sends C without XON/XOFF, with BC on the stack
 SD232C:
     PUSH B
     MOV C,A
@@ -263,6 +314,11 @@ SDCHR_1:
     POP B
     RET
 
+;; Notes the character in C that is being sent, with XON/XOFF on: an XON clears AUTXOF and OWNXOF, an XOFF sets OWNXOF
+;; to $FF, and anything else waits while RMTXOF is set.
+;;
+;; In:    C = the character
+;; Out:   carry = set if SHIFT+BREAK stopped the wait
 XONCHK:
     LDA XONENA
     ORA A
@@ -291,6 +347,11 @@ XONCHK_3:
     JNZ XONCHK_3
     RET
 
+;; Sets the baud rate in H, 1 to 9 for 75 to 19200, from BAUDTB, and starts the 8155's timer.
+;;
+;; In:    H = the rate
+;; Keeps: BC, HL
+;; Entry: BAUDRS = sets the timer again from BAUDPT, after MUSIC used it
 BAUDST:
     PUSH H
     MOV A,H
@@ -315,10 +376,17 @@ BAUDRS:
     POP H
     RET
 
+;; The 8155 timer's count and mode for each baud rate, 75 to 19200, low byte first: the timer runs at 16 times the
+;; rate.
 BAUDTB:
     .byte $00, $48, $6B, $45, $00, $42, $00, $41, $80, $40, $40, $40, $20, $40, $10, $40
     .byte $08, $40
 
+;; Turns the serial port on: the baud rate (BAUDST; 300 for the modem), port $BA's bits for the RS-232 port or the
+;; modem, the UART's settings from L (port $D8), the queue's state cleared (SERCLR) and SEROPN = $FF.
+;;
+;; In:    H = the baud rate, 1 to 9, L = the UART's settings, carry = set for the RS-232 port, clear for the modem
+;; Keeps: A, BC, DE, HL
 INZCOM:
     PUSH H
     PUSH D
@@ -343,6 +411,9 @@ INZCOM_1:
     STA SEROPN
     JMP INTRET_1
 
+;; Turns the serial port off: port $BA's bits 6 and 7 set, SEROPN = 0.
+;;
+;; Out:   A = 0
 CLSCOM:
     IN $BA
     ORI $C0
@@ -351,6 +422,11 @@ CLSCOM:
     STA SEROPN
     RET
 
+;; Counts while the modem's received signal (port $D8's bit 0) stays at D, up to 128; a change clicks the beeper
+;; (BUZZ) unless SOUND is off (SNDOFF).
+;;
+;; In:    D = the signal's level
+;; Out:   E = the count, negative = set if it did not change
 EDGWT:
     MVI E,$00
 
@@ -371,6 +447,11 @@ EDGWT_2:
     POP PSW
     RET
 
+;; Tells whether the modem hears a carrier: the received signal's half cycles must stay in their range, set by port
+;; $BB's bit 4, for $0249 or $0427 cycles in a row.
+;;
+;; Out:   A = 0 and zero = set for a carrier, with the queue's state cleared (SERCLR); else A = $FF and zero = clear
+;; Keeps: BC, DE, HL
 CARDET:
     PUSH H
     PUSH D
@@ -416,6 +497,9 @@ CARDET_3:
     ORI $FF
     JMP POPBDH
 
+;; Turns XON/XOFF on (XONENA).
+;;
+;; Entry: XONOFF = turns it off
 XONON:
     .byte $3E                           ; MVI A,$AF: skips the next byte
 
@@ -426,6 +510,10 @@ XONOFF:
     EI
     RET
 
+;; Clears the serial port's state: RMTXOF, OWNXOF, RCVCNT, the queue's indexes and D_FF89.
+;;
+;; Out:   A = 0, HL = 0
+;; Keeps: BC, DE
 SERCLR:
     XRA A
     MOV L,A

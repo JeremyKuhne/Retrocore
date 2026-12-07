@@ -42,7 +42,7 @@ L_2241:
     PUSH D
     LXI D,FILNAM
     MVI B,$08
-    CALL L_3469
+    CALL MOVE1
     POP D
     RET
 

@@ -343,12 +343,12 @@ FRQINT:
     CALL FN_CSNG
     LXI B,$3245                         ; 32768
     LXI D,$8076
-    CALL L_3498                         ; single compare
+    CALL FCOMP                          ; single compare
     RC                                  ; below it: FN_CINT as it is
     LXI B,$6545                         ; 65536
     LXI D,$6053
-    CALL L_3498
+    CALL FCOMP
     JNC OVERR                           ; 65536 and above
     LXI B,$65C5                         ; -65536
     LXI D,$6053
-    JMP L_37F4                          ; single add, then FN_CINT
+    JMP FADD                            ; single add, then FN_CINT

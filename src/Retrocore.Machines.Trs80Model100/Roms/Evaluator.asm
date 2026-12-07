@@ -99,28 +99,28 @@ NTPLUS:
 
 ;; Pushes the FAC as an operator's left operand, then evaluates the right one and applies them at APPLOP.
 ;;
-;; Remarks: The value is pushed a word at a time: the word at D_FC1A, all an integer has; then the FAC's first
-;; word, which completes a single; then the words at D_FC1E and D_FC1C, which complete a double; then the type
+;; Remarks: The value is pushed a word at a time: the word at FACLO, all an integer has; then the FAC's first
+;; word, which completes a single; then the words at DFACLO+2 and DFACLO, which complete a double; then the type
 ;; and operator as one word.
 ;;
 ;; In:    D = the operator's precedence, E = the operator
 ;; Errors: Type mismatch for a string
 ;; Entry: VPUSHD = pushes the type and operator, with A the type less 3
 NUMREL:
-    LXI H,D_FC1A
+    LXI H,FACLO
     LDA VALTYP
     SUI $03                             ; zero for a string,
     JZ TMERR
     ORA A                               ; negative for an integer, odd parity for a single
-    LHLD D_FC1A
+    LHLD FACLO
     PUSH H
     JM VPUSHD
     LHLD FAC
     PUSH H
     JPO VPUSHD
-    LHLD D_FC1E
+    LHLD DFACLO+2
     PUSH H
-    LHLD D_FC1C
+    LHLD DFACLO
     PUSH H
 
 VPUSHD:
@@ -189,7 +189,7 @@ FINREL:
     PUSH H
     RST 5                               ; GETYPE
     JNZ NUMREL                          ; a number
-    LHLD D_FC1A                         ; a string: its descriptor
+    LHLD FACLO                          ; a string: its descriptor
     PUSH H
     LXI B,STRCMP
     JMP FINTMP
@@ -198,7 +198,7 @@ FINREL:
 ;;
 ;; Remarks: Both are brought to the wider of their types first. Integer routines get the left operand in DE and
 ;; the right in HL; single ones the left in BC and DE and the right in the FAC; double ones the left in the FAC
-;; and the right at D_FC69 (L_3484 copies it there). The stack holds the left operand's type (B) and the operator
+;; and the right at ARG (VMOVAF copies it there). The stack holds the left operand's type (B) and the operator
 ;; (C) as a word, then the left operand.
 ;;
 ;; Errors: Type mismatch for a string on the right
@@ -247,7 +247,7 @@ INTDPC:
     INX H
     MOV B,M
     POP D                               ; DE = the left operand
-    LHLD D_FC1A                         ; HL = the right operand
+    LHLD FACLO                          ; HL = the right operand
     PUSH B                              ; run the routine
     RET
 
@@ -261,16 +261,16 @@ STKDBL:
     CALL FN_CDBL
 
 DBLDPC:
-    CALL L_3484                         ; the right operand out of the FAC
+    CALL VMOVAF                         ; the right operand out of the FAC
     POP H                               ; the left one's last half into the FAC
-    SHLD D_FC1C
+    SHLD DFACLO
     POP H
-    SHLD D_FC1E
+    SHLD DFACLO+2
 
 SNGDBL:
     POP B                               ; and its first half
     POP D
-    CALL L_3432                         ; BCDE into the FAC
+    CALL MOVFR                          ; BCDE into the FAC
 
 SETDBL:
     CALL FN_CDBL                        ; the left operand double
@@ -296,13 +296,13 @@ DODSP:
 FACDBL:
     MOV A,B
     PUSH PSW
-    CALL L_3484                         ; the right operand out of the FAC
+    CALL VMOVAF                         ; the right operand out of the FAC
     POP PSW
     STA VALTYP                          ; the FAC takes the left one's type
     CPI $04
     JZ SNGDBL                           ; a single
     POP H                               ; an integer
-    SHLD D_FC1A
+    SHLD FACLO
     JMP SETDBL
 
 ;; Applies an operator whose left operand is single, converting the FAC to single.
@@ -326,29 +326,29 @@ SNGDO:
 ;; Remarks: The left operand is on the stack.
 FACSNG:
     POP H                               ; HL = the left integer
-    CALL L_3422                         ; push the right operand
-    CALL L_3543                         ; the left one single,
-    CALL L_343D                         ; into BC and DE
+    CALL PUSHF                          ; push the right operand
+    CALL CONSIH                         ; the left one single,
+    CALL MOVRF                          ; into BC and DE
     POP H                               ; the right one back into the FAC
     SHLD FAC
     POP H
-    SHLD D_FC1A
+    SHLD FACLO
     JMP SNGDO
 
 ;; Divides two integers with /, as singles, so that 1/3 is not 0.
 ;;
-;; Remarks: The single division (L_380E) goes on in the double one (L_2DC7), so the result is a double.
+;; Remarks: The single division (FDIV) goes on in the double one (DDIV), so the result is a double.
 ;;
 ;; In:    DE = the dividend, HL = the divisor
 ;; Out:   FAC = the quotient
 INTDIV:
     PUSH H
     XCHG
-    CALL L_3543                         ; the dividend single,
+    CALL CONSIH                         ; the dividend single,
     POP H
-    CALL L_3422                         ; pushed
-    CALL L_3543                         ; the divisor single
-    JMP L_380C
+    CALL PUSHF                          ; pushed
+    CALL CONSIH                         ; the divisor single
+    JMP FDIVT
 
 ;; Evaluates one operand at HL into the FAC.
 ;;
@@ -358,13 +358,13 @@ INTDIV:
 EVAL:
     RST 2                               ; CHRGTR
     JZ MOERR                            ; nothing there
-    JC L_3840                           ; FIN: a digit starts a number
+    JC FIN                              ; a digit starts a number
     CALL ISLET2                         ; a letter starts a variable
     JNC ISVAR
     CPI TK_PLUS                         ; a unary plus is skipped
     JZ EVAL
     CPI '.'                             ; a number
-    JZ L_3840
+    JZ FIN
     CPI TK_MINUS
     JZ DOMIN
     CPI '"'
@@ -386,7 +386,7 @@ NTERC:
     RST 2                               ; CHRGTR
     PUSH H
     LHLD ERRLIN
-    CALL L_37DB                         ; unsigned, as a single
+    CALL INEG2                          ; unsigned, as a single
     POP H
     RET
 
@@ -430,7 +430,7 @@ VARRET:
     MOV A,H                             ; zero: it does not exist
     ORA L
     JZ FCERR
-    CALL L_3510                         ; MAKINT: the address as an integer
+    CALL MAKINT                         ; the address as an integer
     POP H
     RET
 
@@ -473,7 +473,7 @@ DOMIN:
     CALL LPOPER
     LHLD TEMP2
     PUSH H
-    CALL L_33F6                         ; negate it
+    CALL VNEG                           ; negate it
 
 LABBCK:
     POP H
@@ -490,9 +490,9 @@ ISVAR:
 RETVAR:
     PUSH H
     XCHG
-    SHLD D_FC1A                         ; a string's descriptor
+    SHLD FACLO                          ; a string's descriptor
     RST 5                               ; GETYPE
-    CNZ L_347E                          ; a number's value into the FAC
+    CNZ VMOVFM                          ; a number's value into the FAC
     POP H
     RET
 
@@ -534,7 +534,7 @@ NTMRND:
     .byte ','                           ; SYNCHR
     CALL CHKSTR                         ; it must be a string
     XCHG
-    LHLD D_FC1A                         ; its descriptor
+    LHLD FACLO                          ; its descriptor
     XTHL                                ; under the offset
     PUSH H
     XCHG
@@ -611,7 +611,7 @@ DOCMP:
     ANA B                               ; any match?
     ADI $FF                             ; carry if so
     SBB A                               ; -1 or 0
-    CALL L_340A                         ; as an integer
+    CALL CONIA                          ; as an integer
     JMP RETAPG
 
 ;; Evaluates NOT: its operand, at precedence 90, below the relations and above AND, complemented as an integer.
@@ -627,7 +627,7 @@ NOTER:
     MOV A,H
     CMA
     MOV H,A
-    SHLD D_FC1A
+    SHLD FACLO
     POP B                               ; drop EVAL's return: the text pointer is in TEMP2
 
 ;; Goes back to RETAOP, to apply the operator after the operand.
@@ -661,9 +661,9 @@ DANDOR:
     POP PSW
     POP D                               ; DE = the left one
     CPI $7A                             ; MOD
-    JZ L_37DF
+    JZ IMOD
     CPI $7B                             ; \
-    JZ L_377E
+    JZ IDIV
     LXI B,GIVINT                        ; A and L become the result
     PUSH B
     CPI $46                             ; OR?
@@ -746,7 +746,7 @@ GIVDBL:
     MOV A,H
     SBB D
     MOV H,A
-    JMP L_37DB
+    JMP INEG2
 
 ;; LPOS: the printer's column.
 ;;
@@ -772,7 +772,7 @@ SNGFLT:
 
 GIVINT:
     MOV H,A
-    JMP L_3510                          ; MAKINT
+    JMP MAKINT
 
 ;; Converts the FAC to the type in A through DECDSP.
 ;;

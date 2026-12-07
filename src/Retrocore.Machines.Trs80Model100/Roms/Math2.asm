@@ -1,80 +1,140 @@
 ;; MODEL 100 ROM: THE BCD MATH PACKAGE: ABS, SGN, CONVERSIONS, NUMBER INPUT AND OUTPUT
 ;;
 ;; Runs at $33F2-$3EEF. Model100.asm describes the ROM as a whole and how it is named.
+;;
+;; The FAC's moves, signs and comparisons; the conversions between the types (FRCINT is FN_CINT, FRCSNG FN_CSNG and
+;; FRCDBL FN_CDBL); the integer arithmetic, and the single-precision arithmetic, which widens to double and goes on in
+;; Math1.asm; FIN, which reads a number from text; FOUT and PUFOUT, which write one, free or in a PRINT USING field;
+;; and the ^ operator. Most names are Microsoft's, from MBASIC and Level II, where the routine does the same job; the
+;; code under them is the Model 100's own for its BCD numbers, and Math1.asm describes their format.
 
+;; Replaces the FAC with its absolute value, for any numeric type (the ABS function).
+;;
+;; Errors: Type mismatch for a string
 FN_ABS:
-    CALL L_3411
-    RP
+    CALL VSIGN                          ; A = the sign
+    RP                                  ; already positive
 
-L_33F6:
-    RST 5
-    JM L_37D0
+;; Negates the FAC, whatever its numeric type.
+;;
+;; Remarks: An integer goes to INEG, which makes -32768 a single 32768.
+;;
+;; Errors: Type mismatch for a string
+VNEG:
+    RST 5                               ; GETYPE
+    JM INEG                             ; an integer
     JZ TMERR
 
-L_33FD:
-    LXI H,$FC18
+;; Flips the sign of the single- or double-precision FAC, unless it is zero.
+;;
+;; Out:   A = the new sign-and-exponent byte, HL = FAC
+;; Keeps: BC, DE
+NEG:
+    LXI H,FAC
     MOV A,M
     ORA A
-    RZ
-    XRI $80
+    RZ                                  ; zero stays zero
+    XRI $80                             ; flip the sign
     MOV M,A
     RET
 
+;; Gives the sign of the FAC as an integer, for the SGN function.
+;;
+;; Out:   FAC = 1, 0 or -1, an integer
+;; Errors: Type mismatch for a string
 FN_SGN:
-    CALL L_3411
+    CALL VSIGN                          ; A = 1, 0 or -1
 
-L_340A:
+;; Sign-extends A into HL and stores it as an integer in the FAC.
+;;
+;; In:    A = the number
+;; Out:   HL = the number, FAC = it, an integer
+CONIA:
     MOV L,A
     RAL
     SBB A
     MOV H,A
-    JMP L_3510
+    JMP MAKINT
 
-L_3411:
-    RST 5
+;; Gives the sign of the FAC, for any numeric type.
+;;
+;; Out:   A = 1, 0 or $FF (-1) as it is positive, zero or negative, with the flags to match
+;; Errors: Type mismatch for a string
+VSIGN:
+    RST 5                               ; GETYPE
     JZ TMERR
-    JP L_33DC
-    LHLD D_FC1A
+    JP SIGN                             ; single or double
+    LHLD FACLO
 
-L_341B:
+;; Gives the sign of the integer in HL.
+;;
+;; In:    HL = the integer
+;; Out:   A = 1, 0 or $FF (-1) as it is positive, zero or negative, with the flags to match
+;; Keeps: BC, DE, HL
+ISIGN:
     MOV A,H
     ORA L
-    RZ
+    RZ                                  ; zero
     MOV A,H
-    JMP L_33E8
+    JMP ICOMPS
 
-L_3422:
+;; Pushes the single-precision FAC under the return address.
+;;
+;; Remarks: The sign-and-exponent byte and the first digits end on top, so POP B and POP D take the number back into
+;; BCDE: C the sign and exponent, B the first two digits, E and D the rest.
+;;
+;; Out:   DE = the return address
+;; Keeps: BC, HL
+PUSHF:
     XCHG
-    LHLD D_FC1A
-    XTHL
+    LHLD FACLO
+    XTHL                                ; under the return address
     PUSH H
     LHLD FAC
-    XTHL
+    XTHL                                ; the first two bytes on top
     PUSH H
     XCHG
     RET
 
-L_342F:
-    CALL L_3450
+;; Loads the single-precision FAC from the four bytes at HL, as MOVRM reads them, E, D, C, B, not as MOVMF stores
+;; them. Nothing in the ROM calls it.
+;;
+;; In:    HL = the number
+MOVFM:
+    CALL MOVRM
 
-L_3432:
+;; Copies BCDE into the single-precision FAC.
+;;
+;; In:    BC/DE = the number: C the sign and exponent, B the first digits, E and D the rest
+;; Out:   DE = BC
+;; Keeps: A, BC, HL
+MOVFR:
     XCHG
-    SHLD D_FC1A
+    SHLD FACLO
     MOV H,B
     MOV L,C
     SHLD FAC
     XCHG
     RET
 
-L_343D:
-    LHLD D_FC1A
+;; Loads BCDE from the single-precision FAC.
+;;
+;; Out:   BC/DE = the number, as MOVFR takes it, HL = the FAC's first two bytes
+;; Keeps: A
+MOVRF:
+    LHLD FACLO
     XCHG
     LHLD FAC
     MOV C,L
     MOV B,H
     RET
 
-L_3447:
+;; Loads BCDE from the four bytes at HL, a single precision number as it is stored: C, B, E, D.
+;;
+;; In:    HL = the number
+;; Out:   BC/DE = the number, as MOVFR takes it, HL = the byte after it
+;; Keeps: A
+MOVRMN:
     MOV C,M
     INX H
     MOV B,M
@@ -85,95 +145,153 @@ L_3447:
     INX H
     RET
 
-L_3450:
+;; Loads E, D, C and B from the four bytes at HL, in that order.
+;;
+;; Remarks: MBASIC's MOVRM, whose numbers are stored low byte first. Here it reads a single as PUSHF left it, as
+;; NEXT reads the FOR entry's limit, or two words, as a string's descriptor or the FOR entry's line and text
+;; pointer.
+;;
+;; In:    HL = the bytes
+;; Out:   DE = the first word, BC = the second, HL = the byte after them
+;; Entry: GETBCD = loads D, C and B, INXHRT = increments HL
+;; Keeps: A
+MOVRM:
     MOV E,M
     INX H
 
-L_3452:
+GETBCD:
     MOV D,M
     INX H
     MOV C,M
     INX H
     MOV B,M
 
-L_3457:
+INXHRT:
     INX H
     RET
 
-L_3459:
-    LXI D,$FC18
+;; Copies the single-precision FAC to the four bytes at HL.
+;;
+;; In:    HL = where to copy it
+;; Out:   HL = the byte after them, DE = FACLO+2, B = 0
+;; Keeps: C
+MOVMF:
+    LXI D,FAC
     MVI B,$04
-    JMP L_3469
+    JMP MOVE1
 
-L_3461:
-    LXI D,$FC69
+;; Copies the number at HL into ARG, sized by VALTYP.
+;;
+;; In:    HL = the number, VALTYP = the type, which is the size
+;; Out:   HL = the byte after the copy in ARG, DE = the byte after the number, B = 0
+;; Keeps: C
+VMOVAM:
+    LXI D,ARG
 
-L_3464:
+;; Copies a number sized by VALTYP from HL to DE.
+;;
+;; In:    HL = the source, DE = the destination
+;; Keeps: C
+MOVVFM:
     XCHG
 
-L_3465:
+;; Copies a number sized by VALTYP from DE to HL.
+;;
+;; In:    DE = the source, HL = the destination, VALTYP = the type, which is the size: 2, 3, 4 or 8
+;; Out:   DE = the byte after the source, HL = the byte after the destination, B = 0
+;; Entry: MOVE1 = copies B bytes
+;; Keeps: C
+VMOVE:
     LDA VALTYP
     MOV B,A
 
-L_3469:
+MOVE1:
     LDAX D
     MOV M,A
     INX D
     INX H
     DCR B
-    JNZ L_3469
+    JNZ MOVE1
     RET
 
-L_3472:
+;; Copies B bytes from DE to HL, downward, from the last byte.
+;;
+;; In:    B = the bytes, DE = the source's last byte, HL = the destination's
+;; Out:   DE, HL = the bytes before them, B = 0
+;; Keeps: C
+MOVE1D:
     LDAX D
     MOV M,A
     DCX D
     DCX H
     DCR B
-    JNZ L_3472
+    JNZ MOVE1D
     RET
 
-L_347B:
-    LXI H,$FC69
+;; Copies ARG into the FAC, sized by VALTYP.
+;;
+;; Keeps: C
+VMOVFA:
+    LXI H,ARG
 
-L_347E:
-    LXI D,L_3464
-    JMP L_348A
+;; Copies the number at HL into the FAC, sized by VALTYP.
+;;
+;; In:    HL = the number
+;; Keeps: C
+VMOVFM:
+    LXI D,MOVVFM
+    JMP VMVVFM
 
-L_3484:
-    LXI H,$FC69
+;; Copies the FAC into ARG, sized by VALTYP.
+;;
+;; Keeps: C
+VMOVAF:
+    LXI H,ARG
 
-L_3487:
-    LXI D,L_3465
+;; Copies the FAC to HL, sized by VALTYP.
+;;
+;; In:    HL = where to copy it
+;; Keeps: C
+VMOVMF:
+    LXI D,VMOVE
 
-L_348A:
+;; Goes to the copy routine in DE with DE at the FAC's first byte for its type: FACLO for an integer, else FAC.
+;;
+;; In:    DE = MOVVFM or VMOVE, HL = the other address
+;; Keeps: C
+VMVVFM:
     PUSH D
-    LXI D,$FC18
+    LXI D,FAC
     LDA VALTYP
     CPI $02
     RNZ
-    LXI D,$FC1A
+    LXI D,FACLO
     RET
 
-L_3498:
+;; Compares BCDE with the single-precision FAC.
+;;
+;; In:    BC/DE = the number, as MOVFR takes it
+;; Out:   A = 1, 0 or $FF (-1) as the FAC is larger, equal or smaller, with the flags to match
+;; Keeps: BC, DE
+FCOMP:
     MOV A,C
     ORA A
-    JZ L_33DC
-    LXI H,L_33E7
-    PUSH H
-    RST 6
+    JZ SIGN                             ; BCDE is zero: the FAC's sign
+    LXI H,FCOMPS
+    PUSH H                              ; FCOMPS turns the answer round
+    RST 6                               ; SIGN: is the FAC zero?
     MOV A,C
-    RZ
-    LXI H,$FC18
+    RZ                                  ; yes: BCDE's sign decides
+    LXI H,FAC
     XRA M
     MOV A,C
-    RM
-    CALL L_34B0
-    RAR
+    RM                                  ; the signs differ
+    CALL FCOMP_1                        ; compare the bytes
+    RAR                                 ; carry: BCDE's byte was smaller
     XRA C
     RET
 
-L_34B0:
+FCOMP_1:
     MOV A,C
     CMP M
     RNZ
@@ -190,129 +308,173 @@ L_34B0:
     SUB M
     RNZ
     POP H
-    POP H
+    POP H                               ; equal: drop FCOMP_1's return and FCOMPS
     RET
 
-L_34C2:
+;; Compares the integers HL and DE.
+;;
+;; In:    HL = the first integer, DE = the second
+;; Out:   A = 1, 0 or $FF (-1) as HL is larger, equal or smaller, with the flags to match
+;; Keeps: BC, DE, HL
+ICOMP:
     MOV A,D
     XRA H
     MOV A,H
-    JM L_33E8
+    JM ICOMPS
     CMP D
-    JNZ L_34CF
+    JNZ ICOMP_1
     MOV A,L
     SUB E
     RZ
 
-L_34CF:
-    JMP L_33E9
+ICOMP_1:
+    JMP SIGNS
 
-L_34D2:
-    LXI D,$FC69
+;; Compares the double-precision FAC with ARG.
+;;
+;; Remarks: The signs decide first; then the bytes are compared from the exponent down, and the answer turned round
+;; for negative numbers.
+;;
+;; Out:   A = 1, 0 or $FF (-1) as the FAC is larger, equal or smaller, with the flags to match
+XDCOMP:
+    LXI D,ARG
     LDAX D
     ORA A
-    JZ L_33DC
-    LXI H,L_33E7
+    JZ SIGN                             ; ARG is zero: the FAC's sign
+    LXI H,FCOMPS
     PUSH H
-    RST 6
+    RST 6                               ; SIGN: is the FAC zero?
     LDAX D
     MOV C,A
-    RZ
-    LXI H,$FC18
+    RZ                                  ; yes: ARG's sign decides
+    LXI H,FAC
     XRA M
     MOV A,C
-    RM
+    RM                                  ; the signs differ
     MVI B,$08
 
-L_34EA:
+XDCOMP_1:
     LDAX D
     SUB M
-    JNZ L_34F7
+    JNZ XDCOMP_2
     INX D
     INX H
     DCR B
-    JNZ L_34EA
-    POP B
+    JNZ XDCOMP_1
+    POP B                               ; equal: drop the return to FCOMPS
     RET
 
-L_34F7:
+XDCOMP_2:
     RAR
     XRA C
     RET
 
-L_34FA:
-    CALL L_34D2
-    JNZ L_33E7
+;; Compares ARG with the double-precision FAC, for the relational operators (DBLDSP, Tables.asm): XDCOMP with the
+;; answer turned round, as MBASIC's and Level II's DCOMP is.
+;;
+;; Out:   A = 1, 0 or $FF (-1) as ARG is larger, equal or smaller, with the flags to match
+DCOMP:
+    CALL XDCOMP
+    JNZ FCOMPS
     RET
 
+;; Converts the FAC to an integer in HL, for the CINT function: Microsoft's FRCINT.
+;;
+;; Remarks: The digits after the point are dropped, so a single or double is truncated toward zero (FACINT).
+;;
+;; Out:   HL = the integer, FACLO = it, VALTYP = 2
+;; Errors: Type mismatch for a string, Overflow outside -32768 to 32767
 FN_CINT:
-    RST 5
-    LHLD D_FC1A
-    RM
+    RST 5                               ; GETYPE
+    LHLD FACLO
+    RM                                  ; an integer already
     JZ TMERR
-    CALL L_35DE
+    CALL FACINT                         ; DE = the whole part
     JC OVERR
     XCHG
 
-L_3510:
-    SHLD D_FC1A
+;; Stores HL as an integer in the FAC.
+;;
+;; In:    HL = the integer
+;; Out:   FACLO = HL, VALTYP = 2
+;; Entry: VALINT = sets VALTYP to 2, CONISD = sets VALTYP to A
+;; Keeps: BC, DE, HL
+MAKINT:
+    SHLD FACLO
 
-L_3513:
+VALINT:
     MVI A,$02
 
-L_3515:
+CONISD:
     STA VALTYP
     RET
 
-L_3519:
+;; Makes a single-precision FAC of exactly -32768 an integer, returning from its caller.
+;;
+;; Remarks: For a FAC of -32768 it goes on to CONIS1, whose POP drops CONIS2's own return address, and stores $8000
+;; as an integer, returning to the caller's caller; for any other number it returns to its caller.
+;;
+;; Entry: CONIS1 = pops a return address and stores HL as an integer
+CONIS2:
     LXI B,$32C5
     LXI D,$8076
-    CALL L_3498
-    RNZ
+    CALL FCOMP                          ; -32768?
+    RNZ                                 ; no
     LXI H,$8000
 
-L_3526:
+CONIS1:
     POP D
-    JMP L_3510
+    JMP MAKINT
 
+;; Converts the FAC to single precision, for the CSNG function: Microsoft's FRCSNG.
+;;
+;; Remarks: A double is rounded on its seventh and eighth digits (DROUND_1); its other bytes stay in the FAC.
+;;
+;; Out:   FAC = the number, VALTYP = 4
+;; Errors: Type mismatch for a string, Overflow
 FN_CSNG:
-    RST 5
-    RPO
-    JM L_3540
+    RST 5                               ; GETYPE
+    RPO                                 ; single already
+    JM CONSI                            ; an integer
     JZ TMERR
-    CALL L_35D4
-    CALL L_3D04
-    INX H
+    CALL VALSNG
+    CALL FACLEN
+    INX H                               ; the seventh and eighth digits
     MOV A,B
     ORA A
     RAR
     MOV B,A
-    JMP L_2C2C
+    JMP DROUND_1                        ; round on them
 
-L_3540:
-    LHLD D_FC1A
+;; Converts the integer FAC to single precision.
+;;
+;; Out:   FAC = the number, VALTYP = 4
+;; Entry: CONSIH = converts the integer in HL, CONSIH_1 = with A = H, or with A = 0 to take HL as unsigned
+;;   (INEG2)
+CONSI:
+    LHLD FACLO
 
-L_3543:
+CONSIH:
     MOV A,H
 
-L_3544:
+CONSIH_1:
     ORA A
     PUSH PSW
-    CM L_37C6
-    CALL L_35D4
+    CM INEGHL                           ; its magnitude
+    CALL VALSNG
     XCHG
     LXI H,$0000
     SHLD FAC
-    SHLD D_FC1A
+    SHLD FACLO
     MOV A,D
     ORA E
-    JZ PPSWRT
-    LXI B,$0500
-    LXI H,$FC19
+    JZ PPSWRT                           ; zero
+    LXI B,$0500                         ; five digits at most
+    LXI H,FAC+1
     PUSH H
-    LXI H,D_35B0
+    LXI H,CONTBL
 
-L_3565:
+CONSIH_2:
     MVI A,$FF
     PUSH D
     MOV E,M
@@ -322,12 +484,12 @@ L_3565:
     XTHL
     PUSH B
 
-L_356E:
+CONSIH_3:
     MOV B,H
     MOV C,L
-    DAD D
+    DAD D                               ; take the power of ten off
     INR A
-    JC L_356E
+    JC CONSIH_3                         ; until it goes below zero
     MOV H,B
     MOV L,C
     POP B
@@ -335,123 +497,146 @@ L_356E:
     XCHG
     INR C
     DCR C
-    JNZ L_358B
+    JNZ CONSIH_4                        ; past the first digit
     ORA A
-    JZ L_35A1
+    JZ CONSIH_7                         ; a leading zero
     PUSH PSW
     MVI A,$40
     ADD B
-    STA FAC
+    STA FAC                             ; the exponent: the digits left
     POP PSW
 
-L_358B:
+CONSIH_4:
     INR C
     XTHL
     PUSH PSW
     MOV A,C
     RAR
-    JNC L_359C
+    JNC CONSIH_5
     POP PSW
     ADD A
     ADD A
     ADD A
     ADD A
     MOV M,A
-    JMP L_35A0
+    JMP CONSIH_6
 
-L_359C:
+CONSIH_5:
     POP PSW
     ORA M
     MOV M,A
     INX H
 
-L_35A0:
+CONSIH_6:
     XTHL
 
-L_35A1:
+CONSIH_7:
     MOV A,D
     ORA E
-    JZ L_35AA
+    JZ CONSIH_8
     DCR B
-    JNZ L_3565
+    JNZ CONSIH_2
 
-L_35AA:
+CONSIH_8:
     POP H
     POP PSW
-    RP
-    JMP L_33FD
+    RP                                  ; positive
+    JMP NEG
 
-D_35B0:
+;; -10000, -1000, -100, -10 and -1, which CONSIH adds to take an integer's digits.
+CONTBL:
     .byte $F0, $D8, $18, $FC, $9C, $FF, $F6, $FF, $FF, $FF
 
+;; Converts the FAC to double precision, for the CDBL function: Microsoft's FRCDBL.
+;;
+;; Out:   FAC = the number, VALTYP = 8
+;; Errors: Type mismatch for a string
 FN_CDBL:
-    RST 5
-    RNC
+    RST 5                               ; GETYPE
+    RNC                                 ; double already
     JZ TMERR
-    CM L_3540
+    CM CONSI                            ; an integer: single first
 
-L_35C2:
+;; Converts the single-precision FAC to double precision, clearing the digits after the sixth and the guard byte.
+;;
+;; Out:   VALTYP = 8
+;; Entry: VALDBL = sets VALTYP to 8
+CONDS:
     LXI H,$0000
-    SHLD D_FC1C
-    SHLD D_FC1E
+    SHLD DFACLO
+    SHLD DFACLO+2
     MOV A,H
-    STA D_FC20
+    STA FAC+8
 
-L_35CF:
+VALDBL:
     MVI A,$08
-    JMP L_35D6
+    JMP VALSNG_1
 
-L_35D4:
+;; Sets VALTYP to single precision.
+;;
+;; Keeps: BC, DE, HL
+VALSNG:
     MVI A,$04
 
-L_35D6:
-    JMP L_3515
+VALSNG_1:
+    JMP CONISD
 
+;; Returns if the FAC holds a string.
+;;
+;; Errors: Type mismatch if it is a number
+;; Keeps: BC, DE, HL
 CHKSTR:
-    RST 5
+    RST 5                               ; GETYPE
     RZ
     JMP TMERR
 
-L_35DE:
-    LXI H,L_3641
-    PUSH H
-    LXI H,$FC18
+;; Takes the whole part of the single- or double-precision FAC as an integer in DE, truncating toward zero.
+;;
+;; Remarks: The digits before the point are read into DE, a digit at a time; DDVEND holds the place while they are.
+;; A negative result is also stored as the integer FAC (INEGHL), except -32768; a positive one leaves the FAC as it
+;; was.
+;;
+;; Out:   DE = the integer, carry = set if it is outside -32768 to 32767
+FACINT:
+    LXI H,FACINT_6
+    PUSH H                              ; returns through FACINT_6 for overflow
+    LXI H,FAC
     MOV A,M
     ANI $7F
-    CPI $46
+    CPI $46                             ; 100000 or more
     RNC
     SUI $41
-    JNC L_35F6
+    JNC FACINT_1                        ; 1 or more
     ORA A
     POP D
-    LXI D,$0000
+    LXI D,$0000                         ; below 1: zero
     RET
 
-L_35F6:
+FACINT_1:
     INR A
-    MOV B,A
+    MOV B,A                             ; B = the digits before the point
     LXI D,$0000
     MOV C,D
     INX H
 
-L_35FD:
+FACINT_2:
     MOV A,C
     INR C
     RAR
     MOV A,M
-    JC L_360B
+    JC FACINT_3                         ; the second digit of a byte
     RAR
     RAR
     RAR
     RAR
-    JMP L_360C
+    JMP FACINT_4
 
-L_360B:
+FACINT_3:
     INX H
 
-L_360C:
+FACINT_4:
     ANI $0F
-    SHLD D_FC12
+    SHLD DDVEND                         ; keep the place
     MOV H,D
     MOV L,E
     DAD H
@@ -460,98 +645,111 @@ L_360C:
     RC
     DAD D
     RC
-    DAD H
+    DAD H                               ; times 10
     RC
     MOV E,A
     MVI D,$00
-    DAD D
+    DAD D                               ; plus the digit
     RC
     XCHG
-    LHLD D_FC12
+    LHLD DDVEND
     DCR B
-    JNZ L_35FD
+    JNZ FACINT_2
     LXI H,$8000
-    RST 3
+    RST 3                               ; DCOMPR: above 32768?
     LDA FAC
     RC
-    JZ L_363D
+    JZ FACINT_5                         ; exactly 32768
     POP H
     ORA A
-    RP
+    RP                                  ; positive: done
     XCHG
-    CALL L_37C6
+    CALL INEGHL                         ; negate it
     XCHG
     ORA A
     RET
 
-L_363D:
+FACINT_5:
     ORA A
-    RP
+    RP                                  ; +32768 overflows
     POP H
     RET
 
-L_3641:
+FACINT_6:
     STC
     RET
 
+;; Takes one from BC and returns.
 DCXBRT:
     DCX B
     RET
 
+;; Truncates the FAC toward zero, for the FIX function.
+;;
+;; Remarks: INT for a positive number, and for a negative one INT of its magnitude, negated (VNEG).
+;;
+;; Errors: Type mismatch for a string
 FN_FIX:
-    RST 5
-    RM
-    RST 6
-    JP FN_INT
-    CALL L_33FD
+    RST 5                               ; GETYPE
+    RM                                  ; an integer
+    RST 6                               ; SIGN
+    JP FN_INT                           ; positive: INT
+    CALL NEG
     CALL FN_INT
-    JMP L_33F6
+    JMP VNEG
 
+;; Takes the largest whole number not above the FAC, for the INT function: Microsoft's INT.
+;;
+;; Remarks: The digits after the point are cleared. A negative number that loses a nonzero digit has 1 taken off
+;; (FADD or DADD), and one above -1 and below 0 gives the integer -1.
+;;
+;; Out:   FAC = the result; an integer stays one
+;; Errors: Type mismatch for a string
 FN_INT:
-    RST 5
-    RM
-    LXI H,$FC20
-    MVI C,$0E
-    JNC L_3666
+    RST 5                               ; GETYPE
+    RM                                  ; an integer
+    LXI H,FAC+8
+    MVI C,$0E                           ; 14 digits for a double
+    JNC FN_INT_1
     JZ TMERR
-    LXI H,$FC1C
-    MVI C,$06
+    LXI H,FAC+4
+    MVI C,$06                           ; 6 for a single
 
-L_3666:
+FN_INT_1:
     LDA FAC
     ORA A
-    JM L_3688
+    JM FN_INT_3                         ; negative
     ANI $7F
     SUI $41
-    JC L_33ED
+    JC ZERO                             ; below 1: zero
     INR A
     SUB C
-    RNC
+    RNC                                 ; no digits after the point
     CMA
     INR A
-    MOV B,A
+    MOV B,A                             ; B = the digits to clear
 
-L_367A:
+FN_INT_2:
     DCX H
     MOV A,M
-    ANI $F0
+    ANI $F0                             ; clear a second digit
     MOV M,A
     DCR B
     RZ
     XRA A
-    MOV M,A
+    MOV M,A                             ; then its first digit too
     DCR B
-    JNZ L_367A
+    JNZ FN_INT_2
     RET
 
-L_3688:
+FN_INT_3:
     ANI $7F
     SUI $41
-    JNC L_3695
-    LXI H,$FFFF
-    JMP L_3510
+    JNC FN_INT_4
+    LXI H,$FFFF                         ; above -1: -1
+    JMP MAKINT
 
-L_3695:
+FN_INT_4:
     INR A
     SUB C
     RNC
@@ -560,209 +758,240 @@ L_3695:
     MOV B,A
     MVI E,$00
 
-L_369D:
+FN_INT_5:
     DCX H
     MOV A,M
     MOV D,A
     ANI $F0
     MOV M,A
     CMP D
-    JZ L_36A8
-    INR E
+    JZ FN_INT_6
+    INR E                               ; a nonzero digit dropped
 
-L_36A8:
+FN_INT_6:
     DCR B
-    JZ L_36B7
+    JZ FN_INT_8
     XRA A
     MOV M,A
     CMP D
-    JZ L_36B3
+    JZ FN_INT_7
     INR E
 
-L_36B3:
+FN_INT_7:
     DCR B
-    JNZ L_369D
+    JNZ FN_INT_5
 
-L_36B7:
+FN_INT_8:
     INR E
     DCR E
-    RZ
+    RZ                                  ; none dropped: done
     MOV A,C
     CPI $06
-    LXI B,$10C1
+    LXI B,$10C1                         ; BCDE = -1
     LXI D,$0000
-    JZ L_37F4
+    JZ FADD                             ; a single: add -1
     XCHG
-    SHLD D_FC6F
-    SHLD D_FC6D
-    SHLD D_FC6B
+    SHLD ARG+6
+    SHLD ARG+4
+    SHLD ARG+2
     MOV H,B
     MOV L,C
-    SHLD D_FC69
-    JMP L_2B78
+    SHLD ARG
+    JMP DADD                            ; a double: ARG = -1, added
 
+;; Multiplies BC by DE unsigned into DE, for an array's size or element offset.
+;;
+;; In:    BC = the multiplicand, DE = the multiplier
+;; Out:   DE = the product
+;; Errors: Subscript out of range (BSERR) if it passes 65535
+;; Keeps: BC, HL
 UMULT:
     PUSH H
     LXI H,$0000
     MOV A,B
     ORA C
-    JZ L_36F5
+    JZ UMULT_3
     MVI A,$10
 
-L_36E3:
+UMULT_1:
     DAD H
     JC BSERR
     XCHG
     DAD H
     XCHG
-    JNC L_36F1
+    JNC UMULT_2
     DAD B
     JC BSERR
 
-L_36F1:
+UMULT_2:
     DCR A
-    JNZ L_36E3
+    JNZ UMULT_1
 
-L_36F5:
+UMULT_3:
     XCHG
     POP H
     RET
 
-L_36F8:
+;; Subtracts the integer HL from DE into the FAC, going to floating point on overflow.
+;;
+;; In:    DE = the first operand, HL = the second
+;; Out:   FAC = DE - HL, an integer, or the double FADD leaves
+ISUB:
     MOV A,H
     RAL
     SBB A
     MOV B,A
-    CALL L_37C6
+    CALL INEGHL
     MOV A,C
     SBB B
-    JMP L_3707
+    JMP IADD_1
 
-L_3704:
+;; Adds the integers HL and DE into the FAC, going to floating point on overflow.
+;;
+;; In:    DE = the first operand, HL = the second
+;; Out:   FAC = DE + HL, an integer, or the double FADD leaves
+;; Entry: IADD_1 = with A = the second's sign extended, for ISUB
+IADD:
     MOV A,H
     RAL
     SBB A
 
-L_3707:
+IADD_1:
     MOV B,A
     PUSH H
     MOV A,D
     RAL
     SBB A
     DAD D
-    ADC B
+    ADC B                               ; the sum's 17 bits
     RRC
     XRA H
-    JP L_3526
+    JP CONIS1                           ; it fits
     PUSH B
     XCHG
-    CALL L_3543
+    CALL CONSIH
     POP PSW
     POP H
-    CALL L_3422
-    CALL L_3543
+    CALL PUSHF
+    CALL CONSIH
     POP B
     POP D
-    JMP L_37F4
+    JMP FADD                            ; as floating point
 
-L_3725:
+;; Multiplies the integers DE and HL into the FAC, going to floating point on overflow.
+;;
+;; Remarks: Their magnitudes (IMULDV) are multiplied by shifts and adds, then the sign put back; a product above
+;; 32768 goes to FMULT, and exactly 32768 to a single, unless it is -32768, which stays an integer.
+;;
+;; In:    DE = the first operand, HL = the second
+;; Out:   FAC = DE * HL, an integer, or a single or double
+;; Entry: IMULT_3 = puts the sign in B's bit 7 on the magnitude in HL, popping DE, for IDIV
+IMULT:
     MOV A,H
     ORA L
-    JZ L_3510
+    JZ MAKINT                           ; times zero
     PUSH H
     PUSH D
-    CALL L_37BA
+    CALL IMULDV
     PUSH B
     MOV B,H
     MOV C,L
     LXI H,$0000
     MVI A,$10
 
-L_3737:
+IMULT_1:
     DAD H
-    JC L_375F
+    JC IMULT_5                          ; overflow
     XCHG
     DAD H
     XCHG
-    JNC L_3745
+    JNC IMULT_2
     DAD B
-    JC L_375F
+    JC IMULT_5
 
-L_3745:
+IMULT_2:
     DCR A
-    JNZ L_3737
+    JNZ IMULT_1
     POP B
     POP D
 
-L_374B:
+IMULT_3:
     MOV A,H
     ORA A
-    JM L_3755
+    JM IMULT_4                          ; 32768 or more
     POP D
     MOV A,B
-    JMP L_37C2
+    JMP INEGA                           ; the sign back
 
-L_3755:
+IMULT_4:
     XRI $80
     ORA L
-    JZ L_3770
+    JZ IMULT_7                          ; exactly 32768
     XCHG
-    JMP L_3761
+    JMP IMULT_6
 
-L_375F:
+IMULT_5:
     POP B
     POP H
 
-L_3761:
-    CALL L_3543
+IMULT_6:
+    CALL CONSIH
     POP H
-    CALL L_3422
-    CALL L_3543
+    CALL PUSHF
+    CALL CONSIH
     POP B
     POP D
-    JMP L_3803
+    JMP FMULT                           ; as floating point
 
-L_3770:
+IMULT_7:
     MOV A,B
     ORA A
     POP B
-    JM L_3510
+    JM MAKINT                           ; -32768 fits
     PUSH D
-    CALL L_3543
+    CALL CONSIH
     POP D
-    JMP L_33FD
+    JMP NEG                             ; +32768 as a single
 
-L_377E:
+;; Divides the integer DE by HL into the FAC, truncating toward zero (the \ operator).
+;;
+;; Remarks: A shift-and-subtract loop of 17 steps on the magnitudes: HL holds the remainder and BC the divisor
+;; negated. The result's sign goes on through IMULT_3.
+;;
+;; In:    DE = the dividend, HL = the divisor
+;; Out:   FAC = DE \ HL, an integer, but the single 32768 for -32768 \ -1, DE = the remainder's magnitude, doubled
+;; Errors: Division by zero if HL is zero
+IDIV:
     MOV A,H
     ORA L
-    JZ DV0ERR
-    CALL L_37BA
+    JZ DV0ERR                           ; division by zero
+    CALL IMULDV
     PUSH B
     XCHG
-    CALL L_37C6
+    CALL INEGHL                         ; BC = minus the divisor
     MOV B,H
     MOV C,L
     LXI H,$0000
-    MVI A,$11
+    MVI A,$11                           ; 17 steps
     PUSH PSW
     ORA A
-    JMP L_37A3
+    JMP IDIV_3
 
-L_3797:
+IDIV_1:
     PUSH PSW
     PUSH H
     DAD B
-    JNC L_37A2
+    JNC IDIV_2                          ; it didn't go
     POP PSW
     STC
-    JMP L_37A3
+    JMP IDIV_3
 
-L_37A2:
+IDIV_2:
     POP H
 
-L_37A3:
+IDIV_3:
     MOV A,E
-    RAL
+    RAL                                 ; the quotient and remainder left
     MOV E,A
     MOV A,D
     RAL
@@ -775,27 +1004,40 @@ L_37A3:
     MOV H,A
     POP PSW
     DCR A
-    JNZ L_3797
+    JNZ IDIV_1
     XCHG
     POP B
-    PUSH D
-    JMP L_374B
+    PUSH D                              ; the remainder, for IMOD
+    JMP IMULT_3
 
-L_37BA:
+;; Makes DE and HL positive for an integer multiply or divide, leaving the result's sign in B's bit 7.
+;;
+;; In:    DE, HL = the operands
+;; Out:   HL = the magnitude of DE, DE = the magnitude of HL, B = the operands' high bytes XORed
+IMULDV:
     MOV A,H
     XRA D
     MOV B,A
-    CALL L_37C1
+    CALL INEGH
     XCHG
 
-L_37C1:
+;; Stores the magnitude of the integer in HL as the integer FAC.
+;;
+;; In:    HL = the integer
+;; Out:   HL = its magnitude, FACLO = it
+;; Entry: INEGA = negates HL if A is negative
+INEGH:
     MOV A,H
 
-L_37C2:
+INEGA:
     ORA A
-    JP L_3510
+    JP MAKINT
 
-L_37C6:
+;; Negates the integer in HL and stores it as the integer FAC.
+;;
+;; In:    HL = the integer
+;; Out:   HL = its negative, FACLO = it, C = 0, carry = set unless HL was zero
+INEGHL:
     XRA A
     MOV C,A
     SUB L
@@ -803,258 +1045,343 @@ L_37C6:
     MOV A,C
     SBB H
     MOV H,A
-    JMP L_3510
+    JMP MAKINT
 
-L_37D0:
-    LHLD D_FC1A
-    CALL L_37C6
+;; Negates the integer FAC, turning the one overflow case (-32768) into the single-precision 32768.
+;;
+;; Entry: INEG2 = converts the unsigned value in HL to single precision
+INEG:
+    LHLD FACLO
+    CALL INEGHL
     MOV A,H
     XRI $80
     ORA L
-    RNZ
+    RNZ                                 ; not -32768
 
-L_37DB:
+INEG2:
     XRA A
-    JMP L_3544
+    JMP CONSIH_1
 
-L_37DF:
+;; Takes the remainder of the integer DE divided by HL into the FAC (the MOD operator).
+;;
+;; Remarks: The remainder has the sign of the dividend.
+;;
+;; In:    DE = the dividend, HL = the divisor
+;; Out:   FAC = DE MOD HL, an integer
+;; Errors: Division by zero if HL is zero
+IMOD:
     PUSH D
-    CALL L_377E
+    CALL IDIV                           ; DE = the remainder, doubled
     XRA A
     ADD D
-    RAR
+    RAR                                 ; halved
     MOV H,A
     MOV A,E
     RAR
     MOV L,A
-    CALL L_3513
+    CALL VALINT
     POP PSW
-    JMP L_37C2
+    JMP INEGA                           ; the dividend's sign
 
-L_37F1:
-    CALL L_3450
+;; Adds the single-precision number at HL, read by MOVRM (E, D, C, B), to the FAC. Nothing in the ROM calls it.
+;;
+;; In:    HL = the number
+FADDS:
+    CALL MOVRM
 
-L_37F4:
-    CALL L_3827
-    CALL L_35C2
-    JMP L_2B78
+;; Adds BCDE to the single-precision FAC.
+;;
+;; Remarks: Both are widened to double precision (MOVAR, CONDS) and added by DADD, so the sum is a double.
+;;
+;; In:    BC/DE = the number, as MOVFR takes it, FAC = a single
+;; Out:   FAC = BCDE + FAC, double precision
+;; Errors: Overflow
+FADD:
+    CALL MOVAR
+    CALL CONDS
+    JMP DADD
 
-L_37FD:
-    CALL L_33FD
-    JMP L_37F4
+;; Subtracts the single-precision FAC from BCDE, as FADD of its negative.
+;;
+;; In:    BC/DE = the number, FAC = a single
+;; Out:   FAC = BCDE - FAC, double precision
+;; Errors: Overflow
+FSUB:
+    CALL NEG                            ; BCDE plus minus the FAC
+    JMP FADD
 
-L_3803:
-    CALL L_3827
-    CALL L_35C2
-    JMP L_2CFF
+;; Multiplies the single-precision FAC by BCDE, in double precision (DMULT).
+;;
+;; In:    BC/DE = the number, FAC = a single
+;; Out:   FAC = BCDE * FAC, double precision
+;; Errors: Overflow
+FMULT:
+    CALL MOVAR
+    CALL CONDS
+    JMP DMULT
 
-L_380C:
+;; Pops a single-precision number into BCDE and divides it by the FAC (FDIV), for INTDIV's / on integers.
+FDIVT:
     POP B
     POP D
 
-L_380E:
-    LHLD D_FC1A
+;; Divides BCDE by the single-precision FAC, in double precision (DDIV).
+;;
+;; In:    BC/DE = the dividend, FAC = the divisor, a single
+;; Out:   FAC = BCDE / FAC, double precision
+;; Errors: Division by zero, Overflow
+FDIV:
+    LHLD FACLO
     XCHG
-    SHLD D_FC1A
+    SHLD FACLO                          ; swap the FAC and BCDE
     PUSH B
     LHLD FAC
     XTHL
     SHLD FAC
     POP B
-    CALL L_3827
-    CALL L_35C2
-    JMP L_2DC7
+    CALL MOVAR                          ; ARG = the divisor
+    CALL CONDS
+    JMP DDIV
 
-L_3827:
+;; Copies BCDE into ARG as a double: the single's four bytes, then four zero bytes.
+;;
+;; In:    BC/DE = the number, as MOVFR takes it
+;; Out:   HL = 0
+MOVAR:
     XCHG
-    SHLD D_FC6B
+    SHLD ARG+2
     MOV H,B
     MOV L,C
-    SHLD D_FC69
+    SHLD ARG
     LXI H,$0000
-    SHLD D_FC6D
-    SHLD D_FC6F
+    SHLD ARG+4
+    SHLD ARG+6
     RET
 
-L_383A:
+;; Takes one from A and returns.
+DCRART:
     DCR A
     RET
 
-L_383C:
+;; Takes one from HL and returns.
+DCXHRT:
     DCX H
     RET
 
+;; Pops HL and returns.
 POPHRT:
     POP H
     RET
 
-L_3840:
+;; Reads the number at HL into the FAC, choosing the type from the number (Microsoft's FIN).
+;;
+;; Remarks: It starts as an integer while it fits, becomes single precision past 32767, at a point or at an E
+;; exponent, and double at a seventh digit, an E exponent on a double, a D exponent or a # suffix; % makes it an
+;; integer and ! single. The digits go into the FAC's mantissa as they come, up to 15 of them, and FINE sets the
+;; exponent from their count, the point and the E or D part. As the number is read, D counts the digits, B those
+;; after the point, C is $FF before the point and 0 after, and E holds the exponent.
+;;
+;; In:    HL = the text, at the number
+;; Out:   FAC = the number, VALTYP = its type, HL = the text after it
+;; Errors: Overflow
+FIN:
     XCHG
     LXI B,$00FF
     MOV H,B
     MOV L,B
-    CALL L_3510
+    CALL MAKINT                         ; FAC = 0, an integer; HL = 0
     XCHG
     MOV A,M
     CPI $2D
-    PUSH PSW
-    JZ L_3857
+    PUSH PSW                            ; zero set for a minus, to negate at the end
+    JZ FIN_1
     CPI $2B
-    JZ L_3857
-    DCX H
+    JZ FIN_1
+    DCX H                               ; no sign: read the first character again
 
-L_3857:
-    RST 2
-    JC L_3940
+FIN_1:
+    RST 2                               ; CHRGTR: carry for a digit
+    JC FINDIG
     CPI $2E
-    JZ L_3904
+    JZ FINDP
     CPI $65
-    JZ L_3867
+    JZ FIN_2
     CPI $45
 
-L_3867:
-    JNZ L_388A
-    PUSH H
-    RST 2
+FIN_2:
+    JNZ FIN_5
+    PUSH H                              ; an E: does ELSE or EQV start here?
+    RST 2                               ; CHRGTR
     CPI $6C
-    JZ L_387D
+    JZ FIN_3
     CPI $4C
-    JZ L_387D
+    JZ FIN_3
     CPI $71
-    JZ L_387D
+    JZ FIN_3
     CPI $51
 
-L_387D:
+FIN_3:
     POP H
-    JZ L_3889
-    RST 5
-    JNC L_38A3
+    JZ FIN_4                            ; yes: the number ends before it
+    RST 5                               ; GETYPE
+    JNC FINEX                           ; a double stays double
     XRA A
-    JMP L_38A4
+    JMP FINEX_1                         ; anything else becomes single
 
-L_3889:
+FIN_4:
     MOV A,M
 
-L_388A:
+FIN_5:
     CPI $25
-    JZ L_391A
+    JZ FININT
     CPI $23
-    JZ L_3929
+    JZ FINDBF
     CPI $21
-    JZ L_392A
+    JZ FINSNF
     CPI $64
-    JZ L_38A3
+    JZ FINEX
     CPI $44
-    JNZ L_38D1
+    JNZ FINE
 
-L_38A3:
+;; Reads a number's E or D exponent into E, after making the number single or double precision (FINFRC).
+;;
+;; In:    A = nonzero for double precision, zero for single, HL = the text, at the E or D
+;; Entry: FINEX_1 = with zero set for single precision, clear for double
+;; See:   <MINPLS>
+FINEX:
     ORA A
 
-L_38A4:
-    CALL L_3931
-    RST 2
+FINEX_1:
+    CALL FINFRC
+    RST 2                               ; CHRGTR
     PUSH D
     MVI D,$00
-    CALL MINPLS
-    MOV C,D
+    CALL MINPLS                         ; D = $FF for a minus
+    MOV C,D                             ; C = the exponent's sign
     POP D
 
-L_38B0:
-    RST 2
-    JNC L_38CA
+;; Adds the exponent's digits into E, then ends the number at FINE.
+;;
+;; Remarks: An exponent that would reach 120 or more is made 128.
+;;
+;; In:    C = $FF for a minus sign, E = the exponent so far, HL = the text
+FINEC:
+    RST 2                               ; CHRGTR
+    JNC FINEC_1                         ; not a digit: the end
     MOV A,E
-    CPI $0C
-    JNC L_38C5
+    CPI $0C                             ; E of 12 or more?
+    JNC FINEDO
     RLC
     RLC
     ADD E
     RLC
     ADD M
     SUI $30
-    MOV E,A
-    JMP L_38B0
+    MOV E,A                             ; E = E * 10 + the digit
+    JMP FINEC
 
-L_38C5:
-    MVI E,$80
-    JMP L_38B0
+FINEDO:
+    MVI E,$80                           ; cap it at 128
+    JMP FINEC
 
-L_38CA:
-    INR C
-    JNZ L_38D1
+FINEC_1:
+    INR C                               ; a minus?
+    JNZ FINE
     XRA A
     SUB E
-    MOV E,A
+    MOV E,A                             ; negate it
 
-L_38D1:
-    RST 5
-    JM L_38E8
+;; Ends the number: sets the FAC's exponent, applies its sign, rounds a double, and makes -32768 an integer.
+;;
+;; Remarks: The exponent is $40 plus the digits kept, less those after the point, plus E.
+;;
+;; In:    D = the digits, B = those after the point, E = the exponent, HL = the text after the number, SP = at
+;;   the sign flags FIN pushed
+;; Out:   FAC = the number
+;; Errors: Overflow
+FINE:
+    RST 5                               ; GETYPE
+    JM FINE_1                           ; an integer has no exponent
     LDA FAC
     ORA A
-    JZ L_38E8
+    JZ FINE_1                           ; zero has none
     MOV A,D
     SUB B
     ADD E
     ADI $40
-    STA FAC
+    STA FAC                             ; the exponent
     ORA A
-    CM L_3901
+    CM FINE_3                           ; out of range
 
-L_38E8:
+FINE_1:
     POP PSW
     PUSH H
-    CZ L_33F6
-    RST 5
-    JNC L_38FC
+    CZ VNEG                             ; a leading minus
+    RST 5                               ; GETYPE
+    JNC FINE_2                          ; a double: round it
     POP H
-    RPE
+    RPE                                 ; not single precision
     PUSH H
     LXI H,POPHRT
     PUSH H
-    CALL L_3519
+    CALL CONIS2                         ; -32768 becomes an integer
     RET
 
-L_38FC:
-    CALL L_2C27
+FINE_2:
+    CALL DROUND                         ; on the guard digits
     POP H
     RET
 
-L_3901:
+FINE_3:
     JMP OVERR
 
-L_3904:
-    RST 5
-    INR C
-    JNZ L_38D1
-    JNC L_3917
-    CALL L_3931
+;; Takes a decimal point: the first makes an integer single precision; a second ends the number.
+;;
+;; In:    C = $FF before the first point, HL = the text, at the point
+FINDP:
+    RST 5                               ; GETYPE
+    INR C                               ; C goes from $FF to 0 at the first point
+    JNZ FINE                            ; a second point ends the number
+    JNC FINDP_1
+    CALL FINFRC                         ; single precision
     LDA FAC
     ORA A
-    JNZ L_3917
-    MOV D,A
+    JNZ FINDP_1
+    MOV D,A                             ; still zero: no digits kept
 
-L_3917:
-    JMP L_3857
+FINDP_1:
+    JMP FIN_1
 
-L_391A:
-    RST 2
+;; Ends a number with a % suffix, making it an integer (FN_CINT).
+;;
+;; In:    HL = the text, at the %, SP = at the sign flags FIN pushed
+FININT:
+    RST 2                               ; CHRGTR
     POP PSW
     PUSH H
     LXI H,POPHRT
     PUSH H
-    LXI H,FN_CINT
+    LXI H,FN_CINT                       ; before that, make it an integer
     PUSH H
     PUSH PSW
-    JMP L_38D1
+    JMP FINE
 
-L_3929:
-    ORA A
+;; Ends a number with a # suffix, making it double precision.
+;;
+;; Entry: FINSNF = ends a number with a ! suffix, making it single
+FINDBF:
+    ORA A                               ; nonzero picks double precision
 
-L_392A:
-    CALL L_3931
-    RST 2
-    JMP L_38D1
+FINSNF:
+    CALL FINFRC
+    RST 2                               ; CHRGTR
+    JMP FINE
 
-L_3931:
+;; Makes the FAC single precision if zero is set, double if it is clear.
+;;
+;; In:    zero = the choice
+;; Keeps: BC, DE, HL
+FINFRC:
     PUSH H
     PUSH D
     PUSH B
@@ -1067,341 +1394,412 @@ L_3931:
     POP H
     RET
 
-L_3940:
+;; Takes the digit at HL into the number being read.
+;;
+;; Remarks: A leading zero before the point is skipped. An integer is multiplied by 10 and the digit added while it
+;; fits (FINDGE), and goes to single precision when it would not (FINDG1, FINDG2). In a single or double the
+;; digit is put in the mantissa (FINDGD); a zero before any other digit counts only for the point.
+;;
+;; In:    A = the digit's character, HL = the text, at the digit, D, B, C = as FIN keeps them
+FINDIG:
     SUI $30
-    JNZ L_394D
+    JNZ FINDIG_1                        ; not a zero
     ORA C
-    JZ L_394D
+    JZ FINDIG_1                         ; after the point it counts
     ANA D
-    JZ L_3857
+    JZ FIN_1                            ; a leading zero: skip it
 
-L_394D:
-    INR D
+FINDIG_1:
+    INR D                               ; one more digit kept
     MOV A,D
     CPI $07
-    JNZ L_3958
+    JNZ FINDIG_2
     ORA A
-    CALL L_3931
+    CALL FINFRC                         ; a seventh digit: double precision
 
-L_3958:
+FINDIG_2:
     PUSH D
     MOV A,B
     ADD C
     INR A
-    MOV B,A
+    MOV B,A                             ; B counts it if it follows the point
     PUSH B
     PUSH H
     MOV A,M
     SUI $30
     PUSH PSW
-    RST 5
-    JP L_398D
-    LHLD D_FC1A
+    RST 5                               ; GETYPE
+    JP FINDGV                           ; not an integer
+    LHLD FACLO
     LXI D,$0CCD
-    RST 3
-    JNC L_398A
+    RST 3                               ; DCOMPR: 3277 or more?
+    JNC FINDG2                          ; yes: single precision
     MOV D,H
     MOV E,L
     DAD H
     DAD H
-    DAD D
+    DAD D                               ; times 10
     DAD H
     POP PSW
     MOV C,A
     DAD B
     MOV A,H
     ORA A
-    JM L_3988
-    SHLD D_FC1A
+    JM FINDG1                           ; past 32767
+    SHLD FACLO
 
-L_3982:
+FINDGE:
     POP H
     POP B
     POP D
-    JMP L_3857
+    JMP FIN_1
 
-L_3988:
+FINDG1:
     MOV A,C
     PUSH PSW
 
-L_398A:
-    CALL L_3540
+FINDG2:
+    CALL CONSI                          ; single precision
 
-L_398D:
+FINDGV:
     POP PSW
     POP H
     POP B
     POP D
-    JNZ L_39A1
+    JNZ FINDGD                          ; not a zero
     LDA FAC
     ORA A
     MVI A,$00
-    JNZ L_39A1
-    MOV D,A
-    JMP L_3857
+    JNZ FINDGD                          ; the number has digits
+    MOV D,A                             ; a zero before any other digit
+    JMP FIN_1
 
-L_39A1:
+;; Puts the digit in A into the FAC's mantissa as digit D; past the fifteenth it is dropped.
+;;
+;; In:    A = the digit, D = its place, from 1
+FINDGD:
     PUSH D
     PUSH B
     PUSH H
     PUSH PSW
-    LXI H,$FC18
-    MVI M,$01
+    LXI H,FAC
+    MVI M,$01                           ; a nonzero exponent until FINE
     MOV A,D
     CPI $10
-    JC L_39B4
+    JC FINDGD_1                         ; fewer than 16
     POP PSW
-    JMP L_3982
+    JMP FINDGE                          ; drop it
 
-L_39B4:
+FINDGD_1:
     INR A
     ORA A
     RAR
     MVI B,$00
     MOV C,A
-    DAD B
+    DAD B                               ; HL = its byte
     POP PSW
     MOV C,A
     MOV A,D
     RAR
     MOV A,C
-    JNC L_39C7
+    JNC FINDGD_2                        ; even: the second digit
     ADD A
     ADD A
     ADD A
     ADD A
 
-L_39C7:
+FINDGD_2:
     ORA M
     MOV M,A
-    JMP L_3982
+    JMP FINDGE
 
-L_39CC:
+;; Prints " in " and then the line number in HL, as in "Break in 100".
+;;
+;; In:    HL = the line number
+INPRT:
     PUSH H
     LXI H,INTXT
-    CALL STROUT
+    CALL STROUT                         ; " in "
     POP H
 
+;; Prints HL as an unsigned decimal number (FOUT2, then STROUI), for a line number.
+;;
+;; In:    HL = the integer
 LINPRT:
     LXI B,STROUI
-    PUSH B
-    CALL L_3510
+    PUSH B                              ; print the text when FOUT2 returns
+    CALL MAKINT
     XRA A
-    STA TEMP3
-    LXI H,$FBE8
+    STA TEMP3                           ; no format flags
+    LXI H,FBUFFR+1
     MVI M,$20
-    ORA M
-    JMP L_3A05
+    ORA M                               ; zero clear
+    JMP FOUT2
 
-L_39E8:
+;; Converts the FAC to text in free format, returning its address in HL.
+;;
+;; Remarks: A positive number starts with a space, a negative one with -. The number is made double precision first
+;; (FOUINI), so a single is printed as the double it converts to, without its trailing zeros.
+;;
+;; Out:   HL = the text in FBUFFR+1, ending in a zero byte
+FOUT:
     XRA A
 
+;; Converts the FAC to text under PRINT USING's format flags.
+;;
+;; In:    A = the format flags (TEMP3): bit 7 for a fixed field, 6 for commas, 5 to fill with *, 4 for $, 3 for a +
+;;   sign, 2 for the sign after the number, 0 for exponential form, B = the digits before the point,
+;;   C = the digits after it, counting the point
+;; Out:   HL = the text in FBUFFR, or FBUFFR+1 in free format, ending in a zero byte
 PUFOUT:
-    CALL L_3D11
+    CALL FOUINI                         ; as a double
     ANI $08
-    JZ L_39F3
-    MVI M,$2B
+    JZ FOUT1
+    MVI M,$2B                           ; a + sign
 
-L_39F3:
+;; Puts a - at HL for a negative FAC and makes it positive, going on at FOUT2.
+;;
+;; In:    HL = the sign's place
+FOUT1:
     XCHG
-    CALL L_3411
+    CALL VSIGN                          ; zero set if the value is zero
     XCHG
-    JP L_3A05
-    MVI M,$2D
+    JP FOUT2
+    MVI M,$2D                           ; a - sign
     PUSH B
     PUSH H
-    CALL L_33F6
+    CALL VNEG                           ; and make it positive
     POP H
     POP B
     ORA H
 
-L_3A05:
+;; Writes the FAC's digits after the sign at HL, by its type and the format: a field (FOUTFX), zero, free format
+;; (FOUFRV) or an integer (FOUTCI and FOUTZS).
+;;
+;; In:    HL = the sign's place, zero = set if the value is zero, TEMP3 = the format flags
+FOUT2:
     INX H
-    MVI M,$30
+    MVI M,$30                           ; a 0 for a zero value
     LDA TEMP3
     MOV D,A
-    RAL
+    RAL                                 ; carry: a fixed field
     LDA VALTYP
-    JC L_3ACA
-    JZ L_3AC2
+    JC FOUTFX                           ; a PRINT USING field
+    JZ FOUTZR                           ; zero
     CPI $04
-    JNC L_3A6F
+    JNC FOUFRV                          ; single or double: free format
     LXI B,$0000
-    CALL L_3CC3
+    CALL FOUTCI                         ; an integer's five digits
 
-L_3A21:
-    LXI H,$FBE8
-    MOV B,M
+;; Blanks, or fills with *, the leading zeros and commas, adding $ and the sign as the format asks.
+;;
+;; In:    FBUFFR+1 = the formatted number, TEMP3 = the format flags
+;; Out:   HL = the number's first character, B = its sign character, zero = clear if the sign goes after
+FOUTZS:
+    LXI H,FBUFFR+1
+    MOV B,M                             ; B = the sign
     MVI C,$20
     LDA TEMP3
     MOV E,A
-    ANI $20
-    JZ L_3A3E
+    ANI $20                             ; fill with *?
+    JZ FOTZS1
     MOV A,B
     CMP C
     MVI C,$2A
-    JNZ L_3A3E
+    JNZ FOTZS1
     MOV A,E
     ANI $04
-    JNZ L_3A3E
+    JNZ FOTZS1
     MOV B,C
 
-L_3A3E:
+FOTZS1:
     MOV M,C
-    RST 2
-    JZ L_3A5C
+    RST 2                               ; CHRGTR: the next character
+    JZ FOTZS4
     CPI $45
-    JZ L_3A5C
+    JZ FOTZS4
     CPI $44
-    JZ L_3A5C
+    JZ FOTZS4
     CPI $30
-    JZ L_3A3E
+    JZ FOTZS1                           ; a leading zero
     CPI $2C
-    JZ L_3A3E
+    JZ FOTZS1                           ; or a comma
     CPI $2E
-    JNZ L_3A5F
+    JNZ FOTZS2
 
-L_3A5C:
+FOTZS4:
     DCX H
-    MVI M,$30
+    MVI M,$30                           ; put back a zero
 
-L_3A5F:
+FOTZS2:
     MOV A,E
     ANI $10
-    JZ L_3A68
+    JZ FOTZS3
     DCX H
-    MVI M,$24
+    MVI M,$24                           ; a $
 
-L_3A68:
+FOTZS3:
     MOV A,E
     ANI $04
     RNZ
     DCX H
-    MOV M,B
+    MOV M,B                             ; the sign before the number
     RET
 
-L_3A6F:
+;; Formats the double-precision FAC in free format: fixed notation from 0.01 to below 10^14, else E notation with
+;; one digit before the point.
+;;
+;; Out:   HL = FBUFFR+1, DE = the end of the text
+FOUFRV:
     PUSH H
-    CALL L_3D04
+    CALL FACLEN                         ; B = 14 digits
     MOV D,B
     INR D
     LXI B,$0300
     LDA FAC
-    SUI $3F
-    JC L_3A89
+    SUI $3F                             ; A = the digits before the point, plus one
+    JC FOFRS1                           ; below 0.01: E notation
     INR D
     CMP D
-    JNC L_3A89
+    JNC FOFRS1                          ; too large: E notation
     INR A
-    MOV B,A
+    MOV B,A                             ; B = the point's place
     MVI A,$02
 
-L_3A89:
+FOFRS1:
     SUI $02
     POP H
     PUSH PSW
-    CALL L_3C70
+    CALL FOUTLZ                         ; the point, for a number below 1
     MVI M,$30
-    CZ L_3457
-    CALL L_3C97
+    CZ INXHRT
+    CALL FOUTCV                         ; the digits
 
-L_3A98:
+;; Strips the trailing zeros and a bare decimal point, then adds the exponent, if any.
+FOFRS2:
     DCX H
     MOV A,M
     CPI $30
-    JZ L_3A98
+    JZ FOFRS2                           ; strip the trailing zeros
     CPI $2E
-    CNZ L_3457
+    CNZ INXHRT                          ; and a bare point
     POP PSW
-    JZ L_3AC3
+    JZ FOUTDN                           ; no exponent
 
-L_3AA8:
-    MVI M,$45
+;; Writes an E exponent with its sign and two digits at HL, then ends the text.
+;;
+;; In:    A = the power of ten, the flags set by it, HL = where it goes
+;; Out:   HL = FBUFFR+1, DE = the end of the text
+FOFLDN:
+    MVI M,$45                           ; E
     INX H
     MVI M,$2B
-    JP L_3AB4
-    MVI M,$2D
+    JP FOUCE1
+    MVI M,$2D                           ; or -
     CMA
     INR A
 
-L_3AB4:
+FOUCE1:
     MVI B,$2F
 
-L_3AB6:
+FOUCE2:
     INR B
-    SUI $0A
-    JNC L_3AB6
+    SUI $0A                             ; B = the tens digit
+    JNC FOUCE2
     ADI $3A
     INX H
     MOV M,B
     INX H
     MOV M,A
 
-L_3AC2:
+;; Ends the formatted text at HL+1 with a zero byte and returns its start.
+;;
+;; Out:   HL = FBUFFR+1, DE = the end of the text
+;; Entry: FOUTDN = ends it at HL
+FOUTZR:
     INX H
 
-L_3AC3:
+FOUTDN:
     MVI M,$00
     XCHG
-    LXI H,$FBE8
+    LXI H,FBUFFR+1
     RET
 
-L_3ACA:
+;; Formats the FAC into a PRINT USING field.
+;;
+;; Remarks: FOUINI has made every number a double, so the integer branch after JNC FOUFXV, and FFXIFL, are never
+;; reached.
+;;
+;; In:    A = VALTYP, D = the format flags, HL = FBUFFR+2, BC = the field sizes (as PUFOUT's)
+;; Out:   HL = the field in FBUFFR, ending in a zero byte
+FOUTFX:
     INX H
     PUSH B
     CPI $04
     MOV A,D
-    JNC L_3B42
+    JNC FOUFXV                          ; single or double
     RAR
-    JC L_3BCC
+    JC FFXIFL                           ; exponential form
     LXI B,$0603
-    CALL L_3C68
+    CALL FOUICC
     POP D
     MOV A,D
     SUI $05
-    CP L_3C44
-    CALL L_3CC3
+    CP FOTZER
+    CALL FOUTCI                         ; the integer's digits
 
-L_3AE6:
+;; Writes the zeros after the decimal point of a fixed field, then finishes at FOUTTS.
+;;
+;; In:    E = the places after the decimal point, counting the point, HL = the end of the digits
+FOUTTD:
     MOV A,E
     ORA A
-    CZ L_383C
+    CZ DCXHRT                           ; no places: drop the point
     DCR A
-    CP L_3C44
+    CP FOTZER
 
-L_3AEF:
+;; Finishes a fixed field: adds a trailing sign, tidies the leading characters, and makes the number fit.
+;;
+;; In:    D = the digits wanted before the decimal point, HL = the end of the text, TEMP2 = the decimal point
+FOUTTS:
     PUSH H
-    CALL L_3A21
+    CALL FOUTZS
     POP H
-    JZ L_3AF9
-    MOV M,B
+    JZ FFXIX1                           ; the sign goes first
+    MOV M,B                             ; the sign after the number
     INX H
 
-L_3AF9:
+FFXIX1:
     MVI M,$00
-    LXI H,$FBE7
+    LXI H,FBUFFR
 
-L_3AFE:
+;; Drops leading characters until the number fits the digits wanted before the point, or marks it with % if it
+;; can't.
+;;
+;; In:    D = the digits wanted before the decimal point, HL = the character before the first to look at
+;; Out:   HL = the field's start
+;; Entry: FOUBE5 = with HL at the first to look at
+FOUBE1:
     INX H
 
-L_3AFF:
+FOUBE5:
     LDA TEMP2
     SUB L
     SUB D
-    RZ
+    RZ                                  ; it fits
     MOV A,M
     CPI $20
-    JZ L_3AFE
+    JZ FOUBE1
     CPI $2A
-    JZ L_3AFE
+    JZ FOUBE1
     DCX H
     PUSH H
 
-L_3B12:
+FOUBE2:
     PUSH PSW
-    LXI B,L_3B12
+    LXI B,FOUBE2
     PUSH B
-    RST 2
+    RST 2                               ; CHRGTR
     CPI $2D
     RZ
     CPI $2B
@@ -1410,80 +1808,86 @@ L_3B12:
     RZ
     POP B
     CPI $30
-    JNZ L_3B3A
+    JNZ FOUBE4
     INX H
-    RST 2
-    JNC L_3B3A
+    RST 2                               ; CHRGTR
+    JNC FOUBE4
     DCX H
-    JMP L_3B32
+    JMP FOUBE1_1
 
-L_3B30:
+FOUBE3:
     DCX H
     MOV M,A
 
-L_3B32:
+FOUBE1_1:
     POP PSW
-    JZ L_3B30
+    JZ FOUBE3
     POP B
-    JMP L_3AFF
+    JMP FOUBE5
 
-L_3B3A:
+FOUBE4:
     POP PSW
-    JZ L_3B3A
+    JZ FOUBE4
     POP H
-    MVI M,$25
+    MVI M,$25                           ; it doesn't: mark it
     RET
 
-L_3B42:
+;; Formats a single or double into a PRINT USING field: in exponential form if the format asks, else fixed;
+;; a number of 10^14 or more is written in free format after a %.
+FOUFXV:
     PUSH H
     RAR
-    JC L_3BD2
-    CALL L_3D04
+    JC FFXFLV                           ; exponential form
+    CALL FACLEN
     MOV D,B
     LDA FAC
-    SUI $4F
-    JC L_3B5E
+    SUI $4F                             ; 10^14 or more?
+    JC FFXSDC
     POP H
     POP B
-    CALL L_39E8
-    LXI H,$FBE7
-    MVI M,$25
+    CALL FOUT                           ; yes: free format
+    LXI H,FBUFFR
+    MVI M,$25                           ; after a %
     RET
 
-L_3B5E:
-    RST 6
-    CNZ L_3D55
+;; Formats a fixed-point field with D significant digits, padding with zeros and dropping the digits that don't
+;; fit (FFXXVS).
+FFXSDC:
+    RST 6                               ; SIGN
+    CNZ FOUTNV                          ; A = the power of ten
     POP H
     POP B
-    JM L_3B81
+    JM FFXXVS                           ; digits after the point
     PUSH B
     MOV E,A
     MOV A,B
     SUB D
     SUB E
-    CP L_3C44
-    CALL L_3C5B
-    CALL L_3C97
+    CP FOTZER
+    CALL FOUTCD
+    CALL FOUTCV
     ORA E
-    CNZ L_3C54
+    CNZ FOTZEC
     ORA E
-    CNZ L_3C83
+    CNZ FOUTED
     POP D
-    JMP L_3AE6
+    JMP FOUTTD
 
-L_3B81:
+;; Formats a fixed-point value that has digits after the decimal point, dropping those that don't fit
+;; (FOUTDV).
+FFXXVS:
     MOV E,A
     MOV A,C
     ORA A
-    CNZ L_383A
+    CNZ DCRART
     ADD E
-    JM L_3B8C
+    JM FFXXV8
     XRA A
 
-L_3B8C:
+FFXXV8:
     PUSH B
     PUSH PSW
-    CM L_3D2D
+    CM FOUTDV                           ; drop the digits that don't fit
     POP B
     MOV A,E
     SUB B
@@ -1491,53 +1895,56 @@ L_3B8C:
     MOV E,A
     ADD D
     MOV A,B
-    JM L_3BA7
+    JM FFXXV3
     SUB D
     SUB E
-    CP L_3C44
+    CP FOTZER
     PUSH B
-    CALL L_3C5B
-    JMP L_3BB8
+    CALL FOUTCD
+    JMP FFXXV6
 
-L_3BA7:
-    CALL L_3C44
+FFXXV3:
+    CALL FOTZER
     MOV A,C
-    CALL L_3C87
+    CALL FOUTDP
     MOV C,A
     XRA A
     SUB D
     SUB E
-    CALL L_3C44
+    CALL FOTZER
     PUSH B
     MOV B,A
     MOV C,A
 
-L_3BB8:
-    CALL L_3C97
+FFXXV6:
+    CALL FOUTCV
     POP B
     ORA C
-    JNZ L_3BC3
+    JNZ FFXXV7
     LHLD TEMP2
 
-L_3BC3:
+FFXXV7:
     ADD E
     DCR A
-    CP L_3C44
+    CP FOTZER
     MOV D,B
-    JMP L_3AEF
+    JMP FOUTTS
 
-L_3BCC:
+;; Formats an integer in PRINT USING's exponential form, by converting it to single precision first. Nothing reaches
+;; it: FOUINI makes every number a double.
+FFXIFL:
     PUSH H
     PUSH D
-    CALL L_3540
+    CALL CONSI
     POP D
 
-L_3BD2:
-    CALL L_3D04
+;; Formats a single or double value in PRINT USING's exponential form.
+FFXFLV:
+    CALL FACLEN
     MOV E,B
-    RST 6
+    RST 6                               ; SIGN
     PUSH PSW
-    CNZ L_3D55
+    CNZ FOUTNV                          ; A = the power of ten
     POP PSW
     POP H
     POP B
@@ -1545,7 +1952,7 @@ L_3BD2:
     MOV A,C
     ORA A
     PUSH PSW
-    CNZ L_383A
+    CNZ DCRART
     ADD B
     MOV C,A
     MOV A,D
@@ -1557,23 +1964,23 @@ L_3BD2:
     MOV C,A
     SUB E
     PUSH PSW
-    JP L_3C04
-    CALL L_3D2D
-    JNZ L_3C04
+    JP FFXLV1
+    CALL FOUTDV                         ; drop the digits that don't fit
+    JNZ FFXLV1
     PUSH H
-    CALL L_2CF2
-    LXI H,$FC18
+    CALL DSHFRB                         ; rounding made another digit
+    LXI H,FAC
     INR M
     POP H
 
-L_3C04:
+FFXLV1:
     POP PSW
     PUSH B
     PUSH PSW
-    JM L_3C0B
+    JM FFXLV3
     XRA A
 
-L_3C0B:
+FFXLV3:
     CMA
     INR A
     ADD B
@@ -1581,157 +1988,191 @@ L_3C0B:
     ADD D
     MOV B,A
     MVI C,$00
-    CZ L_3C70
-    CALL L_3C97
+    CZ FOUTLZ
+    CALL FOUTCV
     POP PSW
-    CP L_3C4D
-    CALL L_3C83
+    CP FOTZNC
+    CALL FOUTED
     POP B
     POP PSW
-    JNZ L_3C31
-    CALL L_383C
+    JNZ FFXFLV_1
+    CALL DCXHRT
     MOV A,M
     CPI $2E
-    CNZ L_3457
+    CNZ INXHRT
     SHLD TEMP2
 
-L_3C31:
+FFXFLV_1:
     POP PSW
     LDA FAC
-    JZ L_3C3B
+    JZ FFXLV2                           ; no power of ten
     ADD E
     SUB B
     SUB D
 
-L_3C3B:
+FFXLV2:
     PUSH B
-    CALL L_3AA8
+    CALL FOFLDN                         ; the exponent
     XCHG
     POP D
-    JMP L_3AEF
+    JMP FOUTTS
 
-L_3C44:
+;; Writes A zeros at HL.
+;;
+;; In:    A = the count, HL = where they go
+;; Out:   HL = after them, A = 0
+FOTZER:
     ORA A
 
-L_3C45:
+FOTZR1:
     RZ
     DCR A
     MVI M,$30
     INX H
-    JMP L_3C45
+    JMP FOTZR1
 
-L_3C4D:
-    JNZ L_3C54
+;; Unless zero is set, writes A zeros at HL, counting each but the first with FOUTED for the point and commas.
+;;
+;; Entry: FOTZRC = unless zero is set, counts with FOUTED before each zero, FOTZEC = writes at least one zero
+FOTZNC:
+    JNZ FOTZEC
 
-L_3C50:
+FOTZRC:
     RZ
-    CALL L_3C83
+    CALL FOUTED
 
-L_3C54:
+FOTZEC:
     MVI M,$30
     INX H
     DCR A
-    JMP L_3C50
+    JMP FOTZRC
 
-L_3C5B:
+;; Sets B and C for FOUTED for the digits of a fixed field: B = D + E + 1, one more than the digits before the
+;; point, and C one more than those before the first comma.
+;;
+;; Entry: FOUICC = makes C zero unless the format asks for commas
+FOUTCD:
     MOV A,E
     ADD D
     INR A
     MOV B,A
     INR A
 
-L_3C60:
+FOTCD1:
     SUI $03
-    JNC L_3C60
+    JNC FOTCD1
     ADI $05
     MOV C,A
 
-L_3C68:
+FOUICC:
     LDA TEMP3
     ANI $40
     RNZ
     MOV C,A
     RET
 
-L_3C70:
+;; Counts the first digit for FOUTED, or, if the point comes before it (B below 1), writes the point and 1 - B
+;; zeros.
+;;
+;; In:    B = the digits before the point, C = those before a comma, HL = where the text goes
+;; Out:   C = 0 after a point
+FOUTLZ:
     DCR B
-    JP L_3C84
+    JP FOUTED_1
     SHLD TEMP2
     MVI M,$2E
 
-L_3C79:
+FOUTLZ_1:
     INX H
     MVI M,$30
     INR B
     MOV C,B
-    JNZ L_3C79
+    JNZ FOUTLZ_1
     INX H
     RET
 
-L_3C83:
-    DCR B
+;; Counts a digit: writes the decimal point when B runs out, or a comma when C does.
+;;
+;; In:    B = one more than the digits left before the point, C = those before the next comma, HL = where the
+;;   text goes
+;; Out:   HL = after anything written, TEMP2 = the point's place, once written
+;; Entry: FOUTED_1 = with B already counted, FOUTDP = writes the point
+FOUTED:
+    DCR B                               ; the point's place?
 
-L_3C84:
-    JNZ L_3C8F
+FOUTED_1:
+    JNZ FOUED1
 
-L_3C87:
-    MVI M,$2E
+FOUTDP:
+    MVI M,$2E                           ; the point
     SHLD TEMP2
     INX H
     MOV C,B
     RET
 
-L_3C8F:
-    DCR C
+FOUED1:
+    DCR C                               ; a comma's?
     RNZ
-    MVI M,$2C
+    MVI M,$2C                           ; the comma
     INX H
     MVI C,$03
     RET
 
-L_3C97:
+;; Writes the single or double FAC's digits at HL, all 6 or 14 of them, counting each with FOUTED, and ends the
+;; text with a zero byte.
+;;
+;; In:    B, C = FOUTED's counts, HL = where they go
+;; Keeps: DE
+FOUTCV:
     PUSH D
     PUSH H
     PUSH B
-    CALL L_3D04
+    CALL FACLEN
     MOV A,B
     POP B
     POP H
-    LXI D,$FC19
-    STC
+    LXI D,FAC+1                         ; the first digits
+    STC                                 ; carry: the first digit of a byte
 
-L_3CA4:
+FOUCD1:
     PUSH PSW
-    CALL L_3C83
+    CALL FOUTED
     LDAX D
-    JNC L_3CB3
+    JNC FOUTCV_1
     RAR
     RAR
     RAR
     RAR
-    JMP L_3CB4
+    JMP FOUTCV_2
 
-L_3CB3:
+FOUTCV_1:
     INX D
 
-L_3CB4:
+FOUTCV_2:
     ANI $0F
-    ADI $30
+    ADI $30                             ; as a character
     MOV M,A
     INX H
     POP PSW
     DCR A
-    CMC
-    JNZ L_3CA4
-    JMP L_3CF4
+    CMC                                 ; the other digit next
+    JNZ FOUCD1
+    JMP FOUTCI_1
 
-L_3CC3:
+;; Writes the integer FAC as five decimal digits at HL, leading zeros included, counting each with FOUTED, and ends
+;; the text with a zero byte.
+;;
+;; In:    B, C = FOUTED's counts, HL = where they go
+;; Out:   FACLO = 0
+;; Entry: FOUTCI_1 = counts the last place and ends the text, for FOUTCV
+;; Keeps: DE
+FOUTCI:
     PUSH D
-    LXI D,D_3CFA
+    LXI D,FOITBL
     MVI A,$05
 
-L_3CC9:
-    CALL L_3C83
+FOUCI1:
+    CALL FOUTED
     PUSH B
     PUSH PSW
     PUSH H
@@ -1743,10 +2184,10 @@ L_3CC9:
     INX H
     XTHL
     XCHG
-    LHLD D_FC1A
-    MVI B,$2F
+    LHLD FACLO
+    MVI B,$2F                           ; B counts the subtractions as a digit
 
-L_3CDC:
+FOUCI2:
     INR B
     MOV A,L
     SUB E
@@ -1754,9 +2195,9 @@ L_3CDC:
     MOV A,H
     SBB D
     MOV H,A
-    JNC L_3CDC
+    JNC FOUCI2                          ; until it goes below zero
     DAD D
-    SHLD D_FC1A
+    SHLD FACLO
     POP D
     POP H
     MOV M,B
@@ -1764,69 +2205,88 @@ L_3CDC:
     POP PSW
     POP B
     DCR A
-    JNZ L_3CC9
+    JNZ FOUCI1
 
-L_3CF4:
-    CALL L_3C83
-    MOV M,A
+FOUTCI_1:
+    CALL FOUTED
+    MOV M,A                             ; the zero byte at the end
     POP D
     RET
 
-D_3CFA:
+;; 10000, 1000, 100, 10 and 1, for FOUTCI.
+FOITBL:
     .byte $10, $27, $E8, $03, $64, $00, $0A, $00, $01, $00
 
-L_3D04:
-    RST 5
-    LXI H,$FC1F
+;; Gives the last byte and the digits of the FAC's mantissa for its type.
+;;
+;; Out:   HL = FAC+7 and B = 14 for a double, with carry clear, else HL = FAC+3 and B = 6
+;; Keeps: C, DE
+FACLEN:
+    RST 5                               ; GETYPE
+    LXI H,FAC+7
     MVI B,$0E
     RNC
-    LXI H,$FC1B
+    LXI H,FAC+3
     MVI B,$06
     RET
 
-L_3D11:
+;; Stores the format flags, makes the FAC double precision (FN_CDBL), and puts a space, a positive number's sign,
+;; at FBUFFR+1.
+;;
+;; In:    A = the format flags
+;; Out:   HL = FBUFFR+1, TEMP3 = the flags
+;; Errors: Type mismatch for a string
+;; Keeps: A, BC, DE
+FOUINI:
     STA TEMP3
     PUSH PSW
     PUSH B
     PUSH D
-    CALL FN_CDBL
-    LXI H,D_327E
+    CALL FN_CDBL                        ; double precision
+    LXI H,DZERO
     LDA FAC
     ANA A
-    CZ L_31C4
+    CZ DMOVFM                           ; a zero: all its bytes zero
     POP D
     POP B
     POP PSW
-    LXI H,$FBE8
-    MVI M,$20
+    LXI H,FBUFFR+1
+    MVI M,$20                           ; a space for the sign
     RET
 
-L_3D2D:
+;; Shifts the FAC's mantissa right by minus A digits and rounds it, for a fixed field's digits that don't fit.
+;;
+;; Remarks: The exponent stays, so the value is divided by that power of ten.
+;;
+;; In:    A = minus the digits to drop, zero for none
+;; Out:   A = the digits left to the last nonzero one (FOUTSD), plus the A given; 1 for none dropped
+;; Keeps: BC, DE, HL
+FOUTDV:
     PUSH H
     PUSH D
     PUSH B
     PUSH PSW
     CMA
     INR A
-    MOV E,A
+    MOV E,A                             ; E = the digits to drop
     MVI A,$01
-    JZ L_3D4F
-    CALL L_3D04
+    JZ FOUTDV_2
+    CALL FACLEN
     PUSH H
 
-L_3D3D:
-    CALL L_2CF2
+FOUTDV_1:
+    CALL DSHFRB                         ; one digit right
     DCR E
-    JNZ L_3D3D
+    JNZ FOUTDV_1
     POP H
     INX H
     MOV A,B
     RRC
     MOV B,A
-    CALL L_2C2C
-    CALL L_3D67
+    CALL DROUND_1                       ; round on the byte after the last digit
+    CALL FOUTSD                         ; A = the digits left
 
-L_3D4F:
+FOUTDV_2:
     POP B
     ADD B
     POP B
@@ -1834,79 +2294,105 @@ L_3D4F:
     POP H
     RET
 
-L_3D55:
+;; Makes the FAC's exponent byte the power of ten that its digits, taken as a whole number, need.
+;;
+;; Remarks: MBASIC's FOUTNV scales the number by powers of ten to bring it into range; in BCD it is the exponent
+;; alone.
+;;
+;; In:    FAC = a positive number
+;; Out:   A = the exponent less $40 and the digits, the flags set by it
+;; Keeps: BC, HL
+FOUTNV:
     PUSH B
     PUSH H
-    CALL L_3D04
+    CALL FACLEN
     LDA FAC
     SUI $40
     SUB B
-    STA FAC
+    STA FAC                             ; the power of ten
     POP H
     POP B
     ORA A
     RET
 
-L_3D67:
+;; Counts the FAC's digits up to the last nonzero one.
+;;
+;; Out:   A = the count, 0 for none
+;; Keeps: BC, DE
+FOUTSD:
     PUSH B
-    CALL L_3D04
+    CALL FACLEN
 
-L_3D6B:
+FOUTSD_1:
     MOV A,M
     ANI $0F
-    JNZ L_3D7C
+    JNZ FOUTSD_2
     DCR B
     MOV A,M
     ORA A
-    JNZ L_3D7C
+    JNZ FOUTSD_2
     DCX H
     DCR B
-    JNZ L_3D6B
+    JNZ FOUTSD_1
 
-L_3D7C:
+FOUTSD_2:
     MOV A,B
     POP B
     RET
 
-L_3D7F:
-    CALL L_3827
-    CALL L_35C2
-    CALL L_322E
-    CALL L_31D2
-    CALL L_3245
+;; Raises the single-precision BCDE to the power in the FAC, in double precision (DPWR), for the ^ operator.
+;;
+;; In:    BC/DE = the base, FAC = the power
+FPWR:
+    CALL MOVAR                          ; ARG = the base
+    CALL CONDS
+    CALL PSHARG
+    CALL DSWAP                          ; FAC = the base, the stack the power
+    CALL POPARG                         ; ARG = the power
 
-L_3D8E:
-    LDA D_FC69
+;; Raises the double-precision FAC to the power in ARG, for the ^ operator.
+;;
+;; Remarks: A power of zero gives 1. A whole power from -32768 to 32767 is done by squaring and multiplying (IPWR's
+;; loop), as integers while both are whole numbers and the result fits, else in double precision with the base
+;; in FBUFFR; a negative one takes the reciprocal at the end. Any other power is EXP(power * LOG(base)). TEMP8
+;; holds the power.
+;;
+;; In:    FAC = the base, ARG = the power
+;; Out:   FAC = the result
+;; Errors: Division by zero for zero to a negative power, Illegal function call for a negative base to a power
+;;   that is not whole, Overflow
+DPWR:
+    LDA ARG
     ORA A
-    JZ L_3DFC
+    JZ IPWR_1                           ; a power of zero: 1
     MOV H,A
     LDA FAC
     ORA A
-    JZ L_3E07
-    CALL L_3234
-    CALL L_3EDC
-    JC L_3DE2
+    JZ IPWR_3                           ; a base of zero
+    CALL PUSHDF
+    CALL PWRINT                         ; a whole power?
+    JC DPWR_2                           ; no: EXP and LOG
     XCHG
-    SHLD TEMP8
-    CALL L_35CF
-    CALL L_3245
-    CALL L_3EDC
-    CALL L_35CF
+    SHLD TEMP8                          ; TEMP8 = the power
+    CALL VALDBL
+    CALL POPARG
+    CALL PWRINT                         ; a whole base too?
+    CALL VALDBL
     LHLD TEMP8
-    JNC L_3E15
-    LDA D_FC69
+    JNC IPWR_6                          ; yes: as integers
+    LDA ARG
     PUSH PSW
     PUSH H
-    CALL L_31C1
-    LXI H,$FBE7
-    CALL L_31CA
-    LXI H,D_3286
-    CALL L_31C4
+    CALL DMOVFA
+    LXI H,FBUFFR
+    CALL DMOVMF                         ; FBUFFR = the base
+    LXI H,FONE
+    CALL DMOVFM                         ; FAC = 1
     POP H
     MOV A,H
     ORA A
     PUSH PSW
-    JP L_3DDE
+    JP DPWR_1
     XRA A
     MOV C,A
     SUB L
@@ -1915,57 +2401,62 @@ L_3D8E:
     SBB H
     MOV H,A
 
-L_3DDE:
+DPWR_1:
     PUSH H
-    JMP L_3E53
+    JMP IPWR_9                          ; the double loop
 
-L_3DE2:
-    CALL L_35CF
-    CALL L_31C1
-    CALL L_31D2
-    CALL FN_LOG
-    CALL L_3245
-    CALL L_2CFF
-    JMP FN_EXP
+DPWR_2:
+    CALL VALDBL
+    CALL DMOVFA
+    CALL DSWAP
+    CALL FN_LOG                         ; LOG of the base
+    CALL POPARG
+    CALL DMULT                          ; times the power
+    JMP FN_EXP                          ; EXP of it
 
-L_3DF7:
+;; Raises the integer DE to the power in HL, for the ^ operator.
+;;
+;; In:    DE = the base, HL = the power
+;; Out:   FAC = the result: an integer while it fits, else double precision; double for a negative power
+;; Errors: Division by zero for zero to a negative power, Overflow
+IPWR:
     MOV A,H
     ORA L
-    JNZ L_3E02
+    JNZ IPWR_2                          ; a nonzero power
 
-L_3DFC:
-    LXI H,$0001
-    JMP L_3E12
+IPWR_1:
+    LXI H,$0001                         ; a power of zero: 1
+    JMP IPWR_5
 
-L_3E02:
+IPWR_2:
     MOV A,D
     ORA E
-    JNZ L_3E15
+    JNZ IPWR_6                          ; a nonzero base
 
-L_3E07:
+IPWR_3:
     MOV A,H
     RAL
-    JNC L_3E0F
-    JMP DV0ERR
+    JNC IPWR_4                          ; zero to a positive power: 0
+    JMP DV0ERR                          ; to a negative power
 
-L_3E0F:
+IPWR_4:
     LXI H,$0000
 
-L_3E12:
-    JMP L_3510
+IPWR_5:
+    JMP MAKINT
 
-L_3E15:
+IPWR_6:
     SHLD TEMP8
     PUSH D
     MOV A,H
     ORA A
     PUSH PSW
-    CM L_37C6
+    CM INEGHL                           ; the power's magnitude
     MOV B,H
     MOV C,L
-    LXI H,$0001
+    LXI H,$0001                         ; HL = the result
 
-L_3E24:
+IPWR_7:
     ORA A
     MOV A,B
     RAR
@@ -1973,30 +2464,30 @@ L_3E24:
     MOV A,C
     RAR
     MOV C,A
-    JNC L_3E34
-    CALL L_3ECF
-    JNZ L_3E85
+    JNC IPWR_8                          ; the power's low bit
+    CALL PWRMUL                         ; set: the result times the base
+    JNZ IPWR_11                         ; too large: on in double precision
 
-L_3E34:
+IPWR_8:
     MOV A,B
     ORA C
-    JZ L_3E9E
+    JZ IPWR_12                          ; no bits left
     PUSH H
     MOV H,D
     MOV L,E
-    CALL L_3ECF
+    CALL PWRMUL                         ; the base squared
     XCHG
     POP H
-    JZ L_3E24
+    JZ IPWR_7                           ; still an integer
     PUSH B
     PUSH H
-    LXI H,$FBE7
-    CALL L_31CA
+    LXI H,FBUFFR
+    CALL DMOVMF                         ; FBUFFR = the base squared
     POP H
-    CALL L_3543
-    CALL L_35C2
+    CALL CONSIH
+    CALL CONDS
 
-L_3E53:
+IPWR_9:
     POP B
     MOV A,B
     ORA A
@@ -2005,88 +2496,95 @@ L_3E53:
     MOV A,C
     RAR
     MOV C,A
-    JNC L_3E66
+    JNC IPWR_10                         ; the power's low bit
     PUSH B
-    LXI H,$FBE7
-    CALL L_31A3
+    LXI H,FBUFFR
+    CALL DMULM                          ; set: the result times the base
     POP B
 
-L_3E66:
+IPWR_10:
     MOV A,B
     ORA C
-    JZ L_3E9E
+    JZ IPWR_12                          ; no bits left
     PUSH B
-    CALL L_3234
-    LXI H,$FBE7
+    CALL PUSHDF
+    LXI H,FBUFFR
     PUSH H
-    CALL L_31C4
+    CALL DMOVFM
     POP H
     PUSH H
-    CALL L_31A3
+    CALL DMULM                          ; the base squared
     POP H
-    CALL L_31CA
-    CALL L_324B
-    JMP L_3E53
+    CALL DMOVMF
+    CALL POPDF
+    JMP IPWR_9
 
-L_3E85:
+IPWR_11:
     PUSH B
     PUSH D
     CALL L_7FF4
     POP H
-    CALL L_3543
-    CALL L_35C2
-    LXI H,$FBE7
-    CALL L_31CA
-    CALL L_31C1
+    CALL CONSIH
+    CALL CONDS
+    LXI H,FBUFFR
+    CALL DMOVMF
+    CALL DMOVFA
     POP B
-    JMP L_3E66
+    JMP IPWR_10
 
-L_3E9E:
+IPWR_12:
     POP PSW
     POP B
-    RP
+    RP                                  ; a positive power: done
     LDA VALTYP
     CPI $02
-    JNZ L_3EB1
+    JNZ IPWR_13
     PUSH B
-    CALL L_3543
-    CALL L_35C2
+    CALL CONSIH
+    CALL CONDS
     POP B
 
-L_3EB1:
+IPWR_13:
     LDA FAC
     ORA A
-    JNZ L_3EC3
+    JNZ IPWR_14                         ; a nonzero result
     LHLD TEMP8
     ORA H
     RP
     MOV A,L
     RRC
     ANA B
-    JMP OVERR
+    JMP OVERR                           ; too small: its reciprocal would overflow
 
-L_3EC3:
-    CALL L_31B5
-    LXI H,D_3286
-    CALL L_31C4
-    JMP L_2DC7
+IPWR_14:
+    CALL DMOVAF
+    LXI H,FONE
+    CALL DMOVFM                         ; FAC = 1
+    JMP DDIV                            ; over the result
 
-L_3ECF:
+;; Multiplies the integers HL and DE by IMULT, for the integer power.
+;;
+;; Out:   zero = set if the product is still an integer, then in HL
+;; Keeps: BC, DE
+PWRMUL:
     PUSH B
     PUSH D
-    CALL L_3725
+    CALL IMULT
     LDA VALTYP
     CPI $02
     POP D
     POP B
     RET
 
-L_3EDC:
-    CALL L_31C1
-    CALL L_322E
-    CALL FN_INT
-    CALL L_3245
-    CALL L_34D2
+;; Tells whether ARG is a whole number that fits an integer, for the power.
+;;
+;; Out:   carry = clear if it is, with DE = it
+PWRINT:
+    CALL DMOVFA
+    CALL PSHARG
+    CALL FN_INT                         ; its whole part
+    CALL POPARG
+    CALL XDCOMP                         ; the same?
     STC
-    RNZ
-    JMP L_35DE
+    RNZ                                 ; no
+    JMP FACINT                          ; yes: does it fit?

@@ -624,9 +624,9 @@ NUMIMK:
     RST 2
     POP PSW
     PUSH PSW
-    CC L_3840
+    CC FIN
     POP PSW
-    CNC L_3840
+    CNC FIN
     POP H
     RET
 

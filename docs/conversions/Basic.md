@@ -532,7 +532,7 @@ AppleSoft.Equates redefines about 90 names that the converted IIeEquates and Mon
   - The kernal's jump-table entries, and the kernal routines BASIC calls, take a `Kernal` prefix at top level:
     `KernalOpen`, `KernalCharacterOut`, `KernalRestoreChannels`. "Kernal" is Commodore's term.
   - The three vectors shared code calls take names both vendors define: `CheckStop` (ISCNTC), `GetCharacter`
-    (CZGETL) and `CloseAllFiles` (CQCALL).
+    (CZGETL) and `CloseAllFiles` (CQCALL). (Since 2026-12-06, `$FFE7` is `KernalCloseAll`, with the prefix: X14.)
 - **Alternatives:**
   - a `Kernal` scope;
   - leave the kernal's names for its own conversion, with only `Also:` meanwhile.
@@ -643,8 +643,8 @@ through the converted definitions' `Also:` sections. Every step keeps all eight 
 Converted, with `; retrocore: style=strict`:
 
 - `AppleSoft.Equates.asm` and `Commodore.Equates.asm`: BASIC's workspace, page zero, the build constants and, on
-  the PET, the kernal's jump table (X14's `Kernal` prefix, and the three shared vectors `CheckStop`, `GetCharacter`
-  and `CloseAllFiles`).
+  the PET, the kernal's jump table (X14's `Kernal` prefix, and the two shared names `CheckStop` and `GetCharacter`;
+  `$FFE7`, at first `CloseAllFiles`, has been `KernalCloseAll` since 2026-12-06).
 - `MsBasic.Layouts.asm`, new and shared (X3): `Stack`, `Variable`, `ArrayHeader`, `StringDescriptor` with
   `DESCRIPTOR_SIZE` (STRSIZ), `ForFrame` with `FOR_FRAME_SIZE` (FORSIZ), `GosubFrame`, `OperatorEntry`,
   `ProgramLine` and `FunctionDefinition`. Both vendors' Equates include it; the copies of STRSIZ and FORSIZ in the
@@ -2476,7 +2476,7 @@ prose.
 - Exceptions: the three vectors shared code calls get vendor-neutral names that AppleSoft also defines.
   - ISCNTC becomes `CheckStop`. AppleSoft's own ISCNTC routine, in part C or E, must take the same name.
   - CZGETL becomes `GetCharacter`. On the Apple it is an alias of ReadKey.
-  - CQCALL becomes `CloseAllFiles`.
+  - CQCALL becomes `CloseAllFiles`. (Since 2026-12-06, `KernalCloseAll`, the kernals' name: X14.)
 - The internal kernal routines in Basic4SystemEquates get descriptive names: InputCharacter (BASIN),
   OutputCharacter (BSOUT), GetInput (GETIN), RestoreChannels, Talk, Listen, Untalk, Unlisten, ReceiveByte,
   FindLogicalFile and so on.

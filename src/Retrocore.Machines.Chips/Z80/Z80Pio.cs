@@ -16,6 +16,15 @@ namespace Retrocore.Machines.Chips;
 ///   mode 3 the port interrupts when the watched inputs become active: any of them, or with AND all. Port A
 ///   outranks port B. The handshake strobes are not connected here, so modes 1 and 2 never interrupt.
 ///  </para>
+///  <para>
+///   A mode 3 interrupt comes only when the inputs change so that the condition goes from false to true: "A Mode 3
+///   interrupt will be generated only if the result of a Mode 3 logical operation changes from false to true" (Zilog's
+///   Z80-PIO Technical Manual, 1977, section 5.4). So writing the interrupt control word or the mask while the
+///   condition already holds does not interrupt, nor does any other control word; the port waits for the inputs to
+///   make the condition false and then true again.
+///   Only an interrupt control word with bit 4 set, the mask following, resets a pending interrupt (section 4.4), and
+///   a pending interrupt reaches the CPU only while the port's interrupt is enabled.
+///  </para>
 /// </remarks>
 public sealed class Z80Pio : IZ80DaisyDevice
 {
@@ -102,6 +111,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
         {
             port.Direction = value;
             port.AwaitingDirection = false;
+            port.Matched = Matches(port);
             return;
         }
 
@@ -109,7 +119,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
         {
             port.Mask = value;
             port.AwaitingMask = false;
-            port.Matched = false;
+            port.Matched = Matches(port);
             return;
         }
 
@@ -121,6 +131,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
         {
             port.Mode = value >> 6;
             port.AwaitingDirection = port.Mode == 3;
+            port.Matched = port.Mode == 3 && Matches(port);
         }
         else if ((value & 0x0F) == 0x07)
         {
@@ -128,8 +139,8 @@ public sealed class Z80Pio : IZ80DaisyDevice
             port.All = (value & 0x40) != 0;
             port.High = (value & 0x20) != 0;
             port.AwaitingMask = (value & 0x10) != 0;
-            port.Pending = false;
-            port.Matched = false;
+            if (port.AwaitingMask) { port.Pending = false; }
+            port.Matched = Matches(port);
         }
         else if ((value & 0x0F) == 0x03)
         {
@@ -145,12 +156,19 @@ public sealed class Z80Pio : IZ80DaisyDevice
         foreach (Z80PioPort port in _ports)
         {
             if (port.Mode != 3) { continue; }
-            byte watched = (byte)(port.Direction & ~port.Mask);
-            byte active = (byte)((port.High ? port.Input() : ~port.Input()) & watched);
-            bool match = watched != 0 && (port.All ? active == watched : active != 0);
+            bool match = Matches(port);
             if (match && !port.Matched && port.Enabled) { port.Pending = true; }
             port.Matched = match;
         }
+    }
+
+    // Whether a port's watched inputs satisfy its condition: any of them active, or with AND all.
+    private static bool Matches(Z80PioPort port)
+    {
+        byte watched = (byte)(port.Direction & ~port.Mask);
+        if (watched == 0) { return false; }
+        byte active = (byte)((port.High ? port.Input() : ~port.Input()) & watched);
+        return port.All ? active == watched : active != 0;
     }
 
     /// <inheritdoc/>
@@ -161,7 +179,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
             foreach (Z80PioPort port in _ports)
             {
                 if (port.InService) { return null; }
-                if (port.Pending) { return port.Vector; }
+                if (port.Pending && port.Enabled) { return port.Vector; }
             }
 
             return null;
@@ -174,7 +192,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
     /// <inheritdoc/>
     void IZ80DaisyDevice.Acknowledge()
     {
-        Z80PioPort port = _ports[0].Pending ? _ports[0] : _ports[1];
+        Z80PioPort port = _ports[0].Pending && _ports[0].Enabled ? _ports[0] : _ports[1];
         port.Pending = false;
         port.InService = true;
     }

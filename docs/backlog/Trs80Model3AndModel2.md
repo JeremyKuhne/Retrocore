@@ -5,8 +5,7 @@ known good dump, byte-identical to MAME's dumps, and boot to their prompts. This
 the Model I. Hardware beyond that, such as the RS-232 ports, hard disks and the Model 16's 68000, is out of its
 scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-yet) lists it.
 
-**Status:** every stage is built; what each still lacks is listed with it: the Model II's oracle past TRSDOS's prompt,
-and with LS-DOS; TRSDOS on the Model II writing a file; the PIO's bit-mode interrupt when its condition already holds;
+**Status:** every stage is built; what each still lacks is listed with it: TRSDOS on the Model II writing a file;
 Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's ROM; MAME's `cpu_fc86` Model II
 boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
 
@@ -34,22 +33,31 @@ boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
      `M2LSDOS631.dmk`, with the TRSDOS 2.0 set's calculator disk as `M2TDOSCALC.imd`. The
      [DOSes](../Trs80Model3And2.md#doses) table gives each one's source file and SHA-256.
    - **TRSDOS.** Done: TRSDOS 1.2, 2.0a and 2.0b boot, take the date and time and list their directories
-     (`Trs80Model2RomTests.BootsItsDos`), and match MAME 0.264 and 0.289 at their prompt
+     (`Trs80Model2RomTests.BootsItsDos`), and match MAME 0.289 through their directory listings
      (`Trs80Model3OracleTests.Model2DosMatchesMame`). They had stopped at `BOOT ERROR DM 23`. The boot code the ROM
      loads first checks the machine (at `$1404`, `DIAG`), and its DMA test copies 80 bytes to video RAM, interrupting at
      the block's end with vector `$A8` and status affecting it, then looks for the flag set by the routine its table
      names at `$AC`. Zilog's DMA puts the cause in the vector's bits 1-2, 10 for the end of a block, but ours put 01, a
      match's, so the interrupt took the table's entry at `$AA`, and the test failed with its code `23`. Still open:
-     - **The PIO's bit-mode interrupt.** In the same checks, ours interrupts as soon as port A's interrupt is enabled
-       with the controller's INTRQ already high, where MAME's waits for INTRQ to rise. TRSDOS's routine does not keep
-       A, so here TRSDOS then writes the controller `$01` (restore) where MAME's writes `$D0`; the check passes
-       either way. Check the Z80 PIO's documentation for which is right.
+     - **The PIO's bit-mode interrupt.** Done: in the same checks, ours interrupted as soon as port A's interrupt
+       was enabled with the controller's INTRQ already high, where MAME's waits for INTRQ to rise, and TRSDOS's routine,
+       which does not keep A, then wrote the controller `$01` where MAME's writes `$D0`. Zilog's Z80-PIO Technical
+       Manual (1977, section 5.4) says "A Mode 3 interrupt will be generated only if the result of a Mode 3 logical
+       operation changes from false to true", so no control word interrupts now, only a pending interrupt waits while
+       the port is disabled, and only the mask following resets it (`Z80PioTests`); TRSDOS writes `$D0`, as in MAME.
      - **Writing.** TRSDOS on the Model II writing a file and its image saved back is untested.
      - **The keyboard codes** need checking against the Model II keyboard's ROM.
-     - **The oracle past the prompt.** MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restores the drive and seeks again
-       17 times in its first 30 seconds, where ours seeks once, so it asks for the date about 15 seconds later and is as
-       slow to list its directory; the comparison stops at `TRSDOS READY` (see
-       [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)).
+     - **The oracle past the prompt.** Done: MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restored the drive and
+       sought again 17 times in its first 30 seconds, where ours seeks once. Not the PIO, nor the controller's or drive's
+       timing: MAME reads the drive's active-low two-sided and disk change signals into port A uninverted, where the
+       Model II Technical Reference Manual's Table 7 gives 1 for a two-sided diskette and for a door opened since the
+       last select, and TRSDOS takes bit 2 set as a changed disk. The comparison corrects MAME's port A and now lists
+       the directory (see [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)). Listing it found our clock
+       gaining two seconds as TRSDOS 2.0a started: enabling the clock interrupt raised it again while the divided
+       vertical sync was high, where the manual's logic latches each tick, which reading `$FE` clears, and only gates
+       it (`Trs80Model2Tests.ClockLatchesEachTick`). MAME's clock does the same, so the seconds in the listing's
+       heading are allowed to differ.
+     - **Disk change.** Port A's bit 2 always reads 0 here; a drive does not report its door opening.
    - **LS-DOS 6.3.1 boots.** Done: from its DMK image it shows its welcome screen, takes the date and lists its
      directory (`Trs80Model2Tests.BootsLsDos`). Its boot had slowed: launched through the debug adapter at full speed,
      it reached the date prompt in 13 seconds at #32 and in 151 at `fa0b5b2`, so a launch watched for less looked blank;
@@ -57,16 +65,16 @@ boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
      mode, taking the FD1791's INTRQ as an interrupt, so the PIO reads port A at every T-state, and port A's bit 1 asks
      the selected disk whether it is two-sided. #49 (`2901dbc`, found by bisecting) made `FloppyDisk.Sides` sort all the
      disk's tracks, about 5 KB allocated each time. #244 made `Sides` cheap for TRSDOS's boot, and a disk now keeps all
-     its geometry as its tracks change (`Trs80Model2Tests.PioWatchingTheControllerDoesNotAllocate`). Still open:
-     comparing it with MAME's `trs80m2`.
+     its geometry as its tracks change (`Trs80Model2Tests.PioWatchingTheControllerDoesNotAllocate`). It matches
+     MAME's `trs80m2` through its listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), with MAME reading an IMD
+     copy of the image, as its `trs80m2` reads no DMK.
    - **Teledisk.** TRSDOS-II 4.2 is a Teledisk (`.td0`) image, which the media library does not read; see the
      [media backlog](Media.md).
 3. **An oracle.** Done: `Trs80Model3OracleTests` compares video RAM with MAME's `trs80m3`, `trs80m4` and `trs80m2`
    after the same keystrokes. It covers BASIC on the Model III and 4, the five DOSes, from seven images, booting and
    listing their directories, versions 1, 2, 3 and 5 of the Model II's boot ROM asking for a diskette, and TRSDOS 1.2,
-   2.0a and 2.0b on the Model II booting and taking the date and time (see
-   [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)). Still open: the Model II past TRSDOS's prompt,
-   and with LS-DOS (see stage 2).
+   2.0a and 2.0b and LS-DOS 6.3.1 on the Model II booting, taking the date and listing their directories (see
+   [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)).
 4. **ROM sources.** Done: `Model3.asm` (sharing Level II's BASIC through `Level2.asm`), `Model4PBoot.asm`,
    `Model2Boot.asm` and the character generators, with each build's `Keeps:` contracts checked by its own `MODEL`.
    The Model III's Level I ROM (`8040032`) is `Level1.asm` with `MODEL = 3`, and a Model III launches with it. Still

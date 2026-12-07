@@ -136,7 +136,7 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
     /// <summary>
     ///  Gets whether the real-time clock requests a non-maskable interrupt.
     /// </summary>
-    public bool NmiRequested => _clockInterrupt;
+    public bool NmiRequested => _clockInterrupt && _clockEnabled;
 
     /// <inheritdoc/>
     public byte Read(ushort address) => Area(address) switch
@@ -277,9 +277,10 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
     {
         if (Video.Tick())
         {
-            // Each vertical sync toggles the clock, which interrupts on every other one.
+            // Each vertical sync toggles the clock, which latches its interrupt on every other one. Reading $FE
+            // clears the latch, and $FF's bit 5 only gates it onto the NMI line.
             _clockPhase = !_clockPhase;
-            if (_clockPhase && _clockEnabled) { _clockInterrupt = true; }
+            if (_clockPhase) { _clockInterrupt = true; }
         }
 
         Keyboard.Tick();
@@ -305,7 +306,6 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
         _bank = value & 0x0F;
         Video.WideCharacters = (value & 0x10) != 0;
         _clockEnabled = (value & 0x20) != 0;
-        if (_clockEnabled && _clockPhase) { _clockInterrupt = true; }
         Video.Blanked = (value & 0x40) != 0;
         _videoMapped = (value & 0x80) != 0;
     }

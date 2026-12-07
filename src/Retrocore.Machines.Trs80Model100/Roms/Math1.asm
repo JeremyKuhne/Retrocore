@@ -254,7 +254,8 @@ MANADD:
 ;; Adds the B-byte packed BCD number ending at HL into the one ending at DE, last byte first.
 ;;
 ;; In:    B = the bytes, DE = the destination's last byte, HL = the source's last byte
-;; Out:   carry = set for a carry out of the top, DE and HL = the bytes before the numbers, B = 0
+;; Out:   carry = set for a carry out of the top, DE = the byte before the destination, HL = the byte before the
+;;   source, B = 0
 ;; Uses:  A
 BCDADD:
     XRA A
@@ -327,8 +328,9 @@ MANSUB_3:
 ;; Shifts the B bytes ending at the FAC's guard byte left one digit, a zero coming in at the end.
 ;;
 ;; In:    B = the bytes
-;; Entry: DSHFTL_1 = shifts the B bytes ending at HL
-;; Keeps: BC, E, HL
+;; Out:   HL = FAC+8
+;; Entry: DSHFTL_1 = shifts the B bytes ending at HL, keeping HL
+;; Keeps: BC, E
 DSHFTL:
     LXI H,FAC+8
 
@@ -429,8 +431,9 @@ DSHFTR_4:
 
 ;; Shifts the FAC's mantissa and guard byte, FAC+1 to FAC+8, right one digit, a zero coming in at the top.
 ;;
-;; Entry: DSHFT1_1 = shifts the 8 bytes from HL
-;; Keeps: BC, DE, HL
+;; Out:   HL = FAC+1
+;; Entry: DSHFT1_1 = shifts the 8 bytes from HL, keeping HL
+;; Keeps: BC, DE
 DSHFT1:
     LXI H,FAC+1
 
@@ -1211,7 +1214,7 @@ FN_RND_1:
     STA FAC+8
     JMP DNORML
 
-;; Starts the random numbers again, copying RNDINI into RNDX, as the variables are cleared (CLRVAR).
+;; Starts the random numbers again, copying RNDINI into RNDX, as the variables are cleared (CLEARC).
 ;;
 ;; Uses:  A, B, DE, HL
 RNDCLR:

@@ -189,7 +189,7 @@ FINREL:
     PUSH H
     RST 5                               ; GETYPE
     JNZ NUMREL                          ; a number
-    LHLD FACLO                         ; a string: its descriptor
+    LHLD FACLO                          ; a string: its descriptor
     PUSH H
     LXI B,STRCMP
     JMP FINTMP
@@ -247,7 +247,7 @@ INTDPC:
     INX H
     MOV B,M
     POP D                               ; DE = the left operand
-    LHLD FACLO                         ; HL = the right operand
+    LHLD FACLO                          ; HL = the right operand
     PUSH B                              ; run the routine
     RET
 
@@ -270,7 +270,7 @@ DBLDPC:
 SNGDBL:
     POP B                               ; and its first half
     POP D
-    CALL MOVFR                         ; BCDE into the FAC
+    CALL MOVFR                          ; BCDE into the FAC
 
 SETDBL:
     CALL FN_CDBL                        ; the left operand double
@@ -326,9 +326,9 @@ SNGDO:
 ;; Remarks: The left operand is on the stack.
 FACSNG:
     POP H                               ; HL = the left integer
-    CALL PUSHF                         ; push the right operand
+    CALL PUSHF                          ; push the right operand
     CALL CONSIH                         ; the left one single,
-    CALL MOVRF                         ; into BC and DE
+    CALL MOVRF                          ; into BC and DE
     POP H                               ; the right one back into the FAC
     SHLD FAC
     POP H
@@ -346,7 +346,7 @@ INTDIV:
     XCHG
     CALL CONSIH                         ; the dividend single,
     POP H
-    CALL PUSHF                         ; pushed
+    CALL PUSHF                          ; pushed
     CALL CONSIH                         ; the divisor single
     JMP FDIVT
 
@@ -358,7 +358,7 @@ INTDIV:
 EVAL:
     RST 2                               ; CHRGTR
     JZ MOERR                            ; nothing there
-    JC FIN                           ; FIN: a digit starts a number
+    JC FIN                              ; FIN: a digit starts a number
     CALL ISLET2                         ; a letter starts a variable
     JNC ISVAR
     CPI TK_PLUS                         ; a unary plus is skipped
@@ -386,7 +386,7 @@ NTERC:
     RST 2                               ; CHRGTR
     PUSH H
     LHLD ERRLIN
-    CALL INEG2                         ; unsigned, as a single
+    CALL INEG2                          ; unsigned, as a single
     POP H
     RET
 
@@ -473,7 +473,7 @@ DOMIN:
     CALL LPOPER
     LHLD TEMP2
     PUSH H
-    CALL VNEG                         ; negate it
+    CALL VNEG                           ; negate it
 
 LABBCK:
     POP H
@@ -490,7 +490,7 @@ ISVAR:
 RETVAR:
     PUSH H
     XCHG
-    SHLD FACLO                         ; a string's descriptor
+    SHLD FACLO                          ; a string's descriptor
     RST 5                               ; GETYPE
     CNZ VMOVFM                          ; a number's value into the FAC
     POP H
@@ -534,7 +534,7 @@ NTMRND:
     .byte ','                           ; SYNCHR
     CALL CHKSTR                         ; it must be a string
     XCHG
-    LHLD FACLO                         ; its descriptor
+    LHLD FACLO                          ; its descriptor
     XTHL                                ; under the offset
     PUSH H
     XCHG
@@ -611,7 +611,7 @@ DOCMP:
     ANA B                               ; any match?
     ADI $FF                             ; carry if so
     SBB A                               ; -1 or 0
-    CALL CONIA                         ; as an integer
+    CALL CONIA                          ; as an integer
     JMP RETAPG
 
 ;; Evaluates NOT: its operand, at precedence 90, below the relations and above AND, complemented as an integer.

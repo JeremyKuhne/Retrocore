@@ -72,7 +72,7 @@ CSLOOP:
 ;; Out:   FACLO = the result's temporary descriptor, VALTYP = 3 (a string)
 ;; Entry: STR1 = makes the text at HL the result
 FN_STR:
-    CALL FOUT                         ; HL = the text, ending in a zero
+    CALL FOUT                           ; HL = the text, ending in a zero
 
 STR1:
     CALL STRLIT
@@ -192,10 +192,10 @@ PUTNEW:
 PUTTMP:
     PUSH D
     LHLD TEMPPT                         ; HL = the next free temporary
-    SHLD FACLO                         ; FACLO points at it
+    SHLD FACLO                          ; FACLO points at it
     MVI A,$03                           ; a string
     STA VALTYP
-    CALL VMOVE                         ; copy the descriptor there, HL = past it
+    CALL VMOVE                          ; copy the descriptor there, HL = past it
     LXI D,DSCTMP+3                      ; DSCTMP follows the temporaries: past it, TEMPPT had reached DSCTMP
     RST 3                               ; COMPAR
     SHLD TEMPPT
@@ -494,7 +494,7 @@ CAT:
     CALL CHKSTR                         ; the second must be a string
     MOV A,M
     PUSH H
-    LHLD FACLO                         ; the second's descriptor
+    LHLD FACLO                          ; the second's descriptor
     PUSH H
     ADD M                               ; A = the two lengths
     LXI D,ERR_LS                        ; String too long
@@ -867,7 +867,7 @@ FN_VAL:
     PUSH B
     DCX H
     RST 2                               ; skip leading spaces
-    CALL FIN                         ; read the number
+    CALL FIN                            ; read the number
     LXI H,$0000
     SHLD VALPTR
     POP B
@@ -1049,7 +1049,7 @@ LHSMID:
     CALL STRCPY                         ; copy it into string space
     POP H
     PUSH H
-    CALL VMOVE                         ; and point the variable at the copy
+    CALL VMOVE                          ; and point the variable at the copy
 
 NCPMID:
     POP H

@@ -60,7 +60,8 @@ the first stage, where each name came from, and what is left.
    models after every step, and `SdkDocumentationTests.Trs80Model100DocumentationIsCleanInTheEditor` lints the
    modules. The first round covers Interpreter.asm, Statements.asm, Evaluator.asm, Strings.asm and Tables.asm; the
    second Variables.asm, Misc.asm, LineInput.asm and List.asm; the third Commands.asm's statements, up to LCOPY;
-   the fourth its RAM files' part.
+   the fourth its RAM files' part; the fifth the math package, Math1.asm and Math2.asm, read by hand
+   (M100-20).
 
 ## Decisions
 
@@ -146,12 +147,28 @@ The IDs are M100.
   second name's are written `FILNAM+6` and `FILNAM+9+6`. `GETFNM` and `SKPFIL`, the first names given, are MBASIC's
   and Level II's for other routines, so they were not kept. The Technical Reference says MASDEL keeps BC; it returns
   minus the count deleted, which DELBLK, NEWPGM and KILASC_3 (through L_18DD) rely on.
+- M100-20. The math package, Math1.asm and Math2.asm, is Microsoft's BCD package, which neither MBASIC nor Level II
+  has: their numbers are binary. The alignment matches almost none of its code, so it was read by hand. A routine
+  that does the job of one of theirs takes Microsoft's name, though the code under it is the Model 100's: `DADD`,
+  `DSUB`, `DMULT`, `DDIV`, `DNORML`, `DROUND`, `XDCOMP`, `DCOMP`, `FADD` to `FDIVT`, `FCOMP`, `ICOMP`, `IADD` to
+  `IMOD`, `INEG` and its family, `UMULT`, `VNEG`, `NEG`, `SIGN` and its entries, `VSIGN`, `ISIGN`, `ZERO`, `CONIA`,
+  `MAKINT` to `CONIS2`, `CONSI`, `CONSIH`, `CONDS`, `VALDBL`, `VALSNG`, the moves (`PUSHF`, `MOVFM`, `MOVFR`,
+  `MOVRF`, `MOVRM`, `MOVMF`, `MOVE1`, `VMOVE` and the `VMOV` family), `POLY` and `POLYX`, `FIN` and its parts
+  (`FINEX` to `FINDGD`), `FOUT`, `PUFOUT` and Level II's names for its parts (`FOUT1` to `FOUTCI`, `FOITBL`),
+  `INPRT`, `DCRART` and `DCXHRT`, and the constants Level II names (`FONE`, `DHALF`, `FR4`, `PI2`, `SINCON`,
+  `ATNCON`, `EXPCON`, `LOGCN2`); RND's, `RNDX`, `RNDINI`, `RNDMUL` and `RNDADD`, are MBASIC's. FRCINT, FRCSNG and
+  FRCDBL are the CINT, CSNG and CDBL handlers' (`FN_CINT`, MN2). The rest are SDK names in the same style (the
+  table below). `FAC`'s neighbours are `FACLO` (an integer), `DFACLO` and `ARG`, MBASIC's names, written as
+  offsets (`FAC+8`, `ARG+8`) for the guard bytes; `FBUFFR` is FOUT's buffer, as in MBASIC, which POLY and DSWAP also
+  borrow. The RST 6 vector was `VSIGN`, but it goes to `SIGN`, for a single or double only; it is `FSIGN` now, and
+  `VSIGN` is Microsoft's, for any type. MBASIC's `MOVRM` reads E, D, C and B, low byte first; the Model 100 keeps
+  the routine and the name for words in that order, and `MOVRMN` reads a stored single, C, B, E and D.
 
 ## Names that are not Microsoft's or Tandy's
 
 | Names | What |
 | --- | --- |
-| `RESET`, `TRAP`, `CHRGET`, `GETYPE`, `RST55`, `RST65`, `RST38`, `RST75`, `HOOK` | The restarts and interrupts (M100-3). |
+| `RESET`, `TRAP`, `CHRGET`, `GETYPE`, `FSIGN`, `RST55`, `RST65`, `RST38`, `RST75`, `HOOK` | The restarts and interrupts (M100-3). |
 | `DECDSP`, `RAMIMG`, `ERRMSG` | The interpreter's tables, beside `FUNDSP`, `RESLST`, `STMDSP`, `OPTAB`, `DBLDSP`, `SNGDSP`, `INTDSP` and `ERRTAB`, which are Microsoft's names for the same tables in MBASIC. `DECDSP` is the conversions before `DBLDSP`; each type has six routines, + - * / ^ and compare. |
 | `RWERR`, `IEERR`, `BNERR`, `FFERR`, `AOERR`, `EFERR`, `NMERR`, `DSERR`, `FLERR`, `CFERR` | RESUME without error's entry and the file errors' (M100-4). |
 | `LCDCTL`, `ESCTAB`, `INLCTL`, `DEVTAB`, `DEVDSP`, `LCDDEV` to `RAMDEV`, `TELCMD`, `TRMFNK`, `ADRCMD`, `TXTCTL`, `TXTINL`, `ROMDIR` | The Model 100's own tables: the screen's control characters and escape sequences, INLIN's keys, the devices' names, the devices' driver tables and each driver's own (LCD:, CRT: and LPT: have three routines, the others five), TELCOM's commands and terminal keys, ADDRSS's and SCHEDL's commands, TEXT's keys and the ROM's directory entries. |
@@ -164,13 +181,16 @@ The IDs are M100.
 | `INLBRK`, `INLBS`, `INLTAB`, `INLPOS`, `INLFIL`, `INLCOL` | INLIN's line editor and its reading of a LOADed file (M100-17). |
 | `SETTIM`, `CLKARG` to `CLKDIG`, `GETCLK` (Devices.asm), `TIMCMD`, `TRPSET` to `TRPLIN`, `TICK`, `PWRRLD`, `KEYPRT`, `KEYTXT`, `PSETC`, `GLINE`, `DRWLIN`, `GETXY`, `PRTAT`, `SETSCR`, `CSRLN1` | Commands.asm's statements and the 4 ms interrupt (M100-18). |
 | `LODRAM`, `SAVRAM`, `SAVASC`, `SAVBA`, `DIRLST`, `KILCO`, `KILEDT`, `KILBA`, `DELBA`, `FILARG`, `ISUNSV`, `FNDCO`, `FNDDO`, `FNDBA`, `FNDEXT`, `FNDFIL`, `NXTDIR`, `FREDIR`, `NEWPGM`, `DELLST`, `DELBLK`, `LNKFIL`, `NXTFIL`, `NEWBAS`, `NAMLEN`, `NAMTXT`, `PRGDIR` | Commands.asm's RAM files: LOAD, SAVE, FILES, KILL, NAME and NEW's parts, and the directory's routines (M100-19). |
+| `DADDV`, `DADDM`, `DSUBM`, `DMULM`, `DDIVM`, `DCMPM`, `DSQUAR`, `MANADD`, `MANSUB`, `BCDADD`, `DSHFT1`, `MULDBL`, `FACINT`, `FACLEN`, `MOVAR`, `MOVRMN`, `VMOVAM`, `MOVE1D`, `MOVEUP`, `MOVEDN`, `MOV8HD`, `MOV8DH`, `DMOVAF` to `DMOVMF`, `PUSHDA` to `POPDM`, `DSWAP`, `ABSNEG`, `POLYX2`, `ATNLT1`, `ATNSER`, `RNDCLR`, `RNDSET`, `DPWR`, `IPWR`, `PWRMUL`, `PWRINT`, `FOUTLZ`, `FOUTDV`, `FOUTSD`, `CONTBL` | The math package's own: the double-precision operations on a number at HL, the BCD helpers, the 8-byte moves and pushes, the functions' parts, the ^ operator's, and FOUT's for BCD digits (M100-20). `DSHFTL` and `DSHFTR` are Level II's names for its double shifts. |
+| `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
+| `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `RPI2`, `EXPCN2`, `LOGCON` | The functions' constants and coefficient tables. |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |
 | `STKTOP` | Level II's name (Level2.asm) for the bottom of string space, which the stack sits below: MENU sets it from `MEMSIZ`, and CLEAR, the stack and string space are bounded by it. |
 
 ## Open questions
 
-- Most of the ROM is not named yet: the device drivers next, then the math package and the ROM's
-  programs, from TEXT to TELCOM. That is the next stage, module by module, with every routine documented.
+- Most of the ROM is not named yet: the device drivers next, then the ROM's programs, from TEXT to TELCOM. That is
+  the next stage, module by module, with every routine documented.
 - Microsoft's names taken from blocks of four or five instructions are the likeliest to be wrong. They are in the
   interpreter and the string package, where the code follows MBASIC's closely; the modules' naming checks each.
 - The Technical Reference names only entry points. Covington's System ROM Map, which names much more of the ROM, was

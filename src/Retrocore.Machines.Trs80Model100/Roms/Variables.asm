@@ -531,7 +531,7 @@ PRINUS:
     RST 1
     .byte ';'                           ; SYNCHR
     XCHG                                ; DE = the text pointer
-    LHLD FACLO                         ; HL = the format's descriptor
+    LHLD FACLO                          ; HL = the format's descriptor
     JMP INIUS
 
 ;; Starts another pass over the format string for the values left, unless the last pass printed none.
@@ -851,7 +851,7 @@ ISSTRF:
     POP B
     PUSH B
     PUSH H
-    LHLD FACLO                         ; HL = its descriptor
+    LHLD FACLO                          ; HL = its descriptor
     MOV B,C                             ; B = the field's width
     MVI C,$00                           ; from the first character
     MOV A,B

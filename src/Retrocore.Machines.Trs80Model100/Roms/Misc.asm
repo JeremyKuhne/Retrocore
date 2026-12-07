@@ -677,13 +677,13 @@ NEXTC_1:
     RST 5                               ; GETYPE: carry clear for a double
     JNC DBLNXT
     CALL MOVRMN                         ; BCDE = the variable
-    CALL FADD                         ; FAC = the variable plus the STEP
+    CALL FADD                           ; FAC = the variable plus the STEP
     POP H
-    CALL MOVMF                         ; store it in the variable
+    CALL MOVMF                          ; store it in the variable
     POP H                               ; the entry, at the limit
-    CALL MOVRM                         ; BCDE = the limit
+    CALL MOVRM                          ; BCDE = the limit
     PUSH H
-    CALL FCOMP                         ; A = the sign of the variable less the limit
+    CALL FCOMP                          ; A = the sign of the variable less the limit
     JMP FINNXT
 
 ;; Steps an integer loop variable, giving Overflow if it leaves the integer range, and compares it with the
@@ -702,7 +702,7 @@ INTNXT:
     PUSH H
     MOV L,C
     MOV H,B
-    CALL IADD                         ; IADD: HL = the variable plus the STEP
+    CALL IADD                           ; IADD: HL = the variable plus the STEP
     LDA VALTYP                          ; single after an overflow
     CPI $02
     JNZ OVERR
@@ -718,7 +718,7 @@ INTNXT:
     MOV D,M
     INX H
     XTHL                                ; keep the entry pointer, HL = the value
-    CALL ICOMP                         ; ICOMP: A = the sign of the value less the limit
+    CALL ICOMP                          ; ICOMP: A = the sign of the value less the limit
 
 ;; Ends the loop if the variable has passed its limit, else goes on after the FOR statement.
 ;;
@@ -727,7 +727,7 @@ FINNXT:
     POP H                               ; HL = the entry past the limit
     POP B                               ; B = the sign of the STEP
     SUB B                               ; zero when it has passed the limit; never for STEP 0
-    CALL MOVRM                         ; DE = the FOR's line, BC = its text pointer
+    CALL MOVRM                          ; DE = the FOR's line, BC = its text pointer
     JZ LOOPDN                           ; the loop is done
     XCHG
     SHLD CURLIN                         ; back in the FOR's line
@@ -737,7 +737,7 @@ FINNXT:
 
 ;; Steps a double precision loop variable and compares it with the limit.
 DBLNXT:
-    CALL DADDV                         ; FAC = the variable plus the STEP
+    CALL DADDV                          ; FAC = the variable plus the STEP
     POP H
     CALL VMOVMF                         ; store it in the variable
     POP H                               ; the entry, at the limit

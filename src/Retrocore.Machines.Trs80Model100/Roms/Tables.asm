@@ -92,7 +92,7 @@ RST55:
     DI
     JMP D_F5F9
 
-;; RST 6: the FAC's sign.
+;; RST 6: the sign of a single- or double-precision FAC (<SIGN>).
 FSIGN:
     JMP SIGN
 
@@ -374,31 +374,31 @@ DECDSP:
 
 ;; The double-precision operators: + - * / ^ and the comparison.
 DBLDSP:
-    .word DADD                        ; double +
-    .word DSUB                        ; double -
-    .word DMULT                        ; double *
-    .word DDIV                        ; double /
-    .word DPWR                        ; double ^
-    .word DCOMP                        ; double compare
+    .word DADD                          ; double +
+    .word DSUB                          ; double -
+    .word DMULT                         ; double *
+    .word DDIV                          ; double /
+    .word DPWR                          ; double ^
+    .word DCOMP                         ; double compare
 
 ;; The single-precision operators: + - * / ^ and the comparison. The arithmetic goes on in the double routines;
 ;; the comparison gives its result in A, for DOCMP.
 SNGDSP:
-    .word FADD                        ; single +
-    .word FSUB                        ; single -
-    .word FMULT                        ; single *
-    .word FDIV                        ; single /
-    .word FPWR                        ; single ^
-    .word FCOMP                        ; single compare
+    .word FADD                          ; single +
+    .word FSUB                          ; single -
+    .word FMULT                         ; single *
+    .word FDIV                          ; single /
+    .word FPWR                          ; single ^
+    .word FCOMP                         ; single compare
 
 ;; The integer operators: + - * / ^ and the comparison.
 INTDSP:
-    .word IADD                        ; integer +
-    .word ISUB                        ; integer -
-    .word IMULT                        ; integer *
+    .word IADD                          ; integer +
+    .word ISUB                          ; integer -
+    .word IMULT                         ; integer *
     .word INTDIV                        ; integer /
-    .word IPWR                        ; integer ^
-    .word ICOMP                        ; integer compare
+    .word IPWR                          ; integer ^
+    .word ICOMP                         ; integer compare
 
 ;; The errors' two letters, codes 1 to 22 and then 50 to 58 (ERRMOR).
 ERRTAB:

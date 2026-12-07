@@ -6,7 +6,7 @@
 ;; cursor shown while it waits.
 ;;
 ;; Out:   A = the character, carry = set for a key that TELCOM or TEXT handles itself (TELCOM's function keys, $F8
-;;   to $FF, and TEXT's PASTE)
+;;   to $FF, and TEXT's PASTE) and for CTRL-C stopping a paste (A = 3)
 ;; Keeps: BC, DE, HL
 CHGET:
     PUSH H
@@ -21,7 +21,7 @@ CHGET:
 ;; Remarks: The hook at offset $04 (HOOK) can take it over. FNKPTR's high byte is cleared at the text's last
 ;; character.
 ;;
-;; Out:   A = the character
+;; Out:   A = the character, carry = as CHGET's
 KEYGET:
     RST 7
     .byte $04                           ; the hook's offset in the table at $FADA
@@ -46,14 +46,14 @@ KEYGET_2:
     MOV A,B
     RET
 
-;; PASTE: starts typing the paste buffer, the text at D_F9A5, from its start, unless TEXT handles the key itself
-;; (bit 7 of D_F650).
+;; PASTE: starts typing the paste buffer, the text whose address is in D_F9A5, from its start, unless TEXT handles the
+;; key itself (bit 7 of D_F650).
 ;;
 ;; Remarks: PSTPTR is the offset of the next character, or $FFFF when nothing is being pasted; PSTLST is the last one
 ;; typed, and after a carriage return the files are relinked (LNKFIL), since entering the line may have moved them.
 ;; The paste ends at the ^Z that closes the buffer, after the character before it, or when CTRL-C is pressed (KEYX).
 ;;
-;; Out:   A = the character, carry = set when TEXT handles PASTE
+;; Out:   A = the character, carry = set when TEXT handles PASTE, or for CTRL-C stopping a paste (A = 3)
 ;; Entry: PSTCHR = types the paste buffer's next character or, with nothing being pasted, takes a key (KEYWT)
 PSTKEY:
     LDA D_F650
@@ -105,9 +105,10 @@ PSTCHR_1:
 ;; SHIFT+PRINT, which types the text whose address is in D_F88A, PRINT (PRTLCD), LABEL (LBLKEY), and F1 to F8, which
 ;; type their texts, 16 bytes each from $F789 (4 bytes in while TEXT runs).
 ;;
-;; Remarks: D_F656 is $FF while it waits. A request from the power-off timer (PWRDUE) turns the power off first
-;; (PWRREQ), and each key reloads the timer (PWRRLD). In TELCOM (bit 6 of D_F650) a function key is returned as $F8 to
-;; $FF with carry set; the special keys after PASTE return A = 0.
+;; Remarks: D_F656 is $FF while it waits. A request from the power-off timer (PWRDUE) turns the power off instead
+;; (PWRREQ), returning A = 0 after the power comes back, and each key reloads the timer (PWRRLD). In TELCOM (bit 6 of
+;; D_F650) a function key is returned as $F8 to $FF with carry set; the codes after PASTE return A = 0, and PRINT and
+;; LABEL return what PRTLCD, ERAFNK or DSPFNK leave in A.
 ;;
 ;; Out:   A = the character, carry = set for TELCOM's function keys
 KEYWT:
@@ -270,7 +271,7 @@ ISCNTC_2:
 ;;
 ;; Remarks: POWER OFF turns the power off at once (PWRHLT), so the next power-on starts at the menu.
 ;;
-;; In:    A = the statement's token, HL = the text after it
+;; In:    A = the character after POWER, the CONT or OFF token or n's first, HL = its address
 ST_POWER:
     SUI $A4
     JZ PWRCON
@@ -330,7 +331,7 @@ PWRCON:
 
 ;; POWER n: the power-off time, n from 10 to 255 tenths of a minute.
 ;;
-;; Errors: Illegal function call for n below 10
+;; Errors: Illegal function call for n below 10 or above 255
 PWRNUM:
     CALL GETBYT
     CPI $0A
@@ -456,10 +457,10 @@ CSOUT:
 
 ;; LCD:'s driver: its open (LCDOPN), close (L_4D59) and output (LCDOUT) routines.
 ;;
-;; Remarks: Each device's table lists its routines in the order open, close, output, input and put back a
-;; character; L_5123 (Disk.asm) dispatches them, with HL = the file's block. A file's block holds its mode at +0 (1
-;; input, 2 output, 8 append), its device at +4 ($F8 to $FF, DEVTAB), its buffer's count at +6 and the buffer, 256
-;; bytes, from +9.
+;; Remarks: Each device's table lists its routines in the order open, close, output, input and put back a character;
+;; L_5123 (Disk.asm) dispatches them, with HL = the file's block. A file's block holds its mode at +0 (1 input, 2
+;; output; an append is opened as output), its device at +4 ($F8 to $FF, DEVTAB), its buffer's count at +6 and the
+;; buffer, 256 bytes, from +9.
 LCDDEV:
     .word LCDOPN                        ; the driver's routine 0
     .word L_4D59                        ; the driver's routine 1
@@ -993,7 +994,8 @@ CASBLK_1:
 ;; Takes the count of an output file's buffer, clearing it; an input file's (mode 1) returns at once.
 ;;
 ;; In:    HL = the file's block
-;; Out:   C = the count, B = 0, HL = the buffer, zero = set if it was empty or the file is input
+;; Out:   C = the count, B = 0, HL = the buffer, zero = set if it was empty; for an input file, zero = set with HL
+;;   unchanged
 BUFCNT:
     MOV A,M
     CPI $01
@@ -1067,6 +1069,8 @@ COMDEV:
 
 ;; MDM:'s open: as COM:'s, for the modem: the line is connected (L_52E4) after the settings.
 ;;
+;; In:    HL = the file's block, E = the mode
+;; Errors: Bad file name for append or a bad setting, I/O error if the line does not connect
 ;; Entry: COMOPN = COM:'s open: disconnects the phone line (DISC) and sets the RS-232 port from the settings in FILNAM
 ;;   (SETSER)
 MDMOPN:
@@ -1305,7 +1309,8 @@ WNDBAK:
 ;;
 ;; Remarks: The hook at offset $26 (HOOK) can take it over.
 ;;
-;; Errors: Bad file number for a closed file, Bad file name for a file not open for input
+;; Errors: Bad file number for n above MAXFIL (FILFRM), File not open for a closed file, Bad file name for a file not
+;;   open for input
 FN_EOF:
     RST 7
     .byte $26                           ; the hook's offset in the table at $FADA

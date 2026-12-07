@@ -11,10 +11,10 @@ INITIO:
     CALL L_4F0A
     INR A
 
-;; The I/O's warm start: initialises the interrupts (RST 7.5 and 6.5 on, 5.5 masked), the 8155's command register,
-;; port B and timer, the clock chip (CLKCMD), ports $E8 (PORTE8 = 0, the cassette's motor off) and $A8, the optional
-;; I/O controller (IOCPOL; on the Tandy 102, L_6C2C) and the ten LCD drivers (page 0, counting up, the display start
-;; and the display on).
+;; The I/O's warm start: initialises the interrupts (RST 7.5 and 6.5 on, 5.5 masked), empties the UART (port $C8),
+;; stops the 8155's timer, sets the clock chip (CLKCMD) and the 8155's port B, ports $E8 (PORTE8 = 0, the cassette's
+;; motor off) and $A8, the optional I/O controller (IOCPOL; on the Tandy 102, L_6C2C) and the ten LCD drivers (page 0,
+;; counting up, the display start and the display on).
 ;;
 ;; Remarks: The I/O controller's status (IOCSTA), or 0 if it is not there, is kept in D_FC81. With one there, D_FFFC
 ;; 0, A nonzero and the BASIC program below $E000 (VARTAB), it boots from it (IOCBOT), and a refused boot leaves
@@ -140,8 +140,8 @@ RCVX_1:
 
 ;; Waits for a character from the serial port's queue and takes it, sending XON (SENDCQ) when fewer than 3 are left.
 ;;
-;; Out:   A = the character, zero = clear for one received with a parity, framing or overrun error, carry = set if
-;;   SHIFT+BREAK stopped the wait
+;; Out:   A = the character, or $FF with zero = clear in place of one received with a parity, framing or overrun
+;;   error, carry = set if SHIFT+BREAK stopped the wait
 ;; Keeps: BC, DE, HL
 RV232C:
     PUSH H
@@ -179,10 +179,10 @@ RV232C_2:
 
 ;; The serial port's interrupt (RST 6.5, after the RAM hook at D_F5FC): queues the character received.
 ;;
-;; Remarks: The character, from port $C8, is masked by RCVMSK, and port $D8's bits 1 to 3 report its errors. With
-;; XON/XOFF on, an error-free XOFF or XON sets or clears RMTXOF and is not queued. RCVBUF holds 64 characters; one
-;; more is dropped, and XOFF is sent (SENDCS) from 40. The first error's place is kept in D_FF89 for RV232C. It
-;; returns through INTRET_1.
+;; Remarks: The character, from port $C8, is masked by RCVMSK, and port $D8's bits 1 to 3 report its errors. An
+;; error-free XOFF or XON sets or clears RMTXOF, and with XON/XOFF on (XONENA) it is not queued. RCVBUF holds 64
+;; characters; one more is dropped, and XOFF is sent (SENDCS) from 40. The first error's place is kept in D_FF89 for
+;; RV232C. It returns through INTRET_1.
 RCVINT:
     CALL D_F5FC
     PUSH H
@@ -447,8 +447,8 @@ EDGWT_2:
     POP PSW
     RET
 
-;; Tells whether the modem hears a carrier: the received signal's half cycles must stay in their range, set by port
-;; $BB's bit 4, for $0249 or $0427 cycles in a row.
+;; Tells whether the modem hears a carrier: the received signal's half cycles must stay in their range, $0E to $19
+;; or $07 to $0B by port $BB's bit 4, for $0249 or $0427 half cycles in a row.
 ;;
 ;; Out:   A = 0 and zero = set for a carrier, with the queue's state cleared (SERCLR); else A = $FF and zero = clear
 ;; Keeps: BC, DE, HL

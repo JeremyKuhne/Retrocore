@@ -70,7 +70,7 @@ CASZER_2:
     RET
 
 ;; Reads a leader and its sync byte: waits for 128 half cycles of the leader's length, works out the signal's
-;; polarity from 64 cycles (CASPOL), then reads bits until the sync byte, $7F.
+;; polarity from 64 pairs of cycles, again until they agree (CASPOL), then reads bits until the sync byte, $7F.
 ;;
 ;; Out:   carry = set if SHIFT+BREAK stopped it
 SYNCR:
@@ -139,7 +139,7 @@ SYNCR_7:
 ;; Remarks: A half cycle too long for C starts the wait again.
 ;;
 ;; Out:   C = its length, A = 0, carry = set if SHIFT+BREAK stopped it
-;; Entry: CASHLF_2 = times a high level from now, CASHLF_5 = times a low level from now
+;; Entry: CASHLF_2 = times a high level from now, adding to C, CASHLF_5 = times a low level from now, adding to C
 CASHLF:
     MVI C,$00
     LDA CASPOL

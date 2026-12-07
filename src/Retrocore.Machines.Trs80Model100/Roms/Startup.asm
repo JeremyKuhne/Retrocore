@@ -9,8 +9,9 @@
 ;; $D8's bit 7. Holding CTRL and BREAK at reset (port $E8's modifier row) forces COLDIN, as do a RAM image whose first
 ;; word is not $8A4D (D_F5F0), RAM that starts elsewhere than before (RAMSIZ, D_FAC1) or D_F605's check. After PWROFF
 ;; (D_F5F2 = $9C0B), the stack is restored (PWRSP), the screen redrawn and the caller resumed (POPALL), or the
-;; character being drawn (DRWCHR_4); while EDIT runs (D_F651) it goes back to it (L_5FDD); otherwise it goes to MENU,
-;; typing the text at $FAAF (FNKPTR).
+;; character being drawn (DRWCHR_4); while EDIT runs (D_F651) it goes back to it (L_5FDD); otherwise it initialises
+;; the I/O (IORSM, with a boot from the I/O controller allowed) and goes to MENU, typing the IPL text at $FAAF
+;; (FNKPTR).
 .if MODEL = 100
 COLD:
     DI
@@ -104,8 +105,8 @@ COLD_4:
     PUSH H
     .byte $F6                           ; ORI $AF: skips the next byte
 
-;; Initialises the I/O again (IOINIT, without a boot), clears D_F656, and turns the serial port back on with its
-;; settings (SETSER, from SERSET) if it was on (SEROPN).
+;; Initialises the I/O again (IOINIT, without a boot when entered here), clears D_F656, and turns the serial port back
+;; on with its settings (SETSER, from SERSET) if it was on (SEROPN).
 IORSM:
     XRA A
     CALL IOINIT
@@ -211,14 +212,14 @@ COLDIN_2:
     CALL CLKWR
     JMP MENU
 
-;; Prints BASIC's sign-on (SGNMSG) and the bytes free.
+;; Prints BASIC's sign-on (HEDING) and the bytes free.
 ;;
-;; Entry: BYTFRE = prints the bytes free, STKTOP less VARTAB less 14, and " Bytes free"
+;; Entry: PRTFRE = prints the bytes free, STKTOP less VARTAB less 14, and " Bytes free"
 SIGNON:
-    LXI H,SGNMSG
+    LXI H,HEDING
     CALL STROUT
 
-BYTFRE:
+PRTFRE:
     LHLD VARTAB
     XCHG
     LHLD STKTOP
@@ -231,7 +232,7 @@ BYTFRE:
     LXI B,$FFF2
     DAD B
     CALL LINPRT
-    LXI H,BYTMSG
+    LXI H,BYTFRE
     JMP STROUT
 
 ;; Fills the hook table at $FADA: 29 hooks return at once (the RET at $7FF3, HOOK's last), the next 19 give an
@@ -393,11 +394,11 @@ SETMAX_2:
     RET
 
 ;; The bytes-free message's end.
-BYTMSG:
+BYTFRE:
     .byte " Bytes free", $00
 
 ;; BASIC's sign-on.
-SGNMSG:
+HEDING:
     .byte "TRS-80 Model 100"
     .byte " Software", Ascii::CR, Ascii::LF, "Copr."
     .byte " 1983 Microsoft", Ascii::CR

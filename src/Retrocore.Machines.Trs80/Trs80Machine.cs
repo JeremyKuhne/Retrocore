@@ -71,7 +71,7 @@ public sealed partial class Trs80Machine
             Trs80Doubler.Both => "FD1771 with a WD1791 doubler (Percom or Radio Shack), in the Expansion Interface",
             _ => "FD1771 in the Expansion Interface"
         },
-        Formats = ["dsk", "jv1", "jv3", "dmk", "imd"],
+        Formats = ["dsk", "jv1", "jv3", "dmk", "imd", "td0"],
         SaveFormats = ["jv3", "dmk", "imd", "dsk", "jv1"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = 40,

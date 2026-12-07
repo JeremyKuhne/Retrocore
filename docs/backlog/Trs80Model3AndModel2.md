@@ -7,8 +7,8 @@ scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-
 
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's oracle past TRSDOS's prompt,
 and with LS-DOS; TRSDOS on the Model II writing a file; the PIO's bit-mode interrupt when its condition already holds;
-Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's ROM; MAME's `cpu_fc86` Model II
-boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
+TRSDOS-II 4.2 booting, whose Teledisk image now reads; the Model II's keyboard codes against its keyboard's ROM; MAME's
+`cpu_fc86` Model II boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
 
 ## Stages
 
@@ -59,8 +59,18 @@ boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
      disk's tracks, about 5 KB allocated each time. #244 made `Sides` cheap for TRSDOS's boot, and a disk now keeps all
      its geometry as its tracks change (`Trs80Model2Tests.PioWatchingTheControllerDoesNotAllocate`). Still open:
      comparing it with MAME's `trs80m2`.
-   - **Teledisk.** TRSDOS-II 4.2 is a Teledisk (`.td0`) image, which the media library does not read; see the
-     [media backlog](Media.md).
+   - **TRSDOS-II 4.2.** Its Teledisk (`.td0`) image reads (`TelediskTests.ReadsTrsdosII`): 77 cylinders on two sides,
+     a single-density boot track of 26 128-byte sectors and 16 512-byte sectors on the rest. Teledisk listed cylinder 72
+     side 1 over more than one turn, 37 sectors where the track has 16, with a second, different sector 3; the reader
+     keeps each sector once, and the second sector 3 (cylinder 69 side 1 lacks its sector 3). MAME 0.264 and 0.289
+     refuse the image for that track (`Incorrect layout on track 72 head 1`), so it can't be compared with MAME's
+     reading; its every track, sector and comment CRC holds. Saved as IMD, it boots in MAME's `trs80m2` and
+     `trs80m16` to `64K Memory` and `Loading`, then shows `ERROR` and `RE-BOOT`. Here it stops sooner, at
+     `BOOT ERROR PI 14`: its boot code's PIO check fails, because ours interrupts as soon as port A's interrupt is
+     enabled with its condition already true (see the PIO's bit-mode interrupt above). With the PIO waiting for the
+     condition to rise instead, as MAME's does, it too reaches `Loading`, then runs into empty memory rather than
+     showing `ERROR`. Still open: the PIO; then why it stops after `Loading`, in MAME too, which may need the Model
+     16's 68000 board, as its comment says it holds TRSDOS-16 4.1 as well.
 3. **An oracle.** Done: `Trs80Model3OracleTests` compares video RAM with MAME's `trs80m3`, `trs80m4` and `trs80m2`
    after the same keystrokes. It covers BASIC on the Model III and 4, the five DOSes, from seven images, booting and
    listing their directories, versions 1, 2, 3 and 5 of the Model II's boot ROM asking for a diskette, and TRSDOS 1.2,

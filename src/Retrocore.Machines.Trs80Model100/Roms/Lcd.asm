@@ -287,7 +287,7 @@ SCRCHR:
 ;; Remarks: Each routine is entered with HL = the cursor, CSRY and CSRX.
 ;;
 ;; In:    A = the code
-;; Entry: DSPCTL_1 = searches the C entries from HL+2 for A, for DSPESC
+;; Entry: DSPCTL_1 = searches the C entries from HL+2 for A, for DSPESC, INLIN's keys and TEXT's
 DSPCTL:
     LXI H,LCDCTL-2
     MVI C,$08
@@ -310,12 +310,12 @@ DSPCTL_1:
 
 LCDCTL:
     DISPATCH $07, BELL
-    DISPATCH $08, DSPBSP
+    DISPATCH $08, DSPBS
     DISPATCH $09, DSPTAB
     DISPATCH $0A, DSPLF
     DISPATCH $0B, DSPHOM
     DISPATCH $0C, DSPCLS
-    DISPATCH $0D, DSPCR
+    DISPATCH $0D, DSPCRH
     DISPATCH $1B, ESCST
 
 ;; Returns from its caller if the byte at $FAC7 is nonzero, leaving the screen as it is.
@@ -493,7 +493,7 @@ DSPLFT:
 ;; BS: moves the cursor left, to the end of the line above from the start of a line, and stops at the top left.
 ;;
 ;; In:    HL = the cursor
-DSPBSP:
+DSPBS:
     CALL DSPLFT
     RNZ
     LDA LINLEN
@@ -567,11 +567,11 @@ DSPLF:
 
 ;; VT and ESC H: moves the cursor to the top left.
 ;;
-;; Entry: DSPCR = CR: moves it to the start of its line
+;; Entry: DSPCRH = CR: moves it to the start of its line
 DSPHOM:
     MVI L,$01
 
-DSPCR:
+DSPCRH:
     MVI H,$01
     JMP CSRSET
 
@@ -596,7 +596,7 @@ DSPCOF:
 ;; In:    HL = the cursor
 ;; Entry: DSPDLN_1 = deletes line L, for DSPLF
 DSPDLN:
-    CALL DSPCR
+    CALL DSPCRH
 
 DSPDLN_1:
     CALL DRWCHK
@@ -628,7 +628,7 @@ DSPDLN_3:
 ;;
 ;; In:    HL = the cursor
 DSPILN:
-    CALL DSPCR
+    CALL DSPCRH
     CALL DRWCHK
     CALL LSTLIN
     MOV H,A

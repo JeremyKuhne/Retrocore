@@ -4,10 +4,11 @@
 
 ;; Scans the keyboard every third tick of the 4 ms interrupt (KBTICK), then leaves the interrupt by INTRET.
 ;;
-;; Remarks: Each column of the matrix, and the modifier row (KEYMOD), is read into KBRAW, a bit set for each key
-;; down; a column that reads the same on two scans is taken into KBDEB, and a key newly down there (KEYNEW) is
-;; taken by KEYDWN at the end of the same scan; KBNEW lets only one new key in a scan. A held key repeats after 84 scans and then every 6, while fewer than two
-;; keys wait in the buffer, except the keys from $33 up. No key at all goes to KEYIDL.
+;; Remarks: Each column of the matrix, and the modifier row (KEYMOD), is read into KBRAW, a bit set for each key down;
+;; a column that reads the same on two scans is taken into KBDEB, and a key newly down there (KEYNEW) is taken by
+;; KEYTAK at the end of the same scan; KBNEW lets only one new key in a scan. A held key repeats after 84 scans and
+;; then every 6, while fewer than two keys wait in the buffer, except the keys from $33 up. No key at all goes to
+;; KEYIDL.
 KEYSCN:
     LXI H,INTRET
     PUSH H
@@ -57,7 +58,7 @@ KEYSCN_2:
     MVI M,$02
     LXI H,KBNEW
     DCR M
-    JZ KEYDWN                           ; a new key this scan
+    JZ KEYTAK                           ; a new key this scan
     INR M
     RM
     LDA KBBIT
@@ -75,7 +76,7 @@ KEYSCN_2:
     STA BLKCNT
     JMP KEYDEC
 
-;; Finds a key newly down in a stable column and marks it for KEYDWN: KBNEW, KBKEY (the column times 8 plus the
+;; Finds a key newly down in a stable column and marks it for KEYTAK: KBNEW, KBKEY (the column times 8 plus the
 ;; row), KBBIT and KBADR. A second new key in the same scan waits for the next.
 ;;
 ;; In:    A = the column's debounced bits, C = the column, HL = its raw byte, DE = its debounced byte
@@ -151,7 +152,7 @@ BRKKEY:
     RLC
     RC                                  ; it was already
     XTHL
-    LXI H,KEYDEC_12+2                         ; return into KEYDEC_12, to queue it
+    LXI H,KEYDEC_12+2                         ; return into KEYDEC_12+2, to queue it
     XTHL
     MVI B,$00
     MOV D,B
@@ -163,7 +164,7 @@ BRKKEY:
     RET
 
 ;; Takes the new key: KBRPT gets the repeat's first wait, 84 scans, and KBMDS the modifiers; it falls into KEYDEC.
-KEYDWN:
+KEYTAK:
     DCX H
     MVI M,$54                           ; 84 scans before it repeats
     DCX H
@@ -172,13 +173,12 @@ KEYDWN:
 
 ;; Turns the key KBKEY, with the modifiers KBMDS, into a character and queues it.
 ;;
-;; Remarks: The tables are KBNORM and KBSHFT for the character keys, KBGRPH and KBCODE for GRAPH and CODE, KBFUNC
-;; and KBFSHF, from key $2C, for the keys from $2C up; CTRL goes to KEYCTL, NUM to KEYNUM and CAPS to KEYCAP. A function key
-;; F1 to F8 whose ON KEY trap is on (KEYTRP) while a program runs, outside TEXT and TELCOM ($F650's bits 5 to 7),
-;; becomes $80 plus its number in KBSPC; any other
-;; function key is queued with $FF as its second byte. CTRL-C and CTRL-S (PAUSE) go to KBSPC as well, except in
-;; TEXT and TELCOM ($F650's bits 6 and 7); CTRL-C empties the queue before it is queued. The queue, at KBCNT, holds
-;; up to 32 keys of two bytes each.
+;; Remarks: The tables are KBNORM and KBSHFT for the character keys, KBGRPH and KBCODE for GRAPH and CODE, KBFUNC and
+;; KBFSHF, from key $2C, for the keys from $2C up; CTRL goes to KEYCTL, NUM to KEYNUM and CAPS to KEYCAP. A function
+;; key F1 to F8 whose ON KEY trap is on (KEYTRP) while a program runs, outside TEXT and TELCOM ($F650's bits 5 to 7),
+;; becomes $80 plus its number in KBSPC; any other function key is queued with $FF as its second byte. CTRL-C and
+;; CTRL-S (PAUSE) go to KBSPC as well, except in TEXT and TELCOM ($F650's bits 6 and 7); CTRL-C empties the queue
+;; before it is queued. The queue, at KBCNT, holds up to 32 keys of two bytes each.
 KEYDEC:
     LDA KBKEY
     MOV C,A
@@ -343,7 +343,8 @@ INTRET_2:
     EI
     RET
 
-;; Counts the scans with no key down; at the second, KBRAW and KBDEB are cleared (L_4F0A).
+;; Counts the scans with no key down in KBIDLE, which KEYSCN sets to 2 on every scan with a key down: on the second
+;; scan with none, and every 256 after, KBRAW and KBDEB are cleared (L_4F0A).
 KEYIDL:
     LXI H,KBIDLE
     DCR M

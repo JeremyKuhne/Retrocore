@@ -257,7 +257,8 @@ CELBOT:
 DRVALL:
     .byte $FF, $03
 
-;; The select bits of the five top drivers, for PLOT; their low bytes, with PLTBOT's, are also the 8 bits of a byte.
+;; The select bits of the five top drivers, two bytes each, for PLOT. Their first bytes, $01 to $10, and PLTBOT's,
+;; $20 to $80, are also the masks of the 8 rows of a page, which PLOT takes at the row times 2.
 PLTTOP:
     .byte $01, $00, $02, $00, $04, $00, $08, $00, $10, $00
 
@@ -312,8 +313,8 @@ IOCTST:
     INR A
     RET
 
-;; Looks for the optional I/O controller each half second (TICK): IOCFLG is $FF while port $82's low three bits are
-;; zero, and the controller is reset when it first appears.
+;; Looks for the optional I/O controller at start-up (IOINIT) and each half second (TICK): IOCFLG is $FF while port
+;; $82's low three bits are zero, and the controller is reset when it first appears.
 ;;
 ;; Entry: IOCRST = resets the controller's ports
 IOCPOL:
@@ -384,7 +385,7 @@ IOCBOT_2:
     JNZ IOCBOT_2
     JMP D_E000
 
-;; Sends A to the optional I/O controller when it is ready, with IOCCMD on port $81.
+;; Sends A to the optional I/O controller on port $80 when it is ready, with IOCCMD on port $81.
 ;;
 ;; Remarks: SHIFT and BREAK together stop the wait: the controller is reset and control goes back to the caller's
 ;; caller, as if the caller had returned with carry set.

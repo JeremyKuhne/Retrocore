@@ -377,6 +377,15 @@ public sealed class Z80PeripheralBusTests
         byte status = machine.Bus.In(0xF8);
         (status & 0x10).Should().Be(0, "bit 4 clear: a byte matched, as a mask of $FF compares no bits");
         (status & 0x20).Should().Be(0, "bit 5 clear: the end of a block");
+
+        // Load sets bit 5 and keeps bit 4, which only a reset or Reinitialize Status Byte sets (the status byte).
+        machine.Bus.Out(0xF8, 0xCF);
+        machine.Bus.Out(0xF8, 0xBF);
+        status = machine.Bus.In(0xF8);
+        (status & 0x30).Should().Be(0x20, "Load keeps the match");
+        machine.Bus.Out(0xF8, 0x8B);
+        machine.Bus.Out(0xF8, 0xBF);
+        (machine.Bus.In(0xF8) & 0x30).Should().Be(0x30, "Reinitialize Status Byte clears it");
     }
 
     /// <summary>
@@ -410,6 +419,7 @@ public sealed class Z80PeripheralBusTests
 
         dma.Enabled.Should().BeFalse("the match stopped it");
         dma.AddressA.Should().Be(0x1003, "it read three bytes");
+        dma.Counter.Should().Be(2, "the byte that matched does not count (Table 12)");
         machine.Bus.Read(0x3002).Should().Be(0x30, "the byte that matched was copied");
         machine.Bus.Read(0x3003).Should().Be(0, "nothing after it was");
         dma.PendingVector.Should().Be(0xAA, "bits 1-2 are 01, a match");
@@ -418,6 +428,42 @@ public sealed class Z80PeripheralBusTests
         byte status = machine.Bus.In(0xF8);
         (status & 0x10).Should().Be(0, "bit 4 clear: a byte matched");
         (status & 0x20).Should().NotBe(0, "bit 5 set: the block did not end");
+    }
+
+    /// <summary>
+    ///  A search that interrupts on a match but does not stop on one interrupts when the block ends, with bits 1-2 of a
+    ///  status-affected vector 01 (UM008101-0601, Write Register 4's interrupt control byte, Figure 44).
+    /// </summary>
+    [TestMethod]
+    public void DmaMatchInterruptsAtTheEndOfTheBlock()
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+        machine.Bus.Write(0x1001, 0x5A);
+
+        // Search only, A to B, port A $1000, length 3 (four bytes); A memory, incrementing; B memory, fixed; match
+        // $5A, comparing every bit; byte mode, port B $3000, interrupting on a match with vector $A8, status
+        // affecting it; RDY active low; load; force ready; enable interrupts; enable.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7E, 0x00, 0x10, 0x03, 0x00, 0x14, 0x20, 0x98, 0x00, 0x5A, 0x9D, 0x00, 0x30, 0x31, 0xA8, 0x92, 0xCF,
+            0xB3, 0xAB, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        machine.Bus.Tick();
+        machine.Bus.Tick();
+        machine.Bus.Tick();
+        machine.Bus.Tick();
+        machine.Bus.Tick();
+        dma.AddressA.Should().Be(0x1002, "the second byte, which matched, was read");
+        dma.PendingVector.Should().BeNull("the match did not stop the search");
+
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        dma.Enabled.Should().BeFalse("the block ended");
+        dma.Counter.Should().Be(3);
+        dma.PendingVector.Should().Be(0xAA, "bits 1-2 are 01, a match");
     }
 
     private static void FinishInstruction<TBus>(

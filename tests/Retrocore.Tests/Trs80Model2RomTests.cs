@@ -78,8 +78,10 @@ public class Trs80Model2RomTests
             Type(machine, command + "\r");
             ShowsWithin(machine, command, seconds: 5);
 
-            // TRSDOS 2.0 asks for each disk, and every TRSDOS shows its prompt again when the copy is done.
-            int answered = 0;
+            // TRSDOS 2.0 asks for each disk, and every TRSDOS shows its prompt again when the copy is done. A prompt is
+            // answered once, when it is the last line and the keyboard is idle: a screen read as it scrolls can show
+            // a line twice, and a key too many would start the next command. Rows never written read as dots.
+            bool answered = false;
             Trs80Model2DebugTarget target = new(machine);
             MediaRun.Until(
                 target,
@@ -87,14 +89,18 @@ public class Trs80Model2RomTests
                 {
                     string screen = Screen(machine);
                     string after = screen[(screen.LastIndexOf(command, StringComparison.Ordinal) + command.Length)..];
-                    int asked = Count(after, "Press ANY key");
-                    if (asked > answered)
+                    string last = after.Split('\n').Select(line => line.Trim(' ', '.')).LastOrDefault(IsWritten, "");
+                    if (!last.StartsWith("Press ANY key", StringComparison.Ordinal))
                     {
-                        answered = asked;
+                        answered = false;
+                    }
+                    else if (!answered && !machine.Bus.Keyboard.IsTyping)
+                    {
+                        answered = true;
                         Type(machine, " ");
                     }
 
-                    return after.Contains("TRSDOS READY", StringComparison.Ordinal);
+                    return last == "TRSDOS READY";
                 },
                 (ulong)target.ClockHertz * 60UL,
                 $"TRSDOS READY after {command}",
@@ -153,7 +159,7 @@ public class Trs80Model2RomTests
         machine.Run(Trs80Model2Timing.ClockHertz);
     }
 
-    private static int Count(string text, string value) => text.Split(value).Length - 1;
+    private static bool IsWritten(string line) => line.Length > 0;
 
     private static void Type(Trs80Model2Machine machine, string text)
     {

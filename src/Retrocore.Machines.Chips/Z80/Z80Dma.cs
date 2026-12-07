@@ -25,11 +25,13 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   A search reads each byte from the source and writes nothing: TRSDOS on the Model II checks a sector it has
 ///   written by reading it back through a search whose port A is its own code, which a write would overwrite.
-///   Searching, each byte is compared with the match byte, ignoring the bits the mask byte sets; a match clears the
-///   status byte's bit 4 and, with stop on match, ends the operation, interrupting if the interrupt control byte's bit
-///   0 asks (UM008101-0601: the search class, page 59; the transfer and search of one byte, page 62; Write Register 3,
-///   Figure 43; Write Register 4's interrupt control byte, Figure 44). Whether the byte counter counts the byte that
-///   stops a search is not checked against a chip.
+///   Searching, each byte is compared with the match byte, ignoring the bits the mask byte sets. A match clears the
+///   status byte's bit 4 until a reset or Reinitialize Status Byte and, with stop on match, ends the operation, the
+///   byte counter not counting the byte that matched (Table 12). The interrupt control byte's bit 0 interrupts on a
+///   match when the operation stops, on the match or at the end of the block (UM008101-0601: the search class, page
+///   59; the transfer and search of one byte, page 62; Write Register 3, Figure 43; Write Register 4's interrupt
+///   control byte, Figure 44; the status byte, Figure 47). Force ready stays forced when the DMA stops, where
+///   Zilog's ends it.
 ///  </para>
 ///  <para>
 ///   It models what moves, not the bus: each tick, at most one in four clocks, reads a byte and writes it at once,
@@ -79,6 +81,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
     private byte _status = 0x38;
     private bool _pending;
     private int _cause;
+    private bool _matched;
     private bool _inService;
     private int _cooldown;
 
@@ -123,7 +126,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
 
     /// <summary>
     ///  Gets the byte counter, 16 bits: it counts each byte the block moves but the last, so at the block's end it reads
-    ///  the length (Table 11), and a length of 0 is reached when it wraps.
+    ///  the length (Table 11), and a length of 0 is reached when it wraps. A byte that stops a search on its match does
+    ///  not count either (Table 12).
     /// </summary>
     public int Counter => _counter;
 
@@ -206,19 +210,25 @@ public sealed class Z80Dma : IZ80DaisyDevice
 
         // A search compares the byte, ignoring the bits the mask sets.
         bool matched = (_operation & Search) != 0 && (value | _mask) == (_match | _mask);
-        if (matched) { _status &= unchecked((byte)~0x10); }
+        if (matched)
+        {
+            _matched = true;
+            _status &= unchecked((byte)~0x10);
+        }
+
         bool stopOnMatch = matched && (_wr3 & 0x04) != 0;
 
         // The byte counter reaching the length ends the block after one more byte, which does not count; a length of 0
-        // is reached when the counter wraps.
+        // is reached when the counter wraps. A byte that stops a search on its match does not count either, so after
+        // M bytes the counter reads M - 1 (Table 12).
         bool endOfBlock = _lastByte;
-        if (!endOfBlock)
+        if (!endOfBlock && !stopOnMatch)
         {
             _counter++;
             _lastByte = _counter == _length;
         }
 
-        if (endOfBlock || stopOnMatch) { Stop(endOfBlock, stopOnMatch); }
+        if (endOfBlock || stopOnMatch) { Stop(endOfBlock); }
     }
 
     // The source's counter steps after each read; the destination's before each write but the first, so it ends at the
@@ -261,14 +271,15 @@ public sealed class Z80Dma : IZ80DaisyDevice
 
     // Ends the operation at the end of the block, at a match that stops it, or both. The status keeps whether a byte
     // matched (bit 4 clear) and shows the end of the block (bit 5 clear) and RDY (bit 1 clear while active).
-    private void Stop(bool endOfBlock, bool match)
+    private void Stop(bool endOfBlock)
     {
         Enabled = false;
         bool ready = _forceReady || Ready == _readyHigh;
         _status = (byte)(0x09 | (_status & 0x10) | (endOfBlock ? 0 : 0x20) | (ready ? 0 : 0x02));
 
-        // The cause, as a status-affected vector's bits 1-2 give it: 01 a match, 10 the end of a block, 11 both.
-        int cause = (match && (_interruptControl & 0x01) != 0 ? 1 : 0)
+        // The cause, as a status-affected vector's bits 1-2 give it: 01 a match, 10 the end of a block, 11 both. A
+        // match that does not stop the search interrupts when the block ends (Write Register 4: interrupt on match).
+        int cause = (_matched && (_interruptControl & 0x01) != 0 ? 1 : 0)
             | (endOfBlock && (_interruptControl & 0x02) != 0 ? 2 : 0);
 
         if (cause != 0) { Interrupt(cause); }
@@ -357,13 +368,15 @@ public sealed class Z80Dma : IZ80DaisyDevice
                 _destinationStarted = false;
                 break;
             case 0xCF:
+                // Load clears bit 0 and sets bit 5, keeping whether a byte matched (Read Register 0).
                 Load();
-                _status = 0x38;
+                _status = (byte)((_status & ~0x01) | 0x20);
                 break;
             case 0xD3:
                 _counter = 0;
                 _lastByte = false;
-                _status = 0x38;
+                _matched = false;
+                _status |= 0x20;
                 break;
             case 0xAF:
                 _interruptsEnabled = false;
@@ -384,7 +397,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
                 _readBack.Enqueue(_status);
                 break;
             case 0x8B:
-                _status = 0x38;
+                // Reinitialize Status Byte sets bits 4 and 5 alone (Table 14).
+                _status |= 0x30;
                 break;
             case 0xA7:
                 StartReadSequence();
@@ -410,6 +424,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
         _addressB = _portBStart;
         _counter = 0;
         _lastByte = false;
+        _matched = false;
         _destinationStarted = false;
     }
 

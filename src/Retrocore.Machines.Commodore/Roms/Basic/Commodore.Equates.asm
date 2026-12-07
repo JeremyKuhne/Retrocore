@@ -913,7 +913,7 @@ KernalTestStopKey = KernalReadClock + 3
 KernalGetInput = KernalTestStopKey + 3
 
 ;; Forgets every open file and resets the channels.
-;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64), CloseAllFiles (UNKN)
+;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 KernalCloseAll = KernalGetInput + 3
 
 ;; Reads the cursor's row and column into X and Y, with carry set, or moves the cursor there, with carry clear.
@@ -1003,7 +1003,7 @@ CheckStop = KernalSys + 3
 GetCharacter = CheckStop + 3
 
 ;; Close all open channels.
-;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64), CloseAllFiles (UNKN)
+;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 KernalCloseAll = GetCharacter + 3
 .endif
 

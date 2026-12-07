@@ -318,7 +318,7 @@ Settled by the owner on 2026-11-23, each as recommended in the question below it
 - X14. The kernal's jump-table entries and the kernal routines BASIC calls are top level with a `Kernal` prefix
   (`KernalOpen`, `KernalTalk`); the three vectors shared code calls are `CheckStop`, `GetCharacter` and
   `CloseAllFiles`. The screen editor's PRT keeps the Monitor's `ScreenOut`. (`CloseAllFiles` took the prefix on
-  2026-12-06, as `KernalCloseAll`, the kernals' name, with the old one in `Also:`: [C64.md](C64.md), the clean-up.)
+  2026-12-06, as `KernalCloseAll`, the kernals' name; the SDK's old name is not kept: [C64.md](C64.md), the clean-up.)
 - X15. The switches the tests predefine are renamed as drafted, and the tests change in the PR that renames each;
   the roots may assert that no old name is predefined.
 - X16. The table writes every local by its full path (`Statements::Let::Number`, `Strings::CollectGarbage::NextArray`).

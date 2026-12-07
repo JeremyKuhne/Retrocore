@@ -467,11 +467,15 @@ public sealed class Z80PeripheralBusTests
     }
 
     /// <summary>
-    ///  Reinitialize Status Byte forgets a match: a search stopped on one with interrupts off, then resumed after
-    ///  <c>$8B</c>, interrupts at the end of the block with bits 1-2 10, the end of the block alone.
+    ///  Reinitialize Status Byte and Reset forget a match: a search stopped on one with interrupts off, then resumed
+    ///  after <c>$8B</c>, or after <c>$C3</c> and force ready again, interrupts at the end of the block with bits 1-2
+    ///  10, the end of the block alone.
     /// </summary>
+    /// <param name="reset">Whether Reset, rather than Reinitialize Status Byte, comes between.</param>
     [TestMethod]
-    public void DmaReinitializedStatusForgetsTheMatch()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void DmaReinitializedStatusForgetsTheMatch(bool reset)
     {
         Trs80Model2Machine machine = Model2();
         Z80Dma dma = machine.Bus.Dma;
@@ -492,12 +496,42 @@ public sealed class Z80PeripheralBusTests
         dma.AddressA.Should().Be(0x1002, "the match stopped it");
         dma.PendingVector.Should().BeNull("interrupts are off");
 
-        // Reinitialize the status byte, enable interrupts and go on to the end of the block.
-        foreach (byte value in (byte[])[0x8B, 0xAB, 0x87]) { machine.Bus.Out(0xF8, value); }
+        // Reinitialize the status byte, or reset and force ready, enable interrupts and go on to the end of the block.
+        foreach (byte value in reset ? (byte[])[0xC3, 0xB3, 0xAB, 0x87] : [0x8B, 0xAB, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
         for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         dma.Enabled.Should().BeFalse("the block ended");
-        dma.PendingVector.Should().Be(0xAC, "bits 1-2 are 10: the block ended, and no byte matched since $8B");
+        dma.PendingVector.Should().Be(0xAC, "bits 1-2 are 10: the block ended, and no byte matched since");
+    }
+
+    /// <summary>
+    ///  With auto restart, the end of a block starts the next and leaves the status byte's bit 5 set, as the end of
+    ///  a block that restarts does not set it (UM008101-0601, Interrupts, page 102).
+    /// </summary>
+    [TestMethod]
+    public void DmaAutoRestartLeavesTheEndOfBlockBitSet()
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+
+        // A to B, port A $1000, length 1 (two bytes), both memory, incrementing, port B $3000; RDY active low with
+        // auto restart; load; force ready; enable.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7D, 0x00, 0x10, 0x01, 0x00, 0x14, 0x10, 0x8D, 0x00, 0x30, 0xB2, 0xCF, 0xB3, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        for (int tick = 0; tick < 5; tick++) { machine.Bus.Tick(); }
+
+        dma.Enabled.Should().BeTrue("the block restarted");
+        dma.AddressA.Should().Be(0x1000, "the restart loaded port A's address again");
+        machine.Bus.Out(0xF8, 0xBF);
+        (machine.Bus.In(0xF8) & 0x20).Should().NotBe(0, "bit 5 stays set across an auto restart");
     }
 
     private static void FinishInstruction<TBus>(

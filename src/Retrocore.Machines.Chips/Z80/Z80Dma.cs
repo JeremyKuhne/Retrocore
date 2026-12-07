@@ -275,7 +275,10 @@ public sealed class Z80Dma : IZ80DaisyDevice
     {
         Enabled = false;
         bool ready = _forceReady || Ready == _readyHigh;
-        _status = (byte)(0x09 | (_status & 0x10) | (endOfBlock ? 0 : 0x20) | (ready ? 0 : 0x02));
+
+        // With auto restart the end of a block does not clear bit 5 (UM008101-0601, Interrupts, page 102).
+        bool restart = endOfBlock && _autoRestart;
+        _status = (byte)(0x09 | (_status & 0x10) | (endOfBlock && !restart ? 0 : 0x20) | (ready ? 0 : 0x02));
 
         // The cause, as a status-affected vector's bits 1-2 give it: 01 a match, 10 the end of a block, 11 both. A
         // match that does not stop the search interrupts when the block ends (Write Register 4: interrupt on match).
@@ -283,7 +286,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
             | (endOfBlock && (_interruptControl & 0x02) != 0 ? 2 : 0);
 
         if (cause != 0) { Interrupt(cause); }
-        if (endOfBlock && _autoRestart)
+        if (restart)
         {
             Load();
             Enabled = true;

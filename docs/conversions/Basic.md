@@ -533,7 +533,7 @@ AppleSoft.Equates redefines about 90 names that the converted IIeEquates and Mon
     `KernalOpen`, `KernalCharacterOut`, `KernalRestoreChannels`. "Kernal" is Commodore's term.
   - The three vectors shared code calls take names both vendors define: `CheckStop` (ISCNTC), `GetCharacter`
     (CZGETL) and `CloseAllFiles` (CQCALL). (Since 2026-12-06, `$FFE7` is `KernalCloseAll`, with the prefix: X14 as
-    settled.)
+    settled. AppleSoft never defined `CloseAllFiles`; only the other two are names both vendors define.)
 - **Alternatives:**
   - a `Kernal` scope;
   - leave the kernal's names for its own conversion, with only `Also:` meanwhile.
@@ -2477,7 +2477,8 @@ prose.
 - Exceptions: the three vectors shared code calls get vendor-neutral names that AppleSoft also defines.
   - ISCNTC becomes `CheckStop`. AppleSoft's own ISCNTC routine, in part C or E, must take the same name.
   - CZGETL becomes `GetCharacter`. On the Apple it is an alias of ReadKey.
-  - CQCALL becomes `CloseAllFiles`. (Since 2026-12-06, `KernalCloseAll`, the kernals' name, no longer shared: X14.)
+  - CQCALL becomes `CloseAllFiles`. (Since 2026-12-06, `KernalCloseAll`, the kernals' name, no longer shared: X14.
+    AppleSoft never defined `CloseAllFiles`.)
 - The internal kernal routines in Basic4SystemEquates get descriptive names: InputCharacter (BASIN),
   OutputCharacter (BSOUT), GetInput (GETIN), RestoreChannels, Talk, Listen, Untalk, Unlisten, ReceiveByte,
   FindLogicalFile and so on.

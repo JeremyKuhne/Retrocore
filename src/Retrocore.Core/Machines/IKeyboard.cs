@@ -11,8 +11,8 @@ public interface IKeyboard
 {
     /// <summary>
     ///  Gets the largest code <see cref="Type"/> takes: 127, ASCII, on most machines; 255 where keys send codes with
-    ///  bit 7 set, as the PET's graphics keys and the Kaypro's cursor keys do; 140 on the Model 100, whose codes from
-    ///  128 are its function and command keys.
+    ///  bit 7 set, as the PET's graphics keys, the Kaypro's cursor keys and the Model II's keys with CAPS or CTRL do;
+    ///  140 on the Model 100, whose codes from 128 are its function and command keys.
     /// </summary>
     int MaximumCode { get; }
 

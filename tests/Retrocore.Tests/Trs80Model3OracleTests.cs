@@ -204,12 +204,13 @@ public partial class Trs80Model3OracleTests
     }
 
     /// <summary>
-    ///  Each Model II TRSDOS boots from drive 0, with version 5 of the boot ROM (MAME's <c>9733</c>), takes the date
-    ///  and time, and lists its directory, whose heading shows the time. MAME's port A reads the drive's two-sided and
-    ///  disk change signals inverted, which the script corrects (<c>RETRO_FLIP</c>); uncorrected, TRSDOS 1.2 in MAME
-    ///  restores the drive before each access it checks, and asks for the date about 13 seconds later. Each key is
-    ///  typed at its own time, a tenth of a second apart, so the clock is set at the same moment on both sides: MAME's
-    ///  natural keyboard types a string about that fast, where this side's keyboard takes a key every 10 ms.
+    ///  Each Model II TRSDOS boots from drive 0, with version 5 of the boot ROM (MAME's <c>9733</c>), takes the date and
+    ///  time, and lists its directory, whose heading shows the time. MAME's port A reads the drive's two-sided and disk
+    ///  change signals inverted, which the script corrects (<c>RETRO_FLIP</c>); uncorrected, TRSDOS 1.2 in MAME restores
+    ///  the drive before each access it checks, and asks for the date about 13 seconds later. Each key is typed at its
+    ///  own time, a tenth of a second apart, so the clock is set at the same moment on both sides: MAME's natural
+    ///  keyboard types a string about that fast, where this side's keyboard sends each code at the end of a scan once
+    ///  the last is taken.
     /// </summary>
     /// <param name="image">The image's file name, in <c>trs80-disks</c>.</param>
     [TestMethod]

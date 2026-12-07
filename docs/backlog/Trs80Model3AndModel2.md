@@ -6,8 +6,8 @@ the Model I. Hardware beyond that, such as the RS-232 ports, hard disks and the 
 scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-yet) lists it.
 
 **Status:** every stage is built; what each still lacks is listed with it: TRSDOS on the Model II writing a file; the
-Model II's disk change signal; Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's
-ROM; MAME's `cpu_fc86` Model II boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
+Model II's disk change signal; Teledisk images, for TRSDOS-II 4.2; MAME's `cpu_fc86` Model II boot ROM, which needs a
+good dump; and TRSDOS 1.3 writing.
 
 ## Stages
 
@@ -47,7 +47,11 @@ ROM; MAME's `cpu_fc86` Model II boot ROM, which needs a good dump; and TRSDOS 1.
        is disabled waits for it to be enabled, only the mask following resets it, and the port is enabled once that mask
        is written (`Z80PioTests`). TRSDOS writes `$D0`, as in MAME.
      - **Writing.** TRSDOS on the Model II writing a file and its image saved back is untested.
-     - **The keyboard codes** need checking against the Model II keyboard's ROM.
+     - **The keyboard codes.** Done: they are the keyboard ROM's (`65-1991`), checked against its tables, and so is
+       its timing: a code at the end of each scan of the keys, once the last is taken, where it had been ASCII as
+       remembered, every code typed, 10 ms apart. CAPS sets bit 7, which TRSDOS clears; CTRL gives `|`, `\`, `~` and
+       DEL; `` ` `` has no key. MAME runs its keyboard's 8021 disabled, latching ASCII, so it is no check on them (see
+       [the keyboard](../Trs80Model3And2.md#the-keyboard)). Still open: the REPEAT key, as typed text is not held, and the `$FF` its ROM sends at power-on.
      - **The oracle past the prompt.** Done: MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restored the drive and sought
        again 17 times in its first 30 seconds, where ours seeks once. Not the PIO, nor the controller's or drive's
        timing: MAME reads the drive's active-low two-sided and disk change signals into port A uninverted, where the

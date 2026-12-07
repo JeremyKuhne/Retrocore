@@ -80,8 +80,10 @@ public sealed class Z80PioTests
     }
 
     /// <summary>
-    ///  A pending interrupt reaches the CPU only while the port's interrupt is enabled, and only an interrupt control
-    ///  word with the mask following resets it (section 4.4).
+    ///  The condition becoming true while the port's interrupt is disabled leaves an interrupt pending, which reaches
+    ///  the CPU once the port is enabled ("If an interrupt is pending when the enable flag is set, it will then be
+    ///  enabled onto the CPU interrupt request line", section 4.4); an interrupt control word with the mask following
+    ///  resets it.
     /// </summary>
     [TestMethod]
     public void PendingInterruptWaitsWhileDisabled()
@@ -89,20 +91,42 @@ public sealed class Z80PioTests
         byte input = 0x00;
         Z80Pio pio = new(() => input, () => 0xFF);
         SetUpPortA(pio);
+        pio.Write(2, 0x03);
         input = 0x01;
         Tick(pio);
-        pio.PendingVector.Should().Be(0xB2);
-
-        pio.Write(2, 0x03);
         pio.PendingVector.Should().BeNull("the interrupt is disabled");
         pio.Write(2, 0x83);
-        pio.PendingVector.Should().Be(0xB2, "the interrupt was still pending");
+        pio.PendingVector.Should().Be(0xB2, "INTRQ rose while it was disabled");
 
         pio.Write(2, 0xB7);
         pio.PendingVector.Should().BeNull("the mask follows, which resets the pending interrupt");
         pio.Write(2, 0xFE);
         Tick(pio);
         pio.PendingVector.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  An interrupt control word whose mask follows enables the port only once the mask is written (section 7.2), so
+    ///  an interrupt pending from the condition the new mask replaces does not reach the CPU before it.
+    /// </summary>
+    [TestMethod]
+    public void EnableWaitsForTheMask()
+    {
+        byte input = 0x00;
+        Z80Pio pio = new(() => input, () => 0xFF);
+        SetUpPortA(pio);
+        pio.Write(2, 0xB7);
+        input = 0x01;
+        Tick(pio);
+        pio.PendingVector.Should().BeNull("the mask has not been written");
+        pio.Write(2, 0xFE);
+        Tick(pio);
+        pio.PendingVector.Should().BeNull("the condition held when the mask was written");
+        input = 0x00;
+        Tick(pio);
+        input = 0x01;
+        Tick(pio);
+        pio.PendingVector.Should().Be(0xB2);
     }
 
     // Port A: vector $B2, bit control mode with bit 3 an output, interrupt enabled, OR, active high, the mask

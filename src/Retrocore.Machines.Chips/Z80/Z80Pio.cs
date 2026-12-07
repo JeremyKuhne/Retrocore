@@ -22,8 +22,10 @@ namespace Retrocore.Machines.Chips;
 ///   Z80-PIO Technical Manual, 1977, section 5.4). So writing the interrupt control word or the mask while the
 ///   condition already holds does not interrupt, nor does any other control word; the port waits for the inputs to
 ///   make the condition false and then true again.
-///   Only an interrupt control word with bit 4 set, the mask following, resets a pending interrupt (section 4.4), and
-///   a pending interrupt reaches the CPU only while the port's interrupt is enabled.
+///   The condition becoming true makes an interrupt pending whether or not the port's interrupt is enabled; it reaches
+///   the CPU once it is ("If an interrupt is pending when the enable flag is set, it will then be enabled onto the CPU
+///   interrupt request line", section 4.4). Only an interrupt control word with bit 4 set, the mask following, resets
+///   a pending interrupt, and its enable takes effect once the mask is written (section 7.2).
 ///  </para>
 /// </remarks>
 public sealed class Z80Pio : IZ80DaisyDevice
@@ -86,6 +88,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
             port.AwaitingDirection = false;
             port.AwaitingMask = false;
             port.Enabled = false;
+            port.EnableAfterMask = false;
             port.Matched = false;
             port.Pending = false;
             port.InService = false;
@@ -119,6 +122,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
         {
             port.Mask = value;
             port.AwaitingMask = false;
+            port.Enabled = port.EnableAfterMask;
             port.Matched = Matches(port);
             return;
         }
@@ -135,10 +139,11 @@ public sealed class Z80Pio : IZ80DaisyDevice
         }
         else if ((value & 0x0F) == 0x07)
         {
-            port.Enabled = (value & 0x80) != 0;
             port.All = (value & 0x40) != 0;
             port.High = (value & 0x20) != 0;
             port.AwaitingMask = (value & 0x10) != 0;
+            port.Enabled = !port.AwaitingMask && (value & 0x80) != 0;
+            port.EnableAfterMask = (value & 0x80) != 0;
             if (port.AwaitingMask) { port.Pending = false; }
             port.Matched = Matches(port);
         }
@@ -157,7 +162,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
         {
             if (port.Mode != 3) { continue; }
             bool match = Matches(port);
-            if (match && !port.Matched && port.Enabled) { port.Pending = true; }
+            if (match && !port.Matched && !port.AwaitingMask) { port.Pending = true; }
             port.Matched = match;
         }
     }

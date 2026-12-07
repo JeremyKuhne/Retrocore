@@ -30,7 +30,7 @@ namespace Retrocore.Tests;
 ///  </para>
 /// </remarks>
 [TestClass]
-public class Trs80Model3OracleTests
+public partial class Trs80Model3OracleTests
 {
     /// <summary>
     ///  Model III BASIC without a disk: <c>Cass?</c> and <c>Memory Size?</c>, a typed program, its run and the free
@@ -204,12 +204,12 @@ public class Trs80Model3OracleTests
     }
 
     /// <summary>
-    ///  Each Model II TRSDOS boots from drive 0, with version 5 of the boot ROM (MAME's <c>9733</c>), takes the date and
-    ///  time, and lists its directory, whose heading shows the time. MAME's port A reads the drive's two-sided and
+    ///  Each Model II TRSDOS boots from drive 0, with version 5 of the boot ROM (MAME's <c>9733</c>), takes the date
+    ///  and time, and lists its directory, whose heading shows the time. MAME's port A reads the drive's two-sided and
     ///  disk change signals inverted, which the script corrects (<c>RETRO_FLIP</c>); uncorrected, TRSDOS 1.2 in MAME
-    ///  restores the drive before each access it checks, and asks for the date about 13 seconds later. Each key is typed at its own time, a tenth of a second apart, so the clock is set at
-    ///  the same moment on both sides: MAME's natural keyboard types a string about that fast, where this side's
-    ///  keyboard takes a key every 10 ms.
+    ///  restores the drive before each access it checks, and asks for the date about 13 seconds later. Each key is
+    ///  typed at its own time, a tenth of a second apart, so the clock is set at the same moment on both sides: MAME's
+    ///  natural keyboard types a string about that fast, where this side's keyboard takes a key every 10 ms.
     /// </summary>
     /// <param name="image">The image's file name, in <c>trs80-disks</c>.</param>
     [TestMethod]
@@ -283,7 +283,8 @@ public class Trs80Model3OracleTests
         }
 
         (FloppyDisk floppy, string format) = Trs80DiskImage.Read(File.ReadAllBytes(disk), ".dmk");
-        string copy = Path.Join(Directory.CreateTempSubdirectory("retrocore-imd").FullName, "M2LSDOS631.imd");
+        DirectoryInfo work = Directory.CreateTempSubdirectory("retrocore-imd");
+        string copy = Path.Join(work.FullName, "M2LSDOS631.imd");
         byte[] dump;
         try
         {
@@ -319,21 +320,25 @@ public class Trs80Model3OracleTests
         }
         finally
         {
-            Directory.Delete(Path.GetDirectoryName(copy)!, recursive: true);
+            work.Delete(recursive: true);
         }
     }
 
     private static string Root => ExternalTestData.Root;
 
-    // MAME's Model II clock gains two or three seconds as TRSDOS starts (see Trs80Model2Tests.ClockLatchesEachTick), so the
-    // seconds of the time in a directory listing's heading may differ: both headings must show a time at the same
-    // place, and its seconds are taken from MAME's.
+    // A time in a TRSDOS directory heading, hours, minutes and seconds.
+    [GeneratedRegex(@"\d\d\.\d\d\.(\d\d)", RegexOptions.CultureInvariant)]
+    private static partial Regex Clock();
+
+    // MAME's Model II clock gains two or three seconds as TRSDOS starts (see Trs80Model2Tests.ClockLatchesEachTick),
+    // so the seconds of the time in a directory listing's heading may differ: both headings must show a time at the
+    // same place, and its seconds are taken from MAME's.
     private static void AllowHeadingSeconds(byte[] oracle, byte[] ours)
     {
-        Regex clock = new(@"\d\d\.\d\d\.(\d\d)", RegexOptions.CultureInvariant);
-        System.Text.RegularExpressions.Match theirs = clock.Match(Encoding.Latin1.GetString(oracle, 0, 80));
-        System.Text.RegularExpressions.Match mine = clock.Match(Encoding.Latin1.GetString(ours, 0, 80));
+        System.Text.RegularExpressions.Match theirs = Clock().Match(Encoding.Latin1.GetString(oracle, 0, 80));
+        System.Text.RegularExpressions.Match mine = Clock().Match(Encoding.Latin1.GetString(ours, 0, 80));
         theirs.Success.Should().BeTrue("MAME's heading shows the time");
+        mine.Success.Should().BeTrue("the heading shows the time");
         mine.Index.Should().Be(theirs.Index, "the heading shows the time where MAME's does");
         Console.WriteLine($"The heading's time: {mine.Value} here, {theirs.Value} in MAME.");
         int seconds = theirs.Groups[1].Index;

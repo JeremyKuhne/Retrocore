@@ -5,9 +5,9 @@ known good dump, byte-identical to MAME's dumps, and boot to their prompts. This
 the Model I. Hardware beyond that, such as the RS-232 ports, hard disks and the Model 16's 68000, is out of its
 scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-yet) lists it.
 
-**Status:** every stage is built; what each still lacks is listed with it: TRSDOS on the Model II writing a file;
-Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's ROM; MAME's `cpu_fc86` Model II
-boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
+**Status:** every stage is built; what each still lacks is listed with it: TRSDOS on the Model II writing a file; the
+Model II's disk change signal; Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's
+ROM; MAME's `cpu_fc86` Model II boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
 
 ## Stages
 
@@ -39,23 +39,24 @@ boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
      the block's end with vector `$A8` and status affecting it, then looks for the flag set by the routine its table
      names at `$AC`. Zilog's DMA puts the cause in the vector's bits 1-2, 10 for the end of a block, but ours put 01, a
      match's, so the interrupt took the table's entry at `$AA`, and the test failed with its code `23`. Still open:
-     - **The PIO's bit-mode interrupt.** Done: in the same checks, ours interrupted as soon as port A's interrupt
-       was enabled with the controller's INTRQ already high, where MAME's waits for INTRQ to rise, and TRSDOS's routine,
+     - **The PIO's bit-mode interrupt.** Done: in the same checks, ours interrupted as soon as port A's interrupt was
+       enabled with the controller's INTRQ already high, where MAME's waits for INTRQ to rise, and TRSDOS's routine,
        which does not keep A, then wrote the controller `$01` where MAME's writes `$D0`. Zilog's Z80-PIO Technical
        Manual (1977, section 5.4) says "A Mode 3 interrupt will be generated only if the result of a Mode 3 logical
-       operation changes from false to true", so no control word interrupts now, only a pending interrupt waits while
-       the port is disabled, and only the mask following resets it (`Z80PioTests`); TRSDOS writes `$D0`, as in MAME.
+       operation changes from false to true", so no control word interrupts now; an interrupt that comes while the port
+       is disabled waits for it to be enabled, only the mask following resets it, and the port is enabled once that mask
+       is written (`Z80PioTests`). TRSDOS writes `$D0`, as in MAME.
      - **Writing.** TRSDOS on the Model II writing a file and its image saved back is untested.
      - **The keyboard codes** need checking against the Model II keyboard's ROM.
-     - **The oracle past the prompt.** Done: MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restored the drive and
-       sought again 17 times in its first 30 seconds, where ours seeks once. Not the PIO, nor the controller's or drive's
+     - **The oracle past the prompt.** Done: MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restored the drive and sought
+       again 17 times in its first 30 seconds, where ours seeks once. Not the PIO, nor the controller's or drive's
        timing: MAME reads the drive's active-low two-sided and disk change signals into port A uninverted, where the
        Model II Technical Reference Manual's Table 7 gives 1 for a two-sided diskette and for a door opened since the
        last select, and TRSDOS takes bit 2 set as a changed disk. The comparison corrects MAME's port A and now lists
        the directory (see [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)). Listing it found our clock
        gaining two seconds as TRSDOS 2.0a started: enabling the clock interrupt raised it again while the divided
-       vertical sync was high, where the manual's logic latches each tick, which reading `$FE` clears, and only gates
-       it (`Trs80Model2Tests.ClockLatchesEachTick`). MAME's clock does the same, so the seconds in the listing's
+       vertical sync was high, where the manual's logic latches each tick, which reading `$FE` clears, and only gates it
+       (`Trs80Model2Tests.ClockLatchesEachTick`). MAME's clock still gains that way, so the seconds in the listing's
        heading are allowed to differ.
      - **Disk change.** Port A's bit 2 always reads 0 here; a drive does not report its door opening.
    - **LS-DOS 6.3.1 boots.** Done: from its DMK image it shows its welcome screen, takes the date and lists its

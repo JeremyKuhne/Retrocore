@@ -62,6 +62,11 @@ internal sealed class Z80PioPort(Func<byte> input, Action<byte>? sink)
     public bool Enabled { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the port interrupts once the mask that its interrupt control word said follows is written.
+    /// </summary>
+    public bool EnableAfterMask { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether every watched bit must be active (AND) rather than any (OR).
     /// </summary>
     public bool All { get; set; }

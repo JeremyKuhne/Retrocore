@@ -191,10 +191,11 @@ public class MachineInstructionSteppingTests
     }
 
     /// <summary>
-    ///  A maskable PIO interrupt waits for IFF1, then acknowledges its daisy-chain device.
+    ///  The Kaypro's general PIO, whose inputs are pulled up, does not interrupt when its bit control mode watches an
+    ///  input that is already active: a PIO interrupts only when its condition becomes true. HALT keeps waiting.
     /// </summary>
     [TestMethod]
-    public void KayproHaltRespectsThePioInterruptMask()
+    public void KayproPioWithSteadyInputsDoesNotInterrupt()
     {
         KayproMachine machine = Kaypro();
         machine.StepInstruction();
@@ -203,14 +204,12 @@ public class MachineInstructionSteppingTests
         machine.Bus.Out(0x09, 0xFF); // All inputs
         machine.Bus.Out(0x09, 0xB7); // Enabled, active high, mask follows
         machine.Bus.Out(0x09, 0xFE); // Watch bit 0
-        machine.Bus.Tick();
-        machine.InterruptRequested.Should().BeTrue();
-        machine.StepInstruction().Cycles.Should().Be(0, "IFF1 is clear");
-        machine.Processor.IsWaiting.Should().BeTrue();
         machine.Processor.Registers = machine.Processor.Registers with { Iff1 = true, InterruptMode = 1 };
-        machine.StepInstruction().Cycles.Should().Be(13);
-        machine.Processor.Registers.PC.Should().Be(0x38);
-        machine.Bus.GeneralPio.InService.Should().BeTrue();
+        machine.Bus.Tick();
+        machine.InterruptRequested.Should().BeFalse("the watched input was already high");
+        machine.StepInstruction();
+        machine.Processor.IsWaiting.Should().BeTrue();
+        machine.Bus.GeneralPio.InService.Should().BeFalse();
     }
 
     /// <summary>
@@ -322,11 +321,15 @@ public class MachineInstructionSteppingTests
     {
         Trs80Model2Machine machine = ModelTwo();
         machine.StepInstruction();
-        machine.Bus.Out(0xE3, 0x20); // Vector
-        machine.Bus.Out(0xE3, 0xCF); // Bit control
-        machine.Bus.Out(0xE3, 0xFF); // All inputs
-        machine.Bus.Out(0xE3, 0xB7); // Enabled, active high, mask follows
-        machine.Bus.Out(0xE3, 0xFE); // Watch bit 0
+        machine.Bus.Out(0xE2, 0x20); // Port A's vector
+        machine.Bus.Out(0xE2, 0xCF); // Bit control
+        machine.Bus.Out(0xE2, 0xFF); // All inputs
+        machine.Bus.Out(0xE2, 0xB7); // Enabled, active high, mask follows
+        machine.Bus.Out(0xE2, 0xFE); // Watch bit 0, the FD1791's INTRQ
+        machine.Bus.In(0xE4);
+        machine.Bus.Tick();
+        machine.InterruptRequested.Should().BeFalse("INTRQ has not risen since the mask was written");
+        machine.Bus.Out(0xE4, 0xD8); // Force interrupt now: INTRQ rises
         machine.Bus.Tick();
         machine.InterruptRequested.Should().BeTrue();
         machine.StepInstruction().Cycles.Should().Be(0, "IFF1 is clear");

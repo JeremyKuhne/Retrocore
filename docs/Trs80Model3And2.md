@@ -220,8 +220,8 @@ below with the file in it. The fixtures keep them under new names. TRSDOS 1.2, 2
 time and list their directories (`Trs80Model2RomTests.BootsItsDos`), and match MAME 0.289 through the listing
 (`Trs80Model3OracleTests.Model2DosMatchesMame`). LS-DOS 6.3.1 boots, takes the date and lists its directory
 (`Trs80Model2Tests.BootsLsDos`), and matches MAME 0.289 through the listing (`Model2LsDosMatchesMame`), which runs it in
-MAME from an IMD copy. TRSDOS-II 4.2 is a Teledisk image, which the media
-library does not read (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+MAME from an IMD copy. TRSDOS-II 4.2 is a Teledisk image, which the media library does not read (see the
+[backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
 TRSDOS's boot code checks the machine before it loads the DOS. One check copies 80 bytes to video RAM with the DMA,
 interrupting at the block's end with status affecting the vector, and waits for the routine at that vector; a vector

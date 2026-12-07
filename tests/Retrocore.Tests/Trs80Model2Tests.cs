@@ -120,8 +120,9 @@ public class Trs80Model2Tests
         bus.Out(0xFF, 0x20);
         bus.NmiRequested.Should().BeFalse("the tick was acknowledged");
 
+        // Three vertical syncs: the second ticks, and the third leaves the divided sync low.
         bus.Out(0xFF, 0x00);
-        for (int i = 0; i < 2 * Trs80Model2Timing.CyclesPerFrame; i++) { bus.Tick(); }
+        for (int i = 0; i < 3 * Trs80Model2Timing.CyclesPerFrame; i++) { bus.Tick(); }
         bus.NmiRequested.Should().BeFalse("the clock's interrupt is disabled");
         bus.Out(0xFF, 0x20);
         bus.NmiRequested.Should().BeTrue("the tick that came while it was disabled is latched");

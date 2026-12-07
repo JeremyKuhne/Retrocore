@@ -31,7 +31,8 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
             slot == 6 ? $"Drive {drive}" : $"Slot {slot}, drive {drive}",
             "Disk II 5¼-inch floppy drive",
             $"Disk II controller in slot {slot}",
-            // DOS 3.2's 13-sector images go in too, read only, as a launch's diskImage takes them.
+            // DOS 3.2's 13-sector images go in too; a 16-sector card cannot read one, and a changed one is saved as
+            // another format, as a .d13 is only read.
             formats: ["woz", "dsk", "do", "po", "d13"]) => Slot = slot;
 
     /// <summary>

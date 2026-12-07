@@ -327,7 +327,8 @@ public sealed partial class DesktopStartMediaTests
 
     /// <summary>
     ///  An Apple II's drive offers DOS 3.2's <c>.d13</c> for Insert, as a launch's <c>diskImage</c> takes it, and it goes
-    ///  in, read only; the Apple III's drives, which the catalog gives no <c>.d13</c>, do not offer it.
+    ///  in, unlocked, though it is saved only as another format; the Apple III's drives, which the catalog gives no
+    ///  <c>.d13</c>, do not offer it.
     /// </summary>
     [TestMethod]
     public void AnAppleIIDriveTakesAThirteenSectorImage()
@@ -337,7 +338,7 @@ public sealed partial class DesktopStartMediaTests
         using MachineSession session = new(configuration, saved: null, DesktopSettings.Load(path: null), keep: false);
         DeviceState drive = session.Host.DeviceStates().First(device => device.Kind == DeviceKind.FloppyDrive);
         drive.Info.Formats.Should().Contain("d13");
-        drive.Info.SaveFormats.Should().NotContain("d13", "a .d13 is read only");
+        drive.Info.SaveFormats.Should().NotContain("d13", "a .d13 is only read: a changed one is saved as another format");
 
         string image = Write("dos32.d13", new byte[35 * 13 * 256]);
         session.Device(drive.Id, "insert", new JsonObject { ["path"] = image });

@@ -30,12 +30,12 @@ ST_TIME:
     JNZ TIMCMD                          ; or TIME$ ON, OFF or STOP
     CALL TIMARG                         ; the time into the buffer
 
-;; Writes the clock's buffer to the clock chip (L_732A), with the 4 ms tick masked (L_765C), and returns to the
+;; Writes the clock's buffer to the clock chip (CLKWR), with the 4 ms tick masked (INTOFF), and returns to the
 ;; statement's caller with the text pointer stacked by CLKARG.
 SETTIM:
     LXI H,$F923                         ; the clock's buffer
     DI
-    CALL L_732A                         ; write it to the clock chip
+    CALL CLKWR                          ; write it to the clock chip
     EI
     POP H                               ; HL = the text, stacked by CLKARG
     RET
@@ -372,8 +372,8 @@ TRPLIN:
 ;; Remarks: Every 125 ticks, half a second, it reads the clock into $F933 and compares it with the alarm at $F93D,
 ;; recording ON TIME$'s event once (D_F943); every 12 of those, 6 seconds, it counts the power-off timer at $F931
 ;; down, setting $F932 to $FF when it runs out, but reloads it from D_F657 while a program runs. On the Model 100 a
-;; new month below the last one (D_F655) counts the year up. Every tick goes on at L_7391, the cursor's blink, which
-;; returns through L_7055, the keyboard's scan; each half second first calls L_7682, LcdDriver.asm's routine for the
+;; new month below the last one (D_F655) counts the year up. Every tick goes on at CSRBLK, the cursor's blink, which
+;; returns through KEYSCN, the keyboard's scan; each half second first calls IOCPOL, LcdDriver.asm's routine for the
 ;; device on ports $80-$83. D_F5FF is a hook in RAM, called first.
 TICK:
     CALL D_F5FF                         ; the RAM hook
@@ -411,7 +411,7 @@ TICK:
 TICK_1:
     LXI H,$F933                         ; the clock's time, for the alarm
     PUSH H
-    CALL L_7329                         ; read the clock
+    CALL CLKRD                          ; read the clock
     POP D
     LXI H,$F93D                         ; the alarm
     MVI B,$06
@@ -484,10 +484,10 @@ L_1BA8:
 .endif
 
 TICK_5:
-    CALL L_7682                         ; the device on ports $80-$83
+    CALL IOCPOL                         ; the device on ports $80-$83
 
 TICK_6:
-    JMP L_7391
+    JMP CSRBLK
 
 ;; Reloads the power-off timer from the POWER setting (D_F657).
 PWRRLD:
@@ -889,7 +889,7 @@ PRTAT_1:
     INR D
     CMP D
     JC FCERR                            ; the column within the line
-    LDA D_F63B                          ; the screen's rows
+    LDA SCRLIN                          ; the screen's rows
     INR E
     CMP E
     JC FCERR
@@ -958,7 +958,7 @@ ST_WIDTH:
     .byte $3A                           ; the hook's offset in the table at $FADA
 
 ;; SOUND pitch, length: plays a note; or SOUND ON or OFF, which sets D_FF44, which the cassette's routines test
-;; before L_7676.
+;; before BUZZ.
 ;;
 ;; Remarks: The pitch is below $4000; a length of 0 plays nothing. MUSIC plays the note.
 ;;
@@ -1048,7 +1048,7 @@ ST_CALL_2:
 ;; Errors: Illegal function call for a mode other than 0, through SETSCR's hook, until a program sets it
 ST_SCREEN:
     CPI ','                             ; no mode
-    LDA D_F638                          ; the screen as it is
+    LDA SCRNUM                          ; the screen as it is
     CNZ GETBYT
     CALL SETSCR
     DCX H
@@ -1063,7 +1063,7 @@ ST_SCREEN:
     POP H
     RET
 
-;; Sets the screen: 0, the LCD, 40 by 8 with the cursor where it was (D_F640). Any other is set back to 0 and
+;; Sets the screen: 0, the LCD, 40 by 8 with the cursor where it was (LCDCSR). Any other is set back to 0 and
 ;; goes to RST 7's hook $3E, for an external screen; by default the hook is FCERR. A hook that returns has it
 ;; set to 40 by 8, with CLMLST the A it leaves, 0 on entry.
 ;;
@@ -1071,21 +1071,21 @@ ST_SCREEN:
 ;; Keeps: HL
 SETSCR:
     PUSH H
-    STA D_F638                          ; the screen
+    STA SCRNUM                          ; the screen
     ANA A
     LXI D,$2808                         ; 40 by 8
-    LHLD D_F640                         ; the LCD's cursor
+    LHLD LCDCSR                         ; the LCD's cursor
     MVI A,$0E                           ; CLMLST for 40 columns
     JZ SETSCR_1
     XRA A
-    STA D_F638
+    STA SCRNUM
     RST 7
     .byte $3E                           ; the external screen's hook
 
 SETSCR_1:
     SHLD CSRY                           ; the cursor
     XCHG
-    SHLD D_F63B                         ; the rows and LINLEN
+    SHLD SCRLIN                         ; the rows and LINLEN
     STA CLMLST
     POP H
     RET
@@ -1096,7 +1096,7 @@ SETSCR_1:
 ;; Keeps: HL
 PRTLCD:
     PUSH H
-    CALL L_4BA0                         ; a carriage return to the printer
+    CALL FINLPT_1                       ; a carriage return to the printer
     LXI H,BEGLCD                        ; the screen's text
     MVI E,$08                           ; 8 lines
 
@@ -1109,7 +1109,7 @@ PRTLCD_2:
     INX H
     DCR D
     JNZ PRTLCD_2
-    CALL L_4BA0                         ; a carriage return
+    CALL FINLPT_1                       ; a carriage return
     DCR E
     JNZ PRTLCD_1
     POP H
@@ -1516,12 +1516,12 @@ ST_NAME_1:
     POP H
     RET
 
-;; Reads a file name and its device, RAM: if none is given (L_4C0F).
+;; Reads a file name and its device, RAM: if none is given (NAMFIL).
 ;;
 ;; Out:   D = the device's code, $F8 for RAM:, FILNAM = the name, HL = the text after it
 ;; Errors: Bad file name, Type mismatch
 FILARG:
-    CALL L_4C0F                         ; the name, D = the device; zero if none
+    CALL NAMFIL                         ; the name, D = the device; zero if none
     RNZ
     MVI D,$F8                           ; RAM:
     RET
@@ -1883,12 +1883,12 @@ NAMLEN_1:
     POP H
     RET
 
-;; Reads the file name at HL, of E characters (NAMLEN), into FILNAM (L_4C0B), and falls into Files.asm's MAKTXT,
+;; Reads the file name at HL, of E characters (NAMLEN), into FILNAM (NAMSTR), and falls into Files.asm's MAKTXT,
 ;; which finds or makes the DO file, for TEXT and TELCOM.
 ;;
 ;; Out:   HL = the file, DE = its entry, carry = set if it existed
 ;; Errors: Syntax error for a name with a device, Bad file name, Directory full, Out of memory
 NAMTXT:
     CALL NAMLEN
-    CALL L_4C0B
+    CALL NAMSTR
     JNZ SNERR

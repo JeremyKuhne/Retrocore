@@ -483,7 +483,9 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 - **The fourth round**: Commands.asm's RAM files' part, documenting Tandy's KILASC, with SDK names (M100-19).
 - **The fifth round**: the BCD math package, Math1.asm and Math2.asm, with Microsoft's names where a routine does
   the job of an MBASIC or Level II one, and SDK names for the BCD helpers (M100-20).
-- **Next.** The devices and the ROM's programs.
+- **The sixth round**: the screen, keyboard and output drivers, Lcd.asm, LcdDriver.asm, Keyboard.asm and Output.asm,
+  with Level II's video driver's names for the control codes and SDK names for the hardware (M100-21).
+- **Next.** The rest of the devices (Devices.asm, Io.asm, Cassette.asm, Startup.asm) and the ROM's programs.
 
 ## Still open
 

@@ -13,7 +13,7 @@ MENU:
     CALL CUROFF
     CALL ERAFNK
     CALL LOCK
-    LDA D_F638
+    LDA SCRNUM
     STA D_FDFA
     MVI A,$FF
     STA D_FAC8
@@ -361,7 +361,7 @@ L_59C9:
     RET
 
 L_59E5:
-    CALL L_73C5
+    CALL HIDCSR
     CALL L_59C9
     MVI B,$0A
     PUSH H
@@ -372,11 +372,11 @@ L_59F2:
     PUSH B
     PUSH D
     LHLD CSRY
-    CALL L_45CB
+    CALL REVFLP
     XCHG
-    CALL L_7440
+    CALL SETCEL
     DI
-    CALL L_73A9
+    CALL CSRINV
     EI
     POP D
     LXI H,CSRX
@@ -384,7 +384,7 @@ L_59F2:
     POP B
     DCR B
     JNZ L_59F2
-    CALL L_73C5
+    CALL HIDCSR
     POP H
     RET
 
@@ -500,7 +500,7 @@ L_5A94:
     JNZ L_5A81
 
 FNKSB:
-    LDA D_F63D
+    LDA SYSLIN
     ORA A
     CNZ DSPFNK
     RET
@@ -945,7 +945,7 @@ L_5DB1:
     XCHG
 
 L_5DBC:
-    LDA D_F63B
+    LDA SCRLIN
     DCR A
     DCR A
     STA D_FDEF

@@ -513,7 +513,7 @@ FINNOW:
 ;; $04 a trailing sign, $01 exponential form), E = the digits before the point and C = those after it, with the
 ;; point, B = the format characters left. The stack holds the format's descriptor, whether values remain, and the
 ;; text pointer. FLGINP, Microsoft's USFLG, is whether a pass over the format printed a value. The fields are
-;; MBASIC's but for & and the underline, which the Model 100 lacks. On the Tandy 102, L_7304 also copies a format
+;; MBASIC's but for & and the underline, which the Model 100 lacks. On the Tandy 102, USGSTR also copies a format
 ;; descriptor below $F5F0 to a temporary.
 ;;
 ;; In:    HL = the text after USING
@@ -525,7 +525,7 @@ PRINUS:
 .if MODEL = 100
     CALL CHKSTR                         ; it must be a string
 .else
-    CALL L_7304                         ; CHKSTR, and a descriptor below $F5F0 copied to a temporary
+    CALL USGSTR                         ; CHKSTR, and a descriptor below $F5F0 copied to a temporary
 .endif
 
     RST 1

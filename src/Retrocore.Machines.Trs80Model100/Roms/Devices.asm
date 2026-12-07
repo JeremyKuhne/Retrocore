@@ -144,7 +144,7 @@ L_13A5:
     LDA D_FAAD
     ANA A
     RZ
-    LDA D_F63D
+    LDA SYSLIN
     XRI $FF
 
 L_13AF:
@@ -164,19 +164,19 @@ L_13C0:
     RET
 
 L_13C2:
-    LDA D_F63F
+    LDA CSRFLG
     STA D_FACB
     ANA A
     RNZ
     CALL CURSON
-    JMP L_4262
+    JMP ESCRSM
 
 L_13D0:
     LDA D_FACB
     ANA A
     RNZ
     CALL CUROFF
-    JMP L_4262
+    JMP ESCRSM
 
 CHSNS:
     LDA D_F62D
@@ -215,7 +215,7 @@ L_1402:
 
 L_1412:
     XRA A
-    STA D_FFAA
+    STA KBCNT
     JMP ST_STOP
 
 ST_POWER:
@@ -282,13 +282,13 @@ PNOTAB:
     CALL PRINTR
     JNC L_147F
     XRA A
-    STA D_FACD
+    STA LPTOK
     JMP L_1494
 
 L_147F:
     PUSH PSW
     MVI A,$FF
-    STA D_FACD
+    STA LPTOK
     CALL PWRRLD
     POP PSW
     RET
@@ -375,7 +375,7 @@ L_14DE:
 L_14E5:
     POP PSW
     PUSH PSW
-    CALL L_431F
+    CALL DSP_1
 
 L_14EA:
     CALL PWRRLD
@@ -1064,7 +1064,7 @@ L_1887:
 FN_EOF:
     RST 7
     .byte $26                           ; the hook's offset in the table at $FADA
-    CALL L_4C81
+    CALL FILFRM
     JZ CFERR
     CPI $01
     JNZ NMERR
@@ -1246,14 +1246,14 @@ L_199A:
     INX H
     RET
 
-;; Reads the clock chip into the clock's buffer at $F923 (L_7329), with the 4 ms tick masked (L_765C).
+;; Reads the clock chip into the clock's buffer at $F923 (CLKRD), with the 4 ms tick masked (INTOFF).
 ;;
 ;; Keeps: HL
 GETCLK:
     PUSH H
     LXI H,$F923
     DI
-    CALL L_7329
+    CALL CLKRD
     EI
     POP H
     RET

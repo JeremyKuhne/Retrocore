@@ -18,32 +18,32 @@ IOINIT:
     MVI A,$43
     OUT $B8
     MVI A,$05
-    CALL L_7383
+    CALL CLKCMD
     MVI A,$ED
     OUT $BA
     XRA A
-    STA D_FF45
+    STA PORTE8
     OUT $E8
     OUT $A8
 
 .if MODEL = 100
-    CALL L_7682
+    CALL IOCPOL
 .else
     CALL L_6C2C
 .endif
 
-    CALL L_7533
+    CALL LCDALL
     XRA A
     OUT $FE
-    CALL L_7533
+    CALL LCDALL
     MVI A,$3B
     OUT $FE
-    CALL L_752B
-    CALL L_7533
+    CALL LCDSTP
+    CALL LCDALL
     MVI A,$39
     OUT $FE
     EI
-    CALL L_76A0
+    CALL IOCSTA
     JNC L_6D1E
 
 L_6D1D:
@@ -62,7 +62,7 @@ L_6D1E:
     LXI D,$E000
     RST 3
     RNC
-    CALL L_76B6
+    CALL IOCBOT
     PUSH PSW
     JC L_6D1D
 
@@ -75,16 +75,16 @@ PRINTR:
     MOV C,A
 
 L_6D41:
-    CALL L_729F
+    CALL SHFBRK
     JC L_6D6A
     IN $BB
     ANI $06
     XRI $02
     JNZ L_6D41
-    CALL L_765C
+    CALL INTOFF
     MOV A,C
     OUT $B9
-    LDA D_FF45
+    LDA PORTE8
     MOV B,A
     ORI $02
     OUT $E8
@@ -120,12 +120,12 @@ RV232C:
     PUSH H
     PUSH D
     PUSH B
-    LXI H,L_71F8
+    LXI H,INTRET_2
     PUSH H
     LXI H,$FF86
 
 L_6D88:
-    CALL L_729F
+    CALL SHFBRK
     RC
     CALL RCVX
     JZ L_6D88
@@ -156,7 +156,7 @@ L_6DAC:
     PUSH D
     PUSH B
     PUSH PSW
-    LXI H,L_71F7
+    LXI H,INTRET_1
     PUSH H
     IN $C8
     LXI H,$FF8D
@@ -250,7 +250,7 @@ SD232C:
     JC L_6E4A
 
 L_6E3A:
-    CALL L_729F
+    CALL SHFBRK
     JC L_6E4A
     IN $D8
     ANI $10
@@ -284,7 +284,7 @@ L_6E65:
     RET
 
 L_6E69:
-    CALL L_729F
+    CALL SHFBRK
     RC
     LDA D_FF40
     ORA A
@@ -340,7 +340,7 @@ L_6EB3:
     CALL L_6F39
     DCR A
     STA D_FF43
-    JMP L_71F7
+    JMP INTRET_1
 
 CLSCOM:
     IN $BA
@@ -366,7 +366,7 @@ L_6EE5:
     PUSH PSW
     LDA D_FF44
     ORA A
-    CZ L_7676
+    CZ BUZZ
     POP PSW
     RET
 

@@ -2,74 +2,86 @@
 ;;
 ;; Runs at $7055-$744B. Model100.asm describes the ROM as a whole and how it is named.
 
-L_7055:
-    LXI H,L_71F4
+;; Scans the keyboard every third tick of the 4 ms interrupt (KBTICK), then leaves the interrupt by INTRET.
+;;
+;; Remarks: Each column of the matrix, and the modifier row (KEYMOD), is read into KBRAW, a bit set for each key down;
+;; a column that reads the same on two scans is taken into KBDEB, and a key newly down there (KEYNEW) is taken by
+;; KEYTAK at the end of the same scan; KBNEW lets only one new key in a scan. A held key repeats after 84 scans and
+;; then every 6, while fewer than two keys wait in the buffer, except the keys from $33 up. No key at all goes to
+;; KEYIDL.
+KEYSCN:
+    LXI H,INTRET
     PUSH H
-    LXI H,$FF8F
-    DCR M
+    LXI H,KBTICK
+    DCR M                               ; every third tick
     RNZ
     MVI M,$03
-    LXI H,$FF99
-    LXI D,$FFA2
-    CALL L_72B1
+    LXI H,KBRAW+8
+    LXI D,KBMOD
+    CALL KEYMOD                         ; the modifier row
     CMA
     CMP M
     MOV M,A
-    CZ L_7101
+    CZ BRKKEY                           ; stable: take it
     XRA A
     OUT $B9
     IN $E8
     INR A
     MVI A,$FF
     OUT $B9
-    JZ L_71FD
+    JZ KEYIDL                           ; no key down
     MVI A,$7F
     MVI C,$07
 
-L_7080:
+KEYSCN_1:
     DCX H
     DCX D
     MOV B,A
-    OUT $B9
+    OUT $B9                             ; one column
     IN $E8
     CMA
     CMP M
     MOV M,A
-    JNZ L_7092
+    JNZ KEYSCN_2                        ; not stable yet
     LDAX D
     CMP M
-    CNZ L_70C5
+    CNZ KEYNEW                          ; stable and changed
 
-L_7092:
+KEYSCN_2:
     MVI A,$FF
     OUT $B9
     MOV A,B
     RRC
     DCR C
-    JP L_7080
+    JP KEYSCN_1
     DCX H
     MVI M,$02
-    LXI H,$FFA5
+    LXI H,KBNEW
     DCR M
-    JZ L_711A
+    JZ KEYTAK                           ; a new key this scan
     INR M
     RM
-    LDA D_FFA7
-    LHLD D_FFA8
+    LDA KBBIT
+    LHLD KBADR
     ANA M
-    RZ
-    LDA D_FFAA
+    RZ                                  ; the key is up: no repeat
+    LDA KBCNT
     CPI $02
-    RNC
-    LXI H,$FFA4
+    RNC                                 ; keys waiting: no repeat
+    LXI H,KBRPT
     DCR M
     RNZ
-    MVI M,$06
+    MVI M,$06                           ; repeat every 6 scans
     MVI A,$01
-    STA D_FFF3
-    JMP L_7122
+    STA BLKCNT
+    JMP KEYDEC
 
-L_70C5:
+;; Finds a key newly down in a stable column and marks it for KEYTAK: KBNEW, KBKEY (the column times 8 plus the
+;; row), KBBIT and KBADR. A second new key in the same scan waits for the next.
+;;
+;; In:    A = the column's debounced bits, C = the column, HL = its raw byte, DE = its debounced byte
+;; Keeps: BC, DE, HL
+KEYNEW:
     PUSH B
     PUSH H
     PUSH D
@@ -77,38 +89,38 @@ L_70C5:
     MVI A,$80
     MVI E,$07
 
-L_70CD:
+KEYNEW_1:
     MOV D,A
     ANA M
-    JZ L_70D6
+    JZ KEYNEW_2
     ANA B
-    JZ L_70E2
+    JZ KEYNEW_4
 
-L_70D6:
+KEYNEW_2:
     MOV A,D
     RRC
     DCR E
-    JP L_70CD
+    JP KEYNEW_1
     POP D
 
-L_70DD:
+KEYNEW_3:
     POP H
     MOV A,M
     STAX D
     POP B
     RET
 
-L_70E2:
-    LXI H,$FFA5
+KEYNEW_4:
+    LXI H,KBNEW
     INR A
     CMP M
-    JNZ L_70EE
+    JNZ KEYNEW_5
     POP D
     POP H
     POP B
     RET
 
-L_70EE:
+KEYNEW_5:
     MOV M,A
     MOV A,C
     RLC
@@ -116,264 +128,295 @@ L_70EE:
     RLC
     ORA E
     INX H
-    MOV M,A
+    MOV M,A                             ; KBKEY = the column times 8 plus the row
     INX H
     MOV M,D
     POP D
     XCHG
-    SHLD D_FFA8
+    SHLD KBADR
     XCHG
-    JMP L_70DD
+    JMP KEYNEW_3
 
-L_7101:
+;; Takes the debounced modifier row: BREAK newly down makes CTRL-C with SHIFT, CTRL-S (PAUSE) without, and
+;; returns into KEYDEC_12+2 to queue it, which leaves the interrupt and so skips the rest of that scan.
+;;
+;; In:    HL = the address of the row read now, DE = KBMOD's address
+BRKKEY:
     LDAX D
     MOV B,A
     MOV A,M
     STAX D
     RLC
-    RNC
+    RNC                                 ; BREAK is not down
     MOV A,B
     RLC
-    RC
+    RC                                  ; it was already
     XTHL
-    LXI H,$71C4
+    LXI H,KEYDEC_12+2                   ; return into KEYDEC_12+2, to queue it
     XTHL
     MVI B,$00
     MOV D,B
     MOV A,M
     RRC
-    MVI A,$03
+    MVI A,$03                           ; with SHIFT: CTRL-C
     RC
-    MVI A,$13
+    MVI A,$13                           ; without: CTRL-S
     RET
 
-L_711A:
+;; Takes the new key: KBRPT gets the repeat's first wait, 84 scans, and KBMDS the modifiers; it falls into KEYDEC.
+KEYTAK:
     DCX H
-    MVI M,$54
+    MVI M,$54                           ; 84 scans before it repeats
     DCX H
-    LDA D_FFA2
+    LDA KBMOD
     MOV M,A
 
-L_7122:
-    LDA D_FFA6
+;; Turns the key KBKEY, with the modifiers KBMDS, into a character and queues it.
+;;
+;; Remarks: The tables are KBNORM and KBSHFT for the character keys, KBGRPH and KBCODE for GRAPH and CODE, KBFUNC and
+;; KBFSHF, from key $2C, for the keys from $2C up; CTRL goes to KEYCTL, NUM to KEYNUM and CAPS to KEYCAP. A function
+;; key F1 to F8 whose ON KEY trap is on (KEYTRP) while a program runs, outside TEXT and TELCOM (any of $F650's bits 5
+;; to 7: TEXT sets bit 7, TELCOM bit 6), becomes $80 plus its number in KBSPC; any other function key is queued with
+;; $FF as its second byte. CTRL-C and CTRL-S (PAUSE) go to KBSPC as well, except in TEXT and TELCOM ($F650's bits 6
+;; and 7); CTRL-C empties the queue before it is queued. The queue, at KBCNT, holds up to 32 keys of two bytes each.
+KEYDEC:
+    LDA KBKEY
     MOV C,A
     LXI D,$002C
     MOV B,D
     CPI $33
-    JC L_7133
-    LXI H,$FFA7
+    JC KEYDEC_1
+    LXI H,KBBIT
     MOV M,B
 
-L_7133:
-    LDA D_FFA3
-    RRC
+KEYDEC_1:
+    LDA KBMDS
+    RRC                                 ; carry: SHIFT
     PUSH PSW
     MOV A,C
     CMP E
-    JC L_7184
+    JC KEYDEC_5
     CPI $30
-    JNC L_7148
+    JNC KEYDEC_2
     POP PSW
     PUSH PSW
     RRC
-    JC L_7184
+    JC KEYDEC_5
 
-L_7148:
-    LXI H,D_7CEF
+KEYDEC_2:
+    LXI H,KBFUNC-$2C
     POP PSW
-    JNC L_7152
-    LXI H,D_7CDB
+    JNC KEYDEC_3
+    LXI H,KBFSHF-$2C
 
-L_7152:
+KEYDEC_3:
     DAD B
     MOV A,M
     RLC
     ORA A
     RAR
     MOV C,A
-    JNC L_71E4
+    JNC KEYDEC_14                       ; not a function key: queue it
     CPI $08
-    JNC L_7180
+    JNC KEYDEC_4
     LDA D_F650
     ANI $E0
-    JNZ L_7180
+    JNZ KEYDEC_4
     LHLD CURLIN
     MOV A,H
     ANA L
     INR A
-    JZ L_7180
+    JZ KEYDEC_4                         ; no program running
     LXI H,KEYTRP
     DAD B
     MOV A,M
     ORA A
-    JZ L_7180
+    JZ KEYDEC_4
     MOV A,C
     ORI $80
-    JMP L_71D5
+    JMP KEYDEC_13                       ; an ON KEY trap
 
-L_7180:
+KEYDEC_4:
     DCR B
-    JMP L_71E4
+    JMP KEYDEC_14
 
-L_7184:
+KEYDEC_5:
     POP PSW
-    JC L_7189
+    JC KEYDEC_6
     MOV E,B
 
-L_7189:
+KEYDEC_6:
     RRC
     PUSH PSW
-    JC L_720A
+    JC KEYCTL                           ; CTRL
 
-L_718E:
-    LXI H,D_7C49
+KEYDEC_7:
+    LXI H,KBGRPH
     RRC
-    JC L_71B5
-    LXI H,D_7CA1
+    JC KEYDEC_9                         ; GRAPH
+    LXI H,KBCODE
     RRC
-    JC L_71B5
+    JC KEYDEC_9                         ; CODE
     RRC
-    JNC L_71AE
-    LXI H,D_7BF1
+    JNC KEYDEC_8                        ; not NUM
+    LXI H,KBNORM
     DAD B
     PUSH D
     MOV D,A
-    CALL L_7233
+    CALL KEYNUM
     MOV A,D
     POP D
-    JZ L_71B7
+    JZ KEYDEC_11
 
-L_71AE:
+KEYDEC_8:
     RRC
-    CC L_722C
-    LXI H,D_7BF1
+    CC KEYCAP                           ; CAPS
+    LXI H,KBNORM
 
-L_71B5:
+KEYDEC_9:
     DAD D
 
-L_71B6:
+KEYDEC_10:
     DAD B
 
-L_71B7:
+KEYDEC_11:
     POP PSW
     MOV A,M
-    JNC L_71C2
+    JNC KEYDEC_12
     CPI $60
     RNC
-    ANI $3F
+    ANI $3F                             ; CTRL: a control code
     .byte $DA                           ; JC $C8B7: skips the next two bytes, unless it jumps
 
-L_71C2:
+KEYDEC_12:
     ORA A
     RZ
     MOV C,A
     ANI $EF
     CPI $03
-    JNZ L_71E4
+    JNZ KEYDEC_14
     LDA D_F650
     ANI $C0
-    JNZ L_71E4
+    JNZ KEYDEC_14
     MOV A,C
 
-L_71D5:
-    STA D_FFEB
+KEYDEC_13:
+    STA KBSPC                           ; a special key for BRKCHK
     CPI $03
     RNZ
-    LXI H,$FFAA
+    LXI H,KBCNT
     MVI M,$01
     INX H
-    JMP L_71F0
+    JMP KEYDEC_15
 
-L_71E4:
-    LXI H,$FFAA
+KEYDEC_14:
+    LXI H,KBCNT
     MOV A,M
     CPI $20
-    RZ
+    RZ                                  ; the queue is full
     INR M
     RLC
     INX H
     MOV E,A
     DAD D
 
-L_71F0:
+KEYDEC_15:
     MOV M,C
     INX H
     MOV M,B
     POP PSW
 
-L_71F4:
+;; Leaves the clock's interrupt: unmasks it and restores PSW, BC, DE and HL, which the interrupt pushed.
+;;
+;; Entry: INTRET_1 = with the clock's interrupt as it is, INTRET_2 = restores BC, DE and HL only
+INTRET:
     MVI A,$09
     SIM
 
-L_71F7:
+INTRET_1:
     POP PSW
 
-L_71F8:
+INTRET_2:
     POP B
     POP D
     POP H
     EI
     RET
 
-L_71FD:
-    LXI H,$FF90
+;; Counts the scans with no key down in KBIDLE, which KEYSCN sets to 2 on every scan with a key down: on the second
+;; scan with none, and every 256 after, KBRAW and KBDEB are cleared (L_4F0A).
+KEYIDL:
+    LXI H,KBIDLE
     DCR M
     RNZ
-    LXI H,$FF91
+    LXI H,KBRAW
     MVI B,$11
     JMP L_4F0A
 
-L_720A:
+;; Takes a key with CTRL: a letter from KBSHFT and an arrow key from KBCARW, and any other key from its table; the
+;; character's low 6 bits are its control code, and a character of $60 or more gives none (KEYDEC_11).
+KEYCTL:
     MOV A,C
     CPI $1A
-    LXI H,D_7C1D
-    JC L_71B6
+    LXI H,KBSHFT
+    JC KEYDEC_10
     CPI $2C
-    JC L_721D
+    JC KEYCTL_1
     CPI $30
-    JC L_7222
+    JC KEYCTL_2
 
-L_721D:
+KEYCTL_1:
     POP PSW
     PUSH PSW
-    JMP L_718E
+    JMP KEYDEC_7
 
-L_7222:
+KEYCTL_2:
     SUI $2C
-    LXI H,D_7D2F
+    LXI H,KBCARW
     MOV C,A
     DAD B
-    JMP L_71B7
+    JMP KEYDEC_11
 
-L_722C:
+;; With CAPS on, sets E to KBSHFT's offset for a letter key.
+;;
+;; In:    C = the key
+;; Out:   E = 44 for a letter
+KEYCAP:
     MOV A,C
     CPI $1A
     RNC
     MVI E,$2C
     RET
 
-L_7233:
+;; Looks up the key's character in KBNUM, the seven keys NUM makes digits.
+;;
+;; In:    HL = the key's entry in KBNORM
+;; Out:   zero = set if it is there, HL = its digit, A = the character, E changed
+KEYNUM:
     MOV A,M
     MVI E,$06
-    LXI H,D_7CF9
+    LXI H,KBNUM
 
-L_7239:
+KEYNUM_1:
     CMP M
     INX H
     RZ
     INX H
     DCR E
-    JP L_7239
+    JP KEYNUM_1
     RET
 
+;; Takes the next key from the keyboard's queue, if there is one.
+;;
+;; Out:   A = the character, or 0 for none, zero = set for none, carry = set for a function key
 KYREAD:
-    CALL L_765C
-    LDA D_FFAA
+    CALL INTOFF                         ; mask the clock
+    LDA KBCNT
     ORA A
-    JZ L_726A
-    LXI H,$FFAC
+    JZ KYREAD_3
+    LXI H,KBCNT+2
     MOV A,M
-    ADI $02
+    ADI $02                             ; carry: a function key
     DCX H
     MOV A,M
     PUSH PSW
@@ -383,52 +426,59 @@ KYREAD:
     RLC
     MOV C,A
     INX H
-    LXI D,$FFAD
+    LXI D,KBCNT+3
 
-L_725E:
+KYREAD_1:
     DCR C
-    JM L_7269
+    JM KYREAD_2
     LDAX D
     MOV M,A
     INX H
     INX D
-    JMP L_725E
+    JMP KYREAD_1
 
-L_7269:
+KYREAD_2:
     POP PSW
 
-L_726A:
+KYREAD_3:
     PUSH PSW
     MVI A,$09
     SIM
     POP PSW
     RET
 
+;; Tells whether a key waits, and whether CTRL-C was pressed (BRKCHK, which takes KBSPC: a CTRL-S is lost and an ON
+;; KEY trap requested).
+;;
+;; Out:   zero = set for no key, carry = set for CTRL-C
 KEYX:
     CALL BRKCHK
-    JZ L_727E
+    JZ KEYX_1
     CPI $03
-    JNZ L_727E
+    JNZ KEYX_1
     ORA A
     STC
     RET
 
-L_727E:
-    LDA D_FFAA
+KEYX_1:
+    LDA KBCNT
     ORA A
     RET
 
+;; Takes KBSPC, the special key the keyboard saw: CTRL-C, CTRL-S, or an ON KEY trap, which it requests (TRPREQ).
+;;
+;; Out:   A = CTRL-C or CTRL-S, or 0, the flags set by it
 BRKCHK:
     PUSH H
-    LXI H,$FFEB
+    LXI H,KBSPC
     MOV A,M
-    MVI M,$00
+    MVI M,$00                           ; taken
     POP H
     ORA A
-    RP
+    RP                                  ; not a trap
     PUSH H
     PUSH B
-    LXI H,$F7CA
+    LXI H,TRPTBL+6-$180                 ; the key's trap is at TRPTBL+6 plus 3 times its number
     MOV C,A
     MVI B,$00
     DAD B
@@ -440,11 +490,15 @@ BRKCHK:
     XRA A
     RET
 
-L_729F:
+;; Tells whether SHIFT and BREAK are both down, keeping port $B9's columns.
+;;
+;; Out:   carry = set if they are
+;; Keeps: BC, DE, HL
+SHFBRK:
     PUSH B
     IN $B9
     MOV C,A
-    CALL L_72B1
+    CALL KEYMOD
     PUSH PSW
     MOV A,C
     OUT $B9
@@ -455,7 +509,10 @@ L_729F:
     STC
     RET
 
-L_72B1:
+;; Reads the keyboard's modifier row, through port $BA's bit 0.
+;;
+;; Out:   A = the row, a bit clear for each key down, B = port $BA's bits less bit 0
+KEYMOD:
     MVI A,$FF
     OUT $B9
     IN $BA
@@ -470,6 +527,11 @@ L_72B1:
     POP PSW
     RET
 
+;; Sounds the buzzer at the 8155 timer's count in DE for B units of about 20 ms, for SOUND.
+;;
+;; Remarks: SHIFT and BREAK together stop it, leaving CTRL-C in KBSPC.
+;;
+;; In:    DE = the timer's count, B = the length
 MUSIC:
     DI
     MOV A,E
@@ -478,33 +540,33 @@ MUSIC:
     ORI $40
     OUT $BD
     MVI A,$C3
-    OUT $B8
+    OUT $B8                             ; start the timer
     IN $BA
     ANI $F8
     ORI $20
     OUT $BA
 
-L_72DA:
-    CALL L_729F
-    JNC L_72E8
+MUSIC_1:
+    CALL SHFBRK                         ; SHIFT and BREAK stop it
+    JNC MUSIC_2
     MVI A,$03
-    STA D_FFEB
-    JMP L_72F9
+    STA KBSPC
+    JMP MUSIC_4
 
-L_72E8:
+MUSIC_2:
     MVI C,$64
 
-L_72EA:
+MUSIC_3:
     PUSH B
     MVI C,$1E
-    CALL L_7657
+    CALL DELAY
     POP B
     DCR C
-    JNZ L_72EA
+    JNZ MUSIC_3
     DCR B
-    JNZ L_72DA
+    JNZ MUSIC_1
 
-L_72F9:
+MUSIC_4:
     IN $BA
     ORI $04
     OUT $BA
@@ -513,7 +575,12 @@ L_72F9:
     RET
 
 .if MODEL = 100
-L_7304:
+
+;; Reads a block from the device on ports $70 to $73: four bytes at HL give the address and count, and three more
+;; go to ports $70 to $72; the block comes from port $73. Nothing in the ROM calls it.
+;;
+;; In:    HL = the destination, the count, and the three port bytes
+PIOBLK:
     PUSH H
     PUSH D
     PUSH B
@@ -536,17 +603,20 @@ L_7304:
     MOV A,M
     OUT $72
 
-L_731C:
+PIOBLK_1:
     MOV A,B
     ORA C
-    JZ L_71F7
+    JZ INTRET_1
     IN $73
     STAX D
     INX D
     DCX B
-    JMP L_731C
+    JMP PIOBLK_1
 .else
-L_7304:
+
+;; Checks for a string (CHKSTR) and copies its descriptor to a temporary (PUTTMP) when it is below $F5F0, for
+;; PRINT USING on the Tandy 102.
+USGSTR:
     CALL CHKSTR
     PUSH H
     LHLD FACLO
@@ -557,7 +627,11 @@ L_7304:
     POP H
     RET
 
-L_7315:
+;; Reads a character from the RS-232 port (RV232C) for TELCOM on the Tandy 102, with carry set for SHIFT+BREAK or
+;; for a DEL on the modem (':' or above, not a baud digit, in D_F65B).
+;;
+;; Out:   A = the character, carry = set for SHIFT+BREAK or for the modem's DEL
+RCVDEL:
     CALL RV232C
     RC
     CPI $7F
@@ -571,41 +645,48 @@ L_7315:
     CMC
     RET
 
-    .byte $3C, $C9
+    .byte $3C, $C9                      ; INR A, RET: nothing reaches it
 .endif
 
-L_7329:
+;; Reads the clock chip's ten digits, a nibble a byte, into the 10 bytes at HL.
+;;
+;; Remarks: The uPD1990AC's commands go through CLKCMD: 3 to read the time, 1 to shift; its 40 bits come in by
+;; port $BB's bit 0 a bit at a time. The clock's interrupt is masked meanwhile.
+;;
+;; In:    HL = where they go
+;; Entry: CLKWR = writes the 10 digits at HL to the clock chip, ending with command 2 to set the time
+CLKRD:
     .byte $F6                           ; ORI $AF: skips the next byte
 
-L_732A:
+CLKWR:
     XRA A
     PUSH PSW
-    CALL L_765C
+    CALL INTOFF
     MVI A,$03
-    CNZ L_7383
+    CNZ CLKCMD
     MVI A,$01
-    CALL L_7383
+    CALL CLKCMD
     MVI C,$07
-    CALL L_7657
+    CALL DELAY
     MVI B,$0A
 
-L_7340:
+CLKWR_1:
     MVI C,$04
     MOV D,M
 
-L_7343:
+CLKWR_2:
     POP PSW
     PUSH PSW
-    JZ L_7352
-    IN $BB
+    JZ CLKWR_3
+    IN $BB                              ; a bit in
     RAR
     MOV A,D
     RAR
     MOV D,A
     XRA A
-    JMP L_735D
+    JMP CLKWR_4
 
-L_7352:
+CLKWR_3:
     MOV A,D
     RRC
     MOV D,A
@@ -616,13 +697,13 @@ L_7352:
     RAR
     OUT $B9
 
-L_735D:
+CLKWR_4:
     ORI $09
     OUT $B9
     ANI $F7
-    OUT $B9
+    OUT $B9                             ; the shift clock
     DCR C
-    JNZ L_7343
+    JNZ CLKWR_2
     MOV A,D
     RRC
     RRC
@@ -632,80 +713,97 @@ L_735D:
     MOV M,A
     INX H
     DCR B
-    JNZ L_7340
+    JNZ CLKWR_1
     POP PSW
     MVI A,$02
-    CZ L_7383
+    CZ CLKCMD
     XRA A
-    CALL L_7383
-    JMP L_743C
+    CALL CLKCMD
+    JMP INTON
 
-L_7383:
+;; Gives the clock chip the command in A, by port $B9 and a strobe on port $E8's bit 2.
+;;
+;; In:    A = the command
+CLKCMD:
     OUT $B9
-    LDA D_FF45
+    LDA PORTE8
     ORI $04
     OUT $E8
     ANI $FB
     OUT $E8
     RET
 
-L_7391:
-    CALL L_765C
-    LXI H,L_7055
+;; Blinks the cursor every 125 ticks, half a second (BLKCNT), then scans the keyboard (KEYSCN).
+;;
+;; Remarks: CSRSTA's bit 0 is whether the cursor's cell is inverted and bit 7 whether the cursor is hidden; a hidden
+;; cursor left inverted is put back once.
+;; Entry: CSRBLK_1 = flips the cursor's bit and its cell
+CSRBLK:
+    CALL INTOFF
+    LXI H,KEYSCN
     PUSH H
-    LXI H,$FFF3
-    DCR M
+    LXI H,BLKCNT
+    DCR M                               ; every 125 ticks
     RNZ
     MVI M,$7D
     DCX H
     MOV A,M
     ORA A
-    JP L_73A6
+    JP CSRBLK_1
     RPO
 
-L_73A6:
+CSRBLK_1:
     XRI $01
     MOV M,A
 
-L_73A9:
+;; Inverts the cell at CELCOL, CELROW on the LCD, through CELBUF.
+;;
+;; Keeps: HL
+CSRINV:
     PUSH H
-    LXI H,$FFEC
+    LXI H,CELBUF
     MVI D,$00
-    CALL L_74A2
+    CALL LCDCEL
     MVI B,$06
     DCX H
 
-L_73B5:
+CSRINV_1:
     MOV A,M
     CMA
     MOV M,A
     DCX H
     DCR B
-    JNZ L_73B5
+    JNZ CSRINV_1
     INX H
     MVI D,$01
-    CALL L_74A2
+    CALL LCDCEL
     POP H
     RET
 
-L_73C5:
+;; Hides the cursor, putting its cell back if it is inverted.
+;;
+;; Keeps: A, BC, DE, HL
+HIDCSR:
     PUSH H
     PUSH D
     PUSH B
     PUSH PSW
-    CALL L_765C
-    LXI H,$FFF2
+    CALL INTOFF
+    LXI H,CSRSTA
     MOV A,M
     RRC
-    CC L_73A9
+    CC CSRINV                           ; shown: put the cell back
     MVI M,$80
-    JMP L_71F4
+    JMP INTRET
 
-L_73D9:
+;; Shows the cursor, to blink at the next tick.
+;;
+;; Keeps: A, BC, DE, HL
+SHWCSR:
     PUSH PSW
     PUSH H
-    CALL L_765C
-    LXI H,$FFF2
+    CALL INTOFF
+    LXI H,CSRSTA
     MOV A,M
     ANI $7F
     MOV M,A
@@ -717,25 +815,33 @@ L_73D9:
     POP PSW
     RET
 
-L_73EE:
-    CALL L_765C
+;; Draws the character in C on the LCD at column D, row E, with the clock's interrupt masked.
+;;
+;; Remarks: The glyph is 5 columns at FONT+1 for $20 to $7F, with a sixth left blank, or 6 at FONT+1+$60*5 for $80
+;; up. SP is kept in DRWSP meanwhile, so that a power-on can come back to DRWCHR_4 (Startup.asm); DRWSP+1 is
+;; cleared when the drawing is done.
+;;
+;; In:    C = the character, D = the column, E = the row, both from 1
+;; Entry: DRWCHR_4 = ends a drawing, INTON = unmasks the clock's interrupt
+DRWCHR:
+    CALL INTOFF
     LXI H,$0000
     DAD SP
-    SHLD D_FFF8
+    SHLD DRWSP                          ; SP
     DCR D
     DCR E
     XCHG
-    SHLD D_FFF4
+    SHLD CELROW
     MOV A,C
-    LXI D,D_7710
+    LXI D,FONT
     SUI $20
-    JZ L_7410
+    JZ DRWCHR_1
     INX D
     CPI $60
-    JC L_7410
-    LXI D,$76B1
+    JC DRWCHR_1
+    LXI D,FONT+1+$60*5-$60*6
 
-L_7410:
+DRWCHR_1:
     PUSH PSW
     MOV L,A
     MVI H,$00
@@ -746,39 +852,42 @@ L_7410:
     DAD B
     POP PSW
     PUSH PSW
-    JC L_741F
+    JC DRWCHR_2
     DAD B
 
-L_741F:
+DRWCHR_2:
     DAD D
     POP PSW
-    JNC L_7430
-    LXI D,$FFEC
+    JNC DRWCHR_3
+    LXI D,CELBUF
     PUSH D
     MVI B,$05
-    CALL L_2542
+    CALL L_2542                         ; the 5 columns to CELBUF
     XRA A
     STAX D
     POP H
 
-L_7430:
+DRWCHR_3:
     MVI D,$01
-    CALL L_74A2
+    CALL LCDCEL                         ; draw it
 
-L_7435:
+DRWCHR_4:
     XRA A
-    STA D_FFF9
-    CALL L_752B
+    STA DRWSP+1
+    CALL LCDSTP
 
-L_743C:
+INTON:
     MVI A,$09
     SIM
     RET
 
-L_7440:
-    CALL L_765C
+;; Sets the cell CELCOL, CELROW to column D, row E, for the cursor, without drawing.
+;;
+;; In:    D = the column, E = the row, both from 1
+SETCEL:
+    CALL INTOFF
     DCR D
     DCR E
     XCHG
-    SHLD D_FFF4
-    JMP L_743C
+    SHLD CELROW
+    JMP INTON

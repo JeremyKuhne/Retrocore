@@ -6,7 +6,7 @@ the Model I. Hardware beyond that, such as the RS-232 ports, hard disks and the 
 scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-yet) lists it.
 
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's oracle past TRSDOS's prompt,
-and with LS-DOS; TRSDOS on the Model II writing a file; the PIO's bit-mode interrupt when its condition already holds;
+and with LS-DOS; the PIO's bit-mode interrupt when its condition already holds;
 Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's ROM; MAME's `cpu_fc86` Model II
 boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
 
@@ -44,7 +44,13 @@ boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
        with the controller's INTRQ already high, where MAME's waits for INTRQ to rise. TRSDOS's routine does not keep
        A, so here TRSDOS then writes the controller `$01` (restore) where MAME's writes `$D0`; the check passes
        either way. Check the Z80 PIO's documentation for which is right.
-     - **Writing.** TRSDOS on the Model II writing a file and its image saved back is untested.
+     - **Writing.** Done: TRSDOS 1.2, 2.0a and 2.0b copy a file on their one disk, and the image saved back boots and
+       lists it (`Trs80Model2RomTests.DosSavesAFile`). The copy had stopped with `ERROR 128`, where MAME 0.289's
+       finishes. TRSDOS checks each sector it writes by reading it back through a DMA search, with port A at its own
+       code at `$0C0E`, but the DMA did not model searches and wrote what it read there, over TRSDOS's seek routine;
+       the next seek then went to whatever the data register held, track 0, whose FM IDs a double-density verify does
+       not find. The DMA now searches, writing nothing, compares with the match and mask bytes, and stops and
+       interrupts on a match (`Z80PeripheralBusTests.DmaSearchWritesNothing` and `DmaSearchStopsOnMatch`).
      - **The keyboard codes** need checking against the Model II keyboard's ROM.
      - **The oracle past the prompt.** MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restores the drive and seeks again
        17 times in its first 30 seconds, where ours seeks once, so it asks for the date about 15 seconds later and is as
@@ -79,5 +85,6 @@ boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
    DMK, IMD, DSK or JV1, and the Model II's as IMD, DMK or JV3. A DMK or IMD image keeps its layout, so the DMK and IMD
    DOS images save back byte for byte unchanged, and the JV3 ones to the same sectors (`Trs80DiskSaveTests`). LDOS
    5.1.3, TRSDOS 6.0 and 6.2 and LS-DOS 6.3 write a file that the saved image boots with and lists
-   (`Trs80Model3RomTests.DosSavesAFile`). Still open: TRSDOS 1.3's `DUMP` stops with `ERROR 11` after reading its
+   (`Trs80Model3RomTests.DosSavesAFile`), and so do TRSDOS 1.2, 2.0a and 2.0b on the Model II
+   (`Trs80Model2RomTests.DosSavesAFile`). Still open: TRSDOS 1.3's `DUMP` stops with `ERROR 11` after reading its
    directory, before it writes a sector, and its `COPY` does not finish.

@@ -10,27 +10,38 @@ namespace Retrocore.Machines.Chips;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The program writes its registers through one port. WR0 (bit 7 clear, bits 0-1 not zero) sets the operation, the
-///   direction (bit 2 set moves A to B) and, as its bits 3-6 say, port A's address and the block length; WR1 and WR2
-///   (bits 0-2 <c>100</c> and <c>000</c>) port A's and B's kind (bit 3 I/O) and step (bits 4-5: 00 down, 01 up,
-///   1x fixed); WR3 (bits 0-1 <c>00</c>, bit 7 set) the interrupt enable (bit 5) and DMA enable (bit 6); WR4 (bits 0-1
-///   <c>01</c>) the mode (bits 5-6: byte, continuous, burst), port B's address and the interrupt control; WR5 (bits
-///   0-2 <c>010</c>) RDY's polarity (bit 3 active high) and auto restart (bit 5); WR6 (bits 0-1 <c>11</c>) commands.
+///   The program writes its registers through one port. WR0 (bit 7 clear, bits 0-1 not zero) sets the operation
+///   (bits 0-1: 01 transfer, 10 search, 11 search and transfer), the direction (bit 2 set moves A to B) and, as its
+///   bits 3-6 say, port A's address and the block length; WR1 and WR2 (bits 0-2 <c>100</c> and <c>000</c>) port A's
+///   and B's kind (bit 3 I/O) and step (bits 4-5: 00 down, 01 up, 1x fixed); WR3 (bits 0-1 <c>00</c>, bit 7 set) stop
+///   on match (bit 2), the mask and match bytes (bits 3 and 4, in that order), the interrupt enable (bit 5) and DMA
+///   enable (bit 6); WR4 (bits 0-1 <c>01</c>) the mode (bits 5-6: byte, continuous, burst), port B's address and the
+///   interrupt control; WR5 (bits 0-2 <c>010</c>) RDY's polarity (bit 3 active high) and auto restart (bit 5); WR6
+///   (bits 0-1 <c>11</c>) commands.
 ///   A block moves one byte more than its length, as Zilog's chip does, and a length of 0 moves 65,537. At the end
 ///   of a block the byte counter reads the length and the destination address the last one written, as the
 ///   peripherals manual's Table 11 gives them for a transfer (UM008101-0601, Address and Byte Counting, page 76).
 ///  </para>
 ///  <para>
+///   A search reads each byte from the source and writes nothing: TRSDOS on the Model II checks a sector it has
+///   written by reading it back through a search whose port A is its own code, which a write would overwrite.
+///   Searching, each byte is compared with the match byte, ignoring the bits the mask byte sets; a match clears the
+///   status byte's bit 4 and, with stop on match, ends the operation, interrupting if the interrupt control byte's bit
+///   0 asks (UM008101-0601: the search class, page 59; the transfer and search of one byte, page 62; Write Register 3,
+///   Figure 43; Write Register 4's interrupt control byte, Figure 44). Whether the byte counter counts the byte that
+///   stops a search is not checked against a chip.
+///  </para>
+///  <para>
 ///   It models what moves, not the bus: each tick, at most one in four clocks, reads a byte and writes it at once,
 ///   while the CPU keeps the bus. There is no BUSREQ or BUSACK, the mode is kept but does not decide when the DMA
-///   would hold the bus, and the read and write cycles have no programmable timing. Searches and matches are not
-///   modeled.
+///   would hold the bus, and the read and write cycles have no programmable timing.
 ///  </para>
 /// </remarks>
 public sealed class Z80Dma : IZ80DaisyDevice
 {
-    // Bits 1-2 of a vector that status affects, for an interrupt at the end of a block.
-    private const byte EndOfBlockCause = 0x04;
+    // WR0's operation bits: a transfer writes the destination and a search compares, each or both.
+    private const int Transfer = 0x01;
+    private const int Search = 0x02;
 
     private readonly Func<ushort, byte> _readMemory;
     private readonly Action<ushort, byte> _writeMemory;
@@ -39,6 +50,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
     private readonly Queue<Action<byte>> _follow = new();
     private readonly Queue<byte> _readBack = new();
 
+    private int _operation = Transfer;
     private bool _aToB;
     private ushort _portAStart;
     private ushort _portBStart;
@@ -48,6 +60,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
     private int _portAStep;
     private int _portBStep;
     private byte _wr3;
+    private byte _mask;
+    private byte _match;
     private int _mode;
     private byte _interruptControl;
     private byte _vector;
@@ -64,6 +78,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
     private bool _destinationStarted;
     private byte _status = 0x38;
     private bool _pending;
+    private int _cause;
     private bool _inService;
     private int _cooldown;
 
@@ -147,8 +162,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
         {
             case 0x00:
                 _wr3 = value;
-                if ((value & 0x08) != 0) { _follow.Enqueue(_ => { }); }
-                if ((value & 0x10) != 0) { _follow.Enqueue(_ => { }); }
+                if ((value & 0x08) != 0) { _follow.Enqueue(b => _mask = b); }
+                if ((value & 0x10) != 0) { _follow.Enqueue(b => _match = b); }
                 if ((value & 0x40) != 0) { Enabled = true; }
                 break;
             case 0x01:
@@ -187,8 +202,29 @@ public sealed class Z80Dma : IZ80DaisyDevice
             _addressB = (ushort)(_addressB + _portBStep);
         }
 
-        // The source's counter steps after each read; the destination's before each write but the first, so it ends
-        // at the last address written.
+        if ((_operation & Transfer) != 0) { WriteDestination(value); }
+
+        // A search compares the byte, ignoring the bits the mask sets.
+        bool matched = (_operation & Search) != 0 && (value | _mask) == (_match | _mask);
+        if (matched) { _status &= unchecked((byte)~0x10); }
+        bool stopOnMatch = matched && (_wr3 & 0x04) != 0;
+
+        // The byte counter reaching the length ends the block after one more byte, which does not count; a length of 0
+        // is reached when the counter wraps.
+        bool endOfBlock = _lastByte;
+        if (!endOfBlock)
+        {
+            _counter++;
+            _lastByte = _counter == _length;
+        }
+
+        if (endOfBlock || stopOnMatch) { Stop(endOfBlock, stopOnMatch); }
+    }
+
+    // The source's counter steps after each read; the destination's before each write but the first, so it ends at the
+    // last address written.
+    private void WriteDestination(byte value)
+    {
         if (_destinationStarted)
         {
             if (_aToB)
@@ -221,40 +257,39 @@ public sealed class Z80Dma : IZ80DaisyDevice
         {
             _writeMemory(_addressA, value);
         }
-
-        // The byte counter reaching the length ends the block after one more byte, which does not count; a length of 0
-        // is reached when the counter wraps.
-        if (_lastByte)
-        {
-            EndOfBlock();
-            return;
-        }
-
-        _counter++;
-        _lastByte = _counter == _length;
     }
 
-    private void EndOfBlock()
+    // Ends the operation at the end of the block, at a match that stops it, or both. The status keeps whether a byte
+    // matched (bit 4 clear) and shows the end of the block (bit 5 clear) and RDY (bit 1 clear while active).
+    private void Stop(bool endOfBlock, bool match)
     {
         Enabled = false;
-        _status = (byte)(0x09 | 0x10 | (_forceReady || Ready == _readyHigh ? 0 : 0x02));
-        if ((_interruptControl & 0x02) != 0) { Interrupt(); }
-        if (_autoRestart)
+        bool ready = _forceReady || Ready == _readyHigh;
+        _status = (byte)(0x09 | (_status & 0x10) | (endOfBlock ? 0 : 0x20) | (ready ? 0 : 0x02));
+
+        // The cause, as a status-affected vector's bits 1-2 give it: 01 a match, 10 the end of a block, 11 both.
+        int cause = (match && (_interruptControl & 0x01) != 0 ? 1 : 0)
+            | (endOfBlock && (_interruptControl & 0x02) != 0 ? 2 : 0);
+
+        if (cause != 0) { Interrupt(cause); }
+        if (endOfBlock && _autoRestart)
         {
             Load();
             Enabled = true;
         }
     }
 
-    private void Interrupt()
+    private void Interrupt(int cause)
     {
         if (_inService || !_interruptsEnabled) { return; }
         _pending = true;
+        _cause = cause;
         _status &= unchecked((byte)~0x08);
     }
 
     private void WriteZero(byte value)
     {
+        _operation = value & 0x03;
         _aToB = (value & 0x04) != 0;
         if ((value & 0x08) != 0) { _follow.Enqueue(b => _portAStart = Low(_portAStart, b)); }
         if ((value & 0x10) != 0) { _follow.Enqueue(b => _portAStart = High(_portAStart, b)); }
@@ -397,11 +432,11 @@ public sealed class Z80Dma : IZ80DaisyDevice
     /// <remarks>
     ///  <para>
     ///   With status affecting the vector (the interrupt control byte's bit 5), bits 1-2 give the cause: 00 RDY, 01
-    ///   a match, 10 the end of a block, 11 both. This DMA interrupts only at the end of a block, so they read 10.
+    ///   a match, 10 the end of a block, 11 both. This DMA does not interrupt on RDY, so they never read 00.
     ///  </para>
     /// </remarks>
     public byte? PendingVector => _pending && !_inService
-        ? (byte)((_interruptControl & 0x20) != 0 ? (_vector & 0xF9) | EndOfBlockCause : _vector)
+        ? (byte)((_interruptControl & 0x20) != 0 ? (_vector & 0xF9) | (_cause << 1) : _vector)
         : null;
 
     /// <inheritdoc/>

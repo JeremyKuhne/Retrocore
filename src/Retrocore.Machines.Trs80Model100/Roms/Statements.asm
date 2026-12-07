@@ -787,7 +787,7 @@ ISTTY:
 
 LINCHK:
     JC LINCH2                           ; it fits
-    CZ CRFIN                           ; just reaches the end
+    CZ CRFIN                            ; just reaches the end
     CNZ CRDO                            ; a new line
 
 LINCH2:

@@ -300,7 +300,7 @@ DSPCTL:
 ;; INLIN's keys and TEXT's use it too.
 ;;
 ;; In:    A = the code, HL = the table's address less 2, C = the number of entries
-;; Out:   when A is not in the table, returns with C = $FF
+;; Out:   C = $FF when A is not in the table, and the routine is not called
 TBLJMP:
     INX H
     INX H

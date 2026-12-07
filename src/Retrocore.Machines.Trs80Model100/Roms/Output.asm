@@ -104,7 +104,7 @@ LCD_1:
 ;;
 ;; Entry: FININL = ends the line at HL with a zero and, unless the input is from a file, prints a carriage return
 ;;   and line feed, with HL = BUFMIN, CRDO = prints a carriage return and line feed, setting the output's column
-;;   to 0, CRFIN = sets the output's column to 0, with A = 0
+;;   to 0 unless it is a file, CRFIN = sets the output's column to 0 unless it is a file, with A = 0
 CRDONZ:
     LDA CSRX
     DCR A
@@ -169,7 +169,8 @@ FN_INKEY_1:
 ;; Reads the file name of E characters at HL into FILNAM, as NAMFIL does.
 ;;
 ;; In:    HL = the name, E = its length
-;; Out:   as NAMFIL's, but HL = the name
+;; Out:   FILNAM = the name, A, D = the device, zero = set if none was given, HL = the name
+;; Errors: as NAMFIL's
 NAMSTR:
     PUSH H
     JMP NAMFIL_1

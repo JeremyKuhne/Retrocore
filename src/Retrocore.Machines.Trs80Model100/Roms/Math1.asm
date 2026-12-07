@@ -1361,6 +1361,8 @@ DSWAP:
 ;; Makes a negative FAC positive (NEG), and has its caller's result negated: the caller returns through NEG.
 ;;
 ;; Remarks: The last three instructions are MBASIC's PSHNEG.
+;;
+;; In:    FAC = a negative number; NEG flips any sign, so the callers test it first (CM ABSNEG)
 ABSNEG:
     CALL NEG
     LXI H,NEG

@@ -546,7 +546,7 @@ ISLET2:
 ;; Remarks: The high memory must be from $8000 to $F5F0. The file buffers, 267 bytes for each of MAXFIL+1 files, are
 ;; below it; string space is below them, and the stack below string space, with more than 160 bytes between the
 ;; program's end and the stack. Without arguments it only clears (CLEARC). L_2262 first deletes the text at D_F9A5,
-;; up to its end mark ($1A), through MASDEL; L_7F2B lays the file buffers out again below HIMEM, setting MEMSIZ
+;; up to its end mark ($1A), through MASDEL; SETMAX lays the file buffers out again below HIMEM, setting MEMSIZ
 ;; (their start less 2), STKTOP and the stack from them, with another room check.
 ;;
 ;; In:    HL = the text after CLEAR
@@ -623,11 +623,11 @@ ST_CLEAR_2:
     MOV L,C
     SHLD HIMEM                          ; the top of BASIC's memory
     POP H
-    SHLD MEMSIZ                         ; until L_7F2B sets it
+    SHLD MEMSIZ                         ; until SETMAX sets it
     POP H                               ; HL = the text
     CALL CLEARC
     LDA MAXFIL
-    CALL L_7F2B                         ; lay the file buffers out
+    CALL SETMAX                         ; lay the file buffers out
     LHLD TEMP
     JMP NEWSTT
 

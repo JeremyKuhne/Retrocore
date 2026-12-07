@@ -359,7 +359,7 @@ L_539E:
     CNC L_531A
     POP PSW
     JNC DISC
-    LDA D_F65B
+    LDA SERSET
     CPI $4D
     STC
     RNZ
@@ -493,10 +493,10 @@ L_548F:
     CALL L_5D5D
     LXI H,L_54EF
     SHLD ERRVEC
-    LDA D_FF42
+    LDA XONENA
     ANA A
     JZ L_54AA
-    LDA D_FF40
+    LDA RMTXOF
     LXI H,$F7D9
     XRA M
     RRC
@@ -538,7 +538,7 @@ L_54C6:
 
 L_54E2:
     XRA A
-    STA D_FF40
+    STA RMTXOF
 
 L_54E6:
     CALL SHFBRK
@@ -624,7 +624,7 @@ L_5556:
     JMP L_556B
 
 L_5562:
-    LDA D_FF40
+    LDA RMTXOF
     LXI D,$F7D9
     LXI H,D_5595
 

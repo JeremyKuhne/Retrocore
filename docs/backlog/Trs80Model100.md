@@ -485,7 +485,9 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   the job of an MBASIC or Level II one, and SDK names for the BCD helpers (M100-20).
 - **The sixth round**: the screen, keyboard and output drivers, Lcd.asm, LcdDriver.asm, Keyboard.asm and Output.asm,
   with Level II's video driver's names for the control codes and SDK names for the hardware (M100-21).
-- **Next.** The rest of the devices (Devices.asm, Io.asm, Cassette.asm, Startup.asm) and the ROM's programs.
+- **The seventh round**: the devices' drivers, the serial port, the cassette and the cold start, Devices.asm, Io.asm,
+  Cassette.asm and Startup.asm, with the Technical Reference's names and SDK names for the rest (M100-22).
+- **Next.** The files and the disk (Files.asm, Disk.asm, Directory.asm), then the ROM's programs.
 
 ## Still open
 

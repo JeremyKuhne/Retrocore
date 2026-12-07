@@ -79,7 +79,7 @@ L_5823:
     CALL L_59E5
     LXI H,$1808
     CALL POSIT
-    CALL L_7EAC
+    CALL PRTFRE
 
 L_5837:
     CALL L_5D4D
@@ -806,7 +806,7 @@ L_5CAE:
     CALL CHGET
     PUSH PSW
     SUB A
-    STA D_F62D
+    STA FNKPTR+1
     POP PSW
     CALL MAKUPS
     CPI $51

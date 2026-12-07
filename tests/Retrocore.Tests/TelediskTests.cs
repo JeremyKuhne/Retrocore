@@ -245,6 +245,21 @@ public sealed class TelediskTests
     }
 
     /// <summary>
+    ///  A stream may expand to as much as its limit and no more, so a damaged one stops rather than growing without end;
+    ///  the limit, 16 MB, is far beyond any floppy disk's image.
+    /// </summary>
+    [TestMethod]
+    public void LzhufStopsAtItsLimit()
+    {
+        byte[] packed = new LzhufCompressor([.. Enumerable.Repeat((byte)0xE5, 5000)]).Compress();
+        int length = TelediskLzhuf.Expand(packed).Length;
+        length.Should().BeGreaterThanOrEqualTo(5000);
+        TelediskLzhuf.Expand(packed, largest: length).Should().HaveCount(length);
+        FluentActions.Invoking(() => TelediskLzhuf.Expand(packed, largest: length - 1)).Should().Throw<InvalidDataException>();
+        TelediskLzhuf.LargestOutput.Should().Be(16 * 1024 * 1024);
+    }
+
+    /// <summary>
     ///  TRSDOS-II 4.2 for the Model 16, from MAME's <c>trs80m2</c> software list, reads whole: its comment, 77
     ///  cylinders on 2 sides, its single-density boot track, 16 512-byte sectors on the rest, and the track that
     ///  Teledisk listed over more than one turn, with its sectors once each and the second sector 3 it found, pinned by

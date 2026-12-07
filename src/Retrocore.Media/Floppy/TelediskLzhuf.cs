@@ -119,21 +119,23 @@ internal sealed class TelediskLzhuf
     ///  Expands a stream.
     /// </summary>
     /// <param name="input">The compressed bytes.</param>
+    /// <param name="largest">The most they may expand to, <see cref="LargestOutput"/> but for a test.</param>
     /// <returns>The bytes they expand to, with any the last byte's padding decodes to.</returns>
-    /// <exception cref="InvalidDataException">They expand to more than <see cref="LargestOutput"/> bytes.</exception>
-    internal static byte[] Expand(ReadOnlySpan<byte> input) => new TelediskLzhuf(input).Expand();
+    /// <exception cref="InvalidDataException">They expand to more than the most they may.</exception>
+    internal static byte[] Expand(ReadOnlySpan<byte> input, int largest = LargestOutput) =>
+        new TelediskLzhuf(input).Expand(largest);
 
-    private byte[] Expand()
+    private byte[] Expand(int largest)
     {
         byte[] window = new byte[WindowSize];
         window.AsSpan(0, WindowSize - LongestMatch).Fill((byte)' ');
         int next = WindowSize - LongestMatch;
-        List<byte> output = [with(Math.Min(_input.Length, LargestOutput / 4) * 4)];
+        List<byte> output = [with(Math.Min(_input.Length, largest / 4) * 4)];
         while (DecodeSymbol() is int symbol and >= 0)
         {
             if (symbol < 256)
             {
-                Add(output, (byte)symbol);
+                Add(output, (byte)symbol, largest);
                 window[next] = (byte)symbol;
                 next = (next + 1) & (WindowSize - 1);
                 continue;
@@ -146,7 +148,7 @@ internal sealed class TelediskLzhuf
             {
                 byte value = window[from];
                 from = (from + 1) & (WindowSize - 1);
-                Add(output, value);
+                Add(output, value, largest);
                 window[next] = value;
                 next = (next + 1) & (WindowSize - 1);
             }
@@ -154,9 +156,9 @@ internal sealed class TelediskLzhuf
 
         return [.. output];
 
-        static void Add(List<byte> output, byte value)
+        static void Add(List<byte> output, byte value, int largest)
         {
-            if (output.Count == LargestOutput)
+            if (output.Count == largest)
             {
                 throw new InvalidDataException("The Teledisk image expands to more than any floppy disk holds.");
             }

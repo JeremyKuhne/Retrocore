@@ -98,7 +98,7 @@ RUNC:
 ;; the files, and resets the DATA pointer and the stack.
 ;;
 ;; Remarks: The Model 100's default type is double precision (8); Level II's is single. CLEARC_1 also clears the
-;; ON COM, ON KEY and ON TIME$ traps (TRPINI) and resets RND's seed (L_3182). L_4E22 closes the files unless
+;; ON COM, ON KEY and ON TIME$ traps (TRPINI) and resets RND's seed (RNDCLR). L_4E22 closes the files unless
 ;; D_FCA7 is negative, and D_FCA7 is cleared unless its bit 0 is set.
 ;;
 ;; In:    HL = the text pointer to hand back
@@ -117,7 +117,7 @@ LOPDFT:
     INX H
     DCR B
     JNZ LOPDFT
-    CALL L_3182                         ; reset RND's seed
+    CALL RNDCLR                         ; reset RND's seed
     XRA A
     STA ONEFLG                          ; not in an ON ERROR handler
     MOV L,A
@@ -670,20 +670,20 @@ NEXTC:
 NEXTC_1:
     ADI $04                             ; A = the type: 4 or 8
     STA VALTYP
-    CALL L_347E                         ; FAC = the STEP
+    CALL VMOVFM                         ; FAC = the STEP
     XCHG
     XTHL                                ; keep the entry pointer, HL = the variable
     PUSH H
     RST 5                               ; GETYPE: carry clear for a double
     JNC DBLNXT
-    CALL L_3447                         ; BCDE = the variable
-    CALL L_37F4                         ; FAC = the variable plus the STEP
+    CALL MOVRMN                         ; BCDE = the variable
+    CALL FADD                         ; FAC = the variable plus the STEP
     POP H
-    CALL L_3459                         ; store it in the variable
+    CALL MOVMF                         ; store it in the variable
     POP H                               ; the entry, at the limit
-    CALL L_3450                         ; BCDE = the limit
+    CALL MOVRM                         ; BCDE = the limit
     PUSH H
-    CALL L_3498                         ; A = the sign of the variable less the limit
+    CALL FCOMP                         ; A = the sign of the variable less the limit
     JMP FINNXT
 
 ;; Steps an integer loop variable, giving Overflow if it leaves the integer range, and compares it with the
@@ -702,7 +702,7 @@ INTNXT:
     PUSH H
     MOV L,C
     MOV H,B
-    CALL L_3704                         ; IADD: HL = the variable plus the STEP
+    CALL IADD                         ; IADD: HL = the variable plus the STEP
     LDA VALTYP                          ; single after an overflow
     CPI $02
     JNZ OVERR
@@ -718,7 +718,7 @@ INTNXT:
     MOV D,M
     INX H
     XTHL                                ; keep the entry pointer, HL = the value
-    CALL L_34C2                         ; ICOMP: A = the sign of the value less the limit
+    CALL ICOMP                         ; ICOMP: A = the sign of the value less the limit
 
 ;; Ends the loop if the variable has passed its limit, else goes on after the FOR statement.
 ;;
@@ -727,7 +727,7 @@ FINNXT:
     POP H                               ; HL = the entry past the limit
     POP B                               ; B = the sign of the STEP
     SUB B                               ; zero when it has passed the limit; never for STEP 0
-    CALL L_3450                         ; DE = the FOR's line, BC = its text pointer
+    CALL MOVRM                         ; DE = the FOR's line, BC = its text pointer
     JZ LOOPDN                           ; the loop is done
     XCHG
     SHLD CURLIN                         ; back in the FOR's line
@@ -737,13 +737,13 @@ FINNXT:
 
 ;; Steps a double precision loop variable and compares it with the limit.
 DBLNXT:
-    CALL L_2B75                         ; FAC = the variable plus the STEP
+    CALL DADDV                         ; FAC = the variable plus the STEP
     POP H
-    CALL L_3487                         ; store it in the variable
+    CALL VMOVMF                         ; store it in the variable
     POP H                               ; the entry, at the limit
-    CALL L_3461                         ; ARG = the limit
+    CALL VMOVAM                         ; ARG = the limit
     PUSH D                              ; the entry past the limit
-    CALL L_34D2                         ; A = the sign of the variable less the limit
+    CALL XDCOMP                         ; A = the sign of the variable less the limit
     JMP FINNXT
 
 ;; Drops the finished FOR entry and runs the next statement, or steps the next variable after a comma.

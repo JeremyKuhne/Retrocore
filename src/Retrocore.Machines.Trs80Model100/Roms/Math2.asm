@@ -3,16 +3,16 @@
 ;; Runs at $33F2-$3EEF. Model100.asm describes the ROM as a whole and how it is named.
 
 FN_ABS:
-    CALL L_3411
+    CALL VSIGN
     RP
 
-L_33F6:
+VNEG:
     RST 5
-    JM L_37D0
+    JM INEG
     JZ TMERR
 
-L_33FD:
-    LXI H,$FC18
+NEG:
+    LXI H,FAC
     MOV A,M
     ORA A
     RZ
@@ -21,31 +21,31 @@ L_33FD:
     RET
 
 FN_SGN:
-    CALL L_3411
+    CALL VSIGN
 
-L_340A:
+CONIA:
     MOV L,A
     RAL
     SBB A
     MOV H,A
-    JMP L_3510
+    JMP MAKINT
 
-L_3411:
+VSIGN:
     RST 5
     JZ TMERR
-    JP L_33DC
-    LHLD D_FC1A
+    JP SIGN
+    LHLD FACLO
 
-L_341B:
+ISIGN:
     MOV A,H
     ORA L
     RZ
     MOV A,H
-    JMP L_33E8
+    JMP ICOMPS
 
-L_3422:
+PUSHF:
     XCHG
-    LHLD D_FC1A
+    LHLD FACLO
     XTHL
     PUSH H
     LHLD FAC
@@ -54,27 +54,27 @@ L_3422:
     XCHG
     RET
 
-L_342F:
-    CALL L_3450
+MOVFM:
+    CALL MOVRM
 
-L_3432:
+MOVFR:
     XCHG
-    SHLD D_FC1A
+    SHLD FACLO
     MOV H,B
     MOV L,C
     SHLD FAC
     XCHG
     RET
 
-L_343D:
-    LHLD D_FC1A
+MOVRF:
+    LHLD FACLO
     XCHG
     LHLD FAC
     MOV C,L
     MOV B,H
     RET
 
-L_3447:
+MOVRMN:
     MOV C,M
     INX H
     MOV B,M
@@ -85,95 +85,95 @@ L_3447:
     INX H
     RET
 
-L_3450:
+MOVRM:
     MOV E,M
     INX H
 
-L_3452:
+GETBCD:
     MOV D,M
     INX H
     MOV C,M
     INX H
     MOV B,M
 
-L_3457:
+INXHRT:
     INX H
     RET
 
-L_3459:
-    LXI D,$FC18
+MOVMF:
+    LXI D,FAC
     MVI B,$04
-    JMP L_3469
+    JMP MOVE1
 
-L_3461:
-    LXI D,$FC69
+VMOVAM:
+    LXI D,ARG
 
-L_3464:
+MOVVFM:
     XCHG
 
-L_3465:
+VMOVE:
     LDA VALTYP
     MOV B,A
 
-L_3469:
+MOVE1:
     LDAX D
     MOV M,A
     INX D
     INX H
     DCR B
-    JNZ L_3469
+    JNZ MOVE1
     RET
 
-L_3472:
+MOVE1D:
     LDAX D
     MOV M,A
     DCX D
     DCX H
     DCR B
-    JNZ L_3472
+    JNZ MOVE1D
     RET
 
-L_347B:
-    LXI H,$FC69
+VMOVFA:
+    LXI H,ARG
 
-L_347E:
-    LXI D,L_3464
-    JMP L_348A
+VMOVFM:
+    LXI D,MOVVFM
+    JMP VMVVFM
 
-L_3484:
-    LXI H,$FC69
+VMOVAF:
+    LXI H,ARG
 
-L_3487:
-    LXI D,L_3465
+VMOVMF:
+    LXI D,VMOVE
 
-L_348A:
+VMVVFM:
     PUSH D
-    LXI D,$FC18
+    LXI D,FAC
     LDA VALTYP
     CPI $02
     RNZ
-    LXI D,$FC1A
+    LXI D,FACLO
     RET
 
-L_3498:
+FCOMP:
     MOV A,C
     ORA A
-    JZ L_33DC
-    LXI H,L_33E7
+    JZ SIGN
+    LXI H,FCOMPS
     PUSH H
     RST 6
     MOV A,C
     RZ
-    LXI H,$FC18
+    LXI H,FAC
     XRA M
     MOV A,C
     RM
-    CALL L_34B0
+    CALL FCOMP_1
     RAR
     XRA C
     RET
 
-L_34B0:
+FCOMP_1:
     MOV A,C
     CMP M
     RNZ
@@ -193,126 +193,126 @@ L_34B0:
     POP H
     RET
 
-L_34C2:
+ICOMP:
     MOV A,D
     XRA H
     MOV A,H
-    JM L_33E8
+    JM ICOMPS
     CMP D
-    JNZ L_34CF
+    JNZ ICOMP_1
     MOV A,L
     SUB E
     RZ
 
-L_34CF:
-    JMP L_33E9
+ICOMP_1:
+    JMP SIGNS
 
-L_34D2:
-    LXI D,$FC69
+XDCOMP:
+    LXI D,ARG
     LDAX D
     ORA A
-    JZ L_33DC
-    LXI H,L_33E7
+    JZ SIGN
+    LXI H,FCOMPS
     PUSH H
     RST 6
     LDAX D
     MOV C,A
     RZ
-    LXI H,$FC18
+    LXI H,FAC
     XRA M
     MOV A,C
     RM
     MVI B,$08
 
-L_34EA:
+XDCOMP_1:
     LDAX D
     SUB M
-    JNZ L_34F7
+    JNZ XDCOMP_2
     INX D
     INX H
     DCR B
-    JNZ L_34EA
+    JNZ XDCOMP_1
     POP B
     RET
 
-L_34F7:
+XDCOMP_2:
     RAR
     XRA C
     RET
 
-L_34FA:
-    CALL L_34D2
-    JNZ L_33E7
+DCOMP:
+    CALL XDCOMP
+    JNZ FCOMPS
     RET
 
 FN_CINT:
     RST 5
-    LHLD D_FC1A
+    LHLD FACLO
     RM
     JZ TMERR
-    CALL L_35DE
+    CALL FACINT
     JC OVERR
     XCHG
 
-L_3510:
-    SHLD D_FC1A
+MAKINT:
+    SHLD FACLO
 
-L_3513:
+VALINT:
     MVI A,$02
 
-L_3515:
+CONISD:
     STA VALTYP
     RET
 
-L_3519:
+CONIS2:
     LXI B,$32C5
     LXI D,$8076
-    CALL L_3498
+    CALL FCOMP
     RNZ
     LXI H,$8000
 
-L_3526:
+CONIS1:
     POP D
-    JMP L_3510
+    JMP MAKINT
 
 FN_CSNG:
     RST 5
     RPO
-    JM L_3540
+    JM CONSI
     JZ TMERR
-    CALL L_35D4
-    CALL L_3D04
+    CALL VALSNG
+    CALL FACLEN
     INX H
     MOV A,B
     ORA A
     RAR
     MOV B,A
-    JMP L_2C2C
+    JMP DROUND_1
 
-L_3540:
-    LHLD D_FC1A
+CONSI:
+    LHLD FACLO
 
-L_3543:
+CONSIH:
     MOV A,H
 
-L_3544:
+CONSIH_1:
     ORA A
     PUSH PSW
-    CM L_37C6
-    CALL L_35D4
+    CM INEGHL
+    CALL VALSNG
     XCHG
     LXI H,$0000
     SHLD FAC
-    SHLD D_FC1A
+    SHLD FACLO
     MOV A,D
     ORA E
     JZ PPSWRT
     LXI B,$0500
-    LXI H,$FC19
+    LXI H,FAC+1
     PUSH H
-    LXI H,D_35B0
+    LXI H,CONTBL
 
-L_3565:
+CONSIH_2:
     MVI A,$FF
     PUSH D
     MOV E,M
@@ -322,12 +322,12 @@ L_3565:
     XTHL
     PUSH B
 
-L_356E:
+CONSIH_3:
     MOV B,H
     MOV C,L
     DAD D
     INR A
-    JC L_356E
+    JC CONSIH_3
     MOV H,B
     MOV L,C
     POP B
@@ -335,123 +335,123 @@ L_356E:
     XCHG
     INR C
     DCR C
-    JNZ L_358B
+    JNZ CONSIH_4
     ORA A
-    JZ L_35A1
+    JZ CONSIH_7
     PUSH PSW
     MVI A,$40
     ADD B
     STA FAC
     POP PSW
 
-L_358B:
+CONSIH_4:
     INR C
     XTHL
     PUSH PSW
     MOV A,C
     RAR
-    JNC L_359C
+    JNC CONSIH_5
     POP PSW
     ADD A
     ADD A
     ADD A
     ADD A
     MOV M,A
-    JMP L_35A0
+    JMP CONSIH_6
 
-L_359C:
+CONSIH_5:
     POP PSW
     ORA M
     MOV M,A
     INX H
 
-L_35A0:
+CONSIH_6:
     XTHL
 
-L_35A1:
+CONSIH_7:
     MOV A,D
     ORA E
-    JZ L_35AA
+    JZ CONSIH_8
     DCR B
-    JNZ L_3565
+    JNZ CONSIH_2
 
-L_35AA:
+CONSIH_8:
     POP H
     POP PSW
     RP
-    JMP L_33FD
+    JMP NEG
 
-D_35B0:
+CONTBL:
     .byte $F0, $D8, $18, $FC, $9C, $FF, $F6, $FF, $FF, $FF
 
 FN_CDBL:
     RST 5
     RNC
     JZ TMERR
-    CM L_3540
+    CM CONSI
 
-L_35C2:
+CONDS:
     LXI H,$0000
-    SHLD D_FC1C
-    SHLD D_FC1E
+    SHLD DFACLO
+    SHLD DFACLO+2
     MOV A,H
-    STA D_FC20
+    STA FAC+8
 
-L_35CF:
+VALDBL:
     MVI A,$08
-    JMP L_35D6
+    JMP VALSNG_1
 
-L_35D4:
+VALSNG:
     MVI A,$04
 
-L_35D6:
-    JMP L_3515
+VALSNG_1:
+    JMP CONISD
 
 CHKSTR:
     RST 5
     RZ
     JMP TMERR
 
-L_35DE:
-    LXI H,L_3641
+FACINT:
+    LXI H,FACINT_6
     PUSH H
-    LXI H,$FC18
+    LXI H,FAC
     MOV A,M
     ANI $7F
     CPI $46
     RNC
     SUI $41
-    JNC L_35F6
+    JNC FACINT_1
     ORA A
     POP D
     LXI D,$0000
     RET
 
-L_35F6:
+FACINT_1:
     INR A
     MOV B,A
     LXI D,$0000
     MOV C,D
     INX H
 
-L_35FD:
+FACINT_2:
     MOV A,C
     INR C
     RAR
     MOV A,M
-    JC L_360B
+    JC FACINT_3
     RAR
     RAR
     RAR
     RAR
-    JMP L_360C
+    JMP FACINT_4
 
-L_360B:
+FACINT_3:
     INX H
 
-L_360C:
+FACINT_4:
     ANI $0F
-    SHLD D_FC12
+    SHLD DDVEND
     MOV H,D
     MOV L,E
     DAD H
@@ -467,30 +467,30 @@ L_360C:
     DAD D
     RC
     XCHG
-    LHLD D_FC12
+    LHLD DDVEND
     DCR B
-    JNZ L_35FD
+    JNZ FACINT_2
     LXI H,$8000
     RST 3
     LDA FAC
     RC
-    JZ L_363D
+    JZ FACINT_5
     POP H
     ORA A
     RP
     XCHG
-    CALL L_37C6
+    CALL INEGHL
     XCHG
     ORA A
     RET
 
-L_363D:
+FACINT_5:
     ORA A
     RP
     POP H
     RET
 
-L_3641:
+FACINT_6:
     STC
     RET
 
@@ -503,27 +503,27 @@ FN_FIX:
     RM
     RST 6
     JP FN_INT
-    CALL L_33FD
+    CALL NEG
     CALL FN_INT
-    JMP L_33F6
+    JMP VNEG
 
 FN_INT:
     RST 5
     RM
-    LXI H,$FC20
+    LXI H,FAC+8
     MVI C,$0E
-    JNC L_3666
+    JNC FN_INT_1
     JZ TMERR
-    LXI H,$FC1C
+    LXI H,FAC+4
     MVI C,$06
 
-L_3666:
+FN_INT_1:
     LDA FAC
     ORA A
-    JM L_3688
+    JM FN_INT_3
     ANI $7F
     SUI $41
-    JC L_33ED
+    JC ZERO
     INR A
     SUB C
     RNC
@@ -531,7 +531,7 @@ L_3666:
     INR A
     MOV B,A
 
-L_367A:
+FN_INT_2:
     DCX H
     MOV A,M
     ANI $F0
@@ -541,17 +541,17 @@ L_367A:
     XRA A
     MOV M,A
     DCR B
-    JNZ L_367A
+    JNZ FN_INT_2
     RET
 
-L_3688:
+FN_INT_3:
     ANI $7F
     SUI $41
-    JNC L_3695
+    JNC FN_INT_4
     LXI H,$FFFF
-    JMP L_3510
+    JMP MAKINT
 
-L_3695:
+FN_INT_4:
     INR A
     SUB C
     RNC
@@ -560,30 +560,30 @@ L_3695:
     MOV B,A
     MVI E,$00
 
-L_369D:
+FN_INT_5:
     DCX H
     MOV A,M
     MOV D,A
     ANI $F0
     MOV M,A
     CMP D
-    JZ L_36A8
+    JZ FN_INT_6
     INR E
 
-L_36A8:
+FN_INT_6:
     DCR B
-    JZ L_36B7
+    JZ FN_INT_8
     XRA A
     MOV M,A
     CMP D
-    JZ L_36B3
+    JZ FN_INT_7
     INR E
 
-L_36B3:
+FN_INT_7:
     DCR B
-    JNZ L_369D
+    JNZ FN_INT_5
 
-L_36B7:
+FN_INT_8:
     INR E
     DCR E
     RZ
@@ -591,59 +591,59 @@ L_36B7:
     CPI $06
     LXI B,$10C1
     LXI D,$0000
-    JZ L_37F4
+    JZ FADD
     XCHG
-    SHLD D_FC6F
-    SHLD D_FC6D
-    SHLD D_FC6B
+    SHLD ARG+6
+    SHLD ARG+4
+    SHLD ARG+2
     MOV H,B
     MOV L,C
-    SHLD D_FC69
-    JMP L_2B78
+    SHLD ARG
+    JMP DADD
 
 UMULT:
     PUSH H
     LXI H,$0000
     MOV A,B
     ORA C
-    JZ L_36F5
+    JZ UMULT_3
     MVI A,$10
 
-L_36E3:
+UMULT_1:
     DAD H
     JC BSERR
     XCHG
     DAD H
     XCHG
-    JNC L_36F1
+    JNC UMULT_2
     DAD B
     JC BSERR
 
-L_36F1:
+UMULT_2:
     DCR A
-    JNZ L_36E3
+    JNZ UMULT_1
 
-L_36F5:
+UMULT_3:
     XCHG
     POP H
     RET
 
-L_36F8:
+ISUB:
     MOV A,H
     RAL
     SBB A
     MOV B,A
-    CALL L_37C6
+    CALL INEGHL
     MOV A,C
     SBB B
-    JMP L_3707
+    JMP IADD_1
 
-L_3704:
+IADD:
     MOV A,H
     RAL
     SBB A
 
-L_3707:
+IADD_1:
     MOV B,A
     PUSH H
     MOV A,D
@@ -653,114 +653,114 @@ L_3707:
     ADC B
     RRC
     XRA H
-    JP L_3526
+    JP CONIS1
     PUSH B
     XCHG
-    CALL L_3543
+    CALL CONSIH
     POP PSW
     POP H
-    CALL L_3422
-    CALL L_3543
+    CALL PUSHF
+    CALL CONSIH
     POP B
     POP D
-    JMP L_37F4
+    JMP FADD
 
-L_3725:
+IMULT:
     MOV A,H
     ORA L
-    JZ L_3510
+    JZ MAKINT
     PUSH H
     PUSH D
-    CALL L_37BA
+    CALL IMULDV
     PUSH B
     MOV B,H
     MOV C,L
     LXI H,$0000
     MVI A,$10
 
-L_3737:
+IMULT_1:
     DAD H
-    JC L_375F
+    JC IMULT_5
     XCHG
     DAD H
     XCHG
-    JNC L_3745
+    JNC IMULT_2
     DAD B
-    JC L_375F
+    JC IMULT_5
 
-L_3745:
+IMULT_2:
     DCR A
-    JNZ L_3737
+    JNZ IMULT_1
     POP B
     POP D
 
-L_374B:
+IMULT_3:
     MOV A,H
     ORA A
-    JM L_3755
+    JM IMULT_4
     POP D
     MOV A,B
-    JMP L_37C2
+    JMP INEGA
 
-L_3755:
+IMULT_4:
     XRI $80
     ORA L
-    JZ L_3770
+    JZ IMULT_7
     XCHG
-    JMP L_3761
+    JMP IMULT_6
 
-L_375F:
+IMULT_5:
     POP B
     POP H
 
-L_3761:
-    CALL L_3543
+IMULT_6:
+    CALL CONSIH
     POP H
-    CALL L_3422
-    CALL L_3543
+    CALL PUSHF
+    CALL CONSIH
     POP B
     POP D
-    JMP L_3803
+    JMP FMULT
 
-L_3770:
+IMULT_7:
     MOV A,B
     ORA A
     POP B
-    JM L_3510
+    JM MAKINT
     PUSH D
-    CALL L_3543
+    CALL CONSIH
     POP D
-    JMP L_33FD
+    JMP NEG
 
-L_377E:
+IDIV:
     MOV A,H
     ORA L
     JZ DV0ERR
-    CALL L_37BA
+    CALL IMULDV
     PUSH B
     XCHG
-    CALL L_37C6
+    CALL INEGHL
     MOV B,H
     MOV C,L
     LXI H,$0000
     MVI A,$11
     PUSH PSW
     ORA A
-    JMP L_37A3
+    JMP IDIV_3
 
-L_3797:
+IDIV_1:
     PUSH PSW
     PUSH H
     DAD B
-    JNC L_37A2
+    JNC IDIV_2
     POP PSW
     STC
-    JMP L_37A3
+    JMP IDIV_3
 
-L_37A2:
+IDIV_2:
     POP H
 
-L_37A3:
+IDIV_3:
     MOV A,E
     RAL
     MOV E,A
@@ -775,27 +775,27 @@ L_37A3:
     MOV H,A
     POP PSW
     DCR A
-    JNZ L_3797
+    JNZ IDIV_1
     XCHG
     POP B
     PUSH D
-    JMP L_374B
+    JMP IMULT_3
 
-L_37BA:
+IMULDV:
     MOV A,H
     XRA D
     MOV B,A
-    CALL L_37C1
+    CALL INEGH
     XCHG
 
-L_37C1:
+INEGH:
     MOV A,H
 
-L_37C2:
+INEGA:
     ORA A
-    JP L_3510
+    JP MAKINT
 
-L_37C6:
+INEGHL:
     XRA A
     MOV C,A
     SUB L
@@ -803,23 +803,23 @@ L_37C6:
     MOV A,C
     SBB H
     MOV H,A
-    JMP L_3510
+    JMP MAKINT
 
-L_37D0:
-    LHLD D_FC1A
-    CALL L_37C6
+INEG:
+    LHLD FACLO
+    CALL INEGHL
     MOV A,H
     XRI $80
     ORA L
     RNZ
 
-L_37DB:
+INEG2:
     XRA A
-    JMP L_3544
+    JMP CONSIH_1
 
-L_37DF:
+IMOD:
     PUSH D
-    CALL L_377E
+    CALL IDIV
     XRA A
     ADD D
     RAR
@@ -827,60 +827,60 @@ L_37DF:
     MOV A,E
     RAR
     MOV L,A
-    CALL L_3513
+    CALL VALINT
     POP PSW
-    JMP L_37C2
+    JMP INEGA
 
-L_37F1:
-    CALL L_3450
+FADDS:
+    CALL MOVRM
 
-L_37F4:
-    CALL L_3827
-    CALL L_35C2
-    JMP L_2B78
+FADD:
+    CALL MOVAR
+    CALL CONDS
+    JMP DADD
 
-L_37FD:
-    CALL L_33FD
-    JMP L_37F4
+FSUB:
+    CALL NEG
+    JMP FADD
 
-L_3803:
-    CALL L_3827
-    CALL L_35C2
-    JMP L_2CFF
+FMULT:
+    CALL MOVAR
+    CALL CONDS
+    JMP DMULT
 
-L_380C:
+FDIVT:
     POP B
     POP D
 
-L_380E:
-    LHLD D_FC1A
+FDIV:
+    LHLD FACLO
     XCHG
-    SHLD D_FC1A
+    SHLD FACLO
     PUSH B
     LHLD FAC
     XTHL
     SHLD FAC
     POP B
-    CALL L_3827
-    CALL L_35C2
-    JMP L_2DC7
+    CALL MOVAR
+    CALL CONDS
+    JMP DDIV
 
-L_3827:
+MOVAR:
     XCHG
-    SHLD D_FC6B
+    SHLD ARG+2
     MOV H,B
     MOV L,C
-    SHLD D_FC69
+    SHLD ARG
     LXI H,$0000
-    SHLD D_FC6D
-    SHLD D_FC6F
+    SHLD ARG+4
+    SHLD ARG+6
     RET
 
-L_383A:
+DCRART:
     DCR A
     RET
 
-L_383C:
+DCXHRT:
     DCX H
     RET
 
@@ -888,70 +888,70 @@ POPHRT:
     POP H
     RET
 
-L_3840:
+FIN:
     XCHG
     LXI B,$00FF
     MOV H,B
     MOV L,B
-    CALL L_3510
+    CALL MAKINT
     XCHG
     MOV A,M
     CPI $2D
     PUSH PSW
-    JZ L_3857
+    JZ FIN_1
     CPI $2B
-    JZ L_3857
+    JZ FIN_1
     DCX H
 
-L_3857:
+FIN_1:
     RST 2
-    JC L_3940
+    JC FINDIG
     CPI $2E
-    JZ L_3904
+    JZ FINDP
     CPI $65
-    JZ L_3867
+    JZ FIN_2
     CPI $45
 
-L_3867:
-    JNZ L_388A
+FIN_2:
+    JNZ FIN_5
     PUSH H
     RST 2
     CPI $6C
-    JZ L_387D
+    JZ FIN_3
     CPI $4C
-    JZ L_387D
+    JZ FIN_3
     CPI $71
-    JZ L_387D
+    JZ FIN_3
     CPI $51
 
-L_387D:
+FIN_3:
     POP H
-    JZ L_3889
+    JZ FIN_4
     RST 5
-    JNC L_38A3
+    JNC FINEX
     XRA A
-    JMP L_38A4
+    JMP FINEX_1
 
-L_3889:
+FIN_4:
     MOV A,M
 
-L_388A:
+FIN_5:
     CPI $25
-    JZ L_391A
+    JZ FININT
     CPI $23
-    JZ L_3929
+    JZ FINDBF
     CPI $21
-    JZ L_392A
+    JZ FINSNF
     CPI $64
-    JZ L_38A3
+    JZ FINEX
     CPI $44
-    JNZ L_38D1
+    JNZ FINE
 
-L_38A3:
+FINEX:
     ORA A
 
-L_38A4:
-    CALL L_3931
+FINEX_1:
+    CALL FINFRC
     RST 2
     PUSH D
     MVI D,$00
@@ -959,12 +959,12 @@ L_38A4:
     MOV C,D
     POP D
 
-L_38B0:
+FINEC:
     RST 2
-    JNC L_38CA
+    JNC FINEC_2
     MOV A,E
     CPI $0C
-    JNC L_38C5
+    JNC FINEC_1
     RLC
     RLC
     ADD E
@@ -972,70 +972,70 @@ L_38B0:
     ADD M
     SUI $30
     MOV E,A
-    JMP L_38B0
+    JMP FINEC
 
-L_38C5:
+FINEC_1:
     MVI E,$80
-    JMP L_38B0
+    JMP FINEC
 
-L_38CA:
+FINEC_2:
     INR C
-    JNZ L_38D1
+    JNZ FINE
     XRA A
     SUB E
     MOV E,A
 
-L_38D1:
+FINE:
     RST 5
-    JM L_38E8
+    JM FINE_1
     LDA FAC
     ORA A
-    JZ L_38E8
+    JZ FINE_1
     MOV A,D
     SUB B
     ADD E
     ADI $40
     STA FAC
     ORA A
-    CM L_3901
+    CM FINE_3
 
-L_38E8:
+FINE_1:
     POP PSW
     PUSH H
-    CZ L_33F6
+    CZ VNEG
     RST 5
-    JNC L_38FC
+    JNC FINE_2
     POP H
     RPE
     PUSH H
     LXI H,POPHRT
     PUSH H
-    CALL L_3519
+    CALL CONIS2
     RET
 
-L_38FC:
-    CALL L_2C27
+FINE_2:
+    CALL DROUND
     POP H
     RET
 
-L_3901:
+FINE_3:
     JMP OVERR
 
-L_3904:
+FINDP:
     RST 5
     INR C
-    JNZ L_38D1
-    JNC L_3917
-    CALL L_3931
+    JNZ FINE
+    JNC FINDP_1
+    CALL FINFRC
     LDA FAC
     ORA A
-    JNZ L_3917
+    JNZ FINDP_1
     MOV D,A
 
-L_3917:
-    JMP L_3857
+FINDP_1:
+    JMP FIN_1
 
-L_391A:
+FININT:
     RST 2
     POP PSW
     PUSH H
@@ -1044,17 +1044,17 @@ L_391A:
     LXI H,FN_CINT
     PUSH H
     PUSH PSW
-    JMP L_38D1
+    JMP FINE
 
-L_3929:
+FINDBF:
     ORA A
 
-L_392A:
-    CALL L_3931
+FINSNF:
+    CALL FINFRC
     RST 2
-    JMP L_38D1
+    JMP FINE
 
-L_3931:
+FINFRC:
     PUSH H
     PUSH D
     PUSH B
@@ -1067,23 +1067,23 @@ L_3931:
     POP H
     RET
 
-L_3940:
+FINDIG:
     SUI $30
-    JNZ L_394D
+    JNZ FINDIG_1
     ORA C
-    JZ L_394D
+    JZ FINDIG_1
     ANA D
-    JZ L_3857
+    JZ FIN_1
 
-L_394D:
+FINDIG_1:
     INR D
     MOV A,D
     CPI $07
-    JNZ L_3958
+    JNZ FINDIG_2
     ORA A
-    CALL L_3931
+    CALL FINFRC
 
-L_3958:
+FINDIG_2:
     PUSH D
     MOV A,B
     ADD C
@@ -1095,11 +1095,11 @@ L_3958:
     SUI $30
     PUSH PSW
     RST 5
-    JP L_398D
-    LHLD D_FC1A
+    JP FINDGV
+    LHLD FACLO
     LXI D,$0CCD
     RST 3
-    JNC L_398A
+    JNC FINDG2
     MOV D,H
     MOV E,L
     DAD H
@@ -1111,49 +1111,49 @@ L_3958:
     DAD B
     MOV A,H
     ORA A
-    JM L_3988
-    SHLD D_FC1A
+    JM FINDG1
+    SHLD FACLO
 
-L_3982:
+FINDGE:
     POP H
     POP B
     POP D
-    JMP L_3857
+    JMP FIN_1
 
-L_3988:
+FINDG1:
     MOV A,C
     PUSH PSW
 
-L_398A:
-    CALL L_3540
+FINDG2:
+    CALL CONSI
 
-L_398D:
+FINDGV:
     POP PSW
     POP H
     POP B
     POP D
-    JNZ L_39A1
+    JNZ FINDGD
     LDA FAC
     ORA A
     MVI A,$00
-    JNZ L_39A1
+    JNZ FINDGD
     MOV D,A
-    JMP L_3857
+    JMP FIN_1
 
-L_39A1:
+FINDGD:
     PUSH D
     PUSH B
     PUSH H
     PUSH PSW
-    LXI H,$FC18
+    LXI H,FAC
     MVI M,$01
     MOV A,D
     CPI $10
-    JC L_39B4
+    JC FINDGD_1
     POP PSW
-    JMP L_3982
+    JMP FINDGE
 
-L_39B4:
+FINDGD_1:
     INR A
     ORA A
     RAR
@@ -1165,18 +1165,18 @@ L_39B4:
     MOV A,D
     RAR
     MOV A,C
-    JNC L_39C7
+    JNC FINDGD_2
     ADD A
     ADD A
     ADD A
     ADD A
 
-L_39C7:
+FINDGD_2:
     ORA M
     MOV M,A
-    JMP L_3982
+    JMP FINDGE
 
-L_39CC:
+INPRT:
     PUSH H
     LXI H,INTXT
     CALL STROUT
@@ -1185,94 +1185,94 @@ L_39CC:
 LINPRT:
     LXI B,STROUI
     PUSH B
-    CALL L_3510
+    CALL MAKINT
     XRA A
     STA TEMP3
-    LXI H,$FBE8
+    LXI H,FBUFFR+1
     MVI M,$20
     ORA M
-    JMP L_3A05
+    JMP FOUT2
 
-L_39E8:
+FOUT:
     XRA A
 
 PUFOUT:
-    CALL L_3D11
+    CALL FOUINI
     ANI $08
-    JZ L_39F3
+    JZ FOUT1
     MVI M,$2B
 
-L_39F3:
+FOUT1:
     XCHG
-    CALL L_3411
+    CALL VSIGN
     XCHG
-    JP L_3A05
+    JP FOUT2
     MVI M,$2D
     PUSH B
     PUSH H
-    CALL L_33F6
+    CALL VNEG
     POP H
     POP B
     ORA H
 
-L_3A05:
+FOUT2:
     INX H
     MVI M,$30
     LDA TEMP3
     MOV D,A
     RAL
     LDA VALTYP
-    JC L_3ACA
-    JZ L_3AC2
+    JC FOUTFX
+    JZ FOUTZR
     CPI $04
-    JNC L_3A6F
+    JNC FOUFRV
     LXI B,$0000
-    CALL L_3CC3
+    CALL FOUTCI
 
-L_3A21:
-    LXI H,$FBE8
+FOUTZS:
+    LXI H,FBUFFR+1
     MOV B,M
     MVI C,$20
     LDA TEMP3
     MOV E,A
     ANI $20
-    JZ L_3A3E
+    JZ FOTZS1
     MOV A,B
     CMP C
     MVI C,$2A
-    JNZ L_3A3E
+    JNZ FOTZS1
     MOV A,E
     ANI $04
-    JNZ L_3A3E
+    JNZ FOTZS1
     MOV B,C
 
-L_3A3E:
+FOTZS1:
     MOV M,C
     RST 2
-    JZ L_3A5C
+    JZ FOTZS4
     CPI $45
-    JZ L_3A5C
+    JZ FOTZS4
     CPI $44
-    JZ L_3A5C
+    JZ FOTZS4
     CPI $30
-    JZ L_3A3E
+    JZ FOTZS1
     CPI $2C
-    JZ L_3A3E
+    JZ FOTZS1
     CPI $2E
-    JNZ L_3A5F
+    JNZ FOTZS2
 
-L_3A5C:
+FOTZS4:
     DCX H
     MVI M,$30
 
-L_3A5F:
+FOTZS2:
     MOV A,E
     ANI $10
-    JZ L_3A68
+    JZ FOTZS3
     DCX H
     MVI M,$24
 
-L_3A68:
+FOTZS3:
     MOV A,E
     ANI $04
     RNZ
@@ -1280,126 +1280,126 @@ L_3A68:
     MOV M,B
     RET
 
-L_3A6F:
+FOUFRV:
     PUSH H
-    CALL L_3D04
+    CALL FACLEN
     MOV D,B
     INR D
     LXI B,$0300
     LDA FAC
     SUI $3F
-    JC L_3A89
+    JC FOFRS1
     INR D
     CMP D
-    JNC L_3A89
+    JNC FOFRS1
     INR A
     MOV B,A
     MVI A,$02
 
-L_3A89:
+FOFRS1:
     SUI $02
     POP H
     PUSH PSW
-    CALL L_3C70
+    CALL FOUTLZ
     MVI M,$30
-    CZ L_3457
-    CALL L_3C97
+    CZ INXHRT
+    CALL FOUTCV
 
-L_3A98:
+FOFRS2:
     DCX H
     MOV A,M
     CPI $30
-    JZ L_3A98
+    JZ FOFRS2
     CPI $2E
-    CNZ L_3457
+    CNZ INXHRT
     POP PSW
-    JZ L_3AC3
+    JZ FOUTDN
 
-L_3AA8:
+FOFLDN:
     MVI M,$45
     INX H
     MVI M,$2B
-    JP L_3AB4
+    JP FOUCE1
     MVI M,$2D
     CMA
     INR A
 
-L_3AB4:
+FOUCE1:
     MVI B,$2F
 
-L_3AB6:
+FOUCE2:
     INR B
     SUI $0A
-    JNC L_3AB6
+    JNC FOUCE2
     ADI $3A
     INX H
     MOV M,B
     INX H
     MOV M,A
 
-L_3AC2:
+FOUTZR:
     INX H
 
-L_3AC3:
+FOUTDN:
     MVI M,$00
     XCHG
-    LXI H,$FBE8
+    LXI H,FBUFFR+1
     RET
 
-L_3ACA:
+FOUTFX:
     INX H
     PUSH B
     CPI $04
     MOV A,D
-    JNC L_3B42
+    JNC FOUFXV
     RAR
-    JC L_3BCC
+    JC FFXIFL
     LXI B,$0603
-    CALL L_3C68
+    CALL FOUICC
     POP D
     MOV A,D
     SUI $05
-    CP L_3C44
-    CALL L_3CC3
+    CP FOTZER
+    CALL FOUTCI
 
-L_3AE6:
+FOUTTD:
     MOV A,E
     ORA A
-    CZ L_383C
+    CZ DCXHRT
     DCR A
-    CP L_3C44
+    CP FOTZER
 
-L_3AEF:
+FOUTTS:
     PUSH H
-    CALL L_3A21
+    CALL FOUTZS
     POP H
-    JZ L_3AF9
+    JZ FFXIX1
     MOV M,B
     INX H
 
-L_3AF9:
+FFXIX1:
     MVI M,$00
-    LXI H,$FBE7
+    LXI H,FBUFFR
 
-L_3AFE:
+FOUBE1:
     INX H
 
-L_3AFF:
+FOUBE5:
     LDA TEMP2
     SUB L
     SUB D
     RZ
     MOV A,M
     CPI $20
-    JZ L_3AFE
+    JZ FOUBE1
     CPI $2A
-    JZ L_3AFE
+    JZ FOUBE1
     DCX H
     PUSH H
 
-L_3B12:
+FOUBE2:
     PUSH PSW
-    LXI B,L_3B12
+    LXI B,FOUBE2
     PUSH B
     RST 2
     CPI $2D
@@ -1410,80 +1410,80 @@ L_3B12:
     RZ
     POP B
     CPI $30
-    JNZ L_3B3A
+    JNZ FOUBE4
     INX H
     RST 2
-    JNC L_3B3A
+    JNC FOUBE4
     DCX H
-    JMP L_3B32
+    JMP FOUBE3_1
 
-L_3B30:
+FOUBE3:
     DCX H
     MOV M,A
 
-L_3B32:
+FOUBE3_1:
     POP PSW
-    JZ L_3B30
+    JZ FOUBE3
     POP B
-    JMP L_3AFF
+    JMP FOUBE5
 
-L_3B3A:
+FOUBE4:
     POP PSW
-    JZ L_3B3A
+    JZ FOUBE4
     POP H
     MVI M,$25
     RET
 
-L_3B42:
+FOUFXV:
     PUSH H
     RAR
-    JC L_3BD2
-    CALL L_3D04
+    JC FFXFLV
+    CALL FACLEN
     MOV D,B
     LDA FAC
     SUI $4F
-    JC L_3B5E
+    JC FFXSDC
     POP H
     POP B
-    CALL L_39E8
-    LXI H,$FBE7
+    CALL FOUT
+    LXI H,FBUFFR
     MVI M,$25
     RET
 
-L_3B5E:
+FFXSDC:
     RST 6
-    CNZ L_3D55
+    CNZ FOUTNV
     POP H
     POP B
-    JM L_3B81
+    JM FFXXVS
     PUSH B
     MOV E,A
     MOV A,B
     SUB D
     SUB E
-    CP L_3C44
-    CALL L_3C5B
-    CALL L_3C97
+    CP FOTZER
+    CALL FOUTCD
+    CALL FOUTCV
     ORA E
-    CNZ L_3C54
+    CNZ FOTZEC
     ORA E
-    CNZ L_3C83
+    CNZ FOUTED
     POP D
-    JMP L_3AE6
+    JMP FOUTTD
 
-L_3B81:
+FFXXVS:
     MOV E,A
     MOV A,C
     ORA A
-    CNZ L_383A
+    CNZ DCRART
     ADD E
-    JM L_3B8C
+    JM FFXXV8
     XRA A
 
-L_3B8C:
+FFXXV8:
     PUSH B
     PUSH PSW
-    CM L_3D2D
+    CM FOUTDV
     POP B
     MOV A,E
     SUB B
@@ -1491,53 +1491,53 @@ L_3B8C:
     MOV E,A
     ADD D
     MOV A,B
-    JM L_3BA7
+    JM FFXXV3
     SUB D
     SUB E
-    CP L_3C44
+    CP FOTZER
     PUSH B
-    CALL L_3C5B
-    JMP L_3BB8
+    CALL FOUTCD
+    JMP FFXXV6
 
-L_3BA7:
-    CALL L_3C44
+FFXXV3:
+    CALL FOTZER
     MOV A,C
-    CALL L_3C87
+    CALL FOUTDP
     MOV C,A
     XRA A
     SUB D
     SUB E
-    CALL L_3C44
+    CALL FOTZER
     PUSH B
     MOV B,A
     MOV C,A
 
-L_3BB8:
-    CALL L_3C97
+FFXXV6:
+    CALL FOUTCV
     POP B
     ORA C
-    JNZ L_3BC3
+    JNZ FFXXV7
     LHLD TEMP2
 
-L_3BC3:
+FFXXV7:
     ADD E
     DCR A
-    CP L_3C44
+    CP FOTZER
     MOV D,B
-    JMP L_3AEF
+    JMP FOUTTS
 
-L_3BCC:
+FFXIFL:
     PUSH H
     PUSH D
-    CALL L_3540
+    CALL CONSI
     POP D
 
-L_3BD2:
-    CALL L_3D04
+FFXFLV:
+    CALL FACLEN
     MOV E,B
     RST 6
     PUSH PSW
-    CNZ L_3D55
+    CNZ FOUTNV
     POP PSW
     POP H
     POP B
@@ -1545,7 +1545,7 @@ L_3BD2:
     MOV A,C
     ORA A
     PUSH PSW
-    CNZ L_383A
+    CNZ DCRART
     ADD B
     MOV C,A
     MOV A,D
@@ -1557,23 +1557,23 @@ L_3BD2:
     MOV C,A
     SUB E
     PUSH PSW
-    JP L_3C04
-    CALL L_3D2D
-    JNZ L_3C04
+    JP FFXLV1
+    CALL FOUTDV
+    JNZ FFXLV1
     PUSH H
-    CALL L_2CF2
-    LXI H,$FC18
+    CALL DSHFT1
+    LXI H,FAC
     INR M
     POP H
 
-L_3C04:
+FFXLV1:
     POP PSW
     PUSH B
     PUSH PSW
-    JM L_3C0B
+    JM FFXLV3
     XRA A
 
-L_3C0B:
+FFXLV3:
     CMA
     INR A
     ADD B
@@ -1581,107 +1581,107 @@ L_3C0B:
     ADD D
     MOV B,A
     MVI C,$00
-    CZ L_3C70
-    CALL L_3C97
+    CZ FOUTLZ
+    CALL FOUTCV
     POP PSW
-    CP L_3C4D
-    CALL L_3C83
+    CP FOTZNC
+    CALL FOUTED
     POP B
     POP PSW
-    JNZ L_3C31
-    CALL L_383C
+    JNZ FFXLV3_1
+    CALL DCXHRT
     MOV A,M
     CPI $2E
-    CNZ L_3457
+    CNZ INXHRT
     SHLD TEMP2
 
-L_3C31:
+FFXLV3_1:
     POP PSW
     LDA FAC
-    JZ L_3C3B
+    JZ FFXLV2
     ADD E
     SUB B
     SUB D
 
-L_3C3B:
+FFXLV2:
     PUSH B
-    CALL L_3AA8
+    CALL FOFLDN
     XCHG
     POP D
-    JMP L_3AEF
+    JMP FOUTTS
 
-L_3C44:
+FOTZER:
     ORA A
 
-L_3C45:
+FOTZR1:
     RZ
     DCR A
     MVI M,$30
     INX H
-    JMP L_3C45
+    JMP FOTZR1
 
-L_3C4D:
-    JNZ L_3C54
+FOTZNC:
+    JNZ FOTZEC
 
-L_3C50:
+FOTZRC:
     RZ
-    CALL L_3C83
+    CALL FOUTED
 
-L_3C54:
+FOTZEC:
     MVI M,$30
     INX H
     DCR A
-    JMP L_3C50
+    JMP FOTZRC
 
-L_3C5B:
+FOUTCD:
     MOV A,E
     ADD D
     INR A
     MOV B,A
     INR A
 
-L_3C60:
+FOTCD1:
     SUI $03
-    JNC L_3C60
+    JNC FOTCD1
     ADI $05
     MOV C,A
 
-L_3C68:
+FOUICC:
     LDA TEMP3
     ANI $40
     RNZ
     MOV C,A
     RET
 
-L_3C70:
+FOUTLZ:
     DCR B
-    JP L_3C84
+    JP FOUTED_1
     SHLD TEMP2
     MVI M,$2E
 
-L_3C79:
+FOUTLZ_1:
     INX H
     MVI M,$30
     INR B
     MOV C,B
-    JNZ L_3C79
+    JNZ FOUTLZ_1
     INX H
     RET
 
-L_3C83:
+FOUTED:
     DCR B
 
-L_3C84:
-    JNZ L_3C8F
+FOUTED_1:
+    JNZ FOUED1
 
-L_3C87:
+FOUTDP:
     MVI M,$2E
     SHLD TEMP2
     INX H
     MOV C,B
     RET
 
-L_3C8F:
+FOUED1:
     DCR C
     RNZ
     MVI M,$2C
@@ -1689,32 +1689,32 @@ L_3C8F:
     MVI C,$03
     RET
 
-L_3C97:
+FOUTCV:
     PUSH D
     PUSH H
     PUSH B
-    CALL L_3D04
+    CALL FACLEN
     MOV A,B
     POP B
     POP H
-    LXI D,$FC19
+    LXI D,FAC+1
     STC
 
-L_3CA4:
+FOUCD1:
     PUSH PSW
-    CALL L_3C83
+    CALL FOUTED
     LDAX D
-    JNC L_3CB3
+    JNC FOUCD1_1
     RAR
     RAR
     RAR
     RAR
-    JMP L_3CB4
+    JMP FOUCD1_2
 
-L_3CB3:
+FOUCD1_1:
     INX D
 
-L_3CB4:
+FOUCD1_2:
     ANI $0F
     ADI $30
     MOV M,A
@@ -1722,16 +1722,16 @@ L_3CB4:
     POP PSW
     DCR A
     CMC
-    JNZ L_3CA4
-    JMP L_3CF4
+    JNZ FOUCD1
+    JMP FOUTCI_1
 
-L_3CC3:
+FOUTCI:
     PUSH D
-    LXI D,D_3CFA
+    LXI D,FOITBL
     MVI A,$05
 
-L_3CC9:
-    CALL L_3C83
+FOUCI1:
+    CALL FOUTED
     PUSH B
     PUSH PSW
     PUSH H
@@ -1743,10 +1743,10 @@ L_3CC9:
     INX H
     XTHL
     XCHG
-    LHLD D_FC1A
+    LHLD FACLO
     MVI B,$2F
 
-L_3CDC:
+FOUCI2:
     INR B
     MOV A,L
     SUB E
@@ -1754,9 +1754,9 @@ L_3CDC:
     MOV A,H
     SBB D
     MOV H,A
-    JNC L_3CDC
+    JNC FOUCI2
     DAD D
-    SHLD D_FC1A
+    SHLD FACLO
     POP D
     POP H
     MOV M,B
@@ -1764,44 +1764,44 @@ L_3CDC:
     POP PSW
     POP B
     DCR A
-    JNZ L_3CC9
+    JNZ FOUCI1
 
-L_3CF4:
-    CALL L_3C83
+FOUTCI_1:
+    CALL FOUTED
     MOV M,A
     POP D
     RET
 
-D_3CFA:
+FOITBL:
     .byte $10, $27, $E8, $03, $64, $00, $0A, $00, $01, $00
 
-L_3D04:
+FACLEN:
     RST 5
-    LXI H,$FC1F
+    LXI H,FAC+7
     MVI B,$0E
     RNC
-    LXI H,$FC1B
+    LXI H,FAC+3
     MVI B,$06
     RET
 
-L_3D11:
+FOUINI:
     STA TEMP3
     PUSH PSW
     PUSH B
     PUSH D
     CALL FN_CDBL
-    LXI H,D_327E
+    LXI H,DZERO
     LDA FAC
     ANA A
-    CZ L_31C4
+    CZ DMOVFM
     POP D
     POP B
     POP PSW
-    LXI H,$FBE8
+    LXI H,FBUFFR+1
     MVI M,$20
     RET
 
-L_3D2D:
+FOUTDV:
     PUSH H
     PUSH D
     PUSH B
@@ -1810,23 +1810,23 @@ L_3D2D:
     INR A
     MOV E,A
     MVI A,$01
-    JZ L_3D4F
-    CALL L_3D04
+    JZ FOUTDV_2
+    CALL FACLEN
     PUSH H
 
-L_3D3D:
-    CALL L_2CF2
+FOUTDV_1:
+    CALL DSHFT1
     DCR E
-    JNZ L_3D3D
+    JNZ FOUTDV_1
     POP H
     INX H
     MOV A,B
     RRC
     MOV B,A
-    CALL L_2C2C
-    CALL L_3D67
+    CALL DROUND_1
+    CALL FOUTSD
 
-L_3D4F:
+FOUTDV_2:
     POP B
     ADD B
     POP B
@@ -1834,10 +1834,10 @@ L_3D4F:
     POP H
     RET
 
-L_3D55:
+FOUTNV:
     PUSH B
     PUSH H
-    CALL L_3D04
+    CALL FACLEN
     LDA FAC
     SUI $40
     SUB B
@@ -1847,66 +1847,66 @@ L_3D55:
     ORA A
     RET
 
-L_3D67:
+FOUTSD:
     PUSH B
-    CALL L_3D04
+    CALL FACLEN
 
-L_3D6B:
+FOUTSD_1:
     MOV A,M
     ANI $0F
-    JNZ L_3D7C
+    JNZ FOUTSD_2
     DCR B
     MOV A,M
     ORA A
-    JNZ L_3D7C
+    JNZ FOUTSD_2
     DCX H
     DCR B
-    JNZ L_3D6B
+    JNZ FOUTSD_1
 
-L_3D7C:
+FOUTSD_2:
     MOV A,B
     POP B
     RET
 
-L_3D7F:
-    CALL L_3827
-    CALL L_35C2
-    CALL L_322E
-    CALL L_31D2
-    CALL L_3245
+FPWR:
+    CALL MOVAR
+    CALL CONDS
+    CALL PUSHDA
+    CALL DSWAP
+    CALL POPDA
 
-L_3D8E:
-    LDA D_FC69
+DPWR:
+    LDA ARG
     ORA A
-    JZ L_3DFC
+    JZ IPWR_1
     MOV H,A
     LDA FAC
     ORA A
-    JZ L_3E07
-    CALL L_3234
-    CALL L_3EDC
-    JC L_3DE2
+    JZ IPWR_3
+    CALL PUSHDF
+    CALL PWRINT
+    JC DPWR_2
     XCHG
     SHLD TEMP8
-    CALL L_35CF
-    CALL L_3245
-    CALL L_3EDC
-    CALL L_35CF
+    CALL VALDBL
+    CALL POPDA
+    CALL PWRINT
+    CALL VALDBL
     LHLD TEMP8
-    JNC L_3E15
-    LDA D_FC69
+    JNC IPWR_6
+    LDA ARG
     PUSH PSW
     PUSH H
-    CALL L_31C1
-    LXI H,$FBE7
-    CALL L_31CA
-    LXI H,D_3286
-    CALL L_31C4
+    CALL DMOVFA
+    LXI H,FBUFFR
+    CALL DMOVMF
+    LXI H,FONE
+    CALL DMOVFM
     POP H
     MOV A,H
     ORA A
     PUSH PSW
-    JP L_3DDE
+    JP DPWR_1
     XRA A
     MOV C,A
     SUB L
@@ -1915,57 +1915,57 @@ L_3D8E:
     SBB H
     MOV H,A
 
-L_3DDE:
+DPWR_1:
     PUSH H
-    JMP L_3E53
+    JMP IPWR_9
 
-L_3DE2:
-    CALL L_35CF
-    CALL L_31C1
-    CALL L_31D2
+DPWR_2:
+    CALL VALDBL
+    CALL DMOVFA
+    CALL DSWAP
     CALL FN_LOG
-    CALL L_3245
-    CALL L_2CFF
+    CALL POPDA
+    CALL DMULT
     JMP FN_EXP
 
-L_3DF7:
+IPWR:
     MOV A,H
     ORA L
-    JNZ L_3E02
+    JNZ IPWR_2
 
-L_3DFC:
+IPWR_1:
     LXI H,$0001
-    JMP L_3E12
+    JMP IPWR_5
 
-L_3E02:
+IPWR_2:
     MOV A,D
     ORA E
-    JNZ L_3E15
+    JNZ IPWR_6
 
-L_3E07:
+IPWR_3:
     MOV A,H
     RAL
-    JNC L_3E0F
+    JNC IPWR_4
     JMP DV0ERR
 
-L_3E0F:
+IPWR_4:
     LXI H,$0000
 
-L_3E12:
-    JMP L_3510
+IPWR_5:
+    JMP MAKINT
 
-L_3E15:
+IPWR_6:
     SHLD TEMP8
     PUSH D
     MOV A,H
     ORA A
     PUSH PSW
-    CM L_37C6
+    CM INEGHL
     MOV B,H
     MOV C,L
     LXI H,$0001
 
-L_3E24:
+IPWR_7:
     ORA A
     MOV A,B
     RAR
@@ -1973,30 +1973,30 @@ L_3E24:
     MOV A,C
     RAR
     MOV C,A
-    JNC L_3E34
-    CALL L_3ECF
-    JNZ L_3E85
+    JNC IPWR_8
+    CALL PWRMUL
+    JNZ IPWR_11
 
-L_3E34:
+IPWR_8:
     MOV A,B
     ORA C
-    JZ L_3E9E
+    JZ IPWR_12
     PUSH H
     MOV H,D
     MOV L,E
-    CALL L_3ECF
+    CALL PWRMUL
     XCHG
     POP H
-    JZ L_3E24
+    JZ IPWR_7
     PUSH B
     PUSH H
-    LXI H,$FBE7
-    CALL L_31CA
+    LXI H,FBUFFR
+    CALL DMOVMF
     POP H
-    CALL L_3543
-    CALL L_35C2
+    CALL CONSIH
+    CALL CONDS
 
-L_3E53:
+IPWR_9:
     POP B
     MOV A,B
     ORA A
@@ -2005,58 +2005,58 @@ L_3E53:
     MOV A,C
     RAR
     MOV C,A
-    JNC L_3E66
+    JNC IPWR_10
     PUSH B
-    LXI H,$FBE7
-    CALL L_31A3
+    LXI H,FBUFFR
+    CALL DMULM
     POP B
 
-L_3E66:
+IPWR_10:
     MOV A,B
     ORA C
-    JZ L_3E9E
+    JZ IPWR_12
     PUSH B
-    CALL L_3234
-    LXI H,$FBE7
+    CALL PUSHDF
+    LXI H,FBUFFR
     PUSH H
-    CALL L_31C4
+    CALL DMOVFM
     POP H
     PUSH H
-    CALL L_31A3
+    CALL DMULM
     POP H
-    CALL L_31CA
-    CALL L_324B
-    JMP L_3E53
+    CALL DMOVMF
+    CALL POPDF
+    JMP IPWR_9
 
-L_3E85:
+IPWR_11:
     PUSH B
     PUSH D
     CALL L_7FF4
     POP H
-    CALL L_3543
-    CALL L_35C2
-    LXI H,$FBE7
-    CALL L_31CA
-    CALL L_31C1
+    CALL CONSIH
+    CALL CONDS
+    LXI H,FBUFFR
+    CALL DMOVMF
+    CALL DMOVFA
     POP B
-    JMP L_3E66
+    JMP IPWR_10
 
-L_3E9E:
+IPWR_12:
     POP PSW
     POP B
     RP
     LDA VALTYP
     CPI $02
-    JNZ L_3EB1
+    JNZ IPWR_13
     PUSH B
-    CALL L_3543
-    CALL L_35C2
+    CALL CONSIH
+    CALL CONDS
     POP B
 
-L_3EB1:
+IPWR_13:
     LDA FAC
     ORA A
-    JNZ L_3EC3
+    JNZ IPWR_14
     LHLD TEMP8
     ORA H
     RP
@@ -2065,28 +2065,28 @@ L_3EB1:
     ANA B
     JMP OVERR
 
-L_3EC3:
-    CALL L_31B5
-    LXI H,D_3286
-    CALL L_31C4
-    JMP L_2DC7
+IPWR_14:
+    CALL DMOVAF
+    LXI H,FONE
+    CALL DMOVFM
+    JMP DDIV
 
-L_3ECF:
+PWRMUL:
     PUSH B
     PUSH D
-    CALL L_3725
+    CALL IMULT
     LDA VALTYP
     CPI $02
     POP D
     POP B
     RET
 
-L_3EDC:
-    CALL L_31C1
-    CALL L_322E
+PWRINT:
+    CALL DMOVFA
+    CALL PUSHDA
     CALL FN_INT
-    CALL L_3245
-    CALL L_34D2
+    CALL POPDA
+    CALL XDCOMP
     STC
     RNZ
-    JMP L_35DE
+    JMP FACINT

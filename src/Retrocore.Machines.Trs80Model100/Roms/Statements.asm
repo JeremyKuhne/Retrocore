@@ -408,13 +408,13 @@ LETCN5:
     LXI D,FAC                           ; where singles and doubles are
     CPI $02
     JNZ LETCN6
-    LXI D,D_FC1A                        ; where integers are
+    LXI D,FACLO                        ; where integers are
 
 LETCN6:
     PUSH H                              ; keep the variable's address
     CPI $03
     JNZ COPNUM                          ; numbers are copied straight in
-    LHLD D_FC1A                         ; the string's descriptor
+    LHLD FACLO                         ; the string's descriptor
     PUSH H
     INX H
     MOV E,M                             ; DE = the string's text
@@ -456,7 +456,7 @@ DNTCPY:
 
 ;; Copies the value or descriptor at DE into the variable at HL, and gets back the text pointer.
 COPNUM:
-    CALL L_3465                         ; VALTYP bytes from DE to HL
+    CALL VMOVE                         ; VALTYP bytes from DE to HL
     POP D                               ; DE = a number's variable, for FOR
     POP H                               ; HL = the text
     RET
@@ -677,7 +677,7 @@ ST_IF:
 ;; Tests the condition in the FAC, running the THEN part if it is true and looking for an ELSE if not.
 OKGOTO:
     PUSH H
-    CALL L_3411                         ; zero when false
+    CALL VSIGN                         ; zero when false
     POP H
     JZ FALSIF
 
@@ -749,21 +749,21 @@ PRINTC:
     PUSH H
     RST 5                               ; GETYPE
     JZ PRINTS                           ; a string is printed as it is
-    CALL L_39E8                         ; FOUT: a number becomes its text,
+    CALL FOUT                         ; FOUT: a number becomes its text,
     CALL STRLIT                         ; a temporary string
     MVI M,' '                           ; with a space after it:
-    LHLD D_FC1A                         ; HL = its descriptor
+    LHLD FACLO                         ; HL = its descriptor
     INR M                               ; one character longer
 
 ;; Prints the number's string in the FAC, first starting a new line if it would not fit on this one.
 ;;
 ;; Remarks: A file, and a console width of 255, never start a new line; the printer's line is 255 columns.
 ;;
-;; In:    D_FC1A = the string's descriptor, the text pointer on the stack
+;; In:    FACLO = the string's descriptor, the text pointer on the stack
 STRDON:
     CALL ISFLIO                         ; a file has no line length to check
     JNZ LINCH2
-    LHLD D_FC1A                         ; HL = the descriptor, its length first
+    LHLD FACLO                         ; HL = the descriptor, its length first
     LDA PRTFLG
     ORA A
     JZ ISTTY                            ; zero: the console
@@ -1132,7 +1132,7 @@ NUMINS:
     RST 2                               ; CHRGTR: past the byte before it and any blanks
     LXI B,DOASIG
     PUSH B
-    JMP L_3840                          ; FIN
+    JMP FIN                          ; FIN
 
 ;; Checks that a value read ended at a comma or at the end of the data, then goes on to the next variable.
 ;;

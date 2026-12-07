@@ -264,7 +264,7 @@ ERRFIN:
     MOV A,H
     ANA L
     INR A                               ; zero in direct mode, line $FFFF
-    CNZ L_39CC                          ; INPRT: print " in " and the line
+    CNZ INPRT                          ; INPRT: print " in " and the line
     .byte $3E                           ; MVI A,$C1: skips the next byte
 
 ;; Discards the stack's top entry, then prints Ok and enters <MAIN> (<READY>).
@@ -312,7 +312,7 @@ NTAUTO_1:
     INX H
     MOV A,M
     CPI ' '                             ; drop one space after the number
-    CZ L_3457                           ; INX H
+    CZ INXHRT                           ; INX H
 
 ;; Crunches the line at HL, runs it when it has no line number, and otherwise puts it into the program.
 ;;
@@ -807,7 +807,7 @@ NOTOL:
     PUSH D                              ; stack the step
     PUSH H
     XCHG
-    CALL L_341B                         ; A = the sign of the step
+    CALL ISIGN                         ; A = the sign of the step
     JMP STPSGN
 
 ;; Stacks the double-precision limit and step of a FOR, 8 bytes each, and the step's sign.
@@ -818,11 +818,11 @@ DBLFOR:
     DAD SP
     SPHL
     PUSH D
-    CALL L_3487                         ; copy the FAC there
+    CALL VMOVMF                         ; copy the FAC there
     POP H
     MOV A,M
     CPI TK_STEP
-    LXI D,D_3286                        ; the default step, 1.0
+    LXI D,FONE                        ; the default step, 1.0
     MVI A,$01                           ; and its sign
     JNZ DBLFOR_1
     RST 2                               ; CHRGTR
@@ -841,7 +841,7 @@ DBLFOR_1:
     SPHL
     PUSH PSW
     PUSH B
-    CALL L_3465                         ; copy the step from DE
+    CALL VMOVE                         ; copy the step from DE
     POP H
     POP PSW
     JMP STPSGN_2
@@ -850,7 +850,7 @@ DBLFOR_1:
 ;; sign.
 SNGFOR:
     CALL FN_CSNG
-    CALL L_343D                         ; BCDE = the limit
+    CALL MOVRF                         ; BCDE = the limit
     POP H                               ; HL = the text
     PUSH B                              ; stack the limit
     PUSH D
@@ -863,7 +863,7 @@ SNGFOR:
     CALL FRMCHK                         ; the step
     PUSH H
     CALL FN_CSNG
-    CALL L_343D                         ; BCDE = the step
+    CALL MOVRF                         ; BCDE = the step
     RST 6                               ; SIGN: A = the sign of the step
 
 ;; Finishes the FOR entry: the step and padding (all padding for an integer loop), the type and sign word, the

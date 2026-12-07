@@ -7,7 +7,7 @@
 ;; The first page holds the restarts. BASIC uses them as one-byte calls: RST 1 checks the next character against the
 ;; byte that follows it (SYNCHR), RST 2 gets the next character (CHRGET, which jumps to CHRGTR), RST 3 compares HL
 ;; with DE (DCOMPR), RST 4 prints the character in A (OUTDO), RST 5 tests the accumulator's type (GETYPE, which jumps
-;; to GETYPR) and RST 6 its sign (VSIGN). RST 7 takes a byte after it, the offset of a hook in the table of addresses
+;; to GETYPR) and RST 6 its sign (FSIGN). RST 7 takes a byte after it, the offset of a hook in the table of addresses
 ;; at $FADA, which a program can take over (HOOK). Between them are the 80C85's interrupts: TRAP (the power failing),
 ;; RST55 (the bar code wand), RST65 (the serial port) and RST75 (the clock's 256 Hz tick, which scans the keyboard).
 ;;

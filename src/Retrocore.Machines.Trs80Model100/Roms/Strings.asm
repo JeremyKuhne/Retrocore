@@ -1,7 +1,7 @@
 ;; MODEL 100 ROM: THE STRING PACKAGE
 ;;
 ;; Microsoft's string package, MBASIC's code nearly throughout (Mbasic/Strings.asm). A string is a 3-byte
-;; descriptor, its length then its address; the evaluator's result is a descriptor's address at D_FC1A. Strings
+;; descriptor, its length then its address; the evaluator's result is a descriptor's address at FACLO. Strings
 ;; are made in string space, which grows down from MEMSIZ to STKTOP, FRETOP marking its lowest string; ten
 ;; temporary descriptors from TEMPST hold an expression's strings until they are assigned or freed. In order:
 ;;
@@ -17,7 +17,7 @@
 ;; It frees both strings first. The left string's descriptor is on the stack's top, with the return to DOCMP
 ;; under it.
 ;;
-;; In:    D_FC1A = the right string's descriptor
+;; In:    FACLO = the right string's descriptor
 ;; Out:   A = 0 if equal, 1 if the left string is less, $FF if greater
 STRCMP:
     CALL FRESTR                         ; HL = the right string's descriptor
@@ -61,7 +61,7 @@ CSLOOP:
     INX H
     JZ CSLOOP
     CMC                                 ; carry for the larger character
-    JMP L_33E9
+    JMP SIGNS
 
 ;; Runs STR$, giving the text PRINT would show for the number in the FAC as a string.
 ;;
@@ -69,10 +69,10 @@ CSLOOP:
 ;; by STRCPY, which returns into FINBCK to make the copy the result.
 ;;
 ;; In:    FAC = the number
-;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
+;; Out:   FACLO = the result's temporary descriptor, VALTYP = 3 (a string)
 ;; Entry: STR1 = makes the text at HL the result
 FN_STR:
-    CALL L_39E8                         ; HL = the text, ending in a zero
+    CALL FOUT                         ; HL = the text, ending in a zero
 
 STR1:
     CALL STRLIT
@@ -138,7 +138,7 @@ STRAD2:
 ;; an unquoted string, as INPUT and READ scan them, keeps its trailing spaces.
 ;;
 ;; In:    HL = the text
-;; Out:   HL = the text after the string, A = the character there (flags not set from it), D_FC1A = the
+;; Out:   HL = the text after the string, A = the character there (flags not set from it), FACLO = the
 ;;   temporary's descriptor, VALTYP = 3 (a string)
 ;; Errors: String formula too complex (16)
 ;; Entry: STRLTI = the text at HL+1, STRLT3 = the text at HL+1, ending at a zero or the character in B,
@@ -182,7 +182,7 @@ STRFIN:
 ;; to the address under that.
 ;;
 ;; In:    SP = at the text pointer, then the return address
-;; Out:   HL = the text pointer, A = the character there, D_FC1A = the temporary's descriptor, VALTYP = 3 (a string)
+;; Out:   HL = the text pointer, A = the character there, FACLO = the temporary's descriptor, VALTYP = 3 (a string)
 ;; Errors: String formula too complex (16), when the ten temporaries are all in use
 ;; Entry: PUTTMP = copies the descriptor at DE instead, and returns DE in HL
 PUTNEW:
@@ -192,10 +192,10 @@ PUTNEW:
 PUTTMP:
     PUSH D
     LHLD TEMPPT                         ; HL = the next free temporary
-    SHLD D_FC1A                         ; D_FC1A points at it
+    SHLD FACLO                         ; FACLO points at it
     MVI A,$03                           ; a string
     STA VALTYP
-    CALL L_3465                         ; copy the descriptor there, HL = past it
+    CALL VMOVE                         ; copy the descriptor there, HL = past it
     LXI D,DSCTMP+3                      ; DSCTMP follows the temporaries: past it, TEMPPT had reached DSCTMP
     RST 3                               ; COMPAR
     SHLD TEMPPT
@@ -223,11 +223,11 @@ STROUT:
 
 ;; Prints the string in the FAC, freeing its temporary.
 ;;
-;; In:    D_FC1A = the descriptor
+;; In:    FACLO = the descriptor
 ;; Entry: STRPR2 = prints D-1 characters from BC
 STRPRT:
     CALL FREFAC
-    CALL L_3452                         ; D = the length, BC = the characters
+    CALL GETBCD                         ; D = the length, BC = the characters
     INR D                               ; for the DEC that tests for none
 
 STRPR2:
@@ -380,7 +380,7 @@ ARYVA4:
     JZ GRBPAS
     MOV A,M                             ; A = the type
     INX H
-    CALL L_3450
+    CALL MOVRM
     PUSH H                              ; the dimensions
     DAD B                               ; HL = the next array
     CPI $03
@@ -481,20 +481,20 @@ GRBPAS:
 ;;
 ;; The result is built in DSCTMP and made a temporary by PUTNEW, which returns into the evaluator at TSTOP.
 ;;
-;; In:    D_FC1A = the first string's descriptor, HL = the text at the +, B = the pending precedence
-;; Out:   D_FC1A = the joined string's descriptor
+;; In:    FACLO = the first string's descriptor, HL = the text at the +, B = the pending precedence
+;; Out:   FACLO = the joined string's descriptor
 ;; Errors: String too long (15), Type mismatch, String formula too complex (16), Out of string space (14)
 CAT:
     PUSH B                              ; the precedence, back on the stack
     PUSH H
-    LHLD D_FC1A
+    LHLD FACLO
     XTHL                                ; stack the first string's descriptor
     CALL EVAL                           ; the second operand
     XTHL                                ; stack the text pointer, HL = the first's descriptor
     CALL CHKSTR                         ; the second must be a string
     MOV A,M
     PUSH H
-    LHLD D_FC1A                         ; the second's descriptor
+    LHLD FACLO                         ; the second's descriptor
     PUSH H
     ADD M                               ; A = the two lengths
     LXI D,ERR_LS                        ; String too long
@@ -549,7 +549,7 @@ MOVLP:
 
 ;; Checks that the FAC holds a string and frees it if it is a temporary.
 ;;
-;; In:    D_FC1A = the descriptor
+;; In:    FACLO = the descriptor
 ;; Out:   HL = the descriptor
 ;; Errors: Type mismatch
 ;; See:   <FRETMP>
@@ -558,11 +558,11 @@ FRESTR:
 
 ;; Frees the string in the FAC if it is the last temporary.
 ;;
-;; In:    D_FC1A = the descriptor
+;; In:    FACLO = the descriptor
 ;; Out:   HL = the descriptor
 ;; See:   <FRETMP>
 FREFAC:
-    LHLD D_FC1A
+    LHLD FACLO
 
 ;; Frees the string whose descriptor HL points at, if it is the last temporary.
 ;;
@@ -619,7 +619,7 @@ FRETMS:
 
 ;; Runs LEN, giving the length of the string argument.
 ;;
-;; In:    D_FC1A = the argument's descriptor
+;; In:    FACLO = the argument's descriptor
 ;; Out:   FAC = the length, an integer
 FN_LEN:
     LXI B,SNGFLT                        ; the result, from A
@@ -627,7 +627,7 @@ FN_LEN:
 
 ;; Frees the string argument and gets its length.
 ;;
-;; In:    D_FC1A = the descriptor
+;; In:    FACLO = the descriptor
 ;; Out:   A = the length, zero = an empty string, D = 0, HL = the descriptor
 ;; Errors: Type mismatch
 LEN1:
@@ -640,7 +640,7 @@ LEN1:
 
 ;; Runs ASC, giving the code of the string argument's first character.
 ;;
-;; In:    D_FC1A = the argument's descriptor
+;; In:    FACLO = the argument's descriptor
 ;; Out:   FAC = the code, an integer
 ;; Errors: Illegal function call (5), for an empty string
 FN_ASC:
@@ -649,7 +649,7 @@ FN_ASC:
 
 ;; Gets the first character of the string argument, freeing it.
 ;;
-;; In:    D_FC1A = the descriptor
+;; In:    FACLO = the descriptor
 ;; Out:   A = the character, DE = the string's characters, HL = the descriptor's address field + 1
 ;; Errors: Illegal function call (5), for an empty string
 ASC2:
@@ -665,7 +665,7 @@ ASC2:
 ;; Runs CHR$, giving the one-character string of the code in the FAC.
 ;;
 ;; In:    FAC = the code, 0 to 255
-;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
+;; Out:   FACLO = the result's temporary descriptor, VALTYP = 3 (a string)
 ;; Errors: Illegal function call (5)
 FN_CHR:
     CALL STRIN1
@@ -674,7 +674,7 @@ FN_CHR:
 ;; Stores the character in E as the one-character string described in DSCTMP and makes that the result.
 ;;
 ;; In:    E = the character, DSCTMP = the string, SP = at a word to drop, then the text pointer
-;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
+;; Out:   FACLO = the result's temporary descriptor, VALTYP = 3 (a string)
 ;; Entry: FINBCK = only drops the word and makes DSCTMP the result
 SETSTR:
     LHLD DSCPTR                         ; the string's space
@@ -690,7 +690,7 @@ FINBCK:
 ;; pushes the word FINBCK drops.
 ;;
 ;; In:    HL = the text, at the STRING$ token
-;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string), HL = the text after the ")"
+;; Out:   FACLO = the result's temporary descriptor, VALTYP = 3 (a string), HL = the text after the ")"
 ;; Errors: Syntax error, Illegal function call (5), Out of string space (14)
 FN_STRING:
     RST 2                               ; skip the token
@@ -720,7 +720,7 @@ CALSPA:
 ;; Runs SPACE$, giving a string of as many spaces as the number in the FAC.
 ;;
 ;; In:    FAC = the count, 0 to 255
-;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
+;; Out:   FACLO = the result's temporary descriptor, VALTYP = 3 (a string)
 ;; Errors: Illegal function call (5), Out of string space (14)
 ;; Entry: SPACE2 = E copies of the character in A, for STRING$
 FN_SPACE:
@@ -748,7 +748,7 @@ SPLP:
 ;; Runs LEFT$(string, count), giving the string's first characters.
 ;;
 ;; In:    DE = the text, at the ")"; on the stack, the count (in E), then the string's descriptor
-;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
+;; Out:   FACLO = the result's temporary descriptor, VALTYP = 3 (a string)
 ;; Entry: LEFT3 = RIGHT$, with the offset of the first character in A,
 ;;   LEFTUS = for PRINT USING: B characters from offset C of the string whose descriptor is at HL (all of it, from
 ;;   its start, when it is shorter than B), HL kept
@@ -798,7 +798,7 @@ ALLSTR:
 ;; Runs RIGHT$(string, count), giving the string's last characters.
 ;;
 ;; In:    DE = the text, at the ")"; on the stack, the count (in E), then the string's descriptor
-;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
+;; Out:   FACLO = the result's temporary descriptor, VALTYP = 3 (a string)
 FN_RIGHT:
     CALL PREAM
     POP D                               ; DE = the descriptor
@@ -813,7 +813,7 @@ FN_RIGHT:
 ;; an empty string. It returns into LEFT2 with the count and offset in B and C.
 ;;
 ;; In:    DE = the text, after the start; on the stack, the start (in E), then the string's descriptor
-;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
+;; Out:   FACLO = the result's temporary descriptor, VALTYP = 3 (a string)
 ;; Errors: Illegal function call (5), for a start of 0
 FN_MID:
     XCHG                                ; HL = the text
@@ -845,7 +845,7 @@ FN_MID:
 ;;
 ;; A zero is put after the string for the number reader, and the byte it replaces put back.
 ;;
-;; In:    D_FC1A = the argument's descriptor
+;; In:    FACLO = the argument's descriptor
 ;; Out:   FAC = the number, 0 for an empty string
 FN_VAL:
     CALL LEN1
@@ -867,7 +867,7 @@ FN_VAL:
     PUSH B
     DCX H
     RST 2                               ; skip leading spaces
-    CALL L_3840                         ; read the number
+    CALL FIN                         ; read the number
     LXI H,$0000
     SHLD VALPTR
     POP B
@@ -922,7 +922,7 @@ WUZSTR:
     RST 1
     .byte ','                           ; SYNCHR
     PUSH H
-    LHLD D_FC1A
+    LHLD FACLO
     XTHL                                ; stack the string's descriptor
     CALL FRMEVL                         ; the substring
     RST 1
@@ -1049,7 +1049,7 @@ LHSMID:
     CALL STRCPY                         ; copy it into string space
     POP H
     PUSH H
-    CALL L_3465                         ; and point the variable at the copy
+    CALL VMOVE                         ; and point the variable at the copy
 
 NCPMID:
     POP H

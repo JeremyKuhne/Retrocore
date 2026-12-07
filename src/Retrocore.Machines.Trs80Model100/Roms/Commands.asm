@@ -211,7 +211,7 @@ ST_IPL:
     MOV B,A
     XCHG
     LXI H,$FAAF                         ; the name's buffer
-    CALL L_3469                         ; copy B characters from DE
+    CALL MOVE1                         ; copy B characters from DE
     MVI M,Ascii::CR                      ; a carriage return after it
     INX H
     MOV M,B                             ; and a zero
@@ -340,7 +340,7 @@ TRPSEL:
     CALL TIMARG                         ; the alarm's time into the buffer
     LXI H,$F93D                         ; the alarm
     MVI B,$06                           ; its 6 digits
-    CALL L_3469
+    CALL MOVE1
     POP H
     DCX H
     LXI B,$0101                         ; trap 1, one of it
@@ -909,7 +909,7 @@ FN_CSRLIN:
 
 ;; Returns A as an integer in the FAC, with HL past the function's last token.
 CSRLN1:
-    CALL L_340A                         ; A as an integer
+    CALL CONIA                         ; A as an integer
     POP H
     RST 2
     RET
@@ -931,7 +931,7 @@ FN_MAX:
     RST 7                               ; MAXRAM's hook
     .byte $02                           ; the hook's offset in the table at $FADA
     LXI H,$F5F0                         ; the top of RAM
-    CALL L_37DB                         ; HL as an unsigned number
+    CALL INEG2                         ; HL as an unsigned number
     POP H
     RET
 
@@ -944,7 +944,7 @@ FN_MAX_1:
 FN_HIMEM:
     PUSH H
     LHLD HIMEM
-    CALL L_37DB
+    CALL INEG2
     POP H
     RST 2
     RET

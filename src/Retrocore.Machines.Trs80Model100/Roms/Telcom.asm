@@ -465,7 +465,7 @@ D_5443:
 L_5455:
     LXI H,$F65A
     RST 2
-    CNC L_3457
+    CNC INXHRT
     PUSH PSW
     CALL SETSER
     POP PSW

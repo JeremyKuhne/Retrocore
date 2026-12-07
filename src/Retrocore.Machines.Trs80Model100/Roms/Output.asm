@@ -135,7 +135,7 @@ FN_INKEY:
 
 L_4BFE:
     LXI H,$03F5
-    SHLD D_FC1A
+    SHLD FACLO
     MVI A,$03
     STA VALTYP
     POP H

@@ -1072,7 +1072,7 @@ FN_EOF:
     CALL L_18BF
     MOV C,A
     SBB A
-    CALL L_340A
+    CALL CONIA
     POP H
     INX H
     INX H

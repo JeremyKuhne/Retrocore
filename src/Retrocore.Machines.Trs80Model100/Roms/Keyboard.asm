@@ -549,7 +549,7 @@ L_731C:
 L_7304:
     CALL CHKSTR
     PUSH H
-    LHLD D_FC1A
+    LHLD FACLO
     LXI D,$F5F0
     RST 3
     XCHG

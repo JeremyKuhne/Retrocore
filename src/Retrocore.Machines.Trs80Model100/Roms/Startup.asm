@@ -106,7 +106,7 @@ L_7DD0:
     RZ
     LXI H,$F65A
     RST 2
-    CNC L_3457
+    CNC INXHRT
     JMP SETSER
 
 L_7DE7:
@@ -127,7 +127,7 @@ L_7DE7:
     MVI B,$58
     LXI D,ROMDIR
     LXI H,DIRTBL
-    CALL L_3469
+    CALL MOVE1
     MVI B,$D1
     XRA A
 
@@ -148,7 +148,7 @@ L_7E1C:
     INX H
     LXI D,$FAA6
     MVI B,$06
-    CALL L_3469
+    CALL MOVE1
     MVI M,$20
     INX H
     MVI M,$00
@@ -393,7 +393,7 @@ HOOK:
 
 L_7FF4:
     CALL FN_CDBL
-    JMP L_31B5
+    JMP DMOVAF
 
 .if MODEL = 100
     .byte $00, $00, $00, $00, $00, $00

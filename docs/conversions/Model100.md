@@ -81,10 +81,9 @@ The IDs are M100.
   Model 100's file errors from code 50 (`IEERR` to `CFERR`) by the same rule. Code 20 is `RWERR`, for the Model
   100's RW (RESUME without error), where MBASIC has `REERR`.
 - M100-5. No names from MBASIC's math package by alignment: the Model 100's numbers are BCD, its math package other
-  code, and the alignment found nothing there. The floating accumulator's first byte is `FAC` ($FC18, first given as
-  the SDK's name after Microsoft's term, and MBASIC's, M100-20), which doc blocks name. The math package's round named
-  it by hand (M100-20). The math package does use some of the interpreter's scratch variables, such as `TEMP3` and
-  `TEMP8`, under those names.
+  code, and the alignment found nothing there. The floating accumulator's first byte is `FAC` ($FC18, MBASIC's name
+  for its exponent byte), which doc blocks name. The math package's round named it by hand (M100-20). The math package
+  does use some of the interpreter's scratch variables, such as `TEMP3` and `TEMP8`, under those names.
 - M100-6. One source for both machines, `MODEL` 100 or 102. 355 of the Tandy 102's bytes differ; counting differences
   with at most three equal bytes between them as one, and widening each to whole instructions in both ROMs, they make
   51 places, 30 of them in the font ($770B-$7D32), and places within 24 bytes of each other share a block, which
@@ -156,22 +155,23 @@ The IDs are M100.
   `NEG`, `SIGN` and its entries, `VSIGN`, `ISIGN`, `ZERO`, `CONIA`, `MAKINT`, `VALINT`, `CONISD`, `CONIS1`, `CONIS2`,
   `CONSI`, `CONSIH`, `CONDS`, `VALDBL`, `VALSNG`, the moves (`PUSHF`, `MOVFM`, `MOVFR`, `MOVRF`, `MOVRM`, `GETBCD`,
   `INXHRT`, `MOVMF`, `MOVE1`, `MOVVFM`, `VMOVE`, `VMOVFA`, `VMOVFM`, `VMOVAF`, `VMOVMF`, `VMVVFM`, `PSHARG`,
-  `POPARG`), the shifts (`DSHFTL`, `DSHFTR`, `DSHFRB`), `POLY` and `POLYX`, `FIN` and its parts (`FINEX` to `FINDGD`,
-  `FINEDO`), `FOUT`, `PUFOUT` and Level II's names for its parts (`FOUT1` to `FOUTCI`, `FOITBL`, `FOUINI`, `FOUTNV`),
-  `INPRT`, `DCRART`, `DCXHRT`, Level II's `FPWR` for single ^, and the constants they name (`FONE`, `DHALF`, `FR4`,
-  `PI2`, `IN2PI`, `SINCON`, `ATNCON`, `EXPCON`, and LOG's `LOGP` and `LOGQ`); RND's, `RNDX`, `RNDINI`, `RNDMUL` and
-  `RNDADD`, are MBASIC's. The CINT, CSNG and CDBL handlers (`FN_CINT`, `FN_CSNG`, `FN_CDBL`) are Microsoft's FRCINT,
-  FRCSNG and FRCDBL, and keep the handlers' names (MN2). The rest are SDK names in the same style (the table below):
-  `DCMPM` takes its number at HL where MBASIC's `DCOMPD` takes it at DE, and `BCDADD` adds a count of bytes in B where
-  Level II's `DADDS` adds seven, so neither takes the name; `ABSNEG` does MBASIC's `PSHNEG` after negating. `FAC` and
-  its neighbours `FACLO` (an integer), `DFACLO` and `ARG` are MBASIC's names, written as offsets (`FAC+8`, `ARG+8`)
-  for the guard bytes; `FBUFFR` is FOUT's buffer, as in MBASIC, which POLY, POLYX, POLYX2, DSWAP, DPWR and IPWR also
-  borrow. The RST 6 vector was `VSIGN`, but it goes to `SIGN`, for a single or double only; it is `FSIGN` now, and
-  `VSIGN` is Microsoft's, for any type. MBASIC's `MOVRM` reads E, D, C and B, low byte first; the Model 100 keeps the
-  routine and the name for a single as PUSHF leaves it and for two words in that order, and `MOVRMN` reads a stored
-  single, C, B, E and D. `L_7FF4`, in Startup.asm, which IPWR_11 calls, waits for Startup.asm's round. A label inside
-  one of Level II's or MBASIC's own named labels is numbered after the documented routine around it (M100-12), as
-  MBASIC's `FFXFLV_1` is inside FFXLV3: `FOUTCV_1`, `FFXFLV_1`, `FOUBE1_1`.
+  `POPARG`), the shifts (`DSHFTL`, `DSHFTR`, `DSHFRB`, by digits where MBASIC's go by bits), `POLY` and `POLYX`, `FIN`
+  and its parts (`FINEX` to `FINDGD`, `FINEDO`), `FOUT`, `PUFOUT` and Level II's names for its parts (`FOUT1` to
+  `FOUTCI`, `FOITBL`, `FOUINI`, `FOUTNV`), `INPRT`, `DCRART`, `DCXHRT`, Level II's `FPWR` for single ^, and the
+  constants they name (`FONE`, `DHALF`, `FR4`, `PI2`, `IN2PI`, `SINCON`, `ATNCON`, `EXPCON`, and LOG's `LOGP` and
+  `LOGQ`); RND's, `RNDX`, `RNDINI`, `RNDMUL` and `RNDADD`, are MBASIC's. The CINT, CSNG and CDBL handlers (`FN_CINT`,
+  `FN_CSNG`, `FN_CDBL`) are Microsoft's FRCINT, FRCSNG and FRCDBL, and keep the handlers' names (MN2). The rest are
+  SDK names in the same style (the table below): `DCMPM` takes its number at HL where MBASIC's `DCOMPD` takes it at
+  DE, and `BCDADD` adds a count of bytes in B where Level II's `DADDS` adds seven, so neither takes the name; `ABSNEG`
+  does MBASIC's `PSHNEG` after negating. `FAC` and its neighbours `FACLO` (an integer), `DFACLO` and `ARG` are
+  MBASIC's names, written as offsets (`FAC+8`, `ARG+8`) for the guard bytes; `FBUFFR` is FOUT's buffer, as in MBASIC,
+  which POLY, POLYX, POLYX2, DSWAP, DPWR and IPWR also borrow. The RST 6 vector was `VSIGN`, but it goes to `SIGN`,
+  for a single or double only; it is `FSIGN` now, and `VSIGN` is Microsoft's, for any type. MBASIC's `MOVRM` reads E,
+  D, C and B, low byte first; the Model 100 keeps the routine and the name for a single as PUSHF leaves it and for two
+  words in that order, and `MOVRMN` reads a stored single, C, B, E and D. `L_7FF4`, in Startup.asm, which IPWR_11
+  calls, waits for Startup.asm's round. A label inside one of Level II's or MBASIC's own named labels is numbered
+  after the documented routine around it (M100-12), as MBASIC's `FFXFLV_1` is inside FFXLV3: `FOUTCV_1`, `FFXFLV_1`,
+  `FOUBE1_1`.
 
 ## Names that are not Microsoft's or Tandy's
 

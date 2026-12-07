@@ -1358,7 +1358,7 @@ DSWAP:
     LHLD FBUFFR
     PCHL
 
-;; Makes the FAC positive, and has its caller's result negated: the caller returns through NEG. The last three
+;; Makes a negative FAC positive (NEG), and has its caller's result negated: the caller returns through NEG. The last three
 ;; instructions are MBASIC's PSHNEG.
 ABSNEG:
     CALL NEG

@@ -21,7 +21,7 @@ INITIO:
 ;; 0, A nonzero and the BASIC program below $E000 (VARTAB), it boots from it (IOCBOT), and a refused boot leaves
 ;; D_FC81 0.
 ;;
-;; In:    A = nonzero, with zero clear, to allow a boot
+;; In:    zero = clear to allow a boot
 IOINIT:
     PUSH PSW
     DI

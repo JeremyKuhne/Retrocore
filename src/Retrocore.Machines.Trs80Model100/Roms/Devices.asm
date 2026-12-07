@@ -6,7 +6,7 @@
 ;; cursor shown while it waits.
 ;;
 ;; Out:   A = the character, carry = set for a key that TELCOM or TEXT handles itself (TELCOM's function keys, $F8
-;;   to $FF, and TEXT's PASTE) and for CTRL-C stopping a paste (A = 3)
+;;   to $FF, and TEXT's PASTE, with A meaningless) and for CTRL-C stopping a paste (A = 3)
 ;; Keeps: BC, DE, HL
 CHGET:
     PUSH H
@@ -53,7 +53,8 @@ KEYGET_2:
 ;; typed, and after a carriage return the files are relinked (LNKFIL), since entering the line may have moved them.
 ;; The paste ends at the ^Z that closes the buffer, after the character before it, or when CTRL-C is pressed (KEYX).
 ;;
-;; Out:   A = the character, carry = set when TEXT handles PASTE, or for CTRL-C stopping a paste (A = 3)
+;; Out:   A = the character, carry = set when TEXT handles PASTE (A meaningless), or for CTRL-C stopping a paste
+;;   (A = 3)
 ;; Entry: PSTCHR = types the paste buffer's next character or, with nothing being pasted, takes a key (KEYWT)
 PSTKEY:
     LDA D_F650
@@ -110,7 +111,8 @@ PSTCHR_1:
 ;; D_F650) a function key is returned as $F8 to $FF with carry set; the codes after PASTE return A = 0, and PRINT and
 ;; LABEL return what PRTLCD, ERAFNK or DSPFNK leave in A.
 ;;
-;; Out:   A = the character, carry = set for TELCOM's function keys, TEXT's PASTE and CTRL-C stopping a paste
+;; Out:   A = the character, carry = set for TELCOM's function keys, TEXT's PASTE (A meaningless) and CTRL-C
+;;   stopping a paste
 KEYWT:
     CALL CHSNS
     JNZ KEYWT_2
@@ -459,8 +461,8 @@ CSOUT:
 ;;
 ;; Remarks: Each device's table lists its routines in the order open, close, output, input and put back a character;
 ;; L_5123 (Disk.asm) dispatches them, with HL = the file's block. A file's block holds its mode at +0 (1 input, 2
-;; output; an append is opened as output), its device at +4 ($F8 to $FF, DEVTAB), its buffer's count at +6 and the
-;; buffer, 256 bytes, from +9.
+;; output; RAM: opens an append as output, the others refuse it), its device at +4 ($F8 to $FF, DEVTAB), its buffer's
+;; count at +6 and the buffer, 256 bytes, from +9.
 LCDDEV:
     .word LCDOPN                        ; the driver's routine 0
     .word L_4D59                        ; the driver's routine 1
@@ -1071,7 +1073,7 @@ COMDEV:
 ;; MDM:'s open: as COM:'s, for the modem: the line is connected (L_52E4) after the settings.
 ;;
 ;; In:    HL = the file's block, E = the mode
-;; Errors: Bad file name for append or a bad setting, I/O error if the line does not connect
+;; Errors: Bad file name for append or a bad setting, I/O error if SHIFT+BREAK stops the wait for a carrier
 ;; Entry: COMOPN = COM:'s open: disconnects the phone line (DISC) and sets the RS-232 port from the settings in FILNAM
 ;;   (SETSER)
 MDMOPN:

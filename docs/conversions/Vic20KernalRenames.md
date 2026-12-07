@@ -1073,8 +1073,8 @@ Settled by the owner's leave (K10, K11): each question is settled as recommended
   `KernalTestStopKey` (`$FFE1`) and `KernalGetInput` (`$FFE4`); `CheckStop` falls into `STOP`, and `GetCharacter`
   reports the kernal's error. The processor's vectors at `$FFFA` are three `.word`s naming their targets, with no
   labels, since no document names them. *Settled as recommended.* (Revised by the owner (2026-12-07), after finding
-  that BASIC's equates have no `Inherit:` for these names: this said the VIC-20's define the three as the kernal's
-  names with `Inherit:`, as the PET's do.)
+  that BASIC's equates give `CheckStop`, `GetCharacter` and `KernalCloseAll` no `Inherit:` in any build: this said
+  the VIC-20's and the PET's equates define the three as the kernal's names with `Inherit:`.)
 - K-P7-Q2. **Where the small routines go.** SETNAM, SETLFS, READST and SETMSG set or read the channels' state:
   `Channels`. SETTMO is the serial bus's: `Serial::SetTimeout`. MEMTOP and MEMBOT, which the RAM test and RS-232's
   buffers use, join the RAM test in `Startup`. UDST, which the serial bus, the tape and LOAD call to report an

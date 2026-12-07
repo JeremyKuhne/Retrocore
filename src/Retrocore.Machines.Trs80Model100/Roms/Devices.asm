@@ -773,7 +773,7 @@ RAMBAK:
 ;;
 ;; Remarks: The files are relinked before and after, except for file 0's buffer (D_FC87).
 ;;
-;; In:    HL = the file's buffer, BC = the count, 1 to 256 (0)
+;; In:    HL = the file's buffer, BC = the count, 1 to $100
 ;; Errors: Out of memory, after closing the file
 RAMWR:
     PUSH H
@@ -1121,7 +1121,8 @@ COMPUT:
 
 ;; COM:'s and MDM:'s input: the put-back character if there is one (GETBAK), or else the next received (RV232C).
 ;;
-;; Out:   A = the character, carry = set for ^Z, the file's end
+;; Out:   A = the character, or $FF with zero = clear for one received with an error (RV232C), carry = set for ^Z,
+;;   the file's end
 ;; Errors: I/O error for SHIFT+BREAK
 COMGET:
     LXI H,COMPBK
@@ -1535,7 +1536,7 @@ PUTDGA:
     INX H
     RET
 
-;; Reads the clock chip into the clock's buffer at $F923 (CLKRD), with the 4 ms tick masked (INTOFF).
+;; Reads the clock chip into the clock's buffer at $F923 (CLKRD), with interrupts off.
 ;;
 ;; Keeps: HL
 GETCLK:

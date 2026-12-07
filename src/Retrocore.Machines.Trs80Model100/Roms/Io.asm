@@ -2,8 +2,9 @@
 ;;
 ;; Runs at $6CD6-$6F45. Model100.asm describes the ROM as a whole and how it is named.
 
-;; The I/O's cold start: clears the RS-232 port's and keyboard's RAM, $BD bytes from $FF40 (L_4F0A), and initialises
-;; the I/O (IOINIT) with A = 1, so that it may boot from the optional I/O controller.
+;; The I/O's cold start: clears the I/O's RAM, $BD bytes from $FF40 to $FFFC (L_4F0A): the serial port's, the
+;; keyboard's, the cursor's and the I/O controller's, and initialises the I/O (IOINIT) with A = 1, so that it may boot
+;; from the optional I/O controller.
 INITIO:
     DI
     LXI H,$FF40
@@ -447,8 +448,9 @@ EDGWT_2:
     POP PSW
     RET
 
-;; Tells whether the modem hears a carrier: the received signal's half cycles must stay in their range, $0E to $19
-;; or $07 to $0B by port $BB's bit 4, for $0249 or $0427 half cycles in a row.
+;; Tells whether the modem hears a carrier: for $0249 or $0427 passes in a row, by port $BB's bit 4, each lets the
+;; received signal's level end and times the next half cycle (EDGWT), which must stay in its range, $0E to $19 or $07
+;; to $0B.
 ;;
 ;; Out:   A = 0 and zero = set for a carrier, with the queue's state cleared (SERCLR); else A = $FF and zero = clear
 ;; Keeps: BC, DE, HL

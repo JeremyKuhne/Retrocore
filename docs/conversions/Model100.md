@@ -201,22 +201,23 @@ The IDs are M100.
 - M100-22. The devices' drivers, the serial port, the cassette and the cold start, Devices.asm, Io.asm, Cassette.asm
   and Startup.asm, are Tandy's own code, read by hand. The Technical Reference's names stay (CHGET, CHSNS, PNOTAB,
   CTON, CTOFF, CASIN, CSOUT, SETSER, TIME, DATE, DAY, INITIO, IOINIT, PRINTR, RCVX, RV232C, SENDCQ, SENDCS, SD232C,
-  BAUDST, INZCOM, CLSCOM, CARDET, SYNCW, DATAW, SYNCR, DATAR); the rest are SDK names (the table below). Each device's
-  driver routines are named for the device and the job, open, close, output (`...OUT` or `...PUT`), input (`...IN` or
-  `...GET`) and put back (`...BAK`), from the order DEVDSP's tables list them in, which L_5123 (Disk.asm) dispatches;
-  LCD: and LPT: share `LCDOPN`, and COM: and MDM: their output, input and put-back. The power's routines are `PWR...`:
-  `PWROFF` saves the registers and stack pointer and marks the RAM ($9C0B in D_F5F2) so that COLD resumes the caller,
-  and `PWRFAL` is the power failure's handler, which the RAM image's jump at $F602 reaches (its address is a byte in
-  RAMIMG, not a label). `POPALL` and `POPBDH` are the common exits that pop AF, BC, DE and HL, or BC, DE and HL, used
-  across modules. The RS-232 queue's RAM keeps its addresses' order: `RMTXOF`, `OWNXOF`, `XONENA`, `SEROPN`, `SNDOFF`,
-  `PORTE8`, `RCVBUF`, 64 bytes, `RCVCNT`, the read index at RCVCNT+1, `RCVIN`, RCVERR (the place of a character
-  received with an error), `AUTXOF`, `BAUDPT` and `RCVMSK`. `BAUDTB` is the table BAUDST reads from `BAUDTB-2`, for
-  rates 1 to 9. `BYTFRE` and `HEDING` are MBASIC's names for the bytes-free message and the sign-on, so the routine
-  that prints the bytes free is `PRTFRE`. The cold start's own setup is `COLDIN`, its RAM test `RAMSIZ` and the hook
-  table's filling `HOOKIN`. The callees in modules not yet named wait for their rounds: `L_4D59`, `L_4E8A`, `L_5123`,
-  `L_4E22` and `L_4F0A` (Disk.asm), `L_2542`, `L_260E`, `L_2635`, `L_2648`, `L_2653` and `L_26D1` (Files.asm),
-  `L_52E4` and `L_5316` (Telcom.asm), `L_5D53` (Menu.asm), `L_5FDD` (Text.asm), `L_6C93` and the Tandy 102's `L_6C2C`
-  (Directory.asm) and `L_1BA8` (Commands.asm).
+  BAUDST, INZCOM, CLSCOM, CARDET, SYNCW, DATAW, SYNCR, DATAR), though Level II has a keyword table's label TIME and
+  Model III an equate DAY, the day of the month, for other jobs; the rest are SDK names (the table below). Each
+  device's driver routines are named for the device and the job, open, close, output (`...OUT` or `...PUT`), input
+  (`...IN` or `...GET`) and put back (`...BAK`), from the order DEVDSP's tables list them in, which L_5123 (Disk.asm)
+  dispatches; LCD: and LPT: share `LCDOPN`, and COM: and MDM: their output, input and put-back. The power's routines
+  are `PWR...`: `PWROFF` saves the registers and stack pointer and marks the RAM ($9C0B in D_F5F2) so that COLD
+  resumes the caller, and `PWRFAL` is the power failure's handler, which the RAM image's jump at $F602 reaches (its
+  address is a byte in RAMIMG, not a label). `POPALL` and `POPBDH` are the common exits that pop AF, BC, DE and HL, or
+  BC, DE and HL, used across modules. The RS-232 queue's RAM keeps its addresses' order: `RMTXOF`, `OWNXOF`, `XONENA`,
+  `SEROPN`, `SNDOFF`, `PORTE8`, `RCVBUF`, 64 bytes, `RCVCNT`, the read index at RCVCNT+1, `RCVIN`, RCVERR (the place
+  of a character received with an error), `AUTXOF`, `BAUDPT` and `RCVMSK`. `BAUDTB` is the table BAUDST reads from
+  `BAUDTB-2`, for rates 1 to 9. `BYTFRE` and `HEDING` are MBASIC's names for the bytes-free message and the sign-on,
+  so the routine that prints the bytes free is `PRTFRE`. The cold start's own setup is `COLDIN`, its RAM test `RAMSIZ`
+  and the hook table's filling `HOOKIN`. The callees in modules not yet named wait for their rounds: `L_4D59`,
+  `L_4E8A`, `L_5123`, `L_4E22` and `L_4F0A` (Disk.asm), `L_2542`, `L_260E`, `L_2635`, `L_2648`, `L_2653` and `L_26D1`
+  (Files.asm), `L_52E4` and `L_5316` (Telcom.asm), `L_5D53` (Menu.asm), `L_5FDD` (Text.asm), `L_6C93` and the Tandy
+  102's `L_6C2C` (Directory.asm) and `L_1BA8` (Commands.asm).
 
 ## Names that are not Microsoft's or Tandy's
 

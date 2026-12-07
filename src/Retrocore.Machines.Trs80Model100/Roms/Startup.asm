@@ -393,7 +393,7 @@ SETMAX_2:
     SHLD D_FC87
     RET
 
-;; The bytes-free message's end.
+;; The text printed after the bytes-free count.
 BYTFRE:
     .byte " Bytes free", $00
 

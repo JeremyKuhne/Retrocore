@@ -155,8 +155,8 @@ MOVDWN:
 
 ;; The ROM's programs' directory entries, copied to DIRTBL at a cold start: BASIC, TEXT, TELCOM, ADDRSS and SCHEDL,
 ;; each $B0, its address and its name; then three hidden entries, whose names are a zero byte followed by the
-;; programmers' names in the Model 100's (Suzuki, Hayashi, RickY): BASIC's unsaved program ($88, PRGDIR at $F999), the paste
-;; buffer ($C8, at $F9A4) and EDIT's file ($48, at $F9AF). The Tandy 102 has code inside those names.
+;; programmers' names in the Model 100's (Suzuki, Hayashi, RickY): BASIC's unsaved program ($88, PRGDIR at $F999), the
+;; paste buffer ($C8, at $F9A4) and EDIT's file ($48, at $F9AF). The Tandy 102 has code inside those names.
 ROMDIR:
     .byte $B0, "IlBASIC  ", $00, $B0, $EE, $5D, $54, $45
     .byte "XT   ", $00, $B0, "FQTELCOM "

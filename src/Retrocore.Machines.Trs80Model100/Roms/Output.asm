@@ -35,7 +35,7 @@ PRTTAB_1:
 PRTTAB_2:
     SUI Ascii::CR
     JZ PRTTAB_3                         ; CR: the column is 0
-    JC PRTTAB_4                         ; other control characters don't move it
+    JC PRTTAB_4                         ; control characters below CR don't move it
     LDA LPTPOS
     INR A
 
@@ -47,7 +47,7 @@ PRTTAB_4:
 
 ;; Sends the character in A to the printer (PNOTAB), dropping a line feed after a carriage return and CTRL-Z.
 ;;
-;; Remarks: LPTLST keeps the last character sent.
+;; Remarks: LPTLST keeps the last character given, sent or not.
 ;;
 ;; In:    A = the character
 LPTOUT:
@@ -167,6 +167,7 @@ FN_INKEY_1:
 ;; Reads the file name of E characters at HL into FILNAM, as NAMFIL does.
 ;;
 ;; In:    HL = the name, E = its length
+;; Out:   as NAMFIL's
 NAMSTR:
     PUSH H
     JMP NAMFIL_1
@@ -174,9 +175,12 @@ NAMSTR:
 ;; Evaluates a string and reads it as a file name: an optional device (L_5075), then up to 6 characters and an
 ;; extension after a point, into FILNAM, padded with spaces.
 ;;
+;; Remarks: Characters past FILNAM's 9 bytes are dropped.
+;;
 ;; In:    HL = the text, at the expression
-;; Out:   FILNAM = the name, A, D = the device, HL = the text after it
-;; Errors: Bad file name for an empty name, a control character or DEL, a point first, or a name too long
+;; Out:   FILNAM = the name, A, D = the device, zero = set if none was given, HL = the text after it
+;; Errors: Bad file name for an empty name, a control character or DEL, a point first or after more than 6
+;;   characters, or a first byte of $FF
 ;; Entry: NAMFIL_1 = reads the E characters at HL, with the text pointer on the stack
 NAMFIL:
     CALL FRMEVL
@@ -254,7 +258,8 @@ NAMFIL_7:
     JNZ NAMFIL_7
     JMP NAMFIL_3
 
-;; Gives the next character of a name being read: A = the character at HL, HL past it, E one less.
+;; Gives the next character of a name being read: A = the character at HL, HL past it, E one less, the zero and
+;; sign flags set by E.
 NAMCHR:
     MOV A,M
     INX H
@@ -307,13 +312,14 @@ FILIDX_1:
     STC
     RET
 
-;; Reads a file number, with or without its #, makes its file the current one (PTRFIL) through RST 7's hook $0C,
+;; Reads a file number, with or without its #, makes its file the current one (PTRFIL), calls RST 7's hook $0C,
 ;; and leaves the text pointer under the return address.
 ;;
 ;; In:    HL = the text, at the number
+;; Out:   HL = the file's block, A = its mode
 ;; Errors: Bad file number, and File not open (CFERR) for a closed file
-;; Entry: FILPTR_1 = with the number in A
-FILPTR:
+;; Entry: FILCUR_1 = with the number in A
+FILCUR:
     DCX H
     RST 2
     CPI $23
@@ -322,7 +328,7 @@ FILPTR:
     XTHL                                ; the text pointer under the return
     PUSH H
 
-FILPTR_1:
+FILCUR_1:
     CALL FILIDX
     JZ CFERR                            ; not open
     SHLD PTRFIL

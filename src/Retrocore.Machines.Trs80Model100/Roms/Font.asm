@@ -6,8 +6,10 @@
 IOCBTC:
     .byte $02, $01, $00, $00, $01
 
-;; The character set's glyphs: a blank for $20, then five columns a character from $20 to $7F, the first byte
-;; the left column and bit 0 the top row.
+;; The character set's glyphs, the first byte the left column and bit 0 the top row: a $00 first, so that a space
+;; drawn from FONT is six blank columns, then five columns a character from $20 to $7F at FONT+1, then six columns a
+;; character from $80 to $FF at FONT+1+$60*5 ($78F1). D_7845, inside the data, falls where the
+;; disassembler split it, not at a character.
 FONT:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $4F, $00, $00, $00, $07, $00, $07, $00
     .byte $14, $7F, $14, $7F, $14, $24, $2A, $7F, $2A, $12, $23, $13, $08, $64, $62, $3A
@@ -168,23 +170,16 @@ KBGRPH:
     .byte $FC, $FE, $F0, $F3, $F2, $F1, $7E, $F5, $00, $F8, $F7, $00, $E1, $E2, $E3, $E4
     .byte $E5, $E6, $00, $00, $00, $00, $7C, $00
 
+;; The characters of the keys with CODE: KBNORM's 44 keys unshifted, then shifted. The last three bytes are the
+;; same on both models.
 .if MODEL = 100
-
-;; The characters of the keys with CODE, unshifted then shifted.
 KBCODE:
     .byte $CE, $A1, $A2, $BD, $00, $CD, $00, $CA, $B6, $A9, $BB, $00, $00, $00, $CB, $C9
     .byte $C8, $00, $C6, $00, $00, $CC, $B8, $C7, $B7, $AC, $B5, $AD, $A0, $BC, $CF, $AE
     .byte $C0, $00, $C1, $00, $00, $00, $C4, $C2, $C3, $AF, $C5, $BE, $00, $DF, $AB, $DE
     .byte $00, $00, $A5, $DA, $B1, $B9, $D7, $BF, $00, $00
-
-;; The codes of the keys from $2C up, with SHIFT: the arrows, space, BS, TAB, ESC, PASTE, LABEL, PRINT, ENTER
-;; and the function keys.
-KBFSHF:
     .byte $DB, $D9, $D8, $00, $D6, $AA, $BA, $DC, $B3, $D5, $B2, $00, $00, $00, $A4, $DD
     .byte $00, $00, $D0, $00
-
-;; The codes of the keys from $2C up, without SHIFT.
-KBFUNC:
     .byte $D1, $00, $00, $00, $D4, $D2, $D3
 .else
 KBCODE:
@@ -192,12 +187,8 @@ KBCODE:
     .byte $B6, $D3, $C6, $00, $00, $00, $B8, $C7, $B7, $AC, $B5, $AD, $A0, $00, $D5, $AE
     .byte $C0, $00, $C1, $00, $00, $00, $C4, $C2, $C3, $AF, $C5, $BE, $DF, $D0, $DE, $00
     .byte $00, $D6, $DD, $DA, $D8, $B9, $D7, $BF, $00, $00
-
-KBFSHF:
     .byte $DB, $D9, $B1, $D2, $00, $AA, $BA, $AB, $B3, $00, $B2, $00, $A5, $00, $A4, $00
     .byte $D4, $DC, $CC, $00
-
-KBFUNC:
     .byte $00, $00, $00, $00, $00, $00, $00
 .endif
 
@@ -205,11 +196,20 @@ KBFUNC:
 
 ;; The seven keys NUM makes digits, each with its digit.
 KBNUM:
-    .byte $6D, $30, $6A, $31, $6B, $32, $6C, $33, $75, $34, $69, $35, $6F, $36, $01, $06
-    .byte $14, $02, $20, $7F, $09, $1B, $8B, $88, $8A, $0D, $80, $81, $82, $83, $84, $85
-    .byte $86, $87, $1D, $1C, $1E, $1F, $20, $08, $09, $1B, $8B, $88, $89, $0D, $80, $81
-    .byte $82, $83, $84, $85, $86, $87
+    .byte $6D, $30, $6A, $31, $6B, $32, $6C, $33, $75, $34, $69, $35, $6F, $36
 
-;; The codes of the four arrow keys with CTRL.
+;; The codes of the keys from $2C up with SHIFT, by key number less $2C: the arrows, space, DEL, TAB, ESC, PASTE,
+;; LABEL, PRINT, ENTER and the function keys F1 to F8 ($80 to $87).
+KBFSHF:
+    .byte $01, $06, $14, $02, $20, $7F, $09, $1B, $8B, $88, $8A, $0D, $80, $81, $82, $83
+    .byte $84, $85, $86, $87
+
+;; The codes of the keys from $2C up without SHIFT: the arrows, space, BS, TAB, ESC, PASTE, LABEL, PRINT, ENTER and
+;; the function keys.
+KBFUNC:
+    .byte $1D, $1C, $1E, $1F, $20, $08, $09, $1B, $8B, $88, $89, $0D, $80, $81, $82, $83
+    .byte $84, $85, $86, $87
+
+;; The letters whose control codes CTRL gives the four arrow keys: ^Q, ^R, ^W and ^Z.
 KBCARW:
     .byte $51, $52, $57, $5A

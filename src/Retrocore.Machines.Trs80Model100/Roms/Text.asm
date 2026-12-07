@@ -918,7 +918,7 @@ L_63B6:
 L_63CD:
     PUSH H
     PUSH PSW
-    LXI H,$F63D
+    LXI H,SYSLIN
     LDA SCRLIN
     ADD M
     MOV L,A

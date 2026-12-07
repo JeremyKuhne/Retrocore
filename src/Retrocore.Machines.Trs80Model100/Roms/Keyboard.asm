@@ -5,8 +5,8 @@
 ;; Scans the keyboard every third tick of the 4 ms interrupt (KBTICK), then leaves the interrupt by INTRET.
 ;;
 ;; Remarks: Each column of the matrix, and the modifier row (KEYMOD), is read into KBRAW, a bit set for each key
-;; down; a column that reads the same twice is taken into KBDEB, and a key newly down there is held for a scan
-;; (KEYNEW, KBDBC) before KEYDWN takes it. A held key repeats after 84 scans and then every 6, while fewer than two
+;; down; a column that reads the same on two scans is taken into KBDEB, and a key newly down there (KEYNEW) is
+;; taken by KEYDWN at the end of the same scan; KBNEW lets only one new key in a scan. A held key repeats after 84 scans and then every 6, while fewer than two
 ;; keys wait in the buffer, except the keys from $33 up. No key at all goes to KEYIDL.
 KEYSCN:
     LXI H,INTRET
@@ -55,9 +55,9 @@ KEYSCN_2:
     JP KEYSCN_1
     DCX H
     MVI M,$02
-    LXI H,KBDBC
+    LXI H,KBNEW
     DCR M
-    JZ KEYDWN                           ; held through its debounce
+    JZ KEYDWN                           ; a new key this scan
     INR M
     RM
     LDA KBBIT
@@ -75,8 +75,8 @@ KEYSCN_2:
     STA BLKCNT
     JMP KEYDEC
 
-;; Finds a key newly down in a stable column and starts its debounce: KBDBC, KBKEY (the column times 8 plus the
-;; row), KBBIT and KBADR.
+;; Finds a key newly down in a stable column and marks it for KEYDWN: KBNEW, KBKEY (the column times 8 plus the
+;; row), KBBIT and KBADR. A second new key in the same scan waits for the next.
 ;;
 ;; In:    A = the column's debounced bits, C = the column, HL = its raw byte, DE = its debounced byte
 ;; Keeps: BC, DE, HL
@@ -110,7 +110,7 @@ KEYNEW_3:
     RET
 
 KEYNEW_4:
-    LXI H,KBDBC
+    LXI H,KBNEW
     INR A
     CMP M
     JNZ KEYNEW_5
@@ -137,7 +137,7 @@ KEYNEW_5:
     JMP KEYNEW_3
 
 ;; Takes the debounced modifier row: BREAK newly down makes CTRL-C with SHIFT, CTRL-S (PAUSE) without, and
-;; returns into KEYDEC to queue it.
+;; returns into KEYDEC_12+2 to queue it, which leaves the interrupt and so skips the rest of that scan.
 ;;
 ;; In:    HL = the row read now, DE = KBMOD
 BRKKEY:
@@ -151,7 +151,7 @@ BRKKEY:
     RLC
     RC                                  ; it was already
     XTHL
-    LXI H,$71C4                         ; return into KEYDEC_12, to queue it
+    LXI H,KEYDEC_12+2                         ; return into KEYDEC_12, to queue it
     XTHL
     MVI B,$00
     MOV D,B
@@ -162,9 +162,7 @@ BRKKEY:
     MVI A,$13                           ; without: CTRL-S
     RET
 
-;; Takes the debounced new key: KBRPT gets the repeat's first wait, 84 scans, and KBMDS the modifiers.
-;;
-;; Entry: KEYDEC = turns the key into its character
+;; Takes the new key: KBRPT gets the repeat's first wait, 84 scans, and KBMDS the modifiers; it falls into KEYDEC.
 KEYDWN:
     DCX H
     MVI M,$54                           ; 84 scans before it repeats
@@ -175,8 +173,9 @@ KEYDWN:
 ;; Turns the key KBKEY, with the modifiers KBMDS, into a character and queues it.
 ;;
 ;; Remarks: The tables are KBNORM and KBSHFT for the character keys, KBGRPH and KBCODE for GRAPH and CODE, KBFUNC
-;; and KBFSHF for the keys from $2C up; CTRL goes to KEYCTL, NUM to KEYNUM and CAPS to KEYCAP. A function key
-;; F1 to F8 whose ON KEY trap is on (KEYTRP) while a program runs becomes $80 plus its number in KBSPC; any other
+;; and KBFSHF, from key $2C, for the keys from $2C up; CTRL goes to KEYCTL, NUM to KEYNUM and CAPS to KEYCAP. A function key
+;; F1 to F8 whose ON KEY trap is on (KEYTRP) while a program runs, outside TEXT and TELCOM ($F650's bits 5 to 7),
+;; becomes $80 plus its number in KBSPC; any other
 ;; function key is queued with $FF as its second byte. CTRL-C and CTRL-S (PAUSE) go to KBSPC as well, except in
 ;; TEXT and TELCOM ($F650's bits 6 and 7); CTRL-C empties the queue before it is queued. The queue, at KBCNT, holds
 ;; up to 32 keys of two bytes each.
@@ -205,10 +204,10 @@ KEYDEC_1:
     JC KEYDEC_5
 
 KEYDEC_2:
-    LXI H,KBFUNC
+    LXI H,KBFUNC-$2C
     POP PSW
     JNC KEYDEC_3
-    LXI H,KBFSHF
+    LXI H,KBFSHF-$2C
 
 KEYDEC_3:
     DAD B
@@ -353,8 +352,8 @@ KEYIDL:
     MVI B,$11
     JMP L_4F0A
 
-;; Takes a key with CTRL: a letter's control code from KBSHFT, an arrow key's code from KBCARW, any other key
-;; as without CTRL.
+;; Takes a key with CTRL: a letter from KBSHFT and an arrow key from KBCARW, and any other key from its table; the
+;; character's low 6 bits are its control code, and a character of $60 or more gives none (KEYDEC_11).
 KEYCTL:
     MOV A,C
     CPI $1A
@@ -388,10 +387,10 @@ KEYCAP:
     MVI E,$2C
     RET
 
-;; Looks up the character at HL in KBNUM, the seven keys NUM makes digits.
+;; Looks up the key's character in KBNUM, the seven keys NUM makes digits.
 ;;
-;; In:    A = the character's table entry, HL = it
-;; Out:   zero = set if it is there, HL = its digit
+;; In:    HL = the key's entry in KBNORM
+;; Out:   zero = set if it is there, HL = its digit, A = the character, E changed
 KEYNUM:
     MOV A,M
     MVI E,$06
@@ -447,7 +446,8 @@ KYREAD_3:
     POP PSW
     RET
 
-;; Tells whether a key waits, and whether CTRL-C was pressed (BRKCHK).
+;; Tells whether a key waits, and whether CTRL-C was pressed (BRKCHK, which takes KBSPC: a CTRL-S is lost and an ON
+;; KEY trap requested).
 ;;
 ;; Out:   zero = set for no key, carry = set for CTRL-C
 KEYX:
@@ -526,7 +526,7 @@ KEYMOD:
     POP PSW
     RET
 
-;; Sounds the buzzer at the 8155 timer's count in DE for B units of about 30 ms, for SOUND.
+;; Sounds the buzzer at the 8155 timer's count in DE for B units of about 20 ms, for SOUND.
 ;;
 ;; Remarks: SHIFT and BREAK together stop it, leaving CTRL-C in KBSPC.
 ;;
@@ -575,8 +575,8 @@ MUSIC_4:
 
 .if MODEL = 100
 
-;; Reads a block from the device on ports $70 to $73: the five bytes at HL give its address and length, and three
-;; more go to ports $70 to $72. Nothing in the ROM calls it.
+;; Reads a block from the device on ports $70 to $73: four bytes at HL give the address and count, and three more
+;; go to ports $70 to $72; the block comes from port $73. Nothing in the ROM calls it.
 ;;
 ;; In:    HL = the destination, the count, and the three port bytes
 PIOBLK:
@@ -627,7 +627,7 @@ USGSTR:
     RET
 
 ;; Reads a character from the RS-232 port (RV232C) for TELCOM on the Tandy 102, with carry set for a DEL on the
-;; modem ('M' or above in D_F65B).
+;; modem (':' or above, not a baud digit, in D_F65B).
 ;;
 ;; Out:   A = the character, carry = set for none or for the modem's DEL
 RCVDEL:
@@ -644,7 +644,7 @@ RCVDEL:
     CMC
     RET
 
-    .byte $3C, $C9
+    .byte $3C, $C9                      ; INR A, RET: nothing reaches it
 .endif
 
 ;; Reads the clock chip's ten digits, a nibble a byte, into the 10 bytes at HL.
@@ -816,11 +816,12 @@ SHWCSR:
 
 ;; Draws the character in C on the LCD at column D, row E, with the clock's interrupt masked.
 ;;
-;; Remarks: The glyph is 5 columns at FONT+1 for $20 to $7F, with a sixth left blank, or 6 at $76B1 for $80 up.
-;; SP is kept in DRWSP meanwhile.
+;; Remarks: The glyph is 5 columns at FONT+1 for $20 to $7F, with a sixth left blank, or 6 at FONT+1+$60*5 for $80
+;; up. SP is kept in DRWSP meanwhile, so that a power-on can come back to DRWCHR_4 (Startup.asm); DRWSP+1 is
+;; cleared when the drawing is done.
 ;;
 ;; In:    C = the character, D = the column, E = the row, both from 1
-;; Entry: INTON = unmasks the clock's interrupt
+;; Entry: DRWCHR_4 = ends a drawing, INTON = unmasks the clock's interrupt
 DRWCHR:
     CALL INTOFF
     LXI H,$0000
@@ -837,7 +838,7 @@ DRWCHR:
     INX D
     CPI $60
     JC DRWCHR_1
-    LXI D,$76B1
+    LXI D,FONT+1+$60*5-$60*6
 
 DRWCHR_1:
     PUSH PSW
@@ -871,7 +872,7 @@ DRWCHR_3:
 
 DRWCHR_4:
     XRA A
-    STA D_FFF9
+    STA DRWSP+1
     CALL LCDSTP
 
 INTON:

@@ -1018,7 +1018,7 @@ INPCMA:
 ;; In:    HL = the variable list
 NOTQTI:
     PUSH H                              ; keep the variable list pointer
-    CALL QINLIN                         ; QINLIN: "? " and the reply
+    CALL QINLIN                         ; "? " and the reply
     POP B
     JC STPEND                           ; BREAK
     INX H
@@ -1073,7 +1073,7 @@ LOPDAT:
     JNZ DATLOP
     MVI A,'?'                           ; and INPUT asks for more: "??"
     RST 4                               ; OUTDO
-    CALL QINLIN                         ; QINLIN
+    CALL QINLIN
     POP D
     POP B
     JC STPEND                           ; BREAK

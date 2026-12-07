@@ -75,7 +75,7 @@ UNPLOT_3:
 ;; Writes or reads the 6 columns of the character cell at CELCOL, CELROW on the LCD.
 ;;
 ;; Remarks: CELTOP and CELBOT give the cell's driver and column; a cell that straddles two drivers, at columns 8, 16
-;; and 33, is split between them, CELPTR keeping its place in the table.
+;; and 33 from 0, is split between them, CELPTR keeping its place in the table.
 ;;
 ;; In:    D = 1 to write, 0 to read, HL = the 6 bytes
 LCDCEL:
@@ -141,9 +141,9 @@ LCDCEL_4:
 ;; Reads E bytes from the selected driver, from the page and column in B, into HL.
 ;;
 ;; In:    B = the page in bits 6 and 7 and the column, E = the bytes, HL = the buffer
-;; Out:   HL = past the bytes, E = 0
+;; Out:   HL = past the bytes
 ;; Entry: LCDWR = writes the E bytes at HL to it, LCDXFR = reads if zero is clear, writes if it is set
-;; Keeps: D
+;; Keeps: BC, DE
 LCDRD:
     .byte $F6                           ; ORI $AF: skips the next byte
 
@@ -188,7 +188,7 @@ LCDXFR_3:
     POP D
     RET
 
-;; Sends command $3E, the display's start line, to all the drivers.
+;; Sends command $3E, the display start page 0, to all the drivers.
 LCDSTP:
     CALL LCDALL
     MVI A,$3E
@@ -386,8 +386,8 @@ IOCBOT_2:
 
 ;; Sends A to the optional I/O controller when it is ready, with IOCCMD on port $81.
 ;;
-;; Remarks: SHIFT and BREAK together stop the wait: the controller is reset and the caller's caller returns with
-;; carry set.
+;; Remarks: SHIFT and BREAK together stop the wait: the controller is reset and control goes back to the caller's
+;; caller, as if the caller had returned with carry set.
 ;;
 ;; In:    A = the byte
 IOCOUT:

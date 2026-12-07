@@ -188,7 +188,7 @@ L_4DA6:
     CNZ NEWPGM
     CALL L_4E22
     XRA A
-    CALL FILPTR_1
+    CALL FILCUR_1
     JMP MAIN
 
 ST_SAVE:
@@ -350,7 +350,7 @@ FN_INPUT:
     CPI $2C
     JNZ L_4EBB
     RST 2
-    CALL FILPTR
+    CALL FILCUR
     CPI $01
     JZ L_4EB8
     CPI $04
@@ -459,7 +459,7 @@ FILGET:
     .byte ','                           ; SYNCHR
     MOV A,E
     PUSH H
-    CALL FILPTR_1
+    CALL FILCUR_1
     MOV A,M
     POP H
     POP B

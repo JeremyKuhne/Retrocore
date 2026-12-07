@@ -28,7 +28,8 @@ CLS:
     RST 4
     RET
 
-;; Prints ESC T, which protects the bottom line, the system line, from the screen's scrolling and writing (SYSON).
+;; Prints ESC T, which protects the bottom line, the system line: ESC Y and line feeds keep the cursor off it and
+;; scrolling leaves it (SYSON).
 SETSYS:
     MVI A,$54
     JMP ESCA
@@ -80,7 +81,7 @@ ESCRSM:
 
 ;; Turns reverse video on (ENTREV) if the byte at HL is nonzero.
 ;;
-;; In:    HL = the flag
+;; In:    A = 0, HL = the flag
 ;; Entry: ENTREV = prints ESC p, which turns reverse video on (RVSON), EXTREV = prints ESC q, which turns it off
 ;;   (RVSOFF), ESCA = prints ESC and the character in A
 REVIF:
@@ -140,6 +141,10 @@ ERAFNK:
 
 ;; Sets the function keys' texts from the table at HL (STFNK) and shows their line.
 ;;
+;; Remarks: With the cursor on the bottom line, the screen first scrolls up a line, the top line going to TELCOM's
+;; previous screen (PRVSCR), and the cursor with it. Each key's label is the first 4 characters of its 16 at $F789,
+;; or 9 on a wider screen; the second key's is reversed while D_FAC3-1 is nonzero, the third's while D_FAC3 is.
+;;
 ;; Entry: DSPFNK = shows the function keys' line
 STDSPF:
     CALL STFNK
@@ -176,7 +181,7 @@ DSPFNK_2:
 
 DSPFNK_3:
     PUSH H
-    LXI H,$FAC3
+    LXI H,D_FAC3
     MOV A,E
     SUI $06
     JZ DSPFNK_4
@@ -205,11 +210,13 @@ DSPFNK_4:
 
 ;; Shows the character in A on the screen, keeping every register, through RST 7's hook $08.
 ;;
-;; Remarks: The character goes to the screen SCRNUM selects: the LCD, through DSPCHR with the cursor hidden while
-;; it changes, or, for any other, RST 7's hook $3C. LCDCSR keeps the LCD's cursor after it.
+;; Remarks: The character goes to the screen SCRNUM selects: the LCD, through SCRCHR with the cursor hidden while
+;; it changes, LCDCSR keeping the LCD's cursor after it; or, for any other, RST 7's hook $3C, and if the hook
+;; returns, on into SCRCHR, with the cursor as it is.
 ;;
 ;; In:    A = the character
-;; Entry: DSP_1 = for the LCD device, without saving the registers, DSP_3 = shows the cursor again, if it is on
+;; Entry: DSP_1 = for the LCD device, without saving the registers or the hook $08, DSP_3 = sets the cursor's cell
+;;   and shows the cursor again, if it is on
 DSP:
     PUSH H
     PUSH D
@@ -234,7 +241,7 @@ DSP_1:
 
 DSP_2:
     CALL HIDCSR
-    CALL DSPCHR
+    CALL SCRCHR
 
 DSP_3:
     LHLD CSRY
@@ -256,7 +263,7 @@ DSP_4:
 ;; cursor moved right; at the end of the line it goes to the next line's start (DSPLF).
 ;;
 ;; In:    C = the character
-DSPCHR:
+SCRCHR:
     LXI H,ESCSTA
     MOV A,M
     ANA A
@@ -280,9 +287,9 @@ DSPCHR:
 ;; Remarks: Each routine is entered with HL = the cursor, CSRY and CSRX.
 ;;
 ;; In:    A = the code
-;; Entry: DSPCTL_1 = searches the C entries before HL+1 for A, for DSPESC
+;; Entry: DSPCTL_1 = searches the C entries from HL+2 for A, for DSPESC
 DSPCTL:
-    LXI H,$4388
+    LXI H,LCDCTL-2
     MVI C,$08
 
 DSPCTL_1:
@@ -313,7 +320,7 @@ LCDCTL:
 
 ;; Returns from its caller if the byte at $FAC7 is nonzero, leaving the screen as it is.
 ;;
-;; Remarks: DSP_1 clears the byte; nothing else in the ROM sets it.
+;; Remarks: DSP_1 clears the byte; nothing else in the ROM sets it. TELCOM calls this too, before PRVSHW.
 DRWCHK:
     LDA D_FAC7
     ANA A
@@ -385,7 +392,7 @@ DSPESC:
     JP DSPESC_1                         ; ESC Y's coordinates
     CALL ESCEND
     MOV A,C
-    LXI H,$43B6
+    LXI H,ESCTAB-2
     MVI C,$16
     JMP DSPCTL_1
 
@@ -448,7 +455,7 @@ LCKOFF:
 
 ;; Keeps the escape sequence's state in A at ESCSTA+1 and starts a new sequence, for an ESC inside one (DSPESC).
 ;;
-;; In:    HL = ESCSTA
+;; In:    A = the state, HL = ESCSTA
 ESCNST:
     INX H
     MOV M,A
@@ -505,7 +512,7 @@ DSPUP:
 ;; Remarks: A cursor on the protected system line moves up to the line above it instead.
 ;;
 ;; In:    HL = the cursor
-;; Out:   zero = set if it is on the last line
+;; Out:   zero = set if it is on the last line, or was moved up off the system line
 DSPDWN:
     CALL L_63CD
     CMP L
@@ -526,7 +533,7 @@ DSPDWN_1:
     XRA A
     JMP CSRSET
 
-;; TAB: writes spaces until the cursor's column is a multiple of 8 plus 1, or the line wraps.
+;; TAB: writes spaces until the cursor's column is a multiple of 8 plus 1, or the cursor can't move.
 DSPTAB:
     LDA CSRX
     PUSH PSW
@@ -535,7 +542,7 @@ DSPTAB:
     POP B
     LDA CSRX
     CMP B
-    RZ                                  ; it wrapped
+    RZ                                  ; the cursor can't move
     DCR A
     ANI $07
     JNZ DSPTAB
@@ -543,8 +550,8 @@ DSPTAB:
 
 ;; LF: moves the cursor down a line, scrolling the screen up on the last line unless it is locked (SCRLCK).
 ;;
-;; Remarks: Scrolling deletes the top line (DSPDLN_1) and, when TELCOM keeps the previous screen, scrolls that copy
-;; too (PRVSCR).
+;; Remarks: Scrolling deletes the top line (DSPDLN_1) and, when TELCOM keeps the previous screen, takes the top line
+;; into that copy (PRVSCR). An LF on the protected system line moves the cursor up off it and scrolls too.
 ;;
 ;; In:    HL = the cursor
 DSPLF:
@@ -616,6 +623,8 @@ DSPDLN_3:
     JMP DSPERL
 
 ;; ESC L: inserts a blank line at the cursor's, moving the lines below it down; the last is lost.
+;;
+;; Remarks: The cursor goes to the start of its line.
 ;;
 ;; In:    HL = the cursor
 DSPILN:
@@ -699,7 +708,8 @@ DSPEOL_1:
     JC DSPEOL_1
     RET
 
-;; FF, ESC E and ESC j: clears the screen and homes the cursor, clearing TELCOM's previous screen too (PRVCLR).
+;; FF, ESC E and ESC j: clears the screen to its last scrolling line and homes the cursor, clearing TELCOM's
+;; previous screen too (PRVCLR); a protected system line stays.
 DSPCLS:
     CALL DSPHOM
     CALL PRVCLR
@@ -865,7 +875,8 @@ PRVCLR_1:
     POP H
     RET
 
-;; Scrolls TELCOM's copy of the previous screen up a line, when $F650's bit 6 says it is kept.
+;; Scrolls TELCOM's copy of the previous screen up a line, the screen's top line coming in at its bottom: PRVBUF's
+;; 320 bytes end at BEGLCD, so the copy runs on into the screen. Only when $F650's bit 6 says it is kept.
 PRVSCR:
     CALL DRWCHK
     LDA D_F650

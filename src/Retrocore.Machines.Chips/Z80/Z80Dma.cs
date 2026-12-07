@@ -287,7 +287,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
         // Restart).
         bool restart = endOfBlock && _autoRestart;
         int endBit = endOfBlock && !restart ? 0 : _status & 0x20;
-        _status = (byte)(0x09 | (_status & 0x10) | endBit | (ready ? 0 : 0x02));
+        _status = (byte)(0x01 | (_pending ? 0 : 0x08) | (_status & 0x10) | endBit | (ready ? 0 : 0x02));
 
         // The cause, as a status-affected vector's bits 1-2 give it: 01 a match, 10 the end of a block, 11 both. A
         // match that does not stop the search interrupts when the block ends (Write Register 4: interrupt on match).

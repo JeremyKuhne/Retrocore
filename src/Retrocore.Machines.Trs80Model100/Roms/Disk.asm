@@ -212,7 +212,8 @@ LODFIL_1:
 ;; run, a new program unless merging (NEWPGM), the other files closed (CLSALL), file 0 current, and on to MAIN.
 ;;
 ;; Remarks: A file whose block's byte 7 is negative goes to BINLOD; for the ROM's own files it is the low byte of a
-;; RAM: file's offset or 0, so this is presumably for a disk's binary program.
+;; RAM: file's offset of its next 256-byte block, or 0, and $80 or more would send one here, so this is presumably for
+;; a disk's binary program.
 ;;
 ;; In:    PTRFIL = file 0's block, the stack = LOAD's flags pushed twice
 LODMAN:
@@ -310,7 +311,7 @@ BINLOD:
 ;; Closes every file, 0 to MAXFIL, unless a LOAD ,R is reading the program (LODFLG negative).
 ;;
 ;; Entry: ST_CLOSE = CLOSE [[#]n[,[#]n]...]: closes the files listed, or every one when entered with zero set (nothing
-;;   after CLOSE)
+;;   or a colon after CLOSE)
 CLSALL:
     LDA LODFLG
     ORA A

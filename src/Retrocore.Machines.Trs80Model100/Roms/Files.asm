@@ -200,7 +200,8 @@ CSAVEM_1:
 ;; VARTAB, the CO files' end, for its 6-byte header and the bytes (MAKHOL), copies them, fills its directory entry
 ;; ($A0, a CO file), relinks the files and goes to READY.
 ;;
-;; Remarks: The old file of the name is deleted first, so a save that runs out of memory loses it.
+;; Remarks: The old file of the name is deleted first, so a save that then fails, Directory full or Out of memory,
+;; loses it.
 ;;
 ;; Errors: Out of memory, also for 65536 bytes (a length of 0), Directory full
 SAVCO:

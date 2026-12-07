@@ -6,7 +6,7 @@
 ;; Inserts the character in A at HL, in the file area (MAKHOL).
 ;;
 ;; In:    A = the character, HL = where
-;; Out:   HL = past it, carry = set if out of memory
+;; Out:   HL = past it; or carry = set if out of memory, with DE = where and HL not past it
 INSCHR:
     LXI B,$0001
     PUSH PSW
@@ -23,7 +23,7 @@ INSCHR:
 ;; Remarks: The hole keeps what was there. DOSTRT is not moved.
 ;;
 ;; In:    BC = the size, HL = where
-;; Out:   HL = the hole, carry = set if out of memory, with nothing moved
+;; Out:   HL = the hole; or carry = set if out of memory, with nothing moved, DE = where and HL not the hole
 ;; Keeps: BC
 ;; Entry: OPNHOL = without the room check, with DE = where
 MAKHOL:
@@ -156,8 +156,8 @@ MOVDWN:
 
 ;; The ROM's programs' directory entries, copied to DIRTBL at a cold start: BASIC, TEXT, TELCOM, ADDRSS and SCHEDL,
 ;; each $B0, its address and its name; then three hidden entries, whose names are a zero byte followed by the
-;; programmers' names in the Model 100's (Suzuki, Hayashi, RickY): BASIC's unsaved program ($88, PRGDIR at $F999), the
-;; paste buffer ($C8, at $F9A4) and EDIT's file ($48, at $F9AF). The Tandy 102 has code inside those names.
+;; programmers' names in the Model 100's (Suzuki, Hayashi, RickY): BASIC's unsaved program ($88, at $F999, PRGDIR's),
+;; the paste buffer ($C8, at $F9A4) and EDIT's file ($48, at $F9AF). The Tandy 102 has code inside those names.
 ROMDIR:
     .byte $B0, "IlBASIC  ", $00, $B0, $EE, $5D, $54, $45
     .byte "XT   ", $00, $B0, "FQTELCOM "
@@ -194,7 +194,8 @@ LNKCLR:
 
     .byte $20
 
-;; The menu's BASIC: sets STKTOP (SETSTK), prints the sign-on (SIGNON), and enters BASIC with its program.
+;; The menu's BASIC: sets STKTOP (SETSTK), prints the sign-on (SIGNON), and enters BASIC with its unsaved program
+;; (PRGDIR = $F999, TXTTAB from D_F99A).
 ;;
 ;; Entry: BASRET = back to BASIC, as from EDIT: BASIC's function keys and their line, SHIFT+PRINT typing LLIST, the
 ;;   program relinked and its variables cleared, then READY
@@ -262,7 +263,7 @@ FNKRST_1:
 ;;
 ;; Remarks: A match pushes the routine's address under the return address, so that the caller's own RET goes to it.
 ;;
-;; In:    HL = the text less 1, DE = the table
+;; In:    HL = the text, DE = the table
 ;; Out:   for a match, HL = the text after the word, zero = clear; for none, A = 0 and zero = set
 CMDSRC:
     DCX H

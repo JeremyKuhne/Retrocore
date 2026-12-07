@@ -200,7 +200,9 @@ CSAVEM_1:
 ;; VARTAB, the CO files' end, for its 6-byte header and the bytes (MAKHOL), copies them, fills its directory entry
 ;; ($A0, a CO file), relinks the files and goes to READY.
 ;;
-;; Errors: Out of memory, also for a length of 0, Directory full
+;; Remarks: The old file of the name is deleted first, so a save that runs out of memory loses it.
+;;
+;; Errors: Out of memory, also for 65536 bytes (a length of 0), Directory full
 SAVCO:
     CALL MEMARG
     CALL LNKFIL
@@ -301,7 +303,7 @@ ST_CLOAD:
 ;; Remarks: While a BA file is read, ERRVEC points at CLDERR, so that an error leaves no half-read program. MERGE
 ;; skips BA files.
 ;;
-;; In:    HL = the text after the name, the stack = LOAD's flags: zero = set for MERGE
+;; In:    HL = the text after the name, the stack = LOAD's flags: zero = set for MERGE, carry = set to run
 ;; Errors: Illegal function call for anything after MERGE's name, Syntax error, Out of memory, I/O error
 CASLOD:
     POP PSW
@@ -726,9 +728,9 @@ EXEMSG:
 ;; Reads an optional name for a cassette statement into FILNAM: none gives a blank name; a name without a device is
 ;; on CAS:.
 ;;
-;; In:    HL = the text less 1
+;; In:    HL = the text
 ;; Out:   D = $FD, CAS:'s code
-;; Entry: CASNAM_1 = with HL at the text, CASNAM_3 = a name must follow (NAMFIL)
+;; Entry: CASNAM_1 = with HL just before the text, CASNAM_3 = a name must follow (NAMFIL)
 ;; Errors: Illegal function call for another device
 CASNAM:
     DCX H
@@ -819,8 +821,8 @@ CASWMK:
 ;; Finds the header of the BA file FILNAM on the cassette (CASHDR), any for a blank name, printing Found: for it and
 ;; Skip : for the files of other kinds.
 ;;
-;; Remarks: On the Model 100, PRTSKP's printing (STROUT) loses B, the type sought, after the first Skip : in direct
-;; mode, so later headers may not match; the Tandy 102 calls PRTSK2, which keeps BC.
+;; Remarks: On the Model 100, PRTSKP's printing (STROUT) loses B, the type sought, after the first Skip : for a file
+;; of another type in direct mode, so later headers may not match; the Tandy 102 calls PRTSK2, which keeps BC.
 ;;
 ;; Entry: CASFDO = a DO file's, CASFCO = a CO file's
 CASFBA:
@@ -850,8 +852,8 @@ CASFCO_1:
     JMP CASFCO_1
 
 ;; Reads the next file header from the cassette whose name is FILNAM, or any for a blank name: its type ($D3, $9C or
-;; $D0), the name, into FILNAM+9, and 10 bytes, to COTOP; with a bad checksum it reads the next one, and another
-;; name prints Skip : (PRTSKP).
+;; $D0), the name, into FILNAM+9, and 10 bytes, to COTOP; with a bad checksum it reads the next one, and another name
+;; prints Skip : (PRTSKP). The motor is off after a good header.
 ;;
 ;; Out:   A = the type
 ;; Errors: I/O error for SHIFT+BREAK

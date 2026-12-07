@@ -110,7 +110,7 @@ PSTCHR_1:
 ;; D_F650) a function key is returned as $F8 to $FF with carry set; the codes after PASTE return A = 0, and PRINT and
 ;; LABEL return what PRTLCD, ERAFNK or DSPFNK leave in A.
 ;;
-;; Out:   A = the character, carry = set for TELCOM's function keys
+;; Out:   A = the character, carry = set for TELCOM's function keys, TEXT's PASTE and CTRL-C stopping a paste
 KEYWT:
     CALL CHSNS
     JNZ KEYWT_2
@@ -514,12 +514,13 @@ CRTDEV:
     .word L_4D59                        ; the driver's routine 1
     .word CRTOUT                        ; the driver's routine 2
 
-;; CRT:'s open: only through the hook at offset $40 (HOOK), for an external screen.
+;; CRT:'s open: through the hook at offset $40 (HOOK), for an external screen; an Illegal function call unless one is
+;; set.
 CRTOPN:
     RST 7
     .byte $40                           ; the hook's offset in the table at $FADA
 
-;; CRT:'s output: only through the hook at offset $44 (HOOK).
+;; CRT:'s output: through the hook at offset $44 (HOOK); an Illegal function call unless one is set.
 CRTOUT:
     RST 7
     .byte $44                           ; the hook's offset in the table at $FADA
@@ -1277,7 +1278,7 @@ SETSER_6:
     RET
 
 ;; WAND:'s driver: its routines are the hooks at offsets $46, $48, $4A and $4C (HOOK), for a bar-code reader; output
-;; is an Illegal function call.
+;; is an Illegal function call, as is each routine unless a hook is set.
 WNDDEV:
     .word WNDOPN                        ; the driver's routine 0
     .word WNDCLS                        ; the driver's routine 1

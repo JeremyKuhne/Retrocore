@@ -209,7 +209,7 @@ The IDs are M100.
   and `PWRFAL` is the power failure's handler, which the RAM image's jump at $F602 reaches (its address is a byte in
   RAMIMG, not a label). `POPALL` and `POPBDH` are the common exits that pop AF, BC, DE and HL, or BC, DE and HL, used
   across modules. The RS-232 queue's RAM keeps its addresses' order: `RMTXOF`, `OWNXOF`, `XONENA`, `SEROPN`, `SNDOFF`,
-  `PORTE8`, `RCVBUF`, 64 bytes, `RCVCNT`, the read index at RCVCNT+1, `RCVIN`, D_FF89 (the place of a character
+  `PORTE8`, `RCVBUF`, 64 bytes, `RCVCNT`, the read index at RCVCNT+1, `RCVIN`, RCVERR (the place of a character
   received with an error), `AUTXOF`, `BAUDPT` and `RCVMSK`. `BAUDTB` is the table BAUDST reads from `BAUDTB-2`, for
   rates 1 to 9. `BYTFRE` and `HEDING` are MBASIC's names for the bytes-free message and the sign-on, so the routine
   that prints the bytes free is `PRTFRE`. The cold start's own setup is `COLDIN`, its RAM test `RAMSIZ` and the hook
@@ -250,7 +250,7 @@ The IDs are M100.
 | `STKINC`, `STKADJ`, `FN_TIME`, `FN_DATE`, `FN_DAY`, `DAYNAM`, `STRBUF`, `PUTDG2`, `PUTDG1`, `PUTDGA` | The FOR loops' addresses moved after the files move, and TIME$, DATE$ and DAY$ (M100-22). |
 | `RCVINT`, `RCVIDX`, `SDCHR`, `XONCHK`, `BAUDRS`, `BAUDTB`, `EDGWT`, `XONON`, `XONOFF`, `SERCLR` | The serial port: the receive interrupt and queue, XON/XOFF, the baud rate and the modem's carrier (M100-22). |
 | `IORSM`, `COLDIN`, `SIGNON`, `PRTFRE`, `HOOKIN`, `RAMSIZ`, `CLKINI`, `SETMAX`, `DBLARG`, `BUFCOM` | The cold start's parts, the sign-on, MAXFILES's room, and two helpers at the ROM's end (M100-22). |
-| `FNKPTR`, `PSTPTR`, `PSTLST`, `CSRSAV`, `PWRSET`, `PWRCNT`, `PWRDUE`, `PWRSP`, `CASPBK`, `COMPBK`, `SERSET`, `RMTXOF`, `OWNXOF`, `XONENA`, `SEROPN`, `SNDOFF`, `RCVBUF`, `RCVCNT`, `RCVIN`, `AUTXOF`, `BAUDPT`, `RCVMSK`, `CASPOL` | The devices' RAM (M100-22). |
+| `FNKPTR`, `PSTPTR`, `PSTLST`, `CSRSAV`, `PWRSET`, `PWRCNT`, `PWRDUE`, `PWRSP`, `CASPBK`, `COMPBK`, `SERSET`, `RMTXOF`, `OWNXOF`, `XONENA`, `SEROPN`, `SNDOFF`, `RCVBUF`, `RCVCNT`, `RCVIN`, `RCVERR`, `AUTXOF`, `BAUDPT`, `RCVMSK`, `CASPOL` | The devices' RAM (M100-22). |
 | `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places (DDVEND also FACINT's) and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
 | `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `EXPDEN` | The functions' constants and coefficient tables. |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |

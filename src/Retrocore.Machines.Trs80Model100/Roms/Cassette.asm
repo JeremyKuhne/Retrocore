@@ -69,8 +69,9 @@ CASZER_2:
     MOV A,D
     RET
 
-;; Reads a leader and its sync byte: waits for 128 half cycles of the leader's length, works out the signal's
-;; polarity from 64 pairs of cycles, again until they agree (CASPOL), then reads bits until the sync byte, $7F.
+;; Reads a leader and its sync byte: waits for 128 half cycles of the leader's length, works out the signal's polarity
+;; from 64 pairs of cycles, repeated until all pairs match or all differ (CASPOL), then reads bits until the sync
+;; byte, $7F.
 ;;
 ;; Out:   carry = set if SHIFT+BREAK stopped it
 SYNCR:

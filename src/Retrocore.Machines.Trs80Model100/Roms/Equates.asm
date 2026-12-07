@@ -219,6 +219,7 @@ PORTE8 = $FF45                          ; SDK
 RCVBUF = $FF46                          ; SDK
 RCVCNT = $FF86                          ; SDK
 RCVIN = $FF88                           ; SDK
+RCVERR = $FF89                          ; SDK
 AUTXOF = $FF8A                          ; SDK
 BAUDPT = $FF8B                          ; SDK
 RCVMSK = $FF8D                          ; SDK

@@ -20,7 +20,7 @@ INITIO:
 ;; 0, A nonzero and the BASIC program below $E000 (VARTAB), it boots from it (IOCBOT), and a refused boot leaves
 ;; D_FC81 0.
 ;;
-;; In:    A = nonzero to allow a boot
+;; In:    A = nonzero, with zero clear, to allow a boot
 IOINIT:
     PUSH PSW
     DI
@@ -138,7 +138,7 @@ RCVX_1:
     ORA A
     RET
 
-;; Waits for a character from the serial port's queue and takes it, sending XON (SENDCQ) when fewer than 3 are left.
+;; Waits for a character from the serial port's queue and takes it, sending XON (SENDCQ) when it held fewer than 3.
 ;;
 ;; Out:   A = the character, or $FF with zero = clear in place of one received with a parity, framing or overrun
 ;;   error, carry = set if SHIFT+BREAK stopped the wait
@@ -181,8 +181,8 @@ RV232C_2:
 ;;
 ;; Remarks: The character, from port $C8, is masked by RCVMSK, and port $D8's bits 1 to 3 report its errors. An
 ;; error-free XOFF or XON sets or clears RMTXOF, and with XON/XOFF on (XONENA) it is not queued. RCVBUF holds 64
-;; characters; one more is dropped, and XOFF is sent (SENDCS) from 40. The first error's place is kept in D_FF89 for
-;; RV232C. It returns through INTRET_1.
+;; characters; one more is dropped, and XOFF is sent (SENDCS) when 40 or more were queued. The first error's place is
+;; kept in RCVERR for RV232C. It returns through INTRET_1.
 RCVINT:
     CALL D_F5FC
     PUSH H
@@ -510,7 +510,7 @@ XONOFF:
     EI
     RET
 
-;; Clears the serial port's state: RMTXOF, OWNXOF, RCVCNT, the queue's indexes and D_FF89.
+;; Clears the serial port's state: RMTXOF, OWNXOF, RCVCNT, the queue's indexes and RCVERR.
 ;;
 ;; Out:   A = 0, HL = 0
 ;; Keeps: BC, DE

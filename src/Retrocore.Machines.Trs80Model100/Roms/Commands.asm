@@ -957,8 +957,8 @@ ST_WIDTH:
     RST 7
     .byte $3A                           ; the hook's offset in the table at $FADA
 
-;; SOUND pitch, length: plays a note; or SOUND ON or OFF, which sets SNDOFF, which the cassette's routines test
-;; before BUZZ.
+;; SOUND pitch, length: plays a note; or SOUND ON or OFF, which sets SNDOFF, which the cassette's and modem's routines
+;; test before BUZZ.
 ;;
 ;; Remarks: The pitch is below $4000; a length of 0 plays nothing. MUSIC plays the note.
 ;;

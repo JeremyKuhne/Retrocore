@@ -316,8 +316,8 @@ Settled by the owner on 2026-11-23, each as recommended in the question below it
 - X13. A statement keeps its keyword, split at the words a reader sees in it: `GoSub`, `GoTo`, `OnErr`, `HColor`,
   `DOpen`, `DClose`, `DLoad`, `DSave`.
 - X14. The kernal's jump-table entries and the kernal routines BASIC calls are top level with a `Kernal` prefix
-  (`KernalOpen`, `KernalTalk`, `KernalCloseAll`); the two vectors shared code calls are `CheckStop` and
-  `GetCharacter`. The screen editor's PRT keeps the Monitor's `ScreenOut`. (`$FFE7` was a third such vector,
+  (`KernalOpen`, `KernalTalk`, `KernalCloseAll`); the two names shared code calls without the prefix are `CheckStop`
+  and `GetCharacter`. The screen editor's PRT keeps the Monitor's `ScreenOut`. (`$FFE7` was a third such name,
   `CloseAllFiles`, until 2026-12-06, when it took the kernals' name; the SDK's old name is not kept: [C64.md](C64.md),
   the clean-up.)
 - X15. The switches the tests predefine are renamed as drafted, and the tests change in the PR that renames each;

@@ -257,9 +257,6 @@ public sealed partial class DesktopStartMediaTests
 
             // A Datasette takes a .prg too, which goes in as the tape SAVE writes (MachinePane's InsertFormats).
             if (family is "pet" or "vic20" or "c64") { tapes.Add("prg"); }
-            // An Apple II's .d13 is the launch's: it installs the 13-sector Disk II, whose drives list no .d13 for
-            // Insert, so TheMachineStartsWithTheFile starts one instead.
-            if (family == "apple2") { disks.Add("d13"); }
             media.Disks.Except(disks).Should().BeEmpty($"{machine.Id}'s drives take {string.Join(", ", disks)}");
             media.Tapes.Except(tapes).Should().BeEmpty($"{machine.Id}'s decks take {string.Join(", ", tapes)}");
         }
@@ -326,6 +323,34 @@ public sealed partial class DesktopStartMediaTests
         crowded["basicCartridge"] = "c";
         Action both = () => new MachineHost(crowded).Dispose();
         both.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  An Apple II's drive offers DOS 3.2's <c>.d13</c> for Insert, as a launch's <c>diskImage</c> takes it, and it goes
+    ///  in, read only; the Apple III's drives, which the catalog gives no <c>.d13</c>, do not offer it.
+    /// </summary>
+    [TestMethod]
+    public void AnAppleIIDriveTakesAThirteenSectorImage()
+    {
+        JsonObject configuration = MachineCatalog.Configuration(Machine("apple2-iiplus"));
+        configuration["diskController"] = "diskII";
+        using MachineSession session = new(configuration, saved: null, DesktopSettings.Load(path: null), keep: false);
+        DeviceState drive = session.Host.DeviceStates().First(device => device.Kind == DeviceKind.FloppyDrive);
+        drive.Info.Formats.Should().Contain("d13");
+        drive.Info.SaveFormats.Should().NotContain("d13", "a .d13 is read only");
+
+        string image = Write("dos32.d13", new byte[35 * 13 * 256]);
+        session.Device(drive.Id, "insert", new JsonObject { ["path"] = image });
+        MediaState media = session.Host.DeviceStates().Single(device => device.Id == drive.Id).Media
+            ?? throw new AssertFailedException("The drive is empty.");
+
+        media.Label.Should().Be(image);
+        media.Format.Should().Be("D13");
+        media.WriteProtected.Should().BeFalse("a sector image keeps no lock and loads unlocked");
+
+        using MachineHost apple3 = new(MachineCatalog.Configuration(Machine("apple3")));
+        apple3.DeviceStates().Where(device => device.Kind == DeviceKind.FloppyDrive)
+            .Should().NotBeEmpty().And.AllSatisfy(device => device.Info.Formats.Should().NotContain("d13"));
     }
 
     /// <summary>

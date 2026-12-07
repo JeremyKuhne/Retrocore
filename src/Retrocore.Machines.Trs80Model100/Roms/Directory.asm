@@ -133,8 +133,8 @@ ROMDIR:
     .byte $68, $69, $48, $00, $00, $00, "RickY "
 .else
 L_6C2C:
-    STA D_FFFB
-    JMP L_7682
+    STA IOCFLG
+    JMP IOCPOL
 
     .byte $20, $C8, $00, $00, $00
 

@@ -2,31 +2,31 @@
 ;;
 ;; Runs at $7055-$744B. Model100.asm describes the ROM as a whole and how it is named.
 
-L_7055:
-    LXI H,L_71F4
+KEYSCN:
+    LXI H,INTRET
     PUSH H
-    LXI H,$FF8F
+    LXI H,KBTICK
     DCR M
     RNZ
     MVI M,$03
-    LXI H,$FF99
-    LXI D,$FFA2
-    CALL L_72B1
+    LXI H,KBRAW+8
+    LXI D,KBMOD
+    CALL KEYMOD
     CMA
     CMP M
     MOV M,A
-    CZ L_7101
+    CZ BRKKEY
     XRA A
     OUT $B9
     IN $E8
     INR A
     MVI A,$FF
     OUT $B9
-    JZ L_71FD
+    JZ KEYIDL
     MVI A,$7F
     MVI C,$07
 
-L_7080:
+KEYSCN_1:
     DCX H
     DCX D
     MOV B,A
@@ -35,41 +35,41 @@ L_7080:
     CMA
     CMP M
     MOV M,A
-    JNZ L_7092
+    JNZ KEYSCN_2
     LDAX D
     CMP M
-    CNZ L_70C5
+    CNZ KEYNEW
 
-L_7092:
+KEYSCN_2:
     MVI A,$FF
     OUT $B9
     MOV A,B
     RRC
     DCR C
-    JP L_7080
+    JP KEYSCN_1
     DCX H
     MVI M,$02
-    LXI H,$FFA5
+    LXI H,KBDBC
     DCR M
-    JZ L_711A
+    JZ KEYDWN
     INR M
     RM
-    LDA D_FFA7
-    LHLD D_FFA8
+    LDA KBBIT
+    LHLD KBADR
     ANA M
     RZ
-    LDA D_FFAA
+    LDA KBCNT
     CPI $02
     RNC
-    LXI H,$FFA4
+    LXI H,KBRPT
     DCR M
     RNZ
     MVI M,$06
     MVI A,$01
-    STA D_FFF3
-    JMP L_7122
+    STA BLKCNT
+    JMP KEYDEC
 
-L_70C5:
+KEYNEW:
     PUSH B
     PUSH H
     PUSH D
@@ -77,38 +77,38 @@ L_70C5:
     MVI A,$80
     MVI E,$07
 
-L_70CD:
+KEYNEW_1:
     MOV D,A
     ANA M
-    JZ L_70D6
+    JZ KEYNEW_2
     ANA B
-    JZ L_70E2
+    JZ KEYNEW_4
 
-L_70D6:
+KEYNEW_2:
     MOV A,D
     RRC
     DCR E
-    JP L_70CD
+    JP KEYNEW_1
     POP D
 
-L_70DD:
+KEYNEW_3:
     POP H
     MOV A,M
     STAX D
     POP B
     RET
 
-L_70E2:
-    LXI H,$FFA5
+KEYNEW_4:
+    LXI H,KBDBC
     INR A
     CMP M
-    JNZ L_70EE
+    JNZ KEYNEW_5
     POP D
     POP H
     POP B
     RET
 
-L_70EE:
+KEYNEW_5:
     MOV M,A
     MOV A,C
     RLC
@@ -121,11 +121,11 @@ L_70EE:
     MOV M,D
     POP D
     XCHG
-    SHLD D_FFA8
+    SHLD KBADR
     XCHG
-    JMP L_70DD
+    JMP KEYNEW_3
 
-L_7101:
+BRKKEY:
     LDAX D
     MOV B,A
     MOV A,M
@@ -147,145 +147,145 @@ L_7101:
     MVI A,$13
     RET
 
-L_711A:
+KEYDWN:
     DCX H
     MVI M,$54
     DCX H
-    LDA D_FFA2
+    LDA KBMOD
     MOV M,A
 
-L_7122:
-    LDA D_FFA6
+KEYDEC:
+    LDA KBKEY
     MOV C,A
     LXI D,$002C
     MOV B,D
     CPI $33
-    JC L_7133
-    LXI H,$FFA7
+    JC KEYDEC_1
+    LXI H,KBBIT
     MOV M,B
 
-L_7133:
-    LDA D_FFA3
+KEYDEC_1:
+    LDA KBMDS
     RRC
     PUSH PSW
     MOV A,C
     CMP E
-    JC L_7184
+    JC KEYDEC_5
     CPI $30
-    JNC L_7148
+    JNC KEYDEC_2
     POP PSW
     PUSH PSW
     RRC
-    JC L_7184
+    JC KEYDEC_5
 
-L_7148:
+KEYDEC_2:
     LXI H,D_7CEF
     POP PSW
-    JNC L_7152
+    JNC KEYDEC_3
     LXI H,D_7CDB
 
-L_7152:
+KEYDEC_3:
     DAD B
     MOV A,M
     RLC
     ORA A
     RAR
     MOV C,A
-    JNC L_71E4
+    JNC KEYDEC_14
     CPI $08
-    JNC L_7180
+    JNC KEYDEC_4
     LDA D_F650
     ANI $E0
-    JNZ L_7180
+    JNZ KEYDEC_4
     LHLD CURLIN
     MOV A,H
     ANA L
     INR A
-    JZ L_7180
+    JZ KEYDEC_4
     LXI H,KEYTRP
     DAD B
     MOV A,M
     ORA A
-    JZ L_7180
+    JZ KEYDEC_4
     MOV A,C
     ORI $80
-    JMP L_71D5
+    JMP KEYDEC_13
 
-L_7180:
+KEYDEC_4:
     DCR B
-    JMP L_71E4
+    JMP KEYDEC_14
 
-L_7184:
+KEYDEC_5:
     POP PSW
-    JC L_7189
+    JC KEYDEC_6
     MOV E,B
 
-L_7189:
+KEYDEC_6:
     RRC
     PUSH PSW
-    JC L_720A
+    JC KEYNUM
 
-L_718E:
+KEYDEC_7:
     LXI H,D_7C49
     RRC
-    JC L_71B5
+    JC KEYDEC_9
     LXI H,D_7CA1
     RRC
-    JC L_71B5
+    JC KEYDEC_9
     RRC
-    JNC L_71AE
+    JNC KEYDEC_8
     LXI H,D_7BF1
     DAD B
     PUSH D
     MOV D,A
-    CALL L_7233
+    CALL KEYSRC
     MOV A,D
     POP D
-    JZ L_71B7
+    JZ KEYDEC_11
 
-L_71AE:
+KEYDEC_8:
     RRC
-    CC L_722C
+    CC KEYCAP
     LXI H,D_7BF1
 
-L_71B5:
+KEYDEC_9:
     DAD D
 
-L_71B6:
+KEYDEC_10:
     DAD B
 
-L_71B7:
+KEYDEC_11:
     POP PSW
     MOV A,M
-    JNC L_71C2
+    JNC KEYDEC_12
     CPI $60
     RNC
     ANI $3F
     .byte $DA                           ; JC $C8B7: skips the next two bytes, unless it jumps
 
-L_71C2:
+KEYDEC_12:
     ORA A
     RZ
     MOV C,A
     ANI $EF
     CPI $03
-    JNZ L_71E4
+    JNZ KEYDEC_14
     LDA D_F650
     ANI $C0
-    JNZ L_71E4
+    JNZ KEYDEC_14
     MOV A,C
 
-L_71D5:
-    STA D_FFEB
+KEYDEC_13:
+    STA KBSPC
     CPI $03
     RNZ
-    LXI H,$FFAA
+    LXI H,KBCNT
     MVI M,$01
     INX H
-    JMP L_71F0
+    JMP KEYDEC_15
 
-L_71E4:
-    LXI H,$FFAA
+KEYDEC_14:
+    LXI H,KBCNT
     MOV A,M
     CPI $20
     RZ
@@ -295,83 +295,83 @@ L_71E4:
     MOV E,A
     DAD D
 
-L_71F0:
+KEYDEC_15:
     MOV M,C
     INX H
     MOV M,B
     POP PSW
 
-L_71F4:
+INTRET:
     MVI A,$09
     SIM
 
-L_71F7:
+INTRET_1:
     POP PSW
 
-L_71F8:
+INTRET_2:
     POP B
     POP D
     POP H
     EI
     RET
 
-L_71FD:
-    LXI H,$FF90
+KEYIDL:
+    LXI H,KBIDLE
     DCR M
     RNZ
-    LXI H,$FF91
+    LXI H,KBRAW
     MVI B,$11
     JMP L_4F0A
 
-L_720A:
+KEYNUM:
     MOV A,C
     CPI $1A
     LXI H,D_7C1D
-    JC L_71B6
+    JC KEYDEC_10
     CPI $2C
-    JC L_721D
+    JC KEYNUM_1
     CPI $30
-    JC L_7222
+    JC KEYNUM_2
 
-L_721D:
+KEYNUM_1:
     POP PSW
     PUSH PSW
-    JMP L_718E
+    JMP KEYDEC_7
 
-L_7222:
+KEYNUM_2:
     SUI $2C
     LXI H,D_7D2F
     MOV C,A
     DAD B
-    JMP L_71B7
+    JMP KEYDEC_11
 
-L_722C:
+KEYCAP:
     MOV A,C
     CPI $1A
     RNC
     MVI E,$2C
     RET
 
-L_7233:
+KEYSRC:
     MOV A,M
     MVI E,$06
     LXI H,D_7CF9
 
-L_7239:
+KEYSRC_1:
     CMP M
     INX H
     RZ
     INX H
     DCR E
-    JP L_7239
+    JP KEYSRC_1
     RET
 
 KYREAD:
-    CALL L_765C
-    LDA D_FFAA
+    CALL INTOFF
+    LDA KBCNT
     ORA A
-    JZ L_726A
-    LXI H,$FFAC
+    JZ KYREAD_3
+    LXI H,KBCNT+2
     MOV A,M
     ADI $02
     DCX H
@@ -383,21 +383,21 @@ KYREAD:
     RLC
     MOV C,A
     INX H
-    LXI D,$FFAD
+    LXI D,KBCNT+3
 
-L_725E:
+KYREAD_1:
     DCR C
-    JM L_7269
+    JM KYREAD_2
     LDAX D
     MOV M,A
     INX H
     INX D
-    JMP L_725E
+    JMP KYREAD_1
 
-L_7269:
+KYREAD_2:
     POP PSW
 
-L_726A:
+KYREAD_3:
     PUSH PSW
     MVI A,$09
     SIM
@@ -406,21 +406,21 @@ L_726A:
 
 KEYX:
     CALL BRKCHK
-    JZ L_727E
+    JZ KEYX_1
     CPI $03
-    JNZ L_727E
+    JNZ KEYX_1
     ORA A
     STC
     RET
 
-L_727E:
-    LDA D_FFAA
+KEYX_1:
+    LDA KBCNT
     ORA A
     RET
 
 BRKCHK:
     PUSH H
-    LXI H,$FFEB
+    LXI H,KBSPC
     MOV A,M
     MVI M,$00
     POP H
@@ -440,11 +440,11 @@ BRKCHK:
     XRA A
     RET
 
-L_729F:
+SHFBRK:
     PUSH B
     IN $B9
     MOV C,A
-    CALL L_72B1
+    CALL KEYMOD
     PUSH PSW
     MOV A,C
     OUT $B9
@@ -455,7 +455,7 @@ L_729F:
     STC
     RET
 
-L_72B1:
+KEYMOD:
     MVI A,$FF
     OUT $B9
     IN $BA
@@ -484,27 +484,27 @@ MUSIC:
     ORI $20
     OUT $BA
 
-L_72DA:
-    CALL L_729F
-    JNC L_72E8
+MUSIC_1:
+    CALL SHFBRK
+    JNC MUSIC_2
     MVI A,$03
-    STA D_FFEB
-    JMP L_72F9
+    STA KBSPC
+    JMP MUSIC_4
 
-L_72E8:
+MUSIC_2:
     MVI C,$64
 
-L_72EA:
+MUSIC_3:
     PUSH B
     MVI C,$1E
-    CALL L_7657
+    CALL DELAY
     POP B
     DCR C
-    JNZ L_72EA
+    JNZ MUSIC_3
     DCR B
-    JNZ L_72DA
+    JNZ MUSIC_1
 
-L_72F9:
+MUSIC_4:
     IN $BA
     ORI $04
     OUT $BA
@@ -513,7 +513,7 @@ L_72F9:
     RET
 
 .if MODEL = 100
-L_7304:
+PIOBLK:
     PUSH H
     PUSH D
     PUSH B
@@ -536,17 +536,17 @@ L_7304:
     MOV A,M
     OUT $72
 
-L_731C:
+PIOBLK_1:
     MOV A,B
     ORA C
-    JZ L_71F7
+    JZ INTRET_1
     IN $73
     STAX D
     INX D
     DCX B
-    JMP L_731C
+    JMP PIOBLK_1
 .else
-L_7304:
+USGSTR:
     CALL CHKSTR
     PUSH H
     LHLD FACLO
@@ -557,7 +557,7 @@ L_7304:
     POP H
     RET
 
-L_7315:
+RCVDEL:
     CALL RV232C
     RC
     CPI $7F
@@ -574,38 +574,38 @@ L_7315:
     .byte $3C, $C9
 .endif
 
-L_7329:
+CLKRD:
     .byte $F6                           ; ORI $AF: skips the next byte
 
-L_732A:
+CLKWR:
     XRA A
     PUSH PSW
-    CALL L_765C
+    CALL INTOFF
     MVI A,$03
-    CNZ L_7383
+    CNZ CLKCMD
     MVI A,$01
-    CALL L_7383
+    CALL CLKCMD
     MVI C,$07
-    CALL L_7657
+    CALL DELAY
     MVI B,$0A
 
-L_7340:
+CLKWR_1:
     MVI C,$04
     MOV D,M
 
-L_7343:
+CLKWR_2:
     POP PSW
     PUSH PSW
-    JZ L_7352
+    JZ CLKWR_3
     IN $BB
     RAR
     MOV A,D
     RAR
     MOV D,A
     XRA A
-    JMP L_735D
+    JMP CLKWR_4
 
-L_7352:
+CLKWR_3:
     MOV A,D
     RRC
     MOV D,A
@@ -616,13 +616,13 @@ L_7352:
     RAR
     OUT $B9
 
-L_735D:
+CLKWR_4:
     ORI $09
     OUT $B9
     ANI $F7
     OUT $B9
     DCR C
-    JNZ L_7343
+    JNZ CLKWR_2
     MOV A,D
     RRC
     RRC
@@ -632,80 +632,80 @@ L_735D:
     MOV M,A
     INX H
     DCR B
-    JNZ L_7340
+    JNZ CLKWR_1
     POP PSW
     MVI A,$02
-    CZ L_7383
+    CZ CLKCMD
     XRA A
-    CALL L_7383
-    JMP L_743C
+    CALL CLKCMD
+    JMP INTON
 
-L_7383:
+CLKCMD:
     OUT $B9
-    LDA D_FF45
+    LDA PORTE8
     ORI $04
     OUT $E8
     ANI $FB
     OUT $E8
     RET
 
-L_7391:
-    CALL L_765C
-    LXI H,L_7055
+CSRBLK:
+    CALL INTOFF
+    LXI H,KEYSCN
     PUSH H
-    LXI H,$FFF3
+    LXI H,BLKCNT
     DCR M
     RNZ
     MVI M,$7D
     DCX H
     MOV A,M
     ORA A
-    JP L_73A6
+    JP CSRBLK_1
     RPO
 
-L_73A6:
+CSRBLK_1:
     XRI $01
     MOV M,A
 
-L_73A9:
+CSRINV:
     PUSH H
-    LXI H,$FFEC
+    LXI H,CELBUF
     MVI D,$00
-    CALL L_74A2
+    CALL LCDCEL
     MVI B,$06
     DCX H
 
-L_73B5:
+CSRINV_1:
     MOV A,M
     CMA
     MOV M,A
     DCX H
     DCR B
-    JNZ L_73B5
+    JNZ CSRINV_1
     INX H
     MVI D,$01
-    CALL L_74A2
+    CALL LCDCEL
     POP H
     RET
 
-L_73C5:
+HIDCSR:
     PUSH H
     PUSH D
     PUSH B
     PUSH PSW
-    CALL L_765C
-    LXI H,$FFF2
+    CALL INTOFF
+    LXI H,CSRSTA
     MOV A,M
     RRC
-    CC L_73A9
+    CC CSRINV
     MVI M,$80
-    JMP L_71F4
+    JMP INTRET
 
-L_73D9:
+SHWCSR:
     PUSH PSW
     PUSH H
-    CALL L_765C
-    LXI H,$FFF2
+    CALL INTOFF
+    LXI H,CSRSTA
     MOV A,M
     ANI $7F
     MOV M,A
@@ -717,25 +717,25 @@ L_73D9:
     POP PSW
     RET
 
-L_73EE:
-    CALL L_765C
+DRWCHR:
+    CALL INTOFF
     LXI H,$0000
     DAD SP
-    SHLD D_FFF8
+    SHLD DRWSP
     DCR D
     DCR E
     XCHG
-    SHLD D_FFF4
+    SHLD CELCOL
     MOV A,C
     LXI D,D_7710
     SUI $20
-    JZ L_7410
+    JZ DRWCHR_1
     INX D
     CPI $60
-    JC L_7410
+    JC DRWCHR_1
     LXI D,$76B1
 
-L_7410:
+DRWCHR_1:
     PUSH PSW
     MOV L,A
     MVI H,$00
@@ -746,14 +746,14 @@ L_7410:
     DAD B
     POP PSW
     PUSH PSW
-    JC L_741F
+    JC DRWCHR_2
     DAD B
 
-L_741F:
+DRWCHR_2:
     DAD D
     POP PSW
-    JNC L_7430
-    LXI D,$FFEC
+    JNC DRWCHR_3
+    LXI D,CELBUF
     PUSH D
     MVI B,$05
     CALL L_2542
@@ -761,24 +761,24 @@ L_741F:
     STAX D
     POP H
 
-L_7430:
+DRWCHR_3:
     MVI D,$01
-    CALL L_74A2
+    CALL LCDCEL
 
-L_7435:
+DRWCHR_4:
     XRA A
     STA D_FFF9
-    CALL L_752B
+    CALL LCDSTP
 
-L_743C:
+INTON:
     MVI A,$09
     SIM
     RET
 
-L_7440:
-    CALL L_765C
+SETCEL:
+    CALL INTOFF
     DCR D
     DCR E
     XCHG
-    SHLD D_FFF4
-    JMP L_743C
+    SHLD CELCOL
+    JMP INTON

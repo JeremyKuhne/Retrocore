@@ -60,11 +60,11 @@ ERAEOL:
     MVI A,$4B
     JMP ESCA
 
-L_4262:
+ESCRSM:
     MVI A,$58
     JMP ESCA
 
-L_4267:
+REVIF:
     ORA M
     RZ
 
@@ -83,8 +83,8 @@ ESCA:
     RST 4
     RET
 
-L_4277:
-    LHLD D_F63B
+BOTLIN:
+    LHLD SCRLIN
     MVI H,$01
 
 POSIT:
@@ -99,17 +99,17 @@ POSIT:
     RET
 
 ERAFNK:
-    LDA D_F63D
+    LDA SYSLIN
     ANA A
     RZ
     CALL RSTSYS
     LHLD CSRY
     PUSH H
-    CALL L_4277
+    CALL BOTLIN
     CALL ERAEOL
     POP H
     CALL POSIT
-    CALL L_4262
+    CALL ESCRSM
     XRA A
     RET
 
@@ -118,52 +118,52 @@ STDSPF:
 
 DSPFNK:
     LHLD CSRY
-    LDA D_F63B
+    LDA SCRLIN
     CMP L
-    JNZ L_42C0
+    JNZ DSPFNK_1
     PUSH H
-    CALL L_45ED
+    CALL PRVSCR
     MVI L,$01
     CALL POSIT
     CALL DELLIN
     POP H
     DCR L
 
-L_42C0:
+DSPFNK_1:
     PUSH H
     CALL RSTSYS
-    CALL L_4277
+    CALL BOTLIN
     LXI H,$F789
     MVI E,$08
-    LDA D_F648
+    LDA REVFLG
     PUSH PSW
     CALL EXTREV
 
-L_42D3:
+DSPFNK_2:
     LDA LINLEN
     CPI $28
     LXI B,$040C
-    JZ L_42E1
+    JZ DSPFNK_3
     LXI B,$0907
 
-L_42E1:
+DSPFNK_3:
     PUSH H
     LXI H,$FAC3
     MOV A,E
     SUI $06
-    JZ L_42ED
+    JZ DSPFNK_4
     DCR A
     DCX H
 
-L_42ED:
-    CZ L_4267
+DSPFNK_4:
+    CZ REVIF
     POP H
     CALL KEYTXT
     DAD B
     CALL EXTREV
     DCR E
     CNZ OUTSPC
-    JNZ L_42D3
+    JNZ DSPFNK_2
     CALL ERAEOL
     CALL SETSYS
     POP PSW
@@ -171,80 +171,80 @@ L_42ED:
     CNZ ENTREV
     POP H
     CALL POSIT
-    CALL L_4262
+    CALL ESCRSM
     XRA A
     RET
 
-L_4313:
+DSP:
     PUSH H
     PUSH D
     PUSH B
     PUSH PSW
     RST 7
     .byte $08                           ; the hook's offset in the table at $FADA
-    CALL L_431F
+    CALL DSP_1
     JMP L_14ED
 
-L_431F:
+DSP_1:
     MOV C,A
     XRA A
     STA D_FAC7
-    LDA D_F638
+    LDA SCRNUM
     ANA A
-    JNZ L_434A
-    CALL L_4335
+    JNZ DSP_4
+    CALL DSP_2
     LHLD CSRY
-    SHLD D_F640
+    SHLD LCDCSR
     RET
 
-L_4335:
-    CALL L_73C5
-    CALL L_434C
+DSP_2:
+    CALL HIDCSR
+    CALL DSPCHR
 
-L_433B:
+DSP_3:
     LHLD CSRY
     XCHG
-    CALL L_7440
-    LDA D_F63F
+    CALL SETCEL
+    LDA CSRFLG
     ANA A
     RZ
-    JMP L_73D9
+    JMP SHWCSR
 
-L_434A:
+DSP_4:
     RST 7
     .byte $3C                           ; the hook's offset in the table at $FADA
 
-L_434C:
-    LXI H,$F646
+DSPCHR:
+    LXI H,ESCSTA
     MOV A,M
     ANA A
-    JNZ L_43FA
+    JNZ DSPESC
     MOV A,C
     LHLD CSRY
     CPI $09
-    JZ L_4480
+    JZ DSPTAB
     CPI $7F
-    JZ L_451F
+    JZ DSPDEL
     CPI $20
-    JC L_4373
-    CALL L_4560
-    CALL L_4453
+    JC DSPCTL
+    CALL DSPPUT
+    CALL DSPRHT
     RNZ
     MVI H,$01
-    JMP L_4494
+    JMP DSPLF
 
-L_4373:
+DSPCTL:
     LXI H,$4388
     MVI C,$08
 
-L_4378:
+DSPCTL_1:
     INX H
     INX H
     DCR C
     RM
     CMP M
     INX H
-    JNZ L_4378
+    JNZ DSPCTL_1
     MOV A,M
     INX H
     MOV H,M
@@ -254,88 +254,88 @@ L_4378:
     RET
 
 LCDCTL:
-    DISPATCH $07, L_7662
-    DISPATCH $08, L_4461
-    DISPATCH $09, L_4480
-    DISPATCH $0A, L_4494
-    DISPATCH $0B, L_44A8
-    DISPATCH $0C, L_4548
-    DISPATCH $0D, L_44AA
-    DISPATCH $1B, L_43B2
+    DISPATCH $07, BELL
+    DISPATCH $08, DSPBSP
+    DISPATCH $09, DSPTAB
+    DISPATCH $0A, DSPLF
+    DISPATCH $0B, DSPHOM
+    DISPATCH $0C, DSPCLS
+    DISPATCH $0D, DSPCR
+    DISPATCH $1B, ESCST
 
-L_43A2:
+DRWCHK:
     LDA D_FAC7
     ANA A
     RZ
     POP PSW
     RET
 
-L_43A9:
-    LDA D_F63D
+LSTLIN:
+    LDA SYSLIN
     ADI $08
     RET
 
-L_43AF:
+ESCY:
     MVI A,$02
     .byte $01                           ; LXI B,$AF3E: skips the next two bytes
 
-L_43B2:
+ESCST:
     .byte $3E                           ; MVI A,$AF: skips the next byte
 
-L_43B3:
+ESCEND:
     XRA A
-    STA D_F646
+    STA ESCSTA
     RET
 
 ESCTAB:
-    DISPATCH 'j', L_4548
-    DISPATCH 'E', L_4548
-    DISPATCH 'K', L_4537
-    DISPATCH 'J', L_454E
-    DISPATCH 'l', L_4535
-    DISPATCH 'L', L_44EA
-    DISPATCH 'M', L_44C4
-    DISPATCH 'Y', L_43AF
-    DISPATCH 'A', L_4469
-    DISPATCH 'B', L_446E
-    DISPATCH 'C', L_4453
-    DISPATCH 'D', L_445C
-    DISPATCH 'H', L_44A8
-    DISPATCH 'p', L_4431
-    DISPATCH 'q', L_4432
-    DISPATCH 'P', L_44AF
-    DISPATCH 'Q', L_44BA
-    DISPATCH 'T', L_4439
-    DISPATCH 'U', L_4437
-    DISPATCH 'V', L_443F
-    DISPATCH 'W', L_4440
-    DISPATCH 'X', L_444A
+    DISPATCH 'j', DSPCLS
+    DISPATCH 'E', DSPCLS
+    DISPATCH 'K', DSPEOL
+    DISPATCH 'J', DSPEOF
+    DISPATCH 'l', DSPERL
+    DISPATCH 'L', DSPILN
+    DISPATCH 'M', DSPDLN
+    DISPATCH 'Y', ESCY
+    DISPATCH 'A', DSPUP
+    DISPATCH 'B', DSPDWN
+    DISPATCH 'C', DSPRHT
+    DISPATCH 'D', DSPLFT
+    DISPATCH 'H', DSPHOM
+    DISPATCH 'p', RVSON
+    DISPATCH 'q', RVSOFF
+    DISPATCH 'P', DSPCON
+    DISPATCH 'Q', DSPCOF
+    DISPATCH 'T', SYSON
+    DISPATCH 'U', SYSOFF
+    DISPATCH 'V', LCKON
+    DISPATCH 'W', LCKOFF
+    DISPATCH 'X', ESCRES
 
-L_43FA:
+DSPESC:
     MOV A,C
     CPI $1B
     MOV A,M
-    JZ L_4445
+    JZ DSPESC_3
     ANA A
-    JP L_4411
-    CALL L_43B3
+    JP DSPESC_1
+    CALL ESCEND
     MOV A,C
     LXI H,$43B6
     MVI C,$16
-    JMP L_4378
+    JMP DSPCTL_1
 
-L_4411:
+DSPESC_1:
     DCR A
-    STA D_F646
+    STA ESCSTA
     LDA LINLEN
     LXI D,CSRX
-    JZ L_4426
-    LDA D_F63B
-    LXI H,$F63D
+    JZ DSPESC_2
+    LDA SCRLIN
+    LXI H,SYSLIN
     ADD M
     DCX D
 
-L_4426:
+DSPESC_2:
     MOV B,A
     MOV A,C
     SUI $20
@@ -347,84 +347,84 @@ L_4426:
     STAX D
     RET
 
-L_4431:
+RVSON:
     .byte $F6                           ; ORI $AF: skips the next byte
 
-L_4432:
+RVSOFF:
     XRA A
-    STA D_F648
+    STA REVFLG
     RET
 
-L_4437:
+SYSOFF:
     XRA A
     .byte $C2                           ; JNZ $FF3E: skips the next two bytes, unless it jumps
 
-L_4439:
+SYSON:
     MVI A,$FF
-    STA D_F63D
+    STA SYSLIN
     RET
 
-L_443F:
+LCKON:
     .byte $F6                           ; ORI $AF: skips the next byte
 
-L_4440:
+LCKOFF:
     XRA A
-    STA D_F63E
+    STA SCRLCK
     RET
 
-L_4445:
+DSPESC_3:
     INX H
     MOV M,A
-    JMP L_43B2
+    JMP ESCST
 
-L_444A:
-    LXI H,$F647
+ESCRES:
+    LXI H,ESCSTA+1
     MOV A,M
     MVI M,$00
     DCX H
     MOV M,A
     RET
 
-L_4453:
+DSPRHT:
     LDA LINLEN
     CMP H
     RZ
     INR H
-    JMP L_4477
+    JMP CSRSET
 
-L_445C:
+DSPLFT:
     DCR H
     RZ
-    JMP L_4477
+    JMP CSRSET
 
-L_4461:
-    CALL L_445C
+DSPBSP:
+    CALL DSPLFT
     RNZ
     LDA LINLEN
     MOV H,A
 
-L_4469:
+DSPUP:
     DCR L
     RZ
-    JMP L_4477
+    JMP CSRSET
 
-L_446E:
+DSPDWN:
     CALL L_63CD
     CMP L
     RZ
-    JC L_447B
+    JC DSPDWN_1
     INR L
 
-L_4477:
+CSRSET:
     SHLD CSRY
     RET
 
-L_447B:
+DSPDWN_1:
     DCR L
     XRA A
-    JMP L_4477
+    JMP CSRSET
 
-L_4480:
+DSPTAB:
     LDA CSRX
     PUSH PSW
     MVI A,$20
@@ -435,106 +435,106 @@ L_4480:
     RZ
     DCR A
     ANI $07
-    JNZ L_4480
+    JNZ DSPTAB
     RET
 
-L_4494:
-    CALL L_446E
+DSPLF:
+    CALL DSPDWN
     RNZ
-    LDA D_F63E
+    LDA SCRLCK
     ANA A
     RNZ
-    CALL L_4477
-    CALL L_45ED
+    CALL CSRSET
+    CALL PRVSCR
     MVI L,$01
-    JMP L_44C7
+    JMP DSPDLN_1
 
-L_44A8:
+DSPHOM:
     MVI L,$01
 
-L_44AA:
+DSPCR:
     MVI H,$01
-    JMP L_4477
+    JMP CSRSET
 
-L_44AF:
+DSPCON:
     MVI A,$01
-    STA D_F63F
-    CALL L_43A2
-    JMP L_73D9
+    STA CSRFLG
+    CALL DRWCHK
+    JMP SHWCSR
 
-L_44BA:
+DSPCOF:
     XRA A
-    STA D_F63F
-    CALL L_43A2
-    JMP L_73C5
+    STA CSRFLG
+    CALL DRWCHK
+    JMP HIDCSR
 
-L_44C4:
-    CALL L_44AA
+DSPDLN:
+    CALL DSPCR
 
-L_44C7:
-    CALL L_43A2
-    CALL L_43A9
+DSPDLN_1:
+    CALL DRWCHK
+    CALL LSTLIN
     SUB L
     RC
-    JZ L_4535
+    JZ DSPERL
 
-L_44D2:
+DSPDLN_2:
     PUSH PSW
     MVI H,$28
 
-L_44D5:
+DSPDLN_3:
     INR L
-    CALL L_4512
+    CALL GETCEL
     DCR L
-    CALL L_4566
+    CALL PUTCEL
     DCR H
-    JNZ L_44D5
+    JNZ DSPDLN_3
     INR L
     POP PSW
     DCR A
-    JNZ L_44D2
-    JMP L_4535
+    JNZ DSPDLN_2
+    JMP DSPERL
 
-L_44EA:
-    CALL L_44AA
-    CALL L_43A2
-    CALL L_43A9
+DSPILN:
+    CALL DSPCR
+    CALL DRWCHK
+    CALL LSTLIN
     MOV H,A
     SUB L
     RC
-    JZ L_4535
+    JZ DSPERL
     MOV L,H
 
-L_44FA:
+DSPILN_1:
     PUSH PSW
     MVI H,$28
 
-L_44FD:
+DSPILN_2:
     DCR L
-    CALL L_4512
+    CALL GETCEL
     INR L
-    CALL L_4566
+    CALL PUTCEL
     DCR H
-    JNZ L_44FD
+    JNZ DSPILN_2
     DCR L
     POP PSW
     DCR A
-    JNZ L_44FA
-    JMP L_4535
+    JNZ DSPILN_1
+    JMP DSPERL
 
-L_4512:
+GETCEL:
     PUSH H
     PUSH H
-    CALL L_4586
+    CALL CELADR
     MOV C,M
     POP H
-    CALL L_45AA
+    CALL REVBIT
     ANA M
     POP H
     RET
 
-L_451F:
-    LDA D_F648
+DSPDEL:
+    LDA REVFLG
     PUSH PSW
     CALL EXTREV
     MVI A,$08
@@ -548,54 +548,54 @@ L_451F:
     RZ
     JMP ENTREV
 
-L_4535:
+DSPERL:
     MVI H,$01
 
-L_4537:
-    CALL L_43A2
+DSPEOL:
+    CALL DRWCHK
 
-L_453A:
+DSPEOL_1:
     MVI C,$20
     XRA A
-    CALL L_4566
+    CALL PUTCEL
     INR H
     MOV A,H
     CPI $29
-    JC L_453A
+    JC DSPEOL_1
     RET
 
-L_4548:
-    CALL L_44A8
-    CALL L_45D3
+DSPCLS:
+    CALL DSPHOM
+    CALL PRVCLR
 
-L_454E:
-    CALL L_43A2
+DSPEOF:
+    CALL DRWCHK
 
-L_4551:
-    CALL L_4537
-    CALL L_43A9
+DSPEOF_1:
+    CALL DSPEOL
+    CALL LSTLIN
     CMP L
     RC
     RZ
     MVI H,$01
     INR L
-    JMP L_4551
+    JMP DSPEOF_1
 
-L_4560:
-    CALL L_43A2
-    LDA D_F648
+DSPPUT:
+    CALL DRWCHK
+    LDA REVFLG
 
-L_4566:
+PUTCEL:
     PUSH H
     PUSH PSW
     PUSH H
     PUSH H
-    CALL L_459A
+    CALL REVSET
     POP H
-    CALL L_4586
+    CALL CELADR
     MOV M,C
     POP D
-    CALL L_73EE
+    CALL DRWCHR
     POP PSW
     ANA A
     POP H
@@ -604,12 +604,12 @@ L_4566:
     MVI A,$0D
     SIM
     EI
-    CALL L_73A9
+    CALL CSRINV
     MVI A,$09
     SIM
     RET
 
-L_4586:
+CELADR:
     MOV A,L
     ADD A
     ADD A
@@ -624,27 +624,27 @@ L_4586:
     MOV L,H
     MVI H,$00
     DAD D
-    LXI D,$FED7
+    LXI D,BEGLCD+$100-$29
     DAD D
     RET
 
-L_459A:
+REVSET:
     MOV B,A
-    CALL L_45AA
+    CALL REVBIT
     INR B
     DCR B
-    JZ L_45A6
+    JZ REVSET_1
     ORA M
     MOV M,A
     RET
 
-L_45A6:
+REVSET_1:
     CMA
     ANA M
     MOV M,A
     RET
 
-L_45AA:
+REVBIT:
     MOV A,L
     ADD A
     ADD A
@@ -660,7 +660,7 @@ L_45AA:
     ADD L
     MOV L,A
     MVI H,$00
-    LXI D,$FB35
+    LXI D,REVMAP-5
     DAD D
     POP PSW
     ANI $07
@@ -668,95 +668,95 @@ L_45AA:
     XRA A
     STC
 
-L_45C5:
+REVBIT_1:
     RAR
     DCR D
-    JP L_45C5
+    JP REVBIT_1
     RET
 
-L_45CB:
+REVFLP:
     PUSH H
-    CALL L_45AA
+    CALL REVBIT
     XRA M
     MOV M,A
     POP H
     RET
 
-L_45D3:
-    CALL L_43A2
+PRVCLR:
+    CALL DRWCHK
     LDA D_F650
     ADD A
     RP
     PUSH H
-    LXI H,$FCC0
+    LXI H,PRVBUF
     LXI B,$0140
 
-L_45E2:
+PRVCLR_1:
     MVI M,$20
     INX H
     DCX B
     MOV A,B
     ORA C
-    JNZ L_45E2
+    JNZ PRVCLR_1
     POP H
     RET
 
-L_45ED:
-    CALL L_43A2
+PRVSCR:
+    CALL DRWCHK
     LDA D_F650
     ADD A
     RP
-    LXI D,$FCC0
-    LXI H,$FCE8
+    LXI D,PRVBUF
+    LXI H,PRVBUF+40
     LXI B,$0140
     JMP L_6BDB
 
-L_4601:
-    CALL L_73C5
+REDRAW:
+    CALL HIDCSR
     MVI L,$01
 
-L_4606:
+REDRAW_1:
     MVI H,$01
 
-L_4608:
-    CALL L_4512
-    CALL L_4566
+REDRAW_2:
+    CALL GETCEL
+    CALL PUTCEL
     INR H
     MOV A,H
     CPI $29
-    JNZ L_4608
+    JNZ REDRAW_2
     INR L
     MOV A,L
     CPI $09
-    JNZ L_4606
-    JMP L_433B
+    JNZ REDRAW_1
+    JMP DSP_3
 
-L_461F:
-    LXI H,$FCC0
+PRVSHW:
+    LXI H,PRVBUF
     MVI E,$01
 
-L_4624:
+PRVSHW_1:
     MVI D,$01
 
-L_4626:
+PRVSHW_2:
     PUSH H
     PUSH D
     MOV C,M
-    CALL L_73EE
+    CALL DRWCHR
     POP D
     POP H
     INX H
     INR D
     MOV A,D
     CPI $29
-    JNZ L_4626
+    JNZ PRVSHW_2
     INR E
     MOV A,E
     CPI $09
-    JNZ L_4624
+    JNZ PRVSHW_1
     RET
 
-L_463E:
+QINLIN:
     MVI A,$3F
     RST 4
     MVI A,$20

@@ -10,48 +10,48 @@ LCD:
     POP H
     LDA PRTFLG
     ORA A
-    JZ L_4BAA
+    JZ LCD_1
     POP PSW
 
 PRTTAB:
     PUSH PSW
     CPI $09
-    JNZ L_4B6A
+    JNZ PRTTAB_2
 
-L_4B5B:
+PRTTAB_1:
     MVI A,$20
     CALL PRTTAB
     LDA LPTPOS
     ANI $07
-    JNZ L_4B5B
+    JNZ PRTTAB_1
     POP PSW
     RET
 
-L_4B6A:
+PRTTAB_2:
     SUI Ascii::CR
-    JZ L_4B76
-    JC L_4B79
+    JZ PRTTAB_3
+    JC PRTTAB_4
     LDA LPTPOS
     INR A
 
-L_4B76:
+PRTTAB_3:
     STA LPTPOS
 
-L_4B79:
+PRTTAB_4:
     POP PSW
 
-L_4B7A:
+LPTOUT:
     CPI Ascii::LF
-    JNZ L_4B88
+    JNZ LPTOUT_1
     PUSH B
     MOV B,A
-    LDA D_FAAC
+    LDA LPTLST
     CPI Ascii::CR
     MOV A,B
     POP B
 
-L_4B88:
-    STA D_FAAC
+LPTOUT_1:
+    STA LPTLST
     RZ
     CPI $1A
     RZ
@@ -63,21 +63,21 @@ FINLPT:
     LDA LPTPOS
     ORA A
     RZ
-    LDA D_FACD
+    LDA LPTOK
     ORA A
     RZ
 
-L_4BA0:
+FINLPT_1:
     MVI A,Ascii::CR
-    CALL L_4B7A
+    CALL LPTOUT
     XRA A
     STA LPTPOS
     RET
 
-L_4BAA:
+LCD_1:
     POP PSW
     PUSH PSW
-    CALL L_4313
+    CALL DSP
     LDA CSRX
     DCR A
     STA TTYPOS
@@ -90,11 +90,11 @@ CRDONZ:
     RZ
     JMP CRDO
 
-L_4BC0:
+FININL:
     MVI M,$00
     CALL ISFLIO
     LXI H,BUFMIN
-    JNZ L_4BD1
+    JNZ CRDO_1
 
 CRDO:
     MVI A,Ascii::CR
@@ -102,21 +102,21 @@ CRDO:
     MVI A,Ascii::LF
     RST 4
 
-L_4BD1:
+CRDO_1:
     CALL ISFLIO
-    JZ L_4BD9
+    JZ CRDO_2
     XRA A
     RET
 
-L_4BD9:
+CRDO_2:
     LDA PRTFLG
     ORA A
-    JZ L_4BE5
+    JZ CRDO_3
     XRA A
     STA LPTPOS
     RET
 
-L_4BE5:
+CRDO_3:
     XRA A
     STA TTYPOS
     RET
@@ -125,7 +125,7 @@ FN_INKEY:
     RST 2
     PUSH H
     CALL CHSNS
-    JZ L_4BFE
+    JZ FN_INKEY_1
     CALL CHGET
     PUSH PSW
     CALL STRIN1
@@ -133,7 +133,7 @@ FN_INKEY:
     MOV E,A
     CALL SETSTR
 
-L_4BFE:
+FN_INKEY_1:
     LXI H,$03F5
     SHLD FACLO
     MVI A,$03
@@ -141,17 +141,17 @@ L_4BFE:
     POP H
     RET
 
-L_4C0B:
+NAMSTR:
     PUSH H
-    JMP L_4C21
+    JMP NAMFIL_1
 
-L_4C0F:
+NAMFIL:
     CALL FRMEVL
     PUSH H
     CALL FRESTR
     MOV A,M
     ORA A
-    JZ L_4C55
+    JZ NAMFIL_4
     INX H
     MOV E,M
     INX H
@@ -159,78 +159,78 @@ L_4C0F:
     MOV L,E
     MOV E,A
 
-L_4C21:
+NAMFIL_1:
     CALL L_5075
     PUSH PSW
     LXI B,FILNAM
     MVI D,$09
     INR E
 
-L_4C2B:
+NAMFIL_2:
     DCR E
-    JZ L_4C72
+    JZ NAMFIL_7
     CALL MAKUPL
     CPI $20
-    JC L_4C55
+    JC NAMFIL_4
     CPI $7F
-    JZ L_4C55
+    JZ NAMFIL_4
     CPI $2E
-    JZ L_4C5C
+    JZ NAMFIL_6
     STAX B
     INX B
     INX H
     DCR D
-    JNZ L_4C2B
+    JNZ NAMFIL_2
 
-L_4C48:
+NAMFIL_3:
     POP PSW
     PUSH PSW
     MOV D,A
     LDA FILNAM
     INR A
-    JZ L_4C55
+    JZ NAMFIL_4
     POP PSW
     POP H
     RET
 
-L_4C55:
+NAMFIL_4:
     JMP NMERR
 
-L_4C58:
+NAMFIL_5:
     INX H
-    JMP L_4C2B
+    JMP NAMFIL_2
 
-L_4C5C:
+NAMFIL_6:
     MOV A,D
     CPI $09
-    JZ L_4C55
+    JZ NAMFIL_4
     CPI $03
-    JC L_4C55
-    JZ L_4C58
+    JC NAMFIL_4
+    JZ NAMFIL_5
     MVI A,$20
     STAX B
     INX B
     DCR D
-    JMP L_4C5C
+    JMP NAMFIL_6
 
-L_4C72:
+NAMFIL_7:
     MVI A,$20
     STAX B
     INX B
     DCR D
-    JNZ L_4C72
-    JMP L_4C48
+    JNZ NAMFIL_7
+    JMP NAMFIL_3
 
-L_4C7D:
+NAMCHR:
     MOV A,M
     INX H
     DCR E
     RET
 
-L_4C81:
+FILFRM:
     CALL CONINT
 
-L_4C84:
+FILIDX:
     MOV L,A
     LDA MAXFIL
     CMP L
@@ -253,19 +253,19 @@ L_4C84:
     DAD D
     MOV A,M
     CPI $09
-    JNC L_4CAE
+    JNC FILIDX_1
     RST 7
     .byte $1E                           ; the hook's offset in the table at $FADA
     JMP IEERR
 
-L_4CAE:
+FILIDX_1:
     POP H
     MOV A,M
     ORA A
     STC
     RET
 
-L_4CB3:
+FILPTR:
     DCX H
     RST 2
     CPI $23
@@ -274,8 +274,8 @@ L_4CB3:
     XTHL
     PUSH H
 
-L_4CBF:
-    CALL L_4C84
+FILPTR_1:
+    CALL FILIDX
     JZ CFERR
     SHLD PTRFIL
     RST 7

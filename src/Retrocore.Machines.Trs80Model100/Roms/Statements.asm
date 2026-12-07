@@ -787,7 +787,7 @@ ISTTY:
 
 LINCHK:
     JC LINCH2                           ; it fits
-    CZ L_4BD1                           ; just reaches the end
+    CZ CRDO_1                           ; just reaches the end
     CNZ CRDO                            ; a new line
 
 LINCH2:
@@ -1018,7 +1018,7 @@ INPCMA:
 ;; In:    HL = the variable list
 NOTQTI:
     PUSH H                              ; keep the variable list pointer
-    CALL L_463E                         ; QINLIN: "? " and the reply
+    CALL QINLIN                         ; QINLIN: "? " and the reply
     POP B
     JC STPEND                           ; BREAK
     INX H
@@ -1073,7 +1073,7 @@ LOPDAT:
     JNZ DATLOP
     MVI A,'?'                           ; and INPUT asks for more: "??"
     RST 4                               ; OUTDO
-    CALL L_463E                         ; QINLIN
+    CALL QINLIN                         ; QINLIN
     POP D
     POP B
     JC STPEND                           ; BREAK

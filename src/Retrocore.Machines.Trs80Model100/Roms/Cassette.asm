@@ -27,7 +27,7 @@ L_6F60:
     CALL L_6F6A
     DCR B
     JNZ L_6F60
-    JMP L_729F
+    JMP SHFBRK
 
 L_6F6A:
     RLC
@@ -67,7 +67,7 @@ L_6F87:
     JNZ L_6F87
 
 L_6F9A:
-    CALL L_729F
+    CALL SHFBRK
     RC
     LXI H,$0000
     MVI B,$40
@@ -119,7 +119,7 @@ L_6FDB:
     JZ L_6FFA
 
 L_6FE4:
-    CALL L_729F
+    CALL SHFBRK
     RC
     RIM
     RLC
@@ -137,7 +137,7 @@ L_6FEE:
     JMP L_700D
 
 L_6FFA:
-    CALL L_729F
+    CALL SHFBRK
     RC
     RIM
     RLC
@@ -156,7 +156,7 @@ L_7004:
 L_700D:
     LDA D_FF44
     ANA A
-    CZ L_7676
+    CZ BUZZ
     XRA A
     RET
 
@@ -194,7 +194,7 @@ L_7036:
     RET
 
 L_7043:
-    LDA D_FF45
+    LDA PORTE8
     ANI $F1
     INR E
     DCR E
@@ -203,5 +203,5 @@ L_7043:
 
 L_704F:
     OUT $E8
-    STA D_FF45
+    STA PORTE8
     RET

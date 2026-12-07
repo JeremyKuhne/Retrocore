@@ -5,7 +5,7 @@
 ST_OPEN:
     LXI B,FINPRT
     PUSH B
-    CALL L_4C0F
+    CALL NAMFIL
     JNZ L_4CD7
     MVI D,$F8
 
@@ -68,7 +68,7 @@ L_4D12:
     MOV A,E
     PUSH PSW
     PUSH H
-    CALL L_4C84
+    CALL FILIDX
     JNZ AOERR
     POP D
     MOV A,D
@@ -93,7 +93,7 @@ L_4D38:
     JNZ L_4F08
 
 L_4D45:
-    CALL L_4C84
+    CALL FILIDX
     JZ L_4D5D
     SHLD PTRFIL
     PUSH H
@@ -135,7 +135,7 @@ ST_MERGE:
     RST 2
     CPI $4D
     JZ L_2491
-    CALL L_4C0F
+    CALL NAMFIL
     JZ LODRAM
     MOV A,D
     CPI $F8
@@ -188,14 +188,14 @@ L_4DA6:
     CNZ NEWPGM
     CALL L_4E22
     XRA A
-    CALL L_4CBF
+    CALL FILPTR_1
     JMP MAIN
 
 ST_SAVE:
     CPI $4D
     JZ L_22CC
     CALL CLEARC
-    CALL L_4C0F
+    CALL NAMFIL
     JZ SAVRAM
     MOV A,D
     CPI $F8
@@ -350,7 +350,7 @@ FN_INPUT:
     CPI $2C
     JNZ L_4EBB
     RST 2
-    CALL L_4CB3
+    CALL FILPTR
     CPI $01
     JZ L_4EB8
     CPI $04
@@ -459,7 +459,7 @@ FILGET:
     .byte ','                           ; SYNCHR
     MOV A,E
     PUSH H
-    CALL L_4CBF
+    CALL FILPTR_1
     MOV A,M
     POP H
     POP B
@@ -704,13 +704,13 @@ L_5075:
     JC L_5096
     PUSH H
     MOV D,E
-    CALL L_4C7D
+    CALL NAMCHR
     JZ L_5090
 
 L_5085:
     CPI $3A
     JZ L_509B
-    CALL L_4C7D
+    CALL NAMCHR
     JP L_5085
 
 L_5090:

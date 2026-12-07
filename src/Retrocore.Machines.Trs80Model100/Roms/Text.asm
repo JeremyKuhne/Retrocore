@@ -14,7 +14,7 @@ L_5DFB:
     CALL L_5D53
     LXI H,D_5E15
     CALL STROUT
-    CALL L_463E
+    CALL QINLIN
     RST 2
     ANA A
     JZ MENU
@@ -63,7 +63,7 @@ L_5E5A:
 L_5E82:
     CALL L_4F45
     CALL DELLST
-    LDA D_F63D
+    LDA SYSLIN
     STA D_FACC
     LXI H,$0000
     SHLD D_F6E7
@@ -100,7 +100,7 @@ L_5EBD:
     CALL KILEDT
     CALL STKINI
     LDA D_FACC
-    STA D_F63D
+    STA SYSLIN
     JMP L_6C5B
 
 L_5ED5:
@@ -919,7 +919,7 @@ L_63CD:
     PUSH H
     PUSH PSW
     LXI H,$F63D
-    LDA D_F63B
+    LDA SCRLIN
     ADD M
     MOV L,A
     POP PSW
@@ -929,7 +929,7 @@ L_63CD:
 
 L_63DB:
     PUSH PSW
-    LHLD D_F63B
+    LHLD SCRLIN
     CALL L_63CD
     MOV L,A
     POP PSW
@@ -940,7 +940,7 @@ L_63E5:
     PUSH H
     MOV A,L
     STA D_FAAD
-    LDA D_F63D
+    LDA SYSLIN
     PUSH PSW
     CALL CHGET
     POP B
@@ -948,7 +948,7 @@ L_63E5:
     PUSH PSW
     XRA A
     STA D_FAAD
-    LDA D_F63D
+    LDA SYSLIN
     CMP B
     JNZ L_6404
     POP PSW
@@ -959,14 +959,14 @@ L_6404:
     JZ L_6414
     LDA CSRY
     CMP L
-    LDA D_F63B
+    LDA SCRLIN
     CNZ L_6284
     POP PSW
     RET
 
 L_6414:
     PUSH H
-    LDA D_F63B
+    LDA SCRLIN
     DCR A
     CALL L_6A48
     INX H
@@ -1326,7 +1326,7 @@ L_663D:
     JNC L_667E
     LXI H,$665B
     MVI C,$07
-    JMP L_4378
+    JMP DSPCTL_1
 
 L_6654:
     LXI D,BUF
@@ -1471,7 +1471,7 @@ L_673E:
     ANA A
     RZ
     CALL NAMLEN
-    CALL L_4C0B
+    CALL NAMSTR
     JNZ L_6760
     MVI D,$FD
 

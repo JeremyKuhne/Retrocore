@@ -241,7 +241,7 @@ L_52E4:
     CALL CONN
 
 L_52EE:
-    CALL L_729F
+    CALL SHFBRK
     RC
     CALL CARDET
     JNZ L_52EE
@@ -328,7 +328,7 @@ L_5359:
     DCX H
 
 L_5370:
-    CALL L_729F
+    CALL SHFBRK
     RC
     PUSH H
     XCHG
@@ -480,7 +480,7 @@ L_5468:
     XRA A
     STA D_FAC2
     STA D_FAC3
-    CALL L_45D3
+    CALL PRVCLR
     LXI H,D_5443
     CALL STFNK
     CALL L_5544
@@ -523,7 +523,7 @@ L_54C6:
 .if MODEL = 100
     CALL RV232C
 .else
-    CALL L_7315
+    CALL RCVDEL
 .endif
 
     JC L_548F
@@ -541,7 +541,7 @@ L_54E2:
     STA D_FF40
 
 L_54E6:
-    CALL L_729F
+    CALL SHFBRK
     JC L_54E6
     JMP L_548F
 
@@ -587,17 +587,17 @@ L_5520:
     RET
 
 L_5523:
-    CALL L_43A2
+    CALL DRWCHK
     CALL CUROFF
-    CALL L_461F
+    CALL PRVSHW
 
 L_552C:
     CALL CHSNS
     JZ L_552C
     CALL CHGET
-    CALL L_4601
+    CALL REDRAW
     CALL CURSON
-    JMP L_4262
+    JMP ESCRSM
 
 L_553E:
     LXI H,$F658
@@ -669,13 +669,13 @@ L_559D:
     CALL LNKFIL
     LXI H,D_5751
     CALL L_5791
-    CALL L_463E
+    CALL QINLIN
     RST 2
     ANA A
     RZ
     STA D_FAC6
     CALL NAMLEN
-    CALL L_4C0B
+    CALL NAMSTR
     RNZ
     CALL FNDDO
     LXI H,D_577C
@@ -795,7 +795,7 @@ L_567E:
     PUSH H
     LXI H,D_5760
     CALL L_5791
-    CALL L_463E
+    CALL QINLIN
     RST 2
     ANA A
     RZ
@@ -884,7 +884,7 @@ L_5711:
 L_571E:
     LXI H,D_5786
     CALL L_5791
-    CALL L_463E
+    CALL QINLIN
     RST 2
     CALL MAKUPS
     CPI $59

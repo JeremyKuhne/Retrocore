@@ -66,15 +66,15 @@ L_7D75:
     SPHL
     CALL D_F5F6
     CALL L_7DD0
-    LHLD D_FFF8
+    LHLD DRWSP
     PUSH H
-    CALL L_4601
+    CALL REDRAW
     POP H
     MOV A,H
     ANA A
     JZ L_14ED
     SPHL
-    JMP L_7435
+    JMP DRWCHR_4
 
 L_7DA8:
     LDA D_F651
@@ -82,7 +82,7 @@ L_7DA8:
     JZ L_7DBB
     CALL L_7DD0
     CALL L_5D53
-    CALL L_4601
+    CALL REDRAW
     JMP L_5FDD
 
 L_7DBB:
@@ -192,7 +192,7 @@ L_7E43:
     LXI H,$0000
     SHLD D_F92D
     LXI H,D_7F01
-    CALL L_732A
+    CALL CLKWR
     JMP MENU
 
 L_7EA6:

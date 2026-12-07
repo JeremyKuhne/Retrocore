@@ -627,7 +627,7 @@ L_25F3:
     JMP L_2602
 
 L_25FC:
-    CALL L_4C0F
+    CALL NAMFIL
     JNZ L_2604
 
 L_2602:

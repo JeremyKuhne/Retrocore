@@ -410,7 +410,7 @@ NTERL:
     JNZ NVRFIL
     CALL GTBYTC                         ; the file's number
     PUSH H
-    CALL L_4C84                         ; its block
+    CALL FILIDX                         ; its block
     XCHG
     POP H
     JMP VARRET

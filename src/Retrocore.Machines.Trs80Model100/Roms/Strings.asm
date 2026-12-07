@@ -236,7 +236,7 @@ STRPR2:
     LDAX B
     RST 4                               ; OUTDO
     CPI Ascii::CR                             ; after a carriage return, the column is 0
-    CZ L_4BD1
+    CZ CRDO_1
     INX B
     JMP STRPR2
 

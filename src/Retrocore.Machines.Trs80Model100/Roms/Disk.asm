@@ -1,5 +1,5 @@
 ;; MODEL 100 ROM: OPEN, LOAD, MERGE, SAVE, CLOSE, THE DEVICES (DEVTAB, DEVDSP), THE FILE INPUT ROUTINES, LOF, LOC,
-;; LFILES, DSKO$ AND DSKI$
+;; LFILES, DSKO$, DSKI$, INPUT$, INPUT # AND LINE INPUT #
 ;;
 ;; Runs at $4CCB-$5145. Model100.asm describes the ROM as a whole and how it is named.
 
@@ -69,8 +69,8 @@ ST_OPEN_4:
 ;; Opens file A in mode E on device D, through the open routine of the device's driver (DEVCAL); the statement
 ;; must end here.
 ;;
-;; Remarks: The driver's open (OPNFIN) returns with the file number in A and the text in HL, which this pushes. A
-;; device below 9, a disk's, goes to the hook at offset $1C (HOOK).
+;; Remarks: The driver's open (OPNFIN) returns with the file number in A and the text in HL, which this pushes. The
+;; hook at offset $1C (HOOK) sees every open, with carry set for a device below 9, a disk's.
 ;;
 ;; In:    A = the file number, D = the device, E = the mode (1 input, 2 output, 8 append, $80 a binary SAVE), HL =
 ;;   the text
@@ -105,11 +105,11 @@ PRGFIL:
 ;; Closes file A through its driver's close routine (DEVCAL), which ends at CLSFIN; a file that is not open has only
 ;; its block and PTRFIL cleared. File 0 is left open while a LOAD reads it (LODFLG's bit 0).
 ;;
-;; Remarks: A disk file goes to the hook at offset $1E, from FILIDX, and only a hook there that returns to CLSFIL_1
-;; can reach the one at offset $14.
+;; Remarks: A disk file goes to the hook at offset $1E, from FILIDX; the hook at offset $14 is reached only if that
+;; hook returns straight to CLSFIL with carry clear.
 ;;
 ;; In:    A = the file number
-;; Errors: Bad file number above MAXFIL
+;; Errors: Bad file number above MAXFIL, Internal error for a disk file
 CLSFIL:
     PUSH H
     ORA A
@@ -211,8 +211,8 @@ LODFIL_1:
 ;; Starts reading the program from file 0: LODFLG = $81 for ,R, which keeps the files open, or $01, RUNFLG = $FF to
 ;; run, a new program unless merging (NEWPGM), the other files closed (CLSALL), file 0 current, and on to MAIN.
 ;;
-;; Remarks: A file whose block's byte 7 is negative goes to BINLOD; the ROM's own files set it to 0, so it is
-;; presumably for a disk's binary program.
+;; Remarks: A file whose block's byte 7 is negative goes to BINLOD; for the ROM's own files it is the low byte of a
+;; RAM: file's offset or 0, so this is presumably for a disk's binary program.
 ;;
 ;; In:    PTRFIL = file 0's block, the stack = LOAD's flags pushed twice
 LODMAN:
@@ -241,7 +241,7 @@ LODMAN:
 ;; SAVE "file"[,A]: saves the program to RAM: (SAVRAM), CAS: (CASSAV) or another device, as text (SAVLST); SAVEM for
 ;; SAVE M.
 ;;
-;; Remarks: A disk device goes to the hook at offset $16, and its binary save to BINSAV.
+;; Remarks: The hook at offset $16 (HOOK) sees every device but RAM: and CAS:; a disk's binary save goes to BINSAV.
 ;;
 ;; In:    A = the character after SAVE, HL = its address
 ST_SAVE:
@@ -368,7 +368,8 @@ FILOUT:
     JMP NMERR
 
 ;; Jumps to routine A of the driver of the file at HL in place of its caller: the routine returns to the caller's
-;; caller. For a disk device, below 9, it returns instead, and the caller goes to its hook.
+;; caller, except a put-back, which goes on at NOSKCR. For a disk device, below 9, it returns instead, and the caller
+;; goes to its hook.
 ;;
 ;; In:    A = the routine's offset (DEVCAL), HL = the file's block
 FILCAL:
@@ -415,8 +416,8 @@ INPRET:
 ;; INPUT$(n[,[#]f]): a string of n characters from the keyboard (CHGET), or from file f; CTRL-C at the keyboard stops
 ;; the program.
 ;;
-;; Remarks: PTRFIL is cleared while the characters are read, and restored after the hook at offset $10 (HOOK); after
-;; CTRL-C it stays 0.
+;; Remarks: PTRFIL is saved and cleared, set to file f's block when one is given, and restored after the hook at
+;; offset $10 (HOOK); after CTRL-C at the keyboard it stays 0.
 ;;
 ;; Errors: Illegal function call for n = 0, Input past end at the file's end or for a file in a mode other than 1
 ;;   (input) or 4, Bad file number, File not open

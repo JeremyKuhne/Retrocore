@@ -222,7 +222,7 @@ The IDs are M100.
   name: `PRGFIL` (open a file number in a mode), `CLSFIL`, `CLSALL`, `LRUN`, `FILOUT`, `INDSKC`, `DIRDO`, `PRGFIN`,
   `DLINE`, `BINSAV` and `BINLOD` (a disk's binary SAVE and LOAD, here only hooks), beside the names the earlier rounds
   gave (`FILINP`, `FILGET`, `FILIND`, `INPDOR` to `STRCHR`); `RUNFLG` is MBASIC's too. MBASIC's `FILPTR` is its table
-  of file blocks; the Model 100 keeps a pointer to its table, `FILTAB`, and the file number FILIDX takes, `FILNUM`.
+  of file blocks; the Model 100 keeps a pointer to its table, `FILTAB`, and the file number FILIDX stores, `FILNUM`.
   The Technical Reference's names stay (MAKTXT, INSCHR, MAKHOL, MASDEL; its MASDEL keeps BC, but the code returns it
   negated). The rest are SDK names: `DEVNAM` reads a device's name and `DEVCAL` jumps to a driver's routine (M100-22's
   tables), `FILCAL` does it for the current file's; the cassette's files are `CAS...` (headers

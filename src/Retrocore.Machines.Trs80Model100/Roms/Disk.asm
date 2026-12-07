@@ -1,4 +1,5 @@
-;; MODEL 100 ROM: OPEN, LOAD, MERGE, SAVE, CLOSE, THE DEVICES (DEVTAB, DEVDSP), THE FILE INPUT ROUTINES, LOF, LOC, LFILES AND DSKO$
+;; MODEL 100 ROM: OPEN, LOAD, MERGE, SAVE, CLOSE, THE DEVICES (DEVTAB, DEVDSP), THE FILE INPUT ROUTINES, LOF, LOC,
+;; LFILES, DSKO$ AND DSKI$
 ;;
 ;; Runs at $4CCB-$5145. Model100.asm describes the ROM as a whole and how it is named.
 
@@ -104,7 +105,8 @@ PRGFIL:
 ;; Closes file A through its driver's close routine (DEVCAL), which ends at CLSFIN; a file that is not open has only
 ;; its block and PTRFIL cleared. File 0 is left open while a LOAD reads it (LODFLG's bit 0).
 ;;
-;; Remarks: A disk file goes to the hook at offset $1E, from FILIDX.
+;; Remarks: A disk file goes to the hook at offset $1E, from FILIDX, and only a hook there that returns can reach the
+;; one at offset $14.
 ;;
 ;; In:    A = the file number
 ;; Errors: Bad file number above MAXFIL
@@ -209,7 +211,8 @@ LODFIL_1:
 ;; Starts reading the program from file 0: LODFLG = $81 for ,R, which keeps the files open, or $01, RUNFLG = $FF to
 ;; run, a new program unless merging (NEWPGM), the other files closed (CLSALL), file 0 current, and on to MAIN.
 ;;
-;; Remarks: A file whose block's byte 7 is negative, a disk's binary program, goes to BINLOD.
+;; Remarks: A file whose block's byte 7 is negative goes to BINLOD; the ROM's own files set it to 0, so it is
+;; presumably for a disk's binary program.
 ;;
 ;; In:    PTRFIL = file 0's block, the stack = LOAD's flags pushed twice
 LODMAN:
@@ -401,7 +404,7 @@ INDSKC:
     .byte $0E                           ; the hook's offset in the table at $FADA
     JMP NMERR
 
-;; Ends a driver's input routine: returns with DE, HL and BC, which INDSKC pushed.
+;; Ends a driver's input routine: returns with DE, HL and BC, which INDSKC or DEVGET pushed.
 INPRET:
     POP D
     POP H
@@ -411,8 +414,8 @@ INPRET:
 ;; INPUT$(n[,[#]f]): a string of n characters from the keyboard (CHGET), or from file f; CTRL-C at the keyboard stops
 ;; the program.
 ;;
-;; Remarks: PTRFIL is cleared while the characters are read and restored after, before the hook at offset $10 (HOOK);
-;; after CTRL-C it stays 0.
+;; Remarks: PTRFIL is cleared while the characters are read, and restored after the hook at offset $10 (HOOK); after
+;; CTRL-C it stays 0.
 ;;
 ;; Errors: Illegal function call for n = 0, Input past end at the file's end or for a file in a mode other than 1
 ;;   (input) or 4, Bad file number, File not open

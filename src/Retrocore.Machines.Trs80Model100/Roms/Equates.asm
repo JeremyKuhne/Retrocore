@@ -111,7 +111,6 @@ COMPBK = $FA8F                          ; SDK
 PBKTBL = $FA91                          ; SDK
 PSTLST = $FAA1                          ; SDK
 FILNUM = $FAA2                          ; SDK
-D_FAA3 = $FAA3
 LPTLST = $FAAC                          ; SDK
 D_FAAD = $FAAD
 D_FAAE = $FAAE

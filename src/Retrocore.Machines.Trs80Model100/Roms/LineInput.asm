@@ -181,9 +181,9 @@ INLPOS_4:
 ;; Reads a line from the file at PTRFIL, for LOAD, up to a carriage return or 256 characters, keeping Tabs and
 ;; dropping other control characters.
 ;;
-;; Remarks: For a RAM file (byte 4 of its control block is $F8, RAM:'s code), it prints a carriage return and
-;; " Wait " (D_5593, which runs into D_5595), in reverse video every other line, as each line is read. At the file's
-;; end with no characters it closes the file, then runs the program when RUNFLG, which LOAD sets for ,R, is nonzero;
+;; Remarks: For a RAM file (byte 4 of its control block is $F8, RAM:'s code), it prints a carriage return and " Wait "
+;; (D_5593, which runs into D_5595), in reverse video every other line, as each line is read. At the file's end with
+;; no characters it closes the file, then runs the program when RUNFLG, which RUN and LOAD's ,R set, is nonzero;
 ;; otherwise it goes to L_5EBA when D_F651, EDIT's flag, is nonzero, or to Ok.
 ;;
 ;; Out:   HL = BUFMIN
@@ -218,7 +218,7 @@ INLFIL_1:
 INLFIL_2:
     XRA A
     STA FILNUM
-    STA D_FAA3
+    STA FILNUM+1
     CALL INDSKC                         ; A = the next character, carry at the end
     JC INLFIL_5
     MOV M,A                             ; store it

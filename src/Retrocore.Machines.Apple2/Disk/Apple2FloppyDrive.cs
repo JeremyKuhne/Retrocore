@@ -30,7 +30,10 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
             slot == 6 ? $"disk{drive}" : $"slot{slot}disk{drive}",
             slot == 6 ? $"Drive {drive}" : $"Slot {slot}, drive {drive}",
             "Disk II 5¼-inch floppy drive",
-            $"Disk II controller in slot {slot}") => Slot = slot;
+            $"Disk II controller in slot {slot}",
+            // DOS 3.2's 13-sector images go in too. Only a 13-sector card reads one, and a changed one cannot be saved
+            // back to its image: a .woz keeps its sectors, and a sector image none of them.
+            formats: ["woz", "dsk", "do", "po", "d13"]) => Slot = slot;
 
     /// <summary>
     ///  Constructs a drive for a machine that names its drives itself, as the Apple III does.
@@ -41,13 +44,17 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="name">The drive's name.</param>
     /// <param name="description">What the drive is.</param>
     /// <param name="controllerName">What the controller is.</param>
+    /// <param name="formats">
+    ///  The images it takes, or null for those it saves as: WOZ, and DOS- and ProDOS-order sector images.
+    /// </param>
     internal Apple2FloppyDrive(
         DiskIIController controller,
         int drive,
         string id,
         string name,
         string description,
-        string controllerName)
+        string controllerName,
+        IReadOnlyList<string>? formats = null)
     {
         _controller = controller;
         Drive = drive;
@@ -57,7 +64,7 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
             Name = name,
             Description = description,
             Controller = controllerName,
-            Formats = ["woz", "dsk", "do", "po"],
+            Formats = formats ?? ["woz", "dsk", "do", "po"],
             SaveFormats = ["woz", "dsk", "do", "po"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 35,

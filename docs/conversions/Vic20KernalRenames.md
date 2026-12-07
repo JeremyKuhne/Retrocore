@@ -1067,10 +1067,13 @@ Settled by the owner's leave (K10, K11): each question is settled as recommended
   reaches (`KernalSetFileName`, `KernalMemoryTop`), as X14 has it; the ones BASIC's shared modules already call
   keep those names (`KernalOpen` to `KernalSave`). The listing's label, where it has one, and the reference
   guide's name go in `Also:`, so `CHROUT` and `BSOUT` both lead to `KernalCharacterOut`. BASIC's shared modules
-  call `$FFE1-$FFE7` `CheckStop`, `GetCharacter` and `CloseAllFiles` (since C64.md's clean-up, `KernalCloseAll`);
-  the VIC-20's BASIC equates define those as the kernal's names (`Inherit:`), as the PET's do. The processor's
-  vectors at `$FFFA` are three `.word`s naming their targets, with no labels, since no document names them.
-  *Settled as recommended.*
+  call `CheckStop`, `GetCharacter` and `CloseAllFiles` (since C64.md's clean-up, `KernalCloseAll`). On the PET,
+  BASIC's equates define the three as the kernal's entries at `$FFE1-$FFE7`. On the VIC-20 (and the 64), only
+  `KernalCloseAll` is the entry itself: `CheckStop` and `GetCharacter` are BASIC's own routines, which call
+  `KernalTestStopKey` (`$FFE1`) and `KernalGetInput` (`$FFE4`); `CheckStop` falls into `STOP`, and `GetCharacter`
+  reports the kernal's error. The processor's vectors at `$FFFA` are three `.word`s naming their targets, with no
+  labels, since no document names them. *Settled as recommended.* (Corrected 2026-12-07: this said the VIC-20's
+  BASIC equates define the three as the kernal's names with `Inherit:`, as the PET's do; no `Inherit:` does.)
 - K-P7-Q2. **Where the small routines go.** SETNAM, SETLFS, READST and SETMSG set or read the channels' state:
   `Channels`. SETTMO is the serial bus's: `Serial::SetTimeout`. MEMTOP and MEMBOT, which the RAM test and RS-232's
   buffers use, join the RAM test in `Startup`. UDST, which the serial bus, the tape and LOAD call to report an

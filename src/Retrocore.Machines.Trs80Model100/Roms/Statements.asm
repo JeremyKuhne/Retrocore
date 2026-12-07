@@ -749,7 +749,7 @@ PRINTC:
     PUSH H
     RST 5                               ; GETYPE
     JZ PRINTS                           ; a string is printed as it is
-    CALL FOUT                           ; FOUT: a number becomes its text,
+    CALL FOUT                           ; a number becomes its text,
     CALL STRLIT                         ; a temporary string
     MVI M,' '                           ; with a space after it:
     LHLD FACLO                          ; HL = its descriptor
@@ -1132,7 +1132,7 @@ NUMINS:
     RST 2                               ; CHRGTR: past the byte before it and any blanks
     LXI B,DOASIG
     PUSH B
-    JMP FIN                             ; FIN
+    JMP FIN
 
 ;; Checks that a value read ended at a comma or at the end of the data, then goes on to the next variable.
 ;;

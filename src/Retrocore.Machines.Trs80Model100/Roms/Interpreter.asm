@@ -264,7 +264,7 @@ ERRFIN:
     MOV A,H
     ANA L
     INR A                               ; zero in direct mode, line $FFFF
-    CNZ INPRT                           ; INPRT: print " in " and the line
+    CNZ INPRT                           ; print " in " and the line
     .byte $3E                           ; MVI A,$C1: skips the next byte
 
 ;; Discards the stack's top entry, then prints Ok and enters <MAIN> (<READY>).

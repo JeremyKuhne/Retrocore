@@ -20,7 +20,7 @@
 ;;
 ;; In:    FAC = the argument
 ;; Out:   FAC = SP - STREND for a number, FRETOP - STKTOP for a string
-;; Entry: CLCDIF = gives FRETOP - STKTOP
+;; Entry: CLCDIF = gives FRETOP - STKTOP; MBASIC's name, though nothing here jumps to it
 FN_FRE:
     LHLD STREND
     XCHG
@@ -66,7 +66,7 @@ DADDV:
 ;;
 ;; Remarks: The number with the smaller exponent goes to ARG, swapping them if need be, and its digits are shifted
 ;; right to line up (DSHFTR), the digits shifted out going to ARG's guard byte. If the signs agree the digits are
-;; added (MANADD), a carry out of the top making the exponent one larger; if not, ARG's are subtracted (MANSUB) and
+;; added (DADDAA), a carry out of the top making the exponent one larger; if not, ARG's are subtracted (MANSUB) and
 ;; the difference normalized (DNORML). A number 16 or more digits smaller leaves the larger as the sum. The result is
 ;; rounded on its guard byte (DROUND).
 ;;
@@ -122,23 +122,23 @@ DADD_3:
     LXI H,ARG
     LDA FAC
     XRA M                               ; do the signs differ?
-    JM DADD_4                           ; yes: subtract
+    JM DADD3                            ; yes: subtract
     LDA ARG+8
     STA FAC+8                           ; ARG's guard digits are the sum's
-    CALL MANADD
+    CALL DADDAA
     JNC DROUND                          ; no carry out of the top
     XCHG
     MOV A,M
     INR M                               ; exponent up by one
     XRA M
     JM OVERR                            ; into the sign bit: overflow
-    CALL DSHFT1                         ; make room for the carry
+    CALL DSHFRB                         ; make room for the carry
     MOV A,M
     ORI $10                             ; a first digit of 1
     MOV M,A
     JMP DROUND
 
-DADD_4:
+DADD3:
     CALL MANSUB
 
 ;; Normalizes the FAC, so that its first digit is not zero, then rounds it (DROUND).
@@ -150,7 +150,7 @@ DADD_4:
 ;;
 ;; In:    FAC = an unnormalized number, from FAC+1 to the guard byte at FAC+8
 ;; Out:   FAC = the number normalized and rounded
-;; Errors: Overflow if the exponent goes below zero
+;; Errors: Overflow if the exponent goes below zero, or from DROUND
 DNORML:
     LXI H,FAC+1
     LXI B,$0800                         ; B = 8 bytes, C = the digits moved
@@ -247,7 +247,7 @@ DROUND_2:
 ;;
 ;; Out:   carry = set for a carry out of the first digit, DE = FAC, HL = ARG
 ;; Uses:  A, B
-MANADD:
+DADDAA:
     LXI H,ARG+7
     LXI D,FAC+7
     MVI B,$07
@@ -279,7 +279,7 @@ BCDADD_1:
 ;; flipped.
 ;;
 ;; Out:   FAC = the difference, unnormalized: its mantissa from FAC+1 to the guard byte
-;; Uses:  A, BC, DE, HL
+;; Uses:  A, BC, DE, HL, ARG+8
 MANSUB:
     LXI H,ARG+8
     MOV A,M
@@ -433,32 +433,33 @@ DSHFTR_4:
 ;; Shifts the FAC's mantissa and guard byte, FAC+1 to FAC+8, right one digit, a zero coming in at the top.
 ;;
 ;; Out:   HL = FAC+1
-;; Entry: DSHFT1_1 = shifts the 8 bytes from HL, keeping HL
+;; Entry: DSHFRB_1 = shifts the 8 bytes from HL, keeping HL
 ;; Keeps: BC, DE
-DSHFT1:
+DSHFRB:
     LXI H,FAC+1
 
-DSHFT1_1:
+DSHFRB_1:
     MVI A,$08
     JMP DSHFTR_2
 
 DSHFTR_5:
     POP PSW
     RNC
-    JMP DSHFT1_1
+    JMP DSHFRB_1
 
 ;; Multiplies the double-precision FAC by the double-precision ARG.
 ;;
-;; Remarks: The FAC is copied to DTEMP and MULDBL builds MULTBL, its multiples by 80, 40, 20, 10, 8, 4 and 2 below
-;; it. Each byte of ARG, from the last nonzero one up, adds the multiples its bits select into the product in the
-;; FAC, which then moves down a byte (two digits); so the 28-digit product ends from FAC+1 to FAC+14, and is
-;; normalized and rounded on its guard byte, the digits past it dropped. The result's sign and exponent wait at
-;; DEXP, below the FAC.
+;; Remarks: The FAC is copied to DTEMP, the multiple by 1, and MULTBL below it gets the multiples by 80, 40, 20, 10,
+;; 8, 4 and 2 (MULDBL's doublings, and BCDADD for 10). Each byte of ARG, from its last back and skipping the zero
+;; bytes at the end, adds the multiples its bits select into the product in the FAC, which then moves down a byte (two
+;; digits); so the 28-digit product ends from FAC+1 to FAC+14, and is normalized and rounded on its guard byte, the
+;; digits past it dropped. The result's sign and exponent wait at DEXP, below the FAC.
 ;;
 ;; In:    FAC, ARG = double-precision numbers
 ;; Out:   FAC = FAC * ARG; zero if either is zero or the exponent falls below the range
 ;; Errors: Overflow
-;; Entry: DMULT_3 = adds the number at DTEMP times ARG into FAC..FAC+14, with DE = DTEMP+7, for RND,
+;; Entry: DMULT_3 = adds the number at DTEMP times ARG into FAC..FAC+14, with DE = DTEMP+7, for RND: the FAC's
+;;   number moves down a byte with each of ARG's bytes, from its last nonzero one,
 ;;   DMULT_10 = with HL = FAC, moves DEXP into the FAC and normalizes, for DDIV
 DMULT:
     RST 6                               ; SIGN
@@ -581,7 +582,7 @@ DMULT_10:
 ;; Doubles the 8-byte number ending at DE three times into the three 8-byte places below it, for MULTBL.
 ;;
 ;; In:    DE = the number's last byte
-;; Out:   DE = the last byte of the third, the number times 8, HL = the byte before it
+;; Out:   DE = the last byte of the third, the number times 8, HL = the byte before the third
 MULDBL:
     LXI H,$FFF8
     DAD D
@@ -852,12 +853,12 @@ MOVEDN:
 
 ;; Takes the cosine of the FAC, in radians, for the COS function.
 ;;
-;; Remarks: The angle is made turns (RPI2), and the sine taken of a quarter turn less its magnitude (FN_SIN_1).
+;; Remarks: The angle is made turns (IN2PI), and the sine taken of a quarter turn less its magnitude (FN_SIN_1).
 ;;
 ;; In:    FAC = the angle, double precision
 ;; Out:   FAC = its cosine
 FN_COS:
-    LXI H,RPI2
+    LXI H,IN2PI
     CALL DMULM                          ; turns
     LDA FAC
     ANI $7F
@@ -869,7 +870,7 @@ FN_COS:
 
 ;; Takes the sine of the FAC, in radians, for the SIN function.
 ;;
-;; Remarks: The angle is made turns (RPI2) and reduced to its fraction of a turn; a fraction from 1/4 to 3/4 is
+;; Remarks: The angle is made turns (IN2PI) and reduced to its fraction of a turn; a fraction from 1/4 to 3/4 is
 ;; taken from 1/2, and one of 3/4 or more less 1, leaving -1/4 to 1/4, whose sine SINCON's odd polynomial gives
 ;; (POLYX). A negative angle is made positive and the result negated (ABSNEG).
 ;;
@@ -877,7 +878,7 @@ FN_COS:
 ;; Out:   FAC = its sine
 ;; Entry: FN_SIN_1 = with the angle in turns, for COS
 FN_SIN:
-    LXI H,RPI2
+    LXI H,IN2PI
     CALL DMULM                          ; turns
 
 FN_SIN_1:
@@ -922,7 +923,7 @@ FN_TAN:
     CALL FN_COS                         ; the cosine
     CALL DSWAP
     CALL FN_SIN                         ; the sine
-    CALL POPDA
+    CALL POPARG
     LDA ARG
     ORA A
     JNZ DDIV                            ; the sine over the cosine
@@ -971,7 +972,7 @@ ATNLT1:
     CALL DMULM                          ; x * SQR(3)
     LXI H,FONE
     CALL DSUBM                          ; x * SQR(3) - 1
-    CALL POPDA
+    CALL POPARG
     CALL DDIV                           ; over x + SQR(3)
     CALL ATNSER
     LXI H,PI6
@@ -988,8 +989,8 @@ ATNSER:
 ;; Takes the natural logarithm of the FAC, for the LOG function.
 ;;
 ;; Remarks: The number is split into a power of ten and a mantissa from SQR(10)/10 to SQR(10). For the mantissa m,
-;; z = (m - 1) / (m + 1), and log10(m) = z * (TWOLOG + z^2 * P(z^2) / Q(z^2)), with P's coefficients at LOGCN2 and
-;; Q's at LOGDEN; the power of ten is added and the sum multiplied by LN10. The exponent waits at TEMP3.
+;; z = (m - 1) / (m + 1), and log10(m) = z * (TWOLOG + z^2 * P(z^2) / Q(z^2)), with P's coefficients at LOGP and
+;; Q's at LOGQ; the power of ten is added and the sum multiplied by LN10. The exponent waits at TEMP3.
 ;;
 ;; In:    FAC = the number, double precision
 ;; Out:   FAC = its natural logarithm
@@ -1020,24 +1021,24 @@ FN_LOG_1:
     CALL DSWAP
     LXI H,FONE
     CALL DSUBM                          ; m - 1
-    CALL POPDA
+    CALL POPARG
     CALL DDIV                           ; z
     CALL PUSHDF
     CALL DSQUAR                         ; z squared
     CALL PUSHDF
     CALL PUSHDF
-    LXI H,LOGDEN
+    LXI H,LOGQ
     CALL POLY                           ; Q(z^2)
     CALL DSWAP
-    LXI H,LOGCN2
+    LXI H,LOGP
     CALL POLY                           ; P(z^2)
-    CALL POPDA
+    CALL POPARG
     CALL DDIV                           ; P/Q
-    CALL POPDA
+    CALL POPARG
     CALL DMULT                          ; z^2 * P/Q
     LXI H,TWOLOG
     CALL DADDM                          ; plus TWOLOG
-    CALL POPDA
+    CALL POPARG
     CALL DMULT                          ; times z: log10 of the mantissa
     CALL PUSHDF
     LDA TEMP3
@@ -1048,7 +1049,7 @@ FN_LOG_1:
     MOV H,A
     CALL CONSIH                         ; as a number
     CALL CONDS
-    CALL POPDA
+    CALL POPARG
     CALL DADD                           ; plus the power
     LXI H,LN10
     JMP DMULM                           ; times LN(10)
@@ -1084,9 +1085,9 @@ FN_SQR:
 FN_SQR_1:
     STA TEMP3
     CALL PUSHDF
-    CALL PUSHDA
+    CALL PSHARG
     CALL DDIV                           ; x / g
-    CALL POPDA
+    CALL POPARG
     CALL DADD                           ; plus g
     LXI H,DHALF
     CALL DMULM                          ; halved
@@ -1102,13 +1103,13 @@ FN_SQR_1:
 ;; Remarks: The power is made one of ten (LOG10E) and split into its whole part n, truncated toward zero, and the
 ;; fraction f. A fraction above 1/2 has 1/2 taken off and the result multiplied by SQRT10 at the end. Ten to the
 ;; fraction is (Q(f^2) + f*P(f^2)) / (Q(f^2) - f*P(f^2)), with P's coefficients at EXPCON and Q's at EXPDEN; n is
-;; then added to the exponent. A power of ten below -128 gives zero; one of -128, or one that takes the exponent
-;; below its range, overflows. TEMP3 holds n; DTEMP holds the denominator.
+;; then added to the exponent. An n below -128 gives zero; an n of -128, or one that takes the exponent below its
+;; range, overflows. TEMP3 holds n; DTEMP holds the denominator.
 ;;
 ;; In:    FAC = the power, double precision
 ;; Out:   FAC = e to that power
-;; Errors: Overflow for a power of ten of 128 or more, or of -128, when n takes the exponent out of its range, and
-;;   for a power of ten beyond -32768 to 32767 (FN_CINT)
+;; Errors: Overflow for an n of 128 or more or of -128, or when n takes the exponent out of its range, or for a
+;;   power of ten beyond -32768 to 32767 (FN_CINT)
 FN_EXP:
     LXI H,LOG10E
     CALL DMULM                          ; the power of ten
@@ -1151,13 +1152,13 @@ FN_EXP_3:
     CALL DSWAP
     LXI H,EXPDEN
     CALL POLYX2                         ; Q(f^2)
-    CALL POPDA
-    CALL PUSHDA
+    CALL POPARG
+    CALL PSHARG
     CALL PUSHDF
     CALL DSUB                           ; Q - f*P
     LXI H,DTEMP
     CALL DMOVMF                         ; kept at DTEMP
-    CALL POPDA
+    CALL POPARG
     CALL POPDF
     CALL DADD                           ; f*P + Q
     LXI H,DTEMP
@@ -1351,13 +1352,14 @@ MOV8DH:
 DSWAP:
     POP H
     SHLD FBUFFR
-    CALL POPDA
+    CALL POPARG
     CALL PUSHDF
     CALL DMOVFA
     LHLD FBUFFR
     PCHL
 
-;; Makes the FAC positive, and has its caller's result negated: the caller returns through NEG.
+;; Makes the FAC positive, and has its caller's result negated: the caller returns through NEG. The last three
+;; instructions are MBASIC's PSHNEG.
 ABSNEG:
     CALL NEG
     LXI H,NEG
@@ -1383,7 +1385,7 @@ POLYX:
     CALL PUSHDF
     LHLD FBUFFR
     CALL POLYX2
-    CALL POPDA
+    CALL POPARG
     JMP DMULT
 
 ;; Evaluates the polynomial with the coefficient table at HL for the FAC, by Horner's rule.
@@ -1419,7 +1421,7 @@ POLY_1:
     JMP POLY_1
 
 ;; Pushes the double-precision ARG under the return address, its first two bytes on top.
-PUSHDA:
+PSHARG:
     LXI H,ARG+7
     JMP PUSHDM
 
@@ -1447,7 +1449,7 @@ PUSHDM_1:
     PCHL                                ; return
 
 ;; Pops a double from under the return address into ARG.
-POPDA:
+POPARG:
     LXI H,ARG
     JMP POPDM
 
@@ -1535,7 +1537,7 @@ PI6:
     .byte $40, $52, $35, $98, $77, $55, $98, $30
 
 ;; The double-precision 0.1591549430919, 1/(2*pi), which makes radians turns.
-RPI2:
+IN2PI:
     .byte $40, $15, $91, $54, $94, $30, $91, $90
 
 ;; EXP's even part Q: 4 coefficients, for POLYX2.
@@ -1549,14 +1551,14 @@ EXPCON:
     .byte $03, $42, $18, $31, $23, $60, $15, $92, $75, $43, $83, $14, $06, $72, $12, $93
     .byte $71, $44, $51, $78, $09, $19, $91, $51, $62
 
-;; LOG's numerator P: 4 coefficients, for POLY; Level II's LOGCN2 is its LOG series.
-LOGCN2:
+;; LOG's numerator P: 4 coefficients, for POLY.
+LOGP:
     .byte $04, $C0, $71, $43, $33, $82, $15, $32, $26, $41, $62, $50, $36, $51, $12, $79
     .byte $08, $C2, $13, $68, $23, $70, $24, $15, $03, $41, $85, $16, $73, $19, $87, $23
     .byte $89
 
 ;; LOG's denominator Q: 5 coefficients, for POLY.
-LOGDEN:
+LOGQ:
     .byte $05, $41, $10, $00, $00, $00, $00, $00, $00, $C2, $13, $21, $04, $78, $35, $01
     .byte $56, $42, $47, $92, $52, $56, $04, $38, $73, $C2, $64, $90, $66, $82, $74, $09
     .byte $43, $42, $29, $41, $57, $50, $17, $23, $23

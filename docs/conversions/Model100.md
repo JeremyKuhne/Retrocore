@@ -81,9 +81,10 @@ The IDs are M100.
   Model 100's file errors from code 50 (`IEERR` to `CFERR`) by the same rule. Code 20 is `RWERR`, for the Model
   100's RW (RESUME without error), where MBASIC has `REERR`.
 - M100-5. No names from MBASIC's math package by alignment: the Model 100's numbers are BCD, its math package other
-  code, and the alignment found nothing there. The floating accumulator's first byte is `FAC` ($FC18, the SDK's name
-  after Microsoft's term), which doc blocks name. The math package's round named it by hand (M100-20). The math
-  package does use some of the interpreter's scratch variables, such as `TEMP3` and `TEMP8`, under those names.
+  code, and the alignment found nothing there. The floating accumulator's first byte is `FAC` ($FC18, first given as
+  the SDK's name after Microsoft's term, and MBASIC's, M100-20), which doc blocks name. The math package's round named
+  it by hand (M100-20). The math package does use some of the interpreter's scratch variables, such as `TEMP3` and
+  `TEMP8`, under those names.
 - M100-6. One source for both machines, `MODEL` 100 or 102. 355 of the Tandy 102's bytes differ; counting differences
   with at most three equal bytes between them as one, and widening each to whole instructions in both ROMs, they make
   51 places, 30 of them in the font ($770B-$7D32), and places within 24 bytes of each other share a block, which
@@ -149,25 +150,28 @@ The IDs are M100.
   minus the count deleted, which DELBLK, NEWPGM and KILASC_3 (through L_18DD) rely on.
 - M100-20. The math package, Math1.asm and Math2.asm, is Microsoft's BCD package, which neither MBASIC nor Level II
   has: their numbers are binary. The alignment matches almost none of its code, so it was read by hand. A routine that
-  does the job of one of theirs takes Microsoft's name, though the code under it is the Model 100's: `DADD`, `DSUB`,
-  `DMULT`, `DDIV`, `DNORML`, `DROUND`, `XDCOMP`, `DCOMP`, `FADD` to `FDIVT`, `FCOMP`, `ICOMP`, `IADD` to `IMOD`
-  (`ISUB`, `IADD`, `IMULT`, `IDIV`), `INEG` and its family, `UMULT`, `VNEG`, `NEG`, `SIGN` and its entries, `VSIGN`,
-  `ISIGN`, `ZERO`, `CONIA`, `MAKINT`, `VALINT`, `CONISD`, `CONIS1`, `CONIS2`, `CONSI`, `CONSIH`, `CONDS`, `VALDBL`,
-  `VALSNG`, the moves (`PUSHF`, `MOVFM`, `MOVFR`, `MOVRF`, `MOVRM`, `GETBCD`, `INXHRT`, `MOVMF`, `MOVE1`, `MOVVFM`,
-  `VMOVE`, `VMOVFA`, `VMOVFM`, `VMOVAF`, `VMOVMF`, `VMVVFM`), `DSHFTL` and `DSHFTR`, `POLY` and `POLYX`, `FIN` and its
-  parts (`FINEX` to `FINDGD`), `FOUT`, `PUFOUT` and Level II's names for its parts (`FOUT1` to `FOUTCI`, `FOITBL`,
-  `FOUINI`, `FOUTNV`), `INPRT`, `DCRART`, `DCXHRT`, Level II's `FPWR` for single ^, and the constants MBASIC and Level
-  II name (`FONE`, `DHALF`, `FR4`, `PI2`, `SINCON`, `ATNCON`, `EXPCON`, and Level II's `LOGCN2` for LOG's series);
-  RND's, `RNDX`, `RNDINI`, `RNDMUL` and `RNDADD`, are MBASIC's. The CINT, CSNG and CDBL handlers (`FN_CINT`,
-  `FN_CSNG`, `FN_CDBL`) are Microsoft's FRCINT, FRCSNG and FRCDBL, and keep the handlers' names (MN2). The rest are
-  SDK names in the same style (the table below). `FAC`'s neighbours are `FACLO` (an integer), `DFACLO` and `ARG`,
-  MBASIC's names, written as offsets (`FAC+8`, `ARG+8`) for the guard bytes; `FBUFFR` is FOUT's buffer, as in MBASIC,
-  which POLY, POLYX, POLYX2, DSWAP, DPWR and IPWR also borrow. The RST 6 vector was `VSIGN`, but it goes to `SIGN`,
-  for a single or double only; it is `FSIGN` now, and `VSIGN` is Microsoft's, for any type. MBASIC's `MOVRM` reads E,
-  D, C and B, low byte first; the Model 100 keeps the routine and the name for words in that order, and `MOVRMN` reads
-  a stored single, C, B, E and D. `L_7FF4`, in Startup.asm, which IPWR_11 calls, waits for Startup.asm's round.
-  A label inside one of Level II's inner labels is numbered after the documented routine around it, as MBASIC's
-  `FFXFLV_1` is: `FOUTCV_1`, `FFXFLV_1`, `FOUBE1_1`.
+  does the job of one of theirs takes Microsoft's name, though the code under it is the Model 100's: `DADD`, `DADD3`,
+  `DADDAA`, `DSUB`, `DMULT`, `DDIV`, `DNORML`, `DROUND`, `XDCOMP`, `DCOMP`, `FADDS`, `FADD`, `FSUB`, `FMULT`, `FDIVT`,
+  `FDIV`, `FCOMP`, `ICOMP`, `ISUB`, `IADD`, `IMULT`, `IDIV`, `IMOD`, `IMULDV`, `INEG` and its family, `UMULT`, `VNEG`,
+  `NEG`, `SIGN` and its entries, `VSIGN`, `ISIGN`, `ZERO`, `CONIA`, `MAKINT`, `VALINT`, `CONISD`, `CONIS1`, `CONIS2`,
+  `CONSI`, `CONSIH`, `CONDS`, `VALDBL`, `VALSNG`, the moves (`PUSHF`, `MOVFM`, `MOVFR`, `MOVRF`, `MOVRM`, `GETBCD`,
+  `INXHRT`, `MOVMF`, `MOVE1`, `MOVVFM`, `VMOVE`, `VMOVFA`, `VMOVFM`, `VMOVAF`, `VMOVMF`, `VMVVFM`, `PSHARG`,
+  `POPARG`), the shifts (`DSHFTL`, `DSHFTR`, `DSHFRB`), `POLY` and `POLYX`, `FIN` and its parts (`FINEX` to `FINDGD`,
+  `FINEDO`), `FOUT`, `PUFOUT` and Level II's names for its parts (`FOUT1` to `FOUTCI`, `FOITBL`, `FOUINI`, `FOUTNV`),
+  `INPRT`, `DCRART`, `DCXHRT`, Level II's `FPWR` for single ^, and the constants they name (`FONE`, `DHALF`, `FR4`,
+  `PI2`, `IN2PI`, `SINCON`, `ATNCON`, `EXPCON`, and LOG's `LOGP` and `LOGQ`); RND's, `RNDX`, `RNDINI`, `RNDMUL` and
+  `RNDADD`, are MBASIC's. The CINT, CSNG and CDBL handlers (`FN_CINT`, `FN_CSNG`, `FN_CDBL`) are Microsoft's FRCINT,
+  FRCSNG and FRCDBL, and keep the handlers' names (MN2). The rest are SDK names in the same style (the table below):
+  `DCMPM` takes its number at HL where MBASIC's `DCOMPD` takes it at DE, and `BCDADD` adds a count of bytes in B where
+  Level II's `DADDS` adds seven, so neither takes the name; `ABSNEG` does MBASIC's `PSHNEG` after negating. `FAC` and
+  its neighbours `FACLO` (an integer), `DFACLO` and `ARG` are MBASIC's names, written as offsets (`FAC+8`, `ARG+8`)
+  for the guard bytes; `FBUFFR` is FOUT's buffer, as in MBASIC, which POLY, POLYX, POLYX2, DSWAP, DPWR and IPWR also
+  borrow. The RST 6 vector was `VSIGN`, but it goes to `SIGN`, for a single or double only; it is `FSIGN` now, and
+  `VSIGN` is Microsoft's, for any type. MBASIC's `MOVRM` reads E, D, C and B, low byte first; the Model 100 keeps the
+  routine and the name for a single as PUSHF leaves it and for two words in that order, and `MOVRMN` reads a stored
+  single, C, B, E and D. `L_7FF4`, in Startup.asm, which IPWR_11 calls, waits for Startup.asm's round. A label inside
+  one of Level II's or MBASIC's own named labels is numbered after the documented routine around it (M100-12), as
+  MBASIC's `FFXFLV_1` is inside FFXLV3: `FOUTCV_1`, `FFXFLV_1`, `FOUBE1_1`.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -181,14 +185,14 @@ The IDs are M100.
 | `COLD` | The cold start. |
 | `DIRTBL`, `DOSTRT`, `COSTRT`, `MNUNAM` | The file directory, the starts of the DO and CO files, and the menu's file name: what is typed at Select:, each name it formats for the screen and the name CHKDC looks for. It was first `PRGNAM`, read as the running program's name, which it is only when a name is typed at Select:. |
 | `ST_DEF_1` to `ST_DEF_3`, `DBLFOR`, `PUTFID`, `GOTOLN`, `ULERR`, `TRPGOS`, `DATAPH`, `ONTRAP`, `PRINTS`, `EXTIGN`, `LETCN7` | Points in the Model 100's own statements: DEFINT to DEFSTR as DEF and a word, FOR's double-precision path, the push of FOR's token, GOTO's search for the line in DE, the Undefined line entry (by its letters, M100-4, where MBASIC has `USERR`), the GOSUB an event trap makes, the skip of a statement for an empty INPUT reply, ON COM (or MDM), KEY and TIME$ GOSUB, a string PRINT prints without the fit check, ?Extra ignored, and LET's copy. |
-| `VALPTR`, `VALCHR`, `ERRVEC`, `OUTSUB`, `INPSUB`, `FAC` | The byte VAL zeroes and its old value, the vector a program's own error routine sets ($F652), the OUT and IN instructions in the RAM code's block, and the FAC (M100-5). `OUTPRT` and `INPORT`, their port bytes, are MBASIC's SDK names. |
+| `VALPTR`, `VALCHR`, `ERRVEC`, `OUTSUB`, `INPSUB` | The byte VAL zeroes and its old value, the vector a program's own error routine sets ($F652), and the OUT and IN instructions in the RAM code's block. `OUTPRT` and `INPORT`, their port bytes, are MBASIC's SDK names. |
 | `TRPON` to `TRPRUN`, `TRPTBL`, `TRPCNT`, `KEYTRP` | The ON COM, ON KEY and ON TIME$ traps' states and the routines that keep them (M100-17). |
 | `INLBRK`, `INLBS`, `INLTAB`, `INLPOS`, `INLFIL`, `INLCOL` | INLIN's line editor and its reading of a LOADed file (M100-17). |
 | `SETTIM`, `CLKARG` to `CLKDIG`, `GETCLK` (Devices.asm), `TIMCMD`, `TRPSET` to `TRPLIN`, `TICK`, `PWRRLD`, `KEYPRT`, `KEYTXT`, `PSETC`, `GLINE`, `DRWLIN`, `GETXY`, `PRTAT`, `SETSCR`, `CSRLN1` | Commands.asm's statements and the 4 ms interrupt (M100-18). |
 | `LODRAM`, `SAVRAM`, `SAVASC`, `SAVBA`, `DIRLST`, `KILCO`, `KILEDT`, `KILBA`, `DELBA`, `FILARG`, `ISUNSV`, `FNDCO`, `FNDDO`, `FNDBA`, `FNDEXT`, `FNDFIL`, `NXTDIR`, `FREDIR`, `NEWPGM`, `DELLST`, `DELBLK`, `LNKFIL`, `NXTFIL`, `NEWBAS`, `NAMLEN`, `NAMTXT`, `PRGDIR` | Commands.asm's RAM files: LOAD, SAVE, FILES, KILL, NAME and NEW's parts, and the directory's routines (M100-19). |
-| `DADDV`, `DADDM`, `DSUBM`, `DMULM`, `DDIVM`, `DCMPM`, `DSQUAR`, `MANADD`, `MANSUB`, `BCDADD`, `DSHFT1`, `MULDBL`, `FACINT`, `FACLEN`, `MOVAR`, `MOVRMN`, `VMOVAM`, `MOVE1D`, `MOVEUP`, `MOVEDN`, `MOV8HD`, `MOV8DH`, `DMOVAF` to `DMOVMF`, `PUSHDA` to `POPDM`, `DSWAP`, `ABSNEG`, `POLYX2`, `ATNLT1`, `ATNSER`, `RNDCLR`, `RNDSET`, `DPWR`, `IPWR`, `PWRMUL`, `PWRINT`, `FOUTLZ`, `FOUTDV`, `FOUTSD`, `CONTBL` | The math package's own: the double-precision operations on a number at HL, the BCD helpers, the 8-byte moves and pushes, the functions' parts, the ^ operator's, and FOUT's for BCD digits (M100-20). |
-| `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
-| `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `RPI2`, `EXPDEN`, `LOGDEN` | The functions' constants and coefficient tables. |
+| `DADDV`, `DADDM`, `DSUBM`, `DMULM`, `DDIVM`, `DCMPM`, `DSQUAR`, `MANSUB`, `BCDADD`, `MULDBL`, `FACINT`, `FACLEN`, `MOVAR`, `MOVRMN`, `VMOVAM`, `MOVE1D`, `MOVEUP`, `MOVEDN`, `MOV8HD`, `MOV8DH`, `DMOVAF` to `DMOVMF`, `PUSHDF`, `PUSHDM`, `POPDF`, `POPDM`, `DSWAP`, `ABSNEG`, `POLYX2`, `ATNLT1`, `ATNSER`, `RNDCLR`, `RNDSET`, `DPWR`, `IPWR`, `PWRMUL`, `PWRINT`, `FOUTLZ`, `FOUTDV`, `FOUTSD`, `CONTBL` | The math package's own: the double-precision operations on a number at HL, the BCD helpers, the 8-byte moves and pushes, the functions' parts, the ^ operator's, and FOUT's for BCD digits (M100-20). |
+| `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places (DDVEND also FACINT's) and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
+| `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `EXPDEN` | The functions' constants and coefficient tables. |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |
 | `STKTOP` | Level II's name (Level2.asm) for the bottom of string space, which the stack sits below: MENU sets it from `MEMSIZ`, and CLEAR, the stack and string space are bounded by it. |
 

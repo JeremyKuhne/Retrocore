@@ -702,7 +702,7 @@ INTNXT:
     PUSH H
     MOV L,C
     MOV H,B
-    CALL IADD                           ; IADD: HL = the variable plus the STEP
+    CALL IADD                           ; HL = the variable plus the STEP
     LDA VALTYP                          ; single after an overflow
     CPI $02
     JNZ OVERR
@@ -718,7 +718,7 @@ INTNXT:
     MOV D,M
     INX H
     XTHL                                ; keep the entry pointer, HL = the value
-    CALL ICOMP                          ; ICOMP: A = the sign of the value less the limit
+    CALL ICOMP                          ; A = the sign of the value less the limit
 
 ;; Ends the loop if the variable has passed its limit, else goes on after the FOR statement.
 ;;

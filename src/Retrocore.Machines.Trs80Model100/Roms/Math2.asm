@@ -147,8 +147,9 @@ MOVRMN:
 
 ;; Loads E, D, C and B from the four bytes at HL, in that order.
 ;;
-;; Remarks: MBASIC's MOVRM, whose numbers are stored low byte first. Here it reads two words, as a string's
-;; descriptor or a FOR entry's limit and line.
+;; Remarks: MBASIC's MOVRM, whose numbers are stored low byte first. Here it reads a single as PUSHF left it, as
+;; NEXT reads the FOR entry's limit, or two words, as a string's descriptor or the FOR entry's line and text
+;; pointer.
 ;;
 ;; In:    HL = the bytes
 ;; Out:   DE = the first word, BC = the second, HL = the byte after them
@@ -585,7 +586,7 @@ VALSNG_1:
 ;; Errors: Type mismatch if it is a number
 ;; Keeps: BC, DE, HL
 CHKSTR:
-    RST 5
+    RST 5                               ; GETYPE
     RZ
     JMP TMERR
 
@@ -736,7 +737,7 @@ FN_INT_2:
     DCR B
     RZ
     XRA A
-    MOV M,A                             ; and a whole byte
+    MOV M,A                             ; then its first digit too
     DCR B
     JNZ FN_INT_2
     RET
@@ -1035,7 +1036,7 @@ INEGA:
 ;; Negates the integer in HL and stores it as the integer FAC.
 ;;
 ;; In:    HL = the integer
-;; Out:   HL = its negative, FACLO = it, C = 0
+;; Out:   HL = its negative, FACLO = it, C = 0, carry = set unless HL was zero
 INEGHL:
     XRA A
     MOV C,A
@@ -1119,7 +1120,7 @@ FMULT:
     CALL CONDS
     JMP DMULT
 
-;; Pops a single-precision number into BCDE and divides it by the FAC (FDIV), for the / operator.
+;; Pops a single-precision number into BCDE and divides it by the FAC (FDIV), for INTDIV's / on integers.
 FDIVT:
     POP B
     POP D
@@ -1188,7 +1189,7 @@ FIN:
     LXI B,$00FF
     MOV H,B
     MOV L,B
-    CALL MAKINT                         ; FAC = 0, an integer; DE = 0
+    CALL MAKINT                         ; FAC = 0, an integer; HL = 0
     XCHG
     MOV A,M
     CPI $2D
@@ -1210,7 +1211,7 @@ FIN_1:
 FIN_2:
     JNZ FIN_5
     PUSH H                              ; an E: does ELSE or EQV start here?
-    RST 2
+    RST 2                               ; CHRGTR
     CPI $6C
     JZ FIN_3
     CPI $4C
@@ -1222,7 +1223,7 @@ FIN_2:
 FIN_3:
     POP H
     JZ FIN_4                            ; yes: the number ends before it
-    RST 5
+    RST 5                               ; GETYPE
     JNC FINEX                           ; a double stays double
     XRA A
     JMP FINEX_1                         ; anything else becomes single
@@ -1252,7 +1253,7 @@ FINEX:
 
 FINEX_1:
     CALL FINFRC
-    RST 2
+    RST 2                               ; CHRGTR
     PUSH D
     MVI D,$00
     CALL MINPLS                         ; D = $FF for a minus
@@ -1265,11 +1266,11 @@ FINEX_1:
 ;;
 ;; In:    C = $FF for a minus sign, E = the exponent so far, HL = the text
 FINEC:
-    RST 2
-    JNC FINEC_2                         ; not a digit: the end
+    RST 2                               ; CHRGTR
+    JNC FINEC_1                         ; not a digit: the end
     MOV A,E
-    CPI $0C                             ; past 120?
-    JNC FINEC_1
+    CPI $0C                             ; E of 12 or more?
+    JNC FINEDO
     RLC
     RLC
     ADD E
@@ -1279,11 +1280,11 @@ FINEC:
     MOV E,A                             ; E = E * 10 + the digit
     JMP FINEC
 
-FINEC_1:
+FINEDO:
     MVI E,$80                           ; cap it at 128
     JMP FINEC
 
-FINEC_2:
+FINEC_1:
     INR C                               ; a minus?
     JNZ FINE
     XRA A
@@ -1316,7 +1317,7 @@ FINE_1:
     POP PSW
     PUSH H
     CZ VNEG                             ; a leading minus
-    RST 5
+    RST 5                               ; GETYPE
     JNC FINE_2                          ; a double: round it
     POP H
     RPE                                 ; not single precision
@@ -1338,7 +1339,7 @@ FINE_3:
 ;;
 ;; In:    C = $FF before the first point, HL = the text, at the point
 FINDP:
-    RST 5
+    RST 5                               ; GETYPE
     INR C                               ; C goes from $FF to 0 at the first point
     JNZ FINE                            ; a second point ends the number
     JNC FINDP_1
@@ -1355,7 +1356,7 @@ FINDP_1:
 ;;
 ;; In:    HL = the text, at the %, SP = at the sign flags FIN pushed
 FININT:
-    RST 2
+    RST 2                               ; CHRGTR
     POP PSW
     PUSH H
     LXI H,POPHRT
@@ -1373,7 +1374,7 @@ FINDBF:
 
 FINSNF:
     CALL FINFRC
-    RST 2
+    RST 2                               ; CHRGTR
     JMP FINE
 
 ;; Makes the FAC single precision if zero is set, double if it is clear.
@@ -1427,7 +1428,7 @@ FINDIG_2:
     MOV A,M
     SUI $30
     PUSH PSW
-    RST 5
+    RST 5                               ; GETYPE
     JP FINDGV                           ; not an integer
     LHLD FACLO
     LXI D,$0CCD
@@ -1726,6 +1727,9 @@ FOUTDN:
 
 ;; Formats the FAC into a PRINT USING field.
 ;;
+;; Remarks: FOUINI has made every number a double, so the integer branch after JNC FOUFXV, and FFXIFL, are never
+;; reached.
+;;
 ;; In:    A = VALTYP, D = the format flags, HL = FBUFFR+2, BC = the field sizes (as PUFOUT's)
 ;; Out:   HL = the field in FBUFFR, ending in a zero byte
 FOUTFX:
@@ -1795,7 +1799,7 @@ FOUBE2:
     PUSH PSW
     LXI B,FOUBE2
     PUSH B
-    RST 2
+    RST 2                               ; CHRGTR
     CPI $2D
     RZ
     CPI $2B
@@ -1806,7 +1810,7 @@ FOUBE2:
     CPI $30
     JNZ FOUBE4
     INX H
-    RST 2
+    RST 2                               ; CHRGTR
     JNC FOUBE4
     DCX H
     JMP FOUBE1_1
@@ -1926,7 +1930,8 @@ FFXXV7:
     MOV D,B
     JMP FOUTTS
 
-;; Formats an integer in PRINT USING's exponential form, by converting it to single precision first.
+;; Formats an integer in PRINT USING's exponential form, by converting it to single precision first. Nothing reaches
+;; it: FOUINI makes every number a double.
 FFXIFL:
     PUSH H
     PUSH D
@@ -1937,7 +1942,7 @@ FFXIFL:
 FFXFLV:
     CALL FACLEN
     MOV E,B
-    RST 6
+    RST 6                               ; SIGN
     PUSH PSW
     CNZ FOUTNV                          ; A = the power of ten
     POP PSW
@@ -1963,7 +1968,7 @@ FFXFLV:
     CALL FOUTDV                         ; drop the digits that don't fit
     JNZ FFXLV1
     PUSH H
-    CALL DSHFT1                         ; rounding made another digit
+    CALL DSHFRB                         ; rounding made another digit
     LXI H,FAC
     INR M
     POP H
@@ -2026,9 +2031,9 @@ FOTZR1:
     INX H
     JMP FOTZR1
 
-;; Writes A zeros at HL, counting each with FOUTED for the point and commas, unless zero is set.
+;; Unless zero is set, writes A zeros at HL, counting each but the first with FOUTED for the point and commas.
 ;;
-;; Entry: FOTZRC = the same, unless zero is set, FOTZEC = writes at least one zero
+;; Entry: FOTZRC = unless zero is set, counts with FOUTED before each zero, FOTZEC = writes at least one zero
 FOTZNC:
     JNZ FOTZEC
 
@@ -2042,8 +2047,8 @@ FOTZEC:
     DCR A
     JMP FOTZRC
 
-;; Sets B and C for the digits of a fixed field: B the digits before the point, D + E + 1, and C those before
-;; the first comma.
+;; Sets B and C for FOUTED for the digits of a fixed field: B = D + E + 1, one more than the digits before the
+;; point, and C one more than those before the first comma.
 ;;
 ;; Entry: FOUICC = makes C zero unless the format asks for commas
 FOUTCD:
@@ -2217,7 +2222,7 @@ FOITBL:
 ;; Out:   HL = FAC+7 and B = 14 for a double, with carry clear, else HL = FAC+3 and B = 6
 ;; Keeps: C, DE
 FACLEN:
-    RST 5
+    RST 5                               ; GETYPE
     LXI H,FAC+7
     MVI B,$0E
     RNC
@@ -2270,7 +2275,7 @@ FOUTDV:
     PUSH H
 
 FOUTDV_1:
-    CALL DSHFT1                         ; one digit right
+    CALL DSHFRB                         ; one digit right
     DCR E
     JNZ FOUTDV_1
     POP H
@@ -2341,9 +2346,9 @@ FOUTSD_2:
 FPWR:
     CALL MOVAR                          ; ARG = the base
     CALL CONDS
-    CALL PUSHDA
+    CALL PSHARG
     CALL DSWAP                          ; FAC = the base, the stack the power
-    CALL POPDA                          ; ARG = the power
+    CALL POPARG                         ; ARG = the power
 
 ;; Raises the double-precision FAC to the power in ARG, for the ^ operator.
 ;;
@@ -2370,7 +2375,7 @@ DPWR:
     XCHG
     SHLD TEMP8                          ; TEMP8 = the power
     CALL VALDBL
-    CALL POPDA
+    CALL POPARG
     CALL PWRINT                         ; a whole base too?
     CALL VALDBL
     LHLD TEMP8
@@ -2405,7 +2410,7 @@ DPWR_2:
     CALL DMOVFA
     CALL DSWAP
     CALL FN_LOG                         ; LOG of the base
-    CALL POPDA
+    CALL POPARG
     CALL DMULT                          ; times the power
     JMP FN_EXP                          ; EXP of it
 
@@ -2576,9 +2581,9 @@ PWRMUL:
 ;; Out:   carry = clear if it is, with DE = it
 PWRINT:
     CALL DMOVFA
-    CALL PUSHDA
+    CALL PSHARG
     CALL FN_INT                         ; its whole part
-    CALL POPDA
+    CALL POPARG
     CALL XDCOMP                         ; the same?
     STC
     RNZ                                 ; no

@@ -358,7 +358,7 @@ INTDIV:
 EVAL:
     RST 2                               ; CHRGTR
     JZ MOERR                            ; nothing there
-    JC FIN                              ; FIN: a digit starts a number
+    JC FIN                              ; a digit starts a number
     CALL ISLET2                         ; a letter starts a variable
     JNC ISVAR
     CPI TK_PLUS                         ; a unary plus is skipped
@@ -430,7 +430,7 @@ VARRET:
     MOV A,H                             ; zero: it does not exist
     ORA L
     JZ FCERR
-    CALL MAKINT                         ; MAKINT: the address as an integer
+    CALL MAKINT                         ; the address as an integer
     POP H
     RET
 
@@ -772,7 +772,7 @@ SNGFLT:
 
 GIVINT:
     MOV H,A
-    JMP MAKINT                          ; MAKINT
+    JMP MAKINT
 
 ;; Converts the FAC to the type in A through DECDSP.
 ;;

@@ -338,7 +338,7 @@ public sealed partial class DesktopStartMediaTests
         using MachineSession session = new(configuration, saved: null, DesktopSettings.Load(path: null), keep: false);
         DeviceState drive = session.Host.DeviceStates().First(device => device.Kind == DeviceKind.FloppyDrive);
         drive.Info.Formats.Should().Contain("d13");
-        drive.Info.SaveFormats.Should().NotContain("d13", "a .d13 cannot be saved back to: a changed one is saved as a .woz");
+        drive.Info.SaveFormats.Should().NotContain("d13", "a .d13 cannot be saved back to its image; a changed one can be saved as a .woz, which keeps it");
 
         string image = Write("dos32.d13", new byte[35 * 13 * 256]);
         session.Device(drive.Id, "insert", new JsonObject { ["path"] = image });

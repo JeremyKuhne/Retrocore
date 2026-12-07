@@ -170,20 +170,21 @@ FN_INKEY_1:
 ;;
 ;; In:    HL = the name, E = its length
 ;; Out:   FILNAM = the name, A, D = the device, zero = set if none was given, HL = the name
-;; Errors: as NAMFIL's
+;; Errors: as NAMFIL's, but an empty name is all spaces
 NAMSTR:
     PUSH H
     JMP NAMFIL_1
 
-;; Evaluates a string and reads it as a file name: an optional device (L_5075), then up to 6 characters and an
-;; extension after a point, into FILNAM, padded with spaces.
+;; Evaluates a string and reads it as a file name: an optional device (L_5075), then up to 9 characters, or up to 6
+;; and an extension after a point, into FILNAM, padded with spaces.
 ;;
 ;; Remarks: Characters past FILNAM's 9 bytes are dropped.
 ;;
 ;; In:    HL = the text, at the expression
 ;; Out:   FILNAM = the name, A, D = the device, zero = set if none was given, HL = the text after it
-;; Errors: Bad file name for an empty name, a control character or DEL, a point first or after more than 6
-;;   characters, or a first byte of $FF
+;; Errors: Bad file name for an empty name, a first character below ':' (L_5075), a device's name of the wrong
+;;   length, a control character or DEL, a point right after the device or after more than 6 characters, or a first
+;;   byte of $FF
 ;; Entry: NAMFIL_1 = reads the E characters at HL, with the text pointer on the stack
 NAMFIL:
     CALL FRMEVL

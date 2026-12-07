@@ -8,8 +8,8 @@ IOCBTC:
 
 ;; The character set's glyphs, the first byte the left column and bit 0 the top row: a $00 first, so that a space
 ;; drawn from FONT is six blank columns, then five columns a character from $20 to $7F at FONT+1, then six columns a
-;; character from $80 to $FF at FONT+1+$60*5 ($78F1). D_7845, inside the data, falls where the
-;; disassembler split it, not at a character.
+;; character from $80 to $FF at FONT+1+$60*5 ($78F1). D_7845, inside the data, is not at a character;
+;; TEXT stores its address in D_F7F9 (Text.asm), for a use not yet known.
 FONT:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $4F, $00, $00, $00, $07, $00, $07, $00
     .byte $14, $7F, $14, $7F, $14, $24, $2A, $7F, $2A, $12, $23, $13, $08, $64, $62, $3A

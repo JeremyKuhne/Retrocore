@@ -152,7 +152,7 @@ BRKKEY:
     RLC
     RC                                  ; it was already
     XTHL
-    LXI H,KEYDEC_12+2                         ; return into KEYDEC_12+2, to queue it
+    LXI H,KEYDEC_12+2                   ; return into KEYDEC_12+2, to queue it
     XTHL
     MVI B,$00
     MOV D,B

@@ -181,6 +181,12 @@ public sealed class Trs80Model2Keyboard
     /// <summary>
     ///  Queues a key's code, if a key sends it.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The codes typed stand for keys pressed one after another as the program takes them, as text pasted is typed,
+    ///   so none is dropped: the keyboard's own queue of seven fills only when keys are pressed faster than that.
+    ///  </para>
+    /// </remarks>
     /// <param name="code">The code.</param>
     /// <returns>
     ///  <see langword="true"/> if a key sends the code; otherwise <see langword="false"/>, and nothing is queued.

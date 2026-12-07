@@ -101,7 +101,7 @@ FSIGN:
 ;; RST 6.5, the serial port's interrupt, for a character received.
 RST65:
     DI
-    JMP L_6DAC
+    JMP RCVINT
 
 ;; RST 7: the hook whose number is the byte after it (<HOOK>).
 RST38:

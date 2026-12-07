@@ -392,11 +392,11 @@ NTERC:
 
 NTERL:
     CPI TK_TIME
-    JZ L_1904                           ; TIME$
+    JZ FN_TIME                           ; TIME$
     CPI TK_DATE
-    JZ L_1924                           ; DATE$
+    JZ FN_DATE                           ; DATE$
     CPI TK_DAY
-    JZ L_1955                           ; DAY$
+    JZ FN_DAY                           ; DAY$
     CPI TK_MAX
     JZ FN_MAX                           ; MAXFILES and MAXRAM
     CPI TK_HIMEM

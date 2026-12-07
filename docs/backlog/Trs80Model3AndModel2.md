@@ -8,7 +8,7 @@ scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's oracle past TRSDOS's prompt,
 and with LS-DOS; TRSDOS on the Model II writing a file; the PIO's bit-mode interrupt when its condition already holds;
 Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's ROM; MAME's `cpu_fc86` Model II
-boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
+boot ROM, which needs a good dump; and the Model III's drive count against MAME's.
 
 ## Stages
 
@@ -77,7 +77,11 @@ boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
 6. **Writing disk images back**, for every TRS-80, in their own formats. Done, with
    [saving media back to images](MediaPersistence.md): the Model I's and the Model III family's floppies save as JV3,
    DMK, IMD, DSK or JV1, and the Model II's as IMD, DMK or JV3. A DMK or IMD image keeps its layout, so the DMK and IMD
-   DOS images save back byte for byte unchanged, and the JV3 ones to the same sectors (`Trs80DiskSaveTests`). LDOS
-   5.1.3, TRSDOS 6.0 and 6.2 and LS-DOS 6.3 write a file that the saved image boots with and lists
-   (`Trs80Model3RomTests.DosSavesAFile`). Still open: TRSDOS 1.3's `DUMP` stops with `ERROR 11` after reading its
-   directory, before it writes a sector, and its `COPY` does not finish.
+   DOS images save back byte for byte unchanged, and the JV3 ones to the same sectors (`Trs80DiskSaveTests`). TRSDOS
+   1.3, from its DMK and IMD images, LDOS 5.1.3, TRSDOS 6.0 and 6.2 and LS-DOS 6.3 write a file that the saved image
+   boots with and lists (`Trs80Model3RomTests.DosSavesAFile`). TRSDOS 1.3's `ERROR 11` was the test's command: its
+   `DUMP` takes bare hexadecimal addresses and rejects TRSDOS 6's `X'7000'` as an illegal command parameter, as MAME
+   0.289's does. Its `COPY` from drive 0 to drive 0 asks for the source and destination disks in turn, as MAME's
+   does ([DOSes](../Trs80Model3And2.md#doses)). Still open: the Model III here has four drives and MAME's `trs80m3`
+   two, so TRSDOS 1.3's banner says `Number of Drives = 4` here and `2` in MAME. The comparisons with MAME pass only
+   because the banner has scrolled off by their last screen.

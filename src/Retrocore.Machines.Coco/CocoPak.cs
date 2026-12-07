@@ -12,8 +12,8 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   Tandy called them Program Paks. The port gives a pak the whole address and data bus, the CTS select for its ROM
 ///   at <c>$C000-$FEFF</c>, the SCS select for <c>$FF40-$FF5F</c>, RESET, E and Q; a pak drives CART, which reaches
-///   PIA 1's CB1, and may drive NMI and HALT. A pak that decodes its own addresses, as the RS-232 Pak does
-///   <c>$FF68-$FF6B</c>, answers without SCS.
+///   PIA 1's CB1; the disk controller drives NMI and HALT too, and the bus reads them from it. A pak that decodes its
+///   own addresses, as the RS-232 Pak does <c>$FF68-$FF6B</c>, answers without SCS.
 ///  </para>
 /// </remarks>
 public abstract class CocoPak
@@ -29,16 +29,6 @@ public abstract class CocoPak
     ///  Gets the ROM CTS selects, or null when the pak has none there.
     /// </summary>
     internal abstract CocoCartridge? CtsRom { get; }
-
-    /// <summary>
-    ///  Gets whether the pak drives NMI.
-    /// </summary>
-    internal virtual bool DrivesNonMaskableInterrupt => false;
-
-    /// <summary>
-    ///  Gets whether the pak drives HALT.
-    /// </summary>
-    internal virtual bool DrivesHalt => false;
 
     /// <summary>
     ///  Gets the level the pak drives CART to, or null when it leaves CART alone.

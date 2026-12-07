@@ -53,6 +53,10 @@ public sealed class CocoMultiPak : CocoPak
     private const byte CtsMask = 0x30;
 
     private readonly CocoPak?[] _slots = new CocoPak?[SlotCount];
+
+    // The disk controller in a slot, which alone of the paks drives NMI and HALT, so that the processor's lines, looked
+    // at twice a cycle, reach it directly.
+    private CocoDiskController? _diskController;
     private int _switch;
     private byte _latch;
     private bool _latched;
@@ -148,6 +152,11 @@ public sealed class CocoMultiPak : CocoPak
         }
 
         _slots[slot - 1] = pak;
+        _diskController = null;
+        foreach (CocoPak? fitted in _slots)
+        {
+            if (fitted is CocoDiskController disk) { _diskController = disk; }
+        }
     }
 
     /// <summary>
@@ -160,33 +169,15 @@ public sealed class CocoMultiPak : CocoPak
     /// <inheritdoc/>
     internal override CocoCartridge? CtsRom => _slots[CtsSlot - 1]?.CtsRom;
 
-    /// <inheritdoc/>
-    internal override bool DrivesNonMaskableInterrupt
-    {
-        get
-        {
-            foreach (CocoPak? pak in _slots)
-            {
-                if (pak is { DrivesNonMaskableInterrupt: true }) { return true; }
-            }
-
-            return false;
-        }
-    }
-
-    /// <inheritdoc/>
-    internal override bool DrivesHalt
-    {
-        get
-        {
-            foreach (CocoPak? pak in _slots)
-            {
-                if (pak is { DrivesHalt: true }) { return true; }
-            }
-
-            return false;
-        }
-    }
+    /// <summary>
+    ///  Gets the disk controller in a slot, or null.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   NMI and HALT reach the computer from every slot; of the paks only the disk controller drives them.
+    ///  </para>
+    /// </remarks>
+    internal CocoDiskController? DiskController => _diskController;
 
     /// <inheritdoc/>
     /// <remarks>

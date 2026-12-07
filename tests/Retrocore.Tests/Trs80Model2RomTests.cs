@@ -3,9 +3,11 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -39,17 +41,96 @@ public class Trs80Model2RomTests
         (FloppyDisk disk, string format) = Trs80DiskImage.Read(File.ReadAllBytes(path), Path.GetExtension(path));
         machine.Drives[0].Insert(disk, image, format);
 
-        // TRSDOS 1.2 asks in capitals and 2.0 does not.
-        ShowsWithin(machine, "ENTER DATE", seconds: 30);
-        Type(machine, "11/14/1986\r");
-        ShowsWithin(machine, "ENTER TIME", seconds: 10);
-        Type(machine, "12.00.00\r");
-        ShowsWithin(machine, "TRSDOS READY", seconds: 20);
-
-        // TRSDOS 1.2 drops the keys typed as it shows its prompt.
-        machine.Run(Trs80Model2Timing.ClockHertz);
+        Boot(machine);
         Type(machine, "DIR\r");
         ShowsWithin(machine, listed, seconds: 20);
+    }
+
+    /// <summary>
+    ///  Each TRSDOS copies a file to a new one, <c>SAVED</c>, on its own disk: TRSDOS 2.0 asks for the source and
+    ///  destination disks in turn, and a key answers each. The host saves the disk to its image, which keeps its format
+    ///  and comment, and the image boots in a new machine and lists the file. TRSDOS checks each sector it writes by
+    ///  reading it back through a DMA search; while the DMA wrote what it searched, that overwrote TRSDOS's seek
+    ///  routine and the copy stopped with <c>ERROR 128</c> (<c>Z80PeripheralBusTests.DmaSearchWritesNothing</c>). The
+    ///  images are copied before they change; the test is inconclusive without one.
+    /// </summary>
+    /// <param name="image">The image's file name.</param>
+    /// <param name="source">The file it copies.</param>
+    [TestMethod]
+    [DataRow("M2TRSDOS12.imd", "HERZ50")]
+    [DataRow("M2TRSDOS20A.imd", "LPII")]
+    [DataRow("M2TRSDOS20B.imd", "LPII")]
+    public void DosSavesAFile(string image, string source)
+    {
+        string fixture = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        if (!File.Exists(fixture)) { Assert.Inconclusive($"{fixture} is missing."); }
+
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-model2-{Guid.NewGuid():N}.imd");
+        File.Copy(fixture, path);
+        try
+        {
+            Trs80Model2Machine machine = Create();
+            FloppyDrive drive = machine.Drives[0];
+            FloppyMedia.Insert(drive, path, FloppyFamily.Trs80);
+            Boot(machine);
+
+            string command = $"COPY {source}:0 TO SAVED:0";
+            Type(machine, command + "\r");
+            ShowsWithin(machine, command, seconds: 5);
+
+            // TRSDOS 2.0 asks for each disk, and every TRSDOS shows its prompt again when the copy is done. A prompt is
+            // answered once, when it is the last line and the keyboard is idle: a screen read as it scrolls can show
+            // a line twice, and a key too many would start the next command. Rows never written read as dots.
+            bool answered = false;
+            Trs80Model2DebugTarget target = new(machine);
+            MediaRun.Until(
+                target,
+                () =>
+                {
+                    string screen = Screen(machine);
+                    string after = screen[(screen.LastIndexOf(command, StringComparison.Ordinal) + command.Length)..];
+                    string last = after.Split('\n').Select(line => line.Trim(' ', '.')).LastOrDefault(IsWritten, "");
+                    if (!last.StartsWith("Press ANY key", StringComparison.Ordinal))
+                    {
+                        answered = false;
+                    }
+                    else if (!answered && !machine.Bus.Keyboard.IsTyping)
+                    {
+                        answered = true;
+                        Type(machine, " ");
+                    }
+
+                    return last == "TRSDOS READY";
+                },
+                (ulong)target.ClockHertz * 60UL,
+                $"TRSDOS READY after {command}",
+                disk: MediaSpeed.Normal);
+
+            Screen(machine).Should().NotContain("ERROR");
+            drive.Media?.Changed.Should().BeTrue();
+            machine.Run(Trs80Model2Timing.ClockHertz);
+            Type(machine, "DIR\r");
+            ShowsWithin(machine, "SAVED ", seconds: 20);
+
+            JsonObject answer = MediaActions.Save(drive, new() { ["supportsRetrocoreMedia"] = true });
+            answer.String("outcome").Should().Be("saved");
+            byte[] before = File.ReadAllBytes(fixture);
+            byte[] after = File.ReadAllBytes(path);
+            Trs80DiskImage.Read(after, ".imd").Format.Should().Be("IMD");
+            int comment = Array.IndexOf(before, (byte)0x1A) + 1;
+            after.AsSpan(0, comment).SequenceEqual(before.AsSpan(0, comment))
+                .Should().BeTrue("the image keeps its comment");
+
+            Trs80Model2Machine again = Create();
+            FloppyMedia.Insert(again.Drives[0], path, FloppyFamily.Trs80);
+            Boot(again);
+            Type(again, "DIR\r");
+            ShowsWithin(again, "SAVED ", seconds: 20);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     /// <summary>
@@ -65,6 +146,20 @@ public class Trs80Model2RomTests
 
         return new(new Trs80Model2Configuration(), new Trs80Model2Roms(boot, characters));
     }
+
+    // Boots TRSDOS from drive 0 to its prompt, giving it the date and time, then waits a second, as TRSDOS 1.2 drops
+    // the keys typed as it shows its prompt. TRSDOS 1.2 asks in capitals and 2.0 does not.
+    private static void Boot(Trs80Model2Machine machine)
+    {
+        ShowsWithin(machine, "ENTER DATE", seconds: 30);
+        Type(machine, "11/14/1986\r");
+        ShowsWithin(machine, "ENTER TIME", seconds: 10);
+        Type(machine, "12.00.00\r");
+        ShowsWithin(machine, "TRSDOS READY", seconds: 20);
+        machine.Run(Trs80Model2Timing.ClockHertz);
+    }
+
+    private static bool IsWritten(string line) => line.Length > 0;
 
     private static void Type(Trs80Model2Machine machine, string text)
     {

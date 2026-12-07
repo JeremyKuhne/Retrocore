@@ -2,61 +2,83 @@
 ;;
 ;; Runs at $6F46-$7054. Model100.asm describes the ROM as a whole and how it is named.
 
+;; Writes a leader, 512 bytes of $55, and the sync byte, $7F (CASBYT).
+;;
+;; Out:   carry = set if SHIFT+BREAK is down
 SYNCW:
     LXI B,$0200
 
-L_6F49:
+SYNCW_1:
     MVI A,$55
     PUSH B
-    CALL L_6F5E
+    CALL CASBYT
     POP B
     DCX B
     MOV A,B
     ORA C
-    JNZ L_6F49
+    JNZ SYNCW_1
     MVI A,$7F
-    JMP L_6F5E
+    JMP CASBYT
 
+;; Writes the byte in A to the cassette: a start bit, a 0's cycle (CASZER), then its 8 bits (CASBYT).
+;;
+;; In:    A = the byte
+;; Out:   carry = set if SHIFT+BREAK is down
 DATAW:
-    CALL L_6F71
+    CALL CASZER
 
-L_6F5E:
+;; Writes the 8 bits of A, the highest first (CASBIT).
+;;
+;; In:    A = the byte
+;; Out:   carry = set if SHIFT+BREAK is down (SHFBRK)
+CASBYT:
     MVI B,$08
 
-L_6F60:
-    CALL L_6F6A
+CASBYT_1:
+    CALL CASBIT
     DCR B
-    JNZ L_6F60
+    JNZ CASBYT_1
     JMP SHFBRK
 
-L_6F6A:
+;; Writes the top bit of A as one cycle on the SOD line, short for a 1 and long for a 0, rotating A left.
+;;
+;; In:    A = the bits
+;; Out:   A = A rotated, D = A
+;; Keeps: BC, HL
+;; Entry: CASZER = writes a 0's cycle
+CASBIT:
     RLC
     LXI D,$1F24
-    JC L_6F74
+    JC CASZER_1
 
-L_6F71:
+CASZER:
     LXI D,$4349
 
-L_6F74:
+CASZER_1:
     DCR D
-    JNZ L_6F74
+    JNZ CASZER_1
     MOV D,A
     MVI A,$D0
     SIM
 
-L_6F7C:
+CASZER_2:
     DCR E
-    JNZ L_6F7C
+    JNZ CASZER_2
     MVI A,$50
     SIM
     MOV A,D
     RET
 
+;; Reads a leader and its sync byte: waits for 128 half cycles of the leader's length, works out the signal's polarity
+;; from 64 pairs of cycles, repeated until all pairs match or all differ (CASPOL), then reads bits until the sync
+;; byte, $7F.
+;;
+;; Out:   carry = set if SHIFT+BREAK stopped it
 SYNCR:
     MVI B,$80
 
-L_6F87:
-    CALL L_6FDB
+SYNCR_1:
+    CALL CASHLF
     RC
     MOV A,C
     CPI $08
@@ -64,111 +86,127 @@ L_6F87:
     CPI $40
     JNC SYNCR
     DCR B
-    JNZ L_6F87
+    JNZ SYNCR_1
 
-L_6F9A:
+SYNCR_2:
     CALL SHFBRK
     RC
     LXI H,$0000
     MVI B,$40
 
-L_6FA3:
-    CALL L_7016
+SYNCR_3:
+    CALL CASCYC
     RC
     MOV D,C
-    CALL L_7016
+    CALL CASCYC
     RC
     MOV A,D
     SUB C
-    JNC L_6FB3
+    JNC SYNCR_4
     CMA
     INR A
 
-L_6FB3:
+SYNCR_4:
     CPI $0B
-    JC L_6FBA
+    JC SYNCR_5
     INR H
     .byte $3E                           ; MVI A,$2C: skips the next byte
 
-L_6FBA:
+SYNCR_5:
     INR L
     DCR B
-    JNZ L_6FA3
+    JNZ SYNCR_3
     MVI A,$40
     CMP L
-    JZ L_6FC9
+    JZ SYNCR_6
     SUB H
-    JNZ L_6F9A
+    JNZ SYNCR_2
 
-L_6FC9:
-    STA D_FF8E
+SYNCR_6:
+    STA CASPOL
     MVI D,$00
 
-L_6FCE:
-    CALL L_6FDB
+SYNCR_7:
+    CALL CASHLF
     RC
-    CALL L_7023
+    CALL CASSHF
     CPI $7F
-    JNZ L_6FCE
+    JNZ SYNCR_7
     RET
 
-L_6FDB:
+;; Times a half cycle of the cassette's signal (the SID line): high when CASPOL is nonzero, else low, from its start;
+;; each clicks the beeper (BUZZ) unless SOUND is off (SNDOFF).
+;;
+;; Remarks: A half cycle of 256 counts or more wraps C, so C holds its length modulo 256; SHIFT+BREAK is checked at
+;; each wrap.
+;;
+;; Out:   C = its length, A = 0, carry = set if SHIFT+BREAK stopped it
+;; Entry: CASHLF_2 = times a high level from now, adding to C, CASHLF_5 = times a low level from now, adding to C
+CASHLF:
     MVI C,$00
-    LDA D_FF8E
+    LDA CASPOL
     ANA A
-    JZ L_6FFA
+    JZ CASHLF_4
 
-L_6FE4:
+CASHLF_1:
     CALL SHFBRK
     RC
     RIM
     RLC
-    JNC L_6FE4
+    JNC CASHLF_1
 
-L_6FED:
+CASHLF_2:
     INR C
 
-L_6FEE:
+CASHLF_3:
     INR C
-    JZ L_6FE4
+    JZ CASHLF_1
     RIM
     RLC
-    JC L_6FEE
-    JMP L_700D
+    JC CASHLF_3
+    JMP CASHLF_7
 
-L_6FFA:
+CASHLF_4:
     CALL SHFBRK
     RC
     RIM
     RLC
-    JC L_6FFA
+    JC CASHLF_4
 
-L_7003:
+CASHLF_5:
     INR C
 
-L_7004:
+CASHLF_6:
     INR C
-    JZ L_6FFA
+    JZ CASHLF_4
     RIM
     RLC
-    JNC L_7004
+    JNC CASHLF_6
 
-L_700D:
-    LDA D_FF44
+CASHLF_7:
+    LDA SNDOFF
     ANA A
     CZ BUZZ
     XRA A
     RET
 
-L_7016:
-    CALL L_7003
+;; Times a whole cycle: lets the low level end, then times the next high and low levels together.
+;;
+;; Out:   C = the cycle's length, carry = set if SHIFT+BREAK stopped it
+CASCYC:
+    CALL CASHLF_5
     RC
     MVI C,$00
-    CALL L_6FED
+    CALL CASHLF_2
     RC
-    JMP L_7003
+    JMP CASHLF_5
 
-L_7023:
+;; Shifts a bit into D: 1 for a short half cycle (C below $15), 0 for a long one.
+;;
+;; In:    C = the half cycle's length, D = the bits so far
+;; Out:   D = the bits, A = D
+;; Keeps: BC, E, HL
+CASSHF:
     MOV A,C
     CPI $15
     MOV A,D
@@ -176,32 +214,41 @@ L_7023:
     MOV D,A
     RET
 
+;; Reads a byte from the cassette: waits for a long half cycle, the start bit, then shifts in 8 bits (CASSHF).
+;;
+;; Out:   D = the byte, carry = set if SHIFT+BREAK stopped it
 DATAR:
-    CALL L_6FDB
+    CALL CASHLF
     RC
     MOV A,C
     CPI $15
     JC DATAR
     MVI B,$08
 
-L_7036:
-    CALL L_6FDB
+DATAR_1:
+    CALL CASHLF
     RC
-    CALL L_7023
+    CALL CASSHF
     DCR B
-    JNZ L_7036
+    JNZ DATAR_1
     XRA A
     RET
 
-L_7043:
+;; Turns the cassette's motor on, for E nonzero, or off, by port $E8's bit 3, clearing bits 1 and 2, and keeps the
+;; port's value in PORTE8.
+;;
+;; In:    E = nonzero for on
+;; Out:   A = the port's value
+;; Keeps: BC, HL
+CASMTR:
     LDA PORTE8
     ANI $F1
     INR E
     DCR E
-    JZ L_704F
+    JZ CASMTR_1
     ORI $08
 
-L_704F:
+CASMTR_1:
     OUT $E8
     STA PORTE8
     RET

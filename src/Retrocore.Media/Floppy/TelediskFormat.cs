@@ -7,7 +7,8 @@ namespace Retrocore.Media.Floppy;
 /// <summary>
 ///  Teledisk (TD0), Sydex's format, in which some disks are kept that are not in IMD, such as TRSDOS-II 4.2 for the
 ///  Model 16: a 12-byte header, an optional comment, then each track as its sector count, cylinder and head, and each
-///  sector as its ID, flags and data. It is read; a disk read from one saves as IMD.
+///  sector as its ID, flags and data. It is read, not written; a disk read from one saves in another format, such as
+///  IMD.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -28,7 +29,8 @@ namespace Retrocore.Media.Floppy;
 ///  <para>
 ///   Every CRC is Teledisk's CRC-16 (polynomial <c>$A097</c>, starting at 0); a track header keeps the low byte of
 ///   the CRC of its 3 bytes and a sector header the low byte of its data's. The CRCs are checked, so a damaged image
-///   or one decompressed wrong is refused rather than read as a disk.
+///   or one decompressed wrong is refused rather than read as a disk; MAME does not check them. Encodings must fill
+///   their sector exactly, where MAME fills a short pattern with zeros and cuts long runs short.
 ///  </para>
 /// </remarks>
 public static class TelediskFormat
@@ -37,6 +39,7 @@ public static class TelediskFormat
     private const int CommentHeaderLength = 10;
     private const byte EndOfImage = 0xFF;
 
+    private const byte Duplicated = 0x01;
     private const byte CrcError = 0x02;
     private const byte DeletedData = 0x04;
     private const byte Skipped = 0x10;
@@ -61,8 +64,11 @@ public static class TelediskFormat
     /// <remarks>
     ///  <para>
     ///   A sector skipped as unused or with no data field is left off its track, as IMD's sectors with no data are, and
-    ///   as MAME, which writes its ID with no data, reads it: the controller finds no such sector. A duplicated sector
-    ///   is kept each time it was recorded.
+    ///   as MAME, which writes its ID with no data, reads it: the controller finds no such sector. A sector Teledisk
+    ///   flags as duplicated is kept each time it was recorded. Teledisk can list a track over more than one turn, as
+    ///   it did cylinder 72 side 1 of TRSDOS-II 4.2's image: an unflagged sector the same as one before it on its
+    ///   track, by ID, density, mark, CRC status and data, is that sector read again and is kept once, while one that
+    ///   read differently is kept too, and a track that then holds more than a track can is refused.
     ///  </para>
     /// </remarks>
     /// <param name="image">The file's bytes.</param>
@@ -114,8 +120,13 @@ public static class TelediskFormat
                     CrcError = (flags & CrcError) != 0
                 };
 
-                // Teledisk can list a track over more than one turn of the disk, reading its sectors again.
-                if (disk.Track(cylinder, head & 1).Any(earlier => SameRead(earlier, sector))) { continue; }
+                // Teledisk can list a track over more than one turn of the disk, reading its sectors again; a sector it
+                // found twice on the track it flags.
+                if ((flags & Duplicated) == 0 && disk.Track(cylinder, head & 1).Any(earlier => SameRead(earlier, sector)))
+                {
+                    continue;
+                }
+
                 disk.Add(cylinder, head & 1, sector);
             }
         }

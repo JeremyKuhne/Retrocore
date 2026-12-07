@@ -59,6 +59,11 @@ internal sealed class TelediskLzhuf
     /// </summary>
     internal const int MostFrequent = 0x8000;
 
+    /// <summary>
+    ///  The most a stream may expand to, well beyond any floppy disk's image, which stops a damaged stream early.
+    /// </summary>
+    internal const int LargestOutput = 16 * 1024 * 1024;
+
     // How many of the 64 upper distance codes there are of each length, 3 to 8 bits, the shorter for the nearer.
     private static ReadOnlySpan<byte> CodesOfLength => [0, 0, 0, 1, 3, 8, 12, 24, 16];
 
@@ -115,6 +120,7 @@ internal sealed class TelediskLzhuf
     /// </summary>
     /// <param name="input">The compressed bytes.</param>
     /// <returns>The bytes they expand to, with any the last byte's padding decodes to.</returns>
+    /// <exception cref="InvalidDataException">They expand to more than <see cref="LargestOutput"/> bytes.</exception>
     internal static byte[] Expand(ReadOnlySpan<byte> input) => new TelediskLzhuf(input).Expand();
 
     private byte[] Expand()
@@ -122,12 +128,12 @@ internal sealed class TelediskLzhuf
         byte[] window = new byte[WindowSize];
         window.AsSpan(0, WindowSize - LongestMatch).Fill((byte)' ');
         int next = WindowSize - LongestMatch;
-        List<byte> output = [with(_input.Length * 4)];
+        List<byte> output = [with(Math.Min(_input.Length, LargestOutput / 4) * 4)];
         while (DecodeSymbol() is int symbol and >= 0)
         {
             if (symbol < 256)
             {
-                output.Add((byte)symbol);
+                Add(output, (byte)symbol);
                 window[next] = (byte)symbol;
                 next = (next + 1) & (WindowSize - 1);
                 continue;
@@ -140,13 +146,23 @@ internal sealed class TelediskLzhuf
             {
                 byte value = window[from];
                 from = (from + 1) & (WindowSize - 1);
-                output.Add(value);
+                Add(output, value);
                 window[next] = value;
                 next = (next + 1) & (WindowSize - 1);
             }
         }
 
         return [.. output];
+
+        static void Add(List<byte> output, byte value)
+        {
+            if (output.Count == LargestOutput)
+            {
+                throw new InvalidDataException("The Teledisk image expands to more than any floppy disk holds.");
+            }
+
+            output.Add(value);
+        }
     }
 
     // Fills the bit buffer to more than 8 bits while input remains; false when fewer than needed are left.

@@ -189,9 +189,9 @@ These machines, like the Model I, read five formats, by extension or, for `.dsk`
 | JV3 | Sector tables with density, side and record type per sector. |
 | DMK | Raw tracks with their ID marks' offsets, single and double density. |
 | IMD | ImageDisk, the usual format for Model II disks: FM and MFM, compressed, deleted and bad sectors. |
-| TD0 | Teledisk, read only: normal (`TD`) and packed with Teledisk 2's advanced compression (`td`), its comment, raw, pattern and run-length sectors, FM and MFM, deleted and bad sectors. A sector skipped as unused or with no data field is left off its track, and one Teledisk read twice over a turn is kept once. A disk read from one saves as IMD, DMK or JV3. |
+| TD0 | Teledisk, read only: normal (`TD`) and packed with Teledisk 2's advanced compression (`td`), its comment, raw, pattern and run-length sectors, FM and MFM, deleted and bad sectors. A sector skipped as unused or with no data field is left off its track, and one Teledisk read twice over a turn is kept once. A disk read from one saves as another format, such as IMD. |
 
-A changed disk saves to its image in its own format, or as JV3, DMK or IMD, and on the Model III and 4 as JV1 (`.dsk`,
+A changed disk saves to its image in its own format, but for Teledisk, or as JV3, DMK or IMD, and on the Model III and 4 as JV1 (`.dsk`,
 `.jv1`) where it fits ([Devices.md](Devices.md#the-debug-protocol)). A DMK or IMD image keeps its layout: its tracks,
 gaps and ID offsets, or its comment, modes and compression, so an unchanged disk saves byte for byte. A new IMD image
 is at 250 kbps, or at 500 kbps, an 8-inch drive's, when a track holds more than a 5¼-inch track does.

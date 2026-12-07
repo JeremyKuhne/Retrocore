@@ -222,7 +222,7 @@ including the Disk II's loading every disk locked ([phase 4](#phases)).
 | Disk II | `.woz`, `.dsk`, `.do`, `.po` | the same; `.d13` needs a writer first |
 | 3.5 drive | its own format, 2MG rewrapped | `.po`, `.2mg`, `.hdv`, `.img` |
 | ProFile, slot 7 | `.po`, `.hdv` | the same, and `.2mg` |
-| TRS-80 floppies | JV1 when the disk fits, JV3, DMK, IMD | DMK always; JV3, IMD and JV1 when the disk fits (the Model II: DMK, IMD and JV3) |
+| TRS-80 floppies | JV1 when the disk fits, JV3, DMK, IMD; Teledisk is read only, and saves as another | DMK always; JV3, IMD and JV1 when the disk fits (the Model II: DMK, IMD and JV3) |
 | CoCo floppies | JVC when the disk fits, DMK | DMK always; JVC when the disk fits |
 | Cassettes | the recording | `.cas` (TRS-80, CoCo), `.tap` (Altair) or `.wav` (Apple-1, the CoCo's tapes and recordings, and generated for the CAS machines' supported baud rates) |
 | CoCo ROM pack | never | never |

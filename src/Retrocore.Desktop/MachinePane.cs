@@ -1302,6 +1302,17 @@ internal sealed class MachinePane : ScrollViewer
         if (answer == "Save") { Act(device, "save"); }
     }
 
+    // The image's name, with the drive's first save format for an image it can't save, such as a Teledisk one, so taking
+    // the suggestion doesn't name the image it can't write.
+    private static string SuggestedName(string label, IReadOnlyList<string> saveFormats)
+    {
+        string name = Path.GetFileName(label);
+        string extension = Path.GetExtension(name).TrimStart('.');
+        return saveFormats.Count == 0 || saveFormats.Contains(extension, StringComparer.OrdinalIgnoreCase)
+            ? name
+            : Path.ChangeExtension(name, saveFormats[0]);
+    }
+
     // Saves a disk to an image the person picks; says whether it was saved.
     private async Task<bool> SaveAs(DeviceState device, int? generation = null, string? ejected = null)
     {
@@ -1315,7 +1326,7 @@ internal sealed class MachinePane : ScrollViewer
         IStorageFile? file = await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = $"Save the {Medium(device)} in {device.Info.Name} as",
-            SuggestedFileName = Path.GetFileName(label),
+            SuggestedFileName = SuggestedName(label, device.Info.SaveFormats),
             SuggestedStartLocation = folder,
             FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", device.Info.SaveFormats),
         });

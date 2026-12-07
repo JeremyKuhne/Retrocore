@@ -25,10 +25,23 @@ public sealed class TelediskTests
     private const byte Skipped = 0x10;
     private const byte NoData = 0x20;
 
+    // The header of TRSDOS-II 4.2's image and the first 93 bytes Teledisk 2.1 packed after it, and what they expand to:
+    // its comment, its first track's header and its first sector's ID.
+    private const string Packed =
+        "74640037150205800002BCD6C68F78B19EBC9E6B439CDD783BDDFE876EE759D5B3B602E05E6FABEC"
+            + "AC480437BC28D0856D1F2FDFFAAC254767E1F88C09E15C4C93427E0CCB29FDC0A01F187FE57DF2D5"
+            + "351B87CDDCB9594805DE719F8B790069A38674D867470430DC";
+
+    private const string Expanded =
+        "019256005F070E15102E545253444F532049492076342E32202620545253444F532031362076342E"
+            + "3120666F7220545253204D646C203136004453444420353132206279746520736563746F722C2031"
+            + "2D31362C2031303A31000000000000001A0080470000170000D1";
+
     /// <summary>
     ///  Each sector encoding and flag reads as Teledisk recorded it, packed or not: raw data, a repeated pattern and
     ///  runs, in single and double density; deleted marks and CRC errors kept; sectors skipped or with no data left off
-    ///  their track; a duplicated sector kept each time; and a sector read twice over a turn kept once.
+    ///  their track; a sector flagged as duplicated kept each time, the same data or not; and an unflagged sector read
+    ///  again, over another turn, kept once.
     /// </summary>
     /// <param name="compressed">Whether the image is packed.</param>
     [TestMethod]
@@ -43,6 +56,7 @@ public sealed class TelediskTests
             "0/0 0.0.2 128 FM F8 crc " + Hex(Filled(128, 0xE5)),
             "0/1 0.1.1 256 MFM FB ok " + Hex(Runs()),
             "0/1 0.1.1 256 MFM FB ok " + Hex(Filled(256, 0x11)),
+            "0/1 0.1.5 256 MFM FB ok " + Hex(Counting(256)),
             "0/1 0.1.5 256 MFM FB ok " + Hex(Counting(256)),
             "1/0 9.0.3 512 MFM FB ok " + Hex(Pattern(512, 0x6D, 0xB6)));
     }
@@ -104,6 +118,11 @@ public sealed class TelediskTests
         byte[] overfill = Image(compressed: false, rate: 2, comment: null, [Track(0, 0, Sector(0, 0, 1, 1, 0, Counting(256), [2, 2, 65, 1, 2, 3, 4]))]);
         Refused(overfill, "overfilled runs");
 
+        // A damaged packed image expands to other bytes, which fail their CRCs.
+        byte[] packed = Image(compressed: true, rate: 2, comment: "Note\0", [Track(0, 0, Raw(0, 0, 1, Counting(256)))]);
+        TelediskFormat.Read(packed).Track(0, 0).Should().ContainSingle();
+        Refused(Flip(packed, packed.Length / 2), "packed");
+
         byte[] old = Image(compressed: true, rate: 2, comment: null, [Track(0, 0, Raw(0, 0, 1, Counting(256)))]);
         old[4] = 15;
         Rehead(old);
@@ -135,6 +154,14 @@ public sealed class TelediskTests
         Describe(disk).Should().Equal(Describe(TelediskFormat.Read(image)));
         Trs80DiskImage.Read(image, ".TD0").Format.Should().Be("TD0");
         FloppyImageCodec.ForImage("TD0", image).Should().BeNull("Teledisk is read, not written");
+
+        // The other formats are still found as themselves.
+        FloppyDisk other = new();
+        other.Add(0, 0, new FloppySector(0, 0, 0, Counting(256), doubleDensity: false));
+        Trs80DiskImage.Read(DmkFormat.Write(other), extension: null).Format.Should().Be("DMK");
+        Trs80DiskImage.Read(Jv3Format.Encode(other).Bytes, extension: null).Format.Should().Be("JV3");
+        Trs80DiskImage.Read(new byte[256 * 10], extension: null).Format.Should().Be("JV1");
+        Trs80DiskImage.Read(ImdFormat.Encode(other).Bytes, extension: null).Format.Should().Be("IMD");
     }
 
     /// <summary>
@@ -169,6 +196,23 @@ public sealed class TelediskTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  LZHUF expands Teledisk's own stream: the first 93 packed bytes of TRSDOS-II 4.2's image, from MAME's
+    ///  <c>trs80m2</c> software list, are its comment, dated, its first track's header and its first sector's ID, and
+    ///  the comment's CRC holds. This checks the expansion against Teledisk 2.1 itself, with no fixture.
+    /// </summary>
+    [TestMethod]
+    public void LzhufExpandsTeledisksOwnStream()
+    {
+        byte[] image = Convert.FromHexString(Packed);
+        byte[] expected = Convert.FromHexString(Expanded);
+
+        TelediskFormat.IsTeledisk(image).Should().BeTrue();
+        byte[] expanded = TelediskLzhuf.Expand(image.AsSpan(12));
+        expanded.AsSpan(0, expected.Length).SequenceEqual(expected).Should().BeTrue();
+        TelediskFormat.Crc(expected.AsSpan(2, 0x56 + 8)).Should().Be(0x9201, "the comment's CRC holds");
     }
 
     /// <summary>
@@ -215,9 +259,9 @@ public sealed class TelediskTests
 
         byte[] image = File.ReadAllBytes(path);
         image[..2].Should().Equal((byte)'t', (byte)'d');
-        TelediskComment? comment = TelediskFormat.ReadComment(image);
-        comment?.Created.Should().Be(new DateTime(1995, 8, 14, 21, 16, 46));
-        comment?.Text.Should().Be("TRSDOS II v4.2 & TRSDOS 16 v4.1 for TRS Mdl 16\nDSDD 512 byte sector, 1-16, 10:1");
+        TelediskComment comment = TelediskFormat.ReadComment(image) ?? throw new AssertFailedException("No comment.");
+        comment.Created.Should().Be(new DateTime(1995, 8, 14, 21, 16, 46));
+        comment.Text.Should().Be("TRSDOS II v4.2 & TRSDOS 16 v4.1 for TRS Mdl 16\nDSDD 512 byte sector, 1-16, 10:1");
 
         FloppyDisk disk = TelediskFormat.Read(image);
         disk.Cylinders.Should().Be(77);
@@ -246,7 +290,8 @@ public sealed class TelediskTests
             Sector(0, 1, 3, 1, NoData, [], []),
             Raw(0, 1, 1, Filled(256, 0x11), Duplicated),
             Raw(0, 1, 5, Counting(256)),
-            Raw(0, 1, 5, Counting(256))),
+            Raw(0, 1, 5, Counting(256)),
+            Raw(0, 1, 5, Counting(256), Duplicated)),
         Track(1, 0, Sector(9, 0, 3, 2, 0, Pattern(512, 0x6D, 0xB6), [1, 0, 1, 0x6D, 0xB6]))
     ];
 

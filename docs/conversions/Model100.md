@@ -166,6 +166,8 @@ The IDs are M100.
   for a single or double only; it is `FSIGN` now, and `VSIGN` is Microsoft's, for any type. MBASIC's `MOVRM` reads E,
   D, C and B, low byte first; the Model 100 keeps the routine and the name for words in that order, and `MOVRMN` reads
   a stored single, C, B, E and D. `L_7FF4`, in Startup.asm, which IPWR_11 calls, waits for Startup.asm's round.
+  A label inside one of Level II's inner labels is numbered after the documented routine around it, as MBASIC's
+  `FFXFLV_1` is: `FOUTCV_1`, `FFXFLV_1`, `FOUBE1_1`.
 
 ## Names that are not Microsoft's or Tandy's
 

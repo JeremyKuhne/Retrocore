@@ -339,7 +339,7 @@ public sealed partial class BasicEvaluator
 
     // A result of + - * / or ^. The Model 100's math package works in double precision: a single operand is made a
     // double and the result is one, and only an integer by an integer, for + - and *, stays an integer unless it
-    // overflows (Math2.asm's single routines through CONDS; INTDIV makes / single, so double).
+    // overflows (Math2.asm's single routines widen through CONDS; INTDIV makes / single, so double).
     private BasicResult Arithmetic(double value, BasicResult left, BasicResult right, bool integers = true)
     {
         if (!Model100) { return new(new(value), left.Double || right.Double); }

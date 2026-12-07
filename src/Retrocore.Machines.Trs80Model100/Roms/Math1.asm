@@ -143,9 +143,10 @@ DADD_4:
 
 ;; Normalizes the FAC, so that its first digit is not zero, then rounds it (DROUND).
 ;;
-;; Remarks: A leading zero digit is shifted out first, then the whole zero bytes moved out, the exponent going down
-;; by each digit moved. A mantissa of all zeros, guard byte included, makes the FAC zero. An exponent that falls to
-;; exactly 0 leaves a positive number's byte 0, which is zero, and a negative one's $80.
+;; Remarks: The leading zero bytes are counted, a zero digit after them shifted out, and the rest moved up over the
+;; zero bytes, the exponent going down by each digit. A mantissa of all zeros, guard byte included, makes the FAC
+;; zero. An exponent that falls to exactly 0 leaves a positive number's byte 0, which is zero, and a negative one's
+;; $80, which SIGN reads as negative, not zero.
 ;;
 ;; In:    FAC = an unnormalized number, from FAC+1 to the guard byte at FAC+8
 ;; Out:   FAC = the number normalized and rounded
@@ -451,7 +452,8 @@ DSHFTR_5:
 ;; Remarks: The FAC is copied to DTEMP and MULDBL builds MULTBL, its multiples by 80, 40, 20, 10, 8, 4 and 2 below
 ;; it. Each byte of ARG, from the last nonzero one up, adds the multiples its bits select into the product in the
 ;; FAC, which then moves down a byte (two digits); so the 28-digit product ends from FAC+1 to FAC+14, and is
-;; normalized and rounded on its guard byte. The result's sign and exponent wait at DEXP, below the FAC.
+;; normalized and rounded on its guard byte, the digits past it dropped. The result's sign and exponent wait at
+;; DEXP, below the FAC.
 ;;
 ;; In:    FAC, ARG = double-precision numbers
 ;; Out:   FAC = FAC * ARG; zero if either is zero or the exponent falls below the range

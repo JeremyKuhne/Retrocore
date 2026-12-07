@@ -10,23 +10,23 @@ namespace Retrocore.Machines.Chips;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Control words: bit 0 clear is the vector; <c>$xF</c> sets the mode in bits 6-7, and mode 3 takes the
-///   direction of each bit next (1 input); <c>$x7</c> is the interrupt control word (bit 7 enable, bit 6 AND, bit 5
-///   active high, bit 4 the mask follows, whose set bits are not watched); <c>$x3</c> sets only the enable. In
-///   mode 3 the port interrupts when the watched inputs become active: any of them, or with AND all. Port A
-///   outranks port B. The handshake strobes are not connected here, so modes 1 and 2 never interrupt.
+///   Control words: bit 0 clear is the vector; <c>$xF</c> sets the mode in bits 6-7, and mode 3 takes the direction of
+///   each bit next (1 input); <c>$x7</c> is the interrupt control word (bit 7 enable, bit 6 AND, bit 5 active high, bit
+///   4 the mask follows, whose set bits are not watched); <c>$x3</c> sets only the enable. In mode 3 the port
+///   interrupts when the watched inputs make its condition true: any of them active, or with AND all. Port A outranks
+///   port B. The handshake strobes are not connected here, so modes 1 and 2 never interrupt.
 ///  </para>
 ///  <para>
 ///   A mode 3 interrupt comes only when the inputs change so that the condition goes from false to true: "A Mode 3
 ///   interrupt will be generated only if the result of a Mode 3 logical operation changes from false to true" (Zilog's
 ///   Z80-PIO Technical Manual, 1977, section 5.4). So writing the interrupt control word or the mask while the
-///   condition already holds does not interrupt, nor does any other control word; the port waits for the inputs to
-///   make the condition false and then true again.
-///   The condition becoming true makes an interrupt pending whether or not the port's interrupt is enabled; it reaches
-///   the CPU once it is ("If an interrupt is pending when the enable flag is set, it will then be enabled onto the CPU
-///   interrupt request line", section 4.4). Among control words, only an interrupt control word with bit 4 set, the
-///   mask following, resets a pending interrupt, and none is latched until that mask is written: "interrupts are
-///   enabled by the rising edge of the first M1 following the setting of the mask" (section 7.2).
+///   condition already holds does not interrupt, nor does any other control word; the port waits for the inputs to make
+///   the condition false and then true again. The condition becoming true makes an interrupt pending whether or not the
+///   port's interrupt is enabled; it reaches the CPU once it is ("If an interrupt is pending when the enable flag is
+///   set, it will then be enabled onto the CPU interrupt request line", section 4.4). Among control words, only an
+///   interrupt control word with bit 4 set, the mask following, resets a pending interrupt, and none is latched until
+///   that mask is written (section 7.2: "interrupts are enabled by the rising edge of the first M1 following the
+///   setting of the mask"; that M1 is not modeled).
 ///  </para>
 /// </remarks>
 public sealed class Z80Pio : IZ80DaisyDevice

@@ -325,11 +325,13 @@ public class MachineInstructionSteppingTests
         machine.Bus.Out(0xE2, 0xCF); // Bit control
         machine.Bus.Out(0xE2, 0xFF); // All inputs
         machine.Bus.Out(0xE2, 0xB7); // Enabled, active high, mask follows
+        machine.Bus.Out(0xE4, 0xD8); // Force interrupt now: INTRQ is high
         machine.Bus.Out(0xE2, 0xFE); // Watch bit 0, the FD1791's INTRQ
+        machine.Bus.Tick();
+        machine.InterruptRequested.Should().BeFalse("INTRQ was already high when the mask was written");
         machine.Bus.In(0xE4);
         machine.Bus.Tick();
-        machine.InterruptRequested.Should().BeFalse("INTRQ has not risen since the mask was written");
-        machine.Bus.Out(0xE4, 0xD8); // Force interrupt now: INTRQ rises
+        machine.Bus.Out(0xE4, 0xD8); // INTRQ rises
         machine.Bus.Tick();
         machine.InterruptRequested.Should().BeTrue();
         machine.StepInstruction().Cycles.Should().Be(0, "IFF1 is clear");

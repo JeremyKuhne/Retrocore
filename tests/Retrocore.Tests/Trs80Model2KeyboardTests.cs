@@ -22,6 +22,7 @@ public class Trs80Model2KeyboardTests
     private const int Scan = 377 * 40;
     private const int Send = 294 * 40;
     private const int Latch = 302 * 40;
+    private const int Aging = 85 * 40;
 
     /// <summary>
     ///  Every code from <c>$00</c> to <c>$7F</c> has a key but <c>`</c>, which no table of the keyboard ROM holds; CTRL
@@ -82,6 +83,36 @@ public class Trs80Model2KeyboardTests
         TicksUntilReady(held).Should().BeInRange(Latch, Scan + Send + Latch);
         held.Read().Should().Be((byte)'B');
         held.IsTyping.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The ROM sets its aging count (<c>$1D</c>) to <c>$38</c> at reset and to 3 when it runs out, counting each call
+    ///  of <c>$019F</c>: one at the start of each scan's end, and one more after sending. The 56th call, at the 56th
+    ///  scan's end, ages the list of keys just pressed, 85 cycles before a code sent there latches; the 59th, after the
+    ///  57th scan's send, makes that scan 85 cycles longer.
+    /// </summary>
+    [TestMethod]
+    public void AgesTheKeysJustPressedEveryThirdCall()
+    {
+        Trs80Model2Keyboard keyboard = new();
+
+        // Just past the 55th scan's end, none of which has aged.
+        int ticks = FirstScan + (54 * Scan) + 1;
+        for (int tick = 0; tick < ticks; tick++) { keyboard.Tick(); }
+
+        keyboard.Type((byte)'A');
+        TicksUntilReady(keyboard).Should().Be(Scan - 1 + Aging + Latch, "the 56th call ages first");
+        keyboard.Read();
+
+        // Taken at once, B goes at the 57th scan's end (calls 57 and 58). The 56th scan, lengthened by its aging and
+        // send, ends Scan + Aging + Send after it began, which was Aging + Latch before A latched; B latches Latch later.
+        keyboard.Type((byte)'B');
+        keyboard.Type((byte)'C');
+        TicksUntilReady(keyboard).Should().Be(Scan + Send);
+        keyboard.Read();
+
+        // The 59th call, after B's send, lengthens the 57th scan, so C comes a scan, a send and the aging after B.
+        TicksUntilReady(keyboard).Should().Be(Scan + Send + Aging);
     }
 
     /// <summary>

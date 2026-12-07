@@ -1381,3 +1381,61 @@ The CoCo 2's, with and without the pak, the VIC-20's and the 64's ranges do not 
 rows are the corpus's own disks, so they are not held out; the 64 row is the idle machine, not the training cartridge.
 Kept. Stepping and batching end alike on each workload with the new build, and `--smoke-seconds 4` runs the CoCo 3,
 the CoCo 2 with the pak, the IIe with a Mockingboard and the 64 at full speed.
+
+### The CoCo's pak called through its own type, and the profile retrained (2026-12-07)
+
+The Multi-Pak (#492) made the pak in the cartridge port a `CocoPak` and called its `Tick`, `Cart`,
+`DrivesNonMaskableInterrupt` and `DrivesHalt` virtually: `Tick` once a cycle, and NMI and HALT twice, when
+`CocoMachine.UpdateSignals` looks at them. Native AOT calls them through the vtable. Each build was trained on its own
+source with the CoCo 2 idle alone (`tools/Update-DesktopPgo.ps1`, 5 s) and run in five alternating rounds of
+`--benchmark 0.5` at affinity `0x50`, giving the medians in MHz below. The builds before #501 have no `multiPak` launch
+option, so the table has no Multi-Pak column; e93a571e's Multi-Pak figure is with the fixes below.
+
+| Build | With the RS-232 Pak | With the disk controller | Idle |
+| --- | ---: | ---: | ---: |
+| Before #492 (a564208a) | 39.4 | 38.4 | 48.2 |
+| #492 (79e53fd0) | 31.1 | 33.7 | 45.5 |
+| #500 (f700bfab) | 31.2 | 31.8 | 44.3 |
+| e93a571e | 28.8 | 30.3 | 40.1 |
+
+#492 cost the CoCo 2 with the pak a fifth of its speed. A CPU profile put that in the calls themselves rather than in
+the work behind them, so paks of known types called non-virtually through a type switch gained nothing. The bus now
+keeps the pak in the port typed as its sealed class beside it, so `Tick` calls it directly. NMI and HALT are read from
+the one disk controller, in the port or a Multi-Pak's slot (`CocoMultiPak.DiskController`, set by `Fit`), and the
+`Drives*` virtuals are gone. Same setup, one run, against e93a571e at 28.30, 29.26, 39.85 and a Multi-Pak at 17.57:
+
+| Fix | With the RS-232 Pak | With the disk controller | Idle | With a Multi-Pak (pak, disk) |
+| --- | ---: | ---: | ---: | ---: |
+| NMI and HALT cached in fields | 33.78 (24.57-35.65) | 35.50 (33.29-35.62) | 40.35 (38.48-40.99) | 22.17 (21.67-22.51) |
+| Read from the disk controller, kept | 33.24 (32.36-34.49) | 32.74 (31.56-34.23) | 38.71 (38.40-41.10) | 26.51 (25.85-26.61) |
+
+Caching NMI and HALT in fields was rejected. They went stale until the next cycle's `Tick` whenever a public call
+outside the bus changed them, such as `CocoMultiPak.Fit` or a read of the WD1793's status; the kept version reads them
+live, which `ScsGoesToTheSelectedSlotAndNmiAndHaltFromAny` now checks. The pak is still a sixth below before #492, and
+a Multi-Pak still clocks its slots virtually. Idle is also lower at e93a571e than before #492 in this setup; this
+change, with the full corpus below, runs it at 45.
+
+The profile from 2026-12-05 predates #492, #500, #502 and #506, so it was retrained on this change with the unchanged
+corpus (`tools/Update-DesktopPgoCorpus.ps1`). Same source, Release Native AOT, `--Ot`, `x86-64-v3`, the shipped
+profile against the new one, as above:
+
+| Workload | Shipped | New | Change |
+| --- | ---: | ---: | ---: |
+| CoCo 2, idle | 38.95 (38.23-40.19) | 45.32 (44.25-48.68) | +16.4% |
+| CoCo 2 with the RS-232 Pak, idle | 34.75 (33.70-35.66) | 37.30 (35.16-37.91) | +7.3% |
+| CoCo 2 with the disk controller, idle | 36.04 (35.19-36.56) | 37.53 (36.06-38.88) | +4.1% |
+| CoCo 2 with a Multi-Pak (pak, disk), idle | 28.59 (27.71-29.16) | 29.35 (29.03-30.03) | +2.7% |
+| CoCo 3, idle, on the ROM dumps | 22.57 (22.41-28.33) | 30.86 (29.73-31.50) | +36.7% |
+| PET, idle | 52.02 (50.60-53.83) | 52.82 (51.70-53.98) | +1.5% |
+| VIC-20, idle | 36.44 (33.89-36.90) | 35.21 (33.20-35.91) | -3.4% |
+| Atari 800, idle | 12.94 (12.66-13.04) | 12.94 (12.87-13.10) | 0.0% |
+| BBC Micro, idle | 24.75 (23.78-25.35) | 25.46 (25.35-25.79) | +2.9% |
+| Model I, idle | 138.11 (118.62-154.76) | 142.30 (138.11-147.31) | +3.0% |
+| IIe, idle | 53.45 (53.24-55.70) | 55.79 (52.49-58.12) | +4.4% |
+| 64, idle | 15.74 (15.52-16.08) | 16.47 (16.13-16.61) | +4.6% |
+
+The ranges of the CoCo 2 idle, the CoCo 3 and the 64 do not overlap, and the BBC Micro's only touch at 25.35; the rest overlap. The VIC-20 was also a
+few percent lower in a candidate trained on e93a571e alone, within its range both times. Adding a CoCo with the pak to
+the corpus helped the pak 6% but cost the idle CoCo 12%, so the corpus is unchanged. Kept. Stepping and batching end
+alike on each workload with the new build. `--smoke-seconds 4` runs the CoCo 3, the CoCo 2 with the pak, the CoCo 2
+with a Multi-Pak, the IIe with a Mockingboard and the 64 at full speed.

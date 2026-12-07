@@ -10,7 +10,7 @@
 ;; Remarks: The characters are echoed as typed, from the column where the line starts (INLCOL). Backspace, left
 ;; arrow and DEL erase the last character; Control-U and Control-X erase the line; Tab is kept; Control-C ends with
 ;; carry set (one that stops a paste is only skipped); Return ends the line. Other control characters are ignored,
-;; and past 254 characters the beeper sounds. On the Tandy 102, L_7FFA also puts a comma at BUFMIN at Return.
+;; and past 254 characters the beeper sounds. On the Tandy 102, BUFCOM also puts a comma at BUFMIN at Return.
 ;;
 ;; Out:   HL = BUFMIN, BUF less 1, carry = set for Control-C
 INLIN:
@@ -75,7 +75,7 @@ INLEND:
 .if MODEL = 100
     LXI H,BUFMIN                        ; carry clear
 .else
-    JMP L_7FFA                          ; a comma at BUFMIN, then HL = BUFMIN
+    JMP BUFCOM                          ; a comma at BUFMIN, then HL = BUFMIN
 .endif
 
     RET

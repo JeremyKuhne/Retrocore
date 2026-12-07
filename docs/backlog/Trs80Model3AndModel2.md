@@ -5,9 +5,9 @@ known good dump, byte-identical to MAME's dumps, and boot to their prompts. This
 the Model I. Hardware beyond that, such as the RS-232 ports, hard disks and the Model 16's 68000, is out of its
 scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-yet) lists it.
 
-**Status:** every stage is built; what each still lacks is listed with it: TRSDOS on the Model II writing a file; the
-Model II's disk change signal; Teledisk images, for TRSDOS-II 4.2; MAME's `cpu_fc86` Model II boot ROM, which needs a
-good dump; and TRSDOS 1.3 writing.
+**Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal;
+Teledisk images, for TRSDOS-II 4.2; MAME's `cpu_fc86` Model II boot ROM, which needs a good dump; and TRSDOS 1.3
+writing.
 
 ## Stages
 
@@ -46,7 +46,14 @@ good dump; and TRSDOS 1.3 writing.
        operation changes from false to true", so no control word interrupts now; an interrupt that comes while the port
        is disabled waits for it to be enabled, only the mask following resets it, and the port is enabled once that mask
        is written (`Z80PioTests`). TRSDOS writes `$D0`, as in MAME.
-     - **Writing.** TRSDOS on the Model II writing a file and its image saved back is untested.
+     - **Writing.** Done: TRSDOS 1.2, 2.0a and 2.0b copy a file on their one disk, and the image saved back boots and
+       lists it (`Trs80Model2RomTests.DosSavesAFile`). The copy had stopped with `ERROR 128`, where MAME 0.289's, given
+       the same keys by hand, finishes. A trace of the ports showed why: TRSDOS checks each sector it writes by reading
+       it back through a DMA search, with port A at its own code at `$0C0E`, but the DMA did not model searches and
+       wrote what it read there, over TRSDOS's seek routine; the next seek then went to whatever the data register held,
+       track 0, whose FM IDs a double-density verify does not find. The DMA now searches, writing nothing, compares with
+       the match and mask bytes, and stops and interrupts on a match (`Z80PeripheralBusTests.DmaSearchWritesNothing` and
+       `DmaSearchStopsOnMatch`).
      - **The keyboard codes.** Done: they are the keyboard ROM's (`65-1991`), checked against its tables, and so is
        its timing: a code at the end of each scan of the keys, once the last is taken, where it had been ASCII as
        remembered, every code typed, 10 ms apart. CAPS sets bit 7, which TRSDOS clears; CTRL gives `|`, `\`, `~` and
@@ -92,5 +99,6 @@ good dump; and TRSDOS 1.3 writing.
    DMK, IMD, DSK or JV1, and the Model II's as IMD, DMK or JV3. A DMK or IMD image keeps its layout, so the DMK and IMD
    DOS images save back byte for byte unchanged, and the JV3 ones to the same sectors (`Trs80DiskSaveTests`). LDOS
    5.1.3, TRSDOS 6.0 and 6.2 and LS-DOS 6.3 write a file that the saved image boots with and lists
-   (`Trs80Model3RomTests.DosSavesAFile`). Still open: TRSDOS 1.3's `DUMP` stops with `ERROR 11` after reading its
+   (`Trs80Model3RomTests.DosSavesAFile`), and so do TRSDOS 1.2, 2.0a and 2.0b on the Model II
+   (`Trs80Model2RomTests.DosSavesAFile`). Still open: TRSDOS 1.3's `DUMP` stops with `ERROR 11` after reading its
    directory, before it writes a sector, and its `COPY` does not finish.

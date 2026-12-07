@@ -230,7 +230,7 @@ DSP:
     RST 7                               ; the hook $08
     .byte $08                           ; the hook's offset in the table at $FADA
     CALL DSP_1
-    JMP L_14ED                          ; restore the registers and return
+    JMP POPALL                          ; restore the registers and return
 
 DSP_1:
     MOV C,A

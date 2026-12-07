@@ -336,6 +336,205 @@ public sealed class Z80PeripheralBusTests
         dma.AddressB.Should().Be(0x2FFA);
     }
 
+    /// <summary>
+    ///  A search reads the source and writes nothing to the destination (Zilog's Z80 CPU Peripherals User Manual,
+    ///  UM008101-0601, the search class, page 59). TRSDOS on the Model II checks a sector it has written by reading it
+    ///  back this way, with port A its own code, a mask of <c>$FF</c> and no stop on match; while the DMA wrote it, the
+    ///  read-back overwrote TRSDOS's seek routine and its <c>COPY</c> stopped with <c>ERROR 128</c>.
+    /// </summary>
+    [TestMethod]
+    public void DmaSearchWritesNothing()
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+        for (int index = 0; index < 4; index++)
+        {
+            machine.Bus.Write((ushort)(0x2000 + index), 0xC9);
+            machine.Bus.Write((ushort)(0x3000 + index), (byte)(0x11 * (index + 1)));
+        }
+
+        // Search only, B to A, port A $2000, length 3 (four bytes); A memory, incrementing; B memory, incrementing;
+        // mask $FF and match $FF, as TRSDOS gives them; byte mode, port B $3000; RDY active low; load; force ready;
+        // enable.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7A, 0x00, 0x20, 0x03, 0x00, 0x14, 0x10, 0x98, 0xFF, 0xFF, 0x8D, 0x00, 0x30, 0x92, 0xCF, 0xB3,
+            0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        dma.Enabled.Should().BeFalse("the block ended");
+        dma.Counter.Should().Be(3);
+        dma.AddressB.Should().Be(0x3004, "the source read all four bytes");
+        for (int index = 0; index < 4; index++)
+        {
+            machine.Bus.Read((ushort)(0x2000 + index)).Should().Be(0xC9, "a search writes nothing");
+        }
+
+        machine.Bus.Out(0xF8, 0xBF);
+        byte status = machine.Bus.In(0xF8);
+        (status & 0x10).Should().Be(0, "bit 4 clear: a byte matched, as a mask of $FF compares no bits");
+        (status & 0x20).Should().Be(0, "bit 5 clear: the end of a block");
+
+        // Load sets bit 5 and keeps bit 4, the match: only a reset or Reinitialize Status Byte sets bit 4 again.
+        machine.Bus.Out(0xF8, 0xCF);
+        machine.Bus.Out(0xF8, 0xBF);
+        status = machine.Bus.In(0xF8);
+        (status & 0x30).Should().Be(0x20, "Load keeps the match");
+        machine.Bus.Out(0xF8, 0x8B);
+        machine.Bus.Out(0xF8, 0xBF);
+        (machine.Bus.In(0xF8) & 0x30).Should().Be(0x30, "Reinitialize Status Byte clears it");
+    }
+
+    /// <summary>
+    ///  A search and transfer copies each byte and compares it with the match byte, ignoring the bits the mask sets;
+    ///  with stop on match it stops after the byte that matches, before the end of the block, and interrupts on the
+    ///  match with bits 1-2 of a status-affected vector 01 (UM008101-0601, Write Register 3, Figure 43, and Write
+    ///  Register 4's interrupt control byte, Figure 44).
+    /// </summary>
+    [TestMethod]
+    public void DmaSearchStopsOnMatch()
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+        for (int index = 0; index < 6; index++)
+        {
+            machine.Bus.Write((ushort)(0x1000 + index), (byte)(0x10 * (index + 1)));
+        }
+
+        // Search and transfer, A to B, port A $1000, length 5 (six bytes); both memory, incrementing; stop on match,
+        // mask $0F and match $35, which $30 matches in its high bits; byte mode, port B $3000, interrupting on a match
+        // and at the end of a block with vector $A8, status affecting it; RDY active low; load; force ready; enable
+        // interrupts; enable.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7F, 0x00, 0x10, 0x05, 0x00, 0x14, 0x10, 0x9C, 0x0F, 0x35, 0x9D, 0x00, 0x30, 0x33, 0xA8, 0x92, 0xCF,
+            0xB3, 0xAB, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        dma.Enabled.Should().BeFalse("the match stopped it");
+        dma.AddressA.Should().Be(0x1003, "it read three bytes");
+        dma.Counter.Should().Be(2, "the byte that matched does not count (Table 12)");
+        machine.Bus.Read(0x3002).Should().Be(0x30, "the byte that matched was copied");
+        machine.Bus.Read(0x3003).Should().Be(0, "nothing after it was");
+        dma.PendingVector.Should().Be(0xAA, "bits 1-2 are 01, a match");
+
+        machine.Bus.Out(0xF8, 0xBF);
+        byte status = machine.Bus.In(0xF8);
+        (status & 0x10).Should().Be(0, "bit 4 clear: a byte matched");
+        (status & 0x20).Should().NotBe(0, "bit 5 set: the block did not end");
+    }
+
+    /// <summary>
+    ///  A search that interrupts on a match but does not stop on one interrupts when the block ends, with bits 1-2 of a
+    ///  status-affected vector 01 (UM008101-0601, Write Register 4's interrupt control byte, Figure 44).
+    /// </summary>
+    [TestMethod]
+    public void DmaMatchInterruptsAtTheEndOfTheBlock()
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+        machine.Bus.Write(0x1001, 0x5A);
+
+        // Search only, A to B, port A $1000, length 3 (four bytes); A memory, incrementing; B memory, fixed; match
+        // $5A, comparing every bit, with WR3's bit 5 enabling interrupts; byte mode, port B $3000, interrupting on a
+        // match with vector $A8, status affecting it; RDY active low; load; force ready; enable.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7E, 0x00, 0x10, 0x03, 0x00, 0x14, 0x20, 0xB8, 0x00, 0x5A, 0x9D, 0x00, 0x30, 0x31, 0xA8, 0x92, 0xCF,
+            0xB3, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        machine.Bus.Tick();
+        machine.Bus.Tick();
+        machine.Bus.Tick();
+        machine.Bus.Tick();
+        machine.Bus.Tick();
+        dma.AddressA.Should().Be(0x1002, "the second byte, which matched, was read");
+        dma.PendingVector.Should().BeNull("the match did not stop the search");
+
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        dma.Enabled.Should().BeFalse("the block ended");
+        dma.Counter.Should().Be(3);
+        dma.PendingVector.Should().Be(0xAA, "bits 1-2 are 01, a match");
+    }
+
+    /// <summary>
+    ///  Reinitialize Status Byte and Reset forget a match: a search stopped on one with interrupts off, then resumed
+    ///  after <c>$8B</c>, or after <c>$C3</c> and force ready again, interrupts at the end of the block with bits 1-2
+    ///  10, the end of the block alone.
+    /// </summary>
+    /// <param name="reset">Whether Reset, rather than Reinitialize Status Byte, comes between.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void DmaReinitializedStatusForgetsTheMatch(bool reset)
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+        machine.Bus.Write(0x1001, 0x5A);
+
+        // Search only, A to B, port A $1000, length 3; A memory, incrementing; B memory, fixed; stop on match $5A;
+        // port B $3000, interrupting on a match and at the end of a block with vector $A8, status affecting it; RDY
+        // active low; load; force ready; enable, with interrupts off.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7E, 0x00, 0x10, 0x03, 0x00, 0x14, 0x20, 0x9C, 0x00, 0x5A, 0x9D, 0x00, 0x30, 0x33, 0xA8, 0x92, 0xCF,
+            0xB3, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        dma.AddressA.Should().Be(0x1002, "the match stopped it");
+        dma.Counter.Should().Be(2, "a search only counts the byte that matched (Table 12)");
+        dma.PendingVector.Should().BeNull("interrupts are off");
+
+        // Reinitialize the status byte, or reset and force ready, enable interrupts and go on to the end of the block.
+        foreach (byte value in reset ? (byte[])[0xC3, 0xB3, 0xAB, 0x87] : [0x8B, 0xAB, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        dma.Enabled.Should().BeFalse("the block ended");
+        dma.PendingVector.Should().Be(0xAC, "bits 1-2 are 10: the block ended, and no byte matched since");
+    }
+
+    /// <summary>
+    ///  With auto restart, the end of a block starts the next and leaves the status byte's bit 5 set, showing no end of
+    ///  a block, as the manual says of Auto Restart (UM008101-0601, the Interrupts section).
+    /// </summary>
+    [TestMethod]
+    public void DmaAutoRestartLeavesTheEndOfBlockBitSet()
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+
+        // A to B, port A $1000, length 1 (two bytes), both memory, incrementing, port B $3000; RDY active low with
+        // auto restart; load; force ready; enable.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7D, 0x00, 0x10, 0x01, 0x00, 0x14, 0x10, 0x8D, 0x00, 0x30, 0xB2, 0xCF, 0xB3, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        for (int tick = 0; tick < 5; tick++) { machine.Bus.Tick(); }
+
+        dma.Enabled.Should().BeTrue("the block restarted");
+        dma.AddressA.Should().Be(0x1000, "the restart loaded port A's address again");
+        machine.Bus.Out(0xF8, 0xBF);
+        (machine.Bus.In(0xF8) & 0x20).Should().NotBe(0, "bit 5 stays set across an auto restart");
+    }
+
     private static void FinishInstruction<TBus>(
         Z80Processor<TBus> processor, Action step, Action<ProcessorCycle> observe)
         where TBus : IProcessorBus, IIoBus

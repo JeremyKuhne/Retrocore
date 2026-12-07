@@ -2,28 +2,36 @@
 ;;
 ;; Runs at $7D33-$7FFF. Model100.asm describes the ROM as a whole and how it is named.
 
-
+;; The cold start, at power-on and reset: sets up the 8155, then resumes after POWER OFF,RESUME or a power failure if
+;; the RAM kept its state, or else initialises it (COLDIN).
+;; Remarks: The Model 100 first waits for 10000 loops. The Tandy 102 goes to L_1BA8 unless A is 1, then waits for port
+;; $D8's bit 7. Holding CTRL and BREAK at reset (port $E8's modifier row) forces COLDIN, as do a RAM image whose first
+;; word is not $8A4D (D_F5F0), RAM that starts elsewhere than before (RAMSIZ, D_FAC1) or D_F605's check. After PWROFF
+;; (D_F5F2 = $9C0B), the stack is restored (PWRSP), the I/O initialised again (IORSM), the screen redrawn and the
+;; caller resumed (POPALL), or the character being drawn (DRWCHR_4); while EDIT runs (D_F651) it initialises the I/O
+;; again too and goes back to EDIT (L_5FDD); otherwise it falls into IORSM's body, initialising the I/O
+;; with a boot from the I/O controller allowed, and goes to MENU, typing the IPL text at $FAAF (FNKPTR).
 .if MODEL = 100
 COLD:
     DI
     LXI SP,$FCC0
     LXI H,$2710
 
-L_7D3A:
+COLD_1:
     DCX H
     MOV A,H
     ORA L
-    JNZ L_7D3A
+    JNZ COLD_1
 .else
 COLD:
     LXI SP,$FCC0
     DCR A
     JNZ L_1BA8
 
-L_7D3A:
+COLD_1:
     IN $D8
     ANA A
-    JP L_7D3A
+    JP COLD_1
 .endif
 
     MVI A,$43
@@ -36,58 +44,58 @@ L_7D3A:
     ANI $82
     MVI A,$ED
     OUT $BA
-    JZ L_7DE7
+    JZ COLDIN
     LHLD D_F5F0
     LXI D,$8A4D
     RST 3
-    JNZ L_7DE7
+    JNZ COLDIN
     LDA D_FAC1
     MOV D,A
-    CALL L_7EE1
+    CALL RAMSIZ
     CMP D
-    JNZ L_7DE7
+    JNZ COLDIN
     CALL D_F605
     MVI A,$00
-    JNZ L_7D75
+    JNZ COLD_2
     DCR A
 
-L_7D75:
-    LXI H,$F62A
+COLD_2:
+    LXI H,D_F62A
     CMP M
-    JNZ L_7DE7
+    JNZ COLDIN
     LHLD D_F5F2
     XCHG
     LXI H,$0000
     SHLD D_F5F2
     LXI H,$9C0B
     RST 3
-    JNZ L_7DA8
-    LHLD D_FABE
+    JNZ COLD_3
+    LHLD PWRSP
     SPHL
     CALL D_F5F6
-    CALL L_7DD0
+    CALL IORSM
     LHLD DRWSP
     PUSH H
     CALL REDRAW
     POP H
     MOV A,H
     ANA A
-    JZ L_14ED
+    JZ POPALL
     SPHL
     JMP DRWCHR_4
 
-L_7DA8:
+COLD_3:
     LDA D_F651
     ANA A
-    JZ L_7DBB
-    CALL L_7DD0
+    JZ COLD_4
+    CALL IORSM
     CALL L_5D53
     CALL REDRAW
     JMP L_5FDD
 
-L_7DBB:
-    LXI H,$FAAF
-    SHLD D_F62C
+COLD_4:
+    LXI H,D_FAAF
+    SHLD FNKPTR
     LHLD STKTOP
     SPHL
     CALL D_F5F6
@@ -96,31 +104,40 @@ L_7DBB:
     PUSH H
     .byte $F6                           ; ORI $AF: skips the next byte
 
-L_7DD0:
+;; Initialises the I/O again (IOINIT, without a boot when entered here), clears D_F656, and turns the serial port back
+;; on with its settings (SETSER, from SERSET) if it was on (SEROPN).
+IORSM:
     XRA A
     CALL IOINIT
     XRA A
     STA D_F656
-    LDA D_FF43
+    LDA SEROPN
     ANA A
     RZ
-    LXI H,$F65A
+    LXI H,SERSET-1
     RST 2
     CNC INXHRT
     JMP SETSER
 
-L_7DE7:
+;; Initialises the RAM: finds where it starts (RAMSIZ), copies the RAM image from RAMIMG to $F5F0, sets the hooks
+;; (HOOKIN), the power-off timer, the function keys (STFNK) and the ROM programs' directory entries (ROMDIR), clears
+;; the rest of the directory, makes room for one file (SETMAX), an empty BASIC program and empty files, initialises
+;; the I/O (INITIO) and the clock (CLKINI), and goes to MENU.
+;;
+;; Remarks: With D_F605's hook returning zero, D_F62A is set to $FF, which COLD compares later, and a directory entry
+;; at $F9BA is made from the 6 bytes at $FAA6.
+COLDIN:
     LXI SP,$F5E6
-    CALL L_7EE1
+    CALL RAMSIZ
     MVI B,$90
     LXI D,$F5F0
     LXI H,RAMIMG
     CALL L_2542
-    CALL L_7EC6
+    CALL HOOKIN
     MVI A,$0C
     STA D_F930
     MVI A,$64
-    STA D_F931
+    STA PWRCNT
     LXI H,D_5B46
     CALL STFNK
     CALL L_6C93
@@ -131,14 +148,14 @@ L_7DE7:
     MVI B,$D1
     XRA A
 
-L_7E1C:
+COLDIN_1:
     MOV M,A
     INX H
     DCR B
-    JNZ L_7E1C
+    JNZ COLDIN_1
     MVI M,$FF
     CALL D_F605
-    JNZ L_7E43
+    JNZ COLDIN_2
     DCR A
     STA D_F62A
     LXI H,$F9BA
@@ -153,12 +170,12 @@ L_7E1C:
     INX H
     MVI M,$00
 
-L_7E43:
+COLDIN_2:
     XRA A
     STA D_F787
     STA D_FCA7
     CALL ST_IPL_2
-    STA D_F932
+    STA PWRDUE
     MVI A,$3A
     STA KBUF-1
     LXI H,$FBD4
@@ -167,7 +184,7 @@ L_7E43:
     SHLD MEMSIZ
     MVI A,$01
     STA D_FBB3
-    CALL L_7F2B
+    CALL SETMAX
     CALL STKINI
     LHLD D_FAC0
     XRA A
@@ -191,15 +208,18 @@ L_7E43:
     CALL INITIO
     LXI H,$0000
     SHLD D_F92D
-    LXI H,D_7F01
+    LXI H,CLKINI
     CALL CLKWR
     JMP MENU
 
-L_7EA6:
-    LXI H,D_7FA4
+;; Prints BASIC's sign-on (HEDING) and the bytes free.
+;;
+;; Entry: PRTFRE = prints the bytes free, STKTOP less VARTAB less 14, and " Bytes free"
+SIGNON:
+    LXI H,HEDING
     CALL STROUT
 
-L_7EAC:
+PRTFRE:
     LHLD VARTAB
     XCHG
     LHLD STKTOP
@@ -212,31 +232,37 @@ L_7EAC:
     LXI B,$FFF2
     DAD B
     CALL LINPRT
-    LXI H,D_7F98
+    LXI H,BYTFRE
     JMP STROUT
 
-L_7EC6:
+;; Fills the hook table at $FADA: 29 hooks return at once (the RET at $7FF3, HOOK's last), the next 19 give an
+;; Illegal function call (FCERR).
+HOOKIN:
     LXI H,$FADA
     LXI B,$1D02
     LXI D,$7FF3
 
-L_7ECF:
+HOOKIN_1:
     MOV M,E
     INX H
     MOV M,D
     INX H
     DCR B
-    JNZ L_7ECF
+    JNZ HOOKIN_1
     MVI B,$13
     LXI D,FCERR
     DCR C
-    JNZ L_7ECF
+    JNZ HOOKIN_1
     RET
 
-L_7EE1:
+;; Finds where RAM starts: tests a page at $C000, $A000 and $8000, each byte inverted and read back, and keeps the
+;; start, the lowest of $8000, $A000, $C000 and $E000 that has RAM above it, in D_FAC0.
+;;
+;; Out:   HL = the start, A = its high byte
+RAMSIZ:
     LXI H,$C000
 
-L_7EE4:
+RAMSIZ_1:
     MOV A,M
     CMA
     MOV M,A
@@ -244,23 +270,27 @@ L_7EE4:
     CMA
     MOV M,A
     MOV A,H
-    JNZ L_7EF8
+    JNZ RAMSIZ_2
     INR L
-    JNZ L_7EE4
+    JNZ RAMSIZ_1
     SUI $20
     MOV H,A
-    JM L_7EE4
+    JM RAMSIZ_1
 
-L_7EF8:
+RAMSIZ_2:
     MVI L,$00
     ADI $20
     MOV H,A
     SHLD D_FAC0
     RET
 
-D_7F01:
+;; The clock's setting at a cold start, for CLKWR: 00:00:00 on day 1 of month 1, a Sunday.
+CLKINI:
     .byte $00, $00, $00, $00, $00, $00, $01, $00, $00, $01
 
+;; MAXFILES = n: makes room for files 0 to n (SETMAX), n up to 15, after closing the files (L_4E22).
+;;
+;; Errors: Illegal function call for n above 15, Syntax error, Out of memory (SETMAX)
 ST_MAX:
     RST 1
     .byte TK_FILES                      ; SYNCHR
@@ -274,19 +304,25 @@ ST_MAX:
     PUSH PSW
     CALL L_4E22
     POP PSW
-    CALL L_7F2B
+    CALL SETMAX
     CALL CLEARC_1
     JMP NEWSTT
 
-L_7F2B:
+;; Makes room below HIMEM for A files besides file 0, 267 bytes each, moving MEMSIZ, STKTOP and the stack down and
+;; keeping the string space's size: MAXFIL = A, D_FC83 = the files' table of block addresses, D_FC87 = file 0's
+;; buffer, and each block's mode cleared.
+;;
+;; In:    A = the number of files
+;; Errors: Out of memory
+SETMAX:
     PUSH PSW
     LHLD HIMEM
     LXI D,$FEF5
 
-L_7F32:
+SETMAX_1:
     DAD D
     DCR A
-    JP L_7F32
+    JP SETMAX_1
     XCHG
     LHLD STKTOP
     MOV B,H
@@ -340,7 +376,7 @@ L_7F32:
     PUSH D
     LXI B,$0109
 
-L_7F82:
+SETMAX_2:
     MOV M,E
     INX H
     MOV M,D
@@ -350,22 +386,26 @@ L_7F82:
     DAD B
     XCHG
     DCR A
-    JP L_7F82
+    JP SETMAX_2
     POP H
     LXI B,$0009
     DAD B
     SHLD D_FC87
     RET
 
-D_7F98:
+;; The text printed after the bytes-free count.
+BYTFRE:
     .byte " Bytes free", $00
 
-D_7FA4:
+;; BASIC's sign-on.
+HEDING:
     .byte "TRS-80 Model 100"
     .byte " Software", Ascii::CR, Ascii::LF, "Copr."
     .byte " 1983 Microsoft", Ascii::CR
     .byte $0A, $00
 
+;; RST 7's handler: jumps to the hook whose offset is the byte after the RST, in the table at $FADA, keeping every
+;; register.
 HOOK:
     XTHL
     PUSH PSW
@@ -391,14 +431,19 @@ HOOK:
     XTHL
     RET
 
-L_7FF4:
+;; Converts the FAC to double precision (FN_CDBL) and copies it into ARG (DMOVAF).
+DBLARG:
     CALL FN_CDBL
     JMP DMOVAF
 
 .if MODEL = 100
     .byte $00, $00, $00, $00, $00, $00
 .else
-L_7FFA:
+
+;; Puts a comma at BUFMIN, for INLIN's Return on the Tandy 102.
+;;
+;; Out:   HL = BUFMIN
+BUFCOM:
     LXI H,BUFMIN
     MVI M,$2C
     RET

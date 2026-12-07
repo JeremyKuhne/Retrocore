@@ -91,7 +91,7 @@ The Model 4P has no cassette port.
 | CTC | `$F0`-`$F3` | Four counter/timer channels in timer and counter modes. |
 | SIO | `$F4`-`$F7` | Two serial channels, whose sending the `serialA` and `serialB` devices take; nothing is received. |
 | Hard disk board | `$C0`-`$CF` | Not fitted: the ports read zero, which the boot ROMs that boot from a hard disk take as no board. |
-| DMA | `$F8` | A Z80 DMA, ready on the disk controller's DRQ: memory and I/O ports, end-of-block interrupts and auto restart. It models what moves rather than its bus cycles, so its byte, burst and continuous modes act alike ([bus timing](#bus-timing-and-reti)). With status affecting the vector, an end-of-block interrupt's vector has bits 1-2 set to 10, as Zilog's DMA gives them. |
+| DMA | `$F8` | A Z80 DMA, ready on the disk controller's DRQ: memory and I/O ports, transfers, searches and both, end-of-block and match interrupts, and auto restart. It models what moves rather than its bus cycles, so its byte, burst and continuous modes act alike ([bus timing](#bus-timing-and-reti)). A search only reads its source and writes nothing; a search compares each byte with the match byte, ignoring the bits the mask sets, and can stop on a match. With status affecting the vector, an interrupt's vector has bits 1-2 set to its cause, 01 a match and 10 the end of a block, as Zilog's DMA gives them. |
 
 The peripherals interrupt in mode 2 through the Z80 daisy chain, from the CTC through the SIO and DMA to the PIO: the
 requesting device puts its vector on the bus, and holds off the devices after it until its routine returns with
@@ -231,9 +231,10 @@ is at 250 kbps, or at 500 kbps, an 8-inch drive's, when a track holds more than 
 ## DOSes
 
 These boot from drive 0, take the date and list their directories, on the SDK's ROMs (`BootsItsDos` in
-`Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`). The images are not in the repository: the test reads them from `trs80-disks` in the external data
-folder (`RETROCORE_CACHE`, or `Retrocore` in the user's profile) and is inconclusive without them. They are from the
-Internet Archive.
+`Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`). Each but TRSDOS 1.3 and the Model II's LS-DOS
+6.3.1 writes a file that its image, saved back, boots with and lists (`DosSavesAFile` in each). The images are not in
+the repository: the test reads them from `trs80-disks` in the external data folder (`RETROCORE_CACHE`, or `Retrocore`
+in the user's profile) and is inconclusive without them. They are from the Internet Archive.
 
 | Machine | DOS | File | Internet Archive item | SHA-256 |
 | --- | --- | --- | --- | --- |
@@ -251,9 +252,14 @@ The Model II's DOSes are not among those items. They are in MAME's `trs80m2` sof
 `MAME_0.202_Software_List_ROMs_merged`, as `trs80m2.zip` (SHA-256 `813f8840…`). That holds a zip for each entry, named
 below with the file in it. The fixtures keep them under new names. TRSDOS 1.2, 2.0a and 2.0b boot, take the date and
 time and list their directories (`Trs80Model2RomTests.BootsItsDos`), and match MAME 0.289 through the listing
-(`Trs80Model3OracleTests.Model2DosMatchesMame`). LS-DOS 6.3.1 boots, takes the date and lists its directory
-(`Trs80Model2Tests.BootsLsDos`), and matches MAME 0.289 through the listing (`Model2LsDosMatchesMame`), which runs it in
-MAME from an IMD copy. TRSDOS-II 4.2 is a Teledisk image, which the media library does not read (see the
+(`Trs80Model3OracleTests.Model2DosMatchesMame`). Each copies a file on its one disk with
+`COPY HERZ50:0 TO SAVED:0` (on 2.0 `LPII` in place of `HERZ50`; 2.0 asks for the source and destination disks in turn),
+and the image saved back boots and lists it (`Trs80Model2RomTests.DosSavesAFile`). TRSDOS checks each sector it writes
+by reading it back through a DMA search, with port A at its own code; while the DMA wrote what a search read, that
+overwrote TRSDOS's seek routine, and the copy stopped with `ERROR 128`, where MAME 0.289's, given the same keys by hand,
+finishes. LS-DOS 6.3.1 boots, takes the date and lists its directory (`Trs80Model2Tests.BootsLsDos`), and matches MAME
+0.289 through the listing (`Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy. TRSDOS-II 4.2 is a
+Teledisk image, which the media library does not read (see the
 [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
 TRSDOS's boot code checks the machine before it loads the DOS. One check copies 80 bytes to video RAM with the DMA,
@@ -390,8 +396,8 @@ has Level I's, as [above](#level-i).
 | `Trs80Model3RomTests` | The real ROMs, built from source: the Model III and Model 4 boot through `Cass?` and `Memory Size?` to BASIC and run a statement; the 4P, with no disk, says the drive is not ready; versions 1, 2, 3 and 5 of the Model II's boot ROM ask for a diskette; the Model 4 ROM's clock counting the interrupts at 2 and 4 MHz; the Model 4's function keys' codes, with and without shift; `CSAVE` and `CLOAD` at 1500 and 500 baud, a hand-written 1500 baud CAS image loading; Level I booting to `READY`, taking a statement typed in lowercase, and saving and loading at 250 baud; and, with the [DOS images](#doses), each DOS booting to its prompt and listing its directory, and the Model 4's DOSes showing typed text in the case it was typed. |
 | `Trs80Model2Tests` | Banked RAM; the board's wait states in opcode fetches, and in every memory access under the boot ROM; the CTC's mode 2 keyboard interrupt with `RETI`, and an NMI's ignored fetch reading as `RETI`; the clock NMI, and its latch that enabling does not repeat; the 6845; the DMA reading a sector, and its end-of-block vector with and without status affecting it; the PIO showing a two-sided disk; IMD and DMK images. |
 | `Trs80Model2KeyboardTests` | The keys' codes alone, with CAPS, SHIFT and CTRL against the keyboard ROM's tables (with the `trs80m2` set); the codes typed and those no key sends; a code sent at the end of a scan once the last is taken, and latched about 3 ms later; the aging every third call lengthening the scan. |
-| `Trs80Model2RomTests` | The boot ROM, built from source, booting TRSDOS 1.2, 2.0a and 2.0b from the [DOS images](#doses), taking the date and time and listing their directories. |
-| `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the Model II's DMA copying on a T-state of an opcode fetch, alike in its three modes, and its block length and counters, a length of 0 moving 65,537 bytes ([bus timing](#bus-timing-and-reti)). |
+| `Trs80Model2RomTests` | The boot ROM, built from source, booting TRSDOS 1.2, 2.0a and 2.0b from the [DOS images](#doses), taking the date and time and listing their directories, and each copying a file that its image, saved back, boots with and lists. |
+| `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the Model II's DMA copying on a T-state of an opcode fetch, alike in its three modes, and its block length and counters, a length of 0 moving 65,537 bytes ([bus timing](#bus-timing-and-reti)); a search writing nothing, and a search and transfer stopping on a match, its vector giving the cause. |
 | `Trs80Model3OracleTests` | Against MAME 0.289, video RAM cell for cell after the same keystrokes on the same ROMs: Model III and Model 4 BASIC running a program; the Model 4's function keys and its clock's count at 2 MHz; with the [DOS images](#doses), TRSDOS 1.3 and 6.0 from their DMK and IMD images, LDOS 5.1.3, TRSDOS 6.2 and LS-DOS 6.3 booting, taking the date and listing their directories; the Model II's boot ROMs, versions 1, 2, 3 and 5, asking for a diskette; and TRSDOS 1.2, 2.0a and 2.0b and LS-DOS 6.3.1 on the Model II booting, taking the date and listing their directories. See [Comparing with MAME](#comparing-with-mame). |
 | [`tools/Test-Trs80Model3Dap.mjs`](../tools/Test-Trs80Model3Dap.mjs) | Each machine launching from stand-in dumps it writes, and the Model III and II from the SDK's sources, with source in the stack trace; the missing-dump error, threads, hardware rows, and the Model II's reset stop. |
 
@@ -467,7 +473,7 @@ What the comparison has to allow for:
 ## What is not done yet
 
 - **The Model II's DOSes.** TRSDOS-II 4.2 is a Teledisk image, which the media library does not read (see the
-  [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2); and TRSDOS writing a file is untested.
+  [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 - **The Model II's disk change signal** always reads 0, as for a drive whose door has not been opened since it was
   last selected: a drive here does not see a disk swapped.
 - **The Model II's keyboard's REPEAT key and held keys.** Typed text arrives as codes, so a key held with REPEAT
@@ -475,8 +481,8 @@ What the comparison has to allow for:
 - **The Model II's boot ROM version 4**, MAME's `cpu_fc86` of 1982-11-18, which MAME lists with no good dump known,
   so `Model2Boot.asm` has no source for it.
 - **The Model II's bus timing**: the DMA taking the bus with BUSREQ and its own read and write cycles, and what the
-  chips do with an `ED` and a `4D` that are not one RETI ([bus timing](#bus-timing-and-reti)). The DMA's searches
-  and matches are not modeled.
+  chips do with an `ED` and a `4D` that are not one RETI ([bus timing](#bus-timing-and-reti)), the DMA's interrupt on
+  RDY, and force ready ending when the DMA stops.
 - **The RS-232 ports**, the Model 4's sound beyond the speaker bit, its hi-res graphics board and hard disks, and the
   Model II's hard disks and serial devices.
 - **The Model 16's 68000.**

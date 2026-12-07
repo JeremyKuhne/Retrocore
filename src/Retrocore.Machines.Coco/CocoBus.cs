@@ -57,6 +57,15 @@ public sealed partial class CocoBus : IProcessorBus
     // The Q clock's level, which a ROM pack that starts itself ties CART to.
     private bool _q = true;
 
+    // The pak in the cartridge port, and the same pak typed as its sealed class, so that Tick, every cycle, calls it
+    // directly, without testing its type; and the processor's NMI and HALT, looked at twice a cycle, are read from the
+    // disk controller, in the port or a Multi-Pak's slot, as directly.
+    private CocoPak? _cartridgePort;
+    private CocoRs232Pak? _rs232InPort;
+    private CocoDiskController? _diskControllerInPort;
+    private CocoCartridge? _packInPort;
+    private CocoMultiPak? _multiPakInPort;
+
     /// <summary>
     ///  Builds the bus for a configuration and its ROMs.
     /// </summary>
@@ -171,12 +180,23 @@ public sealed partial class CocoBus : IProcessorBus
     ///   Replacing it does not eject or save an outgoing disk controller's media; the caller keeps that responsibility.
     ///  </para>
     /// </remarks>
-    public CocoPak? CartridgePort { get; set; }
+    public CocoPak? CartridgePort
+    {
+        get => _cartridgePort;
+        set
+        {
+            _cartridgePort = value;
+            _rs232InPort = value as CocoRs232Pak;
+            _diskControllerInPort = value as CocoDiskController;
+            _packInPort = value as CocoCartridge;
+            _multiPakInPort = value as CocoMultiPak;
+        }
+    }
 
     /// <summary>
     ///  Gets the Multi-Pak in the cartridge port, or null.
     /// </summary>
-    public CocoMultiPak? MultiPak => CartridgePort as CocoMultiPak;
+    public CocoMultiPak? MultiPak => _multiPakInPort;
 
     /// <summary>
     ///  Gets or sets the ROM pack in the cartridge port or a Multi-Pak's slot (the first, with several), or null.
@@ -343,12 +363,23 @@ public sealed partial class CocoBus : IProcessorBus
     /// <summary>
     ///  Gets whether a pak in the cartridge port, or in any of a Multi-Pak's slots, drives NMI.
     /// </summary>
-    public bool NonMaskableInterruptRequested => CartridgePort is { DrivesNonMaskableInterrupt: true };
+    /// <remarks>
+    ///  <para>
+    ///   Of the paks only the disk controller drives NMI and HALT, and a Multi-Pak holds at most one.
+    ///  </para>
+    /// </remarks>
+    public bool NonMaskableInterruptRequested =>
+        (_diskControllerInPort ?? _multiPakInPort?.DiskController) is { NonMaskableInterrupt: true };
 
     /// <summary>
     ///  Gets whether a pak in the cartridge port, or in any of a Multi-Pak's slots, drives HALT.
     /// </summary>
-    public bool HaltRequested => CartridgePort is { DrivesHalt: true };
+    /// <remarks>
+    ///  <para>
+    ///   Of the paks only the disk controller drives NMI and HALT, and a Multi-Pak holds at most one.
+    ///  </para>
+    /// </remarks>
+    public bool HaltRequested => (_diskControllerInPort ?? _multiPakInPort?.DiskController) is { Halt: true };
 
     /// <summary>
     ///  Gets the time units the last access takes at the SAM's rate: 2 at the slow rate, 1 at the fast rate, and in
@@ -542,16 +573,49 @@ public sealed partial class CocoBus : IProcessorBus
         // schematic has it. (MAME's coco_rs232 drives CART high.) A Multi-Pak passes the CTS slot's CART alone. CART
         // nothing drives stays where it was. The GIME's cartridge interrupt is raised on each of Q's rises, and as the
         // pak's CART falls.
+        //
+        // The pak in the port is clocked through its own sealed type, which Native AOT calls directly and can inline;
+        // the virtual calls through CocoPak that the Multi-Pak brought cost the CoCo 2 with the RS-232 Pak a fifth of
+        // its speed (docs/backlog/CoreOptimization.md). A Multi-Pak still clocks its slots' paks virtually. A pak of a
+        // kind missing here would not be clocked: CocoPak's four sealed kinds are all there are.
         _q = !_q;
-        CartridgePort?.Tick(units);
-        if (CartridgePort?.Cart(_q) is { } cart && cart != Pia1.CB1)
+        if (_cartridgePort is not null)
         {
-            Pia1.CB1 = cart;
-            bool qDriven = CartridgeRom is { Autostart: true };
-            if (cart == qDriven) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
+            bool? cart = null;
+            if (_rs232InPort is { } rs232)
+            {
+                rs232.Tick(units);
+                cart = rs232.Cart(_q);
+            }
+            else if (_diskControllerInPort is { } disk)
+            {
+                disk.Tick(units);
+                cart = disk.Cart(_q);
+            }
+            else if (_packInPort is { } pack)
+            {
+                pack.Tick(units);
+                cart = pack.Cart(_q);
+            }
+            else if (_multiPakInPort is { } multiPak)
+            {
+                multiPak.Tick(units);
+                cart = multiPak.Cart(_q);
+            }
+
+            if (cart is { } level && level != Pia1.CB1) { ChangeCart(level); }
         }
 
         Audio.Tick(units, Audio.Listening ? SoundLevel : 0);
+    }
+
+    // CART as a pak drives it to a new level, reaching PIA 1's CB1; the GIME's cartridge interrupt as it falls, or on
+    // each of Q's rises for a ROM pack that starts itself.
+    private void ChangeCart(bool cart)
+    {
+        Pia1.CB1 = cart;
+        bool qDriven = CartridgeRom is { Autostart: true };
+        if (cart == qDriven) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
     }
 
     /// <summary>

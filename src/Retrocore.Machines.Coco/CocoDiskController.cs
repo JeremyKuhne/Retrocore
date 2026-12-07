@@ -132,12 +132,6 @@ public sealed class CocoDiskController : CocoPak
     }
 
     /// <inheritdoc/>
-    internal override bool DrivesNonMaskableInterrupt => NonMaskableInterrupt;
-
-    /// <inheritdoc/>
-    internal override bool DrivesHalt => Halt;
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The controller answers SCS alone.

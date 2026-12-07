@@ -208,6 +208,17 @@ public class CocoMultiPakTests
         disk.NonMaskableInterrupt.Should().BeTrue();
         machine.Bus.NonMaskableInterruptRequested.Should().BeTrue();
         machine.Bus.HaltRequested.Should().BeFalse("$FF40 was written without bit 7, HALT's enable");
+
+        // The lines follow the slots and the chip between cycles, without a Tick: a direct read of the status clears
+        // INTRQ, and a slot emptied drives nothing.
+        disk.Chip.Read(0);
+        machine.Bus.NonMaskableInterruptRequested.Should().BeFalse("the WD1793 clears INTRQ as its status is read");
+        machine.Bus.Write(CocoMultiPak.SelectAddress, 0x33);
+        machine.Bus.Write(0xFF40, 0x80);
+        machine.Bus.HaltRequested.Should().BeTrue();
+        multiPak.Fit(4, pak: null);
+        machine.Bus.HaltRequested.Should().BeFalse("slot 4 is empty");
+        machine.Bus.DiskController.Should().BeNull();
     }
 
     /// <summary>

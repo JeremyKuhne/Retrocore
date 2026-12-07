@@ -260,10 +260,10 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
 
     /// <inheritdoc/>
-    int IKeyboard.MaximumCode => 0x7F;
+    int IKeyboard.MaximumCode => 0xFF;
 
     /// <inheritdoc/>
-    bool IKeyboard.Type(int code) => code is >= 0 and <= 0x7F && Typed(code);
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0xFF && Bus.Keyboard.Type((byte)code);
 
     /// <inheritdoc/>
     int? IKeyboard.Pending => null;
@@ -297,13 +297,6 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
         }
 
         Bus.Write(address, value);
-    }
-
-    // Types a key.
-    private bool Typed(int code)
-    {
-        Bus.Keyboard.Type((byte)code);
-        return true;
     }
 
     private static MemoryKind Kind(Trs80Model2MemoryArea area) => area switch

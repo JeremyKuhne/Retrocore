@@ -22,8 +22,8 @@ public class Trs80Model3RomTests
     private const string Dump = "DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')";
 
     // TRSDOS 1.3's: its addresses are hexadecimal without the X'' notation, and it takes X'7000' as an illegal
-    // command parameter, ERROR 11, as MAME's trs80m3 does (Model III Disk System Owner's Manual, DUMP and the error
-    // codes).
+    // command parameter, ERROR 11 (Model III Disk System Owner's Manual, DUMP and the error codes), as MAME's trs80m3
+    // does, checked by hand.
     private const string Dump13 = "DUMP SAVED/CMD (START=7000,END=70FF,TRA=7000)";
 
     /// <summary>
@@ -420,8 +420,8 @@ public class Trs80Model3RomTests
         machine.Drives[0].Insert(disk, "TRSDOS13.dmk", format);
         Boot(machine, "TRSDOS Ready", disk: MediaSpeed.Normal);
         Type(machine, Dump + "\r");
-        bool Refused() => Text(machine).Contains("ERROR 11", StringComparison.Ordinal);
-        RunUntil(machine, Refused, seconds: 20, disk: MediaSpeed.Normal);
+        bool DumpRefused() => Text(machine).Contains("ERROR 11", StringComparison.Ordinal);
+        RunUntil(machine, DumpRefused, seconds: 20, disk: MediaSpeed.Normal);
         (machine.Drives[0].Media?.Changed).Should().Be(expected: false, "nothing is written");
     }
 

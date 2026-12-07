@@ -263,8 +263,8 @@ manual lists as an illegal command parameter
 ([Model III Disk System Owner's Manual](https://archive.org/details/Model_3_Disk_System_Owners_Manual_1980_Tandy_a),
 `DUMP` and the error codes), and writes nothing (`Trs80Model3RomTests.Trsdos13DumpRejectsHexNotation`).
 TRSDOS 1.3's `COPY` from drive 0 to drive 0 copies with one disk, asking for the source and destination disks in turn,
-and finishes once each prompt is answered with ENTER. MAME 0.289's `trs80m3` gives the same `ERROR 11` and asks for
-the same disks, checked by hand: no test runs `COPY`, and no oracle test runs either command.
+and finishes once each prompt is answered with ENTER. In MAME 0.289's `trs80m3`, checked by hand, `DUMP` gives the
+same `ERROR 11` and `COPY` asks for the same disks: no test runs TRSDOS 1.3's `COPY`, and no oracle test runs either.
 
 TRSDOS's boot code checks the machine before it loads the DOS. One check copies 80 bytes to video RAM with the DMA,
 interrupting at the block's end with status affecting the vector, and waits for the routine at that vector; a vector

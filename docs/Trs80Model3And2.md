@@ -214,15 +214,6 @@ Internet Archive.
 
 The item names are the download pages' last path segment, `https://archive.org/details/<item>`.
 
-Each of the Model III's and 4's DOSes writes a file, `SAVED/CMD`, which the disk saved to its image boots with and
-lists (`Trs80Model3RomTests.DosSavesAFile`). TRSDOS 1.3, 6.0 and 6.2 and LS-DOS 6.3 dump memory to it, and SMAL-LDOS,
-which has no `DUMP`, copies a file to it. TRSDOS 1.3's `DUMP` takes its addresses as bare hexadecimal,
-`DUMP SAVED/CMD (START=7000,END=70FF,TRA=7000)`. Given TRSDOS 6's `X'7000'` it stops with `ERROR 11`, which its
-manual lists as an illegal command parameter, before it writes anything. MAME 0.289's `trs80m3` does the same
-([Model III Disk System Owner's Manual](https://archive.org/details/Model_3_Disk_System_Owners_Manual_1980_Tandy_a),
-`DUMP` and the error codes). Its `COPY` from drive 0 to drive 0 copies with one disk, asking for the source and
-destination disks in turn, as MAME's does, and finishes once each prompt is answered with ENTER.
-
 The Model II's DOSes are not among those items. They are in MAME's `trs80m2` software list, in the Internet Archive item
 `MAME_0.202_Software_List_ROMs_merged`, as `trs80m2.zip` (SHA-256 `813f8840…`). That holds a zip for each entry, named
 below with the file in it. The fixtures keep them under new names. TRSDOS 1.2, 2.0a and 2.0b boot, take the date and
@@ -230,6 +221,17 @@ time and list their directories (`Trs80Model2RomTests.BootsItsDos`), and match M
 0.289 (`Trs80Model3OracleTests.Model2DosMatchesMame`). LS-DOS 6.3.1 boots, takes the date and lists its directory
 (`Trs80Model2Tests.BootsLsDos`), but is not yet compared with MAME. TRSDOS-II 4.2 is a Teledisk image, which the media
 library does not read (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+
+Each of the Model III's and 4's DOSes writes a file, `SAVED/CMD`, and the image the disk is saved to boots and lists
+it (`Trs80Model3RomTests.DosSavesAFile`). TRSDOS 1.3, 6.0 and 6.2 and LS-DOS 6.3 dump memory to it, and SMAL-LDOS,
+which has no `DUMP`, copies a file to it. TRSDOS 1.3's `DUMP` takes its addresses as bare hexadecimal,
+`DUMP SAVED/CMD (START=7000,END=70FF,TRA=7000)`. Given TRSDOS 6's `X'7000'` it stops with `ERROR 11`, which its
+manual lists as an illegal command parameter
+([Model III Disk System Owner's Manual](https://archive.org/details/Model_3_Disk_System_Owners_Manual_1980_Tandy_a),
+`DUMP` and the error codes), and writes nothing (`Trs80Model3RomTests.Trsdos13DumpRejectsHexNotation`).
+TRSDOS 1.3's `COPY` from drive 0 to drive 0 copies with one disk, asking for the source and destination disks in turn,
+and finishes once each prompt is answered with ENTER. Both were checked by hand against MAME 0.289's `trs80m3`, which
+does the same; no oracle test runs them.
 
 TRSDOS's boot code checks the machine before it loads the DOS. One check copies 80 bytes to video RAM with the DMA,
 interrupting at the block's end with status affecting the vector, and waits for the routine at that vector; a vector
@@ -376,8 +378,8 @@ types the same keystrokes at the same emulated seconds and dumps the screen's vi
 T-states while the Model 4 runs at 4 MHz. The screens must then match, cell for cell. MAME comes from
 `RETROCORE_MAME`, `mame/mame` or `mame/mame.exe` in the external data folder, or a Linux package's (`apt install
 mame` puts it in `/usr/games`). The tests target MAME 0.289; Ubuntu 24.04's package is 0.264, which passes all but
-the DMK images' tests. Retrocore's cloud environment's setup script unpacks 0.289 from Ubuntu's `stonking` release
-archive as `/usr/local/bin/mame-0.289`, in `RETROCORE_MAME`. Its ROM sets, `trs80m3`, `trs80m4` and `trs80m2`, are in
+the DMK images' tests. Retrocore's cloud environment's setup script unpacks MAME 0.289's package, with its libraries,
+from Ubuntu's `stonking` release archive as `/usr/local/bin/mame-0.289`, in `RETROCORE_MAME`. Its ROM sets, `trs80m3`, `trs80m4` and `trs80m2`, are in
 `trs80-roms/mame`. Without its set the Model 4's tests build MAME's `trs80m4` set from the SDK's sources, after checking
 that the builds have the SHA-1s MAME lists for it (`mame -listroms trs80m4`), and the others are inconclusive.
 
@@ -385,7 +387,9 @@ What the comparison has to allow for:
 
 - **Drives.** MAME's Model III and 4 drives are a configuration switch, off by default: its controller then reads
   `$FF` and the ROM starts BASIC. The DOS tests turn the switch on. The BASIC tests run without the controller here.
-  With the switch on and drive 0 empty, MAME's ROM waits at `Diskette?`, as this one does.
+  With the switch on and drive 0 empty, MAME's ROM waits at `Diskette?`, as this one does. MAME's `trs80m3` has two
+  drives and the Model III here four, so TRSDOS 1.3's banner shows `Number of Drives = 2` there and `4` here; the
+  comparison's last screen, after `DIR`, no longer shows the banner.
 - **Images.** TRSDOS 1.3 and 6.0 run from both their DMK images and their IMD copies. MAME 0.264 does not read the
   DMK images, so with it the two DMK tests fail, and only the IMD copies' tests cover those DOSes.
 - **Keys.** MAME types an uppercase letter with shift and a lowercase one without, as `Trs80Keyboard.Type` does for

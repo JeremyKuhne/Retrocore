@@ -336,16 +336,15 @@ public class Trs80Model3RomTests
     }
 
     /// <summary>
-    ///  Each DOS writes a new file, <c>SAVED/CMD</c>: TRSDOS 1.3 and 6 and LS-DOS dump memory to it, and SMAL-LDOS,
-    ///  which has no <c>DUMP</c>, copies a file to it. The host saves the disk to its image in its own format, and the image
-    ///  boots in a new machine and lists the file. The images are in <c>trs80-disks</c> under
+    ///  Each DOS writes a new file, <c>SAVED/CMD</c>: TRSDOS 1.3 and 6 and LS-DOS dump memory to it, and
+    ///  SMAL-LDOS, which has no <c>DUMP</c>, copies a file to it. The host saves the disk to its image in its own
+    ///  format, and the image boots in a new machine and lists the file. The images are in <c>trs80-disks</c> under
     ///  <see cref="ExternalTestData.Root"/>, copied before they change; the test is inconclusive without one.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   TRSDOS 1.3's <c>DUMP</c> takes its addresses without TRSDOS 6's <c>X'...'</c>, which it rejects with
-    ///   <c>ERROR 11</c>, an illegal command parameter, as MAME's does. Its <c>COPY</c> from a drive to the same drive
-    ///   asks for the source and destination disks in turn, so it is not used here.
+    ///   TRSDOS 1.3's <c>DUMP</c> takes its addresses without TRSDOS 6's <c>X'...'</c>
+    ///   (<see cref="Trsdos13DumpRejectsHexNotation"/>).
     ///  </para>
     /// </remarks>
     /// <param name="variant">The model.</param>
@@ -403,6 +402,26 @@ public class Trs80Model3RomTests
         {
             File.Delete(path);
         }
+    }
+
+    /// <summary>
+    ///  TRSDOS 1.3's <c>DUMP</c> takes its addresses as bare hexadecimal. Given TRSDOS 6's <c>X'7000'</c> it stops
+    ///  with <c>ERROR 11</c>, which its manual lists as an illegal command parameter, and writes nothing. The image is
+    ///  in <c>trs80-disks</c> under <see cref="ExternalTestData.Root"/>; the test is inconclusive without it.
+    /// </summary>
+    [TestMethod]
+    public void Trsdos13DumpRejectsHexNotation()
+    {
+        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "TRSDOS13.dmk");
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
+
+        Trs80Model3Machine machine = Model3(Trs80Model3Variant.Model3, diskController: true);
+        (FloppyDisk disk, string format) = Trs80DiskImage.Read(File.ReadAllBytes(path), Path.GetExtension(path));
+        machine.Drives[0].Insert(disk, "TRSDOS13.dmk", format);
+        Boot(machine, "TRSDOS Ready", disk: MediaSpeed.Normal);
+        Type(machine, Dump + "\r");
+        RunUntil(machine, () => Text(machine).Contains("ERROR 11", StringComparison.Ordinal), seconds: 20, disk: MediaSpeed.Normal);
+        (machine.Drives[0].Media?.Changed).Should().Be(false, "nothing is written");
     }
 
     /// <summary>

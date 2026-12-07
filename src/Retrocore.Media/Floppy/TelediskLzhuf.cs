@@ -10,8 +10,8 @@ namespace Retrocore.Media.Floppy;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A 4096-byte window, starting as spaces with the first byte written at 4036, and matches of 3 to 60 bytes. Each
-///   symbol is coded by a Huffman tree whose 314 leaves (256 bytes and 58 match lengths) all start with a count of 1;
+///   A 4096-byte window, its first 4036 bytes starting as spaces and the first byte written at 4036, and matches of 3
+///   to 60 bytes. Each symbol is coded by a Huffman tree whose 314 leaves (256 bytes and 58 match lengths) all start with a count of 1;
 ///   after a symbol is decoded its count goes up and the tree is reordered, and when the root's count reaches $8000
 ///   every count is halved and the tree rebuilt. A match's distance back, less one, is 12 bits: the upper 6 by a fixed
 ///   code of 3 to 8 bits, then the lower 6 as they are. Bits are read from each byte's top bit down.

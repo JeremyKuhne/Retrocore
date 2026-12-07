@@ -25,8 +25,8 @@ Three layers, each usable without the ones above it:
    are found by content first and extension second, report what they could not represent, and keep unknown chunks so
    a round trip loses nothing. Teledisk (`.td0`) is read, not written (`TelediskFormat`): normal images and those
    packed with Teledisk 2's "advanced compression" (`td`, LZSS with adaptive Huffman coding, `TelediskLzhuf`), with
-   every CRC checked; a disk read from one saves as IMD. Still open: Teledisk 1.x's compression, another scheme,
-   which no image here uses; and the TRS-80 drives alone take Teledisk, not the Kaypro's.
+   every CRC checked; a disk read from one saves as another format, such as IMD. Still open: Teledisk 1.x's
+   compression, another scheme, which no image here uses; and the TRS-80 drives alone take Teledisk, not the Kaypro's.
 2. **Physical media.** What a drive sees:
    - flux or bit tracks (`DiskTrack`);
    - sectored tracks with IDs, density, deleted marks and errors (`FloppyDisk`);

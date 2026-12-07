@@ -181,7 +181,7 @@ public sealed class TelediskTests
             File.WriteAllBytes(path, image);
             FloppyDrive drive = Trs80Model2RomTests.Create().Drives[0];
             FloppyMedia.Insert(drive, path, FloppyFamily.Trs80);
-            drive.Media?.Format.Should().Be("TD0");
+            (drive.Media ?? throw new AssertFailedException("No medium.")).Format.Should().Be("TD0");
             FloppyDisk disk = drive.Disk ?? throw new AssertFailedException("The drive is empty.");
             disk.Write(disk.Track(0, 1)[2], Filled(256, 0x77), 0xFB);
             MediaActions.Save(drive, Speaking()).String("reason").Should().Be("format");
@@ -191,7 +191,7 @@ public sealed class TelediskTests
             JsonObject saveAs = Speaking();
             saveAs["path"] = imd;
             MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
-            drive.Media?.Format.Should().Be("IMD");
+            (drive.Media ?? throw new AssertFailedException("No medium.")).Format.Should().Be("IMD");
             Describe(ImdFormat.Read(File.ReadAllBytes(imd))).Should().Equal(Describe(disk));
             ImdFormat.Encode(TelediskFormat.Read(image)).IsLossless.Should().BeTrue();
         }

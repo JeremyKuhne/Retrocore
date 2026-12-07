@@ -147,8 +147,8 @@ ERAFNK:
 ;; Sets the function keys' texts from the table at HL (STFNK) and shows their line.
 ;;
 ;; Remarks: With the cursor on the bottom line, the screen first scrolls up a line, the top line going to TELCOM's
-;; previous screen (PRVSCR), and the cursor with it. Each key's label is the first 4 characters of its 16 at $F789,
-;; or 9 on a wider screen; the second key's is reversed while D_FAC3-1 is nonzero, the third's while D_FAC3 is.
+;; previous screen (PRVSCR) when kept, and the cursor with it. Each key's label is the first 4 characters of its 16 at
+;; $F789, or 9 on a wider screen; the second key's is reversed while D_FAC3-1 is nonzero, the third's while D_FAC3 is.
 ;;
 ;; Entry: DSPFNK = shows the function keys' line
 STDSPF:
@@ -792,9 +792,9 @@ CELADR:
     MOV D,A
     MOV L,H
     MVI H,$00
-    DAD D                               ; BEGLCD - 41 + 40 * L + H
-    LXI D,BEGLCD+$100-$29
     DAD D
+    LXI D,BEGLCD+$100-$29
+    DAD D                               ; BEGLCD - 41 + 40 * L + H
     RET
 
 ;; Sets or clears the reverse bit of column H, row L.

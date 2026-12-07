@@ -275,7 +275,7 @@ DELAY:
     JNZ DELAY
     RET
 
-;; Masks the clock's interrupt, RST 7.5, and clears it.
+;; Masks the clock's interrupt, RST 7.5, and RST 5.5, and clears RST 7.5.
 ;;
 ;; Out:   A = $1D
 INTOFF:

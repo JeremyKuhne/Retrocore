@@ -137,7 +137,7 @@ SYNCR_7:
 ;; Times a half cycle of the cassette's signal (the SID line): high when CASPOL is nonzero, else low, from its start;
 ;; each clicks the beeper (BUZZ) unless SOUND is off (SNDOFF).
 ;;
-;; Remarks: A half cycle too long for C starts the wait again.
+;; Remarks: A half cycle longer than C can count wraps C, checking SHIFT+BREAK.
 ;;
 ;; Out:   C = its length, A = 0, carry = set if SHIFT+BREAK stopped it
 ;; Entry: CASHLF_2 = times a high level from now, adding to C, CASHLF_5 = times a low level from now, adding to C

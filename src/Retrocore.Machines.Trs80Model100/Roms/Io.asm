@@ -18,7 +18,7 @@ INITIO:
 ;; counting up, the display start and the display on).
 ;;
 ;; Remarks: The I/O controller's status (IOCSTA), or 0 if it is not there, is kept in D_FC81. With one there, D_FFFC
-;; 0, A nonzero and the BASIC program below $E000 (VARTAB), it boots from it (IOCBOT), and a refused boot leaves
+;; 0, zero clear and the BASIC program below $E000 (VARTAB), it boots from it (IOCBOT), and a refused boot leaves
 ;; D_FC81 0.
 ;;
 ;; In:    zero = clear to allow a boot

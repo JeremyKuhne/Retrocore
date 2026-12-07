@@ -4,14 +4,13 @@
 
 ;; The cold start, at power-on and reset: sets up the 8155, then resumes after POWER OFF,RESUME or a power failure if
 ;; the RAM kept its state, or else initialises it (COLDIN).
-;;
 ;; Remarks: The Model 100 first waits for 10000 loops. The Tandy 102 goes to L_1BA8 unless A is 1, then waits for port
 ;; $D8's bit 7. Holding CTRL and BREAK at reset (port $E8's modifier row) forces COLDIN, as do a RAM image whose first
 ;; word is not $8A4D (D_F5F0), RAM that starts elsewhere than before (RAMSIZ, D_FAC1) or D_F605's check. After PWROFF
-;; (D_F5F2 = $9C0B), the stack is restored (PWRSP), the screen redrawn and the caller resumed (POPALL), or the
-;; character being drawn (DRWCHR_4); while EDIT runs (D_F651) it goes back to it (L_5FDD); otherwise it initialises
-;; the I/O (IORSM, with a boot from the I/O controller allowed) and goes to MENU, typing the IPL text at $FAAF
-;; (FNKPTR).
+;; (D_F5F2 = $9C0B), the stack is restored (PWRSP), the I/O initialised again (IORSM), the screen redrawn and the
+;; caller resumed (POPALL), or the character being drawn (DRWCHR_4); while EDIT runs (D_F651) it initialises the I/O
+;; again too and goes back to EDIT (L_5FDD); otherwise it initialises the I/O (IORSM, with a boot from the I/O
+;; controller allowed) and goes to MENU, typing the IPL text at $FAAF (FNKPTR).
 .if MODEL = 100
 COLD:
     DI
@@ -61,7 +60,7 @@ COLD_1:
     DCR A
 
 COLD_2:
-    LXI H,$F62A
+    LXI H,D_F62A
     CMP M
     JNZ COLDIN
     LHLD D_F5F2
@@ -95,7 +94,7 @@ COLD_3:
     JMP L_5FDD
 
 COLD_4:
-    LXI H,$FAAF
+    LXI H,D_FAAF
     SHLD FNKPTR
     LHLD STKTOP
     SPHL
@@ -125,7 +124,8 @@ IORSM:
 ;; the rest of the directory, makes room for one file (SETMAX), an empty BASIC program and empty files, initialises
 ;; the I/O (INITIO) and the clock (CLKINI), and goes to MENU.
 ;;
-;; Remarks: With D_F605's hook returning zero, a directory entry at $F9BA is made from the 6 bytes at $FAA6.
+;; Remarks: With D_F605's hook returning zero, D_F62A is set to $FF, which COLD compares later, and a directory entry
+;; at $F9BA is made from the 6 bytes at $FAA6.
 COLDIN:
     LXI SP,$F5E6
     CALL RAMSIZ
@@ -290,7 +290,7 @@ CLKINI:
 
 ;; MAXFILES = n: makes room for files 0 to n (SETMAX), n up to 15, after closing the files (L_4E22).
 ;;
-;; Errors: Illegal function call for n above 15
+;; Errors: Illegal function call for n above 15, Syntax error, Out of memory (SETMAX)
 ST_MAX:
     RST 1
     .byte TK_FILES                      ; SYNCHR

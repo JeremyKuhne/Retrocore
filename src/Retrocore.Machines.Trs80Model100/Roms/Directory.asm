@@ -154,8 +154,8 @@ MOVDWN:
     RET
 
 ;; The ROM's programs' directory entries, copied to DIRTBL at a cold start: BASIC, TEXT, TELCOM, ADDRSS and SCHEDL,
-;; each $B0, its address and its name; then three hidden entries, whose names start with a zero after the programmers'
-;; names in the Model 100's (Suzuki, Hayashi, RickY): BASIC's unsaved program ($88, PRGDIR at $F999), the paste
+;; each $B0, its address and its name; then three hidden entries, whose names are a zero byte followed by the
+;; programmers' names in the Model 100's (Suzuki, Hayashi, RickY): BASIC's unsaved program ($88, PRGDIR at $F999), the paste
 ;; buffer ($C8, at $F9A4) and EDIT's file ($48, at $F9AF). The Tandy 102 has code inside those names.
 ROMDIR:
     .byte $B0, "IlBASIC  ", $00, $B0, $EE, $5D, $54, $45
@@ -167,12 +167,16 @@ ROMDIR:
     .byte "Suzuki ", $C8, $00, $00, $00, "Hayas"
     .byte $68, $69, $48, $00, $00, $00, "RickY "
 .else
+;; Sets IOCFLG to A and looks for the optional I/O controller (IOCPOL), for IOINIT on the Tandy 102.
 IOCSET:
     STA IOCFLG
     JMP IOCPOL
 
     .byte $20, $C8, $00, $00, $00
 
+;; Prints Skip : and the name found (PRTSKP), keeping BC, for the Tandy 102's CASFBA.
+;;
+;; Keeps: BC
 PRTSK2:
     PUSH B
     CALL PRTSKP
@@ -181,6 +185,7 @@ PRTSK2:
 
     .byte $69, $48, $00, $00, $00
 
+;; Sets D_F809 to A and clears the directory's done marks (LNKFIL_4), for the Tandy 102's LNKFIL.
 LNKCLR:
     STA D_F809
     JMP LNKFIL_4
@@ -217,7 +222,7 @@ BASRET:
 LLSMSG:
     .byte "llist", Ascii::CR, $00
 
-;; Sets STKTOP, the string space's start, to MEMSIZ, or 256 bytes below it when VARTAB is more than 376 bytes below
+;; Sets STKTOP, the string space's start, to MEMSIZ, or 256 bytes below it when VARTAB is 376 bytes or more below
 ;; MEMSIZ.
 ;;
 ;; Out:   HL = STKTOP

@@ -80,7 +80,7 @@ SWPNAM_1:
     POP H
     RET
 
-;; Deletes the paste buffer's text, with its ^Z, at the address in D_F9A5 (MASDEL), ends any paste (PSTPTR = $FFFF)
+;; Deletes the paste buffer's text, leaving its ^Z, at the address in D_F9A5 (MASDEL), ends any paste (PSTPTR = $FFFF)
 ;; and relinks the files (LNKFIL).
 PSTCLR:
     CALL LNKFIL
@@ -109,7 +109,7 @@ ST_CSAVE:
     JZ CSAVEM
     CALL CASNAM_3
 
-;; Saves the program to CAS:: with ,A as text, listed to file 0 (SAVLST); otherwise in binary: a BA file's header
+;; Saves the program to CAS: with ,A as text, listed to file 0 (SAVLST); otherwise in binary: a BA file's header
 ;; (CASHBA) with the length in COLEN, a data block's mark (CASWMK), then the program's bytes (CASWRB). An empty
 ;; program writes nothing.
 ;;
@@ -474,7 +474,7 @@ VFYMSG:
 
 ;; LOADM "file": loads a CO file from CAS: (CLOADM_1) or RAM: (LODCO), and RUNM runs it.
 ;;
-;; Remarks: Another device goes to the hook at offset $5E, and without one falls into CLOADM.
+;; Remarks: Another device goes to the hook at offset $5E, and without one is an Illegal function call.
 ;;
 ;; Errors: Illegal function call for MERGE
 LOADM:
@@ -493,6 +493,8 @@ LOADM:
 
 ;; CLOADM ["name"]: loads a CO file from the cassette at its top address, printing its addresses (COCHK); with RUNM
 ;; it runs it at its exe address (EXEJMP), then the program goes on (NEWSTT); CLOADM? compares (CLDVFM).
+;;
+;; Remarks: The variables are cleared (CLEARC), whether or not it runs.
 ;;
 ;; Entry: CLOADM_1 = from LOADM, with the name read and LOAD's flags on the stack
 ;; Errors: Syntax error, Illegal function call to run a file with no exe address, Out of memory to load below
@@ -816,6 +818,9 @@ CASWMK:
 
 ;; Finds the header of the BA file FILNAM on the cassette (CASHDR), any for a blank name, printing Found: for it and
 ;; Skip : for the files of other kinds.
+;;
+;; Remarks: On the Model 100, PRTSKP's printing (STROUT) loses B, the type sought, after the first Skip : in direct
+;; mode, so later headers may not match; the Tandy 102 calls PRTSK2, which keeps BC.
 ;;
 ;; Entry: CASFDO = a DO file's, CASFCO = a CO file's
 CASFBA:

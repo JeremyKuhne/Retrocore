@@ -8,7 +8,7 @@
 ;; Remarks: It returns through FINPRT, which clears PTRFIL. The hook at offset $18 (HOOK) sees the file number.
 ;;
 ;; In:    HL = the text after OPEN
-;; Errors: Syntax error, Bad file number for 0 or above MAXFIL, and PRGFIL's
+;; Errors: Syntax error, Bad file name (NAMFIL), Bad file number for 0 or above MAXFIL, and PRGFIL's
 ST_OPEN:
     LXI B,FINPRT
     PUSH B
@@ -71,7 +71,8 @@ ST_OPEN_4:
 ;; Remarks: The driver's open (OPNFIN) returns with the file number in A and the text in HL, which this pushes. A
 ;; device below 9, a disk's, goes to the hook at offset $1C (HOOK).
 ;;
-;; In:    A = the file number, D = the device, E = the mode (1 input, 2 output, 8 append), HL = the text
+;; In:    A = the file number, D = the device, E = the mode (1 input, 2 output, 8 append, $80 a binary SAVE), HL =
+;;   the text
 ;; Out:   PTRFIL = the file's block, A = the file number, HL = the text
 ;; Errors: Syntax error, File already open, Bad file number, Internal error for a disk device, and the driver's
 PRGFIL:
@@ -101,7 +102,7 @@ PRGFIL:
     JMP DEVCAL
 
 ;; Closes file A through its driver's close routine (DEVCAL), which ends at CLSFIN; a file that is not open has only
-;; its block cleared. File 0 is left open while a LOAD reads it (LODFLG's bit 0).
+;; its block and PTRFIL cleared. File 0 is left open while a LOAD reads it (LODFLG's bit 0).
 ;;
 ;; Remarks: A disk file goes to the hook at offset $1E, from FILIDX.
 ;;
@@ -128,6 +129,8 @@ CLSFIL_1:
 
 ;; Ends a driver's close: clears the file's buffer (CLRBUF) and its block's bytes 0 and 7, the mode, and PTRFIL.
 ;;
+;; Remarks: It expects the block, then the text, on the stack, as CLSFIL leaves them.
+;;
 ;; Out:   A = the mode the file had
 ;; Entry: CLSFIN_1 = without clearing the buffer, with the block in HL and the text on the stack
 CLSFIN:
@@ -148,7 +151,7 @@ CLSFIN_1:
     POP H
     RET
 
-;; RUN "file": LOAD with its run flag (carry) set.
+;; RUN "file": LOAD with its run flag (carry) set; RUN M, LOAD M and MERGE M go to LOADM.
 ;;
 ;; Entry: ST_LOAD = LOAD "file"[,R], ST_MERGE = MERGE "file", which keeps the program and adds the file's lines
 LRUN:
@@ -175,8 +178,8 @@ ST_MERGE:
     RST 7
     .byte $1A                           ; the hook's offset in the table at $FADA
 
-;; Loads a program as text, for LOAD, RUN or MERGE of a DO file on RAM: or a file on another device than CAS:,
-;; reading it as file 0 through MAIN as if typed (LODMAN); ,R after LOAD's name runs it.
+;; Loads a program as text, for LOAD, RUN or MERGE of a DO file on RAM: or a file on another device than CAS:, reading
+;; it as file 0 through MAIN as if typed (LODMAN); ,R after the name runs it and keeps the files open.
 ;;
 ;; In:    HL = the text after the name, the stack = LOAD's flags: zero = set for MERGE, carry = set to run
 ;; Entry: LODFIL = opens file 0 for input with the flags in AF pushed twice
@@ -203,8 +206,8 @@ LODFIL_1:
     MVI E,$01
     CALL PRGFIL
 
-;; Starts reading the program from file 0: LODFLG = $81 to run or $01, RUNFLG = $FF to run, a new program unless
-;; merging (NEWPGM), the other files closed (CLSALL), file 0 current, and on to MAIN.
+;; Starts reading the program from file 0: LODFLG = $81 for ,R, which keeps the files open, or $01, RUNFLG = $FF to
+;; run, a new program unless merging (NEWPGM), the other files closed (CLSALL), file 0 current, and on to MAIN.
 ;;
 ;; Remarks: A file whose block's byte 7 is negative, a disk's binary program, goes to BINLOD.
 ;;
@@ -279,7 +282,7 @@ ST_SAVE_1:
 ;; Opens file 0 for output in mode E (PRGFIL) and lists the program to it (ST_LIST), or with carry on the stack saves
 ;; it in binary (BINSAV).
 ;;
-;; In:    E = the mode, HL = the text, the stack = AF, carry = set for binary
+;; In:    D = the device, E = the mode, HL = the text, the stack = AF, carry = set for binary
 SAVLST:
     XRA A
     CALL PRGFIL
@@ -408,10 +411,11 @@ INPRET:
 ;; INPUT$(n[,[#]f]): a string of n characters from the keyboard (CHGET), or from file f; CTRL-C at the keyboard stops
 ;; the program.
 ;;
-;; Remarks: The hook at offset $10 sees the string's end.
+;; Remarks: PTRFIL is cleared while the characters are read and restored after, before the hook at offset $10 (HOOK);
+;; after CTRL-C it stays 0.
 ;;
 ;; Errors: Illegal function call for n = 0, Input past end at the file's end or for a file in a mode other than 1
-;;   (input) or 4, Bad file number
+;;   (input) or 4, Bad file number, File not open
 FN_INPUT:
     RST 2
     RST 1
@@ -533,8 +537,8 @@ PSWRET:
     POP PSW
     RET
 
-;; Runs a direct statement (GONE), unless the line came from a file being loaded: then file 0 is closed and it is a
-;; Direct statement in file.
+;; Runs a direct statement (GONE), unless the line came from a file being loaded: then it is a Direct statement in
+;; file, and file 0, which CLSFIL leaves open while LODFLG's bit 0 is set, is closed later by READY.
 ;;
 ;; In:    HL = the text, at the statement
 DIRDO:
@@ -548,9 +552,9 @@ DIRDO:
 ;; input.
 ;;
 ;; In:    A = the text's character, HL = its address
-;; Out:   A = the file's mode, HL = the text after the number and its comma; A unchanged if no # follows
+;; Out:   A = the text's next character, HL = its address, after the number and its comma; A unchanged if no # follows
 ;; Entry: FILGET = with the mode wanted in C
-;; Errors: Bad file number for a file in another mode
+;; Errors: Bad file number for a file in another mode or above MAXFIL, File not open, Syntax error for a missing comma
 FILINP:
     MVI C,$01
 
@@ -575,8 +579,8 @@ FILGET_1:
     MOV A,M
     RET
 
-;; Ends reading or writing a program file: closes file 0 (CLSFIL) and returns through GTMPRT, with the text pointer
-;; from TEMP.
+;; Ends reading or writing a program file: closes file 0 (CLSFIL, which leaves it open while a LOAD reads it) and
+;; returns through GTMPRT, with the text pointer from TEMP.
 PRGFIN:
     LXI B,GTMPRT
     PUSH B
@@ -604,7 +608,7 @@ FILIND:
 ;;
 ;; In:    HL = the text after LINE INPUT
 ;; Entry: INPDOR = from FILIND, with the type in A, the return address in BC and the terminators in D and E
-;; Errors: Input past end, Type mismatch for a variable that is not a string
+;; Errors: Input past end, Type mismatch for a variable that is not a string, and FILINP's
 DLINE:
     LXI B,FINPRT
     PUSH B
@@ -809,27 +813,27 @@ FLERR:
     MVI E,ERR_FL
     JMP ERROR
 
-;; LOF(n): only through the hook at offset $4E, for a disk.
+;; LOF(n): through the hook at offset $4E, for a disk; an Illegal function call unless one is set.
 FN_LOF:
     RST 7
     .byte $4E                           ; the hook's offset in the table at $FADA
 
-;; LOC(n): only through the hook at offset $50, for a disk.
+;; LOC(n): through the hook at offset $50, for a disk; an Illegal function call unless one is set.
 FN_LOC:
     RST 7
     .byte $50                           ; the hook's offset in the table at $FADA
 
-;; LFILES: only through the hook at offset $52, for a disk.
+;; LFILES: through the hook at offset $52, for a disk; an Illegal function call unless one is set.
 ST_LFILES:
     RST 7
     .byte $52                           ; the hook's offset in the table at $FADA
 
-;; DSKO$: only through the hook at offset $56, for a disk.
+;; DSKO$: through the hook at offset $56, for a disk; an Illegal function call unless one is set.
 ST_DSKO:
     RST 7
     .byte $56                           ; the hook's offset in the table at $FADA
 
-;; DSKI$: only through the hook at offset $54, for a disk.
+;; DSKI$: through the hook at offset $54, for a disk; an Illegal function call unless one is set.
 FN_DSKI:
     RST 7
     .byte $54                           ; the hook's offset in the table at $FADA
@@ -843,8 +847,8 @@ FN_DSKI:
 ;; In:    HL = the name, E = its length
 ;; Out:   A = the device's code ($F8 to $FF), with zero = clear, HL and E = the name after the colon; or A = 0 and
 ;;   zero = set for no device
-;; Errors: Bad file name for a first character below ':', a device name of 1 or more than 4 characters, or an
-;;   unknown one
+;; Errors: Bad file name for a first character below ':', a device name of fewer than 2 or more than 4 characters, or
+;;   an unknown one
 DEVNAM:
     RST 7
     .byte $28                           ; the hook's offset in the table at $FADA

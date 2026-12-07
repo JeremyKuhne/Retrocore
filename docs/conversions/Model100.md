@@ -206,11 +206,11 @@ The IDs are M100.
   names (the table below). Each device's driver routines are named for the device and the job, open, close, output
   (`...OUT` or `...PUT`), input (`...IN` or `...GET`) and put back (`...BAK`), from the order DEVDSP's tables list
   them in, which L_5123 (Disk.asm) dispatches; LCD: and LPT: share `LCDOPN`, and COM: and MDM: their output, input and
-  put-back. Most of the power's routines are `PWR...`: `PWROFF` saves the registers and stack pointer and marks the RAM ($9C0B
-  in D_F5F2) so that COLD resumes the caller, and `PWRFAL` is the power failure's handler, which the RAM image's jump
-  at $F602 reaches (its address is a byte in RAMIMG, not a label). `POPALL` and `POPBDH` are the common exits that pop
-  AF, BC, DE and HL, or BC, DE and HL, used across modules. The RS-232 queue's RAM keeps its addresses' order:
-  `RMTXOF`, `OWNXOF`, `XONENA`, `SEROPN`, `SNDOFF`, `PORTE8`, `RCVBUF`, 64 bytes, `RCVCNT`, the read index at
+  put-back. Most of the power's routines are `PWR...`: `PWROFF` saves the registers and stack pointer and marks the
+  RAM ($9C0B in D_F5F2) so that COLD resumes the caller, and `PWRFAL` is the power failure's handler, which the RAM
+  image's jump at $F602 reaches (its address is a byte in RAMIMG, not a label). `POPALL` and `POPBDH` are the common
+  exits that pop AF, BC, DE and HL, or BC, DE and HL, used across modules. The RS-232 queue's RAM keeps its addresses'
+  order: `RMTXOF`, `OWNXOF`, `XONENA`, `SEROPN`, `SNDOFF`, `PORTE8`, `RCVBUF`, 64 bytes, `RCVCNT`, the read index at
   RCVCNT+1, `RCVIN`, RCVERR (the place of a character received with an error), `AUTXOF`, `BAUDPT` and `RCVMSK`.
   `BAUDTB` is the table BAUDST reads from `BAUDTB-2`, for rates 1 to 9. `BYTFRE` and `HEDING` are MBASIC's names for
   the bytes-free message and the sign-on, so the routine that prints the bytes free is `PRTFRE`. The cold start's own

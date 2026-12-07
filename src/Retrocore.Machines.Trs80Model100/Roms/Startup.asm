@@ -9,8 +9,8 @@
 ;; word is not $8A4D (D_F5F0), RAM that starts elsewhere than before (RAMSIZ, D_FAC1) or D_F605's check. After PWROFF
 ;; (D_F5F2 = $9C0B), the stack is restored (PWRSP), the I/O initialised again (IORSM), the screen redrawn and the
 ;; caller resumed (POPALL), or the character being drawn (DRWCHR_4); while EDIT runs (D_F651) it initialises the I/O
-;; again too and goes back to EDIT (L_5FDD); otherwise it initialises the I/O (IORSM, with a boot from the I/O
-;; controller allowed) and goes to MENU, typing the IPL text at $FAAF (FNKPTR).
+;; again too and goes back to EDIT (L_5FDD); otherwise it falls into IORSM's body, initialising the I/O
+;; with a boot from the I/O controller allowed, and goes to MENU, typing the IPL text at $FAAF (FNKPTR).
 .if MODEL = 100
 COLD:
     DI

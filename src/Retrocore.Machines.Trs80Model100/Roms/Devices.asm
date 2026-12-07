@@ -1314,7 +1314,7 @@ WNDBAK:
     .byte $4C                           ; the hook's offset in the table at $FADA
 
 ;; EOF(n): -1 at the end of file n, else 0: reads a character (DEVGET) and keeps it as the file's put-back character
-;; (WAND:'s in CASPBK).
+;; (CAS:'s and WAND:'s in CASPBK).
 ;;
 ;; Remarks: The hook at offset $26 (HOOK) can take it over.
 ;;

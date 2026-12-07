@@ -130,7 +130,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
     /// <summary>
     ///  Gets the byte counter, 16 bits: it counts each byte the block moves but the last, so at the block's end it
     ///  reads the length (Table 11), and a length of 0 is reached when it wraps. A byte that stops a search and
-    ///  transfer on its match does not count either, where a search only counts it (Table 12).
+    ///  transfer on its match does not count either, where a search only counts it (Table 12) unless it is the block's
+    ///  last, when the length holds.
     /// </summary>
     public int Counter => _counter;
 

@@ -28,9 +28,9 @@ MAKHOL:
     CMC
     RC
 
-L_6B7F:
+OPNHOL:
     PUSH B
-    CALL L_6BC3
+    CALL ADJPTR
     LHLD STREND
     MOV A,L
     SUB E
@@ -49,7 +49,7 @@ L_6B7F:
     POP B
     MOV A,B
     ORA C
-    CNZ L_6BE6
+    CNZ MOVDWN
     INX H
     POP B
     RET
@@ -74,7 +74,7 @@ MASDEL:
     POP D
     MOV A,B
     ORA C
-    CNZ L_6BDB
+    CNZ MOVMEM
     XCHG
     SHLD STREND
     POP B
@@ -86,7 +86,7 @@ MASDEL:
     MOV B,A
     POP H
 
-L_6BC3:
+ADJPTR:
     PUSH H
     LHLD COSTRT
     DAD B
@@ -100,7 +100,7 @@ L_6BC3:
     POP H
     RET
 
-L_6BDB:
+MOVMEM:
     MOV A,M
     STAX D
     INX H
@@ -108,10 +108,10 @@ L_6BDB:
     DCX B
     MOV A,B
     ORA C
-    JNZ L_6BDB
+    JNZ MOVMEM
     RET
 
-L_6BE6:
+MOVDWN:
     MOV A,M
     STAX D
     DCX H
@@ -119,7 +119,7 @@ L_6BE6:
     DCX B
     MOV A,B
     ORA C
-    JNZ L_6BE6
+    JNZ MOVDWN
     RET
 
 ROMDIR:
@@ -132,21 +132,21 @@ ROMDIR:
     .byte "Suzuki ", $C8, $00, $00, $00, "Hayas"
     .byte $68, $69, $48, $00, $00, $00, "RickY "
 .else
-L_6C2C:
+IOCSET:
     STA IOCFLG
     JMP IOCPOL
 
     .byte $20, $C8, $00, $00, $00
 
-L_6C37:
+PRTSK2:
     PUSH B
-    CALL L_26DD
+    CALL PRTSKP
     POP B
     RET
 
     .byte $69, $48, $00, $00, $00
 
-L_6C42:
+LNKCLR:
     STA D_F809
     JMP LNKFIL_4
 .endif
@@ -154,77 +154,77 @@ L_6C42:
     .byte $20
 
 BASIC:
-    CALL L_6C7F
+    CALL SETSTK
     CALL SIGNON
     LXI H,$F999
     SHLD PRGDIR
     LHLD D_F99A
     SHLD TXTTAB
 
-L_6C5B:
-    CALL L_6C9C
+BASRET:
+    CALL FNKRST
     CALL FNKSB
     XRA A
     STA D_F650
     INR A
     STA D_FAAD
-    LXI H,D_6C78
+    LXI H,LLSMSG
     SHLD D_F88A
     CALL LINKER
     CALL RUNC
     JMP READY
 
-D_6C78:
+LLSMSG:
     .byte "llist", Ascii::CR, $00
 
-L_6C7F:
+SETSTK:
     LHLD VARTAB
     LXI B,$0178
     DAD B
     XCHG
     LHLD MEMSIZ
     RST 3
-    JC L_6C8F
+    JC SETSTK_1
     DCR H
 
-L_6C8F:
+SETSTK_1:
     SHLD STKTOP
     RET
 
-L_6C93:
-    LXI H,$F789
-    LXI D,$F80A
-    JMP L_6CA2
+FNKSAV:
+    LXI H,FNKTXT
+    LXI D,FNKBAS
+    JMP FNKRST_1
 
-L_6C9C:
-    LXI H,$F80A
-    LXI D,$F789
+FNKRST:
+    LXI H,FNKBAS
+    LXI D,FNKTXT
 
-L_6CA2:
+FNKRST_1:
     MVI B,$80
-    JMP L_2542
+    JMP CPYMEM
 
-L_6CA7:
+CMDSRC:
     DCX H
     RST 2
 
-L_6CA9:
+CMDSRC_1:
     LDAX D
     INR A
     RZ
     PUSH H
     MVI B,$04
 
-L_6CAF:
+CMDSRC_2:
     LDAX D
     MOV C,A
     CALL MAKUPL
     CMP C
     INX D
     INX H
-    JNZ L_6CCC
+    JNZ CMDSRC_3
     DCR B
-    JNZ L_6CAF
+    JNZ CMDSRC_2
     POP PSW
     PUSH H
     XCHG
@@ -240,10 +240,10 @@ L_6CAF:
     DCR H
     RET
 
-L_6CCC:
+CMDSRC_3:
     INX D
     DCR B
-    JNZ L_6CCC
+    JNZ CMDSRC_3
     INX D
     POP H
-    JMP L_6CA9
+    JMP CMDSRC_1

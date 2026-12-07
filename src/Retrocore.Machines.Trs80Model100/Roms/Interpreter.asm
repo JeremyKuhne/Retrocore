@@ -146,7 +146,7 @@ TMERR:
 ;;   at BC instead of ERRMOR
 ERROR:
     XRA A
-    STA D_FCA7
+    STA LODFLG
     LHLD VALPTR                         ; the byte VAL zeroed, if VAL was running
     MOV A,H
     ORA L
@@ -274,7 +274,7 @@ STPRDY:
 ;; Finishes any printer and file output, prints Ok and enters <MAIN>.
 READY:
     CALL FINLPT                         ; ends the printer's line, output to the screen
-    CALL L_4F45                         ; close the file a LOAD was reading
+    CALL PRGFIN                         ; close the file a LOAD was reading
     CALL CRDONZ                         ; start a new line if the cursor is not at its start
     LXI H,REDDY
     CALL STROUT
@@ -329,7 +329,7 @@ EDENT:
     POP D
     POP PSW                             ; carry = the line has a number
     SHLD SAVTXT                         ; for resuming a direct statement
-    JNC L_4F1C                          ; DIRDO: none, run it, or ?DS during a LOAD
+    JNC DIRDO                           ; DIRDO: none, run it, or ?DS during a LOAD
     PUSH D                              ; the line number
     PUSH B                              ; and the length
     XRA A
@@ -344,7 +344,7 @@ EDENT:
     JC INONLY                           ; it exists
     POP PSW
     PUSH PSW
-    JZ ULERR                           ; deleting a line that isn't there: Undefined line
+    JZ ULERR                            ; deleting a line that isn't there: Undefined line
     ORA A                               ; carry clear: nothing to delete
 
 ;; Deletes the old line, when carry says there is one, and moves the files after the program down with it.
@@ -959,7 +959,7 @@ GONE2:
     SUI $80
     JC ST_LET                           ; not a token: an assignment
     CPI $40
-    JNC ISMID                          ; past the statements: maybe a MID$ assignment
+    JNC ISMID                           ; past the statements: maybe a MID$ assignment
     RLC                                 ; two bytes per entry of STMDSP
     MOV C,A
     MVI B,$00

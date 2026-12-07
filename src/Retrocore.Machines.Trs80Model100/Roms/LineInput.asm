@@ -183,7 +183,7 @@ INLPOS_4:
 ;;
 ;; Remarks: For a RAM file (byte 4 of its control block is $F8, RAM:'s code), it prints a carriage return and
 ;; " Wait " (D_5593, which runs into D_5595), in reverse video every other line, as each line is read. At the file's
-;; end with no characters it closes the file, then runs the program when D_FC92, which LOAD sets for ,R, is nonzero;
+;; end with no characters it closes the file, then runs the program when RUNFLG, which LOAD sets for ,R, is nonzero;
 ;; otherwise it goes to L_5EBA when D_F651, EDIT's flag, is nonzero, or to Ok.
 ;;
 ;; Out:   HL = BUFMIN
@@ -217,12 +217,12 @@ INLFIL_1:
 
 INLFIL_2:
     XRA A
-    STA D_FAA2
+    STA FILNUM
     STA D_FAA3
-    CALL L_4E7A                         ; A = the next character, carry at the end
+    CALL INDSKC                         ; A = the next character, carry at the end
     JC INLFIL_5
     MOV M,A                             ; store it
-    CPI Ascii::CR                             ; a carriage return ends the line
+    CPI Ascii::CR                       ; a carriage return ends the line
     JZ INLFIL_4
     CPI $09                             ; Tabs are kept
     JZ INLFIL_3
@@ -244,14 +244,14 @@ INLFIL_5:
     MOV A,B
     ANA A
     JNZ INLFIL_4                        ; a last line without its carriage return
-    LDA D_FCA7
+    LDA LODFLG
     ANI $80                             ; keep only bit 7: bit 0 clear for the close
-    STA D_FCA7
-    CALL L_4F45                         ; close the file
+    STA LODFLG
+    CALL PRGFIN                         ; close the file
     MVI A,$0D
     RST 4
     CALL ERAEOL                         ; erase to the end of the line
-    LDA D_FC92                          ; run it?
+    LDA RUNFLG                          ; run it?
     ANA A
     JZ INLFIL_6
     CALL RUNC                           ; clear, and run it

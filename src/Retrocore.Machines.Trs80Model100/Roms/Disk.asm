@@ -6,17 +6,17 @@ ST_OPEN:
     LXI B,FINPRT
     PUSH B
     CALL NAMFIL
-    JNZ L_4CD7
+    JNZ ST_OPEN_1
     MVI D,$F8
 
-L_4CD7:
+ST_OPEN_1:
     RST 1
     .byte TK_FOR                        ; SYNCHR
     CPI $84
     MVI E,$01
-    JZ L_4CFC
+    JZ ST_OPEN_3
     CPI $96
-    JZ L_4CF2
+    JZ ST_OPEN_2
     RST 1
     .byte 'A'                           ; SYNCHR
     RST 1
@@ -26,9 +26,9 @@ L_4CD7:
     RST 1
     .byte TK_END                        ; SYNCHR
     MVI E,$08
-    JMP L_4CFD
+    JMP ST_OPEN_4
 
-L_4CF2:
+ST_OPEN_2:
     RST 2
     RST 1
     .byte 'P'                           ; SYNCHR
@@ -39,10 +39,10 @@ L_4CF2:
     MVI E,$02
     .byte $3E                           ; MVI A,$D7: skips the next byte
 
-L_4CFC:
+ST_OPEN_3:
     RST 2
 
-L_4CFD:
+ST_OPEN_4:
     RST 1
     .byte 'A'                           ; SYNCHR
     RST 1
@@ -58,7 +58,7 @@ L_4CFD:
     .byte $18                           ; the hook's offset in the table at $FADA
     .byte $1E                           ; MVI E,$D5: skips the next byte
 
-L_4D12:
+PRGFIL:
     PUSH D
     DCX H
     MOV E,A
@@ -82,32 +82,32 @@ L_4D12:
     MOV M,D
     MVI A,$00
     POP H
-    JMP L_5123
+    JMP DEVCAL
 
-L_4D38:
+CLSFIL:
     PUSH H
     ORA A
-    JNZ L_4D45
-    LDA D_FCA7
+    JNZ CLSFIL_1
+    LDA LODFLG
     ANI $01
-    JNZ L_4F08
+    JNZ CLRBUF_1
 
-L_4D45:
+CLSFIL_1:
     CALL FILIDX
-    JZ L_4D5D
+    JZ CLSFIN_1
     SHLD PTRFIL
     PUSH H
     MVI A,$02
-    JC L_5123
+    JC DEVCAL
     RST 7
     .byte $14                           ; the hook's offset in the table at $FADA
     JMP IEERR
 
-L_4D59:
-    CALL L_4EFF
+CLSFIN:
+    CALL CLRBUF
     POP H
 
-L_4D5D:
+CLSFIN_1:
     PUSH H
     LXI D,$0007
     DAD D
@@ -121,7 +121,7 @@ L_4D5D:
     POP H
     RET
 
-L_4D6E:
+LRUN:
     STC
     .byte $11                           ; LXI D,$AFF6: skips the next two bytes
 
@@ -134,41 +134,41 @@ ST_MERGE:
     DCX H
     RST 2
     CPI $4D
-    JZ L_2491
+    JZ LOADM
     CALL NAMFIL
     JZ LODRAM
     MOV A,D
     CPI $F8
     JZ LODRAM
     CPI $FD
-    JZ L_2387
+    JZ CASLOD
     RST 7
     .byte $1A                           ; the hook's offset in the table at $FADA
 
-L_4D8D:
+LODTXT:
     POP PSW
     PUSH PSW
-    JZ L_4D9F
+    JZ LODFIL_1
     MOV A,M
     SUI $2C
     ORA A
-    JNZ L_4D9F
+    JNZ LODFIL_1
     RST 2
     RST 1
     .byte 'R'                           ; SYNCHR
     POP PSW
     STC
 
-L_4D9E:
+LODFIL:
     PUSH PSW
 
-L_4D9F:
+LODFIL_1:
     PUSH PSW
     XRA A
     MVI E,$01
-    CALL L_4D12
+    CALL PRGFIL
 
-L_4DA6:
+LODMAN:
     LHLD PTRFIL
     LXI B,$0007
     DAD B
@@ -176,24 +176,24 @@ L_4DA6:
     SBB A
     ANI $80
     ORI $01
-    STA D_FCA7
+    STA LODFLG
     POP PSW
     PUSH PSW
     SBB A
-    STA D_FC92
+    STA RUNFLG
     MOV A,M
     ORA A
-    JM L_4E1D
+    JM BINLOD
     POP PSW
     CNZ NEWPGM
-    CALL L_4E22
+    CALL CLSALL
     XRA A
     CALL FILCUR_1
     JMP MAIN
 
 ST_SAVE:
     CPI $4D
-    JZ L_22CC
+    JZ SAVEM
     CALL CLEARC
     CALL NAMFIL
     JZ SAVRAM
@@ -201,14 +201,14 @@ ST_SAVE:
     CPI $F8
     JZ SAVRAM
     CPI $FD
-    JZ L_2288
+    JZ CASSAV
     RST 7
     .byte $16                           ; the hook's offset in the table at $FADA
     DCX H
     RST 2
     MVI E,$80
     STC
-    JZ L_4DF9
+    JZ ST_SAVE_1
     RST 1
     .byte ','                           ; SYNCHR
     RST 1
@@ -216,75 +216,75 @@ ST_SAVE:
     ORA A
     MVI E,$02
 
-L_4DF9:
+ST_SAVE_1:
     PUSH PSW
     MOV A,D
     CPI $09
-    JC L_4E0B
+    JC SAVLST
     MOV A,E
     ANI $80
-    JZ L_4E0B
+    JZ SAVLST
     MVI E,$02
     POP PSW
     XRA A
     PUSH PSW
 
-L_4E0B:
+SAVLST:
     XRA A
-    CALL L_4D12
+    CALL PRGFIL
     POP PSW
-    JC L_4E18
+    JC BINSAV
     DCX H
     RST 2
     JMP ST_LIST
 
-L_4E18:
+BINSAV:
     RST 7
     .byte $22                           ; the hook's offset in the table at $FADA
     JMP NMERR
 
-L_4E1D:
+BINLOD:
     RST 7
     .byte $24                           ; the hook's offset in the table at $FADA
     JMP NMERR
 
-L_4E22:
-    LDA D_FCA7
+CLSALL:
+    LDA LODFLG
     ORA A
     RM
     XRA A
 
 ST_CLOSE:
     LDA MAXFIL
-    JNZ L_4E3B
+    JNZ ST_CLOSE_2
     PUSH H
 
-L_4E2F:
+ST_CLOSE_1:
     PUSH PSW
     ORA A
-    CALL L_4D38
+    CALL CLSFIL
     POP PSW
     DCR A
-    JP L_4E2F
+    JP ST_CLOSE_1
     POP H
     RET
 
-L_4E3B:
+ST_CLOSE_2:
     MOV A,M
     CPI $23
     CZ CHRGTR
     CALL GETBYT
     PUSH H
     STC
-    CALL L_4D38
+    CALL CLSFIL
     POP H
     MOV A,M
     CPI $2C
     RNZ
     RST 2
-    JMP L_4E3B
+    JMP ST_CLOSE_2
 
-L_4E52:
+FILOUT:
     POP H
     POP PSW
     PUSH H
@@ -293,12 +293,12 @@ L_4E52:
     PUSH PSW
     LHLD PTRFIL
     MVI A,$04
-    CALL L_4E65
+    CALL FILCAL
     RST 7
     .byte $20                           ; the hook's offset in the table at $FADA
     JMP NMERR
 
-L_4E65:
+FILCAL:
     PUSH PSW
     PUSH D
     XCHG
@@ -308,24 +308,24 @@ L_4E65:
     XCHG
     POP D
     CPI $09
-    JC L_4F1A
+    JC PSWRET
     POP PSW
     XTHL
     POP H
-    JMP L_5123
+    JMP DEVCAL
 
-L_4E7A:
+INDSKC:
     PUSH B
     PUSH H
     PUSH D
     LHLD PTRFIL
     MVI A,$06
-    CALL L_4E65
+    CALL FILCAL
     RST 7
     .byte $0E                           ; the hook's offset in the table at $FADA
     JMP NMERR
 
-L_4E8A:
+INPRET:
     POP D
     POP H
     POP B
@@ -348,20 +348,20 @@ FN_INPUT:
     PUSH D
     MOV A,M
     CPI $2C
-    JNZ L_4EBB
+    JNZ FN_INPUT_2
     RST 2
     CALL FILCUR
     CPI $01
-    JZ L_4EB8
+    JZ FN_INPUT_1
     CPI $04
     JNZ EFERR
 
-L_4EB8:
+FN_INPUT_1:
     POP H
     XRA A
     MOV A,M
 
-L_4EBB:
+FN_INPUT_2:
     PUSH PSW
     RST 1
     .byte ')'                           ; SYNCHR
@@ -376,19 +376,19 @@ L_4EBB:
     XCHG
     POP B
 
-L_4ECC:
+FN_INPUT_3:
     POP PSW
     PUSH PSW
-    JZ L_4EF6
+    JZ FN_INPUT_6
     CALL CHGET
     CPI $03
-    JZ L_4EEB
+    JZ FN_INPUT_5
 
-L_4ED9:
+FN_INPUT_4:
     MOV M,A
     INX H
     DCR C
-    JNZ L_4ECC
+    JNZ FN_INPUT_3
     POP PSW
     POP B
     POP H
@@ -398,53 +398,53 @@ L_4ED9:
     PUSH B
     JMP PUTNEW
 
-L_4EEB:
+FN_INPUT_5:
     POP PSW
     LHLD CURLIN
     SHLD ERRLIN
     POP H
     JMP READYR
 
-L_4EF6:
-    CALL L_4E7A
+FN_INPUT_6:
+    CALL INDSKC
     JC EFERR
-    JMP L_4ED9
+    JMP FN_INPUT_4
 
-L_4EFF:
-    CALL L_4F12
+CLRBUF:
+    CALL CURBUF
     PUSH H
     MVI B,$00
-    CALL L_4F0A
+    CALL CLRMEM
 
-L_4F08:
+CLRBUF_1:
     POP H
     RET
 
-L_4F0A:
+CLRMEM:
     XRA A
 
-L_4F0B:
+CLRMEM_1:
     MOV M,A
     INX H
     DCR B
-    JNZ L_4F0B
+    JNZ CLRMEM_1
     RET
 
-L_4F12:
+CURBUF:
     LHLD PTRFIL
     LXI D,$0009
     DAD D
     RET
 
-L_4F1A:
+PSWRET:
     POP PSW
     RET
 
-L_4F1C:
+DIRDO:
     CALL ISFLIO
     JZ GONE
     XRA A
-    CALL L_4D38
+    CALL CLSFIL
     JMP DSERR
 
 FILINP:
@@ -464,18 +464,18 @@ FILGET:
     POP H
     POP B
     CMP C
-    JZ L_4F43
+    JZ FILGET_1
     JMP BNERR
 
-L_4F43:
+FILGET_1:
     MOV A,M
     RET
 
-L_4F45:
+PRGFIN:
     LXI B,GTMPRT
     PUSH B
     XRA A
-    JMP L_4D38
+    JMP CLSFIL
 
 FILIND:
     RST 5
@@ -485,7 +485,7 @@ FILIND:
     MOV E,D
     JMP INPDOR
 
-L_4F5B:
+DLINE:
     LXI B,FINPRT
     PUSH B
     CALL FILINP
@@ -503,7 +503,7 @@ INPDOR:
     PUSH H
 
 NOTNWT:
-    CALL L_4E7A
+    CALL INDSKC
     JC EFERR
     CPI $20
     JNZ NTSPCI
@@ -520,7 +520,7 @@ NTSPCI:
     JNZ NOTQTE
     MOV D,A
     MOV E,A
-    CALL L_4E7A
+    CALL INDSKC
     JC QUITSI
 
 NOTQTE:
@@ -540,16 +540,16 @@ LOPCRS:
     CPI $0A
     JNZ NOTQTL
 
-L_4FB0:
+LOPCRS_1:
     MOV C,A
     MOV A,E
     CPI $2C
     MOV A,C
     CNZ STRCHR
-    CALL L_4E7A
+    CALL INDSKC
     JC QUITSI
     CPI $0A
-    JZ L_4FB0
+    JZ LOPCRS_1
     CPI Ascii::CR
     JNZ NOTQTL
     MOV A,E
@@ -569,7 +569,7 @@ NOTQTL:
     CALL STRCHR
 
 LPCRGT:
-    CALL L_4E7A
+    CALL INDSKC
     JNC LOPCRS
 
 QUITSI:
@@ -580,7 +580,7 @@ QUITSI:
     JNZ NOSKCR
 
 MORSPC:
-    CALL L_4E7A
+    CALL INDSKC
     JC NOSKCR
     CPI $20
     JZ MORSPC
@@ -590,7 +590,7 @@ MORSPC:
     JNZ BAKUPT
 
 ICASLF:
-    CALL L_4E7A
+    CALL INDSKC
     JC NOSKCR
     CPI $0A
     JZ NOSKCR
@@ -599,7 +599,7 @@ BAKUPT:
     LHLD PTRFIL
     MOV C,A
     MVI A,$08
-    CALL L_4E65
+    CALL FILCAL
     RST 7
     .byte $12                           ; the hook's offset in the table at $FADA
     JMP NMERR
@@ -696,24 +696,24 @@ FN_DSKI:
     RST 7
     .byte $54                           ; the hook's offset in the table at $FADA
 
-L_5075:
+DEVNAM:
     RST 7
     .byte $28                           ; the hook's offset in the table at $FADA
     MOV A,M
     CPI $3A
-    JC L_5096
+    JC DEVNAM_3
     PUSH H
     MOV D,E
     CALL NAMCHR
-    JZ L_5090
+    JZ DEVNAM_2
 
-L_5085:
+DEVNAM_1:
     CPI $3A
-    JZ L_509B
+    JZ DEVNAM_4
     CALL NAMCHR
-    JP L_5085
+    JP DEVNAM_1
 
-L_5090:
+DEVNAM_2:
     MOV E,D
     POP H
     XRA A
@@ -721,22 +721,22 @@ L_5090:
     .byte $2A                           ; the hook's offset in the table at $FADA
     RET
 
-L_5096:
+DEVNAM_3:
     RST 7
     .byte $2E                           ; the hook's offset in the table at $FADA
     JMP NMERR
 
-L_509B:
+DEVNAM_4:
     MOV A,D
     SUB E
     DCR A
     CPI $02
-    JNC L_50A8
+    JNC DEVNAM_5
     RST 7
     .byte $2C                           ; the hook's offset in the table at $FADA
     JMP NMERR
 
-L_50A8:
+DEVNAM_5:
     CPI $05
     JNC NMERR
     POP B
@@ -748,7 +748,7 @@ L_50A8:
     XTHL
     PUSH H
 
-L_50B7:
+DEVNAM_6:
     CALL MAKUPL
     PUSH B
     MOV B,A
@@ -757,42 +757,42 @@ L_50B7:
     INX D
     CMP B
     POP B
-    JNZ L_50DC
+    JNZ DEVNAM_9
     DCR C
-    JNZ L_50B7
+    JNZ DEVNAM_6
 
-L_50C8:
+DEVNAM_7:
     LDAX D
     ORA A
-    JM L_50D7
+    JM DEVNAM_8
     CPI $31
-    JNZ L_50DC
+    JNZ DEVNAM_9
     INX D
     LDAX D
-    JMP L_50DC
+    JMP DEVNAM_9
 
-L_50D7:
+DEVNAM_8:
     POP H
     POP H
     POP D
     ORA A
     RET
 
-L_50DC:
+DEVNAM_9:
     ORA A
-    JM L_50C8
+    JM DEVNAM_7
 
-L_50E0:
+DEVNAM_10:
     LDAX D
     ORA A
     INX D
-    JP L_50E0
+    JP DEVNAM_10
     MOV C,B
     POP H
     PUSH H
     LDAX D
     ORA A
-    JNZ L_50B7
+    JNZ DEVNAM_6
     JMP NMERR
 
 DEVTAB:
@@ -810,7 +810,7 @@ DEVDSP:
     .word MDMDEV                        ; MDM:
     .word RAMDEV                        ; RAM:
 
-L_5123:
+DEVCAL:
     RST 7
     .byte $30                           ; the hook's offset in the table at $FADA
     PUSH H

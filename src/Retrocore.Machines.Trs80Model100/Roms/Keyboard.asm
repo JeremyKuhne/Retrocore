@@ -344,14 +344,14 @@ INTRET_2:
     RET
 
 ;; Counts the scans with no key down in KBIDLE, which KEYSCN sets to 2 on every scan with a key down: on the second
-;; scan with none, and every 256 after, KBRAW and KBDEB are cleared (L_4F0A).
+;; scan with none, and every 256 after, KBRAW and KBDEB are cleared (CLRMEM).
 KEYIDL:
     LXI H,KBIDLE
     DCR M
     RNZ
     LXI H,KBRAW
     MVI B,$11
-    JMP L_4F0A
+    JMP CLRMEM
 
 ;; Takes a key with CTRL: a letter from KBSHFT and an arrow key from KBCARW, and any other key from its table; the
 ;; character's low 6 bits are its control code, and a character of $60 or more gives none (KEYDEC_11).
@@ -862,7 +862,7 @@ DRWCHR_2:
     LXI D,CELBUF
     PUSH D
     MVI B,$05
-    CALL L_2542                         ; the 5 columns to CELBUF
+    CALL CPYMEM                         ; the 5 columns to CELBUF
     XRA A
     STAX D
     POP H

@@ -192,7 +192,7 @@ POPHSR:
 ;;   HL = the text at it
 ST_RUN:
     JZ RUNC                             ; no argument: clear and run from the start
-    JNC L_4D6E                          ; a file name
+    JNC LRUN                            ; a file name
 
 ;; Clears the variables and the stack, then goes to the line number at HL, returning to NEWSTT.
 CONRUN:
@@ -904,7 +904,7 @@ FINPRT:
     POP H
     RET
 
-;; LINE: LINE INPUT, LINE INPUT # (L_4F5B) and the graphics LINE (GLINE).
+;; LINE: LINE INPUT, LINE INPUT # (DLINE) and the graphics LINE (GLINE).
 ;;
 ;; Remarks: LINE INPUT reads the whole line typed into a string variable, after an optional quoted prompt and
 ;; with no question mark.
@@ -916,7 +916,7 @@ ST_LINE:
     JNZ GLINE                           ; the graphics LINE
     RST 2                               ; CHRGTR
     CPI '#'
-    JZ L_4F5B                           ; LINE INPUT #
+    JZ DLINE                            ; LINE INPUT #
     CALL ERRDIR                         ; not in direct mode
     MOV A,M
     CALL QTINP                          ; print a quoted prompt

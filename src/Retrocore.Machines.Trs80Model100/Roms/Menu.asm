@@ -247,7 +247,7 @@ L_5921:
     MOV A,M
     CALL GTXTTB
     CPI $A0
-    JZ L_254B
+    JZ RUNCO
     CPI $B0
     JZ L_596F
     CPI $F0
@@ -260,8 +260,8 @@ L_5921:
     XCHG
     SHLD PRGDIR
     CALL LINKER
-    CALL L_6C9C
-    CALL L_6C7F
+    CALL FNKRST
+    CALL SETSTK
     CALL RUNC
     JMP NEWSTT
 
@@ -659,7 +659,7 @@ L_5BCF:
     ORA A
     JZ L_5BBB
     LXI D,ADRCMD
-    CALL L_6CA7
+    CALL CMDSRC
     RNZ
 
 L_5BE2:

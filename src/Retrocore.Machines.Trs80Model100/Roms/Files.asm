@@ -21,14 +21,14 @@ MAKTXT:
     PUSH D
     MVI A,$C0
     DCX D
-    CALL L_2239
+    CALL DIRSET
     CALL LNKFIL
     POP H
     POP D
     ANA A
     RET
 
-L_2239:
+DIRSET:
     PUSH D
     MOV M,A
     INX H
@@ -38,7 +38,7 @@ L_2239:
     INX H
     .byte $3E                           ; MVI A,$D5: skips the next byte
 
-L_2241:
+DIRNAM:
     PUSH D
     LXI D,FILNAM
     MVI B,$08
@@ -46,13 +46,13 @@ L_2241:
     POP D
     RET
 
-L_224C:
+SWPNAM:
     PUSH H
     MVI B,$09
     LXI D,FILNAM
     LXI H,FILNAM+9
 
-L_2255:
+SWPNAM_1:
     MOV C,M
     LDAX D
     MOV M,A
@@ -61,11 +61,11 @@ L_2255:
     INX D
     INX H
     DCR B
-    JNZ L_2255
+    JNZ SWPNAM_1
     POP H
     RET
 
-L_2262:
+PSTCLR:
     CALL LNKFIL
     LXI H,$FFFF
     SHLD PSTPTR
@@ -75,24 +75,24 @@ L_2262:
     PUSH H
     MVI A,$1A
 
-L_2273:
+PSTCLR_1:
     CMP M
     INX B
     INX H
-    JNZ L_2273
+    JNZ PSTCLR_1
     POP H
     CALL MASDEL
     JMP LNKFIL
 
 ST_CSAVE:
     CPI $4D
-    JZ L_22DD
-    CALL L_25FC
+    JZ CSAVEM
+    CALL CASNAM_3
 
-L_2288:
+CASSAV:
     DCX H
     RST 2
-    JZ L_2298
+    JZ CASSAV_1
     RST 1
     .byte ','                           ; SYNCHR
     RST 1
@@ -100,9 +100,9 @@ L_2288:
     MVI E,$02
     ANA A
     PUSH PSW
-    JMP L_4E0B
+    JMP SAVLST
 
-L_2298:
+CASSAV_1:
     CALL LINKER
     XCHG
     LHLD TXTTAB
@@ -116,53 +116,53 @@ L_2298:
     MOV A,H
     ORA L
     JZ STPRDY
-    SHLD D_FAD0
+    SHLD COLEN
     PUSH H
-    CALL L_260B
-    CALL L_2648
+    CALL CASHBA
+    CALL CASWMK
     POP D
     LHLD TXTTAB
 
-L_22B9:
+CASWRB:
     MVI C,$00
 
-L_22BB:
+CASWRB_1:
     MOV A,M
     CALL CSOUT
     INX H
     DCX D
     MOV A,D
     ORA E
-    JNZ L_22BB
-    CALL L_2635
+    JNZ CASWRB_1
+    CALL CASEND
     JMP STPRDY
 
-L_22CC:
+SAVEM:
     RST 2
     CALL FILARG
     MOV A,D
     CPI $FD
-    JZ L_22E1
+    JZ CSAVEM_1
     CPI $F8
-    JZ L_22F4
+    JZ SAVCO
     RST 7
     .byte $5C                           ; the hook's offset in the table at $FADA
 
-L_22DD:
+CSAVEM:
     RST 2
-    CALL L_25FC
+    CALL CASNAM_3
 
-L_22E1:
-    CALL L_2346
-    CALL L_2611
-    CALL L_2648
-    LHLD D_FAD0
+CSAVEM_1:
+    CALL MEMARG
+    CALL CASHCO
+    CALL CASWMK
+    LHLD COLEN
     XCHG
-    LHLD D_FACE
-    JMP L_22B9
+    LHLD COTOP
+    JMP CASWRB
 
-L_22F4:
-    CALL L_2346
+SAVCO:
+    CALL MEMARG
     CALL LNKFIL
     CALL FNDCO
     CNZ KILCO
@@ -170,7 +170,7 @@ L_22F4:
     PUSH H
     LHLD COSTRT
     PUSH H
-    LHLD D_FAD0
+    LHLD COLEN
     MOV A,H
     ORA L
     JZ OMERR
@@ -184,11 +184,11 @@ L_22F4:
     CNC MAKHOL
     JC OMERR
     XCHG
-    LXI H,$FACE
-    CALL L_2540
-    LHLD D_FACE
+    LXI H,COTOP
+    CALL CPYHDR
+    LHLD COTOP
     POP B
-    CALL L_6BDB
+    CALL MOVMEM
     POP H
     SHLD COSTRT
     POP H
@@ -196,27 +196,27 @@ L_22F4:
     XCHG
     LHLD TEMP
     XCHG
-    CALL L_2239
+    CALL DIRSET
     CALL LNKFIL
     JMP READY
 
-L_2346:
-    CALL L_2372
+MEMARG:
+    CALL SYNQNT
     PUSH D
-    CALL L_2372
+    CALL SYNQNT
     PUSH D
     DCX H
     RST 2
     LXI D,$0000
-    CNZ L_2372
+    CNZ SYNQNT
     DCX H
     RST 2
     JNZ SNERR
     XCHG
-    SHLD D_FAD2
+    SHLD COEXE
     POP D
     POP H
-    SHLD D_FACE
+    SHLD COTOP
     MOV A,E
     SUB L
     MOV L,A
@@ -225,38 +225,38 @@ L_2346:
     MOV H,A
     JC FCERR
     INX H
-    SHLD D_FAD0
+    SHLD COLEN
     RET
 
-L_2372:
+SYNQNT:
     RST 1
     .byte ','                           ; SYNCHR
     JMP FRMQNT
 
 ST_CLOAD:
     CPI $4D
-    JZ L_24A7
+    JZ CLOADM
     CPI $A3
-    JZ L_2456
-    CALL L_25E7
+    JZ CLDVFY
+    CALL CASNAM
     ORI $FF
     PUSH PSW
 
-L_2387:
+CASLOD:
     POP PSW
     PUSH PSW
-    JNZ L_2391
+    JNZ CASLOD_1
     DCX H
     RST 2
     JNZ FCERR
 
-L_2391:
+CASLOD_1:
     DCX H
     RST 2
     MVI A,$00
     STC
     CMC
-    JZ L_23A6
+    JZ CASLOD_2
     RST 1
     .byte ','                           ; SYNCHR
     RST 1
@@ -267,34 +267,34 @@ L_2391:
     PUSH PSW
     MVI A,$80
 
-L_23A6:
+CASLOD_2:
     PUSH PSW
-    STA D_FCA7
+    STA LODFLG
 
-L_23AA:
-    CALL L_2667
+CASLOD_3:
+    CALL CASHDR
     CPI $D3
-    JZ L_23BD
+    JZ CASLOD_5
     CPI $9C
-    JZ L_2432
+    JZ CLDTXT
 
-L_23B7:
-    CALL L_26DD
-    JMP L_23AA
+CASLOD_4:
+    CALL PRTSKP
+    JMP CASLOD_3
 
-L_23BD:
+CASLOD_5:
     POP B
     POP PSW
     PUSH PSW
     PUSH B
-    JZ L_23B7
+    JZ CASLOD_4
     POP PSW
     POP PSW
     SBB A
-    STA D_FC92
-    CALL L_26E3
+    STA RUNFLG
+    CALL PRTFND
     CALL NEWPGM
-    LHLD D_FAD0
+    LHLD COLEN
     PUSH H
     MOV B,H
     MOV C,L
@@ -302,16 +302,16 @@ L_23BD:
     PUSH H
     CALL MAKHOL
     JC OMERR
-    LXI H,L_2426
+    LXI H,CLDERR
     SHLD ERRVEC
     LHLD DOSTRT
     DAD B
     SHLD DOSTRT
-    CALL L_26D1
+    CALL CASRMK
     POP H
     POP D
-    CALL L_2413
-    JNZ L_2426
+    CALL CASRDB
+    JNZ CLDERR
     MOV L,A
     MOV H,A
     SHLD ERRVEC
@@ -319,37 +319,37 @@ L_23BD:
     CALL CRDONZ
     CALL LINKER
     CALL RUNC
-    LDA D_FC92
+    LDA RUNFLG
     ANA A
     JNZ NEWSTT
     JMP READY
 
-L_2413:
+CASRDB:
     MVI C,$00
 
-L_2415:
+CASRDB_1:
     CALL CASIN
     MOV M,A
     INX H
     DCX D
     MOV A,D
     ORA E
-    JNZ L_2415
+    JNZ CASRDB_1
     CALL CASIN
     MOV A,C
     ANA A
     RET
 
-L_2426:
+CLDERR:
     CALL NEWPGM
     LXI H,$0000
     SHLD ERRVEC
     JMP CTOERR
 
-L_2432:
-    CALL L_26E3
+CLDTXT:
+    CALL PRTFND
     CALL CRDONZ
-    LHLD D_FC83
+    LHLD FILTAB
     MOV A,M
     INX H
     MOV H,M
@@ -368,37 +368,37 @@ L_2432:
     INX H
     MOV M,A
     STA CASPBK
-    JMP L_4DA6
+    JMP LODMAN
 
-L_2456:
-    CALL L_25E8
+CLDVFY:
+    CALL CASNAM_1
     PUSH H
-    CALL L_2650
-    CALL L_26D1
-    LHLD D_FAD0
+    CALL CASFBA
+    CALL CASRMK
+    LHLD COLEN
     XCHG
     LHLD TXTTAB
-    CALL L_2590
-    JNZ L_2478
+    CALL CASCMP
+    JNZ CLDVFY_2
     MOV A,M
     INX H
     ORA M
-    JNZ L_2478
+    JNZ CLDVFY_2
 
-L_2473:
+CLDVFY_1:
     CALL CTOFF
     POP H
     RET
 
-L_2478:
-    LXI H,D_2481
+CLDVFY_2:
+    LXI H,VFYMSG
     CALL L_5791
-    JMP L_2473
+    JMP CLDVFY_1
 
-D_2481:
+VFYMSG:
     .byte "Verify failed", Ascii::CR, Ascii::LF, $00
 
-L_2491:
+LOADM:
     RST 2
     POP PSW
     PUSH PSW
@@ -406,60 +406,60 @@ L_2491:
     CALL FILARG
     MOV A,D
     CPI $FD
-    JZ L_24B3
+    JZ CLOADM_1
     CPI $F8
-    JZ L_24E7
+    JZ LODCO
     RST 7
     .byte $5E                           ; the hook's offset in the table at $FADA
 
-L_24A7:
+CLOADM:
     RST 2
     CPI $A3
-    JZ L_2573
-    CALL L_25E7
+    JZ CLDVFM
+    CALL CASNAM
     ORI $FF
     PUSH PSW
 
-L_24B3:
+CLOADM_1:
     DCX H
     RST 2
     JNZ SNERR
     PUSH H
-    CALL L_2656
-    LHLD D_FAD2
+    CALL CASFCO
+    LHLD COEXE
     MOV A,H
     ORA L
-    JNZ L_24CB
+    JNZ CLOADM_2
     POP H
     POP PSW
     PUSH PSW
     PUSH H
     JC FCERR
 
-L_24CB:
-    CALL L_2531
+CLOADM_2:
+    CALL COCHK
     JC OMERR
-    CALL L_26D1
-    LHLD D_FAD0
+    CALL CASRMK
+    LHLD COLEN
     XCHG
-    LHLD D_FACE
-    CALL L_2413
+    LHLD COTOP
+    CALL CASRDB
     JNZ CTOERR
     CALL CTOFF
-    JMP L_251A
+    JMP LODCO_2
 
-L_24E7:
+LODCO:
     PUSH H
     CALL LNKFIL
     CALL FNDCO
     JZ FFERR
     XCHG
-    CALL L_253D
+    CALL GETHDR
     PUSH H
-    LHLD D_FAD2
+    LHLD COEXE
     MOV A,H
     ORA L
-    JNZ L_2507
+    JNZ LODCO_1
     POP D
     POP H
     POP PSW
@@ -468,94 +468,94 @@ L_24E7:
     PUSH D
     JC FCERR
 
-L_2507:
-    CALL L_2531
+LODCO_1:
+    CALL COCHK
     JC OMERR
-    LHLD D_FAD0
+    LHLD COLEN
     MOV B,H
     MOV C,L
-    LHLD D_FACE
+    LHLD COTOP
     XCHG
     POP H
-    CALL L_6BDB
+    CALL MOVMEM
 
-L_251A:
+LODCO_2:
     POP H
     POP PSW
     JNC CLEARC
     CALL CLEARC
-    LHLD D_FAD2
-    SHLD D_F661
-    CALL D_F660
+    LHLD COEXE
+    SHLD EXEJMP+1
+    CALL EXEJMP
     LHLD TEMP
     JMP NEWSTT
 
-L_2531:
-    CALL L_25A4
+COCHK:
+    CALL PRTADR
 
-L_2534:
+HIMCHK:
     LHLD HIMEM
     XCHG
-    LHLD D_FACE
+    LHLD COTOP
     RST 3
     RET
 
-L_253D:
-    LXI D,$FACE
+GETHDR:
+    LXI D,COTOP
 
-L_2540:
+CPYHDR:
     MVI B,$06
 
-L_2542:
+CPYMEM:
     MOV A,M
     STAX D
     INX H
     INX D
     DCR B
-    JNZ L_2542
+    JNZ CPYMEM
     RET
 
-L_254B:
-    CALL L_253D
+RUNCO:
+    CALL GETHDR
     PUSH H
-    CALL L_2534
-    JC L_256D
+    CALL HIMCHK
+    JC RUNCO_1
     XCHG
-    LHLD D_FAD0
+    LHLD COLEN
     MOV B,H
     MOV C,L
     POP H
-    CALL L_6BDB
-    LHLD D_FAD2
+    CALL MOVMEM
+    LHLD COEXE
     MOV A,H
     ORA L
-    SHLD D_F661
-    CNZ D_F660
+    SHLD EXEJMP+1
+    CNZ EXEJMP
     JMP MENU
 
-L_256D:
+RUNCO_1:
     CALL ST_BEEP
     JMP MENU
 
-L_2573:
+CLDVFM:
     RST 2
-    CALL L_25E7
+    CALL CASNAM
     PUSH H
-    CALL L_2656
-    CALL L_26D1
-    LHLD D_FAD0
+    CALL CASFCO
+    CALL CASRMK
+    LHLD COLEN
     XCHG
-    LHLD D_FACE
-    CALL L_2590
-    JNZ L_2478
+    LHLD COTOP
+    CALL CASCMP
+    JNZ CLDVFY_2
     CALL CTOFF
     POP H
     RET
 
-L_2590:
+CASCMP:
     MVI C,$00
 
-L_2592:
+CASCMP_1:
     CALL CASIN
     CMP M
     RNZ
@@ -563,91 +563,91 @@ L_2592:
     DCX D
     MOV A,D
     ORA E
-    JNZ L_2592
+    JNZ CASCMP_1
     CALL CASIN
     MOV A,C
     ANA A
     RET
 
-L_25A4:
+PRTADR:
     LHLD CURLIN
     INX H
     MOV A,H
     ORA L
     RNZ
-    LHLD D_FACE
+    LHLD COTOP
     PUSH H
     XCHG
-    LXI H,D_25D5
-    CALL L_25CD
-    LHLD D_FAD0
+    LXI H,TOPMSG
+    CALL PRTADR_1
+    LHLD COLEN
     DCX H
     POP D
     DAD D
     XCHG
-    LXI H,D_25DB
-    CALL L_25CD
-    LHLD D_FAD2
+    LXI H,ENDMSG
+    CALL PRTADR_1
+    LHLD COEXE
     MOV A,H
     ORA L
     RZ
     XCHG
-    LXI H,D_25E1
+    LXI H,EXEMSG
 
-L_25CD:
+PRTADR_1:
     PUSH D
     CALL L_5791
     POP H
     JMP LINPRT
 
-D_25D5:
+TOPMSG:
     .byte "Top: ", $00
 
-D_25DB:
+ENDMSG:
     .byte "End: ", $00
 
-D_25E1:
+EXEMSG:
     .byte "Exe: ", $00
 
-L_25E7:
+CASNAM:
     DCX H
 
-L_25E8:
+CASNAM_1:
     RST 2
-    JNZ L_25FC
+    JNZ CASNAM_3
     MVI B,$06
     LXI D,FILNAM
     MVI A,$20
 
-L_25F3:
+CASNAM_2:
     STAX D
     INX D
     DCR B
-    JNZ L_25F3
-    JMP L_2602
+    JNZ CASNAM_2
+    JMP CASNAM_4
 
-L_25FC:
+CASNAM_3:
     CALL NAMFIL
-    JNZ L_2604
+    JNZ CASNAM_5
 
-L_2602:
+CASNAM_4:
     MVI D,$FD
 
-L_2604:
+CASNAM_5:
     MOV A,D
     CPI $FD
     JNZ FCERR
     RET
 
-L_260B:
+CASHBA:
     MVI A,$D3
     .byte $01                           ; LXI B,$9C3E: skips the next two bytes
 
-L_260E:
+CASHDO:
     MVI A,$9C
     .byte $01                           ; LXI B,$D03E: skips the next two bytes
 
-L_2611:
+CASHCO:
     MVI A,$D0
     PUSH PSW
     CALL CASWRL
@@ -657,145 +657,145 @@ L_2611:
     LXI H,FILNAM
     LXI D,$0602
 
-L_2623:
+CASHCO_1:
     MOV A,M
     CALL CSOUT
     INX H
     DCR D
-    JNZ L_2623
-    LXI H,$FACE
+    JNZ CASHCO_1
+    LXI H,COTOP
     MVI D,$0A
     DCR E
-    JNZ L_2623
+    JNZ CASHCO_1
 
-L_2635:
+CASEND:
     MOV A,C
     CMA
     INR A
     CALL CSOUT
     MVI B,$14
 
-L_263D:
+CASEND_1:
     XRA A
     CALL CSOUT
     DCR B
-    JNZ L_263D
+    JNZ CASEND_1
     JMP CTOFF
 
-L_2648:
+CASWMK:
     CALL CASWRL
     MVI A,$8D
     JMP CSOUT
 
-L_2650:
+CASFBA:
     MVI B,$D3
     .byte $11                           ; LXI D,$9C06: skips the next two bytes
 
-L_2653:
+CASFDO:
     MVI B,$9C
     .byte $11                           ; LXI D,$D006: skips the next two bytes
 
-L_2656:
+CASFCO:
     MVI B,$D0
 
-L_2658:
+CASFCO_1:
     PUSH B
-    CALL L_2667
+    CALL CASHDR
     POP B
     CMP B
-    JZ L_26E3
+    JZ PRTFND
 
 .if MODEL = 100
-    CALL L_26DD
+    CALL PRTSKP
 .else
-    CALL L_6C37
+    CALL PRTSK2
 .endif
 
-    JMP L_2658
+    JMP CASFCO_1
 
-L_2667:
+CASHDR:
     CALL CASRDL
     CALL CASIN
     CPI $D3
-    JZ L_267C
+    JZ CASHDR_1
     CPI $9C
-    JZ L_267C
+    JZ CASHDR_1
     CPI $D0
-    JNZ L_2667
+    JNZ CASHDR
 
-L_267C:
+CASHDR_1:
     PUSH PSW
     LXI H,FILNAM+9
     LXI D,$0602
     MVI C,$00
 
-L_2685:
+CASHDR_2:
     CALL CASIN
     MOV M,A
     INX H
     DCR D
-    JNZ L_2685
-    LXI H,$FACE
+    JNZ CASHDR_2
+    LXI H,COTOP
     MVI D,$0A
     DCR E
-    JNZ L_2685
+    JNZ CASHDR_2
     CALL CASIN
     MOV A,C
     ANA A
-    JNZ L_26CD
+    JNZ CASHDR_8
     CALL CTOFF
     LXI H,FILNAM
     MVI B,$06
     MVI A,$20
 
-L_26A9:
+CASHDR_3:
     CMP M
-    JNZ L_26B5
+    JNZ CASHDR_4
     INX H
     DCR B
-    JNZ L_26A9
-    JMP L_26C8
+    JNZ CASHDR_3
+    JMP CASHDR_6
 
-L_26B5:
+CASHDR_4:
     LXI D,FILNAM
     LXI H,FILNAM+9
     MVI B,$06
 
-L_26BD:
+CASHDR_5:
     LDAX D
     CMP M
-    JNZ L_26CA
+    JNZ CASHDR_7
     INX D
     INX H
     DCR B
-    JNZ L_26BD
+    JNZ CASHDR_5
 
-L_26C8:
+CASHDR_6:
     POP PSW
     RET
 
-L_26CA:
-    CALL L_26DD
+CASHDR_7:
+    CALL PRTSKP
 
-L_26CD:
+CASHDR_8:
     POP PSW
-    JMP L_2667
+    JMP CASHDR
 
-L_26D1:
+CASRMK:
     CALL CASRDL
     CALL CASIN
     CPI $8D
     JNZ CTOERR
     RET
 
-L_26DD:
-    LXI D,D_2705
-    JMP L_26E6
+PRTSKP:
+    LXI D,SKPMSG
+    JMP PRTFNM
 
-L_26E3:
-    LXI D,D_26FE
+PRTFND:
+    LXI D,FNDMSG
 
-L_26E6:
+PRTFNM:
     LHLD CURLIN
     INX H
     MOV A,H
@@ -809,8 +809,8 @@ L_26E6:
     CALL STROUT
     JMP ERAEOL
 
-D_26FE:
+FNDMSG:
     .byte "Found:", $00
 
-D_2705:
+SKPMSG:
     .byte "Skip :", $00

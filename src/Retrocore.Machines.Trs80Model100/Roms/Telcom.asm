@@ -24,7 +24,7 @@ L_515B:
     ANA A
     JZ L_515B
     LXI D,TELCMD
-    CALL L_6CA7
+    CALL CMDSRC
     JZ L_5152
     RET
 
@@ -636,7 +636,7 @@ L_556B:
 
 L_5573:
     MOV B,C
-    CALL L_2542
+    CALL CPYMEM
     MVI B,$0C
     XRA A
 

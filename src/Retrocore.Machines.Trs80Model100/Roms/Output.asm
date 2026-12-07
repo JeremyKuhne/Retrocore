@@ -11,7 +11,7 @@ LCD:
     PUSH PSW
     PUSH H
     CALL ISFLIO
-    JNZ L_4E52                          ; a file
+    JNZ FILOUT                          ; a file
     POP H
     LDA PRTFLG
     ORA A
@@ -170,12 +170,12 @@ FN_INKEY_1:
 ;;
 ;; In:    HL = the name, E = its length
 ;; Out:   FILNAM = the name, A, D = the device, zero = set if none was given, HL = the name
-;; Errors: as NAMFIL's, but with E = 0 FILNAM is all spaces once the byte at HL passes the device check (L_5075)
+;; Errors: as NAMFIL's, but with E = 0 FILNAM is all spaces once the byte at HL passes the device check (DEVNAM)
 NAMSTR:
     PUSH H
     JMP NAMFIL_1
 
-;; Evaluates a string and reads it as a file name: an optional device (L_5075), then up to 9 characters, or up to 6
+;; Evaluates a string and reads it as a file name: an optional device (DEVNAM), then up to 9 characters, or up to 6
 ;; and an extension after a point, into FILNAM, padded with spaces.
 ;;
 ;; Remarks: Reading stops at FILNAM's 9 bytes, leaving any further characters. A device with no file name after it
@@ -183,7 +183,7 @@ NAMSTR:
 ;;
 ;; In:    HL = the text, at the expression
 ;; Out:   FILNAM = the name, A, D = the device, zero = set if none was given, HL = the text after it
-;; Errors: Bad file name for an empty string, a first character below ':' (L_5075), an unknown device or one
+;; Errors: Bad file name for an empty string, a first character below ':' (DEVNAM), an unknown device or one
 ;;   whose name is the wrong length, a control character or DEL, a point right after the device or after more
 ;;   than 6 characters, or a first byte of $FF
 ;; Entry: NAMFIL_1 = reads the E characters at HL, with the text pointer on the stack
@@ -202,7 +202,7 @@ NAMFIL:
     MOV E,A
 
 NAMFIL_1:
-    CALL L_5075                         ; A = the device
+    CALL DEVNAM                         ; A = the device
     PUSH PSW
     LXI B,FILNAM
     MVI D,$09
@@ -273,7 +273,7 @@ NAMCHR:
 
 ;; Finds the block of the file whose number is in the FAC (CONINT).
 ;;
-;; Remarks: The file numbers' blocks are listed from the address at D_FC83; D_FAA2 keeps the number. A file open on
+;; Remarks: The file numbers' blocks are listed from the address at FILTAB; FILNUM keeps the number. A file open on
 ;; a device below 9 goes to RST 7's hook $1E, an internal error unless something takes it.
 ;;
 ;; Out:   HL = the file's block, A = its mode, zero = set if the file is closed, carry = set if it is open
@@ -288,10 +288,10 @@ FILIDX:
     CMP L
     JC BNERR                            ; above MAXFIL
     MVI H,$00
-    SHLD D_FAA2
+    SHLD FILNUM
     DAD H
     XCHG
-    LHLD D_FC83
+    LHLD FILTAB
     DAD D
     MOV A,M
     INX H

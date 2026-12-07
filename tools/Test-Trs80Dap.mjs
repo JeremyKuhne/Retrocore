@@ -231,7 +231,9 @@ try {
     await tape();
     await screen(text => /CLOAD "A"\s*\n\s*READY/.test(text), "CLOAD's READY");
     await type("RUN\r");
-    await screen(text => text.includes("SAVED 42"), "the loaded program's output");
+    // READY too: a frame can show the output before the program ends, and the end-of-program stop set next would
+    // then stop it, with no frame to wait on.
+    await screen(text => /SAVED 42\s*\n\s*READY/.test(text), "the loaded program's output and READY");
 
     // BASIC program start stops on the BASIC thread at the first statement RUN runs, and where CONT resumes.
     await request("setExceptionBreakpoints", { filters: ["machineReset", "basicStart", "basicStop"] });

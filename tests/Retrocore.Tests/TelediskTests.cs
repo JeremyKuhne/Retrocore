@@ -241,8 +241,9 @@ public sealed class TelediskTests
         byte[] packed = compressor.Compress();
         compressor.Symbols.Should().BeGreaterThan(TelediskLzhuf.MostFrequent, "the tree is rebuilt");
 
-        // Pinned, so a change to either side's tree shows, though the two would still agree; the check of the tree
-        // against Teledisk itself is ReadsTrsdosII, whose image is Tandy's and not in the repository.
+        // The compressor's stream is pinned, so a change to its tree shows, and the round trip below catches a change to
+        // the expansion's. Only ReadsTrsdosII, whose image is Tandy's and not in the repository, checks a rebuild
+        // against Teledisk's own stream; LzhufExpandsTeledisksOwnStream is too short to reach one.
         Convert.ToHexString(SHA256.HashData(packed)).Should().Be("950ABA019F2D63142B6A42934EACE393ED5FCC1D7BF29EB7EDBA78D3D8D7D002");
         byte[] expanded = TelediskLzhuf.Expand(packed);
         expanded.AsSpan(0, input.Length).SequenceEqual(input).Should().BeTrue();

@@ -7,8 +7,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  LZHUF's compressor, ported from LZHUF.C (Haruyasu Yoshizaki, 1988; translated by Haruhiko Okumura and Kenji Rikitake, 1989) as
-///  Teledisk 2 packs an image, so the tests can build compressed images for <see cref="TelediskLzhuf"/> to expand.
+///  LZHUF's compressor, ported from LZHUF.C (written by Haruyasu Yoshizaki in 1988, with its comments translated by
+///  Haruhiko Okumura and Kenji Rikitake) as Teledisk 2 packs an image, so the tests can build compressed images for <see cref="TelediskLzhuf"/> to expand.
 /// </summary>
 /// <remarks>
 ///  <para>

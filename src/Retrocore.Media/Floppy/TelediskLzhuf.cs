@@ -17,8 +17,8 @@ namespace Retrocore.Media.Floppy;
 ///   code of 3 to 8 bits, then the lower 6 as they are. Bits are read from each byte's top bit down.
 ///  </para>
 ///  <para>
-///   This follows LZHUF.C (Haruyasu Yoshizaki, 1988; translated by Haruhiko Okumura and Kenji Rikitake, 1989), which Teledisk used and MAME's <c>td0_dsk.cpp</c>
-///   carries. The stream has no length: it ends with the input, and the bits that pad its last byte may decode to a
+///   This follows LZHUF.C, written by Haruyasu Yoshizaki in 1988, with its comments translated by Haruhiko Okumura
+///   and Kenji Rikitake, which Teledisk used and MAME's <c>td0_dsk.cpp</c> carries. The stream has no length: it ends with the input, and the bits that pad its last byte may decode to a
 ///   few bytes more, which follow the image's end of tracks and so are never read.
 ///  </para>
 /// </remarks>

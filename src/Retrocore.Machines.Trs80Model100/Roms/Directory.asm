@@ -25,7 +25,7 @@ INSCHR:
 ;; In:    BC = the size, HL = where
 ;; Out:   HL = the hole, carry = set if out of memory, with nothing moved
 ;; Keeps: BC
-;; Entry: OPNHOL = without the room check
+;; Entry: OPNHOL = without the room check, with DE = where
 MAKHOL:
     XCHG
     LHLD STREND

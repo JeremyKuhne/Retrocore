@@ -129,7 +129,7 @@ CLSFIL_1:
     .byte $14                           ; the hook's offset in the table at $FADA
     JMP IEERR
 
-;; Ends a driver's close: clears the file's buffer (CLRBUF) and its block's bytes 0 and 7, the mode, and PTRFIL.
+;; Ends a driver's close: clears the file's buffer (CLRBUF) and its block's bytes 0, the mode, and 7, and PTRFIL.
 ;;
 ;; Remarks: It expects the block, then the text, on the stack, as CLSFIL leaves them.
 ;;
@@ -309,7 +309,8 @@ BINLOD:
 
 ;; Closes every file, 0 to MAXFIL, unless a LOAD ,R is reading the program (LODFLG negative).
 ;;
-;; Entry: ST_CLOSE = CLOSE [[#]n[,[#]n]...]: closes the files listed, or every one
+;; Entry: ST_CLOSE = CLOSE [[#]n[,[#]n]...]: closes the files listed, or every one with zero set at the statement's
+;;   end
 CLSALL:
     LDA LODFLG
     ORA A
@@ -776,7 +777,7 @@ STRCHR:
     POP PSW
     JMP QUIT2B
 
-;; Gives a Bad file name error.
+;; Gives a file error: NMERR Bad file name, and each entry below its own.
 ;;
 ;; Entry: AOERR = File already open, DSERR = Direct statement in file, FFERR = File not found, CFERR = File not open,
 ;;   BNERR = Bad file number, IEERR = Internal error, EFERR = Input past end, FLERR = Directory full

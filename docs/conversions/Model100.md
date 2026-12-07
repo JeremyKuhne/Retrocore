@@ -231,9 +231,10 @@ The IDs are M100.
   and `CLOADM` by their keywords, with `SAVCO`, `LODCO`, `RUNCO` and the header's RAM `COTOP`, `COLEN` and `COEXE`;
   `CLDVFY` and `CLDVFM` are CLOAD? and CLOADM?. `MOVMEM` and `MOVDWN` copy up and down, `CPYMEM` copies a short block,
   and `CLRMEM` clears one. The ROM's directory, ROMDIR, ends with three hidden entries named after the programmers on
-  the Model 100 (Suzuki, Hayashi, RickY): BASIC's unsaved program, the paste buffer and EDIT's file. The function
-  keys' texts are `FNKTXT`, and BASIC's saved copy `FNKBAS`. The one unnamed callee, `L_5791` (Telcom.asm), which
-  prints a message, waits for its module's round.
+  the Model 100 (Suzuki, Hayashi, RickY): BASIC's unsaved program, the paste buffer and EDIT's file. The menu's
+  `BASIC` keeps its name, though Level II's `BASIC` is its own restart at READY. The function keys' texts are
+  `FNKTXT`, and BASIC's saved copy `FNKBAS`. The one unnamed callee, `L_5791` (Telcom.asm), which prints a message,
+  waits for its module's round.
 
 ## Names that are not Microsoft's or Tandy's
 

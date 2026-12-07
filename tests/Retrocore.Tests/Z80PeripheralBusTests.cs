@@ -442,11 +442,11 @@ public sealed class Z80PeripheralBusTests
         machine.Bus.Write(0x1001, 0x5A);
 
         // Search only, A to B, port A $1000, length 3 (four bytes); A memory, incrementing; B memory, fixed; match
-        // $5A, comparing every bit; byte mode, port B $3000, interrupting on a match with vector $A8, status
-        // affecting it; RDY active low; load; force ready; enable interrupts; enable.
+        // $5A, comparing every bit, with WR3's bit 5 enabling interrupts; byte mode, port B $3000, interrupting on a
+        // match with vector $A8, status affecting it; RDY active low; load; force ready; enable.
         foreach (byte value in (byte[])[
-            0xC3, 0x7E, 0x00, 0x10, 0x03, 0x00, 0x14, 0x20, 0x98, 0x00, 0x5A, 0x9D, 0x00, 0x30, 0x31, 0xA8, 0x92, 0xCF,
-            0xB3, 0xAB, 0x87])
+            0xC3, 0x7E, 0x00, 0x10, 0x03, 0x00, 0x14, 0x20, 0xB8, 0x00, 0x5A, 0x9D, 0x00, 0x30, 0x31, 0xA8, 0x92, 0xCF,
+            0xB3, 0x87])
         {
             machine.Bus.Out(0xF8, value);
         }
@@ -494,6 +494,7 @@ public sealed class Z80PeripheralBusTests
         for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 
         dma.AddressA.Should().Be(0x1002, "the match stopped it");
+        dma.Counter.Should().Be(2, "a search only counts the byte that matched (Table 12)");
         dma.PendingVector.Should().BeNull("interrupts are off");
 
         // Reinitialize the status byte, or reset and force ready, enable interrupts and go on to the end of the block.

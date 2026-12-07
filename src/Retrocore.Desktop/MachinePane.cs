@@ -1302,8 +1302,9 @@ internal sealed class MachinePane : ScrollViewer
         if (answer == "Save") { Act(device, "save"); }
     }
 
-    // The image's name, with the drive's first save format for an image it can't save, such as a Teledisk one, so taking
-    // the suggestion doesn't name the image it can't write.
+    // The image's name, with the drive's first save format when its extension is not one the drive saves, such as
+    // .td0, so the suggestion names a format the drive writes. (Saving over the image itself uses that image's own
+    // format, so a Teledisk image named .dsk is refused rather than overwritten.)
     private static string SuggestedName(string label, IReadOnlyList<string> saveFormats)
     {
         string name = Path.GetFileName(label);

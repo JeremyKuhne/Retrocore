@@ -191,8 +191,8 @@ These machines, like the Model I, read five formats, by extension or, for `.dsk`
 | IMD | ImageDisk, the usual format for Model II disks: FM and MFM, compressed, deleted and bad sectors. |
 | TD0 | Teledisk, read only: normal (`TD`) and packed with Teledisk 2's advanced compression (`td`), its comment, raw, pattern and run-length sectors, FM and MFM, deleted and bad sectors. A sector skipped as unused or with no data field is left off its track, and one Teledisk read twice over a turn is kept once. A disk read from one saves as another format, such as IMD. |
 
-A changed disk saves to its image in its own format, but for Teledisk, or as JV3, DMK or IMD, and on the Model III and 4 as JV1 (`.dsk`,
-`.jv1`) where it fits ([Devices.md](Devices.md#the-debug-protocol)). A DMK or IMD image keeps its layout: its tracks,
+A changed disk saves to its image in its own format, except a Teledisk one, which saves only as another; and it saves as
+JV3, DMK or IMD, and on the Model III and 4 as JV1 (`.dsk`, `.jv1`) where it fits ([Devices.md](Devices.md#the-debug-protocol)). A DMK or IMD image keeps its layout: its tracks,
 gaps and ID offsets, or its comment, modes and compression, so an unchanged disk saves byte for byte. A new IMD image
 is at 250 kbps, or at 500 kbps, an 8-inch drive's, when a track holds more than a 5¼-inch track does.
 
@@ -222,8 +222,8 @@ time and list their directories (`Trs80Model2RomTests.BootsItsDos`), and match M
 0.289 (`Trs80Model3OracleTests.Model2DosMatchesMame`). LS-DOS 6.3.1 boots, takes the date and lists its directory
 (`Trs80Model2Tests.BootsLsDos`), but is not yet compared with MAME. TRSDOS-II 4.2 is a Teledisk image, which reads
 whole (`TelediskTests.ReadsTrsdosII`) but does not boot yet: its boot code's check of the PIO fails, and past that, with
-the PIO as MAME has it, it stops at `Loading`, as MAME does (see the [backlog](backlog/Trs80Model3AndModel2.md#stages),
-stage 2).
+the PIO as MAME has it, it reaches `Loading`, as MAME does, then runs into empty memory where MAME shows `ERROR` (see
+the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
 TRSDOS's boot code checks the machine before it loads the DOS. One check copies 80 bytes to video RAM with the DMA,
 interrupting at the block's end with status affecting the vector, and waits for the routine at that vector; a vector

@@ -94,6 +94,11 @@ public static class TelediskFormat
                 throw new InvalidDataException($"The Teledisk image's header for cylinder {cylinder} head {head & 1} fails its CRC.");
             }
 
+            if (cylinder >= FloppyDisk.MaximumCylinders)
+            {
+                throw new InvalidDataException($"A disk has cylinders 0-{FloppyDisk.MaximumCylinders - 1}, not cylinder {cylinder}.");
+            }
+
             offset += 4;
             bool doubleDensity = !allSingleDensity && (head & 0x80) == 0;
             for (int index = 0; index < count; index++)

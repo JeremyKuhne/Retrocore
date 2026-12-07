@@ -123,6 +123,9 @@ public sealed class TelediskTests
         TelediskFormat.Read(packed).Track(0, 0).Should().ContainSingle();
         Refused(Flip(packed, packed.Length / 2), "packed");
 
+        // A track on cylinder 255, which no disk has, even with no sectors to add.
+        Refused(Image(compressed: false, rate: 2, comment: null, [Track(255, 0)]), "cylinder 255");
+
         byte[] old = Image(compressed: true, rate: 2, comment: null, [Track(0, 0, Raw(0, 0, 1, Counting(256)))]);
         old[4] = 15;
         Rehead(old);
@@ -237,6 +240,10 @@ public sealed class TelediskTests
         LzhufCompressor compressor = new(input);
         byte[] packed = compressor.Compress();
         compressor.Symbols.Should().BeGreaterThan(TelediskLzhuf.MostFrequent, "the tree is rebuilt");
+
+        // Pinned, so a change to either side's tree shows, though the two would still agree; the check of the tree
+        // against Teledisk itself is ReadsTrsdosII, whose image is Tandy's and not in the repository.
+        Convert.ToHexString(SHA256.HashData(packed)).Should().Be("950ABA019F2D63142B6A42934EACE393ED5FCC1D7BF29EB7EDBA78D3D8D7D002");
         byte[] expanded = TelediskLzhuf.Expand(packed);
         expanded.AsSpan(0, input.Length).SequenceEqual(input).Should().BeTrue();
         expanded.Length.Should().BeLessThan(input.Length + 8);

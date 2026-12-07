@@ -68,7 +68,7 @@ L_2255:
 L_2262:
     CALL LNKFIL
     LXI H,$FFFF
-    SHLD D_F62E
+    SHLD PSTPTR
     MOV B,H
     MOV C,L
     LHLD D_F9A5
@@ -344,7 +344,7 @@ L_2426:
     CALL NEWPGM
     LXI H,$0000
     SHLD ERRVEC
-    JMP L_1491
+    JMP CTOERR
 
 L_2432:
     CALL L_26E3
@@ -367,7 +367,7 @@ L_2432:
     MOV M,A
     INX H
     MOV M,A
-    STA D_FA8E
+    STA CASPBK
     JMP L_4DA6
 
 L_2456:
@@ -444,7 +444,7 @@ L_24CB:
     XCHG
     LHLD D_FACE
     CALL L_2413
-    JNZ L_1491
+    JNZ CTOERR
     CALL CTOFF
     JMP L_251A
 
@@ -650,7 +650,7 @@ L_260E:
 L_2611:
     MVI A,$D0
     PUSH PSW
-    CALL L_1499
+    CALL CASWRH
     POP PSW
     CALL CSOUT
     MVI C,$00
@@ -683,7 +683,7 @@ L_263D:
     JMP CTOFF
 
 L_2648:
-    CALL L_1499
+    CALL CASWRH
     MVI A,$8D
     JMP CSOUT
 
@@ -714,7 +714,7 @@ L_2658:
     JMP L_2658
 
 L_2667:
-    CALL L_148A
+    CALL CASRDH
     CALL CASIN
     CPI $D3
     JZ L_267C
@@ -782,10 +782,10 @@ L_26CD:
     JMP L_2667
 
 L_26D1:
-    CALL L_148A
+    CALL CASRDH
     CALL CASIN
     CPI $8D
-    JNZ L_1491
+    JNZ CTOERR
     RET
 
 L_26DD:

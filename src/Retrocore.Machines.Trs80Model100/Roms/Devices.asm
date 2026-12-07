@@ -6,110 +6,110 @@ CHGET:
     PUSH H
     PUSH D
     PUSH B
-    CALL L_12D4
-    JMP L_14EE
+    CALL KEYGET
+    JMP POPBDH
 
-L_12D4:
+KEYGET:
     RST 7
     .byte $04                           ; the hook's offset in the table at $FADA
-    LHLD D_F62C
+    LHLD FNKPTR
     INR H
     DCR H
-    JZ L_1300
+    JZ PSTCHR
     MOV B,M
     MOV A,B
     ORA A
-    JZ L_12EA
+    JZ KEYGET_1
     INX H
     MOV A,M
     ORA A
-    JNZ L_12EB
+    JNZ KEYGET_2
 
-L_12EA:
+KEYGET_1:
     MOV H,A
 
-L_12EB:
-    SHLD D_F62C
+KEYGET_2:
+    SHLD FNKPTR
     MOV A,B
     RET
 
-L_12F0:
+PSTKEY:
     LDA D_F650
     ADD A
     RC
     LXI H,$0000
-    SHLD D_F62E
+    SHLD PSTPTR
     MVI A,$0D
-    STA D_FAA1
+    STA PSTLST
 
-L_1300:
-    LHLD D_F62E
+PSTCHR:
+    LHLD PSTPTR
     MOV A,L
     ANA H
     INR A
-    JZ L_133D
+    JZ KEYWT
     PUSH H
-    LDA D_FAA1
+    LDA PSTLST
     CPI $0D
     CZ LNKFIL
     LHLD D_F9A5
     POP D
     DAD D
     MOV A,M
-    STA D_FAA1
+    STA PSTLST
     MOV B,A
     CPI $1A
     MVI A,$00
-    JZ L_1336
+    JZ PSTCHR_1
     CALL KEYX
-    JC L_1336
+    JC PSTCHR_1
     INX H
     MOV A,M
     XCHG
     INX H
-    SHLD D_F62E
+    SHLD PSTPTR
     CPI $1A
     MOV A,B
     STC
     CMC
     RNZ
 
-L_1336:
+PSTCHR_1:
     LXI H,$FFFF
-    SHLD D_F62E
+    SHLD PSTPTR
     RET
 
-L_133D:
+KEYWT:
     CALL CHSNS
-    JNZ L_1358
-    CALL L_13C2
+    JNZ KEYWT_2
+    CALL KEYCON
     MVI A,$FF
     STA D_F656
 
-L_134B:
+KEYWT_1:
     CALL CHSNS
-    JZ L_134B
+    JZ KEYWT_1
     XRA A
     STA D_F656
-    CALL L_13D0
+    CALL KEYCOF
 
-L_1358:
-    LXI H,$F932
+KEYWT_2:
+    LXI H,PWRDUE
     MOV A,M
     ANA A
-    JNZ L_13B5
+    JNZ PWRREQ
     CALL PWRRLD
     CALL KYREAD
     RNC
     SUI $0B
-    JZ L_12F0
-    JNC L_13C0
+    JZ PSTKEY
+    JNC PWRREQ_1
     INR A
-    JZ L_139F
+    JZ KEYWT_4
     INR A
     JZ PRTLCD
     INR A
-    JZ L_13A5
+    JZ LBLKEY
     MOV E,A
     LDA D_F650
     ADD A
@@ -126,53 +126,53 @@ L_1358:
     DAD D
     LDA D_F650
     ANA A
-    JP L_1399
+    JP KEYWT_3
     INX H
     INX H
     INX H
     INX H
 
-L_1399:
-    SHLD D_F62C
-    JMP L_12D4
+KEYWT_3:
+    SHLD FNKPTR
+    JMP KEYGET
 
-L_139F:
+KEYWT_4:
     LHLD D_F88A
-    JMP L_1399
+    JMP KEYWT_3
 
-L_13A5:
+LBLKEY:
     LDA D_FAAD
     ANA A
     RZ
     LDA SYSLIN
     XRI $FF
 
-L_13AF:
+LBLSET:
     JZ ERAFNK
     JMP DSPFNK
 
-L_13B5:
+PWRREQ:
     DI
     MVI M,$00
-    LDA D_F657
+    LDA PWRSET
     DCX H
     MOV M,A
-    CALL L_143F
+    CALL PWROFF
 
-L_13C0:
+PWRREQ_1:
     XRA A
     RET
 
-L_13C2:
+KEYCON:
     LDA CSRFLG
-    STA D_FACB
+    STA CSRSAV
     ANA A
     RNZ
     CALL CURSON
     JMP ESCRSM
 
-L_13D0:
-    LDA D_FACB
+KEYCOF:
+    LDA CSRSAV
     ANA A
     RNZ
     CALL CUROFF
@@ -182,11 +182,11 @@ CHSNS:
     LDA D_F62D
     ANA A
     RNZ
-    LDA D_F932
+    LDA PWRDUE
     ANA A
     RNZ
     PUSH H
-    LHLD D_F62E
+    LHLD PSTPTR
     MOV A,L
     ANA H
     INR A
@@ -200,48 +200,48 @@ ISCNTC:
     CALL BRKCHK
     RZ
     CPI $03
-    JZ L_1412
+    JZ ISCNTC_2
     CPI $13
     RNZ
-    CALL L_13C2
+    CALL KEYCON
 
-L_1402:
+ISCNTC_1:
     CALL BRKCHK
     CPI $13
-    JZ L_13D0
+    JZ KEYCOF
     CPI $03
-    JNZ L_1402
-    CALL L_13D0
+    JNZ ISCNTC_1
+    CALL KEYCOF
 
-L_1412:
+ISCNTC_2:
     XRA A
     STA KBCNT
     JMP ST_STOP
 
 ST_POWER:
     SUI $A4
-    JZ L_1459
+    JZ PWRCON
     CPI $27
-    JNZ L_1461
+    JNZ PWRNUM
     RST 2
-    JZ L_1451
+    JZ PWRHLT
     RST 1
     .byte ','                           ; SYNCHR
     RST 1
     .byte TK_RESUME                     ; SYNCHR
     JNZ SNERR
-    JMP L_143F
+    JMP PWROFF
 
-L_1431:
+PWRFAL:
     PUSH PSW
     LDA D_F656
     ANA A
     MVI A,$01
     STA D_F656
-    JNZ L_1451
+    JNZ PWRHLT
     POP PSW
 
-L_143F:
+PWROFF:
     DI
     PUSH H
     PUSH D
@@ -249,43 +249,43 @@ L_143F:
     PUSH PSW
     LXI H,$0000
     DAD SP
-    SHLD D_FABE
+    SHLD PWRSP
     LXI H,$9C0B
     SHLD D_F5F2
 
-L_1451:
+PWRHLT:
     DI
     IN $BA
     ORI $10
     OUT $BA
     HLT
 
-L_1459:
-    CALL L_1469
-    STA D_F932
+PWRCON:
+    CALL SETPWR
+    STA PWRDUE
     RST 2
     RET
 
-L_1461:
+PWRNUM:
     CALL GETBYT
     CPI $0A
     JC FCERR
 
-L_1469:
-    STA D_F657
-    STA D_F931
+SETPWR:
+    STA PWRSET
+    STA PWRCNT
     RET
 
 PNOTAB:
     RST 7
     .byte $0A                           ; the hook's offset in the table at $FADA
     CALL PRINTR
-    JNC L_147F
+    JNC PNOTAB_1
     XRA A
     STA LPTOK
-    JMP L_1494
+    JMP IOERR
 
-L_147F:
+PNOTAB_1:
     PUSH PSW
     MVI A,$FF
     STA LPTOK
@@ -293,27 +293,27 @@ L_147F:
     POP PSW
     RET
 
-L_148A:
+CASRDH:
     CALL CTON
     CALL SYNCR
     RNC
 
-L_1491:
+CTOERR:
     CALL CTOFF
 
-L_1494:
+IOERR:
     MVI E,ERR_IO
     JMP ERROR
 
-L_1499:
+CASWRH:
     CALL CTON
     LXI B,$0000
 
-L_149F:
+CASWRH_1:
     DCX B
     MOV A,B
     ORA C
-    JNZ L_149F
+    JNZ CASWRH_1
     JMP SYNCW
 
 CTON:
@@ -323,14 +323,14 @@ CTON:
 CTOFF:
     EI
     MVI E,$00
-    JMP L_7043
+    JMP CASMTR
 
 CASIN:
     PUSH D
     PUSH H
     PUSH B
     CALL DATAR
-    JC L_1491
+    JC CTOERR
     MOV A,D
     POP B
     ADD C
@@ -349,67 +349,67 @@ CSOUT:
     PUSH B
     MOV A,D
     CALL DATAW
-    JC L_1491
+    JC CTOERR
     POP B
     POP H
     POP D
     RET
 
 LCDDEV:
-    .word L_14D8                        ; the driver's routine 0
+    .word LCDOPN                        ; the driver's routine 0
     .word L_4D59                        ; the driver's routine 1
-    .word L_14E5                        ; the driver's routine 2
+    .word LCDOUT                        ; the driver's routine 2
 
-L_14D8:
+LCDOPN:
     MVI A,$02
     CMP E
     JNZ NMERR
 
-L_14DE:
+OPNFIN:
     SHLD PTRFIL
     MOV M,E
     POP PSW
     POP H
     RET
 
-L_14E5:
+LCDOUT:
     POP PSW
     PUSH PSW
     CALL DSP_1
 
-L_14EA:
+DEVDON:
     CALL PWRRLD
 
-L_14ED:
+POPALL:
     POP PSW
 
-L_14EE:
+POPBDH:
     POP B
     POP D
     POP H
     RET
 
 CRTDEV:
-    .word L_14F8                        ; the driver's routine 0
+    .word CRTOPN                        ; the driver's routine 0
     .word L_4D59                        ; the driver's routine 1
-    .word L_14FA                        ; the driver's routine 2
+    .word CRTOUT                        ; the driver's routine 2
 
-L_14F8:
+CRTOPN:
     RST 7
     .byte $40                           ; the hook's offset in the table at $FADA
 
-L_14FA:
+CRTOUT:
     RST 7
     .byte $44                           ; the hook's offset in the table at $FADA
 
 RAMDEV:
-    .word L_1506                        ; the driver's routine 0
-    .word L_158D                        ; the driver's routine 1
-    .word L_15AC                        ; the driver's routine 2
-    .word L_15C4                        ; the driver's routine 3
-    .word L_161B                        ; the driver's routine 4
+    .word RAMOPN                        ; the driver's routine 0
+    .word RAMCLS                        ; the driver's routine 1
+    .word RAMOUT                        ; the driver's routine 2
+    .word RAMIN                        ; the driver's routine 3
+    .word RAMBAK                        ; the driver's routine 4
 
-L_1506:
+RAMOPN:
     PUSH H
     PUSH D
     INX H
@@ -417,21 +417,21 @@ L_1506:
     PUSH H
     MOV A,E
     CPI $01
-    JZ L_1541
+    JZ RAMOPN_4
     CPI $08
-    JZ L_155C
+    JZ RAMOPN_5
 
-L_1516:
+RAMOPN_1:
     CALL MAKTXT
-    JC L_1580
+    JC RAMOPN_7
     PUSH D
-    CALL L_18DA
+    CALL STKINC
     POP D
 
-L_1521:
+RAMOPN_2:
     LXI B,$0000
 
-L_1524:
+RAMOPN_3:
     POP H
     LDAX D
     ANI $02
@@ -453,24 +453,24 @@ L_1524:
     MOV M,B
     POP D
     POP H
-    JMP L_14DE
+    JMP OPNFIN
 
-L_1541:
+RAMOPN_4:
     LDA D_F651
     ANA A
     LXI H,$F9AF
     CZ FNDDO
     JZ FFERR
     XCHG
-    CALL L_1675
+    CALL RAMPBK
     XRA A
     MOV M,A
     MOV L,A
     MOV H,A
     SHLD D_FAD8
-    JMP L_1521
+    JMP RAMOPN_2
 
-L_155C:
+RAMOPN_5:
     POP H
     POP D
     MVI E,$02
@@ -478,7 +478,7 @@ L_155C:
     PUSH H
     CALL LNKFIL
     CALL FNDDO
-    JZ L_1516
+    JZ RAMOPN_1
     MOV E,L
     MOV D,H
     INX H
@@ -488,33 +488,33 @@ L_155C:
     MOV L,A
     LXI B,$FFFF
 
-L_1575:
+RAMOPN_6:
     MOV A,M
     INX H
     INX B
     CPI $1A
-    JNZ L_1575
-    JMP L_1524
+    JNZ RAMOPN_6
+    JMP RAMOPN_3
 
-L_1580:
+RAMOPN_7:
     LDAX D
     ANI $02
     JNZ AOERR
     XCHG
     CALL KILASC_1
-    JMP L_1516
+    JMP RAMOPN_1
 
-L_158D:
+RAMCLS:
     PUSH H
-    CALL L_15A0
+    CALL RAMUNO
     POP H
-    CALL L_172A
-    CNZ L_1621
-    CALL L_1675
+    CALL BUFCNT
+    CNZ RAMWR
+    CALL RAMPBK
     MVI M,$00
     JMP L_4D59
 
-L_15A0:
+RAMUNO:
     INX H
     INX H
     MOV A,M
@@ -527,10 +527,10 @@ L_15A0:
     MOV M,A
     RET
 
-L_15AC:
+RAMOUT:
     POP PSW
     PUSH PSW
-    LXI B,L_14EA
+    LXI B,DEVDON
     PUSH B
     ANA A
     RZ
@@ -538,18 +538,18 @@ L_15AC:
     RZ
     CPI $7F
     RZ
-    CALL L_1739
+    CALL BUFPUT
     RNZ
     LXI B,$0100
-    JMP L_1621
+    JMP RAMWR
 
-L_15C4:
+RAMIN:
     XCHG
-    CALL L_1675
-    CALL L_18C7
+    CALL RAMPBK
+    CALL GETBAK
     XCHG
-    CALL L_1749
-    JNZ L_1609
+    CALL BUFGET
+    JNZ RAMIN_2
     XCHG
     LHLD D_FC87
     RST 3
@@ -568,7 +568,7 @@ L_15C4:
     INX H
     MOV H,M
     MOV L,A
-    JNZ L_15F5
+    JNZ RAMIN_1
     PUSH D
     XCHG
     LHLD D_FAD8
@@ -576,7 +576,7 @@ L_15C4:
     DAD D
     POP D
 
-L_15F5:
+RAMIN_1:
     XCHG
     INX H
     INX H
@@ -595,7 +595,7 @@ L_15F5:
     DCR H
     XRA A
 
-L_1609:
+RAMIN_2:
     MOV C,A
     DAD B
     MOV A,M
@@ -603,16 +603,16 @@ L_1609:
     STC
     CMC
     JNZ L_4E8A
-    CALL L_1675
+    CALL RAMPBK
     MOV M,A
     STC
     JMP L_4E8A
 
-L_161B:
-    CALL L_1675
-    JMP L_17CD
+RAMBAK:
+    CALL RAMPBK
+    JMP SETBAK
 
-L_1621:
+RAMWR:
     PUSH H
     PUSH B
     PUSH H
@@ -650,34 +650,34 @@ L_1621:
     PUSH H
     PUSH B
     CALL MAKHOL
-    CNC L_18DD
+    CNC STKADJ
     POP B
     POP D
     POP H
-    JC L_1669
+    JC RAMWR_2
     PUSH H
 
-L_1658:
+RAMWR_1:
     MOV A,M
     STAX D
     INX D
     INX H
     DCR C
-    JNZ L_1658
+    JNZ RAMWR_1
     POP D
     LHLD D_FC87
     RST 3
     RZ
     JMP LNKFIL
 
-L_1669:
+RAMWR_2:
     LXI B,$FFF7
     DAD B
     MVI M,$00
-    CALL L_15A0
+    CALL RAMUNO
     JMP OMERR
 
-L_1675:
+RAMPBK:
     PUSH D
     LHLD D_FAA2
     LXI D,$FA91
@@ -686,90 +686,90 @@ L_1675:
     RET
 
 CASDEV:
-    .word L_1689                        ; the driver's routine 0
-    .word L_16AD                        ; the driver's routine 1
-    .word L_16C7                        ; the driver's routine 2
-    .word L_16D2                        ; the driver's routine 3
-    .word L_1710                        ; the driver's routine 4
+    .word CASOPN                        ; the driver's routine 0
+    .word CASCLS                        ; the driver's routine 1
+    .word CASPUT                        ; the driver's routine 2
+    .word CASGET                        ; the driver's routine 3
+    .word CASBAK                        ; the driver's routine 4
 
-L_1689:
+CASOPN:
     PUSH H
     PUSH D
     LXI B,$0006
     DAD B
     XRA A
     MOV M,A
-    STA D_FA8E
+    STA CASPBK
     MOV A,E
     CPI $08
     JZ NMERR
     CPI $01
-    JZ L_16A7
+    JZ CASOPN_2
     CALL L_260E
 
-L_16A2:
+CASOPN_1:
     POP D
     POP H
-    JMP L_14DE
+    JMP OPNFIN
 
-L_16A7:
+CASOPN_2:
     CALL L_2653
-    JMP L_16A2
+    JMP CASOPN_1
 
-L_16AD:
-    CALL L_172A
-    JZ L_16C0
+CASCLS:
+    CALL BUFCNT
+    JZ CASCLS_2
     PUSH H
     DAD B
 
-L_16B5:
+CASCLS_1:
     MVI M,$1A
     INX H
     INR C
-    JNZ L_16B5
+    JNZ CASCLS_1
     POP H
-    CALL L_1716
+    CALL CASBLK
 
-L_16C0:
+CASCLS_2:
     XRA A
-    STA D_FA8E
+    STA CASPBK
     JMP L_4D59
 
-L_16C7:
+CASPUT:
     POP PSW
     PUSH PSW
-    CALL L_1739
-    CZ L_1716
-    JMP L_14EA
+    CALL BUFPUT
+    CZ CASBLK
+    JMP DEVDON
 
-L_16D2:
+CASGET:
     XCHG
-    LXI H,$FA8E
-    CALL L_18C7
+    LXI H,CASPBK
+    CALL GETBAK
     XCHG
-    CALL L_1749
-    JNZ L_16FF
+    CALL BUFGET
+    JNZ CASGET_2
     PUSH H
     CALL L_26D1
     POP H
     LXI B,$0000
 
-L_16E8:
+CASGET_1:
     CALL CASIN
     MOV M,A
     INX H
     DCR B
-    JNZ L_16E8
+    JNZ CASGET_1
     CALL CASIN
     MOV A,C
     ANA A
-    JNZ L_1491
+    JNZ CTOERR
     CALL CTOFF
     DCR H
     XRA A
     MOV B,A
 
-L_16FF:
+CASGET_2:
     MOV C,A
     DAD B
     MOV A,M
@@ -777,29 +777,29 @@ L_16FF:
     STC
     CMC
     JNZ L_4E8A
-    STA D_FA8E
+    STA CASPBK
     STC
     JMP L_4E8A
 
-L_1710:
-    LXI H,$FA8E
-    JMP L_17CD
+CASBAK:
+    LXI H,CASPBK
+    JMP SETBAK
 
-L_1716:
+CASBLK:
     PUSH H
     CALL L_2648
     POP H
     LXI B,$0000
 
-L_171E:
+CASBLK_1:
     MOV A,M
     CALL CSOUT
     INX H
     DCR B
-    JNZ L_171E
+    JNZ CASBLK_1
     JMP L_2635
 
-L_172A:
+BUFCNT:
     MOV A,M
     CPI $01
     RZ
@@ -808,9 +808,9 @@ L_172A:
     MOV A,M
     MOV C,A
     MVI M,$00
-    JMP L_174F
+    JMP BUFADR
 
-L_1739:
+BUFPUT:
     MOV E,A
     LXI B,$0006
     DAD B
@@ -826,13 +826,13 @@ L_1739:
     POP H
     RET
 
-L_1749:
+BUFGET:
     LXI B,$0006
     DAD B
     MOV A,M
     INR M
 
-L_174F:
+BUFADR:
     INX H
     INX H
     INX H
@@ -840,27 +840,27 @@ L_174F:
     RET
 
 LPTDEV:
-    .word L_14D8                        ; the driver's routine 0
+    .word LCDOPN                        ; the driver's routine 0
     .word L_4D59                        ; the driver's routine 1
-    .word L_175A                        ; the driver's routine 2
+    .word LPTPUT                        ; the driver's routine 2
 
-L_175A:
+LPTPUT:
     POP PSW
     PUSH PSW
     CALL PRTTAB
-    JMP L_14EA
+    JMP DEVDON
 
 COMDEV:
-    .word L_176D                        ; the driver's routine 0
-    .word L_179E                        ; the driver's routine 1
-    .word L_17A8                        ; the driver's routine 2
-    .word L_17B0                        ; the driver's routine 3
-    .word L_17CA                        ; the driver's routine 4
+    .word COMOPN                        ; the driver's routine 0
+    .word COMCLS                        ; the driver's routine 1
+    .word COMPUT                        ; the driver's routine 2
+    .word COMGET                        ; the driver's routine 3
+    .word COMBAK                        ; the driver's routine 4
 
-L_176C:
+MDMOPN:
     .byte $F6                           ; ORI $37: skips the next byte
 
-L_176D:
+COMOPN:
     STC
     PUSH PSW
     CC DISC
@@ -875,69 +875,69 @@ L_176D:
     CPI $08
     JZ NMERR
     SUI $01
-    JNZ L_178B
-    STA D_FA8F
+    JNZ COMOPN_1
+    STA COMPBK
 
-L_178B:
+COMOPN_1:
     POP H
     POP PSW
-    JC L_14DE
+    JC OPNFIN
     CALL L_52E4
-    JC L_1494
+    JC IOERR
     MVI A,$02
     CALL L_5316
-    JMP L_14DE
+    JMP OPNFIN
 
-L_179E:
+COMCLS:
     CALL CLSCOM
     XRA A
-    STA D_FA8F
+    STA COMPBK
     JMP L_4D59
 
-L_17A8:
+COMPUT:
     POP PSW
     PUSH PSW
     CALL SD232C
-    JMP L_14EA
+    JMP DEVDON
 
-L_17B0:
-    LXI H,$FA8F
-    CALL L_18C7
+COMGET:
+    LXI H,COMPBK
+    CALL GETBAK
     CALL RV232C
-    JC L_1494
+    JC IOERR
     CPI $1A
     STC
     CMC
     JNZ L_4E8A
-    STA D_FA8F
+    STA COMPBK
     STC
     JMP L_4E8A
 
-L_17CA:
-    LXI H,$FA8F
+COMBAK:
+    LXI H,COMPBK
 
-L_17CD:
+SETBAK:
     MOV M,C
     JMP NOSKCR
 
 MDMDEV:
-    .word L_176C                        ; the driver's routine 0
-    .word L_17DB                        ; the driver's routine 1
-    .word L_17A8                        ; the driver's routine 2
-    .word L_17B0                        ; the driver's routine 3
-    .word L_17CA                        ; the driver's routine 4
+    .word MDMOPN                        ; the driver's routine 0
+    .word MDMCLS                        ; the driver's routine 1
+    .word COMPUT                        ; the driver's routine 2
+    .word COMGET                        ; the driver's routine 3
+    .word COMBAK                        ; the driver's routine 4
 
-L_17DB:
+MDMCLS:
     MVI A,$02
     CALL L_5316
     CALL DISC
-    JMP L_179E
+    JMP COMCLS
 
 SETSER:
     PUSH PSW
     LXI B,NMERR
     PUSH B
-    JNC L_17F7
+    JNC SETSER_1
     MOV A,M
     SUI $31
     CPI $09
@@ -946,7 +946,7 @@ SETSER:
     MOV D,A
     INX H
 
-L_17F7:
+SETSER_1:
     MOV A,M
     SUI $36
     CPI $03
@@ -959,7 +959,7 @@ L_17F7:
     INX H
     CALL MAKUPL
     CPI $49
-    JNZ L_181C
+    JNZ SETSER_2
     MOV A,E
     CPI $18
     RZ
@@ -970,27 +970,27 @@ L_17F7:
     ADD A
     ADD A
     ORI $3F
-    JMP L_1832
+    JMP SETSER_4
 
-L_181C:
+SETSER_2:
     CPI $45
     MVI B,$02
-    JZ L_182D
+    JZ SETSER_3
     SUI $4E
     MVI B,$04
-    JZ L_182D
+    JZ SETSER_3
     DCR A
     RNZ
     MOV B,A
 
-L_182D:
+SETSER_3:
     MOV A,B
     ORA E
     MOV E,A
     MVI A,$FF
 
-L_1832:
-    STA D_FF8D
+SETSER_4:
+    STA RCVMSK
     INX H
     MOV A,M
     SUI $31
@@ -1001,14 +1001,14 @@ L_1832:
     INX H
     CALL MAKUPL
     CPI $44
-    JZ L_184E
+    JZ SETSER_5
     CPI $45
     RNZ
-    CALL L_6F31
+    CALL XONON
     STC
 
-L_184E:
-    CNC L_6F32
+SETSER_5:
+    CNC XONOFF
     POP B
     POP PSW
     PUSH PSW
@@ -1017,19 +1017,19 @@ L_184E:
     DCX H
     DCX H
     DCX H
-    LXI D,$F65B
+    LXI D,SERSET
     MVI B,$05
     MOV A,M
-    JC L_1864
+    JC SETSER_6
     MVI A,$4D
 
-L_1864:
+SETSER_6:
     STAX D
     INX H
     INX D
     CALL MAKUPL
     DCR B
-    JNZ L_1864
+    JNZ SETSER_6
     XCHG
     POP H
     POP PSW
@@ -1039,25 +1039,25 @@ L_1864:
     RET
 
 WNDDEV:
-    .word L_1881                        ; the driver's routine 0
-    .word L_1883                        ; the driver's routine 1
+    .word WNDOPN                        ; the driver's routine 0
+    .word WNDCLS                        ; the driver's routine 1
     .word FCERR                         ; the driver's routine 2
-    .word L_1885                        ; the driver's routine 3
-    .word L_1887                        ; the driver's routine 4
+    .word WNDGET                        ; the driver's routine 3
+    .word WNDBAK                        ; the driver's routine 4
 
-L_1881:
+WNDOPN:
     RST 7
     .byte $46                           ; the hook's offset in the table at $FADA
 
-L_1883:
+WNDCLS:
     RST 7
     .byte $48                           ; the hook's offset in the table at $FADA
 
-L_1885:
+WNDGET:
     RST 7
     .byte $4A                           ; the hook's offset in the table at $FADA
 
-L_1887:
+WNDBAK:
     RST 7
     .byte $4C                           ; the hook's offset in the table at $FADA
 
@@ -1069,7 +1069,7 @@ FN_EOF:
     CPI $01
     JNZ NMERR
     PUSH H
-    CALL L_18BF
+    CALL DEVGET
     MOV C,A
     SBB A
     CALL CONIA
@@ -1079,28 +1079,28 @@ FN_EOF:
     INX H
     INX H
     MOV A,M
-    LXI H,$FA8F
+    LXI H,COMPBK
     CPI $FC
-    JZ L_18BD
+    JZ FN_EOF_1
     CPI $F9
-    JZ L_18BD
-    CALL L_1675
+    JZ FN_EOF_1
+    CALL RAMPBK
     CPI $F8
-    JZ L_18BD
-    LXI H,$FA8E
+    JZ FN_EOF_1
+    LXI H,CASPBK
 
-L_18BD:
+FN_EOF_1:
     MOV M,C
     RET
 
-L_18BF:
+DEVGET:
     PUSH B
     PUSH H
     PUSH D
     MVI A,$06
     JMP L_5123
 
-L_18C7:
+GETBAK:
     MOV A,M
     MVI M,$00
     ANA A
@@ -1115,13 +1115,13 @@ L_18C7:
     STC
     JMP L_4E8A
 
-L_18DA:
+STKINC:
     LXI B,$0001
 
-L_18DD:
+STKADJ:
     LHLD SAVSTK
 
-L_18E0:
+STKADJ_1:
     MOV A,M
     ANA A
     RZ
@@ -1133,7 +1133,7 @@ L_18E0:
     MOV A,M
     CPI $81
     LXI D,$0007
-    JNZ L_1900
+    JNZ STKADJ_2
     INX H
     MOV E,M
     INX H
@@ -1146,34 +1146,34 @@ L_18E0:
     MOV M,E
     LXI D,$0018
 
-L_1900:
+STKADJ_2:
     DAD D
-    JMP L_18E0
+    JMP STKADJ_1
 
-L_1904:
+FN_TIME:
     RST 2
     PUSH H
-    CALL L_198D
+    CALL STRBUF
     CALL TIME
     JMP PUTNEW
 
 TIME:
     CALL GETCLK
     LXI D,$F928
-    CALL L_1996
+    CALL PUTDG2
     MVI M,$3A
     INX H
-    CALL L_1996
+    CALL PUTDG2
     MVI M,$3A
 
-L_1920:
+TIME_1:
     INX H
-    JMP L_1996
+    JMP PUTDG2
 
-L_1924:
+FN_DATE:
     RST 2
     PUSH H
-    CALL L_198D
+    CALL STRBUF
     CALL DATE
     JMP PUTNEW
 
@@ -1183,27 +1183,27 @@ DATE:
     LDAX D
     CPI $0A
     MVI B,$30
-    JC L_1941
+    JC DATE_1
     MVI B,$31
     SUI $0A
 
-L_1941:
+DATE_1:
     MOV M,B
     INX H
-    CALL L_199A
+    CALL PUTDGA
     DCX D
     MVI M,$2F
     INX H
-    CALL L_1996
+    CALL PUTDG2
     MVI M,$2F
     LXI D,$F92E
-    JMP L_1920
+    JMP TIME_1
 
-L_1955:
+FN_DAY:
     RST 2
     PUSH H
     MVI A,$03
-    CALL L_198F
+    CALL STRBUF_1
     CALL DAY
     JMP PUTNEW
 
@@ -1216,30 +1216,30 @@ DAY:
     MOV C,A
     MVI B,$00
     XCHG
-    LXI H,D_1978
+    LXI H,DAYNAM
     DAD B
     MVI B,$03
     JMP L_2542
 
-D_1978:
+DAYNAM:
     .byte "SunMonTueWedThuF"
     .byte "riSat"
 
-L_198D:
+STRBUF:
     MVI A,$08
 
-L_198F:
+STRBUF_1:
     CALL STRINI
     LHLD DSCPTR
     RET
 
-L_1996:
-    CALL L_1999
+PUTDG2:
+    CALL PUTDG1
 
-L_1999:
+PUTDG1:
     LDAX D
 
-L_199A:
+PUTDGA:
     ORI $30
     MOV M,A
     DCX D

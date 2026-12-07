@@ -73,7 +73,7 @@ ST_DATE:
     STA D_F655
     JMP SETTIM
 
-;; DAY$ = "ddd": sets the day of the week from its name, Sun to Sat in any case (D_1978).
+;; DAY$ = "ddd": sets the day of the week from its name, Sun to Sat in any case (DAYNAM).
 ;;
 ;; In:    HL = the text after DAY$
 ;; Errors: Syntax error for a string not 3 characters or not a day's name
@@ -81,7 +81,7 @@ ST_DAY:
     CALL CLKARG
     CPI $03                             ; 3 characters
     JNZ SNERR
-    LXI D,D_1978                        ; the days' names, Sun to Sat
+    LXI D,DAYNAM                        ; the days' names, Sun to Sat
     MVI C,$07                           ; seven of them
 
 ST_DAY_1:
@@ -200,7 +200,7 @@ CLKDIG:
 ;;
 ;; In:    HL = the text after IPL, zero = set at the end of the statement
 ;; Errors: Illegal function call for a name of 10 or more characters
-;; Entry: ST_IPL_2 = forgets it, returning A = 0, which Startup.asm's cold start stores at D_F932
+;; Entry: ST_IPL_2 = forgets it, returning A = 0, which Startup.asm's cold start stores at PWRDUE
 ST_IPL:
     JZ ST_IPL_2                         ; IPL alone forgets it
     CALL CLKAR2                         ; the name
@@ -371,7 +371,7 @@ TRPLIN:
 ;;
 ;; Remarks: Every 125 ticks, half a second, it reads the clock into $F933 and compares it with the alarm at $F93D,
 ;; recording ON TIME$'s event once (D_F943); every 12 of those, 6 seconds, it counts the power-off timer at $F931
-;; down, setting $F932 to $FF when it runs out, but reloads it from D_F657 while a program runs. On the Model 100 a
+;; down, setting $F932 to $FF when it runs out, but reloads it from PWRSET while a program runs. On the Model 100 a
 ;; new month below the last one (D_F655) counts the year up. Every tick goes on at CSRBLK, the cursor's blink, which
 ;; returns through KEYSCN, the keyboard's scan; each half second first calls IOCPOL, LcdDriver.asm's routine for the
 ;; device on ports $80-$83. D_F5FF is a hook in RAM, called first.
@@ -489,10 +489,10 @@ TICK_5:
 TICK_6:
     JMP CSRBLK
 
-;; Reloads the power-off timer from the POWER setting (D_F657).
+;; Reloads the power-off timer from the POWER setting (PWRSET).
 PWRRLD:
-    LDA D_F657
-    STA D_F931                          ; the power-off timer
+    LDA PWRSET
+    STA PWRCNT                          ; the power-off timer
     RET
 
 ;; KEY LIST, KEY(n) ON/OFF/STOP, KEY ON/OFF/STOP, or KEY n, "text": lists or sets the function keys.
@@ -817,7 +817,7 @@ DRWLIN_6:
 DRWLIN_7:
     DCR B
     JNZ DRWLIN_5
-    JMP L_14EE                          ; POP B, D, H and return
+    JMP POPBDH                          ; POP B, D, H and return
 
 ;; Reads (x, y[, c]): x below 240 and y below 64, and the colour, 1 if not given.
 ;;
@@ -957,7 +957,7 @@ ST_WIDTH:
     RST 7
     .byte $3A                           ; the hook's offset in the table at $FADA
 
-;; SOUND pitch, length: plays a note; or SOUND ON or OFF, which sets D_FF44, which the cassette's routines test
+;; SOUND pitch, length: plays a note; or SOUND ON or OFF, which sets SNDOFF, which the cassette's routines test
 ;; before BUZZ.
 ;;
 ;; Remarks: The pitch is below $4000; a length of 0 plays nothing. MUSIC plays the note.
@@ -988,7 +988,7 @@ ST_SOUND_1:
 
 ST_SOUND_2:
     XRA A                               ; 0: on
-    STA D_FF44                          ; 0 for ON
+    STA SNDOFF                          ; 0 for ON
     RST 2
     RET
 
@@ -1006,7 +1006,7 @@ ST_MOTOR:
 ST_MOTOR_1:
     MOV E,A
     RST 2
-    JMP L_7043                          ; the motor's bit
+    JMP CASMTR                          ; the motor's bit
 
 ;; CALL address[, A[, HL]]: calls the machine-code routine with A and HL set.
 ;;
@@ -1059,7 +1059,7 @@ ST_SCREEN:
     CALL GETBYT                         ; the keys' line: 0 hides it
     PUSH H
     ANA A
-    CALL L_13AF
+    CALL LBLSET
     POP H
     RET
 
@@ -1359,7 +1359,7 @@ ST_KILL_1:
     JZ KILBA
 
 ;; Deletes a DO file: clears its directory entry, deletes its text up to and with its $1A, moves the FOR entries'
-;; loop-variable addresses down with the variables (L_18DD), and relinks the directory (LNKFIL). Tandy's KILASC
+;; loop-variable addresses down with the variables (STKADJ), and relinks the directory (LNKFIL). Tandy's KILASC
 ;; (M100TR).
 ;;
 ;; Remarks: It ends with POP H and RET, so the word its POP H takes must be on top of the stack, with the return
@@ -1368,7 +1368,7 @@ ST_KILL_1:
 ;;
 ;; In:    HL = the directory entry, DE = the file's start
 ;; Entry: KILASC_1 = pushes HL first, KILASC_3 = only moves the FOR entries' loop-variable addresses by BC, minus
-;;   the bytes deleted (L_18DD), and relinks
+;;   the bytes deleted (STKADJ), and relinks
 KILASC:
     .byte $3E                           ; MVI A,$E5: skips the PUSH
 
@@ -1388,7 +1388,7 @@ KILASC_2:
     CALL MASDEL                         ; delete them
 
 KILASC_3:
-    CALL L_18DD
+    CALL STKADJ
     CALL LNKFIL                         ; relink the directory
     POP H
     RET
@@ -1675,7 +1675,7 @@ NEWPGM:
     DAD B
     SHLD D_FAD8
     LXI H,$FFFF
-    SHLD D_F62E                         ; no paste in progress
+    SHLD PSTPTR                         ; no paste in progress
     JMP RUNC
 
 ;; Deletes the lines from D_FABA to D_FABC, LIST's first line and the next it had not listed.

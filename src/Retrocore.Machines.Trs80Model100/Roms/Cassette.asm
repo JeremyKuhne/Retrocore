@@ -5,48 +5,48 @@
 SYNCW:
     LXI B,$0200
 
-L_6F49:
+SYNCW_1:
     MVI A,$55
     PUSH B
-    CALL L_6F5E
+    CALL CASBYT
     POP B
     DCX B
     MOV A,B
     ORA C
-    JNZ L_6F49
+    JNZ SYNCW_1
     MVI A,$7F
-    JMP L_6F5E
+    JMP CASBYT
 
 DATAW:
-    CALL L_6F71
+    CALL CASZER
 
-L_6F5E:
+CASBYT:
     MVI B,$08
 
-L_6F60:
-    CALL L_6F6A
+CASBYT_1:
+    CALL CASBIT
     DCR B
-    JNZ L_6F60
+    JNZ CASBYT_1
     JMP SHFBRK
 
-L_6F6A:
+CASBIT:
     RLC
     LXI D,$1F24
-    JC L_6F74
+    JC CASZER_1
 
-L_6F71:
+CASZER:
     LXI D,$4349
 
-L_6F74:
+CASZER_1:
     DCR D
-    JNZ L_6F74
+    JNZ CASZER_1
     MOV D,A
     MVI A,$D0
     SIM
 
-L_6F7C:
+CASZER_2:
     DCR E
-    JNZ L_6F7C
+    JNZ CASZER_2
     MVI A,$50
     SIM
     MOV A,D
@@ -55,8 +55,8 @@ L_6F7C:
 SYNCR:
     MVI B,$80
 
-L_6F87:
-    CALL L_6FDB
+SYNCR_1:
+    CALL CASHLF
     RC
     MOV A,C
     CPI $08
@@ -64,111 +64,111 @@ L_6F87:
     CPI $40
     JNC SYNCR
     DCR B
-    JNZ L_6F87
+    JNZ SYNCR_1
 
-L_6F9A:
+SYNCR_2:
     CALL SHFBRK
     RC
     LXI H,$0000
     MVI B,$40
 
-L_6FA3:
-    CALL L_7016
+SYNCR_3:
+    CALL CASCYC
     RC
     MOV D,C
-    CALL L_7016
+    CALL CASCYC
     RC
     MOV A,D
     SUB C
-    JNC L_6FB3
+    JNC SYNCR_4
     CMA
     INR A
 
-L_6FB3:
+SYNCR_4:
     CPI $0B
-    JC L_6FBA
+    JC SYNCR_5
     INR H
     .byte $3E                           ; MVI A,$2C: skips the next byte
 
-L_6FBA:
+SYNCR_5:
     INR L
     DCR B
-    JNZ L_6FA3
+    JNZ SYNCR_3
     MVI A,$40
     CMP L
-    JZ L_6FC9
+    JZ SYNCR_6
     SUB H
-    JNZ L_6F9A
+    JNZ SYNCR_2
 
-L_6FC9:
-    STA D_FF8E
+SYNCR_6:
+    STA CASPOL
     MVI D,$00
 
-L_6FCE:
-    CALL L_6FDB
+SYNCR_7:
+    CALL CASHLF
     RC
-    CALL L_7023
+    CALL CASSHF
     CPI $7F
-    JNZ L_6FCE
+    JNZ SYNCR_7
     RET
 
-L_6FDB:
+CASHLF:
     MVI C,$00
-    LDA D_FF8E
+    LDA CASPOL
     ANA A
-    JZ L_6FFA
+    JZ CASHLF_4
 
-L_6FE4:
+CASHLF_1:
     CALL SHFBRK
     RC
     RIM
     RLC
-    JNC L_6FE4
+    JNC CASHLF_1
 
-L_6FED:
+CASHLF_2:
     INR C
 
-L_6FEE:
+CASHLF_3:
     INR C
-    JZ L_6FE4
+    JZ CASHLF_1
     RIM
     RLC
-    JC L_6FEE
-    JMP L_700D
+    JC CASHLF_3
+    JMP CASHLF_7
 
-L_6FFA:
+CASHLF_4:
     CALL SHFBRK
     RC
     RIM
     RLC
-    JC L_6FFA
+    JC CASHLF_4
 
-L_7003:
+CASHLF_5:
     INR C
 
-L_7004:
+CASHLF_6:
     INR C
-    JZ L_6FFA
+    JZ CASHLF_4
     RIM
     RLC
-    JNC L_7004
+    JNC CASHLF_6
 
-L_700D:
-    LDA D_FF44
+CASHLF_7:
+    LDA SNDOFF
     ANA A
     CZ BUZZ
     XRA A
     RET
 
-L_7016:
-    CALL L_7003
+CASCYC:
+    CALL CASHLF_5
     RC
     MVI C,$00
-    CALL L_6FED
+    CALL CASHLF_2
     RC
-    JMP L_7003
+    JMP CASHLF_5
 
-L_7023:
+CASSHF:
     MOV A,C
     CPI $15
     MOV A,D
@@ -177,31 +177,31 @@ L_7023:
     RET
 
 DATAR:
-    CALL L_6FDB
+    CALL CASHLF
     RC
     MOV A,C
     CPI $15
     JC DATAR
     MVI B,$08
 
-L_7036:
-    CALL L_6FDB
+DATAR_1:
+    CALL CASHLF
     RC
-    CALL L_7023
+    CALL CASSHF
     DCR B
-    JNZ L_7036
+    JNZ DATAR_1
     XRA A
     RET
 
-L_7043:
+CASMTR:
     LDA PORTE8
     ANI $F1
     INR E
     DCR E
-    JZ L_704F
+    JZ CASMTR_1
     ORI $08
 
-L_704F:
+CASMTR_1:
     OUT $E8
     STA PORTE8
     RET

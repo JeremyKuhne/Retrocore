@@ -570,7 +570,7 @@ MUSIC_4:
     IN $BA
     ORI $04
     OUT $BA
-    CALL L_6E83
+    CALL BAUDRS
     EI
     RET
 
@@ -628,7 +628,7 @@ USGSTR:
     RET
 
 ;; Reads a character from the RS-232 port (RV232C) for TELCOM on the Tandy 102, with carry set for SHIFT+BREAK or
-;; for a DEL on the modem (':' or above, not a baud digit, in D_F65B).
+;; for a DEL on the modem (':' or above, not a baud digit, in SERSET).
 ;;
 ;; Out:   A = the character, carry = set for SHIFT+BREAK or for the modem's DEL
 RCVDEL:
@@ -639,7 +639,7 @@ RCVDEL:
     CMC
     RNZ
     MOV B,A
-    LDA D_F65B
+    LDA SERSET
     CPI $3A
     MOV A,B
     CMC

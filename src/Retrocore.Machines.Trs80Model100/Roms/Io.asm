@@ -44,18 +44,18 @@ IOINIT:
     OUT $FE
     EI
     CALL IOCSTA
-    JNC L_6D1E
+    JNC IOINIT_2
 
-L_6D1D:
+IOINIT_1:
     XRA A
 
-L_6D1E:
+IOINIT_2:
     STA D_FC81
     ORA A
-    JZ L_6D3D
+    JZ IOINIT_3
     LDA D_FFFC
     ORA A
-    JNZ L_6D3D
+    JNZ IOINIT_3
     POP PSW
     RZ
     LHLD VARTAB
@@ -64,9 +64,9 @@ L_6D1E:
     RNC
     CALL IOCBOT
     PUSH PSW
-    JC L_6D1D
+    JC IOINIT_1
 
-L_6D3D:
+IOINIT_3:
     POP PSW
     RET
 
@@ -74,13 +74,13 @@ PRINTR:
     PUSH B
     MOV C,A
 
-L_6D41:
+PRINTR_1:
     CALL SHFBRK
-    JC L_6D6A
+    JC PRINTR_3
     IN $BB
     ANI $06
     XRI $02
-    JNZ L_6D41
+    JNZ PRINTR_1
     CALL INTOFF
     MOV A,C
     OUT $B9
@@ -92,27 +92,27 @@ L_6D41:
     OUT $E8
     MVI B,$24
 
-L_6D63:
+PRINTR_2:
     DCR B
-    JNZ L_6D63
+    JNZ PRINTR_2
     MVI A,$09
     SIM
 
-L_6D6A:
+PRINTR_3:
     MOV A,C
     POP B
     RET
 
 RCVX:
-    LDA D_FF42
+    LDA XONENA
     ORA A
-    JZ L_6D79
-    LDA D_FF41
+    JZ RCVX_1
+    LDA OWNXOF
     INR A
     RZ
 
-L_6D79:
-    LDA D_FF86
+RCVX_1:
+    LDA RCVCNT
     ORA A
     RET
 
@@ -122,18 +122,18 @@ RV232C:
     PUSH B
     LXI H,INTRET_2
     PUSH H
-    LXI H,$FF86
+    LXI H,RCVCNT
 
-L_6D88:
+RV232C_1:
     CALL SHFBRK
     RC
     CALL RCVX
-    JZ L_6D88
+    JZ RV232C_1
     CPI $03
     CC SENDCQ
     DI
     DCR M
-    CALL L_6DFC
+    CALL RCVIDX
     MOV A,M
     XCHG
     INX H
@@ -142,15 +142,15 @@ L_6D88:
     DCR M
     RZ
     DCR M
-    JZ L_6DA9
+    JZ RV232C_2
     CMP A
     RET
 
-L_6DA9:
+RV232C_2:
     ORI $FF
     RET
 
-L_6DAC:
+RCVINT:
     CALL D_F5FC
     PUSH H
     PUSH D
@@ -159,29 +159,29 @@ L_6DAC:
     LXI H,INTRET_1
     PUSH H
     IN $C8
-    LXI H,$FF8D
+    LXI H,RCVMSK
     ANA M
     MOV C,A
     IN $D8
     ANI $0E
     MOV B,A
-    JNZ L_6DDB
+    JNZ RCVINT_2
     MOV A,C
     CPI $11
-    JZ L_6DD2
+    JZ RCVINT_1
     CPI $13
-    JNZ L_6DDB
+    JNZ RCVINT_2
     .byte $3E                           ; MVI A,$AF: skips the next byte
 
-L_6DD2:
+RCVINT_1:
     XRA A
-    STA D_FF40
-    LDA D_FF42
+    STA RMTXOF
+    LDA XONENA
     ORA A
     RNZ
 
-L_6DDB:
-    LXI H,$FF86
+RCVINT_2:
+    LXI H,RCVCNT
     MOV A,M
     CPI $40
     RZ
@@ -190,7 +190,7 @@ L_6DDB:
     PUSH B
     INR M
     INX H
-    CALL L_6DFC
+    CALL RCVIDX
     POP B
     MOV M,C
     MOV A,B
@@ -201,11 +201,11 @@ L_6DDB:
     DCR M
     INR M
     RNZ
-    LDA D_FF86
+    LDA RCVCNT
     MOV M,A
     RET
 
-L_6DFC:
+RCVIDX:
     INX H
     MOV C,M
     MOV A,C
@@ -213,98 +213,98 @@ L_6DFC:
     ANI $3F
     MOV M,A
     XCHG
-    LXI H,$FF46
+    LXI H,RCVBUF
     MVI B,$00
     DAD B
     RET
 
 SENDCQ:
-    LDA D_FF42
+    LDA XONENA
     ANA A
     RZ
-    LDA D_FF8A
+    LDA AUTXOF
     DCR A
     RNZ
-    STA D_FF8A
+    STA AUTXOF
     PUSH B
     MVI C,$11
-    JMP L_6E3A
+    JMP SDCHR
 
 SENDCS:
-    LDA D_FF42
+    LDA XONENA
     ANA A
     RZ
-    LDA D_FF8A
+    LDA AUTXOF
     ORA A
     RNZ
     INR A
-    STA D_FF8A
+    STA AUTXOF
     PUSH B
     MVI C,$13
-    JMP L_6E3A
+    JMP SDCHR
 
 SD232C:
     PUSH B
     MOV C,A
-    CALL L_6E4D
-    JC L_6E4A
+    CALL XONCHK
+    JC SDCHR_1
 
-L_6E3A:
+SDCHR:
     CALL SHFBRK
-    JC L_6E4A
+    JC SDCHR_1
     IN $D8
     ANI $10
-    JZ L_6E3A
+    JZ SDCHR
     MOV A,C
     OUT $C8
 
-L_6E4A:
+SDCHR_1:
     MOV A,C
     POP B
     RET
 
-L_6E4D:
-    LDA D_FF42
+XONCHK:
+    LDA XONENA
     ORA A
     RZ
     MOV A,C
     CPI $11
-    JNZ L_6E5F
+    JNZ XONCHK_1
     XRA A
-    STA D_FF8A
-    JMP L_6E65
+    STA AUTXOF
+    JMP XONCHK_2
 
-L_6E5F:
+XONCHK_1:
     SUI $13
-    JNZ L_6E69
+    JNZ XONCHK_3
     DCR A
 
-L_6E65:
-    STA D_FF41
+XONCHK_2:
+    STA OWNXOF
     RET
 
-L_6E69:
+XONCHK_3:
     CALL SHFBRK
     RC
-    LDA D_FF40
+    LDA RMTXOF
     ORA A
-    JNZ L_6E69
+    JNZ XONCHK_3
     RET
 
 BAUDST:
     PUSH H
     MOV A,H
     RLC
-    LXI H,$6E92
+    LXI H,BAUDTB-2
     MVI D,$00
     MOV E,A
     DAD D
-    SHLD D_FF8B
+    SHLD BAUDPT
     POP H
 
-L_6E83:
+BAUDRS:
     PUSH H
-    LHLD D_FF8B
+    LHLD BAUDPT
     MOV A,M
     OUT $BC
     INX H
@@ -315,6 +315,7 @@ L_6E83:
     POP H
     RET
 
+BAUDTB:
     .byte $00, $48, $6B, $45, $00, $42, $00, $41, $80, $40, $40, $40, $20, $40, $10, $40
     .byte $08, $40
 
@@ -324,11 +325,11 @@ INZCOM:
     PUSH B
     PUSH PSW
     MVI B,$25
-    JC L_6EB3
+    JC INZCOM_1
     MVI H,$03
     MVI B,$2D
 
-L_6EB3:
+INZCOM_1:
     DI
     CALL BAUDST
     MOV A,B
@@ -337,9 +338,9 @@ L_6EB3:
     MOV A,L
     ANI $1F
     OUT $D8
-    CALL L_6F39
+    CALL SERCLR
     DCR A
-    STA D_FF43
+    STA SEROPN
     JMP INTRET_1
 
 CLSCOM:
@@ -347,24 +348,24 @@ CLSCOM:
     ORI $C0
     OUT $BA
     XRA A
-    STA D_FF43
+    STA SEROPN
     RET
 
-L_6ED6:
+EDGWT:
     MVI E,$00
 
-L_6ED8:
+EDGWT_1:
     IN $D8
     ANI $01
     XRA D
-    JNZ L_6EE5
+    JNZ EDGWT_2
     INR E
-    JP L_6ED8
+    JP EDGWT_1
     RET
 
-L_6EE5:
+EDGWT_2:
     PUSH PSW
-    LDA D_FF44
+    LDA SNDOFF
     ORA A
     CZ BUZZ
     POP PSW
@@ -374,28 +375,28 @@ CARDET:
     PUSH H
     PUSH D
     PUSH B
-    LXI H,L_6F2C
+    LXI H,CARDET_3
     PUSH H
     IN $BB
     ANI $10
     LXI H,$0249
     LXI B,$1A0E
-    JNZ L_6F09
+    JNZ CARDET_1
     LXI H,$0427
     LXI B,$0C07
 
-L_6F09:
+CARDET_1:
     DI
     IN $D8
     ANI $01
     MOV D,A
-    CALL L_6ED6
-    JM L_6F1A
+    CALL EDGWT
+    JM CARDET_2
     XRA D
     MOV D,A
-    CALL L_6ED6
+    CALL EDGWT
 
-L_6F1A:
+CARDET_2:
     EI
     RM
     MOV A,E
@@ -406,30 +407,30 @@ L_6F1A:
     DCX H
     MOV A,H
     ORA L
-    JNZ L_6F09
-    CALL L_6F39
+    JNZ CARDET_1
+    CALL SERCLR
     POP H
     .byte $C2                           ; JNZ $FFF6: skips the next two bytes, unless it jumps
 
-L_6F2C:
+CARDET_3:
     ORI $FF
-    JMP L_14EE
+    JMP POPBDH
 
-L_6F31:
+XONON:
     .byte $3E                           ; MVI A,$AF: skips the next byte
 
-L_6F32:
+XONOFF:
     XRA A
     DI
-    STA D_FF42
+    STA XONENA
     EI
     RET
 
-L_6F39:
+SERCLR:
     XRA A
     MOV L,A
     MOV H,A
-    SHLD D_FF40
-    SHLD D_FF86
-    SHLD D_FF88
+    SHLD RMTXOF
+    SHLD RCVCNT
+    SHLD RCVIN
     RET

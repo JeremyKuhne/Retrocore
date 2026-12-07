@@ -9,21 +9,21 @@ COLD:
     LXI SP,$FCC0
     LXI H,$2710
 
-L_7D3A:
+COLD_1:
     DCX H
     MOV A,H
     ORA L
-    JNZ L_7D3A
+    JNZ COLD_1
 .else
 COLD:
     LXI SP,$FCC0
     DCR A
     JNZ L_1BA8
 
-L_7D3A:
+COLD_1:
     IN $D8
     ANA A
-    JP L_7D3A
+    JP COLD_1
 .endif
 
     MVI A,$43
@@ -36,58 +36,58 @@ L_7D3A:
     ANI $82
     MVI A,$ED
     OUT $BA
-    JZ L_7DE7
+    JZ COLDIN
     LHLD D_F5F0
     LXI D,$8A4D
     RST 3
-    JNZ L_7DE7
+    JNZ COLDIN
     LDA D_FAC1
     MOV D,A
-    CALL L_7EE1
+    CALL RAMSIZ
     CMP D
-    JNZ L_7DE7
+    JNZ COLDIN
     CALL D_F605
     MVI A,$00
-    JNZ L_7D75
+    JNZ COLD_2
     DCR A
 
-L_7D75:
+COLD_2:
     LXI H,$F62A
     CMP M
-    JNZ L_7DE7
+    JNZ COLDIN
     LHLD D_F5F2
     XCHG
     LXI H,$0000
     SHLD D_F5F2
     LXI H,$9C0B
     RST 3
-    JNZ L_7DA8
-    LHLD D_FABE
+    JNZ COLD_3
+    LHLD PWRSP
     SPHL
     CALL D_F5F6
-    CALL L_7DD0
+    CALL IORSM
     LHLD DRWSP
     PUSH H
     CALL REDRAW
     POP H
     MOV A,H
     ANA A
-    JZ L_14ED
+    JZ POPALL
     SPHL
     JMP DRWCHR_4
 
-L_7DA8:
+COLD_3:
     LDA D_F651
     ANA A
-    JZ L_7DBB
-    CALL L_7DD0
+    JZ COLD_4
+    CALL IORSM
     CALL L_5D53
     CALL REDRAW
     JMP L_5FDD
 
-L_7DBB:
+COLD_4:
     LXI H,$FAAF
-    SHLD D_F62C
+    SHLD FNKPTR
     LHLD STKTOP
     SPHL
     CALL D_F5F6
@@ -96,31 +96,31 @@ L_7DBB:
     PUSH H
     .byte $F6                           ; ORI $AF: skips the next byte
 
-L_7DD0:
+IORSM:
     XRA A
     CALL IOINIT
     XRA A
     STA D_F656
-    LDA D_FF43
+    LDA SEROPN
     ANA A
     RZ
-    LXI H,$F65A
+    LXI H,SERSET-1
     RST 2
     CNC INXHRT
     JMP SETSER
 
-L_7DE7:
+COLDIN:
     LXI SP,$F5E6
-    CALL L_7EE1
+    CALL RAMSIZ
     MVI B,$90
     LXI D,$F5F0
     LXI H,RAMIMG
     CALL L_2542
-    CALL L_7EC6
+    CALL HOOKIN
     MVI A,$0C
     STA D_F930
     MVI A,$64
-    STA D_F931
+    STA PWRCNT
     LXI H,D_5B46
     CALL STFNK
     CALL L_6C93
@@ -131,14 +131,14 @@ L_7DE7:
     MVI B,$D1
     XRA A
 
-L_7E1C:
+COLDIN_1:
     MOV M,A
     INX H
     DCR B
-    JNZ L_7E1C
+    JNZ COLDIN_1
     MVI M,$FF
     CALL D_F605
-    JNZ L_7E43
+    JNZ COLDIN_2
     DCR A
     STA D_F62A
     LXI H,$F9BA
@@ -153,12 +153,12 @@ L_7E1C:
     INX H
     MVI M,$00
 
-L_7E43:
+COLDIN_2:
     XRA A
     STA D_F787
     STA D_FCA7
     CALL ST_IPL_2
-    STA D_F932
+    STA PWRDUE
     MVI A,$3A
     STA KBUF-1
     LXI H,$FBD4
@@ -167,7 +167,7 @@ L_7E43:
     SHLD MEMSIZ
     MVI A,$01
     STA D_FBB3
-    CALL L_7F2B
+    CALL SETMAX
     CALL STKINI
     LHLD D_FAC0
     XRA A
@@ -191,15 +191,15 @@ L_7E43:
     CALL INITIO
     LXI H,$0000
     SHLD D_F92D
-    LXI H,D_7F01
+    LXI H,CLKINI
     CALL CLKWR
     JMP MENU
 
-L_7EA6:
-    LXI H,D_7FA4
+SIGNON:
+    LXI H,SGNMSG
     CALL STROUT
 
-L_7EAC:
+BYTFRE:
     LHLD VARTAB
     XCHG
     LHLD STKTOP
@@ -212,31 +212,31 @@ L_7EAC:
     LXI B,$FFF2
     DAD B
     CALL LINPRT
-    LXI H,D_7F98
+    LXI H,BYTMSG
     JMP STROUT
 
-L_7EC6:
+HOOKIN:
     LXI H,$FADA
     LXI B,$1D02
     LXI D,$7FF3
 
-L_7ECF:
+HOOKIN_1:
     MOV M,E
     INX H
     MOV M,D
     INX H
     DCR B
-    JNZ L_7ECF
+    JNZ HOOKIN_1
     MVI B,$13
     LXI D,FCERR
     DCR C
-    JNZ L_7ECF
+    JNZ HOOKIN_1
     RET
 
-L_7EE1:
+RAMSIZ:
     LXI H,$C000
 
-L_7EE4:
+RAMSIZ_1:
     MOV A,M
     CMA
     MOV M,A
@@ -244,21 +244,21 @@ L_7EE4:
     CMA
     MOV M,A
     MOV A,H
-    JNZ L_7EF8
+    JNZ RAMSIZ_2
     INR L
-    JNZ L_7EE4
+    JNZ RAMSIZ_1
     SUI $20
     MOV H,A
-    JM L_7EE4
+    JM RAMSIZ_1
 
-L_7EF8:
+RAMSIZ_2:
     MVI L,$00
     ADI $20
     MOV H,A
     SHLD D_FAC0
     RET
 
-D_7F01:
+CLKINI:
     .byte $00, $00, $00, $00, $00, $00, $01, $00, $00, $01
 
 ST_MAX:
@@ -274,19 +274,19 @@ ST_MAX:
     PUSH PSW
     CALL L_4E22
     POP PSW
-    CALL L_7F2B
+    CALL SETMAX
     CALL CLEARC_1
     JMP NEWSTT
 
-L_7F2B:
+SETMAX:
     PUSH PSW
     LHLD HIMEM
     LXI D,$FEF5
 
-L_7F32:
+SETMAX_1:
     DAD D
     DCR A
-    JP L_7F32
+    JP SETMAX_1
     XCHG
     LHLD STKTOP
     MOV B,H
@@ -340,7 +340,7 @@ L_7F32:
     PUSH D
     LXI B,$0109
 
-L_7F82:
+SETMAX_2:
     MOV M,E
     INX H
     MOV M,D
@@ -350,17 +350,17 @@ L_7F82:
     DAD B
     XCHG
     DCR A
-    JP L_7F82
+    JP SETMAX_2
     POP H
     LXI B,$0009
     DAD B
     SHLD D_FC87
     RET
 
-D_7F98:
+BYTMSG:
     .byte " Bytes free", $00
 
-D_7FA4:
+SGNMSG:
     .byte "TRS-80 Model 100"
     .byte " Software", Ascii::CR, Ascii::LF, "Copr."
     .byte " 1983 Microsoft", Ascii::CR
@@ -391,14 +391,14 @@ HOOK:
     XTHL
     RET
 
-L_7FF4:
+DBLARG:
     CALL FN_CDBL
     JMP DMOVAF
 
 .if MODEL = 100
     .byte $00, $00, $00, $00, $00, $00
 .else
-L_7FFA:
+BUFCOM:
     LXI H,BUFMIN
     MVI M,$2C
     RET

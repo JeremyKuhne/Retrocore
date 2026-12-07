@@ -5,9 +5,9 @@ known good dump, byte-identical to MAME's dumps, and boot to their prompts. This
 the Model I. Hardware beyond that, such as the RS-232 ports, hard disks and the Model 16's 68000, is out of its
 scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-yet) lists it.
 
-**Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal;
-Teledisk images, for TRSDOS-II 4.2; MAME's `cpu_fc86` Model II boot ROM, which needs a good dump; and TRSDOS 1.3
-writing.
+**Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal; its
+keyboard's REPEAT key and the `$FF` its ROM sends at power-on; Teledisk images, for TRSDOS-II 4.2; MAME's `cpu_fc86`
+Model II boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
 
 ## Stages
 
@@ -38,14 +38,14 @@ writing.
      loads first checks the machine (at `$1404`, `DIAG`), and its DMA test copies 80 bytes to video RAM, interrupting at
      the block's end with vector `$A8` and status affecting it, then looks for the flag set by the routine its table
      names at `$AC`. Zilog's DMA puts the cause in the vector's bits 1-2, 10 for the end of a block, but ours put 01, a
-     match's, so the interrupt took the table's entry at `$AA`, and the test failed with its code `23`. Still open:
+     match's, so the interrupt took the table's entry at `$AA`, and the test failed with its code `23`. Since then:
      - **The PIO's bit-mode interrupt.** Done: in the same checks, ours interrupted as soon as port A's interrupt was
        enabled with the controller's INTRQ already high, where MAME's waits for INTRQ to rise, and TRSDOS's routine,
        which does not keep A, then wrote the controller `$01` where MAME's writes `$D0`. Zilog's Z80-PIO Technical
        Manual (1977, section 5.4) says "A Mode 3 interrupt will be generated only if the result of a Mode 3 logical
        operation changes from false to true", so no control word interrupts now; an interrupt that comes while the port
-       is disabled waits for it to be enabled, only the mask following resets it, and the port is enabled once that mask
-       is written (`Z80PioTests`). TRSDOS writes `$D0`, as in MAME.
+       is disabled waits for it to be enabled, only the mask following resets it, and none is latched until that mask is
+       written (`Z80PioTests`). TRSDOS writes `$D0`, as in MAME.
      - **Writing.** Done: TRSDOS 1.2, 2.0a and 2.0b copy a file on their one disk, and the image saved back boots and
        lists it (`Trs80Model2RomTests.DosSavesAFile`). The copy had stopped with `ERROR 128`, where MAME 0.289's, given
        the same keys by hand, finishes. A trace of the ports showed why: TRSDOS checks each sector it writes by reading

@@ -57,14 +57,9 @@ internal sealed class Z80PioPort(Func<byte> input, Action<byte>? sink)
     public bool AwaitingMask { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether the port interrupts.
+    ///  Gets or sets whether the port's interrupt is enabled, which lets a pending interrupt reach the CPU.
     /// </summary>
     public bool Enabled { get; set; }
-
-    /// <summary>
-    ///  Gets or sets whether the port interrupts once the mask that its interrupt control word said follows is written.
-    /// </summary>
-    public bool EnableAfterMask { get; set; }
 
     /// <summary>
     ///  Gets or sets whether every watched bit must be active (AND) rather than any (OR).
@@ -77,12 +72,12 @@ internal sealed class Z80PioPort(Func<byte> input, Action<byte>? sink)
     public bool High { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether the watched bits matched at the last check.
+    ///  Gets or sets whether the watched bits matched when last checked, at a tick or a control word.
     /// </summary>
     public bool Matched { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether the port requests an interrupt.
+    ///  Gets or sets whether the port has an interrupt pending, which it requests while enabled.
     /// </summary>
     public bool Pending { get; set; }
 

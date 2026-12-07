@@ -101,7 +101,7 @@ public class Trs80Model2Tests
     ///  <c>$FF</c>'s bit 5 only gates it onto the NMI line (the Model II Technical Reference Manual, the RTC and NMIRQ*
     ///  logic: "The 60/30 Hz RTC signal clocks a high into the output of U16 pin 9 to generate an RTC interrupt (RTC
     ///  INT) signal which is ANDed with ENABLE RTC INT"). So enabling the clock again after an acknowledged tick does
-    ///  not interrupt a second time, and a tick that came while it was disabled interrupts when it is enabled. Once,
+    ///  not interrupt a second time, and a tick that came while it was disabled interrupts when it is enabled. Before,
     ///  each enable interrupted while the divided sync was high, and TRSDOS 2.0a's clock gained two seconds as it
     ///  started.
     /// </summary>
@@ -112,7 +112,7 @@ public class Trs80Model2Tests
         bus.Out(0xFF, 0x20);
         int ticks = 0;
         while (!bus.NmiRequested && ticks++ < 3 * Trs80Model2Timing.CyclesPerFrame) { bus.Tick(); }
-        bus.NmiRequested.Should().BeTrue("the clock ticks within two frames");
+        bus.NmiRequested.Should().BeTrue("the clock ticks every other frame");
 
         bus.In(0xFE);
         bus.NmiRequested.Should().BeFalse("reading $FE clears the latch");

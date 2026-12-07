@@ -24,8 +24,9 @@ namespace Retrocore.Machines.Chips;
 ///   make the condition false and then true again.
 ///   The condition becoming true makes an interrupt pending whether or not the port's interrupt is enabled; it reaches
 ///   the CPU once it is ("If an interrupt is pending when the enable flag is set, it will then be enabled onto the CPU
-///   interrupt request line", section 4.4). Only an interrupt control word with bit 4 set, the mask following, resets
-///   a pending interrupt, and its enable takes effect once the mask is written (section 7.2).
+///   interrupt request line", section 4.4). Among control words, only an interrupt control word with bit 4 set, the
+///   mask following, resets a pending interrupt, and none is latched until that mask is written: "interrupts are
+///   enabled by the rising edge of the first M1 following the setting of the mask" (section 7.2).
 ///  </para>
 /// </remarks>
 public sealed class Z80Pio : IZ80DaisyDevice
@@ -88,7 +89,6 @@ public sealed class Z80Pio : IZ80DaisyDevice
             port.AwaitingDirection = false;
             port.AwaitingMask = false;
             port.Enabled = false;
-            port.EnableAfterMask = false;
             port.Matched = false;
             port.Pending = false;
             port.InService = false;
@@ -122,7 +122,6 @@ public sealed class Z80Pio : IZ80DaisyDevice
         {
             port.Mask = value;
             port.AwaitingMask = false;
-            port.Enabled = port.EnableAfterMask;
             port.Matched = Matches(port);
             return;
         }
@@ -142,8 +141,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
             port.All = (value & 0x40) != 0;
             port.High = (value & 0x20) != 0;
             port.AwaitingMask = (value & 0x10) != 0;
-            port.Enabled = !port.AwaitingMask && (value & 0x80) != 0;
-            port.EnableAfterMask = (value & 0x80) != 0;
+            port.Enabled = (value & 0x80) != 0;
             if (port.AwaitingMask) { port.Pending = false; }
             port.Matched = Matches(port);
         }

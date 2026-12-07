@@ -59,7 +59,7 @@ public sealed class Z80PioTests
 
         input = 0x03;
         Tick(pio);
-        pio.PendingVector.Should().BeNull("another watched-off bit changing leaves the condition true");
+        pio.PendingVector.Should().BeNull("an unwatched bit changing leaves the condition true");
     }
 
     /// <summary>
@@ -106,11 +106,12 @@ public sealed class Z80PioTests
     }
 
     /// <summary>
-    ///  An interrupt control word whose mask follows enables the port only once the mask is written (section 7.2), so
-    ///  an interrupt pending from the condition the new mask replaces does not reach the CPU before it.
+    ///  Between an interrupt control word whose mask follows and the mask, the port latches no interrupt, though its
+    ///  old mask's condition becomes true: "interrupts are enabled by the rising edge of the first M1 following the
+    ///  setting of the mask" (section 7.2).
     /// </summary>
     [TestMethod]
-    public void EnableWaitsForTheMask()
+    public void NothingLatchesUntilTheMask()
     {
         byte input = 0x00;
         Z80Pio pio = new(() => input, () => 0xFF);

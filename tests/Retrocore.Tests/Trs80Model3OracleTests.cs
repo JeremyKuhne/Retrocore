@@ -4,6 +4,7 @@
 
 using Retrocore.Debug;
 using Retrocore.Machines.Trs80;
+using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 using System.Diagnostics;
@@ -289,7 +290,9 @@ public partial class Trs80Model3OracleTests
         byte[] dump;
         try
         {
-            File.WriteAllBytes(copy, ImdFormat.Encode(floppy).Bytes);
+            EncodedImage imd = ImdFormat.Encode(floppy);
+            imd.Losses.Should().BeEmpty("MAME's copy holds all the DMK image's sectors");
+            File.WriteAllBytes(copy, imd.Bytes);
             (double At, string Text)[] script =
             [
                 .. Keystrokes(20, "11/14/86\r"),
@@ -331,7 +334,8 @@ public partial class Trs80Model3OracleTests
     [GeneratedRegex(@"\d\d\.\d\d\.(\d\d)", RegexOptions.CultureInvariant)]
     private static partial Regex Clock();
 
-    // MAME's Model II clock gains two or three seconds as TRSDOS starts (see Trs80Model2Tests.ClockLatchesEachTick),
+    // MAME's Model II clock gains two or three seconds as TRSDOS starts, raising the NMI again when TRSDOS enables it
+    // after an acknowledged tick (the clock here latches each tick: Trs80Model2Tests.ClockLatchesEachTick),
     // so the seconds of the time in a directory listing's heading may differ: both headings must show a time at the
     // same place, and its seconds are taken from MAME's.
     private static void AllowHeadingSeconds(byte[] oracle, byte[] ours)
@@ -609,8 +613,10 @@ public partial class Trs80Model3OracleTests
             // MAME's trs80m2 reads the drive's active-low two-sided and disk change signals into the PIO's port A
             // as they are, so a single-sided diskette reads as two-sided and an unopened door as opened, where the
             // Technical Reference Manual's Table 7 gives 1 for a two-sided diskette and for a door opened. TRSDOS
-            // then restores the drive before each access it checks, and lists its directory seconds later.
-            if (driver == "trs80m2") { start.Environment["RETRO_FLIP"] = "E0,06"; }
+            // then restores the drive before each access it checks, and lists its directory seconds later. An empty
+            // drive reads 0 for both in MAME, as here, so only a run with a disk is corrected.
+            if (driver == "trs80m2" && disk is not null) { start.Environment["RETRO_FLIP"] = "E0,06"; }
+            else { start.Environment.Remove("RETRO_FLIP"); }
             using Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start.");
             // Both streams drain as MAME runs, so the timeout holds even if MAME stops with them open.
             Task<string> errors = process.StandardError.ReadToEndAsync();

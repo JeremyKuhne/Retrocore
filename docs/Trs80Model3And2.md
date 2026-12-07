@@ -86,7 +86,7 @@ The Model 4P has no cassette port.
 | Video | `$F800`-`$FFFF` | 2K of video RAM, while port `$FF` bit 7 maps it; a 6845 at `$FC`-`$FD` shows 80x24 (or 40x24 with bit 4), with bit 7 of a code inverse and the 6845's cursor. Bit 6 blanks it. Its registers keep the bits the 6845 keeps, and R12-R17 read back, as on Hitachi's HD6845S rather than Motorola's; R16 and R17, the light pen, read 0, as nothing strobes it. |
 | Keyboard | `$FC` | The keyboard's codes, latched; the latch raises the CTC's channel 3 trigger. |
 | Clock | `$FE` | Every other vertical sync latches its interrupt, 30 times a second, and reading `$FE` clears the latch; `$FF` bit 5 only gates the latch onto the NMI line, so enabling it again does not repeat a tick that was acknowledged, and takes one that came while it was off (the Technical Reference Manual's RTC and NMIRQ* logic). |
-| PIO | `$E0`-`$E3` | Port A reads the disk controller's INTRQ (bit 0), a two-sided disk (bit 1) and a door opened since the drive was last selected (bit 2, always 0 here), each 1 when true, as the Technical Reference Manual's Table 7 gives them; port B is the printer, the `printer` device. In bit control mode a port interrupts only when its inputs make its condition go from false to true, as Zilog's PIO manual gives it, not when a control word is written while the condition already holds. |
+| PIO | `$E0`-`$E3` | Port A reads the disk controller's INTRQ (bit 0), a two-sided disk (bit 1) and a door opened since the drive was last selected (bit 2, always 0 here), each 1 when true, as the Technical Reference Manual's Table 7 gives them; port B is the printer, the `printer` device. In bit control mode a port interrupts only when its inputs make its condition go from false to true, as Zilog's [Z80-PIO Technical Manual](https://archive.org/details/Zilog_Z80-PIO_Technical_Manual) (1977, section 5.4) gives it, not when a control word is written while the condition already holds. |
 | FD1791 | `$E4`-`$E7`, drive select `$EF` | 8-inch drives at 360 rpm, both densities. Drive select: bits 0-3 the drive (active low), bit 6 clear side 1, bit 7 double density. |
 | CTC | `$F0`-`$F3` | Four counter/timer channels in timer and counter modes. |
 | SIO | `$F4`-`$F7` | Two serial channels, whose sending the `serialA` and `serialB` devices take; nothing is received. |
@@ -258,7 +258,7 @@ and the image saved back boots and lists it (`Trs80Model2RomTests.DosSavesAFile`
 by reading it back through a DMA search, with port A at its own code; while the DMA wrote what a search read, that
 overwrote TRSDOS's seek routine, and the copy stopped with `ERROR 128`, where MAME 0.289's, given the same keys by hand,
 finishes. LS-DOS 6.3.1 boots, takes the date and lists its directory (`Trs80Model2Tests.BootsLsDos`), and matches MAME
-0.289 through the listing (`Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy. TRSDOS-II 4.2 is a
+0.289 through the listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy. TRSDOS-II 4.2 is a
 Teledisk image, which the media library does not read (see the
 [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
@@ -406,13 +406,14 @@ has Level I's, as [above](#level-i).
 `Trs80Model3OracleTests` runs MAME with [`tools/Trs80Model3Oracle.lua`](../tools/Trs80Model3Oracle.lua). The script
 types the same keystrokes at the same emulated seconds and dumps the screen's video RAM, from MAME's `:videoram` or
 `:video_ram` share. The machine here runs the SDK's builds of the same ROMs over the same devices' time, counting 2 MHz
-T-states while the Model 4 runs at 4 MHz. The screens must then match, cell for cell. MAME comes from
-`RETROCORE_MAME`, `mame/mame` or `mame/mame.exe` in the external data folder, or a Linux package's (`apt install
-mame` puts it in `/usr/games`). The tests target MAME 0.289; Ubuntu 24.04's package is 0.264, which passes all but
-the DMK images' tests. Retrocore's cloud environment sets up 0.289 from Ubuntu 26.10's package as
-`/usr/local/bin/mame-0.289`, in `RETROCORE_MAME`. Its ROM sets, `trs80m3`, `trs80m4` and `trs80m2`, are in
-`trs80-roms/mame`. Without its set the Model 4's tests build MAME's `trs80m4` set from the SDK's sources, after checking
-that the builds have the SHA-1s MAME lists for it (`mame -listroms trs80m4`), and the others are inconclusive.
+T-states while the Model 4 runs at 4 MHz. The screens must then match, cell for cell. MAME comes from `RETROCORE_MAME`,
+`mame/mame` or `mame/mame.exe` in the external data folder, or a Linux package's (`apt install mame` puts it in
+`/usr/games`). The tests target MAME 0.289; Ubuntu 24.04's package is 0.264, which passes all but the DMK images' tests
+and the Model II's LS-DOS, which in 0.264 has not asked for the date by the time it is typed. Retrocore's cloud
+environment sets up 0.289 from Ubuntu 26.10's package as `/usr/local/bin/mame-0.289`, in `RETROCORE_MAME`. Its ROM sets,
+`trs80m3`, `trs80m4` and `trs80m2`, are in `trs80-roms/mame`. Without its set the Model 4's tests build MAME's `trs80m4`
+set from the SDK's sources, after checking that the builds have the SHA-1s MAME lists for it (`mame -listroms trs80m4`),
+and the others are inconclusive.
 
 What the comparison has to allow for:
 
@@ -451,14 +452,15 @@ What the comparison has to allow for:
   so the screens it compares may come at different times.
 - **The Model II's boot ROM** is chosen by MAME's BIOS name: `c8ff`, `2bff`, `2119` and `9733` for versions 1, 2, 3
   and 5.
-- **The Model II's port A in MAME.** MAME's `trs80m2` reads the drive's two-sided and disk change signals into the
-  PIO's port A as the drive gives them, active low, where the Technical Reference Manual's Table 7 (port `E0H`) gives
-  1 for a two-sided diskette and 1 for a door opened since the drive was last selected. So in MAME a single-sided
-  diskette reads as two-sided and every drive as opened. TRSDOS 1.2 then restores the drive before each access that
-  checks it (its routine at `$0D19` takes bit 2 set as a changed disk), 17 times in its first 30 seconds where it
-  does so once here, so it asked for the date after about 30 seconds, where it asks here after about 16, and was as
-  slow to list its directory. The script corrects MAME (`RETRO_FLIP`, `E0,06`) on every Model II run, and MAME's
-  TRSDOS 1.2 then asks for the date after about 17 seconds. LS-DOS 6.3.1 lists its directory either way.
+- **The Model II's port A in MAME.** MAME's `trs80m2` reads the drive's two-sided and disk change signals into the PIO's
+  port A as the drive gives them, active low, where the Technical Reference Manual's Table 7 (port `E0H`) gives 1 for a
+  two-sided diskette and 1 for a door opened since the drive was last selected. So in MAME a single-sided diskette reads
+  as two-sided and every drive as opened. TRSDOS 1.2 then restores the drive before each access that checks it (its
+  routine at `$0D19` takes bit 2 set as a changed disk), 17 times in its first 30 seconds where it does so once here, so
+  it asked for the date after about 30 seconds, where it asks here after about 16, and was as slow to list its
+  directory. The script corrects MAME (`RETRO_FLIP`, `E0,06`) on every Model II run with a disk (an empty drive reads 0
+  for both in MAME, as here), and MAME's TRSDOS 1.2 then asks for the date after about 17 seconds. LS-DOS 6.3.1 lists
+  its directory either way.
 - **The Model II's clock in MAME.** MAME raises the clock's NMI whenever `$FF` enables it while the divided vertical
   sync is high, though reading `$FE` acknowledged that tick, where the Technical Reference Manual's RTC and NMIRQ*
   logic latches each tick and only gates the latch with `$FF` bit 5. TRSDOS enables it again around its disk

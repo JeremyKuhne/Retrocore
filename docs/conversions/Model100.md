@@ -61,7 +61,7 @@ the first stage, where each name came from, and what is left.
    modules. The first round covers Interpreter.asm, Statements.asm, Evaluator.asm, Strings.asm and Tables.asm; the
    second Variables.asm, Misc.asm, LineInput.asm and List.asm; the third Commands.asm's statements, up to LCOPY;
    the fourth its RAM files' part; the fifth the math package, Math1.asm and Math2.asm, read by hand
-   (M100-20).
+   (M100-20); the sixth the screen, keyboard and output drivers (M100-21).
 
 ## Decisions
 
@@ -177,24 +177,26 @@ The IDs are M100.
   own code, read by hand. The screen's control codes and escape sequences take Level II's names for its video driver's
   handlers of the same codes (`DSP`, `DSPCTL`, `DSPHOM`, `DSPUP`, `DSPDWN`, `DSPLFT`, `DSPRHT`, `DSPEOL`, `DSPEOF`,
   `DSPCON`, `DSPCOF`); CR's and BS's handlers are `DSPCRH` and `DSPBS`, since Level II's `DSPCR` and `DSPBSP` do more
-  (a new line, a blank), and the routine that takes the new key is `KEYTAK`, since Level II's `KEYDWN` makes its key
-  number. `DELAY` is Level II's name too. Tandy's `CRLF` and `BRKCHK` (M100TR) are also Level II's names for other
-  jobs, a printer's new line and page, and BREAK's test; they keep Tandy's. MBASIC's are `NAMFIL`, `FILIDX` and
-  `FILFRM` for the file names and numbers, `LPTOUT` for the printer, `FININL` (Output.asm) and `QINLIN` (Lcd.asm) for
-  the console. The rest are SDK names (the table below): the escape sequences' handlers, `SCRCHR`, which takes every
-  character (Level II's `DSPCHR` is only its printable part), the screen's memory and reverse bitmap, TELCOM's
-  previous screen, the LCD's ten HD44102 drivers, the cursor, the keyboard's scan, queue and decoding, the clock chip,
-  and the optional I/O controller on ports $80 to $83, the Technical Reference's term for the device there (`IOC`);
-  the five bytes at $770B (M100-9) are `IOCBTC`, its boot command, and the keyboard's tables in Font.asm are named for
-  the modifier they serve, KBFSHF and KBFUNC at their first entries, key $2C, with the code reading them from
-  KBFSHF-$2C. `KEYSCN`, `KEYCTL` and `BLKCNT` are also the Model III ROM's names (Model3.asm) for its own keyboard
-  scan, CTRL handling and blink counter. MBASIC's `FILPTR` is a table, so the routine that makes a file number current
-  is `FILCUR`. The Model 100 and the Tandy 102 put different routines at $7304: the 100's, `PIOBLK`, reads a block
-  from ports $70 to $73 and nothing calls it; the 102's, `USGSTR`, is PRINT USING's. The Technical Reference calls
-  POSIT a routine that gets the cursor's position; it sets it, by ESC Y. The routines these call in modules not yet
-  named wait for those modules' rounds: `L_4F0A`, `L_5075` and `L_4E52` (Disk.asm), `L_2542` (Files.asm), `L_63CD`
-  (Text.asm, SCRLIN plus SYSLIN, the last line ESC Y allows), `L_6BDB` (Directory.asm), `L_14ED` (Devices.asm) and
-  `L_6E83` (Io.asm).
+  (a new line, a blank: Level II's `DSPBSP` is the Model 100's `DSPDEL`), and the routine that takes the new key is
+  `KEYTAK`, since Level II's `KEYDWN` makes its key number. `DELAY` is Level II's name too. Tandy's `CRLF` and
+  `BRKCHK` (M100TR) are also Level II's names for other jobs, a printer's new line and page, and BREAK's test; they
+  keep Tandy's. MBASIC's are `NAMFIL`, `FILIDX` and `FILFRM` for the file names and numbers, `LPTOUT` for the printer
+  (which here also drops a line feed after a carriage return, and CTRL-Z), `CRFIN` for setting the output's column to
+  0, `FININL` (Output.asm) and `QINLIN` (Lcd.asm) for the console. The rest are SDK names (the table below): the
+  escape sequences' handlers, `SCRCHR`, which takes every character (Level II's `DSPCHR` is only its printable part),
+  the screen's memory and reverse bitmap, TELCOM's previous screen, the LCD's ten HD44102 drivers, the cursor, the
+  keyboard's scan, queue and decoding, the clock chip, and the optional I/O controller on ports $80 to $83, the
+  Technical Reference's term for the device there (`IOC`); the five bytes at $770B (M100-9) are `IOCBTC`, its boot
+  command, and the keyboard's tables in Font.asm are named for the modifier they serve, KBFSHF and KBFUNC at their
+  first entries, key $2C, with the code reading them from KBFSHF-$2C. `KEYSCN`, `KEYCTL` and `BLKCNT` are also the
+  Model III ROM's names (Model3.asm and Model3Equates.asm) for its own keyboard scan, CTRL handling and blink counter.
+  MBASIC's `FILPTR` is a table, so the routine that makes a file number current is `FILCUR`. `TBLJMP`, the search of a
+  table of codes and routines, serves DSPCTL, DSPESC, INLIN and TEXT. The Model 100 and the Tandy 102 put different
+  routines at $7304: the 100's, `PIOBLK`, reads a block from ports $70 to $73 and nothing calls it; the 102's,
+  `USGSTR`, is PRINT USING's. The Technical Reference calls POSIT a routine that gets the cursor's position; it sets
+  it, by ESC Y. The routines these call in modules not yet named wait for those modules' rounds: `L_4F0A`, `L_5075`
+  and `L_4E52` (Disk.asm), `L_2542` (Files.asm), `L_63CD` (Text.asm, SCRLIN plus SYSLIN, the last line ESC Y allows),
+  `L_6BDB` (Directory.asm), `L_14ED` (Devices.asm) and `L_6E83` (Io.asm).
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -214,7 +216,7 @@ The IDs are M100.
 | `SETTIM`, `CLKARG` to `CLKDIG`, `GETCLK` (Devices.asm), `TIMCMD`, `TRPSET` to `TRPLIN`, `TICK`, `PWRRLD`, `KEYPRT`, `KEYTXT`, `PSETC`, `GLINE`, `DRWLIN`, `GETXY`, `PRTAT`, `SETSCR`, `CSRLN1` | Commands.asm's statements and the 4 ms interrupt (M100-18). |
 | `LODRAM`, `SAVRAM`, `SAVASC`, `SAVBA`, `DIRLST`, `KILCO`, `KILEDT`, `KILBA`, `DELBA`, `FILARG`, `ISUNSV`, `FNDCO`, `FNDDO`, `FNDBA`, `FNDEXT`, `FNDFIL`, `NXTDIR`, `FREDIR`, `NEWPGM`, `DELLST`, `DELBLK`, `LNKFIL`, `NXTFIL`, `NEWBAS`, `NAMLEN`, `NAMTXT`, `PRGDIR` | Commands.asm's RAM files: LOAD, SAVE, FILES, KILL, NAME and NEW's parts, and the directory's routines (M100-19). |
 | `DADDV`, `DADDM`, `DSUBM`, `DMULM`, `DDIVM`, `DCMPM`, `DSQUAR`, `MANSUB`, `BCDADD`, `MULDBL`, `FACINT`, `FACLEN`, `MOVAR`, `MOVRMN`, `VMOVAM`, `MOVE1D`, `MOVEUP`, `MOVEDN`, `MOV8HD`, `MOV8DH`, `DMOVAF` to `DMOVMF`, `PUSHDF`, `PUSHDM`, `POPDF`, `POPDM`, `DSWAP`, `ABSNEG`, `POLYX2`, `ATNLT1`, `ATNSER`, `RNDCLR`, `RNDSET`, `DPWR`, `IPWR`, `PWRMUL`, `PWRINT`, `FOUTLZ`, `FOUTDV`, `FOUTSD`, `CONTBL` | The math package's own: the double-precision operations on a number at HL, the BCD helpers, the 8-byte moves and pushes, the functions' parts, the ^ operator's, and FOUT's for BCD digits (M100-20). |
-| `ESCRSM`, `REVIF`, `BOTLIN`, `SCRCHR`, `DRWCHK`, `LSTLIN`, `ESCY`, `ESCST`, `ESCEND`, `DSPESC`, `ESCNST`, `ESCRES`, `RVSON`, `RVSOFF`, `SYSON`, `SYSOFF`, `LCKON`, `LCKOFF`, `CSRSET`, `DSPTAB`, `DSPLF`, `DSPCRH`, `DSPBS`, `DSPDLN`, `DSPILN`, `DSPDEL`, `DSPERL`, `DSPCLS`, `DSPPUT`, `GETCEL`, `PUTCEL`, `CELADR`, `REVSET`, `REVBIT`, `REVFLP`, `PRVCLR`, `PRVSCR`, `PRVSHW`, `REDRAW` | The screen's escape sequences, its memory and reverse bitmap, and TELCOM's previous screen (M100-21). |
+| `ESCRSM`, `REVIF`, `BOTLIN`, `SCRCHR`, `DRWCHK`, `LSTLIN`, `ESCY`, `ESCST`, `ESCEND`, `DSPESC`, `ESCNST`, `TBLJMP`, `ESCRES`, `RVSON`, `RVSOFF`, `SYSON`, `SYSOFF`, `LCKON`, `LCKOFF`, `CSRSET`, `DSPTAB`, `DSPLF`, `DSPCRH`, `DSPBS`, `DSPDLN`, `DSPILN`, `DSPDEL`, `DSPERL`, `DSPCLS`, `DSPPUT`, `GETCEL`, `PUTCEL`, `CELADR`, `REVSET`, `REVBIT`, `REVFLP`, `PRVCLR`, `PRVSCR`, `PRVSHW`, `REDRAW` | The screen's escape sequences, its memory and reverse bitmap, and TELCOM's previous screen (M100-21). |
 | `LCDCEL`, `LCDRD`, `LCDWR`, `LCDXFR`, `LCDSTP`, `LCDALL`, `LCDSEL`, `LCDWT`, `CELTOP`, `CELBOT`, `DRVALL`, `PLTTOP`, `PLTBOT`, `INTOFF`, `INTON`, `INTRET`, `BELL`, `BUZZ`, `IOCTST` to `IOCIN`, `IOCBTC` | The LCD's drivers, the clock interrupt's mask and exit, the buzzer, and the optional I/O controller (M100-21). |
 | `KEYSCN`, `KEYNEW`, `KEYTAK`, `BRKKEY`, `KEYDEC`, `KEYIDL`, `KEYCTL`, `KEYCAP`, `KEYNUM`, `SHFBRK`, `KEYMOD`, `KBNORM` to `KBCARW`, `CLKRD`, `CLKWR`, `CLKCMD`, `CSRBLK`, `CSRINV`, `HIDCSR`, `SHWCSR`, `DRWCHR`, `SETCEL`, `FONT` | The keyboard's scan, decoding and tables, the clock chip, the cursor and the character set (M100-21). |
 | `PIOBLK`, `USGSTR`, `RCVDEL` | The routines at $7304: the Model 100's block read from ports $70 to $73, and the Tandy 102's PRINT USING and TELCOM helpers (M100-21). |

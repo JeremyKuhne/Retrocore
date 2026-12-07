@@ -140,7 +140,7 @@ KEYNEW_5:
 ;; Takes the debounced modifier row: BREAK newly down makes CTRL-C with SHIFT, CTRL-S (PAUSE) without, and
 ;; returns into KEYDEC_12+2 to queue it, which leaves the interrupt and so skips the rest of that scan.
 ;;
-;; In:    HL = the row read now, DE = KBMOD
+;; In:    HL = the address of the row read now, DE = KBMOD's address
 BRKKEY:
     LDAX D
     MOV B,A
@@ -175,7 +175,7 @@ KEYTAK:
 ;;
 ;; Remarks: The tables are KBNORM and KBSHFT for the character keys, KBGRPH and KBCODE for GRAPH and CODE, KBFUNC and
 ;; KBFSHF, from key $2C, for the keys from $2C up; CTRL goes to KEYCTL, NUM to KEYNUM and CAPS to KEYCAP. A function
-;; key F1 to F8 whose ON KEY trap is on (KEYTRP) while a program runs, outside TEXT and TELCOM ($F650's bits 5 to 7),
+;; key F1 to F8 whose ON KEY trap is on (KEYTRP) while a program runs, outside TEXT and TELCOM ($F650's bits 7 and 6),
 ;; becomes $80 plus its number in KBSPC; any other function key is queued with $FF as its second byte. CTRL-C and
 ;; CTRL-S (PAUSE) go to KBSPC as well, except in TEXT and TELCOM ($F650's bits 6 and 7); CTRL-C empties the queue
 ;; before it is queued. The queue, at KBCNT, holds up to 32 keys of two bytes each.
@@ -630,7 +630,7 @@ USGSTR:
 ;; Reads a character from the RS-232 port (RV232C) for TELCOM on the Tandy 102, with carry set for a DEL on the
 ;; modem (':' or above, not a baud digit, in D_F65B).
 ;;
-;; Out:   A = the character, carry = set for none or for the modem's DEL
+;; Out:   A = the character, carry = set for SHIFT+BREAK or for the modem's DEL
 RCVDEL:
     CALL RV232C
     RC

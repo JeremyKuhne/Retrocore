@@ -1326,7 +1326,7 @@ L_663D:
     JNC L_667E
     LXI H,$665B
     MVI C,$07
-    JMP DSPCTL_1
+    JMP TBLJMP
 
 L_6654:
     LXI D,BUF

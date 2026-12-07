@@ -104,7 +104,7 @@ LCD_1:
 ;;
 ;; Entry: FININL = ends the line at HL with a zero and, unless the input is from a file, prints a carriage return
 ;;   and line feed, with HL = BUFMIN, CRDO = prints a carriage return and line feed, setting the output's column
-;;   to 0
+;;   to 0, CRFIN = sets the output's column to 0, with A = 0
 CRDONZ:
     LDA CSRX
     DCR A
@@ -115,7 +115,7 @@ FININL:
     MVI M,$00
     CALL ISFLIO
     LXI H,BUFMIN
-    JNZ CRDO_1
+    JNZ CRFIN
 
 CRDO:
     MVI A,Ascii::CR
@@ -123,21 +123,21 @@ CRDO:
     MVI A,Ascii::LF
     RST 4
 
-CRDO_1:
+CRFIN:
     CALL ISFLIO
-    JZ CRDO_2
+    JZ CRFIN_1
     XRA A
     RET
 
-CRDO_2:
+CRFIN_1:
     LDA PRTFLG
     ORA A
-    JZ CRDO_3
+    JZ CRFIN_2
     XRA A
     STA LPTPOS
     RET
 
-CRDO_3:
+CRFIN_2:
     XRA A
     STA TTYPOS
     RET

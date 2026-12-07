@@ -210,6 +210,6 @@ KBFUNC:
     .byte $1D, $1C, $1E, $1F, $20, $08, $09, $1B, $8B, $88, $89, $0D, $80, $81, $82, $83
     .byte $84, $85, $86, $87
 
-;; The letters whose control codes CTRL gives the four arrow keys: ^Q, ^R, ^W and ^Z.
+;; The letters Q, R, W and Z, whose control codes (KEYDEC_11 keeps their low six bits) CTRL gives the four arrow keys.
 KBCARW:
     .byte $51, $52, $57, $5A

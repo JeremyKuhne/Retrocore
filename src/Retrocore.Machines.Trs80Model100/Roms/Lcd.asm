@@ -105,6 +105,9 @@ ESCA:
 
 ;; Moves the cursor to the start of the bottom line, the system line (SCRLIN).
 ;;
+;; Remarks: The system line must be open to the cursor (RSTSYS) first: while it is protected, ESC Y stops the
+;; cursor on the line above.
+;;
 ;; Entry: POSIT = moves the cursor to column H, row L, by ESC Y
 BOTLIN:
     LHLD SCRLIN
@@ -122,6 +125,8 @@ POSIT:
     RET
 
 ;; Erases the function keys' line, if it is shown, putting the cursor back.
+;;
+;; Remarks: The system line is left unprotected (RSTSYS), so the screen can use it.
 ;;
 ;; Out:   A = 0
 ERAFNK:
@@ -287,19 +292,23 @@ SCRCHR:
 ;; Remarks: Each routine is entered with HL = the cursor, CSRY and CSRX.
 ;;
 ;; In:    A = the code
-;; Entry: DSPCTL_1 = searches the C entries from HL+2 for A, for DSPESC, INLIN's keys and TEXT's
 DSPCTL:
     LXI H,LCDCTL-2
     MVI C,$08
 
-DSPCTL_1:
+;; Searches a table of code and routine entries for A and jumps to the routine, with HL = the cursor. DSPESC,
+;; INLIN's keys and TEXT's use it too.
+;;
+;; In:    A = the code, HL = the table's address less 2, C = the number of entries
+;; Out:   when A is not in the table, returns with C = $FF
+TBLJMP:
     INX H
     INX H
     DCR C
     RM                                  ; not in the table
     CMP M
     INX H
-    JNZ DSPCTL_1
+    JNZ TBLJMP
     MOV A,M
     INX H
     MOV H,M
@@ -394,7 +403,7 @@ DSPESC:
     MOV A,C
     LXI H,ESCTAB-2
     MVI C,$16
-    JMP DSPCTL_1
+    JMP TBLJMP
 
 DSPESC_1:
     DCR A

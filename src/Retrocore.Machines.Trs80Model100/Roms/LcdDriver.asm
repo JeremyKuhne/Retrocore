@@ -415,7 +415,7 @@ IOCOUT_3:
     STC
     RET
 
-;; Reads a byte from the optional I/O controller when it has one, stopping as IOCOUT does.
+;; Reads a byte from the optional I/O controller when it has one ready, stopping as IOCOUT does.
 ;;
 ;; Out:   A = the byte
 IOCIN:

@@ -128,10 +128,13 @@ The brackets' keys send `{` and `}` alone and `[` and `]` with SHIFT. Every code
 `` ` `` (`$60`), which no table holds, so typing it does nothing. TRSDOS 1.2 and 2.0 clear bit 7 of every code they
 read, so to them CAPS gives uppercase letters and the plain digits and punctuation.
 
-The keyboard keeps up to eight codes and sends one at the end of each scan of its keys, once the program has taken
+The keyboard keeps up to seven codes and sends one at the end of each scan of its keys, once the program has taken
 the last; the board latches it about 3 ms later. The 8021's cycle is 10 µs (30 of its clocks, about 3 MHz from an
-inductor across its crystal inputs, so not exact), and a scan in which no key changes takes 375 cycles, 3.75 ms, 85
-more every third time it ages its list of the keys just pressed. Sending adds 294 cycles. A program that takes each
+inductor across its crystal inputs, so not exact), and a scan in which no key changes takes 377 cycles, 3.77 ms, 85
+more every third time it ages its list of the keys just pressed. Sending adds 294 cycles. Its first scan ends 5.6 ms
+after reset and sends `$FF`: the ROM never sets its queue's tail, which its reset fills with `$FF` like the rest of
+its RAM. That code is not sent here, as what the main board does with it at power-on is unknown and MAME sends none;
+TRSDOS 2.0 reads port `$FC` twenty times as it starts, which would drain it. A program that takes each
 code at once gets one about every 6.7 ms. The keyboard does not repeat a held key on its own: holding REPEAT with the
 key sends the last code again each time the 8021's timer overflows, about every 61 ms (192 counts of 32 cycles).
 Typed text is not held, so that is not emulated. `Trs80Model2KeyboardTests` checks the table against the ROM, the

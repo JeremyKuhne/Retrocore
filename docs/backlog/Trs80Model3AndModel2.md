@@ -49,7 +49,7 @@ boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
        its timing: a code at the end of each scan of the keys, once the last is taken, where it had been ASCII as
        remembered, every code typed, 10 ms apart. CAPS sets bit 7, which TRSDOS clears; CTRL gives `|`, `\`, `~` and
        DEL; `` ` `` has no key. MAME runs its keyboard's 8021 disabled, latching ASCII, so it is no check on them (see
-       [the keyboard](../Trs80Model3And2.md#the-keyboard)). Still open: the REPEAT key, as typed text is not held.
+       [the keyboard](../Trs80Model3And2.md#the-keyboard)). Still open: the REPEAT key, as typed text is not held, and the `$FF` its ROM sends at power-on.
      - **The oracle past the prompt.** MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restores the drive and seeks again
        17 times in its first 30 seconds, where ours seeks once, so it asks for the date about 15 seconds later and is as
        slow to list its directory; the comparison stops at `TRSDOS READY` (see

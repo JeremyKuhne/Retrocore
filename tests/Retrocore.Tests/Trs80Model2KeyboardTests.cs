@@ -14,11 +14,14 @@ namespace Retrocore.Tests;
 [TestClass]
 public class Trs80Model2KeyboardTests
 {
-    // The keyboard ROM's scan, its sending a code and the stop bit's place in it, in Z80 T-states (40 to the 8021's
-    // 10 µs cycle).
-    private const int Scan = 375 * 40;
+    // Counted from the keyboard ROM's instructions, in Z80 T-states (40 to the 8021's 10 µs cycle): reset to the end
+    // of the first scan ($0000-$0020), a scan with no key changing (the rows from $001A and the end of the scan at
+    // $00AD), what sending a code adds ($00BB-$00C2), and the stop bit's end in it ($0124). A cycle-counting run of
+    // the ROM, injecting codes into its queue, gave the same scans.
+    private const int FirstScan = 559 * 40;
+    private const int Scan = 377 * 40;
     private const int Send = 294 * 40;
-    private const int Latch = 304 * 40;
+    private const int Latch = 302 * 40;
 
     /// <summary>
     ///  Every code from <c>$00</c> to <c>$7F</c> has a key but <c>`</c>, which no table of the keyboard ROM holds; CTRL
@@ -47,8 +50,8 @@ public class Trs80Model2KeyboardTests
     }
 
     /// <summary>
-    ///  The keyboard sends a code at the end of a scan, 375 of its 10 µs cycles after reset, latching it 304 cycles
-    ///  later; it sends the next at the first scan's end after the program takes it, a scan with a code taking 294
+    ///  The keyboard sends a code at the end of its first scan, 559 of its 10 µs cycles after reset, latching it 302
+    ///  cycles later; it sends the next at the first scan's end after the program takes it, a scan with a code taking 294
     ///  cycles longer. While the program leaves a code in the latch, the next waits.
     /// </summary>
     [TestMethod]
@@ -59,7 +62,7 @@ public class Trs80Model2KeyboardTests
         keyboard.Type((byte)'B').Should().BeTrue();
         keyboard.Type((byte)'C').Should().BeTrue();
 
-        TicksUntilReady(keyboard).Should().Be(Scan + Latch);
+        TicksUntilReady(keyboard).Should().Be(FirstScan + Latch);
         keyboard.Read().Should().Be((byte)'A');
 
         // The next scan ends a scan and a send after the first, and its code latches as long after that as A's did:
@@ -67,7 +70,7 @@ public class Trs80Model2KeyboardTests
         TicksUntilReady(keyboard).Should().Be(Scan + Send);
         keyboard.Read().Should().Be((byte)'B');
 
-        // Leaving B's code unread for a while holds C back past several scans' ends.
+        // Leaving A's code unread for a while holds B back past several scans' ends.
         Trs80Model2Keyboard held = new();
         held.Type((byte)'A');
         held.Type((byte)'B');

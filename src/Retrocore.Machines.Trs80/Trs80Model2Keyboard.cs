@@ -20,10 +20,13 @@ namespace Retrocore.Machines.Trs80;
 ///   code from <c>$00</c> to <c>$7F</c> but <c>`</c> (<c>$60</c>) has a key.
 ///  </para>
 ///  <para>
-///   The keyboard keeps up to eight codes and sends one at the end of a scan of its keys, once the program has taken
-///   the one before, a bit at a time; the board latches it about 3 ms after the scan ends. The 8021's cycle is
-///   10 µs (30 of its clocks, about 3 MHz from an inductor), and a scan with no key changing takes 375 cycles, 85
-///   more every third time the keyboard ages its list of keys just pressed. Sending adds 294 cycles to the scan.
+///   The keyboard keeps up to seven codes and sends one at the end of a scan of its keys, once the program has
+///   taken the one before, a bit at a time; the board latches it about 3 ms after the scan ends. The 8021's cycle
+///   is 10 µs (30 of its clocks, about 3 MHz from an inductor), and a scan with no key changing takes 377 cycles,
+///   85 more every third time the keyboard ages its list of keys just pressed. Sending adds 294 cycles to the
+///   scan. The first scan ends 559 cycles after reset. That scan sends <c>$FF</c>, as the ROM never sets its
+///   queue's tail (<c>$1F</c>), which its reset fills with <c>$FF</c> like the rest of its RAM; that code is not
+///   sent here, as what the main board does with it at power-on is unknown and MAME sends none.
 ///  </para>
 ///  <para>
 ///   The keyboard does not repeat a held key on its own: holding REPEAT with the key sends the last code again at
@@ -36,15 +39,18 @@ public sealed class Trs80Model2Keyboard
     // The 8021's cycle in T-states: 10 µs.
     private const int KeyboardCycle = Trs80Model2Timing.ClockHertz / 100_000;
 
-    // A scan with no key changing: 12 rows of 26 cycles and the 63 of the end of the scan (65-1991's $00AD).
-    private const int ScanCycles = 375 * KeyboardCycle;
+    // A scan with no key changing: 12 rows of 26 cycles, and the end of the scan (65-1991's $00AD) with its CALL, 65.
+    private const int ScanCycles = 377 * KeyboardCycle;
+
+    // Reset ($0000-$0019): 215 cycles setting up, 13 rows (from $1F) and the last row's test before the CALL.
+    private const int FirstScanCycles = 559 * KeyboardCycle;
 
     // Every third call of $019F shifts the list of keys just pressed ($0186).
     private const int AgingCycles = 85 * KeyboardCycle;
 
-    // Sending a code ($00BD-$00C2): the stop bit that latches it comes 304 cycles after the scan ends, and the scan
-    // takes 294 cycles longer.
-    private const int LatchCycles = 304 * KeyboardCycle;
+    // Sending a code ($00BD-$00C2): the stop bit that latches it ($0124) ends 302 cycles after the scan's end starts,
+    // and the scan takes 294 cycles longer (2 more, both, when the queue's tail wraps, which is not counted).
+    private const int LatchCycles = 302 * KeyboardCycle;
     private const int SendCycles = 294 * KeyboardCycle;
 
     // The 8021 sets its aging count ($1D) to $38 at reset, and to 3 each time it ages the list.
@@ -52,7 +58,7 @@ public sealed class Trs80Model2Keyboard
     private const int Aging = 3;
 
     private readonly Queue<byte> _typed = new();
-    private int _untilScanEnd = ScanCycles;
+    private int _untilScanEnd = FirstScanCycles;
     private int _untilLatched;
     private int _aging = FirstAging;
     private byte _sending;
@@ -63,8 +69,8 @@ public sealed class Trs80Model2Keyboard
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   A key's position is eight times its row, which the 8021 selects on port 2, plus 7 less the bit it reads
-    ///   on port 0, as MAME's <c>trs80m2kb</c> numbers them; its names are MAME's. Row 2 is the modifiers: REPEAT
+    ///   A key's position is eight times its row, which the 8021 selects on port 2, plus the bit it reads on port 0.
+    ///   The names are MAME's <c>trs80m2kb</c>'s, whose bits are the other way round: its bit 7 is the ROM's bit 0. Row 2 is the modifiers: REPEAT
     ///   (<c>$10</c>), the right SHIFT (<c>$11</c>), CAPS (<c>$12</c>), which each press turns on or off, the left
     ///   SHIFT (<c>$13</c>), LOCK (<c>$14</c>), which stays on until a SHIFT is pressed, and CTRL (<c>$16</c>). The
     ///   brackets' keys send <c>{</c> and <c>}</c> alone and <c>[</c> and <c>]</c> with shift, where MAME's names

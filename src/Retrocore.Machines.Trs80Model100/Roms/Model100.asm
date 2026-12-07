@@ -72,10 +72,10 @@
 ;; and adds code in the last bytes; each difference is an .if MODEL = 100 block.
 ;;
 ;; Labels are named but not yet converted to the maintained style, as MBASIC's were (docs/conversions/Model100.md):
-;; Tandy's names for the documented entry points (M100TR), Microsoft's where the code matches MBASIC's, keywords for
-;; the statement and function handlers (ST_FOR, FN_LEFT), and names that say what they are for the tables. The
-;; labels the naming has not reached yet keep the disassembler's names, L_ for code and D_ for data, with their
-;; address.
+;; Tandy's names for the documented entry points (M100TR), Microsoft's where the code matches MBASIC's or, in the math
+;; package, does the job of MBASIC's or Level II's routine, keywords for the statement and function handlers (ST_FOR,
+;; FN_LEFT), and names that say what they are for the tables. The labels the naming has not reached yet keep the
+;; disassembler's names, L_ for code and D_ for data, with their address.
 ;;
 ;; Maintained by hand. Trs80Model100RomSourceTests check that it assembles to both ROMs.
 

@@ -5,7 +5,7 @@
 ;; The Model 100's numbers are decimal, not MBASIC's binary: a single or double is a sign-and-exponent byte and then
 ;; packed BCD digits, two a byte, the first digit the most significant: 6 digits for a single (4 bytes), 14 for a
 ;; double (8 bytes). The byte's bit 7 is the sign and its low 7 bits the exponent, the power of ten offset by $40,
-;; with the point before the first digit: $41 $10 ... is 1.0, $40 $50 ... is 0.5, and an exponent of 0 is zero,
+;; with the point before the first digit: $41 $10 ... is 1.0, $40 $50 ... is 0.5, and a byte of 0 is zero,
 ;; whatever the digits. The FAC holds a number from $FC18 (FAC), with a guard byte of two more digits at FAC+8 for
 ;; rounding; an integer is at FACLO, $FC1A. ARG, at $FC69, is the second operand, with its own guard byte at ARG+8.
 ;;
@@ -40,7 +40,7 @@ CLCDIF:
 
 ;; Subtracts the double-precision ARG from the double-precision FAC.
 ;;
-;; Remarks: ARG's sign is flipped and the sum taken by DADD; ARG keeps the flipped sign.
+;; Remarks: ARG's sign is flipped and the sum taken by DADD; ARG is changed.
 ;;
 ;; In:    FAC, ARG = double-precision numbers
 ;; Out:   FAC = FAC - ARG
@@ -67,7 +67,7 @@ DADDV:
 ;; Remarks: The number with the smaller exponent goes to ARG, swapping them if need be, and its digits are shifted
 ;; right to line up (DSHFTR), the digits shifted out going to ARG's guard byte. If the signs agree the digits are
 ;; added (MANADD), a carry out of the top making the exponent one larger; if not, ARG's are subtracted (MANSUB) and
-;; the difference normalized (DNORML). A number 16 or more digits smaller leaves the FAC as it was. The result is
+;; the difference normalized (DNORML). A number 16 or more digits smaller leaves the larger as the sum. The result is
 ;; rounded on its guard byte (DROUND).
 ;;
 ;; In:    FAC, ARG = double-precision numbers
@@ -143,9 +143,9 @@ DADD_4:
 
 ;; Normalizes the FAC, so that its first digit is not zero, then rounds it (DROUND).
 ;;
-;; Remarks: Whole zero bytes are moved out first, then one zero digit, the exponent going down by each digit moved.
-;; A mantissa of all zeros, guard byte included, makes the FAC zero; so does an exponent that reaches exactly 0
-;; on a positive number.
+;; Remarks: A leading zero digit is shifted out first, then the whole zero bytes moved out, the exponent going down
+;; by each digit moved. A mantissa of all zeros, guard byte included, makes the FAC zero. An exponent that falls to
+;; exactly 0 leaves a positive number's byte 0, which is zero, and a negative one's $80.
 ;;
 ;; In:    FAC = an unnormalized number, from FAC+1 to the guard byte at FAC+8
 ;; Out:   FAC = the number normalized and rounded
@@ -203,7 +203,7 @@ DNORML_5:
     MOV M,A
     XRA B
     JM OVERR                            ; it passed below zero
-    RZ                                  ; exactly zero: the number is zero
+    RZ                                  ; never taken: C is not zero here
 
 ;; Rounds the FAC on its guard byte: 50 or more there adds one to the last digit.
 ;;
@@ -213,7 +213,7 @@ DNORML_5:
 ;; In:    FAC = a normalized number, FAC+8 = the guard digits
 ;; Out:   FAC = the number rounded
 ;; Errors: Overflow
-;; Entry: DROUND_1 = rounds on the byte at HL, with B = the bytes above it, for a single (FN_CSNG, FOUTDV)
+;; Entry: DROUND_1 = rounds on the byte at HL, with B = the bytes above it, for FN_CSNG's single and FOUTDV
 DROUND:
     LXI H,FAC+8
     MVI B,$07                           ; the 7 bytes above the guard byte
@@ -450,14 +450,14 @@ DSHFTR_5:
 ;;
 ;; Remarks: The FAC is copied to DTEMP and MULDBL builds MULTBL, its multiples by 80, 40, 20, 10, 8, 4 and 2 below
 ;; it. Each byte of ARG, from the last nonzero one up, adds the multiples its bits select into the product in the
-;; FAC, which then moves down a byte (two digits); so the 28-digit product ends from FAC+1 to FAC+15, and is
+;; FAC, which then moves down a byte (two digits); so the 28-digit product ends from FAC+1 to FAC+14, and is
 ;; normalized and rounded on its guard byte. The result's sign and exponent wait at DEXP, below the FAC.
 ;;
 ;; In:    FAC, ARG = double-precision numbers
 ;; Out:   FAC = FAC * ARG; zero if either is zero or the exponent falls below the range
 ;; Errors: Overflow
-;; Entry: DMULT_3 = adds the number at DTEMP times ARG into FAC to FAC+15, with DE = DTEMP+7, for RND,
-;;   DMULT_10 = moves DEXP into the FAC and normalizes, for DDIV
+;; Entry: DMULT_3 = adds the number at DTEMP times ARG into FAC..FAC+14, with DE = DTEMP+7, for RND,
+;;   DMULT_10 = with HL = FAC, moves DEXP into the FAC and normalizes, for DDIV
 DMULT:
     RST 6                               ; SIGN
     RZ                                  ; a zero FAC is the answer
@@ -950,7 +950,7 @@ FN_ATN:
     CALL DMOVFM
     JMP DSUB                            ; pi/2 less its arctangent
 
-;; Takes the arctangent of an FAC from 0 to below 1.
+;; Takes the arctangent of an FAC from 0 to 1.
 ;;
 ;; Remarks: A number of TAN15, 2 - SQR(3), or more is reduced first, as pi/6 plus the arctangent of
 ;; (x*SQR(3) - 1) / (x + SQR(3)); the rest is ATNSER's.
@@ -977,7 +977,7 @@ ATNLT1:
 
 ;; Evaluates the arctangent's odd polynomial (ATNCON) for a small FAC.
 ;;
-;; In:    FAC = the number, below TAN15
+;; In:    FAC = the number, its magnitude below TAN15
 ;; Out:   FAC = its arctangent
 ATNSER:
     LXI H,ATNCON
@@ -986,8 +986,8 @@ ATNSER:
 ;; Takes the natural logarithm of the FAC, for the LOG function.
 ;;
 ;; Remarks: The number is split into a power of ten and a mantissa from SQR(10)/10 to SQR(10). For the mantissa m,
-;; z = (m - 1) / (m + 1), and log10(m) = z * (TWOLOG + z^2 * P(z^2) / Q(z^2)), with P's coefficients at LOGCON and
-;; Q's at LOGCN2; the power of ten is added and the sum multiplied by LN10. The exponent waits at TEMP3.
+;; z = (m - 1) / (m + 1), and log10(m) = z * (TWOLOG + z^2 * P(z^2) / Q(z^2)), with P's coefficients at LOGCN2 and
+;; Q's at LOGDEN; the power of ten is added and the sum multiplied by LN10. The exponent waits at TEMP3.
 ;;
 ;; In:    FAC = the number, double precision
 ;; Out:   FAC = its natural logarithm
@@ -1024,10 +1024,10 @@ FN_LOG_1:
     CALL DSQUAR                         ; z squared
     CALL PUSHDF
     CALL PUSHDF
-    LXI H,LOGCN2
+    LXI H,LOGDEN
     CALL POLY                           ; Q(z^2)
     CALL DSWAP
-    LXI H,LOGCON
+    LXI H,LOGCN2
     CALL POLY                           ; P(z^2)
     CALL POPDA
     CALL DDIV                           ; P/Q
@@ -1060,7 +1060,7 @@ FN_LOG_1:
 ;; Out:   FAC = its square root
 ;; Errors: Illegal function call for a negative number
 FN_SQR:
-    RST 6
+    RST 6                               ; SIGN
     RZ                                  ; SQR(0) is 0
     JM FCERR
     CALL DMOVAF                         ; the first guess in ARG
@@ -1098,14 +1098,15 @@ FN_SQR_1:
 ;; Raises e to the power in the FAC, for the EXP function.
 ;;
 ;; Remarks: The power is made one of ten (LOG10E) and split into its whole part n, truncated toward zero, and the
-;; fraction f. A fraction above 1/2 has 1/2 taken off and the result multiplied by SQR10 at the end. Ten to the
-;; fraction is (Q(f^2) + f*P(f^2)) / (Q(f^2) - f*P(f^2)), with P's coefficients at EXPCON and Q's at EXPCN2; n is
-;; then added to the exponent. A power of ten of -128 or below gives zero. TEMP3 holds n; DTEMP holds the
-;; denominator.
+;; fraction f. A fraction above 1/2 has 1/2 taken off and the result multiplied by SQRT10 at the end. Ten to the
+;; fraction is (Q(f^2) + f*P(f^2)) / (Q(f^2) - f*P(f^2)), with P's coefficients at EXPCON and Q's at EXPDEN; n is
+;; then added to the exponent. A power of ten below -128 gives zero; one of -128, or one that takes the exponent
+;; below its range, overflows. TEMP3 holds n; DTEMP holds the denominator.
 ;;
 ;; In:    FAC = the power, double precision
 ;; Out:   FAC = e to that power
-;; Errors: Overflow for a power of ten of 128 or more, or when n takes the exponent out of its range
+;; Errors: Overflow for a power of ten of 128 or more, or of -128, when n takes the exponent out of its range, and
+;;   for a power of ten beyond -32768 to 32767 (FN_CINT)
 FN_EXP:
     LXI H,LOG10E
     CALL DMULM                          ; the power of ten
@@ -1146,7 +1147,7 @@ FN_EXP_3:
     LXI H,EXPCON
     CALL POLYX                          ; f * P(f^2)
     CALL DSWAP
-    LXI H,EXPCN2
+    LXI H,EXPDEN
     CALL POLYX2                         ; Q(f^2)
     CALL POPDA
     CALL PUSHDA
@@ -1224,6 +1225,8 @@ RNDCLR:
 
 ;; Seeds the random numbers with the integer in HL. Nothing in the ROM calls it.
 ;;
+;; Remarks: CONSIH writes only the FAC's first four bytes, so the seed's last four are whatever DFACLO held.
+;;
 ;; In:    HL = the seed
 RNDSET:
     CALL CONSIH
@@ -1284,7 +1287,7 @@ DCMPM:
 
 ;; Copies the double-precision FAC into ARG.
 ;;
-;; Out:   HL = FAC+8, DE = ARG
+;; Out:   HL = FAC+8, DE = ARG+8
 ;; Keeps: C
 DMOVAF:
     LXI H,FAC
@@ -1292,7 +1295,7 @@ DMOVAF:
 ;; Copies the 8 bytes at HL into ARG.
 ;;
 ;; In:    HL = the number
-;; Out:   HL = the byte after it, DE = ARG
+;; Out:   HL = the byte after it, DE = ARG+8
 ;; Keeps: C
 DMOVAM:
     LXI D,ARG
@@ -1300,7 +1303,7 @@ DMOVAM:
 ;; Copies the 8 bytes at HL to DE.
 ;;
 ;; In:    HL = the source, DE = the destination
-;; Out:   HL = the byte after the source, DE = the destination
+;; Out:   HL = the byte after the source, DE = the byte after the destination
 ;; Keeps: C
 MOV8HD:
     XCHG
@@ -1317,7 +1320,7 @@ DMOVFA:
 ;; Copies the 8 bytes at HL into the FAC.
 ;;
 ;; In:    HL = the number
-;; Out:   HL = the byte after it, DE = FAC
+;; Out:   HL = the byte after it, DE = FAC+8
 ;; Keeps: C
 DMOVFM:
     LXI D,FAC
@@ -1469,15 +1472,15 @@ POPDM_1:
     XCHG
     PCHL                                ; return
 
-;; The double-precision 0.143898204208, which RND adds to each product.
+;; The 14 digits .14389820420821, which RND adds to each product; the first byte, 0, is not used.
 RNDADD:
     .byte $00, $14, $38, $98, $20, $42, $08, $21
 
-;; The double-precision 0.211324865405, by which RND multiplies the last number.
+;; The 14 digits .21132486540519, by which RND multiplies the last number; the first byte, 0, is not used.
 RNDMUL:
     .byte $00, $21, $13, $24, $86, $54, $05, $19
 
-;; The double-precision 0.406496513724, RNDX's first value (RNDCLR).
+;; The 14 digits .40649651372358, RNDX's first value (RNDCLR); the first byte, 0, is not used.
 RNDINI:
     .byte $00, $40, $64, $96, $51, $37, $23, $58
 
@@ -1505,7 +1508,7 @@ FR4:
 SQRT10:
     .byte $41, $31, $62, $27, $76, $60, $16, $84
 
-;; The double-precision 0.8685889638065, 2 * log10(e), LOG's first coefficient.
+;; The double-precision 0.8685889638065, 2 * log10(e), the constant term of LOG's series.
 TWOLOG:
     .byte $40, $86, $85, $88, $96, $38, $06, $50
 
@@ -1533,25 +1536,25 @@ PI6:
 RPI2:
     .byte $40, $15, $91, $54, $94, $30, $91, $90
 
-;; EXP's denominator Q: 4 coefficients, for POLYX2.
-EXPCN2:
+;; EXP's even part Q: 4 coefficients, for POLYX2.
+EXPDEN:
     .byte $04, $41, $10, $00, $00, $00, $00, $00, $00, $43, $15, $93, $74, $15, $23, $60
     .byte $31, $44, $27, $09, $31, $69, $40, $85, $16, $44, $44, $97, $63, $35, $57, $40
     .byte $58
 
-;; EXP's numerator P: 3 coefficients, for POLYX.
+;; EXP's odd part P: 3 coefficients, for POLYX.
 EXPCON:
     .byte $03, $42, $18, $31, $23, $60, $15, $92, $75, $43, $83, $14, $06, $72, $12, $93
     .byte $71, $44, $51, $78, $09, $19, $91, $51, $62
 
-;; LOG's numerator P: 4 coefficients, for POLY.
-LOGCON:
+;; LOG's numerator P: 4 coefficients, for POLY; Level II's LOGCN2 is its LOG series.
+LOGCN2:
     .byte $04, $C0, $71, $43, $33, $82, $15, $32, $26, $41, $62, $50, $36, $51, $12, $79
     .byte $08, $C2, $13, $68, $23, $70, $24, $15, $03, $41, $85, $16, $73, $19, $87, $23
     .byte $89
 
 ;; LOG's denominator Q: 5 coefficients, for POLY.
-LOGCN2:
+LOGDEN:
     .byte $05, $41, $10, $00, $00, $00, $00, $00, $00, $C2, $13, $21, $04, $78, $35, $01
     .byte $56, $42, $47, $92, $52, $56, $04, $38, $73, $C2, $64, $90, $66, $82, $74, $09
     .byte $43, $42, $29, $41, $57, $50, $17, $23, $23
@@ -1566,7 +1569,7 @@ SINCON:
 
 ;; ATN's odd polynomial: 8 coefficients, for POLYX.
 ;;
-;; Remarks: One digit of the third coefficient differs on the Tandy 102.
+;; Remarks: One digit of the fifth coefficient, -1/7, differs on the Tandy 102.
 ATNCON:
     .byte $08, $BF, $52, $08, $69, $39, $04, $00, $00, $3F, $75, $30, $71, $49, $13, $48
     .byte $00, $BF, $90, $81, $34, $32, $24, $70, $50, $40, $11, $11, $07, $94, $18, $40

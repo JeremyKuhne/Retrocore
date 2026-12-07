@@ -83,7 +83,8 @@ ISIGN:
 ;; Remarks: The sign-and-exponent byte and the first digits end on top, so POP B and POP D take the number back into
 ;; BCDE: C the sign and exponent, B the first two digits, E and D the rest.
 ;;
-;; Keeps: BC, DE, HL
+;; Out:   DE = the return address
+;; Keeps: BC, HL
 PUSHF:
     XCHG
     LHLD FACLO
@@ -95,7 +96,8 @@ PUSHF:
     XCHG
     RET
 
-;; Loads the single-precision FAC from the four bytes at HL, as MOVRM reads them. Nothing in the ROM calls it.
+;; Loads the single-precision FAC from the four bytes at HL, as MOVRM reads them, E, D, C, B, not as MOVMF stores
+;; them. Nothing in the ROM calls it.
 ;;
 ;; In:    HL = the number
 MOVFM:
@@ -180,7 +182,7 @@ MOVMF:
 ;; Copies the number at HL into ARG, sized by VALTYP.
 ;;
 ;; In:    HL = the number, VALTYP = the type, which is the size
-;; Out:   HL = ARG and the byte after it, DE = the byte after the number
+;; Out:   HL = the byte after the copy in ARG, DE = the byte after the number, B = 0
 ;; Keeps: C
 VMOVAM:
     LXI D,ARG
@@ -305,7 +307,7 @@ FCOMP_1:
     SUB M
     RNZ
     POP H
-    POP H                               ; equal: drop the return to FCOMPS
+    POP H                               ; equal: drop FCOMP_1's return and FCOMPS
     RET
 
 ;; Compares the integers HL and DE.
@@ -367,7 +369,7 @@ XDCOMP_2:
     RET
 
 ;; Compares ARG with the double-precision FAC, for the relational operators (DBLDSP, Tables.asm): XDCOMP with the
-;; answer turned round, as MBASIC's DCOMP is.
+;; answer turned round, as MBASIC's and Level II's DCOMP is.
 ;;
 ;; Out:   A = 1, 0 or $FF (-1) as ARG is larger, equal or smaller, with the flags to match
 DCOMP:
@@ -408,8 +410,8 @@ CONISD:
 
 ;; Makes a single-precision FAC of exactly -32768 an integer, returning from its caller.
 ;;
-;; Remarks: For a FAC of -32768 it pops its own return address and goes to CONIS1, which pops the caller's and
-;; stores $8000 as an integer, returning to the caller's caller; for any other number it returns to its caller.
+;; Remarks: For a FAC of -32768 it goes on to CONIS1, whose POP drops CONIS2's own return address, and stores $8000
+;; as an integer, returning to the caller's caller; for any other number it returns to its caller.
 ;;
 ;; Entry: CONIS1 = pops a return address and stores HL as an integer
 CONIS2:
@@ -446,8 +448,8 @@ FN_CSNG:
 ;; Converts the integer FAC to single precision.
 ;;
 ;; Out:   FAC = the number, VALTYP = 4
-;; Entry: CONSIH = converts the integer in HL, CONSIH_1 = with A = H or, as INEG2 calls it, zero, which takes HL
-;;   as unsigned
+;; Entry: CONSIH = converts the integer in HL, CONSIH_1 = with A = H, or with A = 0 to take HL as unsigned
+;;   (INEG2)
 CONSI:
     LHLD FACLO
 
@@ -590,7 +592,8 @@ CHKSTR:
 ;; Takes the whole part of the single- or double-precision FAC as an integer in DE, truncating toward zero.
 ;;
 ;; Remarks: The digits before the point are read into DE, a digit at a time; DDVEND holds the place while they are.
-;; A negative result is also stored as the integer FAC (INEGHL); a positive one leaves the FAC as it was.
+;; A negative result is also stored as the integer FAC (INEGHL), except -32768; a positive one leaves the FAC as it
+;; was.
 ;;
 ;; Out:   DE = the integer, carry = set if it is outside -32768 to 32767
 FACINT:
@@ -697,7 +700,7 @@ FN_FIX:
 ;; Takes the largest whole number not above the FAC, for the INT function: Microsoft's INT.
 ;;
 ;; Remarks: The digits after the point are cleared. A negative number that loses a nonzero digit has 1 taken off
-;; (FADD or DADD), and one from -1 to below 0 gives the integer -1.
+;; (FADD or DADD), and one above -1 and below 0 gives the integer -1.
 ;;
 ;; Out:   FAC = the result; an integer stays one
 ;; Errors: Type mismatch for a string
@@ -876,8 +879,8 @@ IADD_1:
 
 ;; Multiplies the integers DE and HL into the FAC, going to floating point on overflow.
 ;;
-;; Remarks: Their magnitudes are multiplied by shifts and adds (IMULDV), then the sign put back; a product of 32768
-;; or more goes to FMULT, and exactly 32768 to a single, unless it is -32768, which stays an integer.
+;; Remarks: Their magnitudes (IMULDV) are multiplied by shifts and adds, then the sign put back; a product above
+;; 32768 goes to FMULT, and exactly 32768 to a single, unless it is -32768, which stays an integer.
 ;;
 ;; In:    DE = the first operand, HL = the second
 ;; Out:   FAC = DE * HL, an integer, or a single or double
@@ -955,7 +958,7 @@ IMULT_7:
 ;; negated. The result's sign goes on through IMULT_3.
 ;;
 ;; In:    DE = the dividend, HL = the divisor
-;; Out:   FAC = DE \ HL, an integer, DE = the remainder's magnitude, doubled
+;; Out:   FAC = DE \ HL, an integer, but the single 32768 for -32768 \ -1, DE = the remainder's magnitude, doubled
 ;; Errors: Division by zero if HL is zero
 IDIV:
     MOV A,H
@@ -1079,7 +1082,7 @@ IMOD:
     POP PSW
     JMP INEGA                           ; the dividend's sign
 
-;; Adds the single-precision number at HL, read by MOVRM, to the FAC. Nothing in the ROM calls it.
+;; Adds the single-precision number at HL, read by MOVRM (E, D, C, B), to the FAC. Nothing in the ROM calls it.
 ;;
 ;; In:    HL = the number
 FADDS:
@@ -1164,17 +1167,18 @@ DCXHRT:
     DCX H
     RET
 
+;; Pops HL and returns.
 POPHRT:
     POP H
     RET
 
 ;; Reads the number at HL into the FAC, choosing the type from the number (Microsoft's FIN).
 ;;
-;; Remarks: It starts as an integer while it fits, becomes single precision past 32767 or at a point, and double at
-;; a seventh digit, an E exponent on a double, a D exponent or a # suffix; % makes it an integer and ! single.
-;; The digits go into the FAC's mantissa as they come, up to 15 of them, and FINE sets the exponent from their count,
-;; the point and the E or D part. As the number is read, D counts the digits kept, B those after the point, C is $FF
-;; before the point and 0 after, and E holds the exponent.
+;; Remarks: It starts as an integer while it fits, becomes single precision past 32767, at a point or at an E
+;; exponent, and double at a seventh digit, an E exponent on a double, a D exponent or a # suffix; % makes it an
+;; integer and ! single. The digits go into the FAC's mantissa as they come, up to 15 of them, and FINE sets the
+;; exponent from their count, the point and the E or D part. As the number is read, D counts the digits, B those
+;; after the point, C is $FF before the point and 0 after, and E holds the exponent.
 ;;
 ;; In:    HL = the text, at the number
 ;; Out:   FAC = the number, VALTYP = its type, HL = the text after it
@@ -1240,8 +1244,8 @@ FIN_5:
 
 ;; Reads a number's E or D exponent into E, after making the number single or double precision (FINFRC).
 ;;
-;; In:    zero = set for single precision, clear for double, HL = the text, at the E or D
-;; Entry: FINEX_1 = with A = 0 for single precision
+;; In:    A = nonzero for double precision, zero for single, HL = the text, at the E or D
+;; Entry: FINEX_1 = with zero set for single precision, clear for double
 ;; See:   <MINPLS>
 FINEX:
     ORA A
@@ -1257,7 +1261,7 @@ FINEX_1:
 
 ;; Adds the exponent's digits into E, then ends the number at FINE.
 ;;
-;; Remarks: An exponent past two digits is capped at 128.
+;; Remarks: An exponent that would reach 120 or more is made 128.
 ;;
 ;; In:    C = $FF for a minus sign, E = the exponent so far, HL = the text
 FINEC:
@@ -1290,7 +1294,7 @@ FINEC_2:
 ;;
 ;; Remarks: The exponent is $40 plus the digits kept, less those after the point, plus E.
 ;;
-;; In:    D = the digits kept, B = those after the point, E = the exponent, HL = the text after the number, SP = at
+;; In:    D = the digits, B = those after the point, E = the exponent, HL = the text after the number, SP = at
 ;;   the sign flags FIN pushed
 ;; Out:   FAC = the number
 ;; Errors: Overflow
@@ -1395,7 +1399,7 @@ FINFRC:
 ;; fits (FINDGE), and goes to single precision when it would not (FINDG1, FINDG2). In a single or double the
 ;; digit is put in the mantissa (FINDGD); a zero before any other digit counts only for the point.
 ;;
-;; In:    A = the digit's value, HL = the text, at the digit, D, B, C = as FIN keeps them
+;; In:    A = the digit's character, HL = the text, at the digit, D, B, C = as FIN keeps them
 FINDIG:
     SUI $30
     JNZ FINDIG_1                        ; not a zero
@@ -1517,7 +1521,7 @@ INPRT:
     CALL STROUT                         ; " in "
     POP H
 
-;; Prints the integer in HL as a decimal number (FOUT2, then STROUI).
+;; Prints HL as an unsigned decimal number (FOUT2, then STROUI), for a line number.
 ;;
 ;; In:    HL = the integer
 LINPRT:
@@ -1545,14 +1549,14 @@ FOUT:
 ;; In:    A = the format flags (TEMP3): bit 7 for a fixed field, 6 for commas, 5 to fill with *, 4 for $, 3 for a +
 ;;   sign, 2 for the sign after the number, 0 for exponential form, B = the digits before the point,
 ;;   C = the digits after it, counting the point
-;; Out:   HL = the text in FBUFFR, ending in a zero byte
+;; Out:   HL = the text in FBUFFR, or FBUFFR+1 in free format, ending in a zero byte
 PUFOUT:
     CALL FOUINI                         ; as a double
     ANI $08
     JZ FOUT1
     MVI M,$2B                           ; a + sign
 
-;; Puts the sign at HL and makes the FAC positive, going on at FOUT2.
+;; Puts a - at HL for a negative FAC and makes it positive, going on at FOUT2.
 ;;
 ;; In:    HL = the sign's place
 FOUT1:
@@ -1641,8 +1645,8 @@ FOTZS3:
     MOV M,B                             ; the sign before the number
     RET
 
-;; Formats the double-precision FAC in free format: fixed notation when the point falls within 16 places,
-;; else E notation with one digit before the point.
+;; Formats the double-precision FAC in free format: fixed notation from 0.01 to below 10^14, else E notation with
+;; one digit before the point.
 ;;
 ;; Out:   HL = FBUFFR+1, DE = the end of the text
 FOUFRV:
@@ -1683,7 +1687,7 @@ FOFRS2:
 
 ;; Writes an E exponent with its sign and two digits at HL, then ends the text.
 ;;
-;; In:    A = the power of ten, HL = where it goes
+;; In:    A = the power of ten, the flags set by it, HL = where it goes
 ;; Out:   HL = FBUFFR+1, DE = the end of the text
 FOFLDN:
     MVI M,$45                           ; E
@@ -1722,7 +1726,7 @@ FOUTDN:
 
 ;; Formats the FAC into a PRINT USING field.
 ;;
-;; In:    A = VALTYP, D = the format flags, HL = FBUFFR+1, the stack = the field sizes (as PUFOUT's B and C)
+;; In:    A = VALTYP, D = the format flags, HL = FBUFFR+2, BC = the field sizes (as PUFOUT's)
 ;; Out:   HL = the field in FBUFFR, ending in a zero byte
 FOUTFX:
     INX H
@@ -1805,13 +1809,13 @@ FOUBE2:
     RST 2
     JNC FOUBE4
     DCX H
-    JMP FOUBE3_1
+    JMP FOUBE1_1
 
 FOUBE3:
     DCX H
     MOV M,A
 
-FOUBE3_1:
+FOUBE1_1:
     POP PSW
     JZ FOUBE3
     POP B
@@ -1825,7 +1829,7 @@ FOUBE4:
     RET
 
 ;; Formats a single or double into a PRINT USING field: in exponential form if the format asks, else fixed;
-;; a number of 10^15 or more is written in free format after a %.
+;; a number of 10^14 or more is written in free format after a %.
 FOUFXV:
     PUSH H
     RAR
@@ -1833,7 +1837,7 @@ FOUFXV:
     CALL FACLEN
     MOV D,B
     LDA FAC
-    SUI $4F                             ; 10^15 or more?
+    SUI $4F                             ; 10^14 or more?
     JC FFXSDC
     POP H
     POP B
@@ -1986,14 +1990,14 @@ FFXLV3:
     CALL FOUTED
     POP B
     POP PSW
-    JNZ FFXLV3_1
+    JNZ FFXFLV_1
     CALL DCXHRT
     MOV A,M
     CPI $2E
     CNZ INXHRT
     SHLD TEMP2
 
-FFXLV3_1:
+FFXFLV_1:
     POP PSW
     LDA FAC
     JZ FFXLV2                           ; no power of ten
@@ -2024,7 +2028,7 @@ FOTZR1:
 
 ;; Writes A zeros at HL, counting each with FOUTED for the point and commas, unless zero is set.
 ;;
-;; Entry: FOTZRC = the same, unless A is zero, FOTZEC = writes at least one zero
+;; Entry: FOTZRC = the same, unless zero is set, FOTZEC = writes at least one zero
 FOTZNC:
     JNZ FOTZEC
 
@@ -2084,7 +2088,8 @@ FOUTLZ_1:
 
 ;; Counts a digit: writes the decimal point when B runs out, or a comma when C does.
 ;;
-;; In:    B = the digits left before the point, C = those before the next comma, HL = where the text goes
+;; In:    B = one more than the digits left before the point, C = those before the next comma, HL = where the
+;;   text goes
 ;; Out:   HL = after anything written, TEMP2 = the point's place, once written
 ;; Entry: FOUTED_1 = with B already counted, FOUTDP = writes the point
 FOUTED:
@@ -2128,17 +2133,17 @@ FOUCD1:
     PUSH PSW
     CALL FOUTED
     LDAX D
-    JNC FOUCD1_1
+    JNC FOUTCV_1
     RAR
     RAR
     RAR
     RAR
-    JMP FOUCD1_2
+    JMP FOUTCV_2
 
-FOUCD1_1:
+FOUTCV_1:
     INX D
 
-FOUCD1_2:
+FOUTCV_2:
     ANI $0F
     ADI $30                             ; as a character
     MOV M,A
@@ -2286,6 +2291,9 @@ FOUTDV_2:
 
 ;; Makes the FAC's exponent byte the power of ten that its digits, taken as a whole number, need.
 ;;
+;; Remarks: MBASIC's FOUTNV scales the number by powers of ten to bring it into range; in BCD it is the exponent
+;; alone.
+;;
 ;; In:    FAC = a positive number
 ;; Out:   A = the exponent less $40 and the digits, the flags set by it
 ;; Keeps: BC, HL
@@ -2404,7 +2412,7 @@ DPWR_2:
 ;; Raises the integer DE to the power in HL, for the ^ operator.
 ;;
 ;; In:    DE = the base, HL = the power
-;; Out:   FAC = the result: an integer while it fits, else double precision
+;; Out:   FAC = the result: an integer while it fits, else double precision; double for a negative power
 ;; Errors: Division by zero for zero to a negative power, Overflow
 IPWR:
     MOV A,H
@@ -2541,7 +2549,7 @@ IPWR_13:
     MOV A,L
     RRC
     ANA B
-    JMP OVERR                           ; zero to a negative power
+    JMP OVERR                           ; too small: its reciprocal would overflow
 
 IPWR_14:
     CALL DMOVAF

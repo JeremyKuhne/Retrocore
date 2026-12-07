@@ -2,6 +2,13 @@
 ;;
 ;; Runs at $220F-$270B. Model100.asm describes the ROM as a whole and how it is named.
 
+;; Makes the DO file FILNAM, empty, at the start of the DO files (DOSTRT), unless it exists already.
+;;
+;; Remarks: The new file is a ^Z inserted at DOSTRT (INSCHR), and its directory entry ($C0, a DO file) is given an
+;; address just below it, so that the relinking (LNKFIL) puts it first among the DO files.
+;;
+;; Out:   HL = the file's text, DE = its directory entry, carry = set if it existed
+;; Errors: Out of memory, Directory full, Bad file name for an extension other than DO
 MAKTXT:
     CALL LNKFIL
     CALL FNDDO
@@ -28,6 +35,11 @@ MAKTXT:
     ANA A
     RET
 
+;; Fills the directory entry at HL: the flags in A, the file's address in DE and FILNAM's 8 characters.
+;;
+;; In:    A = the flags, DE = the address, HL = the entry
+;; Keeps: DE
+;; Entry: DIRNAM = copies only FILNAM's 8 characters to HL
 DIRSET:
     PUSH D
     MOV M,A
@@ -46,6 +58,9 @@ DIRNAM:
     POP D
     RET
 
+;; Swaps FILNAM's 9 bytes with the second name's, at FILNAM+9.
+;;
+;; Keeps: HL
 SWPNAM:
     PUSH H
     MVI B,$09
@@ -65,6 +80,8 @@ SWPNAM_1:
     POP H
     RET
 
+;; Deletes the paste buffer's text, with its ^Z, at the address in D_F9A5 (MASDEL), ends any paste (PSTPTR = $FFFF)
+;; and relinks the files (LNKFIL).
 PSTCLR:
     CALL LNKFIL
     LXI H,$FFFF
@@ -84,11 +101,19 @@ PSTCLR_1:
     CALL MASDEL
     JMP LNKFIL
 
+;; CSAVE "name"[,A]: saves the program to the cassette, in binary or as text with ,A (CASSAV); CSAVEM for CSAVE M.
+;;
+;; In:    A = the character after CSAVE, HL = its address
 ST_CSAVE:
-    CPI $4D
+    CPI 'M'
     JZ CSAVEM
     CALL CASNAM_3
 
+;; Saves the program to CAS:: with ,A as text, listed to file 0 (SAVLST); otherwise in binary: a BA file's header
+;; (CASHBA) with the length in COLEN, a data block's mark (CASWMK), then the program's bytes (CASWRB). An empty
+;; program writes nothing.
+;;
+;; In:    HL = the text after the name
 CASSAV:
     DCX H
     RST 2
@@ -123,6 +148,9 @@ CASSAV_1:
     POP D
     LHLD TXTTAB
 
+;; Writes DE bytes from HL to the cassette (CSOUT) with their checksum (CASEND), then goes to STPRDY.
+;;
+;; In:    HL = the bytes, DE = the count
 CASWRB:
     MVI C,$00
 
@@ -137,6 +165,9 @@ CASWRB_1:
     CALL CASEND
     JMP STPRDY
 
+;; SAVEM "file",top,end[,exe]: saves memory as a CO file on CAS: (CSAVEM_1) or RAM: (SAVCO).
+;;
+;; Remarks: Another device goes to the hook at offset $5C, and without one is an Illegal function call.
 SAVEM:
     RST 2
     CALL FILARG
@@ -148,6 +179,10 @@ SAVEM:
     RST 7
     .byte $5C                           ; the hook's offset in the table at $FADA
 
+;; CSAVEM "name",top,end[,exe]: writes memory to the cassette as a CO file: its header (CASHCO, with COTOP, COLEN
+;; and COEXE from MEMARG), a data block's mark (CASWMK), then the bytes (CASWRB).
+;;
+;; Entry: CSAVEM_1 = from SAVEM, with the name read
 CSAVEM:
     RST 2
     CALL CASNAM_3
@@ -161,6 +196,11 @@ CSAVEM_1:
     LHLD COTOP
     JMP CASWRB
 
+;; Saves COLEN bytes from COTOP as the CO file FILNAM in RAM:, replacing one of the name (KILCO): makes room at
+;; VARTAB, the CO files' end, for its 6-byte header and the bytes (MAKHOL), copies them, fills its directory entry
+;; ($A0, a CO file), relinks the files and goes to READY.
+;;
+;; Errors: Out of memory, also for a length of 0, Directory full
 SAVCO:
     CALL MEMARG
     CALL LNKFIL
@@ -200,6 +240,12 @@ SAVCO:
     CALL LNKFIL
     JMP READY
 
+;; Reads ,top,end[,exe] after a CO file's name: COTOP = top, COLEN = end less top plus 1, COEXE = exe, or 0; the
+;; statement must end there.
+;;
+;; In:    HL = the text after the name
+;; Out:   HL = COLEN
+;; Errors: Syntax error, Illegal function call for end below top
 MEMARG:
     CALL SYNQNT
     PUSH D
@@ -228,20 +274,35 @@ MEMARG:
     SHLD COLEN
     RET
 
+;; Reads a comma and a 16-bit number (FRMQNT).
+;;
+;; Out:   DE = the number
 SYNQNT:
     RST 1
     .byte ','                           ; SYNCHR
     JMP FRMQNT
 
+;; CLOAD ["name"][,R]: loads a BA or DO file from the cassette (CASLOD); CLOAD? compares (CLDVFY), CLOADM loads a
+;; CO file.
+;;
+;; In:    A = the character after CLOAD, HL = its address
 ST_CLOAD:
-    CPI $4D
+    CPI 'M'
     JZ CLOADM
-    CPI $A3
+    CPI TK_PRINT                        ; ?, CLOAD? or CLOADM?
     JZ CLDVFY
     CALL CASNAM
     ORI $FF
     PUSH PSW
 
+;; Loads a program from the cassette, the first BA or DO file named FILNAM (any for a blank name), printing Found: or
+;; Skip : for each: a BA file into an empty program, a DO file as text (CLDTXT); ,R runs it.
+;;
+;; Remarks: While a BA file is read, ERRVEC points at CLDERR, so that an error leaves no half-read program. MERGE
+;; skips BA files.
+;;
+;; In:    HL = the text after the name, the stack = LOAD's flags: zero = set for MERGE
+;; Errors: Illegal function call for anything after MERGE's name, Syntax error, Out of memory, I/O error
 CASLOD:
     POP PSW
     PUSH PSW
@@ -324,6 +385,10 @@ CASLOD_5:
     JNZ NEWSTT
     JMP READY
 
+;; Reads DE bytes from the cassette to HL, then their checksum (CASIN).
+;;
+;; In:    HL = where they go, DE = the count
+;; Out:   A = their sum with the checksum, zero = set if it is 0, HL = past them
 CASRDB:
     MVI C,$00
 
@@ -340,12 +405,16 @@ CASRDB_1:
     ANA A
     RET
 
+;; CLOAD's error trap (ERRVEC): clears the half-read program (NEWPGM) and ERRVEC, turns the motor off and gives an
+;; I/O error (CTOERR).
 CLDERR:
     CALL NEWPGM
     LXI H,$0000
     SHLD ERRVEC
     JMP CTOERR
 
+;; Loads a DO file found on the cassette as text: prints Found:, opens it as file 0 on CAS: for input, with an empty
+;; buffer and no put-back character, and reads it through MAIN (LODMAN).
 CLDTXT:
     CALL PRTFND
     CALL CRDONZ
@@ -370,6 +439,10 @@ CLDTXT:
     STA CASPBK
     JMP LODMAN
 
+;; CLOAD? ["name"]: compares the program with a BA file on the cassette (CASCMP), and that it ends there, printing
+;; Verify failed on a difference.
+;;
+;; Entry: CLDVFY_2 = prints Verify failed and turns the motor off
 CLDVFY:
     CALL CASNAM_1
     PUSH H
@@ -395,9 +468,15 @@ CLDVFY_2:
     CALL L_5791
     JMP CLDVFY_1
 
+;; The message for a difference CLOAD? or CLOADM? finds.
 VFYMSG:
     .byte "Verify failed", Ascii::CR, Ascii::LF, $00
 
+;; LOADM "file": loads a CO file from CAS: (CLOADM_1) or RAM: (LODCO), and RUNM runs it.
+;;
+;; Remarks: Another device goes to the hook at offset $5E, and without one falls into CLOADM.
+;;
+;; Errors: Illegal function call for MERGE
 LOADM:
     RST 2
     POP PSW
@@ -412,9 +491,15 @@ LOADM:
     RST 7
     .byte $5E                           ; the hook's offset in the table at $FADA
 
+;; CLOADM ["name"]: loads a CO file from the cassette at its top address, printing its addresses (COCHK); with RUNM
+;; it runs it at its exe address (EXEJMP), then the program goes on (NEWSTT); CLOADM? compares (CLDVFM).
+;;
+;; Entry: CLOADM_1 = from LOADM, with the name read and LOAD's flags on the stack
+;; Errors: Syntax error, Illegal function call to run a file with no exe address, Out of memory to load below
+;;   HIMEM, I/O error
 CLOADM:
     RST 2
-    CPI $A3
+    CPI TK_PRINT                        ; ?, CLOAD? or CLOADM?
     JZ CLDVFM
     CALL CASNAM
     ORI $FF
@@ -448,6 +533,10 @@ CLOADM_2:
     CALL CTOFF
     JMP LODCO_2
 
+;; Loads the CO file FILNAM from RAM: at its top address, as CLOADM does.
+;;
+;; Errors: File not found, Illegal function call to run a file with no exe address, Out of memory to load below
+;;   HIMEM
 LODCO:
     PUSH H
     CALL LNKFIL
@@ -490,6 +579,10 @@ LODCO_2:
     LHLD TEMP
     JMP NEWSTT
 
+;; Prints the CO file's addresses (PRTADR) and compares its top with HIMEM.
+;;
+;; Out:   carry = set if COTOP is below HIMEM, where it would overwrite BASIC's memory
+;; Entry: HIMCHK = without printing
 COCHK:
     CALL PRTADR
 
@@ -500,6 +593,10 @@ HIMCHK:
     RST 3
     RET
 
+;; Copies a CO file's 6-byte header at HL, top, length and exe, to COTOP.
+;;
+;; Out:   HL = past the header
+;; Entry: CPYHDR = copies 6 bytes from HL to DE, CPYMEM = copies B bytes from HL to DE, 256 for B = 0
 GETHDR:
     LXI D,COTOP
 
@@ -515,6 +612,10 @@ CPYMEM:
     JNZ CPYMEM
     RET
 
+;; Runs a CO file from the menu: copies it to its top address and calls its exe address, if it has one, then goes to
+;; MENU; a file whose top is below HIMEM only beeps.
+;;
+;; In:    HL = the file's header
 RUNCO:
     CALL GETHDR
     PUSH H
@@ -537,6 +638,8 @@ RUNCO_1:
     CALL ST_BEEP
     JMP MENU
 
+;; CLOADM? ["name"]: compares memory from COTOP with a CO file on the cassette (CASCMP), printing Verify failed on a
+;; difference.
 CLDVFM:
     RST 2
     CALL CASNAM
@@ -552,6 +655,10 @@ CLDVFM:
     POP H
     RET
 
+;; Compares DE bytes from the cassette with those at HL, then reads the checksum (CASIN).
+;;
+;; In:    HL = the bytes, DE = the count
+;; Out:   zero = clear at the first difference; at the end, zero = set if the sum with the checksum is 0
 CASCMP:
     MVI C,$00
 
@@ -569,6 +676,10 @@ CASCMP_1:
     ANA A
     RET
 
+;; Prints Top:, End: and, if it is not 0, Exe:, with the CO file's addresses, unless a program runs (CURLIN is not
+;; $FFFF).
+;;
+;; Entry: PRTADR_1 = prints the message at HL and the number in DE (LINPRT)
 PRTADR:
     LHLD CURLIN
     INX H
@@ -600,6 +711,7 @@ PRTADR_1:
     POP H
     JMP LINPRT
 
+;; The labels PRTADR prints.
 TOPMSG:
     .byte "Top: ", $00
 
@@ -609,6 +721,13 @@ ENDMSG:
 EXEMSG:
     .byte "Exe: ", $00
 
+;; Reads an optional name for a cassette statement into FILNAM: none gives a blank name; a name without a device is
+;; on CAS:.
+;;
+;; In:    HL = the text less 1
+;; Out:   D = $FD, CAS:'s code
+;; Entry: CASNAM_1 = with HL at the text, CASNAM_3 = a name must follow (NAMFIL)
+;; Errors: Illegal function call for another device
 CASNAM:
     DCX H
 
@@ -639,6 +758,10 @@ CASNAM_5:
     JNZ FCERR
     RET
 
+;; Writes a BA file's header to the cassette: a leader (CASWRL), the type ($D3), FILNAM's 6 characters and the 10
+;; bytes from COTOP, then the checksum and the motor off (CASEND).
+;;
+;; Entry: CASHDO = a DO file's ($9C), CASHCO = a CO file's ($D0)
 CASHBA:
     MVI A,$D3
     .byte $01                           ; LXI B,$9C3E: skips the next two bytes
@@ -668,6 +791,9 @@ CASHCO_1:
     DCR E
     JNZ CASHCO_1
 
+;; Ends a cassette write: the checksum negated, so that the bytes add to 0, 20 zeros, then the motor off (CTOFF).
+;;
+;; In:    C = the checksum
 CASEND:
     MOV A,C
     CMA
@@ -682,11 +808,16 @@ CASEND_1:
     JNZ CASEND_1
     JMP CTOFF
 
+;; Writes a leader (CASWRL) and a data block's mark, $8D.
 CASWMK:
     CALL CASWRL
     MVI A,$8D
     JMP CSOUT
 
+;; Finds the header of the BA file FILNAM on the cassette (CASHDR), any for a blank name, printing Found: for it and
+;; Skip : for the files of other kinds.
+;;
+;; Entry: CASFDO = a DO file's, CASFCO = a CO file's
 CASFBA:
     MVI B,$D3
     .byte $11                           ; LXI D,$9C06: skips the next two bytes
@@ -713,6 +844,12 @@ CASFCO_1:
 
     JMP CASFCO_1
 
+;; Reads the next file header from the cassette whose name is FILNAM, or any for a blank name: its type ($D3, $9C or
+;; $D0), the name, into FILNAM+9, and 10 bytes, to COTOP; with a bad checksum it reads the next one, and another
+;; name prints Skip : (PRTSKP).
+;;
+;; Out:   A = the type
+;; Errors: I/O error for SHIFT+BREAK
 CASHDR:
     CALL CASRDL
     CALL CASIN
@@ -781,6 +918,9 @@ CASHDR_8:
     POP PSW
     JMP CASHDR
 
+;; Reads a leader (CASRDL) and a data block's mark, $8D.
+;;
+;; Errors: I/O error, with the motor off, for another byte
 CASRMK:
     CALL CASRDL
     CALL CASIN
@@ -788,6 +928,9 @@ CASRMK:
     JNZ CTOERR
     RET
 
+;; Prints Skip : and the name found, at FILNAM+9, erasing the rest of the line, unless a program runs.
+;;
+;; Entry: PRTFND = prints Found:, PRTFNM = prints the message at DE
 PRTSKP:
     LXI D,SKPMSG
     JMP PRTFNM
@@ -809,6 +952,7 @@ PRTFNM:
     CALL STROUT
     JMP ERAEOL
 
+;; The labels PRTFND and PRTSKP print.
 FNDMSG:
     .byte "Found:", $00
 

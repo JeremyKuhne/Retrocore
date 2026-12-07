@@ -62,7 +62,7 @@ the first stage, where each name came from, and what is left.
    second Variables.asm, Misc.asm, LineInput.asm and List.asm; the third Commands.asm's statements, up to LCOPY;
    the fourth its RAM files' part; the fifth the math package, Math1.asm and Math2.asm, read by hand
    (M100-20); the sixth the screen, keyboard and output drivers (M100-21); the seventh the devices' drivers, the
-   serial port, the cassette and the cold start (M100-22).
+   serial port, the cassette and the cold start (M100-22); the eighth the files and the directory's helpers (M100-23).
 
 ## Decisions
 
@@ -195,9 +195,9 @@ The IDs are M100.
   the search of a table of codes and routines, serves DSPCTL, DSPESC, INLIN and TEXT. The Model 100 and the Tandy 102
   put different routines at $7304: the 100's, `PIOBLK`, reads a block from ports $70 to $73 and nothing calls it; the
   102's, `USGSTR`, is PRINT USING's. The Technical Reference calls POSIT a routine that gets the cursor's position; it
-  sets it, by ESC Y. The routines these call in modules not yet named wait for those modules' rounds: `L_4F0A`,
-  `L_5075` and `L_4E52` (Disk.asm), `L_2542` (Files.asm), `L_63CD` (Text.asm, SCRLIN plus SYSLIN, the last line ESC Y
-  allows), and `L_6BDB` (Directory.asm); `POPALL` (Devices.asm) and `BAUDRS` (Io.asm) are named in M100-22.
+  sets it, by ESC Y. The routines these call in modules not yet named wait for those modules' rounds: `L_63CD`
+  (Text.asm, SCRLIN plus SYSLIN, the last line ESC Y allows); `POPALL` (Devices.asm) and `BAUDRS` (Io.asm) are named
+  in M100-22, and `CLRMEM`, `DEVNAM`, `FILOUT`, `CPYMEM` and `MOVMEM` in M100-23.
 - M100-22. The devices' drivers, the serial port, the cassette and the cold start, Devices.asm, Io.asm, Cassette.asm
   and Startup.asm, are Tandy's own code, read by hand. The Technical Reference's names stay (CHGET, CHSNS, PNOTAB,
   CTON, CTOFF, CASIN, CSOUT, SETSER, TIME, DATE, DAY, INITIO, IOINIT, PRINTR, RCVX, RV232C, SENDCQ, SENDCS, SD232C,
@@ -215,9 +215,25 @@ The IDs are M100.
   `BAUDTB` is the table BAUDST reads from `BAUDTB-2`, for rates 1 to 9. `BYTFRE` and `HEDING` are MBASIC's names for
   the bytes-free message and the sign-on, so the routine that prints the bytes free is `PRTFRE`. The cold start's own
   setup is `COLDIN`, its RAM test `RAMSIZ` and the hook table's filling `HOOKIN`. The callees in modules not yet named
-  wait for their rounds: `L_4D59`, `L_4E8A`, `L_5123`, `L_4E22` and `L_4F0A` (Disk.asm), `L_2542`, `L_260E`, `L_2635`,
-  `L_2648`, `L_2653` and `L_26D1` (Files.asm), `L_52E4` and `L_5316` (Telcom.asm), `L_5D53` (Menu.asm), `L_5FDD`
-  (Text.asm), `L_6C93` and the Tandy 102's `L_6C2C` (Directory.asm) and `L_1BA8` (Commands.asm).
+  wait for their rounds: `L_52E4` and `L_5316` (Telcom.asm), `L_5D53` (Menu.asm), `L_5FDD` (Text.asm) and `L_1BA8`
+  (Commands.asm); those in Disk.asm, Files.asm and Directory.asm are named in M100-23.
+- M100-23. The files, the cassette's files and the directory's helpers, Disk.asm, Files.asm and Directory.asm, are
+  read by hand. Disk.asm's file code follows MBASIC's design, so where a routine does the same job it takes MBASIC's
+  name: `PRGFIL` (open a file number in a mode), `CLSFIL`, `CLSALL`, `LRUN`, `FILOUT`, `INDSKC`, `DIRDO`, `PRGFIN`,
+  `DLINE`, `BINSAV` and `BINLOD` (a disk's binary SAVE and LOAD, here only hooks), beside the names the earlier rounds
+  gave (`FILINP`, `FILGET`, `FILIND`, `INPDOR` to `STRCHR`); `RUNFLG` is MBASIC's too. MBASIC's `FILPTR` is its table
+  of file blocks; the Model 100 keeps a pointer to its table, `FILTAB`, and the file number FILIDX takes, `FILNUM`.
+  The Technical Reference's names stay (MAKTXT, INSCHR, MAKHOL, MASDEL; its MASDEL keeps BC, but the code returns it
+  negated). The rest are SDK names: `DEVNAM` reads a device's name and `DEVCAL` jumps to a driver's routine (M100-22's
+  tables), `FILCAL` does it for the current file's; the cassette's files are `CAS...` (headers
+  `CASHBA`/`CASHDO`/`CASHCO` and `CASFBA`/`CASFDO`/`CASFCO` by the file's type, `CASHDR`, the data block's mark
+  `CASWMK` and `CASRMK`, `CASEND`, `CASRDB`, `CASWRB`, `CASCMP`), the CO files' statements `SAVEM`, `CSAVEM`, `LOADM`
+  and `CLOADM` by their keywords, with `SAVCO`, `LODCO`, `RUNCO` and the header's RAM `COTOP`, `COLEN` and `COEXE`;
+  `CLDVFY` and `CLDVFM` are CLOAD? and CLOADM?. `MOVMEM` and `MOVDWN` copy up and down, `CPYMEM` copies a short block,
+  and `CLRMEM` clears one. The ROM's directory, ROMDIR, ends with three hidden entries named after the programmers on
+  the Model 100 (Suzuki, Hayashi, RickY): BASIC's unsaved program, the paste buffer and EDIT's file. The function
+  keys' texts are `FNKTXT`, and BASIC's saved copy `FNKBAS`. The one unnamed callee, `L_5791` (Telcom.asm), which
+  prints a message, waits for its module's round.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -252,6 +268,10 @@ The IDs are M100.
 | `RCVINT`, `RCVIDX`, `SDCHR`, `XONCHK`, `BAUDRS`, `BAUDTB`, `EDGWT`, `XONON`, `XONOFF`, `SERCLR` | The serial port: the receive interrupt and queue, XON/XOFF, the baud rate and the modem's carrier (M100-22). |
 | `IORSM`, `COLDIN`, `SIGNON`, `PRTFRE`, `HOOKIN`, `RAMSIZ`, `CLKINI`, `SETMAX`, `DBLARG`, `BUFCOM` | The cold start's parts, the sign-on, MAXFILES's room, and two helpers at the ROM's end (M100-22). |
 | `FNKPTR`, `PSTPTR`, `PSTLST`, `CSRSAV`, `PWRSET`, `PWRCNT`, `PWRDUE`, `PWRSP`, `CASPBK`, `COMPBK`, `SERSET`, `RMTXOF`, `OWNXOF`, `XONENA`, `SEROPN`, `SNDOFF`, `RCVBUF`, `RCVCNT`, `RCVIN`, `RCVERR`, `AUTXOF`, `BAUDPT`, `RCVMSK`, `CASPOL` | The devices' RAM (M100-22). |
+| `DEVNAM`, `DEVCAL`, `FILCAL`, `INPRET`, `CLSFIN`, `LODTXT`, `LODFIL`, `LODMAN`, `SAVLST`, `CLRBUF`, `CLRMEM`, `CURBUF`, `PSWRET` | The files' helpers: a device's name, the jumps to a driver's routine, a close's and an input's ends, loading and saving a program as text (M100-23). |
+| `DIRSET`, `DIRNAM`, `SWPNAM`, `PSTCLR`, `CASSAV`, `CASWRB`, `SAVEM`, `CSAVEM`, `SAVCO`, `MEMARG`, `SYNQNT`, `CASLOD`, `CASRDB`, `CLDERR`, `CLDTXT`, `CLDVFY`, `VFYMSG`, `LOADM`, `CLOADM`, `LODCO`, `COCHK`, `HIMCHK`, `GETHDR`, `CPYHDR`, `CPYMEM`, `RUNCO`, `CLDVFM`, `CASCMP`, `PRTADR`, `TOPMSG`, `CASNAM`, `CASHBA`, `CASHDO`, `CASHCO`, `CASEND`, `CASWMK`, `CASFBA`, `CASFDO`, `CASFCO`, `CASHDR`, `CASRMK`, `PRTSKP`, `PRTFND`, `PRTFNM`, `FNDMSG` | The directory's entries, the paste buffer, and the cassette's and RAM's BA, DO and CO files (M100-23). |
+| `OPNHOL`, `ADJPTR`, `MOVMEM`, `MOVDWN`, `IOCSET`, `PRTSK2`, `LNKCLR`, `BASRET`, `LLSMSG`, `SETSTK`, `FNKSAV`, `FNKRST`, `CMDSRC` | Directory.asm's: the file area's holes and copies, the Tandy 102's patches, BASIC's entry, the function keys' copies and the commands' table search (M100-23). |
+| `FILTAB`, `FILNUM`, `PBKTBL`, `COTOP`, `COLEN`, `COEXE`, `LODFLG`, `EXEJMP`, `FNKTXT`, `FNKBAS` | The files' RAM (M100-23). |
 | `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places (DDVEND also FACINT's) and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
 | `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `EXPDEN` | The functions' constants and coefficient tables. |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |

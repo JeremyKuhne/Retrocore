@@ -2,6 +2,10 @@
 ;;
 ;; Runs at $6B61-$6CD5. Model100.asm describes the ROM as a whole and how it is named.
 
+;; Inserts the character in A at HL, in the file area (MAKHOL).
+;;
+;; In:    A = the character, HL = where
+;; Out:   HL = past it, carry = set if out of memory
 INSCHR:
     LXI B,$0001
     PUSH PSW
@@ -12,6 +16,15 @@ INSCHR:
     INX H
     RET
 
+;; Makes a hole of BC bytes at HL, moving everything from HL up to STREND up by BC, and COSTRT, VARTAB and ARYTAB
+;; with it (ADJPTR), if 120 bytes are left below the stack.
+;;
+;; Remarks: The hole keeps what was there. DOSTRT is not moved.
+;;
+;; In:    BC = the size, HL = where
+;; Out:   HL = the hole, carry = set if out of memory, with nothing moved
+;; Keeps: BC
+;; Entry: OPNHOL = without the room check
 MAKHOL:
     XCHG
     LHLD STREND
@@ -54,6 +67,12 @@ OPNHOL:
     POP B
     RET
 
+;; Deletes BC bytes at HL, moving everything after them down to STREND, and COSTRT, VARTAB and ARYTAB with it
+;; (ADJPTR).
+;;
+;; In:    BC = the count, HL = where
+;; Out:   BC = minus the count
+;; Keeps: HL
 MASDEL:
     MOV A,B
     ORA C
@@ -86,6 +105,10 @@ MASDEL:
     MOV B,A
     POP H
 
+;; Adds BC to COSTRT, VARTAB and ARYTAB, for bytes inserted or deleted below them.
+;;
+;; In:    BC = the change
+;; Keeps: BC, DE, HL
 ADJPTR:
     PUSH H
     LHLD COSTRT
@@ -100,6 +123,10 @@ ADJPTR:
     POP H
     RET
 
+;; Copies BC bytes from HL to DE, the lowest first.
+;;
+;; In:    HL = the source, DE = the destination, BC = the count, 1 or more
+;; Out:   HL and DE = past them, BC = 0
 MOVMEM:
     MOV A,M
     STAX D
@@ -111,6 +138,10 @@ MOVMEM:
     JNZ MOVMEM
     RET
 
+;; Copies BC bytes from HL to DE, the highest first: HL and DE are the last bytes.
+;;
+;; In:    HL = the source's last byte, DE = the destination's, BC = the count, 1 or more
+;; Out:   HL and DE = below them, BC = 0
 MOVDWN:
     MOV A,M
     STAX D
@@ -122,6 +153,10 @@ MOVDWN:
     JNZ MOVDWN
     RET
 
+;; The ROM's programs' directory entries, copied to DIRTBL at a cold start: BASIC, TEXT, TELCOM, ADDRSS and SCHEDL,
+;; each $B0, its address and its name; then three hidden entries, whose names start with a zero after the programmers'
+;; names in the Model 100's (Suzuki, Hayashi, RickY): BASIC's unsaved program ($88, PRGDIR at $F999), the paste
+;; buffer ($C8, at $F9A4) and EDIT's file ($48, at $F9AF). The Tandy 102 has code inside those names.
 ROMDIR:
     .byte $B0, "IlBASIC  ", $00, $B0, $EE, $5D, $54, $45
     .byte "XT   ", $00, $B0, "FQTELCOM "
@@ -153,6 +188,10 @@ LNKCLR:
 
     .byte $20
 
+;; The menu's BASIC: sets STKTOP (SETSTK), prints the sign-on (SIGNON), and enters BASIC with its program.
+;;
+;; Entry: BASRET = back to BASIC, as from EDIT: BASIC's function keys and their line, SHIFT+PRINT typing LLIST, the
+;;   program relinked and its variables cleared, then READY
 BASIC:
     CALL SETSTK
     CALL SIGNON
@@ -174,9 +213,14 @@ BASRET:
     CALL RUNC
     JMP READY
 
+;; The text SHIFT+PRINT types in BASIC.
 LLSMSG:
     .byte "llist", Ascii::CR, $00
 
+;; Sets STKTOP, the string space's start, to MEMSIZ, or 256 bytes below it when VARTAB is more than 376 bytes below
+;; MEMSIZ.
+;;
+;; Out:   HL = STKTOP
 SETSTK:
     LHLD VARTAB
     LXI B,$0178
@@ -191,11 +235,15 @@ SETSTK_1:
     SHLD STKTOP
     RET
 
+;; Copies the function keys' texts, 128 bytes at FNKTXT, to BASIC's copy at FNKBAS.
 FNKSAV:
     LXI H,FNKTXT
     LXI D,FNKBAS
     JMP FNKRST_1
 
+;; Copies BASIC's function keys' texts from FNKBAS back to FNKTXT.
+;;
+;; Entry: FNKRST_1 = copies 128 bytes from HL to DE
 FNKRST:
     LXI H,FNKBAS
     LXI D,FNKTXT
@@ -204,6 +252,12 @@ FNKRST_1:
     MVI B,$80
     JMP CPYMEM
 
+;; Looks the word at HL up in a table of commands, each 4 characters and its routine's address, ended by $FF.
+;;
+;; Remarks: A match pushes the routine's address under the return address, so that the caller's own RET goes to it.
+;;
+;; In:    HL = the text less 1, DE = the table
+;; Out:   for a match, HL = the text after the word, zero = clear; for none, A = 0 and zero = set
 CMDSRC:
     DCX H
     RST 2

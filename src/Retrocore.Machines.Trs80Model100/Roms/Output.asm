@@ -178,8 +178,8 @@ NAMSTR:
 ;; Evaluates a string and reads it as a file name: an optional device (L_5075), then up to 9 characters, or up to 6
 ;; and an extension after a point, into FILNAM, padded with spaces.
 ;;
-;; Remarks: Reading stops at FILNAM's 9 bytes, leaving any further characters. A device with an empty name gives a
-;; blank name.
+;; Remarks: Reading stops at FILNAM's 9 bytes, leaving any further characters. A device with no file name after it
+;; gives a blank name.
 ;;
 ;; In:    HL = the text, at the expression
 ;; Out:   FILNAM = the name, A, D = the device, zero = set if none was given, HL = the text after it

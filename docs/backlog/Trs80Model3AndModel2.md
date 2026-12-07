@@ -7,7 +7,7 @@ scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-
 
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's oracle past TRSDOS's prompt,
 and with LS-DOS; TRSDOS on the Model II writing a file; the PIO's bit-mode interrupt when its condition already holds;
-Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's ROM; MAME's `cpu_fc86` Model II
+Teledisk images, for TRSDOS-II 4.2; MAME's `cpu_fc86` Model II
 boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
 
 ## Stages
@@ -45,7 +45,11 @@ boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
        A, so here TRSDOS then writes the controller `$01` (restore) where MAME's writes `$D0`; the check passes
        either way. Check the Z80 PIO's documentation for which is right.
      - **Writing.** TRSDOS on the Model II writing a file and its image saved back is untested.
-     - **The keyboard codes** need checking against the Model II keyboard's ROM.
+     - **The keyboard codes.** Done: they are the keyboard ROM's (`65-1991`), checked against its tables, and so is
+       its timing: a code at the end of each scan of the keys, once the last is taken, where it had been ASCII as
+       remembered, every code typed, 10 ms apart. CAPS sets bit 7, which TRSDOS clears; CTRL gives `|`, `\`, `~` and
+       DEL; `` ` `` has no key. MAME runs its keyboard's 8021 disabled, latching ASCII, so it is no check on them (see
+       [the keyboard](../Trs80Model3And2.md#the-keyboard)). Still open: the REPEAT key, as typed text is not held.
      - **The oracle past the prompt.** MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restores the drive and seeks again
        17 times in its first 30 seconds, where ours seeks once, so it asks for the date about 15 seconds later and is as
        slow to list its directory; the comparison stops at `TRSDOS READY` (see

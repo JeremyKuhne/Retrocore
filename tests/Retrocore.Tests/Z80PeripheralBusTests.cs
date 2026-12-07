@@ -378,7 +378,7 @@ public sealed class Z80PeripheralBusTests
         (status & 0x10).Should().Be(0, "bit 4 clear: a byte matched, as a mask of $FF compares no bits");
         (status & 0x20).Should().Be(0, "bit 5 clear: the end of a block");
 
-        // Load sets bit 5 and keeps bit 4, which only a reset or Reinitialize Status Byte sets (the status byte).
+        // Load sets bit 5 and leaves bit 4 clear: only a reset or Reinitialize Status Byte sets it again.
         machine.Bus.Out(0xF8, 0xCF);
         machine.Bus.Out(0xF8, 0xBF);
         status = machine.Bus.In(0xF8);
@@ -510,8 +510,8 @@ public sealed class Z80PeripheralBusTests
     }
 
     /// <summary>
-    ///  With auto restart, the end of a block starts the next and leaves the status byte's bit 5 set, as the end of
-    ///  a block that restarts does not set it (UM008101-0601, Interrupts, page 102).
+    ///  With auto restart, the end of a block starts the next and leaves the status byte's bit 5 set, showing no end of
+    ///  a block, as the manual says of Auto Restart (UM008101-0601, the Interrupts section).
     /// </summary>
     [TestMethod]
     public void DmaAutoRestartLeavesTheEndOfBlockBitSet()

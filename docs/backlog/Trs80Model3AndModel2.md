@@ -7,7 +7,7 @@ scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-
 
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's oracle past TRSDOS's prompt,
 and with LS-DOS; the PIO's bit-mode interrupt when its condition already holds;
-Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's ROM; MAME's `cpu_fc86` Model II
+Teledisk images, for TRSDOS-II 4.2; MAME's `cpu_fc86` Model II
 boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
 
 ## Stages
@@ -45,13 +45,18 @@ boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
        A, so here TRSDOS then writes the controller `$01` (restore) where MAME's writes `$D0`; the check passes
        either way. Check the Z80 PIO's documentation for which is right.
      - **Writing.** Done: TRSDOS 1.2, 2.0a and 2.0b copy a file on their one disk, and the image saved back boots and
-       lists it (`Trs80Model2RomTests.DosSavesAFile`). The copy had stopped with `ERROR 128`, where MAME 0.289's
-       finishes. TRSDOS checks each sector it writes by reading it back through a DMA search, with port A at its own
-       code at `$0C0E`, but the DMA did not model searches and wrote what it read there, over TRSDOS's seek routine;
-       the next seek then went to whatever the data register held, track 0, whose FM IDs a double-density verify does
-       not find. The DMA now searches, writing nothing, compares with the match and mask bytes, and stops and
-       interrupts on a match (`Z80PeripheralBusTests.DmaSearchWritesNothing` and `DmaSearchStopsOnMatch`).
-     - **The keyboard codes** need checking against the Model II keyboard's ROM.
+       lists it (`Trs80Model2RomTests.DosSavesAFile`). The copy had stopped with `ERROR 128`, where MAME 0.289's, given
+       the same keys by hand, finishes. A trace of the ports showed why: TRSDOS checks each sector it writes by reading
+       it back through a DMA search, with port A at its own code at `$0C0E`, but the DMA did not model searches and
+       wrote what it read there, over TRSDOS's seek routine; the next seek then went to whatever the data register held,
+       track 0, whose FM IDs a double-density verify does not find. The DMA now searches, writing nothing, compares with
+       the match and mask bytes, and stops and interrupts on a match (`Z80PeripheralBusTests.DmaSearchWritesNothing` and
+       `DmaSearchStopsOnMatch`).
+     - **The keyboard codes.** Done: they are the keyboard ROM's (`65-1991`), checked against its tables, and so is
+       its timing: a code at the end of each scan of the keys, once the last is taken, where it had been ASCII as
+       remembered, every code typed, 10 ms apart. CAPS sets bit 7, which TRSDOS clears; CTRL gives `|`, `\`, `~` and
+       DEL; `` ` `` has no key. MAME runs its keyboard's 8021 disabled, latching ASCII, so it is no check on them (see
+       [the keyboard](../Trs80Model3And2.md#the-keyboard)). Still open: the REPEAT key, as typed text is not held, and the `$FF` its ROM sends at power-on.
      - **The oracle past the prompt.** MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restores the drive and seeks again
        17 times in its first 30 seconds, where ours seeks once, so it asks for the date about 15 seconds later and is as
        slow to list its directory; the comparison stops at `TRSDOS READY` (see

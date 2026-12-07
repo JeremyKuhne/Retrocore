@@ -2,6 +2,7 @@
 ;;
 ;; Runs at $4222-$4643. Model100.asm describes the ROM as a whole and how it is named.
 
+;; Prints a carriage return and a line feed.
 CRLF:
     MVI A,$0D
     RST 4
@@ -9,61 +10,79 @@ CRLF:
     RST 4
     RET
 
+;; BEEP: prints BEL, which sounds the buzzer (BELL).
 ST_BEEP:
     MVI A,$07
     RST 4
     RET
 
+;; Prints VT, which homes the cursor.
 HOME:
     MVI A,$0B
     RST 4
     RET
 
+;; Prints FF, which clears the screen.
 CLS:
     MVI A,$0C
     RST 4
     RET
 
+;; Prints ESC T, which protects the bottom line, the system line, from the screen's scrolling and writing (SYSON).
 SETSYS:
     MVI A,$54
     JMP ESCA
 
+;; Prints ESC U, which lets the bottom line be written and scrolled with the rest (SYSOFF).
 RSTSYS:
     MVI A,$55
     JMP ESCA
 
+;; Prints ESC V, which stops a line feed on the last line from scrolling the screen (LCKON).
 LOCK:
     MVI A,$56
     JMP ESCA
 
+;; Prints ESC W, which lets a line feed on the last line scroll the screen again (LCKOFF).
 UNLOCK:
     MVI A,$57
     JMP ESCA
 
+;; Prints ESC P, which shows the cursor (DSPCON).
 CURSON:
     MVI A,$50
     JMP ESCA
 
+;; Prints ESC Q, which hides the cursor (DSPCOF).
 CUROFF:
     MVI A,$51
     JMP ESCA
 
+;; Prints ESC M, which deletes the cursor's line (DSPDLN).
 DELLIN:
     MVI A,$4D
     JMP ESCA
 
+;; Prints ESC L, which inserts a blank line at the cursor (DSPILN).
 INSLIN:
     MVI A,$4C
     JMP ESCA
 
+;; Prints ESC K, which erases to the end of the cursor's line (DSPEOL).
 ERAEOL:
     MVI A,$4B
     JMP ESCA
 
+;; Prints ESC X, which restores an escape sequence that another ESC interrupted (ESCRES).
 ESCRSM:
     MVI A,$58
     JMP ESCA
 
+;; Turns reverse video on (ENTREV) if the byte at HL is nonzero.
+;;
+;; In:    HL = the flag
+;; Entry: ENTREV = prints ESC p, which turns reverse video on (RVSON), EXTREV = prints ESC q, which turns it off
+;;   (RVSOFF), ESCA = prints ESC and the character in A
 REVIF:
     ORA M
     RZ
@@ -83,6 +102,9 @@ ESCA:
     RST 4
     RET
 
+;; Moves the cursor to the start of the bottom line, the system line (SCRLIN).
+;;
+;; Entry: POSIT = moves the cursor to column H, row L, by ESC Y
 BOTLIN:
     LHLD SCRLIN
     MVI H,$01
@@ -98,6 +120,9 @@ POSIT:
     RST 4
     RET
 
+;; Erases the function keys' line, if it is shown, putting the cursor back.
+;;
+;; Out:   A = 0
 ERAFNK:
     LDA SYSLIN
     ANA A
@@ -113,6 +138,9 @@ ERAFNK:
     XRA A
     RET
 
+;; Sets the function keys' texts from the table at HL (STFNK) and shows their line.
+;;
+;; Entry: DSPFNK = shows the function keys' line
 STDSPF:
     CALL STFNK
 
@@ -175,15 +203,22 @@ DSPFNK_4:
     XRA A
     RET
 
+;; Shows the character in A on the screen, keeping every register, through RST 7's hook $08.
+;;
+;; Remarks: The character goes to the screen SCRNUM selects: the LCD, through DSPCHR with the cursor hidden while
+;; it changes, or, for any other, RST 7's hook $3C. LCDCSR keeps the LCD's cursor after it.
+;;
+;; In:    A = the character
+;; Entry: DSP_1 = for the LCD device, without saving the registers, DSP_3 = shows the cursor again, if it is on
 DSP:
     PUSH H
     PUSH D
     PUSH B
     PUSH PSW
-    RST 7
+    RST 7                               ; the hook $08
     .byte $08                           ; the hook's offset in the table at $FADA
     CALL DSP_1
-    JMP L_14ED
+    JMP L_14ED                          ; restore the registers and return
 
 DSP_1:
     MOV C,A
@@ -191,10 +226,10 @@ DSP_1:
     STA D_FAC7
     LDA SCRNUM
     ANA A
-    JNZ DSP_4
+    JNZ DSP_4                           ; another screen
     CALL DSP_2
     LHLD CSRY
-    SHLD LCDCSR
+    SHLD LCDCSR                         ; the LCD's cursor
     RET
 
 DSP_2:
@@ -214,11 +249,18 @@ DSP_4:
     RST 7
     .byte $3C                           ; the hook's offset in the table at $FADA
 
+;; Writes the character in C at the cursor, or carries out a control code or an escape sequence.
+;;
+;; Remarks: In an escape sequence (ESCSTA) the character goes to DSPESC. TAB and DEL have their own routines and the
+;; other control codes go through LCDCTL (DSPCTL). A printable character is put at the cursor (DSPPUT) and the
+;; cursor moved right; at the end of the line it goes to the next line's start (DSPLF).
+;;
+;; In:    C = the character
 DSPCHR:
     LXI H,ESCSTA
     MOV A,M
     ANA A
-    JNZ DSPESC
+    JNZ DSPESC                          ; in an escape sequence
     MOV A,C
     LHLD CSRY
     CPI $09
@@ -227,12 +269,18 @@ DSPCHR:
     JZ DSPDEL
     CPI $20
     JC DSPCTL
-    CALL DSPPUT
+    CALL DSPPUT                         ; a printable character
     CALL DSPRHT
-    RNZ
+    RNZ                                 ; not at the end of the line
     MVI H,$01
-    JMP DSPLF
+    JMP DSPLF                           ; the next line
 
+;; Carries out the control code in A through LCDCTL, ignoring codes it does not list.
+;;
+;; Remarks: Each routine is entered with HL = the cursor, CSRY and CSRX.
+;;
+;; In:    A = the code
+;; Entry: DSPCTL_1 = searches the C entries before HL+1 for A, for DSPESC
 DSPCTL:
     LXI H,$4388
     MVI C,$08
@@ -241,7 +289,7 @@ DSPCTL_1:
     INX H
     INX H
     DCR C
-    RM
+    RM                                  ; not in the table
     CMP M
     INX H
     JNZ DSPCTL_1
@@ -249,7 +297,7 @@ DSPCTL_1:
     INX H
     MOV H,M
     MOV L,A
-    PUSH H
+    PUSH H                              ; the routine, when this returns
     LHLD CSRY
     RET
 
@@ -263,6 +311,9 @@ LCDCTL:
     DISPATCH $0D, DSPCR
     DISPATCH $1B, ESCST
 
+;; Returns from its caller if the byte at $FAC7 is nonzero, leaving the screen as it is.
+;;
+;; Remarks: DSP_1 clears the byte; nothing else in the ROM sets it.
 DRWCHK:
     LDA D_FAC7
     ANA A
@@ -270,11 +321,18 @@ DRWCHK:
     POP PSW
     RET
 
+;; Gives the last line the screen scrolls: 8, or 7 when the system line is protected (SYSLIN).
+;;
+;; Out:   A = the line
 LSTLIN:
     LDA SYSLIN
     ADI $08
     RET
 
+;; ESC Y: the next two characters are the cursor's row and column, each plus $1F.
+;;
+;; Entry: ESCST = starts an escape sequence, the next character naming it, ESCEND = ends it, for an ordinary
+;;   character next
 ESCY:
     MVI A,$02
     .byte $01                           ; LXI B,$AF3E: skips the next two bytes
@@ -311,13 +369,20 @@ ESCTAB:
     DISPATCH 'W', LCKOFF
     DISPATCH 'X', ESCRES
 
+;; Takes the character in C as part of an escape sequence: its code, or ESC Y's row or column.
+;;
+;; Remarks: An ESC inside a sequence keeps the sequence's state in ESCSTA+1 and starts a new one, which ESC X can
+;; take back (ESCRES). ESC Y's row is kept within the lines, the system line counting only while it is open, and its
+;; column within LINLEN.
+;;
+;; In:    C = the character, HL = ESCSTA
 DSPESC:
     MOV A,C
     CPI $1B
     MOV A,M
-    JZ DSPESC_3
+    JZ ESCNST                           ; another ESC
     ANA A
-    JP DSPESC_1
+    JP DSPESC_1                         ; ESC Y's coordinates
     CALL ESCEND
     MOV A,C
     LXI H,$43B6
@@ -329,7 +394,7 @@ DSPESC_1:
     STA ESCSTA
     LDA LINLEN
     LXI D,CSRX
-    JZ DSPESC_2
+    JZ DSPESC_2                         ; the second: the column
     LDA SCRLIN
     LXI H,SYSLIN
     ADD M
@@ -341,12 +406,15 @@ DSPESC_2:
     SUI $20
     CMP B
     INR A
-    STAX D
+    STAX D                              ; within the screen
     RC
     MOV A,B
     STAX D
     RET
 
+;; ESC p: turns reverse video on, for the characters that follow (REVFLG).
+;;
+;; Entry: RVSOFF = ESC q: turns it off
 RVSON:
     .byte $F6                           ; ORI $AF: skips the next byte
 
@@ -355,6 +423,9 @@ RVSOFF:
     STA REVFLG
     RET
 
+;; ESC U: opens the system line to the screen's writing and scrolling (SYSLIN).
+;;
+;; Entry: SYSON = ESC T: protects it
 SYSOFF:
     XRA A
     .byte $C2                           ; JNZ $FF3E: skips the next two bytes, unless it jumps
@@ -364,6 +435,9 @@ SYSON:
     STA SYSLIN
     RET
 
+;; ESC V: stops a line feed on the last line from scrolling the screen (SCRLCK).
+;;
+;; Entry: LCKOFF = ESC W: lets it scroll again
 LCKON:
     .byte $F6                           ; ORI $AF: skips the next byte
 
@@ -372,11 +446,15 @@ LCKOFF:
     STA SCRLCK
     RET
 
-DSPESC_3:
+;; Keeps the escape sequence's state in A at ESCSTA+1 and starts a new sequence, for an ESC inside one (DSPESC).
+;;
+;; In:    HL = ESCSTA
+ESCNST:
     INX H
     MOV M,A
     JMP ESCST
 
+;; ESC X: takes back the escape sequence's state that a nested ESC kept (ESCNST), clearing the copy.
 ESCRES:
     LXI H,ESCSTA+1
     MOV A,M
@@ -385,6 +463,10 @@ ESCRES:
     MOV M,A
     RET
 
+;; ESC C: moves the cursor right one column, unless it is at the end of the line.
+;;
+;; In:    HL = the cursor
+;; Out:   zero = set if it is at the end
 DSPRHT:
     LDA LINLEN
     CMP H
@@ -392,22 +474,38 @@ DSPRHT:
     INR H
     JMP CSRSET
 
+;; ESC D: moves the cursor left one column, unless it is at the start of the line.
+;;
+;; In:    HL = the cursor
+;; Out:   zero = set if it is at the start
 DSPLFT:
     DCR H
     RZ
     JMP CSRSET
 
+;; BS: moves the cursor left, to the end of the line above from the start of a line, and stops at the top left.
+;;
+;; In:    HL = the cursor
 DSPBSP:
     CALL DSPLFT
     RNZ
     LDA LINLEN
     MOV H,A
 
+;; ESC A: moves the cursor up a line, unless it is on the top one.
+;;
+;; In:    HL = the cursor
 DSPUP:
     DCR L
     RZ
     JMP CSRSET
 
+;; ESC B: moves the cursor down a line, unless it is on the last line the screen scrolls.
+;;
+;; Remarks: A cursor on the protected system line moves up to the line above it instead.
+;;
+;; In:    HL = the cursor
+;; Out:   zero = set if it is on the last line
 DSPDWN:
     CALL L_63CD
     CMP L
@@ -415,6 +513,10 @@ DSPDWN:
     JC DSPDWN_1
     INR L
 
+;; Sets the cursor, CSRY and CSRX, from HL.
+;;
+;; In:    H = the column, L = the row
+;; Keeps: A, BC, DE, HL
 CSRSET:
     SHLD CSRY
     RET
@@ -424,6 +526,7 @@ DSPDWN_1:
     XRA A
     JMP CSRSET
 
+;; TAB: writes spaces until the cursor's column is a multiple of 8 plus 1, or the line wraps.
 DSPTAB:
     LDA CSRX
     PUSH PSW
@@ -432,23 +535,32 @@ DSPTAB:
     POP B
     LDA CSRX
     CMP B
-    RZ
+    RZ                                  ; it wrapped
     DCR A
     ANI $07
     JNZ DSPTAB
     RET
 
+;; LF: moves the cursor down a line, scrolling the screen up on the last line unless it is locked (SCRLCK).
+;;
+;; Remarks: Scrolling deletes the top line (DSPDLN_1) and, when TELCOM keeps the previous screen, scrolls that copy
+;; too (PRVSCR).
+;;
+;; In:    HL = the cursor
 DSPLF:
     CALL DSPDWN
-    RNZ
+    RNZ                                 ; not the last line
     LDA SCRLCK
     ANA A
-    RNZ
+    RNZ                                 ; locked: no scrolling
     CALL CSRSET
     CALL PRVSCR
     MVI L,$01
     JMP DSPDLN_1
 
+;; VT and ESC H: moves the cursor to the top left.
+;;
+;; Entry: DSPCR = CR: moves it to the start of its line
 DSPHOM:
     MVI L,$01
 
@@ -456,18 +568,26 @@ DSPCR:
     MVI H,$01
     JMP CSRSET
 
+;; ESC P: shows the cursor (CSRFLG, SHWCSR).
 DSPCON:
     MVI A,$01
     STA CSRFLG
     CALL DRWCHK
     JMP SHWCSR
 
+;; ESC Q: hides the cursor (CSRFLG, HIDCSR).
 DSPCOF:
     XRA A
     STA CSRFLG
     CALL DRWCHK
     JMP HIDCSR
 
+;; ESC M: deletes the cursor's line, moving the lines below it up and blanking the last.
+;;
+;; Remarks: The cursor goes to the start of its line.
+;;
+;; In:    HL = the cursor
+;; Entry: DSPDLN_1 = deletes line L, for DSPLF
 DSPDLN:
     CALL DSPCR
 
@@ -495,6 +615,9 @@ DSPDLN_3:
     JNZ DSPDLN_2
     JMP DSPERL
 
+;; ESC L: inserts a blank line at the cursor's, moving the lines below it down; the last is lost.
+;;
+;; In:    HL = the cursor
 DSPILN:
     CALL DSPCR
     CALL DRWCHK
@@ -522,6 +645,11 @@ DSPILN_2:
     JNZ DSPILN_1
     JMP DSPERL
 
+;; Reads the character at column H, row L, and whether it is reversed.
+;;
+;; In:    H = the column, L = the row
+;; Out:   C = the character, A = nonzero if it is reversed
+;; Keeps: HL
 GETCEL:
     PUSH H
     PUSH H
@@ -533,6 +661,7 @@ GETCEL:
     POP H
     RET
 
+;; DEL: backspaces and blanks the character there, in normal video, leaving the cursor on it.
 DSPDEL:
     LDA REVFLG
     PUSH PSW
@@ -548,9 +677,15 @@ DSPDEL:
     RZ
     JMP ENTREV
 
+;; ESC l: erases the cursor's line, from its start.
+;;
+;; In:    L = the row
 DSPERL:
     MVI H,$01
 
+;; ESC K: erases from the cursor to the end of its line.
+;;
+;; In:    HL = the cursor
 DSPEOL:
     CALL DRWCHK
 
@@ -564,10 +699,14 @@ DSPEOL_1:
     JC DSPEOL_1
     RET
 
+;; FF, ESC E and ESC j: clears the screen and homes the cursor, clearing TELCOM's previous screen too (PRVCLR).
 DSPCLS:
     CALL DSPHOM
     CALL PRVCLR
 
+;; ESC J: erases from the cursor to the end of the screen's last scrolling line.
+;;
+;; In:    HL = the cursor
 DSPEOF:
     CALL DRWCHK
 
@@ -581,10 +720,17 @@ DSPEOF_1:
     INR L
     JMP DSPEOF_1
 
+;; Puts the character in C at the cursor, reversed if REVFLG says so.
+;;
+;; In:    C = the character, HL = the cursor
 DSPPUT:
     CALL DRWCHK
     LDA REVFLG
 
+;; Puts a character at column H, row L: in the screen's memory, in the reverse bitmap, and on the LCD.
+;;
+;; In:    C = the character, A = nonzero to reverse it, H = the column, L = the row
+;; Keeps: HL
 PUTCEL:
     PUSH H
     PUSH PSW
@@ -595,7 +741,7 @@ PUTCEL:
     CALL CELADR
     MOV M,C
     POP D
-    CALL DRWCHR
+    CALL DRWCHR                         ; on the LCD
     POP PSW
     ANA A
     POP H
@@ -604,11 +750,15 @@ PUTCEL:
     MVI A,$0D
     SIM
     EI
-    CALL CSRINV
+    CALL CSRINV                         ; reversed: invert the cell
     MVI A,$09
     SIM
     RET
 
+;; Gives the address in the screen's memory (BEGLCD) of column H, row L.
+;;
+;; In:    H = the column, L = the row, both from 1
+;; Out:   HL = the address
 CELADR:
     MOV A,L
     ADD A
@@ -623,11 +773,14 @@ CELADR:
     MOV D,A
     MOV L,H
     MVI H,$00
-    DAD D
+    DAD D                               ; BEGLCD - 41 + 40 * L + H
     LXI D,BEGLCD+$100-$29
     DAD D
     RET
 
+;; Sets or clears the reverse bit of column H, row L.
+;;
+;; In:    A = nonzero to set it, H = the column, L = the row
 REVSET:
     MOV B,A
     CALL REVBIT
@@ -644,6 +797,10 @@ REVSET_1:
     MOV M,A
     RET
 
+;; Finds the reverse bit of column H, row L: five bytes a row from REVMAP, the first column in the top bit.
+;;
+;; In:    H = the column, L = the row
+;; Out:   HL = the byte, A = the bit's mask
 REVBIT:
     MOV A,L
     ADD A
@@ -674,6 +831,10 @@ REVBIT_1:
     JP REVBIT_1
     RET
 
+;; Flips the reverse bit of column H, row L.
+;;
+;; In:    H = the column, L = the row
+;; Keeps: HL
 REVFLP:
     PUSH H
     CALL REVBIT
@@ -682,6 +843,9 @@ REVFLP:
     POP H
     RET
 
+;; Fills TELCOM's copy of the previous screen at PRVBUF with spaces, when $F650's bit 6 says it is kept.
+;;
+;; Keeps: HL
 PRVCLR:
     CALL DRWCHK
     LDA D_F650
@@ -701,6 +865,7 @@ PRVCLR_1:
     POP H
     RET
 
+;; Scrolls TELCOM's copy of the previous screen up a line, when $F650's bit 6 says it is kept.
 PRVSCR:
     CALL DRWCHK
     LDA D_F650
@@ -711,6 +876,7 @@ PRVSCR:
     LXI B,$0140
     JMP L_6BDB
 
+;; Draws the whole screen again from its memory, the cursor hidden meanwhile.
 REDRAW:
     CALL HIDCSR
     MVI L,$01
@@ -731,6 +897,7 @@ REDRAW_2:
     JNZ REDRAW_1
     JMP DSP_3
 
+;; Draws TELCOM's copy of the previous screen, PRVBUF, on the LCD.
 PRVSHW:
     LXI H,PRVBUF
     MVI E,$01
@@ -756,6 +923,7 @@ PRVSHW_2:
     JNZ PRVSHW_1
     RET
 
+;; Prints "? " and reads a line (INLIN, which follows).
 QINLIN:
     MVI A,$3F
     RST 4

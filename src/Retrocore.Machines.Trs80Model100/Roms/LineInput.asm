@@ -35,7 +35,7 @@ INLINC:
     JNC GOODCH                          ; a printing character
     LXI H,INLCTL-2                      ; the control keys
     MVI C,$07                           ; seven of them
-    JMP DSPCTL_1                          ; the key's routine, if it has one
+    JMP DSPCTL_1                        ; the key's routine, if it has one
 
 ;; INLIN's control keys and their routines, which DSPCTL_1 searches.
 INLCTL:

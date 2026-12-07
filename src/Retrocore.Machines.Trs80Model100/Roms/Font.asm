@@ -2,10 +2,13 @@
 ;;
 ;; Runs at $770B-$7D32. Model100.asm describes the ROM as a whole and how it is named.
 
-D_770B:
+;; The command IOCBOT sends the optional I/O controller to boot from it.
+IOCBTC:
     .byte $02, $01, $00, $00, $01
 
-D_7710:
+;; The character set's glyphs: a blank for $20, then five columns a character from $20 to $7F, the first byte
+;; the left column and bit 0 the top row.
+FONT:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $4F, $00, $00, $00, $07, $00, $07, $00
     .byte $14, $7F, $14, $7F, $14, $24, $2A, $7F, $2A, $12, $23, $13, $08, $64, $62, $3A
     .byte $45, $4A, $30, $28, $00, $04, $02, $01, $00, $00, $1C, $22, $41, $00, $00, $41
@@ -144,17 +147,20 @@ D_7845:
     .byte $03, $07, $0F, $1F, $3F, $FC, $F8, $F0, $E0, $C0, $80, $55, $AA, $55, $AA, $55
     .byte $AA
 
-D_7BF1:
+;; The characters of the keys without SHIFT: 44 keys, by key number.
+KBNORM:
     .byte $7A, $78, $63, $76, $62, $6E, $6D, $6C, $61, $73, $64, $66, $67, $68, $6A, $6B
     .byte $71, $77, $65, $72, $74, $79, $75, $69, $6F, $70, $5B, $3B, $27, $2C, $2E, $2F
     .byte $31, $32, $33, $34, $35, $36, $37, $38, $39, $30, $2D, $3D
 
-D_7C1D:
+;; The characters of the keys with SHIFT, and with CTRL for the letters: KBNORM's 44 keys.
+KBSHFT:
     .byte $5A, $58, $43, $56, $42, $4E, $4D, $4C, $41, $53, $44, $46, $47, $48, $4A, $4B
     .byte $51, $57, $45, $52, $54, $59, $55, $49, $4F, $50, $5D, $3A, $22, $3C, $3E, $3F
     .byte $21, $40, $23, $24, $25, $5E, $26, $2A, $28, $29, $5F, $2B
 
-D_7C49:
+;; The characters of the keys with GRAPH, unshifted then shifted.
+KBGRPH:
     .byte $00, $83, $84, $00, $95, $96, $81, $9A, $85, $8B, $00, $82, $00, $86, $00, $9B
     .byte $93, $94, $8F, $89, $87, $90, $91, $8E, $98, $80, $60, $92, $8C, $99, $97, $8A
     .byte $88, $9C, $9D, $9E, $9F, $B4, $B0, $A3, $7B, $7D, $5C, $8D, $E0, $EF, $FF, $00
@@ -163,40 +169,47 @@ D_7C49:
     .byte $E5, $E6, $00, $00, $00, $00, $7C, $00
 
 .if MODEL = 100
-D_7CA1:
+
+;; The characters of the keys with CODE, unshifted then shifted.
+KBCODE:
     .byte $CE, $A1, $A2, $BD, $00, $CD, $00, $CA, $B6, $A9, $BB, $00, $00, $00, $CB, $C9
     .byte $C8, $00, $C6, $00, $00, $CC, $B8, $C7, $B7, $AC, $B5, $AD, $A0, $BC, $CF, $AE
     .byte $C0, $00, $C1, $00, $00, $00, $C4, $C2, $C3, $AF, $C5, $BE, $00, $DF, $AB, $DE
     .byte $00, $00, $A5, $DA, $B1, $B9, $D7, $BF, $00, $00
 
-D_7CDB:
+;; The codes of the keys from $2C up, with SHIFT: the arrows, space, BS, TAB, ESC, PASTE, LABEL, PRINT, ENTER
+;; and the function keys.
+KBFSHF:
     .byte $DB, $D9, $D8, $00, $D6, $AA, $BA, $DC, $B3, $D5, $B2, $00, $00, $00, $A4, $DD
     .byte $00, $00, $D0, $00
 
-D_7CEF:
+;; The codes of the keys from $2C up, without SHIFT.
+KBFUNC:
     .byte $D1, $00, $00, $00, $D4, $D2, $D3
 .else
-D_7CA1:
+KBCODE:
     .byte $A1, $D1, $BD, $CE, $CF, $CD, $BC, $CA, $C8, $A9, $BB, $A2, $00, $00, $CB, $C9
     .byte $B6, $D3, $C6, $00, $00, $00, $B8, $C7, $B7, $AC, $B5, $AD, $A0, $00, $D5, $AE
     .byte $C0, $00, $C1, $00, $00, $00, $C4, $C2, $C3, $AF, $C5, $BE, $DF, $D0, $DE, $00
     .byte $00, $D6, $DD, $DA, $D8, $B9, $D7, $BF, $00, $00
 
-D_7CDB:
+KBFSHF:
     .byte $DB, $D9, $B1, $D2, $00, $AA, $BA, $AB, $B3, $00, $B2, $00, $A5, $00, $A4, $00
     .byte $D4, $DC, $CC, $00
 
-D_7CEF:
+KBFUNC:
     .byte $00, $00, $00, $00, $00, $00, $00
 .endif
 
     .byte $A6, $A7, $A8
 
-D_7CF9:
+;; The seven keys NUM makes digits, each with its digit.
+KBNUM:
     .byte $6D, $30, $6A, $31, $6B, $32, $6C, $33, $75, $34, $69, $35, $6F, $36, $01, $06
     .byte $14, $02, $20, $7F, $09, $1B, $8B, $88, $8A, $0D, $80, $81, $82, $83, $84, $85
     .byte $86, $87, $1D, $1C, $1E, $1F, $20, $08, $09, $1B, $8B, $88, $89, $0D, $80, $81
     .byte $82, $83, $84, $85, $86, $87
 
-D_7D2F:
+;; The codes of the four arrow keys with CTRL.
+KBCARW:
     .byte $51, $52, $57, $5A

@@ -172,6 +172,19 @@ The IDs are M100.
   calls, waits for Startup.asm's round. A label inside one of Level II's or MBASIC's own named labels is numbered
   after the documented routine around it (M100-12), as MBASIC's `FFXFLV_1` is inside FFXLV3: `FOUTCV_1`, `FFXFLV_1`,
   `FOUBE1_1`.
+- M100-21. The screen, keyboard and output drivers, Lcd.asm, LcdDriver.asm, Keyboard.asm and Output.asm, are Tandy's
+  own code, read by hand. The screen's control codes and escape sequences take Level II's names for its video driver's
+  (`DSP`, `DSPCTL`, `DSPHOM`, `DSPCR`, `DSPUP`, `DSPDWN`, `DSPLFT`, `DSPRHT`, `DSPBSP`, `DSPEOL`, `DSPEOF`, `DSPCON`,
+  `DSPCOF`) where the handler does the same job, and `DELAY` and `KEYDWN` are Level II's names too; Output.asm's file
+  routines are MBASIC's (`NAMFIL`, `FILIDX`, `FILFRM`, `FININL`, `QINLIN`). The rest are SDK names (the table below):
+  the escape sequences' handlers, the screen's memory and reverse bitmap, TELCOM's previous screen, the LCD's ten
+  HD44102 drivers, the cursor, the keyboard's scan, queue and decoding, the clock chip, and the optional I/O
+  controller on ports $80 to $83, the Technical Reference's term for the device there (`IOC`); the five bytes at $770B
+  (M100-9) are `IOCBTC`, its boot command, and the keyboard's tables in Font.asm are named for the modifier they
+  serve. The Model 100 and the Tandy 102 put different routines at $7304: the 100's, `PIOBLK`, reads a block from
+  ports $70 to $73 and nothing calls it; the 102's, `USGSTR`, is PRINT USING's. The Technical Reference calls POSIT a
+  routine that gets the cursor's position; it sets it, by ESC Y. `L_4F0A` (Disk.asm), `L_5075` and `L_2542`, which
+  these call, wait for their modules' rounds.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -191,6 +204,11 @@ The IDs are M100.
 | `SETTIM`, `CLKARG` to `CLKDIG`, `GETCLK` (Devices.asm), `TIMCMD`, `TRPSET` to `TRPLIN`, `TICK`, `PWRRLD`, `KEYPRT`, `KEYTXT`, `PSETC`, `GLINE`, `DRWLIN`, `GETXY`, `PRTAT`, `SETSCR`, `CSRLN1` | Commands.asm's statements and the 4 ms interrupt (M100-18). |
 | `LODRAM`, `SAVRAM`, `SAVASC`, `SAVBA`, `DIRLST`, `KILCO`, `KILEDT`, `KILBA`, `DELBA`, `FILARG`, `ISUNSV`, `FNDCO`, `FNDDO`, `FNDBA`, `FNDEXT`, `FNDFIL`, `NXTDIR`, `FREDIR`, `NEWPGM`, `DELLST`, `DELBLK`, `LNKFIL`, `NXTFIL`, `NEWBAS`, `NAMLEN`, `NAMTXT`, `PRGDIR` | Commands.asm's RAM files: LOAD, SAVE, FILES, KILL, NAME and NEW's parts, and the directory's routines (M100-19). |
 | `DADDV`, `DADDM`, `DSUBM`, `DMULM`, `DDIVM`, `DCMPM`, `DSQUAR`, `MANSUB`, `BCDADD`, `MULDBL`, `FACINT`, `FACLEN`, `MOVAR`, `MOVRMN`, `VMOVAM`, `MOVE1D`, `MOVEUP`, `MOVEDN`, `MOV8HD`, `MOV8DH`, `DMOVAF` to `DMOVMF`, `PUSHDF`, `PUSHDM`, `POPDF`, `POPDM`, `DSWAP`, `ABSNEG`, `POLYX2`, `ATNLT1`, `ATNSER`, `RNDCLR`, `RNDSET`, `DPWR`, `IPWR`, `PWRMUL`, `PWRINT`, `FOUTLZ`, `FOUTDV`, `FOUTSD`, `CONTBL` | The math package's own: the double-precision operations on a number at HL, the BCD helpers, the 8-byte moves and pushes, the functions' parts, the ^ operator's, and FOUT's for BCD digits (M100-20). |
+| `ESCRSM`, `REVIF`, `BOTLIN`, `DSPCHR`, `DRWCHK`, `LSTLIN`, `ESCY`, `ESCST`, `ESCEND`, `DSPESC`, `ESCNST`, `ESCRES`, `RVSON`, `RVSOFF`, `SYSON`, `SYSOFF`, `LCKON`, `LCKOFF`, `CSRSET`, `DSPTAB`, `DSPLF`, `DSPDLN`, `DSPILN`, `DSPDEL`, `DSPERL`, `DSPCLS`, `DSPPUT`, `GETCEL`, `PUTCEL`, `CELADR`, `REVSET`, `REVBIT`, `REVFLP`, `PRVCLR`, `PRVSCR`, `PRVSHW`, `REDRAW` | The screen's escape sequences, its memory and reverse bitmap, and TELCOM's previous screen (M100-21). |
+| `LCDCEL`, `LCDRD`, `LCDWR`, `LCDXFR`, `LCDSTP`, `LCDALL`, `LCDSEL`, `LCDWT`, `CELTOP`, `CELBOT`, `DRVALL`, `PLTTOP`, `PLTBOT`, `INTOFF`, `INTON`, `INTRET`, `BELL`, `BUZZ`, `IOCTST` to `IOCIN`, `IOCBTC`, `PIOBLK` | The LCD's drivers, the clock interrupt's mask and exit, the buzzer, and the optional I/O controller (M100-21). |
+| `KEYSCN`, `KEYNEW`, `BRKKEY`, `KEYDEC`, `KEYIDL`, `KEYCTL`, `KEYCAP`, `KEYNUM`, `SHFBRK`, `KEYMOD`, `KBNORM` to `KBCARW`, `CLKRD`, `CLKWR`, `CLKCMD`, `CSRBLK`, `CSRINV`, `HIDCSR`, `SHWCSR`, `DRWCHR`, `SETCEL`, `FONT`, `USGSTR`, `RCVDEL` | The keyboard's scan, decoding and tables, the clock chip, the cursor and the character set (M100-21). |
+| `LPTOUT`, `NAMSTR`, `NAMCHR`, `FILPTR` | Output.asm's: the printer, a file name in memory, and a file number made current (M100-21). |
+| `SCRNUM`, `SCRLIN`, `SYSLIN`, `SCRLCK`, `CSRFLG`, `LCDCSR`, `ESCSTA`, `REVFLG`, `REVMAP`, `PRVBUF`, `LPTLST`, `LPTOK`, `PORTE8`, `KBTICK`, `KBIDLE`, `KBRAW`, `KBDEB`, `KBMOD`, `KBMDS`, `KBRPT`, `KBDBC`, `KBKEY`, `KBBIT`, `KBADR`, `KBCNT`, `KBSPC`, `CELBUF`, `CSRSTA`, `BLKCNT`, `CELROW`, `CELCOL`, `CELPTR`, `DRWSP`, `IOCCMD`, `IOCFLG` | The drivers' RAM (M100-21). |
 | `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places (DDVEND also FACINT's) and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
 | `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `EXPDEN` | The functions' constants and coefficient tables. |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |
@@ -198,8 +216,8 @@ The IDs are M100.
 
 ## Open questions
 
-- Most of the ROM is not named yet: the device drivers next, then the ROM's programs, from TEXT to TELCOM. That is
-  the next stage, module by module, with every routine documented.
+- Most of the ROM is not named yet: the rest of the device drivers next, then the ROM's programs, from TEXT to TELCOM.
+  That is the next stage, module by module, with every routine documented.
 - Microsoft's names taken from blocks of four or five instructions are the likeliest to be wrong. They are in the
   interpreter and the string package, where the code follows MBASIC's closely; the modules' naming checks each.
 - The Technical Reference names only entry points. Covington's System ROM Map, which names much more of the ROM, was

@@ -2,15 +2,20 @@
 ;;
 ;; Runs at $4B44-$4CCA. Model100.asm describes the ROM as a whole and how it is named.
 
+;; Prints the character in A where output goes: an open file (ISFLIO), the printer (PRTFLG), or the screen.
+;;
+;; In:    A = the character
+;; Entry: PRTTAB = prints it on the printer, TAB as spaces to the next multiple of 8 and the column kept in
+;;   LPTPOS
 LCD:
     PUSH PSW
     PUSH H
     CALL ISFLIO
-    JNZ L_4E52
+    JNZ L_4E52                          ; a file
     POP H
     LDA PRTFLG
     ORA A
-    JZ LCD_1
+    JZ LCD_1                            ; the screen
     POP PSW
 
 PRTTAB:
@@ -19,7 +24,7 @@ PRTTAB:
     JNZ PRTTAB_2
 
 PRTTAB_1:
-    MVI A,$20
+    MVI A,$20                           ; TAB: spaces to a multiple of 8
     CALL PRTTAB
     LDA LPTPOS
     ANI $07
@@ -29,8 +34,8 @@ PRTTAB_1:
 
 PRTTAB_2:
     SUI Ascii::CR
-    JZ PRTTAB_3
-    JC PRTTAB_4
+    JZ PRTTAB_3                         ; CR: the column is 0
+    JC PRTTAB_4                         ; other control characters don't move it
     LDA LPTPOS
     INR A
 
@@ -40,6 +45,11 @@ PRTTAB_3:
 PRTTAB_4:
     POP PSW
 
+;; Sends the character in A to the printer (PNOTAB), dropping a line feed after a carriage return and CTRL-Z.
+;;
+;; Remarks: LPTLST keeps the last character sent.
+;;
+;; In:    A = the character
 LPTOUT:
     CPI Ascii::LF
     JNZ LPTOUT_1
@@ -52,11 +62,15 @@ LPTOUT:
 
 LPTOUT_1:
     STA LPTLST
-    RZ
+    RZ                                  ; a line feed after a carriage return
     CPI $1A
-    RZ
+    RZ                                  ; CTRL-Z
     JMP PNOTAB
 
+;; Sends output back to the screen and ends a printer line left open with a carriage return, if the printer took
+;; the last character (LPTOK).
+;;
+;; Entry: FINLPT_1 = ends the printer line, clearing LPTPOS
 FINLPT:
     XRA A
     STA PRTFLG
@@ -77,13 +91,18 @@ FINLPT_1:
 LCD_1:
     POP PSW
     PUSH PSW
-    CALL DSP
+    CALL DSP                            ; on the screen
     LDA CSRX
     DCR A
     STA TTYPOS
     POP PSW
     RET
 
+;; Prints a carriage return and line feed unless the cursor is at the start of a line.
+;;
+;; Entry: FININL = ends the line at HL with a zero and, unless the input is from a file, prints a carriage return
+;;   and line feed, with HL = BUFMIN; MBASIC's name, though nothing here jumps to it, CRDO = prints a carriage
+;;   return and line feed, setting the output's column to 0
 CRDONZ:
     LDA CSRX
     DCR A
@@ -121,11 +140,15 @@ CRDO_3:
     STA TTYPOS
     RET
 
+;; INKEY$: gives the key waiting as a one-character string, or the empty string.
+;;
+;; Remarks: The empty string's descriptor is at $03F5. A key's string is made by SETSTR, which returns to this
+;; routine's caller.
 FN_INKEY:
     RST 2
     PUSH H
     CALL CHSNS
-    JZ FN_INKEY_1
+    JZ FN_INKEY_1                       ; no key
     CALL CHGET
     PUSH PSW
     CALL STRIN1
@@ -141,17 +164,27 @@ FN_INKEY_1:
     POP H
     RET
 
+;; Reads the file name of E characters at HL into FILNAM, as NAMFIL does.
+;;
+;; In:    HL = the name, E = its length
 NAMSTR:
     PUSH H
     JMP NAMFIL_1
 
+;; Evaluates a string and reads it as a file name: an optional device (L_5075), then up to 6 characters and an
+;; extension after a point, into FILNAM, padded with spaces.
+;;
+;; In:    HL = the text, at the expression
+;; Out:   FILNAM = the name, A, D = the device, HL = the text after it
+;; Errors: Bad file name for an empty name, a control character or DEL, a point first, or a name too long
+;; Entry: NAMFIL_1 = reads the E characters at HL, with the text pointer on the stack
 NAMFIL:
     CALL FRMEVL
     PUSH H
     CALL FRESTR
     MOV A,M
     ORA A
-    JZ NAMFIL_4
+    JZ NAMFIL_4                         ; an empty name
     INX H
     MOV E,M
     INX H
@@ -160,7 +193,7 @@ NAMFIL:
     MOV E,A
 
 NAMFIL_1:
-    CALL L_5075
+    CALL L_5075                         ; A = the device
     PUSH PSW
     LXI B,FILNAM
     MVI D,$09
@@ -175,7 +208,7 @@ NAMFIL_2:
     CPI $7F
     JZ NAMFIL_4
     CPI $2E
-    JZ NAMFIL_6
+    JZ NAMFIL_6                         ; the extension's point
     STAX B
     INX B
     INX H
@@ -203,11 +236,11 @@ NAMFIL_5:
 NAMFIL_6:
     MOV A,D
     CPI $09
-    JZ NAMFIL_4
+    JZ NAMFIL_4                         ; a point first
     CPI $03
     JC NAMFIL_4
-    JZ NAMFIL_5
-    MVI A,$20
+    JZ NAMFIL_5                         ; after 6 characters: skip it
+    MVI A,$20                           ; pad the name to 6
     STAX B
     INX B
     DCR D
@@ -221,12 +254,21 @@ NAMFIL_7:
     JNZ NAMFIL_7
     JMP NAMFIL_3
 
+;; Gives the next character of a name being read: A = the character at HL, HL past it, E one less.
 NAMCHR:
     MOV A,M
     INX H
     DCR E
     RET
 
+;; Finds the block of the file whose number is in the FAC (CONINT).
+;;
+;; Remarks: The file numbers' blocks are listed from the address at D_FC83; D_FAA2 keeps the number. A file open on
+;; a device below 9 goes to RST 7's hook $1E, an internal error unless something takes it.
+;;
+;; Out:   HL = the file's block, A = its mode, zero = set if the file is closed, carry = set if it is open
+;; Errors: Bad file number above MAXFIL
+;; Entry: FILIDX = with the number in A
 FILFRM:
     CALL CONINT
 
@@ -234,7 +276,7 @@ FILIDX:
     MOV L,A
     LDA MAXFIL
     CMP L
-    JC BNERR
+    JC BNERR                            ; above MAXFIL
     MVI H,$00
     SHLD D_FAA2
     DAD H
@@ -247,7 +289,7 @@ FILIDX:
     MOV L,A
     MOV A,M
     ORA A
-    RZ
+    RZ                                  ; closed
     PUSH H
     LXI D,$0004
     DAD D
@@ -265,18 +307,24 @@ FILIDX_1:
     STC
     RET
 
+;; Reads a file number, with or without its #, makes its file the current one (PTRFIL) through RST 7's hook $0C,
+;; and leaves the text pointer under the return address.
+;;
+;; In:    HL = the text, at the number
+;; Errors: Bad file number, and File not open (CFERR) for a closed file
+;; Entry: FILPTR_1 = with the number in A
 FILPTR:
     DCX H
     RST 2
     CPI $23
-    CZ CHRGTR
+    CZ CHRGTR                           ; skip the #
     CALL GETBYT
-    XTHL
+    XTHL                                ; the text pointer under the return
     PUSH H
 
 FILPTR_1:
     CALL FILIDX
-    JZ CFERR
+    JZ CFERR                            ; not open
     SHLD PTRFIL
     RST 7
     .byte $0C                           ; the hook's offset in the table at $FADA

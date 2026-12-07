@@ -35,7 +35,7 @@ ST_TIME:
 SETTIM:
     LXI H,$F923                         ; the clock's buffer
     DI
-    CALL CLKWR                         ; write it to the clock chip
+    CALL CLKWR                          ; write it to the clock chip
     EI
     POP H                               ; HL = the text, stacked by CLKARG
     RET
@@ -411,7 +411,7 @@ TICK:
 TICK_1:
     LXI H,$F933                         ; the clock's time, for the alarm
     PUSH H
-    CALL CLKRD                         ; read the clock
+    CALL CLKRD                          ; read the clock
     POP D
     LXI H,$F93D                         ; the alarm
     MVI B,$06
@@ -1096,7 +1096,7 @@ SETSCR_1:
 ;; Keeps: HL
 PRTLCD:
     PUSH H
-    CALL FINLPT_1                         ; a carriage return to the printer
+    CALL FINLPT_1                       ; a carriage return to the printer
     LXI H,BEGLCD                        ; the screen's text
     MVI E,$08                           ; 8 lines
 
@@ -1109,7 +1109,7 @@ PRTLCD_2:
     INX H
     DCR D
     JNZ PRTLCD_2
-    CALL FINLPT_1                         ; a carriage return
+    CALL FINLPT_1                       ; a carriage return
     DCR E
     JNZ PRTLCD_1
     POP H

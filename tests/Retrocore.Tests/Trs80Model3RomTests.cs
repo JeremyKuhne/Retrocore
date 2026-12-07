@@ -420,7 +420,11 @@ public class Trs80Model3RomTests
         machine.Drives[0].Insert(disk, "TRSDOS13.dmk", format);
         Boot(machine, "TRSDOS Ready", disk: MediaSpeed.Normal);
         Type(machine, Dump + "\r");
-        RunUntil(machine, () => Text(machine).Contains("ERROR 11", StringComparison.Ordinal), seconds: 20, disk: MediaSpeed.Normal);
+        RunUntil(
+            machine,
+            () => Text(machine).Contains("ERROR 11", StringComparison.Ordinal),
+            seconds: 20,
+            disk: MediaSpeed.Normal);
         (machine.Drives[0].Media?.Changed).Should().Be(expected: false, "nothing is written");
     }
 

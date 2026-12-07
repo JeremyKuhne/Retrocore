@@ -7,8 +7,8 @@ scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-
 
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's oracle past TRSDOS's prompt,
 and with LS-DOS; TRSDOS on the Model II writing a file; the PIO's bit-mode interrupt when its condition already holds;
-Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's ROM; and MAME's `cpu_fc86` Model
-II boot ROM, which needs a good dump.
+Teledisk images, for TRSDOS-II 4.2; the Model II's keyboard codes against its keyboard's ROM; and MAME's `cpu_fc86`
+Model II boot ROM, which needs a good dump.
 
 ## Stages
 

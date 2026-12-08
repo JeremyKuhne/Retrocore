@@ -59,7 +59,7 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
             ? "8-inch floppy drive, built in"
             : "8-inch floppy drive",
         Controller = "FD1791 with the Z80 DMA, selected at port $EF",
-        Formats = ["imd", "dmk", "jv3", "dsk"],
+        Formats = ["imd", "dmk", "jv3", "dsk", "td0"],
         SaveFormats = ["imd", "dmk", "jv3"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = 77,

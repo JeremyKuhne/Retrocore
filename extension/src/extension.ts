@@ -197,7 +197,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.insertDisk", async () => {
         const drive = await pickDrive();
         if (drive === undefined) return;
-        const path = await openFile(`Insert disk in drive ${drive}`, { "Disk images": ["dsk", "jv1", "jv3", "jvc", "dmk", "imd"] });
+        const path = await openFile(`Insert disk in drive ${drive}`, { "Disk images": ["dsk", "jv1", "jv3", "jvc", "dmk", "imd", "td0"] });
         if (path !== undefined) await media({ device: "disk", action: "insert", drive, path });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectDisk", async () => {

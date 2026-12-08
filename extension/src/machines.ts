@@ -194,7 +194,7 @@ const model2Ram: MachineChoice = {
     default: 64
 };
 
-const model2Disks = ["imd", "dmk", "jv3", "dsk"];
+const model2Disks = ["imd", "dmk", "jv3", "dsk", "td0"];
 
 const cocoSound: MachineChoice = {
     option: "sound",
@@ -489,7 +489,7 @@ export const machines: readonly Machine[] = [
         label: "TRS-80 Model I (Level II)",
         detail: "Z80, Level II BASIC, 48 KB and the Expansion Interface",
         configuration: { machine: "trs80-model1" },
-        diskFormats: ["dsk", "jv1", "jv3", "dmk", "imd"],
+        diskFormats: ["dsk", "jv1", "jv3", "dmk", "imd", "td0"],
         tapeFormats: ["cas"],
         basicDialects: ["level2"],
         dos: false,
@@ -514,7 +514,7 @@ export const machines: readonly Machine[] = [
         label: "TRS-80 Model III",
         detail: "Z80 at 2 MHz, the Model III ROM, 48 KB and the FD1793",
         configuration: { machine: "trs80-model3", model: "3" },
-        diskFormats: ["dsk", "jv1", "jv3", "dmk", "imd"],
+        diskFormats: ["dsk", "jv1", "jv3", "dmk", "imd", "td0"],
         tapeFormats: ["cas"],
         basicDialects: ["level2"],
         dos: false,
@@ -536,7 +536,7 @@ export const machines: readonly Machine[] = [
         label: "TRS-80 Model 4",
         detail: "Z80 at 4 MHz, the Model III ROM, 128 KB, 80x24 and the FD1793",
         configuration: { machine: "trs80-model3", model: "4" },
-        diskFormats: ["dsk", "jv1", "jv3", "dmk", "imd"],
+        diskFormats: ["dsk", "jv1", "jv3", "dmk", "imd", "td0"],
         tapeFormats: ["cas"],
         basicDialects: ["level2"],
         dos: false,
@@ -547,7 +547,7 @@ export const machines: readonly Machine[] = [
         label: "TRS-80 Model 4P",
         detail: "Z80 at 4 MHz, the 4P's boot ROM, 128 KB, 80x24 and the FD1793",
         configuration: { machine: "trs80-model3", model: "4p" },
-        diskFormats: ["dsk", "jv1", "jv3", "dmk", "imd"],
+        diskFormats: ["dsk", "jv1", "jv3", "dmk", "imd", "td0"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,

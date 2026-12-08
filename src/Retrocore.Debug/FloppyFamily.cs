@@ -10,7 +10,7 @@ namespace Retrocore.Debug;
 internal enum FloppyFamily
 {
     /// <summary>
-    ///  A TRS-80's: JV1, JV3, DMK and IMD.
+    ///  A TRS-80's: JV1, JV3, DMK, IMD and Teledisk.
     /// </summary>
     Trs80,
 

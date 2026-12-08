@@ -105,7 +105,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(machineById("trs80-model3-level1")?.configuration,
         { machine: "trs80-model3", model: "3", rom: "level1" });
     assert.deepEqual(machineById("trs80-model4p")?.basicDialects, [], "the 4P boots from disk");
-    assert.deepEqual(machineById("trs80-model2")?.diskFormats, ["imd", "dmk", "jv3", "dsk"]);
+    assert.deepEqual(machineById("trs80-model2")?.diskFormats, ["imd", "dmk", "jv3", "dsk", "td0"]);
     assert.deepEqual(machineById("kaypro2")?.diskFormats, ["img", "dsk", "imd", "dmk"]);
     assert.deepEqual(machineById("kaypro2")?.basicDialects, ["mbasic"], "CP/M's MBASIC");
     assert.equal(machineById("kaypro2")?.basicDisk, "A CP/M system disk with MBASIC.COM", "a BASIC file needs CP/M and MBASIC");

@@ -138,8 +138,8 @@ The keyboard keeps up to seven codes in an eight-place ring and sends one at the
 program has taken the last; the board latches it about 3 ms later. The 8021's cycle is 10 µs (30 of its clocks, about 3
 MHz from an inductor across its crystal inputs, so not exact), and a scan in which no key changes takes 377 cycles,
 3.77 ms, 85 more every third time it ages its list of the keys just pressed. Sending adds 294 cycles. A program that
-takes each code at once gets one about every 6.7 ms. A key going down puts its code in the ring and, unless it is a
-modifier, holds back the send at the end of that scan. A key let go while it is still on the list of the last eight
+takes each code at once gets one about every 6.7 ms. A key other than a modifier going down puts its code in the
+ring and holds back the send at the end of that scan. A key let go while it is still on the list of the last eight
 pressed is not seen to go up until the list ages it out, a pushed `$FF` every third aging call, so a key pressed again
 less than about 60 to 85 ms after it first went down sends once (longer in about the first 0.2 s after power-on,
 before the list first ages). More than seven codes waiting drops the rest.
@@ -149,8 +149,8 @@ with `$FF` like the rest of its RAM, so the ring reads as holding the `$FF` at i
 8.6 ms after power-on. Every version of the boot ROM drops it unread as it waits for the drives (`SETTLE`, reading
 `$FC` while the keyboard has a code), about 0.68 s after power-on, so no DOS sees it: TRSDOS 1.2, 2.0a and 2.0b,
 TRSDOS-II 4.2 and LS-DOS 6.3.1 boot and list their directories as they did without it, TRSDOS still writes a file,
-and TRSDOS and LS-DOS still match MAME, which sends none, through their directory listings. The reset switch here resets the Z80 and its
-board, not the keyboard, so the keyboard sends it once, at power-on.
+and TRSDOS and LS-DOS still match MAME, which sends none, through their directory listings. The reset switch here
+resets the Z80 and its board, not the keyboard, so the keyboard sends it once, at power-on.
 
 The keyboard does not repeat a held key on its own. Holding REPEAT with the last key pressed still down starts the
 8021's timer at `$40`, counting every 32 cycles, and each end of a scan that finds it overflowed (192 counts, 61 ms)
@@ -418,8 +418,10 @@ view, as the Model I's is ([Debugging](Trs80ModelI.md#debugging)): changed while
 48 KB under either ROM) stay, and Level I takes out the disks and the disk controller; while it runs, the ROM row
 starts the machine again with the other ROM, after asking.
 
-The display panel types the Model I's keys on the Model III family (Esc is BREAK, Home is CLEAR), and ASCII on the
-Model II (Esc is BREAK, the arrows `$1C`-`$1F`), with buttons for BREAK, HOLD, F1 and F2. **Machine reset** stops at
+The display panel types the Model I's keys on the Model III family (Esc is BREAK, Home is CLEAR). On the Model II it
+holds the keys down on the keyboard's matrix while the host's are, by their place on the keyboard (Esc is BREAK, Caps
+Lock is CAPS, and Alt or the Repeat button is REPEAT), types the character of a key with no place there, and has
+buttons for BREAK, HOLD, F1 and F2 ([the keyboard](#the-keyboard)). **Machine reset** stops at
 `$0066` on the Model III family, whose reset button raises the NMI, and at `$0000` on the Model II, whose reset switch
 resets the Z80. The **Drives** view shows the cassette and drives.
 

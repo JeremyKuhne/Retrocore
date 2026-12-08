@@ -661,10 +661,10 @@ watchRatio();
 function showKeys(){
     layout();
     // Keypad keys held as the machine, its model, its standard or a 64's VIC-II changed are not sent again: their keyup
-    // may not be the 64's. The Model II's keys held are let go, and the Repeat button, whose machine is gone or new,
-    // comes up.
+    // may not be the 64's. The Model II's keys held and the Repeat button come up, with nothing sent, as their machine
+    // is gone and the new one's keyboard has none down.
     stickHeld.clear();
-    releaseAllModel2();
+    model2Held.clear();
     unlatchModel2Repeat();
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     const hint=board()?boardHint:(hints[machine()]??'');

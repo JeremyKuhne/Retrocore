@@ -101,7 +101,7 @@ ignores: an NMI taken before an `ED`-prefixed instruction, whose handler starts 
 ([bus timing](#bus-timing-and-reti)).
 
 The Model 16, 16B and Tandy 6000 add a 68000 board, which is not emulated: they run what a Model II or 12 runs, such as
-TRSDOS-II, and not TRS-XENIX. The Model 16's TRSDOS-II 4.2 needs 512K (`ramKilobytes` 512), as it uses the last bank.
+TRSDOS-II, and not TRS-XENIX. The Model 16's TRSDOS-II 4.2 boots here with 512K (`ramKilobytes` 512), not 64K.
 
 ### The keyboard
 
@@ -264,7 +264,7 @@ finishes. LS-DOS 6.3.1 boots, takes the date and lists its directory (`Trs80Mode
 0.289 through the listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy.
 TRSDOS-II 4.2 is a Teledisk image, which reads whole (`TelediskTests.ReadsTrsdosII`) and boots with 512K, takes the date
 and time and lists its directory (`Trs80Model2RomTests.BootsTrsdosII`). It puts its stack in bank 15, the last 32K bank,
-so with less it stops after `Loading`: here it runs into `$0038`, and MAME shows `ERROR` (see the
+so with 64K it stops after `Loading`: here it runs into `$0038`, and MAME shows `ERROR` (see the
 [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
 Each of the Model III's and 4's DOSes writes a file, `SAVED/CMD`, and the image the disk is saved to boots and lists

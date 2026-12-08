@@ -428,9 +428,9 @@ public partial class Trs80Model3OracleTests
     // MAME's Model II clock raises the NMI again whenever port $FF is written with the clock interrupt enabled while
     // the divided vertical sync is high, where the Technical Reference Manual's logic latches each tick, which
     // reading $FE clears (Trs80Model2Tests.ClockLatchesEachTick). TRSDOS-II writes $FF hundreds of times a second
-    // as it boots, and MAME, 0.264 and 0.289 alike, then acknowledges up to about 280 ticks a second where 30 come,
-    // gaining over a minute. The heading's time here must be the time since the clock was set, 12.00.00, within the
-    // listing's start, and the whole time is taken from MAME's.
+    // as it boots, and MAME 0.289 then acknowledges up to about 280 ticks a second where 30 come, gaining over a
+    // minute (0.264's heading, run by hand, gained as much). The heading's time here must be the time since the clock
+    // was set, 12.00.00, within the listing's start, and the whole time is taken from MAME's.
     private static void AllowHeadingTime(byte[] oracle, byte[] ours, double elapsed)
     {
         System.Text.RegularExpressions.Match theirs = Clock().Match(Encoding.Latin1.GetString(oracle, 0, 80));

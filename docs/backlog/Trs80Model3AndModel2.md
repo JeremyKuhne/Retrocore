@@ -89,11 +89,11 @@ keyboard's REPEAT key and the `$FF` its ROM sends at power-on; MAME's
      refuse the image for that track (`Incorrect layout on track 72 head 1`), so it can't be compared with MAME's
      reading; its every track, sector and comment CRC holds. Saved as IMD, it boots in MAME 0.289's `trs80m2` and
      `trs80m16` with 64K to `64K Memory` and `Loading` and shows nothing more. It had been seen to show `ERROR` and
-     `RE-BOOT` next, but that came from MAME's port A, uncorrected, which shows them with 512K too; the oracle corrects
-     it (`RETRO_FLIP`, see [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)). Here, its boot code's PIO
-     check stopped it at `BOOT ERROR PI 14` while the PIO interrupted as soon as port A's interrupt was enabled with its
-     condition already true; since the PIO waits for the condition to arise, as MAME's does, it too reaches `64K Memory`
-     and `Loading`, then runs into empty memory.
+     `RE-BOOT` next, but that came from MAME's port A, uncorrected, which shows `ERROR` with 512K too; the oracle
+     corrects it (`RETRO_FLIP`, see [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)). Here, its boot
+     code's PIO check stopped it at `BOOT ERROR PI 14` while the PIO interrupted as soon as port A's interrupt was
+     enabled with its condition already true; since the PIO waits for the condition to arise, as MAME's does, it too
+     reaches `64K Memory` and `Loading`, then runs into empty memory.
 
      On this machine it stops there for want of memory: with 512K it boots, takes the date and time, runs `BOOT16`
      ("Program Loaded") and lists its directory (`Trs80Model2RomTests.BootsTrsdosII`; the same test with 64K was seen to
@@ -117,14 +117,14 @@ keyboard's REPEAT key and the `$FF` its ROM sends at power-on; MAME's
      the 68000 board; TRSDOS-II carries on to its prompt. Done since:
      - **Against MAME.** It matches MAME 0.289's `trs80m2` with `-ramsize 512K` through the date, the time and its
        directory listing (`Trs80Model3OracleTests.Model2TrsdosIIMatchesMame`), with MAME reading an IMD copy that the
-       media library writes from the Teledisk image at run time; MAME 0.264, run by hand, lists it too, its clock as
-       fast. Only the heading's time differs: MAME's clock gains over a minute as TRSDOS-II boots (`12.01.41` where ours
-       shows `12.00.24`, 24 seconds after the clock was set, and `TIME` here keeps the emulated time). TRSDOS-II writes
-       port `$FF` hundreds of times a second as it boots and runs `BOOT16`, and MAME raises the clock's NMI again at
-       each write that enables it while the divided vertical sync is high, reading `$FE` up to about 280 times a second
-       (counted in 0.289 with a Lua tap) where 30 ticks come; the gain of two or three seconds that TRSDOS 1.2 and 2.0
-       show is the same bug. The comparison checks the heading's time here against the time since the clock was set and
-       takes MAME's.
+       media library writes from the Teledisk image at run time; MAME 0.264, run by hand, lists it too, its heading's
+       time gaining as much (`12.01.44`). Only the heading's time differs: MAME's clock gains over a minute as TRSDOS-II
+       boots (`12.01.41` where ours shows `12.00.24`, 24 seconds after the clock was set, and `TIME` here keeps the
+       emulated time). TRSDOS-II writes port `$FF` hundreds of times a second as it boots and runs `BOOT16`, and MAME
+       raises the clock's NMI again at each write that enables it while the divided vertical sync is high, reading `$FE`
+       up to about 280 times a second (counted in 0.289 with a Lua tap) where 30 ticks come; the gain of two or three
+       seconds that TRSDOS 1.2 and 2.0 show is the same bug. The comparison checks the heading's time here against the
+       time since the clock was set and takes MAME's.
      - **Writing.** It copies a file on its one disk (`COPY BIGBEN:0 TO SAVED:0`, asking for the source and destination
        disks in turn), as MAME 0.289's does with the same keys, and the disk saved as IMD boots and lists it
        (`Trs80Model2RomTests.TrsdosIISavesAFile`); saving it back to the Teledisk image answers `readOnly`. Neither

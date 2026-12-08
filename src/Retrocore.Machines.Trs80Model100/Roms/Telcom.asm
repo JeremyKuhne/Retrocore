@@ -359,7 +359,8 @@ DLY1MS_1:
 ;; seconds and off again.
 ;;
 ;; In:    HL = the number
-;; Out:   carry = set if SHIFT+BREAK stopped it or a login sequence needs the modem; zero = set after a login sequence
+;; Out:   carry = set if SHIFT+BREAK stopped it or a login sequence came on the RS-232 port; zero = set after a
+;;   login sequence
 DIAL:
     IN $BA
     PUSH PSW
@@ -790,8 +791,8 @@ WAITXT:
 ;; pauses it.
 ;;
 ;; Remarks: While downloading, for an empty or bad name, a bad width or BREAK at its prompt, it says Upload aborted; a
-;; file not found says No file first. A line feed after a carriage return is not sent unless D_F65A is set. The hook
-;; at offset $36 sees each character.
+;; file not found says No file, then Upload aborted. A line feed after a carriage return is not sent unless D_F65A is
+;; set. The hook at offset $36 sees each character.
 ;;
 ;; Errors: Upload aborted for an error
 UPLOAD:
@@ -1047,8 +1048,8 @@ BYEKEY:
     CALL NEWPRT
     JMP TRMLP
 
-;; Ends the terminal: TERM's mode is cleared (D_F650's bit 6: the function keys give codes and the previous screen is
-;; kept), the downloads and uploads stop, the port is turned off, the line dropped (DISC), and back to TELCOM.
+;; Ends the terminal: D_F650 is cleared (its bit 6, TERM's mode: the function keys give codes and the previous screen
+;; is kept), the downloads and uploads stop, the port is turned off, the line dropped (DISC), and back to TELCOM.
 TRMEND:
     XRA A
     STA D_F650

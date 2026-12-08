@@ -235,7 +235,7 @@ DSP:
 DSP_1:
     MOV C,A
     XRA A
-    STA D_FAC7
+    STA NODRAW
     LDA SCRNUM
     ANA A
     JNZ DSP_4                           ; another screen
@@ -331,7 +331,7 @@ LCDCTL:
 ;;
 ;; Remarks: DSP_1 clears the byte; nothing else in the ROM sets it. TELCOM calls this too, before PRVSHW.
 DRWCHK:
-    LDA D_FAC7
+    LDA NODRAW
     ANA A
     RZ
     POP PSW
@@ -867,7 +867,7 @@ REVFLP:
 ;; Keeps: HL
 PRVCLR:
     CALL DRWCHK
-    LDA D_F650
+    LDA FNKMOD
     ADD A
     RP
     PUSH H
@@ -888,7 +888,7 @@ PRVCLR_1:
 ;; 320 bytes end at BEGLCD, so the copy runs on into the screen. Only when $F650's bit 6 says it is kept.
 PRVSCR:
     CALL DRWCHK
-    LDA D_F650
+    LDA FNKMOD
     ADD A
     RP
     LXI D,PRVBUF

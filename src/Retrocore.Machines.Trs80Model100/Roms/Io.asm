@@ -17,9 +17,9 @@ INITIO:
 ;; motor off) and $A8, the optional I/O controller (IOCPOL; on the Tandy 102, IOCSET) and the ten LCD drivers (page 0,
 ;; counting up, the display start and the display on).
 ;;
-;; Remarks: The I/O controller's status (IOCSTA), or 0 if it is not there, is kept in D_FC81. With one there, D_FFFC
+;; Remarks: The I/O controller's status (IOCSTA), or 0 if it is not there, is kept in IOCSAV. With one there, IOCNBT
 ;; 0, zero clear and the BASIC program below $E000 (VARTAB), it boots from it (IOCBOT), and a refused boot leaves
-;; D_FC81 0.
+;; IOCSAV 0.
 ;;
 ;; In:    zero = clear to allow a boot
 IOINIT:
@@ -63,16 +63,16 @@ IOINIT_1:
     XRA A
 
 IOINIT_2:
-    STA D_FC81
+    STA IOCSAV
     ORA A
     JZ IOINIT_3
-    LDA D_FFFC
+    LDA IOCNBT
     ORA A
     JNZ IOINIT_3
     POP PSW
     RZ
     LHLD VARTAB
-    LXI D,$E000
+    LXI D,IOCBUF
     RST 3
     RNC
     CALL IOCBOT
@@ -178,14 +178,14 @@ RV232C_2:
     ORI $FF
     RET
 
-;; The serial port's interrupt (RST 6.5, after the RAM hook at D_F5FC): queues the character received.
+;; The serial port's interrupt (RST 6.5, after the RAM hook at R65HK): queues the character received.
 ;;
 ;; Remarks: The character, from port $C8, is masked by RCVMSK, and port $D8's bits 1 to 3 report its errors. An
 ;; error-free XOFF or XON sets or clears RMTXOF, and with XON/XOFF on (XONENA) it is not queued. RCVBUF holds 64
 ;; characters; one more is dropped, and XOFF is sent (SENDCS) when 40 or more were queued. The first error's place is
 ;; kept in RCVERR for RV232C. It returns through INTRET_1.
 RCVINT:
-    CALL D_F5FC
+    CALL R65HK
     PUSH H
     PUSH D
     PUSH B

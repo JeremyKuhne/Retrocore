@@ -186,16 +186,16 @@ PRTSK2:
 
     .byte $69, $48, $00, $00, $00
 
-;; Sets D_F809 to A and clears the directory's done marks (LNKFIL_4), for the Tandy 102's LNKFIL.
+;; Sets FILKND to A and clears the directory's done marks (LNKFIL_4), for the Tandy 102's LNKFIL.
 LNKCLR:
-    STA D_F809
+    STA FILKND
     JMP LNKFIL_4
 .endif
 
     .byte $20
 
 ;; The menu's BASIC: sets STKTOP (SETSTK), prints the sign-on (SIGNON), and enters BASIC with its unsaved program
-;; (PRGDIR = $F999, TXTTAB from D_F99A).
+;; (PRGDIR = $F999, TXTTAB from UNSADR).
 ;;
 ;; Entry: BASRET = back to BASIC, as from EDIT: BASIC's function keys and their line, SHIFT+PRINT typing LLIST, the
 ;;   program relinked and its variables cleared, then READY
@@ -204,14 +204,14 @@ BASIC:
     CALL SIGNON
     LXI H,$F999
     SHLD PRGDIR
-    LHLD D_F99A
+    LHLD UNSADR
     SHLD TXTTAB
 
 BASRET:
     CALL FNKRST
     CALL FNKSB
     XRA A
-    STA D_F650
+    STA FNKMOD
     INR A
     STA LBLENA
     LXI H,LLSMSG

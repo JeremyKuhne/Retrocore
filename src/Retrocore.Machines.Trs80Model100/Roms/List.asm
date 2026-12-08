@@ -15,8 +15,8 @@ ST_LLIST:
 
 ;; LIST: prints the program, or a range of its lines.
 ;;
-;; Remarks: Drops NEWSTT's return address: LIST ends at LSTEND, past the range or at the program's end. D_FABA
-;; keeps the first line listed, and D_FABC the next line to list.
+;; Remarks: Drops NEWSTT's return address: LIST ends at LSTEND, past the range or at the program's end. LSTFST
+;; keeps the first line listed, and LSTNXT the next line to list.
 ;;
 ;; In:    HL = the text after LIST, zero = set at the end of the statement
 ST_LIST:
@@ -25,7 +25,7 @@ ST_LIST:
     PUSH B
     MOV H,B
     MOV L,C
-    SHLD D_FABA                         ; the first line listed
+    SHLD LSTFST                         ; the first line listed
 
 ;; Prints the line at the top of the stack, and the lines after it up to the number under it.
 ;;
@@ -34,7 +34,7 @@ LIST4:
     LXI H,$FFFF                         ; BREAK must not set up CONT
     SHLD CURLIN
     POP H                               ; HL = the line
-    SHLD D_FABC                         ; the next line to list
+    SHLD LSTNXT                         ; the next line to list
     POP D                               ; DE = the last line number
     MOV C,M                             ; BC = the link to the next line
     INX H

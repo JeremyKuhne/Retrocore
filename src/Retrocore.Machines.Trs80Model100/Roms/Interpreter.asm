@@ -333,7 +333,7 @@ EDENT:
     PUSH D                              ; the line number
     PUSH B                              ; and the length
     XRA A
-    STA D_FB97
+    STA DIRSTP
     RST 2                               ; CHRGTR: zero when only the number was typed
     ORA A
     PUSH PSW
@@ -364,9 +364,9 @@ INONLY:
     LHLD COSTRT
     DAD B
     SHLD COSTRT
-    LHLD D_FAD8
+    LHLD EDTOFS
     DAD B
-    SHLD D_FAD8
+    SHLD EDTOFS
 
 INONLY_1:
     POP D                               ; DE = the place to insert
@@ -408,9 +408,9 @@ LEVFRE:
     LHLD COSTRT
     DAD B
     SHLD COSTRT
-    LHLD D_FAD8
+    LHLD EDTOFS
     DAD B
-    SHLD D_FAD8
+    SHLD EDTOFS
     POP H
 
 MLOOPR:

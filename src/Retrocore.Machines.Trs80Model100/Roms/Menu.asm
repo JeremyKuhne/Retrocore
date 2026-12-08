@@ -23,9 +23,9 @@ MENU:
     LDA SCRNUM
     STA MNUSCR
     MVI A,$FF
-    STA D_FAC8
+    STA MNUFLG
     INR A
-    STA D_F650
+    STA FNKMOD
     STA LBLENA
     CALL SETSCR
     CALL PRGRST
@@ -263,7 +263,7 @@ MNUSLT_2:
 
 ;; Runs the file whose directory entry is at HL: the screen back as it was and unlocked (UNLOCK), LABEL allowed
 ;; (LBLENA), then a CO file (RUNCO), a ROM program at its address (JMPHL), an option ROM's ($F0, the RAM hook at
-;; D_F624), a DO file in TEXT (TXTFIL), or a BA file, made the program and run from its start.
+;; OPTRUN), a DO file in TEXT (TXTFIL), or a BA file, made the program and run from its start.
 ;;
 ;; In:    HL = the directory entry
 MNURUN:
@@ -275,7 +275,7 @@ MNURUN:
     MVI A,$0C
     RST 4
     SUB A
-    STA D_FAC8
+    STA MNUFLG
     MOV L,A
     MOV H,L
     SHLD ERRVEC
@@ -289,7 +289,7 @@ MNURUN:
     CPI $B0
     JZ JMPHL
     CPI $F0
-    JZ D_F624
+    JZ OPTRUN
     CPI $C0
     JZ TXTFIL
     SHLD TXTTAB
@@ -462,7 +462,7 @@ MNUCLK:
     INX H
     CALL TIME
     MVI M,$00
-    LDA D_F92C
+    LDA CLKBUF+9
     LXI H,MONTHS-3
     LXI B,$0003
 

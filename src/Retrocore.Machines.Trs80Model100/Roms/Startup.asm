@@ -4,13 +4,13 @@
 
 ;; The cold start, at power-on and reset: sets up the 8155, then resumes after POWER OFF,RESUME or a power failure if
 ;; the RAM kept its state, or else initialises it (COLDIN).
-;; Remarks: The Model 100 first waits for 10000 loops. The Tandy 102 goes to L_1BA8 unless A is 1, then waits for port
+;; Remarks: The Model 100 first waits for 10000 loops. The Tandy 102 goes to COLDLP unless A is 1, then waits for port
 ;; $D8's bit 7. Holding CTRL and BREAK at reset (port $E8's modifier row) forces COLDIN, as do a RAM image whose first
-;; word is not $8A4D (D_F5F0), RAM that starts elsewhere than before (RAMSIZ, D_FAC1) or D_F605's check. After PWROFF
-;; (D_F5F2 = $9C0B), the stack is restored (PWRSP), the I/O initialised again (IORSM), the screen redrawn and the
-;; caller resumed (POPALL), or the character being drawn (DRWCHR_4); while EDIT runs (EDTFLG) it initialises the I/O
-;; again too and goes back to EDIT (TXTLP); otherwise it falls into IORSM's body, initialising the I/O
-;; with a boot from the I/O controller allowed, and goes to MENU, typing the IPL text at $FAAF (FNKPTR).
+;; word is not $8A4D (RAMMRK), RAM that starts elsewhere than before (RAMSIZ, RAMBOT+1) or OPTCHK's check. After
+;; PWROFF (PWRMRK = $9C0B), the stack is restored (PWRSP), the I/O initialised again (IORSM), the screen redrawn and
+;; the caller resumed (POPALL), or the character being drawn (DRWCHR_4); while EDIT runs (EDTFLG) it initialises the
+;; I/O again too and goes back to EDIT (TXTLP); otherwise it falls into IORSM's body, initialising the I/O with a boot
+;; from the I/O controller allowed, and goes to MENU, typing the IPL text at $FAAF (IPLTXT, through FNKPTR).
 .if MODEL = 100
 COLD:
     DI
@@ -26,7 +26,7 @@ COLD_1:
 COLD:
     LXI SP,$FCC0
     DCR A
-    JNZ L_1BA8
+    JNZ COLDLP
 
 COLD_1:
     IN $D8
@@ -45,34 +45,34 @@ COLD_1:
     MVI A,$ED
     OUT $BA
     JZ COLDIN
-    LHLD D_F5F0
+    LHLD RAMMRK
     LXI D,$8A4D
     RST 3
     JNZ COLDIN
-    LDA D_FAC1
+    LDA RAMBOT+1
     MOV D,A
     CALL RAMSIZ
     CMP D
     JNZ COLDIN
-    CALL D_F605
+    CALL OPTCHK
     MVI A,$00
     JNZ COLD_2
     DCR A
 
 COLD_2:
-    LXI H,D_F62A
+    LXI H,OPTROM
     CMP M
     JNZ COLDIN
-    LHLD D_F5F2
+    LHLD PWRMRK
     XCHG
     LXI H,$0000
-    SHLD D_F5F2
+    SHLD PWRMRK
     LXI H,$9C0B
     RST 3
     JNZ COLD_3
     LHLD PWRSP
     SPHL
-    CALL D_F5F6
+    CALL INIHK
     CALL IORSM
     LHLD DRWSP
     PUSH H
@@ -94,23 +94,23 @@ COLD_3:
     JMP TXTLP
 
 COLD_4:
-    LXI H,D_FAAF
+    LXI H,IPLTXT
     SHLD FNKPTR
     LHLD STKTOP
     SPHL
-    CALL D_F5F6
+    CALL INIHK
     CALL STKINI
     LXI H,MENU
     PUSH H
     .byte $F6                           ; ORI $AF: skips the next byte
 
-;; Initialises the I/O again (IOINIT, without a boot when entered here), clears D_F656, and turns the serial port back
+;; Initialises the I/O again (IOINIT, without a boot when entered here), clears KEYWAT, and turns the serial port back
 ;; on with its settings (SETSER, from SERSET) if it was on (SEROPN).
 IORSM:
     XRA A
     CALL IOINIT
     XRA A
-    STA D_F656
+    STA KEYWAT
     LDA SEROPN
     ANA A
     RZ
@@ -124,18 +124,18 @@ IORSM:
 ;; the rest of the directory, makes room for one file (SETMAX), an empty BASIC program and empty files, initialises
 ;; the I/O (INITIO) and the clock (CLKINI), and goes to MENU.
 ;;
-;; Remarks: With D_F605's hook returning zero, D_F62A is set to $FF, which COLD compares later, and a directory entry
+;; Remarks: With OPTCHK's hook returning zero, OPTROM is set to $FF, which COLD compares later, and a directory entry
 ;; at $F9BA is made from the 6 bytes at $FAA6.
 COLDIN:
     LXI SP,$F5E6
     CALL RAMSIZ
     MVI B,$90
-    LXI D,$F5F0
+    LXI D,RAMMRK
     LXI H,RAMIMG
     CALL CPYMEM
     CALL HOOKIN
     MVI A,$0C
-    STA D_F930
+    STA HLFCNT
     MVI A,$64
     STA PWRCNT
     LXI H,BASKEY
@@ -154,10 +154,10 @@ COLDIN_1:
     DCR B
     JNZ COLDIN_1
     MVI M,$FF
-    CALL D_F605
+    CALL OPTCHK
     JNZ COLDIN_2
     DCR A
-    STA D_F62A
+    STA OPTROM
     LXI H,$F9BA
     MVI M,$F0
     INX H
@@ -172,7 +172,7 @@ COLDIN_1:
 
 COLDIN_2:
     XRA A
-    STA D_F787
+    STA UNUSED
     STA LODFLG
     CALL ST_IPL_2
     STA PWRDUE
@@ -183,15 +183,15 @@ COLDIN_2:
     SHLD STKTOP
     SHLD MEMSIZ
     MVI A,$01
-    STA D_FBB3
+    STA VARTAB+1
     CALL SETMAX
     CALL STKINI
-    LHLD D_FAC0
+    LHLD RAMBOT
     XRA A
     MOV M,A
     INX H
     SHLD TXTTAB
-    SHLD D_F99A
+    SHLD UNSADR
     MOV M,A
     INX H
     MOV M,A
@@ -207,7 +207,7 @@ COLDIN_2:
     CALL NEWPGM
     CALL INITIO
     LXI H,$0000
-    SHLD D_F92D
+    SHLD CLKBUF+10
     LXI H,CLKINI
     CALL CLKWR
     JMP MENU
@@ -256,7 +256,7 @@ HOOKIN_1:
     RET
 
 ;; Finds where RAM starts: tests a page at $C000, $A000 and $8000, each byte inverted and read back, and keeps the
-;; start, the lowest of $8000, $A000, $C000 and $E000 that has RAM above it, in D_FAC0.
+;; start, the lowest of $8000, $A000, $C000 and $E000 that has RAM above it, in RAMBOT.
 ;;
 ;; Out:   HL = the start, A = its high byte
 RAMSIZ:
@@ -281,7 +281,7 @@ RAMSIZ_2:
     MVI L,$00
     ADI $20
     MOV H,A
-    SHLD D_FAC0
+    SHLD RAMBOT
     RET
 
 ;; The clock's setting at a cold start, for CLKWR: 00:00:00 on day 1 of month 1, a Sunday.
@@ -410,7 +410,7 @@ HOOK:
     XTHL
     PUSH PSW
     MOV A,M
-    STA D_FAC9
+    STA HOOKNO
     POP PSW
     INX H
     XTHL
@@ -418,7 +418,7 @@ HOOK:
     PUSH B
     PUSH PSW
     LXI H,$FADA
-    LDA D_FAC9
+    LDA HOOKNO
     MOV C,A
     MVI B,$00
     DAD B

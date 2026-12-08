@@ -219,7 +219,7 @@ KEYDEC_3:
     JNC KEYDEC_14                       ; not a function key: queue it
     CPI $08
     JNC KEYDEC_4
-    LDA D_F650
+    LDA FNKMOD
     ANI $E0
     JNZ KEYDEC_4
     LHLD CURLIN
@@ -295,7 +295,7 @@ KEYDEC_12:
     ANI $EF
     CPI $03
     JNZ KEYDEC_14
-    LDA D_F650
+    LDA FNKMOD
     ANI $C0
     JNZ KEYDEC_14
     MOV A,C
@@ -620,7 +620,7 @@ USGSTR:
     CALL CHKSTR
     PUSH H
     LHLD FACLO
-    LXI D,$F5F0
+    LXI D,RAMMRK
     RST 3
     XCHG
     CC PUTTMP

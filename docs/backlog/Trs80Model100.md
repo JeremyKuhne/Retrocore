@@ -495,7 +495,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   (M100-25).
 - **The eleventh round**: TEXT and BASIC's EDIT, Text.asm, with SDK names throughout, as the Technical Reference
   names none of TEXT (M100-26).
-- **Next.** The modules' leftover L_ names, then phase 4: the serial port, the printer and the TPDD.
+- **The twelfth round**: the leftover L_ routines and D_ equates, named across the modules (M100-27).
+- **Next.** Phase 4: the serial port, the printer and the TPDD.
 
 ## Still open
 

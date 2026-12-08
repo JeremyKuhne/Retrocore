@@ -136,7 +136,7 @@ public class Trs80Model2RomTests
     /// <summary>
     ///  TRSDOS-II 4.2 for the Model 16 boots from its Teledisk image with 512K: it puts its stack in bank 15, the
     ///  last 32K bank, so with 64K, where bank 15 reads <c>$FF</c>, its first return from that stack goes to
-    ///  <c>$FFFF</c> after <c>Loading</c>. It takes the date and time and lists its directory. The test is
+    ///  <c>$FFFF</c> after <c>Loading</c>. It takes the date and time, runs <c>BOOT16</c> and lists its directory. The test is
     ///  inconclusive without the image; see <c>docs/backlog/Trs80Model3AndModel2.md</c>.
     /// </summary>
     [TestMethod]
@@ -154,6 +154,7 @@ public class Trs80Model2RomTests
         Type(machine, "11/14/1986\r");
         ShowsWithin(machine, "Enter time", seconds: 10);
         Type(machine, "12.00.00\r");
+        ShowsWithin(machine, "Program Loaded", seconds: 30);
         ShowsWithin(machine, "TRSDOS-II Ready", seconds: 30);
         Type(machine, "DIR\r");
         ShowsWithin(machine, "BIGBEN", seconds: 20);

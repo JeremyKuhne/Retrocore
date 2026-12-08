@@ -264,7 +264,7 @@ finishes. LS-DOS 6.3.1 boots, takes the date and lists its directory (`Trs80Mode
 0.289 through the listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy.
 TRSDOS-II 4.2 is a Teledisk image, which reads whole (`TelediskTests.ReadsTrsdosII`) and boots with 512K, takes the date
 and time and lists its directory (`Trs80Model2RomTests.BootsTrsdosII`). It puts its stack in bank 15, the last 32K bank,
-and loads `BOOT16` there, so with less it stops after `Loading`, here and in MAME alike (see the
+so with less it stops after `Loading`: here it runs into `$0038`, and MAME shows `ERROR` (see the
 [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
 Each of the Model III's and 4's DOSes writes a file, `SAVED/CMD`, and the image the disk is saved to boots and lists
@@ -495,8 +495,7 @@ What the comparison has to allow for:
 ## What is not done yet
 
 - **The Model II's DOSes.** TRSDOS-II 4.2, which boots with 512K, is not compared with MAME, and it and LS-DOS 6.3.1
-  writing a file are untested (see the
-  [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+  writing a file are untested (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 - **The Model II's disk change signal** always reads 0, as for a drive whose door has not been opened since it was
   last selected: a drive here does not see a disk swapped.
 - **The Model II's keyboard's REPEAT key and held keys.** Typed text arrives as codes, so a key held with REPEAT

@@ -1812,8 +1812,8 @@ LODPMT:
 ;; Remarks: FMTPRT picks the layout. 0, TEXT's screen: the $8F and $9B marks and the selection's reverse video, a
 ;; short line ended with ESC K and a carriage return and line feed, a full one with nothing, as the screen wraps.
 ;; 1, printing (TEXT's, and LFND's in ADDRSS and SCHEDL) and TELCOM's upload: no marks, every line ended with a
-;; carriage return and line feed. $FF, FIND's screen in ADDRSS, SCHEDL and TELCOM: no marks, a short line ended with
-;; a carriage return and line feed, a full one with nothing. When FMTPRT is nonzero, a single space that would start
+;; carriage return and line feed. $FF, FIND's screen in ADDRSS and SCHEDL: no marks, a short line ended with a
+;; carriage return and line feed, a full one with nothing. When FMTPRT is nonzero, a single space that would start
 ;; the next line is dropped.
 ;; In:    DE = the line's start
 ;; Out:   DE = the next line's, $FFFF after the last

@@ -231,10 +231,11 @@ is at 250 kbps, or at 500 kbps, an 8-inch drive's, when a track holds more than 
 ## DOSes
 
 These boot from drive 0, take the date and list their directories, on the SDK's ROMs (`BootsItsDos` in
-`Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`). Each but the Model II's LS-DOS 6.3.1 writes a
-file that its image, saved back, boots with and lists (`DosSavesAFile` in each). The images are not in
-the repository: the test reads them from `trs80-disks` in the external data folder (`RETROCORE_CACHE`, or `Retrocore`
-in the user's profile) and is inconclusive without them. They are from the Internet Archive.
+`Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`). Each writes a file that its image, saved back,
+boots with and lists (`DosSavesAFile` in each), except the Model II's LS-DOS 6.3.1, which is untested, and TRSDOS-II
+4.2, a Teledisk image the media library does not read. The images are not in the repository: the test reads them from
+`trs80-disks` in the external data folder (`RETROCORE_CACHE`, or `Retrocore` in the user's profile) and is inconclusive
+without them. They are from the Internet Archive.
 
 | Machine | DOS | File | Internet Archive item | SHA-256 |
 | --- | --- | --- | --- | --- |

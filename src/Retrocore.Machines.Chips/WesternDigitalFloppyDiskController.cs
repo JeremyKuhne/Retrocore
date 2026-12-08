@@ -209,7 +209,9 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///   Reference Manual (Table 7) says the bit "indicates that the selected drive has had its door opened since it
     ///   was last selected", and Shugart's SA800/801 and SA850/851 OEM manuals (sections 7.10 and 7.8) reset the
     ///   line "on the true to false transition of Drive Select if the drive has gone Ready". Writing the select
-    ///   again for the same drive is no deselect.
+    ///   again for the same drive is no deselect. A disk put into an empty drive, or swapped while its drive is
+    ///   selected, latches it, as the manual's door opened has it; Shugart's drives latch only a drive going from
+    ///   Ready to Not Ready while deselected, so would latch neither.
     ///  </para>
     /// </remarks>
     public bool DiskChanged => _selected >= 0 && (_doorsOpened & (1 << _selected)) != 0;

@@ -78,7 +78,8 @@ which needs a good dump; and LS-DOS 6.3.1 writing on the Model II.
        between two `DIR :1` listings it now restores drive 1 for the second, where it had sought straight to the
        directory (`Trs80Model2RomTests.NoticesASwappedDisk`). The MAME comparison's correction of port A still holds
        (see [Disk change](../Trs80Model3And2.md#disk-change)). Unchecked: whether the Model II's drives latch a door
-       opened while selected, as the manual's wording has it and as here, or only while deselected, as Shugart's.
+       opened while selected, and a disk put into an empty drive, as the manual's wording has it and as here, or only
+       a drive going from Ready to Not Ready while deselected, as Shugart's.
    - **LS-DOS 6.3.1 boots.** Done: from its DMK image it shows its welcome screen, takes the date and lists its
      directory (`Trs80Model2Tests.BootsLsDos`). Its boot had slowed: launched through the debug adapter at full speed,
      it reached the date prompt in 13 seconds at #32 and in 151 at `fa0b5b2`, so a launch watched for less looked blank;

@@ -120,9 +120,11 @@ Open) condition", reset "on the true to false transition of Drive Select if the 
 - Selecting another drive, or none, clears the signal of the drive deselected when it has a disk in. Writing the select
   again for the same drive is no deselect, as on the board's latch.
 
-A disk swapped while its drive is selected is latched too, as the Technical Reference Manual's wording has it; a Shugart
-drive latches only while deselected, and a real swap takes long enough for the drive to read not ready meanwhile.
-Which the Model II's drives do is unchecked.
+Two cases follow the Technical Reference Manual's wording, a door opened, rather than Shugart's, a drive going from
+Ready to Not Ready while deselected: a disk swapped while its drive is selected is latched, where a Shugart drive latches
+only while deselected (and a real swap takes long enough for the drive to read not ready meanwhile), and a disk put
+into an empty drive is latched, where a Shugart drive, already not ready, would not latch. Which the Model II's drives
+do is unchecked.
 
 TRSDOS 1.2 reads the bit before each access (its routine at `$0CF5`): set, it restores the drive, reads the disk's
 description from track 0 again, and then deselects every drive (`$4F` to `$EF`), which clears the signal. With a disk

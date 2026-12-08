@@ -155,7 +155,7 @@ TCALL:
     JNZ TELPRM
     JMP TRMRUN
 
-;; The word CALL and FIND print before dialing.
+;; Calling, which TCALL and CALFND print before dialing.
 CALMSG:
     .byte "Calling ", $00
 
@@ -194,7 +194,7 @@ TFIND_1:
 ;; Prints a record's name, up to and with its first colon.
 ;;
 ;; In:    DE = the record
-;; Out:   DE = after the colon, zero = set if the line ended first
+;; Out:   DE = after the colon, or the line feed's address with zero = set if the line ended first
 PRTREC:
     CALL RECCHR
     RZ
@@ -262,7 +262,7 @@ ONHOOK:
     OUT $BA
     RET
 
-;; Turns on the relay that puts the telephone unit on the modem's line, port $A8's bit 0, keeping bit 1 (A8IMG).
+;; Turns on the relay for the telephone unit's signal selection, port $A8's bit 0, keeping bit 1 (A8IMG).
 RLYON:
     LDA A8IMG
     ORI $01
@@ -334,7 +334,7 @@ PAUSEN:
     DCR A
     JNZ PAUSE_1
 
-;; Waits about 0.4 seconds, 400 times DLY1MS.
+;; Waits about 0.4 seconds, 401 times DLY1MS.
 ;;
 ;; Entry: DLY1MS = waits about 1 millisecond
 DLY400:
@@ -355,7 +355,8 @@ DLY1MS_1:
     RET
 
 ;; Dials the number at HL, with port $BA's bit 3, PB3, which selects the modem, set while it dials (DIALNO); after a
-;; SHIFT+BREAK the line is dropped and the relay turned off.
+;; SHIFT+BREAK, or a login sequence on the RS-232 port, the line is dropped (DISC) and the relay turned on for 1.2
+;; seconds and off again.
 ;;
 ;; In:    HL = the number
 ;; Out:   carry = set if SHIFT+BREAK stopped it or a login sequence needs the modem; zero = set after a login sequence
@@ -511,8 +512,8 @@ LOGNXT:
     ANA A
     RET
 
-;; Dials the digit in A as pulses, printing it: 10 for 0, each a break (ONHOOK) and a make (OFFHK), 64 and 36
-;; milliseconds at 10 pps or 28 and 22 at 20, then a pause between digits.
+;; Dials the digit in A as pulses, printing it, with interrupts off for the digit: 10 for 0, each a break (ONHOOK) and
+;; a make (OFFHK), 64 and 36 milliseconds at 10 pps or 28 and 22 at 20, then a pause between digits.
 ;;
 ;; In:    A = the digit's character
 PULSE:
@@ -551,7 +552,7 @@ PULSE_4:
     INR A
     JMP PAUSEN
 
-;; TERM's function keys: Prev, Down, Up, Full, Echo, Wait and Bye.
+;; TERM's function keys: Prev, Down, Up and Bye, with F4 to F7 empty; DUPLBL, ECOLBL and WAILBL fill F4 to F6.
 TRMKEY:
     .byte $50, $72, $65, $F6, $44, $6F, $77, $EE, $20, $55, $F0, $80, $80, $80, $80, $42
     .byte $79, $E5
@@ -1003,7 +1004,8 @@ ULABRT_1:
     CALL STROUT
     JMP TRMLP
 
-;; Filters a character for the download: drops NUL, ^Z, DEL and a line feed after a carriage return.
+;; Filters a character for the download, and for TEXT's loading too: drops NUL, ^Z, DEL and a line feed after a
+;; carriage return, keeping the last character in LSTCHR.
 ;;
 ;; In:    A = the character
 ;; Out:   zero = set to drop it, carry = set for a carriage return
@@ -1045,8 +1047,8 @@ BYEKEY:
     CALL NEWPRT
     JMP TRMLP
 
-;; Ends the terminal: TELCOM no longer runs (D_F650), the downloads and uploads stop, the port is turned off, the line
-;; dropped (DISC), and back to TELCOM.
+;; Ends the terminal: TERM's mode is cleared (D_F650's bit 6: the function keys give codes and the previous screen is
+;; kept), the downloads and uploads stop, the port is turned off, the line dropped (DISC), and back to TELCOM.
 TRMEND:
     XRA A
     STA D_F650

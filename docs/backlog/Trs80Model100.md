@@ -493,7 +493,9 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   names for the rest (M100-24).
 - **The tenth round**: TELCOM, Telcom.asm, with the Technical Reference's names and SDK names for the rest
   (M100-25).
-- **Next.** TEXT (Text.asm).
+- **The eleventh round**: TEXT and BASIC's EDIT, Text.asm, with SDK names throughout, as the Technical Reference
+  names none of TEXT (M100-26).
+- **Next.** The modules' leftover L_ names, then phase 4: the serial port, the printer and the TPDD.
 
 ## Still open
 

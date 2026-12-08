@@ -8,8 +8,8 @@
 ;; $D8's bit 7. Holding CTRL and BREAK at reset (port $E8's modifier row) forces COLDIN, as do a RAM image whose first
 ;; word is not $8A4D (D_F5F0), RAM that starts elsewhere than before (RAMSIZ, D_FAC1) or D_F605's check. After PWROFF
 ;; (D_F5F2 = $9C0B), the stack is restored (PWRSP), the I/O initialised again (IORSM), the screen redrawn and the
-;; caller resumed (POPALL), or the character being drawn (DRWCHR_4); while EDIT runs (D_F651) it initialises the I/O
-;; again too and goes back to EDIT (L_5FDD); otherwise it falls into IORSM's body, initialising the I/O
+;; caller resumed (POPALL), or the character being drawn (DRWCHR_4); while EDIT runs (EDTFLG) it initialises the I/O
+;; again too and goes back to EDIT (TXTLP); otherwise it falls into IORSM's body, initialising the I/O
 ;; with a boot from the I/O controller allowed, and goes to MENU, typing the IPL text at $FAAF (FNKPTR).
 .if MODEL = 100
 COLD:
@@ -85,13 +85,13 @@ COLD_2:
     JMP DRWCHR_4
 
 COLD_3:
-    LDA D_F651
+    LDA EDTFLG
     ANA A
     JZ COLD_4
     CALL IORSM
     CALL DIRRST
     CALL REDRAW
-    JMP L_5FDD
+    JMP TXTLP
 
 COLD_4:
     LXI H,D_FAAF
@@ -197,7 +197,7 @@ COLDIN_2:
     MOV M,A
     INX H
     SHLD DOSTRT
-    SHLD D_F9A5
+    SHLD PSTADR
     MVI M,$1A
     INX H
     SHLD COSTRT
@@ -309,7 +309,7 @@ ST_MAX:
     JMP NEWSTT
 
 ;; Makes room below HIMEM for A files besides file 0, 267 bytes each, moving MEMSIZ, STKTOP and the stack down and
-;; keeping the string space's size: MAXFIL = A, FILTAB = the files' table of block addresses, D_FC87 = file 0's
+;; keeping the string space's size: MAXFIL = A, FILTAB = the files' table of block addresses, FILBF0 = file 0's
 ;; buffer, and each block's mode cleared.
 ;;
 ;; In:    A = the number of files
@@ -390,7 +390,7 @@ SETMAX_2:
     POP H
     LXI B,$0009
     DAD B
-    SHLD D_FC87
+    SHLD FILBF0
     RET
 
 ;; The text printed after the bytes-free count.

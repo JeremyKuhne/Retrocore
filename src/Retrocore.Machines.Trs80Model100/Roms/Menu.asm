@@ -14,7 +14,7 @@ MENU:
     SHLD STKTOP
     CALL CLEARC
     CALL CLSCOM
-    CALL L_6370
+    CALL FIXGAP
     CALL LNKFIL
     CALL EXTREV
     CALL CUROFF
@@ -26,7 +26,7 @@ MENU:
     STA D_FAC8
     INR A
     STA D_F650
-    STA D_FAAD
+    STA LBLENA
     CALL SETSCR
     CALL PRGRST
     LXI H,MENU
@@ -262,8 +262,8 @@ MNUSLT_2:
     CALL GETWRD
 
 ;; Runs the file whose directory entry is at HL: the screen back as it was and unlocked (UNLOCK), LABEL allowed
-;; (D_FAAD), then a CO file (RUNCO), a ROM program at its address (JMPHL), an option ROM's ($F0, the RAM hook at
-;; D_F624), a DO file in TEXT (L_5F65), or a BA file, made the program and run from its start.
+;; (LBLENA), then a CO file (RUNCO), a ROM program at its address (JMPHL), an option ROM's ($F0, the RAM hook at
+;; D_F624), a DO file in TEXT (TXTFIL), or a BA file, made the program and run from its start.
 ;;
 ;; In:    HL = the directory entry
 MNURUN:
@@ -280,7 +280,7 @@ MNURUN:
     MOV H,L
     SHLD ERRVEC
     DCR A
-    STA D_FAAD
+    STA LBLENA
     POP H
     MOV A,M
     CALL GTXTTB
@@ -291,7 +291,7 @@ MNURUN:
     CPI $F0
     JZ D_F624
     CPI $C0
-    JZ L_5F65
+    JZ TXTFIL
     SHLD TXTTAB
     DCX D
     DCX D
@@ -729,7 +729,7 @@ ADRSTR:
     SHLD MNUCUR
 
 ;; Shows that ADRS.DO or NOTE.DO, whose name's address is in MNUCUR, is missing, beeping, then waits for the space bar
-;; (L_5F24) and goes to MENU.
+;; (PRSSPC) and goes to MENU.
 ADRNF:
     LXI H,ADRNF
     SHLD ERRVEC
@@ -740,7 +740,7 @@ ADRNF:
     LXI H,NFMSG
     CALL PRTTXT
     LXI H,MNUMSG
-    CALL L_5F24
+    CALL PRSSPC
     JMP MENU
 
 ;; Runs ADDRSS or SCHEDL on the file at HL (MNUPTR), with Find, Lfnd and Menu on the function keys.
@@ -796,7 +796,7 @@ LFND:
     MVI A,$FF
     CALL FNDSET
 
-;; Finds the next record with the text in it (STRSRC) and shows or prints its lines (L_67DF, L_6A10), asking More or
+;; Finds the next record with the text in it (STRSRC) and shows or prints its lines (FMTLIN, LBFOUT), asking More or
 ;; Quit at the end of each screen (PAGCNT), until the file ends.
 ;;
 ;; In:    HL = the text, DE = where the search goes on
@@ -808,10 +808,10 @@ ADRFND:
     CALL FMTSET
 
 ADRFND_1:
-    CALL L_67DF
+    CALL FMTLIN
     LDA MNUCUR
     STA PRTFLG
-    CALL L_6A10
+    CALL LBFOUT
     SUB A
     STA PRTFLG
     LDA MNUCUR
@@ -1026,7 +1026,7 @@ SKPSPC:
 ;;   keeping the return address
 PRGRST:
     LXI H,EMPTXT
-    SHLD D_F88A
+    SHLD SPRTXT
 
 DIRRST:
     LXI H,$FFFF
@@ -1134,23 +1134,23 @@ PAGSET:
     STA MNULST
     RET
 
-;; Sets the line format TEXT's display routines use (D_F920 to D_F922): the screen's width (LINLEN), or the
-;; printer's (D_F649) for LFND.
+;; Sets the line format TEXT's display routines use (FMTPRT to FMTWID): the screen's width (LINLEN), or the
+;; printer's (PRTWID) for LFND.
 FMTSET:
     LXI H,LINLEN
     MVI A,$FF
-    STA D_F921
-    STA D_F920
+    STA FMTWRP
+    STA FMTPRT
     LDA MNUCUR
     ORA A
     JZ FMTSET_1
     MVI A,$01
-    STA D_F920
-    LXI H,D_F649
+    STA FMTPRT
+    LXI H,PRTWID
 
 FMTSET_1:
     MOV A,M
-    STA D_F922
+    STA FMTWID
     RET
 
 ;; Counts a line shown; at the page's end asks More or Quit (MORPMT).

@@ -46,7 +46,7 @@ KEYGET_2:
     MOV A,B
     RET
 
-;; PASTE: starts typing the paste buffer, the text whose address is in D_F9A5, from its start, unless TEXT handles the
+;; PASTE: starts typing the paste buffer, the text whose address is in PSTADR, from its start, unless TEXT handles the
 ;; key itself (bit 7 of D_F650).
 ;;
 ;; Remarks: PSTPTR is the offset of the next character, or $FFFF when nothing is being pasted; PSTLST is the last one
@@ -75,7 +75,7 @@ PSTCHR:
     LDA PSTLST
     CPI $0D
     CZ LNKFIL
-    LHLD D_F9A5
+    LHLD PSTADR
     POP D
     DAD D
     MOV A,M
@@ -103,7 +103,7 @@ PSTCHR_1:
     RET
 
 ;; Takes a key, waiting with the cursor shown (KEYCON) when none waits, and acts on the special keys: PASTE (PSTKEY),
-;; SHIFT+PRINT, which types the text whose address is in D_F88A, PRINT (PRTLCD), LABEL (LBLKEY), and F1 to F8, which
+;; SHIFT+PRINT, which types the text whose address is in SPRTXT, PRINT (PRTLCD), LABEL (LBLKEY), and F1 to F8, which
 ;; type their texts, 16 bytes each from $F789 (4 bytes in while TEXT runs).
 ;;
 ;; Remarks: D_F656 is $FF while it waits. A request from the power-off timer (PWRDUE) turns the power off instead
@@ -171,14 +171,14 @@ KEYWT_3:
     JMP KEYGET
 
 KEYWT_4:
-    LHLD D_F88A
+    LHLD SPRTXT
     JMP KEYWT_3
 
-;; LABEL: erases the function keys' line if it is shown, or shows it (DSPFNK), unless D_FAAD is 0.
+;; LABEL: erases the function keys' line if it is shown, or shows it (DSPFNK), unless LBLENA is 0.
 ;;
 ;; Entry: LBLSET = erases the line when zero is set (ERAFNK), or shows it
 LBLKEY:
-    LDA D_FAAD
+    LDA LBLENA
     ANA A
     RZ
     LDA SYSLIN
@@ -545,7 +545,7 @@ RAMDEV:
 ;; RAM:'s open: the DO file FILNAM names, marked open in its directory entry (bit 1), for output from its start,
 ;; replacing it or making it (MAKTXT), for append from its end, or for input from its start.
 ;;
-;; Remarks: While EDIT runs (D_F651), input reads EDIT's own directory entry, $F9AF, instead of FILNAM's file.
+;; Remarks: While EDIT runs (EDTFLG), input reads EDIT's own directory entry, $F9AF, instead of FILNAM's file.
 ;;
 ;; In:    HL = the file's block, E = the mode
 ;; Errors: File already open, File not found for input, Bad file name for an extension other than DO, Out of
@@ -597,7 +597,7 @@ RAMOPN_3:
     JMP OPNFIN
 
 RAMOPN_4:
-    LDA D_F651
+    LDA EDTFLG
     ANA A
     LXI H,$F9AF
     CZ FNDDO
@@ -712,7 +712,7 @@ RAMIN:
     CALL BUFIDX
     JNZ RAMIN_2
     XCHG
-    LHLD D_FC87
+    LHLD FILBF0
     RST 3
     PUSH PSW
     PUSH D
@@ -777,7 +777,7 @@ RAMBAK:
 ;; Writes BC bytes from a RAM file's buffer into the file at the block's offset (+7), advancing it: makes room
 ;; (MAKHOL), moves the FOR loops' addresses past it (STKADJ), copies them and relinks the files (LNKFIL).
 ;;
-;; Remarks: The files are relinked before and after, except for file 0's buffer (D_FC87).
+;; Remarks: The files are relinked before and after, except for file 0's buffer (FILBF0).
 ;;
 ;; In:    HL = the file's buffer, BC = the count, 1 to $100
 ;; Errors: Out of memory, after closing the file
@@ -786,7 +786,7 @@ RAMWR:
     PUSH B
     PUSH H
     XCHG
-    LHLD D_FC87
+    LHLD FILBF0
     RST 3
     CNZ LNKFIL
     POP H
@@ -834,7 +834,7 @@ RAMWR_1:
     DCR C
     JNZ RAMWR_1
     POP D
-    LHLD D_FC87
+    LHLD FILBF0
     RST 3
     RZ
     JMP LNKFIL

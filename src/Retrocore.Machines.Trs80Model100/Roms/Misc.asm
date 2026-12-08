@@ -545,7 +545,7 @@ ISLET2:
 ;;
 ;; Remarks: The high memory must be from $8000 to $F5F0. The file buffers, 267 bytes for each of MAXFIL+1 files, are
 ;; below it; string space is below them, and the stack below string space, with more than 160 bytes between the
-;; program's end and the stack. Without arguments it only clears (CLEARC). PSTCLR first deletes the text at D_F9A5,
+;; program's end and the stack. Without arguments it only clears (CLEARC). PSTCLR first deletes the text at PSTADR,
 ;; up to its end mark ($1A), through MASDEL; SETMAX lays the file buffers out again below HIMEM, setting MEMSIZ
 ;; (their start less 2), STKTOP and the stack from them, with another room check.
 ;;
@@ -553,7 +553,7 @@ ISLET2:
 ;; Errors: Illegal function call for a high memory out of range, Out of memory for no room, Syntax error
 ST_CLEAR:
     PUSH H
-    CALL PSTCLR                         ; delete the text at D_F9A5
+    CALL PSTCLR                         ; delete the text at PSTADR
     POP H
     DCX H
     RST 2                               ; CHRGTR

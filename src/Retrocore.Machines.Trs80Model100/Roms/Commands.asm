@@ -466,14 +466,14 @@ L_1B8F:
     INR A
     RET
 
-;; The Tandy 102's start of TEXT's FIND (Control-N, L_6551): keeps the cursor in D_F6E7, makes L_66E6 the error
-;; routine (ERRVEC), and goes on at L_659B.
+;; The Tandy 102's start of TEXT's FIND (Control-N, TXTFND): keeps the cursor in TXTPOS, makes TXTRES the error
+;; routine (ERRVEC), and goes on at BOTFRE.
 L_1B98:
     LHLD CSRY
-    SHLD D_F6E7
-    LXI H,L_66E6
+    SHLD TXTPOS
+    LXI H,TXTRES
     SHLD ERRVEC
-    JMP L_659B
+    JMP BOTFRE
 
 ;; The Tandy 102's reset: enters COLD with A = 0, so that COLD's first loop runs 256 times.
 L_1BA7:
@@ -1424,7 +1424,7 @@ KILCO_1:
 ;; Deletes EDIT's text file, the directory entry at $F9AF, as a DO file.
 KILEDT:
     CALL LNKFIL
-    LHLD D_F9B0
+    LHLD EDTADR
     XCHG
     LXI H,$F9AF                         ; EDIT's entry
     JMP KILASC_1
@@ -1624,12 +1624,12 @@ NXTDIR:
     JP NXTDIR                           ; not in use
     RET
 
-;; Finds a free directory entry after $F9AF's, or gives EDIT's own entry, $F9AF, while EDIT runs (D_F651).
+;; Finds a free directory entry after $F9AF's, or gives EDIT's own entry, $F9AF, while EDIT runs (EDTFLG).
 ;;
 ;; Out:   HL = the entry
 ;; Errors: Directory full
 FREDIR:
-    LDA D_F651                          ; in EDIT?
+    LDA EDTFLG                          ; in EDIT?
     ANA A
     LXI H,$F9AF                         ; EDIT's entry
     RNZ

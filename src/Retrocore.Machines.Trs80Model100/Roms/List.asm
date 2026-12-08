@@ -79,12 +79,12 @@ NOSPAL:
 LIST4_1:
     POP B                               ; drop this line's link to the next
 
-;; Ends LIST: goes to L_5E82 when D_F651, EDIT's flag, is set; otherwise sends $1A, the end mark of a file LIST
+;; Ends LIST: goes to EDTTXT when EDTFLG, EDIT's flag, is set; otherwise sends $1A, the end mark of a file LIST
 ;; writes, and goes to Ok.
 LSTEND:
-    LDA D_F651                          ; EDIT's flag: set by ST_EDIT
+    LDA EDTFLG                          ; EDIT's flag: set by ST_EDIT
     ANA A
-    JNZ L_5E82
+    JNZ EDTTXT
     MVI A,$1A                           ; the end mark
     RST 4
     JMP READY

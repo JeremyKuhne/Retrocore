@@ -48,10 +48,10 @@ SYNCHR:
 CHRGET:
     JMP CHRGTR
 
-;; TEXT's: compares HL with the word at $F6EB (<DCOMPR>).
-L_0013:
+;; TEXT's: compares HL with the screen's top line, ROWTBL's second entry (<DCOMPR>).
+TOPCMP:
     XCHG
-    LHLD D_F6EB
+    LHLD ROWTBL+2
     XCHG
 
 ;; RST 3, COMPAR: compares HL with DE.

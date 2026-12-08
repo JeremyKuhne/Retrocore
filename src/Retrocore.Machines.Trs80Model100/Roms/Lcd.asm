@@ -523,7 +523,7 @@ DSPUP:
 ;; In:    HL = the cursor
 ;; Out:   zero = set if it is on the last line, or was moved up off the system line
 DSPDWN:
-    CALL L_63CD
+    CALL LSTROW
     CMP L
     RZ
     JC DSPDWN_1

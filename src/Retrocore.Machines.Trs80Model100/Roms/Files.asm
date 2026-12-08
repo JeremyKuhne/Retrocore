@@ -80,7 +80,7 @@ SWPNAM_1:
     POP H
     RET
 
-;; Deletes the paste buffer's text, leaving its ^Z, at the address in D_F9A5 (MASDEL), ends any paste (PSTPTR = $FFFF)
+;; Deletes the paste buffer's text, leaving its ^Z, at the address in PSTADR (MASDEL), ends any paste (PSTPTR = $FFFF)
 ;; and relinks the files (LNKFIL).
 PSTCLR:
     CALL LNKFIL
@@ -88,7 +88,7 @@ PSTCLR:
     SHLD PSTPTR
     MOV B,H
     MOV C,L
-    LHLD D_F9A5
+    LHLD PSTADR
     PUSH H
     MVI A,$1A
 

@@ -787,7 +787,7 @@ WAITXT:
     .byte "Wait ", $00, $20, $20
 
 ;; F3, Up: sends a DO file, asking for its name and a width; with a width of 10 to 132 each line is formatted to it
-;; (L_67DF, into LINBUF, TEXT's line buffer); with no width the text is sent as it is. CTRL-C stops it and CTRL-S
+;; (FMTLIN, into LINBUF, TEXT's line buffer); with no width the text is sent as it is. CTRL-C stops it and CTRL-S
 ;; pauses it.
 ;;
 ;; Remarks: When a download is on, or for an empty or bad name, a bad width or BREAK at its prompt, it says Upload
@@ -820,7 +820,7 @@ UPLOAD:
     XCHG
     XTHL
     PUSH H
-    LXI H,D_670C
+    LXI H,WIDPMT
     CALL NEWPRT
     CALL INLIN
     RC
@@ -828,7 +828,7 @@ UPLOAD:
     ANA A
     MVI A,$01
     STA ULFLG
-    STA D_F920
+    STA FMTPRT
     JZ UPLOAD_1
     CALL GETBYT
     CPI $0A
@@ -837,7 +837,7 @@ UPLOAD:
     RNC
     LXI H,LINBUF
     SHLD LINPTR
-    STA D_F922
+    STA FMTWID
     STA ULFLG
     POP PSW
     POP D
@@ -863,7 +863,7 @@ UPLOAD_2:
     RST 3
     POP D
     JNZ UPLOAD_4
-    CALL L_67DF
+    CALL FMTLIN
     MOV A,D
     ANA E
     INR A
@@ -948,9 +948,9 @@ DOWNLD_1:
     CALL NAMTXT
     JC DOWNLD_2
     SHLD DLPTR
-    CALL L_6B2D
+    CALL EOFSRC
     POP PSW
-    CALL L_634A
+    CALL OPNGAP
     JMP FNKSB
 
 DOWNLD_2:
@@ -959,10 +959,10 @@ DOWNLD_2:
     POP H
     JMP DOWNLD_1
 
-;; Ends a download: shows the keys' line and goes on at L_6383 (Text.asm).
+;; Ends a download: shows the keys' line and goes on at CLSGAP (Text.asm).
 DLEND:
     CALL FNKSB
-    JMP L_6383
+    JMP CLSGAP
 
 ;; Keeps a received character in the download's file when downloading (DLFLG), after DLFILT, a carriage return with
 ;; a line feed after it.
@@ -982,7 +982,7 @@ DLCHR:
 
 DLCHR_1:
     LHLD DLPTR
-    CALL L_6396
+    CALL INSBYT
     SHLD DLPTR
     RNC
 
@@ -1060,7 +1060,7 @@ TRMEND:
     CALL CLSCOM
     CALL CUROFF
     CALL DISC
-    CALL L_6370
+    CALL FIXGAP
     JMP TELCOM
 
 ;; F3's prompt, File to Upload; UPLWRD is its last word.

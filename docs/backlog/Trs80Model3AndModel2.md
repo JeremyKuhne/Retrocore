@@ -6,8 +6,8 @@ the Model I. Hardware beyond that, such as the RS-232 ports, hard disks and the 
 scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-yet) lists it.
 
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal; MAME's
-`cpu_fc86` Model II boot ROM, which needs a good dump; LS-DOS 6.3.1 writing on the Model II; and the Model III's four
-drives to MAME's two, which keep the oracle from comparing TRSDOS 1.3's banner.
+`cpu_fc86` Model II boot ROM, which needs a good dump; and the Model III's four drives to MAME's two, which keep the
+oracle from comparing TRSDOS 1.3's banner.
 
 ## Stages
 
@@ -94,9 +94,14 @@ drives to MAME's two, which keep the oracle from comparing TRSDOS 1.3's banner.
      disk's tracks, about 5 KB allocated each time. #244 made `Sides` cheap for TRSDOS's boot, and a disk now keeps all
      its geometry as its tracks change (`Trs80Model2Tests.PioWatchingTheControllerDoesNotAllocate`). It matches
      MAME's `trs80m2` through its listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), with MAME reading an IMD
-     copy of the image, as its `trs80m2` reads no DMK. Still open: writing a file, such as with `DUMP` or `COPY`, and
-     the DMK image saved back booting and listing it, as `Trs80Model2RomTests.DosSavesAFile` checks TRSDOS 1.2, 2.0a
-     and 2.0b; it is untested.
+     copy of the image, as its `trs80m2` reads no DMK.
+     - **Writing.** Done: LS-DOS 6.3.1 dumps memory to a new file,
+       `DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')` in its manual's syntax, and the DMK image saved back
+       keeps its length, header and every track's IDAM pointers, and boots and lists the file
+       (`Trs80Model2RomTests.DosSavesAFile`, beside TRSDOS 1.2, 2.0a and 2.0b). Compared once by hand with the
+       fixture, the saved image differed only in cylinders 18 and 38. It worked as first tried, with no change to the
+       FD1791, the DMA, the PIO or the DMK writer. MAME 0.289, given the same keys, shows the same listing cell for
+       cell (`Model2LsDosMatchesMame`, its second row).
    - **TRSDOS-II 4.2.** Its Teledisk (`.td0`) image reads (`TelediskTests.ReadsTrsdosII`): 77 cylinders on two sides, a
      single-density boot track of 26 128-byte sectors and 16 512-byte sectors on the rest. Teledisk listed cylinder 72
      side 1 over more than one turn, 37 sectors where the track has 16, with a second, different sector 3; the reader
@@ -147,11 +152,12 @@ drives to MAME's two, which keep the oracle from comparing TRSDOS 1.3's banner.
 3. **An oracle.** Done: `Trs80Model3OracleTests` compares video RAM with MAME's `trs80m3`, `trs80m4` and `trs80m2` after
    the same keystrokes. It covers BASIC on the Model III and 4, the five DOSes, from seven images, booting and listing
    their directories, versions 1, 2, 3 and 5 of the Model II's boot ROM asking for a diskette, and TRSDOS 1.2, 2.0a and
-   2.0b, LS-DOS 6.3.1 and TRSDOS-II 4.2 on the Model II booting, taking the date and listing their directories (see
-   [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)). Still open: the Model III's drive count. Here
-   it has four drives and MAME's `trs80m3` two, so TRSDOS 1.3's banner shows `Number of Drives = 4` here and `2`
-   there, and the comparison waits for the screen after `DIR`, which no longer shows it. Comparing an early screen,
-   such as that banner, needs one side changed to match: this Model III given two drives, or MAME's four.
+   2.0b, LS-DOS 6.3.1 and TRSDOS-II 4.2 on the Model II booting, taking the date and listing their directories, LS-DOS
+   also after writing a file (see [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)). Still open: the
+   Model III's drive count. Here it has four drives and MAME's `trs80m3` two, so TRSDOS 1.3's banner shows `Number of
+   Drives = 4` here and `2` there, and the comparison waits for the screen after `DIR`, which no longer shows it.
+   Comparing an early screen, such as that banner, needs one side changed to match: this Model III given two drives,
+   or MAME's four.
 4. **ROM sources.** Done: `Model3.asm` (sharing Level II's BASIC through `Level2.asm`), `Model4PBoot.asm`,
    `Model2Boot.asm` and the character generators, with each build's `Keeps:` contracts checked by its own `MODEL`.
    The Model III's Level I ROM (`8040032`) is `Level1.asm` with `MODEL = 3`, and a Model III launches with it. Still
@@ -164,8 +170,7 @@ drives to MAME's two, which keep the oracle from comparing TRSDOS 1.3's banner.
    DMK, IMD, DSK or JV1, and the Model II's as IMD, DMK or JV3. A DMK or IMD image keeps its layout, so the DMK and IMD
    DOS images save back byte for byte unchanged, and the JV3 ones to the same sectors (`Trs80DiskSaveTests`). TRSDOS
    1.3, from its DMK and IMD images, LDOS 5.1.3, TRSDOS 6.0 and 6.2 and LS-DOS 6.3 write a file that the saved image
-   boots with and lists (`Trs80Model3RomTests.DosSavesAFile`), and so do TRSDOS 1.2, 2.0a and 2.0b on the Model II
-   (`Trs80Model2RomTests.DosSavesAFile`), and TRSDOS-II 4.2, whose Teledisk image saves as IMD
-   (`Trs80Model2RomTests.TrsdosIISavesAFile`). TRSDOS 1.3's `DUMP` takes bare hexadecimal addresses
-   ([DOSes](../Trs80Model3And2.md#doses)). Still open: LS-DOS 6.3.1 writing on the Model II is untested (see stage
-   2).
+   boots with and lists (`Trs80Model3RomTests.DosSavesAFile`), and so do TRSDOS 1.2, 2.0a and 2.0b and LS-DOS 6.3.1
+   on the Model II (`Trs80Model2RomTests.DosSavesAFile`), LS-DOS's DMK image keeping its IDAM pointers, and TRSDOS-II
+   4.2, whose Teledisk image saves as IMD (`Trs80Model2RomTests.TrsdosIISavesAFile`). TRSDOS 1.3's `DUMP` takes bare
+   hexadecimal addresses ([DOSes](../Trs80Model3And2.md#doses)).

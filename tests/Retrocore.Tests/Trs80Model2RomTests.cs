@@ -20,6 +20,7 @@ public class Trs80Model2RomTests
 {
     private const int Columns = 80;
     private const int Rows = 24;
+    private const string LsDosReady = "LS-DOS Ready";
 
     /// <summary>
     ///  Each TRSDOS boots from drive 0: its boot code's diagnostics pass, including the DMA's (which stopped at
@@ -47,55 +48,79 @@ public class Trs80Model2RomTests
     }
 
     /// <summary>
-    ///  Each TRSDOS copies a file to a new one, <c>SAVED</c>, on its own disk: TRSDOS 2.0 asks for the source and
-    ///  destination disks in turn, and a key answers each. The host saves the disk to its image, which keeps its format
-    ///  and comment, and the image boots in a new machine and lists the file. TRSDOS checks each sector it writes by
-    ///  reading it back through a DMA search; while the DMA wrote what it searched, that overwrote TRSDOS's seek
-    ///  routine and the copy stopped with <c>ERROR 128</c> (<c>Z80PeripheralBusTests.DmaSearchWritesNothing</c>). The
-    ///  images are copied before they change; the test is inconclusive without one.
+    ///  Each DOS writes a new file on its own disk: TRSDOS copies a file to <c>SAVED</c>, asking in 2.0 for the source
+    ///  and destination disks in turn, which a key answers each, and LS-DOS 6.3.1 dumps memory to <c>SAVED/CMD</c>,
+    ///  with its manual's <c>X'...'</c> addresses. The host saves the disk to its image, which keeps its format and its
+    ///  layout: an IMD image its comment, a DMK image its length, header and IDAM pointers. The image boots in a new
+    ///  machine and lists the file. TRSDOS checks each sector it writes by reading it back through a DMA search; while
+    ///  the DMA wrote what it searched, that overwrote TRSDOS's seek routine and the copy stopped with <c>ERROR 128</c>
+    ///  (<c>Z80PeripheralBusTests.DmaSearchWritesNothing</c>). The images are copied before they change; the test is
+    ///  inconclusive without one.
     /// </summary>
     /// <param name="image">The image's file name.</param>
-    /// <param name="source">The file it copies.</param>
+    /// <param name="ready">The DOS's prompt.</param>
+    /// <param name="command">The command that writes the file.</param>
     [TestMethod]
-    [DataRow("M2TRSDOS12.imd", "HERZ50")]
-    [DataRow("M2TRSDOS20A.imd", "LPII")]
-    [DataRow("M2TRSDOS20B.imd", "LPII")]
-    public void DosSavesAFile(string image, string source)
+    [DataRow("M2TRSDOS12.imd", "TRSDOS READY", "COPY HERZ50:0 TO SAVED:0")]
+    [DataRow("M2TRSDOS20A.imd", "TRSDOS READY", "COPY LPII:0 TO SAVED:0")]
+    [DataRow("M2TRSDOS20B.imd", "TRSDOS READY", "COPY LPII:0 TO SAVED:0")]
+    [DataRow("M2LSDOS631.dmk", LsDosReady, "DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')")]
+    public void DosSavesAFile(string image, string ready, string command)
     {
         string fixture = Path.Join(ExternalTestData.Root, "trs80-disks", image);
         if (!File.Exists(fixture)) { Assert.Inconclusive($"{fixture} is missing."); }
 
-        string path = Path.Join(Path.GetTempPath(), $"retrocore-model2-{Guid.NewGuid():N}.imd");
+        string extension = Path.GetExtension(image);
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-model2-{Guid.NewGuid():N}{extension}");
         File.Copy(fixture, path);
         try
         {
             Trs80Model2Machine machine = Create();
             FloppyDrive drive = machine.Drives[0];
             FloppyMedia.Insert(drive, path, FloppyFamily.Trs80);
-            Boot(machine);
+            string format = drive.Media?.Format ?? throw new InvalidOperationException("The drive is empty.");
+            Boot(machine, ready);
 
-            Copy(machine, source, "TRSDOS READY");
+            Write(machine, command, ready);
 
-            Screen(machine).Should().NotContain("ERROR");
+            Screen(machine).Should().NotContain("ERROR").And.NotContain("Error");
             drive.Media?.Changed.Should().BeTrue();
             machine.Run(Trs80Model2Timing.ClockHertz);
             Type(machine, "DIR\r");
-            ShowsWithin(machine, "SAVED ", seconds: 20);
+            string verb = command.Split(' ')[0];
+            ListsWithin(machine, "SAVED", verb, seconds: 20);
 
             JsonObject answer = MediaActions.Save(drive, new() { ["supportsRetrocoreMedia"] = true });
             answer.String("outcome").Should().Be("saved");
             byte[] before = File.ReadAllBytes(fixture);
             byte[] after = File.ReadAllBytes(path);
-            Trs80DiskImage.Read(after, ".imd").Format.Should().Be("IMD");
-            int comment = Array.IndexOf(before, (byte)0x1A) + 1;
-            after.AsSpan(0, comment).SequenceEqual(before.AsSpan(0, comment))
-                .Should().BeTrue("the image keeps its comment");
+            Trs80DiskImage.Read(after, extension); // The saved image reads; a damaged one throws.
+            if (format == "DMK")
+            {
+                // A DMK image is a 16-byte header and its tracks, each the header's length and starting with its 64
+                // IDAM pointers, which place its sectors; written in place, they stay as they were.
+                after.Length.Should().Be(before.Length, "the image keeps its length");
+                after.AsSpan(0, 16).SequenceEqual(before.AsSpan(0, 16)).Should().BeTrue("the image keeps its header");
+                int length = before[2] | (before[3] << 8);
+                for (int track = 16; track < DmkFormat.ImageLength(before); track += length)
+                {
+                    after.AsSpan(track, 128).SequenceEqual(before.AsSpan(track, 128))
+                        .Should().BeTrue("the track at {0} keeps its sectors' places", track);
+                }
+            }
+
+            if (format == "IMD")
+            {
+                int comment = Array.IndexOf(before, (byte)0x1A) + 1;
+                after.AsSpan(0, comment).SequenceEqual(before.AsSpan(0, comment))
+                    .Should().BeTrue("the image keeps its comment");
+            }
 
             Trs80Model2Machine again = Create();
             FloppyMedia.Insert(again.Drives[0], path, FloppyFamily.Trs80);
-            Boot(again);
+            Boot(again, ready);
             Type(again, "DIR\r");
-            ShowsWithin(again, "SAVED ", seconds: 20);
+            ListsWithin(again, "SAVED", verb, seconds: 20);
         }
         finally
         {
@@ -149,7 +174,7 @@ public class Trs80Model2RomTests
             FloppyMedia.Insert(drive, path, FloppyFamily.Trs80);
             BootTrsdosII(machine);
 
-            Copy(machine, "BIGBEN", "TRSDOS-II Ready");
+            Write(machine, "COPY BIGBEN:0 TO SAVED:0", "TRSDOS-II Ready");
 
             Screen(machine).Should().NotContain("ERROR");
             drive.Media?.Changed.Should().BeTrue();
@@ -199,25 +224,51 @@ public class Trs80Model2RomTests
         return new(new Trs80Model2Configuration { RamKilobytes = ramKilobytes }, new Trs80Model2Roms(boot, characters));
     }
 
-    // Boots TRSDOS from drive 0 to its prompt, giving it the date and time, then waits a second, as TRSDOS 1.2 drops
-    // the keys typed as it shows its prompt. TRSDOS 1.2 asks in capitals and 2.0 does not.
-    private static void Boot(Trs80Model2Machine machine)
+    // Boots TRSDOS from drive 0 to its prompt.
+    private static void Boot(Trs80Model2Machine machine) => Boot(machine, "TRSDOS READY");
+
+    // Boots a DOS from drive 0 to its prompt, then waits a second, as TRSDOS 1.2 drops the keys typed as it shows its
+    // prompt. TRSDOS asks for the date and the time, 1.2 in capitals and 2.0 not; LS-DOS asks for the date and takes
+    // the time's default with ENTER.
+    private static void Boot(Trs80Model2Machine machine, string ready)
     {
-        ShowsWithin(machine, "ENTER DATE", seconds: 30);
-        Type(machine, "11/14/1986\r");
-        ShowsWithin(machine, "ENTER TIME", seconds: 10);
-        Type(machine, "12.00.00\r");
-        ShowsWithin(machine, "TRSDOS READY", seconds: 20);
+        if (ready == LsDosReady)
+        {
+            ShowsWithin(machine, "Date", seconds: 30);
+            Type(machine, "11/14/86\r");
+            machine.Run(Trs80Model2Timing.ClockHertz);
+            Type(machine, "\r");
+        }
+        else
+        {
+            ShowsWithin(machine, "ENTER DATE", seconds: 30);
+            Type(machine, "11/14/1986\r");
+            ShowsWithin(machine, "ENTER TIME", seconds: 10);
+            Type(machine, "12.00.00\r");
+        }
+
+        ShowsWithin(machine, ready, seconds: 20);
         machine.Run(Trs80Model2Timing.ClockHertz);
     }
 
-    // Copies a file to SAVED on drive 0, answering each "Press ANY key" with a key, until the DOS shows its prompt
-    // again. TRSDOS 2.0 and TRSDOS-II ask for the source and destination disks in turn. A prompt is answered once,
-    // when it is the last line and the keyboard is idle: a screen read as it scrolls can show a line twice, and a key
-    // too many would start the next command. Rows never written read as dots.
-    private static void Copy(Trs80Model2Machine machine, string source, string ready)
+    // Runs until a line shows the text, skipping lines with the command's verb, such as the command's own echo.
+    private static void ListsWithin(Trs80Model2Machine machine, string text, string verb, int seconds)
     {
-        string command = $"COPY {source}:0 TO SAVED:0";
+        Trs80Model2DebugTarget target = new(machine);
+        MediaRun.Until(
+            target,
+            () => Screen(machine).Split('\n').Any(line => line.Contains(text, StringComparison.Ordinal)
+                && !line.Contains(verb, StringComparison.OrdinalIgnoreCase)),
+            (ulong)target.ClockHertz * (ulong)seconds,
+            $"Model II listing '{text}'");
+    }
+
+    // Types a command that writes a file on drive 0, answering each "Press ANY key" with a key, until the DOS shows
+    // its prompt again. TRSDOS 2.0 and TRSDOS-II ask for the source and destination disks in turn as they copy. A
+    // prompt is answered once, when it is the last line and the keyboard is idle: a screen read as it scrolls can show
+    // a line twice, and a key too many would start the next command. Rows never written read as dots.
+    private static void Write(Trs80Model2Machine machine, string command, string ready)
+    {
         Type(machine, command + "\r");
         ShowsWithin(machine, command, seconds: 5);
 

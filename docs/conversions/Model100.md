@@ -241,13 +241,13 @@ The IDs are M100.
   rest are SDK names: the menu's own parts are `MNU...` (its slots, `MNUPOS` and `MNUREV`, the keys `MNUSEL`,
   `MNUARW`, with `MNUUP`, `MNULFT` and `MNURIT` for three arrows and `MNUMOV` moving the slot, `MNUENT`, `MNURUN`, the
   date line `MNUCLK`), its RAM `MNUTBL`, `MNUPTR`, `MNUCNT`, `MNUCUR`, `MNULST`, `MNUSCR`, `CLKTXT` and `FMTBUF`;
-  ADDRSS's are `ADR...`, its commands `FIND` and `LFND` by their keywords, and the search `STRSRC`. ADDRSS, and
-  TELCOM's FIND, reuse the menu's RAM: MNUCNT says ADDRSS or SCHEDL, MNUCUR whether LFND prints, MNULST the lines left
-  on the page and MNUPTR the file; a missing file's name pointer goes in MNUCUR and MNULST, as a word, for ADRNF.
+  ADDRSS's are `ADR...`, its commands `FIND` and `LFND` by their keywords, and the search `STRSRC`. ADDRSS reuses the
+  menu's RAM, and TELCOM's FIND some of it: MNUCNT says ADDRSS or SCHEDL, MNUCUR whether LFND prints, MNULST the lines
+  left on the page and MNUPTR the file; a missing file's name pointer goes in MNUCUR and MNULST, as a word, for ADRNF.
   TELCOM's FIND shares the search and the Call/More/Quit prompt (`CALPMT`). The Model 100 spells July Jly in the date
   line (`MONTHS`), the Tandy 102 Jul. The menu's error trap, now `MNUERR`, is one the debugger looks up by name, to
   tell the menu from BASIC. Unnamed callees wait for their modules: `L_6370`, `L_5F24`, `L_5F65`, `L_67DF` and
-  `L_6A10` (Text.asm) and TELCOM's key table `D_51A4` (Telcom.asm) and the option ROM's RAM hook `D_F624` wait too.
+  `L_6A10` (Text.asm) and TELCOM's key table `D_51A4` (Telcom.asm) and the option ROM's RAM hook `D_F624` too.
   `DIRRST` is the direct mode's reset, not the directory's. The Technical Reference's CHKDC gives HL = the file's
   start; the code gives its directory entry.
 

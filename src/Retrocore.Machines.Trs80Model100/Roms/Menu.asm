@@ -6,8 +6,9 @@
 ;; line, and lets the user pick one with the arrow keys or by typing its name at Select:, then runs it (MNURUN).
 ;;
 ;; Remarks: The files are listed by kind, the ROM's programs ($B0), the option ROM's ($F0), DO, BA and CO files
-;; (MNUTYP), and the slots left empty show -.-. MNUTBL keeps each slot's directory entry's address, MNULST the last
-;; slot, and MNUSCR the screen to go back to. Errors on the way go back to the menu (ERRVEC).
+;; (MNUTYP), and the slots left empty show -.-; with more than 24 files the filling wraps and writes -.- over the
+;; slots. MNUTBL keeps each slot's directory entry's address, MNULST the last slot, and MNUSCR the screen to go back
+;; to. Errors on the way go back to the menu (ERRVEC).
 MENU:
     LHLD MEMSIZ
     SHLD STKTOP
@@ -89,7 +90,7 @@ MENU_5:
 
 ;; Select: takes keys until ENTER, with the date line kept current (MNUKEY): a typed name, BS or DEL to erase,
 ;; CTRL-U to start again, the arrow keys or a space before any name to move the reversed slot.
-;; A name stops at 8 characters, a ninth only beeping.
+;; A name stops at 9 characters, a tenth only beeping.
 ;;
 ;; Remarks: An error while it runs beeps and asks again (MNUERR).
 MNUSEL:
@@ -260,9 +261,9 @@ MNUSLT_1:
 MNUSLT_2:
     CALL GETWRD
 
-;; Runs the file whose directory entry is at HL: the screen back as it was, LABEL allowed, then a CO file (RUNCO), a
-;; ROM program at its address (JMPHL), an option ROM's ($F0, the RAM hook at D_F624), a DO file in TEXT (L_5F65), or
-;; a BA file, made the program and run from its start.
+;; Runs the file whose directory entry is at HL: the screen back as it was and unlocked (UNLOCK), LABEL allowed
+;; (D_FAAD), then a CO file (RUNCO), a ROM program at its address (JMPHL), an option ROM's ($F0, the RAM hook at
+;; D_F624), a DO file in TEXT (L_5F65), or a BA file, made the program and run from its start.
 ;;
 ;; In:    HL = the directory entry
 MNURUN:
@@ -581,6 +582,8 @@ FNKSB:
 
 ;; Looks ADRS.DO up in the directory (CHKDC).
 ;;
+;; Out:   HL = the directory entry, zero = clear if found (DIRSRC); the Technical Reference says HL = the file's
+;;   start, which GTXTTB gives
 ;; Entry: CHKDC = looks up the name at DE, as the menu shows it and zero-ended, copied to MNUNAM
 FNDADR:
     LXI D,ADRNAM
@@ -700,7 +703,7 @@ BASKEY:
 
 ;; ADDRSS: looks names up in ADRS.DO.
 ;;
-;; Entry: SCHEDL = SCHEDL, the same in NOTE.DO
+;; Entry: SCHEDL = SCHEDL: the same with NOTE.DO
 ADDRSS:
     LXI D,ADRNAM
     SUB A
@@ -783,7 +786,7 @@ ADRERR:
 
 ;; FIND text: shows the records of the file with the text in them, a screen at a time.
 ;;
-;; Entry: LFND = LFND text: prints them
+;; Entry: LFND = LFND text: prints the records instead
 FIND:
     SUB A
     .byte $01                           ; LXI B,$FF3E: skips the next two bytes
@@ -838,7 +841,7 @@ ADRFND_3:
 
 ;; Looks for the text at HL in the file from DE, ignoring case, line by line.
 ;;
-;; Remarks: It ends at POPDRT at the file's ^Z. After a partial match it goes on from the character that differed,
+;; Remarks: It ends at POPDRT at the file's ^Z. After a partial match it goes on after the character that differed,
 ;; not from the next start, so ab is not found in aab.
 ;;
 ;; In:    HL = the text, zero-ended, DE = the file
@@ -997,7 +1000,7 @@ ADRFNK:
     .byte "Find", $A0, $80, $80, $80, "Lfnd", $A0, $80, $80, $4D
     .byte $65, $6E, $75, $8D
 
-;; The function keys More and Quit, 7 bytes: the eighth key is CALFNK's first byte.
+;; The function keys More and Quit, 13 bytes for 7 keys: the eighth key is CALFNK's first byte.
 MORFNK:
     .byte $80, $80, $4D, $6F, $72, $E5, $51, $75, $69, $F4, $80, $80, $80
 
@@ -1151,7 +1154,9 @@ FMTSET_1:
 
 ;; Counts a line shown; at the page's end asks More or Quit (MORPMT).
 ;;
-;; Out:   zero = set for Quit, with A not Q on entry
+;; Remarks: Without the prompt, zero is clear only because A is not Q on entry, as at ADRFND.
+;;
+;; Out:   zero = set for Quit
 PAGCNT:
     LXI H,MNULST
     DCR M

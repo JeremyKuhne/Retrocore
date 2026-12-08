@@ -77,7 +77,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Only while the menu shows its files, as its error hook says (MENU's, then L_5906's): a RAM image can start the machine in another program, such
+    ///   Only while the menu shows its files, as its error hook says (MENU's, then MNUERR's): a RAM image can start the machine in another program, such
     ///   as TEXT on a file BASIC's EDIT opened, where RETURN would change the file.
     ///  </para>
     /// </remarks>
@@ -270,7 +270,7 @@ internal sealed partial class Trs80Model100DebugTarget
         if (!symbols.TryGetValue("MENU", out long menu)
             || !symbols.TryGetValue("MAIN", out long main)
             || !symbols.TryGetValue("ERRTAB", out long errors)
-            || !symbols.TryGetValue("L_5906", out long keys))
+            || !symbols.TryGetValue("MNUERR", out long keys))
         {
             return;
         }

@@ -14,7 +14,7 @@ L_5152:
     CALL STFNK
 
 L_515B:
-    CALL L_5D53
+    CALL DIRRST
     LXI H,L_5152
     SHLD ERRVEC
     LXI H,D_517C
@@ -112,7 +112,7 @@ L_521A:
 
 L_5220:
     LXI H,D_5244
-    CALL L_5A58
+    CALL PRTTXT
     POP D
     CALL L_5284
     JZ L_5152
@@ -123,7 +123,7 @@ L_522F:
     STC
     PUSH H
     LXI H,D_5244
-    CC L_5A58
+    CC PRTTXT
     POP H
     CALL DIAL
     JC L_5152
@@ -135,29 +135,29 @@ D_5244:
 
 L_524D:
     SUB A
-    CALL L_5DB1
+    CALL FNDSET
     PUSH H
-    CALL L_5AA6
+    CALL FNDADR
     JZ L_5152
     CALL GTXTTB
     XCHG
     POP H
 
 L_525D:
-    CALL L_5C3F
+    CALL STRSRC
     JNC L_515B
     PUSH H
     PUSH D
-    CALL L_5DC5
+    CALL FMTSET
     CALL L_5284
     CNZ L_5292
     CALL CRLF
-    CALL L_5C7F
+    CALL CALPMT
     JZ L_515B
     CPI $43
     JZ L_5220
     POP D
-    CALL L_5C6D
+    CALL SKPLIN
     POP H
     JMP L_525D
 
@@ -188,7 +188,7 @@ L_52A3:
     RET
 
 L_52A8:
-    CALL L_5C74
+    CALL NEXTCH
     DCX D
     LDAX D
     RZ
@@ -332,7 +332,7 @@ L_5370:
     RC
     PUSH H
     XCHG
-    CALL L_5C74
+    CALL NEXTCH
     DCX D
     LDAX D
     POP H
@@ -490,7 +490,7 @@ L_5468:
     CALL CURSON
 
 L_548F:
-    CALL L_5D5D
+    CALL STKRST
     LXI H,L_54EF
     SHLD ERRVEC
     LDA XONENA

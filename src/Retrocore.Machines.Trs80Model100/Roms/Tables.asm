@@ -28,6 +28,8 @@ RESET:
     JMP L_1BA7
 .endif
 
+;; "MENU", the text after "Press space bar for " when ADDRSS or SCHEDL finds no file.
+MNUMSG:
     .byte "MENU", $00
 
 ;; RST 1: checks that the text's character is the byte after the RST, and fetches the next, else a Syntax error.

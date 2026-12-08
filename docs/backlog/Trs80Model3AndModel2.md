@@ -99,17 +99,21 @@ Model II.
      - selects bank 15 for the upper 32K (port `$FF`);
      - writes `$03` to port `$DF`, the board's upper address latch, and `$80` to `$DE`, its control latch, whose bit 7
        is another address bit: on a Model 16 these choose which 68000 RAM the Z80's `$8000`-`$FFFF` sees (which
-       address that is, MAME's comments on the latches leave unclear);
+       address that is, MAME's comments on the latches leave unclear). The `$DF` value comes from a probe: at `$1E1A`
+       the loader sizes the banks and, only if bank 15 answers, steps `$DF` through 7, 11 and on to find the board's
+       RAM and copies the value it settles on into this routine; here bank 15 does not answer, so the probe is skipped
+       and the routine keeps its `$03`, yet still selects bank 15;
      - and sets the stack to `$C000`, in that window.
 
      With no board, nothing answers there: a push is lost and a pop reads back `$FF`s, so the first `RET` from that
-     stack, at `$1885` after the `CALL` at `$1952`, goes to `$FFFF`. The disk's comment says it holds TRSDOS-16 4.1 as well, so the 68000 itself
-     probably has to run too. MAME's `trs80m16` driver stores the `$DF` latch but never maps it, and its 68000 is
-     disabled with an empty memory map, so MAME stops there too. At its default 64K it reads the empty bank as `$00`, so it slides through
-     `NOP`s to `ERROR` and `RE-BOOT`, where this machine reads `$FF` (`RST 38`) and loops through `$0038`; which a real
-     Model II's bus gives is unchecked. Booting it needs the Model 16's 68000 board, its RAM behind bank 15 and the
-     `$DE`/`$DF` latches, and probably a 68000 core, which this repository does not have; the board is out of this
-     backlog's scope. Mapping only its RAM may take the Z80 side further, but that is untried.
+     stack, at `$1885` after the `CALL` at `$1952`, goes to `$FFFF`. The disk's comment says it holds TRSDOS-16 4.1 as
+     well, so the 68000 itself probably has to run too. MAME's `trs80m16` driver stores the `$DE` and `$DF` latches but
+     never maps them, and its 68000 is disabled with an empty memory map, so with its default RAM MAME stops there too:
+     it reads the empty bank as `$00`, so that `RET` goes to `$0000`, and from there it comes to `ERROR` and `RE-BOOT`,
+     where this machine reads `$FF` (`RST 38`) and loops through `$0038`; which a real Model II's bus gives is
+     unchecked. Booting it needs the Model 16's 68000 board, its RAM behind bank 15 and the `$DE`/`$DF` latches, and
+     probably a 68000 core, which this repository does not have; the board is out of this backlog's scope. Mapping only
+     its RAM may take the Z80 side further, but that is untried.
 3. **An oracle.** Done: `Trs80Model3OracleTests` compares video RAM with MAME's `trs80m3`, `trs80m4` and `trs80m2`
    after the same keystrokes. It covers BASIC on the Model III and 4, the five DOSes, from seven images, booting and
    listing their directories, versions 1, 2, 3 and 5 of the Model II's boot ROM asking for a diskette, and TRSDOS 1.2,

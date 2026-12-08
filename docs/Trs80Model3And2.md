@@ -264,8 +264,8 @@ finishes. LS-DOS 6.3.1 boots, takes the date and lists its directory (`Trs80Mode
 0.289 through the listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy.
 TRSDOS-II 4.2 is a Teledisk image, which reads whole (`TelediskTests.ReadsTrsdosII`) but does not boot: its boot code
 passes its checks and shows `64K Memory` and `Loading`, as in MAME, then maps the Model 16's 68000 board's RAM into the
-upper 32K (bank 15, with ports `$DE` and `$DF`) and puts its stack there; neither this machine nor MAME has that RAM
-(see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+upper 32K (bank 15, with ports `$DE` and `$DF`) and puts its stack there; neither this machine nor MAME, with its
+default RAM, has that RAM (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
 Each of the Model III's and 4's DOSes writes a file, `SAVED/CMD`, and the image the disk is saved to boots and lists
 it (`Trs80Model3RomTests.DosSavesAFile`). TRSDOS 1.3, 6.0 and 6.2 and LS-DOS 6.3 dump memory to it, and SMAL-LDOS,

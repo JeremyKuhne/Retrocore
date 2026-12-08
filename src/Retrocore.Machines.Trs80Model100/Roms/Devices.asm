@@ -156,7 +156,7 @@ KEYWT_2:
     DAD H
     DAD H
     DAD H
-    LXI D,$F809
+    LXI D,FNKTXT+8*16                   ; F1's text from key $F8 times 16
     DAD D
     LDA FNKMOD
     ANA A
@@ -608,7 +608,7 @@ RAMOPN_4:
     MOV M,A
     MOV L,A
     MOV H,A
-    SHLD EDTOFS
+    SHLD LODOFS
     JMP RAMOPN_2
 
 RAMOPN_5:
@@ -732,7 +732,7 @@ RAMIN:
     JNZ RAMIN_1
     PUSH D
     XCHG
-    LHLD EDTOFS
+    LHLD LODOFS
     XCHG
     DAD D
     POP D

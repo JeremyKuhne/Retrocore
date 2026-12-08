@@ -124,8 +124,8 @@ IORSM:
 ;; the rest of the directory, makes room for one file (SETMAX), an empty BASIC program and empty files, initialises
 ;; the I/O (INITIO) and the clock (CLKINI), and goes to MENU.
 ;;
-;; Remarks: With OPTCHK's hook returning zero, OPTROM is set to $FF, which COLD compares later, and a directory entry
-;; at $F9BA is made from the 6 bytes at $FAA6.
+;; Remarks: With OPTCHK, the RAM's check for an option ROM, returning zero, OPTROM is set to $FF, which COLD compares
+;; later, and a directory entry at $F9BA is made from the 6 bytes at $FAA6.
 COLDIN:
     LXI SP,$F5E6
     CALL RAMSIZ

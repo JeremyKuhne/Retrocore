@@ -319,7 +319,7 @@ NTAUTO_1:
 ;; Remarks: The caller has pushed AF with carry set when the line has a number. Such a line replaces the line
 ;; with that number, or is inserted before the next higher one. A number alone deletes its line, with an
 ;; Undefined line error when there is none. The DO and CO files, which follow the program in RAM, move with it:
-;; DOSTRT, COSTRT and the word at $FAD8 grow or shrink by the change in length. The variables are cleared after
+;; DOSTRT, COSTRT and LODOFS grow or shrink by the change in length. The variables are cleared after
 ;; (RUNC), keeping PTRFIL, the file a LOAD is reading. It does not return: it ends in GONE or MAIN.
 ;;
 ;; In:    HL = the line, past any line number, DE = the line number
@@ -364,9 +364,9 @@ INONLY:
     LHLD COSTRT
     DAD B
     SHLD COSTRT
-    LHLD EDTOFS
+    LHLD LODOFS
     DAD B
-    SHLD EDTOFS
+    SHLD LODOFS
 
 INONLY_1:
     POP D                               ; DE = the place to insert
@@ -408,9 +408,9 @@ LEVFRE:
     LHLD COSTRT
     DAD B
     SHLD COSTRT
-    LHLD EDTOFS
+    LHLD LODOFS
     DAD B
-    SHLD EDTOFS
+    SHLD LODOFS
     POP H
 
 MLOOPR:

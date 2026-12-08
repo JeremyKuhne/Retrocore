@@ -262,7 +262,7 @@ MNUSLT_2:
     CALL GETWRD
 
 ;; Runs the file whose directory entry is at HL: the screen back as it was and unlocked (UNLOCK), LABEL allowed
-;; (LBLENA), then a CO file (RUNCO), a ROM program at its address (JMPHL), an option ROM's ($F0, the RAM hook at
+;; (LBLENA), then a CO file (RUNCO), a ROM program at its address (JMPHL), an option ROM's ($F0, the RAM routine
 ;; OPTRUN), a DO file in TEXT (TXTFIL), or a BA file, made the program and run from its start.
 ;;
 ;; In:    HL = the directory entry

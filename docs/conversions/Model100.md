@@ -114,7 +114,7 @@ The IDs are M100.
 - M100-13. `D_FB97` stays unnamed: nothing in the ROM sets it, EDENT clears it, and RETURN and RESUME test it, so
   its branches never run. `D_FAD8`, a pointer that moves with DOSTRT and COSTRT when a line is typed, and `D_FCA7`,
   which ERROR clears, wait for the modules that use them most. (`D_FCA7` became `LODFLG` in M100-23; `D_FB97` and
-  `D_FAD8` became `DIRSTP` and `EDTOFS` in M100-27.)
+  `D_FAD8` became `DIRSTP` and `LODOFS` in M100-27.)
 - M100-14. The debugger looks up `NEWSTT`, `GONE`, `READY`, `MAIN`, `ERROR`, `ERRTAB`, `MENU`, `MNUERR`, `ST_RUN`,
   `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`
   ([the Model 100's BASIC thread](../../src/Retrocore.Debug/Trs80Model100DebugTarget.Basic.cs) and
@@ -219,7 +219,7 @@ The IDs are M100.
   names for the bytes-free message and the sign-on, so the routine that prints the bytes free is `PRTFRE`. The cold
   start's own setup is `COLDIN`, its RAM test `RAMSIZ` and the hook table's filling `HOOKIN`. The callees in modules
   not yet named wait for their rounds: `L_52E4` and `L_5316` (Telcom.asm), `L_5FDD` (Text.asm, now `TXTLP`, M100-26)
-  and `L_1BA8` (now `COLDLP`, M100-27) (Commands.asm); those in Disk.asm, Files.asm and Directory.asm are named in
+  and `L_1BA8` (Commands.asm; now `COLDLP`, M100-27); those in Disk.asm, Files.asm and Directory.asm are named in
   M100-23.
 - M100-23. The files, the cassette's files and the directory's helpers, Disk.asm, Files.asm and Directory.asm, are
   read by hand. Disk.asm's file code follows MBASIC's design, so where a routine does the same job it takes MBASIC's
@@ -269,8 +269,8 @@ The IDs are M100.
   `WAIMSG`, which LOAD prints, runs into F6's label `WAITXT`. Unnamed callees wait for TEXT's round: `L_67DF`,
   `L_634A`, `L_6370`, `L_6383`, `L_6396`, `L_6B2D` and `D_670C` (Text.asm, now `FMTLIN`, `OPNGAP`, `FIXGAP`, `CLSGAP`,
   `INSBYT`, `EOFSRC` and `WIDPMT`, M100-26); and `D_F65A`, `D_F67B` and `D_F650` keep their D_ names (now `UPLLF`,
-  `CURLIN+1` and `FNKMOD`, M100-27), while `D_F920`
-  and `D_F922` are now `FMTPRT` and `FMTWID` (M100-26).
+  `CURLIN+1` and `FNKMOD`, M100-27), while `D_F920` and `D_F922` are now `FMTPRT` and
+  `FMTWID` (M100-26).
 - M100-26. TEXT and BASIC's EDIT, Text.asm, are read by hand. The Technical Reference names none of TEXT, so all its
   names are the SDK's, after what the code does. EDIT's steps are `EDT...`: it lists the program into a DO file with
   EDIT's own directory entry ($F9AF), TEXT edits it without word wrap, and `EDTLOD` loads it back, `EDTBAD` reopening
@@ -293,22 +293,23 @@ The IDs are M100.
   address inside the character set (`D_7845`, now gone); a Save to: or Load from: name without a device is the
   cassette's; CUT without room for a copy moves the selection 256 bytes at a time through file 0's buffer; and
   `ADRPOS` halts the computer (DI, HLT) for an address past the screen's text.
-- M100-27. The last disassembler names go. The Tandy 102's four routines in Commands.asm are `NXTDR2` (its NXTDIR
-  for LNKFIL, reading a $F0 entry as done), `FNDENT` (TEXT's FIND's start), `RSTENT` (the reset, entering COLD with
-  A = 0) and `COLDLP` (COLD's delay loop's jump back). The RAM image the cold start copies to $F5F0 gives its own
-  names: `RAMMRK` ($8A4D, the RAM's mark), `PWRMRK` ($9C0B after POWER OFF), the hooks `INIHK` (called at a resume
-  and a cold start), `R55HK`, `R65HK`, `R75HK` and `TRAPHK` (the interrupts'), `OPTCHK` (a routine that reads an
-  option ROM's bytes at $40 and compares them with TC on the Model 100, AB on the 102), `OPTRUN` (which runs the
-  option ROM from 0) and `OPTROM` ($FF when one is there), and LINE's step instructions `STPSHR` and `STPLNG`. The
+- M100-27. The last disassembler names go. The Tandy 102's four routines in Commands.asm are `NXTDR2` (its NXTDIR for
+  LNKFIL, reading a $F0 entry as done), `TXTFN2` (TEXT's FIND's start on the 102), `RSTENT` (the reset, entering COLD
+  with A = 0) and `COLDLP` (COLD's delay loop's jump back). The RAM image the cold start copies to $F5F0 gives its own
+  names: `RAMMRK` ($8A4D, the RAM's mark), `PWRMRK` ($9C0B after POWER OFF), the hooks `INIHK` (called at a resume and
+  at a reset that keeps the RAM), `R55HK`, `R65HK`, `R75HK` and `TRAPHK` (the interrupts'), `OPTCHK` (a routine that
+  reads an option ROM's bytes at $40 and compares them with TC on the Model 100, AB on the 102), `OPTRUN` (which runs
+  the option ROM from 0) and `OPTROM` ($FF when one is there), and LINE's step instructions `STPSHR` and `STPLNG`. The
   clock's are `CLKBUF` ($F923, with its fields as offsets: `CLKBUF+8` the day of the week, `+9` the month, `+10` the
-  year), `TICKCN`, `HLFCNT`, `CLKNOW`, `ALARM`, `ALMFLG` and `LSTMON`. The rest: `FNKMOD` (bit 7 for TEXT's PASTE,
-  bit 6 for TERM's keys), `KEYWAT`, `LSTPNT` (LINE's last point), `UPLLF` (an upload's line feeds, which nothing
-  sets), `FILKND` (LNKFIL's file kind), `UNSADR` (the unsaved program's address, in its entry at $F999), `IPLTXT`,
-  `LSTFST` and `LSTNXT` (LIST's range for EDIT), `RAMBOT`, `NODRAW`, `MNUFLG` (set while the menu runs, read
-  nowhere), `HOOKNO`, `EDTOFS` (how far EDIT's file has moved while its lines load), `DIRSTP`, `IOCSAV` and `IOCNBT`
-  (the I/O controller's status and its boot's inhibit), and `IOCBUF` ($E000, where its boot loads). Bytes of named
-  variables become offsets: TERM's $40 into `CURLIN+1`, and `RAMBOT+1`, `VARTAB+1` and `IPLTXT+1`. `UNUSED` ($F787)
-  is cleared at a cold start and read nowhere.
+  year), `TICKCN`, `HLFCNT`, `CLKNOW`, `ALARM`, `ALMFLG` and `LSTMON`. The rest: `FNKMOD` (bit 7 for TEXT's PASTE, bit
+  6 for TERM's keys), `KEYWAT` ($FF while a key is awaited, 1 after a power failure), `LSTPNT` (LINE's last point),
+  `UPLLF` (an upload's line feeds, which nothing sets), `FILKND` (LNKFIL's file kind), `UNSADR` (the unsaved program's
+  address, in its entry at $F999), `IPLTXT`, `LSTFST` and `LSTNXT` (LIST's range for EDIT), `RAMBOT`, `NODRAW`,
+  `MNUFLG` (set while the menu runs, read nowhere), `HOOKNO`, `LODOFS` (how far the DO file read through file 0, by
+  LOAD or EDIT, has moved since its open as lines are stored), `DIRSTP`, `IOCSAV` and `IOCNBT` (the I/O controller's
+  status and its boot's inhibit), and `IOCBUF` ($E000, where its boot loads). Bytes of named variables become offsets:
+  TERM's $40 into `CURLIN+1`, and `RAMBOT+1`, `VARTAB+1` and `IPLTXT+1`. `UNUSED` ($F787) is cleared at a cold start
+  and read nowhere.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -363,10 +364,10 @@ The IDs are M100.
 | `SHWBOT`, `SHWROW`, `SHWTOP`, `SHWMID`, `SHWAT`, `SHWPOS`, `CSRPOS`, `ADJINS`, `ADJDEL`, `SCRUP`, `TBLUP`, `SCRUPR`, `SCRUPL`, `SCRDNR`, `SCRDNL`, `LSTROW`, `BOTPOS`, `RDRROW`, `RDRFRM`, `SHWLIN`, `LBFOUT`, `ROWSET`, `CURSET`, `ROWEND`, `CURROW`, `ROWADR`, `PRVLIN`, `LINBCK`, `PRVSET`, `ADRPOS`, `COLCNT`, `CSRADR`, `LINBAK`, `TOPCMP` | TEXT's screen: its rows' table, scrolling, redrawing and the cursor's address (M100-26). |
 | `FMTLIN`, `PRTEOL`, `FMTCTL`, `FMTEOF`, `FMTCR`, `FMTPUT`, `LBFPUT`, `BUFBAK`, `FMTEND`, `PUTCRL`, `FMTREV`, `ISBRK`, `BRKCHR`, `BRKTAB` | Formatting a line into LINBUF, with word wrap (M100-26). |
 | `EDTFLG`, `EDTSYS`, `EDTADR`, `PSTADR`, `TXTBEG`, `TXTEND`, `TXTRET`, `TXTPOS`, `SELBEG`, `SELEND`, `KEYLST`, `KEYPRV`, `MSGFLG`, `FNDSTR`, `TMPFLG`, `TXTTMP`, `LINSAV`, `LINCOL`, `ROWTBL`, `FMTPRT`, `FMTWRP`, `FMTWID`, `PRTWID`, `SPRTXT`, `LBLENA`, `FILBF0` | TEXT's and EDIT's RAM, and the shared flags it uses (M100-26). |
-| `NXTDR2`, `FNDENT`, `RSTENT`, `COLDLP` | The Tandy 102's own routines in Commands.asm (M100-27). |
+| `NXTDR2`, `TXTFN2`, `RSTENT`, `COLDLP` | The Tandy 102's own routines in Commands.asm (M100-27). |
 | `RAMMRK`, `PWRMRK`, `INIHK`, `R55HK`, `R65HK`, `R75HK`, `TRAPHK`, `OPTCHK`, `OPTRUN`, `OPTROM`, `STPSHR`, `STPLNG` | The RAM image's marks, hooks, option ROM routines and LINE's steps (M100-27). |
 | `CLKBUF`, `TICKCN`, `HLFCNT`, `CLKNOW`, `ALARM`, `ALMFLG`, `LSTMON` | The clock's buffer, TICK's counters, the alarm and the year's carry (M100-27). |
-| `FNKMOD`, `KEYWAT`, `LSTPNT`, `UPLLF`, `UNUSED`, `FILKND`, `UNSADR`, `IPLTXT`, `LSTFST`, `LSTNXT`, `RAMBOT`, `NODRAW`, `MNUFLG`, `HOOKNO`, `EDTOFS`, `DIRSTP`, `IOCSAV`, `IOCNBT`, `IOCBUF` | The rest of the RAM the ROM uses (M100-27). |
+| `FNKMOD`, `KEYWAT`, `LSTPNT`, `UPLLF`, `UNUSED`, `FILKND`, `UNSADR`, `IPLTXT`, `LSTFST`, `LSTNXT`, `RAMBOT`, `NODRAW`, `MNUFLG`, `HOOKNO`, `LODOFS`, `DIRSTP`, `IOCSAV`, `IOCNBT`, `IOCBUF` | The rest of the RAM the ROM uses (M100-27). |
 | `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places (DDVEND also FACINT's) and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
 | `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `EXPDEN` | The functions' constants and coefficient tables. |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |
@@ -375,7 +376,7 @@ The IDs are M100.
 ## Open questions
 
 - Every label and RAM equate in the ROM is named (M100-27). `UNUSED` ($F787) is cleared at a cold start and read
-  nowhere, and `DIRSTP` is tested but never set; what they were meant for is unknown.
+  nowhere, and `DIRSTP` is tested and cleared but never set; what they were meant for is unknown.
 - Microsoft's names taken from blocks of four or five instructions are the likeliest to be wrong. They are in the
   interpreter and the string package, where the code follows MBASIC's closely; the modules' naming checks each.
 - The Technical Reference names only entry points. Covington's System ROM Map, which names much more of the ROM, was

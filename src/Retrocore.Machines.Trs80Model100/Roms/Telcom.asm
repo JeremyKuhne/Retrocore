@@ -576,7 +576,7 @@ TTERM:
 TRMRUN:
     MVI A,$40
     STA FNKMOD
-    STA CURLIN+1                        ; CURLIN's high byte: not direct mode ($FFFF)
+    STA CURLIN+1                        ; CURLIN = $40xx, not $FFFF (direct mode)
     XRA A
     STA DLFLG
     STA ULFLG

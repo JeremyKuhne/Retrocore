@@ -30,10 +30,10 @@ ST_TIME:
     JNZ TIMCMD                          ; or TIME$ ON, OFF or STOP
     CALL TIMARG                         ; the time into the buffer
 
-;; Writes the clock's buffer to the clock chip (CLKWR), with the 4 ms tick masked (INTOFF), and returns to the
+;; Writes the clock's buffer to the clock chip (CLKWR), with interrupts off (DI), and returns to the
 ;; statement's caller with the text pointer stacked by CLKARG.
 SETTIM:
-    LXI H,CLKBUF                         ; the clock's buffer
+    LXI H,CLKBUF                        ; the clock's buffer
     DI
     CALL CLKWR                          ; write it to the clock chip
     EI
@@ -55,7 +55,7 @@ ST_DATE:
     CPI $0C                             ; 1 to 12
     JNC SNERR
     INR A
-    LXI D,CLKBUF+9                         ; the month's byte
+    LXI D,CLKBUF+9                      ; the month's byte
     STAX D
     RST 1
     .byte '/'                           ; SYNCHR
@@ -66,7 +66,7 @@ ST_DATE:
     CALL CLKDIG
     RST 1
     .byte '/'                           ; SYNCHR
-    LXI D,TICKCN                         ; above the year's two digits
+    LXI D,CLKBUF+12                     ; above the year's two digits
     CALL CLKDIG
     CALL CLKDIG
     XRA A                               ; the month TICK last saw
@@ -104,7 +104,7 @@ ST_DAY_2:
     POP H
     MVI A,$07
     SUB C                               ; the day: 0 for Sunday
-    STA CLKBUF+8                          ; the day of the week
+    STA CLKBUF+8                        ; the day of the week
     JMP SETTIM
 
 ST_DAY_3:
@@ -159,7 +159,7 @@ TIMARG:
     XTHL                                ; the text back under the return address
     PUSH H
     XCHG
-    LXI D,CLKBUF+6                         ; above the hours
+    LXI D,CLKBUF+6                      ; above the hours
     CALL CLKDIG
     CPI $03                             ; the hour's first digit below 3
     JNC SNERR
@@ -210,7 +210,7 @@ ST_IPL:
     JNC FCERR
     MOV B,A
     XCHG
-    LXI H,IPLTXT                         ; the name's buffer
+    LXI H,IPLTXT                        ; the name's buffer
     CALL MOVE1                          ; copy B characters from DE
     MVI M,Ascii::CR                     ; a carriage return after it
     INX H
@@ -371,12 +371,12 @@ TRPLIN:
 ;;
 ;; Remarks: Every 125 ticks, half a second, it reads the clock into $F933 (CLKNOW) and compares it with the alarm at
 ;; $F93D (ALARM), recording ON TIME$'s event once (ALMFLG); every 12 of those, 6 seconds, it counts the power-off
-;; timer at $F931 down, setting $F932 to $FF when it runs out, but reloads it from PWRSET while a program runs. On the
-;; Model 100 a new month below the last one (LSTMON) counts the year up. Every tick goes on at CSRBLK, the cursor's
-;; blink, which returns through KEYSCN, the keyboard's scan; each half second first calls IOCPOL, LcdDriver.asm's
-;; routine for the device on ports $80-$83. R75HK is a hook in RAM, called first.
+;; timer at $F931 (PWRCNT) down, setting $F932 (PWRDUE) to $FF when it runs out, but reloads it from PWRSET while a
+;; program runs. On the Model 100 a new month below the last one (LSTMON) counts the year up. Every tick goes on at
+;; CSRBLK, the cursor's blink, which returns through KEYSCN, the keyboard's scan; each half second first calls IOCPOL,
+;; LcdDriver.asm's routine for the device on ports $80-$83. R75HK is a hook in RAM, called first.
 TICK:
-    CALL R75HK                         ; the RAM hook
+    CALL R75HK                          ; the RAM hook
     PUSH H
     PUSH D
     PUSH B
@@ -384,7 +384,7 @@ TICK:
     MVI A,$0D                           ; the interrupt masks for the tick
     SIM
     EI
-    LXI H,TICKCN                         ; ticks to the half second
+    LXI H,TICKCN                        ; ticks to the half second
     DCR M
     JNZ TICK_6
     MVI M,$7D                           ; 125 ticks: half a second
@@ -409,7 +409,7 @@ TICK:
     MVI M,$FF                           ; run out: power off
 
 TICK_1:
-    LXI H,CLKNOW                         ; the clock's time, for the alarm
+    LXI H,CLKNOW                        ; the clock's time, for the alarm
     PUSH H
     CALL CLKRD                          ; read the clock
     POP D
@@ -436,12 +436,12 @@ TICK_3:
 
 .if MODEL = 100
 TICK_4:
-    LDA CLKNOW+9                          ; the clock's month
+    LDA CLKNOW+9                        ; the clock's month
     LXI H,LSTMON
     CMP M
     MOV M,A
     JNC TICK_5                          ; not below the last: the same year
-    LXI H,CLKBUF+10                         ; the year's ones digit
+    LXI H,CLKBUF+10                     ; the year's ones digit
     INR M
     MOV A,M
     SUI $0A                             ; past 9?
@@ -468,7 +468,7 @@ NXTDR2:
 
 ;; The Tandy 102's start of TEXT's FIND (Control-N, TXTFND): keeps the cursor in TXTPOS, makes TXTRES the error
 ;; routine (ERRVEC), and goes on at BOTFRE.
-FNDENT:
+TXTFN2:
     LHLD CSRY
     SHLD TXTPOS
     LXI H,TXTRES
@@ -1671,9 +1671,9 @@ NEWPGM:
     XCHG
     LHLD DOSTRT
     CALL DELBLK                         ; delete the old text up to DOSTRT
-    LHLD EDTOFS
+    LHLD LODOFS
     DAD B
-    SHLD EDTOFS
+    SHLD LODOFS
     LXI H,$FFFF
     SHLD PSTPTR                         ; no paste in progress
     JMP RUNC

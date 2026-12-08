@@ -1370,13 +1370,13 @@ TXTPST_1:
 ;; ^N, FIND: asks String:, with the last one (FNDSTR) as the default (PROMPT), searches the text from after the
 ;; cursor for it (STRSRC), and shows the match, in the middle row if it is off the screen (SHWMID); else No match.
 ;;
-;; Remarks: On the Tandy 102 it starts at FNDENT, which keeps the cursor in TXTPOS and makes TXTRES the error trap.
+;; Remarks: On the Tandy 102 it starts at TXTFN2, which keeps the cursor in TXTPOS and makes TXTRES the error trap.
 .if MODEL = 100
 TXTFND:
     CALL BOTFRE
 .else
 TXTFND:
-    CALL FNDENT
+    CALL TXTFN2
 .endif
 
     CALL CSRADR

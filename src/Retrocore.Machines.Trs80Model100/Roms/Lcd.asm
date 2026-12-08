@@ -171,7 +171,7 @@ DSPFNK_1:
     PUSH H
     CALL RSTSYS
     CALL BOTLIN
-    LXI H,$F789
+    LXI H,FNKTXT
     MVI E,$08
     LDA REVFLG
     PUSH PSW
@@ -327,7 +327,7 @@ LCDCTL:
     DISPATCH $0D, DSPCRH
     DISPATCH $1B, ESCST
 
-;; Returns from its caller if the byte at $FAC7 is nonzero, leaving the screen as it is.
+;; Returns from its caller if NODRAW, $FAC7, is nonzero, leaving the screen as it is.
 ;;
 ;; Remarks: DSP_1 clears the byte; nothing else in the ROM sets it. TELCOM calls this too, before PRVSHW.
 DRWCHK:
@@ -862,7 +862,7 @@ REVFLP:
     POP H
     RET
 
-;; Fills TELCOM's copy of the previous screen at PRVBUF with spaces, when $F650's bit 6 says it is kept.
+;; Fills TELCOM's copy of the previous screen at PRVBUF with spaces, when FNKMOD's bit 6 says it is kept.
 ;;
 ;; Keeps: HL
 PRVCLR:
@@ -885,7 +885,7 @@ PRVCLR_1:
     RET
 
 ;; Scrolls TELCOM's copy of the previous screen up a line, the screen's top line coming in at its bottom: PRVBUF's
-;; 320 bytes end at BEGLCD, so the copy runs on into the screen. Only when $F650's bit 6 says it is kept.
+;; 320 bytes end at BEGLCD, so the copy runs on into the screen. Only when FNKMOD's bit 6 says it is kept.
 PRVSCR:
     CALL DRWCHK
     LDA FNKMOD

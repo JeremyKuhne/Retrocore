@@ -7,7 +7,7 @@ scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-
 
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal; its
 keyboard's REPEAT key and the `$FF` its ROM sends at power-on; Teledisk images, for TRSDOS-II 4.2; MAME's `cpu_fc86`
-Model II boot ROM, which needs a good dump; TRSDOS 1.3 writing; and LS-DOS 6.3.1 writing on the Model II.
+Model II boot ROM, which needs a good dump; and LS-DOS 6.3.1 writing on the Model II.
 
 ## Stages
 
@@ -99,9 +99,9 @@ Model II boot ROM, which needs a good dump; TRSDOS 1.3 writing; and LS-DOS 6.3.1
 6. **Writing disk images back**, for every TRS-80, in their own formats. Done, with
    [saving media back to images](MediaPersistence.md): the Model I's and the Model III family's floppies save as JV3,
    DMK, IMD, DSK or JV1, and the Model II's as IMD, DMK or JV3. A DMK or IMD image keeps its layout, so the DMK and IMD
-   DOS images save back byte for byte unchanged, and the JV3 ones to the same sectors (`Trs80DiskSaveTests`). LDOS
-   5.1.3, TRSDOS 6.0 and 6.2 and LS-DOS 6.3 write a file that the saved image boots with and lists
-   (`Trs80Model3RomTests.DosSavesAFile`), and so do TRSDOS 1.2, 2.0a and 2.0b on the Model II
-   (`Trs80Model2RomTests.DosSavesAFile`). Still open: TRSDOS 1.3's `DUMP` stops with `ERROR 11` after reading its
-   directory, before it writes a sector, and its `COPY` does not finish; and LS-DOS 6.3.1 writing on the Model II is
-   untested (see stage 2).
+   DOS images save back byte for byte unchanged, and the JV3 ones to the same sectors (`Trs80DiskSaveTests`). TRSDOS
+   1.3, from its DMK and IMD images, LDOS 5.1.3, TRSDOS 6.0 and 6.2 and LS-DOS 6.3 write a file that the saved image
+   boots with and lists (`Trs80Model3RomTests.DosSavesAFile`), and so do TRSDOS 1.2, 2.0a and 2.0b on the Model II
+   (`Trs80Model2RomTests.DosSavesAFile`). TRSDOS 1.3's `DUMP` takes bare hexadecimal addresses
+   ([DOSes](../Trs80Model3And2.md#doses)). Still open: LS-DOS 6.3.1 writing on the Model II is untested (see stage
+   2).

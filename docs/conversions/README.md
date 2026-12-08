@@ -38,7 +38,7 @@ A log records what was decided and when, so a later change adds to it rather tha
 revisions use these forms:
 
 - A settled decision, including a question settled as recommended, is revised in place and says so: "Revised by the
-  owner (date), after <reason>", as [Basic.md](Basic.md)'s X10 does, quoting the old wording where a reader needs it,
+  owner (date), after <reason>", as [Basic.md](Basic.md)'s X10 does, giving the old wording where a reader needs it,
   as [Vic20KernalRenames.md](Vic20KernalRenames.md)'s K-P7-Q1 does.
 - A question as put, a draft, or a question a separate decision settled stays as written, with one dated note after
   the part that changed, as Basic.md's D-Q5 (settled by X14) has at the end of its Exceptions list.

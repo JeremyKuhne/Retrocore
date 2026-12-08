@@ -506,14 +506,14 @@ What the comparison has to allow for:
   PIO's port A as the drive gives them, active low, where the Technical Reference Manual's Table 7 (port `E0H`) gives
   1 for a two-sided diskette and 1 for a door opened since the drive was last selected. So in MAME a single-sided
   diskette reads as two-sided and every drive as opened. TRSDOS 1.2 then restores the drive before each access that
-  checks it (its routine at `$0D19` takes bit 2 set as a changed disk), 17 times in its first 30 seconds where it does
-  so once here, so it asked for the date after about 30 seconds, where it asks here after about 16, and was as slow to
-  list its directory. The script corrects MAME (`RETRO_FLIP`, `E0,06`) on every Model II run with a disk (an empty
-  drive reads 0 for both in MAME, as one that has held no disk does here), and MAME's TRSDOS 1.2 then asks for the
-  date after about 17 seconds. LS-DOS 6.3.1 lists its directory either way. The correction only inverts MAME's line,
-  so bit 2 reads 1 for a changed disk on both sides; this side's latch clears as the drive is deselected ([Disk
-  change](#disk-change)), and what clears MAME's is unchecked. Neither comparison swaps a disk, and with version 5 of
-  the boot ROM, which they run, this side's latch is clear by the time the DOS starts.
+  checks it (its routine at `$0CF5`, whose `IN` at `$0D19` reads port A, takes bit 2 set as a changed disk), 17 times
+  in its first 30 seconds where it does so once here, so it asked for the date after about 30 seconds, where it asks
+  here after about 16, and was as slow to list its directory. The script corrects MAME (`RETRO_FLIP`, `E0,06`) on
+  every Model II run with a disk (an empty drive reads 0 for both in MAME, as one that has held no disk does here),
+  and MAME's TRSDOS 1.2 then asks for the date after about 17 seconds. LS-DOS 6.3.1 lists its directory either way.
+  The correction only inverts MAME's line, so bit 2 reads 1 for a changed disk on both sides; this side's latch clears
+  as the drive is deselected ([Disk change](#disk-change)), and what clears MAME's is unchecked. The comparisons with
+  a disk swap none and run version 5 of the boot ROM, so this side's latch is clear by the time the DOS starts.
 - **The Model II's clock in MAME.** MAME raises the clock's NMI whenever `$FF` enables it while the divided vertical
   sync is high, though reading `$FE` acknowledged that tick, where the Technical Reference Manual's RTC and NMIRQ*
   logic latches each tick and only gates the latch with `$FF` bit 5. TRSDOS enables it again around its disk

@@ -243,6 +243,8 @@ DRWSP = $FFF8                           ; SDK
 IOCCMD = $FFFA                          ; SDK
 IOCFLG = $FFFB                          ; SDK
 IOCNBT = $FFFC                          ; SDK
+
+; Tokens: a reserved word in a program line is one byte, from $80, by its place in RESLST; the statements' come
 ; first, in STMDSP's order, and the functions' last, in FUNDSP's. The operators are tokens too.
 TK_END = $80                            ;; END
 TK_FOR = $81                            ;; FOR

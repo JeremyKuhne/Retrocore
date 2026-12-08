@@ -489,7 +489,9 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   Cassette.asm and Startup.asm, with the Technical Reference's names and SDK names for the rest (M100-22).
 - **The eighth round**: the files, the cassette's files and the directory's helpers, Disk.asm, Files.asm and
   Directory.asm, with MBASIC's names for its file routines' jobs and SDK names for the rest (M100-23).
-- **Next.** The ROM's programs (Menu.asm, Text.asm, Telcom.asm and the rest).
+- **The ninth round**: the main menu, ADDRSS and SCHEDL, Menu.asm, with the Technical Reference's names and SDK
+  names for the rest (M100-24).
+- **Next.** TELCOM (Telcom.asm), then TEXT (Text.asm).
 
 ## Still open
 

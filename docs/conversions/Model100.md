@@ -62,7 +62,8 @@ the first stage, where each name came from, and what is left.
    second Variables.asm, Misc.asm, LineInput.asm and List.asm; the third Commands.asm's statements, up to LCOPY;
    the fourth its RAM files' part; the fifth the math package, Math1.asm and Math2.asm, read by hand
    (M100-20); the sixth the screen, keyboard and output drivers (M100-21); the seventh the devices' drivers, the
-   serial port, the cassette and the cold start (M100-22); the eighth the files and the directory's helpers (M100-23).
+   serial port, the cassette and the cold start (M100-22); the eighth the files and the directory's helpers (M100-23); the ninth the menu,
+   ADDRSS and SCHEDL (M100-24).
 
 ## Decisions
 
@@ -235,6 +236,16 @@ The IDs are M100.
   `BASIC` keeps its name, though Level II's `BASIC` is its own restart at READY. The function keys' texts are
   `FNKTXT`, and BASIC's saved copy `FNKBAS`. The one unnamed callee, `L_5791` (Telcom.asm), which prints a message,
   waits for its module's round.
+- M100-24. The main menu, ADDRSS and SCHEDL, Menu.asm, are read by hand. The Technical Reference's names stay (MENU,
+  STFNK, CLRFLK, FNKSB, CHKDC, GTXTTB), and the programs' entries keep the names the menu shows (ADDRSS, SCHEDL). The
+  rest are SDK names: the menu's own parts are `MNU...` (its slots, `MNUPOS` and `MNUREV`, the keys `MNUSEL`, `MNUARW`
+  and its four moves, `MNUENT`, `MNURUN`, the date line `MNUCLK`), its RAM `MNUTBL`, `MNUPTR`, `MNUCNT`, `MNUCUR`,
+  `MNULST`, `MNUSCR`, `CLKTXT` and `FMTBUF`; ADDRSS's are `ADR...`, its commands `FIND` and `LFND` by their keywords,
+  and the search `STRSRC`. ADDRSS reuses the menu's RAM: MNUCNT says ADDRSS or SCHEDL, MNUCUR whether LFND prints,
+  MNULST the lines left on the page and MNUPTR the file. TELCOM's FIND shares the search and the Call/More/Quit prompt
+  (`CALPMT`). The Model 100 spells July Jly in the date line (`MONTHS`), the Tandy 102 Jul. The menu's error trap, now
+  `MNUERR`, is one the debugger looks up by name, to tell the menu from BASIC. Unnamed callees wait for their modules:
+  `L_6370`, `L_5F24`, `L_5F65`, `L_67DF` and `L_6A10` (Text.asm) and `D_51A4` (Telcom.asm).
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -273,6 +284,9 @@ The IDs are M100.
 | `DIRSET`, `DIRNAM`, `SWPNAM`, `PSTCLR`, `CASSAV`, `CASWRB`, `SAVEM`, `CSAVEM`, `SAVCO`, `MEMARG`, `SYNQNT`, `CASLOD`, `CASRDB`, `CLDERR`, `CLDTXT`, `CLDVFY`, `VFYMSG`, `LOADM`, `CLOADM`, `LODCO`, `COCHK`, `HIMCHK`, `GETHDR`, `CPYHDR`, `CPYMEM`, `RUNCO`, `CLDVFM`, `CASCMP`, `PRTADR`, `TOPMSG`, `ENDMSG`, `EXEMSG`, `CASNAM`, `CASHBA`, `CASHDO`, `CASHCO`, `CASEND`, `CASWMK`, `CASFBA`, `CASFDO`, `CASFCO`, `CASHDR`, `CASRMK`, `PRTSKP`, `PRTFND`, `PRTFNM`, `FNDMSG`, `SKPMSG` | The directory's entries, the paste buffer, and the cassette's and RAM's BA, DO and CO files (M100-23). |
 | `OPNHOL`, `ADJPTR`, `MOVMEM`, `MOVDWN`, `IOCSET`, `PRTSK2`, `LNKCLR`, `BASRET`, `LLSMSG`, `SETSTK`, `FNKSAV`, `FNKRST`, `CMDSRC` | Directory.asm's: the file area's holes and copies, the Tandy 102's patches, BASIC's entry, the function keys' copies and the commands' table search (M100-23). |
 | `FILTAB`, `FILNUM`, `PBKTBL`, `COTOP`, `COLEN`, `COEXE`, `LODFLG`, `EXEJMP`, `FNKTXT`, `FNKBAS` | The files' RAM, the jump CALL and the CO files' exe go through, and the function keys' texts with BASIC's copy (M100-23). |
+| `MNUSEL`, `MNUSPC`, `MNUARW`, `MNUMOV`, `MNUUP`, `MNULFT`, `MNURIT`, `MNUENT`, `MNUERR`, `MNUSLT`, `MNURUN`, `JMPHL`, `MNUFIL`, `FMTNAM`, `MNUPOS`, `MNUREV`, `MNUTOP`, `MNUCLK`, `PRTTXT`, `COPY2`, `COPYN`, `CMPSTR`, `FNDADR`, `DIRSRC`, `GETWRD`, `MONTHS`, `CPYMSG`, `NOFMSG`, `MNUTYP`, `SELMSG`, `BSMSG`, `UNDMSG`, `EMPTXT`, `NOFNK`, `BASKEY`, `MNUMSG`, `PRGRST`, `DIRRST`, `STKRST`, `GETKUP`, `HOME1`, `MNUKEY`, `MNUCHR`, `TYPCNT`, `MNUBS` | The main menu: its slots, keys and selection, the date line, the texts it prints and the function keys it sets (M100-24). |
+| `ADRSTR`, `ADRNF`, `ADRRUN`, `ADRPRM`, `ADRERR`, `FIND`, `LFND`, `ADRFND`, `STRSRC`, `SKPLIN`, `NEXTCH`, `CALPMT`, `POPDRT`, `MORPMT`, `GETMQ`, `ADRNAM`, `NFMSG`, `ADRPMT`, `SCHPMT`, `SCHNAM`, `ADRFNK`, `MORFNK`, `CALFNK`, `SKPSPC`, `FNDSET`, `PAGSET`, `FMTSET`, `PAGCNT` | ADDRSS and SCHEDL: the prompt, FIND and LFND, the search, and the More/Quit prompts TELCOM shares (M100-24). |
+| `MNUTBL`, `MNUPTR`, `MNUCNT`, `MNUCUR`, `MNULST`, `MNUSCR`, `CLKTXT`, `FMTBUF` | The menu's RAM, which ADDRSS reuses (M100-24). |
 | `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places (DDVEND also FACINT's) and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
 | `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `EXPDEN` | The functions' constants and coefficient tables. |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |

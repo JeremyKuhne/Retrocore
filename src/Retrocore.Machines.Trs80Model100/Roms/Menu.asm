@@ -2,6 +2,12 @@
 ;;
 ;; Runs at $5797-$5DED. Model100.asm describes the ROM as a whole and how it is named.
 
+;; The main menu: resets BASIC's state and the screen, lists the files in four columns of slots under the date
+;; line, and lets the user pick one with the arrow keys or by typing its name at Select:, then runs it (MNURUN).
+;;
+;; Remarks: The files are listed by kind, the ROM's programs ($B0), the option ROM's ($F0), DO, BA and CO files
+;; (MNUTYP), and the slots left empty show -.-. MNUTBL keeps each slot's directory entry, MNULST the last slot, and
+;; MNUSCR the screen to go back to. Errors on the way go back to the menu (ERRVEC).
 MENU:
     LHLD MEMSIZ
     SHLD STKTOP
@@ -81,6 +87,10 @@ MENU_5:
     CALL POSIT
     CALL PRTFRE
 
+;; Select:: takes keys until ENTER, with the date line kept current (MNUKEY): a typed name, BS or DEL to erase,
+;; CTRL-U to start again, the arrow keys or a space before any name to move the reversed slot.
+;;
+;; Remarks: An error while it runs beeps and asks again (MNUERR).
 MNUSEL:
     CALL PRGRST
     LXI H,MNUERR
@@ -125,12 +135,19 @@ MNUSEL_3:
     JZ MNUSEL_1
     JMP MNUSEL_2
 
+;; A space before any name moves to the next slot, as the right arrow does.
+;;
+;; In:    A = MNUCNT, the characters typed, zero = set for a space
 MNUSPC:
     ORA A
     RNZ
     POP PSW
     MVI A,$1C
 
+;; Moves the reversed slot for an arrow key: right and left step through the slots, wrapping, up and down step a
+;; row, stopping at the edges.
+;;
+;; In:    A = the key, $1C to $1F
 MNUARW:
     PUSH PSW
     LDA MNUCUR
@@ -156,6 +173,9 @@ MNUARW:
     RM
     MOV A,D
 
+;; Moves the reversed slot from E to A (MNUCUR), keeping the cursor.
+;;
+;; In:    A = the new slot, E = the old one
 MNUMOV:
     STA MNUCUR
     PUSH H
@@ -172,6 +192,7 @@ MNUMOV:
     POP H
     RET
 
+;; Up: D = E less 4, a row up, unless it is above the first.
 MNUUP:
     MOV A,E
     SUI $04
@@ -180,6 +201,7 @@ MNUUP:
     PUSH B
     RET
 
+;; Left: D = E less 1, or the last slot from the first.
 MNULFT:
     MOV A,E
     DCR A
@@ -189,6 +211,7 @@ MNULFT:
     MOV D,A
     RET
 
+;; Right: D = E plus 1, or the first slot from the last.
 MNURIT:
     MOV A,E
     INR A
@@ -201,6 +224,10 @@ MNURIT:
     MOV D,A
     RET
 
+;; ENTER: runs the file whose name was typed (DIRSRC), or the reversed slot's (MNUSLT); a name not found beeps and
+;; asks again.
+;;
+;; Entry: MNUERR = beeps and asks again
 MNUENT:
     LDA MNUCNT
     ORA A
@@ -213,6 +240,9 @@ MNUERR:
     CALL ST_BEEP
     JMP MNUSEL
 
+;; Takes the directory entry of the reversed slot from MNUTBL.
+;;
+;; Out:   HL = the entry
 MNUSLT:
     LDA MNUCUR
     LXI H,MNUTBL
@@ -228,6 +258,11 @@ MNUSLT_1:
 MNUSLT_2:
     CALL GETWRD
 
+;; Runs the file whose directory entry is at HL: the screen back as it was, LABEL allowed, then a CO file (RUNCO), a
+;; ROM program at its address (JMPHL), an option ROM's ($F0, the RAM hook at D_F624), a DO file in TEXT (L_5F65), or
+;; a BA file, made the program and run from its start.
+;;
+;; In:    HL = the directory entry
 MNURUN:
     PUSH H
     CALL CLS
@@ -265,9 +300,14 @@ MNURUN:
     CALL RUNC
     JMP NEWSTT
 
+;; Jumps to the address in HL.
 JMPHL:
     PCHL
 
+;; Lists in the menu's slots the directory entries whose flags are C, storing each one's address in MNUTBL.
+;;
+;; In:    C = the flags, L = the first free slot
+;; Out:   L = the next free slot
 MNUFIL:
     MVI B,$1B
     LXI D,DIRTBL
@@ -314,6 +354,11 @@ MNUFIL_2:
     JNZ MNUFIL_1
     RET
 
+;; Writes a directory entry's name as the menu shows it: its 6 characters without trailing spaces, then a point and
+;; the 2 of its extension, unless it has none, and a zero.
+;;
+;; In:    DE = the name, HL = where it goes
+;; Out:   HL = the zero
 FMTNAM:
     MVI A,$06
     CALL COPYN
@@ -334,6 +379,10 @@ FMTNAM_1:
     MVI M,$00
     RET
 
+;; Puts the cursor at slot L: row L/4 plus 2, column 10 times L mod 4, plus 2.
+;;
+;; In:    L = the slot
+;; Keeps: DE, HL
 MNUPOS:
     PUSH D
     PUSH H
@@ -360,6 +409,10 @@ MNUPOS:
     POP D
     RET
 
+;; Reverses the 10 cells of slot L on the screen.
+;;
+;; In:    L = the slot
+;; Keeps: DE, HL
 MNUREV:
     CALL HIDCSR
     CALL MNUPOS
@@ -388,6 +441,9 @@ MNUREV_1:
     POP H
     RET
 
+;; Clears the screen and prints the date line (MNUCLK).
+;;
+;; Entry: MNUCLK = prints the date line at the top left, as Mmm dd,19yy Day hh:mm:ss, built at CLKTXT
 MNUTOP:
     CALL CLS
 
@@ -431,6 +487,9 @@ MNUCLK_1:
     MVI M,$39
     POP H
 
+;; Prints the zero-ended text at HL.
+;;
+;; Out:   HL = the zero, A = 0
 PRTTXT:
     MOV A,M
     ORA A
@@ -439,6 +498,10 @@ PRTTXT:
     INX H
     JMP PRTTXT
 
+;; Copies 2 bytes from DE to HL.
+;;
+;; Out:   DE = past the source, HL = past the copy
+;; Entry: COPYN = copies A bytes
 COPY2:
     MVI A,$02
 
@@ -453,6 +516,10 @@ COPYN:
     JNZ COPYN
     RET
 
+;; Compares up to C bytes at DE and HL, ending early at a zero in both.
+;;
+;; In:    DE and HL = the texts, C = the count
+;; Out:   zero = set if they are equal
 CMPSTR:
     LDAX D
     CMP M
@@ -465,6 +532,10 @@ CMPSTR:
     JNZ CMPSTR
     RET
 
+;; Clears the function keys' texts (STFNK with NOFNK).
+;;
+;; Entry: STFNK = sets the 8 keys' texts at FNKTXT, 16 bytes each, from the table at HL: each text ends at a byte with
+;;   bit 7 set, its last character, and the rest of its 16 bytes is cleared
 CLRFLK:
     LXI H,NOFNK
 
@@ -499,12 +570,16 @@ STFNK_4:
     DCR B
     JNZ STFNK_1
 
+;; Shows the function keys' line (DSPFNK) if it is on (SYSLIN).
 FNKSB:
     LDA SYSLIN
     ORA A
     CNZ DSPFNK
     RET
 
+;; Looks ADRS.DO up in the directory (CHKDC).
+;;
+;; Entry: CHKDC = looks up the name at DE, as the menu shows it and zero-ended, copied to MNUNAM
 FNDADR:
     LXI D,ADRNAM
 
@@ -513,6 +588,10 @@ CHKDC:
     LXI H,MNUNAM
     CALL COPYN
 
+;; Looks the name in MNUNAM up among the directory's shown entries (bit 7 of the flags), comparing it with each one's
+;; name as the menu shows it (FMTNAM).
+;;
+;; Out:   HL = the entry, zero = clear if found
 DIRSRC:
     MVI B,$1B
     LXI D,DIRTBL
@@ -550,6 +629,11 @@ DIRSRC_3:
     JNZ DIRSRC_1
     RET
 
+;; Gives the address of the file whose directory entry is at HL.
+;;
+;; In:    HL = the entry
+;; Out:   HL = the file's address, DE = the entry plus 2
+;; Entry: GETWRD = HL = the word at HL
 GTXTTB:
     INX H
 
@@ -560,6 +644,7 @@ GETWRD:
     XCHG
     RET
 
+;; The months' names, 3 characters each: the Model 100's July is Jly, the Tandy 102's Jul.
 MONTHS:
     .byte "JanFebMarAprMayJ"
     .byte $75, $6E, $4A
@@ -572,36 +657,48 @@ MONTHS:
 
     .byte "AugSepOctNovDec"
 
+;; The menu's copyright line.
 CPYMSG:
     .byte "(C)Microsoft", $00
 
+;; An empty slot's text.
 NOFMSG:
     .byte $2D, $2E, $2D, $00
 
+;; The kinds of file the menu lists, in order: the ROM's programs, the option ROM's, DO, BA and CO files.
 MNUTYP:
     .byte $B0, $F0, $C0, $80, $A0, $00
 
+;; The menu's prompt.
 SELMSG:
     .byte "Select: _       "
     .byte $20, $20, $00
 
+;; Erases a typed character: a space, two backspaces, then UNDMSG's cursor.
 BSMSG:
     .byte $20, $08, $08
 
+;; The typing cursor: an underline and a backspace.
 UNDMSG:
     .byte $5F, $08
 
+;; An empty text, for SHIFT+PRINT outside BASIC.
 EMPTXT:
     .byte $00, $00
 
+;; Eight empty function keys.
 NOFNK:
     .byte $80, $80, $80, $80, $80, $80, $80, $80
 
+;; BASIC's function keys: Files, Load ", Save ", Run, List, two empty, and Menu.
 BASKEY:
     .byte "Files", $8D, "Load ", $A2, "Save"
     .byte $20, $A2, $52, $75, $6E, $8D, "List", $8D, $80, $80, $4D, $65, $6E
     .byte $75, $8D
 
+;; ADDRSS: looks names up in ADRS.DO.
+;;
+;; Entry: SCHEDL = SCHEDL, the same in NOTE.DO
 ADDRSS:
     LXI D,ADRNAM
     SUB A
@@ -611,6 +708,9 @@ SCHEDL:
     LXI D,SCHNAM
     MVI A,$FF
 
+;; Starts ADDRSS or SCHEDL on its file, or shows that it is missing (ADRNF).
+;;
+;; In:    A = 0 for ADDRSS or $FF for SCHEDL, kept in MNUCNT, DE = the file's name
 ADRSTR:
     STA MNUCNT
     CALL PRGRST
@@ -621,6 +721,7 @@ ADRSTR:
     POP H
     SHLD MNUCUR
 
+;; Shows that ADRS.DO or NOTE.DO is missing, beeping, then waits for the space bar (L_5F24) and goes to MENU.
 ADRNF:
     LXI H,ADRNF
     SHLD ERRVEC
@@ -630,10 +731,13 @@ ADRNF:
     CALL PRTTXT
     LXI H,NFMSG
     CALL PRTTXT
-    LXI H,$0003
+    LXI H,MNUMSG
     CALL L_5F24
     JMP MENU
 
+;; Runs ADDRSS or SCHEDL on the file at HL (MNUPTR), with Find, Lfnd and Menu on the function keys.
+;;
+;; Entry: ADRPRM = asks for a command again
 ADRRUN:
     SHLD MNUPTR
     CALL CLS
@@ -663,6 +767,7 @@ ADRPRM_1:
     CALL CMDSRC
     RNZ
 
+;; ADDRSS's error trap (ERRVEC) and an unknown command: beeps, shows the function keys and asks again.
 ADRERR:
     SUB A
     STA PRTFLG
@@ -672,6 +777,9 @@ ADRERR:
     CALL STFNK
     JMP ADRPRM
 
+;; FIND text: shows the records of the file with the text in them, a screen at a time.
+;;
+;; Entry: LFND = LFND text: prints them
 FIND:
     SUB A
     .byte $01                           ; LXI B,$FF3E: skips the next two bytes
@@ -680,6 +788,10 @@ LFND:
     MVI A,$FF
     CALL FNDSET
 
+;; Finds the next record with the text in it (STRSRC) and shows or prints its lines (L_67DF, L_6A10), asking More or
+;; Quit at the end of each screen (PAGCNT), until the file ends.
+;;
+;; In:    HL = the text, DE = where the search goes on
 ADRFND:
     CALL STRSRC
     JNC ADRPRM
@@ -720,6 +832,12 @@ ADRFND_3:
     POP H
     JMP ADRFND
 
+;; Looks for the text at HL in the file from DE, ignoring case, line by line.
+;;
+;; Remarks: It ends at POPDRT at the file's ^Z.
+;;
+;; In:    HL = the text, zero-ended, DE = the file
+;; Out:   carry = set if found, DE = the start of the line it is in
 STRSRC:
     PUSH D
 
@@ -756,11 +874,15 @@ STRSRC_4:
     STC
     RET
 
+;; Steps DE past the end of the line, its CR LF.
 SKPLIN:
     CALL NEXTCH
     JNZ SKPLIN
     RET
 
+;; Steps DE past one character, or past a CR LF.
+;;
+;; Out:   zero = set after a CR LF
 NEXTCH:
     LDAX D
     CPI Ascii::CR
@@ -772,6 +894,10 @@ NEXTCH:
     INX D
     RET
 
+;; Asks Call, More or Quit with the function keys (GETMQ), then puts TELCOM's keys back.
+;;
+;; Out:   A = the key, zero = set for Quit
+;; Entry: POPDRT = returns with DE from the stack
 CALPMT:
     PUSH D
     LXI H,CALFNK
@@ -790,6 +916,9 @@ POPDRT:
     POP D
     RET
 
+;; Asks More or Quit with the function keys (GETMQ), then puts ADDRSS's keys back.
+;;
+;; Out:   A = the key, zero = set for Quit
 MORPMT:
     PUSH D
     LXI H,MORFNK
@@ -803,6 +932,9 @@ MORPMT_1:
     LXI H,ADRFNK
     JMP CALPMT_1
 
+;; Waits for Q, the space bar, M, C or ENTER, which gives C, and stops the rest of a function key's text.
+;;
+;; Out:   A = the key
 GETMQ:
     CALL CHGET
     PUSH PSW
@@ -823,15 +955,19 @@ GETMQ:
     ADI $36
     RET
 
+;; ADDRSS's file's name.
 ADRNAM:
     .byte "ADRS.DO", $00
 
+;; The message after a missing file's name.
 NFMSG:
     .byte " not found", $00
 
+;; ADDRSS's prompt.
 ADRPMT:
     .byte "Adrs: ", $00
 
+;; SCHEDL's prompt.
 SCHPMT:
     .byte "Schd: ", $00
 
@@ -844,20 +980,25 @@ ADRCMD:
     .word MENU
     .byte $FF                           ; the end
 
+;; SCHEDL's file's name.
 SCHNAM:
     .byte "NOTE.DO", $00
 
+;; ADDRSS's function keys: Find, Lfnd and Menu.
 ADRFNK:
     .byte "Find", $A0, $80, $80, $80, "Lfnd", $A0, $80, $80, $4D
     .byte $65, $6E, $75, $8D
 
+;; The function keys More and Quit.
 MORFNK:
     .byte $80, $80, $4D, $6F, $72, $E5, $51, $75, $69, $F4, $80, $80, $80
 
+;; The function keys Call, More and Quit; code bytes follow it.
 CALFNK:
     .byte $80, "Call", $A0, $4D, $6F, $72, $E5, $51, $75, $69, $F4, $80, $80
     .byte $80, $80, $C3, $97, $57, $11, $10, $00, $19, $0D, $C9
 
+;; Steps HL past a space, if it is at one.
 SKPSPC:
     MOV A,M
     INX H
@@ -866,6 +1007,10 @@ SKPSPC:
     DCX H
     RET
 
+;; Back to direct mode: SHIFT+PRINT types nothing (EMPTXT), then DIRRST.
+;;
+;; Entry: DIRRST = CURLIN = $FFFF and D_FAC2 = 0, then STKRST, STKRST = resets the stack to SAVSTK, keeping the
+;;   return address
 PRGRST:
     LXI H,EMPTXT
     SHLD D_F88A
@@ -883,14 +1028,22 @@ STKRST:
     PUSH B
     RET
 
+;; Takes a key (CHGET), as a capital (MAKUPS).
+;;
+;; Out:   A = the key
 GETKUP:
     CALL CHGET
     JMP MAKUPS
 
+;; Puts the cursor at the top left.
 HOME1:
     LXI H,$0101
     JMP POSIT
 
+;; Waits until a key waits (CHSNS), without taking it, keeping the date line current (MNUCLK) and the cursor
+;; where it was.
+;;
+;; Keeps: HL
 MNUKEY:
     PUSH H
     LHLD CSRY
@@ -907,6 +1060,10 @@ MNUKEY:
     JZ MNUKEY
     RET
 
+;; Stores and shows a typed character, counting it (MNUCNT), then the typing cursor.
+;;
+;; In:    C = the character, HL = where it goes
+;; Out:   HL = past it
 MNUCHR:
     MOV M,C
     INX H
@@ -920,11 +1077,18 @@ MNUCHR:
     POP H
     RET
 
+;; Gives the count of characters typed (MNUCNT).
+;;
+;; Out:   A = the count, zero = set for none
 TYPCNT:
     LDA MNUCNT
     ORA A
     RET
 
+;; Erases the last typed character, if there is one.
+;;
+;; In:    HL = past it
+;; Out:   HL = it, zero = set if there was none
 MNUBS:
     CALL TYPCNT
     RZ
@@ -938,6 +1102,11 @@ MNUBS:
     INR A
     RET
 
+;; Sets up FIND or LFND: MNUCUR = A, $FF to print, the text after a space, and the page's lines (PAGSET).
+;;
+;; In:    A = 0 to show or $FF to print, HL = the text
+;; Out:   HL = the text, DE = the file (MNUPTR)
+;; Entry: PAGSET = MNULST = the screen's lines less 2
 FNDSET:
     STA MNUCUR
     CALL SKPSPC
@@ -952,6 +1121,8 @@ PAGSET:
     STA MNULST
     RET
 
+;; Sets the line format TEXT's display routines use (D_F920 to D_F922): the screen's width (LINLEN), or the
+;; printer's (D_F649) for LFND.
 FMTSET:
     LXI H,LINLEN
     MVI A,$FF
@@ -969,6 +1140,9 @@ FMTSET_1:
     STA D_F922
     RET
 
+;; Counts a line shown; at the page's end asks More or Quit (MORPMT).
+;;
+;; Out:   zero = set for Quit
 PAGCNT:
     LXI H,MNULST
     DCR M

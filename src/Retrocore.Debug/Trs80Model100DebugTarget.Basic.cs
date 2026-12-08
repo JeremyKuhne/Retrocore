@@ -270,7 +270,7 @@ internal sealed partial class Trs80Model100DebugTarget
         if (!symbols.TryGetValue("MENU", out long menu)
             || !symbols.TryGetValue("MAIN", out long main)
             || !symbols.TryGetValue("ERRTAB", out long errors)
-            || !symbols.TryGetValue("L_5906", out long keys))
+            || !symbols.TryGetValue("MNUERR", out long keys))
         {
             return;
         }

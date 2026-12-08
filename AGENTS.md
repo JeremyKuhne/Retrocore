@@ -32,6 +32,13 @@ State the refresh/validation decision in the change summary; if training is unav
 
 For behavioral changes, use [pre-pr-self-review](.claude/skills/pre-pr-self-review/SKILL.md) before publishing the first reviewable version. Route media save/eject/replace/recovery work through [retrocore-media-lifecycle](.claude/skills/retrocore-media-lifecycle/SKILL.md), and emulator, dialect, format, memory-map, or ROM-contract changes through [retrocore-conformance](.claude/skills/retrocore-conformance/SKILL.md). For extension changes involving actual editor interaction, follow the evidence guidance in [retrocore-self-host](.claude/skills/retrocore-self-host/SKILL.md).
 
+Sweep before the pull request, so one change is one PR rather than a trail of follow-ups:
+
+- When a change renames or retires a name, or corrects a documented fact or decision, first search the whole repository for it (sources, `Software/`, C#, tests, docs, comments, tables and logs), and fix in the same PR every hit that still states the old name or claim as current. Leave what is meant to keep it: historical names (`Also:`), quotations, files a conversion plan leaves on old names, files another agent owns, and the history in dated records ([Changing a log later](docs/conversions/README.md#changing-a-log-later) says how to note a change there). This is the general form of [ConvertingSources.md](docs/ConvertingSources.md)'s "Old names left behind" check.
+- Fold in what reviewers find of the same name or fact, rather than offering it as the next PR; other findings follow copilot-review-loop and pre-pr-self-review as usual.
+- Where the sweep would break copilot-review-loop's limits (about 3,000 changed lines, shared code in its own PR, stacks at most two deep), split it into PRs within them, and say in each PR's description which PRs carry the rest of the sweep.
+- If a hit's fix is not clearly this change's (another area, an owner's decision), ask once before opening the PR when someone can answer; otherwise leave it and say so in the PR.
+
 Report commands and outcomes accurately: a skipped fixture is not a pass, and an external review's resolution state is not independent proof of a fix. Use the applicable existing specialized skill rather than duplicating its procedure.
 
 To size and stack pull requests and take them through Copilot's review, use [copilot-review-loop](.claude/skills/copilot-review-loop/SKILL.md): read every thread and the newest review's summary, resolve only answered threads, and wait for Copilot's review of the head. Two of its gates are easy to skip, so they are repeated here:

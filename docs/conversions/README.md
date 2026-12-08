@@ -31,3 +31,16 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Color Computer's Deluxe RS-232 Program Pak's terminal ROM (`src/Retrocore.Machines.Coco/Roms/Rs232Pak*.asm`) | Converted | [Rs232Pak.md](Rs232Pak.md) |
 
 Each decision has an ID, which commit messages and comments may cite.
+
+## Changing a log later
+
+A log records what was decided and when, so a later change adds to it rather than rewriting what was said. New
+revisions use these forms:
+
+- A settled decision, including a question settled as recommended, is revised in place and says so: "Revised by the
+  owner (date), after <reason>", as [Basic.md](Basic.md)'s X10 does, giving the old wording where a reader needs it,
+  as [Vic20KernalRenames.md](Vic20KernalRenames.md)'s K-P7-Q1 does.
+- A question as put, a draft, or a question a separate decision settled stays as written, with one dated note after
+  the part that changed, as Basic.md's D-Q5 (settled by X14) has at the end of its Exceptions list.
+- A rename table keeps its New column as proposed, with a `Converted:` note at the end of the row's notes, as
+  [BasicRenames.md](BasicRenames.md)'s row 2253 has.

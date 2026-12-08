@@ -69,9 +69,15 @@ internal sealed partial class CocoDebugTarget
             _ => throw new ArgumentException("gime must be 1986 or 1987.")
         };
 
+        // The GIME and the monitor it drives are the CoCo 3's; their defaults are accepted on any model.
         if (gime != CocoGimeRevision.Gime1986 && model != CocoModel.Coco3)
         {
             throw new ArgumentException("gime is a CoCo 3 option.");
+        }
+
+        if (rgb && model != CocoModel.Coco3)
+        {
+            throw new ArgumentException("monitor is a CoCo 3 option.");
         }
 
         CocoConfiguration configuration = new()

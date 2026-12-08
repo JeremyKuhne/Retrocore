@@ -156,7 +156,7 @@ KEYWT_2:
     DAD H
     DAD H
     DAD H
-    LXI D,FNKTXT+8*16                   ; F1's text from key $F8 times 16
+    LXI D,FNKTXT+8*16                   ; HL = 16 times key - $100: F1 ($F8) at FNKTXT
     DAD D
     LDA FNKMOD
     ANA A

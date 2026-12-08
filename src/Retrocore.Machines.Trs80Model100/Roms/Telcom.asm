@@ -575,8 +575,8 @@ TTERM:
 
 TRMRUN:
     MVI A,$40
-    STA D_F650
-    STA D_F67B
+    STA FNKMOD
+    STA CURLIN+1                        ; CURLIN not $FFFF: TICK keeps the power on
     XRA A
     STA DLFLG
     STA ULFLG
@@ -792,7 +792,7 @@ WAITXT:
 ;;
 ;; Remarks: When a download is on, or for an empty or bad name, a bad width or BREAK at its prompt, it says Upload
 ;; aborted; a file not found says No file, then Upload aborted. A line feed after a carriage return is not sent unless
-;; D_F65A is set. The hook at offset $36 sees each character. ULFLG is set before the width is checked, and an abort
+;; UPLLF is set. The hook at offset $36 sees each character. ULFLG is set before the width is checked, and an abort
 ;; there leaves it set, with F3's label reversed.
 ;;
 ;; Errors: Upload aborted for an error
@@ -884,7 +884,7 @@ UPLOAD_4:
     JZ UPLEND
     CPI $0A
     JNZ UPLOAD_5
-    LDA D_F65A
+    LDA UPLLF
     ANA A
     JNZ UPLOAD_5
     LDA LSTCHR
@@ -1049,11 +1049,11 @@ BYEKEY:
     CALL NEWPRT
     JMP TRMLP
 
-;; Ends the terminal: D_F650 is cleared (its bit 6, TERM's mode: the function keys give codes and the previous screen
+;; Ends the terminal: FNKMOD is cleared (its bit 6, TERM's mode: the function keys give codes and the previous screen
 ;; is kept), the downloads and uploads stop, the port is turned off, the line dropped (DISC), and back to TELCOM.
 TRMEND:
     XRA A
-    STA D_F650
+    STA FNKMOD
     MOV L,A
     MOV H,A
     SHLD DLFLG

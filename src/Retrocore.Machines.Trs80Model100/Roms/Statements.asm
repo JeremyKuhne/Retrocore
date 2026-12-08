@@ -272,7 +272,7 @@ TRPGOS:
 
 ;; RETURN: pops the stack to the latest GOSUB entry and goes on after that GOSUB, or gives RETURN without GOSUB.
 ;;
-;; Remarks: A trap's RETURN turns its trap back on (TRPRST). D_FB97, which the ROM never sets (EDENT clears it),
+;; Remarks: A trap's RETURN turns its trap back on (TRPRST). DIRSTP, which the ROM never sets (EDENT clears it),
 ;; would end a RETURN to direct mode at Ok.
 ;;
 ;; In:    zero = set for the end of the statement
@@ -305,7 +305,7 @@ ST_RETURN_2:
     MOV A,H
     ORA L
     JNZ ST_RETURN_3
-    LDA D_FB97
+    LDA DIRSTP
     ORA A
     JNZ STPRDY
 
@@ -612,7 +612,7 @@ ST_RESUME_2:
 
 ;; Goes back to the line and statement of the error: retries it if nonzero, else skips it.
 ;;
-;; Remarks: D_FB97, which the ROM never sets, would make a skipped direct statement end at STPEND.
+;; Remarks: DIRSTP, which the ROM never sets, would make a skipped direct statement end at STPEND.
 ;;
 ;; In:    zero = set to go on after the failing statement
 RESTXT:
@@ -637,7 +637,7 @@ NOTBGL:
     ANA E
     INR A                               ; zero in direct mode
     JNZ NOTBGL_1
-    LDA D_FB97
+    LDA DIRSTP
     DCR A
     JZ STPEND
 

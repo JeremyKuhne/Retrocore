@@ -231,7 +231,7 @@ TXTWRD:
 ;; In:    HL = the file's text
 ;; Entry: TXTEDT = the editor, which takes FMTWRP from A, TXTRET from HL, the text's address from the stack and
 ;;   the cursor's offset in it from TXTPOS: sets the function keys (F8 reads Exit under EDIT), the line format and
-;;   D_F650 (so that PASTE comes to TEXT), opens the gap after the text (OPNGAP), shows the text with the cursor's
+;;   FNKMOD (so that PASTE comes to TEXT), opens the gap after the text (OPNGAP), shows the text with the cursor's
 ;;   line at the bottom (SHWAT, CSRPOS) and goes on to TXTLP
 TXTFIL:
     PUSH H
@@ -264,7 +264,7 @@ TXTEDT_1:
     LDA LINLEN
     STA FMTWID
     MVI A,$80
-    STA D_F650
+    STA FNKMOD
     XRA A
     MOV L,A
     MOV H,A
@@ -1370,13 +1370,13 @@ TXTPST_1:
 ;; ^N, FIND: asks String:, with the last one (FNDSTR) as the default (PROMPT), searches the text from after the
 ;; cursor for it (STRSRC), and shows the match, in the middle row if it is off the screen (SHWMID); else No match.
 ;;
-;; Remarks: On the Tandy 102 it starts at L_1B98, which keeps the cursor in TXTPOS and makes TXTRES the error trap.
+;; Remarks: On the Tandy 102 it starts at TXTFN2, which keeps the cursor in TXTPOS and makes TXTRES the error trap.
 .if MODEL = 100
 TXTFND:
     CALL BOTFRE
 .else
 TXTFND:
-    CALL L_1B98
+    CALL TXTFN2
 .endif
 
     CALL CSRADR

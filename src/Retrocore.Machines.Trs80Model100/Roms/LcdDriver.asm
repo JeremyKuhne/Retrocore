@@ -356,7 +356,8 @@ IOCSTA:
     ANI $03
     RET
 
-;; Boots from the optional I/O controller: sends the command at IOCBTC, reads 256 bytes to $E000 and runs them.
+;; Boots from the optional I/O controller: sends the command at IOCBTC, reads 256 bytes to $E000 (IOCBUF) and runs
+;; them.
 ;;
 ;; Out:   carry = set if the controller refused or SHIFT and BREAK stopped it
 IOCBOT:
@@ -375,7 +376,7 @@ IOCBOT_1:
     ORA A
     STC
     RNZ
-    LXI H,$E000
+    LXI H,IOCBUF
 
 IOCBOT_2:
     CALL IOCIN
@@ -383,7 +384,7 @@ IOCBOT_2:
     INX H
     DCR B
     JNZ IOCBOT_2
-    JMP D_E000
+    JMP IOCBUF
 
 ;; Sends A to the optional I/O controller on port $80 when it is ready, with IOCCMD on port $81.
 ;;

@@ -25,7 +25,7 @@ RESET:
     JMP COLD
 .else
 RESET:
-    JMP L_1BA7
+    JMP RSTENT
 .endif
 
 ;; "MENU", the text after "Press space bar for " when ADDRSS or SCHEDL finds no file.
@@ -79,7 +79,7 @@ OUTDO:
 
 ;; The TRAP interrupt, the power failure's: through the hook at $F602, in the RAM code's block.
 TRAP:
-    JMP D_F602
+    JMP TRAPHK
 
     .byte $00
 
@@ -92,7 +92,7 @@ GETYPE:
 ;; RST 5.5, the bar code reader's interrupt: through the hook at $F5F9.
 RST55:
     DI
-    JMP D_F5F9
+    JMP R55HK
 
 ;; RST 6: the sign of a single- or double-precision FAC (<SIGN>).
 FSIGN:

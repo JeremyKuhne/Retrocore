@@ -17,9 +17,9 @@
 
 ;; TIME$ = "hh:mm:ss": sets the clock; or TIME$ ON, OFF or STOP, for ON TIME$ GOSUB's trap (TIMCMD).
 ;;
-;; Remarks: The clock's buffer at $F923 holds, a digit a byte from the bottom, the seconds, minutes and hours, the
-;; day of the month, the day of the week ($F92B, 0 for Sunday), the month ($F92C, 1 to 12) and the year's two
-;; digits ($F92D and $F92E, ones first). GETCLK reads the clock chip into it first, so the fields a statement does
+;; Remarks: The clock's buffer at $F923 (CLKBUF) holds, a digit a byte from the bottom, the seconds, minutes and
+;; hours, the day of the month, the day of the week ($F92B, 0 for Sunday), the month ($F92C, 1 to 12) and the year's
+;; two digits ($F92D and $F92E, ones first). GETCLK reads the clock chip into it first, so the fields a statement does
 ;; not set keep their values.
 ;;
 ;; In:    HL = the text after TIME$, A = the character there
@@ -30,10 +30,10 @@ ST_TIME:
     JNZ TIMCMD                          ; or TIME$ ON, OFF or STOP
     CALL TIMARG                         ; the time into the buffer
 
-;; Writes the clock's buffer to the clock chip (CLKWR), with the 4 ms tick masked (INTOFF), and returns to the
+;; Writes the clock's buffer to the clock chip (CLKWR), with interrupts off (DI), and returns to the
 ;; statement's caller with the text pointer stacked by CLKARG.
 SETTIM:
-    LXI H,$F923                         ; the clock's buffer
+    LXI H,CLKBUF                        ; the clock's buffer
     DI
     CALL CLKWR                          ; write it to the clock chip
     EI
@@ -43,7 +43,7 @@ SETTIM:
 ;; DATE$ = "mm/dd/yy": sets the clock's month, day and year.
 ;;
 ;; Remarks: The month is read as a number (GETBYT, on the string's text), 1 to 12; the day's first digit must be
-;; below 4. D_F655, the month the Model 100's TICK last saw, is cleared.
+;; below 4. LSTMON, the month the Model 100's TICK last saw, is cleared.
 ;;
 ;; In:    HL = the text after DATE$
 ;; Errors: Syntax error for a date not of the form mm/dd/yy
@@ -55,7 +55,7 @@ ST_DATE:
     CPI $0C                             ; 1 to 12
     JNC SNERR
     INR A
-    LXI D,$F92C                         ; the month's byte
+    LXI D,CLKBUF+9                      ; the month's byte
     STAX D
     RST 1
     .byte '/'                           ; SYNCHR
@@ -66,11 +66,11 @@ ST_DATE:
     CALL CLKDIG
     RST 1
     .byte '/'                           ; SYNCHR
-    LXI D,$F92F                         ; above the year's two digits
+    LXI D,CLKBUF+12                     ; above the year's two digits
     CALL CLKDIG
     CALL CLKDIG
     XRA A                               ; the month TICK last saw
-    STA D_F655
+    STA LSTMON
     JMP SETTIM
 
 ;; DAY$ = "ddd": sets the day of the week from its name, Sun to Sat in any case (DAYNAM).
@@ -104,7 +104,7 @@ ST_DAY_2:
     POP H
     MVI A,$07
     SUB C                               ; the day: 0 for Sunday
-    STA D_F92B                          ; the day of the week
+    STA CLKBUF+8                        ; the day of the week
     JMP SETTIM
 
 ST_DAY_3:
@@ -159,7 +159,7 @@ TIMARG:
     XTHL                                ; the text back under the return address
     PUSH H
     XCHG
-    LXI D,$F929                         ; above the hours
+    LXI D,CLKBUF+6                      ; above the hours
     CALL CLKDIG
     CPI $03                             ; the hour's first digit below 3
     JNC SNERR
@@ -196,7 +196,7 @@ CLKDIG:
 
 ;; IPL "name": sets the program the menu runs at power on; IPL alone, or an empty name, forgets it.
 ;;
-;; Remarks: The name, at most 9 characters, goes to $FAAF with a carriage return and a zero after it.
+;; Remarks: The name, at most 9 characters, goes to $FAAF (IPLTXT) with a carriage return and a zero after it.
 ;;
 ;; In:    HL = the text after IPL, zero = set at the end of the statement
 ;; Errors: Illegal function call for a name of 10 or more characters
@@ -210,7 +210,7 @@ ST_IPL:
     JNC FCERR
     MOV B,A
     XCHG
-    LXI H,$FAAF                         ; the name's buffer
+    LXI H,IPLTXT                        ; the name's buffer
     CALL MOVE1                          ; copy B characters from DE
     MVI M,Ascii::CR                     ; a carriage return after it
     INX H
@@ -223,8 +223,8 @@ ST_IPL_1:
 
 ST_IPL_2:
     XRA A
-    STA D_FAAF
-    STA D_FAB0
+    STA IPLTXT
+    STA IPLTXT+1
     RET
 
 ;; COM ON, COM OFF or COM STOP (and MDM's, the same statement): sets ON COM GOSUB's trap.
@@ -338,7 +338,7 @@ TRPSEL:
     RNZ
     INX H
     CALL TIMARG                         ; the alarm's time into the buffer
-    LXI H,$F93D                         ; the alarm
+    LXI H,ALARM                         ; the alarm
     MVI B,$06                           ; its 6 digits
     CALL MOVE1
     POP H
@@ -369,14 +369,14 @@ TRPLIN:
 ;; The RST 7.5 interrupt, every 4 ms: counts the half seconds, the power-off timer and the alarm, then goes on to
 ;; the cursor's blink and the keyboard's scan.
 ;;
-;; Remarks: Every 125 ticks, half a second, it reads the clock into $F933 and compares it with the alarm at $F93D,
-;; recording ON TIME$'s event once (D_F943); every 12 of those, 6 seconds, it counts the power-off timer at $F931
-;; down, setting $F932 to $FF when it runs out, but reloads it from PWRSET while a program runs. On the Model 100 a
-;; new month below the last one (D_F655) counts the year up. Every tick goes on at CSRBLK, the cursor's blink, which
-;; returns through KEYSCN, the keyboard's scan; each half second first calls IOCPOL, LcdDriver.asm's routine for the
-;; device on ports $80-$83. D_F5FF is a hook in RAM, called first.
+;; Remarks: Every 125 ticks, half a second, it reads the clock into $F933 (CLKNOW) and compares it with the alarm at
+;; $F93D (ALARM), recording ON TIME$'s event once (ALMFLG); every 12 of those, 6 seconds, it counts the power-off
+;; timer at $F931 (PWRCNT) down, setting $F932 (PWRDUE) to $FF when it runs out, but reloads it from PWRSET while a
+;; program runs. On the Model 100 a new month below the last one (LSTMON) counts the year up. Every tick goes on at
+;; CSRBLK, the cursor's blink, which returns through KEYSCN, the keyboard's scan; each half second first calls IOCPOL,
+;; LcdDriver.asm's routine for the device on ports $80-$83. R75HK is a hook in RAM, called first.
 TICK:
-    CALL D_F5FF                         ; the RAM hook
+    CALL R75HK                          ; the RAM hook
     PUSH H
     PUSH D
     PUSH B
@@ -384,7 +384,7 @@ TICK:
     MVI A,$0D                           ; the interrupt masks for the tick
     SIM
     EI
-    LXI H,$F92F                         ; ticks to the half second
+    LXI H,TICKCN                        ; ticks to the half second
     DCR M
     JNZ TICK_6
     MVI M,$7D                           ; 125 ticks: half a second
@@ -409,11 +409,11 @@ TICK:
     MVI M,$FF                           ; run out: power off
 
 TICK_1:
-    LXI H,$F933                         ; the clock's time, for the alarm
+    LXI H,CLKNOW                        ; the clock's time, for the alarm
     PUSH H
     CALL CLKRD                          ; read the clock
     POP D
-    LXI H,$F93D                         ; the alarm
+    LXI H,ALARM                         ; the alarm
     MVI B,$06
 
 TICK_2:
@@ -432,16 +432,16 @@ TICK_2:
 
 TICK_3:
     XRA A
-    STA D_F943                          ; nonzero: recorded
+    STA ALMFLG                          ; nonzero: recorded
 
 .if MODEL = 100
 TICK_4:
-    LDA D_F93C                          ; the clock's month
-    LXI H,D_F655
+    LDA CLKNOW+9                        ; the clock's month
+    LXI H,LSTMON
     CMP M
     MOV M,A
     JNC TICK_5                          ; not below the last: the same year
-    LXI H,$F92D                         ; the year's ones digit
+    LXI H,CLKBUF+10                     ; the year's ones digit
     INR M
     MOV A,M
     SUI $0A                             ; past 9?
@@ -458,7 +458,7 @@ TICK_4:
     JMP TICK_5
 
 ;; The Tandy 102's step to the next directory entry: as NXTDIR, but an entry whose flags are $F0 reads as $F1.
-L_1B8F:
+NXTDR2:
     CALL NXTDIR
     RZ
     CPI $F0
@@ -468,7 +468,7 @@ L_1B8F:
 
 ;; The Tandy 102's start of TEXT's FIND (Control-N, TXTFND): keeps the cursor in TXTPOS, makes TXTRES the error
 ;; routine (ERRVEC), and goes on at BOTFRE.
-L_1B98:
+TXTFN2:
     LHLD CSRY
     SHLD TXTPOS
     LXI H,TXTRES
@@ -476,10 +476,10 @@ L_1B98:
     JMP BOTFRE
 
 ;; The Tandy 102's reset: enters COLD with A = 0, so that COLD's first loop runs 256 times.
-L_1BA7:
+RSTENT:
     XRA A
 
-L_1BA8:
+COLDLP:
     JMP COLD
 .endif
 
@@ -651,13 +651,13 @@ ST_PRESET:
 ;; LINE [(x1, y1)]-(x2, y2)[, c[, B[F]]]: draws a line, a box or a filled box, from the last point by default.
 ;;
 ;; Remarks: The routine for each point, PLOT or UNPLOT by c's bit 0, goes in the JMP at EXEJMP that DRWLIN calls.
-;; D_F64E keeps the last point.
+;; LSTPNT keeps the last point.
 ;;
 ;; In:    HL = the text after LINE, A = the character there
 GLINE:
     CPI TK_MINUS                        ; no first point: from the last
     XCHG
-    LHLD D_F64E
+    LHLD LSTPNT
     XCHG
     CNZ GETXY                           ; the first point
     PUSH D
@@ -743,7 +743,7 @@ GLINE_6:
 ;; Draws the line from H, L to D, E, a point at a time through EXEJMP.
 ;;
 ;; Remarks: Bresenham's way: the step along the shorter axis and the one along the longer are INR or DCR opcodes
-;; stored in the RAM routines at D_F663 and D_F665.
+;; stored in the RAM routines at STPSHR and STPLNG.
 ;;
 ;; In:    H = x1, L = y1, D = x2, E = y2
 ;; Keeps: BC, DE, HL
@@ -783,9 +783,9 @@ DRWLIN_3:
     MVI C,$1C
 
 DRWLIN_4:
-    STA D_F663                          ; the step along the shorter axis
+    STA STPSHR                          ; the step along the shorter axis
     MOV A,C
-    STA D_F665                          ; along the longer
+    STA STPLNG                          ; along the longer
     MOV B,H
     INR B
     MOV A,H
@@ -801,7 +801,7 @@ DRWLIN_5:
     POP B
     POP D
     POP H
-    CALL D_F665                         ; a step along the longer axis
+    CALL STPLNG                         ; a step along the longer axis
     MOV A,C
     ADD L
     MOV C,A
@@ -812,7 +812,7 @@ DRWLIN_5:
 DRWLIN_6:
     SUB H
     MOV C,A
-    CALL D_F663                         ; a step along the shorter
+    CALL STPSHR                         ; a step along the shorter
 
 DRWLIN_7:
     DCR B
@@ -821,7 +821,7 @@ DRWLIN_7:
 
 ;; Reads (x, y[, c]): x below 240 and y below 64, and the colour, 1 if not given.
 ;;
-;; Remarks: The point is kept in D_F64E, as LINE's next start.
+;; Remarks: The point is kept in LSTPNT, as LINE's next start.
 ;;
 ;; In:    HL = the text, at the (
 ;; Out:   D = x, E = y, A = the colour, HL = the text after the ), zero = set at the end of the statement
@@ -841,7 +841,7 @@ GETXY:
     POP PSW
     MOV D,A
     XCHG
-    SHLD D_F64E                         ; the last point
+    SHLD LSTPNT                         ; the last point
     XCHG
     MOV A,M
     CPI ')'
@@ -1661,7 +1661,7 @@ NEWPGM:
     CNZ LNKFIL                          ; no: relink the directory first
     LXI H,$F999                         ; the unsaved program's entry
     SHLD PRGDIR
-    LHLD D_F99A                         ; its address
+    LHLD UNSADR                         ; its address
     SHLD TXTTAB
     XRA A
     MOV M,A                             ; a zero link: no lines
@@ -1671,18 +1671,18 @@ NEWPGM:
     XCHG
     LHLD DOSTRT
     CALL DELBLK                         ; delete the old text up to DOSTRT
-    LHLD D_FAD8
+    LHLD LODOFS
     DAD B
-    SHLD D_FAD8
+    SHLD LODOFS
     LXI H,$FFFF
     SHLD PSTPTR                         ; no paste in progress
     JMP RUNC
 
-;; Deletes the lines from D_FABA to D_FABC, LIST's first line and the next it had not listed.
+;; Deletes the lines from LSTFST to LSTNXT, LIST's first line and the next it had not listed.
 DELLST:
-    LHLD D_FABA
+    LHLD LSTFST
     XCHG
-    LHLD D_FABC
+    LHLD LSTNXT
 
 ;; Deletes the bytes from DE up to HL (MASDEL), moving DOSTRT down with them.
 ;;
@@ -1708,8 +1708,8 @@ DELBLK:
 ;; start in the order of the files' old addresses.
 ;;
 ;; Remarks: The BA files come first, then the DO files from DOSTRT, then the CO files from COSTRT; NXTFIL steps over
-;; each by its kind (D_F809: 0, 1, 2). Bit 0 of an entry's flags marks it done, and is cleared at the end, and on
-;; the Tandy 102 at the start too (LNKCLR); the 102's L_1B8F reads a $F0 entry as done. The entries searched
+;; each by its kind (FILKND: 0, 1, 2). Bit 0 of an entry's flags marks it done, and is cleared at the end, and on
+;; the Tandy 102 at the start too (LNKCLR); the 102's NXTDR2 reads a $F0 entry as done. The entries searched
 ;; start at $F999, after the ROM's programs.
 ;;
 ;; Entry: LNKFIL_4 = clears the done marks only, as LNKFIL ends and for the 102's LNKCLR
@@ -1717,8 +1717,8 @@ LNKFIL:
     XRA A
 
 .if MODEL = 100
-    STA D_F809                          ; walk the BA files first
-    LHLD D_FAC0                         ; the byte before the file area
+    STA FILKND                          ; walk the BA files first
+    LHLD RAMBOT                         ; the byte before the file area
     INX H
 
 LNKFIL_1:
@@ -1730,7 +1730,7 @@ LNKFIL_2:
     CALL NXTDIR
 .else
     CALL LNKCLR                         ; the BA files first, the marks cleared
-    LHLD D_FAC0
+    LHLD RAMBOT
     INX H
 
 LNKFIL_1:
@@ -1739,7 +1739,7 @@ LNKFIL_1:
     LXI D,$FFFF
 
 LNKFIL_2:
-    CALL L_1B8F
+    CALL NXTDR2
 .endif
 
     JZ LNKFIL_3
@@ -1795,12 +1795,12 @@ LNKFIL_5:
 
 ;; Steps HL past the file there by the kind being walked, and moves on to the next kind at DOSTRT or COSTRT.
 ;;
-;; In:    HL = the file's start, D_F809 = 0 for BA, 1 for DO, 2 for CO
+;; In:    HL = the file's start, FILKND = 0 for BA, 1 for DO, 2 for CO
 ;; Out:   HL = the next file's start
 NXTFIL:
-    LDA D_F809
+    LDA FILKND
     DCR A
-    JM NXTFIL_3                         ; D_F809 was 0: BA
+    JM NXTFIL_3                         ; FILKND was 0: BA
     JZ NXTFIL_1                         ; 1: DO
     INX H
     INX H
@@ -1826,7 +1826,7 @@ NXTFIL_2:
     RST 3                               ; at the CO files?
     RNZ
     MVI A,$02                           ; now walk them
-    STA D_F809
+    STA FILKND
     RET
 
 NXTFIL_3:
@@ -1839,7 +1839,7 @@ NXTFIL_3:
     RST 3                               ; at the DO files?
     RNZ
     MVI A,$01                           ; now walk them
-    STA D_F809
+    STA FILKND
     RET
 
 ;; Makes a new, empty unsaved program at DOSTRT, after SAVE has made the program a BA file.
@@ -1852,7 +1852,7 @@ NEWBAS:
     SHLD STREND
     LHLD DOSTRT
     DCX H                               ; for now: LNKFIL sets it
-    SHLD D_F99A                         ; in the unsaved entry
+    SHLD UNSADR                         ; in the unsaved entry
     INX H
     LXI B,$0002                         ; two bytes
     XCHG

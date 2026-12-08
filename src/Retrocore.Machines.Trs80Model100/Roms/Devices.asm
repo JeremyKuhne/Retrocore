@@ -47,7 +47,7 @@ KEYGET_2:
     RET
 
 ;; PASTE: starts typing the paste buffer, the text whose address is in PSTADR, from its start, unless TEXT handles the
-;; key itself (bit 7 of D_F650).
+;; key itself (bit 7 of FNKMOD).
 ;;
 ;; Remarks: PSTPTR is the offset of the next character, or $FFFF when nothing is being pasted; PSTLST is the last one
 ;; typed, and after a carriage return the files are relinked (LNKFIL), since entering the line may have moved them.
@@ -57,7 +57,7 @@ KEYGET_2:
 ;;   (A = 3)
 ;; Entry: PSTCHR = types the paste buffer's next character or, with nothing being pasted, takes a key (KEYWT)
 PSTKEY:
-    LDA D_F650
+    LDA FNKMOD
     ADD A
     RC
     LXI H,$0000
@@ -106,9 +106,9 @@ PSTCHR_1:
 ;; SHIFT+PRINT, which types the text whose address is in SPRTXT, PRINT (PRTLCD), LABEL (LBLKEY), and F1 to F8, which
 ;; type their texts, 16 bytes each from $F789 (4 bytes in while TEXT runs).
 ;;
-;; Remarks: D_F656 is $FF while it waits. A request from the power-off timer (PWRDUE) turns the power off instead
+;; Remarks: KEYWAT is $FF while it waits. A request from the power-off timer (PWRDUE) turns the power off instead
 ;; (PWRREQ), returning A = 0 after the power comes back, and each key reloads the timer (PWRRLD). In TELCOM (bit 6 of
-;; D_F650) a function key is returned as $F8 to $FF with carry set; the codes after PASTE return A = 0, and PRINT and
+;; FNKMOD) a function key is returned as $F8 to $FF with carry set; the codes after PASTE return A = 0, and PRINT and
 ;; LABEL return what PRTLCD, ERAFNK or DSPFNK leave in A.
 ;;
 ;; Out:   A = the character, carry = set for TELCOM's function keys, TEXT's PASTE (A meaningless) and CTRL-C
@@ -118,13 +118,13 @@ KEYWT:
     JNZ KEYWT_2
     CALL KEYCON
     MVI A,$FF
-    STA D_F656
+    STA KEYWAT
 
 KEYWT_1:
     CALL CHSNS
     JZ KEYWT_1
     XRA A
-    STA D_F656
+    STA KEYWAT
     CALL KEYCOF
 
 KEYWT_2:
@@ -145,7 +145,7 @@ KEYWT_2:
     INR A
     JZ LBLKEY
     MOV E,A
-    LDA D_F650
+    LDA FNKMOD
     ADD A
     ADD A
     MOV A,E
@@ -156,9 +156,9 @@ KEYWT_2:
     DAD H
     DAD H
     DAD H
-    LXI D,$F809
+    LXI D,FNKTXT+8*16                   ; HL = 16 times key - $100: F1 ($F8) at FNKTXT
     DAD D
-    LDA D_F650
+    LDA FNKMOD
     ANA A
     JP KEYWT_3
     INX H
@@ -290,19 +290,19 @@ ST_POWER:
     JMP PWROFF
 
 ;; The power failure's interrupt (TRAP, through the jump at $F602): turns the power off, saving the state for a
-;; resume (PWROFF), or at once (PWRHLT) while a key is awaited (D_F656) or after a first failure, which sets D_F656 to
+;; resume (PWROFF), or at once (PWRHLT) while a key is awaited (KEYWAT) or after a first failure, which sets KEYWAT to
 ;; 1.
 PWRFAL:
     PUSH PSW
-    LDA D_F656
+    LDA KEYWAT
     ANA A
     MVI A,$01
-    STA D_F656
+    STA KEYWAT
     JNZ PWRHLT
     POP PSW
 
 ;; Turns the power off so that the next power-on resumes here: AF, BC, DE and HL are pushed, the stack pointer is kept
-;; in PWRSP and D_F5F2 is set to $9C0B, which the cold start (COLD) checks before it returns to the caller through
+;; in PWRSP and PWRMRK is set to $9C0B, which the cold start (COLD) checks before it returns to the caller through
 ;; POPALL, or goes back to drawing a character (DRWCHR_4).
 ;;
 ;; Entry: PWRHLT = turns the power off at once, by bit 4 of port $BA, and halts
@@ -316,7 +316,7 @@ PWROFF:
     DAD SP
     SHLD PWRSP
     LXI H,$9C0B
-    SHLD D_F5F2
+    SHLD PWRMRK
 
 PWRHLT:
     DI
@@ -608,7 +608,7 @@ RAMOPN_4:
     MOV M,A
     MOV L,A
     MOV H,A
-    SHLD D_FAD8
+    SHLD LODOFS
     JMP RAMOPN_2
 
 RAMOPN_5:
@@ -732,7 +732,7 @@ RAMIN:
     JNZ RAMIN_1
     PUSH D
     XCHG
-    LHLD D_FAD8
+    LHLD LODOFS
     XCHG
     DAD D
     POP D
@@ -1436,7 +1436,7 @@ FN_TIME:
 ;; Out:   HL = the address after them
 TIME:
     CALL GETCLK
-    LXI D,$F928
+    LXI D,CLKBUF+5
     CALL PUTDG2
     MVI M,$3A
     INX H
@@ -1461,7 +1461,7 @@ FN_DATE:
 ;; Out:   HL = the address after them
 DATE:
     CALL GETCLK
-    LXI D,$F92C
+    LXI D,CLKBUF+9
     LDAX D
     CPI $0A
     MVI B,$30
@@ -1478,7 +1478,7 @@ DATE_1:
     INX H
     CALL PUTDG2
     MVI M,$2F
-    LXI D,$F92E
+    LXI D,CLKBUF+11
     JMP TIME_1
 
 ;; DAY$: the day of the week as a 3-character string (DAY).
@@ -1495,7 +1495,7 @@ FN_DAY:
 ;; In:    HL = 3 bytes
 DAY:
     CALL GETCLK
-    LDA D_F92B
+    LDA CLKBUF+8
     MOV C,A
     ADD A
     ADD C
@@ -1548,7 +1548,7 @@ PUTDGA:
 ;; Keeps: HL
 GETCLK:
     PUSH H
-    LXI H,$F923
+    LXI H,CLKBUF
     DI
     CALL CLKRD
     EI

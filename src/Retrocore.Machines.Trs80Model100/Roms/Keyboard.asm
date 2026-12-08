@@ -175,9 +175,9 @@ KEYTAK:
 ;;
 ;; Remarks: The tables are KBNORM and KBSHFT for the character keys, KBGRPH and KBCODE for GRAPH and CODE, KBFUNC and
 ;; KBFSHF, from key $2C, for the keys from $2C up; CTRL goes to KEYCTL, NUM to KEYNUM and CAPS to KEYCAP. A function
-;; key F1 to F8 whose ON KEY trap is on (KEYTRP) while a program runs, outside TEXT and TELCOM (any of $F650's bits 5
+;; key F1 to F8 whose ON KEY trap is on (KEYTRP) while a program runs, outside TEXT and TELCOM (any of FNKMOD's bits 5
 ;; to 7: TEXT sets bit 7, TELCOM bit 6), becomes $80 plus its number in KBSPC; any other function key is queued with
-;; $FF as its second byte. CTRL-C and CTRL-S (PAUSE) go to KBSPC as well, except in TEXT and TELCOM ($F650's bits 6
+;; $FF as its second byte. CTRL-C and CTRL-S (PAUSE) go to KBSPC as well, except in TEXT and TELCOM (FNKMOD's bits 6
 ;; and 7); CTRL-C empties the queue before it is queued. The queue, at KBCNT, holds up to 32 keys of two bytes each.
 KEYDEC:
     LDA KBKEY
@@ -219,7 +219,7 @@ KEYDEC_3:
     JNC KEYDEC_14                       ; not a function key: queue it
     CPI $08
     JNC KEYDEC_4
-    LDA D_F650
+    LDA FNKMOD
     ANI $E0
     JNZ KEYDEC_4
     LHLD CURLIN
@@ -295,7 +295,7 @@ KEYDEC_12:
     ANI $EF
     CPI $03
     JNZ KEYDEC_14
-    LDA D_F650
+    LDA FNKMOD
     ANI $C0
     JNZ KEYDEC_14
     MOV A,C
@@ -620,7 +620,7 @@ USGSTR:
     CALL CHKSTR
     PUSH H
     LHLD FACLO
-    LXI D,$F5F0
+    LXI D,$F5F0                         ; the top of RAM
     RST 3
     XCHG
     CC PUTTMP

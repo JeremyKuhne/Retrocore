@@ -426,7 +426,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   entry points and 4 of the 5 variables the Technical Reference documents; the statement and function handlers by
   their keywords; 283 of MBASIC's names for its routines and labels, where the interpreter's and the string package's
   code lines up with MBASIC's, 8 for its tables, and 36 of its variables; and the tables, restarts and the ROM's
-  programs by what they are. The rest keep the disassembler's `L_` and `D_` names for now.
+  programs by what they are. The rest kept the disassembler's `L_` and `D_` names until the later rounds
+  (M100-20 to M100-27).
 - **The debugger.** The source ships in the SDK, and a session running either ROM steps through it by name: a
   breakpoint in `Output.asm`'s `LCD` stops there, with the program that called it below on the call stack. Another
   dump of the ROM gets no source.
@@ -495,7 +496,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   (M100-25).
 - **The eleventh round**: TEXT and BASIC's EDIT, Text.asm, with SDK names throughout, as the Technical Reference
   names none of TEXT (M100-26).
-- **Next.** The modules' leftover L_ names, then phase 4: the serial port, the printer and the TPDD.
+- **The twelfth round**: the leftover L_ routines and D_ equates, named across the modules (M100-27).
+- **Next.** Phase 4: the serial port, the printer and the TPDD.
 
 ## Still open
 

@@ -201,7 +201,7 @@ INLFIL:
     MOV H,A
     SHLD PTRFIL                         ; output to the screen for now
     LXI H,DLPTR
-    INR M                               ; lines read
+    INR M                               ; lines read, in DLPTR's low byte, borrowed
     MOV A,M
     RRC                                 ; every other line
     CNC ENTREV

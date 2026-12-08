@@ -354,8 +354,8 @@ DLY1MS_1:
     JNZ DLY1MS_1
     RET
 
-;; Dials the number at HL, with port $BA's bit 3 set while it dials (DIALNO); after a SHIFT+BREAK the line is
-;; dropped and the relay turned off.
+;; Dials the number at HL, with port $BA's bit 3, PB3, which selects the modem, set while it dials (DIALNO); after a
+;; SHIFT+BREAK the line is dropped and the relay turned off.
 ;;
 ;; In:    HL = the number
 ;; Out:   carry = set if SHIFT+BREAK stopped it or a login sequence needs the modem; zero = set after a login sequence
@@ -387,8 +387,8 @@ RLYOFF:
     ANI $02
     JMP OUTA8
 
-;; Dials the number at HL: off hook, then each digit as pulses (PULSE), = as a 2-second pause, until the line's end,
-;; a ^Z, a colon or a <.
+;; Dials the number at HL: off hook, then each digit as pulses (PULSE), = as a 2-second pause, until the line's end, a
+;; ^Z, a colon or a <.
 ;;
 ;; Remarks: After a <, a login sequence follows on the modem (DIALND); otherwise the line is handed back (DISC).
 ;;
@@ -458,7 +458,7 @@ DIALND:
 ;; CTRL-x, ?x waits until x is received, !x sends x as it is; any other character is sent.
 ;;
 ;; In:    HL = the sequence less 1
-;; Out:   zero = set at its end
+;; Out:   zero = set at its end, carry = set if SHIFT+BREAK stopped a wait for a character
 LOGIN:
     CALL RCVSHW
     CALL LOGNXT
@@ -588,7 +588,8 @@ TRMRUN:
     CALL CURSON
 
 ;; The terminal's loop: a key typed is sent (SD232C), and shown at half duplex; a character received is shown, printed
-;; when Echo is on (PRTECO) and kept when downloading (DLCHR); the function keys go to TRMFN.
+;; when Echo is on (PRTECO) and kept when downloading (DLCHR); the function keys go to TRMFN. On the Tandy 102 a DEL
+;; received on the modem is dropped (RCVDEL).
 ;;
 ;; Remarks: With XON/XOFF on, F6's label shows Wait while the other end has sent XOFF.
 TRMLP:
@@ -784,12 +785,14 @@ WAITXT:
     .byte "Wait ", $00, $20, $20
 
 ;; F3, Up: sends a DO file, asking for its name and a width; with a width of 10 to 132 each line is formatted to it
-;; (L_67DF, into ULBUF), otherwise the text is sent as it is. CTRL-C stops it and CTRL-S pauses it.
+;; (L_67DF, into LINBUF, TEXT's line buffer); with no width the text is sent as it is. CTRL-C stops it and CTRL-S
+;; pauses it.
 ;;
-;; Remarks: While downloading, or for an empty name or a bad width, it only says Upload aborted. A line feed after a
-;; carriage return is not sent unless D_F65A is set. The hook at offset $36 sees each character.
+;; Remarks: While downloading, for an empty or bad name, a bad width or BREAK at its prompt, it says Upload aborted; a
+;; file not found says No file first. A line feed after a carriage return is not sent unless D_F65A is set. The hook
+;; at offset $36 sees each character.
 ;;
-;; Errors: No file, and Upload aborted for an error
+;; Errors: Upload aborted for an error
 UPLOAD:
     LXI H,ULABRT
     SHLD ERRVEC
@@ -829,8 +832,8 @@ UPLOAD:
     RC
     CPI $85
     RNC
-    LXI H,ULBUF
-    SHLD ULPTR
+    LXI H,LINBUF
+    SHLD LINPTR
     STA D_F922
     STA ULFLG
     POP PSW
@@ -852,7 +855,7 @@ UPLOAD_2:
     JZ UPLOAD_4
     PUSH D
     XCHG
-    LHLD ULPTR
+    LHLD LINPTR
     XCHG
     RST 3
     POP D
@@ -862,13 +865,13 @@ UPLOAD_2:
     ANA E
     INR A
     JNZ UPLOAD_3
-    LHLD ULPTR
+    LHLD LINPTR
     MVI M,$1A
     INX H
-    SHLD ULPTR
+    SHLD LINPTR
 
 UPLOAD_3:
-    LXI H,ULBUF
+    LXI H,LINBUF
 
 UPLOAD_4:
     MOV A,M
@@ -980,7 +983,7 @@ DLCHR_1:
     SHLD DLPTR
     RNC
 
-;; Stops the download: Download aborted, when memory is full or an error comes while asking for the name.
+;; Stops the download: Download aborted, when memory is full, the name is empty or an error comes while asking for it.
 DLFULL:
     XRA A
     STA DLFLG

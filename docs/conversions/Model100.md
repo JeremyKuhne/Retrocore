@@ -259,10 +259,11 @@ The IDs are M100.
   carrier; `PAUSE`, `PAUSEN`, `DLY400` and `DLY1MS` for the timed waits. Dialing is `DIALNO`, `PULSE` and `DIALND`,
   and the login sequence after a < is `LOGIN`. TERM's parts are `TRM...`, its function keys' routines by key
   (`PRVKEY`, `DUPKEY`, `ECOKEY`, `BYEKEY`, `UPLOAD`, `DOWNLD`) and their labels' (`DUPLBL`, `ECOLBL`, `WAILBL`,
-  `SETLBL`). The RAM: `PPSFLG` (1 for 10 pulses a second, 20 for 20), `DUPLEX`, `PRTECO`, `DLFLG`, `ULFLG`, `DLPTR`,
-  `LSTCHR`, `ULPTR` and `ULBUF`. `WAIMSG`, which LOAD prints, runs into F6's label `WAITXT`. Unnamed callees wait for
-  TEXT's round: `L_67DF`, `L_634A`, `L_6370`, `L_6383`, `L_6396`, `L_6B2D` and `D_670C` (Text.asm); and `D_F65A` and
-  `D_F67B` keep their D_ names.
+  `SETLBL`). The RAM: `PPSFLG` (1 for 10 pulses a second, 20 for 20), `DUPLEX`, `PRTECO`, `DLFLG`, `ULFLG`, `DLPTR`
+  (whose low byte LOAD borrows to count lines) and `LSTCHR`; the upload borrows TEXT's line buffer, `LINBUF`, and its
+  pointer `LINPTR`, which ADDRSS's FIND uses too. `WAIMSG`, which LOAD prints, runs into F6's label `WAITXT`. Unnamed
+  callees wait for TEXT's round: `L_67DF`, `L_634A`, `L_6370`, `L_6383`, `L_6396`, `L_6B2D` and `D_670C` (Text.asm);
+  and `D_F65A`, `D_F67B`, `D_F650`, `D_F920` and `D_F922` keep their D_ names.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -307,7 +308,7 @@ The IDs are M100.
 | `TELERR`, `TELPRM`, `TELMSG`, `TELFNK`, `TSTAT`, `STATPR`, `PPSMSG`, `STATST`, `STATPS`, `CALFND`, `TCALL`, `CALMSG`, `TFIND`, `PRTREC`, `PRTPHN`, `RECCHR` | TELCOM's prompt and its STAT, CALL and FIND commands (M100-25). |
 | `OFFHK`, `ONHOOK`, `RLYON`, `RLYOFF`, `MDMDIS`, `OUTA8`, `MDMCON`, `MDMORG`, `CARWT`, `PAUSE`, `PAUSEN`, `DLY400`, `DLY1MS`, `DIALNO`, `DIALND`, `LOGIN`, `LOGNXT`, `PULSE` | The modem's line, relay and carrier, the waits, and dialing with its login sequence (M100-25). |
 | `TRMKEY`, `TTERM`, `TRMRUN`, `TRMLP`, `TRMBRK`, `TRMERR`, `TRMFN`, `TRMF6`, `TRMF7`, `PRVKEY`, `DUPKEY`, `DUPLBL`, `ECOKEY`, `ECOLBL`, `WAILBL`, `SETLBL`, `DUPTXT`, `ECOTXT`, `WAIMSG`, `WAITXT`, `UPLOAD`, `UPLEND`, `RCVSHW`, `DOWNLD`, `DLEND`, `DLCHR`, `DLFULL`, `ULABRT`, `DLFILT`, `BYEKEY`, `TRMEND`, `UPLMSG`, `UPLWRD`, `DNLMSG`, `DNLWRD`, `ABTMSG`, `NOFILE`, `DSCMSG`, `NEWPRT` | TERM: its loop, function keys and labels, uploading and downloading, and their messages (M100-25). |
-| `PPSFLG`, `DUPLEX`, `PRTECO`, `A8IMG`, `DLFLG`, `ULFLG`, `DLPTR`, `LSTCHR`, `ULPTR`, `ULBUF` | TELCOM's RAM (M100-25). |
+| `PPSFLG`, `DUPLEX`, `PRTECO`, `A8IMG`, `DLFLG`, `ULFLG`, `DLPTR`, `LSTCHR`, `LINPTR`, `LINBUF` | TELCOM's RAM, and TEXT's line buffer, which the upload borrows (M100-25). |
 | `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places (DDVEND also FACINT's) and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
 | `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `EXPDEN` | The functions' constants and coefficient tables. |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |

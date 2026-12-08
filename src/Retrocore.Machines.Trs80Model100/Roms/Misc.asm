@@ -98,8 +98,8 @@ RUNC:
 ;; the files, and resets the DATA pointer and the stack.
 ;;
 ;; Remarks: The Model 100's default type is double precision (8); Level II's is single. CLEARC_1 also clears the
-;; ON COM, ON KEY and ON TIME$ traps (TRPINI) and resets RND's seed (RNDCLR). L_4E22 closes the files unless
-;; D_FCA7 is negative, and D_FCA7 is cleared unless its bit 0 is set.
+;; ON COM, ON KEY and ON TIME$ traps (TRPINI) and resets RND's seed (RNDCLR). CLSALL closes the files unless
+;; LODFLG is negative, and LODFLG is cleared unless its bit 0 is set.
 ;;
 ;; In:    HL = the text pointer to hand back
 ;; Out:   HL = the text pointer (TEMP)
@@ -130,11 +130,11 @@ LOPDFT:
     LHLD VARTAB
     SHLD ARYTAB                         ; no simple variables
     SHLD STREND                         ; no arrays
-    CALL L_4E22                         ; close the files
-    LDA D_FCA7
+    CALL CLSALL                         ; close the files
+    LDA LODFLG
     ANI $01
     JNZ STKINI
-    STA D_FCA7
+    STA LODFLG
 
 ;; Resets the stack and the string temporaries, keeping the caller's return address.
 ;;
@@ -462,7 +462,7 @@ ST_END:
     XRA A
     STA ONEFLG                          ; the ON ERROR handler ends
     PUSH PSW
-    CZ L_4E22                           ; close the files
+    CZ CLSALL                           ; close the files
     POP PSW
 
 ;; Keeps the text pointer for CONT and frees the string temporaries, then stops the program, dropping the return to
@@ -545,7 +545,7 @@ ISLET2:
 ;;
 ;; Remarks: The high memory must be from $8000 to $F5F0. The file buffers, 267 bytes for each of MAXFIL+1 files, are
 ;; below it; string space is below them, and the stack below string space, with more than 160 bytes between the
-;; program's end and the stack. Without arguments it only clears (CLEARC). L_2262 first deletes the text at D_F9A5,
+;; program's end and the stack. Without arguments it only clears (CLEARC). PSTCLR first deletes the text at D_F9A5,
 ;; up to its end mark ($1A), through MASDEL; SETMAX lays the file buffers out again below HIMEM, setting MEMSIZ
 ;; (their start less 2), STKTOP and the stack from them, with another room check.
 ;;
@@ -553,7 +553,7 @@ ISLET2:
 ;; Errors: Illegal function call for a high memory out of range, Out of memory for no room, Syntax error
 ST_CLEAR:
     PUSH H
-    CALL L_2262                         ; delete the text at D_F9A5
+    CALL PSTCLR                         ; delete the text at D_F9A5
     POP H
     DCX H
     RST 2                               ; CHRGTR

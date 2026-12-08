@@ -132,7 +132,7 @@ COLDIN:
     MVI B,$90
     LXI D,$F5F0
     LXI H,RAMIMG
-    CALL L_2542
+    CALL CPYMEM
     CALL HOOKIN
     MVI A,$0C
     STA D_F930
@@ -140,7 +140,7 @@ COLDIN:
     STA PWRCNT
     LXI H,D_5B46
     CALL STFNK
-    CALL L_6C93
+    CALL FNKSAV
     MVI B,$58
     LXI D,ROMDIR
     LXI H,DIRTBL
@@ -173,7 +173,7 @@ COLDIN_1:
 COLDIN_2:
     XRA A
     STA D_F787
-    STA D_FCA7
+    STA LODFLG
     CALL ST_IPL_2
     STA PWRDUE
     MVI A,$3A
@@ -288,7 +288,7 @@ RAMSIZ_2:
 CLKINI:
     .byte $00, $00, $00, $00, $00, $00, $01, $00, $00, $01
 
-;; MAXFILES = n: makes room for files 0 to n (SETMAX), n up to 15, after closing the files (L_4E22).
+;; MAXFILES = n: makes room for files 0 to n (SETMAX), n up to 15, after closing the files (CLSALL).
 ;;
 ;; Errors: Illegal function call for n above 15, Syntax error, Out of memory (SETMAX)
 ST_MAX:
@@ -302,14 +302,14 @@ ST_MAX:
     JNC FCERR
     SHLD TEMP
     PUSH PSW
-    CALL L_4E22
+    CALL CLSALL
     POP PSW
     CALL SETMAX
     CALL CLEARC_1
     JMP NEWSTT
 
 ;; Makes room below HIMEM for A files besides file 0, 267 bytes each, moving MEMSIZ, STKTOP and the stack down and
-;; keeping the string space's size: MAXFIL = A, D_FC83 = the files' table of block addresses, D_FC87 = file 0's
+;; keeping the string space's size: MAXFIL = A, FILTAB = the files' table of block addresses, D_FC87 = file 0's
 ;; buffer, and each block's mode cleared.
 ;;
 ;; In:    A = the number of files
@@ -349,7 +349,7 @@ SETMAX_1:
     STA MAXFIL
     MOV L,E
     MOV H,D
-    SHLD D_FC83
+    SHLD FILTAB
     DCX H
     DCX H
     SHLD MEMSIZ

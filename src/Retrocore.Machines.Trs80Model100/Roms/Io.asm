@@ -2,19 +2,19 @@
 ;;
 ;; Runs at $6CD6-$6F45. Model100.asm describes the ROM as a whole and how it is named.
 
-;; The I/O's cold start: clears the I/O's RAM, $BD bytes from $FF40 to $FFFC (L_4F0A): the serial port's, the
+;; The I/O's cold start: clears the I/O's RAM, $BD bytes from $FF40 to $FFFC (CLRMEM): the serial port's, the
 ;; keyboard's, the cursor's and the I/O controller's, and initialises the I/O (IOINIT) with A = 1, so that it may boot
 ;; from the optional I/O controller.
 INITIO:
     DI
     LXI H,$FF40
     MVI B,$BD
-    CALL L_4F0A
+    CALL CLRMEM
     INR A
 
 ;; The I/O's warm start: initialises the interrupts (RST 7.5 and 6.5 on, 5.5 masked), empties the UART (port $C8),
 ;; stops the 8155's timer, sets the clock chip (CLKCMD) and the 8155's port B, ports $E8 (PORTE8 = 0, the cassette's
-;; motor off) and $A8, the optional I/O controller (IOCPOL; on the Tandy 102, L_6C2C) and the ten LCD drivers (page 0,
+;; motor off) and $A8, the optional I/O controller (IOCPOL; on the Tandy 102, IOCSET) and the ten LCD drivers (page 0,
 ;; counting up, the display start and the display on).
 ;;
 ;; Remarks: The I/O controller's status (IOCSTA), or 0 if it is not there, is kept in D_FC81. With one there, D_FFFC
@@ -42,7 +42,7 @@ IOINIT:
 .if MODEL = 100
     CALL IOCPOL
 .else
-    CALL L_6C2C
+    CALL IOCSET
 .endif
 
     CALL LCDALL

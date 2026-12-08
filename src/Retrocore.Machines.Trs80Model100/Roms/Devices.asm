@@ -460,15 +460,15 @@ CSOUT:
     POP D
     RET
 
-;; LCD:'s driver: its open (LCDOPN), close (L_4D59) and output (LCDOUT) routines.
+;; LCD:'s driver: its open (LCDOPN), close (CLSFIN) and output (LCDOUT) routines.
 ;;
 ;; Remarks: Each device's table lists its routines in the order open, close, output, input and put back a character;
-;; L_5123 (Disk.asm) dispatches them, with HL = the file's block. A file's block holds its mode at +0 (1 input, 2
+;; DEVCAL (Disk.asm) dispatches them, with HL = the file's block. A file's block holds its mode at +0 (1 input, 2
 ;; output; RAM: opens an append as output, the others refuse it), its device at +4 ($F8 to $FF, DEVTAB), its buffer's
 ;; count at +6 and the buffer, 256 bytes, from +9.
 LCDDEV:
     .word LCDOPN                        ; the driver's routine 0
-    .word L_4D59                        ; the driver's routine 1
+    .word CLSFIN                        ; the driver's routine 1
     .word LCDOUT                        ; the driver's routine 2
 
 ;; LCD:'s and LPT:'s open: output only.
@@ -513,10 +513,10 @@ POPBDH:
     POP H
     RET
 
-;; CRT:'s driver: its open (CRTOPN), close (L_4D59) and output (CRTOUT) routines.
+;; CRT:'s driver: its open (CRTOPN), close (CLSFIN) and output (CRTOUT) routines.
 CRTDEV:
     .word CRTOPN                        ; the driver's routine 0
-    .word L_4D59                        ; the driver's routine 1
+    .word CLSFIN                        ; the driver's routine 1
     .word CRTOUT                        ; the driver's routine 2
 
 ;; CRT:'s open: through the hook at offset $40 (HOOK), for an external screen; an Illegal function call unless one is
@@ -539,7 +539,7 @@ RAMDEV:
     .word RAMOPN                        ; the driver's routine 0
     .word RAMCLS                        ; the driver's routine 1
     .word RAMOUT                        ; the driver's routine 2
-    .word RAMIN                        ; the driver's routine 3
+    .word RAMIN                         ; the driver's routine 3
     .word RAMBAK                        ; the driver's routine 4
 
 ;; RAM:'s open: the DO file FILNAM names, marked open in its directory entry (bit 1), for output from its start,
@@ -646,7 +646,7 @@ RAMOPN_7:
     JMP RAMOPN_1
 
 ;; RAM:'s close: clears the file's open mark (RAMUNO), writes what an output file's buffer holds (RAMWR), clears the
-;; file's put-back character and ends the close (L_4D59).
+;; file's put-back character and ends the close (CLSFIN).
 ;;
 ;; In:    HL = the file's block
 RAMCLS:
@@ -657,7 +657,7 @@ RAMCLS:
     CNZ RAMWR
     CALL RAMPBK
     MVI M,$00
-    JMP L_4D59
+    JMP CLSFIN
 
 ;; Clears the open mark, bit 1, of the directory entry of the RAM file whose block is at HL.
 ;;
@@ -751,7 +751,7 @@ RAMIN_1:
     XCHG
     DAD B
     MVI B,$00
-    CALL L_2542
+    CALL CPYMEM
     XCHG
     DCR H
     XRA A
@@ -763,11 +763,11 @@ RAMIN_2:
     CPI $1A
     STC
     CMC
-    JNZ L_4E8A
+    JNZ INPRET
     CALL RAMPBK
     MOV M,A
     STC
-    JMP L_4E8A
+    JMP INPRET
 
 ;; RAM:'s put-back: keeps the character in C as the file's put-back character (SETBAK).
 RAMBAK:
@@ -846,14 +846,14 @@ RAMWR_2:
     CALL RAMUNO
     JMP OMERR
 
-;; Gives the address of the current RAM file's put-back character, in the table at $FA91 by D_FAA2.
+;; Gives the address of the current RAM file's put-back character, in PBKTBL by FILNUM.
 ;;
 ;; Out:   HL = the address
 ;; Keeps: A, BC, DE
 RAMPBK:
     PUSH D
-    LHLD D_FAA2
-    LXI D,$FA91
+    LHLD FILNUM
+    LXI D,PBKTBL
     DAD D
     POP D
     RET
@@ -867,7 +867,7 @@ CASDEV:
     .word CASGET                        ; the driver's routine 3
     .word CASBAK                        ; the driver's routine 4
 
-;; CAS:'s open: reads the file's header for input (L_2653), or writes it for output (L_260E).
+;; CAS:'s open: reads the file's header for input (CASFDO), or writes it for output (CASHDO).
 ;;
 ;; In:    HL = the file's block, E = the mode
 ;; Errors: Bad file name for append
@@ -884,7 +884,7 @@ CASOPN:
     JZ NMERR
     CPI $01
     JZ CASOPN_2
-    CALL L_260E
+    CALL CASHDO
 
 CASOPN_1:
     POP D
@@ -892,11 +892,11 @@ CASOPN_1:
     JMP OPNFIN
 
 CASOPN_2:
-    CALL L_2653
+    CALL CASFDO
     JMP CASOPN_1
 
 ;; CAS:'s close: an output file's last block, padded with ^Z, is written (CASBLK) if its buffer holds any; CASPBK
-;; is cleared, and the close ends (L_4D59).
+;; is cleared, and the close ends (CLSFIN).
 ;;
 ;; In:    HL = the file's block
 CASCLS:
@@ -916,7 +916,7 @@ CASCLS_1:
 CASCLS_2:
     XRA A
     STA CASPBK
-    JMP L_4D59
+    JMP CLSFIN
 
 ;; CAS:'s output: puts the character on the stack in the buffer (BUFPUT), writing a block (CASBLK) when it holds
 ;; 256.
@@ -930,7 +930,7 @@ CASPUT:
     JMP DEVDON
 
 ;; CAS:'s input: the put-back character if there is one (GETBAK), or else the buffer's next character, reading the
-;; next block when it is empty: its leader and mark, $8D (L_26D1), and 256 bytes, which with the checksum after them
+;; next block when it is empty: its leader and mark, $8D (CASRMK), and 256 bytes, which with the checksum after them
 ;; must add to 0.
 ;;
 ;; In:    HL = the file's block
@@ -944,7 +944,7 @@ CASGET:
     CALL BUFIDX
     JNZ CASGET_2
     PUSH H
-    CALL L_26D1
+    CALL CASRMK
     POP H
     LXI B,$0000
 
@@ -970,23 +970,23 @@ CASGET_2:
     CPI $1A
     STC
     CMC
-    JNZ L_4E8A
+    JNZ INPRET
     STA CASPBK
     STC
-    JMP L_4E8A
+    JMP INPRET
 
 ;; CAS:'s put-back: keeps the character in C in CASPBK (SETBAK).
 CASBAK:
     LXI H,CASPBK
     JMP SETBAK
 
-;; Writes the 256 bytes at HL to the cassette as a block: a leader and the block's mark, $8D (L_2648), the bytes,
-;; then their checksum, negated, 20 zeros, and the motor off (L_2635).
+;; Writes the 256 bytes at HL to the cassette as a block: a leader and the block's mark, $8D (CASWMK), the bytes,
+;; then their checksum, negated, 20 zeros, and the motor off (CASEND).
 ;;
 ;; In:    HL = the buffer
 CASBLK:
     PUSH H
-    CALL L_2648
+    CALL CASWMK
     POP H
     LXI B,$0000
 
@@ -996,7 +996,7 @@ CASBLK_1:
     INX H
     DCR B
     JNZ CASBLK_1
-    JMP L_2635
+    JMP CASEND
 
 ;; Takes the count of an output file's buffer, clearing it; an input file's (mode 1) returns at once.
 ;;
@@ -1052,10 +1052,10 @@ BUFADR:
     ANA A
     RET
 
-;; LPT:'s driver: its open (LCDOPN), close (L_4D59) and output (LPTPUT) routines.
+;; LPT:'s driver: its open (LCDOPN), close (CLSFIN) and output (LPTPUT) routines.
 LPTDEV:
     .word LCDOPN                        ; the driver's routine 0
-    .word L_4D59                        ; the driver's routine 1
+    .word CLSFIN                        ; the driver's routine 1
     .word LPTPUT                        ; the driver's routine 2
 
 ;; LPT:'s output: prints the character on the stack, a TAB as spaces (PRTTAB).
@@ -1111,12 +1111,12 @@ COMOPN_1:
     CALL L_5316
     JMP OPNFIN
 
-;; COM:'s close: turns the port off (CLSCOM), clears COMPBK and ends the close (L_4D59).
+;; COM:'s close: turns the port off (CLSCOM), clears COMPBK and ends the close (CLSFIN).
 COMCLS:
     CALL CLSCOM
     XRA A
     STA COMPBK
-    JMP L_4D59
+    JMP CLSFIN
 
 ;; COM:'s and MDM:'s output: sends the character on the stack (SD232C).
 COMPUT:
@@ -1138,10 +1138,10 @@ COMGET:
     CPI $1A
     STC
     CMC
-    JNZ L_4E8A
+    JNZ INPRET
     STA COMPBK
     STC
-    JMP L_4E8A
+    JMP INPRET
 
 ;; COM:'s and MDM:'s put-back: keeps the character in C in COMPBK.
 ;;
@@ -1352,7 +1352,7 @@ FN_EOF_1:
     MOV M,C
     RET
 
-;; Reads a character from the file whose block is at HL, through its driver's input routine (L_5123).
+;; Reads a character from the file whose block is at HL, through its driver's input routine (DEVCAL).
 ;;
 ;; In:    HL = the file's block
 ;; Out:   A = the character, carry = set at the file's end
@@ -1362,9 +1362,9 @@ DEVGET:
     PUSH H
     PUSH D
     MVI A,$06
-    JMP L_5123
+    JMP DEVCAL
 
-;; Takes the put-back character at HL, clearing it: with one, it returns from the driver's input routine (L_4E8A).
+;; Takes the put-back character at HL, clearing it: with one, it returns from the driver's input routine (INPRET).
 ;;
 ;; In:    HL = the put-back character's address
 ;; Out:   zero = set for none; or, to the input routine's caller, A = the character, carry = set for ^Z, which stays
@@ -1379,10 +1379,10 @@ GETBAK:
     CPI $1A
     STC
     CMC
-    JNZ L_4E8A
+    JNZ INPRET
     MOV M,A
     STC
-    JMP L_4E8A
+    JMP INPRET
 
 ;; Moves the FOR loops' variable addresses on BASIC's stack by 1 (STKADJ), for a byte inserted.
 ;;
@@ -1505,7 +1505,7 @@ DAY:
     LXI H,DAYNAM
     DAD B
     MVI B,$03
-    JMP L_2542
+    JMP CPYMEM
 
 ;; The days of the week's names, 3 characters each, Sunday first.
 DAYNAM:

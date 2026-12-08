@@ -137,7 +137,8 @@ public partial class Trs80Model3OracleTests
     /// <summary>
     ///  Each DOS boots from drive 0, takes the date and time and lists its directory. The images are in
     ///  <c>trs80-disks</c>; see <c>docs/Trs80Model3And2.md</c>. TRSDOS 1.3 and 6.0 run from both their DMK images and
-    ///  their IMD copies; MAME 0.264 does not read the DMK images, so those two need MAME 0.289.
+    ///  their IMD copies; MAME 0.264 does not read the DMK images, so those two need MAME 0.289. TRSDOS 1.3's banner
+    ///  counts MAME's two drives and this side's four, and has scrolled off by the last screen.
     /// </summary>
     /// <param name="variant">The model.</param>
     /// <param name="image">The image's file name.</param>

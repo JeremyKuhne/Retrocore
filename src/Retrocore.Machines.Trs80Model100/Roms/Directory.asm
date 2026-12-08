@@ -1,7 +1,12 @@
-;; MODEL 100 ROM: INSERTING AND DELETING IN RAM FILES, THE ROM'S DIRECTORY AND BASIC'S ENTRY
+;; MODEL 100 ROM: INSERTING AND DELETING IN RAM FILES, THE ROM'S DIRECTORY, BASIC'S ENTRY, THE FUNCTION KEYS' COPIES
+;; AND THE COMMANDS' SEARCH
 ;;
 ;; Runs at $6B61-$6CD5. Model100.asm describes the ROM as a whole and how it is named.
 
+;; Inserts the character in A at HL, in the file area (MAKHOL).
+;;
+;; In:    A = the character, HL = where
+;; Out:   HL = past it; or carry = set if out of memory, with DE = where and HL not past it
 INSCHR:
     LXI B,$0001
     PUSH PSW
@@ -12,6 +17,15 @@ INSCHR:
     INX H
     RET
 
+;; Makes a hole of BC bytes at HL, moving everything from HL up to STREND up by BC, and COSTRT, VARTAB and ARYTAB
+;; with it (ADJPTR), if 120 bytes are left below the stack.
+;;
+;; Remarks: The hole keeps what was there. DOSTRT is not moved.
+;;
+;; In:    BC = the size, HL = where
+;; Out:   HL = the hole; or carry = set if out of memory, with nothing moved, DE = where and HL not the hole
+;; Keeps: BC
+;; Entry: OPNHOL = without the room check, with DE = where
 MAKHOL:
     XCHG
     LHLD STREND
@@ -28,9 +42,9 @@ MAKHOL:
     CMC
     RC
 
-L_6B7F:
+OPNHOL:
     PUSH B
-    CALL L_6BC3
+    CALL ADJPTR
     LHLD STREND
     MOV A,L
     SUB E
@@ -49,11 +63,17 @@ L_6B7F:
     POP B
     MOV A,B
     ORA C
-    CNZ L_6BE6
+    CNZ MOVDWN
     INX H
     POP B
     RET
 
+;; Deletes BC bytes at HL, moving everything after them down to STREND, and COSTRT, VARTAB and ARYTAB with it
+;; (ADJPTR).
+;;
+;; In:    BC = the count, HL = where
+;; Out:   BC = minus the count
+;; Keeps: HL
 MASDEL:
     MOV A,B
     ORA C
@@ -74,7 +94,7 @@ MASDEL:
     POP D
     MOV A,B
     ORA C
-    CNZ L_6BDB
+    CNZ MOVMEM
     XCHG
     SHLD STREND
     POP B
@@ -86,7 +106,11 @@ MASDEL:
     MOV B,A
     POP H
 
-L_6BC3:
+;; Adds BC to COSTRT, VARTAB and ARYTAB, for bytes inserted or deleted below them.
+;;
+;; In:    BC = the change
+;; Keeps: BC, DE, HL
+ADJPTR:
     PUSH H
     LHLD COSTRT
     DAD B
@@ -100,7 +124,11 @@ L_6BC3:
     POP H
     RET
 
-L_6BDB:
+;; Copies BC bytes from HL to DE, the lowest first.
+;;
+;; In:    HL = the source, DE = the destination, BC = the count, 1 or more
+;; Out:   HL and DE = past them, BC = 0
+MOVMEM:
     MOV A,M
     STAX D
     INX H
@@ -108,10 +136,14 @@ L_6BDB:
     DCX B
     MOV A,B
     ORA C
-    JNZ L_6BDB
+    JNZ MOVMEM
     RET
 
-L_6BE6:
+;; Copies BC bytes from HL to DE, the highest first: HL and DE are the last bytes.
+;;
+;; In:    HL = the source's last byte, DE = the destination's, BC = the count, 1 or more
+;; Out:   HL and DE = below them, BC = 0
+MOVDWN:
     MOV A,M
     STAX D
     DCX H
@@ -119,9 +151,13 @@ L_6BE6:
     DCX B
     MOV A,B
     ORA C
-    JNZ L_6BE6
+    JNZ MOVDWN
     RET
 
+;; The ROM's programs' directory entries, copied to DIRTBL at a cold start: BASIC, TEXT, TELCOM, ADDRSS and SCHEDL,
+;; each $B0, its address and its name; then three hidden entries, whose names are a zero byte followed by the
+;; programmers' names in the Model 100's (Suzuki, Hayashi, RickY): BASIC's unsaved program ($88, at $F999, PRGDIR's),
+;; the paste buffer ($C8, at $F9A4) and EDIT's file ($48, at $F9AF). The Tandy 102 has code inside those names.
 ROMDIR:
     .byte $B0, "IlBASIC  ", $00, $B0, $EE, $5D, $54, $45
     .byte "XT   ", $00, $B0, "FQTELCOM "
@@ -132,99 +168,124 @@ ROMDIR:
     .byte "Suzuki ", $C8, $00, $00, $00, "Hayas"
     .byte $68, $69, $48, $00, $00, $00, "RickY "
 .else
-L_6C2C:
+;; Sets IOCFLG to A and looks for the optional I/O controller (IOCPOL), for IOINIT on the Tandy 102.
+IOCSET:
     STA IOCFLG
     JMP IOCPOL
 
     .byte $20, $C8, $00, $00, $00
 
-L_6C37:
+;; Prints Skip : and the name found (PRTSKP), keeping BC, for the Tandy 102's CASFBA.
+;;
+;; Keeps: BC
+PRTSK2:
     PUSH B
-    CALL L_26DD
+    CALL PRTSKP
     POP B
     RET
 
     .byte $69, $48, $00, $00, $00
 
-L_6C42:
+;; Sets D_F809 to A and clears the directory's done marks (LNKFIL_4), for the Tandy 102's LNKFIL.
+LNKCLR:
     STA D_F809
     JMP LNKFIL_4
 .endif
 
     .byte $20
 
+;; The menu's BASIC: sets STKTOP (SETSTK), prints the sign-on (SIGNON), and enters BASIC with its unsaved program
+;; (PRGDIR = $F999, TXTTAB from D_F99A).
+;;
+;; Entry: BASRET = back to BASIC, as from EDIT: BASIC's function keys and their line, SHIFT+PRINT typing LLIST, the
+;;   program relinked and its variables cleared, then READY
 BASIC:
-    CALL L_6C7F
+    CALL SETSTK
     CALL SIGNON
     LXI H,$F999
     SHLD PRGDIR
     LHLD D_F99A
     SHLD TXTTAB
 
-L_6C5B:
-    CALL L_6C9C
+BASRET:
+    CALL FNKRST
     CALL FNKSB
     XRA A
     STA D_F650
     INR A
     STA D_FAAD
-    LXI H,D_6C78
+    LXI H,LLSMSG
     SHLD D_F88A
     CALL LINKER
     CALL RUNC
     JMP READY
 
-D_6C78:
+;; The text SHIFT+PRINT types in BASIC.
+LLSMSG:
     .byte "llist", Ascii::CR, $00
 
-L_6C7F:
+;; Sets STKTOP, the string space's start, to MEMSIZ, or 256 bytes below it when VARTAB is 376 bytes or more below
+;; MEMSIZ.
+;;
+;; Out:   HL = STKTOP
+SETSTK:
     LHLD VARTAB
     LXI B,$0178
     DAD B
     XCHG
     LHLD MEMSIZ
     RST 3
-    JC L_6C8F
+    JC SETSTK_1
     DCR H
 
-L_6C8F:
+SETSTK_1:
     SHLD STKTOP
     RET
 
-L_6C93:
-    LXI H,$F789
-    LXI D,$F80A
-    JMP L_6CA2
+;; Copies the function keys' texts, 128 bytes at FNKTXT, to BASIC's copy at FNKBAS.
+FNKSAV:
+    LXI H,FNKTXT
+    LXI D,FNKBAS
+    JMP FNKRST_1
 
-L_6C9C:
-    LXI H,$F80A
-    LXI D,$F789
+;; Copies BASIC's function keys' texts from FNKBAS back to FNKTXT.
+;;
+;; Entry: FNKRST_1 = copies 128 bytes from HL to DE
+FNKRST:
+    LXI H,FNKBAS
+    LXI D,FNKTXT
 
-L_6CA2:
+FNKRST_1:
     MVI B,$80
-    JMP L_2542
+    JMP CPYMEM
 
-L_6CA7:
+;; Looks the word at HL up in a table of commands, each 4 characters and its routine's address, ended by $FF.
+;;
+;; Remarks: A match pushes the routine's address under the return address, so that the caller's own RET goes to it.
+;;
+;; In:    HL = the text, DE = the table
+;; Out:   for a match, HL = the text after the word, zero = clear; for none, A = 0 and zero = set
+CMDSRC:
     DCX H
     RST 2
 
-L_6CA9:
+CMDSRC_1:
     LDAX D
     INR A
     RZ
     PUSH H
     MVI B,$04
 
-L_6CAF:
+CMDSRC_2:
     LDAX D
     MOV C,A
     CALL MAKUPL
     CMP C
     INX D
     INX H
-    JNZ L_6CCC
+    JNZ CMDSRC_3
     DCR B
-    JNZ L_6CAF
+    JNZ CMDSRC_2
     POP PSW
     PUSH H
     XCHG
@@ -240,10 +301,10 @@ L_6CAF:
     DCR H
     RET
 
-L_6CCC:
+CMDSRC_3:
     INX D
     DCR B
-    JNZ L_6CCC
+    JNZ CMDSRC_3
     INX D
     POP H
-    JMP L_6CA9
+    JMP CMDSRC_1

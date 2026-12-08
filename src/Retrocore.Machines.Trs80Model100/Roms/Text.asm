@@ -52,7 +52,7 @@ L_5E5A:
     SHLD ERRVEC
     LXI D,$F802
     LXI H,D_5F48
-    CALL L_4D12
+    CALL PRGFIL
     LXI H,L_5ED5
     SHLD ERRVEC
     POP PSW
@@ -61,7 +61,7 @@ L_5E5A:
     JMP ST_LIST
 
 L_5E82:
-    CALL L_4F45
+    CALL PRGFIN
     CALL DELLST
     LDA SYSLIN
     STA D_FACC
@@ -86,7 +86,7 @@ L_5EAB:
     SHLD ERRVEC
     LXI H,D_5F48
     MVI D,$F8
-    JMP L_4D9E
+    JMP LODFIL
 
 L_5EBA:
     CALL CLS
@@ -101,7 +101,7 @@ L_5EBD:
     CALL STKINI
     LDA D_FACC
     STA SYSLIN
-    JMP L_6C5B
+    JMP BASRET
 
 L_5ED5:
     PUSH D
@@ -115,7 +115,7 @@ L_5EDA:
     MOV L,A
     MOV H,A
     SHLD ERRVEC
-    CALL L_4F45
+    CALL PRGFIN
     POP D
     JMP ERROR
 
@@ -141,7 +141,7 @@ L_5EEB:
 
 L_5F03:
     SHLD D_F6E7
-    CALL L_4F45
+    CALL PRGFIN
     POP PSW
     CPI $07
     LXI H,D_60B1
@@ -674,7 +674,7 @@ L_6284:
     MOV B,A
     LXI D,$F6EB
     LXI H,$F6ED
-    JMP L_2542
+    JMP CPYMEM
 
 L_628F:
     CALL L_62EE
@@ -793,7 +793,7 @@ L_631E:
     ADD A
     MOV C,A
     MVI B,$00
-    CALL L_6BE6
+    CALL MOVDWN
     XCHG
     POP D
     MOV M,D
@@ -827,7 +827,7 @@ L_634A:
     LHLD D_FB62
     XCHG
     INX D
-    CALL L_6B7F
+    CALL OPNHOL
 
 L_6366:
     MVI M,$00
@@ -888,7 +888,7 @@ L_6396:
     MOV L,E
     MOV H,D
     DCX H
-    CALL L_6BE6
+    CALL MOVDWN
     INX H
     POP PSW
     MOV M,A
@@ -910,7 +910,7 @@ L_63B6:
     MOV L,E
     MOV H,D
     INX H
-    CALL L_6BDB
+    CALL MOVMEM
     XRA A
     STAX D
     RET
@@ -1038,7 +1038,7 @@ L_6488:
     XCHG
     LHLD D_FC87
     XCHG
-    CALL L_6BDB
+    CALL MOVMEM
     POP B
     POP H
     PUSH H
@@ -1048,10 +1048,10 @@ L_6488:
     DAD B
     XCHG
     POP B
-    CALL L_6B7F
+    CALL OPNHOL
     XCHG
     LHLD D_FC87
-    CALL L_6BDB
+    CALL MOVMEM
     POP H
     RET
 
@@ -1067,7 +1067,7 @@ L_64B2:
     RET
 
 L_64B6:
-    CALL L_2262
+    CALL PSTCLR
     LHLD D_F9A5
     SHLD D_F88C
     XRA A
@@ -1115,7 +1115,7 @@ L_64E4:
 L_64F9:
     PUSH H
     PUSH B
-    CALL L_6BDB
+    CALL MOVMEM
     POP B
     POP H
     RET
@@ -1422,7 +1422,7 @@ L_66E9:
 
 L_66F2:
     CALL L_66FE
-    CALL L_4F45
+    CALL PRGFIN
     CALL L_65AB
     JMP L_66E9
 
@@ -1443,7 +1443,7 @@ L_6713:
     JC L_66F2
     JZ L_66E6
     MVI E,$02
-    CALL L_4D12
+    CALL PRGFIL
     LHLD D_F767
 
 L_6727:
@@ -1452,7 +1452,7 @@ L_6727:
     INX H
     CPI $1A
     JNZ L_6727
-    CALL L_4F45
+    CALL PRGFIN
     JMP L_66E6
 
 D_6735:
@@ -1504,11 +1504,11 @@ L_6774:
     STA D_FAC6
     XTHL
     MVI E,$01
-    CALL L_4D12
+    CALL PRGFIL
     POP H
 
 L_6797:
-    CALL L_4E7A
+    CALL INDSKC
     JC L_67B7
     CALL L_56FE
     JZ L_6797
@@ -1519,11 +1519,11 @@ L_6797:
 L_67AB:
     CNC L_6396
     JNC L_6797
-    CALL L_4F45
+    CALL PRGFIN
     CALL L_60A3
 
 L_67B7:
-    CALL L_4F45
+    CALL PRGFIN
 
 L_67BA:
     CALL L_6B2A
@@ -1535,7 +1535,7 @@ L_67BA:
     JMP L_5FDD
 
 L_67CB:
-    CALL L_4F45
+    CALL PRGFIN
     CALL L_65AB
     JMP L_67BA
 

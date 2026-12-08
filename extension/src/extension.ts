@@ -28,6 +28,7 @@ import { panelJoystick, panelKeyCode, webviewHtml } from "./display";
 import { PictureCache } from "./pictures";
 import { groupCycleLines, type CycleLine } from "./cycles";
 import { extendMarkdownIt } from "./bibliographyPreview";
+import { isAdapterClosedError } from "./adapterError";
 
 export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: typeof extendMarkdownIt } {
     const targets = registerActiveTarget(context);
@@ -238,12 +239,14 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     context.subscriptions.push(vscode.debug.registerDebugAdapterTrackerFactory("retrocore", {
         createDebugAdapterTracker(session) {
             const pendingMediaChoices = new Map<number, { option: "tapeSpeed" | "diskSpeed"; mode: string }>();
+            let ending = false;
             return {
                 onWillReceiveMessage(message: unknown) {
                     if (typeof message !== "object" || message === null || !("command" in message)) return;
                     const args = "arguments" in message && typeof message.arguments === "object" && message.arguments !== null
                         ? message.arguments : undefined;
                     if (message.command === "disconnect" || message.command === "terminate") {
+                        ending = true;
                         if (args !== undefined && "restart" in args && args.restart === true) restartingMediaSessions.add(session.id);
                         else restartingMediaSessions.delete(session.id);
                     } else if (message.command === "launch" && restartingMediaSessions.delete(session.id) && args !== undefined) {
@@ -431,7 +434,10 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     void panel.webview.postMessage(pictures.frame(message.body, newPanel)).then(undefined, showError);
                     showBasicButton();
                 },
-                onError(error) { void showError(error); }
+                // A session that ends closes the host's output, which VS Code passes on as an error. It is shown
+                // when the output closes before a disconnect or terminate request, as when the host fails or its
+                // input closes.
+                onError(error) { if (!(ending && isAdapterClosedError(error))) void showError(error); }
             };
         }
     }));

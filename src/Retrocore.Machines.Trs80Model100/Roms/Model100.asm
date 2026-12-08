@@ -40,7 +40,7 @@
 ;; - Devices.asm ($12CB-$19AA): the keyboard queue, POWER, the cassette's motor and bytes, and the devices' drivers,
 ;;   each reached through a table of its routines (LCDDEV to RAMDEV).
 ;; - Commands.asm ($19AB-$220E): the Model 100's own statements, TIME$ to NEW.
-;; - Files.asm ($220F-$270B): making a text file, CSAVE and CLOAD.
+;; - Files.asm ($220F-$270B): making a text file, CSAVE, CLOAD and the CO files' SAVEM, CSAVEM, LOADM and CLOADM.
 ;; - Strings.asm ($270C-$2B4B): the string package.
 ;; - Math1.asm and Math2.asm ($2B4C-$3EEF): FRE and the BCD math package.
 ;; - Misc.asm ($3EF0-$4221): BLTU and GETSTK, the ON COM, ON KEY and ON TIME$ traps, RESTORE, STOP, END, CONT,
@@ -51,11 +51,12 @@
 ;; - Output.asm ($4B44-$4CCA): character output to the screen, the printer and files, INKEY$, file names and file
 ;;   numbers.
 ;; - Disk.asm ($4CCB-$5145): OPEN, LOAD, MERGE, SAVE, CLOSE, the devices' names and tables (DEVTAB, DEVDSP), the
-;;   file input routines, LOF, LOC, LFILES and DSKO$.
+;;   file input routines, LOF, LOC, LFILES, DSKO$ and DSKI$.
 ;; - Telcom.asm ($5146-$5796): TELCOM.
 ;; - Menu.asm ($5797-$5DED): the main menu, the function keys, the directory search, ADDRSS and SCHEDL.
 ;; - Text.asm ($5DEE-$6B60): TEXT.
-;; - Directory.asm ($6B61-$6CD5): inserting and deleting in RAM files, ROMDIR and BASIC's entry.
+;; - Directory.asm ($6B61-$6CD5): inserting and deleting in RAM files, ROMDIR, BASIC's entry, the function keys'
+;;   copies and the commands' search.
 ;; - Io.asm ($6CD6-$6F45): the devices' cold and warm resets, the printer, the RS-232 port and the modem.
 ;; - Cassette.asm ($6F46-$7054): the cassette's leaders, sync, bytes and motor.
 ;; - Keyboard.asm ($7055-$744B): the keyboard's scan and its buffer, BREAK, sound, the clock and character drawing.

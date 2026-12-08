@@ -212,7 +212,7 @@ ST_IPL:
     XCHG
     LXI H,$FAAF                         ; the name's buffer
     CALL MOVE1                          ; copy B characters from DE
-    MVI M,Ascii::CR                      ; a carriage return after it
+    MVI M,Ascii::CR                     ; a carriage return after it
     INX H
     MOV M,B                             ; and a zero
     POP H                               ; HL = the text
@@ -507,7 +507,7 @@ ST_KEY:
     JNZ ST_KEY_2
     RST 2
     PUSH H
-    LXI H,$F789                         ; the keys' texts
+    LXI H,FNKTXT                        ; the keys' texts
     MVI C,$04                           ; four lines of two
 
 ST_KEY_1:
@@ -556,7 +556,7 @@ KEYTXT_2:
     RET
 
 ;; KEY(n) and KEY ON, OFF or STOP go to KEYCMD and KEYALL; KEY n, "text" stores the text, then shows the function
-;; keys' line (FNKSB, when it is on) and calls L_6C93, which copies the 128 bytes at $F789 to $F80A.
+;; keys' line (FNKSB, when it is on) and calls FNKSAV, which copies the 128 bytes at $F789 to $F80A.
 ST_KEY_2:
     CPI '('                             ; KEY(n)
     JZ KEYCMD
@@ -577,7 +577,7 @@ ST_KEY_2:
     DAD H
     DAD H
     DAD H
-    LXI B,$F789                         ; the keys' texts
+    LXI B,FNKTXT                        ; the keys' texts
     DAD B
     PUSH H
     XCHG
@@ -619,7 +619,7 @@ ST_KEY_4:
 ST_KEY_5:
     MOV M,C                             ; the zero after it
     CALL FNKSB                          ; show the keys' line
-    CALL L_6C93                         ; and copy the texts
+    CALL FNKSAV                         ; and copy the texts
     POP H
     RET
 
@@ -650,7 +650,7 @@ ST_PRESET:
 
 ;; LINE [(x1, y1)]-(x2, y2)[, c[, B[F]]]: draws a line, a box or a filled box, from the last point by default.
 ;;
-;; Remarks: The routine for each point, PLOT or UNPLOT by c's bit 0, goes in the JMP at D_F660 that DRWLIN calls.
+;; Remarks: The routine for each point, PLOT or UNPLOT by c's bit 0, goes in the JMP at EXEJMP that DRWLIN calls.
 ;; D_F64E keeps the last point.
 ;;
 ;; In:    HL = the text after LINE, A = the character there
@@ -682,7 +682,7 @@ GLINE_1:
 
 GLINE_2:
     XCHG
-    SHLD D_F661                         ; the routine for each point
+    SHLD EXEJMP+1                       ; the routine for each point
     XCHG
     JZ GLINE_6                          ; just the line
     RST 1
@@ -740,7 +740,7 @@ GLINE_6:
     POP H
     RET
 
-;; Draws the line from H, L to D, E, a point at a time through D_F660.
+;; Draws the line from H, L to D, E, a point at a time through EXEJMP.
 ;;
 ;; Remarks: Bresenham's way: the step along the shorter axis and the one along the longer are INR or DCR opcodes
 ;; stored in the RAM routines at D_F663 and D_F665.
@@ -797,7 +797,7 @@ DRWLIN_5:
     PUSH H
     PUSH D
     PUSH B
-    CALL D_F660                         ; the point
+    CALL EXEJMP                         ; the point
     POP B
     POP D
     POP H
@@ -1010,13 +1010,13 @@ ST_MOTOR_1:
 
 ;; CALL address[, A[, HL]]: calls the machine-code routine with A and HL set.
 ;;
-;; Remarks: The address goes in the JMP at D_F660.
+;; Remarks: The address goes in the JMP at EXEJMP.
 ;;
 ;; In:    HL = the text after CALL
 ST_CALL:
     CALL FRMQNT                         ; the address
     XCHG
-    SHLD D_F661                         ; in the JMP at D_F660
+    SHLD EXEJMP+1                       ; in the JMP at EXEJMP
     XCHG
     DCX H
     RST 2
@@ -1038,7 +1038,7 @@ ST_CALL_1:
 ST_CALL_2:
     PUSH H
     XCHG
-    CALL D_F660                         ; the routine
+    CALL EXEJMP                         ; the routine
     POP H
     RET
 
@@ -1118,13 +1118,13 @@ PRTLCD_2:
 ;; LOAD "RAM:name" for Disk.asm's LOAD: makes a BA file the program, or loads a DO file as text.
 ;;
 ;; Remarks: A name without an extension, or with BA, is looked for as a BA file; found, it becomes the program
-;; where it is (PRGDIR, TXTTAB). LOAD ...,R runs it with the files kept open (D_FCA7 = $80), and RUN "name", which
+;; where it is (PRGDIR, TXTTAB). LOAD ...,R runs it with the files kept open (LODFLG = $80), and RUN "name", which
 ;; comes here with carry set, runs it with them closed. MERGE of a BA file is an Illegal function call. Otherwise
-;; the file is read as text (L_4D8D), with its extension as given, or blank.
+;; the file is read as text (LODTXT), with its extension as given, or blank.
 ;;
 ;; In:    HL = the text after the name, FILNAM = the name; on the stack, LOAD's flags (zero for MERGE, carry for
 ;;   RUN)
-;; Errors: Illegal function call for MERGE of a BA file, and L_4D8D's
+;; Errors: Illegal function call for MERGE of a BA file, and LODTXT's
 LODRAM:
     PUSH H
     CALL LNKFIL                         ; relink the directory
@@ -1159,33 +1159,33 @@ LODRAM_1:
     RST 1
     .byte 'R'                           ; SYNCHR
     POP PSW
-    MVI A,$80                           ; D_FCA7 negative: the files stay open
+    MVI A,$80                           ; LODFLG negative: the files stay open
     STC
     PUSH PSW
 
 LODRAM_2:
     POP PSW
-    STA D_FCA7
+    STA LODFLG
     JC RUNC                             ; run it
     CALL RUNC
     JMP READY
 
-;; Loads the file as text through L_4D8D, with RAM:'s code in D.
+;; Loads the file as text through LODTXT, with RAM:'s code in D.
 LODRAM_3:
     POP PSW
     POP H
     MVI D,$F8                           ; RAM:'s code
-    JNZ L_4D8D                          ; with an extension: as given
+    JNZ LODTXT                          ; with an extension: as given
     PUSH H
     LXI H,$2020                         ; blank again, as FNDBA set BA
     SHLD FILNAM+6
     POP H
-    JMP L_4D8D
+    JMP LODTXT
 
 ;; SAVE "RAM:name" for Disk.asm's SAVE: saves the program as a BA file, or as text with ,A or a DO name.
 ;;
 ;; Remarks: The extension picks the form: DO is text; BA, or none, is the program, unless ,A follows, which makes
-;; it text. Text is LIST's output to the file, through L_4E0B.
+;; it text. Text is LIST's output to the file, through SAVLST.
 ;;
 ;; In:    HL = the text after the name, FILNAM = the name
 ;; Errors: Bad file name for another extension or ,A with BA, Syntax error for anything but ,A
@@ -1219,12 +1219,12 @@ SAVRAM_1:
     DCR B                               ; ,A with DO is fine
     JZ NMERR                            ; with BA it isn't
 
-;; Saves the program as text: opens the RAM file for output and LISTs to it (L_4E0B, which ends in ST_LIST).
+;; Saves the program as text: opens the RAM file for output and LISTs to it (SAVLST, which ends in ST_LIST).
 SAVASC:
     XRA A
     LXI D,$F802                         ; RAM:'s code and output
     PUSH PSW
-    JMP L_4E0B
+    JMP SAVLST
 
 ;; Saves the program as a BA file: replaces any BA file of the name, makes it a directory entry at the
 ;; program's place, and makes a new, empty unsaved program after it (NEWBAS); the saved file stays the one
@@ -1249,7 +1249,7 @@ SAVBA:
     XCHG
     LHLD TXTTAB
     XCHG
-    CALL L_2239                         ; fill the entry
+    CALL DIRSET                         ; fill the entry
     CALL NEWBAS                         ; a new unsaved program
     JMP READY
 
@@ -1346,8 +1346,8 @@ ST_KILL:
 ST_KILL_1:
     PUSH H
     XRA A
-    STA D_FCA7                          ; zero: L_4E22 closes the files
-    CALL L_4E22                         ; close the files
+    STA LODFLG                          ; zero: CLSALL closes the files
+    CALL CLSALL                         ; close the files
     CALL LNKFIL
     CALL FNDFIL                         ; A = the flags
     JZ FFERR
@@ -1471,7 +1471,7 @@ DELBA:
 
 ;; NAME "old" AS "new": renames a RAM file, keeping its extension.
 ;;
-;; Remarks: L_224C swaps FILNAM with the second name at FILNAM+9. Another device goes to RST 7's hook $5A.
+;; Remarks: SWPNAM swaps FILNAM with the second name at FILNAM+9. Another device goes to RST 7's hook $5A.
 ;;
 ;; In:    HL = the text after NAME
 ;; Errors: Illegal function call for a new name that exists, a different extension or two devices; File not
@@ -1479,7 +1479,7 @@ DELBA:
 ST_NAME:
     CALL FILARG
     PUSH D
-    CALL L_224C                         ; keep the old name at FILNAM+9
+    CALL SWPNAM                         ; keep the old name at FILNAM+9
     RST 1
     .byte 'A'                           ; SYNCHR
     RST 1
@@ -1498,7 +1498,7 @@ ST_NAME_1:
     PUSH H
     CALL FNDFIL                         ; the new name
     JNZ FCERR                           ; must not exist
-    CALL L_224C                         ; the old name back in FILNAM
+    CALL SWPNAM                         ; the old name back in FILNAM
     CALL FNDFIL
     JZ FFERR                            ; must exist
     PUSH H
@@ -1508,11 +1508,11 @@ ST_NAME_1:
     RST 3
     JNZ FCERR                           ; must be the same
     POP H
-    CALL L_224C                         ; the new name back
+    CALL SWPNAM                         ; the new name back
     INX H                               ; HL = the entry's name
     INX H
     INX H
-    CALL L_2241                         ; copy the new name in
+    CALL DIRNAM                         ; copy the new name in
     POP H
     RET
 
@@ -1709,10 +1709,10 @@ DELBLK:
 ;;
 ;; Remarks: The BA files come first, then the DO files from DOSTRT, then the CO files from COSTRT; NXTFIL steps over
 ;; each by its kind (D_F809: 0, 1, 2). Bit 0 of an entry's flags marks it done, and is cleared at the end, and on
-;; the Tandy 102 at the start too (L_6C42); the 102's L_1B8F reads a $F0 entry as done. The entries searched
+;; the Tandy 102 at the start too (LNKCLR); the 102's L_1B8F reads a $F0 entry as done. The entries searched
 ;; start at $F999, after the ROM's programs.
 ;;
-;; Entry: LNKFIL_4 = clears the done marks only, as LNKFIL ends and for the 102's L_6C42
+;; Entry: LNKFIL_4 = clears the done marks only, as LNKFIL ends and for the 102's LNKCLR
 LNKFIL:
     XRA A
 
@@ -1729,7 +1729,7 @@ LNKFIL_1:
 LNKFIL_2:
     CALL NXTDIR
 .else
-    CALL L_6C42                         ; the BA files first, the marks cleared
+    CALL LNKCLR                         ; the BA files first, the marks cleared
     LHLD D_FAC0
     INX H
 
@@ -1845,7 +1845,7 @@ NXTFIL_3:
 ;; Makes a new, empty unsaved program at DOSTRT, after SAVE has made the program a BA file.
 ;;
 ;; Remarks: The unsaved program's entry ($F999) gets DOSTRT less 1, which sorts before the DO files, so LNKFIL
-;; gives it DOSTRT's old place, where L_6B7F opens two bytes for its zero link; the variables are cleared.
+;; gives it DOSTRT's old place, where OPNHOL opens two bytes for its zero link; the variables are cleared.
 NEWBAS:
     LHLD VARTAB                         ; clear the variables
     SHLD ARYTAB
@@ -1856,7 +1856,7 @@ NEWBAS:
     INX H
     LXI B,$0002                         ; two bytes
     XCHG
-    CALL L_6B7F                         ; open them
+    CALL OPNHOL                         ; open them
     XRA A
     MOV M,A                             ; a zero link
     INX H

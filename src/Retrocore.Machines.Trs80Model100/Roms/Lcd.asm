@@ -894,7 +894,7 @@ PRVSCR:
     LXI D,PRVBUF
     LXI H,PRVBUF+40
     LXI B,$0140
-    JMP L_6BDB
+    JMP MOVMEM
 
 ;; Draws the whole screen again from its memory, the cursor hidden meanwhile.
 REDRAW:

@@ -63,7 +63,8 @@ the first stage, where each name came from, and what is left.
    the fourth its RAM files' part; the fifth the math package, Math1.asm and Math2.asm, read by hand
    (M100-20); the sixth the screen, keyboard and output drivers (M100-21); the seventh the devices' drivers, the
    serial port, the cassette and the cold start (M100-22); the eighth the files and the directory's helpers
-   (M100-23); the ninth the menu, ADDRSS and SCHEDL (M100-24); the tenth TELCOM (M100-25); the eleventh TEXT and EDIT (M100-26).
+   (M100-23); the ninth the menu, ADDRSS and SCHEDL (M100-24); the tenth TELCOM (M100-25); the eleventh TEXT and
+   EDIT (M100-26).
 
 ## Decisions
 
@@ -197,8 +198,8 @@ The IDs are M100.
   put different routines at $7304: the 100's, `PIOBLK`, reads a block from ports $70 to $73 and nothing calls it; the
   102's, `USGSTR`, is PRINT USING's. The Technical Reference calls POSIT a routine that gets the cursor's position; it
   sets it, by ESC Y. The routines these call in modules not yet named wait for those modules' rounds: `L_63CD`
-  (Text.asm, SCRLIN plus SYSLIN, the last line ESC Y allows; now `LSTROW`, M100-26); `POPALL` (Devices.asm) and `BAUDRS` (Io.asm) are named
-  in M100-22, and `CLRMEM`, `DEVNAM`, `FILOUT`, `CPYMEM` and `MOVMEM` in M100-23.
+  (Text.asm, SCRLIN plus SYSLIN, the last line ESC Y allows; now `LSTROW`, M100-26); `POPALL` (Devices.asm) and
+  `BAUDRS` (Io.asm) are named in M100-22, and `CLRMEM`, `DEVNAM`, `FILOUT`, `CPYMEM` and `MOVMEM` in M100-23.
 - M100-22. The devices' drivers, the serial port, the cassette and the cold start, Devices.asm, Io.asm, Cassette.asm
   and Startup.asm, are Tandy's own code, read by hand. The Technical Reference's names stay (CHGET, CHSNS, PNOTAB,
   CTON, CTOFF, CASIN, CSOUT, SETSER, TIME, DATE, DAY, INITIO, IOINIT, PRINTR, RCVX, RV232C, SENDCQ, SENDCS, SD232C,
@@ -216,8 +217,8 @@ The IDs are M100.
   `BAUDTB` is the table BAUDST reads from `BAUDTB-2`, for rates 1 to 9. `BYTFRE` and `HEDING` are MBASIC's names for
   the bytes-free message and the sign-on, so the routine that prints the bytes free is `PRTFRE`. The cold start's own
   setup is `COLDIN`, its RAM test `RAMSIZ` and the hook table's filling `HOOKIN`. The callees in modules not yet named
-  wait for their rounds: `L_52E4` and `L_5316` (Telcom.asm), `L_5FDD` (Text.asm, now `TXTLP`, M100-26) and `L_1BA8` (Commands.asm); those in
-  Disk.asm, Files.asm and Directory.asm are named in M100-23.
+  wait for their rounds: `L_52E4` and `L_5316` (Telcom.asm), `L_5FDD` (Text.asm, now `TXTLP`, M100-26) and `L_1BA8`
+  (Commands.asm); those in Disk.asm, Files.asm and Directory.asm are named in M100-23.
 - M100-23. The files, the cassette's files and the directory's helpers, Disk.asm, Files.asm and Directory.asm, are
   read by hand. Disk.asm's file code follows MBASIC's design, so where a routine does the same job it takes MBASIC's
   name: `PRGFIL` (open a file number in a mode), `CLSFIL`, `CLSALL`, `LRUN`, `FILOUT`, `INDSKC`, `DIRDO`, `PRGFIN`,
@@ -247,9 +248,9 @@ The IDs are M100.
   TELCOM's FIND shares the search and the Call/More/Quit prompt (`CALPMT`). The Model 100 spells July Jly in the date
   line (`MONTHS`), the Tandy 102 Jul. The menu's error trap, now `MNUERR`, is one the debugger looks up by name, to
   tell the menu from BASIC. Unnamed callees wait for their modules: `L_6370`, `L_5F24`, `L_5F65`, `L_67DF` and
-  `L_6A10` (Text.asm, now `FIXGAP`, `PRSSPC`, `TXTFIL`, `FMTLIN` and `LBFOUT`, M100-26) and TELCOM's key table, now `TELFNK` (M100-25), and the option ROM's RAM hook `D_F624` too.
-  `DIRRST` is the direct mode's reset, not the directory's. The Technical Reference's CHKDC gives HL = the file's
-  start; the code gives its directory entry.
+  `L_6A10` (Text.asm, now `FIXGAP`, `PRSSPC`, `TXTFIL`, `FMTLIN` and `LBFOUT`, M100-26) and TELCOM's key table, now
+  `TELFNK` (M100-25), and the option ROM's RAM hook `D_F624` too. `DIRRST` is the direct mode's reset, not the
+  directory's. The Technical Reference's CHKDC gives HL = the file's start; the code gives its directory entry.
 - M100-25. TELCOM, Telcom.asm, is read by hand. The Technical Reference's names stay (DISC, CONN, DIAL), TELCOM keeps
   the name the menu shows, and TELCMD and TRMFNK keep the earlier rounds' names. TELCOM's commands take a T before
   their keywords, `TSTAT`, `TCALL`, `TFIND` and `TTERM`, since CALL is an 8085 instruction and FIND is ADDRSS's, and
@@ -268,22 +269,26 @@ The IDs are M100.
   and `D_F922` are now `FMTPRT` and `FMTWID` (M100-26).
 - M100-26. TEXT and BASIC's EDIT, Text.asm, are read by hand. The Technical Reference names none of TEXT, so all its
   names are the SDK's, after what the code does. EDIT's steps are `EDT...`: it lists the program into a DO file with
-  an empty name, TEXT edits it without word wrap, and `EDTLOD` loads it back, `EDTBAD` reopening it at the line that
-  would not load. The editor's keys are `TXT...` for its commands (`TXTCPY`, `TXTCUT`, `TXTPST`, `TXTFND`, `TXTPRT`,
-  `TXTSAV`, `TXTLOD`, `TXTSEL`), `CSR...` and `MOV...` for the arrows, `WRD...`, `LIN...`, `SCR...` and `TXT...` for the
-  shifted and controlled ones. The text keeps a gap of zeros after its ^Z while it is edited (`OPNGAP`, `CLSGAP`;
-  `FIXGAP` closes one left behind as the menu starts), so `INSBYT` and `DELBYT` move only the text after the cursor.
-  The screen's rows are kept in `ROWTBL`, a word a row: the line before the top, the line each row starts, the
-  address after the last, $FFFF for a row past the text and $FEFE for one to redraw. `FMTLIN` formats a line into
-  `LINBUF` for the screen or printer (`FMTPRT`, `FMTWRP`, `FMTWID`), and `RDRFRM` and `RDRROW` redraw. The RAM:
-  `EDTFLG`, `EDTSYS`, `EDTADR` (EDIT's file, directory entry $F9AF), `PSTADR` (the paste buffer's, $F9A4),
-  `TXTBEG`, `TXTEND`, `TXTRET`, `TXTPOS`, `SELBEG`, `SELEND`, `KEYLST`, `KEYPRV`, `MSGFLG`, `FNDSTR`, `TMPFLG`,
-  `TXTTMP`, `LINSAV`, `LINCOL`, `PRTWID` (with the width's text after it), `SPRTXT` (what SHIFT+PRINT types),
-  `LBLENA` (LABEL allowed) and `FILBF0` (file 0's buffer). FMTPRT and FMTWID were D_F920 and D_F922 in M100-24 and
-  M100-25. Found while reading: under EDIT, F8's label is written as Exit by two LXI H of its letters, which the
-  disassembly had read as an address inside the character set (`D_7845`, now gone); a Save to: or Load from: name
-  without a device is the cassette's; CUT without room for a copy moves the selection 256 bytes at a time through
-  file 0's buffer; and `ADRPOS` halts the computer (DI, HLT) for an address past the screen's text.
+  EDIT's own directory entry ($F9AF), TEXT edits it without word wrap, and `EDTLOD` loads it back, `EDTBAD` reopening
+  it at the line that would not load. The editor's keys are `TXT...` for its commands (`TXTCPY`, `TXTCUT`, `TXTPST`,
+  `TXTFND`, `TXTPRT`, `TXTSAV`, `TXTLOD`, `TXTSEL`), `CSR...` and `MOV...` for the arrows, `WRD...`, `LIN...`,
+  `SCR...` and `TXT...` for the shifted and controlled ones. The text keeps a gap of zeros after its ^Z while it is
+  edited (`OPNGAP`, `CLSGAP`; `FIXGAP` closes one left behind as the menu starts and TERM ends), so `INSBYT` and
+  `DELBYT` move only the text after the cursor. The screen's rows are kept in `ROWTBL`, a word a row: the line before
+  the top, the line each row starts, the address after the last, $FFFF for a row past the text and a high byte of $FE
+  for one to redraw.
+  `FMTLIN` formats a line into `LINBUF` for a screen or the printer (`FMTPRT`, `FMTWRP`, `FMTWID`), and `RDRFRM` and
+  `RDRROW` redraw. The RAM: `EDTFLG`, `EDTSYS`, `EDTADR` (EDIT's file's address, in its directory entry at $F9AF),
+  `PSTADR` (the paste buffer's, in the entry at $F9A4), `TXTBEG`, `TXTEND`, `TXTRET`, `TXTPOS`, `SELBEG`, `SELEND`,
+  `KEYLST`, `KEYPRV`, `MSGFLG`, `FNDSTR`, `TMPFLG`, `TXTTMP`, `LINSAV`, `LINCOL`, `PRTWID` (with the width's text
+  after it), `SPRTXT` (what SHIFT+PRINT types), `LBLENA` (LABEL allowed) and `FILBF0` (file 0's buffer). `TXTPOS`
+  holds a text offset, a saved cursor position or an address, by the routine, and `TMPFLG` the selection's reverse
+  video while formatting or CPYPST's hole flag. `FMTPRT` is 0 for TEXT's screen, 1 for printing and TELCOM's upload,
+  and $FF for ADDRSS's screen. FMTPRT, FMTWRP and FMTWID were D_F920 to D_F922 in M100-24 and M100-25. Found while
+  reading: under EDIT, F8's label is written as Exit by two LXI H of its letters, which the disassembly had read as an
+  address inside the character set (`D_7845`, now gone); a Save to: or Load from: name without a device is the
+  cassette's; CUT without room for a copy moves the selection 256 bytes at a time through file 0's buffer; and
+  `ADRPOS` halts the computer (DI, HLT) for an address past the screen's text.
 
 ## Names that are not Microsoft's or Tandy's
 

@@ -36,17 +36,18 @@ TXTPFK:
 ;; TEXT's function keys: Find (^N), Load (^V), Save (^G), Copy (^O), Cut (^U), Sel (^L) and Menu (ESC ESC).
 TXTFNK:
     .byte "Find", $8E, "Load", $96, "Save", $87, $80
-    .byte "Copy", $8F, "Cut ", $95, "Sel ", $8C, $4D
-    .byte $65, $6E, $75, $1B, $9B
+    .byte "Copy", $8F, "Cut ", $95, "Sel ", $8C, "Menu", $1B
+    .byte $9B
 
 ;; What SHIFT+PRINT types in TEXT (SPRTXT): ^Y, which prints the text (TXTPRT).
 TXTSPR:
     .byte $19, $00
 
-;; EDIT [range]: lists the program, or the range, into a DO file with an empty name (PRGFIL, ST_LIST), which
-;; LIST's end hands to EDTTXT, so that TEXT edits it.
+;; EDIT [range]: lists the program, or the range, into EDIT's own DO file (PRGFIL, ST_LIST), which LIST's end
+;; hands to EDTTXT, so that TEXT edits it.
 ;;
-;; Remarks: EDTFLG = 1 with no range, $FF with one. FILNAM is cut to two characters and its extension blanked.
+;; Remarks: EDTFLG = 1 with no range, $FF with one. While it is set, RAM:'s open uses EDIT's directory entry, $F9AF
+;; (FREDIR), whatever the name; FILNAM's third byte is zeroed and its extension blanked first.
 ;; In:    HL = the text after EDIT, zero = set at the end of the statement
 ;; Errors: as PRGFIL's and LIST's, through EDTERR
 ST_EDIT:
@@ -99,7 +100,7 @@ EDTRUN:
     LXI H,EDTLOD
     JMP TXTEDT
 
-;; Leaving EDIT's TEXT: loads the edited text back as program lines (LODFIL) from the empty-named RAM: file, with
+;; Leaving EDIT's TEXT: loads the edited text back as program lines (LODFIL) from EDIT's RAM: file, with
 ;; EDTBAD as the error trap; the load's end goes to EDTEND (INLFIL).
 EDTLOD:
     XRA A
@@ -150,8 +151,9 @@ EDTERR_1:
     JMP ERROR
 
 ;; An error while loading EDIT's text back: puts the cursor where the load stopped, from file 0's control block (the
-;; three bytes before FILBF0) less one, or at the start, shows Memory full for error 7 or Text ill-formed for any
-;; other, waits for the space bar (PRSSPC), and edits the text again (EDTRUN).
+;; three bytes before FILBF0: the offset of the next 256-byte block, less 256, plus the count read, less one), or at
+;; the start, shows Memory full for error 7 or Text ill-formed for any other, waits for the space bar (PRSSPC), and
+;; edits the text again (EDTRUN).
 ;;
 ;; In:    E = the error's code
 EDTBAD:
@@ -355,9 +357,9 @@ TXTCTL:
     .word CSRUP                         ; ^^
     .word CSRDN                         ; ^_
 
-;; ESC: a second ESC in a row leaves TEXT, through the hook at offset $38 (HOOK): clears the keyboard, unprotects
-;; the bottom line (UNLOCK), erases the keys' line, puts the cursor below the text, closes the gap (CLSGAP) and goes
-;; to TXTRET.
+;; ESC: a second ESC in a row leaves TEXT: calls the hook at offset $38 (HOOK), which returns at once unless set,
+;; clears the keyboard, lets the last line scroll again (UNLOCK), erases the keys' line, puts the cursor below the
+;; text, closes the gap (CLSGAP) and goes to TXTRET.
 TXTESC:
     LDA KEYPRV
     SUI $1B
@@ -456,9 +458,9 @@ CSRDN:
 
 ;; Moves the cursor a column right, or to the next row's start past the last column.
 ;;
-;; In:    HL = the cursor
 ;; Out:   carry = set if there is no next row
-;; Entry: MOVDN = moves it to the next row, scrolling at the bottom (SCRUPR), with carry set if the row holds no text
+;; Entry: MOVDN = moves the cursor at HL to the next row, scrolling at the bottom (SCRUPR), with carry set if the row
+;;   holds no text
 MOVRGT:
     LHLD CSRY
     LDA LINLEN
@@ -545,9 +547,9 @@ CSRUP:
 
 ;; Moves the cursor a column left, or to the previous row's end at the first column.
 ;;
-;; In:    HL = the cursor
 ;; Out:   carry = set at the text's start
-;; Entry: MOVUP = moves it to the previous row, scrolling at the top (SCRDNR), with carry set at the text's first row
+;; Entry: MOVUP = moves the cursor at HL to the previous row, scrolling at the top (SCRDNR), with carry set at the
+;;   text's first row
 MOVLFT:
     LHLD CSRY
     DCR H
@@ -638,7 +640,7 @@ PRVSTP_1:
     POP H
     RET
 
-;; SHIFT+up arrow and ^T: moves the cursor to the top row, or a screen up when it is there (SHWBOT).
+;; SHIFT+up arrow and ^T: moves the cursor to the top row, or a screen up when it is on the top row (SHWBOT).
 ;;
 ;; In:    HL = the cursor
 ;; Entry: SCRTOP_1 = moves the cursor to column H, row L and updates the selection
@@ -656,8 +658,8 @@ SCRTOP_1:
     CALL POSIT
     JMP SELUPD
 
-;; SHIFT+down arrow and ^B: moves the cursor to the bottom row with text, or a screen down when it is there
-;; (SHWROW).
+;; SHIFT+down arrow and ^B: moves the cursor to the bottom row with text, or a screen down when it is on the
+;; screen's last row (SHWROW).
 ;;
 ;; In:    HL = the cursor
 SCRBOT:
@@ -922,8 +924,8 @@ SCRUPL:
 ;; Scrolls the text down a row, keeping the cursor's row: one more row in L.
 ;;
 ;; Remarks: AF and HL are kept but for L.
-;; Entry: SCRDNL = without changing L: inserts a row at the top (INSLIN), moves the line table down, and draws the
-;;   line before (PRVLIN) on the top row (RDRFRM)
+;; Entry: SCRDNL = without changing L: erases the bottom row (BOTCLR), inserts a row at the top (INSLIN), moves the
+;;   line table down, and draws the line before (PRVLIN) on the top row (RDRFRM)
 SCRDNR:
     INR L
 
@@ -992,7 +994,7 @@ OPNGAP_1:
     JNZ OPNGAP_1
     RET
 
-;; Closes a gap left after a DO file, as the menu starts and TELCOM's download ends: looks for a file whose ^Z is
+;; Closes a gap left after a DO file, as the menu starts and TERM ends (TRMEND): looks for a file whose ^Z is
 ;; followed by a zero (EOFSRC) and closes its gap (CLSGAP).
 ;;
 ;; Entry: CLSGAP = deletes the zeros after TXTEND's ^Z (MASDEL)
@@ -1029,7 +1031,7 @@ CLSGAP_1:
 ;; Inserts a character in the text, using a byte of the gap.
 ;;
 ;; In:    A = the character, HL = where
-;; Out:   HL = after it, carry = set if the gap is used up, with nothing inserted
+;; Out:   carry = set if the gap is used up, with nothing inserted; otherwise HL = after it
 INSBYT:
     XCHG
     LHLD TXTEND
@@ -1080,7 +1082,8 @@ DELBYT:
     STAX D
     RET
 
-;; Gives the text's last row: 8, or 7 while the function keys' line is shown (SCRLIN + SYSLIN).
+;; Gives the text's last row: 8, or 7 while the function keys' line is shown (SCRLIN + SYSLIN); LSTLIN gives the
+;; same from 8 rather than SCRLIN.
 ;;
 ;; Out:   A = the row
 ;; Keeps: BC, DE, HL
@@ -1108,8 +1111,8 @@ BOTPOS:
     POP PSW
     RET
 
-;; Waits for a key (CHGET) with LABEL allowed (LBLENA), and when LABEL changes the text's rows, adjusts the line
-;; table or redraws the last rows.
+;; Waits for a key (CHGET) with LABEL allowed (LBLENA holds the cursor's row, nonzero, meanwhile), and when LABEL
+;; changes the text's rows, adjusts the line table or redraws the last rows.
 ;;
 ;; Out:   A = the key, carry = set for PASTE
 TXTKEY:
@@ -1173,8 +1176,9 @@ TXTCPY:
     JMP MEMFUL
 
 ;; ^U, CUT: moves the selection to the paste buffer (SELPST, then MASDEL). Without room for a copy, it moves it 256
-;; bytes at a time through file 0's buffer (CUTMOV), reloading the power-off timer (PWRRLD) for each. Then it redraws
-;; from the cursor's row, finds the text's end and opens the gap again.
+;; bytes at a time through file 0's buffer (CUTMOV), reloading the power-off timer (PWRRLD) for each. Then it ends the
+;; selection, redraws the screen with the cursor's line on its row (SHWAT), finds the text's end and opens the gap
+;; again.
 TXTCUT:
     CALL INSEL
     CALL CLSGAP
@@ -1262,9 +1266,8 @@ SRTPTR:
 ;; Empties the paste buffer (PSTCLR) and copies the selection into it (CPYPST), at PSTADR.
 ;;
 ;; Out:   carry = set if out of memory, HL = the selection, BC = its length
-;; Entry: CPYPST = copies the text from HL to DE, which is its last byte, into a hole made at TXTTMP (MAKHOL): a ^Z at
-;; DE
-;;   is left out and the line feed after a carriage return at DE taken; TMPFLG nonzero moves HL past the hole
+;; Entry: CPYPST = copies the text from HL to DE, which is its last byte, into a hole made at TXTTMP (MAKHOL): a ^Z
+;;   at DE is left out and the line feed after a carriage return at DE taken; TMPFLG nonzero moves HL past the hole
 SELPST:
     CALL PSTCLR
     LHLD PSTADR
@@ -1431,7 +1434,7 @@ BOTFRE:
     CALL SCRUP
     JMP RSTPOS
 
-;; Shows aborted on the bottom row.
+;; Shows ABTMSG, " aborted", on the bottom row.
 ;;
 ;; Entry: MSGSHW = shows the message at HL there until the next key (MSGFLG), BOTMSG = shows it, KEYFLS = drops the
 ;;   keys waiting (CHSNS, CHGET)
@@ -1663,15 +1666,15 @@ TXTRES_1:
     CALL POSIT
     JMP TXTLP
 
-;; TEXT's error trap while it prints, saves or loads: resets the line format (FMTRST), closes file 0 (PRGFIN),
-;; shows aborted and goes on with TXTLP.
+;; TEXT's error trap while it prompts, prints or saves (LOAD has LODERR): resets the line format (FMTRST), closes file
+;; 0 (PRGFIN), shows aborted and goes on with TXTLP.
 PRTERR:
     CALL FMTRST
     CALL PRGFIN
     CALL ABTSHW
     JMP TXTRES_1
 
-;; Formats for the screen again: FMTWID = LINLEN, PRTFLG and FMTPRT = 0.
+;; Formats for TEXT's screen again: FMTWID = LINLEN, PRTFLG and FMTPRT = 0.
 FMTRST:
     LDA LINLEN
     STA FMTWID
@@ -1710,7 +1713,7 @@ SAVPMT:
 ;; Asks for a file on a device: a name without one is the cassette's (CAS:); RAM:, CRT: and LCD: are refused.
 ;;
 ;; In:    DE = the prompt
-;; Out:   zero = set for an empty answer; otherwise carry = set for a refused device, or D = the device, A = 0, HL =
+;; Out:   carry = set for a refused device; otherwise zero = set for an empty answer, or D = the device, A = 0, HL =
 ;;   NULNAM and FILNAM = the name, for PRGFIL
 FILPMT:
     PUSH D
@@ -1805,9 +1808,11 @@ LODPMT:
 ;; $9B on the screen, the selection in reverse video (FMTREV). With word wrap (ISBRK) the line breaks after the last
 ;; break that fits.
 ;;
-;; Remarks: On the screen a short line ends with ESC K and a carriage return and line feed; a full one with nothing,
-;; as the screen wraps. Printed, each ends with a carriage return and line feed, and a single space at the start of
-;; the next line is dropped.
+;; Remarks: FMTPRT picks the layout. 0, TEXT's screen: the $8F and $9B marks and the selection's reverse video, a
+;; short line ended with ESC K and a carriage return and line feed, a full one with nothing, as the screen wraps.
+;; 1, TEXT's printing and TELCOM's upload: no marks, every line ended with a carriage return and line feed. $FF,
+;; ADDRSS's screen: no marks, a short line ended with a carriage return and line feed, a full one with nothing. When
+;; FMTPRT is nonzero, a single space that would start the next line is dropped.
 ;; In:    DE = the line's start
 ;; Out:   DE = the next line's, $FFFF after the last
 ;; Entry: PRTEOL = ends a printed line (PUTCRL) and returns
@@ -1942,7 +1947,7 @@ FMTCR:
 ;; Puts a character in LINBUF and counts its columns, to the next multiple of 8 for a Tab.
 ;;
 ;; In:    A = the character
-;; Out:   carry = set if the line is full (LINCOL = FMTWID)
+;; Out:   carry = set if the line is full (LINCOL has reached FMTWID)
 ;; Keeps: HL
 FMTPUT:
     PUSH H
@@ -2077,7 +2082,7 @@ FMTREV_4:
     POP PSW
     JMP LBFPUT
 
-;; Tells whether a line may break after a character: any character without word wrap (FMTWRP).
+;; Tells whether a character is a word break, where a line may wrap: any character without word wrap (FMTWRP).
 ;;
 ;; In:    A = the character
 ;; Out:   zero = set if it may
@@ -2133,8 +2138,8 @@ SHWAT_1:
     INR A
     JMP RDRFRM
 
-;; Redraws from row A after a change, starting a row higher when the line before (ROWTBL) now takes more of the
-;; text, as word wrap can pull a word back.
+;; Redraws from row A after a change, starting a row higher when the line before (ROWTBL) now ends elsewhere, as
+;; word wrap can pull a word back or push one on.
 ;;
 ;; In:    A = the row
 RDRROW:
@@ -2240,7 +2245,7 @@ LBFOUT_1:
 ;; Stores a row's line start in ROWTBL.
 ;;
 ;; In:    A = the row, DE = the start
-;; Out:   zero = set if it was already there, HL = the entry
+;; Out:   zero = set if it was already there
 ;; Entry: CURSET = for the cursor's row
 ROWSET:
     PUSH D

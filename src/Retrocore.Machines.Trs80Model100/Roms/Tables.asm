@@ -48,7 +48,7 @@ SYNCHR:
 CHRGET:
     JMP CHRGTR
 
-;; TEXT's: compares HL with the screen's top line, ROWTBL's second entry (<DCOMPR>).
+;; TEXT's: compares HL with the screen's top line, ROWTBL's second entry (<DCOMPR>), leaving that line in DE.
 TOPCMP:
     XCHG
     LHLD ROWTBL+2

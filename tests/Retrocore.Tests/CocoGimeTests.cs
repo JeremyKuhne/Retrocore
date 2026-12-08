@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Coco;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -577,6 +579,44 @@ public class CocoGimeTests
         int border = machine.Bus.Peek(0x3001);
         timer.Should().BeInRange((int)(lines / (ulong)period) - 1, (int)(lines / (ulong)period));
         border.Should().BeInRange((int)lines - 2, (int)lines);
+    }
+
+    /// <summary>
+    ///  The launch's gime and monitor options set up a CoCo 3, which the hardware row shows; on a CoCo 1 or 2 their
+    ///  defaults are accepted and anything else is refused.
+    /// </summary>
+    [TestMethod]
+    public void GimeAndMonitorAreCoco3LaunchOptions()
+    {
+        CocoDebugTarget coco3 = CocoDebugTarget.Launch(new()
+        {
+            ["model"] = "coco3",
+            ["gime"] = "1987",
+            ["monitor"] = "rgb"
+        });
+
+        coco3.Machine.Configuration.GimeRevision.Should().Be(CocoGimeRevision.Gime1987);
+        coco3.Machine.Configuration.RgbMonitor.Should().BeTrue();
+        coco3.Hardware().Single(row => row.Id == "video").Value.Should().Be("1987 GIME, RGB monitor");
+
+        CocoDebugTarget coco2 = CocoDebugTarget.Launch(new()
+        {
+            ["model"] = "coco2",
+            ["gime"] = "1986",
+            ["monitor"] = "composite"
+        });
+
+        coco2.Machine.Configuration.RgbMonitor.Should().BeFalse();
+
+        foreach (string model in (string[])["coco1", "coco2"])
+        {
+            JsonObject gime = new() { ["model"] = model, ["gime"] = "1987" };
+            JsonObject rgb = new() { ["model"] = model, ["monitor"] = "rgb" };
+            Action launchGime = () => CocoDebugTarget.Launch(gime);
+            Action launchRgb = () => CocoDebugTarget.Launch(rgb);
+            launchGime.Should().Throw<ArgumentException>().WithMessage("gime is a CoCo 3 option.");
+            launchRgb.Should().Throw<ArgumentException>().WithMessage("monitor is a CoCo 3 option.");
+        }
     }
 
     private static void Load(CocoGime gime, int value)

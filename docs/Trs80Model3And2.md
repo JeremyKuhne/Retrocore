@@ -233,9 +233,10 @@ kbps, an 8-inch drive's, when a track holds more than a 5¼-inch track does.
 ## DOSes
 
 These boot from drive 0, take the date and list their directories, on the SDK's ROMs (`BootsItsDos` in
-`Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`). Each writes a file that its image, saved back,
-boots with and lists (`DosSavesAFile` in each), except TRSDOS-II 4.2, which boots with 512K
-(`Trs80Model2RomTests.BootsTrsdosII`) and whose writing is untested. The images are not in the repository: the test
+`Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`, with LS-DOS 6.3.1's in
+`Trs80Model2Tests.BootsLsDos`). Each writes a file that its image, saved back, boots with and lists (`DosSavesAFile` in
+each), except TRSDOS-II 4.2, which boots with 512K (`Trs80Model2RomTests.BootsTrsdosII`) and whose writing is
+untested. The images are not in the repository: the test
 reads them from `trs80-disks` in the external data folder (`RETROCORE_CACHE`, or `Retrocore` in the user's profile)
 and is inconclusive without them. They are from the Internet Archive.
 
@@ -263,7 +264,7 @@ overwrote TRSDOS's seek routine, and the copy stopped with `ERROR 128`, where MA
 finishes. LS-DOS 6.3.1 boots, takes the date and lists its directory (`Trs80Model2Tests.BootsLsDos`), and matches MAME
 0.289 through the listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy.
 It dumps memory to a new file with `DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')`, and the DMK image saved
-back keeps its tracks, rewriting only the file's and the directory's in place, and boots and lists it
+back keeps its tracks' layout, rewriting sectors in place, and boots and lists it
 (`Trs80Model2RomTests.DosSavesAFile`). MAME 0.289, given the same keys, lists the file the same way
 (`Model2LsDosMatchesMame`).
 TRSDOS-II 4.2 is a Teledisk image, which reads whole (`TelediskTests.ReadsTrsdosII`) and boots with 512K, takes the date

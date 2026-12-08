@@ -79,6 +79,7 @@ public class Trs80Model2RomTests
             FloppyDrive drive = machine.Drives[0];
             FloppyMedia.Insert(drive, path, FloppyFamily.Trs80);
             string format = drive.Media?.Format ?? throw new InvalidOperationException("The drive is empty.");
+            format.Should().Be(extension[1..].ToUpperInvariant(), "the image is read in its own format");
             Boot(machine, ready);
 
             Type(machine, command + "\r");
@@ -126,8 +127,16 @@ public class Trs80Model2RomTests
             Trs80DiskImage.Read(after, extension).Format.Should().Be(format);
             if (format == "DMK")
             {
-                after.Length.Should().Be(before.Length, "the image keeps its tracks");
+                // A DMK image is a 16-byte header and its tracks, each the header's length and starting with its 64
+                // IDAM pointers, which place its sectors; written in place, they stay as they were.
+                after.Length.Should().Be(before.Length, "the image keeps its length");
                 after.AsSpan(0, 16).SequenceEqual(before.AsSpan(0, 16)).Should().BeTrue("the image keeps its header");
+                int length = before[2] | (before[3] << 8);
+                for (int track = 16; track < before.Length; track += length)
+                {
+                    after.AsSpan(track, 128).SequenceEqual(before.AsSpan(track, 128))
+                        .Should().BeTrue("the track at {0} keeps its sectors' places", track);
+                }
             }
 
             if (format == "IMD")
@@ -197,12 +206,12 @@ public class Trs80Model2RomTests
         return new(new Trs80Model2Configuration { RamKilobytes = ramKilobytes }, new Trs80Model2Roms(boot, characters));
     }
 
-    // Boots TRSDOS from drive 0 to its prompt, giving it the date and time, then waits a second, as TRSDOS 1.2 drops
-    // the keys typed as it shows its prompt. TRSDOS 1.2 asks in capitals and 2.0 does not.
+    // Boots TRSDOS from drive 0 to its prompt.
     private static void Boot(Trs80Model2Machine machine) => Boot(machine, "TRSDOS READY");
 
-    // Boots a DOS from drive 0 to its prompt, then waits a second. TRSDOS asks for the date and the time; LS-DOS
-    // asks for the date and takes the time's default with ENTER.
+    // Boots a DOS from drive 0 to its prompt, then waits a second, as TRSDOS 1.2 drops the keys typed as it shows its
+    // prompt. TRSDOS asks for the date and the time, 1.2 in capitals and 2.0 not; LS-DOS asks for the date and takes
+    // the time's default with ENTER.
     private static void Boot(Trs80Model2Machine machine, string ready)
     {
         if (ready == LsDosReady)
@@ -224,7 +233,7 @@ public class Trs80Model2RomTests
         machine.Run(Trs80Model2Timing.ClockHertz);
     }
 
-    // Runs until a line other than the command's, which starts with its verb, shows the text.
+    // Runs until a line that does not contain the command's verb, as the command's own line does, shows the text.
     private static void ListsWithin(Trs80Model2Machine machine, string text, string verb, int seconds)
     {
         Trs80Model2DebugTarget target = new(machine);

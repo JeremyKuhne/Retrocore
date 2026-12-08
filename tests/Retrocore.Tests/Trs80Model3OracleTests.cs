@@ -268,7 +268,7 @@ public partial class Trs80Model3OracleTests
 
     /// <summary>
     ///  LS-DOS 6.3.1 on the Model II boots from drive 0, with version 5 of the boot ROM, takes the date and lists its
-    ///  directory, first, in the second run, dumping memory to a new file, <c>SAVED/CMD</c>, which the listing then
+    ///  directory; in the second row it first dumps memory to a new file, <c>SAVED/CMD</c>, which the listing then
     ///  shows. MAME's <c>trs80m2</c> reads no DMK image (its software list marks <c>lsdos631</c> unsupported), so MAME
     ///  runs an IMD copy of <c>M2LSDOS631.dmk</c> that the media library writes, and this side runs the DMK image
     ///  itself.

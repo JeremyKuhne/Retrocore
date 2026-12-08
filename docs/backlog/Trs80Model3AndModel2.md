@@ -82,10 +82,11 @@ keyboard's REPEAT key and the `$FF` its ROM sends at power-on; TRSDOS-II 4.2 aga
      copy of the image, as its `trs80m2` reads no DMK.
      - **Writing.** Done: LS-DOS 6.3.1 dumps memory to a new file,
        `DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')` in its manual's syntax, and the DMK image saved back
-       keeps its length, header and IDAM pointers, rewriting in place only cylinder 18, the file's, and cylinder 38,
-       the directory's; it boots and lists the file (`Trs80Model2RomTests.DosSavesAFile`, beside TRSDOS 1.2, 2.0a and
-       2.0b). It worked as first tried, with no change to the FD1791, the DMA, the PIO or the DMK writer. MAME 0.289,
-       given the same keys, shows the same listing cell for cell (`Model2LsDosMatchesMame`, its second row).
+       keeps its length, header and every track's IDAM pointers, and boots and lists the file
+       (`Trs80Model2RomTests.DosSavesAFile`, beside TRSDOS 1.2, 2.0a and 2.0b). Compared once by hand with the
+       fixture, the saved image differed only in cylinders 18 and 38. It worked as first tried, with no change to the
+       FD1791, the DMA, the PIO or the DMK writer. MAME 0.289, given the same keys, shows the same listing cell for
+       cell (`Model2LsDosMatchesMame`, its second row).
    - **TRSDOS-II 4.2.** Its Teledisk (`.td0`) image reads (`TelediskTests.ReadsTrsdosII`): 77 cylinders on two sides,
      a single-density boot track of 26 128-byte sectors and 16 512-byte sectors on the rest. Teledisk listed cylinder 72
      side 1 over more than one turn, 37 sectors where the track has 16, with a second, different sector 3; the reader

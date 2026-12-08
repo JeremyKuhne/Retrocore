@@ -21,6 +21,11 @@ public class Trs80Model3RomTests
     // TRSDOS 6's and LS-DOS's command that saves 256 bytes of memory as a program.
     private const string Dump = "DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')";
 
+    // TRSDOS 1.3's: its addresses are hexadecimal without the X'' notation, and it takes X'7000' as an illegal
+    // command parameter, ERROR 11 (Model III Disk System Owner's Manual, DUMP and the error codes), as MAME's trs80m3
+    // does, checked by hand.
+    private const string Dump13 = "DUMP SAVED/CMD (START=7000,END=70FF,TRA=7000)";
+
     /// <summary>
     ///  The Model III and Model 4 boot without a disk controller to BASIC, through Cass? and Memory Size?, and run a
     ///  statement.
@@ -331,15 +336,15 @@ public class Trs80Model3RomTests
     }
 
     /// <summary>
-    ///  Each DOS writes a new file, <c>SAVED/CMD</c>: TRSDOS 6 and LS-DOS dump memory to it, and SMAL-LDOS, which has
-    ///  no <c>DUMP</c>, copies a file to it. The host saves the disk to its image in its own format, and the image
-    ///  boots in a new machine and lists the file. The images are in <c>trs80-disks</c> under
+    ///  Each DOS writes a new file, <c>SAVED/CMD</c>: TRSDOS 1.3 and 6 and LS-DOS dump memory to it, and
+    ///  SMAL-LDOS, which has no <c>DUMP</c>, copies a file to it. The host saves the disk to its image in its own
+    ///  format, and the image boots in a new machine and lists the file. The images are in <c>trs80-disks</c> under
     ///  <see cref="ExternalTestData.Root"/>, copied before they change; the test is inconclusive without one.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   TRSDOS 1.3 is not here: its <c>DUMP</c> stops with <c>ERROR 11</c> after reading its directory, before it
-    ///   writes a sector, and its <c>COPY</c> does not finish.
+    ///   TRSDOS 1.3's <c>DUMP</c> takes its addresses without TRSDOS 6's <c>X'...'</c>
+    ///   (<see cref="Trsdos13DumpRejectsHexNotation"/>).
     ///  </para>
     /// </remarks>
     /// <param name="variant">The model.</param>
@@ -347,6 +352,8 @@ public class Trs80Model3RomTests
     /// <param name="ready">The DOS's prompt.</param>
     /// <param name="command">The command that writes the file.</param>
     [TestMethod]
+    [DataRow(Trs80Model3Variant.Model3, "TRSDOS13.dmk", "TRSDOS Ready", Dump13)]
+    [DataRow(Trs80Model3Variant.Model3, "TRSDOS13.imd", "TRSDOS Ready", Dump13)]
     [DataRow(Trs80Model3Variant.Model3, "LDOS513.dsk", "LDOS Ready", "COPY ALEDIT/CMD TO SAVED/CMD")]
     [DataRow(Trs80Model3Variant.Model4, "TRSDOS60.dmk", "TRSDOS Ready", Dump)]
     [DataRow(Trs80Model3Variant.Model4, "TRSDOS60.imd", "TRSDOS Ready", Dump)]
@@ -395,6 +402,27 @@ public class Trs80Model3RomTests
         {
             File.Delete(path);
         }
+    }
+
+    /// <summary>
+    ///  TRSDOS 1.3's <c>DUMP</c> takes its addresses as bare hexadecimal. Given TRSDOS 6's <c>X'7000'</c> it stops
+    ///  with <c>ERROR 11</c>, which its manual lists as an illegal command parameter, and writes nothing. The image is
+    ///  in <c>trs80-disks</c> under <see cref="ExternalTestData.Root"/>; the test is inconclusive without it.
+    /// </summary>
+    [TestMethod]
+    public void Trsdos13DumpRejectsHexNotation()
+    {
+        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "TRSDOS13.dmk");
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
+
+        Trs80Model3Machine machine = Model3(Trs80Model3Variant.Model3, diskController: true);
+        (FloppyDisk disk, string format) = Trs80DiskImage.Read(File.ReadAllBytes(path), Path.GetExtension(path));
+        machine.Drives[0].Insert(disk, "TRSDOS13.dmk", format);
+        Boot(machine, "TRSDOS Ready", disk: MediaSpeed.Normal);
+        Type(machine, Dump + "\r");
+        bool DumpRefused() => Text(machine).Contains("ERROR 11", StringComparison.Ordinal);
+        RunUntil(machine, DumpRefused, seconds: 20, disk: MediaSpeed.Normal);
+        (machine.Drives[0].Media?.Changed).Should().Be(expected: false, "nothing is written");
     }
 
     /// <summary>

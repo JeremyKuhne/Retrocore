@@ -72,8 +72,8 @@ drives to MAME's two, which keep the oracle from comparing TRSDOS 1.3's banner.
        (`MOV A,R2`), is unchecked, as there is no second dump.
      - **The `$FF` at power-on.** Done: the keyboard sends it, as its ROM never sets its ring's tail. Every version of
        the boot ROM drops it unread as it waits for the drives (`SETTLE`), about 0.68 s after power-on, so the boot
-       ROM tests, TRSDOS 1.2, 2.0a and 2.0b, TRSDOS-II 4.2 and LS-DOS 6.3.1 behave as before, and the MAME
-       comparisons, where none is sent, still match.
+       ROM tests, TRSDOS 1.2, 2.0a and 2.0b, TRSDOS-II 4.2 and LS-DOS 6.3.1 behave as before, writing included, and
+       the MAME comparisons, where none is sent, still match.
      - **The oracle past the prompt.** Done: MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restored the drive and sought
        again 17 times in its first 30 seconds, where ours seeks once. Not the PIO, nor the controller's or drive's
        timing: MAME reads the drive's active-low two-sided and disk change signals into port A uninverted, where the

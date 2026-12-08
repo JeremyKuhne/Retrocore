@@ -148,9 +148,9 @@ Its first scan ends 5.6 ms after power-on and sends `$FF`: the ROM never sets it
 with `$FF` like the rest of its RAM, so the ring reads as holding the `$FF` at its last place. The board latches it
 8.6 ms after power-on. Every version of the boot ROM drops it unread as it waits for the drives (`SETTLE`, reading
 `$FC` while the keyboard has a code), about 0.68 s after power-on, so no DOS sees it: TRSDOS 1.2, 2.0a and 2.0b,
-TRSDOS-II 4.2 and LS-DOS 6.3.1 boot and list their directories as they did without it, TRSDOS still writes a file,
-and TRSDOS and LS-DOS still match MAME, which sends none, through their directory listings. The reset switch here
-resets the Z80 and its board, not the keyboard, so the keyboard sends it once, at power-on.
+TRSDOS-II 4.2 and LS-DOS 6.3.1 boot and list their directories as they did without it, TRSDOS and TRSDOS-II still
+write a file, and all of them still match MAME, which sends none, through their directory listings. The reset switch
+here resets the Z80 and its board, not the keyboard, so the keyboard sends it once, at power-on.
 
 The keyboard does not repeat a held key on its own. Holding REPEAT with the last key pressed still down starts the
 8021's timer at `$40`, counting every 32 cycles, and each end of a scan that finds it overflowed (192 counts, 61 ms)

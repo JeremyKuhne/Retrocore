@@ -395,6 +395,8 @@ window.addEventListener('message',event=>{
     if(event.data&&event.data.audio){play(event.data.audio);return;}
     if(event.data&&typeof event.data.basic==='boolean'){document.getElementById('basic').hidden=!event.data.basic;return;}
     if(event.data&&event.data.ended){showOff(event.data.ended);return;}
+    // A new session's first frame finds its keyboard with no key down, whatever was clicked while the machine was off.
+    if(!off.hidden){model2Held.clear();unlatchModel2Repeat();}
     off.hidden=true;
     // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
     const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
@@ -553,6 +555,7 @@ function releaseModel2(code){
     holdModel2(name,false);
 }
 function releaseAllModel2(){for(const code of [...model2Held])releaseModel2(code);}
+function unlatchModel2Repeat(){model2Repeat=false;document.getElementById('model2-repeat').setAttribute('aria-pressed','false');}
 // Each machine's codes for its special keys: the Model I and Color Computer have arrows, CLEAR (Home) and BREAK
 // (Escape).
 const keys={
@@ -658,9 +661,11 @@ watchRatio();
 function showKeys(){
     layout();
     // Keypad keys held as the machine, its model, its standard or a 64's VIC-II changed are not sent again: their keyup
-    // may not be the 64's. The Model II's keys held are let go.
+    // may not be the 64's. The Model II's keys held are let go, and the Repeat button, whose machine is gone or new,
+    // comes up.
     stickHeld.clear();
     releaseAllModel2();
+    unlatchModel2Repeat();
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     const hint=board()?boardHint:(hints[machine()]??'');
     document.getElementById('hint').textContent=hint+' · right-click or Shift+Insert: paste · F1-F11 and Ctrl+Shift+P stay with VS Code';
@@ -815,6 +820,9 @@ function showOff(ended){
     document.getElementById('status').textContent='Stopped';
     off.hidden=false;
     showMouse();
+    // The machine is gone: its keys and the Repeat button come up, with nothing to send them to.
+    model2Held.clear();
+    unlatchModel2Repeat();
 }
 for(const id of ['restart','startMachine','close']){
     document.getElementById(id).addEventListener('click',()=>api.postMessage({command:id}));

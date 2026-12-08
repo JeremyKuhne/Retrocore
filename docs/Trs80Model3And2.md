@@ -141,8 +141,8 @@ MHz from an inductor across its crystal inputs, so not exact), and a scan in whi
 takes each code at once gets one about every 6.7 ms. A key going down puts its code in the ring and, unless it is a
 modifier, holds back the send at the end of that scan. A key let go while it is still on the list of the last eight
 pressed is not seen to go up until the list ages it out, a pushed `$FF` every third aging call, so a key pressed again
-less than 65 to 85 ms after it first went down sends once (longer in the first half second after power-on, before
-the list first ages). More than seven codes waiting drops the rest.
+less than about 60 to 85 ms after it first went down sends once (longer in about the first 0.2 s after power-on,
+before the list first ages). More than seven codes waiting drops the rest.
 
 Its first scan ends 5.6 ms after power-on and sends `$FF`: the ROM never sets its ring's tail, which its reset fills
 with `$FF` like the rest of its RAM, so the ring reads as holding the `$FF` at its last place. The board latches it

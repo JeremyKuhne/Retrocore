@@ -171,7 +171,7 @@ public class Trs80Model2KeyboardTests
         for (int tick = 0; tick < 100 * Scan; tick++)
         {
             keyboard.Tick();
-            keyboard.Ready.Should().BeFalse("the key is held without REPEAT");
+            if (keyboard.Ready) { Assert.Fail("The key is held without REPEAT, so it sends once."); }
         }
     }
 
@@ -195,8 +195,7 @@ public class Trs80Model2KeyboardTests
     }
 
     /// <summary>
-    ///  A key let go while it is still on the list of the last eight pressed stays down, as the ROM ignores it until
-    ///  the list ages it out; a code typed is a key pressed and let go, so it stops REPEAT repeating a key held down.
+    ///  A code typed is a key pressed and let go, so it stops REPEAT repeating a key held down.
     /// </summary>
     [TestMethod]
     public void TypingStopsRepeat()
@@ -217,7 +216,7 @@ public class Trs80Model2KeyboardTests
         for (int tick = 0; tick < 300 * Scan; tick++)
         {
             keyboard.Tick();
-            keyboard.Ready.Should().BeFalse("the typed key was the last pressed, and is up");
+            if (keyboard.Ready) { Assert.Fail("The typed key was the last pressed, and is up."); }
         }
     }
 

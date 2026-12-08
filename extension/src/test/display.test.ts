@@ -436,6 +436,35 @@ test("the Model II holds its keys on its keyboard's matrix while they are down, 
     key("keydown", "F12", "F12", { ctrlKey: true });
     assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
 
+    // A session ending lets the Repeat button and the keys held up, so the next session starts with them up.
+    repeat.dispatch("click");
+    key("keydown", "KeyC", "c");
+    window.dispatch("message", { data: { ended: { name: "Model II" } } });
+    assert.equal(repeat.getAttribute("aria-pressed"), "false");
+    key("keyup", "KeyC", "c");
+    assert.deepEqual(posted.splice(0), [matrix("REPEAT", true), matrix("C", true)], "nothing goes to the ended session");
+    // Repeat clicked while the machine is off comes up again with the next session's first frame.
+    repeat.dispatch("click");
+    window.dispatch("message", { data: {
+        machine: "trs80-model2", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    assert.equal(repeat.getAttribute("aria-pressed"), "false", "the restarted machine's REPEAT is up");
+    key("keydown", "KeyC", "c");
+    key("keyup", "KeyC", "c");
+    assert.deepEqual(posted.splice(0).filter(message => "matrix" in (message as object)),
+        [matrix("REPEAT", true), matrix("C", true), matrix("C", false)], "keys go to the new session as usual");
+
+    // Another machine coming in lets the Repeat button up, sending nothing to it.
+    repeat.dispatch("click");
+    posted.splice(0);
+    window.dispatch("message", { data: {
+        machine: "trs80-model1", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    assert.equal(repeat.getAttribute("aria-pressed"), "false");
+    assert.deepEqual(posted.filter(message => "matrix" in (message as object)), []);
+
     // The extension passes on a key's name and whether it is down, and nothing else.
     assert.deepEqual(panelMatrixKey({ matrix: { key: "A", pressed: true, extra: 1 } }), { key: "A", pressed: true });
     assert.equal(panelMatrixKey({ matrix: { key: "A" } }), undefined);

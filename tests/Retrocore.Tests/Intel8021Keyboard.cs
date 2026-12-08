@@ -16,7 +16,9 @@ namespace Retrocore.Tests;
 ///   instructions. <c>$76</c>, the 8048's <c>JF1</c>, which MAME's 8021 lacks, is in the ROM's sending loop
 ///   (<c>$0131</c>); it is run as <c>JF1</c> with F1 clear, two bytes and two cycles, never jumping, which gives the
 ///   294 cycles the ROM's send is counted at. The timer counts every 32 cycles from <c>STRT T</c>, setting its flag
-///   when it passes <c>$FF</c>.
+///   when it passes <c>$FF</c>; an instruction's own cycles count after it acts, so <c>STRT T</c>'s cycle is the
+///   first the prescaler counts, where MAME's counts it before, one cycle sooner than MAME's for every count. No
+///   script lands a <c>JTF</c> within that cycle of an overflow.
 ///  </para>
 ///  <para>
 ///   The ROM selects a row by writing the row's select code to port 4 (<c>$01F0</c>'s table), reads the row's keys on

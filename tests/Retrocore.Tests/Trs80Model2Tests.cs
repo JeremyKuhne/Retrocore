@@ -371,7 +371,7 @@ public class Trs80Model2Tests
         (bus.In(0xE0) & 0x04).Should().Be(0, "no door has opened");
         machine.Drives[1].Eject();
         bus.Out(0xEF, SelectDrive1);
-        (bus.In(0xE0) & 0x04).Should().Be(0, "opening an empty drive changes nothing it reports");
+        (bus.In(0xE0) & 0x04).Should().Be(0, "ejecting from an empty drive opens no door");
 
         machine.Drives[0].Insert(new FloppyDisk(), "first", "IMD");
         (bus.In(0xE0) & 0x04).Should().Be(0, "drive 0 is not selected");

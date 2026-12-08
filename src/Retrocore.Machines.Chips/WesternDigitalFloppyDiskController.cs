@@ -193,7 +193,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(drive, DriveCount);
         Settle();
 
-        // Taking a disk out or putting one in opens the door; opening an empty drive's door changes nothing it reports.
+        // Taking a disk out or putting one in opens the door; ejecting from an empty drive opens nothing.
         if (_disks[drive] is not null || disk is not null) { _doorsOpened |= 1 << drive; }
         _disks[drive] = disk;
     }

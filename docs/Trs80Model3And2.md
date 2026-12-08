@@ -115,12 +115,13 @@ line true "when Drive Select is activated if while deselected the drive has gone
 Open) condition", reset "on the true to false transition of Drive Select if the drive has gone Ready". So here:
 
 - Putting a disk in a drive or taking it out, from the Drives view, the debugger's media actions or a launch, latches
-  that drive's signal; opening an empty drive changes nothing.
+  that drive's signal; ejecting from an empty drive does nothing.
 - Port A shows only the selected drive's signal.
-- Selecting another drive, or none, clears the signal of the drive deselected when it has a disk in. Writing the select
-  again for the same drive is no deselect, as on the board's latch.
+- Selecting another drive, or none, clears the signal of the drive deselected when it has a disk in, as Shugart's reset
+  needs the drive Ready; a drive left empty keeps it. Writing the select again for the same drive is no deselect, as on
+  the board's latch.
 
-Two cases follow the Technical Reference Manual's wording, a door opened, rather than Shugart's, a drive going from
+Two cases follow the Technical Reference Manual's door-opened wording rather than Shugart's rule, a drive going from
 Ready to Not Ready while deselected: a disk swapped while its drive is selected is latched, where a Shugart drive latches
 only while deselected (and a real swap takes long enough for the drive to read not ready meanwhile), and a disk put
 into an empty drive is latched, where a Shugart drive, already not ready, would not latch. Which the Model II's drives

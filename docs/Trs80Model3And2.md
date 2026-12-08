@@ -11,8 +11,8 @@ The SDK has native sources for every ROM these machines run with a known good du
 (see [ROMs](#roms)), so stepping into a ROM debugs at its source whether built from the SDK or loaded from a matching
 dump. The real ROMs boot to their prompts, and the Model III, 4 and 4P and the Model II boot their DOSes from disk
 images (see [DOSes](#doses)). See [What is not done yet](#what-is-not-done-yet). The Model II's keyboard has its own
-processor and ROM (MAME's `65-1991.z4`), which are not run here: the emulated keyboard sends the codes and keeps the
-timing its ROM gives ([the Model II](#the-model-ii-12-and-16)).
+processor and ROM (MAME's `65-1991.z4`), which are not run here: the emulated keyboard follows its ROM's scan a row at
+a time, sending the codes and keeping the timing the ROM gives, REPEAT among them ([the keyboard](#the-keyboard)).
 
 ## The Model III, 4 and 4P
 
@@ -107,10 +107,16 @@ TRSDOS-II, and not TRS-XENIX. The Model 16's TRSDOS-II 4.2 boots here with 512K 
 
 The keyboard has its own processor, an Intel 8021 with the ROM `65-1991` (MAME's `65-1991.z4`). It scans twelve rows
 of eight keys and sends each key's code to the main board a bit at a time; the board latches it for port `$FC`.
-`Trs80Model2Keyboard` sends the codes the ROM's tables give and keeps its timing, without running the 8021: typed
-text arrives as codes, not as keys held, so the 8021's scanning of the matrix would add nothing but its timing,
-which follows from counting its instructions. MAME does not run the 8021 either: its `trs80m2kb` device is disabled,
-and MAME's generic keyboard latches each typed character's ASCII directly, so it is no check on the codes.
+`Trs80Model2Keyboard` does what the ROM does without running the 8021: it reads a row at a time, at the cycles the
+ROM's instructions take, and keeps the ROM's state, so the codes and the cycles they latch on match the ROM's, which
+`Trs80Model2KeyboardTests.HeldKeysMatchTheKeyboardRom` checks by running the ROM on an 8021 with its cycles counted.
+MAME does not run the 8021: its `trs80m2kb` device is disabled, and MAME's generic keyboard latches each typed
+character's ASCII directly, so it is no check on the codes.
+
+Keys come two ways. The screen holds the Model II's keys down on the matrix while the host's are, by their place on
+the keyboard (the debugger's `trs80m2/key` request, with a key's name, such as `A`, `ENTER` or `REPEAT`, and whether it
+is down), so the scan finds them as it finds real keys. Text pasted, typed by the debugger or by a launch's keys
+arrives as codes, each a key pressed and let go once the program has taken the one before, so none is dropped.
 
 The ROM looks a key's code up in one of four tables, at `$200`, `$280`, `$300` and `$380`, by the key's position:
 
@@ -128,17 +134,36 @@ The brackets' keys send `{` and `}` alone and `[` and `]` with SHIFT. Every code
 `` ` `` (`$60`), which no table holds, so typing it does nothing. TRSDOS 1.2 and 2.0 clear bit 7 of every code they
 read, so to them CAPS gives uppercase letters and the plain digits and punctuation.
 
-The keyboard keeps up to seven codes and sends one at the end of each scan of its keys, once the program has taken
-the last; the board latches it about 3 ms later. The 8021's cycle is 10 µs (30 of its clocks, about 3 MHz from an
-inductor across its crystal inputs, so not exact), and a scan in which no key changes takes 377 cycles, 3.77 ms, 85
-more every third time it ages its list of the keys just pressed. Sending adds 294 cycles. Its first scan ends 5.6 ms
-after reset and sends `$FF`: the ROM never sets its queue's tail, which its reset fills with `$FF` like the rest of
-its RAM. That code is not sent here, as what the main board does with it at power-on is unknown and MAME sends none;
-TRSDOS 2.0 reads port `$FC` twenty times as it starts, which would drain it. A program that takes each
-code at once gets one about every 6.7 ms. The keyboard does not repeat a held key on its own: holding REPEAT with the
-key sends the last code again each time the 8021's timer overflows, about every 61 ms (192 counts of 32 cycles).
-Typed text is not held, so that is not emulated. `Trs80Model2KeyboardTests` checks the table against the ROM, the
-codes typed and left out, and the timing.
+The keyboard keeps up to seven codes in an eight-place ring and sends one at the end of each scan of its keys, once the
+program has taken the last; the board latches it about 3 ms later. The 8021's cycle is 10 µs (30 of its clocks, about 3
+MHz from an inductor across its crystal inputs, so not exact), and a scan in which no key changes takes 377 cycles,
+3.77 ms, 85 more every third time it ages its list of the keys just pressed. Sending adds 294 cycles. A program that
+takes each code at once gets one about every 6.7 ms. A key other than a modifier going down puts its code in the
+ring and holds back the send at the end of that scan. A key let go while it is still on the list of the last eight
+pressed is not seen to go up until the list ages it out, a pushed `$FF` every third aging call, so a key pressed again
+less than about 60 to 85 ms after it first went down sends once (longer in about the first 0.2 s after power-on,
+before the list first ages). More than seven codes waiting drops the rest.
+
+Its first scan ends 5.6 ms after power-on and sends `$FF`: the ROM never sets its ring's tail, which its reset fills
+with `$FF` like the rest of its RAM, so the ring reads as holding the `$FF` at its last place. The board latches it
+8.6 ms after power-on. Every version of the boot ROM drops it unread as it waits for the drives (`SETTLE`, reading
+`$FC` while the keyboard has a code), about 0.68 s after power-on, so no DOS sees it: TRSDOS 1.2, 2.0a and 2.0b,
+TRSDOS-II 4.2 and LS-DOS 6.3.1 boot and list their directories as they did without it, TRSDOS and TRSDOS-II still
+write a file, and all of them still match MAME, which sends none, through their directory listings. The reset switch
+here resets the Z80 and its board, not the keyboard, so the keyboard sends it once, at power-on.
+
+The keyboard does not repeat a held key on its own. Holding REPEAT with the last key pressed still down starts the
+8021's timer at `$40`, counting every 32 cycles, and each end of a scan that finds it overflowed (192 counts, 61 ms)
+sends the last code sent again: the first about 61 ms after the key's own, then about every 64 ms. While the latch is
+full the code goes into the ring instead. It is the last code sent, not the key's, so with the latch left full since
+power-on REPEAT sends `$FF`. With REPEAT down and the last key up, the ROM's end of a scan adds its flags to themselves
+where it means to copy them (`ADDC A,R2` at `$00E1` rather than `MOV A,R2`, one bit apart, which a bad dump could
+also explain, though there is no second dump to check), and this keyboard does the same: REPEAT with
+SHIFT turns LOCK on, which stays on until a SHIFT is pressed again; with CAPS on, keys pressed while REPEAT is down
+come from the shifted table; and with CTRL the flag that the last key is down comes on, so the last code repeats with
+no key down, and later with REPEAT alone, until a key is pressed and let go. On the screen, Alt and the Repeat button
+hold REPEAT. `Trs80Model2KeyboardTests` checks the table against the ROM, the codes typed and left out, the timing,
+and held keys, REPEAT among them, against the ROM run on an 8021.
 
 ### Bus timing and RETI
 
@@ -404,8 +429,11 @@ view, as the Model I's is ([Debugging](Trs80ModelI.md#debugging)): changed while
 48 KB under either ROM) stay, and Level I takes out the disks and the disk controller; while it runs, the ROM row
 starts the machine again with the other ROM, after asking.
 
-The display panel types the Model I's keys on the Model III family (Esc is BREAK, Home is CLEAR), and ASCII on the
-Model II (Esc is BREAK, the arrows `$1C`-`$1F`), with buttons for BREAK, HOLD, F1 and F2. **Machine reset** stops at
+The display panel types the Model I's keys on the Model III family (Esc is BREAK, Home is CLEAR). On the Model II it
+holds the keys down on the keyboard's matrix while the host's keys are down, by their place on the keyboard (Esc is
+BREAK, Caps Lock is CAPS, and Alt or the Repeat button is REPEAT), types the character of a key with no place there,
+and, while the Ctrl button is latched, the next key's character as a control character; it has buttons for BREAK,
+HOLD, F1 and F2 ([the keyboard](#the-keyboard)). **Machine reset** stops at
 `$0066` on the Model III family, whose reset button raises the NMI, and at `$0000` on the Model II, whose reset switch
 resets the Z80. The **Drives** view shows the cassette and drives.
 
@@ -423,7 +451,7 @@ has Level I's, as [above](#level-i).
 | `Trs80RomSourceTests` | Each source builds to its ROM's SHA-256, and with the dumps, byte for byte. |
 | `Trs80Model3RomTests` | The real ROMs, built from source: the Model III and Model 4 boot through `Cass?` and `Memory Size?` to BASIC and run a statement; the 4P, with no disk, says the drive is not ready; versions 1, 2, 3 and 5 of the Model II's boot ROM ask for a diskette; the Model 4 ROM's clock counting the interrupts at 2 and 4 MHz; the Model 4's function keys' codes, with and without shift; `CSAVE` and `CLOAD` at 1500 and 500 baud, a hand-written 1500 baud CAS image loading; Level I booting to `READY`, taking a statement typed in lowercase, and saving and loading at 250 baud; and, with the [DOS images](#doses), each DOS booting to its prompt and listing its directory, and the Model 4's DOSes showing typed text in the case it was typed. |
 | `Trs80Model2Tests` | Banked RAM; the board's wait states in opcode fetches, and in every memory access under the boot ROM; the CTC's mode 2 keyboard interrupt with `RETI`, and an NMI's ignored fetch reading as `RETI`; the clock NMI, and its latch that enabling does not repeat; the 6845; the DMA reading a sector, and its end-of-block vector with and without status affecting it; the PIO showing a two-sided disk; IMD and DMK images. |
-| `Trs80Model2KeyboardTests` | The keys' codes alone, with CAPS, SHIFT and CTRL against the keyboard ROM's tables (with the `trs80m2` set); the codes typed and those no key sends; a code sent at the end of a scan once the last is taken, and latched about 3 ms later; the aging every third call lengthening the scan. |
+| `Trs80Model2KeyboardTests` | The keys' codes alone, with CAPS, SHIFT and CTRL against the keyboard ROM's tables (with the `trs80m2` set); the codes typed and those no key sends; the `$FF` at power-on; a code sent at the end of a scan once the last is taken, and latched about 3 ms later; the aging every third call lengthening the scan; REPEAT sending the last code again, with CTRL with no key down, and a typed code stopping it; keys found by name; and keys held, tapped, rolled over, held with REPEAT, SHIFT, CAPS and CTRL and with the latch full, the codes and the cycles they latch on against the ROM run on an 8021 (with the `trs80m2` set). |
 | `Trs80Model2RomTests` | The boot ROM, built from source, booting TRSDOS 1.2, 2.0a and 2.0b from the [DOS images](#doses), taking the date and time and listing their directories, and each copying a file that its image, saved back, boots with and lists; LS-DOS 6.3.1 dumping memory to a file that its DMK image, saved back, boots with and lists; and TRSDOS-II 4.2, with 512K, from its Teledisk image, taking the date and time and listing its directory, and copying a file that the disk, saved as IMD, boots with and lists. |
 | `TelediskTests` | Teledisk images built in the test, normal and packed (by `LzhufCompressor`, a port of LZHUF.C's compressor), with every sector encoding and flag, the comment, damaged images refused, finding one by its contents and saving it as IMD; and TRSDOS-II 4.2's image read whole, pinned by digest, when it is in `trs80-disks`. |
 | `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the Model II's DMA copying on a T-state of an opcode fetch, alike in its three modes, and its block length and counters, a length of 0 moving 65,537 bytes ([bus timing](#bus-timing-and-reti)); a search writing nothing, and a search and transfer stopping on a match, its vector giving the cause. |
@@ -515,8 +543,6 @@ What the comparison has to allow for:
 
 - **The Model II's disk change signal** always reads 0, as for a drive whose door has not been opened since it was
   last selected: a drive here does not see a disk swapped.
-- **The Model II's keyboard's REPEAT key and held keys.** Typed text arrives as codes, so a key held with REPEAT
-  repeating is not emulated ([the keyboard](#the-keyboard)).
 - **The Model II's boot ROM version 4**, MAME's `cpu_fc86` of 1982-11-18, which MAME lists with no good dump known,
   so `Model2Boot.asm` has no source for it.
 - **The Model II's bus timing**: the DMA taking the bus with BUSREQ and its own read and write cycles, and what the

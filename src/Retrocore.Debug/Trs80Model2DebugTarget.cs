@@ -36,8 +36,45 @@ internal sealed partial class Trs80Model2DebugTarget
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/media"] = Media,
-            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true)
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["trs80m2/key"] = HoldKey
         };
+    }
+
+    /// <summary>
+    ///  Holds a key of the keyboard's matrix down, or lets it go, for as long as the screen's key is held: the
+    ///  <c>trs80m2/key</c> request, with <c>key</c> the key's name (<see cref="Trs80Model2Keyboard.Position"/>, such
+    ///  as <c>A</c>, <c>ENTER</c> or <c>REPEAT</c>) and <c>pressed</c> whether it is down, or <c>releaseAll</c> to let
+    ///  go of every key.
+    /// </summary>
+    /// <param name="args">The request's arguments.</param>
+    /// <returns>The key and whether it is down.</returns>
+    private JsonObject HoldKey(JsonObject args)
+    {
+        Trs80Model2Keyboard keyboard = _machine.Bus.Keyboard;
+        if (args.Bool("releaseAll") == true)
+        {
+            keyboard.ReleaseAll();
+            return new JsonObject { ["releaseAll"] = true };
+        }
+
+        string name = args.String("key") ?? throw new ArgumentException("key is required.");
+        bool pressed = args.Bool("pressed") ?? throw new ArgumentException("pressed is required.");
+        if (Trs80Model2Keyboard.Position(name) is not int position)
+        {
+            throw new ArgumentException($"The Model II's keyboard has no key {name}.");
+        }
+
+        if (pressed)
+        {
+            keyboard.Press(position);
+        }
+        else
+        {
+            keyboard.Release(position);
+        }
+
+        return new JsonObject { ["key"] = name, ["pressed"] = pressed };
     }
 
     /// <summary>

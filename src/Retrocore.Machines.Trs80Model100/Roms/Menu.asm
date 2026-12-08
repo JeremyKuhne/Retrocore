@@ -309,7 +309,7 @@ JMPHL:
 
 ;; Lists in the menu's slots the directory entries whose flags are C, storing each one's address in MNUTBL.
 ;;
-;; In:    C = the flags, L = the first free slot
+;; In:    C = the flags, L = the first free slot, MNUPTR = the next free word of MNUTBL
 ;; Out:   L = the next free slot
 MNUFIL:
     MVI B,$1B
@@ -538,7 +538,7 @@ CMPSTR:
 ;; Clears the function keys' texts (STFNK with NOFNK), then shows their line if it is on (FNKSB).
 ;;
 ;; Entry: STFNK = sets the 8 keys' texts at FNKTXT, 16 bytes each, from the table at HL: each text ends at a byte with
-;;   bit 7 set, its last character, and the rest of its 16 bytes, and the byte after it, is cleared
+;;   bit 7 set, its last character, and the rest of its 16 bytes and the byte after it are cleared
 CLRFLK:
     LXI H,NOFNK
 
@@ -584,7 +584,8 @@ FNKSB:
 ;;
 ;; Out:   HL = the directory entry, zero = clear if found (DIRSRC); the Technical Reference says HL = the file's
 ;;   start, which GTXTTB gives
-;; Entry: CHKDC = looks up the name at DE, as the menu shows it and zero-ended, copied to MNUNAM
+;; Entry: CHKDC = looks up the name at DE, as the menu shows it and zero-ended within
+;;   8 bytes, copied to MNUNAM
 FNDADR:
     LXI D,ADRNAM
 
@@ -926,8 +927,8 @@ POPDRT:
     POP D
     RET
 
-;; Asks More or Quit with the function keys (GETMQ), then puts ADDRSS's keys back and starts the page's line count
-;; again (PAGSET).
+;; Asks More or Quit with the function keys (GETMQ), asking again for C or ENTER, then puts ADDRSS's keys back and
+;; starts the page's line count again (PAGSET).
 ;;
 ;; Out:   A = the key, zero = set for Quit
 MORPMT:

@@ -329,6 +329,71 @@ public partial class Trs80Model3OracleTests
         }
     }
 
+    /// <summary>
+    ///  TRSDOS-II 4.2 boots with 512K, takes the date and time, runs <c>BOOT16</c> and lists its directory. MAME 0.264
+    ///  and 0.289 refuse its Teledisk image for cylinder 72 side 1, which Teledisk listed over more than one turn, so
+    ///  MAME runs an IMD copy that the media library writes from the image as read here, and this side runs the
+    ///  Teledisk image itself.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void Model2TrsdosIIMatchesMame()
+    {
+        string disk = Path.Join(Root, "trs80-disks", "M16TRSDOS42.td0");
+        if (!File.Exists(disk)) { Assert.Inconclusive($"{disk} is missing."); }
+        string mame = FindMame();
+        string sets = Path.Join(Root, "trs80-roms", "mame");
+        if (!Directory.Exists(sets) || !Directory.EnumerateFiles(sets, "trs80m2.*").Any())
+        {
+            Assert.Inconclusive("MAME's trs80m2 ROM set is missing.");
+        }
+
+        (FloppyDisk floppy, string format) = Trs80DiskImage.Read(File.ReadAllBytes(disk), ".td0");
+        DirectoryInfo work = Directory.CreateTempSubdirectory("retrocore-imd");
+        string copy = Path.Join(work.FullName, "M16TRSDOS42.imd");
+        try
+        {
+            EncodedImage imd = ImdFormat.Encode(floppy);
+            imd.Losses.Should().BeEmpty("MAME's copy holds all the Teledisk image's sectors");
+            File.WriteAllBytes(copy, imd.Bytes);
+
+            // TODO: the times are unmeasured; set them from both sides' runs with the images.
+            (double At, string Text)[] script =
+            [
+                .. Keystrokes(30, "11/14/1986\r"),
+                .. Keystrokes(36, "12.00.00\r"),
+                .. Keystrokes(60, "DIR\r")
+            ];
+
+            const double Finish = 75;
+            byte[] dump = RunMame(
+                mame, sets, "trs80m2", ":video_ram", script, Finish, copy, ["-bios", "9733", "-ramsize", "512K"], cpu: ":u12");
+
+            Trs80Model2Machine machine = Trs80Model2RomTests.Create(ramKilobytes: 512);
+            machine.Drives[0].Insert(floppy, "M16TRSDOS42.td0", format);
+            ulong time = 0;
+            foreach ((double at, string text) in script)
+            {
+                ulong target = (ulong)(at * Trs80Model2Timing.ClockHertz);
+                machine.Run(target - time);
+                time = target;
+                foreach (char character in text) { machine.Bus.Keyboard.Type((byte)character); }
+            }
+
+            machine.Run((ulong)(Finish * Trs80Model2Timing.ClockHertz) - time);
+
+            const int Cells = 80 * 24;
+            byte[] oracle = dump[0x10000..(0x10000 + Cells)];
+            Console.WriteLine(Screen(oracle, 80));
+            Encoding.Latin1.GetString(oracle).Should().Contain("BIGBEN", "MAME listed the directory");
+            Match(oracle, [.. Enumerable.Range(0, Cells).Select(machine.Bus.Video.Read)], 80);
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
+    }
+
     private static string Root => ExternalTestData.Root;
 
     // A time in a TRSDOS directory heading, hours, minutes and seconds.

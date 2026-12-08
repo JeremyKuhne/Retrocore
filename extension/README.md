@@ -1544,7 +1544,7 @@ dumps instead, as on the Model I. When the running
 ROM is one the sources build, its source debugs as a ROM module, and Model III and Model
 4 BASIC has the BASIC thread, as Level II does. A Model III with `rom` `level1` runs
 Level I BASIC from `Level1.asm`'s Model III build, with the BASIC thread too. The options
-are `rom`, `ramKilobytes`, `disks` (JV1, JV3, DMK or IMD), `diskController`, `cassette`
+are `rom`, `ramKilobytes`, `disks` (JV1, JV3, DMK, IMD or Teledisk), `diskController`, `cassette`
 and `fastCassette` (Model III and 4), `fastDisk` and `bootRom` (Model II), `bootSeconds`,
 `screen` and `speed`. On the Model III family the panel takes the Model I's keys; on the
 Model II it types ASCII, with **Escape** for BREAK and buttons for HOLD, F1 and F2. See

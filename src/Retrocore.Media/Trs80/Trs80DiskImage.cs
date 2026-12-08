@@ -7,7 +7,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Media.Trs80;
 
 /// <summary>
-///  Reads a TRS-80 disk image in whichever format it is: JV1, JV3, DMK or IMD; or a Color Computer's, JVC or DMK.
+///  Reads a TRS-80 disk image in whichever format it is: JV1, JV3, DMK, IMD or Teledisk (TD0); or a Color Computer's,
+///  JVC or DMK.
 /// </summary>
 public static class Trs80DiskImage
 {
@@ -26,6 +27,7 @@ public static class Trs80DiskImage
             ".jv1" => "JV1",
             ".dmk" => "DMK",
             ".imd" => "IMD",
+            ".td0" => "TD0",
             _ => Detect(image)
         };
 
@@ -34,6 +36,7 @@ public static class Trs80DiskImage
             "JV3" => Jv3Format.Read(image),
             "DMK" => DmkFormat.Read(image),
             "IMD" => ImdFormat.Read(image),
+            "TD0" => TelediskFormat.Read(image),
             _ => Jv1Format.Read(image)
         };
 
@@ -77,12 +80,13 @@ public static class Trs80DiskImage
         return dmk ? (DmkFormat.Read(image), "DMK") : (KayproFormat.Read(image), "IMG");
     }
 
-    // IMD has a signature, JV3 a table whose sectors fit the file, and DMK a header whose tracks are the whole file.
-    // JV1 is any whole number of 256-byte sectors, a last track cut short included. A DMK image with more after its
-    // tracks comes last, as JV1's sector data can pass for its loose header.
+    // IMD has a signature, Teledisk one with a CRC, JV3 a table whose sectors fit the file, and DMK a header whose
+    // tracks are the whole file. JV1 is any whole number of 256-byte sectors, a last track cut short included. A DMK
+    // image with more after its tracks comes last, as JV1's sector data can pass for its loose header.
     private static string Detect(ReadOnlySpan<byte> image)
     {
         if (ImdFormat.IsImd(image)) { return "IMD"; }
+        if (TelediskFormat.IsTeledisk(image)) { return "TD0"; }
         if (Jv3Format.IsJv3(image)) { return "JV3"; }
         if (DmkFormat.IsDmk(image) && DmkFormat.ImageLength(image) == image.Length) { return "DMK"; }
         if (image.Length != 0 && image.Length % Jv1Format.SectorSize == 0) { return "JV1"; }

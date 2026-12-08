@@ -363,8 +363,8 @@ internal static class MachineCatalog
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
-    private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd"];
-    private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk"];
+    private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd", "td0"];
+    private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk", "td0"];
     private static readonly string[] s_commodoreDisks = ["d64", "g64"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
 

@@ -268,13 +268,17 @@ public partial class Trs80Model3OracleTests
 
     /// <summary>
     ///  LS-DOS 6.3.1 on the Model II boots from drive 0, with version 5 of the boot ROM, takes the date and lists its
-    ///  directory. MAME's <c>trs80m2</c> reads no DMK image (its software list marks <c>lsdos631</c> unsupported), so
-    ///  MAME runs an IMD copy of <c>M2LSDOS631.dmk</c> that the media library writes, and this side runs the DMK image
+    ///  directory, first, in the second run, dumping memory to a new file, <c>SAVED/CMD</c>, which the listing then
+    ///  shows. MAME's <c>trs80m2</c> reads no DMK image (its software list marks <c>lsdos631</c> unsupported), so MAME
+    ///  runs an IMD copy of <c>M2LSDOS631.dmk</c> that the media library writes, and this side runs the DMK image
     ///  itself.
     /// </summary>
+    /// <param name="command">A command run before the listing, or empty for none.</param>
     [TestMethod]
     [TestCategory("Conformance")]
-    public void Model2LsDosMatchesMame()
+    [DataRow("")]
+    [DataRow("DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')")]
+    public void Model2LsDosMatchesMame(string command)
     {
         string disk = Path.Join(Root, "trs80-disks", "M2LSDOS631.dmk");
         if (!File.Exists(disk)) { Assert.Inconclusive($"{disk} is missing."); }
@@ -294,15 +298,19 @@ public partial class Trs80Model3OracleTests
             EncodedImage imd = ImdFormat.Encode(floppy);
             imd.Losses.Should().BeEmpty("MAME's copy holds all the DMK image's sectors");
             File.WriteAllBytes(copy, imd.Bytes);
+            // A command is typed at 30 seconds and the listing asked for 20 seconds later, LS-DOS having written the
+            // file within 10 seconds here and in MAME.
+            bool writes = command.Length > 0;
             (double At, string Text)[] script =
             [
                 .. Keystrokes(20, "11/14/86\r"),
                 .. Keystrokes(23, "\r"),
-                .. Keystrokes(30, "DIR\r")
+                .. writes ? Keystrokes(30, command + "\r") : [],
+                .. Keystrokes(writes ? 50 : 30, "DIR\r")
             ];
 
-            const double Finish = 40;
-            dump = RunMame(mame, sets, "trs80m2", ":video_ram", script, Finish, copy, ["-bios", "9733"], cpu: ":u12");
+            double finish = writes ? 60 : 40;
+            dump = RunMame(mame, sets, "trs80m2", ":video_ram", script, finish, copy, ["-bios", "9733"], cpu: ":u12");
 
             Trs80Model2Machine machine = Trs80Model2RomTests.Create();
             machine.Drives[0].Insert(floppy, "M2LSDOS631.dmk", format);
@@ -315,12 +323,17 @@ public partial class Trs80Model3OracleTests
                 foreach (char character in text) { machine.Bus.Keyboard.Type((byte)character); }
             }
 
-            machine.Run((ulong)(Finish * Trs80Model2Timing.ClockHertz) - time);
+            machine.Run((ulong)(finish * Trs80Model2Timing.ClockHertz) - time);
 
             const int Cells = 80 * 24;
             byte[] oracle = dump[0x10000..(0x10000 + Cells)];
             Console.WriteLine(Screen(oracle, 80));
             Encoding.Latin1.GetString(oracle).Should().Contain("FLOPPY/DCT", "MAME listed the directory");
+            if (writes)
+            {
+                Encoding.Latin1.GetString(oracle).Should().Contain("SAVED/CMD    +", "MAME wrote the file");
+            }
+
             Match(oracle, [.. Enumerable.Range(0, Cells).Select(machine.Bus.Video.Read)], 80);
         }
         finally

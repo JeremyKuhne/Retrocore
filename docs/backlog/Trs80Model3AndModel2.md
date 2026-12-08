@@ -97,26 +97,26 @@ Model II.
      It stops there because it is the Model 16's TRSDOS-II, which needs the 68000 board's memory. After `Loading`, its
      disk routine at `$1278` reads the directory on track 21 again, and the routine at `$1549` then:
      - selects bank 15 for the upper 32K (port `$FF`);
-     - writes `$03` to port `$DF` and `$80` to port `$DE`, the board's latches: MAME labels `$DF`'s bits A15-A22 and
-       `$DE`'s bit 7 A14, which choose the 68000 RAM the Z80's `$8000`-`$FFFF` sees, and `$DE`'s bits 2 and 3 the
-       68000's HALT and RESET, which `$80` clears;
+     - writes `$03` to port `$DF` and `$80` to port `$DE`, the board's latches. MAME labels `$DF`'s bits A15-A22 and
+       `$DE`'s bit 7 A14, though its driver never maps them; on the board they presumably choose the 68000 RAM the
+       Z80's `$8000`-`$FFFF` sees. It labels `$DE`'s bits 2 and 3 the 68000's HALT and RESET, which `$80` clears;
      - and sets the stack to `$C000`, in that window.
 
      The `$DF` value comes from a probe. At `$1E29` the loader tests bank 15 alone; when it does not answer as ordinary
-     RAM, as on a Model 16, whose bank 15 is the board's window, it steps `$DF` through 7, 11 and on, with `$DE` at
-     `$84`, keeps the last value that answers, and copies it into the routine at `$1549`. Here the first step fails, so
-     it settles on `$03`.
+     RAM, as presumably on a Model 16, whose bank 15 would be the board's window, it steps `$DF` through 7, 11 and on,
+     with `$DE` at `$84`, keeps the last value before the first that fails, and copies it to `$1566`, the operand of
+     the routine's `LD A,$03`. Here the first step fails, so it settles on `$03`.
 
      With no board, nothing answers in the window: a push is lost and a pop reads back `$FF`s, so the first `RET` from
-     that stack, at `$1885` after the `CALL` at `$1952`, goes to `$FFFF`, and this machine reads `$FF` there
-     (`RST 38`) and runs into `$0038`. Taking the 68000 out of halt and reset, and the disk's comment, which says it
-     holds TRSDOS-16 4.1 as well, suggest the 68000 itself has to run too. MAME's `trs80m16` driver stores the `$DE`
-     and `$DF` latches but never maps them, and its 68000 is disabled with an empty memory map, so MAME stops there
-     too: at its default RAM it reads the empty bank as `$00`, so that `RET` goes to `$0000`, and it shows `ERROR` and
-     `RE-BOOT`. Which a real Model II's bus gives for memory nothing answers is unchecked. Booting it needs the Model
-     16's 68000 board, its RAM behind bank 15 and the `$DE`/`$DF` latches, and probably a 68000 core, which this
-     repository does not have; the board is out of this backlog's scope. Mapping only its RAM may take the Z80 side
-     further, but that is untried.
+     that stack, at `$1885` after the `CALL` at `$1952`, goes to `$FFFF`, and this machine reads `$FF` there (`RST 38`)
+     and runs into `$0038`. Taking the 68000 out of halt and reset, and the disk's comment, which says it holds
+     TRSDOS-16 4.1 as well, suggest the 68000 itself has to run too. MAME's `trs80m16` driver latches `$DF`, and `$DE`,
+     which also drives the 68000's HALT and RESET lines, but never maps the window, and its 68000 is disabled with an
+     empty memory map, so MAME stops there too. At its default 256K it reads the empty bank as `$00`, so that `RET` goes
+     to `$0000`; it then shows `ERROR` and `RE-BOOT`, by a path from `$0000` that is untraced. What a real Model II's
+     bus returns for memory that nothing answers is unchecked. Booting it needs the Model 16's 68000 board, its RAM
+     behind bank 15 and the `$DE`/`$DF` latches, and probably a 68000 core, which this repository does not have; the
+     board is out of this backlog's scope. Mapping only its RAM may take the Z80 side further, but that is untried.
 3. **An oracle.** Done: `Trs80Model3OracleTests` compares video RAM with MAME's `trs80m3`, `trs80m4` and `trs80m2`
    after the same keystrokes. It covers BASIC on the Model III and 4, the five DOSes, from seven images, booting and
    listing their directories, versions 1, 2, 3 and 5 of the Model II's boot ROM asking for a diskette, and TRSDOS 1.2,

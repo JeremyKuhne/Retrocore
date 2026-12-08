@@ -100,8 +100,8 @@ ignores: an NMI taken before an `ED`-prefixed instruction, whose handler starts 
 `RETI`. The chips' manuals describe their decoding that way, but no trace of the chips confirms it
 ([bus timing](#bus-timing-and-reti)).
 
-The Model 16, 16B and Tandy 6000 add a 68000 board, which is not emulated: they run what a Model II or 12 runs, such as
-TRSDOS-II, and not TRS-XENIX.
+The Model 16, 16B and Tandy 6000 add a 68000 board, which is not emulated: they run what a Model II or 12 runs, and not
+TRS-XENIX, or the Model 16's TRSDOS-II 4.2, which maps the board's RAM into the Z80's upper 32K.
 
 ### The keyboard
 
@@ -262,9 +262,10 @@ by reading it back through a DMA search, with port A at its own code; while the 
 overwrote TRSDOS's seek routine, and the copy stopped with `ERROR 128`, where MAME 0.289's, given the same keys by hand,
 finishes. LS-DOS 6.3.1 boots, takes the date and lists its directory (`Trs80Model2Tests.BootsLsDos`), and matches MAME
 0.289 through the listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy.
-TRSDOS-II 4.2 is a Teledisk image, which reads whole (`TelediskTests.ReadsTrsdosII`) but does not boot yet: its boot
-code passes its checks and shows `64K Memory` and `Loading`, as in MAME, then runs into empty memory where MAME shows
-`ERROR` (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+TRSDOS-II 4.2 is a Teledisk image, which reads whole (`TelediskTests.ReadsTrsdosII`) but does not boot: its boot code
+passes its checks and shows `64K Memory` and `Loading`, as in MAME, then maps the Model 16's 68000 board's RAM into the
+upper 32K (bank 15, with ports `$DE` and `$DF`) and puts its stack there, which neither this machine nor MAME has
+(see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
 Each of the Model III's and 4's DOSes writes a file, `SAVED/CMD`, and the image the disk is saved to boots and lists
 it (`Trs80Model3RomTests.DosSavesAFile`). TRSDOS 1.3, 6.0 and 6.2 and LS-DOS 6.3 dump memory to it, and SMAL-LDOS,
@@ -493,8 +494,9 @@ What the comparison has to allow for:
 
 ## What is not done yet
 
-- **The Model II's DOSes.** TRSDOS-II 4.2, which reads from its Teledisk image, does not boot, and LS-DOS 6.3.1
-  writing a file is untested (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+- **The Model II's DOSes.** TRSDOS-II 4.2, which reads from its Teledisk image, does not boot without the Model 16's
+  68000 board, and LS-DOS 6.3.1 writing a file is untested (see the
+  [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 - **The Model II's disk change signal** always reads 0, as for a drive whose door has not been opened since it was
   last selected: a drive here does not see a disk swapped.
 - **The Model II's keyboard's REPEAT key and held keys.** Typed text arrives as codes, so a key held with REPEAT

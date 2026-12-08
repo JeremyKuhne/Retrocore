@@ -210,7 +210,8 @@ public class WesternDigitalIdleTests
         object theirs = reference.CaptureState().State;
         foreach (FieldInfo field in mine.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (field.Name == "Cylinders") { continue; }
+            // The reference predates the drives' disk change latch.
+            if (field.Name is "Cylinders" or "DoorsOpened") { continue; }
             // The two classes' phases are enums of their own, so they are compared by value.
             object? expected = Plain(theirs.GetType().GetField(field.Name)?.GetValue(theirs));
             Plain(field.GetValue(mine)).Should().Be(expected, $"{field.Name} after {after}");

@@ -5,9 +5,9 @@ known good dump, byte-identical to MAME's dumps, and boot to their prompts. This
 the Model I. Hardware beyond that, such as the RS-232 ports, hard disks and the Model 16's 68000, is out of its
 scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-yet) lists it.
 
-**Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal; its
-keyboard's REPEAT key and the `$FF` its ROM sends at power-on; TRSDOS-II 4.2 against MAME, and its writing; MAME's
-`cpu_fc86` Model II boot ROM, which needs a good dump; and LS-DOS 6.3.1 writing on the Model II.
+**Status:** every stage is built; what each still lacks is listed with it: the Model II's keyboard's REPEAT key and
+the `$FF` its ROM sends at power-on; TRSDOS-II 4.2 against MAME, and its writing; MAME's `cpu_fc86` Model II boot ROM,
+which needs a good dump; and LS-DOS 6.3.1 writing on the Model II.
 
 ## Stages
 
@@ -69,7 +69,16 @@ keyboard's REPEAT key and the `$FF` its ROM sends at power-on; TRSDOS-II 4.2 aga
        vertical sync was high, where the manual's logic latches each tick, which reading `$FE` clears, and only gates it
        (`Trs80Model2Tests.ClockLatchesEachTick`). MAME's clock still gains that way, so the seconds in the listing's
        heading are allowed to differ.
-     - **Disk change.** Port A's bit 2 always reads 0 here; a drive does not report its door opening.
+     - **Disk change.** Done: port A's bit 2 had always read 0, so a drive never reported a disk swapped. Each drive
+       now latches its disk change as a disk goes in or comes out, port A shows the selected drive's, and deselecting
+       a drive with a disk in clears it, as the Technical Reference Manual's Table 7 ("the selected drive has had its
+       door opened since it was last selected") and Shugart's SA800 and SA850 OEM manuals give it; writing the select
+       again for the same drive is no deselect (`Trs80Model2Tests.PortAShowsADiskChange`). TRSDOS 1.2 reads the bit
+       before each access and, set, restores the drive and reads its description again: with a disk swapped in drive 1
+       between two `DIR :1` listings it now restores drive 1 for the second, where it had sought straight to the
+       directory (`Trs80Model2RomTests.NoticesASwappedDisk`). The MAME comparison's correction of port A still holds
+       (see [Disk change](../Trs80Model3And2.md#disk-change)). Unchecked: whether the Model II's drives latch a door
+       opened while selected, as the manual's wording has it and as here, or only while deselected, as Shugart's.
    - **LS-DOS 6.3.1 boots.** Done: from its DMK image it shows its welcome screen, takes the date and lists its
      directory (`Trs80Model2Tests.BootsLsDos`). Its boot had slowed: launched through the debug adapter at full speed,
      it reached the date prompt in 13 seconds at #32 and in 151 at `fa0b5b2`, so a launch watched for less looked blank;

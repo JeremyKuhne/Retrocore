@@ -134,6 +134,50 @@ public class Trs80Model2RomTests
     }
 
     /// <summary>
+    ///  TRSDOS 1.2 notices a disk swapped in drive 1 between two listings of its directory, by the drive's disk change
+    ///  signal (port <c>$E0</c> bit 2): it restores the drive and reads the new disk's description from track 0 before
+    ///  going back to the directory on cylinder 44, where with the same disk left in it goes straight to the directory.
+    ///  While the signal read 0, it took the new disk for the old one. TRSDOS 2.0a and 2.0b restore before each
+    ///  listing either way, so only 1.2 shows it. The disk swapped in is a second copy of the image. The test is
+    ///  inconclusive without the image.
+    /// </summary>
+    /// <param name="swap">Whether drive 1's disk is swapped between the listings.</param>
+    /// <param name="restores">Whether TRSDOS restores drive 1 for the second listing.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, true)]
+    public void NoticesASwappedDisk(bool swap, bool restores)
+    {
+        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "M2TRSDOS12.imd");
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
+
+        Trs80Model2Machine machine = Create();
+        FloppyMedia.Insert(machine.Drives[0], path, FloppyFamily.Trs80);
+        FloppyMedia.Insert(machine.Drives[1], path, FloppyFamily.Trs80);
+        Boot(machine);
+        Type(machine, "DIR :1\r");
+        ShowsWithin(machine, "HERZ50", seconds: 20);
+        machine.Run(Trs80Model2Timing.ClockHertz);
+        const int DirectoryCylinder = 44;
+        machine.Bus.Disks.Cylinder(1).Should().Be(DirectoryCylinder, "the listing left the head on the directory");
+
+        if (swap) { FloppyMedia.Insert(machine.Drives[1], path, FloppyFamily.Trs80); }
+        Type(machine, "DIR :1\r");
+
+        // The head's lowest cylinder over the second listing, a millisecond at a time.
+        int lowest = int.MaxValue;
+        for (int millisecond = 0; millisecond < 6000; millisecond++)
+        {
+            machine.Run(Trs80Model2Timing.ClockHertz / 1000);
+            lowest = Math.Min(lowest, machine.Bus.Disks.Cylinder(1));
+        }
+
+        lowest.Should().Be(restores ? 0 : DirectoryCylinder);
+        machine.Bus.Disks.Cylinder(1).Should().Be(DirectoryCylinder, "the second listing read the directory");
+        Screen(machine).Should().NotContain("ERROR");
+    }
+
+    /// <summary>
     ///  TRSDOS-II 4.2 for the Model 16 boots from its Teledisk image with 512K: it puts its stack in bank 15, the
     ///  last 32K bank, so with 64K, where bank 15 reads <c>$FF</c>, its first return from that stack goes to
     ///  <c>$FFFF</c> after <c>Loading</c>. It takes the date and time, runs <c>BOOT16</c> and lists its directory. The test is

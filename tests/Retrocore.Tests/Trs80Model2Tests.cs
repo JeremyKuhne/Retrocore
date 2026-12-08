@@ -352,6 +352,60 @@ public class Trs80Model2Tests
     }
 
     /// <summary>
+    ///  The PIO's port A shows, in bit 2, that the selected drive's door has opened since the drive was last selected,
+    ///  as the Technical Reference Manual's Table 7 gives it: a drive latches it as a disk goes in or comes out, shows
+    ///  it while selected, and clears it as it is deselected with a disk in, as Shugart's drives reset their disk
+    ///  change line. Writing the select again for the same drive is no deselect, as TRSDOS 1.2 does before each
+    ///  access.
+    /// </summary>
+    [TestMethod]
+    public void PortAShowsADiskChange()
+    {
+        Trs80Model2Machine machine = Create(new());
+        Trs80Model2Bus bus = machine.Bus;
+        const byte SelectDrive0 = 0xCE;
+        const byte SelectDrive1 = 0xCD;
+        const byte SelectNone = 0xCF;
+
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0, "no door has opened");
+        machine.Drives[1].Eject();
+        bus.Out(0xEF, SelectDrive1);
+        (bus.In(0xE0) & 0x04).Should().Be(0, "opening an empty drive changes nothing it reports");
+
+        machine.Drives[0].Insert(new FloppyDisk(), "first", "IMD");
+        (bus.In(0xE0) & 0x04).Should().Be(0, "drive 0 is not selected");
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0x04, "a disk went into drive 0 while it was deselected");
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0x04, "selecting the same drive again does not deselect it");
+        bus.Out(0xEF, SelectNone);
+        (bus.In(0xE0) & 0x04).Should().Be(0, "no drive is selected");
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0, "deselecting drive 0 with its disk in cleared it");
+
+        machine.Drives[0].Insert(new FloppyDisk(), "second", "IMD");
+        (bus.In(0xE0) & 0x04).Should().Be(0x04, "the disk was swapped since drive 0 was last selected");
+        bus.Out(0xEF, SelectDrive1);
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0);
+
+        machine.Drives[0].Eject();
+        bus.Out(0xEF, SelectDrive1);
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0x04, "a drive deselected with its door open keeps the latch");
+        machine.Drives[0].Insert(new FloppyDisk(), "third", "IMD");
+        bus.Out(0xEF, SelectDrive1);
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0);
+
+        machine.Drives[1].Insert(new FloppyDisk(), "fourth", "IMD");
+        (bus.In(0xE0) & 0x04).Should().Be(0, "only the selected drive's latch is read");
+        bus.Out(0xEF, SelectDrive1);
+        (bus.In(0xE0) & 0x04).Should().Be(0x04, "drive 1 keeps its own latch");
+    }
+
+    /// <summary>
     ///  With the PIO's port A in bit control mode, as LS-DOS 6.3.1 sets it to take the FD1791's INTRQ as an interrupt,
     ///  the PIO reads port A at every T-state, and with it whether the selected drive's disk is two-sided. That costs
     ///  nothing: once it sorted all the disk's tracks each time, which slowed LS-DOS's boot after its welcome screen

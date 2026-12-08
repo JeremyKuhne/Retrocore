@@ -5,7 +5,7 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import { Script, createContext } from "node:vm";
-import { panelJoystick, panelKeyCode, webviewHtml } from "../display";
+import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "../display";
 
 function panelScript(focusOnLoad = true): string {
     const html = webviewHtml("NONCE", focusOnLoad);
@@ -96,7 +96,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model100-reset", "kaypro-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -376,6 +376,71 @@ test("the VIC-20 types PETSCII, shows its Datasette stopped and its drive by dev
     }
     byId.get("vic20-reset")?.dispatch("click");
     assert.deepEqual(posted.splice(0), [{ command: "reset" }], "the reset switch");
+});
+
+test("the Model II holds its keys on its keyboard's matrix while they are down, and Alt or the Repeat button holds REPEAT", () => {
+    const { posted, screen, byId, window } = loadPanel();
+    window.dispatch("message", { data: {
+        machine: "trs80-model2", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    assert.deepEqual(posted.filter(message => "error" in (message as object)), [], "the frame draws without an error");
+    assert.match(byId.get("hint")?.textContent ?? "", /Alt or the Repeat button: REPEAT/);
+    posted.splice(0);
+    const key = (type: string, code: string, name = "", modifiers: Record<string, boolean> = {}): void =>
+        screen.dispatch(type, { key: name, code, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...modifiers });
+    const matrix = (name: string, pressed: boolean): unknown => ({ matrix: { key: name, pressed } });
+
+    // A key held with REPEAT: the browser's own repeats are not sent, as the keyboard's ROM repeats it.
+    key("keydown", "AltLeft", "Alt", { altKey: true });
+    key("keydown", "KeyA", "a", { altKey: true });
+    key("keydown", "KeyA", "a", { altKey: true, repeat: true });
+    key("keyup", "KeyA", "a", { altKey: true });
+    key("keyup", "AltLeft", "Alt");
+    assert.deepEqual(posted.splice(0), [matrix("REPEAT", true), matrix("A", true), matrix("A", false), matrix("REPEAT", false)]);
+
+    // SHIFT and CTRL are keys of their own; both Ctrl keys hold CTRL until the last is let go.
+    key("keydown", "ShiftRight", "Shift", { shiftKey: true });
+    key("keydown", "Digit2", "@", { shiftKey: true });
+    key("keyup", "Digit2", "@", { shiftKey: true });
+    key("keyup", "ShiftRight", "Shift");
+    key("keydown", "ControlLeft", "Control", { ctrlKey: true });
+    key("keydown", "ControlRight", "Control", { ctrlKey: true });
+    key("keyup", "ControlLeft", "Control", { ctrlKey: true });
+    key("keyup", "ControlRight", "Control");
+    assert.deepEqual(posted.splice(0), [
+        matrix("Right SHIFT", true), matrix("2", true), matrix("2", false), matrix("Right SHIFT", false),
+        matrix("CTRL", true), matrix("CTRL", false)
+    ]);
+
+    // The Repeat button holds REPEAT until it is clicked again, Alt meanwhile changing nothing.
+    const repeat = byId.get("model2-repeat") as Element;
+    repeat.dispatch("click");
+    assert.equal(repeat.getAttribute("aria-pressed"), "true");
+    key("keydown", "AltRight", "Alt", { altKey: true });
+    key("keyup", "AltRight", "Alt");
+    repeat.dispatch("click");
+    assert.equal(repeat.getAttribute("aria-pressed"), "false");
+    assert.deepEqual(posted.splice(0), [matrix("REPEAT", true), matrix("REPEAT", false)]);
+
+    // A key the Model II has no place for types its character; the keys held let go when the panel loses focus.
+    key("keydown", "Backslash", "\\");
+    key("keydown", "KeyB", "b");
+    key("keydown", "Numpad7", "7");
+    window.dispatch("blur");
+    assert.deepEqual(posted.splice(0), [{ code: 92 }, matrix("B", true), matrix("Keypad 7", true), matrix("B", false), matrix("Keypad 7", false)]);
+    key("keyup", "KeyB", "b");
+    assert.deepEqual(posted.splice(0), [], "a key let go after the blur sends nothing more");
+
+    // Ctrl+F12 still resets.
+    key("keydown", "F12", "F12", { ctrlKey: true });
+    assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
+
+    // The extension passes on a key's name and whether it is down, and nothing else.
+    assert.deepEqual(panelMatrixKey({ matrix: { key: "A", pressed: true, extra: 1 } }), { key: "A", pressed: true });
+    assert.equal(panelMatrixKey({ matrix: { key: "A" } }), undefined);
+    assert.equal(panelMatrixKey({ matrix: { key: "", pressed: true } }), undefined);
+    assert.equal(panelMatrixKey({ code: 3 }), undefined);
 });
 
 test("the 64 types PETSCII, shows its PAL frame's shape, and the numeric keypad is its joystick while Joystick names a port", () => {

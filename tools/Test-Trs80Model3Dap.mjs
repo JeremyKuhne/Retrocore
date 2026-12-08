@@ -186,6 +186,14 @@ try {
     await launch({ machine: "trs80-model2" }, [], null);
     await screen("INSERT DISKETTE");
 
+    // The Model II's keys are held on its keyboard's matrix, by name, until they are let go, as REPEAT needs.
+    assert.deepEqual(await request("trs80m2/key", { key: "REPEAT", pressed: true }), { key: "REPEAT", pressed: true });
+    assert.deepEqual(await request("trs80m2/key", { key: "a", pressed: true }), { key: "a", pressed: true });
+    assert.deepEqual(await request("trs80m2/key", { key: "a", pressed: false }), { key: "a", pressed: false });
+    await assert.rejects(request("trs80m2/key", { key: "`", pressed: true }), /has no key `/);
+    await assert.rejects(request("trs80m2/key", { key: "A" }), /pressed is required/);
+    assert.deepEqual(await request("trs80m2/key", { releaseAll: true }), { releaseAll: true });
+
     // The Model III with Level I BASIC, from Level1.asm's Model III build, has a BASIC thread too: RUN stops on it at
     // its first statement, and a pause at INPUT shows the INPUT's line.
     await launch({ machine: "trs80-model3", rom: "level1" }, ["basicStart"], null);
@@ -244,7 +252,7 @@ try {
     assert.equal(top.instructionPointerReference, "0x0000");
 
     await request("disconnect");
-    console.log("Model III, 4, 4P, II and 16 DAP passed: missing dumps, each machine's boot from stand-in dumps and the SDK's ROMs, BASIC's thread, threads, hardware and the Model II's reset stop.");
+    console.log("Model III, 4, 4P, II and 16 DAP passed: missing dumps, each machine's boot from stand-in dumps and the SDK's ROMs, BASIC's thread, threads, hardware, the Model II's held keys and its reset stop.");
 } finally {
     clearTimeout(timeout);
     close();

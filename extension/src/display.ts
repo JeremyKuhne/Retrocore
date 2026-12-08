@@ -17,6 +17,21 @@ export function panelKeyCode(input: unknown): number | undefined {
         && Number.isInteger(input.code) && input.code >= 0 && input.code <= 259 ? input.code : undefined;
 }
 
+/** A key of the Model II's matrix held down or let go, for trs80m2/key: the key's name and whether it is down. */
+export interface PanelMatrixKey { key: string; pressed: boolean }
+
+/**
+ * A key of the Model II's matrix in a message from the display panel, as the screen holds it while its key is down
+ * and the Repeat button while it is latched, or undefined for another message.
+ */
+export function panelMatrixKey(input: unknown): PanelMatrixKey | undefined {
+    if (typeof input !== "object" || input === null || !("matrix" in input)) return undefined;
+    const matrix = input.matrix;
+    if (typeof matrix !== "object" || matrix === null) return undefined;
+    const { key, pressed } = matrix as Record<string, unknown>;
+    return typeof key === "string" && key.length > 0 && key.length <= 16 && typeof pressed === "boolean" ? { key, pressed } : undefined;
+}
+
 /** A control port's joystick as the display panel's keys hold it, for retro/joystick. */
 export interface PanelJoystick { port: 1 | 2; up: boolean; down: boolean; left: boolean; right: boolean; fire: boolean }
 
@@ -100,6 +115,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="0" title="HOLD">Hold</button>
 <button data-code="1" title="F1">F1</button>
 <button data-code="2" title="F2">F2</button>
+<button id="model2-repeat" aria-pressed="false" title="REPEAT: stays down until clicked again (or hold Alt). With a key held, the keyboard sends its code again about every 64 ms">Repeat</button>
 <button id="model2-reset" title="The reset switch (or Ctrl+F12 or Ctrl+Break): the boot ROM starts again">Reset</button>
 </span>
 <span class="keys" data-machine="trs80-model100">
@@ -515,6 +531,28 @@ function sendStick(){
     for(const code of stickHeld)for(const name of stickKeys[code])state[name]=true;
     api.postMessage({joystick:state});
 }
+// The Model II's keys by their place on the keyboard, held on its matrix while they are down, so that the keyboard's
+// own ROM finds them, as REPEAT needs: the letters, digits and punctuation, the keypad, the arrows, ENTER, BACKSPACE,
+// TAB, BREAK (Escape), SHIFT, CTRL, CAPS (Caps Lock) and REPEAT (Alt). Other keys type their character.
+const model2Keys={Space:'SPACE',Enter:'ENTER',Backspace:'BACKSPACE',Tab:'TAB',Escape:'BREAK',ArrowLeft:'Left',ArrowRight:'Right',
+    ArrowUp:'Up',ArrowDown:'Down',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',
+    Period:'.',Slash:'/',NumpadDecimal:'Keypad .',NumpadEnter:'Keypad ENTER',ShiftLeft:'SHIFT',ShiftRight:'Right SHIFT',
+    ControlLeft:'CTRL',ControlRight:'CTRL',CapsLock:'CAPS',AltLeft:'REPEAT',AltRight:'REPEAT'};
+for(let i=0;i<26;i++)model2Keys['Key'+String.fromCharCode(65+i)]=String.fromCharCode(65+i);
+for(let i=0;i<10;i++){model2Keys['Digit'+i]=String(i);model2Keys['Numpad'+i]='Keypad '+i;}
+// The keys held down now, by key code, and whether the Repeat button holds REPEAT.
+const model2Held=new Set();
+let model2Repeat=false;
+const model2Key=event=>machine()==='trs80-model2'&&ctrl.getAttribute('aria-pressed')!=='true'&&event.code in model2Keys;
+function holdModel2(name,pressed){api.postMessage({matrix:{key:name,pressed}});}
+// Lets go of a key unless another key held, or the Repeat button, still holds it.
+function releaseModel2(code){
+    const name=model2Keys[code];
+    model2Held.delete(code);
+    if([...model2Held].some(held=>model2Keys[held]===name)||(name==='REPEAT'&&model2Repeat))return;
+    holdModel2(name,false);
+}
+function releaseAllModel2(){for(const code of [...model2Held])releaseModel2(code);}
 // Each machine's codes for its special keys: the Model I and Color Computer have arrows, CLEAR (Home) and BREAK
 // (Escape).
 const keys={
@@ -555,7 +593,7 @@ const hints={
     'apple2':'Ctrl+letter: control character · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Closed Apple',
     'trs80-model1':'Esc: BREAK · Home: CLEAR · arrows: the arrow keys · Ctrl+F12: reset',
     'trs80-model3':'Esc: BREAK · Home: CLEAR · arrows: the arrow keys · Ctrl+F12: reset',
-    'trs80-model2':'Esc: BREAK · Ctrl+letter: control character · arrows: the arrow keys · Ctrl+F12: reset',
+    'trs80-model2':'Keys are held as on the Model II, by their place on the keyboard · Esc: BREAK · Caps Lock: CAPS · Alt or the Repeat button: REPEAT, which sends a held key again · arrows: the arrow keys · Ctrl+F12: reset',
     'kaypro2':'Ctrl+letter: control character · Esc: ESC · arrows: the arrow keys · Ctrl+F12: reset',
     'trs80-model100':'Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · Pause: PAUSE · the buttons: F1-F8, LABEL, PRINT, PASTE, PAUSE, BREAK · Ctrl+F12: RESET',
     'apple3':'Ctrl+letter: control character · arrows and Esc: the arrow and ESCAPE keys · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Solid Apple',
@@ -620,8 +658,9 @@ watchRatio();
 function showKeys(){
     layout();
     // Keypad keys held as the machine, its model, its standard or a 64's VIC-II changed are not sent again: their keyup
-    // may not be the 64's.
+    // may not be the 64's. The Model II's keys held are let go.
     stickHeld.clear();
+    releaseAllModel2();
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     const hint=board()?boardHint:(hints[machine()]??'');
     document.getElementById('hint').textContent=hint+' · right-click or Shift+Insert: paste · F1-F11 and Ctrl+Shift+P stay with VS Code';
@@ -690,6 +729,16 @@ screen.addEventListener('keydown',event=>{
     if(event.shiftKey&&event.key==='Insert'){
         api.postMessage({command:'paste'});event.preventDefault();return;
     }
+    // The Model II's keys are held on its matrix until they are let go; the browser's repeats are not its own.
+    if(model2Key(event)){
+        if(!model2Held.has(event.code)){
+            const name=model2Keys[event.code];
+            const down=[...model2Held].some(held=>model2Keys[held]===name)||(name==='REPEAT'&&model2Repeat);
+            model2Held.add(event.code);
+            if(!down)holdModel2(name,true);
+        }
+        event.preventDefault();return;
+    }
     // CONTROL with @, a letter or [ \\ ] ^ _ is that character less 64.
     if(event.ctrlKey&&!event.altKey&&event.key.length===1){
         const upper=event.key.toUpperCase().charCodeAt(0);
@@ -707,7 +756,8 @@ screen.addEventListener('keyup',event=>{
     if(forVsCode(event))return;
     event.stopPropagation();
     if(stickKey(event)){stickHeld.delete(event.code);sendStick();event.preventDefault();return;}
-    if(event.code==='AltLeft'||event.code==='AltRight'){
+    if(model2Held.has(event.code)){releaseModel2(event.code);event.preventDefault();return;}
+    if(machine()!=='trs80-model2'&&(event.code==='AltLeft'||event.code==='AltRight')){
         const button=event.code==='AltLeft'?0:1;
         apple[button].held=false;setApple(button);event.preventDefault();
     }
@@ -723,6 +773,15 @@ screen.addEventListener('paste',event=>{
 window.addEventListener('blur',()=>{
     for(const button of [0,1])if(apple[button].held){apple[button].held=false;setApple(button);}
     if(stickHeld.size!==0){stickHeld.clear();sendStick();}
+    releaseAllModel2();
+});
+// REPEAT, held down until the button is clicked again.
+const model2RepeatButton=document.getElementById('model2-repeat');
+model2RepeatButton.addEventListener('click',()=>{
+    model2Repeat=!model2Repeat;
+    model2RepeatButton.setAttribute('aria-pressed',String(model2Repeat));
+    if(![...model2Held].some(held=>model2Keys[held]==='REPEAT'))holdModel2('REPEAT',model2Repeat);
+    screen.focus();
 });
 // The 64's joystick button: off, then control port 2, then port 1. Changing port lets go of the old one's switches.
 document.getElementById('joystick').addEventListener('click',()=>{

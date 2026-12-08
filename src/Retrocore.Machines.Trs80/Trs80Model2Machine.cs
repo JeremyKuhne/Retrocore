@@ -24,8 +24,14 @@ namespace Retrocore.Machines.Trs80;
 ///   Generation Logic, page 20). An interrupt acknowledge, M1 without MREQ, gets only the Z80's own two.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
+public sealed class Trs80Model2Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IKeyMatrix, IMemoryInspection
 {
+    /// <summary>
+    ///  The first <see cref="IKeyMatrix"/> code: a key's code is this plus its position on the keyboard's matrix
+    ///  (<see cref="Trs80Model2Keyboard.Position"/>).
+    /// </summary>
+    public const int FirstMatrixKey = 0x100;
     private static readonly string[] s_memoryAreas = Enum.GetNames<Trs80Model2MemoryArea>();
 
     /// <summary>
@@ -267,6 +273,21 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
 
     /// <inheritdoc/>
     int? IKeyboard.Pending => null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Any key of the keyboard's matrix, REPEAT and the other modifiers among them, held until
+    ///   <see cref="IKeyMatrix.Release"/>: <see cref="FirstMatrixKey"/> plus its position.
+    ///  </para>
+    /// </remarks>
+    bool IKeyMatrix.Press(int key) => key >= FirstMatrixKey && Bus.Keyboard.Press(key - FirstMatrixKey);
+
+    /// <inheritdoc/>
+    void IKeyMatrix.Release(int key)
+    {
+        if (key >= FirstMatrixKey) { Bus.Keyboard.Release(key - FirstMatrixKey); }
+    }
 
     /// <inheritdoc/>
     Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);

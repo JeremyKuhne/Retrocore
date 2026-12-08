@@ -275,8 +275,8 @@ The IDs are M100.
   `SCR...` and `TXT...` for the shifted and controlled ones. The text keeps a gap of zeros after its ^Z while it is
   edited (`OPNGAP`, `CLSGAP`; `FIXGAP` closes one left behind as the menu starts and TERM ends), so `INSBYT` and
   `DELBYT` move only the text after the cursor. The screen's rows are kept in `ROWTBL`, a word a row: the line before
-  the top, the line each row starts, the address after the last, $FFFF for a row past the text and a high byte of $FE
-  for one to redraw.
+  the top, the line each row starts, the address after the last, $FFFF for a row past the text and $FEFE, or a
+  high byte of $FE, for one to redraw.
   `FMTLIN` formats a line into `LINBUF` for a screen or the printer (`FMTPRT`, `FMTWRP`, `FMTWID`), and `RDRFRM` and
   `RDRROW` redraw. The RAM: `EDTFLG`, `EDTSYS`, `EDTADR` (EDIT's file's address, in its directory entry at $F9AF),
   `PSTADR` (the paste buffer's, in the entry at $F9A4), `TXTBEG`, `TXTEND`, `TXTRET`, `TXTPOS`, `SELBEG`, `SELEND`,
@@ -284,7 +284,7 @@ The IDs are M100.
   after it), `SPRTXT` (what SHIFT+PRINT types), `LBLENA` (LABEL allowed) and `FILBF0` (file 0's buffer). `TXTPOS`
   holds a text offset, a saved cursor position or an address, by the routine, and `TMPFLG` the selection's reverse
   video while formatting or CPYPST's hole flag. `FMTPRT` is 0 for TEXT's screen, 1 for printing and TELCOM's upload,
-  and $FF for ADDRSS's screen. FMTPRT, FMTWRP and FMTWID were D_F920 to D_F922 in M100-24 and M100-25. Found while
+  and $FF for FIND's screen. FMTPRT, FMTWRP and FMTWID were D_F920 to D_F922 in M100-24 and M100-25. Found while
   reading: under EDIT, F8's label is written as Exit by two LXI H of its letters, which the disassembly had read as an
   address inside the character set (`D_7845`, now gone); a Save to: or Load from: name without a device is the
   cassette's; CUT without room for a copy moves the selection 256 bytes at a time through file 0's buffer; and

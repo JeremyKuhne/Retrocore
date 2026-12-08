@@ -46,8 +46,9 @@ TXTSPR:
 ;; EDIT [range]: lists the program, or the range, into EDIT's own DO file (PRGFIL, ST_LIST), which LIST's end
 ;; hands to EDTTXT, so that TEXT edits it.
 ;;
-;; Remarks: EDTFLG = 1 with no range, $FF with one. While it is set, RAM:'s open uses EDIT's directory entry, $F9AF
-;; (FREDIR), whatever the name; FILNAM's third byte is zeroed and its extension blanked first.
+;; Remarks: EDTFLG = 1 with no range, $FF with one. While it is set, a DO file made for output takes EDIT's directory
+;; entry, $F9AF (FREDIR, through MAKTXT), and RAM:'s open for input reads that entry whatever the name (RAMOPN).
+;; FILNAM's third byte is zeroed and its extension blanked first.
 ;; In:    HL = the text after EDIT, zero = set at the end of the statement
 ;; Errors: as PRGFIL's and LIST's, through EDTERR
 ST_EDIT:
@@ -659,7 +660,7 @@ SCRTOP_1:
     JMP SELUPD
 
 ;; SHIFT+down arrow and ^B: moves the cursor to the bottom row with text, or a screen down when it is on the
-;; screen's last row (SHWROW).
+;; text's last row (LSTROW, SHWROW).
 ;;
 ;; In:    HL = the cursor
 SCRBOT:
@@ -997,7 +998,7 @@ OPNGAP_1:
 ;; Closes a gap left after a DO file, as the menu starts and TERM ends (TRMEND): looks for a file whose ^Z is
 ;; followed by a zero (EOFSRC) and closes its gap (CLSGAP).
 ;;
-;; Entry: CLSGAP = deletes the zeros after TXTEND's ^Z (MASDEL)
+;; Entry: CLSGAP = deletes the zeros after TXTEND's ^Z (MASDEL), as TEXT and TELCOM's download end
 FIXGAP:
     LHLD DOSTRT
 
@@ -1810,9 +1811,10 @@ LODPMT:
 ;;
 ;; Remarks: FMTPRT picks the layout. 0, TEXT's screen: the $8F and $9B marks and the selection's reverse video, a
 ;; short line ended with ESC K and a carriage return and line feed, a full one with nothing, as the screen wraps.
-;; 1, TEXT's printing and TELCOM's upload: no marks, every line ended with a carriage return and line feed. $FF,
-;; ADDRSS's screen: no marks, a short line ended with a carriage return and line feed, a full one with nothing. When
-;; FMTPRT is nonzero, a single space that would start the next line is dropped.
+;; 1, printing (TEXT's, and LFND's in ADDRSS and SCHEDL) and TELCOM's upload: no marks, every line ended with a
+;; carriage return and line feed. $FF, FIND's screen in ADDRSS, SCHEDL and TELCOM: no marks, a short line ended with
+;; a carriage return and line feed, a full one with nothing. When FMTPRT is nonzero, a single space that would start
+;; the next line is dropped.
 ;; In:    DE = the line's start
 ;; Out:   DE = the next line's, $FFFF after the last
 ;; Entry: PRTEOL = ends a printed line (PUTCRL) and returns

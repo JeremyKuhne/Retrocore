@@ -47,6 +47,9 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | K64R3 | Commodore 64 kernal source, 901227-03, listing of August 5, 1983 (`KERNAL_C64_03` in mist64/cbmsrc) | 1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_03> |
 | V20PRG | VIC-20 Programmer's Reference Guide, first edition, sixth printing | 1982 | Commodore | <https://archive.org/details/VIC-20ProgrammersReferenceGuide1stEdition6thPrinti> |
 | MTV | COMPUTE!'s Mapping the VIC, by Russ Davies | 1984 | COMPUTE! Books | <https://archive.org/details/Computes_Mapping_the_VIC> |
+| M64 | COMPUTE!'s Mapping the Commodore 64, by Sheldon Leemon, the first edition | 1984 | COMPUTE! Publications | <https://archive.org/details/Compute_s_Mapping_the_Commodore_64> |
+| M64C | COMPUTE!'s Mapping the Commodore 64 & 64C, by Sheldon Leemon, the revised edition | 1987 | COMPUTE! Publications | <https://archive.org/details/Compute_s_Mapping_the_64_and_64C> |
+| C64PRG | Commodore 64 Programmer's Reference Guide, third printing | 1983 | Commodore | <https://archive.org/details/Commodore_64_Programmers_Reference_Guide_1983_Commodore> |
 | D1541 | Commodore 1541 DOS source, 901229-05 and 325302-01 | 1982-1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_1541_05> |
 | D4040 | Commodore 2030/2040 dual floppy DOS source, version 2.1, 901468-11 to -13, released February 5, 1980 (`DOS_4040` in mist64/cbmsrc) | 1980 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_4040> |
 | IIGSFR87 | Apple IIGS Firmware Reference | 1987 | Addison-Wesley | <https://archive.org/details/Apple_IIGS_Firmware_Reference_1987_Adn-Wesley_Publishing> |
@@ -126,6 +129,13 @@ where the check found that the document gives that name for that thing:
   has, and the listing's names for code it removed are given in prose.
 - **V20PRG and MTV:** only the archive's OCR text was searched. A name is cited where it appears beside its address,
   in decimal or hexadecimal, allowing for the OCR's damage ($ read as S, O for 0).
+- **M64, M64C and C64PRG:** only the archive's OCR text was searched, by script, in each build of the 64's kernal
+  (901227-01, -02 and -03): a name is cited on a location or routine where it appears as a word within 300 characters of
+  the definition's address in a build that assembles it, in decimal or hexadecimal, allowing for the OCR's damage ($
+  read as S, O for 0, l for I or 1). Constants' values are not addresses and were not checked, and a word that is not
+  the book's name for the definition is not cited (SAVING, the message `Channels::PrintSaving` prints; the guide's
+  "RASTER REGISTER"). Three names M64's OCR garbles were read on the scan: SYNO, VICIRQ and IRQMSK. The method and the
+  counts are in step 2 of [`docs/conversions/C64.md`](conversions/C64.md).
 - **D1541:** assembled by a script; its 15,946 bytes match 325302-01 and 901229-05 at every address, so a name is
   cited where the listing puts the label at the address, or gives the constant its value. The 1540's listing
   (`DOS_1540`) is a different build from its 325303-01 chip and is not cited.

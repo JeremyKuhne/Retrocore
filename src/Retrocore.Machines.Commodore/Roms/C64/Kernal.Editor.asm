@@ -1,4 +1,4 @@
-; retrocore: style=strict ignore=unlinked-name:PAL|SCREEN -- the television standard and the kernal call SCREEN in prose
+; retrocore: style=strict ignore=unlinked-name:PAL -- the television standard in prose
 ; COMMODORE 64 KERNAL: THE SCREEN EDITOR AND THE KEYBOARD ($E500-$ED08)
 ;
 ; The screen is 25 rows of 40 columns, but the editor works in logical lines of up to two rows (80 characters): a line
@@ -188,9 +188,10 @@ REPEAT_JIFFIES = 4
 
 ;; The kernal call IOBASE: X and Y are the address of CIA 1, $DC00, so a program finds the I/O through the call
 ;; rather than by a fixed address.
+;; Commodore's listings and *Mapping the Commodore 64* name it IOBASE (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalIoBase>.
 ;; Out:   X = $00, the low byte, Y = $DC, the high byte
 ;; Keeps: A
-;; Also: IOBASE (K64R1, K64R2, K64R3)
 .proc IoBase
     ldx #<Cia1PortA
     ldy #>Cia1PortA
@@ -198,6 +199,7 @@ REPEAT_JIFFIES = 4
 .endproc
 
 ;; The kernal call SCREEN: the screen's size, 40 columns by 25 rows.
+;; *Mapping the Commodore 64* names it SCREEN (M64, M64C), the name of <KernalScreenSize>.
 ;; Out:   X = 40, the columns, Y = 25, the rows
 ;; Keeps: A
 ;; Also: SCRORG (K64R1, K64R2, K64R3)
@@ -212,10 +214,11 @@ REPEAT_JIFFIES = 4
 ;;
 ;; With carry clear the cursor moves to row X, column Y, which are not checked, and returns them as <Plot::Read>
 ;; does, so Y then is the column in the logical line: Y plus 40 when row X continues the line above.
+;; Commodore's listings and *Mapping the Commodore 64* name it PLOT (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalPlot>.
 ;; In:    carry = set to read the place, clear to move the cursor, X = the row, Y = the column (to move)
 ;; Out:   X = the cursor's row, 0-24, Y = its column in its logical line, 0-79
 ;; Keeps: carry
-;; Also: PLOT (K64R1, K64R2, K64R3)
 .proc Plot
     bcs Read
     stx Row
@@ -234,8 +237,9 @@ REPEAT_JIFFIES = 4
 ;;
 ;; The reset and the jump table's CINT entry call it, directly in -01 and through start-up's PAL test in -02 and -03;
 ;; BRK and RUN/STOP with RESTORE call it directly.
+;; Commodore's listings and *Mapping the Commodore 64* name it CINT (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalInitializeEditor>.
 ;; In:    ScreenPage = the screen's page, $04 from the RAM test at start-up
-;; Also: CINT (K64R1, K64R2, K64R3)
 .proc Initialize
     jsr ResetDevices
 
@@ -457,7 +461,7 @@ REPEAT_JIFFIES = 4
 ;; enables them again. GETIN from the keyboard comes here.
 ;; In:    KeyboardBufferCount = the keys in the buffer, 1 or more, interrupt = set
 ;; Out:   A = the key, Y = the key, carry = clear, interrupt = clear
-;; Also: LP2 (K64R1, K64R2, K64R3)
+;; Also: LP2 (K64R1, K64R2, K64R3, M64, M64C)
 .proc TakeKey
     ldy KeyboardBuffer
     ldx #0
@@ -1841,6 +1845,8 @@ BLINK_JIFFIES = 20
 ;; set, every key; bit 6 set, none; otherwise only the space, DEL and INST, and the cursor keys. A repeat goes in only
 ;; when the buffer is empty, and no key goes in a full buffer. <Interrupts::Jiffy> calls it each jiffy; a program that
 ;; turns the IRQ off can call it through the jump table.
+;; Commodore's listings and *Mapping the Commodore 64* name it SCNKEY (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalScanKeyboard>.
 ;; Out:   LastKey = this scan's key and LastShiftKeys = its shift keys, written at <ScanKeyboard::StoreKey>: with no
 ;;          key, a new key, a held key with no character (<NO_CHARACTER>, unless <KeyRepeat>'s bit 7 or 6 is set), and a
 ;;          repeat that comes due with the buffer empty; every other scan, SHIFT with C= held among them, leaves them as
@@ -1849,7 +1855,6 @@ BLINK_JIFFIES = 20
 ;;   Decode = Looks the key up in <KeyTable> and buffers it, as new or repeating (<SelectKeyTable> comes back here).
 ;;   Done = Drives the STOP key's column for the clock's STOP test, and returns (<SelectKeyTable> ends here while SHIFT
 ;;     and C= stay down).
-;; Also: SCNKEY (K64R1, K64R2, K64R3)
 .proc ScanKeyboard
     lda #0
     sta ShiftKeys

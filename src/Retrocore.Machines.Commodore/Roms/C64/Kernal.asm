@@ -37,8 +37,11 @@
 ;; `Channels`, `Clock`, `Tape`, `Startup` and `Interrupts`. The jump table, the RAM vectors, the hardware and the
 ;; variables that several families or programs use are top level. A routine that is the VIC-20's routine, doing the
 ;; same job on the 64's hardware, has the VIC-20 kernal's name. Commodore's names from its listings of the three
-;; kernals (K64R1, K64R2 and K64R3) are kept in each definition's `Also:`, citing the listings that give the name to
-;; that definition; docs/conversions/C64.md has the decisions.
+;; kernals (K64R1, K64R2 and K64R3), and the names both editions of *Mapping the Commodore 64* (M64, M64C) and the
+;; Programmer's Reference Guide (C64PRG) give, are kept in each definition's `Also:`, citing the documents that give the
+;; name to that definition. A name that the listings give a routine, and the references its jump-table entry, stays
+;; on the entry; the routine names it in prose. docs/conversions/C64KernalRenames.md has the listings' names with their
+;; new ones, and docs/conversions/C64.md the decisions.
 ;;
 ;; THE REVISIONS
 ;;

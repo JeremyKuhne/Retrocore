@@ -250,20 +250,21 @@ The IDs are M100.
   `L_6A10` (Text.asm) and TELCOM's key table, now `TELFNK` (M100-25), and the option ROM's RAM hook `D_F624` too.
   `DIRRST` is the direct mode's reset, not the directory's. The Technical Reference's CHKDC gives HL = the file's
   start; the code gives its directory entry.
-- M100-25. TELCOM, Telcom.asm, is read by hand. The Technical Reference's names stay (TELCOM, DISC, CONN, DIAL), and
-  TELCMD and TRMFNK keep the earlier rounds' names. TELCOM's commands take a T before their keywords, `TSTAT`,
-  `TCALL`, `TFIND` and `TTERM`, since CALL is an 8085 instruction and FIND is ADDRSS's. The modem's control is named
-  by what the code does: `RLYON`, `RLYOFF` and `MDMDIS` for port $A8's relay (bit 0, the telephone unit's signal
-  selection in the Technical Reference's I/O map) and modem chip (bit 1), kept in `A8IMG`; `OFFHK` and `ONHOOK` for
-  port $BA's bit 7, which DIAL's pulses toggle, break for set and make for clear; `MDMCON` and `CARWT` for the
-  carrier; `PAUSE`, `PAUSEN`, `DLY400` and `DLY1MS` for the timed waits. Dialing is `DIALNO`, `PULSE` and `DIALND`,
-  and the login sequence after a < is `LOGIN`. TERM's parts are `TRM...`, its function keys' routines by key
-  (`PRVKEY`, `DUPKEY`, `ECOKEY`, `BYEKEY`, `UPLOAD`, `DOWNLD`) and their labels' (`DUPLBL`, `ECOLBL`, `WAILBL`,
-  `SETLBL`). The RAM: `PPSFLG` (1 for 10 pulses a second, 20 for 20), `DUPLEX`, `PRTECO`, `DLFLG`, `ULFLG`, `DLPTR`
-  (whose low byte LOAD borrows to count lines) and `LSTCHR`; the upload borrows TEXT's line buffer, `LINBUF`, and its
-  pointer `LINPTR`, which ADDRSS's FIND uses too. `WAIMSG`, which LOAD prints, runs into F6's label `WAITXT`. Unnamed
-  callees wait for TEXT's round: `L_67DF`, `L_634A`, `L_6370`, `L_6383`, `L_6396`, `L_6B2D` and `D_670C` (Text.asm);
-  and `D_F65A`, `D_F67B`, `D_F650`, `D_F920` and `D_F922` keep their D_ names.
+- M100-25. TELCOM, Telcom.asm, is read by hand. The Technical Reference's names stay (DISC, CONN, DIAL), TELCOM keeps
+  the name the menu shows, and TELCMD and TRMFNK keep the earlier rounds' names. TELCOM's commands take a T before
+  their keywords, `TSTAT`, `TCALL`, `TFIND` and `TTERM`, since CALL is an 8085 instruction and FIND is ADDRSS's, and
+  STAT and TERM follow for consistency; MENU is the menu's own. The modem's control is named by what the code does:
+  `RLYON`, `RLYOFF` and `MDMDIS` for port $A8's relay (bit 0, the telephone unit's signal selection in the Technical
+  Reference's I/O map) and modem chip (bit 1), kept in `A8IMG`; `OFFHK` and `ONHOOK` for port $BA's bit 7, which
+  DIAL's pulses toggle, break for set and make for clear; `MDMCON` and `CARWT` for the carrier; `PAUSE`, `PAUSEN`,
+  `DLY400` and `DLY1MS` for the timed waits. Dialing is `DIALNO`, `PULSE` and `DIALND`, and the login sequence after a
+  < is `LOGIN`. TERM's parts are `TRM...`, its function keys' routines by key (`PRVKEY`, `DUPKEY`, `ECOKEY`, `BYEKEY`,
+  `UPLOAD`, `DOWNLD`) and their labels' (`DUPLBL`, `ECOLBL`, `WAILBL`, `SETLBL`). The RAM: `PPSFLG` (1 for 10 pulses a
+  second, 20 for 20), `DUPLEX`, `PRTECO`, `DLFLG`, `ULFLG`, `DLPTR` (whose low byte LOAD borrows to count lines) and
+  `LSTCHR`; the upload borrows TEXT's line buffer, `LINBUF`, and its pointer `LINPTR`, which ADDRSS's FIND uses too.
+  `WAIMSG`, which LOAD prints, runs into F6's label `WAITXT`. Unnamed callees wait for TEXT's round: `L_67DF`,
+  `L_634A`, `L_6370`, `L_6383`, `L_6396`, `L_6B2D` and `D_670C` (Text.asm); and `D_F65A`, `D_F67B`, `D_F650`, `D_F920`
+  and `D_F922` keep their D_ names.
 
 ## Names that are not Microsoft's or Tandy's
 

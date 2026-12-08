@@ -1034,7 +1034,7 @@ DLFILT_1:
     STC
     RET
 
-;; F8, Bye: asks Disconnect and ends the terminal for Y (TRMEND).
+;; F8, Bye: asks Disconnect and ends the terminal for Y (TRMEND); any other answer prints aborted.
 BYEKEY:
     LXI H,DSCMSG
     CALL NEWPRT

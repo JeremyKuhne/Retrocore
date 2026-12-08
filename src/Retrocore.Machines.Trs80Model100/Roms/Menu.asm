@@ -89,6 +89,7 @@ MENU_5:
 
 ;; Select:: takes keys until ENTER, with the date line kept current (MNUKEY): a typed name, BS or DEL to erase,
 ;; CTRL-U to start again, the arrow keys or a space before any name to move the reversed slot.
+;; A name stops at 8 characters, a ninth only beeping.
 ;;
 ;; Remarks: An error while it runs beeps and asks again (MNUERR).
 MNUSEL:
@@ -137,7 +138,9 @@ MNUSEL_3:
 
 ;; A space before any name moves to the next slot, as the right arrow does.
 ;;
-;; In:    A = MNUCNT, the characters typed, zero = set for a space
+;; Remarks: MNUSEL calls it only for a space; once a name is started it returns, and the space is typed.
+;;
+;; In:    A = MNUCNT, the characters typed
 MNUSPC:
     ORA A
     RNZ
@@ -147,7 +150,7 @@ MNUSPC:
 ;; Moves the reversed slot for an arrow key: right and left step through the slots, wrapping, up and down step a
 ;; row, stopping at the edges.
 ;;
-;; In:    A = the key, $1C to $1F
+;; In:    A = the key, a control code; those below $1C are dropped
 MNUARW:
     PUSH PSW
     LDA MNUCUR
@@ -175,7 +178,7 @@ MNUARW:
 
 ;; Moves the reversed slot from E to A (MNUCUR), keeping the cursor.
 ;;
-;; In:    A = the new slot, E = the old one
+;; In:    A and D = the new slot, E = the old one
 MNUMOV:
     STA MNUCUR
     PUSH H
@@ -240,9 +243,7 @@ MNUERR:
     CALL ST_BEEP
     JMP MNUSEL
 
-;; Takes the directory entry of the reversed slot from MNUTBL.
-;;
-;; Out:   HL = the entry
+;; Runs the reversed slot's file: its directory entry from MNUTBL, then MNURUN.
 MNUSLT:
     LDA MNUCUR
     LXI H,MNUTBL
@@ -834,7 +835,8 @@ ADRFND_3:
 
 ;; Looks for the text at HL in the file from DE, ignoring case, line by line.
 ;;
-;; Remarks: It ends at POPDRT at the file's ^Z.
+;; Remarks: It ends at POPDRT at the file's ^Z. After a partial match it goes on from the character that differed,
+;; not from the next start, so ab is not found in aab.
 ;;
 ;; In:    HL = the text, zero-ended, DE = the file
 ;; Out:   carry = set if found, DE = the start of the line it is in
@@ -894,7 +896,8 @@ NEXTCH:
     INX D
     RET
 
-;; Asks Call, More or Quit with the function keys (GETMQ), then puts TELCOM's keys back.
+;; Asks Call, More or Quit with the function keys (GETMQ), then puts TELCOM's keys back and starts the page's line
+;; count again (PAGSET).
 ;;
 ;; Out:   A = the key, zero = set for Quit
 ;; Entry: POPDRT = returns with DE from the stack
@@ -916,7 +919,8 @@ POPDRT:
     POP D
     RET
 
-;; Asks More or Quit with the function keys (GETMQ), then puts ADDRSS's keys back.
+;; Asks More or Quit with the function keys (GETMQ), then puts ADDRSS's keys back and starts the page's line count
+;; again (PAGSET).
 ;;
 ;; Out:   A = the key, zero = set for Quit
 MORPMT:
@@ -993,7 +997,8 @@ ADRFNK:
 MORFNK:
     .byte $80, $80, $4D, $6F, $72, $E5, $51, $75, $69, $F4, $80, $80, $80
 
-;; The function keys Call, More and Quit; code bytes follow it.
+;; The function keys Call, More and Quit; 9 bytes of code follow, JMP MENU, LXI D,$0010, DAD D, DCR C and RET,
+;; which nothing in the ROM reaches.
 CALFNK:
     .byte $80, "Call", $A0, $4D, $6F, $72, $E5, $51, $75, $69, $F4, $80, $80
     .byte $80, $80, $C3, $97, $57, $11, $10, $00, $19, $0D, $C9
@@ -1142,7 +1147,7 @@ FMTSET_1:
 
 ;; Counts a line shown; at the page's end asks More or Quit (MORPMT).
 ;;
-;; Out:   zero = set for Quit
+;; Out:   zero = set for Quit, with A not Q on entry
 PAGCNT:
     LXI H,MNULST
     DCR M

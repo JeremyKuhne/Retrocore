@@ -455,14 +455,16 @@ test("the Model II holds its keys on its keyboard's matrix while they are down, 
     assert.deepEqual(posted.splice(0).filter(message => "matrix" in (message as object)),
         [matrix("REPEAT", true), matrix("C", true), matrix("C", false)], "keys go to the new session as usual");
 
-    // Another machine coming in lets the Repeat button up, sending nothing to it.
+    // Another machine coming in lets the Repeat button and the keys held up, sending nothing to it.
     repeat.dispatch("click");
+    key("keydown", "KeyD", "d");
     posted.splice(0);
     window.dispatch("message", { data: {
         machine: "trs80-model1", rows: [""], cycles: 1, running: true,
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
     } });
     assert.equal(repeat.getAttribute("aria-pressed"), "false");
+    key("keyup", "KeyD", "d");
     assert.deepEqual(posted.filter(message => "matrix" in (message as object)), []);
 
     // The extension passes on a key's name and whether it is down, and nothing else.

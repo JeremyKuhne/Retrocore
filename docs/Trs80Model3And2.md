@@ -419,9 +419,10 @@ view, as the Model I's is ([Debugging](Trs80ModelI.md#debugging)): changed while
 starts the machine again with the other ROM, after asking.
 
 The display panel types the Model I's keys on the Model III family (Esc is BREAK, Home is CLEAR). On the Model II it
-holds the keys down on the keyboard's matrix while the host's are, by their place on the keyboard (Esc is BREAK, Caps
-Lock is CAPS, and Alt or the Repeat button is REPEAT), types the character of a key with no place there, and has
-buttons for BREAK, HOLD, F1 and F2 ([the keyboard](#the-keyboard)). **Machine reset** stops at
+holds the keys down on the keyboard's matrix while the host's keys are down, by their place on the keyboard (Esc is
+BREAK, Caps Lock is CAPS, and Alt or the Repeat button is REPEAT), types the character of a key with no place there,
+and, while the Ctrl button is latched, the next key's character as a control character; it has buttons for BREAK,
+HOLD, F1 and F2 ([the keyboard](#the-keyboard)). **Machine reset** stops at
 `$0066` on the Model III family, whose reset button raises the NMI, and at `$0000` on the Model II, whose reset switch
 resets the Z80. The **Drives** view shows the cassette and drives.
 

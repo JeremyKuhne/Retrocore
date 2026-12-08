@@ -661,8 +661,9 @@ watchRatio();
 function showKeys(){
     layout();
     // Keypad keys held as the machine, its model, its standard or a 64's VIC-II changed are not sent again: their keyup
-    // may not be the 64's. The Model II's keys held and the Repeat button come up, with nothing sent, as their machine
-    // is gone and the new one's keyboard has none down.
+    // may not be the 64's. The Model II's keys held and the Repeat button come up with nothing sent: a release now would
+    // go to the session whose frame changed the machine, not to the Model II, and a new Model II's keyboard has none
+    // down.
     stickHeld.clear();
     model2Held.clear();
     unlatchModel2Repeat();

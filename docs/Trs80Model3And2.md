@@ -265,7 +265,7 @@ the date and lists its directory (`Trs80Model2Tests.BootsLsDos`), and matches MA
 (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy. It dumps memory to a new
 file with `DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')`, and the DMK image saved back keeps its length,
 header and every track's IDAM pointers, and boots and lists it (`Trs80Model2RomTests.DosSavesAFile`); MAME 0.289, given
-the same keys, lists the file the same way (`Model2LsDosMatchesMame`). TRSDOS-II 4.2 is a Teledisk
+the same keys, lists the file the same way (`Model2LsDosMatchesMame`, its second row). TRSDOS-II 4.2 is a Teledisk
 image, which reads whole (`TelediskTests.ReadsTrsdosII`) and boots with 512K, takes the date and time and lists its
 directory (`Trs80Model2RomTests.BootsTrsdosII`). Its `BOOT16` loads the Model 16's 68000 program, `Program Loaded`, and
 then stops with `*** 68000 Memory Fault at Page Address = 00000000 *** Boot ABORTED`, as there is no 68000 board, here

@@ -251,7 +251,7 @@ public class Trs80Model2RomTests
         machine.Run(Trs80Model2Timing.ClockHertz);
     }
 
-    // Runs until a line that does not contain the command's verb, as the command's own line does, shows the text.
+    // Runs until a line shows the text, skipping lines with the command's verb, such as the command's own echo.
     private static void ListsWithin(Trs80Model2Machine machine, string text, string verb, int seconds)
     {
         Trs80Model2DebugTarget target = new(machine);

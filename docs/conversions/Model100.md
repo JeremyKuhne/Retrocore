@@ -62,8 +62,8 @@ the first stage, where each name came from, and what is left.
    second Variables.asm, Misc.asm, LineInput.asm and List.asm; the third Commands.asm's statements, up to LCOPY;
    the fourth its RAM files' part; the fifth the math package, Math1.asm and Math2.asm, read by hand
    (M100-20); the sixth the screen, keyboard and output drivers (M100-21); the seventh the devices' drivers, the
-   serial port, the cassette and the cold start (M100-22); the eighth the files and the directory's helpers (M100-23); the ninth the menu,
-   ADDRSS and SCHEDL (M100-24).
+   serial port, the cassette and the cold start (M100-22); the eighth the files and the directory's helpers
+   (M100-23); the ninth the menu, ADDRSS and SCHEDL (M100-24).
 
 ## Decisions
 

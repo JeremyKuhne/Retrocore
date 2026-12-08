@@ -240,8 +240,8 @@ RECCHR_1:
     JZ TELERR
     RET
 
-;; Clears port $BA's bit 7, which closes the telephone line's loop, off hook; dialing's pulses open it again
-;; (ONHOOK).
+;; Clears port $BA's bit 7, PB7, which the Technical Reference gives as RS-232's RTS and which here closes the
+;; telephone line's loop, off hook; dialing's pulses open it again (ONHOOK).
 OFFHK:
     IN $BA
     ANI $7F
@@ -682,8 +682,8 @@ TRMFNK:
     .word UPLOAD                        ; F3
     .word DUPKEY                        ; F4
     .word ECOKEY                        ; F5
-    .word TRMF6                        ; F6
-    .word TRMF7                        ; F7
+    .word TRMF6                         ; F6
+    .word TRMF7                         ; F7
     .word BYEKEY                        ; F8
 
 ;; F6: only through the hook at offset $32 (HOOK).
@@ -790,9 +790,10 @@ WAITXT:
 ;; (L_67DF, into LINBUF, TEXT's line buffer); with no width the text is sent as it is. CTRL-C stops it and CTRL-S
 ;; pauses it.
 ;;
-;; Remarks: While downloading, for an empty or bad name, a bad width or BREAK at its prompt, it says Upload aborted; a
-;; file not found says No file, then Upload aborted. A line feed after a carriage return is not sent unless D_F65A is
-;; set. The hook at offset $36 sees each character.
+;; Remarks: When a download is on, or for an empty or bad name, a bad width or BREAK at its prompt, it says Upload
+;; aborted; a file not found says No file, then Upload aborted. A line feed after a carriage return is not sent unless
+;; D_F65A is set. The hook at offset $36 sees each character. ULFLG is set before the width is checked, and an abort
+;; there leaves it set, with F3's label reversed.
 ;;
 ;; Errors: Upload aborted for an error
 UPLOAD:
@@ -930,7 +931,7 @@ DOWNLD:
     XRI $FF
     STA DLFLG
     JZ DLEND
-    LXI H,DLFULL
+    LXI H,DLABRT
     SHLD ERRVEC
     PUSH H
     LXI H,DNLMSG
@@ -986,7 +987,7 @@ DLCHR_1:
     RNC
 
 ;; Stops the download: Download aborted, when memory is full, the name is empty or an error comes while asking for it.
-DLFULL:
+DLABRT:
     XRA A
     STA DLFLG
     CALL FNKSB

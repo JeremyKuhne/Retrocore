@@ -910,7 +910,7 @@ CSRPOS:
 
 ;; Scrolls the text up a row, keeping the cursor's row: one less row in L.
 ;;
-;; Remarks: AF and HL are kept but for L.
+;; Remarks: A and H are kept, and the flags are those of L's step.
 ;; Entry: SCRUPL = without changing L; scrolls (SCRUP) and draws the bottom row (RDRFRM)
 SCRUPR:
     DCR L
@@ -924,7 +924,7 @@ SCRUPL:
 
 ;; Scrolls the text down a row, keeping the cursor's row: one more row in L.
 ;;
-;; Remarks: AF and HL are kept but for L.
+;; Remarks: A and H are kept, and the flags are those of L's step.
 ;; Entry: SCRDNL = without changing L: erases the bottom row (BOTCLR), inserts a row at the top (INSLIN), moves the
 ;;   line table down, and draws the line before (PRVLIN) on the top row (RDRFRM)
 SCRDNR:
@@ -1177,9 +1177,9 @@ TXTCPY:
     JMP MEMFUL
 
 ;; ^U, CUT: moves the selection to the paste buffer (SELPST, then MASDEL). Without room for a copy, it moves it 256
-;; bytes at a time through file 0's buffer (CUTMOV), reloading the power-off timer (PWRRLD) for each. Then it ends the
-;; selection, redraws the screen with the cursor's line on its row (SHWAT), finds the text's end and opens the gap
-;; again.
+;; bytes at a time through file 0's buffer (CUTMOV), reloading the power-off timer (PWRRLD) for each whole 256.
+;; Then it ends the selection, redraws the screen with the cursor's line on its row (SHWAT), finds the text's end
+;; and opens the gap again.
 TXTCUT:
     CALL INSEL
     CALL CLSGAP
@@ -1367,8 +1367,8 @@ TXTPST_1:
     POP H
     JMP CSRPOS
 
-;; ^N, FIND: asks String:, with the last one (FNDSTR) as the default (PROMPT), searches the text from the cursor
-;; for it (STRSRC), and shows the match, in the middle row if it is off the screen (SHWMID); else No match.
+;; ^N, FIND: asks String:, with the last one (FNDSTR) as the default (PROMPT), searches the text from after the
+;; cursor for it (STRSRC), and shows the match, in the middle row if it is off the screen (SHWMID); else No match.
 ;;
 ;; Remarks: On the Tandy 102 it starts at L_1B98, which keeps the cursor in TXTPOS and makes TXTRES the error trap.
 .if MODEL = 100
@@ -1615,7 +1615,7 @@ PMTCHR:
     RET
 
 ;; ^Y, SHIFT+PRINT: asks Width:, with the last one (PRTWID+1) as the default, and prints the text on the printer at
-;; that width, 10 to 132, as the screen shows it but without reverse video; another width shows aborted (PRTERR).
+;; that width, 10 to 132, in FMTPRT 1's layout (FMTLIN); another width shows aborted (PRTERR).
 ;;
 ;; Entry: TXTRES = redraws the bottom row (BOTRDR), puts the cursor back from TXTPOS and goes on with TXTLP
 TXTPRT:
@@ -1813,8 +1813,8 @@ LODPMT:
 ;; short line ended with ESC K and a carriage return and line feed, a full one with nothing, as the screen wraps.
 ;; 1, printing (TEXT's, and LFND's in ADDRSS and SCHEDL) and TELCOM's upload: no marks, every line ended with a
 ;; carriage return and line feed. $FF, FIND's screen in ADDRSS and SCHEDL: no marks, a short line ended with a
-;; carriage return and line feed, a full one with nothing. When FMTPRT is nonzero, a single space that would start
-;; the next line is dropped.
+;; carriage return and line feed, a full one with nothing. With FMTPRT nonzero, a line a control character's ^ and
+;; letter fill ends with a carriage return and line feed, and a single space after a full line is dropped.
 ;; In:    DE = the line's start
 ;; Out:   DE = the next line's, $FFFF after the last
 ;; Entry: PRTEOL = ends a printed line (PUTCRL) and returns

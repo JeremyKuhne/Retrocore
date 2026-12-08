@@ -275,8 +275,8 @@ The IDs are M100.
   `SCR...` and `TXT...` for the shifted and controlled ones. The text keeps a gap of zeros after its ^Z while it is
   edited (`OPNGAP`, `CLSGAP`; `FIXGAP` closes one left behind as the menu starts and TERM ends), so `INSBYT` and
   `DELBYT` move only the text after the cursor. The screen's rows are kept in `ROWTBL`, a word a row: the line before
-  the top, the line each row starts, the address after the last, $FFFF for a row past the text and $FEFE, or a
-  high byte of $FE, for one to redraw.
+  the cursor's row (for RDRROW), the line each row starts, the address after the last, $FFFF for a row past the text
+  and $FEFE, or a high byte of $FE, for one to redraw.
   `FMTLIN` formats a line into `LINBUF` for a screen or the printer (`FMTPRT`, `FMTWRP`, `FMTWID`), and `RDRFRM` and
   `RDRROW` redraw. The RAM: `EDTFLG`, `EDTSYS`, `EDTADR` (EDIT's file's address, in its directory entry at $F9AF),
   `PSTADR` (the paste buffer's, in the entry at $F9A4), `TXTBEG`, `TXTEND`, `TXTRET`, `TXTPOS`, `SELBEG`, `SELEND`,

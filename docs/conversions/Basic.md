@@ -2474,13 +2474,14 @@ prose.
   KernalSelectOutput, KernalResetChannels, KernalCharacterIn, KernalCharacterOut, KernalLoad, KernalSave,
   KernalVerify and KernalSys. The BASIC 4 disk entries are named for their keywords: KernalDiskOpen,
   KernalHeader, KernalDirectory, KernalReadDiskStatus and so on. "Kernal" is Commodore's own term.
-- Exceptions: the three vectors shared code calls get vendor-neutral names that AppleSoft also defines. (Two since
-  2026-12-06: CQCALL took the prefix, below.)
+- Exceptions: the three vectors shared code calls get vendor-neutral names that AppleSoft also defines.
   - ISCNTC becomes `CheckStop`. AppleSoft's own ISCNTC routine, in part C or E, must take the same name.
-  - CZGETL becomes `GetCharacter`. On the Apple it is an alias of ReadKey. (As converted, AppleSoft's `GetCharacter` is
-    an equate of its own at ReadKey's address, `$FD0C`.)
-  - CQCALL becomes `CloseAllFiles`. (Since 2026-12-06, `KernalCloseAll`, the kernals' name, no longer shared: X14.
-    AppleSoft never defined `CloseAllFiles`.)
+  - CZGETL becomes `GetCharacter`. On the Apple it is an alias of ReadKey.
+  - CQCALL becomes `CloseAllFiles`.
+
+  (As converted: AppleSoft's `GetCharacter` is an equate of its own at ReadKey's address, `$FD0C`. AppleSoft never
+  defined `CloseAllFiles`, and since 2026-12-06 CQCALL is `KernalCloseAll`, with the prefix (X14), so only `CheckStop`
+  and `GetCharacter` are shared.)
 - The internal kernal routines in Basic4SystemEquates get descriptive names: InputCharacter (BASIN),
   OutputCharacter (BSOUT), GetInput (GETIN), RestoreChannels, Talk, Listen, Untalk, Unlisten, ReceiveByte,
   FindLogicalFile and so on.

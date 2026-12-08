@@ -233,10 +233,11 @@ kbps, an 8-inch drive's, when a track holds more than a 5¼-inch track does.
 ## DOSes
 
 These boot from drive 0, take the date and list their directories, on the SDK's ROMs (`BootsItsDos` in
-`Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`). Each but TRSDOS 1.3 and the Model II's LS-DOS
-6.3.1 writes a file that its image, saved back, boots with and lists (`DosSavesAFile` in each). The images are not in
-the repository: the test reads them from `trs80-disks` in the external data folder (`RETROCORE_CACHE`, or `Retrocore`
-in the user's profile) and is inconclusive without them. They are from the Internet Archive.
+`Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`). Each writes a file that its image, saved back,
+boots with and lists (`DosSavesAFile` in each), except the Model II's LS-DOS 6.3.1, whose writing is untested, and
+TRSDOS-II 4.2, which does not boot. The images are not in the repository: the test reads them from `trs80-disks` in the
+external data folder (`RETROCORE_CACHE`, or `Retrocore` in the user's profile) and is inconclusive without them. They
+are from the Internet Archive.
 
 | Machine | DOS | File | Internet Archive item | SHA-256 |
 | --- | --- | --- | --- | --- |
@@ -492,8 +493,8 @@ What the comparison has to allow for:
 
 ## What is not done yet
 
-- **The Model II's DOSes.** TRSDOS-II 4.2, which reads from its Teledisk image, does not boot (see the
-  [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+- **The Model II's DOSes.** TRSDOS-II 4.2, which reads from its Teledisk image, does not boot, and LS-DOS 6.3.1
+  writing a file is untested (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 - **The Model II's disk change signal** always reads 0, as for a drive whose door has not been opened since it was
   last selected: a drive here does not see a disk swapped.
 - **The Model II's keyboard's REPEAT key and held keys.** Typed text arrives as codes, so a key held with REPEAT

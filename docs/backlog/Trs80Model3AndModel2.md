@@ -7,7 +7,7 @@ scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-
 
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal; its
 keyboard's REPEAT key and the `$FF` its ROM sends at power-on; TRSDOS-II 4.2 booting, whose Teledisk image now reads;
-and MAME's `cpu_fc86` Model II boot ROM, which needs a good dump.
+MAME's `cpu_fc86` Model II boot ROM, which needs a good dump; and LS-DOS 6.3.1 writing on the Model II.
 
 ## Stages
 
@@ -79,7 +79,9 @@ and MAME's `cpu_fc86` Model II boot ROM, which needs a good dump.
      disk's tracks, about 5 KB allocated each time. #244 made `Sides` cheap for TRSDOS's boot, and a disk now keeps all
      its geometry as its tracks change (`Trs80Model2Tests.PioWatchingTheControllerDoesNotAllocate`). It matches
      MAME's `trs80m2` through its listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), with MAME reading an IMD
-     copy of the image, as its `trs80m2` reads no DMK.
+     copy of the image, as its `trs80m2` reads no DMK. Still open: writing a file, such as with `DUMP` or `COPY`, and
+     the DMK image saved back booting and listing it, as `Trs80Model2RomTests.DosSavesAFile` checks TRSDOS 1.2, 2.0a
+     and 2.0b; it is untested.
    - **TRSDOS-II 4.2.** Its Teledisk (`.td0`) image reads (`TelediskTests.ReadsTrsdosII`): 77 cylinders on two sides,
      a single-density boot track of 26 128-byte sectors and 16 512-byte sectors on the rest. Teledisk listed cylinder 72
      side 1 over more than one turn, 37 sectors where the track has 16, with a second, different sector 3; the reader
@@ -110,4 +112,5 @@ and MAME's `cpu_fc86` Model II boot ROM, which needs a good dump.
    1.3, from its DMK and IMD images, LDOS 5.1.3, TRSDOS 6.0 and 6.2 and LS-DOS 6.3 write a file that the saved image
    boots with and lists (`Trs80Model3RomTests.DosSavesAFile`), and so do TRSDOS 1.2, 2.0a and 2.0b on the Model II
    (`Trs80Model2RomTests.DosSavesAFile`). TRSDOS 1.3's `DUMP` takes bare hexadecimal addresses
-   ([DOSes](../Trs80Model3And2.md#doses)).
+   ([DOSes](../Trs80Model3And2.md#doses)). Still open: LS-DOS 6.3.1 writing on the Model II is untested (see stage
+   2).

@@ -234,8 +234,9 @@ kbps, an 8-inch drive's, when a track holds more than a 5¼-inch track does.
 
 These boot from drive 0, take the date and list their directories, on the SDK's ROMs (`BootsItsDos` in
 `Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`). Each writes a file that its image, saved back,
-boots with and lists (`DosSavesAFile` in each), except the Model II's LS-DOS 6.3.1, whose writing is untested, and
-TRSDOS-II 4.2, which boots with 512K (`Trs80Model2RomTests.BootsTrsdosII`) and whose writing is untested. The images are
+boots with and lists (`DosSavesAFile` in each), except the Model II's LS-DOS 6.3.1, whose writing is untested.
+TRSDOS-II 4.2 boots with 512K (`Trs80Model2RomTests.BootsTrsdosII`) and writes a file too; its Teledisk image is only
+read, so the disk saves as IMD (`Trs80Model2RomTests.TrsdosIISavesAFile`). The images are
 not in the repository: the test reads them from `trs80-disks` in the external data folder (`RETROCORE_CACHE`, or
 `Retrocore` in the user's profile) and is inconclusive without them. They are from the Internet Archive.
 
@@ -255,16 +256,23 @@ The Model II's DOSes are not among those items. They are in MAME's `trs80m2` sof
 `MAME_0.202_Software_List_ROMs_merged`, as `trs80m2.zip` (SHA-256 `813f8840…`). That holds a zip for each entry, named
 below with the file in it. The fixtures keep them under new names. TRSDOS 1.2, 2.0a and 2.0b boot, take the date and
 time and list their directories (`Trs80Model2RomTests.BootsItsDos`), and match MAME 0.289 through the listing
-(`Trs80Model3OracleTests.Model2DosMatchesMame`). Each copies a file on its one disk with
-`COPY HERZ50:0 TO SAVED:0` (on 2.0 `LPII` in place of `HERZ50`; 2.0 asks for the source and destination disks in turn),
-and the image saved back boots and lists it (`Trs80Model2RomTests.DosSavesAFile`). TRSDOS checks each sector it writes
-by reading it back through a DMA search, with port A at its own code; while the DMA wrote what a search read, that
-overwrote TRSDOS's seek routine, and the copy stopped with `ERROR 128`, where MAME 0.289's, given the same keys by hand,
-finishes. LS-DOS 6.3.1 boots, takes the date and lists its directory (`Trs80Model2Tests.BootsLsDos`), and matches MAME
-0.289 through the listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy.
-TRSDOS-II 4.2 is a Teledisk image, which reads whole (`TelediskTests.ReadsTrsdosII`) and boots with 512K, takes the date
-and time and lists its directory (`Trs80Model2RomTests.BootsTrsdosII`). It puts its stack in bank 15, the last 32K bank,
-so with 64K it stops after `Loading`: here it runs into `$0038`, and MAME shows `ERROR` (see the
+(`Trs80Model3OracleTests.Model2DosMatchesMame`). Each copies a file on its one disk with `COPY HERZ50:0 TO SAVED:0` (on
+2.0 `LPII` in place of `HERZ50`; 2.0 asks for the source and destination disks in turn), and the image saved back boots
+and lists it (`Trs80Model2RomTests.DosSavesAFile`). TRSDOS checks each sector it writes by reading it back through a DMA
+search, with port A at its own code; while the DMA wrote what a search read, that overwrote TRSDOS's seek routine, and
+the copy stopped with `ERROR 128`, where MAME 0.289's, given the same keys by hand, finishes. LS-DOS 6.3.1 boots, takes
+the date and lists its directory (`Trs80Model2Tests.BootsLsDos`), and matches MAME 0.289 through the listing
+(`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy. TRSDOS-II 4.2 is a Teledisk
+image, which reads whole (`TelediskTests.ReadsTrsdosII`) and boots with 512K, takes the date and time and lists its
+directory (`Trs80Model2RomTests.BootsTrsdosII`). Its `BOOT16` loads the Model 16's 68000 program, `Program Loaded`, and
+then stops with `*** 68000 Memory Fault at Page Address = 00000000 *** Boot ABORTED`, as there is no 68000 board, here
+or in MAME's `trs80m2`; TRSDOS-II carries on to its prompt. It matches MAME 0.289 through its listing, but for the time
+in the heading (`Trs80Model3OracleTests.Model2TrsdosIIMatchesMame`), with MAME reading an IMD copy of the image, as MAME
+refuses the Teledisk image itself ([Comparing with MAME](#comparing-with-mame)). It copies a file on its one disk with
+`COPY BIGBEN:0 TO SAVED:0`, asking for the source and destination disks in turn as TRSDOS 2.0 does; MAME 0.289's does
+the same with the same keys. A Teledisk image is only read, so saving the disk back to it answers `readOnly`; saved as
+IMD, it boots and lists the file (`Trs80Model2RomTests.TrsdosIISavesAFile`). It puts its stack in bank 15, the last 32K
+bank, so with 64K it stops after `Loading`, here and in MAME: here it runs into `$0038` (see the
 [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
 Each of the Model III's and 4's DOSes writes a file, `SAVED/CMD`, and the image the disk is saved to boots and lists
@@ -413,10 +421,10 @@ has Level I's, as [above](#level-i).
 | `Trs80Model3RomTests` | The real ROMs, built from source: the Model III and Model 4 boot through `Cass?` and `Memory Size?` to BASIC and run a statement; the 4P, with no disk, says the drive is not ready; versions 1, 2, 3 and 5 of the Model II's boot ROM ask for a diskette; the Model 4 ROM's clock counting the interrupts at 2 and 4 MHz; the Model 4's function keys' codes, with and without shift; `CSAVE` and `CLOAD` at 1500 and 500 baud, a hand-written 1500 baud CAS image loading; Level I booting to `READY`, taking a statement typed in lowercase, and saving and loading at 250 baud; and, with the [DOS images](#doses), each DOS booting to its prompt and listing its directory, and the Model 4's DOSes showing typed text in the case it was typed. |
 | `Trs80Model2Tests` | Banked RAM; the board's wait states in opcode fetches, and in every memory access under the boot ROM; the CTC's mode 2 keyboard interrupt with `RETI`, and an NMI's ignored fetch reading as `RETI`; the clock NMI, and its latch that enabling does not repeat; the 6845; the DMA reading a sector, and its end-of-block vector with and without status affecting it; the PIO showing a two-sided disk; IMD and DMK images. |
 | `Trs80Model2KeyboardTests` | The keys' codes alone, with CAPS, SHIFT and CTRL against the keyboard ROM's tables (with the `trs80m2` set); the codes typed and those no key sends; a code sent at the end of a scan once the last is taken, and latched about 3 ms later; the aging every third call lengthening the scan. |
-| `Trs80Model2RomTests` | The boot ROM, built from source, booting TRSDOS 1.2, 2.0a and 2.0b from the [DOS images](#doses), taking the date and time and listing their directories, and each copying a file that its image, saved back, boots with and lists; and TRSDOS-II 4.2, with 512K, from its Teledisk image, taking the date and time and listing its directory. |
+| `Trs80Model2RomTests` | The boot ROM, built from source, booting TRSDOS 1.2, 2.0a and 2.0b from the [DOS images](#doses), taking the date and time and listing their directories, and each copying a file that its image, saved back, boots with and lists; and TRSDOS-II 4.2, with 512K, from its Teledisk image, taking the date and time and listing its directory, and copying a file that the disk, saved as IMD, boots with and lists. |
 | `TelediskTests` | Teledisk images built in the test, normal and packed (by `LzhufCompressor`, a port of LZHUF.C's compressor), with every sector encoding and flag, the comment, damaged images refused, finding one by its contents and saving it as IMD; and TRSDOS-II 4.2's image read whole, pinned by digest, when it is in `trs80-disks`. |
 | `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the Model II's DMA copying on a T-state of an opcode fetch, alike in its three modes, and its block length and counters, a length of 0 moving 65,537 bytes ([bus timing](#bus-timing-and-reti)); a search writing nothing, and a search and transfer stopping on a match, its vector giving the cause. |
-| `Trs80Model3OracleTests` | Against MAME 0.289, video RAM cell for cell after the same keystrokes on the same ROMs: Model III and Model 4 BASIC running a program; the Model 4's function keys and its clock's count at 2 MHz; with the [DOS images](#doses), TRSDOS 1.3 and 6.0 from their DMK and IMD images, LDOS 5.1.3, TRSDOS 6.2 and LS-DOS 6.3 booting, taking the date and listing their directories; the Model II's boot ROMs, versions 1, 2, 3 and 5, asking for a diskette; and TRSDOS 1.2, 2.0a and 2.0b and LS-DOS 6.3.1 on the Model II booting, taking the date and listing their directories. See [Comparing with MAME](#comparing-with-mame). |
+| `Trs80Model3OracleTests` | Against MAME 0.289, video RAM cell for cell after the same keystrokes on the same ROMs: Model III and Model 4 BASIC running a program; the Model 4's function keys and its clock's count at 2 MHz; with the [DOS images](#doses), TRSDOS 1.3 and 6.0 from their DMK and IMD images, LDOS 5.1.3, TRSDOS 6.2 and LS-DOS 6.3 booting, taking the date and listing their directories; the Model II's boot ROMs, versions 1, 2, 3 and 5, asking for a diskette; and TRSDOS 1.2, 2.0a and 2.0b, LS-DOS 6.3.1 and, with 512K, TRSDOS-II 4.2 on the Model II booting, taking the date and listing their directories. See [Comparing with MAME](#comparing-with-mame). |
 | [`tools/Test-Trs80Model3Dap.mjs`](../tools/Test-Trs80Model3Dap.mjs) | Each machine launching from stand-in dumps it writes, and the Model III and II from the SDK's sources, with source in the stack trace; the missing-dump error, threads, hardware rows, and the Model II's reset stop. |
 
 ## Comparing with MAME
@@ -482,20 +490,28 @@ What the comparison has to allow for:
   for both in MAME, as here), and MAME's TRSDOS 1.2 then asks for the date after about 17 seconds. LS-DOS 6.3.1 lists
   its directory either way.
 - **The Model II's clock in MAME.** MAME raises the clock's NMI whenever `$FF` enables it while the divided vertical
-  sync is high, though reading `$FE` acknowledged that tick, where the Technical Reference Manual's RTC and NMIRQ*
-  logic latches each tick and only gates the latch with `$FF` bit 5. TRSDOS enables it again around its disk
-  accesses as it starts, so MAME's clock gains two or three seconds there. The seconds of the time in TRSDOS's
-  directory heading may differ; the comparison takes them from MAME's, once both show a time in the same place.
+  sync is high, though reading `$FE` acknowledged that tick, where the Technical Reference Manual's RTC and NMIRQ* logic
+  latches each tick and only gates the latch with `$FF` bit 5. TRSDOS enables it again around its disk accesses as it
+  starts, so MAME's clock gains two or three seconds there. The seconds of the time in TRSDOS's directory heading may
+  differ; the comparison takes them from MAME's, once both show a time in the same place. TRSDOS-II writes `$FF`
+  hundreds of times a second as it boots and runs `BOOT16`, and MAME 0.289 then reads `$FE` up to about 280 times a
+  second, where 30 ticks come (counted with a Lua tap; it reads it 30 times in a quiet second), and gains over a minute:
+  its listing's heading showed `12.01.41` where this side's showed `12.00.24`, 24 seconds after the time was set. MAME
+  0.264's, run by hand, showed `12.01.44`. So the TRSDOS-II comparison checks the heading's time here against the time
+  since the clock was set and takes the whole time from MAME's.
 - **The Model II's keys** are each typed at their own time, a tenth of a second apart, as MAME's natural keyboard
   would type the string, so the date and time are set at the same moment on both sides.
 - **The Model II's LS-DOS image.** MAME's `trs80m2` reads no DMK image (its software list marks `lsdos631`
   unsupported), so MAME runs an IMD copy of `M2LSDOS631.dmk` that the media library writes, and this side the DMK
   image.
+- **TRSDOS-II's image.** MAME 0.264 and 0.289 refuse `M16TRSDOS42.td0` for cylinder 72 side 1
+  (`Incorrect layout on track 72 head 1`), which Teledisk listed over more than one turn, so MAME runs an IMD copy that
+  the media library writes from the image as read here, with `-ramsize 512K`, and this side the Teledisk image.
 
 ## What is not done yet
 
-- **The Model II's DOSes.** TRSDOS-II 4.2, which boots with 512K, is not compared with MAME, and it and LS-DOS 6.3.1
-  writing a file are untested (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+- **The Model II's DOSes.** LS-DOS 6.3.1 writing a file is untested (see the
+  [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 - **The Model II's disk change signal** always reads 0, as for a drive whose door has not been opened since it was
   last selected: a drive here does not see a disk swapped.
 - **The Model II's keyboard's REPEAT key and held keys.** Typed text arrives as codes, so a key held with REPEAT

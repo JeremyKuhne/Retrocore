@@ -915,7 +915,7 @@ CALPMT:
     CALL STFNK
     CALL GETMQ
     PUSH PSW
-    LXI H,D_51A4
+    LXI H,TELFNK
 
 CALPMT_1:
     CALL STFNK
@@ -1022,7 +1022,7 @@ SKPSPC:
 
 ;; Back to direct mode: SHIFT+PRINT types nothing (EMPTXT), then DIRRST.
 ;;
-;; Entry: DIRRST = CURLIN = $FFFF and D_FAC2 and D_FAC3 = 0, then STKRST, STKRST = resets the stack to SAVSTK,
+;; Entry: DIRRST = CURLIN = $FFFF and DLFLG and ULFLG = 0, then STKRST, STKRST = resets the stack to SAVSTK,
 ;;   keeping the return address
 PRGRST:
     LXI H,EMPTXT
@@ -1032,7 +1032,7 @@ DIRRST:
     LXI H,$FFFF
     SHLD CURLIN
     INX H
-    SHLD D_FAC2
+    SHLD DLFLG
 
 STKRST:
     POP B

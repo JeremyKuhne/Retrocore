@@ -468,7 +468,7 @@ CLDVFY_1:
 
 CLDVFY_2:
     LXI H,VFYMSG
-    CALL L_5791
+    CALL NEWPRT
     JMP CLDVFY_1
 
 ;; The message for a difference CLOAD? or CLOADM? finds.
@@ -712,7 +712,7 @@ PRTADR:
 
 PRTADR_1:
     PUSH D
-    CALL L_5791
+    CALL NEWPRT
     POP H
     JMP LINPRT
 
@@ -953,7 +953,7 @@ PRTFNM:
     ORA L
     RNZ
     XCHG
-    CALL L_5791
+    CALL NEWPRT
     XRA A
     STA FILNAM+9+6                      ; a zero after the 6-character name
     LXI H,FILNAM+9

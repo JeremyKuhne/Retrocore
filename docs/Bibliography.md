@@ -130,12 +130,12 @@ where the check found that the document gives that name for that thing:
 - **V20PRG and MTV:** only the archive's OCR text was searched. A name is cited where it appears beside its address,
   in decimal or hexadecimal, allowing for the OCR's damage ($ read as S, O for 0).
 - **M64, M64C and C64PRG:** only the archive's OCR text was searched, by script, in each build of the 64's kernal
-  (901227-01, -02 and -03): a name is cited on a location or routine where it appears as a word within 300 characters
-  of the definition's address in a build that assembles it, in decimal or hexadecimal, allowing for the OCR's damage
-  ($ read as S, O for 0, l for I or 1). Constants' values are not addresses and were not checked, and a word that is
-  not the book's name for the definition is not cited (SAVING, the message `Channels::PrintSaving` prints; the guide's
-  "RASTER REGISTER"). Three names M64's OCR garbles were read on the scan and the PDF's text layer: SYNO, VICIRQ and
-  IRQMSK. The method and the counts are in step 2 of [`docs/conversions/C64.md`](conversions/C64.md).
+  (901227-01, -02 and -03): a name is cited on a location or routine where it appears as a word within 300 characters of
+  the definition's address in a build that assembles it, in decimal or hexadecimal, allowing for the OCR's damage ($
+  read as S, O for 0, l for I or 1). Constants' values are not addresses and were not checked, and a word that is not
+  the book's name for the definition is not cited (SAVING, the message `Channels::PrintSaving` prints; the guide's
+  "RASTER REGISTER"). Three names M64's OCR garbles were read on the scan: SYNO, VICIRQ and IRQMSK. The method and the
+  counts are in step 2 of [`docs/conversions/C64.md`](conversions/C64.md).
 - **D1541:** assembled by a script; its 15,946 bytes match 325302-01 and 901229-05 at every address, so a name is
   cited where the listing puts the label at the address, or gives the constant its value. The 1540's listing
   (`DOS_1540`) is a different build from its 325303-01 chip and is not cited.

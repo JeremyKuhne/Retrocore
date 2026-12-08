@@ -910,7 +910,7 @@ CSRPOS:
 
 ;; Scrolls the text up a row, keeping the cursor's row: one less row in L.
 ;;
-;; Remarks: A and H are kept, and the flags are those of L's step.
+;; Remarks: A and H are kept; the flags are those of the step of L (none at the entry below).
 ;; Entry: SCRUPL = without changing L; scrolls (SCRUP) and draws the bottom row (RDRFRM)
 SCRUPR:
     DCR L
@@ -924,7 +924,7 @@ SCRUPL:
 
 ;; Scrolls the text down a row, keeping the cursor's row: one more row in L.
 ;;
-;; Remarks: A and H are kept, and the flags are those of L's step.
+;; Remarks: A and H are kept; the flags are those of the step of L (none at the entry below).
 ;; Entry: SCRDNL = without changing L: erases the bottom row (BOTCLR), inserts a row at the top (INSLIN), moves the
 ;;   line table down, and draws the line before (PRVLIN) on the top row (RDRFRM)
 SCRDNR:
@@ -1813,8 +1813,9 @@ LODPMT:
 ;; short line ended with ESC K and a carriage return and line feed, a full one with nothing, as the screen wraps.
 ;; 1, printing (TEXT's, and LFND's in ADDRSS and SCHEDL) and TELCOM's upload: no marks, every line ended with a
 ;; carriage return and line feed. $FF, FIND's screen in ADDRSS and SCHEDL: no marks, a short line ended with a
-;; carriage return and line feed, a full one with nothing. With FMTPRT nonzero, a line a control character's ^ and
-;; letter fill ends with a carriage return and line feed, and a single space after a full line is dropped.
+;; carriage return and line feed, a full one with nothing, unless a control character's ^ and letter filled it,
+;; which ends it with a carriage return and line feed as for 1. With FMTPRT nonzero, a single space after a full
+;; line is dropped.
 ;; In:    DE = the line's start
 ;; Out:   DE = the next line's, $FFFF after the last
 ;; Entry: PRTEOL = ends a printed line (PUTCRL) and returns

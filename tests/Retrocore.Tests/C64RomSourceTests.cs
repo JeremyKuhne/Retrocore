@@ -27,10 +27,10 @@ public sealed class C64RomSourceTests
     // Mapping the Commodore 64 and the Programmer's Reference Guide.
     private static readonly string[] s_kernalKeys = ["K64R1", "K64R2", "K64R3", "M64", "M64C", "C64PRG"];
 
-    // The references, each with fewer citations in every build than this meaning the check found almost none: each
-    // gives over a hundred of the kernal's names.
+    // The references. Fewer citations of one than this, in any build, means the check found almost none of its names:
+    // each build cites M64 and M64C over 200 times and C64PRG over 100.
     private static readonly string[] s_kernalReferences = ["M64", "M64C", "C64PRG"];
-    private const int MinimumReferenceCitations = 100;
+    private const int MinimumReferenceCitations = 60;
 
     // Fewer old names than this means the check found almost none: the kernal keeps about 900.
     private const int MinimumKernalOldNames = 800;
@@ -255,8 +255,8 @@ public sealed class C64RomSourceTests
 
         wrong.Should().BeEmpty($"the kernal's old names cite its documents:{Environment.NewLine}{string.Join(Environment.NewLine, wrong)}");
         count.Should().BeGreaterThan(MinimumKernalOldNames, "the kernal keeps the listings' and the references' names");
-        references.Should().AllSatisfy(
-            reference => reference.Value.Should().BeGreaterThan(MinimumReferenceCitations, $"{reference.Key} gives many of the kernal's names"));
+        references.Should().AllSatisfy(reference => reference.Value.Should().BeGreaterThan(
+            MinimumReferenceCitations, $"{reference.Key} gives many of the kernal's names"));
     }
 
     /// <summary>

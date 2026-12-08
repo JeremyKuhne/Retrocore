@@ -935,7 +935,7 @@ TimingAdjust = $0092
 
 ;; Reading: the count of zeros, 16 or more, once a block's leader has been found; the byte marker that starts the
 ;; data clears it.
-;; Also: SYNO (K64R1, K64R2, K64R3, M64C, C64PRG)
+;; Also: SYNO (K64R1, K64R2, K64R3, M64, M64C, C64PRG)
 BlockSync = $0096
 
 ;; The parity of the byte being read or written, bit 0, from each bit as it goes.

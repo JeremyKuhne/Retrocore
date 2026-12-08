@@ -1,4 +1,4 @@
-; retrocore: style=strict ignore=unlinked-name:PAL|SCREEN -- the television standard and the kernal call SCREEN in prose
+; retrocore: style=strict ignore=unlinked-name:PAL -- the television standard in prose
 ; COMMODORE 64 KERNAL: THE SCREEN EDITOR AND THE KEYBOARD ($E500-$ED08)
 ;
 ; The screen is 25 rows of 40 columns, but the editor works in logical lines of up to two rows (80 characters): a line

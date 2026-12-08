@@ -28,7 +28,7 @@ RESET:
     JMP L_1BA7
 .endif
 
-;; "MENU", the word "Press space bar for" ends with when ADDRSS or SCHEDL finds no file.
+;; "MENU", the text after "Press space bar for " when ADDRSS or SCHEDL finds no file.
 MNUMSG:
     .byte "MENU", $00
 

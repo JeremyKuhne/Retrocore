@@ -113,7 +113,7 @@ The IDs are M100.
 - M100-13. `D_FB97` stays unnamed: nothing in the ROM sets it, EDENT clears it, and RETURN and RESUME test it, so
   its branches never run. `D_FAD8`, a pointer that moves with DOSTRT and COSTRT when a line is typed, and `D_FCA7`,
   which ERROR clears, wait for the modules that use them most.
-- M100-14. The debugger looks up `NEWSTT`, `GONE`, `READY`, `MAIN`, `ERROR`, `ERRTAB`, `MENU`, `L_5906`, `ST_RUN`,
+- M100-14. The debugger looks up `NEWSTT`, `GONE`, `READY`, `MAIN`, `ERROR`, `ERRTAB`, `MENU`, `MNUERR`, `ST_RUN`,
   `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`
   ([the Model 100's BASIC thread](../../src/Retrocore.Debug/Trs80Model100DebugTarget.Basic.cs) and
   [BasicRom](../../src/Retrocore.Debug/BasicRom.cs), which it calls), and the ROM source's tests pin most of these and
@@ -216,8 +216,8 @@ The IDs are M100.
   `BAUDTB` is the table BAUDST reads from `BAUDTB-2`, for rates 1 to 9. `BYTFRE` and `HEDING` are MBASIC's names for
   the bytes-free message and the sign-on, so the routine that prints the bytes free is `PRTFRE`. The cold start's own
   setup is `COLDIN`, its RAM test `RAMSIZ` and the hook table's filling `HOOKIN`. The callees in modules not yet named
-  wait for their rounds: `L_52E4` and `L_5316` (Telcom.asm), `L_5D53` (Menu.asm), `L_5FDD` (Text.asm) and `L_1BA8`
-  (Commands.asm); those in Disk.asm, Files.asm and Directory.asm are named in M100-23.
+  wait for their rounds: `L_52E4` and `L_5316` (Telcom.asm), `L_5FDD` (Text.asm) and `L_1BA8` (Commands.asm); those in
+  Disk.asm, Files.asm and Directory.asm are named in M100-23.
 - M100-23. The files, the cassette's files and the directory's helpers, Disk.asm, Files.asm and Directory.asm, are
   read by hand. Disk.asm's file code follows MBASIC's design, so where a routine does the same job it takes MBASIC's
   name: `PRGFIL` (open a file number in a mode), `CLSFIL`, `CLSALL`, `LRUN`, `FILOUT`, `INDSKC`, `DIRDO`, `PRGFIN`,
@@ -241,13 +241,13 @@ The IDs are M100.
   rest are SDK names: the menu's own parts are `MNU...` (its slots, `MNUPOS` and `MNUREV`, the keys `MNUSEL`,
   `MNUARW`, with `MNUUP`, `MNULFT` and `MNURIT` for three arrows and `MNUMOV` moving the slot, `MNUENT`, `MNURUN`, the
   date line `MNUCLK`), its RAM `MNUTBL`, `MNUPTR`, `MNUCNT`, `MNUCUR`, `MNULST`, `MNUSCR`, `CLKTXT` and `FMTBUF`;
-  ADDRSS's are `ADR...`, its commands `FIND` and `LFND` by their keywords, and the search `STRSRC`. ADDRSS reuses the
-  menu's RAM: MNUCNT says ADDRSS or SCHEDL, MNUCUR whether LFND prints, MNULST the lines left on the page and MNUPTR
-  the file; a missing file's name pointer goes in MNUCUR and MNULST, as a word, for ADRNF. TELCOM's FIND shares the
-  search and the Call/More/Quit prompt (`CALPMT`). The Model 100 spells July Jly in the date line (`MONTHS`), the
-  Tandy 102 Jul. The menu's error trap, now `MNUERR`, is one the debugger looks up by name, to tell the menu from
-  BASIC. Unnamed callees wait for their modules: `L_6370`, `L_5F24`, `L_5F65`, `L_67DF` and `L_6A10` (Text.asm)
-  `D_51A4` (Telcom.asm), and the option ROM's RAM hook `D_F624`.
+  ADDRSS's are `ADR...`, its commands `FIND` and `LFND` by their keywords, and the search `STRSRC`. ADDRSS, and
+  TELCOM's FIND, reuse the menu's RAM: MNUCNT says ADDRSS or SCHEDL, MNUCUR whether LFND prints, MNULST the lines left
+  on the page and MNUPTR the file; a missing file's name pointer goes in MNUCUR and MNULST, as a word, for ADRNF.
+  TELCOM's FIND shares the search and the Call/More/Quit prompt (`CALPMT`). The Model 100 spells July Jly in the date
+  line (`MONTHS`), the Tandy 102 Jul. The menu's error trap, now `MNUERR`, is one the debugger looks up by name, to
+  tell the menu from BASIC. Unnamed callees wait for their modules: `L_6370`, `L_5F24`, `L_5F65`, `L_67DF` and
+  `L_6A10` (Text.asm) `D_51A4` (Telcom.asm), and the option ROM's RAM hook `D_F624`.
 
 ## Names that are not Microsoft's or Tandy's
 

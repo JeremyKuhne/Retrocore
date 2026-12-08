@@ -6,8 +6,8 @@
 ;; line, and lets the user pick one with the arrow keys or by typing its name at Select:, then runs it (MNURUN).
 ;;
 ;; Remarks: The files are listed by kind, the ROM's programs ($B0), the option ROM's ($F0), DO, BA and CO files
-;; (MNUTYP), and the slots left empty show -.-. MNUTBL keeps each slot's directory entry, MNULST the last slot, and
-;; MNUSCR the screen to go back to. Errors on the way go back to the menu (ERRVEC).
+;; (MNUTYP), and the slots left empty show -.-. MNUTBL keeps each slot's directory entry's address, MNULST the last
+;; slot, and MNUSCR the screen to go back to. Errors on the way go back to the menu (ERRVEC).
 MENU:
     LHLD MEMSIZ
     SHLD STKTOP
@@ -87,7 +87,7 @@ MENU_5:
     CALL POSIT
     CALL PRTFRE
 
-;; Select:: takes keys until ENTER, with the date line kept current (MNUKEY): a typed name, BS or DEL to erase,
+;; Select: takes keys until ENTER, with the date line kept current (MNUKEY): a typed name, BS or DEL to erase,
 ;; CTRL-U to start again, the arrow keys or a space before any name to move the reversed slot.
 ;; A name stops at 8 characters, a ninth only beeping.
 ;;
@@ -138,7 +138,8 @@ MNUSEL_3:
 
 ;; A space before any name moves to the next slot, as the right arrow does.
 ;;
-;; Remarks: MNUSEL calls it only for a space; once a name is started it returns, and the space is typed.
+;; Remarks: MNUSEL calls it only for a space; once a name is started it returns, and the space is typed;
+;; otherwise it drops its return address and goes on at MNUARW.
 ;;
 ;; In:    A = MNUCNT, the characters typed
 MNUSPC:
@@ -410,7 +411,7 @@ MNUPOS:
     POP D
     RET
 
-;; Reverses the 10 cells of slot L on the screen.
+;; Flips the 10 cells of slot L between normal and reversed on the screen.
 ;;
 ;; In:    L = the slot
 ;; Keeps: DE, HL
@@ -533,10 +534,10 @@ CMPSTR:
     JNZ CMPSTR
     RET
 
-;; Clears the function keys' texts (STFNK with NOFNK).
+;; Clears the function keys' texts (STFNK with NOFNK), then shows their line if it is on (FNKSB).
 ;;
 ;; Entry: STFNK = sets the 8 keys' texts at FNKTXT, 16 bytes each, from the table at HL: each text ends at a byte with
-;;   bit 7 set, its last character, and the rest of its 16 bytes is cleared
+;;   bit 7 set, its last character, and the rest of its 16 bytes, and the byte after it, is cleared
 CLRFLK:
     LXI H,NOFNK
 
@@ -709,7 +710,8 @@ SCHEDL:
     LXI D,SCHNAM
     MVI A,$FF
 
-;; Starts ADDRSS or SCHEDL on its file, or shows that it is missing (ADRNF).
+;; Starts ADDRSS or SCHEDL on its file, or shows that it is missing (ADRNF), with the name's address in MNUCUR as a
+;; word.
 ;;
 ;; In:    A = 0 for ADDRSS or $FF for SCHEDL, kept in MNUCNT, DE = the file's name
 ADRSTR:
@@ -722,7 +724,8 @@ ADRSTR:
     POP H
     SHLD MNUCUR
 
-;; Shows that ADRS.DO or NOTE.DO is missing, beeping, then waits for the space bar (L_5F24) and goes to MENU.
+;; Shows that ADRS.DO or NOTE.DO, whose name's address is in MNUCUR, is missing, beeping, then waits for the space bar
+;; (L_5F24) and goes to MENU.
 ADRNF:
     LXI H,ADRNF
     SHLD ERRVEC
@@ -768,7 +771,7 @@ ADRPRM_1:
     CALL CMDSRC
     RNZ
 
-;; ADDRSS's error trap (ERRVEC) and an unknown command: beeps, shows the function keys and asks again.
+;; ADDRSS's and SCHEDL's error trap (ERRVEC) and an unknown command: beeps, shows the function keys and asks again.
 ADRERR:
     SUB A
     STA PRTFLG
@@ -839,7 +842,8 @@ ADRFND_3:
 ;; not from the next start, so ab is not found in aab.
 ;;
 ;; In:    HL = the text, zero-ended, DE = the file
-;; Out:   carry = set if found, DE = the start of the line it is in
+;; Out:   carry = set if found, DE = the start of the line it is in; at the ^Z, carry = clear, DE = the last line's
+;;   start
 STRSRC:
     PUSH D
 
@@ -993,7 +997,7 @@ ADRFNK:
     .byte "Find", $A0, $80, $80, $80, "Lfnd", $A0, $80, $80, $4D
     .byte $65, $6E, $75, $8D
 
-;; The function keys More and Quit.
+;; The function keys More and Quit, 7 bytes: the eighth key is CALFNK's first byte.
 MORFNK:
     .byte $80, $80, $4D, $6F, $72, $E5, $51, $75, $69, $F4, $80, $80, $80
 
@@ -1014,8 +1018,8 @@ SKPSPC:
 
 ;; Back to direct mode: SHIFT+PRINT types nothing (EMPTXT), then DIRRST.
 ;;
-;; Entry: DIRRST = CURLIN = $FFFF and D_FAC2 = 0, then STKRST, STKRST = resets the stack to SAVSTK, keeping the
-;;   return address
+;; Entry: DIRRST = CURLIN = $FFFF and D_FAC2 and D_FAC3 = 0, then STKRST, STKRST = resets the stack to SAVSTK,
+;;   keeping the return address
 PRGRST:
     LXI H,EMPTXT
     SHLD D_F88A

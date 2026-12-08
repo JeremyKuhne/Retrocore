@@ -184,7 +184,7 @@ INLPOS_4:
 ;; Remarks: For a RAM file (byte 4 of its control block is $F8, RAM:'s code), it prints a carriage return and " Wait "
 ;; (WAIMSG, which runs into WAITXT), in reverse video every other line, as each line is read. At the file's end with
 ;; no characters it closes the file, then runs the program when RUNFLG, which RUN and LOAD's ,R set, is nonzero;
-;; otherwise it goes to L_5EBA when D_F651, EDIT's flag, is nonzero, or to Ok.
+;; otherwise it goes to EDTEND when EDTFLG, EDIT's flag, is nonzero, or to Ok.
 ;;
 ;; Out:   HL = BUFMIN
 INLFIL:
@@ -258,9 +258,9 @@ INLFIL_5:
     JMP NEWSTT
 
 INLFIL_6:
-    LDA D_F651                          ; EDIT's flag
+    LDA EDTFLG                          ; EDIT's flag
     ANA A
-    JNZ L_5EBA
+    JNZ EDTEND
     JMP STPRDY                          ; Ok
 
 ;; Goes on to DIM's next array after a comma, or returns at the end of the statement.

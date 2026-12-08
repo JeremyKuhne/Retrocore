@@ -2,116 +2,148 @@
 ;;
 ;; Runs at $5DEE-$6B60. Model100.asm describes the ROM as a whole and how it is named.
 
+;; TEXT: asks File to edit, with no function keys but F8, which returns to the menu, then edits that DO file
+;; (NAMTXT, TXTFIL); an empty answer goes to MENU.
+;;
+;; Entry: TXTPMT = the error trap (ERRVEC): beeps unless zero is set, and asks again
 TEXT:
-    LXI H,L_5DFB
+    LXI H,TXTPMT
     SHLD ERRVEC
-    LXI H,D_5E22
+    LXI H,TXTPFK
     CALL STFNK
     XRA A
 
-L_5DFB:
+TXTPMT:
     CNZ ST_BEEP
     CALL DIRRST
-    LXI H,D_5E15
+    LXI H,TXTMSG
     CALL STROUT
     CALL QINLIN
     RST 2
     ANA A
     JZ MENU
     CALL NAMTXT
-    JMP L_5F65
+    JMP TXTFIL
 
-D_5E15:
+;; TEXT's prompt.
+TXTMSG:
     .byte "File to edit", $00
 
-D_5E22:
+;; The function keys while TEXT asks for a file: none but F8, which types ^C.
+TXTPFK:
     .byte $80, $80, $80, $80, $80, $80, $80, $83
 
-D_5E2A:
+;; TEXT's function keys: Find (^N), Load (^V), Save (^G), Copy (^O), Cut (^U), Sel (^L) and Menu (ESC ESC).
+TXTFNK:
     .byte "Find", $8E, "Load", $96, "Save", $87, $80
-    .byte "Copy", $8F, "Cut ", $95, "Sel ", $8C, $4D
-    .byte $65, $6E, $75, $1B, $9B
+    .byte "Copy", $8F, "Cut ", $95, "Sel ", $8C, "Menu", $1B
+    .byte $9B
 
-D_5E4F:
+;; What SHIFT+PRINT types in TEXT (SPRTXT): ^Y, which prints the text (TXTPRT).
+TXTSPR:
     .byte $19, $00
 
+;; EDIT [range]: lists the program, or the range, into EDIT's own DO file (PRGFIL, ST_LIST), which LIST's end
+;; hands to EDTTXT, so that TEXT edits it.
+;;
+;; Remarks: EDTFLG = 1 with no range, $FF with one. While it is set, a DO file made for output takes EDIT's directory
+;; entry, $F9AF (FREDIR, through MAKTXT), and RAM:'s open for input reads that entry whatever the name (RAMOPN).
+;; FILNAM's third byte is zeroed and its extension blanked first.
+;; In:    HL = the text after EDIT, zero = set at the end of the statement
+;; Errors: as PRGFIL's and LIST's, through EDTERR
 ST_EDIT:
     PUSH H
     PUSH PSW
     MVI A,$01
-    JZ L_5E5A
+    JZ ST_EDIT_1
     MVI A,$FF
 
-L_5E5A:
-    STA D_F651
+ST_EDIT_1:
+    STA EDTFLG
     XRA A
-    STA D_FC95
-    LXI H,$2020
+    STA FILNAM+2
+    LXI H,$2020                         ; two spaces
     SHLD FILNAM+6
-    LXI H,L_5EDA
+    LXI H,EDTERR_1
     SHLD ERRVEC
-    LXI D,$F802
-    LXI H,D_5F48
+    LXI D,$F802                         ; RAM:'s code and output
+    LXI H,NULNAM
     CALL PRGFIL
-    LXI H,L_5ED5
+    LXI H,EDTERR
     SHLD ERRVEC
     POP PSW
     POP H
     PUSH H
     JMP ST_LIST
 
-L_5E82:
+;; After EDIT's listing: closes the file (PRGFIN), deletes the lines listed (DELLST), keeps SYSLIN in EDTSYS, and
+;; edits the text from its start (TXTPOS = 0).
+;;
+;; Entry: EDTRUN = relinks the files (LNKFIL), resets ON ... GOSUB's traps (TRPINI) and edits the text at EDTADR
+;;   without word wrap, returning to EDTLOD; an empty text ends EDIT (EDTEND_1)
+EDTTXT:
     CALL PRGFIN
     CALL DELLST
     LDA SYSLIN
-    STA D_FACC
+    STA EDTSYS
     LXI H,$0000
-    SHLD D_F6E7
+    SHLD TXTPOS
 
-L_5E94:
+EDTRUN:
     CALL LNKFIL
     CALL TRPINI
-    LHLD D_F9B0
+    LHLD EDTADR
     MOV A,M
     CPI $1A
-    JZ L_5EBD
+    JZ EDTEND_1
     PUSH H
     XRA A
-    LXI H,L_5EAB
-    JMP L_5F71
+    LXI H,EDTLOD
+    JMP TXTEDT
 
-L_5EAB:
+;; Leaving EDIT's TEXT: loads the edited text back as program lines (LODFIL) from EDIT's RAM: file, with
+;; EDTBAD as the error trap; the load's end goes to EDTEND (INLFIL).
+EDTLOD:
     XRA A
-    LXI H,L_5EEB
+    LXI H,EDTBAD
     SHLD ERRVEC
-    LXI H,D_5F48
-    MVI D,$F8
+    LXI H,NULNAM
+    MVI D,$F8                           ; RAM:'s code
     JMP LODFIL
 
-L_5EBA:
+;; Ends EDIT: clears the screen (CLS), clears EDTFLG and ERRVEC, deletes EDIT's file (KILEDT), resets the stack
+;; (STKINI), restores SYSLIN from EDTSYS and goes back to BASIC (BASRET).
+;;
+;; Entry: EDTEND_1 = without clearing the screen
+EDTEND:
     CALL CLS
 
-L_5EBD:
+EDTEND_1:
     XRA A
-    STA D_F651
+    STA EDTFLG
     MOV L,A
     MOV H,A
     SHLD ERRVEC
     CALL KILEDT
     CALL STKINI
-    LDA D_FACC
+    LDA EDTSYS
     STA SYSLIN
     JMP BASRET
 
-L_5ED5:
+;; An error while EDIT lists: deletes EDIT's file (KILEDT), then reports it.
+;;
+;; In:    E = the error's code
+;; Entry: EDTERR_1 = an error while opening the file: clears EDTFLG and ERRVEC, closes it (PRGFIN) and reports the
+;;   error (ERROR)
+EDTERR:
     PUSH D
     CALL KILEDT
     POP D
 
-L_5EDA:
+EDTERR_1:
     PUSH D
     XRA A
-    STA D_F651
+    STA EDTFLG
     MOV L,A
     MOV H,A
     SHLD ERRVEC
@@ -119,10 +151,16 @@ L_5EDA:
     POP D
     JMP ERROR
 
-L_5EEB:
+;; An error while loading EDIT's text back: puts the cursor where the load stopped, from file 0's control block (the
+;; three bytes before FILBF0: the offset of the next 256-byte block, less 256, plus the count read, less one), or at
+;; the start, shows Memory full for error 7 or Text ill-formed for any other, waits for the space bar (PRSSPC), and
+;; edits the text again (EDTRUN).
+;;
+;; In:    E = the error's code
+EDTBAD:
     MOV A,E
     PUSH PSW
-    LHLD D_FC87
+    LHLD FILBF0
     DCX H
     MOV B,M
     DCR B
@@ -135,123 +173,140 @@ L_5EEB:
     DAD B
     LXI B,$FFFF
     DAD B
-    JC L_5F03
+    JC EDTBAD_1
     MOV L,A
     MOV H,A
 
-L_5F03:
-    SHLD D_F6E7
+EDTBAD_1:
+    SHLD TXTPOS
     CALL PRGFIN
     POP PSW
     CPI $07
-    LXI H,D_60B1
-    JZ L_5F15
-    LXI H,D_5F38
+    LXI H,FULMSG
+    JZ EDTBAD_2
+    LXI H,ILLMSG
 
-L_5F15:
+EDTBAD_2:
     CALL CLS
     CALL STROUT
-    LXI H,D_5F60
-    CALL L_5F24
-    JMP L_5E94
+    LXI H,TXTWRD
+    CALL PRSSPC
+    JMP EDTRUN
 
-L_5F24:
+;; Prints Press space bar for and the text at HL, then waits for a space.
+;;
+;; In:    HL = the text
+PRSSPC:
     PUSH H
-    LXI H,D_5F49
+    LXI H,SPCMSG
     CALL STROUT
     POP H
     CALL STROUT
 
-L_5F2F:
+PRSSPC_1:
     CALL CHGET
     CPI $20
-    JNZ L_5F2F
+    JNZ PRSSPC_1
     RET
 
-D_5F38:
+;; EDIT's message for text that will not load as a program; it runs into NULNAM's zero.
+ILLMSG:
     .byte "Text ill-formed", $07
 
-D_5F48:
+;; An empty text: EDIT's file name, and the default of a prompt (PMTNUL).
+NULNAM:
     .byte $00
 
-D_5F49:
+;; The start of PRSSPC's message.
+SPCMSG:
     .byte Ascii::CR, Ascii::LF, "Press space ba"
     .byte "r for ", $00
 
-D_5F60:
+;; The word PRSSPC prints after EDIT's message.
+TXTWRD:
     .byte "TEXT", $00
 
-L_5F65:
+;; Edits a DO file from the menu or TEXT's prompt: from its start, with word wrap, returning to MENU.
+;;
+;; In:    HL = the file's text
+;; Entry: TXTEDT = the editor, which takes FMTWRP from A, TXTRET from HL, the text's address from the stack and
+;;   the cursor's offset in it from TXTPOS: sets the function keys (F8 reads Exit under EDIT), the line format and
+;;   D_F650 (so that PASTE comes to TEXT), opens the gap after the text (OPNGAP), shows the text with the cursor's
+;;   line at the bottom (SHWAT, CSRPOS) and goes on to TXTLP
+TXTFIL:
     PUSH H
     LXI H,$0000
-    SHLD D_F6E7
+    SHLD TXTPOS
     MVI A,$01
     LXI H,MENU
 
-L_5F71:
-    STA D_F921
-    SHLD D_F765
+TXTEDT:
+    STA FMTWRP
+    SHLD TXTRET
     CALL EXTREV
     CALL ERAFNK
     CALL LOCK
     CALL CUROFF
-    CALL L_65B9
-    LXI H,D_5E2A
+    CALL KEYFLS
+    LXI H,TXTFNK
     CALL STFNK
-    LDA D_F651
+    LDA EDTFLG
     ANA A
-    JZ L_5F9F
-    LXI H,D_7845
-    SHLD D_F7F9
-    LXI H,$7469
-    SHLD D_F7FB
+    JZ TXTEDT_1
+    LXI H,('x'<<8)|'E'                  ; F8's label becomes Exit
+    SHLD FNKTXT+7*16
+    LXI H,('t'<<8)|'i'
+    SHLD FNKTXT+7*16+2
 
-L_5F9F:
-    LXI H,D_5E4F
-    SHLD D_F88A
+TXTEDT_1:
+    LXI H,TXTSPR
+    SHLD SPRTXT
     LDA LINLEN
-    STA D_F922
+    STA FMTWID
     MVI A,$80
     STA D_F650
     XRA A
     MOV L,A
     MOV H,A
-    STA D_F6DF
-    STA D_F920
-    STA D_F6E1
-    STA D_F71F
-    SHLD D_F6E2
+    STA KEYLST
+    STA FMTPRT
+    STA MSGFLG
+    STA FNDSTR
+    SHLD SELBEG
     POP H
-    SHLD D_F767
+    SHLD TXTBEG
     PUSH H
-    CALL L_6B2A
-    CALL L_634A
+    CALL FNDEND
+    CALL OPNGAP
     POP D
-    LHLD D_F6E7
+    LHLD TXTPOS
     DAD D
-    CALL L_63CD
+    CALL LSTROW
     PUSH H
-    CALL L_6986
+    CALL SHWAT
     POP H
-    CALL L_630B
+    CALL CSRPOS
 
-L_5FDD:
+;; TEXT's loop, also its error trap (ERRVEC): reads a key (TXTKEY), keeping the one before in KEYPRV, clears a
+;; message (MSGCLR), and runs PASTE (TXTPST), DEL (TXTDEL), a character (TXTINS), or a control key from TXTCTL, which
+;; is entered with HL = the cursor and returns to TXTLP.
+TXTLP:
     CALL DIRRST
-    LXI H,L_5FDD
+    LXI H,TXTLP
     SHLD ERRVEC
     PUSH H
-    LDA D_F6DF
-    STA D_F6E0
-    CALL L_63E5
-    STA D_F6DF
+    LDA KEYLST
+    STA KEYPRV
+    CALL TXTKEY
+    STA KEYLST
     PUSH PSW
-    CALL L_65EC
+    CALL MSGCLR
     POP PSW
-    JC L_6501
+    JC TXTPST
     CPI $7F
-    JZ L_6118
+    JZ TXTDEL
     CPI $20
-    JNC L_608A
+    JNC TXTINS
     MOV C,A
     MVI B,$00
     LXI H,TXTCTL
@@ -264,45 +319,50 @@ L_5FDD:
     PUSH H
     LHLD CSRY
 
-L_6015:
+;; A control key that does nothing.
+TXTNOP:
     RET
 
+;; TEXT's control keys' routines, ^@ to ^_.
 TXTCTL:
-    .word L_6015                        ; ^@
-    .word L_618C                        ; ^A
-    .word L_61D7                        ; ^B
-    .word L_628F                        ; ^C
-    .word L_60DE                        ; ^D
-    .word L_6155                        ; ^E
-    .word L_617A                        ; ^F
-    .word L_6713                        ; ^G
-    .word L_610B                        ; ^H
-    .word L_608A                        ; ^I
-    .word L_6015                        ; ^J
-    .word L_6015                        ; ^K
-    .word L_6242                        ; ^L
-    .word L_60BE                        ; ^M
-    .word L_6551                        ; ^N
-    .word L_6431                        ; ^O
-    .word L_607C                        ; ^P
-    .word L_620B                        ; ^Q
-    .word L_61FD                        ; ^R
-    .word L_6151                        ; ^S
-    .word L_61C2                        ; ^T
-    .word L_6445                        ; ^U
-    .word L_6774                        ; ^V
-    .word L_6210                        ; ^W
-    .word L_60E2                        ; ^X
-    .word L_6691                        ; ^Y
-    .word L_621C                        ; ^Z
-    .word L_6056                        ; ^[
-    .word L_60DE                        ; ^\
-    .word L_6151                        ; ^]
-    .word L_6155                        ; ^^
-    .word L_60E2                        ; ^_
+    .word TXTNOP                        ; ^@
+    .word WRDLFT                        ; ^A
+    .word SCRBOT                        ; ^B
+    .word SELOFF                        ; ^C
+    .word CSRRGT                        ; ^D
+    .word CSRUP                         ; ^E
+    .word WRDRGT                        ; ^F
+    .word TXTSAV                        ; ^G
+    .word TXTBS                         ; ^H
+    .word TXTINS                        ; ^I
+    .word TXTNOP                        ; ^J
+    .word TXTNOP                        ; ^K
+    .word TXTSEL                        ; ^L
+    .word TXTCR                         ; ^M
+    .word TXTFND                        ; ^N
+    .word TXTCPY                        ; ^O
+    .word TXTLIT                        ; ^P
+    .word LINBEG                        ; ^Q
+    .word LINEND                        ; ^R
+    .word CSRLFT                        ; ^S
+    .word SCRTOP                        ; ^T
+    .word TXTCUT                        ; ^U
+    .word TXTLOD                        ; ^V
+    .word TXTTOP                        ; ^W
+    .word CSRDN                         ; ^X
+    .word TXTPRT                        ; ^Y
+    .word TXTBOT                        ; ^Z
+    .word TXTESC                        ; ^[
+    .word CSRRGT                        ; ^\
+    .word CSRLFT                        ; ^]
+    .word CSRUP                         ; ^^
+    .word CSRDN                         ; ^_
 
-L_6056:
-    LDA D_F6E0
+;; ESC: a second ESC in a row leaves TEXT: calls the hook at offset $38 (HOOK), which returns at once unless set,
+;; clears the keyboard, lets the last line scroll again (UNLOCK), erases the keys' line, puts the cursor below the
+;; text, closes the gap (CLSGAP) and goes to TXTRET.
+TXTESC:
+    LDA KEYPRV
     SUI $1B
     RNZ
     MOV L,A
@@ -310,19 +370,20 @@ L_6056:
     SHLD ERRVEC
     RST 7
     .byte $38                           ; the hook's offset in the table at $FADA
-    CALL L_65B9
+    CALL KEYFLS
     CALL UNLOCK
     CALL ERAFNK
-    CALL L_63DB
+    CALL BOTPOS
     CALL POSIT
     CALL CRLF
-    CALL L_6383
-    LHLD D_F765
+    CALL CLSGAP
+    LHLD TXTRET
     PCHL
 
-L_607C:
-    CALL L_63E5
-    JC L_6501
+;; ^P: inserts the next key as it is (TXTINS), except NUL, ^Z and DEL; PASTE pastes (TXTPST).
+TXTLIT:
+    CALL TXTKEY
+    JC TXTPST
     ANA A
     RZ
     CPI $1A
@@ -330,94 +391,116 @@ L_607C:
     CPI $7F
     RZ
 
-L_608A:
+;; Inserts a character at the cursor: ends any selection (SELOFF), keeps the line before (PRVSET), inserts it
+;; (INSBYT), adjusts the rows below (ADJINS) and redraws from the cursor's row (RDRCUR); a full memory shows Memory
+;; full (MEMFUL).
+;;
+;; In:    A = the character
+;; Entry: INSRDR = inserts A at HL
+TXTINS:
     PUSH PSW
-    CALL L_628F
-    CALL L_6A9B
-    CALL L_6AF9
+    CALL SELOFF
+    CALL PRVSET
+    CALL CSRADR
     POP PSW
 
-L_6095:
-    CALL L_6396
-    JC L_60A3
+INSRDR:
+    CALL INSBYT
+    JC MEMFUL
     PUSH H
-    CALL L_6253
+    CALL ADJINS
     POP H
-    JMP L_6146
+    JMP RDRCUR
 
-L_60A3:
-    CALL L_659B
+;; Shows Memory full on the bottom row (MSGSHW), moving the cursor's row up if it is there (BOTFRE).
+;;
+;; Entry: RSTPOS = moves the cursor to the position on the stack (POSIT), dropping it
+MEMFUL:
+    CALL BOTFRE
     PUSH H
-    LXI H,D_60B1
-    CALL L_65AE
+    LXI H,FULMSG
+    CALL MSGSHW
 
-L_60AD:
+RSTPOS:
     POP H
     JMP POSIT
 
-D_60B1:
+;; TEXT's and EDIT's message for a full memory.
+FULMSG:
     .byte "Memory full", $07, $00
 
-L_60BE:
-    CALL L_628F
-    CALL L_6A9B
-    LHLD D_FB62
+;; ENTER: inserts a carriage return and a line feed, if 2 bytes of the gap are left; otherwise Memory full.
+TXTCR:
+    CALL SELOFF
+    CALL PRVSET
+    LHLD TXTEND
     INX H
     MOV A,M
     INX H
     ORA M
-    JNZ L_60A3
-    CALL L_6253
-    CALL L_6AF9
+    JNZ MEMFUL
+    CALL ADJINS
+    CALL CSRADR
     MVI A,Ascii::CR
-    CALL L_6396
+    CALL INSBYT
     MVI A,$0A
-    JMP L_6095
+    JMP INSRDR
 
-L_60DE:
-    CALL L_60E8
+;; Right arrow and ^D: moves the cursor right (MOVRGT), then updates the selection (SELUPD).
+;;
+;; Entry: CSRDN = down arrow and ^X: moves it down (MOVDN)
+CSRRGT:
+    CALL MOVRGT
     STC
 
-L_60E2:
-    CNC L_60F5
-    JMP L_62A0
+CSRDN:
+    CNC MOVDN
+    JMP SELUPD
 
-L_60E8:
+;; Moves the cursor a column right, or to the next row's start past the last column.
+;;
+;; Out:   carry = set if there is no next row
+;; Entry: MOVDN = moves the cursor at HL to the next row, scrolling at the bottom (SCRUPR), with carry set if the row
+;;   holds no text
+MOVRGT:
     LHLD CSRY
     LDA LINLEN
     INR H
     CMP H
-    JNC L_6175
+    JNC POSOK
     MVI H,$01
 
-L_60F5:
+MOVDN:
     INR L
     MOV A,L
     PUSH H
-    CALL L_6A48
+    CALL ROWADR
     MOV A,E
     ANA D
     INR A
     POP H
     STC
     RZ
-    CALL L_63CD
+    CALL LSTROW
     CMP L
-    CC L_6311
-    JMP L_6175
+    CC SCRUPR
+    JMP POSOK
 
-L_610B:
-    CALL L_628F
-    CALL L_6AF9
-    CALL L_630B
-    CALL L_615B
+;; ^H, BACKSPACE: moves the cursor left (MOVLFT), unless at the text's start, and deletes there (TXTDEL).
+TXTBS:
+    CALL SELOFF
+    CALL CSRADR
+    CALL CSRPOS
+    CALL MOVLFT
     RC
 
-L_6118:
-    CALL L_628F
-    CALL L_6AF9
+;; DEL: deletes the character at the cursor (DELBYT), both of a carriage return and its line feed, adjusts the rows
+;; below (ADJDEL) and redraws (RDRCUR); not the ^Z at the end.
+TXTDEL:
+    CALL SELOFF
+    CALL CSRADR
     PUSH H
-    CALL L_630B
+    CALL CSRPOS
     POP H
     MOV A,M
     CPI $1A
@@ -425,223 +508,271 @@ L_6118:
     PUSH PSW
     PUSH H
     PUSH H
-    CALL L_6A9B
+    CALL PRVSET
     POP H
 
-L_612E:
-    CALL L_63B6
-    CALL L_6256
+TXTDEL_1:
+    CALL DELBYT
+    CALL ADJDEL
     POP H
     POP PSW
     CPI Ascii::CR
-    JNZ L_6146
+    JNZ RDRCUR
     MOV A,M
     CPI $0A
-    JNZ L_6146
+    JNZ RDRCUR
     PUSH PSW
     PUSH H
-    JMP L_612E
+    JMP TXTDEL_1
 
-L_6146:
+;; Redraws from the cursor's row (RDRROW) and shows the text at HL (SHWPOS).
+;;
+;; In:    HL = the address
+RDRCUR:
     PUSH H
     LDA CSRY
-    CALL L_699E
+    CALL RDRROW
     POP H
-    JMP L_62F6
+    JMP SHWPOS
 
-L_6151:
-    CALL L_615B
+;; Left arrow and ^S: moves the cursor left (MOVLFT), then updates the selection (SELUPD).
+;;
+;; Entry: CSRUP = up arrow and ^E: moves it up (MOVUP)
+CSRLFT:
+    CALL MOVLFT
     STC
 
-L_6155:
-    CNC L_6166
-    JMP L_62A0
+CSRUP:
+    CNC MOVUP
+    JMP SELUPD
 
-L_615B:
+;; Moves the cursor a column left, or to the previous row's end at the first column.
+;;
+;; Out:   carry = set at the text's start
+;; Entry: MOVUP = moves the cursor at HL to the previous row, scrolling at the top (SCRDNR), with carry set at the
+;;   text's first row
+MOVLFT:
     LHLD CSRY
     DCR H
-    JNZ L_6175
+    JNZ POSOK
     LDA LINLEN
     MOV H,A
 
-L_6166:
+MOVUP:
     PUSH H
-    CALL L_6A45
-    LHLD D_F767
+    CALL CURROW
+    LHLD TXTBEG
     RST 3
     POP H
     CMC
     RC
     DCR L
-    CZ L_631D
+    CZ SCRDNR
 
-L_6175:
+;; Moves the cursor to column H, row L (POSIT), with carry clear.
+POSOK:
     CALL POSIT
     ANA A
     RET
 
-L_617A:
-    CALL L_6AF9
+;; SHIFT+right arrow and ^F: moves to the next word's start, past the word's characters and then the breaks
+;; (BRKCHR), and updates the selection.
+WRDRGT:
+    CALL CSRADR
 
-L_617D:
-    CALL L_61A4
-    JNZ L_617D
+WRDRGT_1:
+    CALL NXTSTP
+    JNZ WRDRGT_1
 
-L_6183:
-    CALL L_61A4
-    JZ L_6183
-    JMP L_619E
+WRDRGT_2:
+    CALL NXTSTP
+    JZ WRDRGT_2
+    JMP WRDLFT_3
 
-L_618C:
-    CALL L_6AF9
+;; SHIFT+left arrow and ^A: moves to the start of the word before the cursor, and updates the selection.
+;;
+;; Entry: WRDLFT_3 = shows the cursor at HL (SHWPOS) and updates the selection
+WRDLFT:
+    CALL CSRADR
 
-L_618F:
-    CALL L_61AF
-    JZ L_618F
+WRDLFT_1:
+    CALL PRVSTP
+    JZ WRDLFT_1
 
-L_6195:
-    CALL L_61AF
-    JNZ L_6195
-    CALL L_61A4
+WRDLFT_2:
+    CALL PRVSTP
+    JNZ WRDLFT_2
+    CALL NXTSTP
 
-L_619E:
-    CALL L_62F6
-    JMP L_62A0
+WRDLFT_3:
+    CALL SHWPOS
+    JMP SELUPD
 
-L_61A4:
+;; Steps HL a character right for WRDRGT and WRDLFT; at the ^Z it ends the move (WRDLFT_3).
+;;
+;; In:    HL = the address
+;; Out:   HL = the next one, zero = set if the character there is a break (BRKCHR)
+NXTSTP:
     MOV A,M
     CPI $1A
     POP B
-    JZ L_619E
+    JZ WRDLFT_3
     INX H
-    JMP L_61BA
+    JMP PRVSTP_1
 
-L_61AF:
+;; Steps HL a character left; at the text's start it ends the move (WRDLFT_3).
+;;
+;; In:    HL = the address
+;; Out:   HL = the one before, zero = set if the character there is a break (BRKCHR)
+PRVSTP:
     XCHG
-    LHLD D_F767
+    LHLD TXTBEG
     XCHG
     RST 3
     POP B
-    JZ L_619E
+    JZ WRDLFT_3
     DCX H
 
-L_61BA:
+PRVSTP_1:
     PUSH B
     PUSH H
     MOV A,M
-    CALL L_6965
+    CALL BRKCHR
     POP H
     RET
 
-L_61C2:
+;; SHIFT+up arrow and ^T: moves the cursor to the top row, or a screen up when it is on the top row (SHWBOT).
+;;
+;; In:    HL = the cursor
+;; Entry: SCRTOP_1 = moves the cursor to column H, row L and updates the selection
+SCRTOP:
     DCR L
     MVI L,$01
-    JNZ L_61D1
+    JNZ SCRTOP_1
     PUSH H
-    CALL L_6A45
+    CALL CURROW
     XCHG
-    CALL L_6230
+    CALL SHWBOT
     POP H
 
-L_61D1:
+SCRTOP_1:
     CALL POSIT
-    JMP L_62A0
+    JMP SELUPD
 
-L_61D7:
+;; SHIFT+down arrow and ^B: moves the cursor to the bottom row with text, or a screen down when it is on the
+;; text's last row (LSTROW, SHWROW).
+;;
+;; In:    HL = the cursor
+SCRBOT:
     PUSH H
     INR L
-    CALL L_63CD
+    CALL LSTROW
     INR A
     CMP L
-    JNZ L_61EC
+    JNZ SCRBOT_1
     PUSH PSW
-    CALL L_6A45
+    CALL CURROW
     XCHG
     MVI A,$01
-    CALL L_6233
+    CALL SHWROW
     POP PSW
 
-L_61EC:
+SCRBOT_1:
     DCR A
-    CALL L_6A48
+    CALL ROWADR
     MOV B,A
     INX D
     MOV A,D
     ORA E
     MOV A,B
-    JZ L_61EC
+    JZ SCRBOT_1
     POP H
     MOV L,A
-    JMP L_61D1
+    JMP SCRTOP_1
 
-L_61FD:
+;; CTRL+right arrow and ^R: moves the cursor to the end of its row (ADRPOS).
+LINEND:
     LDA LINLEN
     MOV H,A
     CALL POSIT
-    CALL L_6AF9
-    CALL L_6AA3
+    CALL CSRADR
+    CALL ADRPOS
     .byte $01                           ; LXI B,$0126: skips the next two bytes
 
-L_620B:
+;; CTRL+left arrow and ^Q: moves the cursor to the start of its row.
+LINBEG:
     MVI H,$01
-    JMP L_61D1
+    JMP SCRTOP_1
 
-L_6210:
-    LHLD D_F767
-    CALL L_6236
+;; CTRL+up arrow and ^W: shows the text from its start (SHWTOP), with the cursor at the top.
+TXTTOP:
+    LHLD TXTBEG
+    CALL SHWTOP
     CALL HOME
-    JMP L_62A0
+    JMP SELUPD
 
-L_621C:
-    LHLD D_FB62
+;; CTRL+down arrow and ^Z: moves the cursor to the text's end, with the end on the bottom row unless it is shown.
+;;
+;; Entry: TXTBOT_1 = moves the cursor to the address on the stack (CSRPOS) and updates the selection
+TXTBOT:
+    LHLD TXTEND
     PUSH H
-    CALL L_6A3E
+    CALL ROWEND
     POP H
     RST 3
     PUSH H
-    CNC L_6230
+    CNC SHWBOT
 
-L_6229:
+TXTBOT_1:
     POP H
-    CALL L_630B
-    JMP L_62A0
+    CALL CSRPOS
+    JMP SELUPD
 
-L_6230:
-    CALL L_63CD
+;; Shows the text with HL's line on the bottom row.
+;;
+;; In:    HL = the address
+;; Entry: SHWROW = on row A, SHWTOP = with the line at HL on the top row; redraws the screen (RDRFRM) only if the
+;;   top line changes
+SHWBOT:
+    CALL LSTROW
 
-L_6233:
-    CALL L_6B39
+SHWROW:
+    CALL LINBAK
 
-L_6236:
-    CALL L_0013
+SHWTOP:
+    CALL TOPCMP
     RZ
-    SHLD D_F6EB
+    SHLD ROWTBL+2
     MVI A,$01
-    JMP L_69CB
+    JMP RDRFRM
 
-L_6242:
-    CALL L_628F
-    CALL L_6AF9
-    SHLD D_F6E2
-    SHLD D_F6E4
+;; ^L, SELECT: ends any selection and starts one at the cursor (SELBEG and SELEND).
+TXTSEL:
+    CALL SELOFF
+    CALL CSRADR
+    SHLD SELBEG
+    SHLD SELEND
     MOV E,L
     MOV D,H
-    JMP L_62B3
+    JMP SELUPD_2
 
-L_6253:
+;; Adds one to the line starts of the rows below the cursor's, after an insertion, up to a row with no text.
+;;
+;; Entry: ADJDEL = takes one away, after a deletion
+ADJINS:
     MVI C,$00
     .byte $21                           ; LXI H,$800E: skips the next two bytes
 
-L_6256:
+ADJDEL:
     MVI C,$80
-    CALL L_63CD
+    CALL LSTROW
     LXI H,CSRY
     SUB M
     MOV B,A
-    CALL L_6A45
+    CALL CURROW
     INX H
 
-L_6264:
+ADJDEL_1:
     INX H
     MOV E,M
     INX H
@@ -651,72 +782,80 @@ L_6264:
     ORA E
     RZ
     DCR C
-    JM L_6272
+    JM ADJDEL_2
     DCX D
     DCX D
 
-L_6272:
+ADJDEL_2:
     DCX H
     MOV M,E
     INX H
     MOV M,D
     DCR B
-    JP L_6264
+    JP ADJDEL_1
     RET
 
-L_627B:
+;; Scrolls the screen up a row: deletes the top row (DELLIN) and moves the line table up (TBLUP).
+;;
+;; Entry: TBLUP = moves A entries of ROWTBL from row 2 to row 1
+SCRUP:
     CALL HOME
     CALL DELLIN
-    CALL L_63CD
+    CALL LSTROW
 
-L_6284:
+TBLUP:
     ADD A
     MOV B,A
-    LXI D,$F6EB
-    LXI H,$F6ED
+    LXI D,ROWTBL+2
+    LXI H,ROWTBL+4
     JMP CPYMEM
 
-L_628F:
-    CALL L_62EE
+;; ^C: ends the selection, if there is one, redrawing its rows without reverse video (SELUPD_1).
+SELOFF:
+    CALL INSEL
     PUSH H
     LXI H,$0000
-    SHLD D_F6E2
-    CALL L_6AF9
+    SHLD SELBEG
+    CALL CSRADR
     POP D
-    JMP L_62B0
+    JMP SELUPD_1
 
-L_62A0:
-    CALL L_62EE
-    CALL L_6AF9
+;; Moves the selection's end to the cursor, if there is a selection, and redraws the rows between the old end and
+;; the new one.
+;;
+;; Entry: SELUPD_1 = redraws the rows between HL and DE (SRTPTR), SELUPD_2 = with HL the lower
+SELUPD:
+    CALL INSEL
+    CALL CSRADR
     XCHG
-    LHLD D_F6E4
+    LHLD SELEND
     RST 3
     RZ
     XCHG
-    SHLD D_F6E4
+    SHLD SELEND
 
-L_62B0:
-    CALL L_64B2
+SELUPD_1:
+    CALL SRTPTR
 
-L_62B3:
+SELUPD_2:
     PUSH H
     PUSH D
-    CALL L_6A3E
+    CALL ROWEND
     POP H
     RST 3
-    JC L_62C0
-    CALL L_63DB
+    JC SELUPD_3
+    CALL BOTPOS
 
-L_62C0:
-    CC L_6AA3
+SELUPD_3:
+    CC ADRPOS
     MOV H,L
     XTHL
-    CALL L_0013
-    JNC L_62CD
+    CALL TOPCMP
+    JNC SELUPD_4
     MVI L,$01
 
-L_62CD:
-    CNC L_6AA3
+SELUPD_4:
+    CNC ADRPOS
     POP PSW
     SUB L
     MOV C,A
@@ -726,64 +865,80 @@ L_62CD:
     PUSH D
     MVI H,$01
     CALL POSIT
-    CALL L_6A45
+    CALL CURROW
     MOV A,C
 
-L_62E2:
+SELUPD_5:
     PUSH PSW
-    CALL L_6A0D
+    CALL SHWLIN
     POP PSW
     DCR A
-    JP L_62E2
-    JMP L_60AD
+    JP SELUPD_5
+    JMP RSTPOS
 
-L_62EE:
-    LHLD D_F6E2
+;; Returns from its caller too unless a selection is on.
+;;
+;; Out:   HL = SELBEG, zero = clear
+INSEL:
+    LHLD SELBEG
     MOV A,H
     ORA L
     RNZ
     POP H
     RET
 
-L_62F6:
-    CALL L_0013
-    CC L_631E
-    JC L_62F6
+;; Scrolls the screen until the address is on it (SCRDNL, SCRUPL), and moves the cursor there.
+;;
+;; In:    HL = the address
+;; Entry: CSRPOS = moves the cursor to the address on the screen (ADRPOS)
+SHWPOS:
+    CALL TOPCMP
+    CC SCRDNL
+    JC SHWPOS
 
-L_62FF:
+SHWPOS_1:
     PUSH H
-    CALL L_6A3E
+    CALL ROWEND
     POP H
     RST 3
-    CNC L_6312
-    JNC L_62FF
+    CNC SCRUPL
+    JNC SHWPOS_1
 
-L_630B:
-    CALL L_6AA3
+CSRPOS:
+    CALL ADRPOS
     JMP POSIT
 
-L_6311:
+;; Scrolls the text up a row, keeping the cursor's row: one less row in L.
+;;
+;; Remarks: A and H are kept; the flags are those of the step of L (none at the entry below).
+;; Entry: SCRUPL = without changing L; scrolls (SCRUP) and draws the bottom row (RDRFRM)
+SCRUPR:
     DCR L
 
-L_6312:
+SCRUPL:
     PUSH PSW
     PUSH H
-    CALL L_627B
-    CALL L_63CD
-    JMP L_6344
+    CALL SCRUP
+    CALL LSTROW
+    JMP SCRDNL_1
 
-L_631D:
+;; Scrolls the text down a row, keeping the cursor's row: one more row in L.
+;;
+;; Remarks: A and H are kept; the flags are those of the step of L (none at the entry below).
+;; Entry: SCRDNL = without changing L: erases the bottom row (BOTCLR), inserts a row at the top (INSLIN), moves the
+;;   line table down, and draws the line before (PRVLIN) on the top row (RDRFRM)
+SCRDNR:
     INR L
 
-L_631E:
+SCRDNL:
     PUSH PSW
     PUSH H
-    CALL L_65DF
+    CALL BOTCLR
     CALL HOME
     CALL INSLIN
-    CALL L_6A55
+    CALL PRVLIN
     PUSH D
-    CALL L_6A3E
+    CALL ROWEND
     INX H
     MOV E,L
     MOV D,H
@@ -801,13 +956,15 @@ L_631E:
     MOV M,E
     MVI A,$01
 
-L_6344:
-    CALL L_69CB
+SCRDNL_1:
+    CALL RDRFRM
     POP H
     POP PSW
     RET
 
-L_634A:
+;; Opens the gap after the text: fills the memory free but 200 bytes below the stack with zeros, after the text's
+;; ^Z (OPNHOL), so that typing only moves the text after the cursor (INSBYT).
+OPNGAP:
     LHLD STREND
     LXI B,$00C8
     DAD B
@@ -824,25 +981,29 @@ L_634A:
     RZ
     MOV B,H
     MOV C,L
-    LHLD D_FB62
+    LHLD TXTEND
     XCHG
     INX D
     CALL OPNHOL
 
-L_6366:
+OPNGAP_1:
     MVI M,$00
     INX H
     DCX B
     MOV A,B
     ORA C
-    JNZ L_6366
+    JNZ OPNGAP_1
     RET
 
-L_6370:
+;; Closes a gap left after a DO file, as the menu starts and TERM ends (TRMEND): looks for a file whose ^Z is
+;; followed by a zero (EOFSRC) and closes its gap (CLSGAP).
+;;
+;; Entry: CLSGAP = deletes the zeros after TXTEND's ^Z (MASDEL), as TEXT and TELCOM's download end
+FIXGAP:
     LHLD DOSTRT
 
-L_6373:
-    CALL L_6B2D
+FIXGAP_1:
+    CALL EOFSRC
     INX H
     XCHG
     LHLD COSTRT
@@ -851,33 +1012,37 @@ L_6373:
     RNC
     MOV A,M
     ANA A
-    JNZ L_6373
+    JNZ FIXGAP_1
 
-L_6383:
-    LHLD D_FB62
+CLSGAP:
+    LHLD TXTEND
     PUSH H
     LXI B,$FFFF
     XRA A
 
-L_638B:
+CLSGAP_1:
     INX H
     INX B
     CMP M
-    JZ L_638B
+    JZ CLSGAP_1
     POP H
     INX H
     JMP MASDEL
 
-L_6396:
+;; Inserts a character in the text, using a byte of the gap.
+;;
+;; In:    A = the character, HL = where
+;; Out:   carry = set if the gap is used up, with nothing inserted; otherwise HL = after it
+INSBYT:
     XCHG
-    LHLD D_FB62
+    LHLD TXTEND
     INX H
     INR M
     DCR M
     STC
     RNZ
     PUSH PSW
-    SHLD D_FB62
+    SHLD TXTEND
     XCHG
     MOV A,E
     SUB L
@@ -896,9 +1061,12 @@ L_6396:
     ANA A
     RET
 
-L_63B6:
+;; Deletes a character from the text, giving a byte back to the gap.
+;;
+;; In:    HL = the character
+DELBYT:
     XCHG
-    LHLD D_FB62
+    LHLD TXTEND
     MOV A,L
     SUB E
     MOV C,A
@@ -906,7 +1074,7 @@ L_63B6:
     SBB D
     MOV B,A
     DCX H
-    SHLD D_FB62
+    SHLD TXTEND
     MOV L,E
     MOV H,D
     INX H
@@ -915,7 +1083,12 @@ L_63B6:
     STAX D
     RET
 
-L_63CD:
+;; Gives the text's last row: 8, or 7 while the function keys' line is shown (SCRLIN + SYSLIN); LSTLIN gives the
+;; same from 8 rather than SCRLIN.
+;;
+;; Out:   A = the row
+;; Keeps: BC, DE, HL
+LSTROW:
     PUSH H
     PUSH PSW
     LXI H,SYSLIN
@@ -927,19 +1100,27 @@ L_63CD:
     POP H
     RET
 
-L_63DB:
+;; Gives the last column of the text's last row (LSTROW).
+;;
+;; Out:   H = LINLEN, L = the row
+;; Keeps: A, BC, DE
+BOTPOS:
     PUSH PSW
     LHLD SCRLIN
-    CALL L_63CD
+    CALL LSTROW
     MOV L,A
     POP PSW
     RET
 
-L_63E5:
+;; Waits for a key (CHGET) with LABEL allowed (LBLENA holds the cursor's row, nonzero, meanwhile), and when LABEL
+;; changes the text's rows, adjusts the line table or redraws the last rows.
+;;
+;; Out:   A = the key, carry = set for PASTE
+TXTKEY:
     LHLD CSRY
     PUSH H
     MOV A,L
-    STA D_FAAD
+    STA LBLENA
     LDA SYSLIN
     PUSH PSW
     CALL CHGET
@@ -947,96 +1128,109 @@ L_63E5:
     POP H
     PUSH PSW
     XRA A
-    STA D_FAAD
+    STA LBLENA
     LDA SYSLIN
     CMP B
-    JNZ L_6404
+    JNZ TXTKEY_1
     POP PSW
     RET
 
-L_6404:
+TXTKEY_1:
     ANA A
-    JZ L_6414
+    JZ TXTKEY_2
     LDA CSRY
     CMP L
     LDA SCRLIN
-    CNZ L_6284
+    CNZ TBLUP
     POP PSW
     RET
 
-L_6414:
+TXTKEY_2:
     PUSH H
     LDA SCRLIN
     DCR A
-    CALL L_6A48
+    CALL ROWADR
     INX H
     MVI M,$FE
     INX H
     INX H
     MVI M,$FE
     DCR A
-    CALL L_69CB
+    CALL RDRFRM
     XRA A
-    STA D_F6E1
+    STA MSGFLG
     POP H
     CALL POSIT
     POP PSW
     RET
 
-L_6431:
-    CALL L_62EE
-    CALL L_6383
-    CALL L_64B6
+;; ^O, COPY: copies the selection to the paste buffer (SELPST) with the gap closed, and ends the selection; without
+;; room, Memory full.
+TXTCPY:
+    CALL INSEL
+    CALL CLSGAP
+    CALL SELPST
     PUSH PSW
-    CALL L_634A
+    CALL OPNGAP
     POP PSW
-    JNC L_628F
-    JMP L_60A3
+    JNC SELOFF
+    JMP MEMFUL
 
-L_6445:
-    CALL L_62EE
-    CALL L_6383
-    CALL L_64B6
+;; ^U, CUT: moves the selection to the paste buffer (SELPST, then MASDEL). Without room for a copy, it moves it 256
+;; bytes at a time through file 0's buffer (CUTMOV), reloading the power-off timer (PWRRLD) for each whole 256.
+;; Then it ends the selection, redraws the screen with the cursor's line on its row (SHWAT), finds the text's end
+;; and opens the gap again.
+TXTCUT:
+    CALL INSEL
+    CALL CLSGAP
+    CALL SELPST
     PUSH PSW
     CNC MASDEL
     POP PSW
-    JNC L_646F
+    JNC TXTCUT_3
     MOV A,B
     ANA A
-    JZ L_646A
+    JZ TXTCUT_2
 
-L_645B:
+TXTCUT_1:
     CALL PWRRLD
     PUSH B
     LXI B,$0100
-    CALL L_6488
+    CALL CUTMOV
     POP B
     DCR B
-    JNZ L_645B
+    JNZ TXTCUT_1
 
-L_646A:
+TXTCUT_2:
     MOV A,C
     ANA A
-    CNZ L_6488
+    CNZ CUTMOV
 
-L_646F:
+TXTCUT_3:
     LXI D,$0000
     XCHG
-    SHLD D_F6E2
+    SHLD SELBEG
     XCHG
     PUSH H
     LDA CSRY
-    CALL L_6986
+    CALL SHWAT
     POP H
-    CALL L_630B
-    CALL L_6B2A
-    JMP L_634A
+    CALL CSRPOS
+    CALL FNDEND
+    JMP OPNGAP
 
-L_6488:
+;; Moves BC bytes, 256 at most, from the text to the paste buffer through file 0's buffer (FILBF0), after the pieces
+;; moved before.
+;;
+;; Remarks: PSTADR is the paste buffer's address before the cut, as MASDEL does not relink the files; less the bytes
+;; moved, it is the end of the pieces already there.
+;; In:    BC = the count, HL = the text
+;; Keeps: HL
+CUTMOV:
     PUSH H
     PUSH B
     XCHG
-    LHLD D_FC87
+    LHLD FILBF0
     XCHG
     CALL MOVMEM
     POP B
@@ -1044,75 +1238,84 @@ L_6488:
     PUSH H
     PUSH B
     CALL MASDEL
-    LHLD D_F9A5
+    LHLD PSTADR
     DAD B
     XCHG
     POP B
     CALL OPNHOL
     XCHG
-    LHLD D_FC87
+    LHLD FILBF0
     CALL MOVMEM
     POP H
     RET
 
-L_64AB:
-    LHLD D_F6E2
+;; Gives the selection's ends in order.
+;;
+;; Out:   HL = the lower, DE = the higher
+;; Entry: SRTPTR = puts HL and DE in that order
+SELRNG:
+    LHLD SELBEG
     XCHG
-    LHLD D_F6E4
+    LHLD SELEND
 
-L_64B2:
+SRTPTR:
     RST 3
     RC
     XCHG
     RET
 
-L_64B6:
+;; Empties the paste buffer (PSTCLR) and copies the selection into it (CPYPST), at PSTADR.
+;;
+;; Out:   carry = set if out of memory, HL = the selection, BC = its length
+;; Entry: CPYPST = copies the text from HL to DE, which is its last byte, into a hole made at TXTTMP (MAKHOL): a ^Z
+;;   at DE is left out and the line feed after a carriage return at DE taken; TMPFLG nonzero moves HL past the hole
+SELPST:
     CALL PSTCLR
-    LHLD D_F9A5
-    SHLD D_F88C
+    LHLD PSTADR
+    SHLD TXTTMP
     XRA A
-    STA D_F6E6
-    CALL L_64AB
+    STA TMPFLG
+    CALL SELRNG
     DCX D
 
-L_64C7:
+CPYPST:
     MOV A,E
     SUB L
     MOV C,A
     MOV A,D
     SBB H
     MOV B,A
-    JC L_64E3
+    JC CPYPST_1
     LDAX D
     CPI $1A
-    JZ L_64E4
+    JZ CPYPST_2
     CPI Ascii::CR
-    JNZ L_64E3
+    JNZ CPYPST_1
     INX D
     LDAX D
     CPI $0A
-    JNZ L_64E3
+    JNZ CPYPST_1
     INX B
 
-L_64E3:
+CPYPST_1:
     INX B
 
-L_64E4:
+CPYPST_2:
     MOV A,B
     ORA C
     RZ
     PUSH H
-    LHLD D_F88C
+    LHLD TXTTMP
     CALL MAKHOL
     XCHG
     POP H
     RC
-    LDA D_F6E6
+    LDA TMPFLG
     ANA A
-    JZ L_64F9
+    JZ CPYPST_3
     DAD B
 
-L_64F9:
+CPYPST_3:
     PUSH H
     PUSH B
     CALL MOVMEM
@@ -1120,189 +1323,221 @@ L_64F9:
     POP H
     RET
 
-L_6501:
-    CALL L_628F
-    CALL L_6383
+;; PASTE: copies the paste buffer's text into the text at the cursor (CPYPST), with the gap closed, and shows the
+;; text from the cursor's row, with the end of the pasted text on the screen; without room, Memory full.
+TXTPST:
+    CALL SELOFF
+    CALL CLSGAP
     CALL LNKFIL
-    CALL L_6AF9
-    SHLD D_F88C
+    CALL CSRADR
+    SHLD TXTTMP
     MOV A,H
-    STA D_F6E6
-    LHLD D_F9A5
+    STA TMPFLG
+    LHLD PSTADR
     MOV A,M
     CPI $1A
-    JZ L_634A
+    JZ OPNGAP
     MOV E,L
     MOV D,H
     DCX D
 
-L_6520:
+TXTPST_1:
     INX D
     LDAX D
     CPI $1A
-    JNZ L_6520
-    CALL L_64C7
+    JNZ TXTPST_1
+    CALL CPYPST
     PUSH PSW
     PUSH D
-    CALL L_6B2A
-    CALL L_634A
+    CALL FNDEND
+    CALL OPNGAP
     POP D
     POP PSW
-    JC L_60A3
+    JC MEMFUL
     PUSH D
-    LHLD D_F88C
+    LHLD TXTTMP
     LDA CSRY
-    CALL L_6986
-    CALL L_6A3E
+    CALL SHWAT
+    CALL ROWEND
     POP H
     RST 3
-    CALL L_63CD
+    CALL LSTROW
     PUSH H
-    CNC L_6986
+    CNC SHWAT
     POP H
-    JMP L_630B
+    JMP CSRPOS
 
+;; ^N, FIND: asks String:, with the last one (FNDSTR) as the default (PROMPT), searches the text from after the
+;; cursor for it (STRSRC), and shows the match, in the middle row if it is off the screen (SHWMID); else No match.
+;;
+;; Remarks: On the Tandy 102 it starts at L_1B98, which keeps the cursor in TXTPOS and makes TXTRES the error trap.
 .if MODEL = 100
-L_6551:
-    CALL L_659B
+TXTFND:
+    CALL BOTFRE
 .else
-L_6551:
+TXTFND:
     CALL L_1B98
 .endif
 
-    CALL L_6AF9
+    CALL CSRADR
     PUSH H
-    LXI H,D_65D7
-    LXI D,$F71F
+    LXI H,STRPMT
+    LXI D,FNDSTR
     PUSH D
-    CALL L_6603
+    CALL PROMPT
     POP D
     INX H
     MOV A,M
     ANA A
     STC
-    JZ L_658B
-    CALL L_65C3
+    JZ TXTFND_1
+    CALL CPYSTR
     POP D
     PUSH D
     LDAX D
     CPI $1A
-    JZ L_658F
+    JZ TXTFND_2
     INX D
     CALL STRSRC
-    JNC L_658F
+    JNC TXTFND_2
     POP D
     PUSH B
     PUSH B
-    CALL L_6A3E
+    CALL ROWEND
     POP H
     RST 3
-    JC L_658B
-    CALL L_6981
+    JC TXTFND_1
+    CALL SHWMID
     ANA A
 
-L_658B:
-    CC L_65F3
+TXTFND_1:
+    CC BOTRDR
     STC
 
-L_658F:
-    LXI H,D_65CE
-    CNC L_65AE
-    JMP L_6229
+TXTFND_2:
+    LXI H,NOMTCH
+    CNC MSGSHW
+    JMP TXTBOT_1
 
-L_6598:
-    CALL L_628F
+;; Ends the selection (SELOFF) before a prompt.
+;;
+;; Entry: BOTFRE = scrolls the text up a row if the cursor is on the bottom row, which the prompts and messages use
+PMTPRP:
+    CALL SELOFF
 
-L_659B:
+BOTFRE:
     LHLD CSRY
-    CALL L_63CD
+    CALL LSTROW
     CMP L
     RNZ
     DCR L
     PUSH H
-    CALL L_627B
-    JMP L_60AD
+    CALL SCRUP
+    JMP RSTPOS
 
-L_65AB:
+;; Shows ABTMSG, " aborted", on the bottom row.
+;;
+;; Entry: MSGSHW = shows the message at HL there until the next key (MSGFLG), BOTMSG = shows it, KEYFLS = drops the
+;;   keys waiting (CHSNS, CHGET)
+ABTSHW:
     LXI H,ABTMSG
 
-L_65AE:
+MSGSHW:
     MVI A,$01
-    STA D_F6E1
+    STA MSGFLG
 
-L_65B3:
-    CALL L_65DF
+BOTMSG:
+    CALL BOTCLR
     CALL STROUT
 
-L_65B9:
+KEYFLS:
     CALL CHSNS
     RZ
     CALL CHGET
-    JMP L_65B9
+    JMP KEYFLS
 
-L_65C3:
+;; Copies a zero-terminated text, with its zero.
+;;
+;; In:    HL = the text, DE = where
+;; Out:   A = 0, DE = after the zero
+;; Keeps: HL
+CPYSTR:
     PUSH H
 
-L_65C4:
+CPYSTR_1:
     MOV A,M
     STAX D
     INX H
     INX D
     ANA A
-    JNZ L_65C4
+    JNZ CPYSTR_1
     POP H
     RET
 
-D_65CE:
+;; FIND's message when the text is not found.
+NOMTCH:
     .byte "No match", $00
 
-D_65D7:
+;; FIND's prompt.
+STRPMT:
     .byte "String:", $00
 
-L_65DF:
+;; Erases the bottom row (ERAEOL), with the cursor at its start.
+;;
+;; Keeps: HL
+BOTCLR:
     PUSH H
-    CALL L_63DB
+    CALL BOTPOS
     MVI H,$01
     CALL POSIT
     POP H
     JMP ERAEOL
 
-L_65EC:
-    LXI H,$F6E1
+;; Redraws the bottom row if a message is shown on it (MSGFLG).
+;;
+;; Entry: BOTRDR = redraws it (RDRFRM), keeping the cursor
+MSGCLR:
+    LXI H,MSGFLG
     XRA A
     CMP M
     RZ
     MOV M,A
 
-L_65F3:
+BOTRDR:
     LHLD CSRY
     PUSH H
-    CALL L_63CD
-    CALL L_69CB
-    JMP L_60AD
+    CALL LSTROW
+    CALL RDRFRM
+    JMP RSTPOS
 
-L_6600:
-    LXI D,D_5F48
+;; Asks on the bottom row, with no default.
+;;
+;; In:    HL = the prompt
+;; Entry: PROMPT = with DE = the default, which ENTER as the first key takes (CPYSTR): any other key erases it and
+;;   edits a line in BUF, with TXTINL's keys, up to 9 columns before the row's end
+;; Out:   HL = BUFMIN, BUF = the line
+PMTNUL:
+    LXI D,NULNAM
 
-L_6603:
+PROMPT:
     PUSH D
-    CALL L_65B3
+    CALL BOTMSG
     LDA CSRX
     STA INLCOL
     POP H
     PUSH H
     CALL STROUT
 
-L_6612:
+PROMPT_1:
     CALL CHGET
-    JC L_6612
+    JC PROMPT_1
     ANA A
-    JZ L_6612
+    JZ PROMPT_1
     POP H
     CPI Ascii::CR
-    JZ L_6654
+    JZ PROMPT_4
     PUSH PSW
-    CALL L_63DB
+    CALL BOTPOS
     LDA INLCOL
     MOV H,A
     CALL POSIT
@@ -1311,53 +1546,61 @@ L_6612:
     LXI D,BUF
     MVI B,$01
     ANA A
-    JMP L_663D
+    JMP PROMPT_3
 
-L_663A:
+PROMPT_2:
     CALL CHGET
 
-L_663D:
-    LXI H,L_663A
+PROMPT_3:
+    LXI H,PROMPT_2
     PUSH H
     RC
     CPI $7F
     JZ INLBS
     CPI $20
-    JNC L_667E
-    LXI H,$665B
+    JNC PMTCHR
+    LXI H,TXTINL-2
     MVI C,$07
     JMP TBLJMP
 
-L_6654:
+PROMPT_4:
     LXI D,BUF
-    CALL L_65C3
-    JMP L_6678
+    CALL CPYSTR
+    JMP PMTEND_1
 
+;; The prompt's control keys and their routines, which TBLJMP searches: ^C, BACKSPACE, TAB, ENTER, ^U, ^X and
+;; left arrow.
 TXTINL:
-    DISPATCH $03, L_6672
+    DISPATCH $03, PMTBRK
     DISPATCH $08, INLBS
-    DISPATCH $09, L_667C
-    DISPATCH $0D, L_6675
+    DISPATCH $09, PMTTAB
+    DISPATCH $0D, PMTEND
     DISPATCH $15, INLCAN
     DISPATCH $18, INLCAN
     DISPATCH $1D, INLBS
 
-L_6672:
+;; ^C: ends the prompt with an empty line.
+;;
+;; Entry: PMTEND = ENTER: ends it at DE
+PMTBRK:
     LXI D,BUF
 
-L_6675:
+PMTEND:
     POP H
     XRA A
     STAX D
 
-L_6678:
+PMTEND_1:
     LXI H,BUFMIN
     RET
 
-L_667C:
+;; TAB: adds a Tab.
+;;
+;; Entry: PMTCHR = adds the character in A to BUF and prints it, or beeps past 9 columns before the row's end
+PMTTAB:
     MVI A,$09
 
-L_667E:
+PMTCHR:
     MOV C,A
     LDA LINLEN
     SUI $09
@@ -1371,111 +1614,126 @@ L_667E:
     INX D
     RET
 
-L_6691:
-    CALL L_6598
-    LXI H,L_66F2
+;; ^Y, SHIFT+PRINT: asks Width:, with the last one (PRTWID+1) as the default, and prints the text on the printer at
+;; that width, 10 to 132, in FMTPRT 1's layout (FMTLIN); another width shows aborted (PRTERR).
+;;
+;; Entry: TXTRES = redraws the bottom row (BOTRDR), puts the cursor back from TXTPOS and goes on with TXTLP
+TXTPRT:
+    CALL PMTPRP
+    LXI H,PRTERR
     SHLD ERRVEC
     PUSH H
     LHLD CSRY
-    SHLD D_F6E7
-    LXI H,D_670C
-    LXI D,$F64A
-    CALL L_6603
+    SHLD TXTPOS
+    LXI H,WIDPMT
+    LXI D,PRTWID+1
+    CALL PROMPT
     RST 2
     XRA A
     CMP M
-    JZ L_66E6
-    STA D_F688
+    JZ TXTRES
+    STA BUF+3
     CALL GETBYT
     CPI $0A
     RC
     CPI $85
     RNC
     POP D
-    STA D_F649
-    STA D_F922
+    STA PRTWID
+    STA FMTWID
     STA PRTFLG
-    LXI D,$F64A
+    LXI D,PRTWID+1
     LXI H,BUF
-    CALL L_65C3
+    CALL CPYSTR
     INR A
-    STA D_F920
+    STA FMTPRT
     CALL CRLF
-    LHLD D_F767
+    LHLD TXTBEG
     XCHG
 
-L_66DA:
-    CALL L_6A0D
+TXTPRT_1:
+    CALL SHWLIN
     MOV A,D
     ANA E
     INR A
-    JNZ L_66DA
-    CALL L_66FE
+    JNZ TXTPRT_1
+    CALL FMTRST
 
-L_66E6:
-    CALL L_65F3
+TXTRES:
+    CALL BOTRDR
 
-L_66E9:
-    LHLD D_F6E7
+TXTRES_1:
+    LHLD TXTPOS
     CALL POSIT
-    JMP L_5FDD
+    JMP TXTLP
 
-L_66F2:
-    CALL L_66FE
+;; TEXT's error trap while it prompts, prints or saves (LOAD has LODERR): resets the line format (FMTRST), closes file
+;; 0 (PRGFIN), shows aborted and goes on with TXTLP.
+PRTERR:
+    CALL FMTRST
     CALL PRGFIN
-    CALL L_65AB
-    JMP L_66E9
+    CALL ABTSHW
+    JMP TXTRES_1
 
-L_66FE:
+;; Formats for TEXT's screen again: FMTWID = LINLEN, PRTFLG and FMTPRT = 0.
+FMTRST:
     LDA LINLEN
-    STA D_F922
+    STA FMTWID
     XRA A
     STA PRTFLG
-    STA D_F920
+    STA FMTPRT
     RET
 
-D_670C:
+;; SHIFT+PRINT's prompt.
+WIDPMT:
     .byte "Width:", $00
 
-L_6713:
-    LXI D,D_6735
-    CALL L_673E
-    JC L_66F2
-    JZ L_66E6
+;; ^G, SAVE: asks Save to: (FILPMT) and writes the text, with its ^Z, to the file (PRGFIL).
+TXTSAV:
+    LXI D,SAVPMT
+    CALL FILPMT
+    JC PRTERR
+    JZ TXTRES
     MVI E,$02
     CALL PRGFIL
-    LHLD D_F767
+    LHLD TXTBEG
 
-L_6727:
+TXTSAV_1:
     MOV A,M
     RST 4
     INX H
     CPI $1A
-    JNZ L_6727
+    JNZ TXTSAV_1
     CALL PRGFIN
-    JMP L_66E6
+    JMP TXTRES
 
-D_6735:
+;; SAVE's prompt.
+SAVPMT:
     .byte "Save to:", $00
 
-L_673E:
+;; Asks for a file on a device: a name without one is the cassette's (CAS:); RAM:, CRT: and LCD: are refused.
+;;
+;; In:    DE = the prompt
+;; Out:   carry = set for a refused device; otherwise zero = set for an empty answer, or D = the device, A = 0, HL =
+;;   NULNAM and FILNAM = the name, for PRGFIL
+FILPMT:
     PUSH D
-    CALL L_6598
-    LXI H,L_66F2
+    CALL PMTPRP
+    LXI H,PRTERR
     SHLD ERRVEC
     LHLD CSRY
-    SHLD D_F6E7
+    SHLD TXTPOS
     POP H
-    CALL L_6600
+    CALL PMTNUL
     RST 2
     ANA A
     RZ
     CALL NAMLEN
     CALL NAMSTR
-    JNZ L_6760
+    JNZ FILPMT_1
     MVI D,$FD
 
-L_6760:
+FILPMT_1:
     MOV A,D
     CPI $F8
     STC
@@ -1486,95 +1744,114 @@ L_6760:
     CPI $FF
     STC
     RZ
-    LXI H,D_5F48
+    LXI H,NULNAM
     CMC
     MVI A,$00
     RET
 
-L_6774:
-    LXI D,D_67D4
-    CALL L_673E
-    JC L_66F2
-    JZ L_66E6
+;; ^V, LOAD: asks Load from: (FILPMT) and adds the file's text at the text's end (INSBYT), through DLFILT, with a
+;; line feed after each carriage return, then shows the text from where it was added; without room, Memory full.
+TXTLOD:
+    LXI D,LODPMT
+    CALL FILPMT
+    JC PRTERR
+    JZ TXTRES
     PUSH H
-    LXI H,L_67CB
+    LXI H,LODERR
     SHLD ERRVEC
-    LHLD D_FB62
-    SHLD D_F6E7
+    LHLD TXTEND
+    SHLD TXTPOS
     STA LSTCHR
     XTHL
     MVI E,$01
     CALL PRGFIL
     POP H
 
-L_6797:
+TXTLOD_1:
     CALL INDSKC
-    JC L_67B7
+    JC TXTLOD_3
     CALL DLFILT
-    JZ L_6797
-    JNC L_67AB
-    CALL L_6396
+    JZ TXTLOD_1
+    JNC TXTLOD_2
+    CALL INSBYT
     MVI A,$0A
 
-L_67AB:
-    CNC L_6396
-    JNC L_6797
+TXTLOD_2:
+    CNC INSBYT
+    JNC TXTLOD_1
     CALL PRGFIN
-    CALL L_60A3
+    CALL MEMFUL
 
-L_67B7:
+TXTLOD_3:
     CALL PRGFIN
 
-L_67BA:
-    CALL L_6B2A
-    LHLD D_F6E7
+TXTLOD_4:
+    CALL FNDEND
+    LHLD TXTPOS
     PUSH H
-    CALL L_6981
+    CALL SHWMID
     POP H
-    CALL L_630B
-    JMP L_5FDD
+    CALL CSRPOS
+    JMP TXTLP
 
-L_67CB:
+;; LOAD's error trap: closes the file, shows aborted, and shows the text.
+LODERR:
     CALL PRGFIN
-    CALL L_65AB
-    JMP L_67BA
+    CALL ABTSHW
+    JMP TXTLOD_4
 
-D_67D4:
+;; LOAD's prompt.
+LODPMT:
     .byte "Load from:", $00
 
-L_67DF:
+;; Formats a line of the text into LINBUF as the screen or printer shows it: up to FMTWID columns, a Tab to the
+;; next multiple of 8, a control character as ^ and its letter, a carriage return and line feed as $8F and the end as
+;; $9B on the screen, the selection in reverse video (FMTREV). With word wrap (ISBRK) the line breaks after the last
+;; break that fits.
+;;
+;; Remarks: FMTPRT picks the layout. 0, TEXT's screen: the $8F and $9B marks and the selection's reverse video, a
+;; short line ended with ESC K and a carriage return and line feed, a full one with nothing, as the screen wraps.
+;; 1, printing (TEXT's, and LFND's in ADDRSS and SCHEDL) and TELCOM's upload: no marks, every line ended with a
+;; carriage return and line feed. $FF, FIND's screen in ADDRSS and SCHEDL: no marks, a short line ended with a
+;; carriage return and line feed, a full one with nothing, unless a control character's ^ and letter filled it,
+;; which ends it with a carriage return and line feed as for 1. With FMTPRT nonzero, a single space after a full
+;; line is dropped.
+;; In:    DE = the line's start
+;; Out:   DE = the next line's, $FFFF after the last
+;; Entry: PRTEOL = ends a printed line (PUTCRL) and returns
+FMTLIN:
     XRA A
-    STA D_F890
-    STA D_F6E6
+    STA LINCOL
+    STA TMPFLG
     LXI H,LINBUF
     SHLD LINPTR
 
-L_67EC:
+FMTLIN_1:
     PUSH D
-    CALL L_6912
+    CALL FMTREV
     POP D
     LDAX D
     INX D
     CPI $1A
-    JZ L_6887
+    JZ FMTEOF
     CPI Ascii::CR
-    JZ L_6897
+    JZ FMTCR
     CPI $09
-    JZ L_6807
+    JZ FMTLIN_2
     CPI $20
-    JC L_685D
+    JC FMTCTL
 
-L_6807:
-    CALL L_68B2
-    JNC L_67EC
+FMTLIN_2:
+    CALL FMTPUT
+    JNC FMTLIN_1
     LDAX D
-    CALL L_695E
-    JNZ L_6827
-    CALL L_6855
+    CALL ISBRK
+    JNZ FMTLIN_3
+    CALL PRTEOL
     LDAX D
     CPI $20
     RNZ
-    LDA D_F920
+    LDA FMTPRT
     ANA A
     RZ
     INX D
@@ -1584,273 +1861,310 @@ L_6807:
     DCX D
     RET
 
-L_6827:
+FMTLIN_3:
     XCHG
-    SHLD D_F88C
+    SHLD TXTTMP
     XCHG
     LHLD LINPTR
-    SHLD D_F88E
+    SHLD LINSAV
     DCX D
     LDAX D
     INX D
-    CALL L_695E
-    JZ L_6855
+    CALL ISBRK
+    JZ PRTEOL
 
-L_683B:
+FMTLIN_4:
     DCX D
     LDAX D
     INX D
-    CALL L_695E
-    JZ L_68EF
+    CALL ISBRK
+    JZ FMTEND
     DCX D
-    CALL L_68D9
-    JNZ L_683B
-    LHLD D_F88E
+    CALL BUFBAK
+    JNZ FMTLIN_4
+    LHLD LINSAV
     SHLD LINPTR
-    LHLD D_F88C
+    LHLD TXTTMP
     XCHG
 
-L_6855:
-    LDA D_F920
+PRTEOL:
+    LDA FMTPRT
     DCR A
-    JZ L_6908
+    JZ PUTCRL
     RET
 
-L_685D:
+;; Puts a control character as ^ and its letter, or ends the line before it if there is no room.
+;;
+;; In:    A = the character
+FMTCTL:
     PUSH PSW
     MVI A,$5E
-    CALL L_68B2
-    JC L_6877
+    CALL FMTPUT
+    JC FMTCTL_1
     POP PSW
     ORI $40
-    CALL L_68B2
-    JNC L_67EC
-    LDA D_F920
+    CALL FMTPUT
+    JNC FMTLIN_1
+    LDA FMTPRT
     ANA A
-    JNZ L_6908
+    JNZ PUTCRL
     RET
 
-L_6877:
+FMTCTL_1:
     POP PSW
     DCX D
     LHLD LINPTR
     DCX H
     SHLD LINPTR
-    LXI H,$F890
+    LXI H,LINCOL
     DCR M
-    JMP L_68EF
+    JMP FMTEND
 
-L_6887:
-    LDA D_F920
+;; At the text's ^Z: puts $9B on the screen, ends the line (FMTEND), and returns DE = $FFFF.
+FMTEOF:
+    LDA FMTPRT
     ANA A
     MVI A,$9B
-    CZ L_68B2
-    CALL L_68EF
+    CZ FMTPUT
+    CALL FMTEND
     LXI D,$FFFF
     RET
 
-L_6897:
+;; At a carriage return: with a line feed after it, puts $8F on the screen and ends the line; alone, puts ^M.
+FMTCR:
     LDAX D
     CPI $0A
     MVI A,Ascii::CR
-    JNZ L_685D
+    JNZ FMTCTL
     PUSH D
-    CALL L_6912
+    CALL FMTREV
     POP D
-    LDA D_F920
+    LDA FMTPRT
     ANA A
     MVI A,$8F
-    CZ L_68B2
-    CALL L_68EF
+    CZ FMTPUT
+    CALL FMTEND
     INX D
     RET
 
-L_68B2:
+;; Puts a character in LINBUF and counts its columns, to the next multiple of 8 for a Tab.
+;;
+;; In:    A = the character
+;; Out:   carry = set if the line is full (LINCOL has reached FMTWID)
+;; Keeps: HL
+FMTPUT:
     PUSH H
-    CALL L_68D0
-    LXI H,$F890
+    CALL LBFPUT
+    LXI H,LINCOL
     CPI $09
-    JZ L_68C2
+    JZ FMTPUT_1
     INR M
-    JMP L_68C9
+    JMP FMTPUT_2
 
-L_68C2:
+FMTPUT_1:
     INR M
     MOV A,M
     ANI $07
-    JNZ L_68C2
+    JNZ FMTPUT_1
 
-L_68C9:
-    LDA D_F922
+FMTPUT_2:
+    LDA FMTWID
     DCR A
     CMP M
     POP H
     RET
 
-L_68D0:
+;; Puts a byte in LINBUF at LINPTR.
+;;
+;; In:    A = the byte
+LBFPUT:
     LHLD LINPTR
     MOV M,A
     INX H
     SHLD LINPTR
     RET
 
-L_68D9:
+;; Takes the last character back out of LINBUF, with an ESC p or ESC q before it.
+;;
+;; Out:   zero = set when LINCOL reaches 0
+BUFBAK:
     LHLD LINPTR
     DCX H
     DCX H
     DCX H
     MOV A,M
     CPI $1B
-    JZ L_68E7
+    JZ BUFBAK_1
     INX H
     INX H
 
-L_68E7:
+BUFBAK_1:
     SHLD LINPTR
-    LXI H,$F890
+    LXI H,LINCOL
     DCR M
     RET
 
-L_68EF:
-    LDA D_F890
-    LXI H,$F922
+;; Ends a line that is not full: on the screen with ESC K, then a carriage return and line feed (PUTCRL).
+;;
+;; Entry: PUTCRL = puts a carriage return and line feed
+FMTEND:
+    LDA LINCOL
+    LXI H,FMTWID
     CMP M
     RNC
-    LDA D_F920
+    LDA FMTPRT
     ANA A
-    JNZ L_6908
+    JNZ PUTCRL
     MVI A,$1B
-    CALL L_68D0
+    CALL LBFPUT
     MVI A,$4B
-    CALL L_68D0
+    CALL LBFPUT
 
-L_6908:
+PUTCRL:
     MVI A,Ascii::CR
-    CALL L_68D0
+    CALL LBFPUT
     MVI A,$0A
-    JMP L_68D0
+    JMP LBFPUT
 
-L_6912:
-    CALL L_62EE
-    LDA D_F920
+;; Puts ESC p in LINBUF where the selection starts and ESC q where it ends, on the screen, with the state in
+;; TMPFLG.
+;;
+;; In:    DE = the character's address
+FMTREV:
+    CALL INSEL
+    LDA FMTPRT
     ANA A
     RNZ
-    LXI B,$F6E6
+    LXI B,TMPFLG
     PUSH D
     XCHG
-    LHLD D_F6E4
+    LHLD SELEND
     XCHG
     RST 3
     POP D
-    JNC L_693F
+    JNC FMTREV_2
     XCHG
     RST 3
-    JC L_694D
+    JC FMTREV_3
     XCHG
-    LHLD D_F6E4
+    LHLD SELEND
     XCHG
     RST 3
-    JNC L_694D
+    JNC FMTREV_3
 
-L_6936:
+FMTREV_1:
     LDAX B
     ANA A
     RNZ
     INR A
     MVI H,$70
-    JMP L_6953
+    JMP FMTREV_4
 
-L_693F:
+FMTREV_2:
     XCHG
     RST 3
-    JNC L_694D
+    JNC FMTREV_3
     XCHG
-    LHLD D_F6E4
+    LHLD SELEND
     XCHG
     RST 3
-    JNC L_6936
+    JNC FMTREV_1
 
-L_694D:
+FMTREV_3:
     LDAX B
     ANA A
     RZ
     XRA A
     MVI H,$71
 
-L_6953:
+FMTREV_4:
     PUSH H
     STAX B
     MVI A,$1B
-    CALL L_68D0
+    CALL LBFPUT
     POP PSW
-    JMP L_68D0
+    JMP LBFPUT
 
-L_695E:
+;; Tells whether a character is a word break, where a line may wrap: any character without word wrap (FMTWRP).
+;;
+;; In:    A = the character
+;; Out:   zero = set if it may
+;; Entry: BRKCHR = with word wrap: a space, a control character and ( ) < > [ ] + - * /
+ISBRK:
     MOV B,A
-    LDA D_F921
+    LDA FMTWRP
     ANA A
     MOV A,B
     RZ
 
-L_6965:
-    LXI H,D_6977
+BRKCHR:
+    LXI H,BRKTAB
     MVI B,$0A
 
-L_696A:
+BRKCHR_1:
     CMP M
     RZ
     INX H
     DCR B
-    JNZ L_696A
+    JNZ BRKCHR_1
     CPI $21
     INR B
     RNC
     DCR B
     RET
 
-D_6977:
+;; The characters besides spaces and control characters that end a word.
+BRKTAB:
     .byte "()<>[]+-*/"
 
-L_6981:
-    CALL L_63CD
+;; Shows the text with HL's line in the middle row.
+;;
+;; In:    HL = the address
+;; Entry: SHWAT = with HL's line on row A, redrawing the whole screen
+SHWMID:
+    CALL LSTROW
     ANA A
     RAR
 
-L_6986:
-    CALL L_6B39
-    SHLD D_F6EB
-    CALL L_63CD
+SHWAT:
+    CALL LINBAK
+    SHLD ROWTBL+2
+    CALL LSTROW
     ADD A
-    LXI H,$F6ED
+    LXI H,ROWTBL+4
 
-L_6993:
+SHWAT_1:
     MVI M,$FE
     INX H
     DCR A
-    JNZ L_6993
+    JNZ SHWAT_1
     INR A
-    JMP L_69CB
+    JMP RDRFRM
 
-L_699E:
+;; Redraws from row A after a change, starting a row higher when the line before (ROWTBL) now ends elsewhere, as
+;; word wrap can pull a word back or push one on.
+;;
+;; In:    A = the row
+RDRROW:
     PUSH PSW
-    LHLD D_F6E9
+    LHLD ROWTBL
     MOV A,H
     ORA L
-    JZ L_69CA
+    JZ RDRROW_1
     XCHG
-    CALL L_67DF
+    CALL FMTLIN
     POP PSW
     MOV B,A
-    CALL L_6A27
+    CALL ROWSET
     MOV A,B
     PUSH PSW
-    JZ L_69CA
+    JZ RDRROW_1
     DCR A
-    JZ L_69CA
+    JZ RDRROW_1
     MOV L,A
     MVI H,$01
     CALL POSIT
-    CALL L_6A10
+    CALL LBFOUT
     MOV A,D
     ANA E
     INR A
@@ -1858,80 +2172,94 @@ L_699E:
     JZ ERAEOL
     PUSH B
 
-L_69CA:
+RDRROW_1:
     POP PSW
 
-L_69CB:
+;; Draws the rows from row A to the last (SHWLIN), storing each row's line start in ROWTBL, and stops early at a row
+;; whose start has not changed; the rows past the text are erased and marked $FFFF.
+;;
+;; In:    A = the row
+RDRFRM:
     MOV L,A
     MVI H,$01
     CALL POSIT
-    CALL L_6A45
+    CALL CURROW
     MOV A,E
     ANA D
     INR A
-    JZ L_6A04
-    CALL L_6A45
+    JZ RDRFRM_5
+    CALL CURROW
 
-L_69DD:
-    CALL L_63DB
+RDRFRM_1:
+    CALL BOTPOS
     CMP L
-    JZ L_69F4
-    CALL L_6A0D
+    JZ RDRFRM_2
+    CALL SHWLIN
     MOV A,D
     ANA E
     INR A
-    JZ L_69FE
-    CALL L_6A2E
-    JNZ L_69DD
+    JZ RDRFRM_4
+    CALL CURSET
+    JNZ RDRFRM_1
     RET
 
-L_69F4:
-    CALL L_6A0D
+RDRFRM_2:
+    CALL SHWLIN
 
-L_69F7:
-    CALL L_63CD
+RDRFRM_3:
+    CALL LSTROW
     INR A
-    JMP L_6A27
+    JMP ROWSET
 
-L_69FE:
-    CALL L_6A2E
-    JZ L_69F7
+RDRFRM_4:
+    CALL CURSET
+    JZ RDRFRM_3
 
-L_6A04:
+RDRFRM_5:
     CALL ERAEOL
     CALL CRLF
-    JMP L_69FE
+    JMP RDRFRM_4
 
-L_6A0D:
-    CALL L_67DF
+;; Formats the line at DE (FMTLIN) and prints it.
+;;
+;; In:    DE = the line
+;; Out:   DE = the next line, $FFFF after the last
+;; Entry: LBFOUT = prints LINBUF, ending reverse video on the screen
+SHWLIN:
+    CALL FMTLIN
 
-L_6A10:
+LBFOUT:
     PUSH D
     LHLD LINPTR
     LXI D,LINBUF
 
-L_6A17:
+LBFOUT_1:
     LDAX D
     RST 4
     INX D
     RST 3
-    JNZ L_6A17
-    LDA D_F920
+    JNZ LBFOUT_1
+    LDA FMTPRT
     ANA A
     CZ EXTREV
     POP D
     RET
 
-L_6A27:
+;; Stores a row's line start in ROWTBL.
+;;
+;; In:    A = the row, DE = the start
+;; Out:   zero = set if it was already there
+;; Entry: CURSET = for the cursor's row
+ROWSET:
     PUSH D
-    CALL L_6A48
-    JMP L_6A32
+    CALL ROWADR
+    JMP CURSET_1
 
-L_6A2E:
+CURSET:
     PUSH D
-    CALL L_6A45
+    CALL CURROW
 
-L_6A32:
+CURSET_1:
     MOV C,A
     XTHL
     RST 3
@@ -1945,18 +2273,22 @@ L_6A32:
     MOV A,C
     RET
 
-L_6A3E:
-    CALL L_63CD
+;; Gives the entry after the last row's, the address after the screen's text.
+;;
+;; Out:   DE = the address, HL = the entry
+;; Entry: CURROW = the cursor's row's, ROWADR = row A's
+ROWEND:
+    CALL LSTROW
     INR A
-    JMP L_6A48
+    JMP ROWADR
 
-L_6A45:
+CURROW:
     LDA CSRY
 
-L_6A48:
+ROWADR:
     MOV E,A
     MVI D,$00
-    LXI H,$F6E9
+    LXI H,ROWTBL
     DAD D
     DAD D
     MOV E,M
@@ -1965,191 +2297,217 @@ L_6A48:
     DCX H
     RET
 
-L_6A55:
-    CALL L_6A45
+;; Gives the start of the line before the cursor's row.
+;;
+;; Out:   DE = the line, 0 at the text's start
+PRVLIN:
+    CALL CURROW
     DCR A
-    JZ L_6A61
+    JZ LINBCK
     DCX H
     MOV D,M
     DCX H
     MOV E,M
     RET
 
-L_6A61:
-    LHLD D_F767
+;; Gives the start of the line before DE's, formatting from the paragraph's start, after a carriage return and line
+;; feed.
+;;
+;; In:    DE = the line
+;; Out:   DE = the line before, 0 at the text's start
+LINBCK:
+    LHLD TXTBEG
     RST 3
-    JC L_6A6C
+    JC LINBCK_1
     LXI D,$0000
     RET
 
-L_6A6C:
+LINBCK_1:
     PUSH D
     DCX D
     RST 3
-    JNC L_6A8A
+    JNC LINBCK_3
 
-L_6A72:
+LINBCK_2:
     DCX D
     RST 3
-    JNC L_6A8A
+    JNC LINBCK_3
     LDAX D
     CPI $0A
-    JNZ L_6A72
+    JNZ LINBCK_2
     DCX D
     RST 3
-    JNC L_6A8A
+    JNC LINBCK_3
     LDAX D
     INX D
     CPI Ascii::CR
-    JNZ L_6A72
+    JNZ LINBCK_2
     INX D
 
-L_6A8A:
+LINBCK_3:
     PUSH D
-    CALL L_67DF
+    CALL FMTLIN
     POP B
     XCHG
     POP D
     PUSH D
     RST 3
     XCHG
-    JC L_6A8A
+    JC LINBCK_3
     POP D
     MOV E,C
     MOV D,B
     RET
 
-L_6A9B:
-    CALL L_6A55
+;; Keeps the line before the cursor's row in ROWTBL's first entry, for RDRROW.
+PRVSET:
+    CALL PRVLIN
     XCHG
-    SHLD D_F6E9
+    SHLD ROWTBL
     RET
 
-L_6AA3:
-    SHLD D_F6E7
+;; Gives the screen position of an address: the row whose line holds it (ROWTBL) and the column (COLCNT).
+;;
+;; Remarks: An address past the screen's text halts the computer (DI and HLT).
+;; In:    HL = the address
+;; Out:   H = the column, L = the row, TXTPOS = the address
+;; Entry: COLCNT = the columns from the line at HL to DE, with L = the last row less B
+ADRPOS:
+    SHLD TXTPOS
     PUSH H
-    LXI H,$F6EB
-    CALL L_63CD
+    LXI H,ROWTBL+2
+    CALL LSTROW
     MOV B,A
 
-L_6AAE:
+ADRPOS_1:
     MOV E,M
     INX H
     MOV D,M
     INX H
     PUSH H
-    LHLD D_F6E7
+    LHLD TXTPOS
     RST 3
-    JC L_6AC4
+    JC ADRPOS_2
     POP H
     XCHG
     XTHL
     XCHG
     DCR B
-    JP L_6AAE
+    JP ADRPOS_1
     DI
     HLT
 
-L_6AC4:
+ADRPOS_2:
     XCHG
     POP H
     POP H
 
-L_6AC7:
+COLCNT:
     PUSH H
     LXI H,LINBUF
     SHLD LINPTR
     XRA A
-    STA D_F890
+    STA LINCOL
     POP H
     DCX H
 
-L_6AD4:
+COLCNT_1:
     INX H
     RST 3
-    JNC L_6AEE
+    JNC COLCNT_2
     MOV A,M
-    CALL L_68B2
+    CALL FMTPUT
     MOV A,M
     CPI $20
-    JNC L_6AD4
+    JNC COLCNT_1
     CPI $09
-    JZ L_6AD4
-    CALL L_68B2
-    JMP L_6AD4
+    JZ COLCNT_1
+    CALL FMTPUT
+    JMP COLCNT_1
 
-L_6AEE:
-    LDA D_F890
+COLCNT_2:
+    LDA LINCOL
     INR A
     MOV H,A
-    CALL L_63CD
+    CALL LSTROW
     SUB B
     MOV L,A
     RET
 
-L_6AF9:
-    CALL L_6A45
+;; Gives the text's address at the cursor: the last character of its row at or before the cursor's column.
+;;
+;; Out:   HL = the address, DE = the row's start
+CSRADR:
+    CALL CURROW
     PUSH D
     INR A
-    CALL L_6A48
+    CALL ROWADR
     MOV A,D
     ANA E
     INR A
-    JNZ L_6B0C
-    LHLD D_FB62
+    JNZ CSRADR_1
+    LHLD TXTEND
     XCHG
     INX D
 
-L_6B0C:
+CSRADR_1:
     DCX D
     LDAX D
     CPI $0A
-    JNZ L_6B1B
+    JNZ CSRADR_2
     DCX D
     LDAX D
     CPI Ascii::CR
-    JZ L_6B1B
+    JZ CSRADR_2
     INX D
 
-L_6B1B:
+CSRADR_2:
     POP H
     PUSH H
-    CALL L_6AC7
+    CALL COLCNT
     LDA CSRX
     CMP H
-    JC L_6B0C
+    JC CSRADR_1
     POP H
     XCHG
     RET
 
-L_6B2A:
-    LHLD D_F767
+;; Finds the edited text's ^Z.
+;;
+;; Out:   HL = its address, which TXTEND keeps too
+;; Entry: EOFSRC = from HL
+FNDEND:
+    LHLD TXTBEG
 
-L_6B2D:
+EOFSRC:
     MVI A,$1A
 
-L_6B2F:
+EOFSRC_1:
     CMP M
     INX H
-    JNZ L_6B2F
+    JNZ EOFSRC_1
     DCX H
-    SHLD D_FB62
+    SHLD TXTEND
     RET
 
-L_6B39:
+;; Gives the start of the line A-1 lines before HL's, or the text's start.
+;;
+;; In:    HL = the address, A = 1 or more
+;; Out:   HL = the line
+LINBAK:
     PUSH PSW
     XCHG
-    LHLD D_F767
+    LHLD TXTBEG
     XCHG
 
-L_6B3F:
+LINBAK_1:
     PUSH H
     PUSH D
-    CALL L_67DF
+    CALL FMTLIN
     POP B
     POP H
     RST 3
-    JNC L_6B3F
+    JNC LINBAK_1
     MOV H,B
     MOV L,C
     POP B
@@ -2157,15 +2515,15 @@ L_6B3F:
     RZ
     XCHG
 
-L_6B50:
+LINBAK_2:
     PUSH B
-    CALL L_6A61
+    CALL LINBCK
     POP B
     MOV A,D
     ORA E
-    LHLD D_F767
+    LHLD TXTBEG
     RZ
     DCR B
-    JNZ L_6B50
+    JNZ LINBAK_2
     XCHG
     RET

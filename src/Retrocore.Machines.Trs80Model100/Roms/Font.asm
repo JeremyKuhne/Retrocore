@@ -8,8 +8,7 @@ IOCBTC:
 
 ;; The character set's glyphs, the first byte the left column and bit 0 the top row: a $00 first, so that a space
 ;; drawn from FONT is six blank columns, then five columns a character from $20 to $7F at FONT+1, then six columns a
-;; character from $80 to $FF at FONT+1+$60*5 ($78F1). D_7845, inside the data, is not at a character;
-;; TEXT stores its address in D_F7F9 (Text.asm) when D_F651 is nonzero, and nothing reads D_F7F9.
+;; character from $80 to $FF at FONT+1+$60*5 ($78F1).
 FONT:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $4F, $00, $00, $00, $07, $00, $07, $00
     .byte $14, $7F, $14, $7F, $14, $24, $2A, $7F, $2A, $12, $23, $13, $08, $64, $62, $3A
@@ -37,8 +36,6 @@ FONT:
     .byte $3F, $40, $40, $40, $3F, $0F, $30, $40, $30, $0F, $7F, $20, $18, $20, $7F, $63
     .byte $14, $08, $14, $63, $07, $08, $78, $08, $07, $61, $51, $49, $45, $43, $00, $7F
     .byte $41, $41, $00, $04, $08, $10, $20, $40, $00, $41, $41
-
-D_7845:
     .byte $7F, $00, $04, $02, $01, $02, $04, $40, $40, $40, $40, $40, $00, $01, $02, $04
     .byte $00, $20, $54, $54, $54, $78, $7F, $28, $44, $44, $38, $38, $44, $44, $44, $28
     .byte $38, $44, $44, $28, $7F, $38, $54, $54, $54, $18, $08, $08, $7E, $09, $0A, $18

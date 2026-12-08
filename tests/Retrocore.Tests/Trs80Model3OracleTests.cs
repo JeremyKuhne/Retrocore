@@ -342,6 +342,79 @@ public partial class Trs80Model3OracleTests
         }
     }
 
+    /// <summary>
+    ///  TRSDOS-II 4.2 boots with 512K, takes the date and time, runs <c>BOOT16</c>, which loads and then stops with
+    ///  <c>68000 Memory Fault</c> on both sides, as neither has the Model 16's 68000 board, and lists its directory.
+    ///  MAME 0.264 and 0.289 refuse its Teledisk image for cylinder 72 side 1, which Teledisk listed over more than one
+    ///  turn, so MAME runs an IMD copy that the media library writes from the image as read here, and this side runs
+    ///  the Teledisk image itself. MAME's clock gains over a minute as TRSDOS-II boots (see
+    ///  <see cref="AllowHeadingTime"/>), so the heading's time is checked against the time the clock was set instead.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void Model2TrsdosIIMatchesMame()
+    {
+        string disk = Path.Join(Root, "trs80-disks", "M16TRSDOS42.td0");
+        if (!File.Exists(disk)) { Assert.Inconclusive($"{disk} is missing."); }
+        string mame = FindMame();
+        string sets = Path.Join(Root, "trs80-roms", "mame");
+        if (!Directory.Exists(sets) || !Directory.EnumerateFiles(sets, "trs80m2.*").Any())
+        {
+            Assert.Inconclusive("MAME's trs80m2 ROM set is missing.");
+        }
+
+        (FloppyDisk floppy, string format) = Trs80DiskImage.Read(File.ReadAllBytes(disk), ".td0");
+        DirectoryInfo work = Directory.CreateTempSubdirectory("retrocore-imd");
+        string copy = Path.Join(work.FullName, "M16TRSDOS42.imd");
+        try
+        {
+            EncodedImage imd = ImdFormat.Encode(floppy);
+            imd.Losses.Should().BeEmpty("MAME's copy holds all the Teledisk image's sectors");
+            File.WriteAllBytes(copy, imd.Bytes);
+
+            // Both ask for the date by 29 seconds and are ready again by 59, BOOT16 having stopped.
+            const double Set = 36;
+            const double Listed = 60;
+            (double At, string Text)[] script =
+            [
+                .. Keystrokes(30, "11/14/1986\r"),
+                .. Keystrokes(Set, "12.00.00\r"),
+                .. Keystrokes(Listed, "DIR\r")
+            ];
+
+            const double Finish = 75;
+            byte[] dump = RunMame(
+                mame, sets, "trs80m2", ":video_ram", script, Finish, copy, ["-bios", "9733", "-ramsize", "512K"], cpu: ":u12");
+
+            Trs80Model2Machine machine = Trs80Model2RomTests.Create(ramKilobytes: 512);
+            machine.Drives[0].Insert(floppy, "M16TRSDOS42.td0", format);
+            ulong time = 0;
+            foreach ((double at, string text) in script)
+            {
+                ulong target = (ulong)(at * Trs80Model2Timing.ClockHertz);
+                machine.Run(target - time);
+                time = target;
+                foreach (char character in text) { machine.Bus.Keyboard.Type((byte)character); }
+            }
+
+            machine.Run((ulong)(Finish * Trs80Model2Timing.ClockHertz) - time);
+
+            const int Cells = 80 * 24;
+            byte[] oracle = dump[0x10000..(0x10000 + Cells)];
+            Console.WriteLine(Screen(oracle, 80));
+            Encoding.Latin1.GetString(oracle).Should().Contain("BIGBEN", "MAME listed the directory");
+            byte[] ours = [.. Enumerable.Range(0, Cells).Select(machine.Bus.Video.Read)];
+
+            // The clock starts at the time's ENTER, its ninth key; the listing starts at DIR's ENTER, its fourth.
+            AllowHeadingTime(oracle, ours, elapsed: (Listed + 0.3) - (Set + 0.8));
+            Match(oracle, ours, 80);
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
+    }
+
     private static string Root => ExternalTestData.Root;
 
     // A time in a TRSDOS directory heading, hours, minutes and seconds.
@@ -363,6 +436,26 @@ public partial class Trs80Model3OracleTests
         int seconds = theirs.Groups[1].Index;
         ours[seconds] = oracle[seconds];
         ours[seconds + 1] = oracle[seconds + 1];
+    }
+
+    // MAME's Model II clock raises the NMI again whenever port $FF is written with the clock interrupt enabled while
+    // the divided vertical sync is high, where the Technical Reference Manual's logic latches each tick, which
+    // reading $FE clears (Trs80Model2Tests.ClockLatchesEachTick). TRSDOS-II writes $FF hundreds of times a second
+    // as it boots, and MAME 0.289 then acknowledges up to about 280 ticks a second where 30 come, gaining over a
+    // minute (0.264's heading, run by hand, gained as much). The heading's time here must be the time since the clock
+    // was set, 12.00.00, within the listing's start, and the whole time is taken from MAME's.
+    private static void AllowHeadingTime(byte[] oracle, byte[] ours, double elapsed)
+    {
+        System.Text.RegularExpressions.Match theirs = Clock().Match(Encoding.Latin1.GetString(oracle, 0, 80));
+        System.Text.RegularExpressions.Match mine = Clock().Match(Encoding.Latin1.GetString(ours, 0, 80));
+        theirs.Success.Should().BeTrue("MAME's heading shows the time");
+        mine.Success.Should().BeTrue("the heading shows the time");
+        mine.Index.Should().Be(theirs.Index, "the heading shows the time where MAME's does");
+        Console.WriteLine($"The heading's time: {mine.Value} here, {theirs.Value} in MAME.");
+        TimeSpan time = TimeSpan.ParseExact(mine.Value, @"hh\.mm\.ss", CultureInfo.InvariantCulture) - TimeSpan.FromHours(12);
+        time.TotalSeconds.Should().BeInRange(Math.Floor(elapsed), Math.Ceiling(elapsed) + 2, "the clock keeps time from when it was set");
+        theirs.Value.Length.Should().Be(mine.Value.Length);
+        Encoding.Latin1.GetBytes(theirs.Value).CopyTo(ours, theirs.Index);
     }
 
     // An entry for each key in the text, a tenth of a second apart from the time given.

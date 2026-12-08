@@ -141,9 +141,9 @@ public class Trs80Model2RomTests
         DirectoryInfo work = Directory.CreateTempSubdirectory("retrocore-model2");
         string path = Path.Join(work.FullName, "M16TRSDOS42.td0");
         string saved = Path.Join(work.FullName, "M16TRSDOS42.imd");
-        File.Copy(fixture, path);
         try
         {
+            File.Copy(fixture, path);
             Trs80Model2Machine machine = Create(ramKilobytes: 512);
             FloppyDrive drive = machine.Drives[0];
             FloppyMedia.Insert(drive, path, FloppyFamily.Trs80);
@@ -248,7 +248,8 @@ public class Trs80Model2RomTests
     }
 
     // Boots TRSDOS-II from drive 0 to its prompt, giving it the date and time. BOOT16 loads the Model 16's 68000
-    // program and then stops with "68000 Memory Fault", as there is no 68000 board, here or in MAME's trs80m2.
+    // program and then stops with "68000 Memory Fault", as there is no 68000 board, here or in MAME's trs80m2. Then
+    // it waits a second, as Boot does, before anything is typed at the prompt.
     private static void BootTrsdosII(Trs80Model2Machine machine)
     {
         ShowsWithin(machine, "Enter date", seconds: 40);

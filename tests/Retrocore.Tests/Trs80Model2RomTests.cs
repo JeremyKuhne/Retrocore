@@ -134,17 +134,50 @@ public class Trs80Model2RomTests
     }
 
     /// <summary>
+    ///  TRSDOS-II 4.2 for the Model 16 boots from its Teledisk image with 512K: it puts its stack in bank 15, the
+    ///  last 32K bank, and loads <c>BOOT16</c> there, so with 64K, where bank 15 reads nothing, its first return from
+    ///  that stack goes to <c>$FFFF</c> after <c>Loading</c>. It takes the date and time and lists its directory. The
+    ///  test is inconclusive without the image; see <c>docs/backlog/Trs80Model3AndModel2.md</c>.
+    /// </summary>
+    [TestMethod]
+    public void BootsTrsdosII()
+    {
+        string path = Path.Join(ExternalTestData.Root, "trs80-disks", "M16TRSDOS42.td0");
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
+
+        Trs80Model2Machine machine = Create(ramKilobytes: 512);
+        (FloppyDisk disk, string format) = Trs80DiskImage.Read(File.ReadAllBytes(path), Path.GetExtension(path));
+        format.Should().Be("TD0");
+        machine.Drives[0].Insert(disk, "M16TRSDOS42.td0", format);
+
+        ShowsWithin(machine, "Enter date", seconds: 40);
+        Type(machine, "11/14/1986\r");
+        ShowsWithin(machine, "Enter time", seconds: 10);
+        Type(machine, "12.00.00\r");
+        ShowsWithin(machine, "TRSDOS-II Ready", seconds: 30);
+        Type(machine, "DIR\r");
+        ShowsWithin(machine, "BIGBEN", seconds: 20);
+    }
+
+    /// <summary>
     ///  Creates a Model II with version 5 of its boot ROM, as MAME's default BIOS.
     /// </summary>
     /// <returns>The machine.</returns>
-    internal static Trs80Model2Machine Create()
+    internal static Trs80Model2Machine Create() => Create(ramKilobytes: 64);
+
+    /// <summary>
+    ///  Creates a Model II with version 5 of its boot ROM and the RAM given.
+    /// </summary>
+    /// <param name="ramKilobytes">The RAM, 32K to 512K.</param>
+    /// <returns>The machine.</returns>
+    internal static Trs80Model2Machine Create(int ramKilobytes)
     {
         string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Trs80");
         byte[] boot = Trs80SdkModules.AssembleModel2Boot(Path.Join(roms, "Model2Boot.asm"), 5).Sections[0].Bytes.ToArray();
         byte[] characters = Trs80SdkModules.AssembleModel2CharacterGenerator(Path.Join(roms, "Model2CharacterGenerator.asm"))
             .Sections[0].Bytes.ToArray();
 
-        return new(new Trs80Model2Configuration(), new Trs80Model2Roms(boot, characters));
+        return new(new Trs80Model2Configuration { RamKilobytes = ramKilobytes }, new Trs80Model2Roms(boot, characters));
     }
 
     // Boots TRSDOS from drive 0 to its prompt, giving it the date and time, then waits a second, as TRSDOS 1.2 drops

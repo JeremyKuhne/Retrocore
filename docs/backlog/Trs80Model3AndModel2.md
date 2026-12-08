@@ -6,9 +6,8 @@ the Model I. Hardware beyond that, such as the RS-232 ports, hard disks and the 
 scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-yet) lists it.
 
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal; its
-keyboard's REPEAT key and the `$FF` its ROM sends at power-on; TRSDOS-II 4.2 booting, which needs the Model 16's
-68000 board's memory; MAME's `cpu_fc86` Model II boot ROM, which needs a good dump; and LS-DOS 6.3.1 writing on the
-Model II.
+keyboard's REPEAT key and the `$FF` its ROM sends at power-on; TRSDOS-II 4.2 against MAME, and its writing; MAME's
+`cpu_fc86` Model II boot ROM, which needs a good dump; and LS-DOS 6.3.1 writing on the Model II.
 
 ## Stages
 
@@ -94,29 +93,22 @@ Model II.
      condition already true; since the PIO waits for the condition to arise, as MAME's does, it too reaches `64K Memory`
      and `Loading`, then runs into empty memory rather than showing `ERROR`.
 
-     It stops there because it is the Model 16's TRSDOS-II, which needs the 68000 board's memory. After `Loading`, its
-     disk routine at `$1278` reads the directory on track 21 again, and the routine at `$1549` then:
-     - selects bank 15 for the upper 32K (port `$FF`);
-     - writes `$03` to port `$DF` and `$80` to port `$DE`, the board's latches. MAME labels `$DF`'s bits A15-A22 and
-       `$DE`'s bit 7 A14, though its driver never maps them; on the board they presumably choose the 68000 RAM the
-       Z80's `$8000`-`$FFFF` sees. It labels `$DE`'s bits 2 and 3 the 68000's HALT and RESET, which `$80` clears;
-     - and sets the stack to `$C000`, in that window.
-
-     The `$DF` value comes from a probe. At `$1E29` the loader tests bank 15 alone; when it does not answer as ordinary
-     RAM, as presumably on a Model 16, whose bank 15 would be the board's window, it steps `$DF` through 7, 11 and on,
-     with `$DE` at `$84`, keeps the last value before the first that fails, and copies it to `$1566`, the operand of
-     the routine's `LD A,$03`. Here the first step fails, so it settles on `$03`.
-
-     With no board, nothing answers in the window: a push is lost and a pop reads back `$FF`s, so the first `RET` from
-     that stack, at `$1885` after the `CALL` at `$1952`, goes to `$FFFF`, and this machine reads `$FF` there (`RST 38`)
-     and runs into `$0038`. Taking the 68000 out of halt and reset, and the disk's comment, which says it holds
-     TRSDOS-16 4.1 as well, suggest the 68000 itself has to run too. MAME's `trs80m16` driver latches `$DF`, and `$DE`,
-     which also drives the 68000's HALT and RESET lines, but never maps the window, and its 68000 is disabled with an
-     empty memory map, so MAME stops there too. At its default 256K it reads the empty bank as `$00`, so that `RET` goes
-     to `$0000`; it then shows `ERROR` and `RE-BOOT`, by a path from `$0000` that is untraced. What a real Model II's
-     bus returns for memory that nothing answers is unchecked. Booting it needs the Model 16's 68000 board, its RAM
-     behind bank 15 and the `$DE`/`$DF` latches, and probably a 68000 core, which this repository does not have; the
-     board is out of this backlog's scope. Mapping only its RAM may take the Z80 side further, but that is untried.
+     It stops there only for want of memory: with 512K it boots, takes the date and time, runs `BOOT16` ("Program
+     Loaded") and lists its directory (`Trs80Model2RomTests.BootsTrsdosII`, which fails with 64K), and MAME's `trs80m2`
+     with `-ramsize 512K` boots its IMD copy as far. After `Loading`, its routine at `$1549` selects bank 15, the last
+     32K bank, for the upper 32K (port `$FF`), writes `$03` to port `$DF` and `$80` to port `$DE`, and sets the stack to
+     `$C000`. With 64K nothing answers in bank 15: a push is lost and a pop reads back `$FF`s, so the first `RET` from
+     that stack, at `$1885` after the `CALL` at `$1952`, goes to `$FFFF`, where this machine reads `$FF` (`RST 38`) and
+     runs into `$0038`; MAME reads the empty bank as `$00`, so its `RET` goes to `$0000`, and it shows `ERROR` and
+     `RE-BOOT` by a path that is untraced. Ports `$DE` and `$DF` are the Model 16's 68000 board's latches, which MAME's
+     `trs80m16` stores but does not map (it labels `$DF`'s bits A15-A22, and `$DE`'s bit 7 A14 and bits 2 and 3 the
+     68000's HALT and RESET), and neither machine has the board. Before that, at `$1E29`, the loader tests bank 15:
+     when it does not answer as RAM, it steps `$DF` through 7, 11 and on with `$DE` at `$84`, keeps the last value
+     before the first that fails, and copies it to `$1566`, the operand of the routine's `LD A,$03`; with 512K bank 15
+     answers and the probe is skipped. How a Model 16 lays out bank 15 and the board's RAM is unchecked, as is what a
+     real Model II's bus returns for memory that nothing answers. The Model 16's default memory here is 64K, the Model
+     II's. Still open: comparing TRSDOS-II with MAME (MAME 0.264 and 0.289 read its IMD copy, not its Teledisk image,
+     and ask for the date later), and its writing.
 3. **An oracle.** Done: `Trs80Model3OracleTests` compares video RAM with MAME's `trs80m3`, `trs80m4` and `trs80m2`
    after the same keystrokes. It covers BASIC on the Model III and 4, the five DOSes, from seven images, booting and
    listing their directories, versions 1, 2, 3 and 5 of the Model II's boot ROM asking for a diskette, and TRSDOS 1.2,

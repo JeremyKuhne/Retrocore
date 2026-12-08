@@ -5,9 +5,9 @@ review. The decisions, the documents, the inventory's method and counts, and eve
 this table raises are in the log, [Basic.md](Basic.md); a note such as "see A-Q4" points at a part's question
 there, and the cross-cutting ones are X1 to X16, which the owner settled as recommended on 2026-11-23. The table follows
 them: statement names keep their keyword split at its words (X13), every local is written by its full path
-(X16), and the kernal routines BASIC calls have the `Kernal` prefix, apart from the vectors shared code calls,
-rows 2251 to 2253 (X14). Of those, `$FFE7` (row 2253) has since taken the prefix too, as `KernalCloseAll` (C64.md's
-clean-up, 2026-12-06), leaving `CheckStop` and `GetCharacter`.
+(X16), and the kernal routines BASIC calls have the `Kernal` prefix, apart from the two vectors shared code calls,
+`CheckStop` and `GetCharacter`, rows 2251 and 2252 (X14). Row 2253, `$FFE7`, was a third until 2026-12-06 and is now
+`KernalCloseAll` (C64.md's clean-up).
 
 One row per name per file (but for three pairs of same-named macro parameters): 2,411 rows, grouped by module (the shared Microsoft modules first, then AppleSoft's,
 then Commodore's), in the module's source order within each. The columns:

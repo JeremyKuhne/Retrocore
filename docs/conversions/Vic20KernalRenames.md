@@ -1067,7 +1067,7 @@ Settled by the owner's leave (K10, K11): each question is settled as recommended
   reaches (`KernalSetFileName`, `KernalMemoryTop`), as X14 has it; the ones BASIC's shared modules already call
   keep those names (`KernalOpen` to `KernalSave`). The listing's label, where it has one, and the reference
   guide's name go in `Also:`, so `CHROUT` and `BSOUT` both lead to `KernalCharacterOut`. BASIC's shared modules
-  call `CheckStop`, `GetCharacter` and `CloseAllFiles` (since C64.md's clean-up, `KernalCloseAll`). On the PET,
+  call `CheckStop`, `GetCharacter` and `KernalCloseAll` (until C64.md's clean-up, `CloseAllFiles`). On the PET,
   BASIC's equates define the three as the kernal's entries at `$FFE1-$FFE7`. On the VIC-20 (and the 64), only
   `KernalCloseAll` is the entry itself: `CheckStop` and `GetCharacter` are BASIC's own routines, which call
   `KernalTestStopKey` (`$FFE1`) and `KernalGetInput` (`$FFE4`); `CheckStop` falls into `STOP`, and `GetCharacter`

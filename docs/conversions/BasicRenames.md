@@ -1317,7 +1317,7 @@ to K12, R1 to R10).
 | 1017 | `CQCSIN` | `ReadCassette` | alias | AS | M6502 | vendor | Microsoft's name for the Monitor's READ ($FEFD); unused — unused; same address as MREAD (see D-Q1) |
 | 1018 | `BUF` | `InputBuffer` | location | AS | M6502, ASTIL [AS] | vendor | the line input and tokenizing buffer at $0200 — IIeEquates already defines InputBuffer = $0200 (IN); with that include, BUF joins its Also (see D-Q1) |
 | 1019 | `OUTCH` | `CharacterOut` | routine | AS | M6502 | vendor | the Monitor's COUT ($FDED): OUTDO prints through it — Monitor name; same name as the PET kernal's $FFD2 vector (same job) |
-| 1020 | `CZGETL` | `GetCharacter` | alias | AS | M6502 | vendor | shared GET code calls it; on the Apple it is the Monitor's RDKEY ($FD0C) — shared name so MsBasic.VariableInput reads one name in both vendors: GetCharacter = ReadKey here; see D-Q5 |
+| 1020 | `CZGETL` | `GetCharacter` | alias | AS | M6502 | vendor | shared GET code calls it; on the Apple it is the Monitor's RDKEY ($FD0C) — shared name so MsBasic.VariableInput reads one name in both vendors: GetCharacter = ReadKey here; see D-Q5. Converted: an equate of its own, `GetCharacter = $FD0C`, at ReadKey's address (AppleSoft.Equates.asm), not an alias of ReadKey (Basic.md D-Q5). |
 | 1021 | `NUMLEV` | `STACK_LEVELS` | constant | AS | M6502 | vendor | Microsoft's stack reserve (23 levels); AppleSoft's GETSTK uses its own — unused in AppleSoft (see D-Q4) |
 | 1022 | `STRSIZ` | `DESCRIPTOR_SIZE` | constant | AS | M6502 | vendor | a string descriptor's size: length and two-byte address — could become StringDescriptor .sizeof (see D-Q9) |
 | 1023 | `NUMTMP` | `TEMPORARY_COUNT` | constant | AS | M6502 | vendor | number of temporary string descriptors (3) |

@@ -2478,10 +2478,9 @@ prose.
   - ISCNTC becomes `CheckStop`. AppleSoft's own ISCNTC routine, in part C or E, must take the same name.
   - CZGETL becomes `GetCharacter`. On the Apple it is an alias of ReadKey.
   - CQCALL becomes `CloseAllFiles`.
-
-  (As converted, and since 2026-12-06, which this list predates: AppleSoft's `GetCharacter` is an equate of its own at
-  ReadKey's address, `$FD0C`. AppleSoft never defined `CloseAllFiles`, and CQCALL is now `KernalCloseAll`, with the
-  prefix (X14), so only `CheckStop` and `GetCharacter` are shared.)
+  - (As converted, and since 2026-12-06, which this list predates: AppleSoft's `GetCharacter` is an equate of its own
+    at ReadKey's address, `$FD0C`. AppleSoft never defined `CloseAllFiles`, and CQCALL is now `KernalCloseAll`, with
+    the prefix (X14), so only `CheckStop` and `GetCharacter` are shared.)
 - The internal kernal routines in Basic4SystemEquates get descriptive names: InputCharacter (BASIN),
   OutputCharacter (BSOUT), GetInput (GETIN), RestoreChannels, Talk, Listen, Untalk, Unlisten, ReceiveByte,
   FindLogicalFile and so on.

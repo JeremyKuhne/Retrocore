@@ -474,8 +474,8 @@ What the comparison has to allow for:
 
 ## What is not done yet
 
-- **The Model II's DOSes.** TRSDOS-II 4.2 is a Teledisk image, which the media library does not read (see the
-  [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+- **The Model II's DOSes.** TRSDOS-II 4.2 is a Teledisk image, which the media library does not read, and LS-DOS
+  6.3.1 writing a file is untested (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 - **The Model II's disk change signal** always reads 0, as for a drive whose door has not been opened since it was
   last selected: a drive here does not see a disk swapped.
 - **The Model II's keyboard's REPEAT key and held keys.** Typed text arrives as codes, so a key held with REPEAT

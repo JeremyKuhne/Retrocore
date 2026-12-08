@@ -7,7 +7,7 @@ scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-
 
 **Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal; its
 keyboard's REPEAT key and the `$FF` its ROM sends at power-on; Teledisk images, for TRSDOS-II 4.2; MAME's `cpu_fc86`
-Model II boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
+Model II boot ROM, which needs a good dump; TRSDOS 1.3 writing; and LS-DOS 6.3.1 writing on the Model II.
 
 ## Stages
 
@@ -79,7 +79,9 @@ Model II boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
      disk's tracks, about 5 KB allocated each time. #244 made `Sides` cheap for TRSDOS's boot, and a disk now keeps all
      its geometry as its tracks change (`Trs80Model2Tests.PioWatchingTheControllerDoesNotAllocate`). It matches
      MAME's `trs80m2` through its listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), with MAME reading an IMD
-     copy of the image, as its `trs80m2` reads no DMK.
+     copy of the image, as its `trs80m2` reads no DMK. Still open: writing a file, such as with `DUMP` or `COPY`, and
+     the DMK image saved back booting and listing it, as `Trs80Model2RomTests.DosSavesAFile` checks TRSDOS 1.2, 2.0a
+     and 2.0b; it is untested.
    - **Teledisk.** TRSDOS-II 4.2 is a Teledisk (`.td0`) image, which the media library does not read; see the
      [media backlog](Media.md).
 3. **An oracle.** Done: `Trs80Model3OracleTests` compares video RAM with MAME's `trs80m3`, `trs80m4` and `trs80m2`
@@ -101,4 +103,5 @@ Model II boot ROM, which needs a good dump; and TRSDOS 1.3 writing.
    5.1.3, TRSDOS 6.0 and 6.2 and LS-DOS 6.3 write a file that the saved image boots with and lists
    (`Trs80Model3RomTests.DosSavesAFile`), and so do TRSDOS 1.2, 2.0a and 2.0b on the Model II
    (`Trs80Model2RomTests.DosSavesAFile`). Still open: TRSDOS 1.3's `DUMP` stops with `ERROR 11` after reading its
-   directory, before it writes a sector, and its `COPY` does not finish.
+   directory, before it writes a sector, and its `COPY` does not finish; and LS-DOS 6.3.1 writing on the Model II is
+   untested (see stage 2).

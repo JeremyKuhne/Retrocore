@@ -100,8 +100,8 @@ ignores: an NMI taken before an `ED`-prefixed instruction, whose handler starts 
 `RETI`. The chips' manuals describe their decoding that way, but no trace of the chips confirms it
 ([bus timing](#bus-timing-and-reti)).
 
-The Model 16, 16B and Tandy 6000 add a 68000 board, which is not emulated: they run what a Model II or 12 runs, and not
-TRS-XENIX, or the Model 16's TRSDOS-II 4.2, which maps the board's RAM into the Z80's upper 32K.
+The Model 16, 16B and Tandy 6000 add a 68000 board, which is not emulated: they run what a Model II or 12 runs, but not
+TRS-XENIX, and not the Model 16's own TRSDOS-II 4.2, which maps the board's RAM into the Z80's upper 32K.
 
 ### The keyboard
 
@@ -264,7 +264,7 @@ finishes. LS-DOS 6.3.1 boots, takes the date and lists its directory (`Trs80Mode
 0.289 through the listing (`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy.
 TRSDOS-II 4.2 is a Teledisk image, which reads whole (`TelediskTests.ReadsTrsdosII`) but does not boot: its boot code
 passes its checks and shows `64K Memory` and `Loading`, as in MAME, then maps the Model 16's 68000 board's RAM into the
-upper 32K (bank 15, with ports `$DE` and `$DF`) and puts its stack there, which neither this machine nor MAME has
+upper 32K (bank 15, with ports `$DE` and `$DF`) and puts its stack there; neither this machine nor MAME has that RAM
 (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 
 Each of the Model III's and 4's DOSes writes a file, `SAVED/CMD`, and the image the disk is saved to boots and lists
@@ -494,8 +494,8 @@ What the comparison has to allow for:
 
 ## What is not done yet
 
-- **The Model II's DOSes.** TRSDOS-II 4.2, which reads from its Teledisk image, does not boot without the Model 16's
-  68000 board, and LS-DOS 6.3.1 writing a file is untested (see the
+- **The Model II's DOSes.** TRSDOS-II 4.2, which reads from its Teledisk image, does not boot: it needs the Model 16's
+  68000 board's memory. LS-DOS 6.3.1 writing a file is untested (see the
   [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
 - **The Model II's disk change signal** always reads 0, as for a drive whose door has not been opened since it was
   last selected: a drive here does not see a disk swapped.

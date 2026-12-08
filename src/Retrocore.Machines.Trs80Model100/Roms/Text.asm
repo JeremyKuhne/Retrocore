@@ -1224,7 +1224,7 @@ L_659B:
     JMP L_60AD
 
 L_65AB:
-    LXI H,D_5771
+    LXI H,ABTMSG
 
 L_65AE:
     MVI A,$01
@@ -1501,7 +1501,7 @@ L_6774:
     SHLD ERRVEC
     LHLD D_FB62
     SHLD D_F6E7
-    STA D_FAC6
+    STA LSTCHR
     XTHL
     MVI E,$01
     CALL PRGFIL
@@ -1510,7 +1510,7 @@ L_6774:
 L_6797:
     CALL INDSKC
     JC L_67B7
-    CALL L_56FE
+    CALL DLFILT
     JZ L_6797
     JNC L_67AB
     CALL L_6396
@@ -1546,8 +1546,8 @@ L_67DF:
     XRA A
     STA D_F890
     STA D_F6E6
-    LXI H,$F894
-    SHLD D_F892
+    LXI H,LINBUF
+    SHLD LINPTR
 
 L_67EC:
     PUSH D
@@ -1588,7 +1588,7 @@ L_6827:
     XCHG
     SHLD D_F88C
     XCHG
-    LHLD D_F892
+    LHLD LINPTR
     SHLD D_F88E
     DCX D
     LDAX D
@@ -1606,7 +1606,7 @@ L_683B:
     CALL L_68D9
     JNZ L_683B
     LHLD D_F88E
-    SHLD D_F892
+    SHLD LINPTR
     LHLD D_F88C
     XCHG
 
@@ -1633,9 +1633,9 @@ L_685D:
 L_6877:
     POP PSW
     DCX D
-    LHLD D_F892
+    LHLD LINPTR
     DCX H
-    SHLD D_F892
+    SHLD LINPTR
     LXI H,$F890
     DCR M
     JMP L_68EF
@@ -1688,14 +1688,14 @@ L_68C9:
     RET
 
 L_68D0:
-    LHLD D_F892
+    LHLD LINPTR
     MOV M,A
     INX H
-    SHLD D_F892
+    SHLD LINPTR
     RET
 
 L_68D9:
-    LHLD D_F892
+    LHLD LINPTR
     DCX H
     DCX H
     DCX H
@@ -1706,7 +1706,7 @@ L_68D9:
     INX H
 
 L_68E7:
-    SHLD D_F892
+    SHLD LINPTR
     LXI H,$F890
     DCR M
     RET
@@ -1907,8 +1907,8 @@ L_6A0D:
 
 L_6A10:
     PUSH D
-    LHLD D_F892
-    LXI D,$F894
+    LHLD LINPTR
+    LXI D,LINBUF
 
 L_6A17:
     LDAX D
@@ -2057,8 +2057,8 @@ L_6AC4:
 
 L_6AC7:
     PUSH H
-    LXI H,$F894
-    SHLD D_F892
+    LXI H,LINBUF
+    SHLD LINPTR
     XRA A
     STA D_F890
     POP H

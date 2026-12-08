@@ -2,299 +2,371 @@
 ;;
 ;; Runs at $5146-$5796. Model100.asm describes the ROM as a whole and how it is named.
 
+;; TELCOM: shows the serial settings (STATPR) with its function keys, then reads commands at Telcom: (TELPRM).
 TELCOM:
     CALL UNLOCK
-    LXI H,D_51A4
+    LXI H,TELFNK
     CALL STDSPF
-    JMP L_51C7
+    JMP STATPR
 
-L_5152:
+;; TELCOM's error trap (ERRVEC) and an unknown command: beeps, shows the function keys and asks again.
+;;
+;; Entry: TELPRM = Telcom:, reads a command (INLIN) and runs it from TELCMD (CMDSRC): STAT, TERM, CALL, FIND or
+;;   MENU
+TELERR:
     CALL ST_BEEP
-    LXI H,D_51A4
+    LXI H,TELFNK
     CALL STFNK
 
-L_515B:
+TELPRM:
     CALL DIRRST
-    LXI H,L_5152
+    LXI H,TELERR
     SHLD ERRVEC
-    LXI H,D_517C
-    CALL L_5791
+    LXI H,TELMSG
+    CALL NEWPRT
     CALL INLIN
     RST 2
     ANA A
-    JZ L_515B
+    JZ TELPRM
     LXI D,TELCMD
     CALL CMDSRC
-    JZ L_5152
+    JZ TELERR
     RET
 
-D_517C:
+;; TELCOM's prompt.
+TELMSG:
     .byte "Telcom: ", $00
 
 TELCMD:
     .byte "STAT"
-    .word L_51C0
+    .word TSTAT
     .byte "TERM"
-    .word L_5455
+    .word TTERM
     .byte "CALL"
-    .word L_522F
+    .word TCALL
     .byte "FIND"
-    .word L_524D
+    .word TFIND
     .byte "MENU"
     .word MENU
     .byte $FF                           ; the end
 
-D_51A4:
+;; TELCOM's function keys: Find, Call, Stat, Term and Menu.
+TELFNK:
     .byte "Find", $A0, "Call", $A0, "Stat", $A0, $54
     .byte $65, $72, $6D, $8D, $80, $80, $80, "Menu", $8D
 
-L_51C0:
+;; STAT [setting][,10 or 20]: with nothing, shows the settings (STATPR); otherwise sets the serial port from a
+;; setting such as 78E1E, or M7I1E for the modem (SETSER, then CLSCOM), and the dialing's pulses per second
+;; (PPSFLG).
+;;
+;; Entry: STATPR = shows the settings: SERSET's 5 characters and 10 pps or 20 pps
+;; Errors: an unknown setting or rate beeps (TELERR)
+TSTAT:
     DCX H
     RST 2
     INR A
     DCR A
-    JNZ L_51ED
+    JNZ STATST
 
-L_51C7:
-    LXI H,$F65B
+STATPR:
+    LXI H,SERSET
     MVI B,$05
 
-L_51CC:
+STATPR_1:
     MOV A,M
     RST 4
     INX H
     DCR B
-    JNZ L_51CC
+    JNZ STATPR_1
     MVI A,$2C
     RST 4
-    LDA D_F62B
+    LDA PPSFLG
     RRC
     MVI A,$32
     SBB B
     RST 4
-    LXI H,D_51E7
+    LXI H,PPSMSG
     CALL STROUT
-    JMP L_515B
+    JMP TELPRM
 
-D_51E7:
+;; The end of the dialing rate's text.
+PPSMSG:
     .byte "0 pps", $00
 
-L_51ED:
-    JC L_51FE
+;; Sets the serial port from the setting at HL (SETSER), turns it off (CLSCOM), and reads a rate after a comma.
+;;
+;; In:    A = the setting's first character, carry = set for a digit, HL = its address
+;; Entry: STATPS = reads ,10 or ,20: PPSFLG = 1 for 10 pps, 20 for 20 pps
+STATST:
+    JC STATST_1
     CPI $2C
-    JZ L_520A
+    JZ STATPS
     CALL MAKUPS
     CPI $4D
-    JNZ L_5152
+    JNZ TELERR
     INX H
 
-L_51FE:
+STATST_1:
     CALL SETSER
     CALL CLSCOM
     DCX H
     RST 2
     ANA A
-    JZ L_515B
+    JZ TELPRM
 
-L_520A:
+STATPS:
     RST 1
     .byte ','                           ; SYNCHR
     CALL GETBYT
     CPI $14
-    JZ L_521A
+    JZ STATPS_1
     SUI $0A
-    JNZ L_5152
+    JNZ TELERR
     INR A
 
-L_521A:
-    STA D_F62B
-    JMP L_515B
+STATPS_1:
+    STA PPSFLG
+    JMP TELPRM
 
-L_5220:
-    LXI H,D_5244
+;; Calls the number of the record FIND showed: prints Calling and the name (PRTREC), then dials (TCALL).
+;;
+;; Remarks: The record's start is on the stack.
+CALFND:
+    LXI H,CALMSG
     CALL PRTTXT
     POP D
-    CALL L_5284
-    JZ L_5152
+    CALL PRTREC
+    JZ TELERR
     XCHG
     .byte $F6                           ; ORI $37: skips the next byte
 
-L_522F:
+;; CALL number: prints Calling, dials the number (DIAL), and after a login sequence goes to TERM (TRMRUN); a plain
+;; number hands the line back and asks for a command.
+;;
+;; In:    HL = the number
+TCALL:
     STC
     PUSH H
-    LXI H,D_5244
+    LXI H,CALMSG
     CC PRTTXT
     POP H
     CALL DIAL
-    JC L_5152
-    JNZ L_515B
-    JMP L_5468
+    JC TELERR
+    JNZ TELPRM
+    JMP TRMRUN
 
-D_5244:
+;; Calling, which TCALL and CALFND print before dialing.
+CALMSG:
     .byte "Calling ", $00
 
-L_524D:
+;; FIND text: shows the records of ADRS.DO with the text in them, their names and numbers (PRTREC, PRTPHN), asking
+;; Call, More or Quit after each (CALPMT); Call dials it (CALFND).
+;;
+;; In:    HL = the text after FIND
+TFIND:
     SUB A
     CALL FNDSET
     PUSH H
     CALL FNDADR
-    JZ L_5152
+    JZ TELERR
     CALL GTXTTB
     XCHG
     POP H
 
-L_525D:
+TFIND_1:
     CALL STRSRC
-    JNC L_515B
+    JNC TELPRM
     PUSH H
     PUSH D
     CALL FMTSET
-    CALL L_5284
-    CNZ L_5292
+    CALL PRTREC
+    CNZ PRTPHN
     CALL CRLF
     CALL CALPMT
-    JZ L_515B
+    JZ TELPRM
     CPI $43
-    JZ L_5220
+    JZ CALFND
     POP D
     CALL SKPLIN
     POP H
-    JMP L_525D
+    JMP TFIND_1
 
-L_5284:
-    CALL L_52A8
+;; Prints a record's name, up to and with its first colon.
+;;
+;; In:    DE = the record
+;; Out:   DE = after the colon, or the line feed's address with zero = set if the line ended first
+PRTREC:
+    CALL RECCHR
     RZ
     RST 4
     CPI $3A
     INX D
-    JNZ L_5284
-    JMP L_52AE
+    JNZ PRTREC
+    JMP RECCHR_1
 
-L_5292:
-    CALL L_52A8
+;; Prints a record's number, up to a colon or the line's end; at a < it prints <> and stops, leaving the login
+;; sequence out.
+;;
+;; In:    DE = the number
+PRTPHN:
+    CALL RECCHR
     RZ
     CPI $3C
-    JZ L_52A3
+    JZ PRTPHN_1
     CPI $3A
     RZ
     RST 4
     INX D
-    JMP L_5292
+    JMP PRTPHN
 
-L_52A3:
+PRTPHN_1:
     RST 4
     MVI A,$3E
     RST 4
     RET
 
-L_52A8:
+;; Takes a record's next character, giving a beep and the prompt (TELERR) at the file's ^Z.
+;;
+;; In:    DE = the character's address
+;; Out:   A = the character, DE = its address (the line feed's at the line's end), zero = set at the line's end
+RECCHR:
     CALL NEXTCH
     DCX D
     LDAX D
     RZ
 
-L_52AE:
+RECCHR_1:
     CPI $1A
-    JZ L_5152
+    JZ TELERR
     RET
 
-L_52B4:
+;; Clears port $BA's bit 7, PB7, which the Technical Reference gives as RS-232's RTS and which here closes the
+;; telephone line's loop, off hook; dialing's pulses open it again (ONHOOK).
+OFFHK:
     IN $BA
     ANI $7F
     OUT $BA
     RET
 
+;; Disconnects the phone line: the modem's chip off (MDMDIS), the relay off (RLYOFF), and the line's loop open
+;; (ONHOOK).
+;;
+;; Entry: ONHOOK = only opens the loop, setting port $BA's bit 7
 DISC:
-    CALL L_52D8
-    CALL L_5351
+    CALL MDMDIS
+    CALL RLYOFF
 
-L_52C1:
+ONHOOK:
     IN $BA
     ORI $80
     OUT $BA
     RET
 
-L_52C8:
-    LDA D_FAAE
+;; Turns on the relay for the telephone unit's signal selection, port $A8's bit 0, keeping bit 1 (A8IMG).
+RLYON:
+    LDA A8IMG
     ORI $01
-    JMP L_52DD
+    JMP OUTA8
 
+;; Connects the phone line: off hook (OFFHK), with the relay and the modem's chip on (port $A8 = 3).
 CONN:
-    CALL L_52B4
+    CALL OFFHK
     MVI A,$03
-    JMP L_52DD
+    JMP OUTA8
 
-L_52D8:
-    LDA D_FAAE
+;; Turns the modem's chip off, port $A8's bit 1, keeping the relay (A8IMG).
+;;
+;; Entry: OUTA8 = writes A to port $A8 and A8IMG, with carry set
+MDMDIS:
+    LDA A8IMG
     ANI $01
 
-L_52DD:
-    STA D_FAAE
+OUTA8:
+    STA A8IMG
     OUT $A8
     STC
     RET
 
-L_52E4:
+;; Connects the modem and waits for a carrier (CARDET): with port $BB's bit 4, the ANS/ORIG switch, set it connects
+;; (CONN) and waits; with it clear (MDMORG) the relay goes on and the line off hook, the carrier is awaited, and it
+;; connects 2 seconds later.
+;;
+;; Out:   carry = set if SHIFT+BREAK stopped the wait
+;; Entry: CARWT = waits for a carrier
+MDMCON:
     IN $BB
     ANI $10
-    JZ L_52F9
+    JZ MDMORG
     CALL CONN
 
-L_52EE:
+CARWT:
     CALL SHFBRK
     RC
     CALL CARDET
-    JNZ L_52EE
+    JNZ CARWT
     RET
 
-L_52F9:
-    CALL L_52C8
-    CALL L_52B4
+MDMORG:
+    CALL RLYON
+    CALL OFFHK
     NOP
     NOP
     NOP
-    CALL L_52EE
+    CALL CARWT
     RC
     MVI A,$05
-    CALL L_5316
+    CALL PAUSEN
     CALL CONN
     ANA A
     RET
 
-L_5310:
+;; Waits about 2 seconds, 5 times DLY400.
+;;
+;; Entry: PAUSEN = waits A times about 0.4 seconds, A from 1
+PAUSE:
     XRA A
     MVI A,$05
 
-L_5313:
-    CNZ L_531A
+PAUSE_1:
+    CNZ DLY400
 
-L_5316:
+PAUSEN:
     DCR A
-    JNZ L_5313
+    JNZ PAUSE_1
 
-L_531A:
+;; Waits about 0.4 seconds, 401 times DLY1MS.
+;;
+;; Entry: DLY1MS = waits about 1 millisecond
+DLY400:
     MVI C,$C8
 
-L_531C:
-    CALL L_5326
-    CALL L_5326
+DLY400_1:
+    CALL DLY1MS
+    CALL DLY1MS
     DCR C
-    JNZ L_531C
+    JNZ DLY400_1
 
-L_5326:
+DLY1MS:
     MVI B,$AC
 
-L_5328:
+DLY1MS_1:
     DCR B
-    JNZ L_5328
+    JNZ DLY1MS_1
     RET
 
+;; Dials the number at HL, with port $BA's bit 3, PB3, which selects the modem, set while it dials (DIALNO); after a
+;; SHIFT+BREAK, or a login sequence on the RS-232 port, the line is dropped (DISC) and the relay turned on for 1.2
+;; seconds and off again.
+;;
+;; In:    HL = the number
+;; Out:   carry = set if SHIFT+BREAK stopped it or a login sequence came on the RS-232 port; zero = set after a
+;;   login sequence
 DIAL:
     IN $BA
     PUSH PSW
     ORI $08
     OUT $BA
-    CALL L_5359
+    CALL DIALNO
     POP B
     PUSH PSW
     MOV A,B
@@ -307,27 +379,34 @@ DIAL:
     POP PSW
     RNC
     CALL DISC
-    CALL L_52C8
+    CALL RLYON
     MVI A,$03
-    CALL L_5316
+    CALL PAUSEN
 
-L_5351:
-    LDA D_FAAE
+;; Turns the relay off, port $A8's bit 0, keeping the modem's chip (A8IMG).
+RLYOFF:
+    LDA A8IMG
     ANI $02
-    JMP L_52DD
+    JMP OUTA8
 
-L_5359:
+;; Dials the number at HL: off hook, then each digit as pulses (PULSE), = as a 2-second pause, until the line's end, a
+;; ^Z, a colon or a <.
+;;
+;; Remarks: After a <, a login sequence follows on the modem (DIALND); otherwise the line is handed back (DISC).
+;;
+;; In:    HL = the number
+DIALNO:
     XRA A
-    STA D_FAAE
-    CALL L_52C1
-    CALL L_52C8
-    CALL L_531A
+    STA A8IMG
+    CALL ONHOOK
+    CALL RLYON
+    CALL DLY400
     CALL CONN
-    CALL L_52D8
-    CALL L_5310
+    CALL MDMDIS
+    CALL PAUSE
     DCX H
 
-L_5370:
+DIALNO_1:
     CALL SHFBRK
     RC
     PUSH H
@@ -336,27 +415,31 @@ L_5370:
     DCX D
     LDAX D
     POP H
-    JZ L_539E
+    JZ DIALND
     CPI $1A
-    JZ L_539E
+    JZ DIALND
     RST 2
-    JZ L_539E
+    JZ DIALND
     PUSH PSW
-    CC L_540A
+    CC PULSE
     POP PSW
-    JC L_5370
+    JC DIALNO_1
     CPI $3C
     STC
-    JZ L_539E
+    JZ DIALND
     CPI $3D
-    CZ L_5310
-    JMP L_5370
+    CZ PAUSE
+    JMP DIALNO_1
 
-L_539E:
+;; Ends the dialing: waits 0.4 seconds more at 20 pps; without a login sequence hands the line back (DISC); with one
+;; sets the modem from SERSET (SETSER), waits for its carrier (MDMCON) and sends the sequence (LOGIN).
+;;
+;; Remarks: A login sequence on the RS-232 port, whose setting is not M, returns carry set.
+DIALND:
     PUSH PSW
-    LDA D_F62B
+    LDA PPSFLG
     RRC
-    CNC L_531A
+    CNC DLY400
     POP PSW
     JNC DISC
     LDA SERSET
@@ -364,161 +447,183 @@ L_539E:
     STC
     RNZ
     PUSH H
-    LXI H,$F65C
+    LXI H,SERSET+1
     ANA A
     CALL SETSER
     MVI A,$04
-    CALL L_5316
+    CALL PAUSEN
     POP H
-    CALL L_52E4
+    CALL MDMCON
     RC
 
-L_53C3:
-    CALL L_5673
-    CALL L_5406
+;; Sends a login sequence, showing what is received (RCVSHW), up to a > or its end: = waits 2 seconds, ^x sends
+;; CTRL-x, ?x waits until x is received, !x sends x as it is; any other character is sent.
+;;
+;; In:    HL = the sequence less 1
+;; Out:   zero = set at its end, carry = set if SHIFT+BREAK stopped a wait for a character
+LOGIN:
+    CALL RCVSHW
+    CALL LOGNXT
     RZ
     CPI $3E
     RZ
     CPI $3D
-    JZ L_53E7
+    JZ LOGIN_2
     CPI $5E
-    JZ L_53FD
+    JZ LOGIN_5
     CPI $3F
-    JZ L_53ED
+    JZ LOGIN_3
     CPI $21
-    CZ L_5406
+    CZ LOGNXT
     RZ
 
-L_53E2:
+LOGIN_1:
     CALL SD232C
     XRA A
     INR A
 
-L_53E7:
-    CZ L_5310
-    JMP L_53C3
+LOGIN_2:
+    CZ PAUSE
+    JMP LOGIN
 
-L_53ED:
-    CALL L_5406
+LOGIN_3:
+    CALL LOGNXT
     RZ
 
-L_53F1:
+LOGIN_4:
     CALL RV232C
     RC
     RST 4
     CMP M
-    JNZ L_53F1
-    JMP L_53C3
+    JNZ LOGIN_4
+    JMP LOGIN
 
-L_53FD:
-    CALL L_5406
+LOGIN_5:
+    CALL LOGNXT
     RZ
     ANI $1F
-    JMP L_53E2
+    JMP LOGIN_1
 
-L_5406:
+;; Takes the next character of the sequence.
+;;
+;; Out:   A = it, HL = its address, zero = set at the end
+LOGNXT:
     INX H
     MOV A,M
     ANA A
     RET
 
-L_540A:
+;; Dials the digit in A as pulses, printing it, with interrupts off for the digit: 10 for 0, each a break (ONHOOK) and
+;; a make (OFFHK), 64 and 36 milliseconds at 10 pps or 28 and 22 at 20, then a pause between digits.
+;;
+;; In:    A = the digit's character
+PULSE:
     RST 4
     DI
     ANI $0F
     MOV C,A
-    JNZ L_5414
+    JNZ PULSE_1
     MVI C,$0A
 
-L_5414:
-    LDA D_F62B
+PULSE_1:
+    LDA PPSFLG
     RRC
     LXI D,$161C
-    JNC L_5421
+    JNC PULSE_2
     LXI D,$2440
 
-L_5421:
-    CALL L_52C1
+PULSE_2:
+    CALL ONHOOK
 
-L_5424:
-    CALL L_5326
+PULSE_3:
+    CALL DLY1MS
     DCR E
-    JNZ L_5424
-    CALL L_52B4
+    JNZ PULSE_3
+    CALL OFFHK
 
-L_542E:
-    CALL L_5326
+PULSE_4:
+    CALL DLY1MS
     DCR D
-    JNZ L_542E
+    JNZ PULSE_4
     DCR C
-    JNZ L_5414
+    JNZ PULSE_1
     EI
-    LDA D_F62B
+    LDA PPSFLG
     ANI $01
     INR A
-    JMP L_5316
+    JMP PAUSEN
 
-D_5443:
+;; TERM's function keys: Prev, Down, Up and Bye, with F4 to F7 empty; DUPLBL, ECOLBL and WAILBL fill F4 to F6.
+TRMKEY:
     .byte $50, $72, $65, $F6, $44, $6F, $77, $EE, $20, $55, $F0, $80, $80, $80, $80, $42
     .byte $79, $E5
 
-L_5455:
-    LXI H,$F65A
+;; TERM: sets the serial port from SERSET (SETSER), for the modem waits for its carrier (MDMCON), and runs the
+;; terminal; a SHIFT+BREAK during the wait ends it.
+;;
+;; Entry: TRMRUN = runs the terminal, from CALL after a login
+TTERM:
+    LXI H,SERSET-1
     RST 2
     CNC INXHRT
     PUSH PSW
     CALL SETSER
     POP PSW
     CMC
-    CC L_52E4
-    JC L_5739
+    CC MDMCON
+    JC TRMEND
 
-L_5468:
+TRMRUN:
     MVI A,$40
     STA D_F650
     STA D_F67B
     XRA A
-    STA D_FAC2
-    STA D_FAC3
+    STA DLFLG
+    STA ULFLG
     CALL PRVCLR
-    LXI H,D_5443
+    LXI H,TRMKEY
     CALL STFNK
-    CALL L_5544
-    CALL L_5556
-    CALL L_5562
+    CALL DUPLBL
+    CALL ECOLBL
+    CALL WAILBL
     CALL DSPFNK
     CALL CURSON
 
-L_548F:
+;; The terminal's loop: a key typed is sent (SD232C), and shown at half duplex; a character received is shown, printed
+;; when Echo is on (PRTECO) and kept when downloading (DLCHR); the function keys go to TRMFN. On the Tandy 102 a DEL
+;; received on the modem is dropped (RCVDEL).
+;;
+;; Remarks: With XON/XOFF on, F6's label shows Wait while the other end has sent XOFF.
+TRMLP:
     CALL STKRST
-    LXI H,L_54EF
+    LXI H,TRMERR
     SHLD ERRVEC
     LDA XONENA
     ANA A
-    JZ L_54AA
+    JZ TRMLP_1
     LDA RMTXOF
-    LXI H,$F7D9
+    LXI H,FNKTXT+5*16
     XRA M
     RRC
-    CC L_5562
+    CC WAILBL
 
-L_54AA:
+TRMLP_1:
     CALL CHSNS
-    JZ L_54C6
+    JZ TRMLP_2
     CALL CHGET
-    JC L_54FC
+    JC TRMFN
     MOV B,A
-    LDA D_F658
+    LDA DUPLEX
     ANA A
     MOV A,B
     CZ LCD
     ANA A
     CNZ SD232C
-    JC L_54E2
+    JC TRMBRK
 
-L_54C6:
+TRMLP_2:
     CALL RCVX
-    JZ L_548F
+    JZ TRMLP
 
 .if MODEL = 100
     CALL RV232C
@@ -526,187 +631,219 @@ L_54C6:
     CALL RCVDEL
 .endif
 
-    JC L_548F
+    JC TRMLP
     RST 4
     MOV B,A
-    LDA D_F659
+    LDA PRTECO
     ANA A
     MOV A,B
     CNZ PRTTAB
-    CALL L_56C5
-    JMP L_548F
+    CALL DLCHR
+    JMP TRMLP
 
-L_54E2:
+;; SHIFT+BREAK while sending: forgets the other end's XOFF (RMTXOF) and waits for the keys to be let go.
+TRMBRK:
     XRA A
     STA RMTXOF
 
-L_54E6:
+TRMBRK_1:
     CALL SHFBRK
-    JC L_54E6
-    JMP L_548F
+    JC TRMBRK_1
+    JMP TRMLP
 
-L_54EF:
+;; The terminal's error trap (ERRVEC): beeps and turns Echo off.
+TRMERR:
     CALL ST_BEEP
     XRA A
-    STA D_F659
-    CALL L_5556
-    JMP L_548F
+    STA PRTECO
+    CALL ECOLBL
+    JMP TRMLP
 
-L_54FC:
+;; Runs the routine in TRMFNK for the function key in A, $F8 to $FF for F1 to F8, returning to TRMLP.
+;;
+;; In:    A = the key
+TRMFN:
     MOV E,A
     MVI D,$FF
-    LXI H,L_551D
+    LXI H,TRMFNK+16
     DAD D
     DAD D
     MOV A,M
     INX H
     MOV H,M
     MOV L,A
-    LXI D,L_548F
+    LXI D,TRMLP
     PUSH D
     PCHL
 
 TRMFNK:
-    .word L_5523                        ; F1
-    .word L_567E                        ; F2
-    .word L_559D                        ; F3
-    .word L_553E                        ; F4
-    .word L_5550                        ; F5
-    .word L_551D                        ; F6
-    .word L_5520                        ; F7
-    .word L_571E                        ; F8
+    .word PRVKEY                        ; F1
+    .word DOWNLD                        ; F2
+    .word UPLOAD                        ; F3
+    .word DUPKEY                        ; F4
+    .word ECOKEY                        ; F5
+    .word TRMF6                         ; F6
+    .word TRMF7                         ; F7
+    .word BYEKEY                        ; F8
 
-L_551D:
+;; F6: only through the hook at offset $32 (HOOK).
+TRMF6:
     RST 7
     .byte $32                           ; the hook's offset in the table at $FADA
     RET
 
-L_5520:
+;; F7: only through the hook at offset $34 (HOOK).
+TRMF7:
     RST 7
     .byte $34                           ; the hook's offset in the table at $FADA
     RET
 
-L_5523:
+;; F1, Prev: shows the previous screen (PRVSHW) until a key is pressed, then the terminal's again (REDRAW).
+PRVKEY:
     CALL DRWCHK
     CALL CUROFF
     CALL PRVSHW
 
-L_552C:
+PRVKEY_1:
     CALL CHSNS
-    JZ L_552C
+    JZ PRVKEY_1
     CALL CHGET
     CALL REDRAW
     CALL CURSON
     JMP ESCRSM
 
-L_553E:
-    LXI H,$F658
+;; F4: switches between full and half duplex (DUPLEX).
+;;
+;; Entry: DUPLBL = sets F4's label, Full or Half
+DUPKEY:
+    LXI H,DUPLEX
     MOV A,M
     CMA
     MOV M,A
 
-L_5544:
-    LDA D_F658
-    LXI D,$F7B9
-    LXI H,D_5583
-    JMP L_556B
+DUPLBL:
+    LDA DUPLEX
+    LXI D,FNKTXT+3*16
+    LXI H,DUPTXT
+    JMP SETLBL
 
-L_5550:
-    LXI H,$F659
+;; F5: turns Echo, printing what is received, on or off (PRTECO).
+;;
+;; Entry: ECOLBL = sets F5's label, Echo or blank
+ECOKEY:
+    LXI H,PRTECO
     MOV A,M
     CMA
     MOV M,A
 
-L_5556:
-    LDA D_F659
-    LXI D,$F7C9
-    LXI H,D_558B
-    JMP L_556B
+ECOLBL:
+    LDA PRTECO
+    LXI D,FNKTXT+4*16
+    LXI H,ECOTXT
+    JMP SETLBL
 
-L_5562:
+;; Sets F6's label: Wait while the other end has sent XOFF (RMTXOF), else blank.
+;;
+;; Entry: SETLBL = copies the first 4 characters at HL, or the next 4 for A = 0, into the key at DE, clears its other
+;;   12 and shows the keys' line (FNKSB)
+WAILBL:
     LDA RMTXOF
-    LXI D,$F7D9
-    LXI H,D_5595
+    LXI D,FNKTXT+5*16
+    LXI H,WAITXT
 
-L_556B:
+SETLBL:
     ANA A
     LXI B,$0004
-    JNZ L_5573
+    JNZ SETLBL_1
     DAD B
 
-L_5573:
+SETLBL_1:
     MOV B,C
     CALL CPYMEM
     MVI B,$0C
     XRA A
 
-L_557A:
+SETLBL_2:
     STAX D
     INX D
     DCR B
-    JNZ L_557A
+    JNZ SETLBL_2
     JMP FNKSB
 
-D_5583:
+;; F4's labels, Full and Half.
+DUPTXT:
     .byte "FullHalf"
 
-D_558B:
+;; F5's labels, Echo and blank.
+ECOTXT:
     .byte "Echo    "
 
-D_5593:
+;; A carriage return, a space and Wait, which LOAD prints while it reads a file (LineInput.asm).
+WAIMSG:
     .byte $0D, $20
 
-D_5595:
+;; F6's labels, Wait and blank.
+WAITXT:
     .byte "Wait ", $00, $20, $20
 
-L_559D:
-    LXI H,L_56EF
+;; F3, Up: sends a DO file, asking for its name and a width; with a width of 10 to 132 each line is formatted to it
+;; (L_67DF, into LINBUF, TEXT's line buffer); with no width the text is sent as it is. CTRL-C stops it and CTRL-S
+;; pauses it.
+;;
+;; Remarks: When a download is on, or for an empty or bad name, a bad width or BREAK at its prompt, it says Upload
+;; aborted; a file not found says No file, then Upload aborted. A line feed after a carriage return is not sent unless
+;; D_F65A is set. The hook at offset $36 sees each character. ULFLG is set before the width is checked, and an abort
+;; there leaves it set, with F3's label reversed.
+;;
+;; Errors: Upload aborted for an error
+UPLOAD:
+    LXI H,ULABRT
     SHLD ERRVEC
     PUSH H
-    LDA D_FAC2
+    LDA DLFLG
     ANA A
     RNZ
     CALL LNKFIL
-    LXI H,D_5751
-    CALL L_5791
+    LXI H,UPLMSG
+    CALL NEWPRT
     CALL QINLIN
     RST 2
     ANA A
     RZ
-    STA D_FAC6
+    STA LSTCHR
     CALL NAMLEN
     CALL NAMSTR
     RNZ
     CALL FNDDO
-    LXI H,D_577C
-    JZ L_5791
+    LXI H,NOFILE
+    JZ NEWPRT
     XCHG
     XTHL
     PUSH H
     LXI H,D_670C
-    CALL L_5791
+    CALL NEWPRT
     CALL INLIN
     RC
     RST 2
     ANA A
     MVI A,$01
-    STA D_FAC3
+    STA ULFLG
     STA D_F920
-    JZ L_55FD
+    JZ UPLOAD_1
     CALL GETBYT
     CPI $0A
     RC
     CPI $85
     RNC
-    LXI H,$F894
-    SHLD D_F892
+    LXI H,LINBUF
+    SHLD LINPTR
     STA D_F922
-    STA D_FAC3
+    STA ULFLG
     POP PSW
     POP D
     .byte $01                           ; LXI B,$E1F1: skips the next two bytes
 
-L_55FD:
+UPLOAD_1:
     POP PSW
     POP H
     PUSH D
@@ -715,148 +852,166 @@ L_55FD:
     POP H
     POP D
 
-L_5606:
-    LDA D_FAC3
+UPLOAD_2:
+    LDA ULFLG
     DCR A
-    JZ L_562D
+    JZ UPLOAD_4
     PUSH D
     XCHG
-    LHLD D_F892
+    LHLD LINPTR
     XCHG
     RST 3
     POP D
-    JNZ L_562D
+    JNZ UPLOAD_4
     CALL L_67DF
     MOV A,D
     ANA E
     INR A
-    JNZ L_562A
-    LHLD D_F892
+    JNZ UPLOAD_3
+    LHLD LINPTR
     MVI M,$1A
     INX H
-    SHLD D_F892
+    SHLD LINPTR
 
-L_562A:
-    LXI H,$F894
+UPLOAD_3:
+    LXI H,LINBUF
 
-L_562D:
+UPLOAD_4:
     MOV A,M
     CPI $1A
     RST 7
     .byte $36                           ; the hook's offset in the table at $FADA
-    JZ L_566C
+    JZ UPLEND
     CPI $0A
-    JNZ L_5646
+    JNZ UPLOAD_5
     LDA D_F65A
     ANA A
-    JNZ L_5646
-    LDA D_FAC6
+    JNZ UPLOAD_5
+    LDA LSTCHR
     CPI Ascii::CR
 
-L_5646:
+UPLOAD_5:
     MOV A,M
-    STA D_FAC6
-    JZ L_5653
+    STA LSTCHR
+    JZ UPLOAD_6
     CALL SD232C
-    CALL L_5673
+    CALL RCVSHW
 
-L_5653:
+UPLOAD_6:
     INX H
     CALL CHSNS
-    JZ L_5606
+    JZ UPLOAD_2
     CALL CHGET
     CPI $03
-    JZ L_566C
+    JZ UPLEND
     CPI $13
     CZ CHGET
     CPI $03
-    JNZ L_5606
+    JNZ UPLOAD_2
 
-L_566C:
+;; Ends an upload (ULFLG = 0) and shows the keys' line.
+UPLEND:
     XRA A
-    STA D_FAC3
+    STA ULFLG
     JMP FNKSB
 
-L_5673:
+;; Shows every character received that waits (RCVX, RV232C).
+RCVSHW:
     CALL RCVX
     RZ
     CALL RV232C
     RST 4
-    JMP L_5673
+    JMP RCVSHW
 
-L_567E:
+;; F2, Down: turns downloading on, asking for a DO file's name, made empty (NAMTXT, KILASC_1 for an old one), or
+;; off (DLEND).
+DOWNLD:
     CALL LNKFIL
-    LDA D_FAC2
+    LDA DLFLG
     XRI $FF
-    STA D_FAC2
-    JZ L_56BF
-    LXI H,L_56E2
+    STA DLFLG
+    JZ DLEND
+    LXI H,DLABRT
     SHLD ERRVEC
     PUSH H
-    LXI H,D_5760
-    CALL L_5791
+    LXI H,DNLMSG
+    CALL NEWPRT
     CALL QINLIN
     RST 2
     ANA A
     RZ
-    STA D_FAC6
+    STA LSTCHR
     POP PSW
 
-L_56A3:
+DOWNLD_1:
     PUSH H
     CALL NAMTXT
-    JC L_56B7
-    SHLD D_FAC4
+    JC DOWNLD_2
+    SHLD DLPTR
     CALL L_6B2D
     POP PSW
     CALL L_634A
     JMP FNKSB
 
-L_56B7:
+DOWNLD_2:
     XCHG
     CALL KILASC_1
     POP H
-    JMP L_56A3
+    JMP DOWNLD_1
 
-L_56BF:
+;; Ends a download: shows the keys' line and goes on at L_6383 (Text.asm).
+DLEND:
     CALL FNKSB
     JMP L_6383
 
-L_56C5:
+;; Keeps a received character in the download's file when downloading (DLFLG), after DLFILT, a carriage return with
+;; a line feed after it.
+;;
+;; In:    A = the character
+DLCHR:
     MOV C,A
-    LDA D_FAC2
+    LDA DLFLG
     ANA A
     MOV A,C
     RZ
-    CALL L_56FE
+    CALL DLFILT
     RZ
-    JNC L_56D8
-    CALL L_56D8
+    JNC DLCHR_1
+    CALL DLCHR_1
     MVI A,$0A
 
-L_56D8:
-    LHLD D_FAC4
+DLCHR_1:
+    LHLD DLPTR
     CALL L_6396
-    SHLD D_FAC4
+    SHLD DLPTR
     RNC
 
-L_56E2:
+;; Stops the download: Download aborted, when memory is full, the name is empty or an error comes while asking for it.
+DLABRT:
     XRA A
-    STA D_FAC2
+    STA DLFLG
     CALL FNKSB
-    LXI H,D_5768
-    JMP L_56F2
+    LXI H,DNLWRD
+    JMP ULABRT_1
 
-L_56EF:
-    LXI H,D_5759
+;; The upload's error trap (ERRVEC): Upload aborted.
+;;
+;; Entry: ULABRT_1 = prints the word at HL and aborted, then goes back to TRMLP
+ULABRT:
+    LXI H,UPLWRD
 
-L_56F2:
-    CALL L_5791
-    LXI H,D_5771
+ULABRT_1:
+    CALL NEWPRT
+    LXI H,ABTMSG
     CALL STROUT
-    JMP L_548F
+    JMP TRMLP
 
-L_56FE:
+;; Filters a character for the download, and for TEXT's loading too: drops NUL, ^Z, DEL and a line feed after a
+;; carriage return, keeping the last character in LSTCHR.
+;;
+;; In:    A = the character
+;; Out:   zero = set to drop it, carry = set for a carriage return
+DLFILT:
     MOV C,A
     ANA A
     RZ
@@ -865,13 +1020,13 @@ L_56FE:
     CPI $7F
     RZ
     CPI $0A
-    JNZ L_5711
-    LDA D_FAC6
+    JNZ DLFILT_1
+    LDA LSTCHR
     CPI Ascii::CR
 
-L_5711:
+DLFILT_1:
     MOV A,C
-    STA D_FAC6
+    STA LSTCHR
     RZ
     CPI Ascii::CR
     STC
@@ -881,51 +1036,60 @@ L_5711:
     STC
     RET
 
-L_571E:
-    LXI H,D_5786
-    CALL L_5791
+;; F8, Bye: asks Disconnect and ends the terminal for Y (TRMEND); any other answer prints aborted.
+BYEKEY:
+    LXI H,DSCMSG
+    CALL NEWPRT
     CALL QINLIN
     RST 2
     CALL MAKUPS
     CPI $59
-    JZ L_5739
-    LXI H,D_5771
-    CALL L_5791
-    JMP L_548F
+    JZ TRMEND
+    LXI H,ABTMSG
+    CALL NEWPRT
+    JMP TRMLP
 
-L_5739:
+;; Ends the terminal: D_F650 is cleared (its bit 6, TERM's mode: the function keys give codes and the previous screen
+;; is kept), the downloads and uploads stop, the port is turned off, the line dropped (DISC), and back to TELCOM.
+TRMEND:
     XRA A
     STA D_F650
     MOV L,A
     MOV H,A
-    SHLD D_FAC2
+    SHLD DLFLG
     CALL CLSCOM
     CALL CUROFF
     CALL DISC
     CALL L_6370
     JMP TELCOM
 
-D_5751:
+;; F3's prompt, File to Upload; UPLWRD is its last word.
+UPLMSG:
     .byte "File to "
 
-D_5759:
+UPLWRD:
     .byte "Upload", $00
 
-D_5760:
+;; F2's prompt, File to Download; DNLWRD is its last word.
+DNLMSG:
     .byte "File to "
 
-D_5768:
+DNLWRD:
     .byte "Download", $00
 
-D_5771:
+;; The end of a stopped transfer's message.
+ABTMSG:
     .byte " aborted", Ascii::CR, Ascii::LF, $00
 
-D_577C:
+;; F3's message for a file not found.
+NOFILE:
     .byte "No file", Ascii::CR, Ascii::LF, $00
 
-D_5786:
+;; F8's prompt.
+DSCMSG:
     .byte "Disconnect", $00
 
-L_5791:
+;; Prints the text at HL on a new line (CRDONZ, STROUT).
+NEWPRT:
     CALL CRDONZ
     JMP STROUT

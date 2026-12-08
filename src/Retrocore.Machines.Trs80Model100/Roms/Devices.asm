@@ -1074,7 +1074,7 @@ COMDEV:
     .word COMGET                        ; the driver's routine 3
     .word COMBAK                        ; the driver's routine 4
 
-;; MDM:'s open: as COM:'s, for the modem: the line is connected (L_52E4) after the settings.
+;; MDM:'s open: as COM:'s, for the modem: the line is connected (MDMCON) after the settings.
 ;;
 ;; In:    HL = the file's block, E = the mode
 ;; Errors: Bad file name for append or a bad setting, I/O error if SHIFT+BREAK stops the wait for a carrier
@@ -1105,10 +1105,10 @@ COMOPN_1:
     POP H
     POP PSW
     JC OPNFIN
-    CALL L_52E4
+    CALL MDMCON
     JC IOERR
     MVI A,$02
-    CALL L_5316
+    CALL PAUSEN
     JMP OPNFIN
 
 ;; COM:'s close: turns the port off (CLSCOM), clears COMPBK and ends the close (CLSFIN).
@@ -1162,10 +1162,10 @@ MDMDEV:
     .word COMGET                        ; the driver's routine 3
     .word COMBAK                        ; the driver's routine 4
 
-;; MDM:'s close: L_5316 with A = 2, disconnects the line (DISC), then COM:'s close (COMCLS).
+;; MDM:'s close: PAUSEN with A = 2, disconnects the line (DISC), then COM:'s close (COMCLS).
 MDMCLS:
     MVI A,$02
-    CALL L_5316
+    CALL PAUSEN
     CALL DISC
     JMP COMCLS
 

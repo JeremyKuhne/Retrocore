@@ -148,7 +148,7 @@ ERAFNK:
 ;;
 ;; Remarks: With the cursor on the bottom line, the screen first scrolls up a line, the top line going to TELCOM's
 ;; previous screen (PRVSCR) when kept, and the cursor with it. Each key's label is the first 4 characters of its 16 at
-;; $F789, or 9 on a wider screen; the second key's is reversed while D_FAC3-1 is nonzero, the third's while D_FAC3 is.
+;; $F789, or 9 on a wider screen; the second key's is reversed while DLFLG is nonzero, the third's while ULFLG is.
 ;;
 ;; Entry: DSPFNK = shows the function keys' line
 STDSPF:
@@ -186,7 +186,7 @@ DSPFNK_2:
 
 DSPFNK_3:
     PUSH H
-    LXI H,D_FAC3
+    LXI H,ULFLG
     MOV A,E
     SUI $06
     JZ DSPFNK_4

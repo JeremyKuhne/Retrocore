@@ -182,7 +182,7 @@ INLPOS_4:
 ;; dropping other control characters.
 ;;
 ;; Remarks: For a RAM file (byte 4 of its control block is $F8, RAM:'s code), it prints a carriage return and " Wait "
-;; (D_5593, which runs into D_5595), in reverse video every other line, as each line is read. At the file's end with
+;; (WAIMSG, which runs into WAITXT), in reverse video every other line, as each line is read. At the file's end with
 ;; no characters it closes the file, then runs the program when RUNFLG, which RUN and LOAD's ,R set, is nonzero;
 ;; otherwise it goes to L_5EBA when D_F651, EDIT's flag, is nonzero, or to Ok.
 ;;
@@ -200,12 +200,12 @@ INLFIL:
     MOV L,A
     MOV H,A
     SHLD PTRFIL                         ; output to the screen for now
-    LXI H,D_FAC4
-    INR M                               ; lines read
+    LXI H,DLPTR
+    INR M                               ; lines read, in DLPTR's low byte, borrowed
     MOV A,M
     RRC                                 ; every other line
     CNC ENTREV
-    LXI H,D_5593
+    LXI H,WAIMSG
     CALL STROUT                         ; a carriage return and " Wait "
     CALL EXTREV
 

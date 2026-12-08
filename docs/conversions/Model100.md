@@ -63,7 +63,7 @@ the first stage, where each name came from, and what is left.
    the fourth its RAM files' part; the fifth the math package, Math1.asm and Math2.asm, read by hand
    (M100-20); the sixth the screen, keyboard and output drivers (M100-21); the seventh the devices' drivers, the
    serial port, the cassette and the cold start (M100-22); the eighth the files and the directory's helpers
-   (M100-23); the ninth the menu, ADDRSS and SCHEDL (M100-24).
+   (M100-23); the ninth the menu, ADDRSS and SCHEDL (M100-24); the tenth TELCOM (M100-25).
 
 ## Decisions
 
@@ -247,9 +247,24 @@ The IDs are M100.
   TELCOM's FIND shares the search and the Call/More/Quit prompt (`CALPMT`). The Model 100 spells July Jly in the date
   line (`MONTHS`), the Tandy 102 Jul. The menu's error trap, now `MNUERR`, is one the debugger looks up by name, to
   tell the menu from BASIC. Unnamed callees wait for their modules: `L_6370`, `L_5F24`, `L_5F65`, `L_67DF` and
-  `L_6A10` (Text.asm) and TELCOM's key table `D_51A4` (Telcom.asm) and the option ROM's RAM hook `D_F624` too.
+  `L_6A10` (Text.asm) and TELCOM's key table, now `TELFNK` (M100-25), and the option ROM's RAM hook `D_F624` too.
   `DIRRST` is the direct mode's reset, not the directory's. The Technical Reference's CHKDC gives HL = the file's
   start; the code gives its directory entry.
+- M100-25. TELCOM, Telcom.asm, is read by hand. The Technical Reference's names stay (DISC, CONN, DIAL), TELCOM keeps
+  the name the menu shows, and TELCMD and TRMFNK keep the earlier rounds' names. TELCOM's commands take a T before
+  their keywords, `TSTAT`, `TCALL`, `TFIND` and `TTERM`, since CALL is an 8085 instruction and FIND is ADDRSS's, and
+  STAT and TERM follow for consistency; MENU is the menu's own. The modem's control is named by what the code does:
+  `RLYON`, `RLYOFF` and `MDMDIS` for port $A8's relay (bit 0, the telephone unit's signal selection in the Technical
+  Reference's I/O map) and modem chip (bit 1), kept in `A8IMG`; `OFFHK` and `ONHOOK` for port $BA's bit 7, which
+  DIAL's pulses toggle, break for set and make for clear; `MDMCON` and `CARWT` for the carrier; `PAUSE`, `PAUSEN`,
+  `DLY400` and `DLY1MS` for the timed waits. Dialing is `DIALNO`, `PULSE` and `DIALND`, and the login sequence after a
+  < is `LOGIN`. TERM's parts are `TRM...`, its function keys' routines by key (`PRVKEY`, `DUPKEY`, `ECOKEY`, `BYEKEY`,
+  `UPLOAD`, `DOWNLD`) and their labels' (`DUPLBL`, `ECOLBL`, `WAILBL`, `SETLBL`). The RAM: `PPSFLG` (1 for 10 pulses a
+  second, 20 for 20), `DUPLEX`, `PRTECO`, `DLFLG`, `ULFLG`, `DLPTR` (whose low byte LOAD borrows to count lines) and
+  `LSTCHR`; the upload borrows TEXT's line buffer, `LINBUF`, and its pointer `LINPTR`, which ADDRSS's FIND uses too.
+  `WAIMSG`, which LOAD prints, runs into F6's label `WAITXT`. Unnamed callees wait for TEXT's round: `L_67DF`,
+  `L_634A`, `L_6370`, `L_6383`, `L_6396`, `L_6B2D` and `D_670C` (Text.asm); and `D_F65A`, `D_F67B`, `D_F650`, `D_F920`
+  and `D_F922` keep their D_ names.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -291,6 +306,10 @@ The IDs are M100.
 | `MNUSEL`, `MNUSPC`, `MNUARW`, `MNUMOV`, `MNUUP`, `MNULFT`, `MNURIT`, `MNUENT`, `MNUERR`, `MNUSLT`, `MNURUN`, `JMPHL`, `MNUFIL`, `FMTNAM`, `MNUPOS`, `MNUREV`, `MNUTOP`, `MNUCLK`, `PRTTXT`, `COPY2`, `COPYN`, `CMPSTR`, `DIRSRC`, `GETWRD`, `MONTHS`, `CPYMSG`, `NOFMSG`, `MNUTYP`, `SELMSG`, `BSMSG`, `UNDMSG`, `EMPTXT`, `NOFNK`, `BASKEY`, `PRGRST`, `DIRRST`, `STKRST`, `GETKUP`, `HOME1`, `MNUKEY`, `MNUCHR`, `TYPCNT`, `MNUBS` | The main menu: its slots, keys and selection, the date line, the texts it prints and the function keys it sets (M100-24). |
 | `FNDADR`, `MNUMSG`, `ADRSTR`, `ADRNF`, `ADRRUN`, `ADRPRM`, `ADRERR`, `FIND`, `LFND`, `ADRFND`, `STRSRC`, `SKPLIN`, `NEXTCH`, `CALPMT`, `POPDRT`, `MORPMT`, `GETMQ`, `ADRNAM`, `NFMSG`, `ADRPMT`, `SCHPMT`, `SCHNAM`, `ADRFNK`, `MORFNK`, `CALFNK`, `SKPSPC`, `FNDSET`, `PAGSET`, `FMTSET`, `PAGCNT` | ADDRSS and SCHEDL: the prompt, FIND and LFND, the search, and the More/Quit prompts TELCOM shares (M100-24). |
 | `MNUTBL`, `MNUPTR`, `MNUCNT`, `MNUCUR`, `MNULST`, `MNUSCR`, `CLKTXT`, `FMTBUF` | The menu's RAM, which ADDRSS reuses (M100-24). |
+| `TELERR`, `TELPRM`, `TELMSG`, `TELFNK`, `TSTAT`, `STATPR`, `PPSMSG`, `STATST`, `STATPS`, `CALFND`, `TCALL`, `CALMSG`, `TFIND`, `PRTREC`, `PRTPHN`, `RECCHR` | TELCOM's prompt and its STAT, CALL and FIND commands (M100-25). |
+| `OFFHK`, `ONHOOK`, `RLYON`, `RLYOFF`, `MDMDIS`, `OUTA8`, `MDMCON`, `MDMORG`, `CARWT`, `PAUSE`, `PAUSEN`, `DLY400`, `DLY1MS`, `DIALNO`, `DIALND`, `LOGIN`, `LOGNXT`, `PULSE` | The modem's line, relay and carrier, the waits, and dialing with its login sequence (M100-25). |
+| `TRMKEY`, `TTERM`, `TRMRUN`, `TRMLP`, `TRMBRK`, `TRMERR`, `TRMFN`, `TRMF6`, `TRMF7`, `PRVKEY`, `DUPKEY`, `DUPLBL`, `ECOKEY`, `ECOLBL`, `WAILBL`, `SETLBL`, `DUPTXT`, `ECOTXT`, `WAIMSG`, `WAITXT`, `UPLOAD`, `UPLEND`, `RCVSHW`, `DOWNLD`, `DLEND`, `DLCHR`, `DLABRT`, `ULABRT`, `DLFILT`, `BYEKEY`, `TRMEND`, `UPLMSG`, `UPLWRD`, `DNLMSG`, `DNLWRD`, `ABTMSG`, `NOFILE`, `DSCMSG`, `NEWPRT` | TERM: its loop, function keys and labels, uploading and downloading, and their messages (M100-25). |
+| `PPSFLG`, `DUPLEX`, `PRTECO`, `A8IMG`, `DLFLG`, `ULFLG`, `DLPTR`, `LSTCHR`, `LINPTR`, `LINBUF` | TELCOM's RAM, and TEXT's line buffer, which the upload borrows (M100-25). |
 | `DDVEND`, `DDVSOR`, `DDVLEN`, `DEXP`, `MULTBL`, `DTEMP` | The math package's RAM: DDIV's places (DDVEND also FACINT's) and the divisor's length, the result's sign and exponent below the FAC, DMULT's multiples, and the double DMULT, DDIV, EXP and RND keep beside them. |
 | `LOG10E`, `DZERO`, `SQRT10`, `TWOLOG`, `LN10`, `TAN15`, `SQRT3`, `PI6`, `EXPDEN` | The functions' constants and coefficient tables. |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |

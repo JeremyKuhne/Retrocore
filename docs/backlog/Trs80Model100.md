@@ -491,7 +491,9 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   Directory.asm, with MBASIC's names for its file routines' jobs and SDK names for the rest (M100-23).
 - **The ninth round**: the main menu, ADDRSS and SCHEDL, Menu.asm, with the Technical Reference's names and SDK
   names for the rest (M100-24).
-- **Next.** TELCOM (Telcom.asm), then TEXT (Text.asm).
+- **The tenth round**: TELCOM, Telcom.asm, with the Technical Reference's names and SDK names for the rest
+  (M100-25).
+- **Next.** TEXT (Text.asm).
 
 ## Still open
 

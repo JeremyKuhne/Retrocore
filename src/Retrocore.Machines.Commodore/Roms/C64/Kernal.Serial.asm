@@ -67,11 +67,12 @@ MILLISECOND_LOOPS = 200 - 16
 ;;
 ;; It skips <Listen>'s first instruction to share its code: the byte waiting in <BufferedCharacter> goes first, with
 ;; EOI, then the command. Follow it with <SendTalkSecondary>, or with <TurnAround> when there is no secondary address.
+;; Commodore's listings and *Mapping the Commodore 64* name it TALK (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalTalk>.
 ;; In: A = the device, 4 to 30
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when a device does not answer
 ;; Keeps: X, Y
-;; Also: TALK (K64R1, K64R2, K64R3)
 .proc Talk
     ora #COMMAND_TALK
     .byte OPCODE_BIT                ; skips Listen's ORA, so the command stays TALK
@@ -85,6 +86,7 @@ MILLISECOND_LOOPS = 200 - 16
 ;; turns off its start-bit interrupt), whose NMIs would upset the bus's timing and write the port the bus is on. Then it
 ;; sends any byte still waiting in <BufferedCharacter>, with EOI, since it was the last of what went before. Follow it
 ;; with <SendSecondary>, or release ATN with <ReleaseAtn>.
+;; *Mapping the Commodore 64* names it LISTEN (M64, M64C), the name of <KernalListen>.
 ;; In: A = the device, 4 to 30
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when a device does not answer
@@ -284,6 +286,7 @@ MILLISECOND_LOOPS = 200 - 16
 ;;
 ;; The secondary address picks the device's channel: $60 ORed with it for data, $E0 to close the channel and $F0 to
 ;; open it; the caller makes the byte.
+;; *Mapping the Commodore 64* names it SECOND (M64, M64C), the name of <KernalSendSecondary>.
 ;; In: A = the secondary address byte
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when the device does not answer
@@ -312,12 +315,13 @@ MILLISECOND_LOOPS = 200 - 16
 ;;
 ;; <TurnAround> follows even when the address was not taken, and then waits for a talker for ever if no device
 ;; answers.
+;; Commodore's listings and *Mapping the Commodore 64* name it TKSA (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalSendTalkSecondary>.
 ;; In: A = the secondary address byte, $60 ORed with the channel
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when the device does not answer; the
 ;;   lines are released before <TurnAround>
 ;; Keeps: X, Y
-;; Also: TKSA (K64R1, K64R2, K64R3)
 .proc SendTalkSecondary
     sta BufferedCharacter
     jsr SendCommandByte
@@ -348,11 +352,12 @@ MILLISECOND_LOOPS = 200 - 16
 
 ;; Sends a byte to the listeners, one byte late: it keeps A in <BufferedCharacter> and sends the byte kept before, so
 ;; that the last byte, still kept at <Unlisten>, can go with EOI.
+;; Commodore's listings and *Mapping the Commodore 64* name it CIOUT (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalSendByte>.
 ;; In: A = the byte
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when the earlier byte is not taken
 ;; Keeps: A, X, Y
-;; Also: CIOUT (K64R1, K64R2, K64R3)
 .proc SendByte
     bit CharacterWaiting
     bmi SendPrevious
@@ -381,10 +386,11 @@ MILLISECOND_LOOPS = 200 - 16
 ;;
 ;; It turns interrupts off and pulls CLK and ATN itself, then skips <Unlisten>'s first instruction to send its own
 ;; command through <Listen::SendCommand>.
+;; Commodore's listings and *Mapping the Commodore 64* name it UNTLK (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalUntalk>.
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when no device answers
 ;; Keeps: X, Y
-;; Also: UNTLK (K64R1, K64R2, K64R3)
 .proc Untalk
     sei
     jsr PullClock
@@ -398,10 +404,11 @@ MILLISECOND_LOOPS = 200 - 16
 
 ;; Sends the UNLISTEN command, under ATN, after the byte still waiting, with EOI, and releases every line: the
 ;; listeners stop.
+;; Commodore's listings and *Mapping the Commodore 64* name it UNLSN (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalUnlisten>.
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when no device answers
 ;; Keeps: X, Y
-;; Also: UNLSN (K64R1, K64R2, K64R3)
 .proc Unlisten
     lda #COMMAND_UNLISTEN
     jsr Listen::SendCommand
@@ -443,11 +450,12 @@ MILLISECOND_LOOPS = 200 - 16
 ;;
 ;; Reading <Cia1InterruptControl> for timer B clears all of CIA 1's interrupt flags, not only timer B's: a jiffy-clock
 ;; interrupt (timer A's) that comes due while interrupts are off, before the last read, is lost.
+;; Commodore's listings and *Mapping the Commodore 64* name it ACPTR (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalReceiveByte>.
 ;; Out: A = the byte, carry = clear
 ;; Errors: IoStatus = <STATUS_READ_TIMEOUT> ORed in when the talker does not send after the EOI wait; the lines are
 ;;   then released and A is not a byte
 ;; Keeps: X, Y
-;; Also: ACPTR (K64R1, K64R2, K64R3)
 .proc ReceiveByte
     sei
     lda #0

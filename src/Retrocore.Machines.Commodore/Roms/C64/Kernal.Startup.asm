@@ -125,11 +125,12 @@ CARTRIDGE_SIGNATURE_LENGTH = * - CartridgeSignature
 ;; <RestoreVectors::Copy> with carry clear.
 ;;
 ;; Start-up comes here, and so do STOP-RESTORE and BRK before BASIC's warm start.
+;; Commodore's listings and *Mapping the Commodore 64* name it RESTOR (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalRestoreVectors>.
 ;; Out: IrqVector..SaveVector+1 = <DefaultVectors>
 ;; Entry:
 ;;   Copy = VECTOR's target: with carry set, reads the 16 RAM vectors into the 32 bytes at X/Y; with carry clear,
 ;;     sets them from those bytes.
-;; Also: RESTOR (K64R1, K64R2, K64R3)
 .proc RestoreVectors
     ldx #<DefaultVectors
     ldy #>DefaultVectors
@@ -141,9 +142,10 @@ CARTRIDGE_SIGNATURE_LENGTH = * - CartridgeSignature
     ;; clear the bytes at X/Y are written into the vectors, and back to themselves. A program changes a vector by
     ;; reading them all, changing its copy, and setting them all from it. Interrupts are not held off: with them on, an
     ;; IRQ that comes between the writes of <IrqVector>'s two bytes goes through a vector half changed.
+    ;; Commodore's listings and *Mapping the Commodore 64* name it VECTOR (K64R1, K64R2, K64R3, M64, M64C), the name of
+    ;; <KernalCopyVectors>.
     ;; In: carry = set to read the vectors, clear to set them, X/Y = the address of the 32 bytes
     ;; Keeps: X, carry
-    ;; Also: VECTOR (K64R1, K64R2, K64R3)
     Copy:
     stx Temporary
     sty Temporary + 1
@@ -201,9 +203,10 @@ RAM_VECTORS_SIZE = * - DefaultVectors
 ;; byte keeps the pattern written to it; at $A000 it goes to the RAM under BASIC's ROM. Commodore's listing calls the
 ;; test "a $55,$AA test", but the second pattern is $AB, since it is rotated left with the carry the equal compare
 ;; set. The bottom is always $0800, and the screen always at $0400.
+;; Commodore's listings and *Mapping the Commodore 64* name it RAMTAS (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalTestMemory>.
 ;; Out: MemoryStart = $0800, MemoryEnd = the first byte that failed, ScreenPage = <SCREEN_PAGE>, TapeBuffer =
 ;;   <TapeBufferArea>
-;; Also: RAMTAS (K64R1, K64R2, K64R3)
 .proc TestMemory
     lda #0
     tay
@@ -297,11 +300,12 @@ InterruptHandlers:
 ;; In 901227-02 and -03 the timer's count depends on `PalSystem`, which at power-on this reads before anything has set
 ;; it; <Reset> runs <TestMemory>, which clears it, and `InitializeEditor`, which sets it and starts the timer again,
 ;; after.
+;; Commodore's listings and *Mapping the Commodore 64* name it IOINIT (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalInitializeIo>.
 ;; Keeps: Y
 ;; Entry:
 ;;   StartJiffyTimer = sets CIA 1's timer A to interrupt 60 times a second (about 61.4 on an NTSC 64 and 59.1 on a PAL
 ;;     one in 901227-01), starts it with its interrupt on, and pulls the serial bus's CLK; keeps X, Y
-;; Also: IOINIT (K64R1, K64R2, K64R3)
 .proc InitializeIo
     lda #CIA_INTERRUPTS_ALL
     sta Cia1InterruptControl
@@ -389,10 +393,11 @@ InterruptHandlers:
 .scope Channels continued
 
 ;; SETNAM's target: sets the file name for the next OPEN, LOAD or SAVE.
+;; Commodore's listings and *Mapping the Commodore 64* name it SETNAM (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalSetFileName>.
 ;; In: A = the name's length, 0 for none, X/Y = its address
 ;; Out: FileNameLength = A, FileName = X/Y
 ;; Keeps: A, X, Y
-;; Also: SETNAM (K64R1, K64R2, K64R3)
 .proc SetFileName
     sta FileNameLength
     stx FileName
@@ -402,10 +407,11 @@ InterruptHandlers:
 
 ;; SETLFS's target: sets the logical file number, the device and the secondary address for the next OPEN, LOAD or
 ;; SAVE.
+;; Commodore's listings and *Mapping the Commodore 64* name it SETLFS (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalSetFile>.
 ;; In: A = the logical file number, X = the device, Y = the secondary address, $FF for none
 ;; Out: LogicalFile = A, Device = X, SecondaryAddress = Y
 ;; Keeps: A, X, Y
-;; Also: SETLFS (K64R1, K64R2, K64R3)
 .proc SetFile
     sta LogicalFile
     stx Device
@@ -418,6 +424,7 @@ InterruptHandlers:
 ;;
 ;; The VIC-20's kernal loads 0 over RS-232's status before it returns; the 64's keeps it on the stack while it clears
 ;; the byte, and returns it. <IoStatus> is not cleared.
+;; *Mapping the Commodore 64* names it READST (M64, M64C), the name of <KernalReadStatus>.
 ;; In: Device = the current device
 ;; Out: A = <IoStatus>, or <Rs232::Status> for device 2, zero = set when A is 0, negative = A's bit 7
 ;; Keeps: X, Y
@@ -438,17 +445,18 @@ InterruptHandlers:
     rts
 
     ;; SETMSG's target: sets which messages the kernal prints, and falls into <ReadStatus::ReadIoStatus>.
+    ;; Commodore's listings and *Mapping the Commodore 64* name it SETMSG (K64R1, K64R2, K64R3, M64, M64C), the name of
+    ;; <KernalSetMessages>.
     ;; In: A = the messages: bit 7 the control messages, bit 6 the error messages
     ;; Out: MessageMode = A, A = <IoStatus>
     ;; Keeps: X, Y
-    ;; Also: SETMSG (K64R1, K64R2, K64R3)
     SetMessages:
     sta MessageMode
 
     ;; Returns <IoStatus> in A, through <ReadStatus::SetStatus> with its own bits.
+    ;; Commodore's listings name it READST (K64R1, K64R2, K64R3), the name of <KernalReadStatus>.
     ;; Out: A = <IoStatus>
     ;; Keeps: X, Y
-    ;; Also: READST (K64R1, K64R2, K64R3)
     ReadIoStatus:
     lda IoStatus
 
@@ -470,9 +478,10 @@ InterruptHandlers:
 
 ;; SETTMO's target: stores A in <TimeoutFlag>, the PET's IEEE-488 timeout switch, which the 64's serial routines never
 ;; read.
+;; Commodore's listings and *Mapping the Commodore 64* name it SETTMO (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalSetTimeout>.
 ;; In: A = the switch
 ;; Keeps: A, X, Y
-;; Also: SETTMO (K64R1, K64R2, K64R3)
 .proc SetTimeout
     sta TimeoutFlag
     rts
@@ -484,13 +493,14 @@ InterruptHandlers:
 .scope Startup continued
 
 ;; MEMTOP's target: reads or sets the top of BASIC's RAM, <MemoryEnd>.
+;; Commodore's listings and *Mapping the Commodore 64* name it MEMTOP (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalMemoryTop>.
 ;; In: carry = set to read, clear to set, X/Y = the new top, to set it
 ;; Out: X/Y = <MemoryEnd>
 ;; Keeps: A, carry
 ;; Entry:
 ;;   Read = reads <MemoryEnd> into X/Y, and stores it back (RS-232's OPEN and CLOSE use it for its buffers)
 ;;   SetTop = sets <MemoryEnd> from X/Y (the RAM test and RS-232's OPEN use it)
-;; Also: MEMTOP (K64R1, K64R2, K64R3)
 .proc MemoryTop
     bcc SetTop
 
@@ -515,10 +525,11 @@ InterruptHandlers:
 .endproc
 
 ;; MEMBOT's target: reads or sets the bottom of BASIC's RAM, <MemoryStart>.
+;; Commodore's listings and *Mapping the Commodore 64* name it MEMBOT (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalMemoryBottom>.
 ;; In: carry = set to read, clear to set, X/Y = the new bottom, to set it
 ;; Out: X/Y = <MemoryStart>
 ;; Keeps: A, carry
-;; Also: MEMBOT (K64R1, K64R2, K64R3)
 .proc MemoryBottom
     bcc SetBottom
     ldx MemoryStart

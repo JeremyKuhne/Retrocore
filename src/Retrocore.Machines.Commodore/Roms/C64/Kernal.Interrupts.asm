@@ -27,7 +27,7 @@ BREAK_FLAG = %00010000
 ;;
 ;; The NMI comes from CIA 2, for RS-232, and from the RESTORE key. The default handler is <NmiHandler>.
 ;; Calls: <NmiVector>
-;; Also: NMI (K64R1, K64R2, K64R3)
+;; Also: NMI (K64R1, K64R2, K64R3, M64, M64C)
 .proc Nmi
     sei
     jmp (NmiVector)
@@ -390,6 +390,7 @@ PAL_ONLY_LINE = 311
 ;; clears the screen. This waits for a raster line whose low byte is 0, and takes the raster interrupt's flag as
 ;; <PalSystem>: 1 if the raster has reached line 311, on a PAL 64, 0 on an NTSC one. The VIC-II's interrupts are off, so
 ;; the flag raises no IRQ. Then <InitializeIo::StartJiffyTimer> starts the jiffy timer at the standard's count.
+;; *Mapping the Commodore 64* names it CINT (M64, M64C), the name of <KernalInitializeEditor>.
 ;; Out: PalSystem = 1 for PAL, 0 for NTSC
 ;; Also: PCINT (K64R2, K64R3)
 .proc InitializeEditor

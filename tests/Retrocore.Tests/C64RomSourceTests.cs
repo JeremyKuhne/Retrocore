@@ -23,8 +23,14 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class C64RomSourceTests
 {
-    // The documents the kernal's old names cite: Commodore's listings of 901227-01, -02 and -03.
-    private static readonly string[] s_kernalKeys = ["K64R1", "K64R2", "K64R3"];
+    // The documents the kernal's old names cite: Commodore's listings of 901227-01, -02 and -03, both editions of
+    // Mapping the Commodore 64 and the Programmer's Reference Guide.
+    private static readonly string[] s_kernalKeys = ["K64R1", "K64R2", "K64R3", "M64", "M64C", "C64PRG"];
+
+    // The references, each with fewer citations in every build than this meaning the check found almost none: each
+    // gives over a hundred of the kernal's names.
+    private static readonly string[] s_kernalReferences = ["M64", "M64C", "C64PRG"];
+    private const int MinimumReferenceCitations = 100;
 
     // Fewer old names than this means the check found almost none: the kernal keeps about 900.
     private const int MinimumKernalOldNames = 800;
@@ -181,7 +187,9 @@ public sealed class C64RomSourceTests
 
     /// <summary>
     ///  In each build of the kernal, every old name in a comment the build assembles cites only Commodore's listings
-    ///  of the three kernals, each in the bibliography, and is one of the build's historical names.
+    ///  of the three kernals and the references (both editions of <i>Mapping the Commodore 64</i> and the
+    ///  Programmer's Reference Guide), each in the bibliography, and is one of the build's historical names; and the
+    ///  references are cited throughout.
     /// </summary>
     /// <param name="revision">The kernal chip's revision.</param>
     [TestMethod]
@@ -208,6 +216,7 @@ public sealed class C64RomSourceTests
 
         List<string> wrong = [];
         int count = 0;
+        Dictionary<string, int> references = s_kernalReferences.ToDictionary(key => key, _ => 0);
         foreach (DocumentationComment comment in set.Files.SelectMany(file => file.Comments).Where(set.CommentInBuild))
         {
             string name = Path.GetFileName(comment.Path);
@@ -230,6 +239,11 @@ public sealed class C64RomSourceTests
                     {
                         wrong.Add($"{name}: {also.Name} cites {key}, not in the bibliography");
                     }
+
+                    if (references.TryGetValue(key, out int cited))
+                    {
+                        references[key] = cited + 1;
+                    }
                 }
 
                 if (!result.HistoricalNames.ContainsKey(also.Name))
@@ -240,7 +254,9 @@ public sealed class C64RomSourceTests
         }
 
         wrong.Should().BeEmpty($"the kernal's old names cite its documents:{Environment.NewLine}{string.Join(Environment.NewLine, wrong)}");
-        count.Should().BeGreaterThan(MinimumKernalOldNames, "the kernal keeps the listings' names");
+        count.Should().BeGreaterThan(MinimumKernalOldNames, "the kernal keeps the listings' and the references' names");
+        references.Should().AllSatisfy(
+            reference => reference.Value.Should().BeGreaterThan(MinimumReferenceCitations, $"{reference.Key} gives many of the kernal's names"));
     }
 
     /// <summary>

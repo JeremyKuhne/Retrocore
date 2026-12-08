@@ -9,6 +9,13 @@ constant in their revision's branch (SIXTY, -01's jiffy count). "Against the VIC
 dropped the name (for a local, as C64-D6 records; for CR and M51AJB, as an unused declaration, K-P1-Q6), or has no such
 old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 
+Regenerated 2026-12-08, when the references came into the bibliography (C64-D5, revised): the 26 listing names that the
+references give the jump table's entries (IOBASE, PLOT, SCNKEY, TALK, TKSA, CIOUT, UNTLK, UNLSN, ACPTR, LOAD, SAVE,
+UDTIM, RDTIM, SETTIM, RESTOR, VECTOR, SETNAM, SETLFS, SETMSG, READST, SETTMO, MEMTOP, MEMBOT, CINT, IOINIT and RAMTAS)
+now resolve to the entries, whose `Also:` cites the references, so their rows moved to Kernal.JumpTable.asm; "Listings"
+still names the listings, which give each to the routine behind its entry, and the routine names it in prose. The
+references' own names, which no listing gives (CIAPRA, CHROUT), are not in the table.
+
 
 ## Kernal.Equates.asm
 
@@ -248,7 +255,6 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | CHKCOL | `Editor::CheckColour` | K64R1, K64R2, K64R3 | same |
 | CHKDWN | `Editor::CheckRowForward` | K64R1, K64R2, K64R3 | same |
 | CHKLUP | `Editor::CheckRowBack::Next` | K64R1, K64R2, K64R3 | same |
-| CINT | `Editor::Initialize` | K64R1, K64R2, K64R3 | same |
 | CKIT | `Editor::ScanKeyboard::NextKey` | K64R1, K64R2, K64R3 | same |
 | CKIT1 | `Editor::ScanKeyboard::Shifts` | K64R1, K64R2, K64R3 | same |
 | CKIT2 | `Editor::ScanKeyboard::StoreKey` | K64R1, K64R2, K64R3 | same |
@@ -288,7 +294,6 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | INS2 | `ScreenOut::MoveRight` | K64R1, K64R2, K64R3 | same |
 | INS3 | `ScreenOut::InsertRow` | K64R1, K64R2, K64R3 | same |
 | INSEXT | `ScreenOut::InsertDone` | K64R1, K64R2, K64R3 | same |
-| IOBASE | `Editor::IoBase` | K64R1, K64R2, K64R3 | VIC-20: `KernalIoBase` |
 | JPL2 | `ScreenOut::ShiftedDone` | K64R1, K64R2, K64R3 | same |
 | JPL3 | `ScreenOut::DownDone` | K64R1, K64R2, K64R3 | same |
 | JPL4 | `ScreenOut::SetColumn` | K64R1, K64R2, K64R3 | same |
@@ -362,7 +367,6 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | NXTXA | `ScreenOut::NotPi` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | OUTHRE | `Editor::CaseCodes::Done` | K64R1, K64R2, K64R3 | same |
 | PANIC | `Editor::ResetDevices` | K64R1, K64R2, K64R3 | same |
-| PLOT | `Editor::Plot` | K64R1, K64R2, K64R3 | VIC-20: `KernalPlot` |
 | PLOT10 | `Editor::Plot::Read` | K64R1, K64R2, K64R3 | same |
 | PRT | `ScreenOut` | K64R1, K64R2, K64R3 | same |
 | PULIND | `Editor::ScrollUp::RestorePointers` | K64R1, K64R2, K64R3 | 64 only |
@@ -382,7 +386,6 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | SCN20 | `Editor::ScanKeyboard::NextColumn` | K64R1, K64R2, K64R3 | same |
 | SCN22 | `Editor::ScanKeyboard::ReadRows` | K64R1, K64R2, K64R3 | 64 only |
 | SCN30 | `Editor::ScanKeyboard::NextRow` | K64R1, K64R2, K64R3 | same |
-| SCNKEY | `Editor::ScanKeyboard` | K64R1, K64R2, K64R3 | VIC-20: `KernalScanKeyboard` |
 | SCNOUT | `Editor::ScanKeyboard::ToStoreKey` | K64R1, K64R2, K64R3 | same |
 | SCNRTS | `Editor::ScanKeyboard::Done` | K64R1, K64R2, K64R3 | same |
 | SCOLOR | `Editor::SetColourPointer` | K64R1, K64R2, K64R3 | same |
@@ -436,10 +439,8 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | ACP03 | `Serial::ReceiveByte::WaitClockHigh` | K64R1, K64R2, K64R3 | same |
 | ACP03A | `Serial::ReceiveByte::WaitClockLow` | K64R1, K64R2, K64R3 | same |
 | ACP04 | `Serial::ReceiveByte::Done` | K64R1, K64R2, K64R3 | same |
-| ACPTR | `Serial::ReceiveByte` | K64R1, K64R2, K64R3 | VIC-20: `KernalReceiveByte` |
 | CI2 | `Serial::SendByte::SendPrevious` | K64R1, K64R2, K64R3 | same |
 | CI4 | `Serial::SendByte::Buffer` | K64R1, K64R2, K64R3 | same |
-| CIOUT | `Serial::SendByte` | K64R1, K64R2, K64R3 | VIC-20: `KernalSendByte` |
 | CLKHI | `Serial::ReleaseClock` | K64R1, K64R2, K64R3 | same |
 | CLKLO | `Serial::PullClock` | K64R1, K64R2, K64R3 | same |
 | CSBERR | `Serial::BusError::SetStatus` | K64R1, K64R2, K64R3 | same |
@@ -467,12 +468,8 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | NOEOI | `Serial::SendBufferedByte::WaitReady` | K64R1, K64R2, K64R3 | same |
 | SCATN | `Serial::ReleaseAtn` | K64R1, K64R2, K64R3 | same |
 | SECND | `Serial::SendSecondary` | K64R1, K64R2, K64R3 | same |
-| TALK | `Serial::Talk` | K64R1, K64R2, K64R3 | VIC-20: `KernalTalk` |
 | TKATN | `Serial::TurnAround` | K64R1, K64R2, K64R3 | same |
 | TKATN1 | `Serial::TurnAround::WaitForTalker` | K64R1, K64R2, K64R3 | same |
-| TKSA | `Serial::SendTalkSecondary` | K64R1, K64R2, K64R3 | VIC-20: `KernalSendTalkSecondary` |
-| UNLSN | `Serial::Unlisten` | K64R1, K64R2, K64R3 | VIC-20: `KernalUnlisten` |
-| UNTLK | `Serial::Untalk` | K64R1, K64R2, K64R3 | VIC-20: `KernalUntalk` |
 | W1MS | `Serial::WaitOneMillisecond` | K64R1, K64R2, K64R3 | same |
 | W1MS1 | `Serial::WaitOneMillisecond::Wait` | K64R1, K64R2, K64R3 | same |
 
@@ -634,7 +631,6 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | LD60 | `Channels::Load::Advance` | K64R1, K64R2, K64R3 | same |
 | LD64 | `Channels::Load::CheckEnd` | K64R1, K64R2, K64R3 | same |
 | LD90 | `Channels::Load::NotFound` | K64R1, K64R2, K64R3 | same |
-| LOAD | `Channels::LoadThroughVector` | K64R1, K64R2, K64R3 | VIC-20: `KernalLoad` |
 | LOADSP | `Channels::LoadToAddress` | K64R1, K64R2, K64R3 | same |
 | LODING | `Channels::PrintLoading` | K64R1, K64R2, K64R3 | same |
 | LOOKUP | `Channels::FindFile` | K64R1, K64R2, K64R3 | same |
@@ -694,14 +690,11 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | OPN060 | `Rs232::Open::TakeOutputPage` | K64R1, K64R2, K64R3 | same |
 | OPN232 | `Rs232::Open` | K64R1, K64R2, K64R3 | same |
 | OUTFN | `Channels::PrintSearching::PrintName` | K64R1, K64R2, K64R3 | same |
-| RDTIM | `Clock::Read` | K64R1, K64R2, K64R3 | VIC-20: `KernalReadClock` |
 | RSTOA | `Channels::CharacterOut::Success` | K64R1, K64R2, K64R3 | 64 only |
 | RSTOR | `Channels::CharacterOut::Restore` | K64R1, K64R2, K64R3 | same |
 | RSTOR1 | `Channels::CharacterOut::Done` | K64R1, K64R2, K64R3 | same |
-| SAVE | `Channels::SaveThroughVector` | K64R1, K64R2, K64R3 | VIC-20: `KernalSave` |
 | SAVESP | `Channels::SaveRange` | K64R1, K64R2, K64R3 | same |
 | SAVING | `Channels::PrintSaving` | K64R1, K64R2, K64R3 | same |
-| SETTIM | `Clock::Set` | K64R1, K64R2, K64R3 | VIC-20: `KernalSetClock` |
 | SPMSG | `Channels::PrintControlMessage` | K64R1, K64R2, K64R3 | same |
 | STOP2 | `Channels::TestStopKey::Done` | K64R1, K64R2, K64R3 | same |
 | SV10 | `Channels::Save::BadDevice` | K64R1, K64R2, K64R3 | same |
@@ -722,7 +715,6 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | UD70 | `Clock::Tick::ReadShiftRows` | K64R1, K64R2, K64R3 | 64 only |
 | UD80 | `Clock::Tick::StoreRow` | K64R1, K64R2, K64R3 | 64 only |
 | UD90 | `Clock::Tick::Done` | K64R1, K64R2, K64R3 | 64 only |
-| UDTIM | `Clock::Tick` | K64R1, K64R2, K64R3 | VIC-20: `KernalTickClock` |
 
 ## Kernal.Tape.asm
 
@@ -854,25 +846,15 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | GETTOP | `Startup::MemoryTop::Read` | K64R1, K64R2, K64R3 | same |
 | IO010 | `Startup::InitializeIo::NtscTimer` | K64R2, K64R3 | 64 only |
 | IO020 | `Startup::InitializeIo::SetTimerHigh` | K64R2, K64R3 | 64 only |
-| IOINIT | `Startup::InitializeIo` | K64R1, K64R2, K64R3 | same |
 | IOKEYS | `Startup::InitializeIo::StartJiffyTimer` | K64R1, K64R2, K64R3 | same |
-| MEMBOT | `Startup::MemoryBottom` | K64R1, K64R2, K64R3 | VIC-20: `KernalMemoryBottom` |
-| MEMTOP | `Startup::MemoryTop` | K64R1, K64R2, K64R3 | VIC-20: `KernalMemoryTop` |
 | MOVOS1 | `Startup::RestoreVectors::Next` | K64R1, K64R2, K64R3 | same |
 | MOVOS2 | `Startup::RestoreVectors::Store` | K64R1, K64R2, K64R3 | same |
-| RAMTAS | `Startup::TestMemory` | K64R1, K64R2, K64R3 | same |
 | RAMTBT | `Startup::TestMemory::SeekTop` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | RAMTZ0 | `Startup::TestMemory::ClearPages` | K64R1, K64R2, K64R3 | same |
 | RAMTZ1 | `Startup::TestMemory::NextPage` | K64R1, K64R2, K64R3 | VIC-20: `Startup::TestMemory::NextAddress` |
 | RAMTZ2 | `Startup::TestMemory::Check` | K64R1, K64R2, K64R3 | same |
 | READSS | `Channels::ReadStatus` | K64R1, K64R2, K64R3 | same |
-| READST | `Channels::ReadStatus::ReadIoStatus` | K64R1, K64R2, K64R3 | VIC-20: `KernalReadStatus` |
-| RESTOR | `Startup::RestoreVectors` | K64R1, K64R2, K64R3 | VIC-20: `KernalRestoreVectors` |
 | SETBOT | `Startup::MemoryBottom::SetBottom` | K64R1, K64R2, K64R3 | same |
-| SETLFS | `Channels::SetFile` | K64R1, K64R2, K64R3 | VIC-20: `KernalSetFile` |
-| SETMSG | `Channels::ReadStatus::SetMessages` | K64R1, K64R2, K64R3 | VIC-20: `KernalSetMessages` |
-| SETNAM | `Channels::SetFileName` | K64R1, K64R2, K64R3 | VIC-20: `KernalSetFileName` |
-| SETTMO | `Serial::SetTimeout` | K64R1, K64R2, K64R3 | VIC-20: `KernalSetTimeout` |
 | SETTOP | `Startup::MemoryTop::SetTop` | K64R1, K64R2, K64R3 | same |
 | SIZE | `Startup::TestMemory::TopFound` | K64R1, K64R2, K64R3 | 64 only |
 | START | `Startup::Reset` | K64R1, K64R2, K64R3 | same |
@@ -880,7 +862,6 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 | TBLA0E | `Startup::CARTRIDGE_SIGNATURE_LENGTH` | K64R1, K64R2, K64R3 | same |
 | TBLA0R | `Startup::CartridgeSignature` | K64R1, K64R2, K64R3 | same |
 | UDST | `Channels::ReadStatus::SetStatus` | K64R1, K64R2, K64R3 | same |
-| VECTOR | `Startup::RestoreVectors::Copy` | K64R1, K64R2, K64R3 | VIC-20: `KernalCopyVectors` |
 | VECTSE | `Startup::RAM_VECTORS_SIZE` | K64R1, K64R2, K64R3 | same |
 | VECTSS | `Startup::DefaultVectors` | K64R1, K64R2, K64R3 | same |
 
@@ -918,16 +899,42 @@ old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 
 | Old name | New name | Listings | Against the VIC-20 |
 | --- | --- | --- | --- |
+| ACPTR | `KernalReceiveByte` | K64R1, K64R2, K64R3 | same |
 | BASIN | `KernalCharacterIn` | K64R1, K64R2, K64R3 | same |
 | BSOUT | `KernalCharacterOut` | K64R1, K64R2, K64R3 | same |
 | CHKIN | `KernalSelectInput` | K64R1, K64R2, K64R3 | same |
+| CINT | `KernalInitializeEditor` | K64R1, K64R2, K64R3 | VIC-20: `Editor::Initialize` |
+| CIOUT | `KernalSendByte` | K64R1, K64R2, K64R3 | same |
 | CKOUT | `KernalSelectOutput` | K64R1, K64R2, K64R3 | same |
 | CLALL | `KernalCloseAll` | K64R1, K64R2, K64R3 | same |
 | CLOSE | `KernalClose` | K64R1, K64R2, K64R3 | same |
 | CLRCH | `KernalResetChannels` | K64R1, K64R2, K64R3 | same |
 | GETIN | `KernalGetInput` | K64R1, K64R2, K64R3 | same |
+| IOBASE | `KernalIoBase` | K64R1, K64R2, K64R3 | same |
+| IOINIT | `KernalInitializeIo` | K64R1, K64R2, K64R3 | VIC-20: `Startup::InitializeIo` |
 | JIOBAS | `KernalIoBase` | K64R1, K64R2, K64R3 | same |
 | JPLOT | `KernalPlot` | K64R1, K64R2, K64R3 | same |
 | JSCROG | `KernalScreenSize` | K64R1, K64R2, K64R3 | same |
+| LOAD | `KernalLoad` | K64R1, K64R2, K64R3 | same |
+| MEMBOT | `KernalMemoryBottom` | K64R1, K64R2, K64R3 | same |
+| MEMTOP | `KernalMemoryTop` | K64R1, K64R2, K64R3 | same |
 | OPEN | `KernalOpen` | K64R1, K64R2, K64R3 | same |
+| PLOT | `KernalPlot` | K64R1, K64R2, K64R3 | same |
+| RAMTAS | `KernalTestMemory` | K64R1, K64R2, K64R3 | VIC-20: `Startup::TestMemory` |
+| RDTIM | `KernalReadClock` | K64R1, K64R2, K64R3 | same |
+| READST | `KernalReadStatus` | K64R1, K64R2, K64R3 | same |
+| RESTOR | `KernalRestoreVectors` | K64R1, K64R2, K64R3 | same |
+| SAVE | `KernalSave` | K64R1, K64R2, K64R3 | same |
+| SCNKEY | `KernalScanKeyboard` | K64R1, K64R2, K64R3 | same |
+| SETLFS | `KernalSetFile` | K64R1, K64R2, K64R3 | same |
+| SETMSG | `KernalSetMessages` | K64R1, K64R2, K64R3 | same |
+| SETNAM | `KernalSetFileName` | K64R1, K64R2, K64R3 | same |
+| SETTIM | `KernalSetClock` | K64R1, K64R2, K64R3 | same |
+| SETTMO | `KernalSetTimeout` | K64R1, K64R2, K64R3 | same |
 | STOP | `KernalTestStopKey` | K64R1, K64R2, K64R3 | same |
+| TALK | `KernalTalk` | K64R1, K64R2, K64R3 | same |
+| TKSA | `KernalSendTalkSecondary` | K64R1, K64R2, K64R3 | same |
+| UDTIM | `KernalTickClock` | K64R1, K64R2, K64R3 | same |
+| UNLSN | `KernalUnlisten` | K64R1, K64R2, K64R3 | same |
+| UNTLK | `KernalUntalk` | K64R1, K64R2, K64R3 | same |
+| VECTOR | `KernalCopyVectors` | K64R1, K64R2, K64R3 | same |

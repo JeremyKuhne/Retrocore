@@ -159,6 +159,7 @@ OkMessage:
 ;;
 ;; From the keyboard it is the keyboard buffer's first key, or 0 when the buffer is empty; from RS-232, the input
 ;; buffer's next byte, or 0 when it is empty. Every other device is read as <CharacterIn> reads it, which waits.
+;; *Mapping the Commodore 64* names it GETIN (M64, M64C), the name of <KernalGetInput>.
 ;; In: InputDevice = the device
 ;; Out: A = the character, or 0 for none, carry = clear (but see <CharacterIn> for the tape)
 ;; Entry:
@@ -204,6 +205,7 @@ OkMessage:
 ;; file's last character sets the end-of-file bit in <IoStatus>. From RS-232, the next byte that isn't 0, or RETURN once
 ;; <Rs232::Status> says DSR is missing. From the serial bus, the byte <Serial::ReceiveByte> brings, or RETURN once
 ;; <IoStatus> is not 0: after the last byte, or an error.
+;; *Mapping the Commodore 64* names it CHRIN (M64, M64C), the name of <KernalCharacterIn>.
 ;; In: InputDevice = the device
 ;; Out: A = the character, carry = clear
 ;; Errors: carry = set, A = 0, from the tape when STOP is pressed while a block is wanted
@@ -343,6 +345,7 @@ OkMessage:
 ;;
 ;; Device 0, the keyboard, which CHKOUT refuses, would go to RS-232: the tape and RS-232 are told apart by the device
 ;; number's bit 0.
+;; *Mapping the Commodore 64* names it CHROUT (M64, M64C), the name of <KernalCharacterOut>.
 ;; In: A = the character, OutputDevice = the device
 ;; Out: A = the character, carry = clear
 ;; Errors: carry = set, A = 0, from the tape when STOP is pressed while a full buffer is written
@@ -433,6 +436,7 @@ OkMessage:
 ;; A serial device is told to talk, with the file's secondary address; RS-232 is <Rs232::SelectInput>'s, which sets
 ;; <InputDevice> and waits as its handshake needs; the keyboard and the screen need nothing; a tape file must have been
 ;; opened for reading.
+;; *Mapping the Commodore 64* names it CHKIN (M64, M64C), the name of <KernalSelectInput>.
 ;; In: X = the logical file
 ;; Out: InputDevice = the file's device, carry = clear
 ;; Errors: carry = set, A = 3 if the file is not open, 6 for a tape file being written, 5 if a serial device does not
@@ -501,6 +505,7 @@ OkMessage:
 ;; A serial device is told to listen, with the file's secondary address; RS-232 is <Rs232::SelectOutput>'s, which sets
 ;; <OutputDevice> and waits as its handshake needs; the screen needs nothing; the keyboard can't be written, and a tape
 ;; file must have been opened for writing.
+;; *Mapping the Commodore 64* names it CHKOUT (M64, M64C), the name of <KernalSelectOutput>.
 ;; In: X = the logical file
 ;; Out: OutputDevice = the file's device, carry = clear
 ;; Errors: carry = set, A = 3 if the file is not open, 7 for the keyboard or a tape file being read, 5 if a serial
@@ -581,6 +586,7 @@ OkMessage:
 ;; was opened with secondary address 2; a serial file gets its close command (<CloseSerialFile>); RS-232 turns its
 ;; NMIs off (<Rs232::ResetPort>) and gives its buffers' pages back to the top of memory, returning as <Rs232::Open>
 ;; does: carry set, A = <Rs232::MEMORY_TOP_MOVED>, X and Y = the new top. A file that isn't open is no error.
+;; *Mapping the Commodore 64* names it CLOSE (M64, M64C), the name of <KernalClose>.
 ;; In: A = the logical file
 ;; Out: carry = clear (set for RS-232, as above)
 ;; Errors: carry = set, A = 0, after STOP while a tape file's last block is written; the file stays in the tables
@@ -751,6 +757,7 @@ OkMessage:
 
 ;; <CloseAllFilesVector>'s default, CLALL: forgets every open file, sending no device its close command, and falls into
 ;; <ResetChannels>.
+;; *Mapping the Commodore 64* names it CLALL (M64, M64C), the name of <KernalCloseAll>.
 ;; Out: OpenFileCount = 0, OutputDevice = 3, InputDevice = 0, A = 0, X = 3
 ;; Keeps: Y
 ;; Also: NCLALL (K64R1, K64R2, K64R3)
@@ -762,6 +769,7 @@ OkMessage:
 
 ;; <ResetChannelsVector>'s default, CLRCHN: puts input back on the keyboard and output on the screen, first sending
 ;; UNLISTEN to a serial device that was the output and UNTALK to one that was the input.
+;; *Mapping the Commodore 64* names it CLRCHN (M64, M64C), the name of <KernalResetChannels>.
 ;; Out: OutputDevice = 3, the screen, InputDevice = 0, the keyboard, A = 0, X = 3
 ;; Keeps: Y
 ;; Also: NCLRCH (K64R1, K64R2, K64R3)
@@ -798,6 +806,7 @@ OkMessage:
 ;; the tape, an end-of-tape header ends the search as STOP does, carry set with no error and A = 5; and since
 ;; <Tape::FindHeader> loads <VerifyFlag> back into A, STOP during the search reports `FILE NOT FOUND` when the last LOAD
 ;; was a VERIFY.
+;; *Mapping the Commodore 64* names it OPEN (M64, M64C), the name of <KernalOpen>.
 ;; In: LogicalFile = the file's number, Device = its device, SecondaryAddress = 0-15, or $FF for none, FileName = the
 ;;   name, FileNameLength = its length
 ;; Out: carry = clear (set for RS-232: see <Rs232::Open>)
@@ -1180,6 +1189,7 @@ OkMessage:
 
 ;; The jump table's LOAD, at $FFD5: <LoadAddress> = X and Y, where a program loads when the secondary address is 0, then
 ;; on through <LoadVector>, falling into <LoadThroughVector>.
+;; *Mapping the Commodore 64* names it LOAD (M64, M64C), the name of <KernalLoad>.
 ;; In: A = 0 to load, otherwise to verify, X = the load address's low byte, Y = its high byte
 ;; Also: LOADSP (K64R1, K64R2, K64R3)
 .proc LoadToAddress
@@ -1189,7 +1199,7 @@ OkMessage:
 .endproc
 
 ;; Goes on through <LoadVector>: to <Load>, unless a program has pointed the vector at its own code.
-;; Also: LOAD (K64R1, K64R2, K64R3)
+;; Commodore's listings name it LOAD (K64R1, K64R2, K64R3), the name of <KernalLoad>.
 .proc LoadThroughVector
     jmp (LoadVector)
 .endproc
@@ -1497,6 +1507,7 @@ OkMessage:
 
 ;; The jump table's SAVE, at $FFD8: the memory from the address the zero-page pointer at A holds up to X and Y. It
 ;; sets <Tape::LoadAddress> and <EndAddress>, and falls into <SaveThroughVector>.
+;; *Mapping the Commodore 64* names it SAVE (M64, M64C), the name of <KernalSave>.
 ;; In: A = the zero-page address of a pointer to the first byte, X = the low byte of the address after the last byte,
 ;;   Y = its high byte
 ;; Also: SAVESP (K64R1, K64R2, K64R3)
@@ -1512,7 +1523,7 @@ OkMessage:
 .endproc
 
 ;; Goes on through <SaveVector>: to <Save>, unless a program has pointed the vector at its own code.
-;; Also: SAVE (K64R1, K64R2, K64R3)
+;; Commodore's listings name it SAVE (K64R1, K64R2, K64R3), the name of <KernalSave>.
 .proc SaveThroughVector
     jmp (SaveVector)
 .endproc
@@ -1735,12 +1746,13 @@ SHIFT_KEY_COLUMNS = <~(1 << 1 | 1 << 6)
 ;; then puts back in <KeyboardColumns> the rows it read for column 7, which is column 7's selection, $7F, only when STOP
 ;; is the one key of that column down; with another one too (CTRL, the Commodore key, Q, 1, 2, the space bar or the left
 ;; arrow) it selects that key's column as well, until the next scan sets <KeyboardColumns> again.
+;; Commodore's listings and *Mapping the Commodore 64* name it UDTIM (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalTickClock>.
 ;; Out: A = the keyboard's rows for column 7
 ;; Keeps: Y
 ;; Entry:
 ;;   ReadStopRow = reads the STOP key's column into <StopKeyRow>, without counting a jiffy (the NMI, for RESTORE, and
 ;;     the tape's wait for the end of an operation come here)
-;; Also: UDTIM (K64R1, K64R2, K64R3)
 .proc Tick
     ldx #0
 
@@ -1808,8 +1820,9 @@ SHIFT_KEY_COLUMNS = <~(1 << 1 | 1 << 6)
 ;;
 ;; So it returns with interrupts on, even if they were off when it was called. The jump table's RDTIM, at $FFDE,
 ;; comes here.
+;; Commodore's listings and *Mapping the Commodore 64* name it RDTIM (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalReadClock>.
 ;; Out: A = the lowest byte, X = the middle byte, Y = the highest, interrupt = clear
-;; Also: RDTIM (K64R1, K64R2, K64R3)
 .proc Read
     sei
     lda JiffyClock + 2
@@ -1820,10 +1833,11 @@ SHIFT_KEY_COLUMNS = <~(1 << 1 | 1 << 6)
 
 ;; Sets the jiffy clock from A, X and Y, lowest byte first, with interrupts off meanwhile; it returns with them on.
 ;; The jump table's SETTIM, at $FFDB, comes here.
+;; Commodore's listings and *Mapping the Commodore 64* name it SETTIM (K64R1, K64R2, K64R3, M64, M64C), the name of
+;; <KernalSetClock>.
 ;; In: A = the lowest byte, X = the middle byte, Y = the highest
 ;; Out: interrupt = clear
 ;; Keeps: A, X, Y
-;; Also: SETTIM (K64R1, K64R2, K64R3)
 .proc Set
     sei
     sta JiffyClock + 2
@@ -1840,6 +1854,7 @@ SHIFT_KEY_COLUMNS = <~(1 << 1 | 1 << 6)
 
 ;; <TestStopKeyVector>'s default, STOP: whether STOP was down at the last jiffy, from <StopKeyRow>. If it was, the
 ;; channels are reset (<KernalResetChannels>) and the keyboard buffer emptied.
+;; *Mapping the Commodore 64* names it STOP (M64, M64C), the name of <KernalTestStopKey>.
 ;; Out: zero = set if STOP is down, A = <StopKeyRow> if it isn't, 0 if it is
 ;; Keeps: Y
 ;; Also: NSTOP (K64R1, K64R2, K64R3)

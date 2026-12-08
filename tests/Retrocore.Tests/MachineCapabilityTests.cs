@@ -124,7 +124,7 @@ public class MachineCapabilityTests
         machine.Should().BeAssignableTo<IKeyboard>();
         machine.Should().BeAssignableTo<IMemoryInspection>();
         (machine is IAudioSource).Should().Be(s_channels.ContainsKey(id));
-        (machine is IKeyMatrix).Should().Be(id is "atari800" or "vic20" or "c64");
+        (machine is IKeyMatrix).Should().Be(id is "atari800" or "vic20" or "c64" or "trs80-model2");
         (machine is IPortInspection).Should().Be(id is "altair" or "trs80-model100");
         ((IMachineLifecycle)machine).Supported.Should().Be(s_resets.GetValueOrDefault(id, ResetKind.Warm));
     }
@@ -465,7 +465,8 @@ public class MachineCapabilityTests
     }
 
     /// <summary>
-    ///  The Atari's console keys and the VIC-20's RESTORE are held and let go; a code for no key is refused.
+    ///  The Atari's console keys, the VIC-20's RESTORE and the Model II's matrix keys are held and let go; a code for
+    ///  no key is refused.
     /// </summary>
     [TestMethod]
     public void KeyMatrixHoldsKeys()
@@ -487,6 +488,13 @@ public class MachineCapabilityTests
         vicKeys.Release(Vic20Machine.RestoreKey);
         vic.Keyboard.Restore.Should().BeFalse();
         vicKeys.Press(0x41).Should().BeFalse();
+
+        IKeyMatrix model2Keys = (IKeyMatrix)s_machines["trs80-model2"]();
+        model2Keys.Press(Trs80Model2Machine.FirstMatrixKey + Trs80Model2Keyboard.RepeatKey).Should().BeTrue();
+        model2Keys.Press(Trs80Model2Machine.FirstMatrixKey + 0x4C).Should().BeTrue("A");
+        model2Keys.Press(Trs80Model2Machine.FirstMatrixKey).Should().BeFalse("no key is at position 0");
+        model2Keys.Press(0x41).Should().BeFalse("codes below the matrix's are typed");
+        model2Keys.Release(Trs80Model2Machine.FirstMatrixKey + 0x4C);
     }
 
     /// <summary>

@@ -5,9 +5,9 @@ known good dump, byte-identical to MAME's dumps, and boot to their prompts. This
 the Model I. Hardware beyond that, such as the RS-232 ports, hard disks and the Model 16's 68000, is out of its
 scope; the page's [What is not done yet](../Trs80Model3And2.md#what-is-not-done-yet) lists it.
 
-**Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal; its
-keyboard's REPEAT key and the `$FF` its ROM sends at power-on; MAME's
-`cpu_fc86` Model II boot ROM, which needs a good dump; and LS-DOS 6.3.1 writing on the Model II.
+**Status:** every stage is built; what each still lacks is listed with it: the Model II's disk change signal; MAME's
+`cpu_fc86` Model II boot ROM, which needs a good dump; LS-DOS 6.3.1 writing on the Model II; and the Model III's four
+drives to MAME's two, which keep the oracle from comparing TRSDOS 1.3's banner.
 
 ## Stages
 
@@ -58,7 +58,22 @@ keyboard's REPEAT key and the `$FF` its ROM sends at power-on; MAME's
        its timing: a code at the end of each scan of the keys, once the last is taken, where it had been ASCII as
        remembered, every code typed, 10 ms apart. CAPS sets bit 7, which TRSDOS clears; CTRL gives `|`, `\`, `~` and
        DEL; `` ` `` has no key. MAME runs its keyboard's 8021 disabled, latching ASCII, so it is no check on them (see
-       [the keyboard](../Trs80Model3And2.md#the-keyboard)). Still open: the REPEAT key, as typed text is not held, and the `$FF` its ROM sends at power-on.
+       [the keyboard](../Trs80Model3And2.md#the-keyboard)).
+     - **REPEAT and held keys.** Done: the screen holds the Model II's keys on the keyboard's matrix while the host's
+       are down (`trs80m2/key`), and `Trs80Model2Keyboard` follows the ROM's scan a row at a time, at the cycles its
+       instructions take, with its list of keys just pressed, its ring and its flags, so REPEAT with a key held sends
+       the last code again about every 64 ms, as the 8021's timer overflows. Typed and pasted text still arrives as
+       codes. An 8021 running the ROM with its cycles counted, in the tests, gives the same codes on the same cycles
+       for keys tapped, rolled over and held with REPEAT, SHIFT, CAPS and CTRL
+       (`Trs80Model2KeyboardTests.HeldKeysMatchTheKeyboardRom`), including what the ROM's `ADDC A,R2` at `$00E1` does
+       to its flags while REPEAT is down without the last key: SHIFT turns LOCK on, and CTRL repeats the last code with
+       no key down. The 8021's `$76` (the 8048's `JF1`, in the ROM's send loop) is run as never jumping, which gives the
+       send's 294 cycles; whether the dump's `$7A` at `$00E1` is the chip's, rather than a bit flipped from `$FA`
+       (`MOV A,R2`), is unchecked, as there is no second dump.
+     - **The `$FF` at power-on.** Done: the keyboard sends it, as its ROM never sets its ring's tail. Every version of
+       the boot ROM drops it unread as it waits for the drives (`SETTLE`), about 0.68 s after power-on, so the boot
+       ROM tests, TRSDOS 1.2, 2.0a and 2.0b, TRSDOS-II 4.2 and LS-DOS 6.3.1 behave as before, writing included, and
+       the MAME comparisons, where none is sent, still match.
      - **The oracle past the prompt.** Done: MAME's TRSDOS 1.2, in 0.264 and 0.289 alike, restored the drive and sought
        again 17 times in its first 30 seconds, where ours seeks once. Not the PIO, nor the controller's or drive's
        timing: MAME reads the drive's active-low two-sided and disk change signals into port A uninverted, where the
@@ -133,7 +148,10 @@ keyboard's REPEAT key and the `$FF` its ROM sends at power-on; MAME's
    the same keystrokes. It covers BASIC on the Model III and 4, the five DOSes, from seven images, booting and listing
    their directories, versions 1, 2, 3 and 5 of the Model II's boot ROM asking for a diskette, and TRSDOS 1.2, 2.0a and
    2.0b, LS-DOS 6.3.1 and TRSDOS-II 4.2 on the Model II booting, taking the date and listing their directories (see
-   [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)).
+   [Comparing with MAME](../Trs80Model3And2.md#comparing-with-mame)). Still open: the Model III's drive count. Here
+   it has four drives and MAME's `trs80m3` two, so TRSDOS 1.3's banner shows `Number of Drives = 4` here and `2`
+   there, and the comparison waits for the screen after `DIR`, which no longer shows it. Comparing an early screen,
+   such as that banner, needs one side changed to match: this Model III given two drives, or MAME's four.
 4. **ROM sources.** Done: `Model3.asm` (sharing Level II's BASIC through `Level2.asm`), `Model4PBoot.asm`,
    `Model2Boot.asm` and the character generators, with each build's `Keeps:` contracts checked by its own `MODEL`.
    The Model III's Level I ROM (`8040032`) is `Level1.asm` with `MODEL = 3`, and a Model III launches with it. Still

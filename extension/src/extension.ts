@@ -24,7 +24,7 @@ import { registerProjectLanguage } from "./projectLanguage";
 import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
 import { registerToolStatus } from "./toolStatus";
-import { panelJoystick, panelKeyCode, webviewHtml } from "./display";
+import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./display";
 import { PictureCache } from "./pictures";
 import { groupCycleLines, type CycleLine } from "./cycles";
 import { extendMarkdownIt } from "./bibliographyPreview";
@@ -349,6 +349,11 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                             if (panelKeyCode(input) !== undefined) {
                                 if (displaySession !== undefined) {
                                     void displaySession.customRequest("retro/key", { code: panelKeyCode(input) }).then(undefined, showError);
+                                }
+                            } else if (panelMatrixKey(input) !== undefined) {
+                                // The Model II's keys, held on its keyboard's matrix while the screen's are down.
+                                if (displaySession !== undefined) {
+                                    void displaySession.customRequest("trs80m2/key", panelMatrixKey(input)).then(undefined, showError);
                                 }
                             } else if (panelJoystick(input) !== undefined) {
                                 // The 64's joystick, from the numeric keypad.

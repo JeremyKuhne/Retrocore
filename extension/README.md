@@ -1546,9 +1546,13 @@ ROM is one the sources build, its source debugs as a ROM module, and Model III a
 Level I BASIC from `Level1.asm`'s Model III build, with the BASIC thread too. The options
 are `rom`, `ramKilobytes`, `disks` (JV1, JV3, DMK, IMD or Teledisk), `diskController`, `cassette`
 and `fastCassette` (Model III and 4), `fastDisk` and `bootRom` (Model II), `bootSeconds`,
-`screen` and `speed`. On the Model III family the panel takes the Model I's keys; on the
-Model II it types ASCII, with **Escape** for BREAK and buttons for HOLD, F1 and F2. See
-the [Model III, 4 and II guide](../docs/Trs80Model3And2.md) for what is emulated.
+`screen` and `speed`. On the Model III family the panel takes the Model I's keys. On the
+Model II the panel holds its keys down on the keyboard's matrix while yours are, by their
+place on the keyboard, so the keyboard's own ROM finds them: **Escape** is BREAK, **Caps
+Lock** CAPS, and **Alt** or the **Repeat** button REPEAT, which sends a held key's code
+again about every 64 ms; other keys type their character, and buttons send HOLD, F1 and
+F2. Pasted text is typed. See the [Model III, 4 and II guide](../docs/Trs80Model3And2.md)
+for what is emulated.
 
 ## Debugging on the Kaypro II
 

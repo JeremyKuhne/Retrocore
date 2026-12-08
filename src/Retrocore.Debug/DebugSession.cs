@@ -49,7 +49,8 @@ internal sealed partial class DebugSession
         "retro/joystick",
         "apple1/clearScreen",
         "altair/clearScreen",
-        "osi400/clearScreen"
+        "osi400/clearScreen",
+        "trs80m2/key"
     ];
 
     private readonly object _gate = new();

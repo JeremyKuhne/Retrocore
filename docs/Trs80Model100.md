@@ -185,10 +185,9 @@ session running either ROM debugs in it: breakpoints, stepping and the call stac
 such as `LCD` (Tandy's documented entry that `RST 4` reaches), `NEWSTT` and `CRUNCH`. Another dump of the ROM, such
 as a regional or patched one, runs without it.
 
-The names are being worked through ([the naming log](conversions/Model100.md)): Tandy's for the entry points the
-Technical Reference documents, the statements' and functions' keywords for their handlers (`ST_PRINT`), and
-Microsoft's where the code matches MBASIC's; the rest of the ROM still has the disassembler's names, such as
-`L_4E52`.
+Every routine and variable is named ([the naming log](conversions/Model100.md)): Tandy's names for the entry points
+the Technical Reference documents, the statements' and functions' keywords for their handlers (`ST_PRINT`),
+Microsoft's where the code matches MBASIC's, and the SDK's own, after what the code does, for the rest.
 
 ## BASIC
 

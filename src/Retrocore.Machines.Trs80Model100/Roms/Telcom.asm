@@ -576,7 +576,7 @@ TTERM:
 TRMRUN:
     MVI A,$40
     STA FNKMOD
-    STA CURLIN+1                        ; CURLIN = $40xx, not $FFFF (direct mode)
+    STA CURLIN+1                        ; CURLIN not $FFFF: TICK keeps the power on
     XRA A
     STA DLFLG
     STA ULFLG

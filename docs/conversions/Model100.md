@@ -268,9 +268,8 @@ The IDs are M100.
   `LSTCHR`; the upload borrows TEXT's line buffer, `LINBUF`, and its pointer `LINPTR`, which ADDRSS's FIND uses too.
   `WAIMSG`, which LOAD prints, runs into F6's label `WAITXT`. Unnamed callees wait for TEXT's round: `L_67DF`,
   `L_634A`, `L_6370`, `L_6383`, `L_6396`, `L_6B2D` and `D_670C` (Text.asm, now `FMTLIN`, `OPNGAP`, `FIXGAP`, `CLSGAP`,
-  `INSBYT`, `EOFSRC` and `WIDPMT`, M100-26); and `D_F65A`, `D_F67B` and `D_F650` keep their D_ names (now `UPLLF`,
-  `CURLIN+1` and `FNKMOD`, M100-27), while `D_F920` and `D_F922` are now `FMTPRT` and
-  `FMTWID` (M100-26).
+  `INSBYT`, `EOFSRC` and `WIDPMT`, M100-26); and `D_F65A`, `D_F67B` and `D_F650` kept their D_ names until M100-27
+  (now `UPLLF`, `CURLIN+1` and `FNKMOD`), while `D_F920` and `D_F922` are now `FMTPRT` and `FMTWID` (M100-26).
 - M100-26. TEXT and BASIC's EDIT, Text.asm, are read by hand. The Technical Reference names none of TEXT, so all its
   names are the SDK's, after what the code does. EDIT's steps are `EDT...`: it lists the program into a DO file with
   EDIT's own directory entry ($F9AF), TEXT edits it without word wrap, and `EDTLOD` loads it back, `EDTBAD` reopening
@@ -297,19 +296,20 @@ The IDs are M100.
   LNKFIL, reading a $F0 entry as done), `TXTFN2` (TEXT's FIND's start on the 102), `RSTENT` (the reset, entering COLD
   with A = 0) and `COLDLP` (COLD's delay loop's jump back). The RAM image the cold start copies to $F5F0 gives its own
   names: `RAMMRK` ($8A4D, the RAM's mark), `PWRMRK` ($9C0B after POWER OFF), the hooks `INIHK` (called at a resume and
-  at a reset that keeps the RAM), `R55HK`, `R65HK`, `R75HK` and `TRAPHK` (the interrupts'), `OPTCHK` (a routine that
-  reads an option ROM's bytes at $40 and compares them with TC on the Model 100, AB on the 102), `OPTRUN` (which runs
-  the option ROM from 0) and `OPTROM` ($FF when one is there), and LINE's step instructions `STPSHR` and `STPLNG`. The
-  clock's are `CLKBUF` ($F923, with its fields as offsets: `CLKBUF+8` the day of the week, `+9` the month, `+10` the
-  year), `TICKCN`, `HLFCNT`, `CLKNOW`, `ALARM`, `ALMFLG` and `LSTMON`. The rest: `FNKMOD` (bit 7 for TEXT's PASTE, bit
-  6 for TERM's keys), `KEYWAT` ($FF while a key is awaited, 1 after a power failure), `LSTPNT` (LINE's last point),
-  `UPLLF` (an upload's line feeds, which nothing sets), `FILKND` (LNKFIL's file kind), `UNSADR` (the unsaved program's
-  address, in its entry at $F999), `IPLTXT`, `LSTFST` and `LSTNXT` (LIST's range for EDIT), `RAMBOT`, `NODRAW`,
-  `MNUFLG` (set while the menu runs, read nowhere), `HOOKNO`, `LODOFS` (how far the DO file read through file 0, by
-  LOAD or EDIT, has moved since its open as lines are stored), `DIRSTP`, `IOCSAV` and `IOCNBT` (the I/O controller's
-  status and its boot's inhibit), and `IOCBUF` ($E000, where its boot loads). Bytes of named variables become offsets:
-  TERM's $40 into `CURLIN+1`, and `RAMBOT+1`, `VARTAB+1` and `IPLTXT+1`. `UNUSED` ($F787) is cleared at a cold start
-  and read nowhere.
+  at a reset that keeps the RAM, but not one back to EDIT), `R55HK`, `R65HK`, `R75HK` and `TRAPHK` (the interrupts'),
+  `OPTCHK` (a routine that reads an option ROM's bytes at $40 and compares them with TC on the Model 100, AB on the
+  102), `OPTRUN` (which runs the option ROM from 0) and `OPTROM` ($FF when one is there), and LINE's step instructions
+  `STPSHR` and `STPLNG`. The clock's are `CLKBUF` ($F923, with its fields as offsets: `CLKBUF+8` the day of the week,
+  `+9` the month, `+10` the year), `TICKCN`, `HLFCNT`, `CLKNOW`, `ALARM`, `ALMFLG` and `LSTMON`. The rest: `FNKMOD`
+  (bit 7 for TEXT's PASTE, bit 6 for TERM's keys), `KEYWAT` ($FF while a key is awaited, 1 after a power failure),
+  `LSTPNT` (LINE's last point), `UPLLF` (an upload's line feeds, which nothing sets), `FILKND` (LNKFIL's file kind),
+  `UNSADR` (the unsaved program's address, in its entry at $F999), `IPLTXT` (IPL's name), `LSTFST` and `LSTNXT`
+  (LIST's range for EDIT), `RAMBOT`, `NODRAW`, `MNUFLG` (set while the menu runs, read nowhere), `HOOKNO`, `LODOFS`
+  (how far the DO file read through file 0, by LOAD or EDIT, has moved since its open as lines are stored), `DIRSTP`,
+  `IOCSAV` and `IOCNBT` (the I/O controller's status and its boot's inhibit), and `IOCBUF` ($E000, where its boot
+  loads). Bytes of named variables become offsets: TERM's $40 into `CURLIN+1`, which makes TICK keep the power on as
+  for a running program, and `RAMBOT+1`, `VARTAB+1` and `IPLTXT+1`. `UNUSED` ($F787) is cleared at a cold start and
+  read nowhere.
 
 ## Names that are not Microsoft's or Tandy's
 

@@ -134,5 +134,5 @@ keyboard's REPEAT key and the `$FF` its ROM sends at power-on; TRSDOS-II 4.2 aga
    DOS images save back byte for byte unchanged, and the JV3 ones to the same sectors (`Trs80DiskSaveTests`). TRSDOS
    1.3, from its DMK and IMD images, LDOS 5.1.3, TRSDOS 6.0 and 6.2 and LS-DOS 6.3 write a file that the saved image
    boots with and lists (`Trs80Model3RomTests.DosSavesAFile`), and so do TRSDOS 1.2, 2.0a and 2.0b and LS-DOS 6.3.1
-   on the Model II (`Trs80Model2RomTests.DosSavesAFile`), LS-DOS's DMK image keeping its tracks. TRSDOS 1.3's `DUMP`
+   on the Model II (`Trs80Model2RomTests.DosSavesAFile`), LS-DOS's DMK image keeping its IDAM pointers. TRSDOS 1.3's `DUMP`
    takes bare hexadecimal addresses ([DOSes](../Trs80Model3And2.md#doses)).

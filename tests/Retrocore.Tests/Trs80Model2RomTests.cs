@@ -51,9 +51,9 @@ public class Trs80Model2RomTests
     ///  Each DOS writes a new file on its own disk: TRSDOS copies a file to <c>SAVED</c>, asking in 2.0 for the source
     ///  and destination disks in turn, which a key answers each, and LS-DOS 6.3.1 dumps memory to <c>SAVED/CMD</c>,
     ///  with its manual's <c>X'...'</c> addresses. The host saves the disk to its image, which keeps its format and its
-    ///  layout: an IMD image its comment, a DMK image its tracks. The image boots in a new machine and lists the file.
-    ///  TRSDOS checks each sector it writes by reading it back through a DMA search; while the DMA wrote what it
-    ///  searched, that overwrote TRSDOS's seek routine and the copy stopped with <c>ERROR 128</c>
+    ///  layout: an IMD image its comment, a DMK image its length, header and IDAM pointers. The image boots in a new
+    ///  machine and lists the file. TRSDOS checks each sector it writes by reading it back through a DMA search; while
+    ///  the DMA wrote what it searched, that overwrote TRSDOS's seek routine and the copy stopped with <c>ERROR 128</c>
     ///  (<c>Z80PeripheralBusTests.DmaSearchWritesNothing</c>). The images are copied before they change; the test is
     ///  inconclusive without one.
     /// </summary>
@@ -79,7 +79,7 @@ public class Trs80Model2RomTests
             FloppyDrive drive = machine.Drives[0];
             FloppyMedia.Insert(drive, path, FloppyFamily.Trs80);
             string format = drive.Media?.Format ?? throw new InvalidOperationException("The drive is empty.");
-            format.Should().Be(extension[1..].ToUpperInvariant(), "the image is read in its own format");
+            format.Should().Be(extension[1..].ToUpperInvariant(), "the extension names the format");
             Boot(machine, ready);
 
             Type(machine, command + "\r");
@@ -132,7 +132,7 @@ public class Trs80Model2RomTests
                 after.Length.Should().Be(before.Length, "the image keeps its length");
                 after.AsSpan(0, 16).SequenceEqual(before.AsSpan(0, 16)).Should().BeTrue("the image keeps its header");
                 int length = before[2] | (before[3] << 8);
-                for (int track = 16; track < before.Length; track += length)
+                for (int track = 16; track < DmkFormat.ImageLength(before); track += length)
                 {
                     after.AsSpan(track, 128).SequenceEqual(before.AsSpan(track, 128))
                         .Should().BeTrue("the track at {0} keeps its sectors' places", track);

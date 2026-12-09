@@ -54,6 +54,49 @@ public class BasicSaveInterruptTests
     }
 
     /// <summary>
+    ///  A handler that does not return before the time runs out is not saved from: the save is refused, and the
+    ///  program is left as it was. Here IRQVEC is made a JMP to Color BASIC's <c>WAITKY_LOOP</c>, which waits in the
+    ///  ROM for a key no one types, with IRQs masked, so the interrupt's frame stays on the stack.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void CocoSaveRefusesAHandlerThatDoesNotReturn()
+    {
+        string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Coco");
+        ushort wait = (ushort)CocoSdkModules.AssembleColorBasic(Path.Join(roms, "ColorBasic.asm"), 12).Symbols["WAITKY_LOOP"];
+        using DapTestClient client = StopInHandler(
+            new()
+            {
+                ["machine"] = "coco",
+                ["model"] = "coco2",
+                ["sdkRoms"] = roms,
+                ["roms"] = "sdk",
+                ["sound"] = "off"
+            },
+            "colorbasic",
+            handler: 0x010C,
+            out string program);
+
+        try
+        {
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "0x010C",
+                ["data"] = Convert.ToBase64String([0x7E, (byte)(wait >> 8), (byte)wait])
+            });
+
+            client.Session.StatementWaitSeconds = 0;
+            string refused = client.Fails("retro/basic/write", new() { ["text"] = "10 PRINT 42\n" });
+            refused.Should().StartWith("BASIC did not reach a statement, and the CPU is in an interrupt's handler at $");
+            client.Request("retro/basic/program", []).String("text").Should().Be("10 A=1\n", "nothing was written");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
     ///  A C64 stopped as its IRQ enters the KERNAL's handler at $FF48, the 6502's tracker's sibling of the CoCo's
     ///  case, saves once the handler returns, with the IRQ that scans the keyboard unmasked.
     /// </summary>
@@ -74,7 +117,7 @@ public class BasicSaveInterruptTests
             mask: ("P", 0x04),
             prompt: null);
 
-    // Launches a one-line program, which ends at the prompt; stops at the next IRQ's handler; then saves with no wait.
+    // Stops at the next IRQ's handler, at the prompt, then saves with no wait.
     private static void Save(
         JsonObject launch,
         string dialect,
@@ -83,30 +126,9 @@ public class BasicSaveInterruptTests
         (string Register, int Bit) mask,
         ushort? prompt)
     {
-        string program = Path.Join(Path.GetTempPath(), $"retrocore-save-{Environment.ProcessId}-{Guid.NewGuid():N}.{dialect}.bas");
-        File.WriteAllText(program, "10 A=1\n");
+        using DapTestClient client = StopInHandler(launch, dialect, handler, out string program);
         try
         {
-            using DapTestClient client = new();
-            client.Request("initialize", []);
-            launch["basic"] = program;
-            launch["stopOnEntry"] = false;
-            launch["speed"] = "max";
-            client.Request("launch", launch);
-
-            // Half a second of IRQs on, the program has ended and BASIC waits at its prompt.
-            client.Request("setInstructionBreakpoints", new()
-            {
-                ["breakpoints"] = new JsonArray(new JsonObject
-                {
-                    ["instructionReference"] = $"0x{handler:X4}", ["hitCondition"] = "30"
-                })
-            });
-
-            client.Request("configurationDone", []);
-            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
-            Register(client, "PC").Should().Be(handler);
-            client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
             for (int step = 0; step < steps; step++)
             {
                 client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
@@ -130,6 +152,33 @@ public class BasicSaveInterruptTests
         {
             File.Delete(program);
         }
+    }
+
+    // Launches a one-line program, which ends at the prompt, and stops at an IRQ's handler half a second of IRQs on.
+    // The caller deletes the program's file.
+    private static DapTestClient StopInHandler(JsonObject launch, string dialect, ushort handler, out string program)
+    {
+        program = Path.Join(Path.GetTempPath(), $"retrocore-save-{Environment.ProcessId}-{Guid.NewGuid():N}.{dialect}.bas");
+        File.WriteAllText(program, "10 A=1\n");
+        DapTestClient client = new();
+        client.Request("initialize", []);
+        launch["basic"] = program;
+        launch["stopOnEntry"] = false;
+        launch["speed"] = "max";
+        client.Request("launch", launch);
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject
+            {
+                ["instructionReference"] = $"0x{handler:X4}", ["hitCondition"] = "30"
+            })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        Register(client, "PC").Should().Be(handler);
+        client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
+        return client;
     }
 
     // A register's value, from the start of the result the debugger evaluates it to, such as $10.

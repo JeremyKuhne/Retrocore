@@ -21,13 +21,13 @@ namespace Retrocore.Machines.Trs80;
 ///  </para>
 ///  <para>
 ///   The hard disk board's ports (<c>$C0</c>-<c>$CF</c>) read zero, as with no board fitted. The other ports are the
-///   PIO (<c>$E0</c>-<c>$E3</c>: port A reads the disk controller's INTRQ and a two-sided disk; disk change reads 0), the
-///   FD1791 (<c>$E4</c>-<c>$E7</c>, whose inverted data bus the board inverts back), drive select (<c>$EF</c>: bits 0-3
-///   drives, active low, bit 6 clear side 1, bit 7 double density), the CTC (<c>$F0</c>-<c>$F3</c>, channel 3 counting
-///   keyboard interrupts), the SIO (<c>$F4</c>-<c>$F7</c>), the DMA (<c>$F8</c>, ready on the disk controller's DRQ),
-///   the ROM switch (<c>$F9</c>), the keyboard and 6845 address (<c>$FC</c>), the 6845's registers (<c>$FD</c>) and the
-///   clock acknowledge (<c>$FE</c>). Interrupts chain from the CTC through the SIO and DMA to the PIO, in mode 2; the
-///   clock interrupts as an NMI.
+///   PIO (<c>$E0</c>-<c>$E3</c>: port A reads the disk controller's INTRQ, a two-sided disk and the selected drive's
+///   disk change), the FD1791 (<c>$E4</c>-<c>$E7</c>, whose inverted data bus the board inverts back), drive select
+///   (<c>$EF</c>: bits 0-3 drives, active low, bit 6 clear side 1, bit 7 double density), the CTC
+///   (<c>$F0</c>-<c>$F3</c>, channel 3 counting keyboard interrupts), the SIO (<c>$F4</c>-<c>$F7</c>), the DMA
+///   (<c>$F8</c>, ready on the disk controller's DRQ), the ROM switch (<c>$F9</c>), the keyboard and 6845 address
+///   (<c>$FC</c>), the 6845's registers (<c>$FD</c>) and the clock acknowledge (<c>$FE</c>). Interrupts chain from the
+///   CTC through the SIO and DMA to the PIO, in mode 2; the clock interrupts as an NMI.
 ///  </para>
 /// </remarks>
 public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
@@ -325,12 +325,13 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
         Disks.Control(drive, (value & 0x40) == 0 ? 1 : 0, motor: true, doubleDensity: (value & 0x80) != 0);
     }
 
-    // PIO port A: bit 0 the controller's INTRQ, bit 1 a two-sided disk, bit 2 disk change, always 0 here: each 1 when
-    // true, as the Technical Reference Manual's Table 7 gives them.
+    // PIO port A: bit 0 the controller's INTRQ, bit 1 a two-sided disk, bit 2 the selected drive's door opened since it
+    // was last selected: each 1 when true, as the Technical Reference Manual's Table 7 gives them.
     private byte PortA()
     {
         int value = Disks.InterruptRequest ? 0x01 : 0;
         if (Disks.SelectedDrive >= 0 && Disks.Disk(Disks.SelectedDrive) is { Sides: 2 }) { value |= 0x02; }
+        if (Disks.DiskChanged) { value |= 0x04; }
         return (byte)value;
     }
 

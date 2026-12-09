@@ -721,8 +721,8 @@ public partial class Trs80Model3OracleTests
             // they are, so a single-sided diskette reads as two-sided and an unopened door as opened, where the
             // Technical Reference Manual's Table 7 gives 1 for a two-sided diskette and for a door opened. TRSDOS then
             // restores the drive before each access it checks, and lists its directory seconds later. An empty drive
-            // reads 0 for both in MAME (its twosid_r and dskchg_r with no image), as here, so only a run with a disk is
-            // corrected.
+            // reads 0 for both in MAME (its twosid_r and dskchg_r with no image), as one that has held no disk does
+            // here, so only a run with a disk is corrected.
             if (driver == "trs80m2" && disk is not null) { start.Environment["RETRO_FLIP"] = "E0,06"; }
             else { start.Environment.Remove("RETRO_FLIP"); }
             using Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start.");

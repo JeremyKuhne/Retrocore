@@ -32,6 +32,11 @@ public sealed partial class WesternDigitalFloppyDiskController
         public int Selected;
 
         /// <summary>
+        ///  A bit for each drive whose door has opened since it was last selected.
+        /// </summary>
+        public int DoorsOpened;
+
+        /// <summary>
         ///  The cycles the motor stays on.
         /// </summary>
         public int MotorCycles;

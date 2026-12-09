@@ -28,6 +28,7 @@ public sealed partial class WesternDigitalFloppyDiskController
             ExternalIndex = _externalIndex,
             MotorHeld = _motorHeld,
             Selected = _selected,
+            DoorsOpened = _doorsOpened,
             MotorCycles = _motorCycles,
             Rotation = _rotation,
             Status = _status,
@@ -65,6 +66,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         _externalIndex = state.ExternalIndex;
         _motorHeld = state.MotorHeld;
         _selected = state.Selected;
+        _doorsOpened = state.DoorsOpened;
         _motorCycles = state.MotorCycles;
         _rotation = state.Rotation;
         _status = state.Status;

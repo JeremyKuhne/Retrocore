@@ -60,6 +60,9 @@ public sealed partial class WesternDigitalFloppyDiskController
     private bool _externalIndex;
     private bool _motorHeld;
     private int _selected = -1;
+
+    // A bit for each drive whose door has opened since it was last selected (see DiskChanged).
+    private int _doorsOpened;
     private int _motorCycles;
     private long _rotation;
 
@@ -189,8 +192,29 @@ public sealed partial class WesternDigitalFloppyDiskController
         ArgumentOutOfRangeException.ThrowIfNegative(drive);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(drive, DriveCount);
         Settle();
+
+        // Taking a disk out or putting one in opens the door; ejecting from an empty drive opens nothing.
+        if (_disks[drive] is not null || disk is not null) { _doorsOpened |= 1 << drive; }
         _disks[drive] = disk;
     }
+
+    /// <summary>
+    ///  Gets whether the selected drive's door has opened since it was last selected, the disk change signal of the
+    ///  8-inch drives the Model II reads (port <c>$E0</c> bit 2).
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Each drive latches it as its disk is taken out or put in, and shows it only while selected; the drive clears
+    ///   it as it is deselected with a disk in, so the select after reports a door left shut. The Model II Technical
+    ///   Reference Manual (Table 7) says the bit "indicates that the selected drive has had its door opened since it
+    ///   was last selected", and Shugart's SA800/801 and SA850/851 OEM manuals (sections 7.10 and 7.8) reset the
+    ///   line "on the true to false transition of Drive Select if the drive has gone Ready". Writing the select
+    ///   again for the same drive is no deselect. A disk put into an empty drive, or swapped while its drive is
+    ///   selected, latches it, as the manual's door opened has it; Shugart's drives latch only a drive going from
+    ///   Ready to Not Ready while deselected, so would latch neither.
+    ///  </para>
+    /// </remarks>
+    public bool DiskChanged => _selected >= 0 && (_doorsOpened & (1 << _selected)) != 0;
 
     /// <summary>
     ///  Gets whether the drives' motors are turning; they run together.
@@ -244,7 +268,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     public void Control(int drive, int side, bool motor, bool doubleDensity)
     {
         Settle();
-        _selected = drive;
+        Select(drive);
         Side = side;
         _doubleDensity = doubleDensity;
         _motorHeld = motor;
@@ -261,7 +285,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     public void SelectTimed(int drive, int side, bool doubleDensity)
     {
         Settle();
-        _selected = drive;
+        Select(drive);
         Side = side;
         _doubleDensity = doubleDensity;
         _motorHeld = false;
@@ -412,6 +436,17 @@ public sealed partial class WesternDigitalFloppyDiskController
     }
 
     private FloppyDisk? Current => _selected >= 0 ? _disks[_selected] : null;
+
+    // Selects a drive: the drive deselected, if it has a disk, clears its disk change latch.
+    private void Select(int drive)
+    {
+        if (_selected >= 0 && drive != _selected && _disks[_selected] is not null)
+        {
+            _doorsOpened &= ~(1 << _selected);
+        }
+
+        _selected = drive;
+    }
 
     // Runs the idle T-states counted, as Step would one at a time with no command: the motor counts down unless held,
     // the disk turns while it runs, and the index's rising edges are counted. A wired index shows for the first

@@ -37,6 +37,11 @@ internal sealed class DapTestClient : DisposableBase
     private int _sequence;
 
     /// <summary>
+    ///  Gets the session, whose settings a test may change before it sends requests.
+    /// </summary>
+    internal DebugSession Session => _session;
+
+    /// <summary>
     ///  Starts a session and the thread that reads its messages.
     /// </summary>
     internal DapTestClient()

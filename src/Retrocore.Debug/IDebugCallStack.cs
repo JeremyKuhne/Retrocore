@@ -71,7 +71,8 @@ internal interface IDebugCallStack
     ///  <para>
     ///   A suspended frame does not count: its stack was left, as code that resets the stack pointer leaves an
     ///   interrupt's frame it will not return through. A handler that switches to a stack of its own suspends its frame
-    ///   too, as the Apple III's SOS does in <c>IRQ_RCVR</c>, so this says false inside it.
+    ///   too, as the Apple III's SOS does in <c>IRQ_RCVR</c> for an interrupt from a program's own stack, so this says
+    ///   false inside it.
     ///  </para>
     /// </remarks>
     bool InInterrupt();

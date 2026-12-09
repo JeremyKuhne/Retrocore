@@ -63,13 +63,15 @@ internal interface IDebugCallStack
 
     /// <summary>
     ///  Gets whether the CPU is in an interrupt's handler: whether an active frame is one an interrupt's response
-    ///  pushed, or the 6502's BRK, which goes to the IRQ handler, rather than a call or the 6809's SWI.
+    ///  pushed, or the 6502's BRK, which goes to the IRQ handler. Other software interrupts (the 6800's and 6809's
+    ///  SWI, a program's RST) count as calls, as <see cref="CallFrames"/> pushes them.
     /// </summary>
     /// <returns>Whether it is.</returns>
     /// <remarks>
     ///  <para>
     ///   A suspended frame does not count: its stack was left, as code that resets the stack pointer leaves an
-    ///   interrupt's frame it will not return through.
+    ///   interrupt's frame it will not return through. A handler that switches to a stack of its own suspends its frame
+    ///   too, as the Apple III's SOS does in <c>IRQ_RCVR</c>, so this says false inside it.
     ///  </para>
     /// </remarks>
     bool InInterrupt();

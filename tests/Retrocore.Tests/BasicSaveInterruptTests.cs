@@ -64,36 +64,21 @@ public class BasicSaveInterruptTests
     {
         string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Coco");
         ushort wait = (ushort)CocoSdkModules.AssembleColorBasic(Path.Join(roms, "ColorBasic.asm"), 12).Symbols["WAITKY_LOOP"];
-        using DapTestClient client = StopInHandler(
-            new()
-            {
-                ["machine"] = "coco",
-                ["model"] = "coco2",
-                ["sdkRoms"] = roms,
-                ["roms"] = "sdk",
-                ["sound"] = "off"
-            },
-            "colorbasic",
-            handler: 0x010C,
-            out string program);
+        Refused(roms, wait);
+    }
 
-        try
-        {
-            client.Request("writeMemory", new()
-            {
-                ["memoryReference"] = "0x010C",
-                ["data"] = Convert.ToBase64String([0x7E, (byte)(wait >> 8), (byte)wait])
-            });
-
-            client.Session.StatementWaitSeconds = 0;
-            string refused = client.Fails("retro/basic/write", new() { ["text"] = "10 PRINT 42\n" });
-            refused.Should().StartWith("BASIC did not reach a statement, and the CPU is in an interrupt's handler at $");
-            client.Request("retro/basic/program", []).String("text").Should().Be("10 A=1\n", "nothing was written");
-        }
-        finally
-        {
-            File.Delete(program);
-        }
+    /// <summary>
+    ///  A statement start reached inside a handler is not one to save from: here IRQVEC is made a JMP to GONE2, the
+    ///  statement loop's start, with IRQs masked and the interrupt's frame on the stack. BASIC finds the program's end
+    ///  there and goes back to wait at OK, still in the handler, so the save is refused rather than taken at GONE2.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void CocoSaveSkipsAStatementStartInsideAHandler()
+    {
+        string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Coco");
+        ushort gone = (ushort)CocoSdkModules.AssembleColorBasic(Path.Join(roms, "ColorBasic.asm"), 12).Symbols["GONE2"];
+        Refused(roms, gone);
     }
 
     /// <summary>
@@ -147,6 +132,42 @@ public class BasicSaveInterruptTests
             if (prompt is { } address) { Register(client, "PC").Should().Be(address, "BASIC is back at its prompt"); }
             (Register(client, mask.Register) & mask.Bit).Should().Be(0, "the handler returned before the prompt, unmasking IRQs");
             client.Request("retro/basic/program", []).String("text").Should().Be("10 PRINT 42\n");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    // Stops a CoCo 2 at IRQVEC, makes it a JMP to a ROM address, and saves with no wait: refused, as the handler
+    // never returns, and nothing is written.
+    private static void Refused(string roms, ushort jump)
+    {
+        using DapTestClient client = StopInHandler(
+            new()
+            {
+                ["machine"] = "coco",
+                ["model"] = "coco2",
+                ["sdkRoms"] = roms,
+                ["roms"] = "sdk",
+                ["sound"] = "off"
+            },
+            "colorbasic",
+            handler: 0x010C,
+            out string program);
+
+        try
+        {
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "0x010C",
+                ["data"] = Convert.ToBase64String([0x7E, (byte)(jump >> 8), (byte)jump])
+            });
+
+            client.Session.StatementWaitSeconds = 0;
+            string refused = client.Fails("retro/basic/write", new() { ["text"] = "10 PRINT 42\n" });
+            refused.Should().StartWith("BASIC did not reach a statement, and the CPU is in an interrupt's handler at $");
+            client.Request("retro/basic/program", []).String("text").Should().Be("10 A=1\n", "nothing was written");
         }
         finally
         {

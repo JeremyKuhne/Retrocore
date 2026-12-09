@@ -227,7 +227,8 @@ internal sealed partial class DebugSession
     // most SettleSeconds more, to an instruction in BASIC's own code: in the ROM, BASIC's paged in, and in no
     // interrupt's handler. Where the wait happened to end is no place to save from: an IRQ may be at the RAM vector it
     // goes through, as the CoCo's $010C, or in its ROM handler, whose stacked registers the prompt would drop with
-    // interrupts still masked; a handler returns long before the time runs out.
+    // interrupts still masked; a handler returns long before the time runs out. For the same reason a statement start
+    // reached inside a handler does not count.
     private bool ReachStatement(BasicRom rom)
     {
         ForgetBoundaries();
@@ -237,7 +238,11 @@ internal sealed partial class DebugSession
         {
             if (Target.IsInstructionBoundary)
             {
-                if (Target.ProgramCounter == rom.StatementStart && Target.BasicPagedIn) { return true; }
+                if (Target.ProgramCounter == rom.StatementStart && Target.BasicPagedIn && !Target.CallStack.InInterrupt())
+                {
+                    return true;
+                }
+
                 if (Target.MachineTicks >= end && (Target.MachineTicks >= settled || InBasicCode)) { return false; }
             }
 

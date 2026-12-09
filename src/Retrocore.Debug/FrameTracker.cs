@@ -74,6 +74,18 @@ internal abstract class FrameTracker : IDebugCallStack
     }
 
     /// <inheritdoc/>
+    public bool InInterrupt()
+    {
+        Prune();
+        foreach (CallFrame frame in Calls.All)
+        {
+            if (frame.Interrupt && !Calls.IsSuspended(frame, StackPointer, CurrentStack)) { return true; }
+        }
+
+        return false;
+    }
+
+    /// <inheritdoc/>
     public int Depth()
     {
         Prune();

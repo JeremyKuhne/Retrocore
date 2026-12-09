@@ -10,8 +10,8 @@ namespace Retrocore.Debug;
 
 internal sealed partial class DebugSession
 {
-    // How long a save waits for a running program to reach the start of a statement.
-    private const double StatementWaitSeconds = 0.25;
+    // How much longer, past StatementWaitSeconds, a save runs on to BASIC's own code when no statement came.
+    private const double SettleSeconds = 0.25;
 
     private const ulong HashBasis = 0xCBF29CE484222325;
     private const ulong HashPrime = 0x100000001B3;
@@ -22,6 +22,12 @@ internal sealed partial class DebugSession
 
     // The version of the program in memory the last retro/basic/changed event gave.
     private string? _basicVersion;
+
+    /// <summary>
+    ///  Gets or sets how long, in the machine's seconds, a save waits for a running program to reach the start of a
+    ///  statement: a quarter of a second. A test sets it to 0 to save where the machine stopped.
+    /// </summary>
+    internal double StatementWaitSeconds { get; set; } = 0.25;
 
     /// <summary>
     ///  Registers the BASIC program requests.
@@ -161,8 +167,8 @@ internal sealed partial class DebugSession
                 }
                 else
                 {
-                    // In the ROM, BASIC is between statements, but only if it is the ROM paged in: a BBC Micro may be
-                    // running the DFS in BASIC's place.
+                    // In the ROM, BASIC is between statements, but only if it is the ROM paged in, as a BBC Micro may
+                    // be running the DFS in BASIC's place, and not in an interrupt's handler (ReachStatement).
                     if (!Target.InRom(Target.ProgramCounter))
                     {
                         throw new InvalidOperationException(
@@ -173,6 +179,12 @@ internal sealed partial class DebugSession
                     {
                         throw new InvalidOperationException(
                             $"BASIC did not reach a statement, and another ROM is paged in at ${Target.ProgramCounter:X4}. {StopFirst}");
+                    }
+
+                    if (Target.CallStack.InInterrupt())
+                    {
+                        throw new InvalidOperationException(
+                            $"BASIC did not reach a statement, and the CPU is in an interrupt's handler at ${Target.ProgramCounter:X4}. {StopFirst}");
                     }
                 }
             }
@@ -208,23 +220,34 @@ internal sealed partial class DebugSession
         };
     }
 
-    // Runs to the statement dispatch, ignoring breakpoints, for at most a quarter of a second of the machine's time;
+    // Runs to the statement dispatch, ignoring breakpoints, for at most StatementWaitSeconds of the machine's time;
     // ends between instructions either way. Returns whether it got there.
+    //
+    // A program waiting for a key, at INPUT or at the prompt after it ended, never gets there. Then it runs on, for at
+    // most SettleSeconds more, to an instruction in BASIC's own code: in the ROM, BASIC's paged in, and in no
+    // interrupt's handler. Where the wait happened to end is no place to save from: an IRQ may be at the RAM vector it
+    // goes through, as the CoCo's $010C, or in its ROM handler, whose stacked registers the prompt would drop with
+    // interrupts still masked; a handler returns long before the time runs out.
     private bool ReachStatement(BasicRom rom)
     {
         ForgetBoundaries();
         ulong end = Target.MachineTicks + (ulong)(Target.MachineHertz * StatementWaitSeconds);
+        ulong settled = end + (ulong)(Target.MachineHertz * SettleSeconds);
         while (true)
         {
             if (Target.IsInstructionBoundary)
             {
                 if (Target.ProgramCounter == rom.StatementStart && Target.BasicPagedIn) { return true; }
-                if (Target.MachineTicks >= end) { return false; }
+                if (Target.MachineTicks >= end && (Target.MachineTicks >= settled || InBasicCode)) { return false; }
             }
 
             Target.StepCycle();
         }
     }
+
+    // Whether the CPU is in BASIC's code, between instructions, rather than in another ROM, RAM or a handler.
+    private bool InBasicCode =>
+        Target.InRom(Target.ProgramCounter) && Target.BasicPagedIn && !Target.CallStack.InInterrupt();
 
     private JsonObject Unsaved(IReadOnlyList<BasicDiagnostic> diagnostics) =>
         new JsonObject

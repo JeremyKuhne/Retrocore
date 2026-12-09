@@ -62,6 +62,19 @@ internal interface IDebugCallStack
     bool IsSuspended(int index, int stackPointer);
 
     /// <summary>
+    ///  Gets whether the CPU is in an interrupt's handler: whether an active frame is one an interrupt's response
+    ///  pushed, or the 6502's BRK, which goes to the IRQ handler, rather than a call or the 6809's SWI.
+    /// </summary>
+    /// <returns>Whether it is.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   A suspended frame does not count: its stack was left, as code that resets the stack pointer leaves an
+    ///   interrupt's frame it will not return through.
+    ///  </para>
+    /// </remarks>
+    bool InInterrupt();
+
+    /// <summary>
     ///  Gets how many calls are in progress, suspended ones among them.
     /// </summary>
     /// <returns>The depth.</returns>

@@ -24,6 +24,9 @@ namespace Retrocore.Tests;
 [TestClass]
 public class BasicSaveInterruptTests
 {
+    // Where the 6809's IRQ goes through RAM on the CoCo: IRQVEC, a JMP to the ROM's handler.
+    private const ushort IrqVector = 0x010C;
+
     /// <summary>
     ///  A CoCo 2 stopped as an IRQ goes through IRQVEC, the JMP at $010C in RAM, or one instruction on, in Extended
     ///  BASIC's handler in the ROM, saves from its prompt once the handler returns.
@@ -47,7 +50,7 @@ public class BasicSaveInterruptTests
                 ["sound"] = "off"
             },
             "colorbasic",
-            handler: 0x010C,
+            handler: IrqVector,
             steps,
             mask: ("CC", 0x10),
             prompt);
@@ -64,21 +67,36 @@ public class BasicSaveInterruptTests
     {
         string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Coco");
         ushort wait = (ushort)CocoSdkModules.AssembleColorBasic(Path.Join(roms, "ColorBasic.asm"), 12).Symbols["WAITKY_LOOP"];
-        Refused(roms, wait);
+        Refused(roms, (IrqVector, [0x7E, (byte)(wait >> 8), (byte)wait]));   // JMP WAITKY_LOOP
     }
 
     /// <summary>
-    ///  A statement start reached inside a handler is not one to save from: here IRQVEC is made a JMP to GONE2, the
-    ///  statement loop's start, with IRQs masked and the interrupt's frame on the stack. BASIC finds the program's end
-    ///  there and goes back to wait at OK, still in the handler, so the save is refused rather than taken at GONE2.
+    ///  A statement start reached inside a handler is not one to save from. IRQVEC is made a JMP to a stub in RAM that
+    ///  clears A and calls GONE2, the statement loop's start, which with the zero flag set returns at once
+    ///  (<c>CONT_DONE</c>); the stub then waits at <c>WAITKY_LOOP</c> in the ROM, with IRQs masked and the
+    ///  interrupt's frame on the stack. GONE2 is reached once, in the handler, so the save is refused rather than
+    ///  taken there.
     /// </summary>
     [TestMethod]
     [Timeout(120000)]
     public void CocoSaveSkipsAStatementStartInsideAHandler()
     {
         string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Coco");
-        ushort gone = (ushort)CocoSdkModules.AssembleColorBasic(Path.Join(roms, "ColorBasic.asm"), 12).Symbols["GONE2"];
-        Refused(roms, gone);
+        IReadOnlyDictionary<string, long> symbols =
+            CocoSdkModules.AssembleColorBasic(Path.Join(roms, "ColorBasic.asm"), 12).Symbols;
+
+        ushort gone = (ushort)symbols["GONE2"];
+        ushort wait = (ushort)symbols["WAITKY_LOOP"];
+        const ushort Stub = 0x3000;
+        Refused(
+            roms,
+            (IrqVector, [0x7E, Stub >> 8, Stub & 0xFF]),                         // JMP Stub
+            (Stub,
+            [
+                0x4F,                                                            // CLRA
+                0xBD, (byte)(gone >> 8), (byte)gone,                             // JSR GONE2
+                0x7E, (byte)(wait >> 8), (byte)wait                              // JMP WAITKY_LOOP
+            ]));
     }
 
     /// <summary>
@@ -139,9 +157,9 @@ public class BasicSaveInterruptTests
         }
     }
 
-    // Stops a CoCo 2 at IRQVEC, makes it a JMP to a ROM address, and saves with no wait: refused, as the handler
-    // never returns, and nothing is written.
-    private static void Refused(string roms, ushort jump)
+    // Stops a CoCo 2 at IRQVEC, writes code that keeps the handler from returning, and saves with no wait: refused,
+    // and nothing is written.
+    private static void Refused(string roms, params (ushort Address, byte[] Code)[] patches)
     {
         using DapTestClient client = StopInHandler(
             new()
@@ -153,16 +171,18 @@ public class BasicSaveInterruptTests
                 ["sound"] = "off"
             },
             "colorbasic",
-            handler: 0x010C,
+            handler: IrqVector,
             out string program);
 
         try
         {
-            client.Request("writeMemory", new()
+            foreach ((ushort address, byte[] code) in patches)
             {
-                ["memoryReference"] = "0x010C",
-                ["data"] = Convert.ToBase64String([0x7E, (byte)(jump >> 8), (byte)jump])
-            });
+                client.Request("writeMemory", new()
+                {
+                    ["memoryReference"] = $"0x{address:X4}", ["data"] = Convert.ToBase64String(code)
+                });
+            }
 
             client.Session.StatementWaitSeconds = 0;
             string refused = client.Fails("retro/basic/write", new() { ["text"] = "10 PRINT 42\n" });

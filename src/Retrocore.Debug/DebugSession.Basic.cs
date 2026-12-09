@@ -25,7 +25,8 @@ internal sealed partial class DebugSession
 
     /// <summary>
     ///  Gets or sets how long, in the machine's seconds, a save waits for a running program to reach the start of a
-    ///  statement: a quarter of a second. A test sets it to 0 so that the wait ends where the machine stopped.
+    ///  statement: a quarter of a second, after which it runs on for up to <see cref="SettleSeconds"/> more to BASIC's
+    ///  own code. A test sets it to 0 so that the save looks for BASIC's code from where the machine stopped.
     /// </summary>
     internal double StatementWaitSeconds { get; set; } = 0.25;
 

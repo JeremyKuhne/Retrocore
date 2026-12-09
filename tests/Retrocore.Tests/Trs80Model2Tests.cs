@@ -73,7 +73,8 @@ public class Trs80Model2Tests
 
     /// <summary>
     ///  The boot ROM's program shows READY, takes the clock's NMI 30 times a second and each key through the CTC in
-    ///  mode 2, the daisy chain releasing the CTC at each RETI.
+    ///  mode 2, the daisy chain releasing the CTC at each RETI. The keyboard's first code is the <c>$FF</c> it sends at
+    ///  power-on.
     /// </summary>
     [TestMethod]
     public void TestRomTakesKeysAndTheClock()
@@ -91,7 +92,7 @@ public class Trs80Model2Tests
         machine.Bus.Keyboard.Type((byte)'B');
         machine.Bus.Keyboard.Type(0x1E);
         machine.Run(Trs80Model2Timing.ClockHertz / 10);
-        machine.Bus.Peek(0x4002).Should().Be(3);
+        machine.Bus.Peek(0x4002).Should().Be(4, "the keyboard's $FF at power-on and the three typed");
         machine.Bus.Peek(0x4000).Should().Be(0x1E);
         machine.Bus.Keyboard.IsTyping.Should().BeFalse();
     }
@@ -708,7 +709,11 @@ public class Trs80Model2Tests
             new Trs80Model2Configuration(),
             new Trs80Model2Roms(result.Sections[0].Bytes.Span, new byte[Trs80Model2Roms.CharacterGeneratorSize]));
 
-        machine.Run(Trs80Model2Timing.ClockHertz / 20);
+        // The keyboard's $FF at power-on runs the handler through first.
+        for (int step = 0; step < 100_000 && machine.Bus.Peek(0x4004) == 0; step++) { machine.Run(10); }
+        machine.Bus.Peek(0x4004).Should().Be(1, "the power-on code's handler finished");
+        machine.Bus.Write(0x4003, 0);
+        machine.Bus.Write(0x4004, 0);
         machine.Bus.Keyboard.Type((byte)'A');
         for (int step = 0; step < 100_000 && machine.Bus.Peek(0x4003) == 0; step++) { machine.Run(10); }
         machine.Bus.Peek(0x4003).Should().Be(1, "the key's handler started");

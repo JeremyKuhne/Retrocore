@@ -121,7 +121,7 @@ public class BasicSaveInterruptTests
             mask: ("P", 0x04),
             prompt: null);
 
-    // Stops at the next IRQ's handler, at the prompt, then saves with no wait.
+    // Stops at an IRQ's handler at the prompt, as StopInHandler does, then saves with no wait.
     private static void Save(
         JsonObject launch,
         string dialect,

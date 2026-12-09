@@ -221,8 +221,8 @@ internal sealed partial class DebugSession
         };
     }
 
-    // Runs to the statement dispatch, ignoring breakpoints, for at most StatementWaitSeconds of the machine's time;
-    // ends between instructions either way. Returns whether it got there.
+    // Runs to the statement dispatch, ignoring breakpoints, for at most StatementWaitSeconds of the machine's time,
+    // then SettleSeconds more as below; ends between instructions either way. Returns whether it got there.
     //
     // A program waiting for a key, at INPUT or at the prompt after it ended, never gets there. Then it runs on, for at
     // most SettleSeconds more, to an instruction in BASIC's own code: in the ROM, BASIC's paged in, and in no

@@ -18,8 +18,8 @@ namespace Retrocore.Tests;
 ///   ended was the instruction the save started from: at the CoCo's IRQVEC in RAM it refused ("the CPU is at $010C,
 ///   outside the ROM"), and in a handler in the ROM it put BASIC at its prompt with the handler's frame dropped and
 ///   IRQs still masked, which on a C64 also stops the keyboard scan. Each test sets the wait for a statement to
-///   nothing, so that the save looks for BASIC's code from where the machine stopped, which a quarter of a second's
-///   wait ends at only by chance.
+///   nothing, so that the save looks for BASIC's code from where the machine stopped; the quarter of a second's
+///   wait would run the machine on, and stop in a handler only by chance.
 ///  </para>
 /// </remarks>
 [TestClass]

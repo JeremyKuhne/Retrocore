@@ -92,6 +92,8 @@ internal sealed class AnalysisEvaluator
         {
             case "MOS6502":
                 return M6502(bus, ProcessorVariant.Mos6502, set);
+            case "MOS8502":
+                return M6502(bus, ProcessorVariant.Mos8502, set);
             case "WDC65C02" or "65SC02":
                 return M6502(bus, ProcessorVariant.Wdc65C02, set);
             case "ROCKWELL65C02":

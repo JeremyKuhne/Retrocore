@@ -20,6 +20,7 @@ public class ProcessorConformanceTests
     [TestMethod]
     [TestCategory("Conformance")]
     [DataRow(ProcessorVariant.Mos6502, "6502")]
+    [DataRow(ProcessorVariant.Mos8502, "6502")]
     [DataRow(ProcessorVariant.Wdc65C02, "wdc65c02")]
     [DataRow(ProcessorVariant.Rockwell65C02, "rockwell65c02")]
     public void AllSingleStepVectorsMatch(ProcessorVariant variant, string directory)

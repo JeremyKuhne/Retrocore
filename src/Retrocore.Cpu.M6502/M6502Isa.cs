@@ -40,6 +40,7 @@ public static partial class M6502Isa
             nameof(ProcessorVariant.Mos6502) => ProcessorVariant.Mos6502,
             nameof(ProcessorVariant.Wdc65C02) or "65SC02" => ProcessorVariant.Wdc65C02,
             nameof(ProcessorVariant.Rockwell65C02) => ProcessorVariant.Rockwell65C02,
+            nameof(ProcessorVariant.Mos8502) => ProcessorVariant.Mos8502,
             _ => null
         } : null;
 

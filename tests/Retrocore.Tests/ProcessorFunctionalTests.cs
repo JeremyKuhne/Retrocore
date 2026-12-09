@@ -20,6 +20,7 @@ public class ProcessorFunctionalTests
     [TestMethod]
     [TestCategory("Functional")]
     [DataRow(ProcessorVariant.Mos6502, false)]
+    [DataRow(ProcessorVariant.Mos8502, false)]
     [DataRow(ProcessorVariant.Wdc65C02, false)]
     [DataRow(ProcessorVariant.Rockwell65C02, false)]
     [DataRow(ProcessorVariant.Wdc65C02, true)]
@@ -61,6 +62,7 @@ public class ProcessorFunctionalTests
     /// <param name="variant">The CPU variant.</param>
     [TestMethod]
     [DataRow(ProcessorVariant.Mos6502)]
+    [DataRow(ProcessorVariant.Mos8502)]
     [DataRow(ProcessorVariant.Wdc65C02)]
     [DataRow(ProcessorVariant.Rockwell65C02)]
     public void BenchmarkWorkloadHasExactCycleDenominator(ProcessorVariant variant)

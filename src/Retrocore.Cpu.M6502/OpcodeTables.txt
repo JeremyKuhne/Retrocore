@@ -25,7 +25,7 @@ flag C carry "Set when an add carries out of bit 7, or a subtract or compare doe
 bit-suffix BBR BBS RMB SMB          # these mnemonics end in the bit they test or change, opcode bits 4-6
 prefer EA                           # NOP's official encoding wins over the undocumented ones before it
 subset 65SC02 of Wdc65C02 exclude WAI STP BBR BBS RMB SMB message "Instruction '{0}' is not in the 65SC02 subset."
-indirect-page-wrap Mos6502          # NMOS JMP ($xxFF) reads its high byte from $xx00
+indirect-page-wrap Mos6502 Mos8502  # NMOS JMP ($xxFF) reads its high byte from $xx00
 vectors FFFA FFFC FFFE              # NMI, RESET and IRQ/BRK, which analysis follows in this order
 
 # Control flow, for disassembly and analysis. Mnemonic:Form entries override the mnemonic's own class.
@@ -674,3 +674,5 @@ FF BBS ZeroPageRelative
 [Rockwell65C02 : Wdc65C02]
 CB NOP Implied
 DB NOP ZeroPageIndexedX
+
+[Mos8502 : Mos6502]

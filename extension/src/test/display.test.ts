@@ -458,10 +458,13 @@ test("the Model II holds its keys on its keyboard's matrix while they are down, 
     // The extension moving the screen to another session, which lets go of the keys held on the one it left, lets
     // the screen's keys and Repeat button up too.
     repeat.dispatch("click");
+    assert.equal(repeat.getAttribute("aria-pressed"), "true");
     key("keydown", "KeyE", "e");
     posted.splice(0);
     window.dispatch("message", { data: { matrixReleased: true } });
     assert.equal(repeat.getAttribute("aria-pressed"), "false");
+    assert.deepEqual(posted.splice(0), [matrix("E", false), matrix("REPEAT", false)],
+        "each key still held is let go, for the extension to pass on if it went down on the new session");
     key("keyup", "KeyE", "e");
     assert.deepEqual(posted.splice(0), [], "E's release went with the others");
 

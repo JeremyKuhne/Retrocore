@@ -393,8 +393,13 @@ function drawBeam(ctx,beam){
 }
 window.addEventListener('message',event=>{
     if(event.data&&event.data.audio){play(event.data.audio);return;}
-    // The screen moved to another session, which let go of the Model II's keys held on the one it left.
-    if(event.data&&event.data.matrixReleased){model2Held.clear();unlatchModel2Repeat();return;}
+    // The screen moved to another session, which let go of the Model II's keys held on the one it left. A key sent
+    // down as it moved went to the new one, so each still held is let go too: the extension passes on only those the
+    // new session has down.
+    if(event.data&&event.data.matrixReleased){
+        for(const name of new Set([...model2Held].map(code=>model2Keys[code]).concat(model2Repeat?['REPEAT']:[])))holdModel2(name,false);
+        model2Held.clear();unlatchModel2Repeat();return;
+    }
     if(event.data&&typeof event.data.basic==='boolean'){document.getElementById('basic').hidden=!event.data.basic;return;}
     if(event.data&&event.data.ended){showOff(event.data.ended);return;}
     // A new session's first frame finds its keyboard with no key down, whatever was clicked while the machine was off.
@@ -663,9 +668,8 @@ watchRatio();
 function showKeys(){
     layout();
     // Keypad keys held as the machine, its model, its standard or a 64's VIC-II changed are not sent again: their keyup
-    // may not be the 64's. The Model II's keys held and the Repeat button come up with nothing sent: a release now would
-    // go to the session whose frame changed the machine, not to the Model II, and a new Model II's keyboard has none
-    // down.
+    // may not be the 64's. The Model II's keys held and the Repeat button come up with nothing sent: the extension has
+    // let go of them on the session the screen left, and a new Model II's keyboard has none down.
     stickHeld.clear();
     model2Held.clear();
     unlatchModel2Repeat();

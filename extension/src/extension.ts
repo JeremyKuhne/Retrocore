@@ -57,6 +57,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     // Which screen the panel's tab icon shows, so a run of frames does not set it again each time.
     let panelScreen: string | undefined;
     let displaySession: vscode.DebugSession | undefined;
+    // The machine the latest frame showed.
+    let displayMachine: unknown;
     // The session the panel last showed, once it has ended: Restart starts its launch again.
     let endedSession: { name: string; configuration: vscode.DebugConfiguration; folder: vscode.WorkspaceFolder | undefined } | undefined;
     // Whether the panel's BASIC button shows, as it was last told.
@@ -310,6 +312,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     displaySession = session;
                     endedSession = undefined;
                     const machine = typeof message.body === "object" && message.body !== null && "machine" in message.body ? message.body.machine : undefined;
+                    displayMachine = machine;
                     const model = typeof message.body === "object" && message.body !== null && "model" in message.body && typeof message.body.model === "string" ? message.body.model : undefined;
                     const standard = typeof message.body === "object" && message.body !== null && "standard" in message.body ? message.body.standard : undefined;
                     const title = machine === "trs80-model1" ? "TRS-80 Model I"
@@ -356,7 +359,13 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         // The page focuses its screen as it loads only when the panel takes the keyboard: a page
                         // that loads after VS Code has shown a stop's source would otherwise take its focus.
                         panel.webview.html = webviewHtml(nonce, running);
-                        panel.onDidDispose(() => { panel = undefined; panelBasic = undefined; }, undefined, context.subscriptions);
+                        panel.onDidDispose(() => {
+                            panel = undefined;
+                            panelBasic = undefined;
+                            // The screen's keys can no longer come up, so they are let go now.
+                            const left = heldMatrix.show(undefined);
+                            if (left !== undefined) void left.customRequest("trs80m2/key", { releaseAll: true }).then(undefined, showError);
+                        }, undefined, context.subscriptions);
                         panel.webview.onDidReceiveMessage((input: unknown) => {
                             if (panelKeyCode(input) !== undefined) {
                                 if (displaySession !== undefined) {
@@ -366,7 +375,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 // The Model II's keys, held on its keyboard's matrix while the screen's are down. A key
                                 // let go goes only to the session it went down on.
                                 const key = panelMatrixKey(input);
-                                if (displaySession !== undefined && key !== undefined) {
+                                if (displaySession !== undefined && displayMachine === "trs80-model2" && key !== undefined) {
                                     if (key.pressed) heldMatrix.press(displaySession, key.key);
                                     if (key.pressed || heldMatrix.release(displaySession, key.key)) {
                                         void displaySession.customRequest("trs80m2/key", key).then(undefined, showError);

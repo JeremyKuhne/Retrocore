@@ -5,7 +5,7 @@
 /**
  * The Model II's keys the screen holds down, and the debug session each went to. The screen shows whichever session
  * sent the latest frame, so a key let go after the screen moves to another session would otherwise go to that one,
- * a machine without the key, and stay down on its own.
+ * which does not have it down, and stay down on the session it left.
  */
 export class HeldMatrixKeys<Session> {
     private session: Session | undefined;
@@ -29,8 +29,8 @@ export class HeldMatrixKeys<Session> {
     }
 
     /**
-     * The screen shows a session: returns the session the keys held must all be let go on, if it was another with keys
-     * down, and forgets them.
+     * The screen shows a session, or none as it closes: returns the session the keys held must all be let go on, if it
+     * was another with keys down, and forgets them.
      */
     show(session: Session | undefined): Session | undefined {
         if (this.session === session) return undefined;

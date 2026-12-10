@@ -26,11 +26,19 @@ test("moving the screen to another session lets go of the keys held on the one i
     assert.equal(held.release("model2", "A"), false);
     assert.equal(held.show("model2"), undefined, "nothing is down any more");
 
-    // A second Model II gets the keys pressed after the move, and the first its release of those before it.
+    // A second Model II session gets the keys pressed after the move; the first gets a releaseAll for B.
     held.press("model2", "B");
     assert.equal(held.show("other model2"), "model2");
     held.press("other model2", "C");
+    assert.equal(held.release("other model2", "B"), false, "B went up on the first");
     assert.equal(held.release("other model2", "C"), true);
+
+    // A session with every key let go has nothing to let go when the screen moves, nor when it closes.
+    held.press("model2", "D");
+    assert.equal(held.release("model2", "D"), true);
+    assert.equal(held.show("c64"), undefined);
+    held.press("c64 model2", "F");
+    assert.equal(held.show(undefined), "c64 model2", "closing the screen lets go of F");
 });
 
 test("a session that ends takes its keys with it", () => {

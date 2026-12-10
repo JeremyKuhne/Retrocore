@@ -453,7 +453,20 @@ test("the Model II holds its keys on its keyboard's matrix while they are down, 
     key("keydown", "KeyC", "c");
     key("keyup", "KeyC", "c");
     assert.deepEqual(posted.splice(0).filter(message => "matrix" in (message as object)),
-        [matrix("REPEAT", true), matrix("C", true), matrix("C", false)], "keys go to the new session as usual");
+        [matrix("REPEAT", true), matrix("REPEAT", false), matrix("C", true), matrix("C", false)],
+        "REPEAT, clicked while off, is let go as the new session's first frame comes, which the extension passes on only "
+        + "if it reached that session; keys go to the new session as usual");
+
+    // A key held down while the machine is off, which may reach a session that has just started, is let go as that
+    // session's first frame comes; its own release then sends nothing more.
+    window.dispatch("message", { data: { ended: { name: "Model II" } } });
+    key("keydown", "KeyG", "g");
+    window.dispatch("message", { data: {
+        machine: "trs80-model2", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    key("keyup", "KeyG", "g");
+    assert.deepEqual(posted.splice(0).filter(message => "matrix" in (message as object)), [matrix("G", true), matrix("G", false)]);
 
     // The extension moving the screen to another session, which lets go of the keys held on the one it left, lets
     // the screen's keys and Repeat button up too.

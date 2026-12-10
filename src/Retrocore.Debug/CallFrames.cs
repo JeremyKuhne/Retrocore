@@ -126,7 +126,8 @@ internal sealed class CallFrames
     internal void Moved(int before, int after, int stack, bool load)
     {
         // A frame suspended before a push, whose return address changed, was overwritten while suspended, even when the
-        // push that wrote its last byte brought the stack pointer back to it. One that stays suspended is pruned below.
+        // push that wrote its last byte to be pulled brought the stack pointer back to it. One that stays suspended is
+        // pruned below.
         if (after != before && !Rose(before, after)) { Prune(before, stack); }
         if (!load && Rose(before, after))
         {

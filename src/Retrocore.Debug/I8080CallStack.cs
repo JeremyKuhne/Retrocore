@@ -16,8 +16,8 @@ namespace Retrocore.Debug;
 ///   opcode its device supplies instead, judged as fetched: its <c>RST</c> or <c>CALL</c> (whose address the CPU reads
 ///   from memory at PC) is the interrupt's frame, its <c>PUSH</c> none. Instructions are judged by the opcode the CPU
 ///   fetched, not memory read afterwards. <c>PUSH</c> also lowers SP by two and is neither. <c>LXI SP</c> and
-///   <c>SPHL</c> load SP, which ends no call: frames below the new SP are suspended, to the contract
-///   <see cref="CallFrames"/> states.
+///   <c>SPHL</c> load SP, which ends no call: the frames whose return address the new SP is past are suspended, to the
+///   contract <see cref="CallFrames"/> states.
 ///  </para>
 /// </remarks>
 internal sealed class I8080CallStack : FrameTracker

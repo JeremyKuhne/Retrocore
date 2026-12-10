@@ -11,14 +11,14 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A <c>CALL</c>, a taken conditional call or an <c>RST</c> pushes its return address; an interrupt or NMI pushes
-///   the address of the instruction it interrupted, as does a mode 0 device's <c>RST</c>; its <c>CALL</c> pushes PC
-///   past the address the CPU then reads from memory there. What ran is judged from the bytes the CPU fetched and
-///   whether it was taking an interrupt (<see cref="Z80Instruction"/>), not from memory read afterwards. A call stays
-///   in progress until the stack unwinds past it, so a <c>RET</c>, a routine that drops its return address, or one that
-///   returns elsewhere (as BASIC's <c>RST $08</c> skips its inline byte) ends it; a suspended call also ends when its
-///   return address is overwritten. Loading SP ends nothing: frames below the new SP are suspended, to the contract
-///   <see cref="CallFrames"/> states.
+///   A <c>CALL</c>, a taken conditional call or an <c>RST</c> pushes its return address; an interrupt or NMI pushes the
+///   address of the instruction it interrupted, as does a mode 0 device's <c>RST</c>; its <c>CALL</c> pushes PC past
+///   the address the CPU then reads from memory there. What ran is judged from the bytes the CPU fetched and whether it
+///   was taking an interrupt (<see cref="Z80Instruction"/>), not from memory read afterwards. A call stays in progress
+///   until the stack unwinds past it, so a <c>RET</c>, a routine that drops its return address, or one that returns
+///   elsewhere (as BASIC's <c>RST $08</c> skips its inline byte) ends it; a suspended call also ends when its return
+///   address is overwritten. Loading SP ends nothing: the frames whose return address the new SP is past are suspended,
+///   to the contract <see cref="CallFrames"/> states.
 ///  </para>
 /// </remarks>
 internal sealed class Z80CallStack : FrameTracker

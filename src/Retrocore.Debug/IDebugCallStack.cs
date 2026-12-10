@@ -34,7 +34,8 @@ internal interface IDebugCallStack
 
     /// <summary>
     ///  Gets whether a caller's frame is suspended: its stack is not the one in use, or a load moved the stack pointer
-    ///  past its return address. It stays tracked, and is active again once the stack pointer comes back.
+    ///  past its return address's last byte to be pulled. It stays tracked, and is active again once the stack pointer
+    ///  comes back.
     /// </summary>
     /// <param name="index">The frame's place in <see cref="Frames"/>, from 1.</param>
     /// <returns>Whether it is.</returns>

@@ -307,7 +307,7 @@ public sealed class PetBasic4ExtensionTests
             AssemblyResult native = AssembleExtension(legacy, original ? 0 : 1);
             foreach (bool useNative in new[] { false, true })
             {
-                RecordingBus bus = new();
+                RecordingBus<ushort, byte> bus = new();
                 legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
                 if (useNative)
                 {
@@ -330,7 +330,7 @@ public sealed class PetBasic4ExtensionTests
                 ];
 
                 getByte.CopyTo(bus.Memory, checked((int)native.Symbol("GETBYT")));
-                Processor<RecordingBus> cpu = Start(bus, native, "DOSPAR");
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "DOSPAR");
                 ushort finish = destination == "RETURN" ? ReturnAddress : checked((ushort)native.Symbol(destination));
                 RunUntil(cpu, finish, 600);
                 if (destination == "RETURN")
@@ -371,7 +371,7 @@ public sealed class PetBasic4ExtensionTests
             AssemblyResult native = AssembleExtension(legacy, original ? 0 : 1);
             foreach (bool useNative in new[] { false, true })
             {
-                RecordingBus bus = new();
+                RecordingBus<ushort, byte> bus = new();
                 legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
                 if (useNative)
                 {
@@ -384,7 +384,7 @@ public sealed class PetBasic4ExtensionTests
                 bus.Memory[textPointer] = 0x00;
                 bus.Memory[textPointer + 1] = 0x06;
                 Encoding.ASCII.GetBytes(text + "\0").CopyTo(bus.Memory, 0x0600);
-                Processor<RecordingBus> cpu = Start(bus, native, "RECORD");
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "RECORD");
                 RunUntil(cpu, checked((ushort)native.Symbol(destination)), 10_000);
                 if (destination == "BOBREC")
                 {
@@ -430,7 +430,7 @@ public sealed class PetBasic4ExtensionTests
         AssemblyResult native = AssembleExtension(legacy, revised: 1);
         foreach (bool useNative in new[] { false, true })
         {
-            RecordingBus bus = new();
+            RecordingBus<ushort, byte> bus = new();
             legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
             if (useNative)
             {
@@ -452,7 +452,7 @@ public sealed class PetBasic4ExtensionTests
             int flags = checked((int)native.Symbol("PRSCHK"));
             bus.Memory[flags] = (byte)priorFlags;
             StatusRegister status = StatusRegister.Unused | (duplicate ? 0 : StatusRegister.Zero);
-            Processor<RecordingBus> cpu = Start(bus, native, "NEWNAM", status: status);
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "NEWNAM", status: status);
             ushort finish = destination == "RETURN" ? ReturnAddress : checked((ushort)native.Symbol(destination));
             RunUntil(cpu, finish, 60);
             if (destination == "RETURN")
@@ -480,7 +480,7 @@ public sealed class PetBasic4ExtensionTests
     public void DiskTemplateBuildsSequentialAndRelativeNames(int recordLength, string expected)
     {
         AssemblyResult native = AssembleExtension(Legacy(original: false), revised: 1);
-        RecordingBus bus = NativeBus(native);
+        RecordingBus<ushort, byte> bus = NativeBus(native);
         int filename = checked((int)native.Symbol("FNADR"));
         bus.Memory[filename] = 0x00;
         bus.Memory[filename + 1] = 0x06;
@@ -490,7 +490,7 @@ public sealed class PetBasic4ExtensionTests
         bus.Memory[checked((int)native.Symbol("DRIVE1"))] = 1;
         bus.Memory[checked((int)native.Symbol("LRECL"))] = (byte)recordLength;
         bus.Memory[checked((int)native.Symbol("SATUS"))] = 0x55;
-        Processor<RecordingBus> cpu = Start(bus, native, "SENDP", accumulator: 7, y: 2);
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "SENDP", accumulator: 7, y: 2);
         RunUntil(cpu, ReturnAddress, 250);
         int buffer = checked((int)native.Symbol("TBUFF"));
         byte[] expectedBytes = Convert.FromHexString(expected);
@@ -510,7 +510,7 @@ public sealed class PetBasic4ExtensionTests
     public void DiskStatusAllocationAndInvalidationMaintainTheBacklink(bool original)
     {
         AssemblyResult native = AssembleExtension(Legacy(original), original ? 0 : 1);
-        RecordingBus bus = NativeBus(native);
+        RecordingBus<ushort, byte> bus = NativeBus(native);
         byte[] allocation = [0xA2, 0x00, 0xA0, 0x40, 0x60];
         allocation.CopyTo(bus.Memory, checked((int)native.Symbol("GETSPA")));
         foreach (string entry in (string[])["TALK", "SECND", "UNTLK"])
@@ -524,7 +524,7 @@ public sealed class PetBasic4ExtensionTests
         int status = checked((int)native.Symbol("SATUS"));
         int device = checked((int)native.Symbol("FA"));
         bus.Memory[status] = 0x55;
-        Processor<RecordingBus> cpu = Start(bus, native, "ERRCHL");
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "ERRCHL");
         RunUntil(cpu, ReturnAddress, 600);
         bus.Memory[descriptor].Should().Be(40);
         bus.Memory[descriptor + 1].Should().Be(0);
@@ -553,7 +553,7 @@ public sealed class PetBasic4ExtensionTests
     public void EmptyDiskStatusInvalidationDoesNotTouchTheStalePointer()
     {
         AssemblyResult native = AssembleExtension(Legacy(original: false), revised: 1);
-        RecordingBus bus = NativeBus(native);
+        RecordingBus<ushort, byte> bus = NativeBus(native);
         int descriptor = checked((int)native.Symbol("DSDESC"));
         int status = checked((int)native.Symbol("SATUS"));
         bus.Memory[descriptor] = 0;
@@ -562,7 +562,7 @@ public sealed class PetBasic4ExtensionTests
         bus.Memory[0x1234 + 40] = 0xAA;
         bus.Memory[0x1234 + 41] = 0x55;
         bus.Memory[status] = 0xFF;
-        Processor<RecordingBus> cpu = Start(bus, native, "OLDCLR", y: 0x57);
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "OLDCLR", y: 0x57);
         RunUntil(cpu, ReturnAddress, 60);
         bus.Memory[status].Should().Be(0);
         bus.Memory[descriptor].Should().Be(0);
@@ -591,12 +591,12 @@ public sealed class PetBasic4ExtensionTests
     public void ConfirmationDistinguishesDirectModeAndExactAnswers(bool direct, string answer, bool rejected, int consumed)
     {
         AssemblyResult native = AssembleExtension(Legacy(original: false), revised: 1);
-        RecordingBus bus = NativeBus(native);
+        RecordingBus<ushort, byte> bus = NativeBus(native);
         InstallInput(bus, checked((int)native.Symbol("BASIN")), answer);
         bus.Memory[checked((int)native.Symbol("MSG"))] = 0x60;
         bus.Memory[checked((int)native.Symbol("CLRCH"))] = 0x60;
         bus.Memory[checked((int)native.Symbol("TXTPTR")) + 1] = direct ? (byte)2 : (byte)4;
-        Processor<RecordingBus> cpu = Start(bus, native, "RUSURE", status: StatusRegister.Unused | StatusRegister.Carry);
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "RUSURE", status: StatusRegister.Unused | StatusRegister.Carry);
         RunUntil(cpu, ReturnAddress, 150);
         cpu.Registers.Status.HasFlag(StatusRegister.Carry).Should().Be(rejected);
         bus.Memory[InputCounter].Should().Be((byte)consumed);
@@ -614,11 +614,11 @@ public sealed class PetBasic4ExtensionTests
     public void OpenChoosesTheFirstUnusedSecondaryAddress(string used, int expected)
     {
         AssemblyResult native = AssembleExtension(Legacy(original: false), revised: 1);
-        RecordingBus bus = NativeBus(native);
+        RecordingBus<ushort, byte> bus = NativeBus(native);
         byte[] entries = Convert.FromHexString(used);
         entries.CopyTo(bus.Memory, checked((int)native.Symbol("SAT")));
         bus.Memory[checked((int)native.Symbol("LDTND"))] = (byte)entries.Length;
-        Processor<RecordingBus> cpu = Start(bus, native, "ENTRY0");
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "ENTRY0");
         RunUntil(cpu, ReturnAddress, 100);
         bus.Memory[checked((int)native.Symbol("SA"))].Should().Be((byte)expected);
         cpu.Registers.Y.Should().Be((byte)expected);
@@ -631,14 +631,14 @@ public sealed class PetBasic4ExtensionTests
     public void MonitorBreakSavesRegistersAndCorrectsTheProgramCounter()
     {
         AssemblyResult native = AssembleExtension(Legacy(original: false), revised: 1);
-        RecordingBus bus = NativeBus(native);
+        RecordingBus<ushort, byte> bus = NativeBus(native);
         bus.Memory[checked((int)native.Symbol("CLRCH"))] = 0x60;
         int vector = checked((int)native.Symbol("CINV"));
         bus.Memory[vector] = 0x34;
         bus.Memory[vector + 1] = 0x12;
         byte[] stack = [0x66, 0x55, 0x44, 0xB5, 0x00, 0x40];
         stack.CopyTo(bus.Memory, 0x01FA);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -669,8 +669,8 @@ public sealed class PetBasic4ExtensionTests
     public void MonitorRegisterSelectionReturnsTheSavedStatusBlock()
     {
         AssemblyResult native = AssembleExtension(Legacy(original: false), revised: 1);
-        RecordingBus bus = NativeBus(native);
-        Processor<RecordingBus> cpu = Start(bus, native, "SETR");
+        RecordingBus<ushort, byte> bus = NativeBus(native);
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "SETR");
         RunUntil(cpu, ReturnAddress, 30);
         int pointer = checked((int)native.Symbol("TMP0"));
         int selected = bus.Memory[pointer] | (bus.Memory[pointer + 1] << 8);
@@ -685,7 +685,7 @@ public sealed class PetBasic4ExtensionTests
     public void MonitorGoRestoresTheSavedMachineState()
     {
         AssemblyResult native = AssembleExtension(Legacy(original: false), revised: 1);
-        RecordingBus bus = NativeBus(native);
+        RecordingBus<ushort, byte> bus = NativeBus(native);
         int basin = checked((int)native.Symbol("BASIN"));
         byte[] carriageReturn = [0xA9, 0x0D, 0x60];
         carriageReturn.CopyTo(bus.Memory, basin);
@@ -698,7 +698,7 @@ public sealed class PetBasic4ExtensionTests
         bus.Memory[checked((int)native.Symbol("YR"))] = 0x66;
         bus.Memory[checked((int)native.Symbol("INVL"))] = 0xBC;
         bus.Memory[checked((int)native.Symbol("INVH"))] = 0x9A;
-        Processor<RecordingBus> cpu = Start(bus, native, "MGO");
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "MGO");
         RunUntil(cpu, 0x4211, 60);
         cpu.Registers.StackPointer.Should().Be(0xE8);
         cpu.Registers.Accumulator.Should().Be(0x44);
@@ -748,14 +748,14 @@ public sealed class PetBasic4ExtensionTests
     private static AssemblyResult Legacy(bool original) =>
         PetLegacyBasic.Assemble(PetInputs, PetModel.Pet4032, original);
 
-    private static RecordingBus NativeBus(AssemblyResult native)
+    private static RecordingBus<ushort, byte> NativeBus(AssemblyResult native)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         return bus;
     }
 
-    private static void InstallCharacterReader(RecordingBus bus, AssemblyResult native, AssemblyResult legacy)
+    private static void InstallCharacterReader(RecordingBus<ushort, byte> bus, AssemblyResult native, AssemblyResult legacy)
     {
         int reader = checked((int)native.Symbol("CHRGET"));
         int length = checked((int)(native.Symbol("RNDX") - reader));
@@ -763,7 +763,7 @@ public sealed class PetBasic4ExtensionTests
         legacy.Sections[0].Bytes.Span.Slice(template, length).CopyTo(bus.Memory.AsSpan(reader));
     }
 
-    private static void InstallInput(RecordingBus bus, int entry, string text)
+    private static void InstallInput(RecordingBus<ushort, byte> bus, int entry, string text)
     {
         byte[] stub =
         [
@@ -774,8 +774,8 @@ public sealed class PetBasic4ExtensionTests
         Encoding.ASCII.GetBytes(text).CopyTo(bus.Memory, InputBytes);
     }
 
-    private static Processor<RecordingBus> Start(
-        RecordingBus bus,
+    private static Processor<RecordingBus<ushort, byte>> Start(
+        RecordingBus<ushort, byte> bus,
         AssemblyResult native,
         string entry,
         byte accumulator = 0,
@@ -784,7 +784,7 @@ public sealed class PetBasic4ExtensionTests
     {
         bus.Memory[0x01FE] = (byte)((ReturnAddress - 1) & 0xFF);
         bus.Memory[0x01FF] = (byte)((ReturnAddress - 1) >> 8);
-        return new Processor<RecordingBus>(bus)
+        return new Processor<RecordingBus<ushort, byte>>(bus)
         {
             Registers = new()
             {
@@ -797,7 +797,7 @@ public sealed class PetBasic4ExtensionTests
         };
     }
 
-    private static void RunUntil(Processor<RecordingBus> cpu, ushort destination, int limit)
+    private static void RunUntil(Processor<RecordingBus<ushort, byte>> cpu, ushort destination, int limit)
     {
         for (int instruction = 0; instruction < limit && cpu.Registers.ProgramCounter != destination; instruction++)
         {

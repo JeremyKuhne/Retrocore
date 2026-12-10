@@ -27,7 +27,7 @@ namespace Retrocore.Debug;
 ///  </para>
 /// </remarks>
 /// <typeparam name="TBus">The machine's bus.</typeparam>
-internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcessorBus, IIoBus
+internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     // SYSTEM's loader, the same in Level II 1.2 and 1.3 and the Model III's ROM.
     private const ushort LoaderBlocks = 0x02E7;             // GETDT

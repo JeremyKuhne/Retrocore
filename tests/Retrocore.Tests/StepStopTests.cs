@@ -98,11 +98,11 @@ public class StepStopTests
     [TestMethod]
     public void Mos6502StepRunsThroughResetToAnInstruction()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0xFFFC] = 0x00;
         bus.Memory[0xFFFD] = 0x30;
         bus.Memory[0x3000] = 0xEA; // NOP
-        Processor<RecordingBus> cpu = new(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus);
 
         cpu.Reset();
         cpu.IsResetting.Should().BeTrue();

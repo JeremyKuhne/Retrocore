@@ -21,7 +21,7 @@ namespace Retrocore.Cpu.I8080;
 ///   memory. HOLD is not modelled.
 ///  </para>
 /// </remarks>
-public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIoBus
+public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     // The activity of a state that READY stretched; LastCycle reports it as no operation, stalled.
     private const BusOperation StalledActivity = (BusOperation)0xFF;
@@ -36,15 +36,15 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
     /// <param name="variant">The CPU: the 8080 or the 8085.</param>
     /// <exception cref="ArgumentOutOfRangeException">The variant is undefined.</exception>
     /// <exception cref="ArgumentException">
-    ///  The bus implements <see cref="IOpcodeFetchBus"/>, which only the 6502 calls.
+    ///  The bus implements <see cref="IOpcodeFetchBus{TAddress, TData}"/>, which only the 6502 calls.
     /// </exception>
     public I8080Processor(TBus bus, I8080Variant variant = I8080Variant.I8080)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        if (bus is IOpcodeFetchBus)
+        if (bus is IOpcodeFetchBus<ushort, byte>)
         {
             throw new ArgumentException(
-                $"The 8080 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus)}.",
+                $"The 8080 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus<ushort, byte>)}.",
                 nameof(bus));
         }
 

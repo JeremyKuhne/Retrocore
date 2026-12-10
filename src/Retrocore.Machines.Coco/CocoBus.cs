@@ -38,7 +38,7 @@ namespace Retrocore.Machines.Coco;
 ///   RS-232 Pak answers at <c>$FF68-$FF6B</c>, its interrupt on CART.
 ///  </para>
 /// </remarks>
-public sealed partial class CocoBus : IProcessorBus
+public sealed partial class CocoBus : IBus<ushort, byte>
 {
     private readonly byte[] _ram;
     private readonly int _ramMask;

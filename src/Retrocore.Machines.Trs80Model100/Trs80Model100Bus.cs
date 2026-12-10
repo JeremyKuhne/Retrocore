@@ -66,7 +66,7 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   <c>SOUND</c> use the timer.
 ///  </para>
 /// </remarks>
-public sealed partial class Trs80Model100Bus : IProcessorBus, IIoBus
+public sealed partial class Trs80Model100Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     private readonly byte[] _rom;
     private readonly byte[]? _option;

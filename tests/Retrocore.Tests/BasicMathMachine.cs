@@ -17,7 +17,7 @@ internal sealed class BasicMathMachine
     private const ushort Returned = Caller + 3;
 
     private readonly AssemblyResult _build;
-    private readonly RecordingBus _bus = new();
+    private readonly RecordingBus<ushort, byte> _bus = new();
 
     /// <summary>
     ///  Loads the enhanced IIe's AppleSoft or PET BASIC 4.
@@ -34,7 +34,7 @@ internal sealed class BasicMathMachine
     /// <summary>
     ///  Gets the processor.
     /// </summary>
-    public Processor<RecordingBus> Cpu { get; }
+    public Processor<RecordingBus<ushort, byte>> Cpu { get; }
 
     /// <summary>
     ///  Gets the memory.

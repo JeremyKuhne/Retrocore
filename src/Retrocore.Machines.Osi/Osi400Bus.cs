@@ -38,7 +38,7 @@ namespace Retrocore.Machines.Osi;
 ///   others uncommitted (page A-12).
 ///  </para>
 /// </remarks>
-public sealed class Osi400Bus : IProcessorBus
+public sealed class Osi400Bus : IBus<ushort, byte>
 {
     /// <summary>
     ///  The size of the RAM.

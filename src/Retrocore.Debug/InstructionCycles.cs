@@ -123,9 +123,9 @@ internal static class InstructionCycles
     }
 
     // Memory of zeros, or of $FF, holding the instruction at its address.
-    private static FlatBus Holding(byte[] bytes, ushort address, byte fill = 0)
+    private static FlatBus<ushort, byte> Holding(byte[] bytes, ushort address, byte fill = 0)
     {
-        FlatBus bus = new(new byte[0x10000]);
+        FlatBus<ushort, byte> bus = new(new byte[0x10000]);
         if (fill != 0) { bus.Memory.AsSpan().Fill(fill); }
         for (int index = 0; index < bytes.Length; index++)
         {
@@ -139,9 +139,9 @@ internal static class InstructionCycles
     // memory of $FF with both index registers $FF.
     private static int? Run6502(byte[] bytes, ushort address, ProcessorVariant variant, bool flags, int? tested, bool across = false)
     {
-        FlatBus bus = Holding(bytes, address, across ? (byte)0xFF : (byte)0);
+        FlatBus<ushort, byte> bus = Holding(bytes, address, across ? (byte)0xFF : (byte)0);
         if (tested is { } zeroPage) { bus.Memory[zeroPage] = 0xFF; }
-        Processor<FlatBus> processor = new(bus, variant);
+        Processor<FlatBus<ushort, byte>> processor = new(bus, variant);
         ProcessorRegisters registers = processor.Registers;
         registers.ProgramCounter = address;
         if (across) { (registers.X, registers.Y) = (0xFF, 0xFF); }
@@ -157,7 +157,7 @@ internal static class InstructionCycles
     // finish, as SYNC and CWAI do not.
     private static int? Run6809(byte[] bytes, ushort address, byte flags)
     {
-        M6809Processor<FlatBus> processor = new(Holding(bytes, address));
+        M6809Processor<FlatBus<ushort, byte>> processor = new(Holding(bytes, address));
         M6809Registers registers = processor.Registers;
         registers.PC = address;
         registers.CC = (byte)(M6809Masked | flags);

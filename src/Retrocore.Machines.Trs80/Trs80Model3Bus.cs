@@ -31,7 +31,7 @@ namespace Retrocore.Machines.Trs80;
 ///   (<c>$84</c>), the 6845 (<c>$88</c>-<c>$89</c>) and the speaker (<c>$90</c>).
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
+public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     private const byte PrinterIdle = 0x30;
     private const byte ClockInterrupt = 0x04;

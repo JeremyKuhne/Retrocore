@@ -190,10 +190,10 @@ public sealed class BasicSharedStringStorageTests
         AssemblyResult native = AssembleStorage(legacy, bufferPage, clearFacOverflow, linkedStrings);
         foreach (int source in (int[])[0x020A, 0x030A])
         {
-            RecordingBus bus = CreateBus(legacy, native, useShared: true);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared: true);
             "Q\""u8.CopyTo(bus.Memory.AsSpan(source));
             WriteWord(bus.Memory, Address(legacy, "FACMO"), 0x4321);
-            Processor<RecordingBus> cpu = Start(bus, Address(native, "STRLIT"), (byte)source, (byte)(source >> 8));
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "STRLIT"), (byte)source, (byte)(source >> 8));
             RunTo(cpu, 10000, -1, ReturnAddress, checked((ushort)legacy.Symbol("ERROR")));
             cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
             int descriptor = ReadWord(bus.Memory, Address(legacy, "FACMO"));
@@ -242,14 +242,14 @@ public sealed class BasicSharedStringStorageTests
         {
             foreach (bool useShared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, native, useShared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
                 test.Bytes.CopyTo(bus.Memory, test.Source);
                 WriteWord(bus.Memory, Address(legacy, "FACMO"), 0x4321);
                 WriteWord(bus.Memory, Address(legacy, "DSCPNT"), 0x5678);
                 bus.Memory[Address(legacy, "CHARAC")] = test.First;
                 bus.Memory[Address(legacy, "ENDCHR")] = test.Second;
                 AssemblyResult code = useShared ? native : legacy;
-                Processor<RecordingBus> cpu = Start(
+                Processor<RecordingBus<ushort, byte>> cpu = Start(
                     bus,
                     Address(code, test.QuotedEntry ? "STRLIT" : "STRLT2"),
                     (byte)test.Source,
@@ -295,7 +295,7 @@ public sealed class BasicSharedStringStorageTests
         AssemblyResult native = AssembleVariant(legacy, variant);
         foreach (bool useShared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateBus(legacy, native, useShared);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
             int temp = Address(legacy, "TEMPST");
             int temporary = Address(legacy, "DSCTMP");
             int last = Address(legacy, "LASTPT");
@@ -307,7 +307,7 @@ public sealed class BasicSharedStringStorageTests
                 WriteWord(bus.Memory, temporary + 1, 0x6120 + slot);
                 bus.Memory[Address(legacy, "FACOV")] = 0xA5;
                 AssemblyResult code = useShared ? native : legacy;
-                Processor<RecordingBus> cpu = Start(bus, Address(code, "PUTNEW"));
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(code, "PUTNEW"));
                 RunTo(cpu, 1000, -1, ReturnAddress, checked((ushort)legacy.Symbol("ERROR")));
                 cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
                 int descriptor = temp + slot * 3;
@@ -322,7 +322,7 @@ public sealed class BasicSharedStringStorageTests
                 bus.Memory[Address(legacy, "FACOV")].Should().Be(variant is Pet2 or Pet4 ? (byte)0 : (byte)0xA5);
             }
 
-            Processor<RecordingBus> overflow = Start(bus, Address(useShared ? native : legacy, "PUTNEW"));
+            Processor<RecordingBus<ushort, byte>> overflow = Start(bus, Address(useShared ? native : legacy, "PUTNEW"));
             ushort error = checked((ushort)legacy.Symbol("ERROR"));
             RunTo(overflow, 1000, -1, ReturnAddress, error);
             overflow.Registers.ProgramCounter.Should().Be(error);
@@ -359,13 +359,13 @@ public sealed class BasicSharedStringStorageTests
         {
             foreach (bool useShared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, native, useShared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
                 WriteWord(bus.Memory, Address(legacy, "FRETOP"), test.Free);
                 WriteWord(bus.Memory, Address(legacy, "STREND"), test.Bound);
                 WriteWord(bus.Memory, Address(legacy, "FRESPC"), 0x4444);
                 bus.Memory[Address(legacy, "GARBFL")] = 0x81;
                 AssemblyResult code = useShared ? native : legacy;
-                Processor<RecordingBus> cpu = Start(bus, Address(code, "GETSPA"), test.Length, 0xA7);
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(code, "GETSPA"), test.Length, 0xA7);
                 int collections = RunTo(cpu, 1000, Address(legacy, "GARBA2"), ReturnAddress, checked((ushort)legacy.Symbol("ERROR")));
                 cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
                 collections.Should().Be(0);
@@ -411,11 +411,11 @@ public sealed class BasicSharedStringStorageTests
         {
             foreach (bool useShared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, native, useShared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
                 WriteWord(bus.Memory, Address(legacy, "FACMO"), 0x4321);
                 WriteWord(bus.Memory, Address(legacy, "DSCPNT"), 0x5678);
                 AssemblyResult code = useShared ? native : legacy;
-                Processor<RecordingBus> cpu = Start(bus, Address(code, save ? "STRINI" : "STRSPA"), 5);
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(code, save ? "STRINI" : "STRSPA"), 5);
                 RunTo(cpu, 1000, -1, ReturnAddress, checked((ushort)legacy.Symbol("ERROR")));
                 cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
                 ReadWord(bus.Memory, Address(legacy, "DSCPNT")).Should().Be(save ? 0x4321 : 0x5678);
@@ -454,7 +454,7 @@ public sealed class BasicSharedStringStorageTests
         byte length = linked ? fits ? (byte)5 : (byte)15 : (byte)0x20;
         foreach (bool useShared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateBus(legacy, native, useShared);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
             WriteWord(bus.Memory, Address(legacy, "VARTAB"), bound);
             WriteWord(bus.Memory, Address(legacy, "ARYTAB"), bound);
             WriteWord(bus.Memory, Address(legacy, "STREND"), bound);
@@ -468,7 +468,7 @@ public sealed class BasicSharedStringStorageTests
             }
 
             AssemblyResult code = useShared ? native : legacy;
-            Processor<RecordingBus> cpu = Start(bus, Address(code, "GETSPA"), length);
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(code, "GETSPA"), length);
             ushort error = checked((ushort)legacy.Symbol("ERROR"));
             int collections = RunTo(cpu, 20000, Address(legacy, "GARBA2"), ReturnAddress, error);
             cpu.Registers.ProgramCounter.Should().Be(fits ? ReturnAddress : error);
@@ -508,7 +508,7 @@ public sealed class BasicSharedStringStorageTests
         AssemblyResult native = AssembleVariant(legacy, variant);
         foreach (bool useShared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateBus(legacy, native, useShared);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
             WriteWord(bus.Memory, Address(legacy, "VARTAB"), 0x6001);
             WriteWord(bus.Memory, Address(legacy, "ARYTAB"), 0x6001);
             WriteWord(bus.Memory, Address(legacy, "STREND"), 0x6001);
@@ -516,7 +516,7 @@ public sealed class BasicSharedStringStorageTests
             WriteWord(bus.Memory, Address(legacy, "MEMSIZ"), 0x6100);
             WriteWord(bus.Memory, Address(legacy, "FRESPC"), 0x4444);
             AssemblyResult code = useShared ? native : legacy;
-            Processor<RecordingBus> cpu = Start(bus, Address(code, "GETSPA"));
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(code, "GETSPA"));
             int collections = RunTo(cpu, 20000, Address(legacy, "GARBA2"), ReturnAddress, checked((ushort)legacy.Symbol("ERROR")));
             cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
             collections.Should().Be(2);
@@ -617,9 +617,9 @@ public sealed class BasicSharedStringStorageTests
         next.Should().Be(end, "the native region must end immediately before the collector");
     }
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult native, bool useShared)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult native, bool useShared)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         if (useShared)
         {
@@ -640,7 +640,7 @@ public sealed class BasicSharedStringStorageTests
         return bus;
     }
 
-    private static Processor<RecordingBus> Start(RecordingBus bus, int address, byte accumulator = 0, byte y = 0)
+    private static Processor<RecordingBus<ushort, byte>> Start(RecordingBus<ushort, byte> bus, int address, byte accumulator = 0, byte y = 0)
     {
         WriteWord(bus.Memory, 0x01FE, ReturnAddress - 1);
         return new(bus)
@@ -657,7 +657,7 @@ public sealed class BasicSharedStringStorageTests
         };
     }
 
-    private static int RunTo(Processor<RecordingBus> cpu, int limit, int watched, params ushort[] exits)
+    private static int RunTo(Processor<RecordingBus<ushort, byte>> cpu, int limit, int watched, params ushort[] exits)
     {
         int visits = 0;
         for (int instruction = 0; instruction < limit && !exits.Contains(cpu.Registers.ProgramCounter); instruction++)

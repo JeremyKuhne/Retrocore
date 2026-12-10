@@ -100,16 +100,16 @@ public sealed class BasicSharedVariableInputTests
     {
         AssemblyResult legacy = Legacy(variant);
         AssemblyResult native = AssembleShared(legacy, variant);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         WriteWord(bus.Memory, Address(native, "DATPTR"), 0x0030);
-        Processor<RecordingBus> read = Start(bus, Address(native, "READ"));
+        Processor<RecordingBus<ushort, byte>> read = Start(bus, Address(native, "READ"));
         StepUntil(read, 20, checked((ushort)native.Symbol("INPCO1")));
         read.Registers.ProgramCounter.Should().Be((ushort)native.Symbol("INPCO1"));
         read.Registers.Accumulator.Should().Be(0x98);
         read.Registers.X.Should().Be(0x30);
         read.Registers.Y.Should().Be(0);
 
-        Processor<RecordingBus> input = Start(bus, Address(native, "INPCON"));
+        Processor<RecordingBus<ushort, byte>> input = Start(bus, Address(native, "INPCON"));
         input.Registers = input.Registers with { X = 0xA5, Y = variant == Pet1 ? (byte)0 : (byte)1 };
         StepUntil(input, 5, checked((ushort)native.Symbol("INPCO1")));
         input.Registers.ProgramCounter.Should().Be((ushort)native.Symbol("INPCO1"));
@@ -132,7 +132,7 @@ public sealed class BasicSharedVariableInputTests
     {
         AssemblyResult legacy = Legacy(variant);
         AssemblyResult native = AssembleShared(legacy, variant);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         int buffer = Address(native, "BUF");
         int type = Address(native, "VALTYP");
         byte[] variableStub = [0xA9, 0xFF, 0x85, (byte)type, 0xA9, 0x34, 0xA0, 0x12, 0x60];
@@ -143,7 +143,7 @@ public sealed class BasicSharedVariableInputTests
         bus.Memory[Address(native, "INPFLG")] = 0x40;
         WriteWord(bus.Memory, Address(native, "INPPTR"), buffer + 1);
         WriteWord(bus.Memory, Address(native, "TXTPTR"), 0x4000);
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "INLOOP"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "INLOOP"));
         ushort finish = checked((ushort)native.Symbol("STRLT2"));
         int getString = variant == Pet1 ? Address(legacy, "GETSTR") : -1;
         int getContinuation = variant == Pet1 ? Address(legacy, "GETST1") : -1;
@@ -186,13 +186,13 @@ public sealed class BasicSharedVariableInputTests
     {
         AssemblyResult legacy = Legacy(variant);
         AssemblyResult native = AssembleShared(legacy, variant);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         bus.Memory[0x40FF] = quoted ? (byte)'"' : (byte)'A';
         bus.Memory[0x4100] = (byte)'B';
         WriteWord(bus.Memory, Address(native, "TXTPTR"), 0x40FE);
         bus.Memory[Address(native, "VALTYP")] = 0xFF;
         bus.Memory[Address(native, "INPFLG")] = 0x98;
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "DATBK1"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "DATBK1"));
         StepUntil(cpu, 100, checked((ushort)native.Symbol("STRLT2")));
 
         cpu.Registers.ProgramCounter.Should().Be((ushort)native.Symbol("STRLT2"));
@@ -216,13 +216,13 @@ public sealed class BasicSharedVariableInputTests
     {
         AssemblyResult legacy = Legacy(variant);
         AssemblyResult native = AssembleShared(legacy, variant);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         int buffer = Address(native, "BUF");
         bus.Memory[buffer] = 0;
         bus.Memory[Address(native, "VALTYP")] = 0;
         bus.Memory[Address(native, "INPFLG")] = (byte)flag;
         WriteWord(bus.Memory, Address(native, "TXTPTR"), buffer - 1);
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "DATBK1"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "DATBK1"));
         ushort finish = checked((ushort)legacy.Symbol(retry ? "DOAGIN" : "FIN"));
         StepUntil(cpu, 100, finish);
 
@@ -243,7 +243,7 @@ public sealed class BasicSharedVariableInputTests
     {
         AssemblyResult legacy = Legacy(variant);
         AssemblyResult native = AssembleShared(legacy, variant);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         byte[] variables =
         [
             0xC1, 0x80, 0, 0, 0, 0, 0,
@@ -261,7 +261,7 @@ public sealed class BasicSharedVariableInputTests
         WriteWord(bus.Memory, Address(legacy, "ARYTAB"), 0x500E);
         WriteWord(bus.Memory, Address(legacy, "STREND"), 0x500E);
         WriteWord(bus.Memory, Address(legacy, "FRETOP"), 0x7000);
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "READ"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "READ"));
         StepUntil(cpu, 5000, ReturnAddress, checked((ushort)legacy.Symbol("ERROR")));
 
         cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
@@ -284,7 +284,7 @@ public sealed class BasicSharedVariableInputTests
     {
         AssemblyResult legacy = Legacy(variant);
         AssemblyResult native = AssembleShared(legacy, variant);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         byte[] text =
         [
             (byte)'"', (byte)':', (byte)'"', (byte)':', 0x01, (byte)'X', 0,
@@ -293,7 +293,7 @@ public sealed class BasicSharedVariableInputTests
 
         text.CopyTo(bus.Memory, 0x4400);
         WriteWord(bus.Memory, Address(native, "TXTPTR"), 0x4400);
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "DATLOP"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "DATLOP"));
         StepUntil(cpu, 300, checked((ushort)native.Symbol("DATBK1")));
 
         cpu.Registers.ProgramCounter.Should().Be((ushort)native.Symbol("DATBK1"));
@@ -313,11 +313,11 @@ public sealed class BasicSharedVariableInputTests
     {
         AssemblyResult legacy = Legacy(variant);
         AssemblyResult native = AssembleShared(legacy, variant);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         bus.Memory[0x4400] = 0;
         bus.Memory[0x4402] = 0;
         WriteWord(bus.Memory, Address(native, "TXTPTR"), 0x4400);
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "DATLOP"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "DATLOP"));
         ushort error = checked((ushort)native.Symbol("ERRGO5"));
         StepUntil(cpu, 100, error);
 
@@ -342,13 +342,13 @@ public sealed class BasicSharedVariableInputTests
     {
         AssemblyResult legacy = Legacy(variant);
         AssemblyResult native = AssembleShared(legacy, variant);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         bus.Memory[0x4400] = (byte)terminator;
         bus.Memory[0x4500] = (byte)':';
         WriteWord(bus.Memory, Address(native, "TXTPTR"), 0x4400);
         WriteWord(bus.Memory, Address(native, "INPPTR"), 0x3333);
         WriteWord(bus.Memory, Address(native, "VARTXT"), 0x4500);
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "STRDN2"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "STRDN2"));
         ushort finish = checked((ushort)native.Symbol(valid ? "VAREND" : "TRMNOK"));
         StepUntil(cpu, 100, finish);
 
@@ -376,12 +376,12 @@ public sealed class BasicSharedVariableInputTests
     {
         AssemblyResult legacy = Legacy(variant);
         AssemblyResult native = AssembleShared(legacy, variant);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         WriteWord(bus.Memory, Address(native, "INPPTR"), 0x5000);
         bus.Memory[0x5000] = extra ? (byte)',' : (byte)0;
         bus.Memory[Address(native, "INPFLG")] = 0;
         if (variant != Apple) { bus.Memory[Address(native, "CHANNL")] = (byte)channel; }
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "VAREND"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "VAREND"));
         ushort print = checked((ushort)native.Symbol("STROUT"));
         StepUntil(cpu, 100, print, ReturnAddress);
 
@@ -406,10 +406,10 @@ public sealed class BasicSharedVariableInputTests
     {
         AssemblyResult legacy = Legacy(variant);
         AssemblyResult native = AssembleShared(legacy, variant);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         WriteWord(bus.Memory, Address(native, "INPPTR"), 0x50FF);
         bus.Memory[Address(native, "INPFLG")] = 0x98;
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "VAREND"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "VAREND"));
         StepUntil(cpu, 50, ReturnAddress);
 
         cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
@@ -587,9 +587,9 @@ public sealed class BasicSharedVariableInputTests
         next.Should().Be(end);
     }
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult native)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult native)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int start = Address(native, "READ");
         int end = Address(native, "VARIABLE_INPUT_END");
@@ -598,7 +598,7 @@ public sealed class BasicSharedVariableInputTests
         return bus;
     }
 
-    private static Processor<RecordingBus> Start(RecordingBus bus, int address)
+    private static Processor<RecordingBus<ushort, byte>> Start(RecordingBus<ushort, byte> bus, int address)
     {
         WriteWord(bus.Memory, 0x01FE, ReturnAddress - 1);
         return new(bus)
@@ -612,7 +612,7 @@ public sealed class BasicSharedVariableInputTests
         };
     }
 
-    private static void StepUntil(Processor<RecordingBus> cpu, int limit, params ushort[] exits)
+    private static void StepUntil(Processor<RecordingBus<ushort, byte>> cpu, int limit, params ushort[] exits)
     {
         for (int instruction = 0; instruction < limit && !exits.Contains(cpu.Registers.ProgramCounter); instruction++)
         {

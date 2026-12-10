@@ -21,7 +21,7 @@ namespace Retrocore.Machines.Atari;
 ///   The FD1771's data bus is inverted: the 6507 reads and writes each of its registers inverted.
 ///  </para>
 /// </remarks>
-public sealed class Atari810Bus : IProcessorBus
+public sealed class Atari810Bus : IBus<ushort, byte>
 {
     private readonly Atari810 _drive;
 

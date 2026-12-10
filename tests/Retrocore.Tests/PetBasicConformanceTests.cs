@@ -171,7 +171,7 @@ public sealed class PetBasicConformanceTests
     // values and all. CRUNCH leaves the stored line at BUF, ended by a zero.
     private static byte[] Crunch(AssemblyResult rom, string line)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         rom.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int buffer = (int)rom.Symbol("BUF");
         int pointer = (int)rom.Symbol("TXTPTR");
@@ -183,7 +183,7 @@ public sealed class PetBasicConformanceTests
         // RTS returns to the address after the one pushed.
         bus.Memory[0x1FF] = (Sentinel - 1) >> 8;
         bus.Memory[0x1FE] = (Sentinel - 1) & 0xFF;
-        Processor<RecordingBus> processor = new(bus);
+        Processor<RecordingBus<ushort, byte>> processor = new(bus);
         ProcessorRegisters registers = processor.Registers;
         registers.StackPointer = 0xFD;
         registers.ProgramCounter = (ushort)rom.Symbol("CRUNCH");

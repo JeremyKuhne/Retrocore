@@ -377,13 +377,13 @@ public class M6800CoreTests
     [DataRow(M6800Signals.NonMaskableInterrupt)]
     public void SignalsAssertedByTheFinalBusAccessWaitForTheNextInstruction(M6800Signals signal)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0] = 0x97;
         bus.Memory[1] = 0x20;
         bus.Memory[2] = 0x08;
         bus.Memory[0xFFF8] = 0x10;
         bus.Memory[0xFFFC] = 0x10;
-        M6800Processor<RecordingBus> cpu = new(bus) { Registers = new() { S = 0x2000, CC = 0 } };
+        M6800Processor<RecordingBus<ushort, byte>> cpu = new(bus) { Registers = new() { S = 0x2000, CC = 0 } };
         bus.WriteCallback = (_, _) => cpu.Signals = signal;
 
         cpu.StepInstruction().Cycles.Should().Be(4);
@@ -409,11 +409,11 @@ public class M6800CoreTests
     [TestMethod]
     public void SnapshotPreservesTheRecognitionPoint()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0] = 0x97;
         bus.Memory[1] = 0x20;
         bus.Memory[2] = 0x08;
-        M6800Processor<RecordingBus> cpu = new(bus) { Registers = new() { S = 0x2000, CC = 0 } };
+        M6800Processor<RecordingBus<ushort, byte>> cpu = new(bus) { Registers = new() { S = 0x2000, CC = 0 } };
         bus.WriteCallback = (_, _) => cpu.Signals = M6800Signals.InterruptRequest;
         cpu.StepInstruction();
         M6800Snapshot snapshot = cpu.CaptureState();
@@ -677,11 +677,11 @@ public class M6800CoreTests
     [TestMethod]
     public void BusAccessesAreSingleAndBigEndian()
     {
-        M6809RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0] = 0xFF;
         bus.Memory[1] = 0x12;
         bus.Memory[2] = 0x34;
-        M6800Processor<M6809RecordingBus> cpu = new(bus) { Registers = new() { X = 0xABCD } };
+        M6800Processor<RecordingBus<ushort, byte>> cpu = new(bus) { Registers = new() { X = 0xABCD } };
         for (int cycle = 0; cycle < 6; cycle++)
         {
             int before = bus.Accesses.Count;

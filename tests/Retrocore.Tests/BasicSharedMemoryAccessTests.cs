@@ -183,12 +183,12 @@ public sealed class BasicSharedMemoryAccessTests
 
                 int start = Address(peek, "PEEK");
                 int end = Address(peek, "PEEK_END");
-                RecordingBus bus = CreateBus(legacy, peek, start, end);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, peek, start, end);
                 SetFac(bus, legacy, 0x8F, 0x80, 0, 0, 0, 0x80);
                 int poker = Address(legacy, "POKER");
                 SetWord(bus.Memory, poker, 0x5678);
                 bus.Memory[0xC000] = 0x5A;
-                Processor<RecordingBus> cpu = Start(bus, peek, "PEEK");
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, peek, "PEEK");
                 StepUntil(cpu, 100, checked((ushort)legacy.Symbol("GETADR")));
                 CheckSavedOrder(cpu, bus, highFirst);
                 StepUntil(cpu, 3000, checked((ushort)legacy.Symbol("SNGFLT")));
@@ -221,22 +221,22 @@ public sealed class BasicSharedMemoryAccessTests
 
         foreach ((int count, int repetitions) in ((int, int)[])[(2, 2), (0, 256)])
         {
-            RecordingBus bus = CreateRegionBus(legacy, region);
+            RecordingBus<ushort, byte> bus = CreateRegionBus(legacy, region);
             PrepareText(bus, legacy, BasicDialect.PetBasic, $"6502,{count}");
             byte[] expected = [.. Enumerable.Range(0, repetitions).SelectMany(_ => message)];
             bus.Memory[0x8000 + expected.Length] = 0xAA;
-            Processor<RecordingBus> cpu = Start(bus, region, "FNWAIT");
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, region, "FNWAIT");
             StepUntil(cpu, 40000, ReturnAddress);
             bus.Memory.AsSpan(0x8000, expected.Length).ToArray().Should().Equal(expected);
             bus.Memory[0x8000 + expected.Length].Should().Be(0xAA);
             bus.Memory[Address(legacy, "ANDMSK")].Should().Be(0);
         }
 
-        RecordingBus explicitMask = CreateRegionBus(legacy, region);
+        RecordingBus<ushort, byte> explicitMask = CreateRegionBus(legacy, region);
         PrepareText(explicitMask, legacy, BasicDialect.PetBasic, "6502,1,0");
         explicitMask.Memory[6502] = 1;
         explicitMask.Memory[0x8000] = 0xAA;
-        Processor<RecordingBus> ordinary = Start(explicitMask, region, "FNWAIT");
+        Processor<RecordingBus<ushort, byte>> ordinary = Start(explicitMask, region, "FNWAIT");
         StepUntil(ordinary, 10000, ReturnAddress);
         explicitMask.Memory[0x8000].Should().Be(0xAA);
         GetWord(explicitMask.Memory, Address(legacy, "POKER")).Should().Be(6502);
@@ -261,10 +261,10 @@ public sealed class BasicSharedMemoryAccessTests
         int poker = Address(legacy, "POKER");
         foreach (var value in cases)
         {
-            RecordingBus bus = CreateRegionBus(legacy, region);
+            RecordingBus<ushort, byte> bus = CreateRegionBus(legacy, region);
             SetFac(bus, legacy, value.Exponent, value.High, value.MiddleHigh, value.Middle, value.Low, value.Sign);
             SetWord(bus.Memory, poker, 0x5678);
-            Processor<RecordingBus> cpu = Start(bus, region, "GETADR");
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, region, "GETADR");
             StepUntil(cpu, 3000, ReturnAddress, error);
             bool rejected = value.Address < 0 || (features.RejectNegative && value.Sign != 0);
             cpu.Registers.ProgramCounter.Should().Be(rejected ? error : ReturnAddress, value.Name);
@@ -285,12 +285,12 @@ public sealed class BasicSharedMemoryAccessTests
         foreach ((int address, bool guardedPage) in ((int, bool)[])
             [(0xBFFF, false), (0xC000, true), (0xE0FF, true), (0xE100, false)])
         {
-            RecordingBus bus = CreateRegionBus(legacy, region);
+            RecordingBus<ushort, byte> bus = CreateRegionBus(legacy, region);
             SetFac(bus, legacy, 0x90, (byte)(address >> 8), (byte)address, 0, 0, 0);
             int poker = Address(legacy, "POKER");
             SetWord(bus.Memory, poker, 0x5678);
             bus.Memory[address] = 0x5A;
-            Processor<RecordingBus> cpu = Start(bus, region, "PEEK");
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, region, "PEEK");
             StepUntil(cpu, 3000, checked((ushort)legacy.Symbol("SNGFLT")));
             bool blocked = features.GuardRom && guardedPage;
             cpu.Registers.Y.Should().Be(blocked ? (byte)0 : (byte)0x5A);
@@ -299,9 +299,9 @@ public sealed class BasicSharedMemoryAccessTests
                 .Should().Be(!blocked, $"PEEK of ${address:X4} must perform or suppress the read");
         }
 
-        RecordingBus stack = CreateRegionBus(legacy, region);
+        RecordingBus<ushort, byte> stack = CreateRegionBus(legacy, region);
         SetWord(stack.Memory, Address(legacy, "POKER"), 0x5678);
-        Processor<RecordingBus> entry = Start(stack, region, "PEEK");
+        Processor<RecordingBus<ushort, byte>> entry = Start(stack, region, "PEEK");
         StepUntil(entry, 100, checked((ushort)legacy.Symbol("GETADR")));
         if (features.PreserveAddress)
         {
@@ -313,7 +313,7 @@ public sealed class BasicSharedMemoryAccessTests
         }
     }
 
-    private static void CheckSavedOrder(Processor<RecordingBus> cpu, RecordingBus bus, bool highFirst)
+    private static void CheckSavedOrder(Processor<RecordingBus<ushort, byte>> cpu, RecordingBus<ushort, byte> bus, bool highFirst)
     {
         cpu.Registers.StackPointer.Should().Be(0xF9);
         bus.Memory[0x01FD].Should().Be(highFirst ? (byte)0x56 : (byte)0x78);
@@ -326,11 +326,11 @@ public sealed class BasicSharedMemoryAccessTests
         BasicDialect dialect,
         MemoryFeatures features)
     {
-        RecordingBus bus = CreateRegionBus(legacy, region);
+        RecordingBus<ushort, byte> bus = CreateRegionBus(legacy, region);
         PrepareText(bus, legacy, dialect, "1024,PEEK(1025)");
         bus.Memory[1024] = 0xA5;
         bus.Memory[1025] = 77;
-        Processor<RecordingBus> cpu = Start(bus, region, "POKE");
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, region, "POKE");
         StepUntil(cpu, 10000, ReturnAddress);
         bus.Memory[1024].Should().Be(features.PreserveAddress ? (byte)77 : (byte)0xA5);
         bus.Memory[1025].Should().Be(77);
@@ -343,7 +343,7 @@ public sealed class BasicSharedMemoryAccessTests
     {
         foreach (bool supplied in (bool[])[false, true])
         {
-            RecordingBus bus = CreateRegionBus(legacy, region);
+            RecordingBus<ushort, byte> bus = CreateRegionBus(legacy, region);
             PrepareText(bus, legacy, dialect, supplied ? "1024,1,1" : "1024,1");
             bus.Memory[1024] = supplied ? (byte)1 : (byte)0;
             bus.Memory[Address(legacy, "EORMSK")] = 0xAA;
@@ -353,17 +353,17 @@ public sealed class BasicSharedMemoryAccessTests
                 if (address == 1024 && ++reads == 1) { bus.Memory[address] = supplied ? (byte)0 : (byte)1; }
             };
 
-            Processor<RecordingBus> cpu = Start(bus, region, "FNWAIT");
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, region, "FNWAIT");
             StepUntil(cpu, 10000, ReturnAddress);
             reads.Should().Be(2);
             bus.Memory[Address(legacy, "ANDMSK")].Should().Be(1);
             bus.Memory[Address(legacy, "EORMSK")].Should().Be(supplied ? (byte)1 : (byte)0);
         }
 
-        RecordingBus zeroMask = CreateRegionBus(legacy, region);
+        RecordingBus<ushort, byte> zeroMask = CreateRegionBus(legacy, region);
         PrepareText(zeroMask, legacy, dialect, "1024,0");
         zeroMask.Memory[1024] = 0xFF;
-        Processor<RecordingBus> waiting = Start(zeroMask, region, "FNWAIT");
+        Processor<RecordingBus<ushort, byte>> waiting = Start(zeroMask, region, "FNWAIT");
         ushort loop = checked((ushort)region.Symbol("WAITER"));
         StepUntil(waiting, 10000, loop);
         for (int instruction = 0; instruction < 50; instruction++) { waiting.StepInstruction(); }
@@ -461,19 +461,19 @@ public sealed class BasicSharedMemoryAccessTests
             .Should().Equal(legacy.Sections[0].Bytes.Slice(start, end - start).ToArray());
     }
 
-    private static RecordingBus CreateRegionBus(AssemblyResult legacy, AssemblyResult region) =>
+    private static RecordingBus<ushort, byte> CreateRegionBus(AssemblyResult legacy, AssemblyResult region) =>
         CreateBus(legacy, region, Address(legacy, "GETNUM"), Address(legacy, "FADDH"));
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult region, int start, int end)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult region, int start, int end)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         region.Sections[0].Bytes.Span.Slice(start, end - start).CopyTo(bus.Memory.AsSpan(start));
         return bus;
     }
 
     private static void SetFac(
-        RecordingBus bus,
+        RecordingBus<ushort, byte> bus,
         AssemblyResult legacy,
         byte exponent,
         byte high,
@@ -492,7 +492,7 @@ public sealed class BasicSharedMemoryAccessTests
         bus.Memory[Address(legacy, "BITS")] = 0;
     }
 
-    private static void PrepareText(RecordingBus bus, AssemblyResult legacy, BasicDialect dialect, string text)
+    private static void PrepareText(RecordingBus<ushort, byte> bus, AssemblyResult legacy, BasicDialect dialect, string text)
     {
         // Startup normally copies CHRGET and installs the writable JMP used by function dispatch.
         bus.Memory.AsSpan(Address(legacy, "INITAT"), 24).CopyTo(bus.Memory.AsSpan(Address(legacy, "CHRGET")));
@@ -503,7 +503,7 @@ public sealed class BasicSharedMemoryAccessTests
         SetWord(bus.Memory, Address(legacy, "TXTPTR"), TextAddress);
     }
 
-    private static Processor<RecordingBus> Start(RecordingBus bus, AssemblyResult region, string entry)
+    private static Processor<RecordingBus<ushort, byte>> Start(RecordingBus<ushort, byte> bus, AssemblyResult region, string entry)
     {
         SetWord(bus.Memory, 0x01FE, ReturnAddress - 1);
         return new(bus)
@@ -517,7 +517,7 @@ public sealed class BasicSharedMemoryAccessTests
         };
     }
 
-    private static void StepUntil(Processor<RecordingBus> cpu, int limit, params ushort[] exits)
+    private static void StepUntil(Processor<RecordingBus<ushort, byte>> cpu, int limit, params ushort[] exits)
     {
         for (int instruction = 0; instruction < limit && !exits.Contains(cpu.Registers.ProgramCounter); instruction++)
         {

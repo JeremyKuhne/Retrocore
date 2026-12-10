@@ -214,13 +214,13 @@ public sealed class BasicSharedMemoryManagementTests
     public void FindForSearchesAndSelectsFrames(int wanted, int offset, int result, bool found)
     {
         AssemblyResult image = EdgeImage(Pet2);
-        RecordingBus bus = BusFor(image);
+        RecordingBus<ushort, byte> bus = BusFor(image);
         WriteWord(bus.Memory, Address(image, "FORPNT"), wanted);
         Frame(bus.Memory, 0x54, (byte)image.Symbol("FORTK"), 0x2122);
         Frame(bus.Memory, 0x66, (byte)image.Symbol("FORTK"), 0x3456);
         bus.Memory[0x0101 + 0x78] = 0x00;
 
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -246,7 +246,7 @@ public sealed class BasicSharedMemoryManagementTests
     public void FindForReportsAStackWrapAsZero()
     {
         AssemblyResult image = EdgeImage(Pet2);
-        RecordingBus bus = BusFor(image);
+        RecordingBus<ushort, byte> bus = BusFor(image);
         WriteWord(bus.Memory, Address(image, "FORPNT"), 0x0100);
         int size = Address(image, "FORSIZ");
         for (int offset = 6; offset != 0; offset = (offset + size) & 0xFF)
@@ -255,7 +255,7 @@ public sealed class BasicSharedMemoryManagementTests
             bus.Memory[0x0103 + offset] = (byte)image.Symbol("FORTK");
         }
 
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -297,13 +297,13 @@ public sealed class BasicSharedMemoryManagementTests
 
         foreach ((int source, int destination, int length) in cases)
         {
-            RecordingBus bus = BusFor(image);
+            RecordingBus<ushort, byte> bus = BusFor(image);
             FillTransferArea(bus.Memory);
             SetTransferPointers(bus.Memory, image, source, destination, length);
             WriteWord(bus.Memory, Address(image, "STREND"), 0x2877);
             byte[] expected = (byte[])bus.Memory.Clone();
             Array.Copy(expected, source, expected, destination, length);
-            Processor<RecordingBus> cpu = new(bus)
+            Processor<RecordingBus<ushort, byte>> cpu = new(bus)
             {
                 Registers = new()
                 {
@@ -340,7 +340,7 @@ public sealed class BasicSharedMemoryManagementTests
         int end = destination + length;
         foreach (bool enoughSpace in (bool[])[true, false])
         {
-            RecordingBus bus = BusFor(image);
+            RecordingBus<ushort, byte> bus = BusFor(image);
             FillTransferArea(bus.Memory);
             SetTransferPointers(bus.Memory, image, source, destination, length);
             WriteWord(bus.Memory, Address(image, "FRETOP"), enoughSpace ? end + 1 : end);
@@ -349,7 +349,7 @@ public sealed class BasicSharedMemoryManagementTests
             byte[] expected = (byte[])bus.Memory.Clone();
             if (enoughSpace) { Array.Copy(expected, source, expected, destination, length); }
 
-            Processor<RecordingBus> cpu = new(bus)
+            Processor<RecordingBus<ushort, byte>> cpu = new(bus)
             {
                 Registers = new()
                 {
@@ -395,8 +395,8 @@ public sealed class BasicSharedMemoryManagementTests
 
         foreach ((int entries, int stack, bool error) in cases)
         {
-            RecordingBus bus = BusFor(image);
-            Processor<RecordingBus> cpu = new(bus)
+            RecordingBus<ushort, byte> bus = BusFor(image);
+            Processor<RecordingBus<ushort, byte>> cpu = new(bus)
             {
                 Registers = new()
                 {
@@ -440,7 +440,7 @@ public sealed class BasicSharedMemoryManagementTests
 
         foreach ((int address, int before, int after, bool collect, bool error) in cases)
         {
-            RecordingBus bus = BusFor(image);
+            RecordingBus<ushort, byte> bus = BusFor(image);
             int scratch = Address(image, "HIGHDS");
             byte[] original = Enumerable.Range(0, 9).Select(index => (byte)(0x41 + index)).ToArray();
             original.CopyTo(bus.Memory, scratch);
@@ -449,7 +449,7 @@ public sealed class BasicSharedMemoryManagementTests
             WriteWord(bus.Memory, Address(image, "FRETOP"), before);
             int collector = Address(image, "GARBA2");
             bus.Memory[collector] = 0x60;
-            Processor<RecordingBus> cpu = new(bus)
+            Processor<RecordingBus<ushort, byte>> cpu = new(bus)
             {
                 Registers = new()
                 {
@@ -637,14 +637,14 @@ public sealed class BasicSharedMemoryManagementTests
             .Should().Equal(legacy.Sections[0].Bytes.Slice(start, end - start).ToArray());
     }
 
-    private static RecordingBus BusFor(AssemblyResult image)
+    private static RecordingBus<ushort, byte> BusFor(AssemblyResult image)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         image.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         return bus;
     }
 
-    private static void RunTo(Processor<RecordingBus> cpu, int target, int limit)
+    private static void RunTo(Processor<RecordingBus<ushort, byte>> cpu, int target, int limit)
     {
         for (int instruction = 0; instruction < limit && cpu.Registers.ProgramCounter != target; instruction++)
         {

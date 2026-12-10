@@ -67,8 +67,8 @@ public class I8080EffectsTests
     public void I8080EffectsMatchExecution(I8080Variant variant)
     {
         InstructionSet set = I8080Isa.Get(variant);
-        Z80RecordingBus bus = new();
-        I8080Processor<Z80RecordingBus> cpu = new(bus, variant);
+        RecordingBus<ushort, byte> bus = new();
+        I8080Processor<RecordingBus<ushort, byte>> cpu = new(bus, variant);
         I8080Snapshot baseline = cpu.CaptureState();
         Random random = new(8080 + (int)variant);
         byte flagBits = variant == I8080Variant.I8085 ? (byte)(Kept | I8080Flags.K | I8080Flags.V) : Kept;
@@ -169,8 +169,8 @@ public class I8080EffectsTests
 
     // Changes each register and flag in turn: one not read must change nothing but itself.
     private static void Perturb(
-        I8080Processor<Z80RecordingBus> cpu,
-        Z80RecordingBus bus,
+        I8080Processor<RecordingBus<ushort, byte>> cpu,
+        RecordingBus<ushort, byte> bus,
         I8080Snapshot baseline,
         byte[] template,
         InstructionEffects effects,
@@ -279,7 +279,7 @@ public class I8080EffectsTests
         return true;
     }
 
-    private static Outcome Run(I8080Processor<Z80RecordingBus> cpu, Z80RecordingBus bus, I8080Snapshot baseline, byte[] template, I8080Registers start)
+    private static Outcome Run(I8080Processor<RecordingBus<ushort, byte>> cpu, RecordingBus<ushort, byte> bus, I8080Snapshot baseline, byte[] template, I8080Registers start)
     {
         cpu.RestoreState(baseline);
         bus.Accesses.Clear();

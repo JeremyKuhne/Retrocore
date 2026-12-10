@@ -30,7 +30,7 @@ namespace Retrocore.Machines.Trs80;
 ///   CTC through the SIO and DMA to the PIO, in mode 2; the clock interrupts as an NMI.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
+public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     private readonly byte[] _rom;
     private readonly byte[] _ram;

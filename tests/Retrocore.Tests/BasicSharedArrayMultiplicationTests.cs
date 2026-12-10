@@ -109,7 +109,7 @@ public sealed class BasicSharedArrayMultiplicationTests
         ushort complete = checked((ushort)native.Symbol("UMLRTS"));
         ushort error = checked((ushort)native.Symbol("OMERR1"));
 
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[cursor] = (byte)multiplicand;
         bus.Memory[cursor + 1] = (byte)(multiplicand >> 8);
@@ -122,7 +122,7 @@ public sealed class BasicSharedArrayMultiplicationTests
             bus.Memory[0x0203] = (byte)multiplier;
         }
 
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {

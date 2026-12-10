@@ -342,8 +342,8 @@ public class InstructionEffectsTests
     public void M6502EffectsMatchExecution(ProcessorVariant variant)
     {
         InstructionSet set = M6502Isa.Get(variant);
-        RecordingBus bus = new();
-        Processor<RecordingBus> cpu = new(bus, variant);
+        RecordingBus<ushort, byte> bus = new();
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus, variant);
         ProcessorSnapshot baseline = cpu.CaptureState();
         Random random = new(6502 + (int)variant);
         byte[] template = new byte[65536];
@@ -519,8 +519,8 @@ public class InstructionEffectsTests
 
     // Changes each register and flag in turn: one not read must change nothing but itself.
     private static void Perturb(
-        Processor<RecordingBus> cpu,
-        RecordingBus bus,
+        Processor<RecordingBus<ushort, byte>> cpu,
+        RecordingBus<ushort, byte> bus,
         ProcessorSnapshot baseline,
         byte[] template,
         InstructionEffects effects,
@@ -627,7 +627,7 @@ public class InstructionEffectsTests
         return true;
     }
 
-    private static Outcome Run(Processor<RecordingBus> cpu, RecordingBus bus, ProcessorSnapshot baseline, byte[] template, ProcessorRegisters start)
+    private static Outcome Run(Processor<RecordingBus<ushort, byte>> cpu, RecordingBus<ushort, byte> bus, ProcessorSnapshot baseline, byte[] template, ProcessorRegisters start)
     {
         cpu.RestoreState(baseline);
         bus.Accesses.Clear();

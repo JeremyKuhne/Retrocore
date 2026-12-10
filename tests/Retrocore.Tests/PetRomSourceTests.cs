@@ -410,7 +410,7 @@ public sealed class PetRomSourceTests
             });
 
         input.Success.Should().BeTrue(string.Join('\n', input.Diagnostics.Select(diagnostic => diagnostic.Message)));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         input.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int textPointer = checked((int)input.Symbol("TXTPTR"));
         int exponentAddress = checked((int)input.Symbol("TENEXP"));
@@ -420,7 +420,7 @@ public sealed class PetRomSourceTests
         bus.Memory[exponentAddress] = (byte)exponent;
         bus.Memory[checked((int)input.Symbol("EXPSGN"))] = 0x80;
 
-        Processor<RecordingBus> cpu = new(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus);
         cpu.Registers = new()
         {
             ProgramCounter = checked((ushort)input.Symbol("FINEDG")),

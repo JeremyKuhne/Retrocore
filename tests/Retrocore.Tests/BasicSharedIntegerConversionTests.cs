@@ -99,13 +99,13 @@ public sealed class BasicSharedIntegerConversionTests
             Apple2Model.IIeEnhanced);
 
         AssemblyResult region = AssembleRegion(legacy, numericEvaluator, checkType, stubEvaluator: true);
-        RecordingBus bus = CreateBus(legacy, region, shared: true);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared: true);
         InstallCounter(bus.Memory, NumericEvaluator, 0x0600);
         InstallCounter(bus.Memory, GeneralEvaluator, 0x0601);
         InstallCounter(bus.Memory, CharacterReader, 0x0602);
         SetFac(bus, legacy, 0, 0, 0, 0, 0, 0, 0);
         bus.Memory[Address(legacy, "VALTYP")] = 0;
-        Processor<RecordingBus> cpu = Start(bus, region, "INTIDX");
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, region, "INTIDX");
         ushort finish = checked((ushort)legacy.Symbol("QINT"));
         ushort typeCheck = checked((ushort)legacy.Symbol("CHKNUM"));
         int checks = 0;
@@ -220,10 +220,10 @@ public sealed class BasicSharedIntegerConversionTests
         {
             foreach (bool shared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, region, shared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
                 SetFac(bus, legacy, value.Exponent, value.High, value.MiddleHigh, value.Middle, value.Low, value.Sign, value.Guard);
                 bus.Memory[Address(legacy, "VALTYP")] = 0;
-                Processor<RecordingBus> cpu = Start(bus, shared ? region : legacy, value.Entry);
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, shared ? region : legacy, value.Entry);
                 StepUntil(cpu, 3000, ReturnAddress, error);
                 cpu.Registers.ProgramCounter.Should().Be(value.Result is null ? error : ReturnAddress, value.Name);
                 if (value.Result is { } result)
@@ -245,10 +245,10 @@ public sealed class BasicSharedIntegerConversionTests
         {
             foreach ((byte type, byte sign) in cases)
             {
-                RecordingBus bus = CreateBus(legacy, region, shared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
                 SetFac(bus, legacy, 0, 0, 0, 0, 0, sign, 0);
                 bus.Memory[Address(legacy, "VALTYP")] = type;
-                Processor<RecordingBus> cpu = Start(bus, shared ? region : legacy, "POSINT");
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, shared ? region : legacy, "POSINT");
                 ushort functionError = checked((ushort)legacy.Symbol("FCERR"));
                 ushort typeError = checked((ushort)legacy.Symbol("ERROR"));
                 StepUntil(cpu, 3000, ReturnAddress, functionError, typeError);
@@ -282,10 +282,10 @@ public sealed class BasicSharedIntegerConversionTests
         {
             foreach (bool shared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, region, shared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
                 byte[] text = dialect.Tokenize(value.Text);
                 PrepareText(bus, legacy, text);
-                Processor<RecordingBus> cpu = Start(bus, shared ? region : legacy, "INTIDX");
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, shared ? region : legacy, "INTIDX");
                 ushort functionError = checked((ushort)legacy.Symbol("FCERR"));
                 ushort typeError = checked((ushort)legacy.Symbol("ERROR"));
                 StepUntil(cpu, 10000, ReturnAddress, functionError, typeError);
@@ -318,10 +318,10 @@ public sealed class BasicSharedIntegerConversionTests
         {
             foreach (bool shared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, region, shared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
                 PrepareText(bus, legacy, dialect.Tokenize(value.Text));
                 WriteWord(bus.Memory, Address(legacy, "TXTPTR"), TextAddress + 1);
-                Processor<RecordingBus> cpu = Start(bus, legacy, "FRMNUM");
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, legacy, "FRMNUM");
                 ushort functionError = checked((ushort)legacy.Symbol("FCERR"));
                 ushort typeError = checked((ushort)legacy.Symbol("ERROR"));
                 StepUntil(cpu, 10000, ReturnAddress, functionError, typeError);
@@ -400,9 +400,9 @@ public sealed class BasicSharedIntegerConversionTests
             .Should().Equal(legacy.Sections[0].Bytes.Slice(start, end - start).ToArray());
     }
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult region, bool shared)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult region, bool shared)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         if (shared)
         {
@@ -415,7 +415,7 @@ public sealed class BasicSharedIntegerConversionTests
     }
 
     private static void SetFac(
-        RecordingBus bus,
+        RecordingBus<ushort, byte> bus,
         AssemblyResult legacy,
         byte exponent,
         byte high,
@@ -435,7 +435,7 @@ public sealed class BasicSharedIntegerConversionTests
         bus.Memory[Address(legacy, "BITS")] = 0;
     }
 
-    private static void PrepareText(RecordingBus bus, AssemblyResult legacy, byte[] text)
+    private static void PrepareText(RecordingBus<ushort, byte> bus, AssemblyResult legacy, byte[] text)
     {
         bus.Memory.AsSpan(Address(legacy, "INITAT"), 24).CopyTo(bus.Memory.AsSpan(Address(legacy, "CHRGET")));
         bus.Memory[Address(legacy, "JMPER")] = 0x4C;
@@ -455,7 +455,7 @@ public sealed class BasicSharedIntegerConversionTests
         memory[routine + 3] = 0x60;
     }
 
-    private static Processor<RecordingBus> Start(RecordingBus bus, AssemblyResult source, string entry)
+    private static Processor<RecordingBus<ushort, byte>> Start(RecordingBus<ushort, byte> bus, AssemblyResult source, string entry)
     {
         WriteWord(bus.Memory, 0x01FE, ReturnAddress - 1);
         return new(bus)
@@ -469,7 +469,7 @@ public sealed class BasicSharedIntegerConversionTests
         };
     }
 
-    private static void StepUntil(Processor<RecordingBus> cpu, int limit, params ushort[] exits)
+    private static void StepUntil(Processor<RecordingBus<ushort, byte>> cpu, int limit, params ushort[] exits)
     {
         for (int instruction = 0; instruction < limit && !exits.Contains(cpu.Registers.ProgramCounter); instruction++)
         {

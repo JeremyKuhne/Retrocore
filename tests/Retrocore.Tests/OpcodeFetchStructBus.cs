@@ -7,7 +7,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  A struct bus of NOPs that asks to be told its opcode fetches, which a struct bus cannot be.
 /// </summary>
-internal readonly struct OpcodeFetchStructBus : IOpcodeFetchBus
+internal readonly struct OpcodeFetchStructBus : IOpcodeFetchBus<ushort, byte>
 {
     /// <inheritdoc/>
     public byte Read(ushort address) => 0xEA;

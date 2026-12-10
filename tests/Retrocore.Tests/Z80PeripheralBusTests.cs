@@ -53,7 +53,7 @@ public sealed class Z80PeripheralBusTests
 
         void Run<TBus>(
             string name, Z80Processor<TBus> processor, Action step, Z80DaisyChain chain,
-            Action<ushort, byte> write, Func<ushort, byte> read) where TBus : IProcessorBus, IIoBus
+            Action<ushort, byte> write, Func<ushort, byte> read) where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         {
             DaisyProbeDevice high = new() { InService = true };
             DaisyProbeDevice low = new() { InService = true };
@@ -107,7 +107,7 @@ public sealed class Z80PeripheralBusTests
 
     private static void RunAcknowledgment<TBus>(
         string name, Z80Processor<TBus> processor, Action step, Z80DaisyChain chain, Action<ushort, byte> write)
-        where TBus : IProcessorBus, IIoBus
+        where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         DaisyProbeDevice high = new();
         DaisyProbeDevice low = new() { InService = true };
@@ -537,7 +537,7 @@ public sealed class Z80PeripheralBusTests
 
     private static void FinishInstruction<TBus>(
         Z80Processor<TBus> processor, Action step, Action<ProcessorCycle> observe)
-        where TBus : IProcessorBus, IIoBus
+        where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         for (int cycle = 0; cycle < 64; cycle++)
         {

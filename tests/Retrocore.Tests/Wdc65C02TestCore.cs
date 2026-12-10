@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 ///  machine Retrocore emulates has.
 /// </summary>
 /// <param name="cpu">The 65C02.</param>
-internal readonly struct Wdc65C02TestCore(Processor<RecordingBus> cpu) : IMos6502Core
+internal readonly struct Wdc65C02TestCore(Processor<RecordingBus<ushort, byte>> cpu) : IMos6502Core
 {
     /// <inheritdoc/>
     public ProcessorRegisters Registers => cpu.Registers;

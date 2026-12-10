@@ -168,7 +168,7 @@ public sealed class BasicSharedGarbageCollectionTests
         AssemblyResult region = AssembleClassic(legacy, fullPointer: variant == 2, patchedArray: early, subtractOffset: early);
         foreach (bool shared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateClassicBus(legacy, region, shared);
+            RecordingBus<ushort, byte> bus = CreateClassicBus(legacy, region, shared);
             const int lower = 0x5119;
             const int upper = 0x5200;
             SetWord(bus.Memory, Address(legacy, "MEMSIZ"), upper);
@@ -219,7 +219,7 @@ public sealed class BasicSharedGarbageCollectionTests
     {
         AssemblyResult legacy = PetLegacy(PetModel.Pet2001, original: false);
         AssemblyResult region = AssembleClassic(legacy, fullPointer, patchedArray: false, subtractOffset: false);
-        RecordingBus bus = CreateBus(legacy, region, shared: true);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared: true);
         SetWord(bus.Memory, Address(legacy, "VARTAB"), 0x5000);
         SetWord(bus.Memory, Address(legacy, "ARYTAB"), 0x5000);
         SetWord(bus.Memory, Address(legacy, "STREND"), 0x5000);
@@ -250,7 +250,7 @@ public sealed class BasicSharedGarbageCollectionTests
         AssemblyResult region = AssembleLinked(legacy);
         foreach (bool shared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateBus(legacy, region, shared);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
             const int top = 0x7300;
             const int topDescriptor = 0x50F0;
             const int bottomDescriptor = 0x5101;
@@ -306,7 +306,7 @@ public sealed class BasicSharedGarbageCollectionTests
 
         foreach (bool shared in (bool[])[false, true])
         {
-            RecordingBus bus;
+            RecordingBus<ushort, byte> bus;
             int expected;
             byte length;
             if (variant == 4)
@@ -330,7 +330,7 @@ public sealed class BasicSharedGarbageCollectionTests
             }
 
             bus.Memory[Address(legacy, "GARBFL")] = 0;
-            Processor<RecordingBus> cpu = Run(bus, Address(legacy, "GETSPA"), length);
+            Processor<RecordingBus<ushort, byte>> cpu = Run(bus, Address(legacy, "GETSPA"), length);
             GetWord(bus.Memory, Address(legacy, "FRETOP")).Should().Be(expected);
             GetWord(bus.Memory, Address(legacy, "FRESPC")).Should().Be(expected);
             cpu.Registers.Accumulator.Should().Be(length);
@@ -358,7 +358,7 @@ public sealed class BasicSharedGarbageCollectionTests
         AssemblyResult region = AssembleLinked(legacy);
         foreach (bool shared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateBus(legacy, region, shared);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
             int temp = Address(legacy, "TEMPST");
             bus.Memory[Address(legacy, "TEMPPT")] = (byte)temp;
             SetWord(bus.Memory, Address(legacy, "LASTPT"), temp - 3);
@@ -402,13 +402,13 @@ public sealed class BasicSharedGarbageCollectionTests
         {
             foreach (bool shared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateStringEntryBus(legacy, region, shared);
+                RecordingBus<ushort, byte> bus = CreateStringEntryBus(legacy, region, shared);
                 bus.Memory[Address(legacy, "VALTYP")] = 0;
                 bus.Memory[Address(legacy, "FACEXP")] = 0;
                 bus.Memory[Address(legacy, "FACSGN")] = negative ? (byte)0x80 : (byte)0;
                 SetWord(bus.Memory, 0x01FC, 0x1234);
                 SetWord(bus.Memory, 0x01FE, ReturnAddress - 1);
-                Processor<RecordingBus> cpu = new(bus)
+                Processor<RecordingBus<ushort, byte>> cpu = new(bus)
                 {
                     Registers = new()
                     {
@@ -443,11 +443,11 @@ public sealed class BasicSharedGarbageCollectionTests
         AssemblyResult region = AssembleStringEntry(legacy);
         foreach (bool shared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateStringEntryBus(legacy, region, shared);
+            RecordingBus<ushort, byte> bus = CreateStringEntryBus(legacy, region, shared);
             bus.Memory[Address(legacy, "VALTYP")] = 0xFF;
             SetWord(bus.Memory, 0x01FC, 0x1234);
             SetWord(bus.Memory, 0x01FE, ReturnAddress - 1);
-            Processor<RecordingBus> cpu = new(bus)
+            Processor<RecordingBus<ushort, byte>> cpu = new(bus)
             {
                 Registers = new()
                 {
@@ -477,9 +477,9 @@ public sealed class BasicSharedGarbageCollectionTests
         AssemblyResult region = AssembleStringEntry(legacy);
         foreach (bool shared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateStringEntryBus(legacy, region, shared);
+            RecordingBus<ushort, byte> bus = CreateStringEntryBus(legacy, region, shared);
             "AB\"X"u8.CopyTo(bus.Memory.AsSpan(0x00FF));
-            Processor<RecordingBus> cpu = Run(bus, Address(legacy, "TIMSTR"));
+            Processor<RecordingBus<ushort, byte>> cpu = Run(bus, Address(legacy, "TIMSTR"));
             cpu.Registers.StackPointer.Should().Be(0xFF);
             CheckTemporaryString(bus.Memory, legacy, "AB"u8.ToArray());
             GetWord(bus.Memory, Address(legacy, "STRNG2")).Should().Be(0x0102);
@@ -502,7 +502,7 @@ public sealed class BasicSharedGarbageCollectionTests
         AssemblyResult region = AssembleLinked(legacy);
         foreach (bool shared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateBus(legacy, region, shared);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
             const int top = 0x7300;
             int cursor = top;
             if (garbage)
@@ -830,7 +830,7 @@ public sealed class BasicSharedGarbageCollectionTests
 
     private static void CheckClassicCompaction(AssemblyResult legacy, AssemblyResult region, bool shared, bool patchedArray)
     {
-        RecordingBus bus = CreateClassicBus(legacy, region, shared);
+        RecordingBus<ushort, byte> bus = CreateClassicBus(legacy, region, shared);
         Run(bus, Address(shared ? region : legacy, "GARBA2"));
         GetWord(bus.Memory, Scalar + 3).Should().Be(0x70FA);
         GetWord(bus.Memory, ArrayDescriptor + 1).Should().Be(0x70F5);
@@ -853,7 +853,7 @@ public sealed class BasicSharedGarbageCollectionTests
     private static void CheckTemporarySelection(
         AssemblyResult legacy, AssemblyResult region, bool shared, bool fullPointer, bool patchedArray)
     {
-        RecordingBus bus = CreateClassicBus(legacy, region, shared);
+        RecordingBus<ushort, byte> bus = CreateClassicBus(legacy, region, shared);
         int temp = Address(legacy, "TEMPST");
         SetDescriptor(bus.Memory, temp, 4, 0x70E8);
         "TEMP"u8.CopyTo(bus.Memory.AsSpan(0x70E8));
@@ -871,9 +871,9 @@ public sealed class BasicSharedGarbageCollectionTests
         }
     }
 
-    private static RecordingBus CreateClassicBus(AssemblyResult legacy, AssemblyResult region, bool shared)
+    private static RecordingBus<ushort, byte> CreateClassicBus(AssemblyResult legacy, AssemblyResult region, bool shared)
     {
-        RecordingBus bus = CreateBus(legacy, region, shared);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
         byte[] memory = bus.Memory;
         SetWord(memory, Address(legacy, "VARTAB"), Scalar);
         SetWord(memory, Address(legacy, "ARYTAB"), Array);
@@ -900,9 +900,9 @@ public sealed class BasicSharedGarbageCollectionTests
         return bus;
     }
 
-    private static RecordingBus CreateStringEntryBus(AssemblyResult legacy, AssemblyResult region, bool shared)
+    private static RecordingBus<ushort, byte> CreateStringEntryBus(AssemblyResult legacy, AssemblyResult region, bool shared)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         if (shared)
         {
@@ -930,9 +930,9 @@ public sealed class BasicSharedGarbageCollectionTests
         memory[Address(legacy, "VALTYP")].Should().Be(0xFF);
     }
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult region, bool shared)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult region, bool shared)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         if (shared)
         {
@@ -994,10 +994,10 @@ public sealed class BasicSharedGarbageCollectionTests
         GetWord(memory, address + expected.Length).Should().Be(descriptor);
     }
 
-    private static Processor<RecordingBus> Run(RecordingBus bus, int address, byte accumulator = 0)
+    private static Processor<RecordingBus<ushort, byte>> Run(RecordingBus<ushort, byte> bus, int address, byte accumulator = 0)
     {
         SetWord(bus.Memory, 0x01FE, ReturnAddress - 1);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -1014,9 +1014,9 @@ public sealed class BasicSharedGarbageCollectionTests
         return cpu;
     }
 
-    private static void StepToReturn(Processor<RecordingBus> cpu) => StepTo(cpu, ReturnAddress);
+    private static void StepToReturn(Processor<RecordingBus<ushort, byte>> cpu) => StepTo(cpu, ReturnAddress);
 
-    private static void StepTo(Processor<RecordingBus> cpu, ushort destination)
+    private static void StepTo(Processor<RecordingBus<ushort, byte>> cpu, ushort destination)
     {
         for (int instruction = 0; instruction < 100000 && cpu.Registers.ProgramCounter != destination; instruction++)
         {

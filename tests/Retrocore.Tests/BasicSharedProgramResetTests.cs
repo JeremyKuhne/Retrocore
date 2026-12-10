@@ -36,11 +36,11 @@ public sealed class BasicSharedProgramResetTests
         native.Sections[0].Bytes.Slice(start, end - start).ToArray()
             .Should().Equal(legacy.Sections[0].Bytes.Slice(start, end - start).ToArray());
 
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[Address(native, "OLDTXT") + 1] = 0x7F;
         bus.Memory[Address(native, "SUBFLG")] = 0x80;
-        Processor<RecordingBus> cpu = Start(bus, native, "STKINI");
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "STKINI");
         RunToReturn(cpu);
 
         byte expectedStack = model == PetModel.Pet2001 ? (byte)0xFE : (byte)0xFA;
@@ -58,9 +58,9 @@ public sealed class BasicSharedProgramResetTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001, original: true);
         AssemblyResult native = AssembleReset(legacy, PetModel.Pet2001, original: true);
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
-        Processor<RecordingBus> cpu = Start(bus, native, "STKINI");
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "STKINI");
 
         for (int instruction = 0; instruction < 6; instruction++) { cpu.StepInstruction(); }
 
@@ -78,11 +78,11 @@ public sealed class BasicSharedProgramResetTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleReset(legacy, PetModel.Pet2001Basic2, original: false);
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[Address(native, "TXTTAB")] = 0x00;
         bus.Memory[Address(native, "TXTTAB") + 1] = 0x20;
-        Processor<RecordingBus> cpu = Start(bus, native, "STXTPT");
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "STXTPT");
         RunToReturn(cpu);
 
         bus.Memory[Address(native, "TXTPTR")].Should().Be(0xFF);
@@ -126,11 +126,11 @@ public sealed class BasicSharedProgramResetTests
 
         native.Success.Should().BeTrue(string.Join(Environment.NewLine, native.Diagnostics.Select(diagnostic => diagnostic.Message)));
         native.Symbol("NULL_END").Should().Be(legacy.Symbol("CLEAR"));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[Address(native, "GETBYT")] = 0x60;
         bus.Memory[Address(native, "NULCNT")] = 42;
-        Processor<RecordingBus> cpu = Start(bus, native, "NULL");
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "NULL");
         ProcessorRegisters registers = cpu.Registers;
         registers.X = (byte)value;
         registers.Status = StatusRegister.Unused | StatusRegister.Zero;
@@ -173,7 +173,7 @@ public sealed class BasicSharedProgramResetTests
         return result;
     }
 
-    private static Processor<RecordingBus> Start(RecordingBus bus, AssemblyResult result, string entry)
+    private static Processor<RecordingBus<ushort, byte>> Start(RecordingBus<ushort, byte> bus, AssemblyResult result, string entry)
     {
         // RTS adds one to the saved return address.
         bus.Memory[0x01FE] = 0xFF;
@@ -189,7 +189,7 @@ public sealed class BasicSharedProgramResetTests
         };
     }
 
-    private static void RunToReturn(Processor<RecordingBus> cpu)
+    private static void RunToReturn(Processor<RecordingBus<ushort, byte>> cpu)
     {
         for (int instruction = 0; instruction < 100 && cpu.Registers.ProgramCounter != 0x4000; instruction++)
         {

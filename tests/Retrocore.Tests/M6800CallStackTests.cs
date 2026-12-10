@@ -270,6 +270,7 @@ public class M6800CallStackTests
         calls.InInterrupt().Should().BeTrue("a call within the handler");
         memory.Set(0x5000, 0x39);
         calls.Complete(Frame(0x5000, Handler - 2), Frame(0x4003, Handler));
+        calls.Depth().Should().Be(2, "the RTS popped only the handler's call");
 
         // TXS above the frame suspends it; TXS back makes it active again.
         memory.Set(0x4003, 0x35, 0x35, 0x3B);

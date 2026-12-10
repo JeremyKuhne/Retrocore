@@ -13,9 +13,9 @@ namespace Retrocore.Debug;
 ///   leaves its return address at S+1, high byte first. An interrupt or <c>SWI</c> pushes seven bytes, PC, X, A, B and
 ///   CC, so PC is at S+6. <c>WAI</c> pushes the same seven bytes before it waits; the interrupt that ends the wait
 ///   pushes nothing, and is followed from the frame <c>WAI</c> left. A call ends as <see cref="CallFrames"/> states:
-///   once an instruction other than a load of S moves S above it (<c>RTS</c>, <c>RTI</c>, <c>PUL</c>, <c>INS</c>), or,
-///   while suspended, its return address is overwritten. <c>LDS</c> and <c>TXS</c> load S, which ends no call: frames
-///   above the new S are suspended.
+///   once an instruction other than a load of S moves S past its return address (<c>RTS</c>, <c>RTI</c>, or a
+///   <c>PUL</c> or <c>INS</c> of the address's last byte), or, while suspended, its return address is overwritten.
+///   <c>LDS</c> and <c>TXS</c> load S, which ends no call: frames above the new S are suspended.
 ///  </para>
 /// </remarks>
 internal sealed class M6800CallStack : FrameTracker
@@ -40,7 +40,7 @@ internal sealed class M6800CallStack : FrameTracker
     /// </summary>
     /// <param name="memory">The memory.</param>
     internal M6800CallStack(IDebugMemory memory)
-        : base(pageStack: false) => _memory = memory;
+        : base(pageStack: false, pointsAtLastByte: false) => _memory = memory;
 
     /// <summary>
     ///  Records what an instruction, or an interrupt's entry, did to the stack.
@@ -75,7 +75,7 @@ internal sealed class M6800CallStack : FrameTracker
                 DebugFrame caller = before;
                 caller.StackPointer = (before.StackPointer + InterruptFrame) & 0xFFFF;
                 caller[RegisterS] = (ushort)caller.StackPointer;
-                Calls.Push(caller, pc, after.StackPointer, stack: 0, slot, interrupt: true);
+                Calls.Push(caller, pc, stack: 0, slot, interrupt: true);
             }
 
             return;
@@ -86,7 +86,7 @@ internal sealed class M6800CallStack : FrameTracker
         {
             if (lowered == InterruptFrame && Word(slot) == pc)
             {
-                Calls.Push(before, pc, after.StackPointer, stack: 0, slot, interrupt: true);
+                Calls.Push(before, pc, stack: 0, slot, interrupt: true);
             }
 
             return;
@@ -95,7 +95,7 @@ internal sealed class M6800CallStack : FrameTracker
         // SWI stacks the address after it. WAI's frame waits for the interrupt that ends it.
         if (ran == SwiOpcode && lowered == InterruptFrame && Word(slot) == (ushort)(pc + 1))
         {
-            Calls.Push(before, (ushort)(pc + 1), after.StackPointer, stack: 0, slot, interrupt: false);
+            Calls.Push(before, (ushort)(pc + 1), stack: 0, slot, interrupt: false);
             return;
         }
 
@@ -105,7 +105,7 @@ internal sealed class M6800CallStack : FrameTracker
             ushort stored = Word(call);
             if (stored == (ushort)(pc + length))
             {
-                Calls.Push(before, stored, after.StackPointer, stack: 0, call, interrupt: false);
+                Calls.Push(before, stored, stack: 0, call, interrupt: false);
             }
         }
     }

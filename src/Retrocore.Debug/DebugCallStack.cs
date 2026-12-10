@@ -15,8 +15,10 @@ namespace Retrocore.Debug;
 ///   The machine names the stack in use when a call is made, and reads that stack's bytes when the call is checked.
 ///  </para>
 ///  <para>
-///   A call ends as <see cref="CallFrames"/> states: once an instruction other than <c>TXS</c> moves S above it
-///   (<c>RTS</c>, <c>RTI</c>, <c>PLA</c>), or, while suspended, its return address is overwritten. <c>TXS</c> loads S,
+///   A call ends as <see cref="CallFrames"/> states: once an instruction other than <c>TXS</c> moves S past its return
+///   address (<c>RTS</c>, <c>RTI</c>, a <c>PLA</c> of the address's last byte), or, while suspended, its return address
+///   is overwritten. An interrupt's handler that pulls the stacked P and pushes it back, as the BBC Micro's MOS does to
+///   test for <c>BRK</c>, leaves the interrupt's frame in place. <c>TXS</c> loads S,
 ///   which ends no call: frames above the new S are suspended. A push or pull that wraps S past the page's end
 ///   overflows the stack, which forgets the calls on it.
 ///  </para>
@@ -58,7 +60,7 @@ internal sealed class DebugCallStack : FrameTracker
     /// <param name="currentStack">Names the stack in use, as the machine numbers its stacks.</param>
     /// <param name="readStack">Reads a byte of a stack: the stack's number, then the byte's offset in the page.</param>
     internal DebugCallStack(Func<int> currentStack, Func<int, byte, byte> readStack)
-        : base(pageStack: true)
+        : base(pageStack: true, pointsAtLastByte: false)
     {
         _currentStack = currentStack;
         _readStack = readStack;
@@ -128,9 +130,8 @@ internal sealed class DebugCallStack : FrameTracker
             Calls.Push(
                 M6502Frames.Of(interrupted),
                 interrupted.ProgramCounter,
-                after.StackPointer,
                 _page,
-                after.StackPointer,
+                after.StackPointer + 2,
                 interrupt: true);
         }
         else
@@ -150,9 +151,8 @@ internal sealed class DebugCallStack : FrameTracker
                 Calls.Push(
                     M6502Frames.Of(_beforeInstruction),
                     (ushort)(_beforeInstruction.ProgramCounter + 3),
-                    after.StackPointer,
                     _page,
-                    after.StackPointer,
+                    after.StackPointer + 1,
                     interrupt: false);
 
                 break;
@@ -160,9 +160,8 @@ internal sealed class DebugCallStack : FrameTracker
                 Calls.Push(
                     M6502Frames.Of(_beforeInstruction),
                     (ushort)(_beforeInstruction.ProgramCounter + 2),
-                    after.StackPointer,
                     _page,
-                    after.StackPointer,
+                    after.StackPointer + 2,
                     interrupt: true);
 
                 break;
@@ -186,14 +185,13 @@ internal sealed class DebugCallStack : FrameTracker
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A JSR stacks its return address less one, an interrupt or BRK stacks P below its return address.
+    ///   A JSR stacks its return address less one, an interrupt or BRK its return address with P below it.
     ///  </para>
     /// </remarks>
     protected override bool Intact(CallFrame frame)
     {
-        int offset = frame.Interrupt ? 2 : 1;
-        ushort stored = (ushort)(_readStack(frame.Stack, (byte)(frame.Slot + offset))
-                | (_readStack(frame.Stack, (byte)(frame.Slot + offset + 1)) << 8));
+        ushort stored = (ushort)(_readStack(frame.Stack, (byte)frame.Slot)
+                | (_readStack(frame.Stack, (byte)(frame.Slot + 1)) << 8));
 
         return stored == (frame.Interrupt ? frame.Return : (ushort)(frame.Return - 1));
     }

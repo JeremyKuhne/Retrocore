@@ -30,7 +30,7 @@ internal sealed class Z80CallStack : FrameTracker
     /// </summary>
     /// <param name="memory">The machine's memory, which holds the stack.</param>
     internal Z80CallStack(IDebugMemory memory)
-        : base(pageStack: false) => _memory = memory;
+        : base(pageStack: false, pointsAtLastByte: true) => _memory = memory;
 
     /// <summary>
     ///  Observes a completed instruction as memory now holds it, for a tracker fed without the CPU's cycles.
@@ -52,7 +52,7 @@ internal sealed class Z80CallStack : FrameTracker
         StackPointer = after.StackPointer;
         if (Pushed(before.ProgramCounter, before.StackPointer, after.StackPointer, instruction) is { } pushed)
         {
-            Calls.Push(before, pushed.Return, after.StackPointer, stack: 0, after.StackPointer, pushed.Interrupt);
+            Calls.Push(before, pushed.Return, stack: 0, after.StackPointer, pushed.Interrupt);
         }
     }
 
@@ -69,7 +69,7 @@ internal sealed class Z80CallStack : FrameTracker
         StackPointer = stackPointer;
         if (Pushed(before.PC, before.SP, stackPointer, instruction) is { } pushed)
         {
-            Calls.Push(Trs80DebugTarget.FrameOf(before), pushed.Return, stackPointer, stack: 0, stackPointer, pushed.Interrupt);
+            Calls.Push(Trs80DebugTarget.FrameOf(before), pushed.Return, stack: 0, stackPointer, pushed.Interrupt);
         }
     }
 

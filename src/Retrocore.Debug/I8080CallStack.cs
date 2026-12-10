@@ -31,7 +31,7 @@ internal sealed class I8080CallStack : FrameTracker
     /// <param name="memory">The memory the stack is in.</param>
     /// <param name="is8085">Whether the CPU is the 8085, whose undocumented opcodes differ from the 8080's.</param>
     internal I8080CallStack(IDebugMemory memory, bool is8085)
-        : base(pageStack: false)
+        : base(pageStack: false, pointsAtLastByte: true)
     {
         _memory = memory;
         _is8085 = is8085;
@@ -69,7 +69,7 @@ internal sealed class I8080CallStack : FrameTracker
         ushort expected = (ushort)(pc + (interrupt ? length - 1 : length));
         if (length != 0 && stored == expected)
         {
-            Calls.Push(before, stored, after.StackPointer, stack: 0, after.StackPointer, interrupt);
+            Calls.Push(before, stored, stack: 0, after.StackPointer, interrupt);
         }
     }
 

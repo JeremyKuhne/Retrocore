@@ -16,8 +16,9 @@ namespace Retrocore.Debug;
 ///   read afterwards, so an interrupt taken before an <c>LDS</c> is not that <c>LDS</c>; only <c>JSR</c> indexed, for
 ///   its length, and <c>TFR</c>, <c>EXG</c>, <c>PULU</c> and <c>LEAS</c>, for their registers, read their postbyte
 ///   from memory. A call ends as <see cref="CallFrames"/> states: once an instruction other than a load of S moves S
-///   above it (<c>RTS</c>, <c>RTI</c>, <c>PULS</c>, <c>LEAS n,S</c>), or, while suspended, its return address is
-///   overwritten. <c>LDS</c>, <c>TFR</c> or <c>EXG</c> into S, <c>PULU</c> of S, and <c>LEAS</c> from another register
+///   past its return address (<c>RTS</c>, <c>RTI</c>, or a <c>PULS</c> or <c>LEAS n,S</c> that passes it), or, while
+///   suspended, its return address is overwritten; a pull of the registers stacked below an interrupt's PC ends
+///   nothing. <c>LDS</c>, <c>TFR</c> or <c>EXG</c> into S, <c>PULU</c> of S, and <c>LEAS</c> from another register
 ///   or indirect load S, which ends no call: frames above the new S are suspended.
 ///  </para>
 /// </remarks>
@@ -36,7 +37,7 @@ internal sealed class M6809CallStack : FrameTracker
     /// </summary>
     /// <param name="memory">The memory.</param>
     internal M6809CallStack(IDebugMemory memory)
-        : base(pageStack: false) => _memory = memory;
+        : base(pageStack: false, pointsAtLastByte: true) => _memory = memory;
 
     /// <summary>
     ///  Records what an instruction, or an interrupt's entry, did to the stack.
@@ -84,7 +85,7 @@ internal sealed class M6809CallStack : FrameTracker
                     caller[RegisterS] = (ushort)caller.StackPointer;
                 }
 
-                Calls.Push(caller, pc, after.StackPointer, stack: 0, slot & 0xFFFF, interrupt: true);
+                Calls.Push(caller, pc, stack: 0, slot & 0xFFFF, interrupt: true);
             }
 
             return;
@@ -97,7 +98,7 @@ internal sealed class M6809CallStack : FrameTracker
                 ushort stored = Word(after.StackPointer);
                 if (stored == (ushort)(pc + length))
                 {
-                    Calls.Push(before, stored, after.StackPointer, stack: 0, after.StackPointer, interrupt: false);
+                    Calls.Push(before, stored, stack: 0, after.StackPointer, interrupt: false);
                 }
 
                 break;
@@ -107,7 +108,7 @@ internal sealed class M6809CallStack : FrameTracker
                 ushort entire = Word(slot);
                 if (entire == (ushort)(pc + length))
                 {
-                    Calls.Push(before, entire, after.StackPointer, stack: 0, slot, interrupt: false);
+                    Calls.Push(before, entire, stack: 0, slot, interrupt: false);
                 }
 
                 break;

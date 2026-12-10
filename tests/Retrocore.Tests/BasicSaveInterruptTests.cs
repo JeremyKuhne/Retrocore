@@ -125,9 +125,10 @@ public class BasicSaveInterruptTests
     /// <summary>
     ///  A save stopped at a BBC BASIC error that ON ERROR handles is taken at the first statement start that follows,
     ///  the ON ERROR text's GOTO, which <c>BRK_HANDLER</c> runs once it has reset the 6502 stack with TXS: line 30,
-    ///  which would write &amp;900, never runs. Line 30 masks IRQs and loops in machine code in RAM, so a save that took
-    ///  no statement start would be refused rather than taken in the MOS's IRQ handler, which the 6502 call tracker
-    ///  does not see as an interrupt's, as its <c>IRQ_ENTRY</c> pulls the stacked P and so ends the frame.
+    ///  which would write &amp;900, never runs. The BRK's frame stays active through the MOS's <c>IRQ_ENTRY</c>, which
+    ///  pulls the stacked P to test its B flag and pushes it back, until that TXS suspends it; a suspended frame is no
+    ///  handler BASIC is still in, so the statement start is taken. Line 30 masks IRQs and loops in machine code in RAM,
+    ///  so a save that took no statement start would find no ROM code and be refused.
     /// </summary>
     [TestMethod]
     [Timeout(120000)]

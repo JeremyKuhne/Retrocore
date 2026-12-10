@@ -101,8 +101,8 @@ public class M6800CallStackTests
     }
 
     /// <summary>
-    ///  <c>LDS</c> in each mode loads S, which ends no call: a frame whose return address the new S is past is
-    ///  suspended.
+    ///  <c>LDS</c> in each mode loads S, which ends no call: a frame whose return address's last byte to be pulled is
+    ///  then off the stack is suspended.
     /// </summary>
     /// <param name="opcode">The <c>LDS</c>.</param>
     [TestMethod]

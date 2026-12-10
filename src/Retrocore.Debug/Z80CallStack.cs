@@ -17,8 +17,8 @@ namespace Retrocore.Debug;
 ///   was taking an interrupt (<see cref="Z80Instruction"/>), not from memory read afterwards. A call stays in progress
 ///   until the stack unwinds past it, so a <c>RET</c>, a routine that drops its return address, or one that returns
 ///   elsewhere (as BASIC's <c>RST $08</c> skips its inline byte) ends it; a suspended call also ends when its return
-///   address is overwritten. Loading SP ends nothing: the frames whose return address the new SP is past are suspended,
-///   to the contract <see cref="CallFrames"/> states.
+///   address is overwritten. Loading SP ends nothing: a frame whose return address's last byte to be pulled is then off
+///   the stack is suspended, to the contract <see cref="CallFrames"/> states.
 ///  </para>
 /// </remarks>
 internal sealed class Z80CallStack : FrameTracker

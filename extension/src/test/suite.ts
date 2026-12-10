@@ -14,6 +14,7 @@ import { testBasicThread } from "./basicThread";
 import { testBasicVariables } from "./basicVariables";
 import { testAppleSoftLaunch, testBasicLaunch } from "./basicLaunch";
 import { testMachineMenu } from "./machineMenu";
+import { testTwoMachines } from "./twoMachines";
 import { testOffMachine } from "./offMachine";
 import { testFavorites } from "./favorites";
 import { testProgramBreakpoints } from "./basicBreakpoints";
@@ -426,6 +427,9 @@ export async function run(): Promise<void> {
         tracker.dispose();
         await vscode.debug.stopDebugging();
     }
+
+    // Last, as the machine a session starts last becomes the off machine, which the earlier tests rely on.
+    await testTwoMachines(workspace);
 }
 
 /**

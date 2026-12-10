@@ -3,9 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 /**
- * The Model II's keys the screen holds down, and the debug session each went to. The screen shows whichever session
- * sent the latest frame, so a key let go after the screen moves to another session would otherwise go to that one,
- * which does not have it down, and stay down on the session it left.
+ * The Model II's keys the screen holds down, and the debug session each went to. The screen can move to another
+ * session (displayFollow.ts), so a key let go after it moves would otherwise go to that one, which does not have it
+ * down, and stay down on the session it left.
  */
 export class HeldMatrixKeys<Session> {
     private session: Session | undefined;
@@ -50,8 +50,8 @@ export class HeldMatrixKeys<Session> {
 
 /**
  * Where a key the screen holds or lets go goes: the session it is sent to, or undefined to send nothing. Only a
- * session whose latest frame shows a Model II, as the page judges by the same frames, gets the screen's keys, and a key
- * let go goes only to the session that has it down.
+ * session showing a Model II in the latest frame the screen showed, as the page judges by the same frames, gets the
+ * screen's keys, and a key let go goes only to the session that has it down.
  */
 export function routeMatrixKey<Session>(held: HeldMatrixKeys<Session>, session: Session | undefined, machine: unknown,
     key: { key: string; pressed: boolean }): Session | undefined {

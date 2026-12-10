@@ -125,9 +125,10 @@ public class BasicSaveInterruptTests
     /// <summary>
     ///  A save stopped at a BBC BASIC error that ON ERROR handles is taken at the first statement start that follows,
     ///  the ON ERROR text's GOTO, which <c>BRK_HANDLER</c> runs once it has reset the 6502 stack with TXS: line 30,
-    ///  which would write &amp;900, never runs. Line 30 masks IRQs and loops in machine code in RAM, so a save that took
-    ///  no statement start would be refused rather than taken in the MOS's IRQ handler, which the 6502 call tracker
-    ///  does not see as an interrupt's, as its <c>IRQ_ENTRY</c> pulls the stacked P and so ends the frame.
+    ///  which would write &amp;900, never runs. The BRK's frame stays active through the MOS's <c>IRQ_ENTRY</c>, which
+    ///  pulls the stacked P to test its B flag and pushes it back, until that TXS suspends it; a suspended frame is no
+    ///  handler BASIC is still in, so the statement start is taken. Line 30 masks IRQs and loops in machine code in RAM,
+    ///  so a save that took no statement start would find no ROM code and be refused.
     /// </summary>
     [TestMethod]
     [Timeout(120000)]
@@ -254,30 +255,60 @@ public class BasicSaveInterruptTests
     }
 
     // Launches a one-line program, which ends at the prompt, and stops at an IRQ's handler half a second of IRQs on.
-    // The caller deletes the program's file.
+    // The caller deletes the program's file and disposes the client; on a failure here, this does both.
     private static DapTestClient StopInHandler(JsonObject launch, string dialect, ushort handler, out string program)
     {
         program = Path.Join(Path.GetTempPath(), $"retrocore-save-{Environment.ProcessId}-{Guid.NewGuid():N}.{dialect}.bas");
         File.WriteAllText(program, "10 A=1\n");
-        DapTestClient client = new();
-        client.Request("initialize", []);
-        launch["basic"] = program;
-        launch["stopOnEntry"] = false;
-        launch["speed"] = "max";
-        client.Request("launch", launch);
-        client.Request("setInstructionBreakpoints", new()
+        DapTestClient? client = null;
+        try
         {
-            ["breakpoints"] = new JsonArray(new JsonObject
+            client = new();
+            client.Request("initialize", []);
+            launch["basic"] = program;
+            launch["stopOnEntry"] = false;
+            launch["speed"] = "max";
+            client.Request("launch", launch);
+            client.Request("setInstructionBreakpoints", new()
             {
-                ["instructionReference"] = $"0x{handler:X4}", ["hitCondition"] = "30"
-            })
-        });
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["instructionReference"] = $"0x{handler:X4}", ["hitCondition"] = "30"
+                })
+            });
 
-        client.Request("configurationDone", []);
-        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
-        Register(client, "PC").Should().Be(handler);
-        client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
-        return client;
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            Register(client, "PC").Should().Be(handler);
+            client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
+            return client;
+        }
+        catch
+        {
+            // The caller's using and finally have not started: a machine left running at max speed would slow every
+            // test after this one.
+            try
+            {
+                client?.Dispose();
+            }
+            catch (Exception)
+            {
+                // The setup's own failure is the one to report, not a failure to clean up after it.
+            }
+            finally
+            {
+                try
+                {
+                    File.Delete(program);
+                }
+                catch (IOException)
+                {
+                    // Likewise: a temp file left behind matters less than why the setup failed.
+                }
+            }
+
+            throw;
+        }
     }
 
     // A register's value, from the start of the result the debugger evaluates it to, such as $10.

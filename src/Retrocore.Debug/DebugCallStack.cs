@@ -18,9 +18,9 @@ namespace Retrocore.Debug;
 ///   A call ends as <see cref="CallFrames"/> states: once an instruction other than <c>TXS</c> moves S past its return
 ///   address (<c>RTS</c>, <c>RTI</c>, a <c>PLA</c> of the address's last byte), or, while suspended, its return address
 ///   is overwritten. An interrupt's handler that pulls the stacked P and pushes it back, as the BBC Micro's MOS does to
-///   test for <c>BRK</c>, leaves the interrupt's frame in place. <c>TXS</c> loads S,
-///   which ends no call: frames above the new S are suspended. A push or pull that wraps S past the page's end
-///   overflows the stack, which forgets the calls on it.
+///   test for <c>BRK</c>, leaves the interrupt's frame in place. <c>TXS</c> loads S, which ends no call: frames above
+///   the new S are suspended. A push or pull that wraps S past the page's end overflows the stack, which forgets the
+///   calls on it.
 ///  </para>
 /// </remarks>
 internal sealed class DebugCallStack : FrameTracker

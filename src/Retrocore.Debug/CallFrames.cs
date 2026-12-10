@@ -11,17 +11,17 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   A frame is pushed by a call, a software interrupt or an interrupt, and is identified for the session's life. Its
-///   top is the highest stack pointer that still holds its return address, which may lie above other bytes the push
-///   stacked, as a 6502 interrupt's P. It ends in one of four ways, each observed rather than inferred, which
-///   <see cref="FrameEnding"/> reports as returned or lost. It returned when an instruction that does not load the
-///   stack pointer moves it up from at or below the top to above it, popping the return address's last byte, as a
-///   return, a pull or an adjustment does (a 16-bit pointer moves up by less than half its range, so a push never seems
-///   to); a pull of the bytes stacked below the return address, as a handler's pull of P that pushes it back, ends
-///   nothing. The calls made within it that are still tracked on its stack, suspended by a load that left them, were
-///   abandoned, as a longjmp out of them does, and are lost with it. It was overwritten when, while suspended, its
-///   return address is no longer where the push put it; replaced when another call or interrupt pushes its return
-///   address over the same place; forgotten by a reset, a run that follows no calls, a 6502 stack page that wraps, or
-///   more frames than the tracker keeps. All but returning lose the frame.
+///   top is the highest stack pointer at which its return address's last byte is not yet pulled, which may lie above
+///   other bytes the push stacked, as a 6502 interrupt's P. It ends in one of four ways, each observed rather than
+///   inferred, which <see cref="FrameEnding"/> reports as returned or lost. It returned when an instruction that does
+///   not load the stack pointer moves it up from at or below the top to above it, popping the return address's last
+///   byte, as a return, a pull or an adjustment does (a 16-bit pointer moves up by less than half its range, so a push
+///   never seems to); a pull of the bytes stacked below the return address, as a handler's pull of P that pushes it
+///   back, ends nothing. The calls made within it that are still tracked on its stack, suspended by a load that left
+///   them, were abandoned, as a longjmp out of them does, and are lost with it. It was overwritten when, while
+///   suspended, its return address is no longer where the push put it; replaced when another call or interrupt pushes
+///   its return address over the same place; forgotten by a reset, a run that follows no calls, a 6502 stack page that
+///   wraps, or more frames than the tracker keeps. All but returning lose the frame.
 ///  </para>
 ///  <para>
 ///   Loading the stack pointer ends nothing: it may switch stacks, allocate or free locals, or restore a saved pointer,
@@ -59,8 +59,8 @@ internal sealed class CallFrames
     ///  that wraps, compared within half its range.
     /// </param>
     /// <param name="pointsAtLastByte">
-    ///  Whether the stack pointer points at the last byte pushed, as the Z80's, 8080's and 6809's do, rather than below
-    ///  it, as the 6502's and 6800's do.
+    ///  Whether the stack pointer points at the last byte pushed, the lowest on the stack, as the Z80's, 8080's and
+    ///  6809's do, rather than the free byte below it, as the 6502's and 6800's do.
     /// </param>
     /// <param name="intact">Whether a frame's return address is still where its push put it.</param>
     internal CallFrames(bool pageStack, bool pointsAtLastByte, Func<CallFrame, bool> intact)
@@ -108,8 +108,8 @@ internal sealed class CallFrames
 
         if (_frames.Count == MaximumFrames) { End(0, FrameEnding.Lost); }
 
-        // The address's last byte is one past its first; a pointer that points below the last byte pushed holds it one
-        // below that.
+        // The address's higher byte, the last to be pulled, is one past its first. A pointer at the lowest byte on the
+        // stack still holds it there; one at the free byte below holds it from one lower, the first byte's address.
         int top = _pointsAtLastByte ? slot + 1 : slot;
         if (!_pageStack) { top &= 0xFFFF; }
         _frames.Add(new(_next++, caller, returnAddress, top, stack, slot, interrupt));

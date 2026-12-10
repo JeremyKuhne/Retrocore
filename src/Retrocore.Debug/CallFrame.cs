@@ -11,8 +11,8 @@ namespace Retrocore.Debug;
 /// <param name="Caller">The caller's registers at the call.</param>
 /// <param name="Return">Where it returns.</param>
 /// <param name="Top">
-///  The highest stack pointer that still holds its return address: one that rises past it has popped the address's
-///  last byte.
+///  The highest stack pointer at which its return address's last byte is not yet pulled: one that rises past it has
+///  popped the address.
 /// </param>
 /// <param name="Stack">The stack it is on.</param>
 /// <param name="Slot">Where its return address's first byte is.</param>

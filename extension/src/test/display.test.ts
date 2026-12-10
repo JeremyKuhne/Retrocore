@@ -468,6 +468,15 @@ test("the Model II holds its keys on its keyboard's matrix while they are down, 
     key("keyup", "KeyE", "e");
     assert.deepEqual(posted.splice(0), [], "E's release went with the others");
 
+    // A key held after that, as the new session's frame shows another Model II model, is still held, and goes up.
+    key("keydown", "KeyF", "f");
+    window.dispatch("message", { data: {
+        machine: "trs80-model2", model: "Model 16", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    key("keyup", "KeyF", "f");
+    assert.deepEqual(posted.splice(0).filter(message => "matrix" in (message as object)), [matrix("F", true), matrix("F", false)]);
+
     // Another machine coming in lets the Repeat button and the keys held up, sending nothing to it.
     repeat.dispatch("click");
     key("keydown", "KeyD", "d");

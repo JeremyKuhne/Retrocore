@@ -28,7 +28,7 @@ import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./disp
 import { movesToActive, showsFrame } from "./displayFollow";
 import { HeldMatrixKeys, routeMatrixKey } from "./heldKeys";
 import { PictureCache } from "./pictures";
-import { groupCycleLines, SessionCycles, type CycleLine } from "./cycles";
+import { cycleCounts, groupCycleLines, isCycleLine, SessionCycles, type CycleLine } from "./cycles";
 import { extendMarkdownIt } from "./bibliographyPreview";
 import { isAdapterClosedError } from "./adapterError";
 
@@ -204,8 +204,16 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         const session = displaySession ?? vscode.debug.activeDebugSession;
         if (session?.type !== "retrocore") { await showError("No active Retrocore debug session."); return; }
         try {
-            await session.customRequest("retro/cycles", { clear: true });
-            sessionCycles.clear(session.id);
+            sessionCycles.clearAsked(session.id);
+            let reply: unknown;
+            try {
+                reply = await session.customRequest("retro/cycles", { clear: true });
+            } catch (error) {
+                sessionCycles.clearFailed(session.id);
+                throw error;
+            }
+
+            sessionCycles.cleared(session.id, cycleCounts(reply));
             showCycles(session);
         } catch (error) { await showError(error); }
     }));
@@ -496,11 +504,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                             void showError("Invalid source-cycle event from the debug host.");
                             return;
                         }
-                        const calls: unknown = "calls" in message.body ? message.body.calls : [];
-                        sessionCycles.set(session.id, {
-                            lines: message.body.lines,
-                            calls: Array.isArray(calls) && calls.every(isCycleLine) ? calls : []
-                        });
+                        sessionCycles.set(session.id, cycleCounts(message.body));
                         // Another session's counts wait until the screen shows it; at Machine off, any session's show.
                         if (displaySession === undefined || displaySession === session) showCycles(session);
                         return;
@@ -598,12 +602,6 @@ function isAudio(value: unknown): value is AudioChunk {
         && "samples" in value && typeof value.samples === "string";
 }
 
-function isCycleLine(value: unknown): value is CycleLine {
-    return typeof value === "object" && value !== null
-        && "path" in value && typeof value.path === "string"
-        && "line" in value && typeof value.line === "number" && Number.isInteger(value.line) && value.line > 0
-        && "cycles" in value && typeof value.cycles === "number" && Number.isSafeInteger(value.cycles) && value.cycles >= 0;
-}
 
 export function deactivate(): Promise<void> {
     return stopLanguageClient();

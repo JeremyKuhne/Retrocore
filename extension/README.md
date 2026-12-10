@@ -939,9 +939,9 @@ session's picture replaces it. To have the panel close instead, set
 With two machines running at once, the panel shows one, and plays only its sound and
 sends it only its keys. It moves to the other when you make that the active debug
 session, choosing it in the Call Stack view, and shows its last picture. When the one
-shown ends, the panel shows **Machine off**, with **Restart** (or closes, with
-`retrocore.display.onSessionEnd` set to `close`), until the other machine sends a frame,
-as it runs, steps or stops.
+shown ends, the panel shows **Machine off**, with **Restart**, until the other machine
+sends a frame, as it runs, steps or stops; with `retrocore.display.onSessionEnd` set to
+`close`, it closes and opens again with that frame.
 
 **Scale: sharp**, the default, draws each dot as a whole number of screen pixels, as
 large as fits: 560x384 physical pixels and its multiples on the IIe, 768x576 and its

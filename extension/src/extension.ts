@@ -152,11 +152,11 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.paste", () => paste().then(undefined, showError)));
     // For the tests: the name of the ended session the panel offers to restart, if it does.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.ended", () =>
+        panel !== undefined && displaySession === undefined ? endedSession?.name : undefined));
     // For the tests: the id of the session the panel shows, if it shows one.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.session", () =>
         panel !== undefined ? displaySession?.id : undefined));
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.ended", () =>
-        panel !== undefined && displaySession === undefined ? endedSession?.name : undefined));
     context.subscriptions.push(vscode.window.onDidChangeVisibleTextEditors(annotate));
     context.subscriptions.push(vscode.debug.onDidTerminateDebugSession(session => {
         cycleSessions.delete(session.id);
@@ -447,6 +447,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         ? message.arguments : undefined;
                     // A session restarted in place launches again, running.
                     if (message.command === "launch") endingSessions.delete(session.id);
+                    // VS Code stops the adapter after a disconnect or terminate request even when it fails, so the
+                    // session ends either way.
                     if (message.command === "disconnect" || message.command === "terminate") {
                         ending = true;
                         endingSessions.add(session.id);

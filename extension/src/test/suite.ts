@@ -53,7 +53,6 @@ export async function run(): Promise<void> {
     await testBasicLanguage(workspace.uri.fsPath);
     if (process.env.RETROCORE_TEST_LANGUAGE_ONLY === "1") return;
     await testMachineMenu(workspace);
-    await testTwoMachines(workspace);
     await testOffMachine(workspace);
     await testFavorites(workspace);
     await testProgramBreakpoints(workspace);
@@ -428,6 +427,9 @@ export async function run(): Promise<void> {
         tracker.dispose();
         await vscode.debug.stopDebugging();
     }
+
+    // Last, as the machine it starts last becomes the off machine the earlier tests set up.
+    await testTwoMachines(workspace);
 }
 
 /**

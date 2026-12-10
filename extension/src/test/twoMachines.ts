@@ -35,12 +35,34 @@ async function start(workspace: vscode.WorkspaceFolder, configuration: vscode.De
 
     const session = started;
     if (session?.type !== "retrocore") throw new Error(`${configuration.name} did not start a Retrocore session.`);
-    for (const end = Date.now() + 5000; Date.now() < end;) {
-        const display = await session.customRequest("retro/display") as { running?: boolean };
-        if (display.running === false) await session.customRequest("continue", { threadId: 1 });
-        await new Promise(resolve => setTimeout(resolve, 200));
+    try {
+        for (const end = Date.now() + 5000; Date.now() < end;) {
+            const display = await session.customRequest("retro/display") as { running?: boolean };
+            if (display.running === false) await session.customRequest("continue", { threadId: 1 });
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }
+    } catch (error) {
+        await stop(session);
+        throw error;
     }
+
     return session;
+}
+
+// Stops a session and waits for it to end.
+async function stop(session: vscode.DebugSession): Promise<void> {
+    let listener: vscode.Disposable | undefined;
+    const ended = new Promise<void>(resolve => {
+        listener = vscode.debug.onDidTerminateDebugSession(stopped => {
+            if (stopped.id === session.id) resolve();
+        });
+    });
+    try {
+        await vscode.debug.stopDebugging(session);
+        await ended;
+    } finally {
+        listener?.dispose();
+    }
 }
 
 /**
@@ -53,15 +75,16 @@ export async function testTwoMachines(workspace: vscode.WorkspaceFolder): Promis
     const plus = configurations.find(configuration => configuration.model === "iiplus");
     const model1 = configurations.find(configuration => configuration.machine === "trs80-model1" && configuration.rom === undefined);
     assert.ok(plus && model1);
-    const first = await start(workspace, plus);
+    let first: vscode.DebugSession | undefined;
     let second: vscode.DebugSession | undefined;
-    let firstEnded = false;
     try {
+        first = await start(workspace, plus);
         await waitShown(first, "the first machine");
         second = await start(workspace, model1);
         assert.notEqual(second.id, first.id);
 
-        // Both run, sending frames; the panel stays on the first, which VS Code keeps active.
+        // Both run, sending frames; the panel stays on the first, which VS Code keeps active (VS Code 1.146, as
+        // runTest.ts pins, makes neither a session starting beside one running nor its pause active).
         for (let sample = 0; sample < 20; sample++) {
             assert.equal(await shown(), first.id, "the panel does not move with the second machine's frames");
             await new Promise(resolve => setTimeout(resolve, 50));
@@ -74,17 +97,12 @@ export async function testTwoMachines(workspace: vscode.WorkspaceFolder): Promis
         await second.customRequest("continue", { threadId: 1 });
 
         // The one shown ending, the panel moves to the other as it sends its next frame.
-        const ended = new Promise<void>(resolve => {
-            const listener = vscode.debug.onDidTerminateDebugSession(session => {
-                if (session.id === first.id) { listener.dispose(); resolve(); }
-            });
-        });
-        await vscode.debug.stopDebugging(first);
-        await ended;
-        firstEnded = true;
+        const ending = first;
+        first = undefined;
+        await stop(ending);
         await waitShown(second, "the second machine, after the first ended");
     } finally {
-        if (second !== undefined) await vscode.debug.stopDebugging(second);
-        if (!firstEnded) await vscode.debug.stopDebugging(first);
+        if (second !== undefined) await stop(second);
+        if (first !== undefined) await stop(first);
     }
 }

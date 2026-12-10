@@ -234,6 +234,59 @@ public class M6800CallStackTests
         M6800CallStack.CallAt(memory, 0x1000).Should().Be(((ushort)target, length));
     }
 
+    /// <summary>
+    ///  <see cref="IDebugCallStack.InInterrupt"/> counts an interrupt's response, including one that ends a
+    ///  <c>WAI</c>, not a <c>JSR</c> or <c>SWI</c>: it stays true through a call the handler makes, is false while
+    ///  <c>TXS</c> has moved S above the frame, and ends with the <c>RTI</c> that pops it.
+    /// </summary>
+    [TestMethod]
+    public void InInterruptCountsResponsesNotCallsOrSwi()
+    {
+        M6800CallStack calls = Called(out DebugTestMemory memory);
+        calls.InInterrupt().Should().BeFalse("JSR is a call");
+
+        // SWI at $2000 stacks seven bytes with the address after it.
+        memory.Set(0x2000, 0x3F);
+        memory.Set(CallStack - 7 + 6, 0x20, 0x01);
+        calls.Complete(Frame(0x2000, CallStack), Frame(0x3000, CallStack - 7));
+        calls.Depth().Should().Be(2);
+        calls.InInterrupt().Should().BeFalse("SWI is a software interrupt, which counts as a call");
+        memory.Set(0x3000, 0x3B);
+        calls.Complete(Frame(0x3000, CallStack - 7), Frame(0x2001, CallStack));
+        calls.Depth().Should().Be(1);
+
+        // An IRQ before the instruction at $2001: the Handler at $4000.
+        const int Handler = CallStack - 7;
+        memory.Set(Handler + 6, 0x20, 0x01);
+        calls.Complete(Frame(0x2001, CallStack), Frame(0x4000, Handler), interrupt: true);
+        calls.InInterrupt().Should().BeTrue();
+
+        // The Handler calls a routine: still in the interrupt.
+        memory.Set(0x4000, 0xBD, 0x50, 0x00);
+        memory.Set(Handler - 2, 0x40, 0x03);
+        calls.Complete(Frame(0x4000, Handler), Frame(0x5000, Handler - 2));
+        calls.InInterrupt().Should().BeTrue("a call within the Handler");
+        memory.Set(0x5000, 0x39);
+        calls.Complete(Frame(0x5000, Handler - 2), Frame(0x4003, Handler));
+
+        // TXS above the frame suspends it; TXS back makes it active again.
+        memory.Set(0x4003, 0x35, 0x35, 0x3B);
+        calls.Complete(Frame(0x4003, Handler), Frame(0x4004, 0x9000));
+        calls.InInterrupt().Should().BeFalse("its frame is suspended");
+        calls.Complete(Frame(0x4004, 0x9000), Frame(0x4005, Handler));
+        calls.InInterrupt().Should().BeTrue();
+
+        // RTI pops it.
+        calls.Complete(Frame(0x4005, Handler), Frame(0x2001, CallStack));
+        calls.InInterrupt().Should().BeFalse();
+        calls.Depth().Should().Be(1);
+
+        // The interrupt that ends a WAI is one too.
+        memory.Set(Handler + 6, 0x20, 0x02);
+        calls.Complete(Frame(0x2002, Handler), Frame(0x4000, Handler), fromWait: true);
+        calls.InInterrupt().Should().BeTrue("the response out of WAI");
+    }
+
     // A stack with one JSR $2000 from $1000 on it.
     private static M6800CallStack Called(out DebugTestMemory memory)
     {

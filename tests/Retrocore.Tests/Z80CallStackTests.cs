@@ -165,6 +165,51 @@ public class Z80CallStackTests
         stack.ReturnTarget().Should().Be(((ushort)0x7000, 0x8000));
     }
 
+    /// <summary>
+    ///  <see cref="IDebugCallStack.InInterrupt"/> counts an interrupt's response, not a CALL or a program's RST: it
+    ///  stays true through a call the handler makes, is false while a load has moved SP above the frame, and ends with
+    ///  the RETI that pops it.
+    /// </summary>
+    [TestMethod]
+    public void InInterruptCountsResponsesNotCallsOrRestarts()
+    {
+        DebugTestMemory memory = new();
+        Z80CallStack stack = new(memory);
+
+        // $7000: CALL $7100, then RST $08 there: calls, not interrupts.
+        memory.Set(0x7000, 0xCD, 0x00, 0x71);
+        Step(stack, memory, Frame(0x7000, 0x8000), Frame(0x7100, 0x7FFE), push: 0x7003);
+        memory.Set(0x7100, 0xCF);
+        Step(stack, memory, Frame(0x7100, 0x7FFE), Frame(0x0008, 0x7FFC), push: 0x7101);
+        stack.Depth().Should().Be(2);
+        stack.InInterrupt().Should().BeFalse("RST from the program is a call");
+
+        // An interrupt before the routine's RET: the handler at $0038.
+        memory.Set(0x0008, 0xC9);
+        memory.Set(0x7FFA, 0x08, 0x00);
+        stack.Complete(Frame(0x0008, 0x7FFC), Frame(0x0038, 0x7FFA), Z80Instruction.Response);
+        stack.InInterrupt().Should().BeTrue();
+
+        // The handler calls a routine: still in the interrupt.
+        memory.Set(0x0038, 0xCD, 0x00, 0x02);
+        Step(stack, memory, Frame(0x0038, 0x7FFA), Frame(0x0200, 0x7FF8), push: 0x003B);
+        stack.InInterrupt().Should().BeTrue("a call within the handler");
+        memory.Set(0x0200, 0xC9);
+        Step(stack, memory, Frame(0x0200, 0x7FF8), Frame(0x003B, 0x7FFA), push: null);
+
+        // LD SP,$9000 moves above the frame, suspending it; LD SP,HL back makes it active again.
+        memory.Set(0x003B, 0x31, 0x00, 0x90, 0xF9, 0xED, 0x4D);
+        Step(stack, memory, Frame(0x003B, 0x7FFA), Frame(0x003E, 0x9000), push: null);
+        stack.InInterrupt().Should().BeFalse("its frame is suspended");
+        Step(stack, memory, Frame(0x003E, 0x9000), Frame(0x003F, 0x7FFA), push: null);
+        stack.InInterrupt().Should().BeTrue();
+
+        // RETI pops it, back to the RST's routine.
+        Step(stack, memory, Frame(0x003F, 0x7FFA), Frame(0x0008, 0x7FFC), push: null);
+        stack.InInterrupt().Should().BeFalse();
+        stack.Depth().Should().Be(2);
+    }
+
     private static DebugFrame Frame(ushort pc, int sp) => new() { ProgramCounter = pc, StackPointer = sp };
 
     // One instruction: what it pushes lands at the new stack pointer.

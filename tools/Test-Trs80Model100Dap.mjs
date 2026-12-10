@@ -3,16 +3,17 @@
 // See LICENSE file in the project root for full license information
 
 // TRS-80 Model 100 DAP integration. A launch with no ROM says which ROM it needs, and roms sdk is refused, as the ROM
-// has no SDK source. The launches with the ROM pass roms dumps, and the host finds it. With the US Model 100's ROM in the
-// external test data (RETROCORE_TRS80M100_ROMS, or the cache's trs80m100-roms folder), the ROM boots to its menu, and
-// an 8085 source loaded at $E000 prints through the ROM's RST 4 onto the LCD; it stops at a breakpoint in its Print
+// has no SDK source. The launches with the ROM pass roms dumps, and the host finds it. With the US Model 100's ROM in
+// the external test data (RETROCORE_TRS80M100_ROMS, or the cache's trs80m100-roms folder), the ROM boots to its menu,
+// and an 8085 source loaded at $E000 prints through the ROM's RST 4 onto the LCD; it stops at a breakpoint in its Print
 // routine with the 80C85's call stack and registers, stops in the ROM's LCD routine in the SDK's source for the ROM,
 // steps out to the callers, and shows the LCD's frames and the hardware. A logpoint in a loop the ROM's RST 7.5 keeps
 // interrupting logs once per run, and one at $003C once per interrupt. Then a launch with no program boots to the menu,
 // enters BASIC with ENTER, runs a line typed at it, and turns the power off and back on with Reset. A launch's files go
-// on the menu, BASIC's program is read and written through the debugger, and a program goes onto a tape with CSAVE and
-// back with CLOAD. The Tandy 102's ROM, when present, boots to the menu too. Without the ROM, everything after the
-// first launch is skipped, which is not a pass.
+// on the menu, BASIC's program is read and written through the debugger, LPRINT goes to the printer's file, a line the
+// host sends comes back through the RS-232 port, and a program goes onto a tape with CSAVE and back with CLOAD. The
+// Tandy 102's ROM, when present, boots to the menu too. Without the ROM, everything after the first launch is skipped,
+// which is not a pass.
 
 import { resolve, join } from "node:path";
 import { writeFileSync, readFileSync, existsSync, unlinkSync, statSync, mkdtempSync, rmSync } from "node:fs";
@@ -280,6 +281,42 @@ try {
         await type("run\r");
         await screen(screenText => screenText.includes("CHANGED 42"), "the written program's output");
 
+        // LPRINT goes to the printer's file; the host's characters reach LINE INPUT # through the RS-232 port, whose
+        // UART raises RST 6.5 for each, and PRINT # sends back through it.
+        phase("the printer and the RS-232 port");
+        const ports = Object.fromEntries((await request("retro/devices")).devices.map(device => [device.id, device]));
+        assert.ok(ports.printer.operations.includes("record"));
+        assert.ok(ports.serial.operations.includes("send"));
+        const printed = join(files, "printed.txt");
+        await request("retro/device", { id: "printer", action: "record", path: printed });
+        await type("lprint \"ON PAPER\"\r");
+        await screen(screenText => /lprint "ON PAPER"\nOk/i.test(screenText), "LPRINT");
+        await request("retro/device", { id: "printer", action: "eject" });
+        assert.equal(readFileSync(printed, "latin1"), "ON PAPER\r", "LPRINT ends its line with a carriage return");
+        const echo = "open \"com:88n1e\" for input as 1:line input #1,a$:close:open \"com:88n1e\" for output as 1:print #1,a$;\"!\":close";
+        await type(`${echo}\r`);
+
+        // The host's characters wait until the whole line is typed and OPEN has set the UART's format; one sent
+        // sooner would arrive in the format the UART had.
+        const squeezed = screenText => screenText.replace(/[\s]/g, "");
+        let opened;
+        await screen((screenText, frame) => squeezed(screenText).includes(squeezed(echo))
+            && frame.cycles > (opened ??= frame.cycles) + 2457600, "a second for OPEN");
+        const serialOut = join(files, "serial.txt");
+        await request("retro/device", { id: "serial", action: "record", path: serialOut });
+        // Text's line endings go as carriage returns, and LINE INPUT # reads the character after one to see whether
+        // it is a line feed, so the line is followed by a second.
+        const sent = await request("retro/device", { id: "serial", action: "send", text: "FROM THE HOST\n\n" });
+        assert.equal(sent.sent, 15);
+        while ((await request("retro/devices")).devices.find(device => device.id === "serial").input.pending !== 0) {
+            if (!(await event("retro/frame")).running) throw new Error("Stopped before the UART took the line.");
+        }
+
+        let drained;
+        await screen((_, frame) => frame.cycles > (drained ??= frame.cycles) + 2457600, "a second for the line back");
+        await request("retro/device", { id: "serial", action: "eject" });
+        assert.equal(readFileSync(serialOut, "latin1"), "FROM THE HOST!\r\n");
+
         // CSAVE records onto a tape in the recorder, a changed tape that saving writes to its WAV file, and a launch
         // with that file as its cassette CLOADs the program back.
         phase("recording a tape");
@@ -330,7 +367,7 @@ try {
     console.log(skipped.length === 0
         ? "Model 100 DAP integration passed: the missing-ROM messages, a source's breakpoint, call stack, registers, a breakpoint in the ROM's SDK source, "
             + "step out and LCD output, a logpoint met once a run through RST 7.5, the menu, BASIC, POWER OFF and Reset, a RAM image resumed in a new session, "
-            + "a launch's files on the menu, BASIC's program read and written, a tape CSAVEd and CLOADed, and the "
+            + "a launch's files on the menu, BASIC's program read and written, LPRINT to the printer's file, a line from the host through the RS-232 port and back, a tape CSAVEd and CLOADed, and the "
             + "Tandy 102's menu."
         : `Model 100 DAP integration checked the missing-ROM messages${skipped.length === 1 && existsSync(model100) ? " and the Model 100" : ""}; `
             + `skipped (inconclusive, not passed): ${skipped.join("; ")}.`);

@@ -7,12 +7,13 @@ namespace Retrocore.Machines.Trs80Model100;
 public sealed partial class Trs80Model100Bus
 {
     /// <summary>
-    ///  Captures the bus's state: RAM, its ports, and the deck, 8155, clock, panel and keyboard.
+    ///  Captures the bus's state: RAM, its ports, and the deck, 8155, UART, clock, panel and keyboard.
     /// </summary>
     /// <returns>The snapshot.</returns>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are fixed and the speaker's sound is the host's output, so neither is captured.
+    ///   The ROMs are fixed, and the speaker's sound, the printer's and serial port's output and the characters the
+    ///   host has queued to send are the host's, so none is captured.
     ///  </para>
     /// </remarks>
     internal Snapshot CaptureState() => new(
@@ -22,11 +23,13 @@ public sealed partial class Trs80Model100Bus
             Control = _control,
             Speaker = Speaker,
             ModemControl = ModemControl,
-            UartFormat = UartFormat
+            SerialReady = Serial.Ready,
+            SerialStopped = Serial.Stopped
         },
         [.. _ram],
         Cassette.CaptureState(),
         Pio.CaptureState(),
+        Serial.Uart.CaptureState(),
         Clock.CaptureState(),
         Lcd.CaptureState(),
         Keyboard.CaptureState());
@@ -41,10 +44,12 @@ public sealed partial class Trs80Model100Bus
         _control = snapshot.State.Control;
         Speaker = snapshot.State.Speaker;
         ModemControl = snapshot.State.ModemControl;
-        UartFormat = snapshot.State.UartFormat;
+        Serial.Ready = snapshot.State.SerialReady;
+        Serial.Stopped = snapshot.State.SerialStopped;
         snapshot.Ram.CopyTo(_ram, 0);
         Cassette.RestoreState(snapshot.Cassette);
         Pio.RestoreState(snapshot.Pio);
+        Serial.Uart.RestoreState(snapshot.Uart);
         Clock.RestoreState(snapshot.Clock);
         Lcd.RestoreState(snapshot.Lcd);
         Keyboard.RestoreState(snapshot.Keyboard);

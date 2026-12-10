@@ -434,7 +434,7 @@ public sealed class Trs80Model100DebugTargetTests
             Type(saver, "BASIC\r");
             Run(saver, 1);
             Type(saver, "10 PRINT \"CAS\";6*7\r");
-            IDevice drive = saver.Devices.Single();
+            IDevice drive = saver.Devices.Single(device => device.Id == "cassette");
             JsonObject missing = new() { ["path"] = Path.Join(folder, "no", "x.wav") };
             Action nowhere = () => saver.DeviceAction(drive, "record", missing);
             nowhere.Should().Throw<ArgumentException>().WithMessage("*does not exist*");
@@ -486,7 +486,7 @@ public sealed class Trs80Model100DebugTargetTests
             string wave = Path.Join(folder, "rec.wav");
             File.WriteAllText(wave, "was here");
             Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"), rom: new byte[32 * 1024]);
-            IDevice drive = target.Devices.Single();
+            IDevice drive = target.Devices.Single(device => device.Id == "cassette");
             JsonObject recording = new() { ["path"] = wave };
             target.DeviceAction(drive, "record", recording);
             Trs80Model100Tape.FromWave(File.ReadAllBytes(wave)).HalfCycles.Should().BeEmpty("the file is written blank at once");
@@ -543,7 +543,7 @@ public sealed class Trs80Model100DebugTargetTests
             string image = Path.Join(folder, "m100.ram");
             string wave = Path.Join(folder, "rec.wav");
             Trs80Model100DebugTarget target = Launch(image, rom: new byte[32 * 1024]);
-            IDevice drive = target.Devices.Single();
+            IDevice drive = target.Devices.Single(device => device.Id == "cassette");
             JsonObject recording = new() { ["path"] = wave };
             target.DeviceAction(drive, "record", recording);
             byte[] blank = File.ReadAllBytes(wave);

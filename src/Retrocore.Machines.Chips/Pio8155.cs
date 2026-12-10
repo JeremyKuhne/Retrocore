@@ -99,6 +99,12 @@ public sealed partial class Pio8155
     public bool TimerRunning => _running;
 
     /// <summary>
+    ///  Gets the count the timer runs with, the TIMER IN clocks in one of its periods: the count loaded at its last
+    ///  start or reload, at least 2.
+    /// </summary>
+    public int TimerCount => Math.Max(2, _runCount);
+
+    /// <summary>
     ///  Gets or sets what is told of each write to port A, with the value written.
     /// </summary>
     public Action<byte>? PortAWritten { get; set; }

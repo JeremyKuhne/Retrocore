@@ -3,8 +3,8 @@
 Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes but not yet byte tapes, and **phase 5's first part
 (2026-11-28)**: the ROM as an SDK source, byte-identical for both models and mapped by the debugger, its names
 started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part, BASIC's debugging, is built too
-(2026-11-28), and the modules' naming has begun with BASIC's core (2026-11-29); the rest of the modules come
-next, and phase 4, the serial port, the printer and the TPDD, follows.
+(2026-11-28), and every module is named and documented (2026-12-08). Phase 4's first part, the RS-232 port and the
+printer, is built (2026-12-10); the TPDD comes next.
 
 ## Why the Model 100
 
@@ -87,9 +87,9 @@ Address decoding is partial: each device answers all 16 ports of its block (SM0)
   `$B8` (SER). The IM6402 takes 16x the baud rate.
 - **`$C0`** UART data, both ways.
 - **`$D0`** (write) the UART's word format: stop bits, parity, parity inhibit, length. (read) bit 0 modem carrier,
-  1 overrun, 2 framing, 3 parity error, 4 transmit buffer empty, 5 ring, 7 low power (active low).
-- **`$E0`** (write) bit 0 ROM select, bit 1 printer STROBE (low), bit 2 the clock's STB, bit 3 cassette motor;
-  (read) the keyboard rows for the columns strobed low.
+  1 overrun, 2 framing, 3 parity error, 4 transmit buffer empty, 5 RP (ring), 6 +5V, 7 low power (active low).
+- **`$E0`** (write) bit 0 ROM select, bit 1 printer STROBE (set to strobe; the connector's line is active low), bit
+  2 the clock's STB, bit 3 cassette motor; (read) the keyboard rows for the columns strobed low.
 - **`$F0`-`$FF`** the LCD drivers selected by ports A and B: a command or status at `$FE`, data at `$FF`.
 
 ### Where the sources disagree
@@ -499,6 +499,30 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 - **The twelfth round**: the leftover L_ routines and D_ equates, named across the modules (M100-27).
 - **Next.** Phase 4: the serial port, the printer and the TPDD.
 
+## Phase 4, part 1 (built 2026-12-10)
+
+- **The UART.** [`Uart6402`](../../src/Retrocore.Machines.Chips/Uart6402.cs), the IM6402 as the Model 100 wires it
+  (the Technical Reference's Table 3-5, and MAME's `kyocera.cpp`): its control register's format, a character's 16x
+  clocks, the transmit buffer and shift register, DR, which drives RST 6.5, and OE, set by a character that
+  overwrites one not read; reading the data clears DR alone, as the board pulses DRR. Its clock is the 81C55's timer
+  output, so the baud rate is the ROM's own (`BAUDTB`).
+- **The RS-232 port and the modem.** [`Trs80Model100Serial`](../../src/Retrocore.Machines.Trs80Model100/Trs80Model100Serial.cs):
+  port B bit 3 puts the UART on the modem, which has no line, or on the RS-232 connector, the `serial` device,
+  whose output goes to a file and which takes what the host sends at the line's rate, a character's time after the
+  ROM asserts RTS, so the first arrives after `INZCOM` has set the format. The status port reads RP, +5V
+  and power good high and no carrier, as MAME's does.
+- **The printer**, the `printer` device: the byte on port A as STROBE goes active; never busy.
+- **Checked.** `PRINT #` to `COM:` sends what MAME's `trsm100` sends to its null modem (`HELLO, LINE` and CR LF at
+  9600 8N1). MAME's printer never reads ready, so `LPRINT`'s output (the line and a carriage return, `LPTOUT`
+  dropping the line feed) was checked against the ROM's code; receiving, against the ROM's queue and `LINE INPUT #`,
+  which reads the character after a carriage return.
+- **Flow control.** The host's characters wait for RTS (port B bit 7) and stop at the machine's XOFF until its XON,
+  as a terminal with XON/XOFF on does, so the ROM's 64-character queue does not overflow with XON/XOFF on; closing
+  the port, power off and reset forget an XOFF. CTS and DSR read not asserted.
+- **Not yet.** DTR, CTS and DSR as lines the host sees or drives, and the carrier; the modem's line; parity and
+  framing errors, which whole characters cannot have; the TPDD.
+- **Next.** The TPDD and TPDD-2 on the RS-232 port, in file-access mode on `.pdd1` and `.pdd2` images, for TS-DOS.
+
 ## Still open
 
 - **The RAM image and the recovery journal.** The image is saved when the session ends cleanly; a host that crashes
@@ -507,7 +531,6 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 - **Speed against MAME.** A BASIC loop printing numbers runs within a line in three seconds of MAME's, a little
   slower; MAME's 8085 counts TRAP and the RST 5.5-7.5 entries as 11 states and this core as 12, and the 8155's
   count-by-twos and the LCD's busy times are not modelled. A longer timed comparison would settle it.
-- **The UART's clock.** The 81C55's timer drives the buzzer; the UART's baud clock comes with the serial port.
 - **GRPH, CODE and NUM** have no key codes yet, so their characters cannot be typed from the debugger; the
   machine's keyboard has the keys.
 

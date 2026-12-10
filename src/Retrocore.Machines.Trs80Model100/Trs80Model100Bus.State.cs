@@ -8,7 +8,7 @@ public sealed partial class Trs80Model100Bus
 {
     /// <summary>
     ///  The bus's captured scalars: the keyboard and LCD select, the system control port, the speaker, and the modem
-    ///  and UART settings written.
+    ///  port's last value.
     /// </summary>
     internal struct State
     {
@@ -33,8 +33,13 @@ public sealed partial class Trs80Model100Bus
         internal byte ModemControl;
 
         /// <summary>
-        ///  The UART's word format's last value.
+        ///  The CPU cycles the RS-232 line has been ready to send.
         /// </summary>
-        internal byte UartFormat;
+        internal int SerialReady;
+
+        /// <summary>
+        ///  Whether the RS-232 line's far end holds its characters after the machine's XOFF.
+        /// </summary>
+        internal bool SerialStopped;
     }
 }

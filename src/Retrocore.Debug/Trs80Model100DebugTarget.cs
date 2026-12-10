@@ -370,7 +370,11 @@ internal sealed partial class Trs80Model100DebugTarget
                 "Sound",
                 SoundMode == "off" ? "off" : "piezo buzzer",
                 "The launch's sound option: the buzzer, from port B bit 5 or the 81C55's timer."),
-            new("io", "Serial, modem, printer, wand", "not connected", "Coming in later phases.")
+            new(
+                "io",
+                "Serial, printer",
+                "RS-232 port, printer",
+                "The serial and printer devices; the modem has no line and the wand is not connected.")
         ];
     }
 

@@ -78,6 +78,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     const lastFrames = new Map<string, unknown>();
     // The sessions asked to end, or stopping, whose end the screen waits for before it moves.
     const endingSessions = new Set<string>();
+    // The sessions VS Code has not yet ended.
+    const liveSessions = new Set<string>();
     // The Model II's keys the screen holds down, and the session each went to.
     const heldMatrix = new HeldMatrixKeys<vscode.DebugSession>();
     const cycleSessions = new Set<string>();
@@ -150,6 +152,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.paste", () => paste().then(undefined, showError)));
     // For the tests: the name of the ended session the panel offers to restart, if it does.
+    // For the tests: the id of the session the panel shows, if it shows one.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.session", () =>
+        panel !== undefined ? displaySession?.id : undefined));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.ended", () =>
         panel !== undefined && displaySession === undefined ? endedSession?.name : undefined));
     context.subscriptions.push(vscode.window.onDidChangeVisibleTextEditors(annotate));
@@ -159,6 +164,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         pictures.delete(session.id);
         lastFrames.delete(session.id);
         endingSessions.delete(session.id);
+        liveSessions.delete(session.id);
         const mediaSpeeds = changedMediaSpeeds.get(session.id);
         if (!restartingMediaSessions.has(session.id)) changedMediaSpeeds.delete(session.id);
         if (displaySession?.id === session.id) {
@@ -295,7 +301,6 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         if (panel !== undefined && panelScreen !== screen) {
             panel.iconPath = icon;
             panelScreen = screen;
-            panelScreen = screen;
         }
         const newPanel = panel === undefined;
         if (panel === undefined) {
@@ -416,8 +421,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         void panel.webview.postMessage(picture.frame(body, newPanel || moved)).then(undefined, showError);
         showBasicButton();
     }
-    // An open screen moves to the session VS Code makes active, as choosing it in the Call Stack view or its stopping
-    // does, showing its last frame: a stopped machine sends no more, and the frame of its stop may have come first. Not
+    // An open screen moves to the session VS Code makes active, as choosing it in the Call Stack view does, showing its
+    // last frame: a stopped machine sends no more, and the frame of its stop may have come first. Not
     // from Machine off, though: VS Code makes another session active as the one shown ends, which this cannot tell
     // from a choice, and Machine off keeps its Restart until the other machine sends a frame.
     context.subscriptions.push(vscode.debug.onDidChangeActiveDebugSession(active => {
@@ -431,11 +436,11 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         createDebugAdapterTracker(session) {
             const pendingMediaChoices = new Map<number, { option: "tapeSpeed" | "diskSpeed"; mode: string }>();
             let ending = false;
-            // The disconnect or terminate request asked, whose failure leaves the session running.
-            let endingRequest: number | undefined;
+            liveSessions.add(session.id);
             return {
                 onWillStopSession() { endingSessions.add(session.id); },
-                onExit() { endingSessions.add(session.id); },
+                // The adapter's process can exit after VS Code has ended the session, which then needs no mark.
+                onExit() { if (liveSessions.has(session.id)) endingSessions.add(session.id); },
                 onWillReceiveMessage(message: unknown) {
                     if (typeof message !== "object" || message === null || !("command" in message)) return;
                     const args = "arguments" in message && typeof message.arguments === "object" && message.arguments !== null
@@ -445,7 +450,6 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     if (message.command === "disconnect" || message.command === "terminate") {
                         ending = true;
                         endingSessions.add(session.id);
-                        if ("seq" in message && typeof message.seq === "number") endingRequest = message.seq;
                         if (args !== undefined && "restart" in args && args.restart === true) restartingMediaSessions.add(session.id);
                         else restartingMediaSessions.delete(session.id);
                     } else if (message.command === "launch" && restartingMediaSessions.delete(session.id) && args !== undefined) {
@@ -457,13 +461,6 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     }
                 },
                 onDidSendMessage(message: unknown) {
-                    if (typeof message === "object" && message !== null && "request_seq" in message && message.request_seq === endingRequest
-                        && "success" in message && message.success === false) {
-                        endingRequest = undefined;
-                        ending = false;
-                        endingSessions.delete(session.id);
-                        restartingMediaSessions.delete(session.id);
-                    }
                     if (typeof message === "object" && message !== null && "request_seq" in message && typeof message.request_seq === "number") {
                         const choice = pendingMediaChoices.get(message.request_seq);
                         if (choice !== undefined) {

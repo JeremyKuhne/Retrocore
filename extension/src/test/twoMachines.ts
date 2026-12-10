@@ -1,0 +1,90 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+import * as assert from "node:assert/strict";
+import * as vscode from "vscode";
+
+// The session the panel shows, as the extension's test hook gives it.
+const shown = (): Thenable<string | undefined> => vscode.commands.executeCommand<string | undefined>("retrocore.display.session");
+
+// Waits until the panel shows the session wanted, or Machine off for undefined, failing after a while.
+async function waitShown(wanted: vscode.DebugSession | undefined, what: string): Promise<void> {
+    for (const end = Date.now() + 20000; await shown() !== wanted?.id;) {
+        if (Date.now() > end) {
+            throw new Error(`${what}: the panel shows ${await shown()}, not ${wanted?.id}; VS Code's active session is `
+                + `${vscode.debug.activeDebugSession?.id}.`);
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+}
+
+// Starts a machine and keeps it running past the workspace's breakpoint settings, such as the stop at the reset as it
+// powers on.
+async function start(workspace: vscode.WorkspaceFolder, configuration: vscode.DebugConfiguration): Promise<vscode.DebugSession> {
+    // The session this starts, which VS Code need not make active while another runs.
+    let started: vscode.DebugSession | undefined;
+    const listener = vscode.debug.onDidStartDebugSession(session => {
+        if (session.name === configuration.name) started = session;
+    });
+    try {
+        assert.ok(await vscode.debug.startDebugging(workspace, configuration), `${configuration.name} starts`);
+    } finally {
+        listener.dispose();
+    }
+
+    const session = started;
+    if (session?.type !== "retrocore") throw new Error(`${configuration.name} did not start a Retrocore session.`);
+    for (const end = Date.now() + 5000; Date.now() < end;) {
+        const display = await session.customRequest("retro/display") as { running?: boolean };
+        if (display.running === false) await session.customRequest("continue", { threadId: 1 });
+        await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    return session;
+}
+
+/**
+ * With two machines running at once, the panel stays on one rather than moving with each frame, and after the one it
+ * shows ends, moves to the other at its next frame. (Its move to the session VS Code makes active, as choosing it in
+ * the Call Stack view does, which a test cannot do, is in displayFollow.test.ts.)
+ */
+export async function testTwoMachines(workspace: vscode.WorkspaceFolder): Promise<void> {
+    const configurations = await vscode.commands.executeCommand<vscode.DebugConfiguration[]>("retrocore.machine.configurations");
+    const plus = configurations.find(configuration => configuration.model === "iiplus");
+    const model1 = configurations.find(configuration => configuration.machine === "trs80-model1" && configuration.rom === undefined);
+    assert.ok(plus && model1);
+    const first = await start(workspace, plus);
+    let second: vscode.DebugSession | undefined;
+    let firstEnded = false;
+    try {
+        await waitShown(first, "the first machine");
+        second = await start(workspace, model1);
+        assert.notEqual(second.id, first.id);
+
+        // Both run, sending frames; the panel stays on the first, which VS Code keeps active.
+        for (let sample = 0; sample < 20; sample++) {
+            assert.equal(await shown(), first.id, "the panel does not move with the second machine's frames");
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
+
+        // A pause does not make the second active while the first runs, so the panel stays.
+        await second.customRequest("pause", { threadId: 1 });
+        await new Promise(resolve => setTimeout(resolve, 500));
+        assert.equal(await shown(), first.id, "a machine paused beside one running does not take the panel");
+        await second.customRequest("continue", { threadId: 1 });
+
+        // The one shown ending, the panel moves to the other as it sends its next frame.
+        const ended = new Promise<void>(resolve => {
+            const listener = vscode.debug.onDidTerminateDebugSession(session => {
+                if (session.id === first.id) { listener.dispose(); resolve(); }
+            });
+        });
+        await vscode.debug.stopDebugging(first);
+        await ended;
+        firstEnded = true;
+        await waitShown(second, "the second machine, after the first ended");
+    } finally {
+        if (second !== undefined) await vscode.debug.stopDebugging(second);
+        if (!firstEnded) await vscode.debug.stopDebugging(first);
+    }
+}

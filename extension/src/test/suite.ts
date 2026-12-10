@@ -14,6 +14,7 @@ import { testBasicThread } from "./basicThread";
 import { testBasicVariables } from "./basicVariables";
 import { testAppleSoftLaunch, testBasicLaunch } from "./basicLaunch";
 import { testMachineMenu } from "./machineMenu";
+import { testTwoMachines } from "./twoMachines";
 import { testOffMachine } from "./offMachine";
 import { testFavorites } from "./favorites";
 import { testProgramBreakpoints } from "./basicBreakpoints";
@@ -52,6 +53,7 @@ export async function run(): Promise<void> {
     await testBasicLanguage(workspace.uri.fsPath);
     if (process.env.RETROCORE_TEST_LANGUAGE_ONLY === "1") return;
     await testMachineMenu(workspace);
+    await testTwoMachines(workspace);
     await testOffMachine(workspace);
     await testFavorites(workspace);
     await testProgramBreakpoints(workspace);

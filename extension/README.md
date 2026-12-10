@@ -938,8 +938,9 @@ session's picture replaces it. To have the panel close instead, set
 
 With two machines running at once, the panel shows one, and plays only its sound and
 sends it only its keys. It moves to the other when that becomes the active debug session
-(you choose it in the Call Stack view, or it stops), showing its last picture, or, once
-the one shown ends, at the other's next frame.
+(you choose it in the Call Stack view, or it stops at a breakpoint), showing its last
+picture. When the one shown ends, the panel shows **Machine off**, with **Restart**,
+until the other machine sends a frame, as it runs, steps or stops.
 
 **Scale: sharp**, the default, draws each dot as a whole number of screen pixels, as
 large as fits: 560x384 physical pixels and its multiples on the IIe, 768x576 and its

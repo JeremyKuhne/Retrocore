@@ -25,7 +25,7 @@ import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
 import { registerToolStatus } from "./toolStatus";
 import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./display";
-import { showsFrame } from "./displayFollow";
+import { movesToActive, showsFrame } from "./displayFollow";
 import { HeldMatrixKeys, routeMatrixKey } from "./heldKeys";
 import { PictureCache } from "./pictures";
 import { groupCycleLines, type CycleLine } from "./cycles";
@@ -58,8 +58,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     // Which screen the panel's tab icon shows, so a run of frames does not set it again each time.
     let panelScreen: string | undefined;
     let displaySession: vscode.DebugSession | undefined;
-    // The machine the latest frame showed: what the page judges its keys by, and what the debug host runs, whatever
-    // the launch configuration names.
+    // The machine in the latest frame the screen showed: what the page judges its keys by, and what the debug host
+    // runs, whatever the launch configuration names.
     let displayMachine: unknown;
     // The session the panel last showed, once it has ended: Restart starts its launch again.
     let endedSession: { name: string; configuration: vscode.DebugConfiguration; folder: vscode.WorkspaceFolder | undefined } | undefined;
@@ -76,6 +76,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     // the screen can move to a stopped machine, which sends no more.
     const pictures = new Map<string, PictureCache>();
     const lastFrames = new Map<string, unknown>();
+    // The sessions asked to end, or stopping, whose end the screen waits for before it moves.
+    const endingSessions = new Set<string>();
     // The Model II's keys the screen holds down, and the session each went to.
     const heldMatrix = new HeldMatrixKeys<vscode.DebugSession>();
     const cycleSessions = new Set<string>();
@@ -156,6 +158,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         heldMatrix.ended(session);
         pictures.delete(session.id);
         lastFrames.delete(session.id);
+        endingSessions.delete(session.id);
         const mediaSpeeds = changedMediaSpeeds.get(session.id);
         if (!restartingMediaSessions.has(session.id)) changedMediaSpeeds.delete(session.id);
         if (displaySession?.id === session.id) {
@@ -414,9 +417,12 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         showBasicButton();
     }
     // An open screen moves to the session VS Code makes active, as choosing it in the Call Stack view or its stopping
-    // does, showing its last frame: a stopped machine sends no more, and the frame of its stop may have come first.
+    // does, showing its last frame: a stopped machine sends no more, and the frame of its stop may have come first. Not
+    // from Machine off, though: VS Code makes another session active as the one shown ends, which this cannot tell
+    // from a choice, and Machine off keeps its Restart until the other machine sends a frame.
     context.subscriptions.push(vscode.debug.onDidChangeActiveDebugSession(active => {
-        if (active === undefined || active === displaySession || panel === undefined) return;
+        const shownEnding = displaySession !== undefined && endingSessions.has(displaySession.id);
+        if (panel === undefined || active === undefined || !movesToActive(displaySession, active, shownEnding)) return;
         const body = lastFrames.get(active.id);
         const picture = pictures.get(active.id);
         if (body !== undefined && picture !== undefined) showFrame(active, body, picture);
@@ -425,13 +431,21 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         createDebugAdapterTracker(session) {
             const pendingMediaChoices = new Map<number, { option: "tapeSpeed" | "diskSpeed"; mode: string }>();
             let ending = false;
+            // The disconnect or terminate request asked, whose failure leaves the session running.
+            let endingRequest: number | undefined;
             return {
+                onWillStopSession() { endingSessions.add(session.id); },
+                onExit() { endingSessions.add(session.id); },
                 onWillReceiveMessage(message: unknown) {
                     if (typeof message !== "object" || message === null || !("command" in message)) return;
                     const args = "arguments" in message && typeof message.arguments === "object" && message.arguments !== null
                         ? message.arguments : undefined;
+                    // A session restarted in place launches again, running.
+                    if (message.command === "launch") endingSessions.delete(session.id);
                     if (message.command === "disconnect" || message.command === "terminate") {
                         ending = true;
+                        endingSessions.add(session.id);
+                        if ("seq" in message && typeof message.seq === "number") endingRequest = message.seq;
                         if (args !== undefined && "restart" in args && args.restart === true) restartingMediaSessions.add(session.id);
                         else restartingMediaSessions.delete(session.id);
                     } else if (message.command === "launch" && restartingMediaSessions.delete(session.id) && args !== undefined) {
@@ -443,6 +457,13 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     }
                 },
                 onDidSendMessage(message: unknown) {
+                    if (typeof message === "object" && message !== null && "request_seq" in message && message.request_seq === endingRequest
+                        && "success" in message && message.success === false) {
+                        endingRequest = undefined;
+                        ending = false;
+                        endingSessions.delete(session.id);
+                        restartingMediaSessions.delete(session.id);
+                    }
                     if (typeof message === "object" && message !== null && "request_seq" in message && typeof message.request_seq === "number") {
                         const choice = pendingMediaChoices.get(message.request_seq);
                         if (choice !== undefined) {
@@ -490,7 +511,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
 
                     // With two machines running, the screen stays on the one it shows until VS Code makes the other
                     // active or the one shown ends; the other's frames only keep its picture.
-                    if (!showsFrame(displaySession, session, vscode.debug.activeDebugSession)) {
+                    const shownEnding = displaySession !== undefined && endingSessions.has(displaySession.id);
+                    if (!showsFrame(displaySession, session, vscode.debug.activeDebugSession, shownEnding)) {
                         picture.frame(message.body, false);
                         return;
                     }

@@ -173,6 +173,51 @@ public class I8080CallStackTests
         throw new AssertFailedException("No instruction boundary.");
     }
 
+    /// <summary>
+    ///  <see cref="IDebugCallStack.InInterrupt"/> counts an interrupt's response, not a CALL or a program's RST: it
+    ///  stays true through a call the handler makes, is false while LXI SP has moved SP above the frame, and ends with
+    ///  the RET that pops it.
+    /// </summary>
+    [TestMethod]
+    public void InInterruptCountsResponsesNotCallsOrRestarts()
+    {
+        DebugTestMemory memory = new();
+        I8080CallStack stack = new(memory, is8085: false);
+
+        // $1000: CALL $1100, then RST 1 there: calls, not interrupts.
+        memory.Set(0x1000, 0xCD, 0x00, 0x11);
+        Step(stack, memory, Frame(0x1000, 0x8000), Frame(0x1100, 0x7FFE), push: 0x1003);
+        memory.Set(0x1100, 0xCF);
+        Step(stack, memory, Frame(0x1100, 0x7FFE), Frame(0x0008, 0x7FFC), push: 0x1101);
+        stack.Depth().Should().Be(2);
+        stack.InInterrupt().Should().BeFalse("RST from the program is a call");
+
+        // An interrupt before the routine's RET: the handler at $0038.
+        memory.Set(0x0008, 0xC9);
+        Step(stack, memory, Frame(0x0008, 0x7FFC), Frame(0x0038, 0x7FFA), push: 0x0008, interrupt: true);
+        stack.InInterrupt().Should().BeTrue();
+
+        // The handler calls a routine: still in the interrupt.
+        memory.Set(0x0038, 0xCD, 0x00, 0x02);
+        Step(stack, memory, Frame(0x0038, 0x7FFA), Frame(0x0200, 0x7FF8), push: 0x003B);
+        stack.Depth().Should().Be(4, "the handler's call is a frame of its own");
+        stack.InInterrupt().Should().BeTrue("a call within the handler");
+        memory.Set(0x0200, 0xC9);
+        Step(stack, memory, Frame(0x0200, 0x7FF8), Frame(0x003B, 0x7FFA), push: null);
+
+        // LXI SP,$9000 moves above the frame, suspending it; SPHL back makes it active again.
+        memory.Set(0x003B, 0x31, 0x00, 0x90, 0xF9, 0xC9);
+        Step(stack, memory, Frame(0x003B, 0x7FFA), Frame(0x003E, 0x9000), push: null);
+        stack.InInterrupt().Should().BeFalse("its frame is suspended");
+        Step(stack, memory, Frame(0x003E, 0x9000), Frame(0x003F, 0x7FFA), push: null);
+        stack.InInterrupt().Should().BeTrue();
+
+        // RET pops it, back to the RST's routine.
+        Step(stack, memory, Frame(0x003F, 0x7FFA), Frame(0x0008, 0x7FFC), push: null);
+        stack.InInterrupt().Should().BeFalse();
+        stack.Depth().Should().Be(2);
+    }
+
     private static DebugFrame Frame(ushort pc, int sp) => new() { ProgramCounter = pc, StackPointer = sp };
 
     // One instruction: what it pushes lands at the new stack pointer.

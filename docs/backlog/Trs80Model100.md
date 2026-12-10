@@ -504,7 +504,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 - **The UART.** [`Uart6402`](../../src/Retrocore.Machines.Chips/Uart6402.cs), the IM6402 as the Model 100 wires it
   (the Technical Reference's Table 3-5, and MAME's `kyocera.cpp`): its control register's format, a character's 16x
   clocks, the transmit buffer and shift register, DR, which drives RST 6.5, and OE, set by a character that
-  overwrites one not read; reading the data clears DR alone, as the board pulses DRR. Its clock is the 81C55's timer output, so the baud rate is the ROM's own (`BAUDTB`).
+  overwrites one not read; reading the data clears DR alone, as the board pulses DRR. Its clock is the 81C55's timer
+  output, so the baud rate is the ROM's own (`BAUDTB`).
 - **The RS-232 port and the modem.** [`Trs80Model100Serial`](../../src/Retrocore.Machines.Trs80Model100/Trs80Model100Serial.cs):
   port B bit 3 puts the UART on the modem, which has no line, or on the RS-232 connector, the `serial` device,
   whose output goes to a file and which takes what the host sends at the line's rate, a character's time after the

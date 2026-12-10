@@ -16,13 +16,13 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   The UART's 16x clock is the timer's output (TO), as the <i>Technical Reference Manual</i> gives it; the ROM sets
 ///   the timer's count to a sixteenth of the bit's length in CPU cycles (8 for 19,200 baud, 512 for 300). With port B
 ///   bit 3 low the UART is on the RS-232 connector: what it sends goes to <see cref="Device"/>, whose file the host
-///   names with Record, and to <see cref="Transmitted"/>, and the other end of the line delivers characters with <see
-///   cref="Receive"/>, as <see cref="Sender"/> does with the host's. The other end sends as a line with flow control
-///   does: once RTS (port B bit 7, active low) has been asserted, with the UART on the connector and the timer running,
-///   for a character's time, and then each once the last has been read. So the ROM's <c>INZCOM</c>, which asserts RTS
-///   and selects the connector just before it sets the UART's format, sets it before the first character arrives. With
-///   bit 3 high the UART is on the modem, which has no telephone line here: what it sends is lost, nothing arrives, and
-///   there is never a carrier.
+///   names with Record, and to <see cref="Transmitted"/>, and the other end of the line delivers characters with
+///   <see cref="Receive"/>, as <see cref="Sender"/> does with the host's. The other end sends as a line with flow
+///   control does: once RTS (port B bit 7, active low) has been asserted, with the UART on the connector and the timer
+///   running, for a character's time, and then each once the last has been read. So the ROM's <c>INZCOM</c>, which
+///   asserts RTS and selects the connector just before it sets the UART's format, sets it before the first character
+///   arrives. With bit 3 high the UART is on the modem, which has no telephone line here: what it sends is lost,
+///   nothing arrives, and there is never a carrier.
 ///  </para>
 /// </remarks>
 public sealed class Trs80Model100Serial : ISerialLine
@@ -98,7 +98,8 @@ public sealed class Trs80Model100Serial : ISerialLine
     }
 
     /// <summary>
-    ///  Delivers a character from the RS-232 line to the UART; while it is on the modem, the character is lost.
+    ///  Delivers a character from the RS-232 line to the UART; while it is on the modem, which the sender waits out,
+    ///  the character is lost.
     /// </summary>
     /// <param name="value">The character.</param>
     public void Receive(byte value)

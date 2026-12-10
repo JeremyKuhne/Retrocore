@@ -392,6 +392,60 @@ public sealed class Trs80Model100MachineTests
         bus.Serial.Device.Held.ToArray().Should().Equal((byte)'Z', (byte)'Z');
     }
 
+    /// <summary>
+    ///  The timer's output going high as the timer stops is not a clock: a character one clock from its end stays on
+    ///  the line.
+    /// </summary>
+    [TestMethod]
+    public void StoppingTheTimerDoesNotClockTheUart()
+    {
+        // How many cycles a character takes to go, from the write.
+        Trs80Model100Machine first = Build($"{Setup}\n        hlt");
+        StartSerial(first.Bus);
+        first.Bus.Out(0xBA, 0x25);
+        first.Bus.Out(0xC8, (byte)'S');
+        int cycles = 0;
+        while (first.Bus.Serial.Device.Held.Length == 0)
+        {
+            first.StepCycle();
+            cycles++;
+        }
+
+        // Stopped while the output is low before the last clock, the timer leaves the character unsent.
+        Trs80Model100Machine machine = Build($"{Setup}\n        hlt");
+        Trs80Model100Bus bus = machine.Bus;
+        StartSerial(bus);
+        bus.Out(0xBA, 0x25);
+        bus.Out(0xC8, (byte)'S');
+        machine.Run((ulong)(cycles - 2));
+        bus.Pio.TimerOutput.Should().BeFalse();
+        bus.Out(0xB8, 0x43);
+        machine.Run(100);
+        bus.Serial.Device.Held.Length.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A restored state keeps how long the RS-232 line has been ready, so the host's character arrives a character's
+    ///  time after RTS whatever ran after the capture.
+    /// </summary>
+    [TestMethod]
+    public void SerialRestoresTheLinesReadiness()
+    {
+        Trs80Model100Machine machine = Build($"{Setup}\n        hlt");
+        Trs80Model100Bus bus = machine.Bus;
+        StartSerial(bus);
+        bus.Out(0xBA, 0x25);
+        machine.Run(600);
+        MachineState state = machine.Capture();
+        machine.Run(1000);
+        machine.Restore(state);
+        bus.Serial.Sender.Send("Q"u8);
+        machine.Run(679);
+        bus.Serial.Uart.HasData.Should().BeFalse("the line has been ready for 1279 cycles");
+        machine.Run(1);
+        bus.Serial.Uart.ReceiveData.Should().Be((byte)'Q');
+    }
+
     // Ports A and B as outputs, the timer at a count of 8 (19,200 baud) and the UART at 8N1.
     private static void StartSerial(Trs80Model100Bus bus)
     {

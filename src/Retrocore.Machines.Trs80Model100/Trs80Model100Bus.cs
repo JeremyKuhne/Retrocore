@@ -321,7 +321,7 @@ public sealed partial class Trs80Model100Bus : IProcessorBus, IIoBus
     // The timer's output clocks the UART, and with port B bit 2 clear and bit 5 set it is the buzzer's.
     private void TimerOutputChanged(bool level)
     {
-        // The timer's output going high as it stops or starts is not a clock.
+        // The timer's output going high as it stops is not a clock.
         if (level && Pio.TimerRunning) { Serial.Uart.Clock(); }
         if ((Pio.PortB & 0x24) == 0x20) { Speaker = level; }
     }

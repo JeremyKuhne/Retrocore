@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The ROMs are the user's, so the tests are inconclusive without them (<see cref="Trs80Model100RomTests"/>).
-///   Printing and sending run on both the Model 100's and the Tandy 102's; MAME 0.264's <c>trsm100</c> sends the
+///   Printing, sending and receiving run on both the Model 100's and the Tandy 102's; MAME 0.264's <c>trsm100</c> sends the
 ///   same bytes to its null modem as <see cref="ComSends"/> expects.
 ///  </para>
 /// </remarks>
@@ -61,13 +61,16 @@ public sealed class Trs80Model100SerialTests
     [TestMethod]
     public void ComReceives()
     {
-        Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
-        const string Program = "\ropen \"com:88n1e\" for input as 1:line input #1,a$:print \"[\";a$;\"]\":close\r";
-        Trs80Model100RomTests.Type(machine, Program);
-        machine.RunSeconds(1);
-        machine.Bus.Serial.Sender.Send("FROM THE HOST\r\n"u8);
-        machine.RunSeconds(2);
-        machine.ScreenText().Should().Contain("[FROM THE HOST]");
+        foreach (string rom in s_roms)
+        {
+            Trs80Model100Machine machine = Trs80Model100RomTests.Boot(rom);
+            const string Program = "\ropen \"com:88n1e\" for input as 1:line input #1,a$:print \"[\";a$;\"]\":close\r";
+            Trs80Model100RomTests.Type(machine, Program);
+            machine.RunSeconds(1);
+            machine.Bus.Serial.Sender.Send("FROM THE HOST\r\n"u8);
+            machine.RunSeconds(2);
+            machine.ScreenText().Should().Contain("[FROM THE HOST]", "{0} receives the line", rom);
+        }
     }
 
     private static string Text(ReadOnlySpan<byte> bytes) => Encoding.ASCII.GetString(bytes);

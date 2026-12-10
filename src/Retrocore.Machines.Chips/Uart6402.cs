@@ -24,9 +24,9 @@ namespace Retrocore.Machines.Chips;
 ///   bit, and <see cref="Transmitted"/> receives it as its last bit leaves. The other end of the line delivers whole
 ///   characters with <see cref="Receive"/>, pacing them by <see cref="ClocksPerCharacter"/>. Each goes into the receive
 ///   buffer and sets DR; OE tells whether DR was still set, so a character not read in time is overwritten and OE stays
-///   set until the next one arrives in time, as the data sheet in the <i>Technical Reference Manual</i> has it. <see
-///   cref="ReadData"/> clears DR alone, as the board's read pulses DRR. Parity and framing errors cannot arise from
-///   whole characters, so PE and FE stay clear. A break is not sent.
+///   set until the next one arrives in time, as the IM6402's data sheet has it. <see cref="ReadData"/> clears DR alone,
+///   as the board's read pulses DRR. Parity and framing errors cannot arise from whole characters, so PE and FE stay
+///   clear. A break is not sent.
 ///  </para>
 /// </remarks>
 public sealed partial class Uart6402

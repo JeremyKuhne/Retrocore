@@ -374,7 +374,7 @@ public class Trs80Model2RomTests
         machine.Run(Trs80Model2Timing.ClockHertz / 2);
     }
 
-    // Fails if the screen shows an error, in capitals or not, reading inverse characters as their plain ones:
+    // Fails if the screen shows an error, in any case, reading inverse characters as their plain ones:
     // TRSDOS-II shows its errors in inverse video, such as "** ERROR 24 **" for a file it can't find, which Screen
     // shows as dots.
     private static void ShowsNoError(Trs80Model2Machine machine)
@@ -390,7 +390,7 @@ public class Trs80Model2RomTests
             shown[(row * (Columns + 1)) + Columns] = '\n';
         }
 
-        new string(shown).Should().NotContain("ERROR").And.NotContain("Error");
+        new string(shown).Should().NotContainEquivalentOf("error");
     }
 
     // Video RAM as text, a line to a row, with control codes and graphics as dots.

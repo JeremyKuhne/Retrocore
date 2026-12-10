@@ -25,6 +25,7 @@ import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
 import { registerToolStatus } from "./toolStatus";
 import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./display";
+import { showsFrame } from "./displayFollow";
 import { HeldMatrixKeys, routeMatrixKey } from "./heldKeys";
 import { PictureCache } from "./pictures";
 import { groupCycleLines, type CycleLine } from "./cycles";
@@ -71,7 +72,10 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         void panel.webview.postMessage({ basic: available }).then(undefined, showError);
     };
     context.subscriptions.push(basic.onDidChange(showBasicButton));
-    const pictures = new PictureCache();
+    // Each session's last picture, so the screen moving to a session shows it whole at once, and its last frame, so
+    // the screen can move to a stopped machine, which sends no more.
+    const pictures = new Map<string, PictureCache>();
+    const lastFrames = new Map<string, unknown>();
     // The Model II's keys the screen holds down, and the session each went to.
     const heldMatrix = new HeldMatrixKeys<vscode.DebugSession>();
     const cycleSessions = new Set<string>();
@@ -150,6 +154,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     context.subscriptions.push(vscode.debug.onDidTerminateDebugSession(session => {
         cycleSessions.delete(session.id);
         heldMatrix.ended(session);
+        pictures.delete(session.id);
+        lastFrames.delete(session.id);
         const mediaSpeeds = changedMediaSpeeds.get(session.id);
         if (!restartingMediaSessions.has(session.id)) changedMediaSpeeds.delete(session.id);
         if (displaySession?.id === session.id) {
@@ -243,6 +249,178 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             return configuration;
         }
     }));
+    // Shows a session's frame, moving the screen to the session if it showed another or none: the keys held on the
+    // one it leaves are let go there, and the frame's picture is whole.
+    function showFrame(session: vscode.DebugSession, body: unknown, picture: PictureCache): void {
+        const moved = displaySession !== session;
+        if (moved) {
+            // The keys the screen held down on the session it leaves are let go there, and on the screen.
+            const left = heldMatrix.show(session);
+            if (left !== undefined) {
+                void left.customRequest("trs80m2/key", { releaseAll: true }).then(undefined, showError);
+                if (panel !== undefined) void panel.webview.postMessage({ matrixReleased: true }).then(undefined, showError);
+            }
+        }
+        displaySession = session;
+        endedSession = undefined;
+        const machine = typeof body === "object" && body !== null && "machine" in body ? body.machine : undefined;
+        displayMachine = machine;
+        const model = typeof body === "object" && body !== null && "model" in body && typeof body.model === "string" ? body.model : undefined;
+        const standard = typeof body === "object" && body !== null && "standard" in body ? body.standard : undefined;
+        const title = machine === "trs80-model1" ? "TRS-80 Model I"
+            : (machine === "trs80-model3" || machine === "trs80-model2") && model !== undefined ? `TRS-80 ${model}`
+                : machine === "apple1" ? "Apple-1"
+                    : machine === "pet" ? petTitle(model)
+                    : machine === "vic20" ? (standard === "pal" ? "Commodore VIC-20 (PAL)" : "Commodore VIC-20")
+                    : machine === "c64" ? (standard === "pal" ? "Commodore 64 (PAL)" : "Commodore 64")
+                        : machine === "bbc" ? `BBC Micro ${model ?? "Model B"}`
+                            : machine === "atari800" ? model ?? "Atari 800"
+                                : machine === "altair" ? "Altair 8800"
+                                    : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
+        // The Model III and 4 have white phosphor like the Model I, as the Altair's ADM-3A terminal and the
+        // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
+        // its title.
+        const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "osi400"
+            || machine === "pet" ? "trs80-model1"
+            : machine === "apple1" || machine === "coco" ? machine
+                : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64" ? "coco" : "apple2";
+        // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
+        const running = typeof body === "object" && body !== null && "running" in body && body.running === true;
+        const screen = running ? phosphor : "off";
+        const icon = machineIcon(context.extensionUri, screen);
+        if (panel !== undefined && panel.title !== title) panel.title = title;
+        if (panel !== undefined && panelScreen !== screen) {
+            panel.iconPath = icon;
+            panelScreen = screen;
+            panelScreen = screen;
+        }
+        const newPanel = panel === undefined;
+        if (panel === undefined) {
+            // The page is kept while another editor covers it, as the BASIC program's editor can: else
+            // VS Code reloads it on return, without its picture, sound, BASIC button or Machine off. A
+            // first frame of a stopped machine, as a stop on entry sends just after its stopped event,
+            // opens the screen without its focus, so the stop's source keeps it whichever VS Code shows
+            // first. A running machine's first frame gives the screen the keyboard; a stop after it, as a
+            // BASIC file's first statement can be, then takes the focus back to its source.
+            panel = vscode.window.createWebviewPanel("retrocore", title,
+                { viewColumn: vscode.ViewColumn.Beside, preserveFocus: !running },
+                { enableScripts: true, retainContextWhenHidden: true });
+            panel.iconPath = icon;
+            context.subscriptions.push(panel);
+            const nonce = randomBytes(16).toString("hex");
+            // The page focuses its screen as it loads only when the panel takes the keyboard: a page
+            // that loads after VS Code has shown a stop's source would otherwise take its focus.
+            panel.webview.html = webviewHtml(nonce, running);
+            panel.onDidDispose(() => {
+                panel = undefined;
+                panelBasic = undefined;
+                // The screen's keys can no longer come up, so they are let go now.
+                const left = heldMatrix.show(undefined);
+                if (left !== undefined) void left.customRequest("trs80m2/key", { releaseAll: true }).then(undefined, showError);
+            }, undefined, context.subscriptions);
+            panel.webview.onDidReceiveMessage((input: unknown) => {
+                if (panelKeyCode(input) !== undefined) {
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest("retro/key", { code: panelKeyCode(input) }).then(undefined, showError);
+                    }
+                } else if (panelMatrixKey(input) !== undefined) {
+                    // The Model II's keys, held on its keyboard's matrix while the screen's are down. A key
+                    // let go goes only to the session it went down on.
+                    const key = panelMatrixKey(input);
+                    const to = key === undefined ? undefined : routeMatrixKey(heldMatrix, displaySession, displayMachine, key);
+                    if (to !== undefined) void to.customRequest("trs80m2/key", key).then(undefined, showError);
+                } else if (panelJoystick(input) !== undefined) {
+                    // The 64's joystick, from the numeric keypad.
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "button" in input && typeof input.button === "number"
+                    && Number.isInteger(input.button) && input.button >= 0 && input.button <= 1
+                    && "pressed" in input && typeof input.pressed === "boolean") {
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest(`${applePrefix(displaySession)}/button`, { button: input.button, pressed: input.pressed }).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "mouse" in input
+                    && typeof input.mouse === "object" && input.mouse !== null) {
+                    // The mouse card's movement and button, from the display's locked pointer.
+                    const mouse = input.mouse as Record<string, unknown>;
+                    const args: Record<string, unknown> = {};
+                    for (const axis of ["dx", "dy"]) {
+                        const value = mouse[axis];
+                        if (typeof value === "number" && Number.isInteger(value) && Math.abs(value) <= 4096) args[axis] = value;
+                    }
+                    if (typeof mouse.pressed === "boolean") args.pressed = mouse.pressed;
+                    if (displaySession !== undefined && Object.keys(args).length !== 0) {
+                        void displaySession.customRequest("apple2/mouse", args).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "screen"
+                    && "screen" in input && (input.screen === "color" || input.screen === "rgb" || input.screen === "white" || input.screen === "green" || input.screen === "amber")) {
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest("retro/screen", { screen: input.screen }).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "paste") {
+                    // Ctrl+V sends no text, and the clipboard is read here; a paste event sends its own.
+                    void paste("text" in input && typeof input.text === "string" ? input.text : undefined).then(undefined, showError);
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "reset") {
+                    if (displaySession !== undefined) {
+                        // Shift with BREAK is the BBC Micro's SHIFT-BREAK, which boots its disk.
+                        const shift = "shift" in input && input.shift === true;
+                        void displaySession.customRequest("retro/reset", shift ? { shift } : undefined).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "clearScreen") {
+                    if (displaySession !== undefined) {
+                        // The Apple-1's CLEAR SCREEN button, or the Altair's or Model 400's terminal's.
+                        const machine = displaySession.configuration.machine;
+                        const clear = machine === "altair" || machine === "osi400" ? machine : "apple1";
+                        void displaySession.customRequest(`${clear}/clearScreen`).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "sound"
+                    && "mode" in input && (input.mode === "off" || input.mode === "speaker" || input.mode === "mockingboard")) {
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest(soundRequest(displaySession), { mode: input.mode }).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "mediaSpeed"
+                    && "kind" in input && (input.kind === "tape" || input.kind === "disk")
+                    && "mode" in input && isMediaSpeed(input.mode)) {
+                    const session = displaySession;
+                    if (session !== undefined) {
+                        const { kind, mode } = input;
+                        void session.customRequest("retro/mediaSpeed", { kind, mode }).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "mediaSpeedHelp") {
+                    void vscode.env.openExternal(vscode.Uri.parse("https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Devices.md#media-speed")).then(undefined, showError);
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "speed"
+                    && "speed" in input && (input.speed === "max" || input.speed === 1 || input.speed === 2 || input.speed === 4 || input.speed === 8)) {
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest("retro/speed", { speed: input.speed }).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "restart") {
+                    void restart().then(undefined, showError);
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "startMachine") {
+                    void vscode.commands.executeCommand("retrocore.startMachine").then(undefined, showError);
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "close") {
+                    panel?.dispose();
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "basic") {
+                    if (displaySession !== undefined) {
+                        const column = panel?.viewColumn === vscode.ViewColumn.One ? vscode.ViewColumn.Two : vscode.ViewColumn.One;
+                        void vscode.commands.executeCommand("retrocore.basic.open", column).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "error" in input && typeof input.error === "string") {
+                    void showError(input.error);
+                }
+            }, undefined, context.subscriptions);
+        }
+        void panel.webview.postMessage(picture.frame(body, newPanel || moved)).then(undefined, showError);
+        showBasicButton();
+    }
+    // An open screen moves to the session VS Code makes active, as choosing it in the Call Stack view or its stopping
+    // does, showing its last frame: a stopped machine sends no more, and the frame of its stop may have come first.
+    context.subscriptions.push(vscode.debug.onDidChangeActiveDebugSession(active => {
+        if (active === undefined || active === displaySession || panel === undefined) return;
+        const body = lastFrames.get(active.id);
+        const picture = pictures.get(active.id);
+        if (body !== undefined && picture !== undefined) showFrame(active, body, picture);
+    }));
     context.subscriptions.push(vscode.debug.registerDebugAdapterTrackerFactory("retrocore", {
         createDebugAdapterTracker(session) {
             const pendingMediaChoices = new Map<number, { option: "tapeSpeed" | "diskSpeed"; mode: string }>();
@@ -290,8 +468,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         return;
                     }
                     if (message.event === "retro/audio") {
-                        // Sound while running, played by the panel; without a panel there is nothing to hear it.
-                        if (panel !== undefined && isAudio(message.body)) {
+                        // Sound while running, played by the panel; without a panel there is nothing to hear it, and
+                        // a machine the screen does not show is not heard.
+                        if (panel !== undefined && isAudio(message.body) && (displaySession === undefined || displaySession === session)) {
                             void panel.webview.postMessage({ audio: message.body }).then(undefined, showError);
                         }
                         return;
@@ -301,166 +480,22 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         cycleSessions.add(session.id);
                         void session.customRequest("retro/cycles", { changesOnly: true }).then(undefined, showError);
                     }
-                    if (displaySession !== session) {
-                        pictures.reset();
-                        // The keys the screen held down on the session it leaves are let go there, and on the screen.
-                        const left = heldMatrix.show(session);
-                        if (left !== undefined) {
-                            void left.customRequest("trs80m2/key", { releaseAll: true }).then(undefined, showError);
-                            if (panel !== undefined) void panel.webview.postMessage({ matrixReleased: true }).then(undefined, showError);
-                        }
+                    let picture = pictures.get(session.id);
+                    if (picture === undefined) {
+                        picture = new PictureCache();
+                        pictures.set(session.id, picture);
                     }
-                    displaySession = session;
-                    endedSession = undefined;
-                    const machine = typeof message.body === "object" && message.body !== null && "machine" in message.body ? message.body.machine : undefined;
-                    displayMachine = machine;
-                    const model = typeof message.body === "object" && message.body !== null && "model" in message.body && typeof message.body.model === "string" ? message.body.model : undefined;
-                    const standard = typeof message.body === "object" && message.body !== null && "standard" in message.body ? message.body.standard : undefined;
-                    const title = machine === "trs80-model1" ? "TRS-80 Model I"
-                        : (machine === "trs80-model3" || machine === "trs80-model2") && model !== undefined ? `TRS-80 ${model}`
-                            : machine === "apple1" ? "Apple-1"
-                                : machine === "pet" ? petTitle(model)
-                                : machine === "vic20" ? (standard === "pal" ? "Commodore VIC-20 (PAL)" : "Commodore VIC-20")
-                                : machine === "c64" ? (standard === "pal" ? "Commodore 64 (PAL)" : "Commodore 64")
-                                    : machine === "bbc" ? `BBC Micro ${model ?? "Model B"}`
-                                        : machine === "atari800" ? model ?? "Atari 800"
-                                            : machine === "altair" ? "Altair 8800"
-                                                : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
-                    // The Model III and 4 have white phosphor like the Model I, as the Altair's ADM-3A terminal and the
-                    // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
-                    // its title.
-                    const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "osi400"
-                        || machine === "pet" ? "trs80-model1"
-                        : machine === "apple1" || machine === "coco" ? machine
-                            : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64" ? "coco" : "apple2";
-                    // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
-                    const running = typeof message.body === "object" && message.body !== null && "running" in message.body && message.body.running === true;
-                    const screen = running ? phosphor : "off";
-                    const icon = machineIcon(context.extensionUri, screen);
-                    if (panel !== undefined && panel.title !== title) panel.title = title;
-                    if (panel !== undefined && panelScreen !== screen) {
-                        panel.iconPath = icon;
-                        panelScreen = screen;
-                        panelScreen = screen;
+
+                    lastFrames.set(session.id, message.body);
+
+                    // With two machines running, the screen stays on the one it shows until VS Code makes the other
+                    // active or the one shown ends; the other's frames only keep its picture.
+                    if (!showsFrame(displaySession, session, vscode.debug.activeDebugSession)) {
+                        picture.frame(message.body, false);
+                        return;
                     }
-                    const newPanel = panel === undefined;
-                    if (panel === undefined) {
-                        // The page is kept while another editor covers it, as the BASIC program's editor can: else
-                        // VS Code reloads it on return, without its picture, sound, BASIC button or Machine off. A
-                        // first frame of a stopped machine, as a stop on entry sends just after its stopped event,
-                        // opens the screen without its focus, so the stop's source keeps it whichever VS Code shows
-                        // first. A running machine's first frame gives the screen the keyboard; a stop after it, as a
-                        // BASIC file's first statement can be, then takes the focus back to its source.
-                        panel = vscode.window.createWebviewPanel("retrocore", title,
-                            { viewColumn: vscode.ViewColumn.Beside, preserveFocus: !running },
-                            { enableScripts: true, retainContextWhenHidden: true });
-                        panel.iconPath = icon;
-                        context.subscriptions.push(panel);
-                        const nonce = randomBytes(16).toString("hex");
-                        // The page focuses its screen as it loads only when the panel takes the keyboard: a page
-                        // that loads after VS Code has shown a stop's source would otherwise take its focus.
-                        panel.webview.html = webviewHtml(nonce, running);
-                        panel.onDidDispose(() => {
-                            panel = undefined;
-                            panelBasic = undefined;
-                            // The screen's keys can no longer come up, so they are let go now.
-                            const left = heldMatrix.show(undefined);
-                            if (left !== undefined) void left.customRequest("trs80m2/key", { releaseAll: true }).then(undefined, showError);
-                        }, undefined, context.subscriptions);
-                        panel.webview.onDidReceiveMessage((input: unknown) => {
-                            if (panelKeyCode(input) !== undefined) {
-                                if (displaySession !== undefined) {
-                                    void displaySession.customRequest("retro/key", { code: panelKeyCode(input) }).then(undefined, showError);
-                                }
-                            } else if (panelMatrixKey(input) !== undefined) {
-                                // The Model II's keys, held on its keyboard's matrix while the screen's are down. A key
-                                // let go goes only to the session it went down on.
-                                const key = panelMatrixKey(input);
-                                const to = key === undefined ? undefined : routeMatrixKey(heldMatrix, displaySession, displayMachine, key);
-                                if (to !== undefined) void to.customRequest("trs80m2/key", key).then(undefined, showError);
-                            } else if (panelJoystick(input) !== undefined) {
-                                // The 64's joystick, from the numeric keypad.
-                                if (displaySession !== undefined) {
-                                    void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
-                                }
-                            } else if (typeof input === "object" && input !== null && "button" in input && typeof input.button === "number"
-                                && Number.isInteger(input.button) && input.button >= 0 && input.button <= 1
-                                && "pressed" in input && typeof input.pressed === "boolean") {
-                                if (displaySession !== undefined) {
-                                    void displaySession.customRequest(`${applePrefix(displaySession)}/button`, { button: input.button, pressed: input.pressed }).then(undefined, showError);
-                                }
-                            } else if (typeof input === "object" && input !== null && "mouse" in input
-                                && typeof input.mouse === "object" && input.mouse !== null) {
-                                // The mouse card's movement and button, from the display's locked pointer.
-                                const mouse = input.mouse as Record<string, unknown>;
-                                const args: Record<string, unknown> = {};
-                                for (const axis of ["dx", "dy"]) {
-                                    const value = mouse[axis];
-                                    if (typeof value === "number" && Number.isInteger(value) && Math.abs(value) <= 4096) args[axis] = value;
-                                }
-                                if (typeof mouse.pressed === "boolean") args.pressed = mouse.pressed;
-                                if (displaySession !== undefined && Object.keys(args).length !== 0) {
-                                    void displaySession.customRequest("apple2/mouse", args).then(undefined, showError);
-                                }
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "screen"
-                                && "screen" in input && (input.screen === "color" || input.screen === "rgb" || input.screen === "white" || input.screen === "green" || input.screen === "amber")) {
-                                if (displaySession !== undefined) {
-                                    void displaySession.customRequest("retro/screen", { screen: input.screen }).then(undefined, showError);
-                                }
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "paste") {
-                                // Ctrl+V sends no text, and the clipboard is read here; a paste event sends its own.
-                                void paste("text" in input && typeof input.text === "string" ? input.text : undefined).then(undefined, showError);
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "reset") {
-                                if (displaySession !== undefined) {
-                                    // Shift with BREAK is the BBC Micro's SHIFT-BREAK, which boots its disk.
-                                    const shift = "shift" in input && input.shift === true;
-                                    void displaySession.customRequest("retro/reset", shift ? { shift } : undefined).then(undefined, showError);
-                                }
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "clearScreen") {
-                                if (displaySession !== undefined) {
-                                    // The Apple-1's CLEAR SCREEN button, or the Altair's or Model 400's terminal's.
-                                    const machine = displaySession.configuration.machine;
-                                    const clear = machine === "altair" || machine === "osi400" ? machine : "apple1";
-                                    void displaySession.customRequest(`${clear}/clearScreen`).then(undefined, showError);
-                                }
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "sound"
-                                && "mode" in input && (input.mode === "off" || input.mode === "speaker" || input.mode === "mockingboard")) {
-                                if (displaySession !== undefined) {
-                                    void displaySession.customRequest(soundRequest(displaySession), { mode: input.mode }).then(undefined, showError);
-                                }
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "mediaSpeed"
-                                && "kind" in input && (input.kind === "tape" || input.kind === "disk")
-                                && "mode" in input && isMediaSpeed(input.mode)) {
-                                const session = displaySession;
-                                if (session !== undefined) {
-                                    const { kind, mode } = input;
-                                    void session.customRequest("retro/mediaSpeed", { kind, mode }).then(undefined, showError);
-                                }
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "mediaSpeedHelp") {
-                                void vscode.env.openExternal(vscode.Uri.parse("https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Devices.md#media-speed")).then(undefined, showError);
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "speed"
-                                && "speed" in input && (input.speed === "max" || input.speed === 1 || input.speed === 2 || input.speed === 4 || input.speed === 8)) {
-                                if (displaySession !== undefined) {
-                                    void displaySession.customRequest("retro/speed", { speed: input.speed }).then(undefined, showError);
-                                }
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "restart") {
-                                void restart().then(undefined, showError);
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "startMachine") {
-                                void vscode.commands.executeCommand("retrocore.startMachine").then(undefined, showError);
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "close") {
-                                panel?.dispose();
-                            } else if (typeof input === "object" && input !== null && "command" in input && input.command === "basic") {
-                                if (displaySession !== undefined) {
-                                    const column = panel?.viewColumn === vscode.ViewColumn.One ? vscode.ViewColumn.Two : vscode.ViewColumn.One;
-                                    void vscode.commands.executeCommand("retrocore.basic.open", column).then(undefined, showError);
-                                }
-                            } else if (typeof input === "object" && input !== null && "error" in input && typeof input.error === "string") {
-                                void showError(input.error);
-                            }
-                        }, undefined, context.subscriptions);
-                    }
-                    void panel.webview.postMessage(pictures.frame(message.body, newPanel)).then(undefined, showError);
-                    showBasicButton();
+
+                    showFrame(session, message.body, picture);
                 },
                 // A session that ends closes the host's output, which VS Code passes on as an error. It is shown
                 // when the output closes before a disconnect or terminate request, as when the host fails or its

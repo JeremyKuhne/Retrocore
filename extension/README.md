@@ -936,6 +936,11 @@ last had; **Start Machine…** picks another; **Close** closes the panel. The ne
 session's picture replaces it. To have the panel close instead, set
 `retrocore.display.onSessionEnd` to `close`.
 
+With two machines running at once, the panel shows one, and plays only its sound and
+sends it only its keys. It moves to the other when that becomes the active debug session
+(you choose it in the Call Stack view, or it stops), showing its last picture, or, once
+the one shown ends, at the other's next frame.
+
 **Scale: sharp**, the default, draws each dot as a whole number of screen pixels, as
 large as fits: 560x384 physical pixels and its multiples on the IIe, 768x576 and its
 multiples on the Model I, allowing for Windows display scaling. **Scale: fit** fills

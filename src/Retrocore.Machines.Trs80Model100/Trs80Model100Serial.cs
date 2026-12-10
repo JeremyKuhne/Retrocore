@@ -19,8 +19,10 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   names with Record, and to <see cref="Transmitted"/>, and the other end of the line delivers characters with
 ///   <see cref="Receive"/>, as <see cref="Sender"/> does with the host's. The other end sends as a line with flow
 ///   control does: once RTS (port B bit 7, active low) has been asserted, with the UART on the connector and the timer
-///   running and the machine on, for a character's time, and then each once the last has been read, holding them
-///   from an XOFF the machine sends until its XON, as the ROM's XON/XOFF expects of the other end. So the ROM's <c>INZCOM</c>, which
+///   running and the machine on, for a character's time, and then each once the last has been read, holding them from
+///   an XOFF the machine sends until its XON, as a terminal with XON/XOFF flow control does. A closed line (RTS off,
+///   the modem selected, the timer stopped or the power off) forgets an XOFF, so with the ROM's XON/XOFF off, a 0x13 a
+///   program sends holds the host's characters until a 0x11 or the port's close. So the ROM's <c>INZCOM</c>, which
 ///   asserts RTS and selects the connector just before it sets the UART's format, sets it before the first character
 ///   arrives. With bit 3 high the UART is on the modem, which has no telephone line here: what it sends is lost,
 ///   nothing arrives, and there is never a carrier.
@@ -131,7 +133,9 @@ public sealed class Trs80Model100Serial : ISerialLine
     {
         if (poweredOff || OnModem || !RequestToSend || !_pio.TimerRunning)
         {
+            // A closed line forgets an XOFF: the next to open it starts afresh.
             _ready = 0;
+            _stopped = false;
         }
         else if (_ready < CyclesPerCharacter)
         {

@@ -447,7 +447,8 @@ public sealed class Trs80Model100MachineTests
     }
 
     /// <summary>
-    ///  The far end holds the host's characters from the machine's XOFF until its XON, as the ROM's XON/XOFF expects.
+    ///  The far end holds the host's characters from the machine's XOFF until its XON, as a terminal with XON/XOFF flow
+    ///  control does, and forgets an XOFF when the line closes.
     /// </summary>
     [TestMethod]
     public void SerialHoldsAfterXoff()
@@ -466,6 +467,17 @@ public sealed class Trs80Model100MachineTests
         machine.Run(1400);
         bus.Serial.Uart.ReceiveData.Should().Be((byte)'W');
         bus.Serial.Device.Held.ToArray().Should().Equal(0x13, 0x11);
+
+        // Closing the line (RTS off) forgets an XOFF, so the next to open it is not held.
+        _ = bus.In(0xC8);
+        bus.Out(0xC8, 0x13);
+        machine.Run(1400);
+        bus.Out(0xBA, 0xA5);
+        machine.Run(10);
+        bus.Out(0xBA, 0x25);
+        bus.Serial.Sender.Send("V"u8);
+        machine.Run(1300);
+        bus.Serial.Uart.ReceiveData.Should().Be((byte)'V');
     }
 
     // Ports A and B as outputs, the timer at a count of 8 (19,200 baud) and the UART at 8N1.

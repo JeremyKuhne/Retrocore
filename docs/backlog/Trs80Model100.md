@@ -516,8 +516,9 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   9600 8N1). MAME's printer never reads ready, so `LPRINT`'s output (the line and a carriage return, `LPTOUT`
   dropping the line feed) was checked against the ROM's code; receiving, against the ROM's queue and `LINE INPUT #`,
   which reads the character after a carriage return.
-- **Flow control.** The host's characters wait for RTS (port B bit 7) and stop at the machine's XOFF until its XON, so
-  the ROM's 64-character queue does not overflow with XON/XOFF on. CTS and DSR read not asserted.
+- **Flow control.** The host's characters wait for RTS (port B bit 7) and stop at the machine's XOFF until its XON,
+  as a terminal with XON/XOFF on does, so the ROM's 64-character queue does not overflow with XON/XOFF on; closing
+  the port, power off and reset forget an XOFF. CTS and DSR read not asserted.
 - **Not yet.** DTR, CTS and DSR as lines the host sees or drives, and the carrier; the modem's line; parity and
   framing errors, which whole characters cannot have; the TPDD.
 - **Next.** The TPDD and TPDD-2 on the RS-232 port, in file-access mode on `.pdd1` and `.pdd2` images, for TS-DOS.

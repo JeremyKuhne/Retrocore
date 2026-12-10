@@ -188,16 +188,18 @@ What the machine sends goes to the file **Record** names (`.txt` or `.bin`), as 
 ([Devices.md](Devices.md)); what the host **sends** arrives as on a line with flow control: once the ROM has asserted
 RTS (port B bit 7) with the UART on the connector and the timer running, a character's time later, and then a
 character at a time, each once the last has been read, through RST 6.5 and the ROM's 64-character queue. So a program
-that opens `COM:` gets what was waiting in the format it asked for. The host also stops at an XOFF the machine sends
-and goes on at its XON, so with XON/XOFF on (the setting's last letter, `E`) the ROM's queue, which sends XOFF at 40
-characters, never overflows; with it off (`D`), a program slower than the line loses what passes 64, as it would on a
-real line. A character that arrives before the last was read overwrites it and sets the overrun bit, as the IM6402's
-data sheet has it; the host's never do. BASIC's `LINE INPUT #` reads the character after a carriage return to see
-whether it is a line feed, so a line the host sends ends with both; text sent from the host's **Send** goes with its
-line endings as carriage returns, so end it with an empty line too. CTS and DSR read not asserted, and the ROM does
-not wait for them. With port B bit 3 set the UART is on the modem instead, which has no line: what it sends is lost
-and nothing arrives. A state the debugger goes back to keeps the UART, a character in the middle of sending included,
-but not the host's files: running on sends again what it sends again.
+that opens `COM:` gets what was waiting in the format it asked for. The host also stops at an XOFF ($13) the machine
+sends and goes on at its XON ($11), as a terminal with XON/XOFF flow control does, so with XON/XOFF on (the setting's
+last letter, `E`) the ROM's queue, which sends XOFF at 40 characters, never overflows. With it off (`D`) the ROM sends
+neither, and a program slower than the line loses what passes 64, as it would on a real line; a $13 the program itself
+sends then holds the host until a $11 or until the port closes, which forgets an XOFF, as do the power going off and a
+reset. A character that arrives before the last was read overwrites it and sets the overrun bit, as the IM6402's data
+sheet has it; the host's never do. BASIC's `LINE INPUT #` reads the character after a carriage return to see whether
+it is a line feed, so a line the host sends ends with both; text sent from the host's **Send** goes with its line
+endings as carriage returns, so end it with an empty line too. CTS and DSR read not asserted, and the ROM does not
+wait for them. With port B bit 3 set the UART is on the modem instead, which has no line: what it sends is lost and
+nothing arrives. A state the debugger goes back to keeps the UART, a character in the middle of sending included, but
+not the host's files: running on sends again what it sends again.
 
 **The printer** is the parallel port, the `printer` device: the ROM puts each byte on the 81C55's port A and pulses
 STROBE (port `$E0` bit 1), and the byte goes to the file Record names (`.txt` or `.prn`). The printer is never busy.

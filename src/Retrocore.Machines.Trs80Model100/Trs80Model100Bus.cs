@@ -267,7 +267,7 @@ public sealed partial class Trs80Model100Bus : IProcessorBus, IIoBus
     ///  Advances the devices one CPU cycle.
     /// </summary>
     /// <param name="poweredOff">Whether the machine is off, which holds the RS-232 line as not ready.</param>
-    internal void Tick(bool poweredOff = false)
+    internal void Tick(bool poweredOff)
     {
         Pio.Tick();
         Clock.Tick();

@@ -2,9 +2,12 @@
 
 `src/Retrocore.Machines.Kaypro/Roms/Mbasic/`: Microsoft's BASIC-80 5.21 for CP/M, `MBASIC.COM`, in 19 modules and
 `Equates.asm`, assembling byte for byte to the program (`KayproTests.MbasicSourceMatchesMbasicCom`). The modules' labels
-are **named but not yet converted** to the maintained style: each is Microsoft's own name where one is known, not a
-current name with the old one in `Also:` ([ConvertingSources.md](../ConvertingSources.md)). `Equates.asm` is converted;
-see [Equates converted](#equates-converted-2026-12-09). This log records where each name came from, so that the
+are **named but not yet converted** to the maintained style, except the dispatch tables and the interpreter's
+variables: each other label is Microsoft's own name where one is known, not a
+current name with the old one in `Also:` ([ConvertingSources.md](../ConvertingSources.md)). `Equates.asm`,
+`Tables.asm` and `Storage.asm` are converted;
+see [Equates converted](#equates-converted-2026-12-09) and
+[Tables and variables converted](#tables-and-variables-converted-2026-12-09). This log records where each name came from, so that the
 conversion can cite the right document for each `Also:`, and knows which names are the SDK's and which Microsoft names
 are in doubt.
 
@@ -81,7 +84,7 @@ SDK names, by module, with why no Microsoft name was found. Internal `_n` labels
 | Module | Names | Why |
 | --- | --- | --- |
 | Tables.asm | `USRCNV` | The two words at `$0103` that give a USR routine FRCINT's and MAKINT's addresses. |
-| Storage.asm | `MAXSAV`, `RNDWRT`, `FILPT0`, `KBUFCOLON`, `MAXREC`, `FOUFIX`, `NULSTR` | Variables the GW files read do not have, or have under a name not found. `RNDWRT`'s meaning (write the random-record sector, rather than read it) is likely but not certain. |
+| Storage.asm | `MAXSAV`, `RNDWRT`, `FILPT0`, `KBUFCOLON`, `MAXREC`, `FOUFIX`, `NULSTR` | Variables the GW files read do not have, or have under a name not found. `RNDWRT` is nonzero to write the random-record sector and zero to read it. |
 | Storage.asm | `FILNAM_EXTENT`, `CONHI`, `ARYTA2_HI`, `TEMPA_HI`, `ARG_ROUND_BYTE` | Bytes inside a Microsoft variable, which GW uses as offsets (`CONLO+2`, `TEMPA+1`) where it uses them at all (it has no `FILNAM+12` or `ARYTA2+1`); a conversion may turn them back into offsets. |
 | Equates.asm | `BIOSWB`, `FD_MODE` to `FD_FIELD` | CP/M's warm boot vector, which INIT reads to find the BIOS; the file data block's layout (MN9). |
 | Interpreter.asm | `PUTGOS` | The `LD A` of GOSUB's token that GO TO with two or more spaces reaches. |
@@ -110,7 +113,7 @@ apart from those listed above and GW's where noted in the module headers.
 
 | Module | Names |
 | --- | --- |
-| Storage.asm | `CHARC`, and the FAC's and ARG's bytes `FAC_ROUND_BYTE`, `DFAC_MID`, `FACHI`, `FAC_SIGN_TEMP` and `ARGHI` (GW writes these as offsets from `DFACLO`, `FAC` and `ARG`) |
+| Storage.asm | `CHARC`, `FACHI` and `ARGHI`. `FAC_ROUND_BYTE`, `DFAC_MID` and `FAC_SIGN_TEMP` are descriptive spellings in Level2.asm; the sign is the unlabeled byte at `FAC`+1 |
 | PrintInput.asm | `ISTTY`, `ISCTTY`, `TTYIST` (PRINT's other names, `PRINTC`, `NEWCHR`, `STRDON`, `TABER` and the rest, are GW's too, in GIO86) |
 | Console.asm | EDIT's command handlers (GW has a screen editor instead) |
 | Variables.asm | `LOPFDA` (GW's equivalent, `ISARY`, names the subscript code here) |
@@ -148,8 +151,8 @@ conversion should confirm each before citing it.
 - `MRGFLG` and `CHNFLG`: which is which, from how CHAIN MERGE sets them.
 - `RUNFLG` or `LSTFRE` for `$079E`.
 - The file data block's offsets under Microsoft's names (`F_BREM`, `FD_SIZ`, `FD_OPS` and the rest).
-- The conversion itself: current names, with the names here in `Also:` citing GW, L2 or Memory. The equates are
-  converted (below); the modules are not.
+- The conversion itself: current names, with the names here in `Also:` citing GW, L2 or Memory. The equates, the
+  dispatch tables and the interpreter's variables are converted (below); the other modules are not.
 
 ## Open questions settled (2026-12-09)
 
@@ -195,3 +198,28 @@ stay as they were put.
   define functions 12, 18, 21, 35 or 36, and no checked document gives the old `F_` spellings, so those five have
   no `Also:`. Revised 2026-12-09 after review: the first wording said no checked document named the page-zero and
   BDOS values.
+
+## Tables and variables converted (2026-12-09)
+
+`Tables.asm` and `Storage.asm` are in the maintained style. The bytes are unchanged
+(`KayproTests.MbasicSourceMatchesMbasicCom`). The other modules still use Microsoft's names, which resolve through
+`Also:`. A name this source made up, with no document behind it, has no `Also:`, and its uses were renamed.
+
+- MB5. The dispatch tables take the 6502 conversion's names where the job is the same: `StatementTable`,
+  `FunctionTable`, `ReservedWords`, `ErrorMessages`. `OperatorPrecedence` is only the precedence bytes, so it is not
+  the 6502 `OperatorTable`. Each letter's list is `WordsA` through `WordsZ`. `IntegerConversions` is the SDK's name
+  for the two words at `$0103` (`USRCNV`); no document names them.
+- MB6. A GW-BASIC name is cited where that source defines it for the same table or variable. `FILNM` and `FILEXT`
+  are GW-BASIC's equates for the name and the extension inside `FILNAM`. `LINLEN` is GW-BASIC's line width.
+  `LPTLST`, which this source had left unlabeled, is named: nothing here reads it, and GW-BASIC keeps that byte
+  for an Okidata printer only. `DFACLO`, `FAC` and `ARGLO` start at the same addresses, and GW-BASIC reserves
+  more than the label they are attached to: four low bytes, the exponent plus the sign, and seven argument
+  bytes. `OPRTYP` is the same byte as `DORES`, `USFLG` the same byte as `FLGINP`, and `FILDEV` is `FILNAM`.
+  `FILPTR` and `MAXFIL` are not in the GW-BASIC source or in Level II, so they cite UNKN.
+- MB7. Level II's names that GW-BASIC does not define are cited from Level2.asm (L2BAS): `CHARC`, `FACHI` and
+  `ARGHI`. `FAC_ROUND_BYTE`, `DFAC_MID` and `FAC_SIGN_TEMP` are descriptive spellings in that file, and
+  `FAC_SIGN_TEMP` is the byte after the sign, so they are not cited. A name both sources define cites GW-BASIC.
+- MB8. Bytes that were only the high half of a GW-BASIC word, or the file control block's extent, are offsets:
+  `CONLO+2`, `ARYTA2+1`, `TEMPA+1` and `FILNAM+12`. `FOUFIX` stays a byte of its own (`FixedNotation`): it is not
+  GW-BASIC's `FLGSCN`. The variables this source named (`MAXSAV`, `RNDWRT`, `FILPT0`, `KBUFCOLON`, `MAXREC`,
+  `NULSTR`, `ARG_ROUND_BYTE`) have no `Also:`.

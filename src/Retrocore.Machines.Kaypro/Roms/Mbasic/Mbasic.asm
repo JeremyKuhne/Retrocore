@@ -20,9 +20,10 @@
 ;;
 ;; The modules:
 ;;
-;; - Tables.asm ($0103-$0773): the USR conversions, STMDSP and FUNDSP, the reserved words, the operators'
-;;   precedences and dispatch, and the error messages.
-;; - Storage.asm ($0774-$0C4F): the interpreter's variables, part of the program's image, and its messages.
+;; - Tables.asm ($0103-$0773): the USR conversions, the statement and function tables, the reserved words, the
+;;   operators' precedences and dispatch, and the error messages, in the maintained style.
+;; - Storage.asm ($0774-$0C4F): the interpreter's variables, part of the program's image, and its messages, in
+;;   the maintained style.
 ;; - Interpreter.asm ($0C50-$11BE): FNDFOR, errors, READY, MAIN, line links and search, and CRUNCH.
 ;; - Statements.asm ($11BF-$1693): FOR, NEWSTT, GONE and CHRGTR, then the control statements to IF.
 ;; - PrintInput.asm ($1694-$19F6): PRINT, LINE INPUT, INPUT and READ.
@@ -40,7 +41,8 @@
 ;; - Init.asm ($5D6F-$5FFF): the start-up, which the file buffers and program overwrite once it has run.
 ;;
 ;; Equates.asm holds the names the modules share, in the maintained style: tokens (TOKEN_), function numbers
-;; (FUNCTION_), error codes (ERROR_) and the file data block (FileData). The modules' labels are still Microsoft's
+;; (FUNCTION_), error codes (ERROR_) and the file data block (FileData). Tables.asm and Storage.asm are in that
+;; style too. The other modules' labels are still Microsoft's
 ;; names where GW-BASIC's source or Level2.asm give them, and descriptive names in Microsoft's style elsewhere;
 ;; statement and function handlers are named for their keyword (ST_FOR, FN_LEFT), as in Level2.asm. The debugger
 ;; looks up NEWSTT, GONE, READY, ERROR, ST_RUN, ST_CONT, CONSTP, STPEND and ENDCON, for MBASIC's BASIC thread.

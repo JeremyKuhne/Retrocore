@@ -21,12 +21,13 @@ display, drives, the extension's and Desktop's machine entries, and MBASIC as a 
 
 ## Next
 
-- **Finish converting MBASIC to the maintained style.** `Equates.asm` is converted (tokens, function numbers, errors,
-  the file data block). The modules are not: current names, with Microsoft's in `Also:`, citing GW-BASIC, Level2.asm or
-  the 8080 source. The naming log's questions that the equates depend on are settled; the unread GW files' routine
+- **Finish converting MBASIC to the maintained style.** `Equates.asm`, the dispatch tables (`Tables.asm`) and the
+  interpreter's variables (`Storage.asm`) are converted: current names, with Microsoft's in `Also:`, citing GW-BASIC
+  or Level II where that source defines the name. The other modules are not. The naming log's questions that the
+  equates depend on are settled; the unread GW files' routine
   names remain open for Console, LineInput, Chain and Disk2
-  ([the naming log](../conversions/Mbasic.md#open-questions)). One area a pull request, in address order: the dispatch
-  tables and the interpreter's variables, then the interpreter and the statements, and so on through the modules.
+  ([the naming log](../conversions/Mbasic.md#open-questions)). One area a pull request, in address order: the
+  interpreter and the statements next, and so on through the modules.
 - **CP/M's sources.** The system tracks of the Kaypro's CP/M 2.2 disk: the boot record, CCP, BDOS and Kaypro's BIOS,
   byte-identical, so a CP/M program's calls step into CP/M's source as an Apple II program's step into DOS 3.3's.
   `CpmBdos` call names for the Z80 call stack, as `SosCalls` names SOS's.

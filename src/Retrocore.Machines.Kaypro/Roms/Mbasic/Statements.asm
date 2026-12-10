@@ -409,7 +409,7 @@ NTLINE:
     JP Z,CONFDB                     ; double precision
     LD HL,[CONLO]
     LD [FACLO],HL
-    LD HL,[CONHI]
+    LD HL,[CONLO+2]
     LD [FACHI],HL
     RET
 

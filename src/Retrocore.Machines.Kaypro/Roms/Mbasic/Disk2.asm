@@ -131,7 +131,7 @@ SEQOUT_1:
 
 ;; Positions a random file at a 128-byte record and reads it into the buffer, or writes the buffer to it.
 ;;
-;; PHYGET and PHYPUT jump here; RNDWRT says which (nonzero to write). CP/M 2 is positioned by the FCB's random
+;; PHYGET and PHYPUT jump here; RandomWrite says which (nonzero to write). CP/M 2 is positioned by the FCB's random
 ;; record field. CP/M 1.4 has no random calls, so the record's extent is opened (or made) if it is not the FCB's
 ;; current one, and the current record set within it, for the sequential call CPMRW makes.
 ;;
@@ -215,7 +215,7 @@ RNDREC_3:
     LD [HL],A
 RNDREC_4:
     POP HL                          ; HL = the FDB
-    LD A,[RNDWRT]
+    LD A,[RandomWrite]
     OR A
     JP NZ,RNDREC_5
     CALL REDREC                     ; read
@@ -408,8 +408,8 @@ INDSKC:
 ;; and the extension are padded with spaces to 8 and 3 characters; characters past the 11th are ignored. Letters
 ;; are not raised to capitals, except the drive's.
 ;; In:    HL = the text, at the file name's expression
-;; Out:   HL = the text after it, FILNAM = the drive, name and extension, with the extent byte
-;;          (FILNAM_EXTENT) 0, A = the string's length, carry = set if the name has a period
+;; Out:   HL = the text after it, FILNAM = the drive, name and extension, extent (FILNAM+12) 0,
+;;          A = the string's length, carry = set if the name has a period
 ;; Errors: DERIFN for an empty string, a bad drive letter, a period with no name before it, or a period in the
 ;;          extension
 NAMFIL:
@@ -474,7 +474,7 @@ NAMFIL_5:
     JP NZ,NAMFIL_4
 NAMFIL_6:
     XOR A
-    LD [FILNAM_EXTENT],A            ; FILNAM's extent = 0
+    LD [FILNAM+12],A            ; FILNAM's extent = 0
     POP AF                          ; A = the length, carry = a period
     POP HL
     RET
@@ -813,7 +813,7 @@ ST_FILES:
 ST_FILES_1:
     CALL NZ,NAMFIL
     XOR A
-    LD [FILNAM_EXTENT],A            ; FILNAM's extent = 0
+    LD [FILNAM+12],A            ; FILNAM's extent = 0
     PUSH HL
     LD HL,FILNAM+1                  ; a * in the name
     LD C,8
@@ -946,7 +946,7 @@ CPMRW_2:
 ;; The character after the name is taken to be the comma, without checking it.
 ;; In:    A = the mode, HL = the text after the file name, BC = the FDB
 ;; Out:   HL = the text after the record length
-;; Errors: FCERR if the length is over the most the /S: switch allows (MAXREC)
+;; Errors: FCERR if the length is over the most the /S: switch allows (LongestRecord)
 ;; Keeps: BC, DE
 RECLEN:
     CP FILE_MODE_RANDOM
@@ -961,7 +961,7 @@ RECLEN:
     POP BC
 RECLEN_1:
     PUSH HL
-    LD HL,[MAXREC]                  ; the longest record allowed
+    LD HL,[LongestRecord]                  ; the longest record allowed
     CALL DCOMPR
     JP C,FCERR                      ; too long
     LD HL,FileData::RECORD_LENGTH
@@ -1204,7 +1204,7 @@ PHYPUT:
 ;; Keeps: BC, DE, HL
 PHYGET:
     XOR A
-    LD [RNDWRT],A                   ; nonzero to write
+    LD [RandomWrite],A                   ; nonzero to write
     PUSH BC
     PUSH DE
     PUSH HL
@@ -1225,7 +1225,7 @@ PHYGET:
     INC HL
     LD [HL],D
     JP NZ,PHYGET_1                  ; another record
-    LD A,[RNDWRT]
+    LD A,[RandomWrite]
     OR A
     JP Z,PHYGET_2                   ; reading the one already there
 PHYGET_1:

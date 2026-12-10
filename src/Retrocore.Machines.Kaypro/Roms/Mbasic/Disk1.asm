@@ -284,7 +284,7 @@ LRUN:
 
 ;; LOAD "file"[,R]: loads a program from a file, binary or ASCII, closing the files first.
 ;;
-;; ,R runs it and leaves the files open, as CHAIN does (CHNENT). It saves MAXFIL in MAXSAV and sets it
+;; ,R runs it and leaves the files open, as CHAIN does (CHNENT). It saves MAXFIL in SavedFileCount and sets it
 ;; to zero so that SCRTCH closes no files, and keeps file 0, being read, from being closed by pointing its
 ;; FILPTR entry at a zero byte in DefaultDma. A file that starts with $FF (or $FE, protected) is loaded byte for byte
 ;; (BINLOD); any other is read through MAIN, a line at a time, as if typed (MAINGO). RUNFLG says
@@ -301,7 +301,7 @@ ST_LOAD:
     PUSH AF
     CALL PRGFLI                     ; open the file as file 0
     LD A,[MAXFIL]
-    LD [MAXSAV],A                   ; saved, to be restored after SCRTCH
+    LD [SavedFileCount],A                   ; saved, to be restored after SCRTCH
     DEC HL
     CALL CHRGTR
     JP Z,NOTRNL                     ; no ,R
@@ -322,9 +322,9 @@ NOTRNL:
     LD [HL],$00                     ; a closed file's mode
     LD [FILPTR],HL                  ; FILPTR for file 0: so SCRTCH leaves it open
     CALL SCRTCH                     ; clear the program and variables, close the files
-    LD A,[MAXSAV]
+    LD A,[SavedFileCount]
     LD [MAXFIL],A                   ; MAXFIL back
-    LD HL,[FILPT0]                  ; file 0's data block
+    LD HL,[ProgramFile]                  ; file 0's data block
     LD [FILPTR],HL                  ; back in FILPTR
     LD [PTRFIL],HL                  ; read the program from file 0
     LD HL,[CURLIN]
@@ -380,10 +380,10 @@ FSTLOD:
     LD [VARTAB],HL
     LD HL,MAXFIL
     LD A,[HL]
-    LD [MAXSAV],A
+    LD [SavedFileCount],A
     LD [HL],$00                     ; zero, so RUNC closes only file 0
     CALL RUNC                       ; clear the variables, close file 0
-    LD A,[MAXSAV]
+    LD A,[SavedFileCount]
     LD [MAXFIL],A                   ; MAXFIL back
     LD A,[CHNFLG]
     OR A

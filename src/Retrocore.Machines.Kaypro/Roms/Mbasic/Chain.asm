@@ -740,7 +740,7 @@ NTMDLT:
     OR A
     JP NZ,OKGETM                    ; merge it
     LD A,[MAXFIL]
-    LD [MAXSAV],A                   ; kept while the loader closes the files
+    LD [SavedFileCount],A                   ; kept while the loader closes the files
     JP CHNENT                       ; load it
 
 ;; Moves the kept variables back down after the new program and runs it, the end of CHAIN.

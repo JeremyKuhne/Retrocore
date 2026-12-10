@@ -20,8 +20,8 @@
 ;;   function), puts the largest number of the right sign in the FAC, and carries on.
 ;;
 ;; The FAC is the 8 bytes from DFACLO to its exponent (FAC); a single-precision value is its top
-;; four, from FACLO. The byte below DFACLO (FAC_ROUND_BYTE) holds the bits rounded off; the byte above the
-;; exponent (FAC_SIGN_TEMP) holds the sign while the FAC is unpacked. ARG, the second operand, is laid out the same
+;; four, from FACLO. The byte below DFACLO (AccumulatorRound) holds the bits rounded off; the byte above the
+;; exponent (ResultSign) holds the sign while the FAC is unpacked. ARG, the second operand, is laid out the same
 ;; from ARGLO to its exponent (ARG), and FBUFFR holds the multiplier or dividend of DMULT and DDIV.
 ;;
 ;; Runs at $2A6D-$3111.
@@ -139,7 +139,7 @@ DINTFO:
     POP AF
     CALL M,DROUNA                   ; negative: add the 1 back
     XOR A                           ; clear the round byte so zeros shift in
-    LD [FAC_ROUND_BYTE],A
+    LD [AccumulatorRound],A
     POP AF                          ; recover the normalize flag
     RET NC                          ; FOUT wants the unnormalized integer
     JP DNORML
@@ -524,19 +524,19 @@ DADD2:
     RET NC
     PUSH AF
     CALL UNPACK                     ; hidden bits back, A bit 7 set if signs agree
-    LD HL,ARG_ROUND_BYTE            ; ARG's round byte
+    LD HL,ArgumentRound            ; ARG's round byte
     LD B,A                          ; B = add or subtract flag
     LD A,$00
     LD [HL],A                       ; clear both round bytes
-    LD [FAC_ROUND_BYTE],A
+    LD [AccumulatorRound],A
     POP AF
     LD HL,ARGHI                     ; align ARG with the FAC
     CALL DSHFTR
     LD A,B                          ; signs differ?
     OR A
     JP P,DADD3                      ; yes, subtract
-    LD A,[ARG_ROUND_BYTE]           ; bits shifted out of ARG become the round byte
-    LD [FAC_ROUND_BYTE],A
+    LD A,[ArgumentRound]           ; bits shifted out of ARG become the round byte
+    LD [AccumulatorRound],A
     CALL DADDAA                     ; signs agree, add the mantissas
     JP NC,DROUND                    ; no carry out, just round
     EX DE,HL                        ; HL = FAC exponent
@@ -547,17 +547,17 @@ DADD2:
 
 ;; Subtracts the mantissas when the double add's signs differ, negating a negative result, then normalizes.
 ;;
-;; In:    FAC, ARG = unpacked and aligned, FAC_SIGN_TEMP = the FAC's sign, complemented
+;; In:    FAC, ARG = unpacked and aligned, ResultSign = the FAC's sign, complemented
 ;; Out:   FAC = the difference, normalized and rounded
 DADD3:
     LD A,$9E                        ; SBC A,[HL]
     CALL DADDA                      ; FAC mantissa less ARG's
-    LD HL,FAC_SIGN_TEMP             ; sign byte, for DNEGR
+    LD HL,ResultSign             ; sign byte, for DNEGR
     CALL C,DNEGR                    ; borrow means the result came out negative
 
 ;; Normalizes the double-precision FAC, shifting out leading zero bytes and bits, then rounds it.
 ;;
-;; In:    FAC = unpacked, its mantissa from FAC_ROUND_BYTE (the round byte) up
+;; In:    FAC = unpacked, its mantissa from AccumulatorRound (the round byte) up
 ;; Out:   FAC = normalized and rounded, or zero
 ;; Errors: overflow (UNPOVF) if rounding carries out of the exponent
 DNORML:
@@ -567,7 +567,7 @@ DNORM1:
     LD A,[FACHI]                    ; high byte zero, a whole byte can be shifted
     OR A
     JP NZ,DNORM5                    ; nonzero, shift bit by bit
-    LD HL,FAC_ROUND_BYTE            ; start from the round byte, the lowest
+    LD HL,AccumulatorRound            ; start from the round byte, the lowest
     LD C,$08                        ; 8 bytes move up one place
 DNORM2:
     LD D,[HL]
@@ -583,7 +583,7 @@ DNORM2:
     JP ZERO                         ; the value is zero
 DNORM3:
     DEC B                           ; one more bit of shift
-    LD HL,FAC_ROUND_BYTE            ; the round byte, lowest of the 8
+    LD HL,AccumulatorRound            ; the round byte, lowest of the 8
     CALL DSHFLC
     OR A                            ; top bit set yet?
 DNORM5:
@@ -599,16 +599,16 @@ DNORM5:
 
 ;; Rounds the double-precision FAC using its round byte and puts the sign back over the hidden bit.
 ;;
-;; In:    FAC = unpacked and normalized, FAC_ROUND_BYTE = the round byte, FAC_SIGN_TEMP = the sign, complemented
+;; In:    FAC = unpacked and normalized, AccumulatorRound = the round byte, ResultSign = the sign, complemented
 ;; Out:   FAC = rounded and packed
 ;; Entry: DROUNB = A = the round byte
 ;; Errors: overflow (UNPOVF) if rounding carries out of the exponent
 DROUND:
-    LD A,[FAC_ROUND_BYTE]
+    LD A,[AccumulatorRound]
 DROUNB:
     OR A                            ; top bit of the round byte set: round up
     CALL M,DROUNA
-    LD HL,FAC_SIGN_TEMP             ; unpacked sign byte, complemented
+    LD HL,ResultSign             ; unpacked sign byte, complemented
     LD A,[HL]
     AND $80                         ; keep only its sign bit
     DEC HL
@@ -691,14 +691,14 @@ DADDOP:
 
 ;; Complements the sign byte at HL and negates the 8-byte double-precision mantissa, round byte included.
 ;;
-;; In:    HL = the sign byte (FAC_SIGN_TEMP)
-;; Out:   FAC_ROUND_BYTE..FACHI = negated
+;; In:    HL = the sign byte (ResultSign)
+;; Out:   AccumulatorRound..FACHI = negated
 ;; Uses:  A, BC, HL
 DNEGR:
     LD A,[HL]                       ; unpacked sign byte
     CPL
     LD [HL],A
-    LD HL,FAC_ROUND_BYTE            ; start at the round byte
+    LD HL,AccumulatorRound            ; start at the round byte
     LD B,$08                        ; 8 bytes, round byte included
     XOR A                           ; clear borrow, C = 0
     LD C,A
@@ -758,7 +758,7 @@ DSHFR5:
 ;; Shifts the double-precision FAC's mantissa right one bit, carry entering the top.
 ;;
 ;; In:    carry = the bit for the top
-;; Out:   FAC_ROUND_BYTE..FACHI = shifted, A = 0
+;; Out:   AccumulatorRound..FACHI = shifted, A = 0
 ;; Uses:  DE, HL
 DSHFRB:
     LD HL,FACHI                     ; the FAC's high byte
@@ -1012,7 +1012,7 @@ DDIV2:
 ;; Saves C as ARG's high byte, moves the FAC's 7-byte mantissa below HL to FBUFFR and zeroes it.
 ;;
 ;; In:    HL = the FAC's exponent, C = ARG's unpacked high byte
-;; Out:   FBUFFR+27..FBUFFR+33 = the mantissa, DFACLO..FACHI = 0, C = 0, DE = FBUFFR+26, HL = FAC_ROUND_BYTE
+;; Out:   FBUFFR+27..FBUFFR+33 = the mantissa, DFACLO..FACHI = 0, C = 0, DE = FBUFFR+26, HL = AccumulatorRound
 ;; Uses:  A, B
 DMULDV:
     LD A,C                          ; unpacked high byte of ARG
@@ -1423,7 +1423,7 @@ FACOVF:
 UNPOVP:
     POP AF
 UNPOVF:
-    LD A,[FAC_SIGN_TEMP]            ; the complemented sign
+    LD A,[ResultSign]            ; the complemented sign
     CPL
     RLA                             ; the sign into carry
     JP OVFLS

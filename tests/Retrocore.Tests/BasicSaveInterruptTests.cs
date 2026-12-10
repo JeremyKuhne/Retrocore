@@ -9,7 +9,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Writing a BASIC program while BASIC waits for a key, where no statement comes, saves from BASIC's own code, never
-///  from inside an interrupt's handler.
+///  from inside an interrupt's handler; and at a statement start that comes, as after a BBC BASIC error, when no
+///  interrupt's handler is still running.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -17,9 +18,9 @@ namespace Retrocore.Tests;
 ///   their current line until a line is typed, so a save waits for a statement that never comes. Where that wait
 ///   ended was the instruction the save started from: at the CoCo's IRQVEC in RAM it refused ("the CPU is at $010C,
 ///   outside the ROM"), and in a handler in the ROM it put BASIC at its prompt with the handler's frame dropped and
-///   IRQs still masked, which on a C64 also stops the keyboard scan. Each test sets the wait for a statement to
-///   nothing, so that the save looks for BASIC's code from where the machine stopped; the quarter of a second's
-///   wait would run the machine on, and stop in a handler only by chance.
+///   IRQs still masked, which on a C64 also stops the keyboard scan. Each CoCo and C64 test sets the wait for a
+///   statement to nothing, so that the save looks for BASIC's code from where the machine stopped; the quarter of a
+///   second's wait would run the machine on, and stop in a handler only by chance.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -120,6 +121,62 @@ public class BasicSaveInterruptTests
             steps: 0,
             mask: ("P", 0x04),
             prompt: null);
+
+    /// <summary>
+    ///  A save stopped at a BBC BASIC error that ON ERROR handles is taken at the first statement start that follows,
+    ///  the ON ERROR text's GOTO, which <c>BRK_HANDLER</c> runs once it has reset the 6502 stack with TXS: line 30,
+    ///  which would write &amp;900, never runs. Line 30 masks IRQs and loops in machine code in RAM, so a save that took
+    ///  no statement start would be refused rather than taken in the MOS's IRQ handler, which the 6502 call tracker
+    ///  does not see as an interrupt's, as its <c>IRQ_ENTRY</c> pulls the stacked P and so ends the frame.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void BbcSaveAtAHandledErrorTakesAStatementStart()
+    {
+        string program = Path.Join(Path.GetTempPath(), $"retrocore-save-{Environment.ProcessId}-{Guid.NewGuid():N}.bbcbasic.bas");
+        // SEI: JMP &0901, put on purpose in the MOS's output buffer page at &900, which the MOS does not use while the
+        // test runs.
+        File.WriteAllText(program, "10 ON ERROR GOTO 30\n20 X=1/0\n30 !&900=&09014C78:CALL &900\n");
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "bbc",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Acorn"),
+                ["roms"] = "sdk",
+                ["basic"] = program,
+                ["stopOnEntry"] = false,
+                ["speed"] = "max",
+                ["sound"] = "off"
+            });
+
+            JsonArray filters = ["basicErrors", "basicHandledErrors"];
+            client.Request("setExceptionBreakpoints", new() { ["filters"] = filters });
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "0x0900", ["data"] = Convert.ToBase64String([0, 0, 0, 0])
+            });
+
+            client.Request("configurationDone", []);
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("exception");
+            stop.String("description").Should().Contain("Division by zero");
+            client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray() });
+
+            JsonObject written = client.Request("retro/basic/write", new() { ["text"] = "10 PRINT 42\n" });
+            written.Bool("success").Should().BeTrue();
+            written.Bool("returnedToPrompt").Should().BeTrue();
+            client.Request("retro/basic/program", []).String("text").Should().Be("10 PRINT 42\n");
+            JsonObject buffer = client.Request("readMemory", new() { ["memoryReference"] = "0x0900", ["count"] = 4 });
+            buffer.String("data").Should().Be(Convert.ToBase64String([0, 0, 0, 0]), "line 30 never ran");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
 
     // Stops at an IRQ's handler at the prompt, as StopInHandler does, then saves with no wait.
     private static void Save(

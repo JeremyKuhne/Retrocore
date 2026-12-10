@@ -446,6 +446,28 @@ public sealed class Trs80Model100MachineTests
         bus.Serial.Uart.ReceiveData.Should().Be((byte)'Q');
     }
 
+    /// <summary>
+    ///  The far end holds the host's characters from the machine's XOFF until its XON, as the ROM's XON/XOFF expects.
+    /// </summary>
+    [TestMethod]
+    public void SerialHoldsAfterXoff()
+    {
+        Trs80Model100Machine machine = Build($"{Setup}\n        hlt");
+        Trs80Model100Bus bus = machine.Bus;
+        StartSerial(bus);
+        bus.Out(0xBA, 0x25);
+        bus.Out(0xC8, 0x13);
+        machine.Run(1400);
+        bus.Serial.Sender.Send("W"u8);
+        machine.Run(5000);
+        bus.Serial.Uart.HasData.Should().BeFalse("XOFF holds the far end");
+
+        bus.Out(0xC8, 0x11);
+        machine.Run(1400);
+        bus.Serial.Uart.ReceiveData.Should().Be((byte)'W');
+        bus.Serial.Device.Held.ToArray().Should().Equal(0x13, 0x11);
+    }
+
     // Ports A and B as outputs, the timer at a count of 8 (19,200 baud) and the UART at 8N1.
     private static void StartSerial(Trs80Model100Bus bus)
     {

@@ -36,5 +36,10 @@ public sealed partial class Trs80Model100Bus
         ///  The CPU cycles the RS-232 line has been ready to send.
         /// </summary>
         internal int SerialReady;
+
+        /// <summary>
+        ///  Whether the RS-232 line's far end holds its characters after the machine's XOFF.
+        /// </summary>
+        internal bool SerialStopped;
     }
 }

@@ -73,5 +73,26 @@ public sealed class Trs80Model100SerialTests
         }
     }
 
+    /// <summary>
+    ///  A long send to a program slower than the line loses nothing: the ROM's queue sends XOFF as it fills, and the
+    ///  host waits for its XON.
+    /// </summary>
+    [TestMethod]
+    public void ComReceivesALongSendWithXonXoff()
+    {
+        Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
+        const string Open = "\ropen \"com:98n1e\" for input as 1:";
+        const string Loop = "for i=1 to 300:b$=input$(1,1):for j=1 to 30:next:n=n+asc(b$):next:print \"sum\";n:close\r";
+        Trs80Model100RomTests.Type(machine, Open + Loop);
+        machine.RunSeconds(1);
+        byte[] data = new byte[300];
+        for (int index = 0; index < data.Length; index++) { data[index] = (byte)('A' + index % 26); }
+        machine.Bus.Serial.Sender.Send(data);
+        machine.RunSeconds(30);
+        int sum = data.Sum(value => value);
+        machine.ScreenText().Should().Contain($"sum {sum}");
+        machine.Bus.Serial.Device.Held.ToArray().Should().Contain(0x13, "the ROM's queue filled and sent XOFF");
+    }
+
     private static string Text(ReadOnlySpan<byte> bytes) => Encoding.ASCII.GetString(bytes);
 }

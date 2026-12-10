@@ -19,7 +19,8 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   names with Record, and to <see cref="Transmitted"/>, and the other end of the line delivers characters with
 ///   <see cref="Receive"/>, as <see cref="Sender"/> does with the host's. The other end sends as a line with flow
 ///   control does: once RTS (port B bit 7, active low) has been asserted, with the UART on the connector and the timer
-///   running, for a character's time, and then each once the last has been read. So the ROM's <c>INZCOM</c>, which
+///   running and the machine on, for a character's time, and then each once the last has been read, holding them
+///   from an XOFF the machine sends until its XON, as the ROM's XON/XOFF expects of the other end. So the ROM's <c>INZCOM</c>, which
 ///   asserts RTS and selects the connector just before it sets the UART's format, sets it before the first character
 ///   arrives. With bit 3 high the UART is on the modem, which has no telephone line here: what it sends is lost,
 ///   nothing arrives, and there is never a carrier.
@@ -27,10 +28,15 @@ namespace Retrocore.Machines.Trs80Model100;
 /// </remarks>
 public sealed class Trs80Model100Serial : ISerialLine
 {
+    private const byte Xon = 0x11;
+    private const byte Xoff = 0x13;
     private readonly Pio8155 _pio;
 
     // CPU cycles the line has been ready to send, up to a character's time.
     private int _ready;
+
+    // Whether the machine's last XON or XOFF on the line was XOFF.
+    private bool _stopped;
 
     /// <summary>
     ///  Builds the port.
@@ -86,7 +92,17 @@ public sealed class Trs80Model100Serial : ISerialLine
     ///  Gets whether the far end may send: the line has been ready (the UART on the RS-232 connector, RTS asserted
     ///  and the timer clocking it) for a character's time, and the UART's receive buffer is empty.
     /// </summary>
-    public bool CanReceive => _ready >= CyclesPerCharacter && !Uart.HasData;
+    public bool CanReceive => _ready >= CyclesPerCharacter && !_stopped && !Uart.HasData;
+
+    /// <summary>
+    ///  Gets or sets whether the far end holds its characters because the machine sent XOFF and not yet XON, which the
+    ///  bus's state keeps.
+    /// </summary>
+    internal bool Stopped
+    {
+        get => _stopped;
+        set => _stopped = value;
+    }
 
     /// <summary>
     ///  Gets or sets the CPU cycles the line has been ready, which the bus's state keeps.
@@ -110,9 +126,10 @@ public sealed class Trs80Model100Serial : ISerialLine
     /// <summary>
     ///  Advances the far end of the line one CPU cycle.
     /// </summary>
-    internal void Tick()
+    /// <param name="poweredOff">Whether the machine is off, which holds the line as not ready.</param>
+    internal void Tick(bool poweredOff)
     {
-        if (OnModem || !RequestToSend || !_pio.TimerRunning)
+        if (poweredOff || OnModem || !RequestToSend || !_pio.TimerRunning)
         {
             _ready = 0;
         }
@@ -127,6 +144,7 @@ public sealed class Trs80Model100Serial : ISerialLine
     private void Send(byte value)
     {
         if (OnModem) { return; }
+        if (value is Xoff or Xon) { _stopped = value == Xoff; }
         Device.Send(value);
         Transmitted?.Invoke(value);
     }

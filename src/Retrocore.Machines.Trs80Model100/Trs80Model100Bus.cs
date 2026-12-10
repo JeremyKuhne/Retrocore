@@ -266,12 +266,13 @@ public sealed partial class Trs80Model100Bus : IProcessorBus, IIoBus
     /// <summary>
     ///  Advances the devices one CPU cycle.
     /// </summary>
-    internal void Tick()
+    /// <param name="poweredOff">Whether the machine is off, which holds the RS-232 line as not ready.</param>
+    internal void Tick(bool poweredOff = false)
     {
         Pio.Tick();
         Clock.Tick();
         Keyboard.Tick();
-        Serial.Tick();
+        Serial.Tick(poweredOff);
         Audio.Tick(Speaker);
     }
 
@@ -321,7 +322,7 @@ public sealed partial class Trs80Model100Bus : IProcessorBus, IIoBus
     // The timer's output clocks the UART, and with port B bit 2 clear and bit 5 set it is the buzzer's.
     private void TimerOutputChanged(bool level)
     {
-        // The timer's output going high as it stops is not a clock.
+        // The timer's output going high on a stop command is not a clock.
         if (level && Pio.TimerRunning) { Serial.Uart.Clock(); }
         if ((Pio.PortB & 0x24) == 0x20) { Speaker = level; }
     }

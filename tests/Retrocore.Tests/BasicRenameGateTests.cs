@@ -110,9 +110,9 @@ public sealed partial class BasicRenameGateTests
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   It runs alone: its cases, well over five hundred, assembled from the native sources in parallel on every core,
-    ///   compete for the CPU and collect the heap so often that a test beside it can be held up for many seconds, which
-    ///   made debugger tests that wait thirty seconds for a stop or a response time out.
+    ///   It runs alone: its cases, well over a thousand, run in parallel on the thread pool, and beside them a debugger
+    ///   test's request took up to eighteen seconds, with the heap collected dozens of times, so debugger tests that
+    ///   wait thirty seconds for a stop or a response timed out.
     ///  </para>
     /// </remarks>
     [TestMethod]

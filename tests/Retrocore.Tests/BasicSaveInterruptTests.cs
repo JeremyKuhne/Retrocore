@@ -290,6 +290,10 @@ public class BasicSaveInterruptTests
             {
                 client?.Dispose();
             }
+            catch (Exception)
+            {
+                // The setup's own failure is the one to report, not a failure to clean up after it.
+            }
             finally
             {
                 File.Delete(program);

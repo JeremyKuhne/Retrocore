@@ -453,7 +453,42 @@ test("the Model II holds its keys on its keyboard's matrix while they are down, 
     key("keydown", "KeyC", "c");
     key("keyup", "KeyC", "c");
     assert.deepEqual(posted.splice(0).filter(message => "matrix" in (message as object)),
-        [matrix("REPEAT", true), matrix("C", true), matrix("C", false)], "keys go to the new session as usual");
+        [matrix("REPEAT", true), matrix("REPEAT", false), matrix("C", true), matrix("C", false)],
+        "REPEAT, clicked while off, is let go as the new session's first frame comes, which the extension passes on only "
+        + "if it reached that session; keys go to the new session as usual");
+
+    // A key held down while the machine is off, which may reach a session that has just started, is let go as that
+    // session's first frame comes; its own release then sends nothing more.
+    window.dispatch("message", { data: { ended: { name: "Model II" } } });
+    key("keydown", "KeyG", "g");
+    window.dispatch("message", { data: {
+        machine: "trs80-model2", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    key("keyup", "KeyG", "g");
+    assert.deepEqual(posted.splice(0).filter(message => "matrix" in (message as object)), [matrix("G", true), matrix("G", false)]);
+
+    // The extension moving the screen to another session, which lets go of the keys held on the one it left, lets
+    // the screen's keys and Repeat button up too.
+    repeat.dispatch("click");
+    assert.equal(repeat.getAttribute("aria-pressed"), "true");
+    key("keydown", "KeyE", "e");
+    posted.splice(0);
+    window.dispatch("message", { data: { matrixReleased: true } });
+    assert.equal(repeat.getAttribute("aria-pressed"), "false");
+    assert.deepEqual(posted.splice(0), [matrix("E", false), matrix("REPEAT", false)],
+        "each key still held is let go, for the extension to pass on if it went down on the new session");
+    key("keyup", "KeyE", "e");
+    assert.deepEqual(posted.splice(0), [], "E's release went with the others");
+
+    // A key held after that, as the new session's frame shows another Model II model, is still held, and goes up.
+    key("keydown", "KeyF", "f");
+    window.dispatch("message", { data: {
+        machine: "trs80-model2", model: "Model 16", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    key("keyup", "KeyF", "f");
+    assert.deepEqual(posted.splice(0).filter(message => "matrix" in (message as object)), [matrix("F", true), matrix("F", false)]);
 
     // Another machine coming in lets the Repeat button and the keys held up, sending nothing to it.
     repeat.dispatch("click");

@@ -148,8 +148,11 @@ character's ASCII directly, so it is no check on the codes.
 
 Keys come two ways. The screen holds the Model II's keys down on the matrix while the host's are, by their place on
 the keyboard (the debugger's `trs80m2/key` request, with a key's name, such as `A`, `ENTER` or `REPEAT`, and whether it
-is down), so the scan finds them as it finds real keys. Text pasted, typed by the debugger or by a launch's keys
-arrives as codes, each a key pressed and let go once the program has taken the one before, so none is dropped.
+is down), so the scan finds them as it finds real keys. A key goes up only on the session it went down on: when the
+screen moves to another debug session, or closes, the keys held on the one it leaves are let go there (`releaseAll`),
+and the screen's Repeat button comes up; a screen showing another machine sends no Model II keys. Text pasted, typed
+by the debugger or by a launch's keys arrives as codes, each a key pressed and let go once the program has taken the
+one before, so none is dropped.
 
 The ROM looks a key's code up in one of four tables, at `$200`, `$280`, `$300` and `$380`, by the key's position:
 

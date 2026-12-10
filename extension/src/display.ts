@@ -393,10 +393,15 @@ function drawBeam(ctx,beam){
 }
 window.addEventListener('message',event=>{
     if(event.data&&event.data.audio){play(event.data.audio);return;}
+    // The screen moved to another session, which let go of the Model II's keys held on the one it left. A key sent
+    // down as it moved went to the new one, so each still held is let go too: the extension passes on only those the
+    // new session has down.
+    if(event.data&&event.data.matrixReleased){letGoModel2();return;}
     if(event.data&&typeof event.data.basic==='boolean'){document.getElementById('basic').hidden=!event.data.basic;return;}
     if(event.data&&event.data.ended){showOff(event.data.ended);return;}
-    // A new session's first frame finds its keyboard with no key down, whatever was clicked while the machine was off.
-    if(!off.hidden){model2Held.clear();unlatchModel2Repeat();}
+    // A new session's first frame: the keys held and Repeat come up. A key sent down after the session started, before
+    // this frame came, went down on it, so each is let go: the extension passes on only those it has down.
+    if(!off.hidden)letGoModel2();
     off.hidden=true;
     // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
     const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
@@ -556,6 +561,13 @@ function releaseModel2(code){
 }
 function releaseAllModel2(){for(const code of [...model2Held])releaseModel2(code);}
 function unlatchModel2Repeat(){model2Repeat=false;document.getElementById('model2-repeat').setAttribute('aria-pressed','false');}
+// Lets go of every key held and the Repeat button, sending each release: the extension passes on only those the session
+// shown has down, so a key that went down on it as the screen moved or a session started does not stay down. A key
+// still physically down comes back with the host's next auto-repeat.
+function letGoModel2(){
+    for(const name of new Set([...model2Held].map(code=>model2Keys[code]).concat(model2Repeat?['REPEAT']:[])))holdModel2(name,false);
+    model2Held.clear();unlatchModel2Repeat();
+}
 // Each machine's codes for its special keys: the Model I and Color Computer have arrows, CLEAR (Home) and BREAK
 // (Escape).
 const keys={
@@ -661,12 +673,12 @@ watchRatio();
 function showKeys(){
     layout();
     // Keypad keys held as the machine, its model, its standard or a 64's VIC-II changed are not sent again: their keyup
-    // may not be the 64's. The Model II's keys held and the Repeat button come up with nothing sent: a release now would
-    // go to the session whose frame changed the machine, not to the Model II, and a new Model II's keyboard has none
-    // down.
+    // may not be the 64's. A machine changes only as the screen moves to another session: moving to a machine that is
+    // not a Model II, the Model II's keys held and the Repeat button come up with nothing sent, as the extension let
+    // go of them on the session the screen left. On a Model II they stay: those were let go as the screen moved
+    // (matrixReleased) or the session's first frame came, and any held since went down on this one.
     stickHeld.clear();
-    model2Held.clear();
-    unlatchModel2Repeat();
+    if(machine()!=='trs80-model2'){model2Held.clear();unlatchModel2Repeat();}
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     const hint=board()?boardHint:(hints[machine()]??'');
     document.getElementById('hint').textContent=hint+' · right-click or Shift+Insert: paste · F1-F11 and Ctrl+Shift+P stay with VS Code';

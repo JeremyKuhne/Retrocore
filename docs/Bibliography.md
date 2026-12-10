@@ -29,6 +29,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | CPM22OSM | CP/M 2.2 Operating System Manual, with its Interface Guide | 1982 | Digital Research | |
 | M6502 | BASIC M6502 8K version 1.1 source (MACRO-10), published under the MIT license | 1978 | Microsoft | <https://github.com/microsoft/BASIC-M6502> |
 | GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
+| L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
 | ASTIL | Apple II Technical Information Library: "Applesoft: Internals" articles | | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Companies/Apple/Documentation/Apple%20Technical%20Information%20Library/> |
 | AS82 | Applesoft source listing, May 26, 1982 (Roger Wagner Publishing's reference copy) | 1982 | Apple Computer | <https://archive.org/details/roger_wagner_applesoft_source> |
 | ASRM78 | Applesoft II Reference Manual | 1978 | Apple Computer | <https://archive.org/details/Applesoft_II_Reference_Manual_1978-08_Apple> |
@@ -190,7 +191,14 @@ where the check found that the document gives that name for that thing:
 
 - **GWBAS:** Microsoft's GW-BASIC source on the master branch of <https://github.com/microsoft/GW-BASIC>, read for the
   MBASIC conversion and not stored in this repository. A constant is cited where that source defines the same name for
-  the same purpose at the same value. The error codes were counted from GWDATA.ASM's message table (`QQ` starts at 0
+  the same purpose at the same value. A table or variable is cited where that source defines the same name for the
+  same purpose: the dispatch and operator tables and the error messages in IBMRES.ASM and GWDATA.ASM, and the
+  interpreter's variables in GWDATA.ASM in the same order. `LINLEN` is GWRAM.ASM's line width. `FILNM` and `FILEXT`
+  are `FILNAM+1` and the extension. `LPTLST` is the byte between the error code and the printer column, kept for an
+  Okidata printer only. `DFACLO`, `FAC` and `ARGLO` are cited on the first bytes of longer reservations: four bytes,
+  the exponent plus the sign, and seven bytes. `OPRTYP` is the same byte as `DORES`, `USFLG` the same byte as
+  `FLGINP`, and `FILDEV` is `FILNAM`. `FILPTR` and `MAXFIL` are not in that source, so they are not cited. The file control block's extent is `FILNAM+12` there as
+  here, with no name of its own. The error codes were counted from GWDATA.ASM's message table (`QQ` starts at 0
   and each `DCL` adds one; disk errors set `QQ` to 49 first). The bytes that introduce a stored constant were read from
   GWMAIN.ASM (`OCTCON` = 11 through `DBLCON` = 31). `DATPSC`, `MD_SQI` and `MD_SQO` were read from MSDOSU (`128`, `1`
   and `2`). Token names are not cited: the reserve-word macro names each `$` plus its keyword, which is not an
@@ -200,3 +208,9 @@ where the check found that the document gives that name for that thing:
   in that list. The file data block's offsets are not cited:
   MSDOSU's layout has a different header, a 38-byte control block and device fields MBASIC does not have. `MD_RND` is
   not cited: GW-BASIC's value is 4. The full notes are in [`docs/conversions/Mbasic.md`](conversions/Mbasic.md).
+- **L2BAS:** `src/Retrocore.Machines.Trs80/Roms/Level2.asm`, whose header says its labels are Microsoft's names as
+  trs-80.com's annotated disassembly of Level II gives them, apart from names that say what they are. A name is cited
+  where that file defines it for the same byte. The addresses differ: Level II keeps these bytes in RAM. Cited for the
+  held key (`CHARC`) and the mantissa bytes `FACHI` and `ARGHI`. `FAC_ROUND_BYTE`, `DFAC_MID` and `FAC_SIGN_TEMP` are
+  descriptive spellings in that file, and `FAC_SIGN_TEMP` is the byte after the sign (`UNPACK` stores the sign at
+  `FAC`+1), so none of them is cited. A name GW-BASIC also defines cites GWBAS.

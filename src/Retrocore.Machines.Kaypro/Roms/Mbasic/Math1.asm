@@ -24,7 +24,7 @@
 ;; set, holds the sign instead (set for negative); the exponent is the power of two plus $80, and an exponent of
 ;; zero is the number zero. A double-precision number has four more mantissa bytes below. The accumulator is
 ;; DFACLO (a double's low four bytes), FACLO, FACHI (the high byte and sign) and FAC (the
-;; exponent); FAC_SIGN_TEMP holds the result's sign while arithmetic runs. An integer is in FACLO. ARG, the second
+;; exponent); ResultSign holds the result's sign while arithmetic runs. An integer is in FACLO. ARG, the second
 ;; double-precision operand, is ARGLO to ARG.
 ;;
 ;; Unlike Level II BASIC's, MBASIC's overflow and division by zero are not errors: they go to the handlers in
@@ -305,7 +305,7 @@ FADFLT:
 ;; bit is set, and the exponent lowered to match. A mantissa of zero, or an exponent that falls below the
 ;; smallest, makes the accumulator zero.
 ;;
-;; In:    C/DE/B = the mantissa, FAC = its exponent, FAC_SIGN_TEMP = its sign in bit 7
+;; In:    C/DE/B = the mantissa, FAC = its exponent, ResultSign = its sign in bit 7
 NORMAL:
     LD L,B                          ; HL holds the low bytes while shifting
     LD H,E
@@ -379,7 +379,7 @@ NORMAL_3:
 
 ;; Rounds the mantissa CDE by the top bit of B and stores the number in the accumulator with its sign.
 ;;
-;; In:    C/DE = the mantissa, B = the bits below it, FAC = the exponent, FAC_SIGN_TEMP = the sign in bit 7
+;; In:    C/DE = the mantissa, B = the bits below it, FAC = the exponent, ResultSign = the sign in bit 7
 ;; Entry: ROUNDB = rounds by the top bit of A instead
 ROUND:
     LD A,B                          ; the top bit of B decides the rounding
@@ -430,13 +430,13 @@ FADDA:
     LD C,A
     RET
 
-;; Negates the mantissa CDEB and complements the result's sign in FAC_SIGN_TEMP.
+;; Negates the mantissa CDEB and complements the result's sign in ResultSign.
 ;;
 ;; In:    C/DE/B = the mantissa
 ;; Out:   C/DE/B = its negation
 ;; Uses:  A, HL
 NEGR:
-    LD HL,FAC_SIGN_TEMP             ; the result's sign
+    LD HL,ResultSign             ; the result's sign
     LD A,[HL]
     CPL                             ; flip it
     LD [HL],A
@@ -778,7 +778,7 @@ FDIV_2:
 ;; Combines the exponents of ARG and the double-precision accumulator for a divide, as MULDIV does.
 ;;
 ;; In:    ARG = ARG's exponent, ARGHI = its high byte and sign
-;; Out:   HL = FAC, FAC = the quotient's exponent, FAC_SIGN_TEMP = its sign
+;; Out:   HL = FAC, FAC = the quotient's exponent, ResultSign = its sign
 ;; Entry: MULDVA = for a multiply
 MULDVS:
     LD A,$FF                        ; $FF: a divide
@@ -798,7 +798,7 @@ MULDVA:
 ;; hidden bits and the result's sign. A result too small returns zero from the caller; one too large overflows.
 ;;
 ;; In:    BC/DE = the other operand, L = 0 to multiply or $FF to divide
-;; Out:   HL = FAC, FAC = the result's exponent, FAC_SIGN_TEMP = its sign, C = BCDE's high byte, hidden bit
+;; Out:   HL = FAC, FAC = the result's exponent, ResultSign = its sign, C = BCDE's high byte, hidden bit
 ;;        set
 MULDIV:
     LD A,B                          ; BCDE is zero: so is the result
@@ -997,7 +997,7 @@ MOVFR:
 
 ;; Loads BCDE from the single-precision accumulator.
 ;;
-;; Out:   BC/DE = the number, HL = FAC_SIGN_TEMP
+;; Out:   BC/DE = the number, HL = ResultSign
 ;; Keeps: A
 MOVRF:
     LD HL,FACLO
@@ -1062,10 +1062,10 @@ MOVE1:
     JP NZ,MOVE1
     RET
 
-;; Restores the hidden bits of the accumulator and of C, keeping the accumulator's complemented sign in FAC_SIGN_TEMP.
+;; Restores the hidden bits of the accumulator and of C, keeping the accumulator's complemented sign in ResultSign.
 ;;
 ;; In:    C = BCDE's high byte, with its sign
-;; Out:   A = bit 7 set when the two signs agree, HL = FAC_SIGN_TEMP, C = with the hidden bit set
+;; Out:   A = bit 7 set when the two signs agree, HL = ResultSign, C = with the hidden bit set
 ;; Keeps: B, DE
 UNPACK:
     LD HL,FACHI                     ; the high byte, which holds the sign
@@ -1382,7 +1382,7 @@ FN_CDBL:
 CONDS:
     LD HL,$0000
     LD [DFACLO],HL                  ; DFACLO, the low four bytes
-    LD [DFAC_MID],HL
+    LD [AccumulatorMiddle],HL
 VALDBL:
     LD A,$08                        ; 8: double precision
     .byte $01                       ; LD BC,nn: skips the next instruction

@@ -308,7 +308,7 @@ STKDBL:
 DBLDPC:
     CALL VMOVAF                     ; the right operand to ARG
     POP HL                          ; the left one's low half into the FAC
-    LD [DFAC_MID],HL
+    LD [AccumulatorMiddle],HL
     POP HL
     LD [DFACLO],HL
 SNGDBL:

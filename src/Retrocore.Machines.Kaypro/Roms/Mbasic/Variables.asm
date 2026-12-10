@@ -192,7 +192,7 @@ LOPFND:
     LD A,[ARYTA2]                   ; at ARYTA2, the table's end?
     CP E
     JP NZ,LOPTOP
-    LD A,[ARYTA2_HI]
+    LD A,[ARYTA2+1]
     CP D
     JP NZ,LOPTOP
     LD A,[PRMFLG]                   ; were those the parameters?

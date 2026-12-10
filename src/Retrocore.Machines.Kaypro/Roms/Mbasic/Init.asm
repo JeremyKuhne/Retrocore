@@ -140,7 +140,7 @@ CPMVR1:
     LD HL,$0000
     LD [LPTPOS],HL
     LD HL,RECORD_SIZE
-    LD [MAXREC],HL                  ; the largest record: 128 bytes
+    LD [LongestRecord],HL                  ; the largest record: 128 bytes
     LD HL,TEMPST
     LD [TEMPPT],HL                  ; no string temporaries
     LD HL,PRMSTK
@@ -235,7 +235,7 @@ WASS:
     .byte ':'
     CALL CNSGET                     ; DE = the record size
     EX DE,HL
-    LD [MAXREC],HL                  ; the largest record
+    LD [LongestRecord],HL                  ; the largest record
     EX DE,HL
     JP FOK
 
@@ -256,7 +256,7 @@ CMDDON:
 ;;
 ;; It sets TXTTAB, MEMSIZ, TOPMEM, FRETOP and SP, and ends at INITSA.
 ;;
-;; In:    MEMSIZ = the top of memory, MAXFIL = the files (MAXFIL), MAXREC = the largest record
+;; In:    MEMSIZ = the top of memory, MAXFIL = the files (MAXFIL), LongestRecord = the largest record
 ;; Errors: Out of memory (OMERR)
 DONCMD:
     DEC HL                          ; no effect: HL is loaded next
@@ -267,7 +267,7 @@ DONCMD:
     PUSH HL
     LD A,[MAXFIL]
     LD HL,FILDB0
-    LD [FILPT0],HL                  ; file 0's block
+    LD [ProgramFile],HL                  ; file 0's block
     LD DE,FILPTR
     LD [MAXFIL],A
     INC A                           ; files 0 to MAXFIL
@@ -281,7 +281,7 @@ DONCMD_1:
     EX DE,HL
     ADD HL,BC                       ; past the block
     PUSH HL
-    LD HL,[MAXREC]
+    LD HL,[LongestRecord]
     LD BC,FileData::FIELD
     ADD HL,BC
     LD B,H                          ; the rest: a FIELD buffer each

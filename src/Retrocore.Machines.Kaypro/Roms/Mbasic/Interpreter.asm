@@ -513,7 +513,7 @@ FINI:
     LD HL,[PTRFIL]                  ; keep the current file
     LD [TEMP2],HL
     CALL RUNC                       ; clear the variables
-    LD HL,[FILPT0]                  ; file 0's own block again
+    LD HL,[ProgramFile]                  ; file 0's own block again
     LD [FILPTR],HL
     LD HL,[TEMP2]
     LD [PTRFIL],HL

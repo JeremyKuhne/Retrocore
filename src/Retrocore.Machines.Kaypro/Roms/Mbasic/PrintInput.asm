@@ -406,21 +406,21 @@ ST_INPUT:
 ;; Turns Ctrl+O's output suppression off. A comma after the prompt leaves out the "? ".
 ;;
 ;; In:    HL = the text, A = the character there
-;; Out:   HL = the text after the prompt, TEMPA_HI = 0 if a comma followed the prompt, else $FF
+;; Out:   HL = the text after the prompt; the byte after TEMPA is 0 when a comma followed it, else $FF
 ;; Errors: SN if neither a comma nor a semicolon follows the prompt
 QTINP:
     CP '"'                          ; a prompt?
     LD A,$00
     LD [CNTOFL],A                   ; output on again
     LD A,$FF                        ; print "? " after it
-    LD [TEMPA_HI],A
+    LD [TEMPA+1],A
     RET NZ                          ; no prompt
     CALL STRLTI                     ; make it a string
     LD A,[HL]
     CP ','                          ; a comma: no "? "
     JP NZ,NTICMA
     XOR A
-    LD [TEMPA_HI],A
+    LD [TEMPA+1],A
     CALL CHRGTR                     ; skip the comma
     JP INPCMA
 
@@ -451,7 +451,7 @@ INPCMA:
 ;; Errors: SN for a badly formed variable list
 NOTQTI:
     PUSH HL                         ; keep the variable list pointer
-    LD A,[TEMPA_HI]                 ; "? "?
+    LD A,[TEMPA+1]                 ; "? "?
     OR A
     JP Z,SUPPRS
     LD A,'?'

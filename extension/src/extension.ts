@@ -28,7 +28,7 @@ import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./disp
 import { movesToActive, showsFrame } from "./displayFollow";
 import { HeldMatrixKeys, routeMatrixKey } from "./heldKeys";
 import { PictureCache } from "./pictures";
-import { groupCycleLines, type CycleLine } from "./cycles";
+import { cycleCounts, groupCycleLines, isCycleLine, SessionCycles, type CycleLine } from "./cycles";
 import { extendMarkdownIt } from "./bibliographyPreview";
 import { isAdapterClosedError } from "./adapterError";
 
@@ -85,6 +85,15 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     const cycleSessions = new Set<string>();
     let cycleLines: CycleLine[] = [];
     let callLines: CycleLine[] = [];
+    // Each session's counts; the editors show the session the screen shows.
+    const sessionCycles = new SessionCycles<string>();
+    // The session whose counts the editors show.
+    let cyclesShown: string | undefined;
+    const showCycles = (session: vscode.DebugSession | undefined): void => {
+        cyclesShown = session?.id;
+        ({ lines: cycleLines, calls: callLines } = sessionCycles.get(cyclesShown));
+        annotate();
+    };
     const cycleDecorations = new Map<number, vscode.TextEditorDecorationType>();
     // A call line's latest call, a JSR's or a Z80 CALL's, goes after the line's text, where it moves nothing, and
     // carries the hover.
@@ -154,12 +163,15 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     // For the tests: the name of the ended session the panel offers to restart, if it does.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.ended", () =>
         panel !== undefined && displaySession === undefined ? endedSession?.name : undefined));
+    // For the tests: the id of the session whose source cycle counts the editors show.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.cycles", () => cyclesShown));
     // For the tests: the id of the session the panel shows, if it shows one.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.session", () =>
         panel !== undefined ? displaySession?.id : undefined));
     context.subscriptions.push(vscode.window.onDidChangeVisibleTextEditors(annotate));
     context.subscriptions.push(vscode.debug.onDidTerminateDebugSession(session => {
         cycleSessions.delete(session.id);
+        sessionCycles.clear(session.id);
         heldMatrix.ended(session);
         pictures.delete(session.id);
         lastFrames.delete(session.id);
@@ -180,19 +192,29 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     void panel.webview.postMessage({ ended: { name: session.name } }).then(undefined, showError);
                 }
             }
-            cycleLines = [];
-            callLines = [];
-            annotate();
         }
+
+        // Its counts go with it, whether the screen showed it or, with the screen at Machine off, they were shown. (A
+        // move of the screen always shows its session's counts, so cyclesShown is the shown session's while it shows
+        // one.)
+        if (cyclesShown === session.id) showCycles(undefined);
     }));
+    // Clears the counts the editors show: the session the screen shows, or else the active one.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.clearCycles", async () => {
-        const session = vscode.debug.activeDebugSession;
+        const session = displaySession ?? vscode.debug.activeDebugSession;
         if (session?.type !== "retrocore") { await showError("No active Retrocore debug session."); return; }
         try {
-            await session.customRequest("retro/cycles", { clear: true });
-            cycleLines = [];
-            callLines = [];
-            annotate();
+            sessionCycles.clearAsked(session.id);
+            let reply: unknown;
+            try {
+                reply = await session.customRequest("retro/cycles", { clear: true });
+            } catch (error) {
+                sessionCycles.clearFailed(session.id);
+                throw error;
+            }
+
+            sessionCycles.cleared(session.id, cycleCounts(reply));
+            showCycles(session);
         } catch (error) { await showError(error); }
     }));
     // Model I media: each command sends retro/media to the active session.
@@ -272,6 +294,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         }
         displaySession = session;
         endedSession = undefined;
+        if (moved) showCycles(session);
         const machine = typeof body === "object" && body !== null && "machine" in body ? body.machine : undefined;
         displayMachine = machine;
         const model = typeof body === "object" && body !== null && "model" in body && typeof body.model === "string" ? body.model : undefined;
@@ -411,7 +434,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                 } else if (typeof input === "object" && input !== null && "command" in input && input.command === "basic") {
                     if (displaySession !== undefined) {
                         const column = panel?.viewColumn === vscode.ViewColumn.One ? vscode.ViewColumn.Two : vscode.ViewColumn.One;
-                        void vscode.commands.executeCommand("retrocore.basic.open", column).then(undefined, showError);
+                        void vscode.commands.executeCommand("retrocore.basic.open", column, displaySession).then(undefined, showError);
                     }
                 } else if (typeof input === "object" && input !== null && "error" in input && typeof input.error === "string") {
                     void showError(input.error);
@@ -481,10 +504,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                             void showError("Invalid source-cycle event from the debug host.");
                             return;
                         }
-                        cycleLines = message.body.lines;
-                        const calls: unknown = "calls" in message.body ? message.body.calls : [];
-                        callLines = Array.isArray(calls) && calls.every(isCycleLine) ? calls : [];
-                        annotate();
+                        sessionCycles.set(session.id, cycleCounts(message.body));
+                        // Another session's counts wait until the screen shows it; at Machine off, any session's show.
+                        if (displaySession === undefined || displaySession === session) showCycles(session);
                         return;
                     }
                     if (message.event === "retro/audio") {
@@ -580,12 +602,6 @@ function isAudio(value: unknown): value is AudioChunk {
         && "samples" in value && typeof value.samples === "string";
 }
 
-function isCycleLine(value: unknown): value is CycleLine {
-    return typeof value === "object" && value !== null
-        && "path" in value && typeof value.path === "string"
-        && "line" in value && typeof value.line === "number" && Number.isInteger(value.line) && value.line > 0
-        && "cycles" in value && typeof value.cycles === "number" && Number.isSafeInteger(value.cycles) && value.cycles >= 0;
-}
 
 export function deactivate(): Promise<void> {
     return stopLanguageClient();

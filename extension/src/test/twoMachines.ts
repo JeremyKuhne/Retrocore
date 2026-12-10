@@ -91,6 +91,22 @@ export async function testTwoMachines(workspace: vscode.WorkspaceFolder): Promis
             await new Promise(resolve => setTimeout(resolve, 50));
         }
 
+        // The editors' source cycle counts are those of the session the panel shows. The panel's BASIC button names
+        // that session to retrocore.basic.open, which opens the program of the session it is given though another is
+        // active: here, given the second, at Level II's READY once its memory size is answered.
+        assert.equal(await vscode.commands.executeCommand<string | undefined>("retrocore.display.cycles"), first.id);
+        await second.customRequest("retro/type", { text: "\r" });
+        for (const end = Date.now() + 20000; ;) {
+            const display = await second.customRequest("retro/display") as { rows?: string[] };
+            if ((display.rows ?? []).some(row => row.startsWith("READY"))) break;
+            if (Date.now() > end) throw new Error(`Level II never came to READY:\n${(display.rows ?? []).join("\n")}`);
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        const program = await vscode.commands.executeCommand<vscode.Uri | undefined>("retrocore.basic.open", undefined, second);
+        assert.equal(program?.authority, second.id, "the program opened is the named session's");
+        assert.equal(vscode.debug.activeDebugSession?.id, first.id, "while the first is VS Code's active session");
+        await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+
         // A pause does not make the second active while the first runs, so the panel stays.
         await second.customRequest("pause", { threadId: 1 });
         await new Promise(resolve => setTimeout(resolve, 500));
@@ -101,6 +117,8 @@ export async function testTwoMachines(workspace: vscode.WorkspaceFolder): Promis
         await stop(first);
         first = undefined;
         await waitShown(second, "the second machine, after the first ended");
+        assert.equal(await vscode.commands.executeCommand<string | undefined>("retrocore.display.cycles"), second.id,
+            "the cycle counts follow the panel to the second");
     } finally {
         if (second !== undefined) await stop(second);
         if (first !== undefined) await stop(first);

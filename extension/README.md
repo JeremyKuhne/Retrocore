@@ -894,7 +894,9 @@ example `⤷ 17c`. That count covers the `JSR`, the subroutine with any calls it
 made, and the return to the next instruction. A call whose return address is
 discarded, for instance by resetting the stack, shows nothing.
 
-**Retrocore: Clear Source Cycle Counts** clears both.
+**Retrocore: Clear Source Cycle Counts** clears both. With two machines running, the
+counts shown are those of the machine the panel shows, and the command clears that
+machine's (at **Machine off**, the active session's).
 
 `Retrocore.Debug --assemble source output.bin` writes the binary and a cc65 `.dbg`
 beside it (`--dbg`, `--dialect`, `--cpu`, `--origin $6000` and `--config` are
@@ -937,11 +939,13 @@ session's picture replaces it. To have the panel close instead, set
 `retrocore.display.onSessionEnd` to `close`.
 
 With two machines running at once, the panel shows one, and plays only its sound and
-sends it only its keys. It moves to the other when you make that the active debug
-session, choosing it in the Call Stack view, and shows its last picture. When the one
-shown ends, the panel shows **Machine off**, with **Restart**, until the other machine
-sends a frame, as it runs, steps or stops; with `retrocore.display.onSessionEnd` set to
-`close`, it closes and opens again with that frame.
+sends it only its keys; its **BASIC** button opens that machine's program, and the
+source cycle counts are that machine's. It moves to the other when you make that the
+active debug session, choosing it in the Call Stack view, and shows its last picture.
+When the one shown ends, the panel shows **Machine off**, with **Restart**, until the
+other machine sends a frame, as it runs, steps or stops; with
+`retrocore.display.onSessionEnd` set to `close`, it closes and opens again with that
+frame.
 
 **Scale: sharp**, the default, draws each dot as a whole number of screen pixels, as
 large as fits: 560x384 physical pixels and its multiples on the IIe, 768x576 and its

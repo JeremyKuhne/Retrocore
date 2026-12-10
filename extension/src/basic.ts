@@ -207,6 +207,11 @@ class BasicFileSystem implements vscode.FileSystemProvider {
     }
 }
 
+function isRetrocoreSession(value: unknown): value is vscode.DebugSession {
+    return typeof value === "object" && value !== null && "type" in value && value.type === "retrocore"
+        && "customRequest" in value && typeof value.customRequest === "function";
+}
+
 function activeSession(): vscode.DebugSession | undefined {
     const session = vscode.debug.activeDebugSession;
     if (session?.type === "retrocore") return session;
@@ -353,8 +358,9 @@ export function registerBasic(context: vscode.ExtensionContext): BasicPrograms {
     }));
 
     // The display panel passes the column to open in, so the editor does not cover the machine's screen.
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.basic.open", async (column?: unknown): Promise<vscode.Uri | undefined> => {
-        const session = activeSession();
+    // The screen's BASIC button names the session it shows; otherwise the program is the active session's.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.basic.open", async (column?: unknown, shown?: unknown): Promise<vscode.Uri | undefined> => {
+        const session = isRetrocoreSession(shown) ? shown : activeSession();
         if (session === undefined) return undefined;
         return openProgram(session, typeof column === "number" ? { viewColumn: column } : undefined);
     }));

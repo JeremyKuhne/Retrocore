@@ -52,7 +52,7 @@ internal sealed class Z80CallStack : FrameTracker
         StackPointer = after.StackPointer;
         if (Pushed(before.ProgramCounter, before.StackPointer, after.StackPointer, instruction) is { } pushed)
         {
-            Calls.Push(before, pushed.Return, after.StackPointer, stack: 0, after.StackPointer, pushed.Interrupt);
+            Calls.Push(before, pushed.Return, after.StackPointer, before.StackPointer, stack: 0, after.StackPointer, pushed.Interrupt);
         }
     }
 
@@ -69,7 +69,7 @@ internal sealed class Z80CallStack : FrameTracker
         StackPointer = stackPointer;
         if (Pushed(before.PC, before.SP, stackPointer, instruction) is { } pushed)
         {
-            Calls.Push(Trs80DebugTarget.FrameOf(before), pushed.Return, stackPointer, stack: 0, stackPointer, pushed.Interrupt);
+            Calls.Push(Trs80DebugTarget.FrameOf(before), pushed.Return, stackPointer, before.SP, stack: 0, stackPointer, pushed.Interrupt);
         }
     }
 

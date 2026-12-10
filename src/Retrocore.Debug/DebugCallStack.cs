@@ -129,6 +129,7 @@ internal sealed class DebugCallStack : FrameTracker
                 M6502Frames.Of(interrupted),
                 interrupted.ProgramCounter,
                 after.StackPointer,
+                after.StackPointer + 3,
                 _page,
                 after.StackPointer,
                 interrupt: true);
@@ -151,6 +152,7 @@ internal sealed class DebugCallStack : FrameTracker
                     M6502Frames.Of(_beforeInstruction),
                     (ushort)(_beforeInstruction.ProgramCounter + 3),
                     after.StackPointer,
+                    after.StackPointer + 2,
                     _page,
                     after.StackPointer,
                     interrupt: false);
@@ -161,6 +163,7 @@ internal sealed class DebugCallStack : FrameTracker
                     M6502Frames.Of(_beforeInstruction),
                     (ushort)(_beforeInstruction.ProgramCounter + 2),
                     after.StackPointer,
+                    after.StackPointer + 3,
                     _page,
                     after.StackPointer,
                     interrupt: true);

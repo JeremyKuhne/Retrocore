@@ -75,7 +75,7 @@ internal sealed class M6800CallStack : FrameTracker
                 DebugFrame caller = before;
                 caller.StackPointer = (before.StackPointer + InterruptFrame) & 0xFFFF;
                 caller[RegisterS] = (ushort)caller.StackPointer;
-                Calls.Push(caller, pc, after.StackPointer, stack: 0, slot, interrupt: true);
+                Calls.Push(caller, pc, after.StackPointer, caller.StackPointer, stack: 0, slot, interrupt: true);
             }
 
             return;
@@ -86,7 +86,7 @@ internal sealed class M6800CallStack : FrameTracker
         {
             if (lowered == InterruptFrame && Word(slot) == pc)
             {
-                Calls.Push(before, pc, after.StackPointer, stack: 0, slot, interrupt: true);
+                Calls.Push(before, pc, after.StackPointer, before.StackPointer, stack: 0, slot, interrupt: true);
             }
 
             return;
@@ -95,7 +95,7 @@ internal sealed class M6800CallStack : FrameTracker
         // SWI stacks the address after it. WAI's frame waits for the interrupt that ends it.
         if (ran == SwiOpcode && lowered == InterruptFrame && Word(slot) == (ushort)(pc + 1))
         {
-            Calls.Push(before, (ushort)(pc + 1), after.StackPointer, stack: 0, slot, interrupt: false);
+            Calls.Push(before, (ushort)(pc + 1), after.StackPointer, before.StackPointer, stack: 0, slot, interrupt: false);
             return;
         }
 
@@ -105,7 +105,7 @@ internal sealed class M6800CallStack : FrameTracker
             ushort stored = Word(call);
             if (stored == (ushort)(pc + length))
             {
-                Calls.Push(before, stored, after.StackPointer, stack: 0, call, interrupt: false);
+                Calls.Push(before, stored, after.StackPointer, before.StackPointer, stack: 0, call, interrupt: false);
             }
         }
     }

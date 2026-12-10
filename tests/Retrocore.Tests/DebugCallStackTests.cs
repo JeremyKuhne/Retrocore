@@ -99,6 +99,39 @@ public class DebugCallStackTests
     }
 
     /// <summary>
+    ///  A handler that pulls the P an interrupt stacked under its return address, to test its B flag, and pushes it
+    ///  back, as the BBC Micro's MOS does on every IRQ and BRK, is still in the interrupt: the pull leaves the return
+    ///  address on the stack. Its RTI ends it.
+    /// </summary>
+    [TestMethod]
+    public void PullingAnInterruptsStackedStatusKeepsItsFrame()
+    {
+        Apple2Machine machine = Create();
+        Load(machine, address: 0x2000, [0xEA, 0xEA, 0xEA]);
+        Load(machine, address: 0x3000, [0x68, 0x48, 0x40]); // PLA; PHA; RTI
+        DebugCallStack stack = new(machine.Bus);
+        Advance(machine, stack);
+        machine.Processor.Signals = ProcessorSignals.InterruptRequest;
+        Advance(machine, stack);
+        stack.Depth().Should().Be(0, "the IRQ is taken after this NOP");
+
+        // The response, then the handler's PLA.
+        Advance(machine, stack);
+        machine.Processor.Signals = ProcessorSignals.None;
+        machine.Processor.Registers.ProgramCounter.Should().Be(0x3001);
+        stack.Depth().Should().Be(1, "PLA took P, not the return address");
+        stack.InInterrupt().Should().BeTrue();
+        stack.IsSuspended(1).Should().BeFalse();
+
+        Advance(machine, stack);
+        stack.InInterrupt().Should().BeTrue("PHA put P back");
+
+        Advance(machine, stack);
+        stack.Depth().Should().Be(0, "RTI returned");
+        stack.InInterrupt().Should().BeFalse();
+    }
+
+    /// <summary>
     ///  A call still on the stack keeps its caller when its return bytes are rewritten, as a routine that changes where
     ///  it returns does; once S moves away from it, by TXS, rewritten bytes mean its stack was reused, and it is lost.
     /// </summary>

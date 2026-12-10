@@ -153,7 +153,7 @@ public class M6800CallStackTests
     }
 
     /// <summary>
-    ///  A call ends when S rises past it. Its return address rewritten while it is on the stack keeps it; rewritten
+    ///  A call ends when S rises past its return address. Its return address rewritten while it is on the stack keeps it; rewritten
     ///  once a load has moved S away, the stack was reused, and it is lost.
     /// </summary>
     [TestMethod]
@@ -166,9 +166,13 @@ public class M6800CallStackTests
         rewritten.Complete(Frame(0x2000, CallStack), Frame(0x2001, 0x9000));
         rewritten.Depth().Should().Be(0, "suspended, its slot no longer holds its return address");
 
+        // INS twice pops the return address; once pops half of it, which ends nothing.
         M6800CallStack popped = Called(out DebugTestMemory other);
-        other.Set(0x2000, 0x31);
+        other.Set(0x2000, 0x31, 0x31);
         popped.Complete(Frame(0x2000, CallStack), Frame(0x2001, CallStack + 1));
+        popped.Depth().Should().Be(1, "half the return address is still on the stack");
+        popped.IsSuspended(1).Should().BeFalse("a pull, not a load, took S there");
+        popped.Complete(Frame(0x2001, CallStack + 1), Frame(0x2002, Top));
         popped.Depth().Should().Be(0);
     }
 

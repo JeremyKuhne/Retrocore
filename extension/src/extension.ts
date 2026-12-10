@@ -25,7 +25,7 @@ import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
 import { registerToolStatus } from "./toolStatus";
 import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./display";
-import { HeldMatrixKeys } from "./heldKeys";
+import { HeldMatrixKeys, routeMatrixKey } from "./heldKeys";
 import { PictureCache } from "./pictures";
 import { groupCycleLines, type CycleLine } from "./cycles";
 import { extendMarkdownIt } from "./bibliographyPreview";
@@ -57,7 +57,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     // Which screen the panel's tab icon shows, so a run of frames does not set it again each time.
     let panelScreen: string | undefined;
     let displaySession: vscode.DebugSession | undefined;
-    // The machine the latest frame showed.
+    // The machine the latest frame showed: what the page judges its keys by, and what the debug host runs, whatever
+    // the launch configuration names.
     let displayMachine: unknown;
     // The session the panel last showed, once it has ended: Restart starts its launch again.
     let endedSession: { name: string; configuration: vscode.DebugConfiguration; folder: vscode.WorkspaceFolder | undefined } | undefined;
@@ -375,12 +376,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 // The Model II's keys, held on its keyboard's matrix while the screen's are down. A key
                                 // let go goes only to the session it went down on.
                                 const key = panelMatrixKey(input);
-                                if (displaySession !== undefined && displayMachine === "trs80-model2" && key !== undefined) {
-                                    if (key.pressed) heldMatrix.press(displaySession, key.key);
-                                    if (key.pressed || heldMatrix.release(displaySession, key.key)) {
-                                        void displaySession.customRequest("trs80m2/key", key).then(undefined, showError);
-                                    }
-                                }
+                                const to = key === undefined ? undefined : routeMatrixKey(heldMatrix, displaySession, displayMachine, key);
+                                if (to !== undefined) void to.customRequest("trs80m2/key", key).then(undefined, showError);
                             } else if (panelJoystick(input) !== undefined) {
                                 // The 64's joystick, from the numeric keypad.
                                 if (displaySession !== undefined) {

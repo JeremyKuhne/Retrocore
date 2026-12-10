@@ -47,3 +47,19 @@ export class HeldMatrixKeys<Session> {
         this.keys.clear();
     }
 }
+
+/**
+ * Where a key the screen holds or lets go goes: the session it is sent to, or undefined to send nothing. Only a
+ * session whose latest frame shows a Model II, as the page judges by the same frames, gets the screen's keys, and a key
+ * let go goes only to the session that has it down.
+ */
+export function routeMatrixKey<Session>(held: HeldMatrixKeys<Session>, session: Session | undefined, machine: unknown,
+    key: { key: string; pressed: boolean }): Session | undefined {
+    if (session === undefined || machine !== "trs80-model2") return undefined;
+    if (key.pressed) {
+        held.press(session, key.key);
+        return session;
+    }
+
+    return held.release(session, key.key) ? session : undefined;
+}

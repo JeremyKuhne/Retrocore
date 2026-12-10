@@ -4,7 +4,7 @@
 
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { HeldMatrixKeys } from "../heldKeys";
+import { HeldMatrixKeys, routeMatrixKey } from "../heldKeys";
 
 test("a key let go goes only to the session it was held down on", () => {
     const held = new HeldMatrixKeys<string>();
@@ -50,4 +50,21 @@ test("a session that ends takes its keys with it", () => {
     held.ended("model2");
     assert.equal(held.show("c64"), undefined, "nothing is left to let go");
     assert.equal(held.release("model2", "A"), false);
+});
+
+test("only a session showing a Model II gets the screen's keys, and a release only the session holding the key", () => {
+    const held = new HeldMatrixKeys<string>();
+    const down = { key: "A", pressed: true };
+    const up = { key: "A", pressed: false };
+    assert.equal(routeMatrixKey(held, undefined, "trs80-model2", down), undefined, "no session, as while off");
+    assert.equal(routeMatrixKey(held, "c64", "c64", down), undefined, "another machine gets no Model II key");
+    assert.equal(routeMatrixKey(held, "c64", "c64", up), undefined);
+    assert.equal(routeMatrixKey(held, "model2", "trs80-model2", down), "model2");
+    assert.equal(routeMatrixKey(held, "model2", "trs80-model2", up), "model2");
+    assert.equal(routeMatrixKey(held, "model2", "trs80-model2", up), undefined, "it is up already");
+
+    // A key held as the screen moves goes up on the session it went down on, by releaseAll, and not on the new one.
+    routeMatrixKey(held, "model2", "trs80-model2", down);
+    assert.equal(held.show("other model2"), "model2");
+    assert.equal(routeMatrixKey(held, "other model2", "trs80-model2", up), undefined);
 });

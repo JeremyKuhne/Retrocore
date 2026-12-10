@@ -668,11 +668,11 @@ watchRatio();
 function showKeys(){
     layout();
     // Keypad keys held as the machine, its model, its standard or a 64's VIC-II changed are not sent again: their keyup
-    // may not be the 64's. The Model II's keys held and the Repeat button come up with nothing sent: the extension has
-    // let go of them on the session the screen left, and a new Model II's keyboard has none down.
+    // may not be the 64's. Moving to another machine, the Model II's keys held and the Repeat button come up with
+    // nothing sent, as the extension let go of them on the session the screen left. On a Model II they stay: those
+    // were let go as the screen moved (matrixReleased), and any held since went down on this one.
     stickHeld.clear();
-    model2Held.clear();
-    unlatchModel2Repeat();
+    if(machine()!=='trs80-model2'){model2Held.clear();unlatchModel2Repeat();}
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     const hint=board()?boardHint:(hints[machine()]??'');
     document.getElementById('hint').textContent=hint+' · right-click or Shift+Insert: paste · F1-F11 and Ctrl+Shift+P stay with VS Code';

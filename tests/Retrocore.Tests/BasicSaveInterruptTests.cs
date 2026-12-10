@@ -259,9 +259,10 @@ public class BasicSaveInterruptTests
     {
         program = Path.Join(Path.GetTempPath(), $"retrocore-save-{Environment.ProcessId}-{Guid.NewGuid():N}.{dialect}.bas");
         File.WriteAllText(program, "10 A=1\n");
-        DapTestClient client = new();
+        DapTestClient? client = null;
         try
         {
+            client = new();
             client.Request("initialize", []);
             launch["basic"] = program;
             launch["stopOnEntry"] = false;
@@ -285,8 +286,15 @@ public class BasicSaveInterruptTests
         {
             // The caller's using and finally have not started: a machine left running at max speed would slow every
             // test after this one.
-            client.Dispose();
-            File.Delete(program);
+            try
+            {
+                client?.Dispose();
+            }
+            finally
+            {
+                File.Delete(program);
+            }
+
             throw;
         }
     }

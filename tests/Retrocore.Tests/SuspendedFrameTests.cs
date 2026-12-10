@@ -193,8 +193,8 @@ public class SuspendedFrameTests
             client.Event("stopped").String("reason").Should().Be("entry");
 
             // Stopped, run the CPU a cycle at a time, as a step does, until a bad line holds it in the RTS with S past
-            // the return address the JSR pushed: two above the S the JSR left, not one, where its last byte is
-            // unpulled.
+            // the return address the JSR pushed: two above the S the JSR left. One above it, the low byte is pulled but
+            // the high byte is not, so the frame still holds.
             object session = Field(client, "_session");
             IDebugTarget target = (IDebugTarget)Field(session, "_target");
             int called = -1;

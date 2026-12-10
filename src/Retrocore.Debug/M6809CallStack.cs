@@ -19,7 +19,7 @@ namespace Retrocore.Debug;
 ///   past its return address (<c>RTS</c>, <c>RTI</c>, or a <c>PULS</c> or <c>LEAS n,S</c> that passes it), or, while
 ///   suspended, its return address is overwritten; a pull of the registers stacked below an interrupt's PC ends
 ///   nothing. <c>LDS</c>, <c>TFR</c> or <c>EXG</c> into S, <c>PULU</c> of S, and <c>LEAS</c> from another register
-///   or indirect load S, which ends no call: frames above the new S are suspended.
+///   or indirect load S, which ends no call: frames below the new S are suspended.
 ///  </para>
 /// </remarks>
 internal sealed class M6809CallStack : FrameTracker

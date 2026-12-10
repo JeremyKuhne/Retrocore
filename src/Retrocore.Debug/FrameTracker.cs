@@ -15,8 +15,8 @@ internal abstract class FrameTracker : IDebugCallStack
     /// </summary>
     /// <param name="pageStack">Whether the stack pointer is the 6502's eight bits within a page.</param>
     /// <param name="pointsAtLastByte">
-    ///  Whether the stack pointer points at the last byte pushed, as the Z80's, 8080's and 6809's do, rather than below
-    ///  it, as the 6502's and 6800's do.
+    ///  Whether the stack pointer points at the last byte pushed, the lowest on the stack, as the Z80's, 8080's and
+    ///  6809's do, rather than the free byte below it, as the 6502's and 6800's do.
     /// </param>
     protected FrameTracker(bool pageStack, bool pointsAtLastByte) => Calls = new(pageStack, pointsAtLastByte, Intact);
 

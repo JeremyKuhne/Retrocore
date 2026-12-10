@@ -15,7 +15,7 @@ namespace Retrocore.Debug;
 ///   pushes nothing, and is followed from the frame <c>WAI</c> left. A call ends as <see cref="CallFrames"/> states:
 ///   once an instruction other than a load of S moves S past its return address (<c>RTS</c>, <c>RTI</c>, or a
 ///   <c>PUL</c> or <c>INS</c> of the address's last byte), or, while suspended, its return address is overwritten.
-///   <c>LDS</c> and <c>TXS</c> load S, which ends no call: frames above the new S are suspended.
+///   <c>LDS</c> and <c>TXS</c> load S, which ends no call: frames below the new S are suspended.
 ///  </para>
 /// </remarks>
 internal sealed class M6800CallStack : FrameTracker

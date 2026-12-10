@@ -100,12 +100,12 @@ stack the machine names (Apple II main or auxiliary page one, the Apple III's, o
 address its return word was written to; the word; and call, software interrupt or interrupt. A frame ends in exactly
 one of four ways, each observed, never inferred:
 
-1. **Returned**: an instruction that is not an SP load moves SP from where the frame's return word's last byte is not
-   yet pulled to past it, so it popped the return word (`RTS`, `RTI`, `RET`, `RETI`/`RETN`, `PULS PC`, `POP`, two
-   `INC SP`, `LEAS n,S`). A pull of what was stacked below the word ends nothing: the BBC Micro's MOS pulls an
-   interrupt's stacked P to test for `BRK` and pushes it back, and the interrupt's frame stays. Calls are nested in
-   time, so the frames pushed after it on that stack that are still tracked, suspended by a load that left them, were
-   abandoned (a `longjmp` out of them) and are lost with it.
+1. **Returned**: an instruction that is not an SP load moves SP from a value at which the frame's return word's last
+   byte to be pulled is still on the stack to one past that value, so it popped the return word (`RTS`, `RTI`, `RET`,
+   `RETI`/`RETN`, `PULS PC`, `POP`, two `INC SP`, `LEAS n,S`). A pull of what was stacked below the word ends nothing:
+   the BBC Micro's MOS pulls an interrupt's stacked P to test for `BRK` and pushes it back, and the interrupt's frame
+   stays. Calls are nested in time, so the frames pushed after it on that stack that are still tracked, suspended by a
+   load that left them, were abandoned (a `longjmp` out of them) and are lost with it.
 2. **Overwritten**: while the frame is suspended, the word at the slot no longer matches, as of the instruction that
    changed it (even a push that brings SP back to the frame), checked through the CPU's side-effect-free view of its
    stack, as main does. An active frame is on the stack, where no push reaches it unless its routine pulled the word's

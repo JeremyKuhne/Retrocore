@@ -39,9 +39,10 @@ public class M6809CallStackTests
     public void InterruptsStackTheWholeFrame()
     {
         DebugTestMemory memory = new();
-        memory.Set(0x1234, 0x12);
         M6809CallStack calls = new(memory);
 
+        // CC, with E set, at the bottom; PC at the top.
+        memory.Set(0x7EF4, 0x80);
         memory.Set(0x7EF4 + 10, 0x12, 0x34);
         calls.Complete(Frame(0x1234, 0x7F00), Frame(0x3000, 0x7EF4), interrupt: true);
         calls.Depth().Should().Be(1);

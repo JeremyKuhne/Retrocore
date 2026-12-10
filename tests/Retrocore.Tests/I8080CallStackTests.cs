@@ -200,6 +200,7 @@ public class I8080CallStackTests
         // The handler calls a routine: still in the interrupt.
         memory.Set(0x0038, 0xCD, 0x00, 0x02);
         Step(stack, memory, Frame(0x0038, 0x7FFA), Frame(0x0200, 0x7FF8), push: 0x003B);
+        stack.Depth().Should().Be(4, "the handler's call is a frame of its own");
         stack.InInterrupt().Should().BeTrue("a call within the handler");
         memory.Set(0x0200, 0xC9);
         Step(stack, memory, Frame(0x0200, 0x7FF8), Frame(0x003B, 0x7FFA), push: null);

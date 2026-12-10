@@ -255,17 +255,19 @@ public class M6800CallStackTests
         calls.Complete(Frame(0x3000, CallStack - 7), Frame(0x2001, CallStack));
         calls.Depth().Should().Be(1);
 
-        // An IRQ before the instruction at $2001: the Handler at $4000.
+        // An IRQ before the instruction at $2001: the handler at $4000.
         const int Handler = CallStack - 7;
         memory.Set(Handler + 6, 0x20, 0x01);
         calls.Complete(Frame(0x2001, CallStack), Frame(0x4000, Handler), interrupt: true);
+        calls.Depth().Should().Be(2);
         calls.InInterrupt().Should().BeTrue();
 
-        // The Handler calls a routine: still in the interrupt.
+        // The handler calls a routine: still in the interrupt.
         memory.Set(0x4000, 0xBD, 0x50, 0x00);
-        memory.Set(Handler - 2, 0x40, 0x03);
+        memory.Set(Handler - 1, 0x40, 0x03);
         calls.Complete(Frame(0x4000, Handler), Frame(0x5000, Handler - 2));
-        calls.InInterrupt().Should().BeTrue("a call within the Handler");
+        calls.Depth().Should().Be(3, "the handler's JSR is a frame of its own");
+        calls.InInterrupt().Should().BeTrue("a call within the handler");
         memory.Set(0x5000, 0x39);
         calls.Complete(Frame(0x5000, Handler - 2), Frame(0x4003, Handler));
 

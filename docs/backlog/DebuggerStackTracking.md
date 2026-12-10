@@ -101,7 +101,7 @@ address its return word was written to; the word; and call, software interrupt o
 one of four ways, each observed, never inferred:
 
 1. **Returned**: an instruction that is not an SP load moves SP from a value at which the frame's return word's last
-   byte to be pulled is still on the stack to one past that value, so it popped the return word (`RTS`, `RTI`, `RET`,
+   byte to be pulled is still on the stack to a value above it, so it popped the return word (`RTS`, `RTI`, `RET`,
    `RETI`/`RETN`, `PULS PC`, `POP`, two `INC SP`, `LEAS n,S`). A pull of what was stacked below the word ends nothing:
    the BBC Micro's MOS pulls an interrupt's stacked P to test for `BRK` and pushes it back, and the interrupt's frame
    stays. Calls are nested in time, so the frames pushed after it on that stack that are still tracked, suspended by a
@@ -116,9 +116,9 @@ one of four ways, each observed, never inferred:
 
 An SP load ends nothing (`TXS`; `LD SP`, `LXI SP`, `SPHL`; `LDS`, `TFR`/`EXG` into S, `PULU` of S, `LEAS` from another
 register, PC-relative, from an address or indirect; the 6800's `LDS` and `TXS`). A frame whose return word is below SP
-after a load, or on a stack not in use, is *suspended*: kept, shown in the stack trace marked "(suspended)", and
-active again once SP is back to where its word's last byte is not yet pulled. A frame that ends by 2, 3 or 4 is
-**lost**.
+after a load, or on a stack not in use, is *suspended*: kept, shown in the stack trace marked "(suspended)", and active
+again once SP is back at or below where its word's last byte to be pulled is still on the stack. A frame that ends by 2,
+3 or 4 is **lost**.
 
 ### What steps do with it
 

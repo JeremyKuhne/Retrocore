@@ -108,8 +108,9 @@ internal sealed class CallFrames
 
         if (_frames.Count == MaximumFrames) { End(0, FrameEnding.Lost); }
 
-        // The address's higher byte, the last to be pulled, is one past its first. A pointer at the lowest byte on the
-        // stack holds it up to that byte's address; one at the free byte below, up to the first byte's address.
+        // The address's higher-addressed byte, the last to be pulled, is one past the slot. A pointer at the lowest
+        // byte on the stack holds it up to that byte's own address, slot + 1; one at the free byte below, up to the
+        // slot.
         int top = _pointsAtLastByte ? slot + 1 : slot;
         if (!_pageStack) { top &= 0xFFFF; }
         _frames.Add(new(_next++, caller, returnAddress, top, stack, slot, interrupt));

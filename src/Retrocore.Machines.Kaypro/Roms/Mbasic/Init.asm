@@ -66,7 +66,7 @@ FILDB0:
 ;; CURLIN is $FFFE while starting up. LOAD makes it $FFFF, a direct line, when it opens the command line's file
 ;; (NOTINI, Disk1.asm), so that a Control-C while that program loads does not leave BASIC. The BIOS's jump table is
 ;; found from the warm-start vector at $0001; BASIC calls its console routines directly, through the CALL operands
-;; it patches here (NEWSTT_1, CSTSVC and CSTKVC for the status,
+;; it patches here (<NextStatement::StatusCall>, CSTSVC and CSTKVC for the status,
 ;; CONIVC for input, CONOVC for output, LISTVC for the printer). Before CP/M 2 (BDOS_VERSION returns 0), random
 ;; files are read and written with the sequential functions.
 ;;
@@ -95,7 +95,7 @@ INIT:
     EX DE,HL
     LD [CSTKVC],HL                  ; the console status calls
     LD [CSTSVC],HL
-    LD [NEWSTT_1],HL
+    LD [NextStatement::StatusCall],HL
     EX DE,HL
     INC HL
     INC HL                          ; JP CONIN
@@ -348,7 +348,7 @@ SMLSTK:
     LD HL,BYTFRE
     CALL STROUT
     LD HL,STROUT
-    LD [REPCAL],HL                  ; READY prints "Ok" from now on
+    LD [ReadyForCommand::PrintOkCall],HL                  ; READY prints "Ok" from now on
     CALL CRDO
     LD HL,READYR                    ; unused: INITSA loads HL itself
     JP INITSA

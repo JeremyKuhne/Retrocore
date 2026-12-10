@@ -91,7 +91,7 @@ FILOU3:
 ;; and each character from a space up adds 1.
 ;; In:    A = the byte, HL = the file's FDB, the stack = the HL to return with
 ;; Out:   HL = the word popped from the stack
-;; Errors: those of writing the buffer out (DERDFL when the disk is full, DERTMF, DERDIO)
+;; Errors: those of writing the buffer out (DERDFL when the disk is full, DERTMF, <DiskIoError>)
 ;; Keeps: AF, BC, DE
 SEQOUT:
     PUSH DE
@@ -410,7 +410,7 @@ INDSKC:
 ;; In:    HL = the text, at the file name's expression
 ;; Out:   HL = the text after it, FILNAM = the drive, name and extension, extent (FILNAM+12) 0,
 ;;          A = the string's length, carry = set if the name has a period
-;; Errors: DERIFN for an empty string, a bad drive letter, a period with no name before it, or a period in the
+;; Errors: <BadFileNameError> for an empty string, a bad drive letter, a period with no name before it, or a period in the
 ;;          extension
 NAMFIL:
     CALL FRMEVL                     ; evaluate the string
@@ -418,7 +418,7 @@ NAMFIL:
     CALL FRESTR                     ; HL = its descriptor
     LD A,[HL]                       ; A = its length
     OR A
-    JP Z,DERIFN
+    JP Z,BadFileNameError
     PUSH AF                         ; keep the length, with carry clear: no period yet
     INC HL
     LD E,[HL]
@@ -482,7 +482,7 @@ NAMFIL_6:
 ;; Pads a file name being parsed into FILNAM with spaces up to its extension, at a period.
 ;; In:    BC = the next place in FILNAM, D = the places left of 11
 ;; Out:   BC = FILNAM's extension, D = 3
-;; Errors: DERIFN if no name came before the period, or the period is in the extension
+;; Errors: <BadFileNameError> if no name came before the period, or the period is in the extension
 NAMDOT:
     LD A,D
     CP 11
@@ -508,7 +508,7 @@ NAMDOT_2:
     JP NZ,NAMDOT_2
     JP NAMFIL_6
 NAMERR:
-    JP DERIFN
+    JP BadFileNameError
 
 ;; Runs NAME old AS new: renames a file, on the same drive.
 ;; In:    HL = the text after NAME

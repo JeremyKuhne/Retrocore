@@ -2,12 +2,13 @@
 
 `src/Retrocore.Machines.Kaypro/Roms/Mbasic/`: Microsoft's BASIC-80 5.21 for CP/M, `MBASIC.COM`, in 19 modules and
 `Equates.asm`, assembling byte for byte to the program (`KayproTests.MbasicSourceMatchesMbasicCom`). The modules' labels
-are **named but not yet converted** to the maintained style, except the dispatch tables and the interpreter's
-variables: each other label is Microsoft's own name where one is known, not a
-current name with the old one in `Also:` ([ConvertingSources.md](../ConvertingSources.md)). `Equates.asm`,
-`Tables.asm` and `Storage.asm` are converted;
-see [Equates converted](#equates-converted-2026-12-09) and
-[Tables and variables converted](#tables-and-variables-converted-2026-12-09). This log records where each name came from, so that the
+are **named but not yet converted** to the maintained style, except the equates, the dispatch tables, the
+interpreter's variables, the interpreter and the statements: each other label is Microsoft's own name where one is
+known, not a current name with the old one in `Also:` ([ConvertingSources.md](../ConvertingSources.md)).
+`Equates.asm`, `Tables.asm`, `Storage.asm`, `Interpreter.asm` and `Statements.asm` are converted; see
+[Equates converted](#equates-converted-2026-12-09),
+[Tables and variables converted](#tables-and-variables-converted-2026-12-09) and
+[Interpreter and statements converted](#interpreter-and-statements-converted-2026-12-10). This log records where each name came from, so that the
 conversion can cite the right document for each `Also:`, and knows which names are the SDK's and which Microsoft names
 are in doubt.
 
@@ -65,8 +66,8 @@ The IDs are MN.
 - MN6. `STPEND` is at `$4416`, where Microsoft (and L2) have it: Control-C's entry from INPUT, LINE INPUT and
   RANDOMIZE's prompt for a seed. The first naming had put it on `$440C`, which is Microsoft's `CONSTP`.
 - MN7. The debugger looks up `NEWSTT`, `GONE`, `READY`, `ERROR`, `ST_RUN`, `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`
-  ([KayproDebugTarget.Basic.cs](../../src/Retrocore.Debug/KayproDebugTarget.Basic.cs)); a conversion that renames
-  them changes it too.
+  ([KayproDebugTarget.Basic.cs](../../src/Retrocore.Debug/KayproDebugTarget.Basic.cs)), including a name kept only in
+  `Also:`. A conversion that drops one of those names loses the BASIC thread.
 - MN8. Code nothing reaches keeps its label when Microsoft named it or when the label carries documentation: `DATAH`
   (Statements.asm), `CONSOL` (Evaluator.asm), and the unused constants `IN2PI` (GW's `$IN2PI`) and `FR4` (Math3.asm).
   Unlabelled dead code is commented as such: Level II's `MLDVEX` and the `LD HL,OVERR` FRCINT left in Math1.asm, the
@@ -88,6 +89,8 @@ SDK names, by module, with why no Microsoft name was found. Internal `_n` labels
 | Storage.asm | `FILNAM_EXTENT`, `CONHI`, `ARYTA2_HI`, `TEMPA_HI`, `ARG_ROUND_BYTE` | Bytes inside a Microsoft variable, which GW uses as offsets (`CONLO+2`, `TEMPA+1`) where it uses them at all (it has no `FILNAM+12` or `ARYTA2+1`); a conversion may turn them back into offsets. |
 | Equates.asm | `BIOSWB`, `FD_MODE` to `FD_FIELD` | CP/M's warm boot vector, which INIT reads to find the BIOS; the file data block's layout (MN9). |
 | Interpreter.asm | `PUTGOS` | The `LD A` of GOSUB's token that GO TO with two or more spaces reaches. |
+| Interpreter.asm | `KRNSTR`, `REPCAL` | Copying through a REM or a quoted string, and the address of the `CALL` that prints Ok. Neither GW-BASIC nor Level II names them. |
+| Interpreter.asm | `DERDIO`, `DERIFN` | Disk I/O and bad file name. GW-BASIC's `DERMAK` builds `DERIOE` and `DERNMF` for those errors, not these spellings. |
 | Evaluator.asm | `CLMCAL`, `INPORT`, `OUTPRT`, `WAITPT` | WIDTH's last-zone calculation, and the operands INP, OUT and WAIT patch into their own instructions. |
 | Variables.asm | `NAMCMP` | MBASIC's name comparison; GW-BASIC compares with `REP CMPSB` inside `LOPTOP` and `LOPFD0`. |
 | Math1.asm | `LOG2` | LOG's base-2 step. |
@@ -152,7 +155,8 @@ conversion should confirm each before citing it.
 - `RUNFLG` or `LSTFRE` for `$079E`.
 - The file data block's offsets under Microsoft's names (`F_BREM`, `FD_SIZ`, `FD_OPS` and the rest).
 - The conversion itself: current names, with the names here in `Also:` citing GW, L2 or Memory. The equates, the
-  dispatch tables and the interpreter's variables are converted (below); the other modules are not.
+  dispatch tables, the interpreter's variables, the interpreter and the statements are converted (below); the other
+  modules are not.
 
 ## Open questions settled (2026-12-09)
 
@@ -223,3 +227,23 @@ stay as they were put.
   `CONLO+2`, `ARYTA2+1`, `TEMPA+1` and `FILNAM+12`. `FOUFIX` stays a byte of its own (`FixedNotation`): it is not
   GW-BASIC's `FLGSCN`. The variables this source named (`MAXSAV`, `RNDWRT`, `FILPT0`, `KBUFCOLON`, `MAXREC`,
   `NULSTR`, `ARG_ROUND_BYTE`) have no `Also:`.
+
+## Interpreter and statements converted (2026-12-10)
+
+`Interpreter.asm` and `Statements.asm` are in the maintained style. The bytes are unchanged
+(`KayproTests.MbasicSourceMatchesMbasicCom`). The modules that are not converted still call Microsoft's names, which
+resolve through `Also:`. A name with no document behind it has no `Also:`, and a call from another module was renamed.
+
+- MB9. A 6502 name is reused where the job is the same: `FindForFrame`, `NextStatement`, `ExecuteStatement`,
+  `DispatchStatement`, `Tokenize`, `ReadyForCommand`, `CommandLoop`, `FindLine`, `ReadLineNumber`, `ReportError`,
+  `ReportMessage`, `SyntaxError`, `GetNextCharacter` and `OverflowError`. The illegal-function-call entry is
+  `IllegalFunctionCall`. The 6502 name for that job is `IllegalQuantityError`, which is Apple's message, so it is
+  not used here.
+- MB10. A routine is cited from GW-BASIC where GWMAIN.ASM defines that label, and a disk-error entry where
+  `DERMAK` in BINTRP.H builds it (`DER` plus the suffix). `DERDIO` and `DERIFN` are not those labels. Level II's
+  `ST_FOR` through `ST_IF`, and `NOTTRC`, are cited from Level2.asm where GW-BASIC does not define that spelling.
+  A name both sources define cites GW-BASIC.
+- MB11. `PUTGOS`, `KRNSTR`, `REPCAL`, `DERDIO` and `DERIFN` have no `Also:`. `AUTGOD_1` and `NEWSTT_1` are the
+  SDK's numbered labels inside a routine (MN3), so they have none either. `REPCAL` is
+  `ReadyForCommand::PrintOkCall` and `NEWSTT_1` is `NextStatement::StatusCall`: Init.asm patches those addresses.
+  `KBFLEN` is `CrunchBufferLength` and cites GW-BASIC.

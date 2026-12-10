@@ -101,7 +101,8 @@ public class M6800CallStackTests
     }
 
     /// <summary>
-    ///  <c>LDS</c> in each mode loads S, which ends no call: a frame above the new S is suspended.
+    ///  <c>LDS</c> in each mode loads S, which ends no call: a frame whose return address's last byte to be pulled is
+    ///  then off the stack is suspended.
     /// </summary>
     /// <param name="opcode">The <c>LDS</c>.</param>
     [TestMethod]
@@ -153,8 +154,8 @@ public class M6800CallStackTests
     }
 
     /// <summary>
-    ///  A call ends when S rises past it. Its return address rewritten while it is on the stack keeps it; rewritten
-    ///  once a load has moved S away, the stack was reused, and it is lost.
+    ///  A call ends when S rises past its return address. Its return address rewritten while it is on the stack keeps
+    ///  it; rewritten once a load has moved S away, the stack was reused, and it is lost.
     /// </summary>
     [TestMethod]
     public void CallsEndWhenPoppedOrTheirSuspendedSlotGoes()
@@ -167,8 +168,10 @@ public class M6800CallStackTests
         rewritten.Depth().Should().Be(0, "suspended, its slot no longer holds its return address");
 
         M6800CallStack popped = Called(out DebugTestMemory other);
-        other.Set(0x2000, 0x31);
+        other.Set(0x2000, 0x31, 0x31);
         popped.Complete(Frame(0x2000, CallStack), Frame(0x2001, CallStack + 1));
+        popped.Depth().Should().Be(1, "INS passed the return address's first byte, not its last");
+        popped.Complete(Frame(0x2001, CallStack + 1), Frame(0x2002, CallStack + 2));
         popped.Depth().Should().Be(0);
     }
 

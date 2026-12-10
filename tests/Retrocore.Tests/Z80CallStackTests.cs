@@ -45,8 +45,9 @@ public class Z80CallStackTests
     }
 
     /// <summary>
-    ///  An interrupt pushes the address of the instruction it interrupted. Loading SP ends no frame: one below the new
-    ///  SP is suspended until SP comes back, and a return then pops it.
+    ///  An interrupt pushes the address of the instruction it interrupted. Loading SP ends no frame: one whose return
+    ///  address's last byte to be pulled is then off the stack is suspended until SP comes back, and a return then pops
+    ///  it.
     /// </summary>
     [TestMethod]
     public void InterruptsPushFramesThatLoadingStackPointerSuspends()
@@ -209,6 +210,23 @@ public class Z80CallStackTests
         Step(stack, memory, Frame(0x003F, 0x7FFA), Frame(0x0008, 0x7FFC), push: null);
         stack.InInterrupt().Should().BeFalse();
         stack.Depth().Should().Be(2);
+    }
+
+    /// <summary>
+    ///  One <c>INC SP</c> leaves the return address's last byte on the stack, which keeps the call; a second pops it.
+    /// </summary>
+    [TestMethod]
+    public void IncrementingSpEndsTheCallAtItsAddressLastByte()
+    {
+        DebugTestMemory memory = new();
+        Z80CallStack stack = new(memory);
+        memory.Set(0x7000, 0xCD, 0x00, 0x71);
+        Step(stack, memory, Frame(0x7000, 0x8000), Frame(0x7100, 0x7FFE), push: 0x7003);
+        memory.Set(0x7100, 0x33, 0x33);
+        Step(stack, memory, Frame(0x7100, 0x7FFE), Frame(0x7101, 0x7FFF), push: null);
+        stack.Depth().Should().Be(1);
+        Step(stack, memory, Frame(0x7101, 0x7FFF), Frame(0x7102, 0x8000), push: null);
+        stack.Depth().Should().Be(0);
     }
 
     private static DebugFrame Frame(ushort pc, int sp) => new() { ProgramCounter = pc, StackPointer = sp };

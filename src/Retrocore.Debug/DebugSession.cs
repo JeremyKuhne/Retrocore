@@ -1749,8 +1749,8 @@ internal sealed partial class DebugSession
         int end = levels == 0 ? display.Length : (int)Math.Min(display.Length, (long)start + levels);
         // The shown stack pointer, which a request may one day change while stopped, judges the callers. But a step
         // can end with the CPU held partway through an instruction, as the 64's 6510 is by the VIC-II's RDY during an
-        // RTS that has moved S above its caller's frame, which ends only when the RTS does; there the tracker's own,
-        // from the last instruction it followed, judges them.
+        // RTS that has moved S past its caller's return address, a frame that ends only when the RTS does; there the
+        // tracker's own, from the last instruction it followed, judges them.
         int? stackPointer = view.IsInstructionBoundary ? FramesOf(thread)[0].StackPointer : null;
         IDebugCallStack calls = view.CallStack;
         for (int index = start; index < end; index++)

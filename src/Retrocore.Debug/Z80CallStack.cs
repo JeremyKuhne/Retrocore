@@ -11,14 +11,14 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A <c>CALL</c>, a taken conditional call or an <c>RST</c> pushes its return address; an interrupt or NMI pushes
-///   the address of the instruction it interrupted, as does a mode 0 device's <c>RST</c>; its <c>CALL</c> pushes PC
-///   past the address the CPU then reads from memory there. What ran is judged from the bytes the CPU fetched and
-///   whether it was taking an interrupt (<see cref="Z80Instruction"/>), not from memory read afterwards. A call stays
-///   in progress until the stack unwinds past it, so a <c>RET</c>, a routine that drops its return address, or one that
-///   returns elsewhere (as BASIC's <c>RST $08</c> skips its inline byte) ends it; a suspended call also ends when its
-///   return address is overwritten. Loading SP ends nothing: frames above the new SP are suspended, to the contract
-///   <see cref="CallFrames"/> states.
+///   A <c>CALL</c>, a taken conditional call or an <c>RST</c> pushes its return address; an interrupt or NMI pushes the
+///   address of the instruction it interrupted, as does a mode 0 device's <c>RST</c>; its <c>CALL</c> pushes PC past
+///   the address the CPU then reads from memory there. What ran is judged from the bytes the CPU fetched and whether it
+///   was taking an interrupt (<see cref="Z80Instruction"/>), not from memory read afterwards. A call stays in progress
+///   until the stack unwinds past it, so a <c>RET</c>, a routine that drops its return address, or one that returns
+///   elsewhere (as BASIC's <c>RST $08</c> skips its inline byte) ends it; a suspended call also ends when its return
+///   address is overwritten. Loading SP ends nothing: a frame whose return address's last byte to be pulled is then off
+///   the stack is suspended, to the contract <see cref="CallFrames"/> states.
 ///  </para>
 /// </remarks>
 internal sealed class Z80CallStack : FrameTracker
@@ -30,7 +30,7 @@ internal sealed class Z80CallStack : FrameTracker
     /// </summary>
     /// <param name="memory">The machine's memory, which holds the stack.</param>
     internal Z80CallStack(IDebugMemory memory)
-        : base(pageStack: false) => _memory = memory;
+        : base(pageStack: false, pointsAtLastByte: true) => _memory = memory;
 
     /// <summary>
     ///  Observes a completed instruction as memory now holds it, for a tracker fed without the CPU's cycles.
@@ -52,7 +52,7 @@ internal sealed class Z80CallStack : FrameTracker
         StackPointer = after.StackPointer;
         if (Pushed(before.ProgramCounter, before.StackPointer, after.StackPointer, instruction) is { } pushed)
         {
-            Calls.Push(before, pushed.Return, after.StackPointer, stack: 0, after.StackPointer, pushed.Interrupt);
+            Calls.Push(before, pushed.Return, stack: 0, after.StackPointer, pushed.Interrupt);
         }
     }
 
@@ -69,7 +69,7 @@ internal sealed class Z80CallStack : FrameTracker
         StackPointer = stackPointer;
         if (Pushed(before.PC, before.SP, stackPointer, instruction) is { } pushed)
         {
-            Calls.Push(Trs80DebugTarget.FrameOf(before), pushed.Return, stackPointer, stack: 0, stackPointer, pushed.Interrupt);
+            Calls.Push(Trs80DebugTarget.FrameOf(before), pushed.Return, stack: 0, stackPointer, pushed.Interrupt);
         }
     }
 

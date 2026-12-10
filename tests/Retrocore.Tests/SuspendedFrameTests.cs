@@ -161,9 +161,9 @@ public class SuspendedFrameTests
     }
 
     /// <summary>
-    ///  A 64's 6510 held by the VIC-II's RDY partway through an RTS has moved S above its caller's frame, which ends
-    ///  only when the RTS does: the trace judges the caller by the S of the last instruction followed, so it is not
-    ///  marked suspended.
+    ///  A 64's 6510 held by the VIC-II's RDY partway through an RTS has moved S past its caller's return address, a
+    ///  frame that ends only when the RTS does: the trace judges the caller by the S of the last instruction followed,
+    ///  so it is not marked suspended.
     /// </summary>
     [TestMethod]
     [Timeout(60000)]
@@ -192,8 +192,9 @@ public class SuspendedFrameTests
             client.Request("configurationDone", []);
             client.Event("stopped").String("reason").Should().Be("entry");
 
-            // Stopped, run the CPU a cycle at a time, as a step does, until a bad line holds it in the RTS with S above
-            // the frame the JSR pushed.
+            // Stopped, run the CPU a cycle at a time, as a step does, until a bad line holds it in the RTS with S past
+            // the return address the JSR pushed: two above the S the JSR left. One above it, the low byte is pulled but
+            // the high byte is not, so the frame still holds.
             object session = Field(client, "_session");
             IDebugTarget target = (IDebugTarget)Field(session, "_target");
             int called = -1;
@@ -203,7 +204,7 @@ public class SuspendedFrameTests
                 target.StepCycle();
                 if (target.IsInstructionBoundary && target.CallStack.Depth() == 1) { called = target.StackPointer; }
                 bool partway = target.IsHeld && !target.IsInstructionBoundary;
-                held = partway && called >= 0 && target.CallStack.Depth() == 1 && target.StackPointer > called;
+                held = partway && called >= 0 && target.CallStack.Depth() == 1 && target.StackPointer > called + 1;
             }
 
             held.Should().BeTrue("a bad line holds the RTS after it has moved S");

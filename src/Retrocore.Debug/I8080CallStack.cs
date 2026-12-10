@@ -16,8 +16,8 @@ namespace Retrocore.Debug;
 ///   opcode its device supplies instead, judged as fetched: its <c>RST</c> or <c>CALL</c> (whose address the CPU reads
 ///   from memory at PC) is the interrupt's frame, its <c>PUSH</c> none. Instructions are judged by the opcode the CPU
 ///   fetched, not memory read afterwards. <c>PUSH</c> also lowers SP by two and is neither. <c>LXI SP</c> and
-///   <c>SPHL</c> load SP, which ends no call: frames above the new SP are suspended, to the contract
-///   <see cref="CallFrames"/> states.
+///   <c>SPHL</c> load SP, which ends no call: a frame whose return address's last byte to be pulled is then off the
+///   stack is suspended, to the contract <see cref="CallFrames"/> states.
 ///  </para>
 /// </remarks>
 internal sealed class I8080CallStack : FrameTracker
@@ -31,7 +31,7 @@ internal sealed class I8080CallStack : FrameTracker
     /// <param name="memory">The memory the stack is in.</param>
     /// <param name="is8085">Whether the CPU is the 8085, whose undocumented opcodes differ from the 8080's.</param>
     internal I8080CallStack(IDebugMemory memory, bool is8085)
-        : base(pageStack: false)
+        : base(pageStack: false, pointsAtLastByte: true)
     {
         _memory = memory;
         _is8085 = is8085;
@@ -69,7 +69,7 @@ internal sealed class I8080CallStack : FrameTracker
         ushort expected = (ushort)(pc + (interrupt ? length - 1 : length));
         if (length != 0 && stored == expected)
         {
-            Calls.Push(before, stored, after.StackPointer, stack: 0, after.StackPointer, interrupt);
+            Calls.Push(before, stored, stack: 0, after.StackPointer, interrupt);
         }
     }
 

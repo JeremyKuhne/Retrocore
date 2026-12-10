@@ -10,9 +10,12 @@ namespace Retrocore.Debug;
 /// <param name="Identity">Its identity, unique for the session's life.</param>
 /// <param name="Caller">The caller's registers at the call.</param>
 /// <param name="Return">Where it returns.</param>
-/// <param name="Base">The stack pointer just after its push.</param>
+/// <param name="Top">
+///  The highest stack pointer at which its return address's last byte to be pulled is still on the stack: one that
+///  rises past it has popped the address.
+/// </param>
 /// <param name="Stack">The stack it is on.</param>
-/// <param name="Slot">Where its return address is.</param>
+/// <param name="Slot">Where its return address's first byte is.</param>
 /// <param name="Interrupt">
 ///  Whether an interrupt pushed it, or the 6502's <c>BRK</c>, which stacks as one; other software interrupts count as
 ///  calls.
@@ -21,7 +24,7 @@ internal readonly record struct CallFrame(
     ulong Identity,
     DebugFrame Caller,
     ushort Return,
-    int Base,
+    int Top,
     int Stack,
     int Slot,
     bool Interrupt);

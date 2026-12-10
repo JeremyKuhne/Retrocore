@@ -99,6 +99,78 @@ public class DebugCallStackTests
     }
 
     /// <summary>
+    ///  A handler that pulls the stacked P and pushes it back, as the BBC Micro's MOS does to test for BRK, keeps the
+    ///  interrupt's frame: S rose past P, not past the return address. RTI ends it.
+    /// </summary>
+    [TestMethod]
+    public void PullingTheStackedStatusKeepsTheInterrupt()
+    {
+        Apple2Machine machine = Create();
+        Load(machine, address: 0x2000, [0xEA, 0xEA]);
+        Load(machine, address: 0x3000, [0x68, 0x48, 0x40]);
+        DebugCallStack stack = new(machine.Bus);
+        machine.Processor.Signals = ProcessorSignals.InterruptRequest;
+        Advance(machine, stack);
+        machine.Processor.Signals = ProcessorSignals.None;
+        machine.Processor.Registers.ProgramCounter.Should().Be(0x3001, "the response, then the handler's PLA");
+        machine.Processor.Registers.StackPointer.Should().Be(0xFB);
+        stack.Depth().Should().Be(1, "the PLA pulled P, not the return address");
+        stack.InInterrupt().Should().BeTrue();
+
+        Advance(machine, stack);
+        stack.Depth().Should().Be(1);
+        stack.InInterrupt().Should().BeTrue();
+
+        Advance(machine, stack);
+        machine.Processor.Registers.ProgramCounter.Should().Be(0x2000);
+        stack.Depth().Should().Be(0);
+        stack.InInterrupt().Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A routine that pulls its return address to discard it ends its call at the pull of the address's last byte,
+    ///  not its first.
+    /// </summary>
+    [TestMethod]
+    public void PullingAReturnAddressEndsTheCallAtItsLastByte()
+    {
+        Apple2Machine machine = Create();
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x21]);
+        Load(machine, address: 0x2100, [0x68, 0x68]);
+        DebugCallStack stack = new(machine.Bus);
+        Advance(machine, stack);
+        stack.Depth().Should().Be(1);
+
+        Advance(machine, stack);
+        stack.Depth().Should().Be(1, "the high byte of the return address is still on the stack");
+        Advance(machine, stack);
+        stack.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A push that brings S back to a suspended call, writing over its return address's last byte to be pulled, means
+    ///  its stack was reused: the call is lost, not made active again.
+    /// </summary>
+    [TestMethod]
+    public void PushingOverASuspendedCallLosesIt()
+    {
+        Apple2Machine machine = Create();
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x21]);
+        Load(machine, address: 0x2100, [0xA2, 0xFD, 0x9A, 0xA9, 0x00, 0x48]);
+        DebugCallStack stack = new(machine.Bus);
+        Advance(machine, stack);
+        Advance(machine, stack);
+        Advance(machine, stack);
+        stack.Depth().Should().Be(1);
+        stack.IsSuspended(1).Should().BeTrue("TXS moved S past the return address");
+
+        Advance(machine, stack);
+        Advance(machine, stack);
+        machine.Processor.Registers.StackPointer.Should().Be(0xFC);
+        stack.Depth().Should().Be(0, "the PHA wrote over the return address's high byte");
+    }
+
+    /// <summary>
     ///  A call still on the stack keeps its caller when its return bytes are rewritten, as a routine that changes where
     ///  it returns does; once S moves away from it, by TXS, rewritten bytes mean its stack was reused, and it is lost.
     /// </summary>

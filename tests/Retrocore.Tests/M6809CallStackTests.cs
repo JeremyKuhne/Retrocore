@@ -39,9 +39,10 @@ public class M6809CallStackTests
     public void InterruptsStackTheWholeFrame()
     {
         DebugTestMemory memory = new();
-        memory.Set(0x1234, 0x12);
         M6809CallStack calls = new(memory);
 
+        // CC, with E set, at the bottom; PC at the top.
+        memory.Set(0x7EF4, 0x80);
         memory.Set(0x7EF4 + 10, 0x12, 0x34);
         calls.Complete(Frame(0x1234, 0x7F00), Frame(0x3000, 0x7EF4), interrupt: true);
         calls.Depth().Should().Be(1);
@@ -54,8 +55,35 @@ public class M6809CallStackTests
     }
 
     /// <summary>
-    ///  <c>LDS</c>, and <c>TFR</c> into S, load S, which ends no call: below the frame it stays active, above it it is
-    ///  suspended, and a return once S is back pops it.
+    ///  A handler that pulls the stacked CC and pushes it back keeps the interrupt: S rose past CC, not past PC.
+    /// </summary>
+    [TestMethod]
+    public void PullingTheStackedCcKeepsTheInterrupt()
+    {
+        DebugTestMemory memory = new();
+        M6809CallStack calls = new(memory);
+
+        // The whole set, CC with E set at the bottom, so that RTI pulls it all.
+        memory.Set(0x7EF4, 0x80);
+        memory.Set(0x7EF4 + 10, 0x12, 0x34);
+        calls.Complete(Frame(0x1234, 0x7F00), Frame(0x3000, 0x7EF4), interrupt: true);
+
+        // PULS CC, then PSHS CC.
+        memory.Set(0x3000, 0x35, 0x01, 0x34, 0x01, 0x3B);
+        calls.Complete(Frame(0x3000, 0x7EF4), Frame(0x3002, 0x7EF5));
+        calls.Depth().Should().Be(1);
+        calls.InInterrupt().Should().BeTrue();
+        calls.Complete(Frame(0x3002, 0x7EF5), Frame(0x3004, 0x7EF4));
+        calls.InInterrupt().Should().BeTrue();
+
+        calls.Complete(Frame(0x3004, 0x7EF4), Frame(0x1234, 0x7F00));
+        calls.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  <c>LDS</c>, and <c>TFR</c> into S, load S, which ends no call: while the return address's last byte to be
+    ///  pulled is on the stack the frame stays active, once it is off the frame is suspended, and a return once S is
+    ///  back pops it.
     /// </summary>
     [TestMethod]
     public void LoadingSKeepsTheCaller()

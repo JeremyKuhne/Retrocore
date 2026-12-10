@@ -319,7 +319,7 @@ ST_CONT:
     LD HL,[OLDTXT]                  ; zero: nothing to continue
     LD A,H
     OR L
-    LD DE,ERR_CN                    ; Can't continue
+    LD DE,ERROR_CANT_CONTINUE                    ; Can't continue
     JP Z,ERROR
     EX DE,HL                        ; keep the resume position
     LD HL,[OLDLIN]

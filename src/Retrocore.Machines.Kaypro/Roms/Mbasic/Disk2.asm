@@ -5,8 +5,8 @@
 ;; buffer, and the calls to CP/M's BDOS at $0005 underneath them. Part 1 (Disk1.asm) holds the statements built on
 ;; top: LOAD, SAVE, MERGE, CLOSE, FIELD, LSET and RSET, INPUT# and EOF.
 ;;
-;; Each file number has a file data block (FDB, laid out by the FD_ constants in Equates.asm) that holds its mode, CP/M's
-;; file control block, a 128-byte (DATPSC) record buffer and, for a random file, the record length and the record
+;; Each file number has a file data block (FDB, the FileData layout in Equates.asm) that holds its mode, CP/M's
+;; file control block, a 128-byte (RECORD_SIZE) record buffer and, for a random file, the record length and the record
 ;; buffer FIELD's variables point into. PTRFIL points at the FDB of the file being printed to or read from.
 ;;
 ;; - NAMFIL parses a file name string ("B:NAME.EXT") into FILNAM, an FCB that OPEN, NAME, KILL and FILES pass to
@@ -35,10 +35,10 @@
 FN_LOC:
     CALL FILFRM                     ; BC = the file's FDB, A = its mode
     JP Z,DERBFN                     ; not open
-    CP MD_RND
-    LD HL,FD_REC+1                  ; sequential: the records so far
+    CP FILE_MODE_RANDOM
+    LD HL,FileData::RECORDS+1                  ; sequential: the records so far
     JP NZ,FN_LOC_1
-    LD HL,FD_LREC+1                 ; random: the current record
+    LD HL,FileData::LOGICAL_RECORD+1                 ; random: the current record
 FN_LOC_1:
     ADD HL,BC
     LD A,[HL]                       ; A = the high byte
@@ -53,7 +53,7 @@ FN_LOC_1:
 FN_LOF:
     CALL FILFRM                     ; BC = the file's FDB
     JP Z,DERBFN
-    LD HL,FD_RC
+    LD HL,FileData::RECORD_COUNT
     ADD HL,BC
     LD A,[HL]
     JP SNGFLT                       ; return A as an integer
@@ -79,16 +79,16 @@ FILOU3:
     PUSH AF
     LD HL,[PTRFIL]                  ; HL = PTRFIL, the FDB
     LD A,[HL]                       ; A = the mode
-    CP MD_SQI
+    CP FILE_MODE_SEQUENTIAL_INPUT
     JP Z,POPAHT                     ; an input file: restore AF and HL, and return
-    CP MD_RND
+    CP FILE_MODE_RANDOM
     JP Z,RNDOUT
     POP AF
 
 ;; Writes a byte into a sequential output file's buffer, first writing the buffer out to the file if it is full.
 ;;
-;; It also keeps the file's column in FD_BREM, as PRINT's commas and TAB need it: a return sets it to 0, and each
-;; character from a space up adds 1.
+;; It also keeps the file's column in FileData::BYTES_LEFT, as PRINT's commas and TAB need it: a return sets it to 0,
+;; and each character from a space up adds 1.
 ;; In:    A = the byte, HL = the file's FDB, the stack = the HL to return with
 ;; Out:   HL = the word popped from the stack
 ;; Errors: those of writing the buffer out (DERDFL when the disk is full, DERTMF, DERDIO)
@@ -99,17 +99,17 @@ SEQOUT:
     LD B,H                          ; BC = the FDB
     LD C,L
     PUSH AF
-    LD DE,FD_BCNT
+    LD DE,FileData::BYTE_COUNT
     ADD HL,DE
     LD A,[HL]                       ; A = the bytes in the buffer
-    CP DATPSC
+    CP RECORD_SIZE
     PUSH HL
     CALL Z,OUTSEC                   ; full: write it to the file and empty it
     POP HL
     INC [HL]                        ; one more byte in the buffer
     LD C,[HL]                       ; BC = its position, from 1
     LD B,$00
-    INC HL                          ; HL = FD_BREM, the column
+    INC HL                          ; HL = FileData::BYTES_LEFT, the column
     POP AF
     PUSH AF
     LD D,[HL]                       ; D = the column
@@ -121,7 +121,7 @@ SEQOUT:
     ADC A,B                         ; the column plus 1 for a printing character
     LD [HL],A
 SEQOUT_1:
-    ADD HL,BC                       ; HL = the byte's place in FD_BUF
+    ADD HL,BC                       ; HL = the byte's place in FileData::BUFFER
     POP AF
     POP BC
     POP DE
@@ -135,10 +135,10 @@ SEQOUT_1:
 ;; record field. CP/M 1.4 has no random calls, so the record's extent is opened (or made) if it is not the FCB's
 ;; current one, and the current record set within it, for the sequential call CPMRW makes.
 ;;
-;; Writing the last record of an extent (current record 127), the buffer is copied to DIRTMP before the write and
-;; back after it. A write resets PTRFIL and the printer flag through FINPRT before returning.
-;; In:    HL = FD_REC+1 in the file's FDB, DE = the record + 1, the stack = a word to discard, the FDB, then the
-;;          return address
+;; Writing the last record of an extent (current record 127), the buffer is copied to DirectoryBuffer before the write
+;; and back after it. A write resets PTRFIL and the printer flag through FINPRT before returning.
+;; In:    HL = FileData::RECORDS+1 in the file's FDB, DE = the record + 1, the stack = a word to discard, the FDB,
+;;          then the return address
 ;; Errors: DERTMF if CP/M 1.4 cannot make the extent, and the errors of writing the buffer
 RNDREC:
     DEC DE                          ; DE = the record, from 0
@@ -147,9 +147,9 @@ RNDREC:
     INC HL
     LD [HL],D
     INC HL
-    LD [HL],DATPSC                  ; FD_BCNT: a full buffer
+    LD [HL],RECORD_SIZE                  ; FileData::BYTE_COUNT: a full buffer
     INC HL
-    LD [HL],DATPSC                  ; FD_BREM
+    LD [HL],RECORD_SIZE                  ; FileData::BYTES_LEFT
     POP HL
     EX [SP],HL                      ; HL = the FDB
     LD B,H
@@ -158,7 +158,7 @@ RNDREC:
     LD A,[CPMVRN]                   ; nonzero on CP/M 2
     OR A
     JP Z,RNDREC_1
-    LD HL,FD_RR                     ; CP/M 2: the FCB's random record = DE
+    LD HL,FileData::RANDOM_RECORD                     ; CP/M 2: the FCB's random record = DE
     ADD HL,BC
     LD [HL],E
     INC HL
@@ -167,7 +167,7 @@ RNDREC:
     LD [HL],$00
     JP RNDREC_4
 RNDREC_1:
-    LD HL,FD_EXT                    ; CP/M 1.4: the record's extent is the record / 128
+    LD HL,FileData::EXTENT                    ; CP/M 1.4: the record's extent is the record / 128
     ADD HL,BC
     LD A,E
     RLA                             ; carry = bit 7 of the record
@@ -180,35 +180,35 @@ RNDREC_1:
     PUSH AF
     PUSH HL
     PUSH BC
-    LD DE,DIRTMP
-    LD C,F_DMAOFF
-    CALL CPMENT
+    LD DE,DirectoryBuffer
+    LD C,BDOS_SET_DMA
+    CALL Bdos
     POP DE
     PUSH DE
     INC DE                          ; DE = the FCB
-    LD C,F_CLOSE                    ; close the current extent
-    CALL CPMENT
+    LD C,BDOS_CLOSE                    ; close the current extent
+    CALL Bdos
     POP DE
     POP HL
     POP AF
     LD [HL],A                       ; the FCB's extent = the record's
     PUSH DE
     INC DE
-    LD C,F_OPEN
+    LD C,BDOS_OPEN
     PUSH DE
-    CALL CPMENT
+    CALL Bdos
     POP DE
     INC A
     JP NZ,RNDREC_2                  ; opened
-    LD C,F_MAKE                     ; a new extent
-    CALL CPMENT
+    LD C,BDOS_MAKE                     ; a new extent
+    CALL Bdos
     INC A
     JP Z,DERTMF                     ; the directory is full
 RNDREC_2:
     POP BC
     POP DE
 RNDREC_3:
-    LD HL,FD_CR                     ; the FCB's current record = the record within its extent
+    LD HL,FileData::CURRENT_RECORD                     ; the FCB's current record = the record within its extent
     ADD HL,BC
     LD A,E
     AND $7F
@@ -222,17 +222,17 @@ RNDREC_4:
     POP HL
     RET
 RNDREC_5:
-    LD HL,FD_CR                     ; write
+    LD HL,FileData::CURRENT_RECORD                     ; write
     ADD HL,BC
     LD A,[HL]
     CP $7F                          ; zero = the extent's last record
     PUSH AF
-    LD DE,DIRTMP
-    LD HL,FD_BUF
+    LD DE,DirectoryBuffer
+    LD HL,FileData::BUFFER
     ADD HL,BC
     PUSH DE
     PUSH HL
-    CALL Z,MOV128                   ; keep a copy of the buffer at DIRTMP
+    CALL Z,MOV128                   ; keep a copy of the buffer at DirectoryBuffer
     CALL OUTSEC                     ; write the buffer
     POP DE
     POP HL
@@ -247,7 +247,7 @@ RNDREC_5:
 ;; Keeps: BC
 MOV128:
     PUSH BC
-    LD B,DATPSC
+    LD B,RECORD_SIZE
 MOV128_1:
     LD A,[HL]
     INC HL
@@ -272,9 +272,9 @@ INDSKB:
 INDSKB_1:
     LD HL,[PTRFIL]                  ; HL = PTRFIL, the FDB
     LD A,[HL]
-    CP MD_RND
+    CP FILE_MODE_RANDOM
     JP Z,RNDIN
-    LD BC,FD_BREM
+    LD BC,FileData::BYTES_LEFT
     ADD HL,BC
     LD A,[HL]                       ; A = the bytes left in the buffer
     OR A
@@ -293,7 +293,7 @@ INDSKB_1:
     RET
 INDSKB_2:
     DEC HL
-    LD A,[HL]                       ; FD_BCNT: 0 once the file has ended
+    LD A,[HL]                       ; FileData::BYTE_COUNT: 0 once the file has ended
     OR A
     JP Z,INDSKB_3
     CALL REDPTR                     ; read the next record
@@ -311,19 +311,19 @@ INDSKB_3:
 REDPTR:
     LD HL,[PTRFIL]
 
-;; Reads the next record of a file into its buffer, counting it in FD_REC.
+;; Reads the next record of a file into its buffer, counting it in FileData::RECORDS.
 ;;
 ;; The buffer is cleared first. A read that fails, which is how CP/M reports the end of the file, leaves the
-;; buffer empty (FD_BCNT and FD_BREM 0).
+;; buffer empty (FileData::BYTE_COUNT and FileData::BYTES_LEFT 0).
 ;; In:    HL = the file's FDB
-;; Out:   A = the bytes read (DATPSC, or 0 at the end of the file), zero = set at the end of the file
+;; Out:   A = the bytes read (RECORD_SIZE, or 0 at the end of the file), zero = set at the end of the file
 ;; Keeps: DE
 REDREC:
     PUSH DE
     LD D,H
     LD E,L
     INC DE                          ; DE = the FCB
-    LD BC,FD_REC
+    LD BC,FileData::RECORDS
     ADD HL,BC
     LD C,[HL]                       ; count the record
     INC HL
@@ -335,23 +335,23 @@ REDREC:
     LD [HL],B
     INC HL
     INC HL
-    PUSH HL                         ; FD_BREM
-    LD C,DATPSC
+    PUSH HL                         ; FileData::BYTES_LEFT
+    LD C,RECORD_SIZE
 REDREC_1:
     INC HL                          ; clear the buffer
     LD [HL],$00
     DEC C
     JP NZ,REDREC_1
     CALL SETDMA
-    LD A,[CPMREA]                   ; F_READ or F_READRAND
+    LD A,[CPMREA]                   ; BDOS_READ or BDOS_READ_RANDOM
     CALL CPMRW
     OR A
     LD A,$00                        ; failed: nothing read
     JP NZ,REDREC_2
-    LD A,DATPSC
+    LD A,RECORD_SIZE
 REDREC_2:
     POP HL
-    LD [HL],A                       ; FD_BREM = FD_BCNT = the bytes read
+    LD [HL],A                       ; FileData::BYTES_LEFT = FileData::BYTE_COUNT = the bytes read
     DEC HL
     LD [HL],A
     OR A
@@ -359,17 +359,17 @@ REDREC_2:
     RET
 
 ;; Points CP/M's DMA at a file's buffer.
-;; In:    DE = the file's FCB (FD_FCB in its FDB)
+;; In:    DE = the file's FCB (FileData::CONTROL_BLOCK in its FDB)
 ;; Keeps: BC, DE, HL
 SETDMA:
     PUSH BC
     PUSH DE
     PUSH HL
-    LD HL,FD_BUF-FD_FCB
+    LD HL,FileData::BUFFER-FileData::CONTROL_BLOCK
     ADD HL,DE
-    EX DE,HL                        ; DE = FD_BUF
-    LD C,F_DMAOFF
-    CALL CPMENT
+    EX DE,HL                        ; DE = FileData::BUFFER
+    LD C,BDOS_SET_DMA
+    CALL Bdos
     POP HL
     POP DE
     POP BC
@@ -392,9 +392,9 @@ INDSKC:
     PUSH BC
     PUSH HL
     LD HL,[PTRFIL]
-    LD BC,FD_BCNT
+    LD BC,FileData::BYTE_COUNT
     ADD HL,BC
-    LD [HL],$00                     ; FD_BCNT = FD_BREM = 0: ended
+    LD [HL],$00                     ; FileData::BYTE_COUNT = FileData::BYTES_LEFT = 0: ended
     INC HL
     LD [HL],$00
     SCF
@@ -518,12 +518,12 @@ NAMERR:
 ST_NAME:
     CALL NAMFIL                     ; the old name
     PUSH HL
-    LD DE,DIRTMP
-    LD C,F_DMAOFF
-    CALL CPMENT
+    LD DE,DirectoryBuffer
+    LD C,BDOS_SET_DMA
+    CALL Bdos
     LD DE,FILNAM
-    LD C,F_OPEN                     ; does it exist?
-    CALL CPMENT
+    LD C,BDOS_OPEN                     ; does it exist?
+    CALL Bdos
     INC A
     JP Z,DERFNF
     LD HL,FILNA2                    ; move it to FILNA2, 16 bytes before FILNAM
@@ -548,13 +548,13 @@ ST_NAME_1:
     CP [HL]
     JP NZ,FCERR                     ; another drive
     LD DE,FILNAM
-    LD C,F_OPEN                     ; does the new name exist?
-    CALL CPMENT
+    LD C,BDOS_OPEN                     ; does the new name exist?
+    CALL Bdos
     INC A
     JP NZ,DERFAE
-    LD C,F_RENAME                   ; rename FILNA2 to FILNAM, 16 bytes on
+    LD C,BDOS_RENAME                   ; rename FILNA2 to FILNAM, 16 bytes on
     LD DE,FILNA2
-    CALL CPMENT
+    CALL Bdos
     POP HL
     RET
 
@@ -579,13 +579,13 @@ ST_OPEN:
     LD B,[HL]
     LD A,[BC]                       ; A = its first letter
     AND $DF                         ; a capital
-    LD D,MD_SQO
+    LD D,FILE_MODE_SEQUENTIAL_OUTPUT
     CP 'O'
     JP Z,ST_OPEN_1
-    LD D,MD_SQI
+    LD D,FILE_MODE_SEQUENTIAL_INPUT
     CP 'I'
     JP Z,ST_OPEN_1
-    LD D,MD_RND
+    LD D,FILE_MODE_RANDOM
     CP 'R'
     JP NZ,DERBFM
 ST_OPEN_1:
@@ -605,9 +605,10 @@ ST_OPEN_1:
 
 ;; Opens a file into the FDB of a file number and points PTRFIL at it.
 ;;
-;; Output (MD_SQO) deletes any file of the name and makes a new one. Input (MD_SQI) needs the file to exist, and
-;; reads its first record. Random (MD_RND) makes the file if it does not exist, and takes the optional record
-;; length after the name. File 0, which LOAD, SAVE, RUN and MERGE use (through PRGFL2 in Disk1.asm), gets the
+;; Output (FILE_MODE_SEQUENTIAL_OUTPUT) deletes any file of the name and makes a new one. Input
+;; (FILE_MODE_SEQUENTIAL_INPUT) needs the file to exist, and reads its first record. Random (FILE_MODE_RANDOM) makes
+;; the file if it does not exist, and takes the optional record length after the name. File 0, which LOAD, SAVE, RUN
+;; and MERGE use (through PRGFL2 in Disk1.asm), gets the
 ;; extension BAS when the name has none and no period.
 ;; In:    A = the file number, D = the mode, HL = the text, at the file name
 ;; Out:   PTRFIL = the FDB, HL = the text after the name (and record length), from TEMP
@@ -660,10 +661,10 @@ PRGFIL_2:
     DEC C
     JP NZ,PRGFIL_2
     XOR A
-    LD [HL],A                       ; FD_EXT = 0
-    LD DE,FD_CR-FD_EXT
+    LD [HL],A                       ; FileData::EXTENT = 0
+    LD DE,FileData::CURRENT_RECORD-FileData::EXTENT
     ADD HL,DE
-    LD [HL],A                       ; FD_CR = 0
+    LD [HL],A                       ; FileData::CURRENT_RECORD = 0
     POP DE
     PUSH DE
     INC DE                          ; DE = the FCB
@@ -672,37 +673,37 @@ PRGFIL_2:
     POP AF
     PUSH AF
     PUSH HL
-    CP MD_SQO
+    CP FILE_MODE_SEQUENTIAL_OUTPUT
     JP NZ,PRGFIL_4
     PUSH DE                         ; output: delete any old file
-    LD C,F_DELETE
-    CALL CPMENT
+    LD C,BDOS_DELETE
+    CALL Bdos
     POP DE
 PRGFIL_3:
-    LD C,F_MAKE
-    CALL CPMENT
+    LD C,BDOS_MAKE
+    CALL Bdos
     INC A
     JP Z,DERTMF                     ; the directory is full
     JP PRGFIL_5
 PRGFIL_4:
-    LD C,F_OPEN
-    CALL CPMENT
+    LD C,BDOS_OPEN
+    CALL Bdos
     INC A
     JP NZ,PRGFIL_5                  ; opened
     POP DE                          ; not found
     POP AF
     PUSH AF
     PUSH DE
-    CP MD_RND
+    CP FILE_MODE_RANDOM
     JP NZ,DERFNF                    ; an input file must exist
     INC DE
     JP PRGFIL_3                     ; a random file is made
 PRGFIL_5:
     POP DE                          ; DE = the FDB
     POP AF
-    LD [DE],A                       ; FD_MODE: the file is open
+    LD [DE],A                       ; FileData::MODE: the file is open
     PUSH DE
-    LD HL,FD_REC                    ; FD_REC, FD_BCNT and FD_BREM = 0
+    LD HL,FileData::RECORDS                    ; FileData::RECORDS, FileData::BYTE_COUNT and FileData::BYTES_LEFT = 0
     ADD HL,DE
     XOR A
     LD [HL],A
@@ -714,17 +715,17 @@ PRGFIL_5:
     LD [HL],A
     POP HL
     LD A,[HL]
-    CP MD_RND
+    CP FILE_MODE_RANDOM
     JP Z,PRGFIL_6
-    CP MD_SQI
+    CP FILE_MODE_SEQUENTIAL_INPUT
     JP NZ,GTMPRT                    ; output: done, HL = TEMP
     CALL REDPTR                     ; input: read the first record
     LD HL,[TEMP]
     RET
 PRGFIL_6:
-    LD BC,FD_BUF                    ; random: clear the buffer (B = 0)
+    LD BC,FileData::BUFFER                    ; random: clear the buffer (B = 0)
     ADD HL,BC
-    LD C,DATPSC
+    LD C,RECORD_SIZE
 PRGFIL_7:
     LD [HL],B
     INC HL
@@ -741,7 +742,7 @@ ST_SYSTEM:
 ;; Leaves BASIC for CP/M, through its warm start at $0000. A Control-C while INIT runs a program given on
 ;; MBASIC's command line leaves here too.
 CPMEXT:
-    JP CPMWRM
+    JP WarmBoot
 
 ;; Runs RESET: closes every file and resets CP/M's disk system, so disks can be changed, keeping the current
 ;; drive.
@@ -751,15 +752,15 @@ ST_RESET:
     RET NZ
     PUSH HL
     CALL CLSALL                     ; close all files
-    LD C,DRV_GET
-    CALL CPMENT
+    LD C,BDOS_CURRENT_DRIVE
+    CALL Bdos
     PUSH AF                         ; A = the current drive
-    LD C,DRV_ALLRESET
-    CALL CPMENT
+    LD C,BDOS_RESET_DISKS
+    CALL Bdos
     POP AF
     LD E,A
-    LD C,DRV_SET                    ; select it again
-    CALL CPMENT
+    LD C,BDOS_SELECT_DRIVE                    ; select it again
+    CALL Bdos
     POP HL
     RET
 
@@ -770,26 +771,26 @@ ST_RESET:
 ST_KILL:
     CALL NAMFIL
     PUSH HL
-    LD DE,DIRTMP
-    LD C,F_DMAOFF
-    CALL CPMENT
+    LD DE,DirectoryBuffer
+    LD C,BDOS_SET_DMA
+    CALL Bdos
     LD DE,FILNAM
     PUSH DE
-    LD C,F_OPEN                     ; does it exist?
-    CALL CPMENT
+    LD C,BDOS_OPEN                     ; does it exist?
+    CALL Bdos
     INC A
     POP DE
     PUSH DE
     PUSH AF                         ; zero = not found
-    LD C,F_CLOSE
+    LD C,BDOS_CLOSE
     JP Z,ST_KILL_1
-    CALL CPMENT                     ; close it again
+    CALL Bdos                     ; close it again
 ST_KILL_1:
     POP AF
     POP DE
     JP Z,DERFNF
-    LD C,F_DELETE
-    CALL CPMENT
+    LD C,BDOS_DELETE
+    CALL Bdos
     POP HL
     RET
 
@@ -820,12 +821,12 @@ ST_FILES_1:
     LD HL,FILNAM+9                  ; and in the extension
     LD C,3
     CALL STARQ
-    LD DE,DIRTMP
-    LD C,F_DMAOFF
-    CALL CPMENT
+    LD DE,DirectoryBuffer
+    LD C,BDOS_SET_DMA
+    CALL Bdos
     LD DE,FILNAM
-    LD C,F_SFIRST
-    CALL CPMENT
+    LD C,BDOS_SEARCH_FIRST
+    CALL Bdos
     CP $FF
     JP Z,DERFNF                     ; nothing matches
 ST_FILES_2:
@@ -837,7 +838,7 @@ ST_FILES_2:
     ADD A,A                         ; times 32, the size of an entry
     LD C,A
     LD B,$00
-    LD HL,DIRTMP+1                  ; HL = the entry's name
+    LD HL,DirectoryBuffer+1                  ; HL = the entry's name
     ADD HL,BC
     LD C,11
 ST_FILES_3:
@@ -868,8 +869,8 @@ ST_FILES_5:
 ST_FILES_6:
     CALL C,CRDO                     ; no: a new line
     LD DE,FILNAM
-    LD C,F_SNEXT
-    CALL CPMENT
+    LD C,BDOS_SEARCH_NEXT
+    CALL Bdos
     CP $FF
     JP NZ,ST_FILES_2
     POP HL
@@ -909,11 +910,11 @@ CPMRW:
     PUSH DE
     LD C,A
     PUSH BC
-    CALL CPMENT
+    CALL Bdos
     POP BC
     POP DE
     PUSH AF
-    LD HL,FD_RR-FD_FCB              ; add 1 to the 3-byte random record
+    LD HL,FileData::RANDOM_RECORD-FileData::CONTROL_BLOCK              ; add 1 to the 3-byte random record
     ADD HL,DE
     INC [HL]
     JP NZ,CPMRW_1
@@ -924,7 +925,7 @@ CPMRW:
     INC [HL]
 CPMRW_1:
     LD A,C
-    CP F_WRITERAND
+    CP BDOS_WRITE_RANDOM
     JP NZ,CPMRW_2                   ; not a random write: as it came
     POP AF
     OR A
@@ -948,12 +949,12 @@ CPMRW_2:
 ;; Errors: FCERR if the length is over the most the /S: switch allows (MAXREC)
 ;; Keeps: BC, DE
 RECLEN:
-    CP MD_RND
+    CP FILE_MODE_RANDOM
     RET NZ                          ; not a random file
     DEC HL
     CALL CHRGTR
     PUSH DE
-    LD DE,DATPSC                    ; the default length
+    LD DE,RECORD_SIZE                    ; the default length
     JP Z,RECLEN_1                   ; none given
     PUSH BC
     CALL INTIDX                     ; DE = the length
@@ -963,13 +964,13 @@ RECLEN_1:
     LD HL,[MAXREC]                  ; the longest record allowed
     CALL DCOMPR
     JP C,FCERR                      ; too long
-    LD HL,FD_RLEN
+    LD HL,FileData::RECORD_LENGTH
     ADD HL,BC
     LD [HL],E
     INC HL
     LD [HL],D
     XOR A
-    LD E,FD_FIELD-FD_PREC           ; clear FD_PREC to FD_FPOS
+    LD E,FileData::FIELD-FileData::PHYSICAL_RECORD           ; clear FileData::PHYSICAL_RECORD to FileData::POSITION
 RECLEN_2:
     INC HL
     LD [HL],A
@@ -987,10 +988,11 @@ ST_PUT:
 
 ;; Runs GET [#]n [, record]: reads a record of a random file into its record buffer.
 ;;
-;; Without a record number, it is the one after the current one. A record of FD_RLEN bytes starts (record - 1) *
-;; FD_RLEN bytes into the file, so it may straddle 128-byte CP/M records: each pass of the loop moves the part in
-;; one of them, between the record buffer (at LBUFF, FLDPTR) and the file's buffer (at PBUFF, SECPTR), with RECRD
-;; (TEMPB) counting the CP/M records. A PUT of less than a whole CP/M record reads it first.
+;; Without a record number, it is the one after the current one. A record of FileData::RECORD_LENGTH bytes starts
+;; (record - 1) * FileData::RECORD_LENGTH bytes into the file, so it may straddle 128-byte CP/M records: each pass of
+;; the loop moves the part in one of them, between the record buffer (at LBUFF, FLDPTR) and the file's buffer (at
+;; PBUFF, SECPTR), with RECRD (TEMPB) counting the CP/M records. A PUT of less than a whole CP/M record reads it
+;; first.
 ;; In:    HL = the text after GET
 ;; Out:   HL = the text after the statement
 ;; Errors: DERBFM if the file is not random, DERBRN for record 0, FCERR for a record too far into the file,
@@ -999,11 +1001,11 @@ ST_GET:
     XOR A
     LD [PUTFLG],A                   ; nonzero for PUT
     CALL FILSCN                     ; BC = the file's FDB, A = its mode
-    CP MD_RND
+    CP FILE_MODE_RANDOM
     JP NZ,DERBFM
     PUSH BC
     PUSH HL
-    LD HL,FD_LREC
+    LD HL,FileData::LOGICAL_RECORD
     ADD HL,BC
     LD E,[HL]
     INC HL
@@ -1029,13 +1031,13 @@ ST_GET:
     POP BC
     PUSH HL
     PUSH BC
-    LD HL,FD_FPOS                   ; back to the start of the record buffer
+    LD HL,FileData::POSITION                   ; back to the start of the record buffer
     ADD HL,BC
     XOR A
     LD [HL],A
     INC HL
     LD [HL],A
-    LD HL,FD_RLEN
+    LD HL,FileData::RECORD_LENGTH
     ADD HL,BC
     LD A,[HL]
     INC HL
@@ -1044,7 +1046,7 @@ ST_GET:
     EX DE,HL                        ; DE = the record length, HL = the record
     PUSH DE
     PUSH HL
-    LD HL,DATPSC
+    LD HL,RECORD_SIZE
     CALL DCOMPR
     POP HL
     JP NZ,ST_GET_1
@@ -1103,17 +1105,17 @@ ST_GET_8:
     POP HL                          ; HL = the record length
     POP BC                          ; BC = the FDB
     PUSH HL                         ; the bytes left to move
-    LD HL,FD_FIELD
+    LD HL,FileData::FIELD
     ADD HL,BC
     LD [FLDPTR],HL                  ; LBUFF = the record buffer
 ST_GET_9:
-    LD HL,FD_BUF
+    LD HL,FileData::BUFFER
     ADD HL,BC
     ADD HL,DE
     LD [SECPTR],HL                  ; PBUFF = the offset into the file's buffer
     POP HL
     PUSH HL
-    LD HL,DATPSC                    ; HL = the bytes from there to the end of the CP/M record
+    LD HL,RECORD_SIZE                    ; HL = the bytes from there to the end of the CP/M record
     LD A,L
     SUB E
     LD L,A
@@ -1130,7 +1132,7 @@ ST_GET_10:
     LD A,[PUTFLG]
     OR A
     JP Z,ST_GET_13                  ; GET
-    LD DE,DATPSC
+    LD DE,RECORD_SIZE
     CALL DCOMPR
     JP NC,ST_GET_11                 ; a whole CP/M record: no need to read it
     PUSH HL
@@ -1196,7 +1198,7 @@ PHYPUT:
 
 ;; Reads the 128-byte CP/M record RECRD names into a random file's buffer, unless it is there already.
 ;;
-;; FD_PREC remembers the record in the buffer. PHYPUT always writes.
+;; FileData::PHYSICAL_RECORD remembers the record in the buffer. PHYPUT always writes.
 ;; In:    BC = the FDB, TEMPB = RECRD, the CP/M record, from 0
 ;; Errors: the errors of reading and writing (RNDREC)
 ;; Keeps: BC, DE, HL
@@ -1209,7 +1211,7 @@ PHYGET:
     EX DE,HL
     LD HL,[TEMPB]
     EX DE,HL
-    LD HL,FD_PREC
+    LD HL,FileData::PHYSICAL_RECORD
     ADD HL,BC
     PUSH HL
     LD A,[HL]
@@ -1231,7 +1233,7 @@ PHYGET_1:
     PUSH HL
     PUSH BC
     PUSH HL
-    LD HL,FD_REC+1
+    LD HL,FileData::RECORDS+1
     ADD HL,BC
     JP RNDREC
 PHYGET_2:
@@ -1272,13 +1274,13 @@ RNDOUT:
     CALL FLDCHK_1
     JP Z,RNDFOV                     ; full
     CALL NXTFPS                     ; DE = the byte's position, from 1
-    LD HL,FD_FIELD-1
+    LD HL,FileData::FIELD-1
     ADD HL,BC
     ADD HL,DE
     POP AF
     LD [HL],A
     PUSH AF
-    LD HL,FD_BREM                   ; the column
+    LD HL,FileData::BYTES_LEFT                   ; the column
     ADD HL,BC
     LD D,[HL]
     LD [HL],$00
@@ -1306,7 +1308,7 @@ RNDIN:
     CALL FLDCHK
     JP Z,RNDFOV                     ; read it all
     CALL NXTFPS
-    LD HL,FD_FIELD-1
+    LD HL,FileData::FIELD-1
     ADD HL,BC
     ADD HL,DE
     LD A,[HL]
@@ -1318,18 +1320,18 @@ RNDIN:
 
 ;; Returns a random file's record length.
 ;; In:    BC = the FDB
-;; Out:   DE = FD_RLEN, HL = its high byte's address
+;; Out:   DE = FileData::RECORD_LENGTH, HL = its high byte's address
 ;; Keeps: A, BC
 GETRLN:
-    LD HL,FD_RLEN
+    LD HL,FileData::RECORD_LENGTH
     JP GETFPS_1
 
 ;; Returns a random file's position in its record buffer.
 ;; In:    BC = the FDB
-;; Out:   DE = FD_FPOS, HL = its high byte's address
+;; Out:   DE = FileData::POSITION, HL = its high byte's address
 ;; Keeps: A, BC
 GETFPS:
-    LD HL,FD_FPOS
+    LD HL,FileData::POSITION
 GETFPS_1:
     ADD HL,BC
     LD E,[HL]
@@ -1339,11 +1341,11 @@ GETFPS_1:
 
 ;; Advances a random file's position in its record buffer.
 ;; In:    BC = the FDB, DE = the position
-;; Out:   DE = FD_FPOS = the position + 1
+;; Out:   DE = FileData::POSITION = the position + 1
 ;; Keeps: A, BC
 NXTFPS:
     INC DE
-    LD HL,FD_FPOS
+    LD HL,FileData::POSITION
     ADD HL,BC
     LD [HL],E
     INC HL

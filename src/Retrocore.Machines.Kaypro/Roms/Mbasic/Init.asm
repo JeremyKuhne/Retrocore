@@ -6,12 +6,13 @@
 ;; - sets up a stack, the console hooks that call CP/M's BIOS directly (its CONST, CONIN, CONOUT and LIST
 ;;   entries, found through the warm-start vector at $0001), and the record functions for the CP/M version
 ;;   (CPMVR1), and clears BASIC's flags;
-;; - takes the top of memory from the BDOS address at $0006 and reads the command line in TBUFF,
+;; - takes the top of memory from the BDOS address at $0006 and reads the command line in DefaultDma,
 ;;   MBASIC [file] [/F:files] [/M:memory] [/S:record size], where a number may be decimal or &H or &O
 ;;   (CNSGET). The file name gets a quote before it, for RUN, and TEMP8 points at it. /F: sets MAXFIL (3 by
 ;;   default, at most 15), /M: the highest address BASIC may use, /S: the largest random record (128 by default);
-;; - lays out the file data blocks from FILDB0 up: file 0's, of FD_RLEN bytes, then MAXFIL blocks of FD_FIELD bytes
-;;   and a FIELD buffer of the record size each, filling FILPTR. The program's text starts after them;
+;; - lays out the file data blocks from FILDB0 up: file 0's, of FileData::RECORD_LENGTH bytes, then MAXFIL blocks of
+;;   FileData::FIELD bytes and a FIELD buffer of the record size each, filling FILPTR. The program's text starts after
+;;   them;
 ;; - puts the stack an eighth of the free memory, at most 512 bytes, below the top, with string space under it
 ;;   (DONCMD, SMLSTK), and prints HEDING, the free bytes and BYTFRE;
 ;; - goes to INITSA, which closes the files and runs the file named on the command line (LRUN), or goes to READY.
@@ -63,9 +64,10 @@ FILDB0:
 ;; Starts BASIC: reads the command line, lays out memory and the file blocks, and prints the sign-on banner.
 ;;
 ;; CURLIN is $FFFE while starting up. LOAD makes it $FFFF, a direct line, when it opens the command line's file
-;; (NOTINI, Disk1.asm), so that a Control-C while that program loads does not leave BASIC. The BIOS's jump table is found from the warm-start vector at $0001; BASIC calls its console
-;; routines directly, through the CALL operands it patches here (NEWSTT_1, CSTSVC and CSTKVC for the status,
-;; CONIVC for input, CONOVC for output, LISTVC for the printer). Before CP/M 2 (S_BDOSVER returns 0), random
+;; (NOTINI, Disk1.asm), so that a Control-C while that program loads does not leave BASIC. The BIOS's jump table is
+;; found from the warm-start vector at $0001; BASIC calls its console routines directly, through the CALL operands
+;; it patches here (NEWSTT_1, CSTSVC and CSTKVC for the status,
+;; CONIVC for input, CONOVC for output, LISTVC for the printer). Before CP/M 2 (BDOS_VERSION returns 0), random
 ;; files are read and written with the sequential functions.
 ;;
 ;; It ends at INITSA.
@@ -84,7 +86,7 @@ INIT:
     CALL STKINI                     ; A = 0
     LD [TTYPOS],A
     LD [SAVSTK],HL
-    LD HL,[BIOSWB]                  ; the BIOS's warm-start entry, at its jump table's +3
+    LD HL,[BiosWarmBoot]                  ; the BIOS's warm-start entry, at its jump table's +3
     LD BC,$0004
     ADD HL,BC                       ; HL = the address in JP CONST
     LD E,[HL]
@@ -118,13 +120,13 @@ INIT:
     LD D,[HL]
     EX DE,HL
     LD [LISTVC],HL                  ; the printer call
-    LD C,S_BDOSVER
-    CALL CPMENT                     ; BDOS: the version
+    LD C,BDOS_VERSION
+    CALL Bdos                     ; BDOS: the version
     LD [CPMVRN],A
     OR A
-    LD HL,(F_WRITE << 8) | F_READ   ; CP/M 1: sequential records
+    LD HL,(BDOS_WRITE << 8) | BDOS_READ   ; CP/M 1: sequential records
     JP Z,CPMVR1
-    LD HL,(F_WRITERAND << 8) | F_READRAND ; CP/M 2: random records
+    LD HL,(BDOS_WRITE_RANDOM << 8) | BDOS_READ_RANDOM ; CP/M 2: random records
 CPMVR1:
     LD [CPMREA],HL                  ; the read function, then the write function (CPMWRI)
     LD HL,$FFFE
@@ -137,13 +139,13 @@ CPMVR1:
     LD [ERRFLG],A                   ; no EDIT after an error
     LD HL,$0000
     LD [LPTPOS],HL
-    LD HL,DATPSC
+    LD HL,RECORD_SIZE
     LD [MAXREC],HL                  ; the largest record: 128 bytes
     LD HL,TEMPST
     LD [TEMPPT],HL                  ; no string temporaries
     LD HL,PRMSTK
     LD [PRMPRV],HL                  ; PRMPRV = PRMSTK: no parameter blocks
-    LD HL,[CPMMEM]                  ; the BDOS's address: the top of the memory programs may use
+    LD HL,[TopOfTpa]                  ; the BDOS's address: the top of the memory programs may use
     LD [MEMSIZ],HL
     LD A,$03
     LD [MAXFIL],A                   ; 3 files
@@ -154,7 +156,7 @@ CPMVR1:
     JP NZ,DONCMD                    ; started again: the command line is gone
     INC A
     LD [CMDDON],A
-    LD HL,TBUFF
+    LD HL,DefaultDma
     LD A,[HL]                       ; the command line's length
     OR A
     LD [TEMP8],HL
@@ -172,7 +174,7 @@ TBFLP:
     DEC HL
     LD [HL],$00                     ; and end it, for CHRGTR
     LD [TEMP8],HL                   ; no file yet: this zero
-    LD HL,TBUFF-1
+    LD HL,DefaultDma-1
     CALL CHRGTR                     ; the first character, past spaces
     OR A
     JP Z,DONCMD                     ; only spaces
@@ -248,9 +250,9 @@ CMDDON:
 ;; Lays out memory once the command line is read: the file data blocks, the program, strings and the stack.
 ;;
 ;; The top byte of memory is left unused, since VAL puts a zero after its string. The blocks are laid from
-;; FILDB0 up: file 0's FD_RLEN bytes, then FD_FIELD bytes and the record size for each of files 1 to MAXFIL. The
-;; stack takes an eighth of what is left, but no more than 512 bytes (SMLSTK), at the top, with string space
-;; below it down to MEMSIZ. REASON checks MEMSIZ against FRETOP. The free bytes are MEMSIZ - TXTTAB - 2.
+;; FILDB0 up: file 0's FileData::RECORD_LENGTH bytes, then FileData::FIELD bytes and the record size for each of
+;; files 1 to MAXFIL. The stack takes an eighth of what is left, but no more than 512 bytes (SMLSTK), at the top, with
+;; string space below it down to MEMSIZ. REASON checks MEMSIZ against FRETOP. The free bytes are MEMSIZ - TXTTAB - 2.
 ;;
 ;; It sets TXTTAB, MEMSIZ, TOPMEM, FRETOP and SP, and ends at INITSA.
 ;;
@@ -269,7 +271,7 @@ DONCMD:
     LD DE,FILPTR
     LD [MAXFIL],A
     INC A                           ; files 0 to MAXFIL
-    LD BC,FD_RLEN                   ; file 0's block is the shortest
+    LD BC,FileData::RECORD_LENGTH                   ; file 0's block is the shortest
 DONCMD_1:
     EX DE,HL
     LD [HL],E                       ; the block's address into FILPTR
@@ -280,7 +282,7 @@ DONCMD_1:
     ADD HL,BC                       ; past the block
     PUSH HL
     LD HL,[MAXREC]
-    LD BC,FD_FIELD
+    LD BC,FileData::FIELD
     ADD HL,BC
     LD B,H                          ; the rest: a FIELD buffer each
     LD C,L

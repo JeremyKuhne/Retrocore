@@ -44,13 +44,13 @@ FNDFOR:
 LOOPER:
     LD A,[HL]                       ; A = the entry's token
     INC HL
-    CP TK_WHILE                     ; the WHILE token
+    CP TOKEN_WHILE                     ; the WHILE token
     JP NZ,STKSRC
     LD BC,$0006                     ; step over the WHILE entry
     ADD HL,BC
     JP LOOPER
 STKSRC:
-    CP TK_FOR                       ; the FOR token
+    CP TOKEN_FOR                       ; the FOR token
     RET NZ                          ; any other entry ends the search
     LD C,[HL]                       ; BC = the loop variable's address
     INC HL
@@ -89,74 +89,74 @@ PRGEND:
     JP Z,ENDCNJ
     LD A,[ONEFLG]                   ; nonzero while a handler runs
     OR A
-    LD E,ERR_NR                     ; No RESUME
+    LD E,ERROR_NO_RESUME                     ; No RESUME
     JP NZ,ERROR
 ENDCNJ:
     JP ENDCON
 
 ;; Reports a Disk full error (61) through <ERROR>.
 DERDFL:
-    LD E,ERR_DFL
+    LD E,ERROR_DISK_FULL
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a Disk I/O error (57) through <ERROR>.
 DERDIO:
-    LD E,ERR_DIO
+    LD E,ERROR_DISK_IO
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a Bad file mode error (54) through <ERROR>.
 DERBFM:
-    LD E,ERR_BFM
+    LD E,ERROR_BAD_FILE_MODE
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a File not found error (53) through <ERROR>.
 DERFNF:
-    LD E,ERR_FNF
+    LD E,ERROR_FILE_NOT_FOUND
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a Bad file number error (52) through <ERROR>.
 DERBFN:
-    LD E,ERR_BFN
+    LD E,ERROR_BAD_FILE_NUMBER
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports an Internal error (51) through <ERROR>.
 DERIER:
-    LD E,ERR_IER
+    LD E,ERROR_INTERNAL
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports an Input past end error (62) through <ERROR>.
 DERRPE:
-    LD E,ERR_RPE
+    LD E,ERROR_INPUT_PAST_END
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a File already open error (55) through <ERROR>.
 DERFAO:
-    LD E,ERR_FAO
+    LD E,ERROR_FILE_ALREADY_OPEN
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a Bad file name error (64) through <ERROR>.
 DERIFN:
-    LD E,ERR_IFN
+    LD E,ERROR_BAD_FILE_NAME
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a Bad record number error (63) through <ERROR>.
 DERBRN:
-    LD E,ERR_BRN
+    LD E,ERROR_BAD_RECORD_NUMBER
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a FIELD overflow error (50) through <ERROR>.
 DERFOV:
-    LD E,ERR_FOV
+    LD E,ERROR_FIELD_OVERFLOW
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a Too many files error (67) through <ERROR>.
 DERTMF:
-    LD E,ERR_TMF
+    LD E,ERROR_TOO_MANY_FILES
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a File already exists error (58) through <ERROR>.
 DERFAE:
-    LD E,ERR_FAE
+    LD E,ERROR_FILE_ALREADY_EXISTS
     JP ERROR
 
 ;; Reports a Syntax error in a DATA statement against the DATA line (DATLIN), not the line READ is on.
@@ -168,47 +168,47 @@ DATSNE:
 
 ;; Reports a Syntax error (2) through <ERROR>.
 SNERR:
-    LD E,ERR_SN
+    LD E,ERROR_SYNTAX
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a Division by zero error (11) through <ERROR>.
 DV0ERR:
-    LD E,ERR_DV0
+    LD E,ERROR_DIVISION_BY_ZERO
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a NEXT without FOR error (1) through <ERROR>.
 NFERR:
-    LD E,ERR_NF
+    LD E,ERROR_NEXT_WITHOUT_FOR
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a Duplicate Definition error (10) through <ERROR>.
 DDERR:
-    LD E,ERR_DD
+    LD E,ERROR_DUPLICATE_DEFINITION
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports an Undefined user function error (18) through <ERROR>.
 UFERR:
-    LD E,ERR_UF
+    LD E,ERROR_UNDEFINED_USER_FUNCTION
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a RESUME without error error (20) through <ERROR>.
 REERR:
-    LD E,ERR_RE
+    LD E,ERROR_RESUME_WITHOUT_ERROR
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports an Overflow error (6) through <ERROR>.
 OVERR:
-    LD E,ERR_OV
+    LD E,ERROR_OVERFLOW
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a Missing operand error (22) through <ERROR>.
 MOERR:
-    LD E,ERR_MO
+    LD E,ERROR_MISSING_OPERAND
     .byte $01                       ; LD BC,nn: skips the next LD E
 
 ;; Reports a Type mismatch error (13) through <ERROR>.
 TMERR:
-    LD E,ERR_TM
+    LD E,ERROR_TYPE_MISMATCH
 
 ;; Reports the error whose code is in E: records its line for ERL, then resets the stack and goes on in
 ;; <ERRMOR>.
@@ -281,16 +281,16 @@ NOTRAP:
     CALL CRDONZ                     ; start a new line if needed
     LD HL,ERRTAB
     LD A,E
-    CP ERR_TMF+1                    ; past the last disk error
+    CP ERROR_TOO_MANY_FILES+1                    ; past the last disk error
     JP NC,UPERR
-    CP ERR_FOV                      ; a disk error
+    CP ERROR_FIELD_OVERFLOW                      ; a disk error
     JP NC,NTDER2
-    CP ERR_WE+1                     ; a general error
+    CP ERROR_WEND_WITHOUT_WHILE+1                     ; a general error
     JP C,LEPSKP
 UPERR:
-    LD A,ERR_UE+ERR_FOV-ERR_WE-1    ; less $13 below: 21, Unprintable error
+    LD A,ERROR_UNPRINTABLE+ERROR_FIELD_OVERFLOW-ERROR_WEND_WITHOUT_WHILE-1    ; less $13 below: 21, Unprintable error
 NTDER2:
-    SUB ERR_FOV-ERR_WE-1            ; a disk error's message follows the 30 general ones
+    SUB ERROR_FIELD_OVERFLOW-ERROR_WEND_WITHOUT_WHILE-1            ; a disk error's message follows the 30 general ones
     LD E,A
 LEPSKP:
     CALL ST_REM                     ; HL = the next zero byte
@@ -346,7 +346,7 @@ READY:
 REPCAL = * + 1 ;; the address READY calls to print Ok: 0 until INIT stores STROUT's in it
     CALL $0000
     LD A,[ERRFLG]                   ; the last error's code
-    SUB ERR_SN                      ; Syntax error
+    SUB ERROR_SYNTAX                      ; Syntax error
     CALL Z,ERREDT                   ; edit the line it was in
 
 ;; The command loop: reads a line, runs it when it has no line number, and otherwise stores it in the program.
@@ -507,7 +507,7 @@ MLOOPR:
 FINI:
     POP DE                          ; the first line whose link may be wrong
     CALL CHEAD
-    LD HL,TBUFF                     ; a zero byte in CP/M's buffer
+    LD HL,DefaultDma                     ; a zero byte in CP/M's buffer
     LD [HL],$00
     LD [FILPTR],HL                  ; file 0, which LOAD reads, looks closed
     LD HL,[PTRFIL]                  ; keep the current file
@@ -545,7 +545,7 @@ CZLOOP:
 CZLOO2:
     OR A
     JP Z,CZLIN                      ; the line's end
-    CP DBLCON+1                     ; past the last constant token
+    CP DOUBLE_CONSTANT+1                     ; past the last constant token
     JP NC,CZLOOP
     CP $0B                          ; before the first
     JP C,CZLOOP
@@ -576,7 +576,7 @@ SCNLIN:
     PUSH DE
     JP Z,SNGLIN                     ; that line alone
     CALL SYNCHR                     ; a dash must follow
-    .byte TK_MINUS                  ; the minus token
+    .byte TOKEN_MINUS                  ; the minus token
 ALLLST:
     LD DE,$FFFA                     ; 65530: to the end
     CALL NZ,LINSPC                  ; DE = the last line number
@@ -684,14 +684,14 @@ STUFFH:
     POP AF
     SUB ':'                         ; a colon starts crunching again
     JP Z,COLIS
-    CP TK_DATA-':'                  ; the DATA token less the colon
+    CP TOKEN_DATA-':'                  ; the DATA token less the colon
     JP NZ,NODATT
     LD A,$01                        ; DATA: copy the rest as typed
 COLIS:
     LD [DORES],A
     LD [DONUM],A
 NODATT:
-    SUB TK_REM-':'                  ; the REM token less the colon
+    SUB TOKEN_REM-':'                  ; the REM token less the colon
     JP NZ,KLOOP
     PUSH AF                         ; REM: copy to the line's end (terminator 0)
 KRNSTR:
@@ -712,7 +712,7 @@ STRNG2:
     JP KRNSTR
 NTDATA:
     CP '?'                          ; ? for PRINT
-    LD A,TK_PRINT                   ; the PRINT token
+    LD A,TOKEN_PRINT                   ; the PRINT token
     PUSH DE
     PUSH BC
     JP Z,NOTFN2
@@ -727,13 +727,13 @@ NTDATA:
     CALL CHRGTR                     ; skip a character and any spaces
     LD DE,TOTEX
     CALL CHKRES
-    LD A,TK_GOTO                    ; the GOTO token
+    LD A,TOKEN_GOTO                    ; the GOTO token
     JP Z,PUTGOS                     ; lands on the LD A below, so GO TO crunches as GOSUB
     LD DE,SUBTEX
     CALL CHKRES
     JP NZ,NOTGOS
 PUTGOS:
-    LD A,TK_GOSUB                   ; the GOSUB token
+    LD A,TOKEN_GOSUB                   ; the GOSUB token
     POP BC                          ; drop the saved text pointer
     JP NOTFN2
 
@@ -800,9 +800,9 @@ LOPPSI:
     CP '('                          ; TAB( and the like need no separator
     JP Z,ISRESW
     LD A,[DE]                       ; A = the token
-    CP TK_FN                        ; FN
+    CP TOKEN_FN                        ; FN
     JP Z,ISRESW
-    CP TK_USR                       ; USR
+    CP TOKEN_USR                       ; USR
     JP Z,ISRESW
     CALL MAKUPL
     CP '.'                          ; a dot continues a name
@@ -820,7 +820,7 @@ ISRESW:
     POP DE
     OR $80
     PUSH AF
-    LD A,TK_FUNCTION                ; functions follow it
+    LD A,TOKEN_FUNCTION                ; functions follow it
     CALL KRNSAV
     XOR A
     LD [DONUM],A                    ; numbers are constants
@@ -863,20 +863,20 @@ NOTFN3:
 
 ;; The tokens a line number may follow, which NOTFN2 looks for, ending in 0.
 LINRES:
-    .byte TK_RESTORE                ; RESTORE
-    .byte TK_AUTO                   ; AUTO
-    .byte TK_RENUM                  ; RENUM
-    .byte TK_DELETE                 ; DELETE
-    .byte TK_EDIT                   ; EDIT
-    .byte TK_RESUME                 ; RESUME
-    .byte TK_ERL                    ; ERL
-    .byte TK_ELSE                   ; ELSE
-    .byte TK_RUN                    ; RUN
-    .byte TK_LIST                   ; LIST
-    .byte TK_LLIST                  ; LLIST
-    .byte TK_GOTO                   ; GOTO
-    .byte TK_THEN                   ; THEN
-    .byte TK_GOSUB                  ; GOSUB
+    .byte TOKEN_RESTORE                ; RESTORE
+    .byte TOKEN_AUTO                   ; AUTO
+    .byte TOKEN_RENUM                  ; RENUM
+    .byte TOKEN_DELETE                 ; DELETE
+    .byte TOKEN_EDIT                   ; EDIT
+    .byte TOKEN_RESUME                 ; RESUME
+    .byte TOKEN_ERL                    ; ERL
+    .byte TOKEN_ELSE                   ; ELSE
+    .byte TOKEN_RUN                    ; RUN
+    .byte TOKEN_LIST                   ; LIST
+    .byte TOKEN_LLIST                  ; LLIST
+    .byte TOKEN_GOTO                   ; GOTO
+    .byte TOKEN_THEN                   ; THEN
+    .byte TOKEN_GOSUB                  ; GOSUB
     .byte $00
 NOTFN4:
     XOR A                           ; numbers are constants
@@ -888,20 +888,20 @@ NOTRS6:
     POP AF
     POP BC
     POP DE
-    CP TK_ELSE                      ; the ELSE token
+    CP TOKEN_ELSE                      ; the ELSE token
     PUSH AF
     CALL Z,KRNSVC                   ; a colon before ELSE
     POP AF
-    CP TK_WHILE                     ; the WHILE token
+    CP TOKEN_WHILE                     ; the WHILE token
     JP NZ,CKSNGQ
     CALL KRNSAV
-    LD A,TK_PLUS                    ; the plus token after it
+    LD A,TOKEN_PLUS                    ; the plus token after it
 CKSNGQ:
-    CP TK_APOSTROPHE                ; the apostrophe's token
+    CP TOKEN_APOSTROPHE                ; the apostrophe's token
     JP NZ,NTSNGT
     PUSH AF
     CALL KRNSVC                     ; a colon
-    LD A,TK_REM                     ; the REM token
+    LD A,TOKEN_REM                     ; the REM token
     CALL KRNSAV
     POP AF
     PUSH AF                         ; the terminator for KRNSTR, never found
@@ -928,7 +928,7 @@ NUMTRY:
     JP Z,FLTGET                     ; a constant
     CP '.'                          ; LIST . and EDIT .
     JP Z,STUFFH
-    LD A,LINCON                     ; the line number token
+    LD A,LINE_NUMBER                     ; the line number token
     CALL KRNSAV
     PUSH DE
     CALL LINGET                     ; DE = the line number
@@ -967,10 +967,10 @@ FLTGET:
     JP NZ,NTINTG
     LD A,L
     LD H,L
-    LD L,IN2CON                     ; token $0F and the byte
+    LD L,SHORT_INTEGER                     ; token $0F and the byte
     CP $0A
     JP NC,SAVI
-    ADD A,ONECON                    ; 0 to 9: tokens $11 to $1A
+    ADD A,SMALL_INTEGER                    ; 0 to 9: tokens $11 to $1A
     JP POPSTF
 NTINTG:
     PUSH AF                         ; A = VALTYP, the bytes to copy
@@ -1021,9 +1021,9 @@ NTSNGT:
     POP HL
     CALL MAKUPS                     ; uppercase
     CP 'H'
-    LD A,OCTCON                     ; the octal token
+    LD A,OCTAL_CONSTANT                     ; the octal token
     JP NZ,WUZOCT
-    LD A,HEXCON                     ; the hexadecimal token
+    LD A,HEX_CONSTANT                     ; the hexadecimal token
 WUZOCT:
     CALL KRNSAV
     PUSH DE
@@ -1059,7 +1059,7 @@ KRNSAV:
 
 ;; Reports a Line buffer overflow error (23) through <ERROR>.
 LBOERR:
-    LD E,ERR_LBO
+    LD E,ERROR_LINE_BUFFER_OVERFLOW
     JP ERROR
 
 ;; Copies a variable's name into KBUF in uppercase, setting DONUM so that digits in it stay digits.

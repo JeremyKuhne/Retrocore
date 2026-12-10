@@ -39,10 +39,11 @@
 ;; - Disk1.asm and Disk2.asm ($5161-$5D6E): the file statements and functions, and the CP/M file layer under them.
 ;; - Init.asm ($5D6F-$5FFF): the start-up, which the file buffers and program overwrite once it has run.
 ;;
-;; Equates.asm holds the CP/M names the modules share. Labels are Microsoft's names where GW-BASIC's source or
-;; Level2.asm give them, and descriptive names in Microsoft's style elsewhere; statement and function handlers are
-;; named for their keyword (ST_FOR, FN_LEFT), as in Level2.asm. The debugger looks up NEWSTT, GONE, READY, ERROR,
-;; ST_RUN, ST_CONT, CONSTP, STPEND and ENDCON, for MBASIC's BASIC thread.
+;; Equates.asm holds the names the modules share, in the maintained style: tokens (TOKEN_), function numbers
+;; (FUNCTION_), error codes (ERROR_) and the file data block (FileData). The modules' labels are still Microsoft's
+;; names where GW-BASIC's source or Level2.asm give them, and descriptive names in Microsoft's style elsewhere;
+;; statement and function handlers are named for their keyword (ST_FOR, FN_LEFT), as in Level2.asm. The debugger
+;; looks up NEWSTT, GONE, READY, ERROR, ST_RUN, ST_CONT, CONSTP, STPEND and ENDCON, for MBASIC's BASIC thread.
 ;;
 ;; Maintained by hand. KayproTests check that it assembles to a program compatible byte for byte with MBASIC.COM.
 
@@ -52,7 +53,7 @@
 .include "Equates.asm"
 
 ;; A reserved word in ALPTAB: its letters after the first, the last with bit 7 set, then its token. A function's
-;; is its number less $80 (TF_ABS & $7F), which CRUNCH stores after TK_FUNCTION.
+;; is its number less $80 (FUNCTION_ABS & $7F), which CRUNCH stores after TOKEN_FUNCTION.
 .macro RESWORD rest, token
     .repeat .strlen(rest) - 1, index
     .byte .strat(rest, index)

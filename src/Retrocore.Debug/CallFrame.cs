@@ -23,7 +23,8 @@ namespace Retrocore.Debug;
 /// </param>
 /// <param name="Pulled">
 ///  Whether pulls have taken the stack pointer from its base to below its top, short of popping the whole return
-///  address: P that an interrupt stacked under it, or part of the address.
+///  address: P that an interrupt stacked under it, or part of the address. A push back to its base, or a load of the
+///  stack pointer on its stack that moves it, clears it.
 /// </param>
 internal readonly record struct CallFrame(
     ulong Identity,

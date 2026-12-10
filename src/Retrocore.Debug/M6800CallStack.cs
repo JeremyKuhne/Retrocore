@@ -13,9 +13,9 @@ namespace Retrocore.Debug;
 ///   leaves its return address at S+1, high byte first. An interrupt or <c>SWI</c> pushes seven bytes, PC, X, A, B and
 ///   CC, so PC is at S+6. <c>WAI</c> pushes the same seven bytes before it waits; the interrupt that ends the wait
 ///   pushes nothing, and is followed from the frame <c>WAI</c> left. A call ends as <see cref="CallFrames"/> states:
-///   once an instruction other than a load of S moves S above it (<c>RTS</c>, <c>RTI</c>, <c>PUL</c>, <c>INS</c>), or,
-///   while suspended, its return address is overwritten. <c>LDS</c> and <c>TXS</c> load S, which ends no call: frames
-///   above the new S are suspended.
+///   once instructions other than a load of S move S past its return address (<c>RTS</c>, <c>RTI</c>, or <c>PUL</c>s
+///   and <c>INS</c>es enough to pop it), or, while suspended, its return address is overwritten. <c>LDS</c> and
+///   <c>TXS</c> load S, which ends no call: frames above the new S are suspended.
 ///  </para>
 /// </remarks>
 internal sealed class M6800CallStack : FrameTracker

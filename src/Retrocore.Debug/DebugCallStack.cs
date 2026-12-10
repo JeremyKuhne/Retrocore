@@ -15,9 +15,10 @@ namespace Retrocore.Debug;
 ///   The machine names the stack in use when a call is made, and reads that stack's bytes when the call is checked.
 ///  </para>
 ///  <para>
-///   A call ends as <see cref="CallFrames"/> states: once an instruction other than <c>TXS</c> moves S above it
-///   (<c>RTS</c>, <c>RTI</c>, <c>PLA</c>), or, while suspended, its return address is overwritten. <c>TXS</c> loads S,
-///   which ends no call: frames above the new S are suspended. A push or pull that wraps S past the page's end
+///   A call ends as <see cref="CallFrames"/> states: once instructions other than <c>TXS</c> move S past its return
+///   address (<c>RTS</c>, <c>RTI</c>, or <c>PLA</c>s enough to pop it; a handler's <c>PLA</c> of the P under an
+///   interrupt's return address ends nothing), or, while suspended, its return address is overwritten. <c>TXS</c> loads
+///   S, which ends no call: frames above the new S are suspended. A push or pull that wraps S past the page's end
 ///   overflows the stack, which forgets the calls on it.
 ///  </para>
 /// </remarks>

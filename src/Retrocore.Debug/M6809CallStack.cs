@@ -10,15 +10,15 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   A call is an instruction that lowers S by two and leaves its return address there, big-endian. An interrupt or
-///   <c>SWI</c> stacks the whole register set, twelve bytes with PC on top of the rest, or FIRQ three bytes, CC and
-///   PC; <c>CWAI</c> stacks the whole set before it waits, and the interrupt that wakes it uses that frame. What ran
-///   is judged from the opcode and page byte the CPU fetched and whether it was taking an interrupt, not from memory
-///   read afterwards, so an interrupt taken before an <c>LDS</c> is not that <c>LDS</c>; only <c>JSR</c> indexed, for
-///   its length, and <c>TFR</c>, <c>EXG</c>, <c>PULU</c> and <c>LEAS</c>, for their registers, read their postbyte
-///   from memory. A call ends as <see cref="CallFrames"/> states: once an instruction other than a load of S moves S
-///   above it (<c>RTS</c>, <c>RTI</c>, <c>PULS</c>, <c>LEAS n,S</c>), or, while suspended, its return address is
-///   overwritten. <c>LDS</c>, <c>TFR</c> or <c>EXG</c> into S, <c>PULU</c> of S, and <c>LEAS</c> from another register
-///   or indirect load S, which ends no call: frames above the new S are suspended.
+///   <c>SWI</c> stacks the whole register set, twelve bytes with PC on top of the rest, or FIRQ three bytes, CC and PC;
+///   <c>CWAI</c> stacks the whole set before it waits, and the interrupt that wakes it uses that frame. What ran is
+///   judged from the opcode and page byte the CPU fetched and whether it was taking an interrupt, not from memory read
+///   afterwards, so an interrupt taken before an <c>LDS</c> is not that <c>LDS</c>; only <c>JSR</c> indexed, for its
+///   length, and <c>TFR</c>, <c>EXG</c>, <c>PULU</c> and <c>LEAS</c>, for their registers, read their postbyte from
+///   memory. A call ends as <see cref="CallFrames"/> states: once instructions other than a load of S move S past its
+///   return address (<c>RTS</c>, <c>RTI</c>, or <c>PULS</c> or <c>LEAS n,S</c> enough to pop it), or, while suspended,
+///   its return address is overwritten. <c>LDS</c>, <c>TFR</c> or <c>EXG</c> into S, <c>PULU</c> of S, and <c>LEAS</c>
+///   from another register or indirect load S, which ends no call: frames above the new S are suspended.
 ///  </para>
 /// </remarks>
 internal sealed class M6809CallStack : FrameTracker

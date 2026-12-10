@@ -448,7 +448,7 @@ public sealed class Trs80Model100MachineTests
 
     /// <summary>
     ///  The far end holds the host's characters from the machine's XOFF until its XON, as a terminal with XON/XOFF flow
-    ///  control does, and forgets an XOFF when the line closes.
+    ///  control does, and forgets an XOFF when the line closes or the timer stops.
     /// </summary>
     [TestMethod]
     public void SerialHoldsAfterXoff()
@@ -473,10 +473,12 @@ public sealed class Trs80Model100MachineTests
         _ = bus.In(0xC8);
         bus.Out(0xC8, 0x13);
         machine.Run(1400);
+        bus.Serial.Sender.Send("V"u8);
+        machine.Run(2800);
+        bus.Serial.Uart.HasData.Should().BeFalse("the second XOFF holds the far end");
         bus.Out(0xBA, 0xA5);
         machine.Run(10);
         bus.Out(0xBA, 0x25);
-        bus.Serial.Sender.Send("V"u8);
         machine.Run(1300);
         bus.Serial.Uart.ReceiveData.Should().Be((byte)'V');
 
@@ -484,10 +486,12 @@ public sealed class Trs80Model100MachineTests
         _ = bus.In(0xC8);
         bus.Out(0xC8, 0x13);
         machine.Run(1400);
+        bus.Serial.Sender.Send("U"u8);
+        machine.Run(2800);
+        bus.Serial.Uart.HasData.Should().BeFalse("the third XOFF holds the far end");
         bus.Out(0xB8, 0x43);
         machine.Run(10);
         bus.Out(0xB8, 0xC3);
-        bus.Serial.Sender.Send("U"u8);
         machine.Run(1300);
         bus.Serial.Uart.ReceiveData.Should().Be((byte)'U');
     }

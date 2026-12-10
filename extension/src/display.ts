@@ -393,6 +393,8 @@ function drawBeam(ctx,beam){
 }
 window.addEventListener('message',event=>{
     if(event.data&&event.data.audio){play(event.data.audio);return;}
+    // The screen moved to another session, which let go of the Model II's keys held on the one it left.
+    if(event.data&&event.data.matrixReleased){model2Held.clear();unlatchModel2Repeat();return;}
     if(event.data&&typeof event.data.basic==='boolean'){document.getElementById('basic').hidden=!event.data.basic;return;}
     if(event.data&&event.data.ended){showOff(event.data.ended);return;}
     // A new session's first frame finds its keyboard with no key down, whatever was clicked while the machine was off.

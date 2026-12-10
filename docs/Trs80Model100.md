@@ -192,7 +192,7 @@ that opens `COM:` gets what was waiting in the format it asked for. The host als
 sends and goes on at its XON ($11), as a terminal with XON/XOFF flow control does, so with XON/XOFF on (the setting's
 last letter, `E`) the ROM's queue, which sends XOFF at 40 characters, never overflows. With it off (`D`) the ROM sends
 neither, and a program slower than the line loses what passes 64, as it would on a real line; a $13 the program itself
-sends then holds the host until a $11 or until the port closes. Closing the port, stopping the 81C55's timer, the
+sends then holds the host until a $11, or until the line closes (see below). Closing the port, stopping the 81C55's timer, the
 power going off and a reset all end the host's hold. With XON/XOFF on, the ROM's own note that it sent XOFF (AUTXOF)
 survives a `CLOSE`, so a port reopened while it was set sends no XOFF until the ROM has sent its XON, which it does at
 its first read with fewer than 3 characters queued. A character that arrives before the last was read overwrites it

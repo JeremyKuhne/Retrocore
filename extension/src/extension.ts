@@ -87,8 +87,11 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     let callLines: CycleLine[] = [];
     // Each session's counts; the editors show the session the screen shows.
     const sessionCycles = new SessionCycles<string>();
+    // The session whose counts the editors show.
+    let cyclesShown: string | undefined;
     const showCycles = (session: vscode.DebugSession | undefined): void => {
-        ({ lines: cycleLines, calls: callLines } = sessionCycles.get(session?.id));
+        cyclesShown = session?.id;
+        ({ lines: cycleLines, calls: callLines } = sessionCycles.get(cyclesShown));
         annotate();
     };
     const cycleDecorations = new Map<number, vscode.TextEditorDecorationType>();
@@ -160,6 +163,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     // For the tests: the name of the ended session the panel offers to restart, if it does.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.ended", () =>
         panel !== undefined && displaySession === undefined ? endedSession?.name : undefined));
+    // For the tests: the id of the session whose source cycle counts the editors show.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.cycles", () => cyclesShown));
     // For the tests: the id of the session the panel shows, if it shows one.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.display.session", () =>
         panel !== undefined ? displaySession?.id : undefined));
@@ -187,10 +192,12 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     void panel.webview.postMessage({ ended: { name: session.name } }).then(undefined, showError);
                 }
             }
-            cycleLines = [];
-            callLines = [];
-            annotate();
         }
+
+        // Its counts go with it, whether the screen showed it or, with the screen at Machine off, they were shown. (A
+        // move of the screen always shows its session's counts, so cyclesShown is the shown session's while it shows
+        // one.)
+        if (cyclesShown === session.id) showCycles(undefined);
     }));
     // Clears the counts the editors show: the session the screen shows, or else the active one.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.clearCycles", async () => {
@@ -199,7 +206,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         try {
             await session.customRequest("retro/cycles", { clear: true });
             sessionCycles.clear(session.id);
-            if (displaySession === undefined || displaySession === session) showCycles(session);
+            showCycles(session);
         } catch (error) { await showError(error); }
     }));
     // Model I media: each command sends retro/media to the active session.
@@ -494,7 +501,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                             lines: message.body.lines,
                             calls: Array.isArray(calls) && calls.every(isCycleLine) ? calls : []
                         });
-                        // Another session's counts wait until the screen shows it.
+                        // Another session's counts wait until the screen shows it; at Machine off, any session's show.
                         if (displaySession === undefined || displaySession === session) showCycles(session);
                         return;
                     }

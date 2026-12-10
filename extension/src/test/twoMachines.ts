@@ -91,8 +91,10 @@ export async function testTwoMachines(workspace: vscode.WorkspaceFolder): Promis
             await new Promise(resolve => setTimeout(resolve, 50));
         }
 
-        // The BASIC button opens the program of the machine the panel shows, which it names, though another is
-        // active: here the second, at Level II's READY once its memory size is answered.
+        // The editors' source cycle counts are those of the session the panel shows. The panel's BASIC button names
+        // that session to retrocore.basic.open, which opens the program of the session it is given though another is
+        // active: here, given the second, at Level II's READY once its memory size is answered.
+        assert.equal(await vscode.commands.executeCommand<string | undefined>("retrocore.display.cycles"), first.id);
         await second.customRequest("retro/type", { text: "\r" });
         for (const end = Date.now() + 20000; ;) {
             const display = await second.customRequest("retro/display") as { rows?: string[] };
@@ -115,6 +117,8 @@ export async function testTwoMachines(workspace: vscode.WorkspaceFolder): Promis
         await stop(first);
         first = undefined;
         await waitShown(second, "the second machine, after the first ended");
+        assert.equal(await vscode.commands.executeCommand<string | undefined>("retrocore.display.cycles"), second.id,
+            "the cycle counts follow the panel to the second");
     } finally {
         if (second !== undefined) await stop(second);
         if (first !== undefined) await stop(first);

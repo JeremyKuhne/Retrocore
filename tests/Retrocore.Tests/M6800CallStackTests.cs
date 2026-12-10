@@ -284,7 +284,8 @@ public class M6800CallStackTests
         calls.InInterrupt().Should().BeFalse();
         calls.Depth().Should().Be(1);
 
-        // The interrupt that ends a WAI is one too.
+        // The interrupt that ends a WAI is one too: a WAI at $2001 has stacked the registers, with PC the $2002 after it,
+        // and the response pushes nothing more.
         memory.Set(Handler + 6, 0x20, 0x02);
         calls.Complete(Frame(0x2002, Handler), Frame(0x4000, Handler), fromWait: true);
         calls.InInterrupt().Should().BeTrue("the response out of WAI");

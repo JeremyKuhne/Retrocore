@@ -192,8 +192,10 @@ that opens `COM:` gets what was waiting in the format it asked for. The host als
 sends and goes on at its XON ($11), as a terminal with XON/XOFF flow control does, so with XON/XOFF on (the setting's
 last letter, `E`) the ROM's queue, which sends XOFF at 40 characters, never overflows. With it off (`D`) the ROM sends
 neither, and a program slower than the line loses what passes 64, as it would on a real line; a $13 the program itself
-sends then holds the host until a $11 or until the port closes, which forgets an XOFF, as do the power going off and a
-reset. A character that arrives before the last was read overwrites it and sets the overrun bit, as the IM6402's data
+sends then holds the host until a $11 or until the port closes. Closing the port, the power going off and a reset all
+forget an XOFF. The ROM keeps its own note that it sent XOFF (AUTXOF) across a `CLOSE`, so a port reopened while it
+was set sends no XOFF until the ROM has sent its XON, which it does at its first read with fewer than 3 characters
+queued. A character that arrives before the last was read overwrites it and sets the overrun bit, as the IM6402's data
 sheet has it; the host's never do. BASIC's `LINE INPUT #` reads the character after a carriage return to see whether
 it is a line feed, so a line the host sends ends with both; text sent from the host's **Send** goes with its line
 endings as carriage returns, so end it with an empty line too. CTS and DSR read not asserted, and the ROM does not

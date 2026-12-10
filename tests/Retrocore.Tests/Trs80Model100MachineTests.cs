@@ -468,7 +468,8 @@ public sealed class Trs80Model100MachineTests
         bus.Serial.Uart.ReceiveData.Should().Be((byte)'W');
         bus.Serial.Device.Held.ToArray().Should().Equal(0x13, 0x11);
 
-        // Closing the line (RTS off) forgets an XOFF, so the next to open it is not held.
+        // Closing the line forgets an XOFF, so the next to open it is not held: port B $A5 is $25 with bit 7 set, RTS
+        // off. The W is read first, so the UART can take the V.
         _ = bus.In(0xC8);
         bus.Out(0xC8, 0x13);
         machine.Run(1400);
@@ -478,6 +479,17 @@ public sealed class Trs80Model100MachineTests
         bus.Serial.Sender.Send("V"u8);
         machine.Run(1300);
         bus.Serial.Uart.ReceiveData.Should().Be((byte)'V');
+
+        // So does stopping the timer, which a reset does too.
+        _ = bus.In(0xC8);
+        bus.Out(0xC8, 0x13);
+        machine.Run(1400);
+        bus.Out(0xB8, 0x43);
+        machine.Run(10);
+        bus.Out(0xB8, 0xC3);
+        bus.Serial.Sender.Send("U"u8);
+        machine.Run(1300);
+        bus.Serial.Uart.ReceiveData.Should().Be((byte)'U');
     }
 
     // Ports A and B as outputs, the timer at a count of 8 (19,200 baud) and the UART at 8N1.

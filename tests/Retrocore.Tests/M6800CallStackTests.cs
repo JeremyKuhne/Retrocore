@@ -153,8 +153,8 @@ public class M6800CallStackTests
     }
 
     /// <summary>
-    ///  A call ends when S rises past its return address. Its return address rewritten while it is on the stack keeps it; rewritten
-    ///  once a load has moved S away, the stack was reused, and it is lost.
+    ///  A call ends when S rises past its return address. Its return address rewritten while it is on the stack keeps
+    ///  it; rewritten once a load has moved S away, the stack was reused, and it is lost.
     /// </summary>
     [TestMethod]
     public void CallsEndWhenPoppedOrTheirSuspendedSlotGoes()

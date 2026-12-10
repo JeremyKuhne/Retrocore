@@ -84,7 +84,8 @@ internal sealed class M6809CallStack : FrameTracker
                     caller[RegisterS] = (ushort)caller.StackPointer;
                 }
 
-                Calls.Push(caller, pc, after.StackPointer, caller.StackPointer, stack: 0, slot & 0xFFFF, interrupt: true);
+                Calls.Push(
+                    caller, pc, after.StackPointer, caller.StackPointer, stack: 0, slot & 0xFFFF, interrupt: true);
             }
 
             return;
@@ -97,7 +98,14 @@ internal sealed class M6809CallStack : FrameTracker
                 ushort stored = Word(after.StackPointer);
                 if (stored == (ushort)(pc + length))
                 {
-                    Calls.Push(before, stored, after.StackPointer, before.StackPointer, stack: 0, after.StackPointer, interrupt: false);
+                    Calls.Push(
+                        before,
+                        stored,
+                        after.StackPointer,
+                        before.StackPointer,
+                        stack: 0,
+                        after.StackPointer,
+                        interrupt: false);
                 }
 
                 break;
@@ -107,7 +115,8 @@ internal sealed class M6809CallStack : FrameTracker
                 ushort entire = Word(slot);
                 if (entire == (ushort)(pc + length))
                 {
-                    Calls.Push(before, entire, after.StackPointer, before.StackPointer, stack: 0, slot, interrupt: false);
+                    Calls.Push(
+                        before, entire, after.StackPointer, before.StackPointer, stack: 0, slot, interrupt: false);
                 }
 
                 break;

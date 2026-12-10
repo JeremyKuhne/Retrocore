@@ -101,19 +101,19 @@ public class DebugCallStackTests
     /// <summary>
     ///  A handler that pulls the P an interrupt stacked under its return address, to test its B flag, and pushes it
     ///  back, as the BBC Micro's MOS does on every IRQ and BRK, is still in the interrupt: the pull leaves the return
-    ///  address on the stack. Its RTI ends it.
+    ///  address on the stack. TSX then TXS, which loads S where it already is, changes nothing. Its RTI ends it.
     /// </summary>
     [TestMethod]
     public void PullingAnInterruptsStackedStatusKeepsItsFrame()
     {
         Apple2Machine machine = Create();
         Load(machine, address: 0x2000, [0xEA, 0xEA, 0xEA]);
-        Load(machine, address: 0x3000, [0x68, 0x48, 0x40]); // PLA; PHA; RTI
+        Load(machine, address: 0x3000, [0x68, 0xBA, 0x9A, 0x48, 0x40]); // PLA; TSX; TXS; PHA; RTI
         DebugCallStack stack = new(machine.Bus);
         Advance(machine, stack);
         machine.Processor.Signals = ProcessorSignals.InterruptRequest;
         Advance(machine, stack);
-        stack.Depth().Should().Be(0, "the IRQ is taken after this NOP");
+        stack.Depth().Should().Be(0, "the response has not started: it comes before the next instruction");
 
         // The response, then the handler's PLA.
         Advance(machine, stack);
@@ -122,6 +122,10 @@ public class DebugCallStackTests
         stack.Depth().Should().Be(1, "PLA took P, not the return address");
         stack.InInterrupt().Should().BeTrue();
         stack.IsSuspended(1).Should().BeFalse();
+
+        Advance(machine, stack);
+        Advance(machine, stack);
+        stack.InInterrupt().Should().BeTrue("TXS loaded S where TSX found it");
 
         Advance(machine, stack);
         stack.InInterrupt().Should().BeTrue("PHA put P back");

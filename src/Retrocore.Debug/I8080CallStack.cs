@@ -69,7 +69,8 @@ internal sealed class I8080CallStack : FrameTracker
         ushort expected = (ushort)(pc + (interrupt ? length - 1 : length));
         if (length != 0 && stored == expected)
         {
-            Calls.Push(before, stored, after.StackPointer, before.StackPointer, stack: 0, after.StackPointer, interrupt);
+            Calls.Push(
+                before, stored, after.StackPointer, before.StackPointer, stack: 0, after.StackPointer, interrupt);
         }
     }
 

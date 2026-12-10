@@ -129,7 +129,7 @@ internal sealed class DebugCallStack : FrameTracker
                 M6502Frames.Of(interrupted),
                 interrupted.ProgramCounter,
                 after.StackPointer,
-                after.StackPointer + 3,
+                after.StackPointer + 3, // past $FF on a stack about to wrap, which Moved forgets
                 _page,
                 after.StackPointer,
                 interrupt: true);

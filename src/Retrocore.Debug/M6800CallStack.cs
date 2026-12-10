@@ -95,7 +95,8 @@ internal sealed class M6800CallStack : FrameTracker
         // SWI stacks the address after it. WAI's frame waits for the interrupt that ends it.
         if (ran == SwiOpcode && lowered == InterruptFrame && Word(slot) == (ushort)(pc + 1))
         {
-            Calls.Push(before, (ushort)(pc + 1), after.StackPointer, before.StackPointer, stack: 0, slot, interrupt: false);
+            Calls.Push(
+                before, (ushort)(pc + 1), after.StackPointer, before.StackPointer, stack: 0, slot, interrupt: false);
             return;
         }
 

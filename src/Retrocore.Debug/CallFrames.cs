@@ -15,11 +15,11 @@ namespace Retrocore.Debug;
 ///   It ends in one of four ways, each observed rather than inferred, which <see cref="FrameEnding"/> reports as
 ///   returned or lost. It returned when instructions that do not load the stack pointer move it up from at or below
 ///   the base to at or above the top, popping the return address, as a return, pulls or an adjustment do (a 16-bit
-///   pointer moves up by less than half its range, so a push never seems to). Pulls that stop short of the top, as a
-///   6502 handler's PLA of the P an interrupt stacked under its return address, leave it pulled: still active, until
-///   the stack pointer reaches the top or comes back down to the base; the
-///   calls made within it that are still tracked on its stack, suspended by a load that left them, were abandoned, as a
-///   longjmp out of them does, and are lost with it. It was overwritten when, while suspended, its return address is no
+///   pointer moves up by less than half its range, so a push never seems to). When it returns, the calls made within it
+///   that are still tracked on its stack, suspended by a load that left them, were abandoned, as a longjmp out of them
+///   does, and are lost with it. Pulls that stop short of the top, as a 6502 handler's PLA of the P an interrupt
+///   stacked under its return address, leave it pulled: still active, until the stack pointer reaches the top or comes
+///   back down to the base, or a load moves it. It was overwritten when, while suspended, its return address is no
 ///   longer where the push put it; replaced when another call or interrupt pushes its return address in the same place;
 ///   forgotten by a reset, a run that follows no calls, a 6502 stack page that wraps, or more frames than the tracker
 ///   keeps. All but returning lose the frame.
@@ -94,7 +94,14 @@ internal sealed class CallFrames
     ///  Whether an interrupt pushed it, or the 6502's <c>BRK</c>, which stacks as one; other software interrupts count
     ///  as calls.
     /// </param>
-    internal void Push(in DebugFrame caller, ushort returnAddress, int stackBase, int top, int stack, int slot, bool interrupt)
+    internal void Push(
+        in DebugFrame caller,
+        ushort returnAddress,
+        int stackBase,
+        int top,
+        int stack,
+        int slot,
+        bool interrupt)
     {
         for (int i = _frames.Count - 1; i >= 0; i--)
         {
@@ -121,7 +128,7 @@ internal sealed class CallFrames
                 CallFrame frame = _frames[i];
                 if (frame.Stack != stack || !Holds(before, frame) || Holds(after, frame.Base)) { continue; }
 
-                // Short of the top, pulls took what was stacked under the return address, not the address.
+                // Short of the top, pulls have not yet popped the whole return address.
                 if (Holds(after, frame.Top - 1))
                 {
                     if (!frame.Pulled)
@@ -146,9 +153,10 @@ internal sealed class CallFrames
                 End(i, FrameEnding.Returned);
             }
         }
-        else if (_pulled != 0 && (load || after != before))
+        else if (_pulled != 0 && after != before)
         {
-            // Back at the base, or a load: what was pulled is pushed again, or the pointer no longer follows pulls.
+            // Back at the base, or a load that moves it: what was pulled is pushed again, or the pointer no longer
+            // follows pulls. A load that leaves it where it was, as TSX then TXS, changes nothing.
             for (int i = _frames.Count - 1; i >= 0; i--)
             {
                 CallFrame frame = _frames[i];

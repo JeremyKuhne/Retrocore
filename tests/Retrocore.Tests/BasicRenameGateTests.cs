@@ -108,7 +108,15 @@ public sealed partial class BasicRenameGateTests
     ///  of the native sources, each with its old name in <c>;; Also:</c>, keeps every ROM's bytes and leaves every
     ///  BASIC test green without changing it.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   It runs alone: its own five hundred cases, assembled from the native sources in parallel, collect the heap so
+    ///   often that a test running beside it can wait many seconds for an allocation, which made debugger tests waiting
+    ///   thirty seconds for a stop time out.
+    ///  </para>
+    /// </remarks>
     [TestMethod]
+    [DoNotParallelize]
     public void RenamingALabelLeavesTheTestsGreen()
     {
         string scratch = Directory.CreateTempSubdirectory("retrocore-rename").FullName;

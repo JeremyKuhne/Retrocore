@@ -254,30 +254,41 @@ public class BasicSaveInterruptTests
     }
 
     // Launches a one-line program, which ends at the prompt, and stops at an IRQ's handler half a second of IRQs on.
-    // The caller deletes the program's file.
+    // The caller deletes the program's file and disposes the client; on a failure here, this does both.
     private static DapTestClient StopInHandler(JsonObject launch, string dialect, ushort handler, out string program)
     {
         program = Path.Join(Path.GetTempPath(), $"retrocore-save-{Environment.ProcessId}-{Guid.NewGuid():N}.{dialect}.bas");
         File.WriteAllText(program, "10 A=1\n");
         DapTestClient client = new();
-        client.Request("initialize", []);
-        launch["basic"] = program;
-        launch["stopOnEntry"] = false;
-        launch["speed"] = "max";
-        client.Request("launch", launch);
-        client.Request("setInstructionBreakpoints", new()
+        try
         {
-            ["breakpoints"] = new JsonArray(new JsonObject
+            client.Request("initialize", []);
+            launch["basic"] = program;
+            launch["stopOnEntry"] = false;
+            launch["speed"] = "max";
+            client.Request("launch", launch);
+            client.Request("setInstructionBreakpoints", new()
             {
-                ["instructionReference"] = $"0x{handler:X4}", ["hitCondition"] = "30"
-            })
-        });
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["instructionReference"] = $"0x{handler:X4}", ["hitCondition"] = "30"
+                })
+            });
 
-        client.Request("configurationDone", []);
-        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
-        Register(client, "PC").Should().Be(handler);
-        client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
-        return client;
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            Register(client, "PC").Should().Be(handler);
+            client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
+            return client;
+        }
+        catch
+        {
+            // The caller's using and finally have not started: a machine left running at max speed would slow every
+            // test after this one.
+            client.Dispose();
+            File.Delete(program);
+            throw;
+        }
     }
 
     // A register's value, from the start of the result the debugger evaluates it to, such as $10.

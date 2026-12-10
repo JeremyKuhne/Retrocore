@@ -49,13 +49,14 @@ async function start(workspace: vscode.WorkspaceFolder, configuration: vscode.De
     return session;
 }
 
-// Stops a session and waits for it to end.
+// Stops a session and waits for it to end, for at most ten seconds, as one that ended already sends no end again.
 async function stop(session: vscode.DebugSession): Promise<void> {
     let listener: vscode.Disposable | undefined;
     const ended = new Promise<void>(resolve => {
         listener = vscode.debug.onDidTerminateDebugSession(stopped => {
             if (stopped.id === session.id) resolve();
         });
+        setTimeout(resolve, 10000);
     });
     try {
         await vscode.debug.stopDebugging(session);
@@ -83,8 +84,8 @@ export async function testTwoMachines(workspace: vscode.WorkspaceFolder): Promis
         second = await start(workspace, model1);
         assert.notEqual(second.id, first.id);
 
-        // Both run, sending frames; the panel stays on the first, which VS Code keeps active (VS Code 1.146, as
-        // runTest.ts pins, makes neither a session starting beside one running nor its pause active).
+        // Both run, sending frames; the panel stays on the first, which VS Code keeps active (VS Code 1.146, which
+        // runTest.ts downloads, makes neither a session starting beside one running nor its pause active).
         for (let sample = 0; sample < 20; sample++) {
             assert.equal(await shown(), first.id, "the panel does not move with the second machine's frames");
             await new Promise(resolve => setTimeout(resolve, 50));
@@ -97,9 +98,8 @@ export async function testTwoMachines(workspace: vscode.WorkspaceFolder): Promis
         await second.customRequest("continue", { threadId: 1 });
 
         // The one shown ending, the panel moves to the other as it sends its next frame.
-        const ending = first;
+        await stop(first);
         first = undefined;
-        await stop(ending);
         await waitShown(second, "the second machine, after the first ended");
     } finally {
         if (second !== undefined) await stop(second);

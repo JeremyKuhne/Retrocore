@@ -428,7 +428,7 @@ export async function run(): Promise<void> {
         await vscode.debug.stopDebugging();
     }
 
-    // Last, as the machine it starts last becomes the off machine the earlier tests set up.
+    // Last, as the machine a session starts last becomes the off machine, which the earlier tests rely on.
     await testTwoMachines(workspace);
 }
 

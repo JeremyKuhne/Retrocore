@@ -282,11 +282,11 @@ public sealed class Trs80Model100MachineTests
     }
 
     /// <summary>
-    ///  The UART's status shows its transmitter empty, no errors and no carrier, with RP, +5V and power good high, and
-    ///  ports no device answers read $FF.
+    ///  The UART's status shows its transmit buffer empty, no errors and no carrier, with RP, +5V and power good high,
+    ///  and ports no device answers read $FF.
     /// </summary>
     [TestMethod]
-    public void UnconnectedPorts()
+    public void UartStatusAndUnusedPorts()
     {
         Trs80Model100Machine machine = Build($"{Setup}\n        hlt");
         machine.Bus.PeekPort(0xD8).Should().Be(0xF0);
@@ -294,6 +294,112 @@ public sealed class Trs80Model100MachineTests
         machine.Bus.PeekPort(0x00).Should().Be(0xFF);
         machine.Processor.Variant.Should().Be(I8080Variant.I8085);
         ((IMachine)machine).Id.Should().Be("trs80-model100");
+    }
+
+    /// <summary>
+    ///  The printer takes the byte on the 81C55's port A as port $E0 bit 1 rises, and nothing as it stays set or falls.
+    /// </summary>
+    [TestMethod]
+    public void PrinterTakesPortAOnTheStrobe()
+    {
+        Trs80Model100Bus bus = Build($"{Setup}\n        hlt").Bus;
+        bus.Out(0xB8, 0x03);
+        bus.Out(0xB9, (byte)'A');
+        bus.Out(0xE8, 0x02);
+        bus.Out(0xE8, 0x02);
+        bus.Out(0xB9, (byte)'B');
+        bus.Out(0xE8, 0x00);
+        bus.Out(0xE8, 0x02);
+        bus.Printer.Held.ToArray().Should().Equal((byte)'A', (byte)'B');
+    }
+
+    /// <summary>
+    ///  The host's characters wait while the UART is on the modem or RTS is off, then a character's time after RTS,
+    ///  at the timer's rate; DR drives RST 6.5 until a read of $C8, which a peek does not do.
+    /// </summary>
+    [TestMethod]
+    public void SerialReceivesOnceRtsIsAsserted()
+    {
+        Trs80Model100Machine machine = Build($"{Setup}\n        hlt");
+        Trs80Model100Bus bus = machine.Bus;
+        StartSerial(bus);
+        bus.Out(0xBA, 0xED);
+        bus.Serial.CyclesPerCharacter.Should().Be(1280, "10 bits of 16 clocks of a count of 8");
+        bus.Serial.Sender.Send("HI"u8);
+        machine.Run(5000);
+        bus.Serial.Uart.HasData.Should().BeFalse("the modem has no line");
+
+        bus.Out(0xBA, 0x25);
+        machine.Run(1279);
+        bus.Serial.Uart.HasData.Should().BeFalse("the far end waits a character's time after RTS");
+        machine.Run(1);
+        bus.Serial.Uart.HasData.Should().BeTrue();
+        machine.StepCycle();
+        (machine.Processor.Signals & I8080Signals.Restart65).Should().NotBe(0);
+        bus.PeekPort(0xC8).Should().Be((byte)'H');
+        bus.Serial.Uart.HasData.Should().BeTrue("a peek leaves DR");
+        bus.In(0xC8).Should().Be((byte)'H');
+        machine.StepCycle();
+        (machine.Processor.Signals & I8080Signals.Restart65).Should().Be(0);
+        machine.Run(1280);
+        bus.In(0xC8).Should().Be((byte)'I');
+    }
+
+    /// <summary>
+    ///  What the UART sends on the modem is lost; on the RS-232 connector it goes to the serial port's output a
+    ///  character's time later, while the status shows the transmit buffer full until the shift register takes it.
+    /// </summary>
+    [TestMethod]
+    public void SerialSendsOnTheConnectorOnly()
+    {
+        Trs80Model100Machine machine = Build($"{Setup}\n        hlt");
+        Trs80Model100Bus bus = machine.Bus;
+        StartSerial(bus);
+        bus.Out(0xBA, 0xED);
+        bus.Out(0xC8, (byte)'X');
+        machine.Run(2000);
+        bus.Serial.Device.Held.Length.Should().Be(0, "the modem has no line");
+
+        bus.Out(0xBA, 0x25);
+        bus.Out(0xC8, (byte)'Y');
+        bus.PeekPort(0xD8).Should().Be(0xE0, "the transmit buffer is full");
+        machine.Run(16);
+        bus.PeekPort(0xD8).Should().Be(0xF0);
+        machine.Run(1300);
+        bus.Serial.Device.Held.ToArray().Should().Equal((byte)'Y');
+    }
+
+    /// <summary>
+    ///  A state captured in the middle of a character restores it there: the rest of it goes out again, to the host's
+    ///  output, which the state does not keep.
+    /// </summary>
+    [TestMethod]
+    public void SerialRestoresInTheMiddleOfACharacter()
+    {
+        Trs80Model100Machine machine = Build($"{Setup}\n        hlt");
+        Trs80Model100Bus bus = machine.Bus;
+        StartSerial(bus);
+        bus.Out(0xBA, 0x25);
+        bus.Out(0xC8, (byte)'Z');
+        machine.Run(600);
+        MachineState state = machine.Capture();
+        machine.Run(1000);
+        bus.Serial.Device.Held.ToArray().Should().Equal((byte)'Z');
+        machine.Restore(state);
+        machine.Run(600);
+        bus.Serial.Device.Held.ToArray().Should().Equal((byte)'Z');
+        machine.Run(400);
+        bus.Serial.Device.Held.ToArray().Should().Equal((byte)'Z', (byte)'Z');
+    }
+
+    // Ports A and B as outputs, the timer at a count of 8 (19,200 baud) and the UART at 8N1.
+    private static void StartSerial(Trs80Model100Bus bus)
+    {
+        bus.Out(0xB8, 0x03);
+        bus.Out(0xBC, 8);
+        bus.Out(0xBD, 0x40);
+        bus.Out(0xB8, 0xC3);
+        bus.Out(0xD8, 0x1C);
     }
 
     private static Trs80Model100Machine Build(string source, byte[]? option = null, int ramKilobytes = 32)

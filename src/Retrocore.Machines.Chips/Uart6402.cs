@@ -14,17 +14,19 @@ namespace Retrocore.Machines.Chips;
 ///   (written, as CRL loads it) and the status lines (read). The control register's bits, as the TRS-80 Model 100
 ///   wires them (its <i>Technical Reference Manual</i>, Table 3-5): 0 SBS, two stop bits (one and a half for 5-bit
 ///   characters), 1 EPE, even parity, 2 PI, no parity, 3 and 4 CLS1 and CLS2, the character's length, 5 to 8 bits.
-///   <see cref="Status"/> gives DR, OE, FE, PE, TBRE and TRE as flags for the board to place.
+///   <see cref="Status"/> gives DR, OE, TBRE and TRE as flags for the board to place; FE and PE are never set
+///   here.
 ///  </para>
 ///  <para>
 ///   <see cref="Clock"/> is one cycle of the 16x clock, which the transmitter and receiver share here (TRC and RRC
 ///   tied, as on the Model 100). A character written to the empty transmit buffer moves to the idle shift register at
 ///   the next clock, which empties the buffer (TBRE); it takes its start bit, data, parity and stop bits, 16 clocks a
 ///   bit, and <see cref="Transmitted"/> receives it as its last bit leaves. The other end of the line delivers whole
-///   characters with <see cref="Receive"/>, as their last bit arrives, pacing them by
-///   <see cref="ClocksPerCharacter"/>. A character that arrives while DR is set is lost, and sets OE; the one in the
-///   buffer stays. <see cref="ReadData"/> clears DR, as the board's read pulses DRR. Parity and framing errors cannot
-///   arise from whole characters, so PE and FE stay clear. A break is not sent.
+///   characters with <see cref="Receive"/>, pacing them by <see cref="ClocksPerCharacter"/>. Each goes into the receive
+///   buffer and sets DR; OE tells whether DR was still set, so a character not read in time is overwritten and OE stays
+///   set until the next one arrives in time, as the data sheet in the <i>Technical Reference Manual</i> has it. <see
+///   cref="ReadData"/> clears DR alone, as the board's read pulses DRR. Parity and framing errors cannot arise from
+///   whole characters, so PE and FE stay clear. A break is not sent.
 ///  </para>
 /// </remarks>
 public sealed partial class Uart6402
@@ -35,7 +37,7 @@ public sealed partial class Uart6402
     public const byte DataReady = 0x01;
 
     /// <summary>
-    ///  OE: a character arrived before the previous one was read, and was lost.
+    ///  OE: the last character arrived before the one before it was read, and overwrote it.
     /// </summary>
     public const byte OverrunError = 0x02;
 
@@ -157,29 +159,23 @@ public sealed partial class Uart6402
     }
 
     /// <summary>
-    ///  Reads the receive buffer, which clears DR and OE, as the board's read pulses DRR.
+    ///  Reads the receive buffer, which clears DR, as the board's read pulses DRR; OE stays.
     /// </summary>
     /// <returns>The character.</returns>
     public byte ReadData()
     {
         HasData = false;
-        _overrun = false;
         return ReceiveData;
     }
 
     /// <summary>
-    ///  Delivers a character from the line, as its last bit arrives. If the previous one has not been read, the new
-    ///  one is lost and OE set.
+    ///  Delivers a character from the line, as its last bit arrives: it goes into the receive buffer, overwriting one
+    ///  not yet read, which sets OE; one that arrives in time clears it.
     /// </summary>
     /// <param name="value">The character.</param>
     public void Receive(byte value)
     {
-        if (HasData)
-        {
-            _overrun = true;
-            return;
-        }
-
+        _overrun = HasData;
         ReceiveData = Mask(value);
         HasData = true;
     }

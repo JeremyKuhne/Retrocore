@@ -31,5 +31,10 @@ public sealed partial class Trs80Model100Bus
         ///  The modem port's last value.
         /// </summary>
         internal byte ModemControl;
+
+        /// <summary>
+        ///  The CPU cycles the RS-232 line has been ready to send.
+        /// </summary>
+        internal int SerialReady;
     }
 }

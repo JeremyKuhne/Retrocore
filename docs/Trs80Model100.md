@@ -182,17 +182,20 @@ timer. The display panel plays it while the machine runs at its own speed, as it
 ## The serial port and printer
 
 **The RS-232 port** is the IM6402 UART on the RS-232 connector, the `serial` device. Its 16x clock is the 81C55's
-timer output, which the ROM sets to 16 times the bit's length (a count of 8 for 19,200 baud, 512 for 300), so a
-character takes its start, data, parity and stop bits at the rate and format `STAT`, `OPEN "COM:..."` or TELCOM
-set. What the machine sends goes to the file **Record** names (`.txt` or `.bin`), as the other machines' serial ports
-do ([Devices.md](Devices.md)); what the host **sends** arrives a character at a time at the line's rate, each once the
-last has been read, through RST 6.5 and the ROM's 64-character queue. The UART takes a character in the format it
-has then, so send once the program has opened the port: one sent before `OPEN` arrives in the format the ROM left.
-BASIC's `LINE INPUT #` reads the character after a carriage return to see whether it is a line feed, so a line the
-host sends ends with both; text sent from the host's **Send** goes with its line endings as carriage returns, so end
-it with an empty line too. The handshake
-lines are not modelled: CTS and DSR read not asserted, and the ROM does not wait for them. With port B bit 3 set the
-UART is on the modem instead, which has no line: what it sends is lost and nothing arrives.
+timer output, which the ROM sets to a sixteenth of the bit's length (a count of 8 for 19,200 baud, 512 for 300), so a
+character takes its start, data, parity and stop bits at the rate and format `STAT`, `OPEN "COM:..."` or TELCOM set.
+What the machine sends goes to the file **Record** names (`.txt` or `.bin`), as the other machines' serial ports do
+([Devices.md](Devices.md)); what the host **sends** arrives as on a line with flow control: once the ROM has asserted
+RTS (port B bit 7) with the UART on the connector and the timer running, a character's time later, and then a
+character at a time, each once the last has been read, through RST 6.5 and the ROM's 64-character queue. So a program
+that opens `COM:` gets what was waiting in the format it asked for. A character that arrives before the last was read
+overwrites it and sets the overrun bit, as the IM6402's data sheet has it; the host's never do. BASIC's `LINE INPUT #`
+reads the character after a carriage return to see whether it is a line feed, so a line the host sends ends with both;
+text sent from the host's **Send** goes with its line endings as carriage returns, so end it with an empty line too.
+CTS and DSR read not asserted, and the ROM does not wait for them. With port B bit 3 set the UART is on the modem
+instead, which has no line: what it sends is lost and nothing arrives. A state the debugger goes back to keeps the
+UART, a character in the middle of sending included, but not the host's files: running on sends again what it sends
+again.
 
 **The printer** is the parallel port, the `printer` device: the ROM puts each byte on the 81C55's port A and pulses
 STROBE (port `$E0` bit 1), and the byte goes to the file Record names (`.txt` or `.prn`). The printer is never busy.

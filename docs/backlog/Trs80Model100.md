@@ -87,9 +87,9 @@ Address decoding is partial: each device answers all 16 ports of its block (SM0)
   `$B8` (SER). The IM6402 takes 16x the baud rate.
 - **`$C0`** UART data, both ways.
 - **`$D0`** (write) the UART's word format: stop bits, parity, parity inhibit, length. (read) bit 0 modem carrier,
-  1 overrun, 2 framing, 3 parity error, 4 transmit buffer empty, 5 ring, 7 low power (active low).
-- **`$E0`** (write) bit 0 ROM select, bit 1 printer STROBE (low), bit 2 the clock's STB, bit 3 cassette motor;
-  (read) the keyboard rows for the columns strobed low.
+  1 overrun, 2 framing, 3 parity error, 4 transmit buffer empty, 5 RP (ring), 6 +5V, 7 low power (active low).
+- **`$E0`** (write) bit 0 ROM select, bit 1 printer STROBE (set to strobe; the connector's line is active low), bit
+  2 the clock's STB, bit 3 cassette motor; (read) the keyboard rows for the columns strobed low.
 - **`$F0`-`$FF`** the LCD drivers selected by ports A and B: a command or status at `$FE`, data at `$FF`.
 
 ### Where the sources disagree
@@ -503,11 +503,12 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 
 - **The UART.** [`Uart6402`](../../src/Retrocore.Machines.Chips/Uart6402.cs), the IM6402 as the Model 100 wires it
   (the Technical Reference's Table 3-5, and MAME's `kyocera.cpp`): its control register's format, a character's 16x
-  clocks, the transmit buffer and shift register, DR, which drives RST 6.5, and OE; reading the data clears DR, as
-  the board pulses DRR. Its clock is the 81C55's timer output, so the baud rate is the ROM's own (`BAUDTB`).
+  clocks, the transmit buffer and shift register, DR, which drives RST 6.5, and OE, set by a character that
+  overwrites one not read; reading the data clears DR alone, as the board pulses DRR. Its clock is the 81C55's timer output, so the baud rate is the ROM's own (`BAUDTB`).
 - **The RS-232 port and the modem.** [`Trs80Model100Serial`](../../src/Retrocore.Machines.Trs80Model100/Trs80Model100Serial.cs):
   port B bit 3 puts the UART on the modem, which has no line, or on the RS-232 connector, the `serial` device,
-  whose output goes to a file and which takes what the host sends at the line's rate. The status port reads RP, +5V
+  whose output goes to a file and which takes what the host sends at the line's rate, a character's time after the
+  ROM asserts RTS, so the first arrives after `INZCOM` has set the format. The status port reads RP, +5V
   and power good high and no carrier, as MAME's does.
 - **The printer**, the `printer` device: the byte on port A as STROBE goes active; never busy.
 - **Checked.** `PRINT #` to `COM:` sends what MAME's `trsm100` sends to its null modem (`HELLO, LINE` and CR LF at

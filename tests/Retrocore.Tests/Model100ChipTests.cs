@@ -382,8 +382,8 @@ public sealed class Model100ChipTests
     }
 
     /// <summary>
-    ///  A received character sets DR until it is read; one that arrives before then is lost and sets OE, which the
-    ///  read clears.
+    ///  A received character sets DR until it is read; one that arrives before then overwrites it and sets OE, which
+    ///  the read leaves and the next character in time clears.
     /// </summary>
     [TestMethod]
     public void UartOverrunsWhenNotRead()
@@ -394,8 +394,11 @@ public sealed class Model100ChipTests
         uart.HasData.Should().BeTrue();
         uart.Receive(0x32);
         (uart.Status & Uart6402.OverrunError).Should().NotBe(0);
-        uart.ReadData().Should().Be(0x31);
+        uart.ReadData().Should().Be(0x32);
         uart.HasData.Should().BeFalse();
+        (uart.Status & Uart6402.OverrunError).Should().NotBe(0, "the read clears DR alone");
+        uart.Receive(0x33);
         (uart.Status & Uart6402.OverrunError).Should().Be(0);
+        uart.ReadData().Should().Be(0x33);
     }
 }

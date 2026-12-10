@@ -10,8 +10,8 @@
 // steps out to the callers, and shows the LCD's frames and the hardware. A logpoint in a loop the ROM's RST 7.5 keeps
 // interrupting logs once per run, and one at $003C once per interrupt. Then a launch with no program boots to the menu,
 // enters BASIC with ENTER, runs a line typed at it, and turns the power off and back on with Reset. A launch's files go
-// on the menu, BASIC's program is read and written through the debugger, and a program goes onto a tape with CSAVE and
-// back with CLOAD. The Tandy 102's ROM, when present, boots to the menu too. Without the ROM, everything after the
+// on the menu, BASIC's program is read and written through the debugger, LPRINT goes to the printer's file, a line the
+// host sends comes back through the RS-232 port, and a program goes onto a tape with CSAVE and back with CLOAD. The Tandy 102's ROM, when present, boots to the menu too. Without the ROM, everything after the
 // first launch is skipped, which is not a pass.
 
 import { resolve, join } from "node:path";

@@ -14,16 +14,23 @@ namespace Retrocore.Machines.Trs80Model100;
 /// <remarks>
 ///  <para>
 ///   The UART's 16x clock is the timer's output (TO), as the <i>Technical Reference Manual</i> gives it; the ROM sets
-///   the timer's count to 16 times the bit's length in CPU cycles (8 for 19,200 baud, 512 for 300). With port B bit 3
-///   low the UART is on the RS-232 connector: what it sends goes to <see cref="Device"/>, whose file the host names
-///   with Record, and to <see cref="Transmitted"/>, and the other end of the line delivers characters with
-///   <see cref="Receive"/>, as <see cref="Sender"/> does with the host's. With bit 3 high it is on the modem, which has
-///   no telephone line here: what it sends is lost, nothing arrives, and there is never a carrier.
+///   the timer's count to a sixteenth of the bit's length in CPU cycles (8 for 19,200 baud, 512 for 300). With port B
+///   bit 3 low the UART is on the RS-232 connector: what it sends goes to <see cref="Device"/>, whose file the host
+///   names with Record, and to <see cref="Transmitted"/>, and the other end of the line delivers characters with <see
+///   cref="Receive"/>, as <see cref="Sender"/> does with the host's. The other end sends as a line with flow control
+///   does: once RTS (port B bit 7, active low) has been asserted, with the UART on the connector and the timer running,
+///   for a character's time, and then each once the last has been read. So the ROM's <c>INZCOM</c>, which asserts RTS
+///   and selects the connector just before it sets the UART's format, sets it before the first character arrives. With
+///   bit 3 high the UART is on the modem, which has no telephone line here: what it sends is lost, nothing arrives, and
+///   there is never a carrier.
 ///  </para>
 /// </remarks>
 public sealed class Trs80Model100Serial : ISerialLine
 {
     private readonly Pio8155 _pio;
+
+    // CPU cycles the line has been ready to send, up to a character's time.
+    private int _ready;
 
     /// <summary>
     ///  Builds the port.
@@ -49,7 +56,7 @@ public sealed class Trs80Model100Serial : ISerialLine
         "serial",
         "RS-232 port",
         "RS-232C serial port",
-        "IM6402 UART at $C8 and $D8");
+        "IM6402 UART at ports $C0 and $D0");
 
     /// <summary>
     ///  Gets the far end of the RS-232 line, which sends the host's characters to the UART at its rate, each once the
@@ -62,6 +69,11 @@ public sealed class Trs80Model100Serial : ISerialLine
     /// </summary>
     public bool OnModem => (_pio.PortB & 0x08) != 0;
 
+    /// <summary>
+    ///  Gets whether port B bit 7 asserts RTS, active low.
+    /// </summary>
+    public bool RequestToSend => (_pio.PortB & 0x80) == 0;
+
     /// <inheritdoc/>
     public Action<byte>? Transmitted { get; set; }
 
@@ -71,10 +83,19 @@ public sealed class Trs80Model100Serial : ISerialLine
     public int CyclesPerCharacter => Uart.ClocksPerCharacter * _pio.TimerCount;
 
     /// <summary>
-    ///  Gets whether the UART can take a character from the RS-232 line: it is on the RS-232 connector, the timer is
-    ///  clocking it, and its receive buffer is empty.
+    ///  Gets whether the far end may send: the line has been ready (the UART on the RS-232 connector, RTS asserted
+    ///  and the timer clocking it) for a character's time, and the UART's receive buffer is empty.
     /// </summary>
-    public bool CanReceive => !OnModem && _pio.TimerRunning && !Uart.HasData;
+    public bool CanReceive => _ready >= CyclesPerCharacter && !Uart.HasData;
+
+    /// <summary>
+    ///  Gets or sets the CPU cycles the line has been ready, which the bus's state keeps.
+    /// </summary>
+    internal int Ready
+    {
+        get => _ready;
+        set => _ready = value;
+    }
 
     /// <summary>
     ///  Delivers a character from the RS-232 line to the UART; while it is on the modem, the character is lost.
@@ -88,7 +109,19 @@ public sealed class Trs80Model100Serial : ISerialLine
     /// <summary>
     ///  Advances the far end of the line one CPU cycle.
     /// </summary>
-    internal void Tick() => Sender.Advance(1);
+    internal void Tick()
+    {
+        if (OnModem || !RequestToSend || !_pio.TimerRunning)
+        {
+            _ready = 0;
+        }
+        else if (_ready < CyclesPerCharacter)
+        {
+            _ready++;
+        }
+
+        Sender.Advance(1);
+    }
 
     private void Send(byte value)
     {

@@ -48,7 +48,8 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   <item>
 ///    <description>
 ///     <c>$E0</c>: the keyboard's rows (read); written, bit 0 selects the option ROM, bit 1 is the printer's STROBE
-///     (low), bit 2 the clock's STB, bit 3 the cassette's motor.
+///     (set to strobe, inverted to the connector's active-low line), bit 2 the clock's STB, bit 3 the cassette's
+///     motor.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -61,8 +62,9 @@ namespace Retrocore.Machines.Trs80Model100;
 ///  <para>
 ///   Other ports read $FF. The UART is the serial port (<see cref="Serial"/>), whose received data drives RST 6.5;
 ///   its status reads its overrun, framing and parity errors and its transmitter's empty buffer, no carrier, as the
-///   modem has no line, and bits 5 to 7 (RP, +5V and power good) high, as MAME's driver has them. What is printed goes to <see cref="Printer"/>: the byte on the 81C55's
-///   port A is taken as STROBE goes active, port $E0 bit 1 rising, and the printer is never busy.
+///   modem has no line, and bits 5 to 7 (RP, +5V and power good) high, as MAME's driver has them. What is printed
+///   goes to <see cref="Printer"/>: the byte on the 81C55's port A is taken as STROBE goes active, port $E0 bit 1
+///   rising, and the printer is never busy.
 ///  </para>
 ///  <para>
 ///   The buzzer follows port B bit 5 while bit 2 is set; with bit 2 clear, it follows the 81C55's timer output while
@@ -274,8 +276,8 @@ public sealed partial class Trs80Model100Bus : IProcessorBus, IIoBus
     }
 
     /// <summary>
-    ///  Resets the devices, as power-on does: the 81C55's command clears, the option ROM is deselected, the UART empties,
-    ///  and the LCD drivers turn their displays off. RAM and the clock keep running.
+    ///  Resets the devices, as power-on does: the 81C55's command clears, the option ROM is deselected, the UART
+    ///  empties, and the LCD drivers turn their displays off. RAM and the clock keep running.
     /// </summary>
     internal void Reset()
     {
@@ -319,7 +321,8 @@ public sealed partial class Trs80Model100Bus : IProcessorBus, IIoBus
     // The timer's output clocks the UART, and with port B bit 2 clear and bit 5 set it is the buzzer's.
     private void TimerOutputChanged(bool level)
     {
-        if (level) { Serial.Uart.Clock(); }
+        // The timer's output going high as it stops or starts is not a clock.
+        if (level && Pio.TimerRunning) { Serial.Uart.Clock(); }
         if ((Pio.PortB & 0x24) == 0x20) { Speaker = level; }
     }
 

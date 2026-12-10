@@ -22,7 +22,8 @@ public sealed partial class Trs80Model100Bus
             Select = _select,
             Control = _control,
             Speaker = Speaker,
-            ModemControl = ModemControl
+            ModemControl = ModemControl,
+            SerialReady = Serial.Ready
         },
         [.. _ram],
         Cassette.CaptureState(),
@@ -42,6 +43,7 @@ public sealed partial class Trs80Model100Bus
         _control = snapshot.State.Control;
         Speaker = snapshot.State.Speaker;
         ModemControl = snapshot.State.ModemControl;
+        Serial.Ready = snapshot.State.SerialReady;
         snapshot.Ram.CopyTo(_ram, 0);
         Cassette.RestoreState(snapshot.Cassette);
         Pio.RestoreState(snapshot.Pio);

@@ -13,16 +13,16 @@ namespace Retrocore.Debug;
 ///   A frame is pushed by a call, a software interrupt or an interrupt, and is identified for the session's life. Its
 ///   base is the stack pointer just after the push, and its top the stack pointer once its return address is popped. It
 ///   ends in one of four ways, each observed rather than inferred, which <see cref="FrameEnding"/> reports as returned
-///   or lost. It returned when instructions that do not load the stack pointer move it up from at or below the base to
-///   at or above the top, popping the return address, as a return, pulls or an adjustment do (a 16-bit pointer moves up
-///   by less than half its range, so a push never seems to). When it returns, the calls made within it that are still
-///   tracked on its stack, suspended by a load that left them, were abandoned, as a longjmp out of them does, and are
-///   lost with it. Pulls that stop short of the top, as a 6502 handler's PLA of the P an interrupt stacked under its
-///   return address, leave it pulled, and active, until the stack pointer reaches the top or a load on its stack moves
-///   it; back down at the base it is active as any frame is. It was overwritten when, while suspended, its return
-///   address is no longer where the push put it; replaced when another call or interrupt pushes its return address in
-///   the same place; forgotten by a reset, a run that follows no calls, a 6502 stack page that wraps, or more frames
-///   than the tracker keeps. All but returning lose the frame.
+///   or lost. It returned when instructions that do not load the stack pointer move it up to at or above the top, from
+///   at or below the base or, once pulls have left it pulled, from below the top, popping the return address, as a
+///   return, pulls or an adjustment do (a 16-bit pointer moves up by less than half its range, so a push never seems
+///   to). When it returns, the calls made within it that are still tracked on its stack, suspended by a load that left
+///   them, were abandoned, as a longjmp out of them does, and are lost with it. Pulls that stop short of the top, as a
+///   6502 handler's PLA of the P an interrupt stacked under its return address, leave it pulled, and active, until the
+///   stack pointer reaches the top or a load on its stack moves it; back down at the base it is active as any frame is.
+///   It was overwritten when, while suspended, its return address is no longer where the push put it; replaced when
+///   another call or interrupt pushes its return address in the same place; forgotten by a reset, a run that follows no
+///   calls, a 6502 stack page that wraps, or more frames than the tracker keeps. All but returning lose the frame.
 ///  </para>
 ///  <para>
 ///   Loading the stack pointer ends nothing: it may switch stacks, allocate or free locals, or restore a saved pointer,

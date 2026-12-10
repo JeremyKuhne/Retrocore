@@ -85,7 +85,13 @@ internal sealed class M6809CallStack : FrameTracker
                 }
 
                 Calls.Push(
-                    caller, pc, after.StackPointer, caller.StackPointer, stack: 0, slot & 0xFFFF, interrupt: true);
+                    caller,
+                    pc,
+                    after.StackPointer,
+                    caller.StackPointer,
+                    stack: 0,
+                    slot & 0xFFFF,
+                    interrupt: true);
             }
 
             return;
@@ -116,7 +122,13 @@ internal sealed class M6809CallStack : FrameTracker
                 if (entire == (ushort)(pc + length))
                 {
                     Calls.Push(
-                        before, entire, after.StackPointer, before.StackPointer, stack: 0, slot, interrupt: false);
+                        before,
+                        entire,
+                        after.StackPointer,
+                        before.StackPointer,
+                        stack: 0,
+                        slot,
+                        interrupt: false);
                 }
 
                 break;

@@ -70,7 +70,13 @@ internal sealed class I8080CallStack : FrameTracker
         if (length != 0 && stored == expected)
         {
             Calls.Push(
-                before, stored, after.StackPointer, before.StackPointer, stack: 0, after.StackPointer, interrupt);
+                before,
+                stored,
+                after.StackPointer,
+                before.StackPointer,
+                stack: 0,
+                after.StackPointer,
+                interrupt);
         }
     }
 

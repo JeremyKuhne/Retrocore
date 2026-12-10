@@ -65,6 +65,28 @@ public sealed class KayproTests
     }
 
     /// <summary>
+    ///  The debugger's MBASIC hooks keep Microsoft's names after the interpreter and the statements are renamed.
+    /// </summary>
+    [TestMethod]
+    public void MbasicDebugHooksKeepMicrosoftNames()
+    {
+        AssemblyResult result = KayproSdkModules.AssembleMbasic(Path.Join(Inputs, KayproSdkModules.MbasicSource));
+        IReadOnlyDictionary<string, long> names = result.SymbolsWithHistoricalNames;
+        names["NEWSTT"].Should().Be(result.Symbols["NextStatement"]);
+        names["GONE"].Should().Be(result.Symbols["ExecuteStatement"]);
+        names["READY"].Should().Be(result.Symbols["ReadyForCommand"]);
+        names["ERROR"].Should().Be(result.Symbols["ReportError"]);
+        names["ST_RUN"].Should().Be(result.Symbols["RunStatement"]);
+        BasicRom.From(
+            names,
+            "READY",
+            run: "ST_RUN",
+            resume: "ST_CONT",
+            [("CONSTP", "STOP"), ("STPEND", "STOP"), ("ENDCON", "ENDCON")])
+            .Should().NotBeNull();
+    }
+
+    /// <summary>
     ///  With the dumps present, each source is byte for byte its chip.
     /// </summary>
     /// <param name="source">The source's file name.</param>

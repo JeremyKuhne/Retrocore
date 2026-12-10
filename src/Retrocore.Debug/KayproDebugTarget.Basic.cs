@@ -239,8 +239,9 @@ internal sealed partial class KayproDebugTarget
         // STOP, END and Control-C between statements all pass CONSTP (CNTCCN reaches ST_STOP for every key, which
         // returns for all but Control-C), and Control-C in INPUT, LINE INPUT and RANDOMIZE's prompt enters at STPEND;
         // the statement tells which. ENDCON ends a program that runs off its last line.
+        // Also: names are included, so a converted module still answers NEWSTT, GONE, READY, ERROR and ST_RUN.
         _mbasicRom = BasicRom.From(
-            result.Symbols,
+            result.SymbolsWithHistoricalNames,
             "READY",
             run: "ST_RUN",
             resume: "ST_CONT",

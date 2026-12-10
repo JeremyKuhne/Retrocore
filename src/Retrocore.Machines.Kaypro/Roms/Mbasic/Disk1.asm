@@ -921,7 +921,7 @@ FN_EOF_3:
 ;;
 ;; In:    BC = the data block
 ;; Out:   the block's FileData::RECORDS stepped, FileData::BYTE_COUNT = 0
-;; Errors: Too many files (DERTMF) for a full directory, Disk I/O error (DERDIO), Disk full (DERDFL)
+;; Errors: Too many files (DERTMF) for a full directory, Disk I/O error (<DiskIoError>), Disk full (DERDFL)
 ;; Entry: OUTSEC_1 = with DE already the block's FCB
 OUTSEC:
     LD D,B
@@ -939,7 +939,7 @@ OUTSEC_1:
     CP $FF
     JP Z,DERTMF                     ; the directory is full
     DEC A
-    JP Z,DERDIO
+    JP Z,DiskIoError
     DEC A
     JP NZ,OUTSEC_2
     POP DE                          ; the disk is full: close the file

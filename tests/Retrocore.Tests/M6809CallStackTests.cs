@@ -81,8 +81,9 @@ public class M6809CallStackTests
     }
 
     /// <summary>
-    ///  <c>LDS</c>, and <c>TFR</c> into S, load S, which ends no call: below the frame it stays active, above it it is
-    ///  suspended, and a return once S is back pops it.
+    ///  <c>LDS</c>, and <c>TFR</c> into S, load S, which ends no call: while the return address's last byte to be
+    ///  pulled is on the stack the frame stays active, once it is off the frame is suspended, and a return once S is
+    ///  back pops it.
     /// </summary>
     [TestMethod]
     public void LoadingSKeepsTheCaller()

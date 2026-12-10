@@ -148,8 +148,8 @@ public class DebugCallStackTests
     }
 
     /// <summary>
-    ///  A push that brings S back to a suspended call, writing over its return address's last byte, means its stack was
-    ///  reused: the call is lost, not made active again.
+    ///  A push that brings S back to a suspended call, writing over its return address's last byte to be pulled, means
+    ///  its stack was reused: the call is lost, not made active again.
     /// </summary>
     [TestMethod]
     public void PushingOverASuspendedCallLosesIt()

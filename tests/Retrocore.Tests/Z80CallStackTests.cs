@@ -45,8 +45,9 @@ public class Z80CallStackTests
     }
 
     /// <summary>
-    ///  An interrupt pushes the address of the instruction it interrupted. Loading SP ends no frame: one below the new
-    ///  SP is suspended until SP comes back, and a return then pops it.
+    ///  An interrupt pushes the address of the instruction it interrupted. Loading SP ends no frame: one whose return
+    ///  address's last byte to be pulled is then off the stack is suspended until SP comes back, and a return then pops
+    ///  it.
     /// </summary>
     [TestMethod]
     public void InterruptsPushFramesThatLoadingStackPointerSuspends()

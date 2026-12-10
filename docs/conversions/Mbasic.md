@@ -1,11 +1,12 @@
 # MBASIC: naming log
 
 `src/Retrocore.Machines.Kaypro/Roms/Mbasic/`: Microsoft's BASIC-80 5.21 for CP/M, `MBASIC.COM`, in 19 modules and
-`Equates.asm`, assembling byte for byte to the program (`KayproTests.MbasicSourceMatchesMbasicCom`). Its labels are
-**named but not yet converted** to the maintained style: each is Microsoft's own name where one is known, not a
-current name with the old one in `Also:` ([ConvertingSources.md](../ConvertingSources.md)). This log records where
-each name came from, so that the conversion can cite the right document for each `Also:`, and knows which names are
-the SDK's and which Microsoft names are in doubt.
+`Equates.asm`, assembling byte for byte to the program (`KayproTests.MbasicSourceMatchesMbasicCom`). The modules' labels
+are **named but not yet converted** to the maintained style: each is Microsoft's own name where one is known, not a
+current name with the old one in `Also:` ([ConvertingSources.md](../ConvertingSources.md)). `Equates.asm` is converted;
+see [Equates converted](#equates-converted-2026-12-09). This log records where each name came from, so that the
+conversion can cite the right document for each `Also:`, and knows which names are the SDK's and which Microsoft names
+are in doubt.
 
 ## Sources and citations
 
@@ -147,4 +148,50 @@ conversion should confirm each before citing it.
 - `MRGFLG` and `CHNFLG`: which is which, from how CHAIN MERGE sets them.
 - `RUNFLG` or `LSTFRE` for `$079E`.
 - The file data block's offsets under Microsoft's names (`F_BREM`, `FD_SIZ`, `FD_OPS` and the rest).
-- The conversion itself: current names, with the names here in `Also:` citing GW, L2 or Memory.
+- The conversion itself: current names, with the names here in `Also:` citing GW, L2 or Memory. The equates are
+  converted (below); the modules are not.
+
+## Open questions settled (2026-12-09)
+
+Read from GW-BASIC's source (GWBAS; the check is in the bibliography). These revise the questions above; the questions
+stay as they were put.
+
+- **MRGFLG and CHNFLG are not swapped.** GWDATA defines `MRGFLG` ("NON-ZERO IF CHAIN W/ MERGE"), then `MDLFLG`,
+  `CMEPTR`, `CMSPTR`, then `CHNFLG` ("NON-ZERO IF CHAIN"), the same order and comments as Storage.asm. Chain.asm sets
+  `MRGFLG` for MERGE and `CHNFLG` for the chain, and the error path clears `MRGFLG` then `CHNFLG`.
+- **`$079E` is `RUNFLG`.** GWDATA defines `RUNFLG`, and DSKCOM stores the run-or-not flag there. DSKCOM's comments
+  still say `LSTFRE`, which the 8086 code does not define; that name is the leftover, not the variable.
+- **`FOUFIX` is not `FLGSCN`.** Both sit after `OVCSTR` in the data image. GWMAIN and GWEVAL use `FLGSCN` to tell
+  number scanning that the call came from INPUT. Math3.asm uses the byte as FOUT's second, fixed-notation pass. Same
+  slot, different job, so the byte keeps the name the code gives it.
+- **Init.asm's work bytes are GWDATA's.** `TEMPB` is GW's label on `RECRD` (the record number, and FIELD's running
+  width). `FLDPTR` is `LBUFF`, `SECPTR` is `PBUFF`, and `PUTFLG` is `PGTFLG` ("Non zero=PUT"). Disk2.asm already uses
+  both names for the same bytes. The conversion of those files cites `RECRD`, `LBUFF`, `PBUFF`, `PGTFLG` and `TEMPB`.
+- **The file data block's Microsoft offsets are not these.** MSDOSU defines `F_MODE`, `F_FCB`, `F_BREM` (`NMLOFS`),
+  `FD_SIZ`, `FD_OPS` and the rest for a different layout: bytes ahead of the mode, a 38-byte control block, and device
+  fields between the bytes-left count and the buffer. The roles match (`F_BREM` the bytes left, `FD_SIZ` the record
+  length, `FD_OPS` the position) and the values do not, so Equates.asm does not cite them. `MD_SQI` and `MD_SQO` are 1
+  and 2 in both; `MD_RND` is 4 in GW-BASIC and 3 here.
+
+## Equates converted (2026-12-09)
+
+`Equates.asm` is in the maintained style, and every use in the modules names the new constant. The bytes are unchanged
+(`KayproTests.MbasicSourceMatchesMbasicCom`). The modules' own labels are not converted yet.
+
+- MB1. Tokens are `TOKEN_<KEYWORD>` and function numbers are `FUNCTION_<KEYWORD>`, as the 6502 BASIC conversion names
+  tokens (Basic.md, X4). GW-BASIC's token symbols are `$END` and the like, not legal `Also:` names, and the values
+  diverge after `ON`, so no token is cited. The old `TK_` and `TF_` spellings were this source's, in Level II's
+  pattern, and are not historical names of these values.
+- MB2. Error codes are `ERROR_<words of the message>`, citing GW-BASIC's `ERRNF`, `ERRSN` and the rest where the
+  counted value matches. GW-BASIC calls the direct-statement error `ERRFDR` and the string-space error `ERRSO`; those
+  spellings are the ones cited.
+- MB3. The file data block is the `FileData` struct. Offsets inside the file control block are members of an anonymous
+  struct overlaid on it. GW-BASIC's offsets are not cited (above).
+- MB4. A constant cites GWBAS only where that source's value is the same: the error codes, the stored-constant markers
+  (`OCTCON` through `DBLCON`), `DATPSC`, `MD_SQI` and `MD_SQO`. Page zero cites `CPMWRM` (offset 0), `CPMENT`
+  (offset 5), `TBUFF` and `DIRTMP` (`CPMWRM+128`, the default buffer). `CPMMEM` is offset 2 there, not 6, so it is
+  not cited. The BDOS functions cite GW-BASIC's `C_REST`, `C_SDRV`, `C_OPEN`, `C_CLOS`, `C_SEAR`, `C_DELE`,
+  `C_READ`, `C_MAKE`, `C_RENA`, `C_GDRV`, `C_BUFF`, `C_RNDR` and `C_RNDW`, whose values match. GW-BASIC does not
+  define functions 12, 18, 21, 35 or 36, and no checked document gives the old `F_` spellings, so those five have
+  no `Also:`. Revised 2026-12-09 after review: the first wording said no checked document named the page-zero and
+  BDOS values.

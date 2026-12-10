@@ -23,12 +23,12 @@
 ;; Each open file has a data block, which FILPTR points to by file number; PTRFIL points to
 ;; the one being read or written, zero for the console. File 0 is BASIC's own, for LOAD, SAVE, MERGE and CHAIN.
 ;; INIT (Init.asm) lays the blocks out. A block holds the file's mode, its CP/M file control block (FCB), counts
-;; and a 128-byte sector buffer (the FD_ offsets in Equates.asm); a block for files 1 and up goes on with a random file's
-;; record size and FIELD buffer.
+;; and a 128-byte sector buffer (the fields of FileData in Equates.asm); a block for files 1 and up goes on with a
+;; random file's record size and FIELD buffer.
 ;;
-;; The CP/M calls go through BDOS (CPMENT) with the function in C and the FCB or address in DE. Their numbers are
-;; the F_ constants in Equates.asm, by Digital Research's names. Version 1 CP/M has only the sequential reads and writes
-;; (F_READ, F_WRITE), so INIT picks the functions BASIC uses for its records by the version (CPMREA, CPMWRI).
+;; The CP/M calls go through the BDOS (Bdos) with the function in C and the FCB or address in DE. Their numbers are
+;; the BDOS_ constants in Equates.asm. Version 1 CP/M has only the sequential reads and writes
+;; (BDOS_READ, BDOS_WRITE), so INIT picks the functions BASIC uses for its records by the version (CPMREA, CPMWRI).
 
 ;; MKI$(n): the integer n as a string of its 2 bytes.
 ;;
@@ -208,7 +208,7 @@ ICASLF:
     JP Z,NOSKCR                     ; a line feed after the return: skipped
 BAKUPT:
     LD HL,[PTRFIL]
-    LD BC,FD_BREM
+    LD BC,FileData::BYTES_LEFT
     ADD HL,BC
     INC [HL]                        ; back up over the character: one more to read
 NOSKCR:
@@ -268,7 +268,7 @@ STRCHR:
 ;; Out:   HL = the text after the name, PTRFIL = file 0's data block
 ;; Entry: PRGFL2 = opens it in the mode in D
 PRGFLI:
-    LD D,MD_SQI                     ; sequential input
+    LD D,FILE_MODE_SEQUENTIAL_INPUT                     ; sequential input
 PRGFL2:
     XOR A                           ; file 0
     JP PRGFIL
@@ -286,7 +286,7 @@ LRUN:
 ;;
 ;; ,R runs it and leaves the files open, as CHAIN does (CHNENT). It saves MAXFIL in MAXSAV and sets it
 ;; to zero so that SCRTCH closes no files, and keeps file 0, being read, from being closed by pointing its
-;; FILPTR entry at a zero byte in TBUFF. A file that starts with $FF (or $FE, protected) is loaded byte for byte
+;; FILPTR entry at a zero byte in DefaultDma. A file that starts with $FF (or $FE, protected) is loaded byte for byte
 ;; (BINLOD); any other is read through MAIN, a line at a time, as if typed (MAINGO). RUNFLG says
 ;; whether to run the program when it is in.
 ;;
@@ -318,7 +318,7 @@ CHNENT:
 NOTRNL:
     POP AF                          ; the run flag
     LD [RUNFLG],A
-    LD HL,TBUFF
+    LD HL,DefaultDma
     LD [HL],$00                     ; a closed file's mode
     LD [FILPTR],HL                  ; FILPTR for file 0: so SCRTCH leaves it open
     CALL SCRTCH                     ; clear the program and variables, close the files
@@ -438,7 +438,7 @@ OKGETM:
     JP Z,DERBFM                     ; $FE: protected
 MAINGO:
     LD HL,[PTRFIL]
-    LD BC,FD_BREM
+    LD BC,FileData::BYTES_LEFT
     ADD HL,BC
     INC [HL]                        ; back up: the first character is read again
     JP MAIN
@@ -454,7 +454,7 @@ DIRDO:
     LD HL,[PTRFIL]
     LD A,H
     OR L
-    LD DE,ERR_DSF                   ; Direct statement in file
+    LD DE,ERROR_DIRECT_STATEMENT_IN_FILE                   ; Direct statement in file
     JP NZ,ERROR                     ; reading a file
     POP HL
     JP GONE
@@ -467,7 +467,7 @@ DIRDO:
 ;; In:    HL = the text, at the file name
 ;; Out:   HL = the text after the statement
 ST_SAVE:
-    LD D,MD_SQO                     ; sequential output
+    LD D,FILE_MODE_SEQUENTIAL_OUTPUT                     ; sequential output
     CALL PRGFL2                     ; open the file as file 0
     DEC HL
     CALL CHRGTR
@@ -573,8 +573,8 @@ CLSALL:
 
 ;; FIELD [#]n, w AS v$ [, w AS v$]...: points string variables into a random file's FIELD buffer.
 ;;
-;; Each v$ gets a length of w and an address in the buffer, one after the other from FD_FIELD. The total may not
-;; pass the file's record size (FD_RLEN), which TEMPA holds, against the running total in TEMPB.
+;; Each v$ gets a length of w and an address in the buffer, one after the other from FileData::FIELD. The total may not
+;; pass the file's record size (FileData::RECORD_LENGTH), which TEMPA holds, against the running total in TEMPB.
 ;;
 ;; In:    HL = the text, after FIELD
 ;; Out:   HL = the text after the statement
@@ -583,10 +583,10 @@ CLSALL:
 ST_FIELD:
     CALL FILSCN                     ; BC = the data block, A = its mode
     JP Z,DERBFN                     ; not open
-    SUB MD_RND
+    SUB FILE_MODE_RANDOM
     JP NZ,DERBFM                    ; not random
     EX DE,HL                        ; DE = the text
-    LD HL,FD_RLEN
+    LD HL,FileData::RECORD_LENGTH
     ADD HL,BC
     LD A,[HL]
     INC HL
@@ -597,7 +597,7 @@ ST_FIELD:
     LD [TEMPB],HL                   ; none used yet
     LD A,H                          ; A = 0
     EX DE,HL
-    LD DE,FD_FIELD                  ; the FIELD buffer
+    LD DE,FileData::FIELD                  ; the FIELD buffer
 LOPFLD:
     EX DE,HL
     ADD HL,BC                       ; DE = the next field's address in the buffer
@@ -821,7 +821,7 @@ FIXINP:
     JP NZ,REDTTY                    ; nonzero: from the keyboard
     CALL CHRGTR
     CALL FILSCN                     ; BC = the data block, A = its mode
-    CP MD_SQO
+    CP FILE_MODE_SEQUENTIAL_OUTPUT
     JP Z,DERBFM                     ; not an output file
     CALL FILSET                     ; PTRFIL = it
     XOR A                           ; zero: from the file
@@ -868,8 +868,8 @@ DSKCHR:
 
 ;; EOF(f): -1 if sequential input file f is at its end, otherwise 0; always 0 for a random file.
 ;;
-;; A file is at its end when its buffer is empty (FD_BCNT zero) or its next character is a Control-Z, CP/M's
-;; end of a text file. When the buffer has been read through, the next sector is read (REDREC) to see.
+;; A file is at its end when its buffer is empty (FileData::BYTE_COUNT zero) or its next character is a Control-Z,
+;; CP/M's end of a text file. When the buffer has been read through, the next sector is read (REDREC) to see.
 ;;
 ;; In:    FACLO = f
 ;; Out:   FACLO = -1 or 0, an integer (CONIA)
@@ -877,18 +877,18 @@ DSKCHR:
 FN_EOF:
     CALL FILFRM                     ; BC = the data block, A = its mode
     JP Z,DERBFN                     ; not open
-    CP MD_SQO
+    CP FILE_MODE_SEQUENTIAL_OUTPUT
     JP Z,DERBFM
 FN_EOF_1:
-    LD HL,FD_BCNT
+    LD HL,FileData::BYTE_COUNT
     ADD HL,BC
     LD A,[HL]
     OR A
     JP Z,FN_EOF_3                   ; nothing in the buffer: the end
     LD A,[BC]
-    CP MD_RND
+    CP FILE_MODE_RANDOM
     JP Z,FN_EOF_3                   ; random: never (A = 3)
-    INC HL                          ; FD_BREM
+    INC HL                          ; FileData::BYTES_LEFT
     LD A,[HL]
     OR A
     JP NZ,FN_EOF_2                  ; characters left
@@ -920,7 +920,7 @@ FN_EOF_3:
 ;; was written.
 ;;
 ;; In:    BC = the data block
-;; Out:   the block's FD_REC stepped, FD_BCNT = 0
+;; Out:   the block's FileData::RECORDS stepped, FileData::BYTE_COUNT = 0
 ;; Errors: Too many files (DERTMF) for a full directory, Disk I/O error (DERDIO), Disk full (DERDFL)
 ;; Entry: OUTSEC_1 = with DE already the block's FCB
 OUTSEC:
@@ -928,7 +928,7 @@ OUTSEC:
     LD E,C
     INC DE                          ; DE = the FCB
 OUTSEC_1:
-    LD HL,FD_BCNT
+    LD HL,FileData::BYTE_COUNT
     ADD HL,BC
     PUSH BC
     XOR A
@@ -945,15 +945,15 @@ OUTSEC_1:
     POP DE                          ; the disk is full: close the file
     XOR A
     LD [DE],A                       ; its mode: closed
-    LD C,F_CLOSE
+    LD C,BDOS_CLOSE
     INC DE                          ; the FCB
-    CALL CPMENT                     ; BDOS
+    CALL Bdos                     ; BDOS
     JP DERDFL
 OUTSEC_2:
     INC A
     JP Z,DERTMF                     ; never taken: A was 1 or $FF
     POP BC
-    LD HL,FD_REC
+    LD HL,FileData::RECORDS
     ADD HL,BC
     LD E,[HL]
     INC HL
@@ -966,7 +966,7 @@ OUTSEC_2:
 
 ;; Closes file A: writes out an output file's last sector, ended by a Control-Z, and closes it with CP/M.
 ;;
-;; A file that is not open is only cleared. In every case the block's first FD_BUF bytes, its mode, FCB and
+;; A file that is not open is only cleared. In every case the block's first FileData::BUFFER bytes, its mode, FCB and
 ;; counts, are zeroed, closing it for BASIC.
 ;;
 ;; In:    A = the file number
@@ -981,7 +981,7 @@ CLSFIL:
     LD E,C
     INC DE
     PUSH DE                         ; the FCB
-    CP MD_SQO
+    CP FILE_MODE_SEQUENTIAL_OUTPUT
     JP NZ,CLSFIL_2                  ; not output: just close it
     LD HL,CLSFIL_1
     PUSH HL                         ; return here
@@ -991,7 +991,7 @@ CLSFIL:
     LD A,$1A                        ; Control-Z, the end of the text
     JP SEQOUT                       ; write it to the file
 CLSFIL_1:
-    LD HL,FD_BCNT
+    LD HL,FileData::BYTE_COUNT
     ADD HL,BC
     LD A,[HL]
     OR A
@@ -999,11 +999,11 @@ CLSFIL_1:
 CLSFIL_2:
     POP DE                          ; the FCB
     CALL SETDMA                     ; DMA = the block's buffer
-    LD C,F_CLOSE
-    CALL CPMENT                     ; BDOS
+    LD C,BDOS_CLOSE
+    CALL Bdos                     ; BDOS
     POP BC
 CLSFIL_3:
-    LD D,FD_BUF                     ; the mode, FCB and counts
+    LD D,FileData::BUFFER                     ; the mode, FCB and counts
     XOR A
 CLSFIL_4:
     LD [BC],A

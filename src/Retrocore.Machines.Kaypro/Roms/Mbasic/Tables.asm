@@ -158,11 +158,11 @@ ALPTAB:
 ;; Each letter's list ends with a zero. ATAB is the first: the words that start with A.
 RESLST:
 ATAB:
-    RESWORD "UTO", TK_AUTO
-    RESWORD "ND", TK_AND
-    RESWORD "BS", TF_ABS & $7F
-    RESWORD "TN", TF_ATN & $7F
-    RESWORD "SC", TF_ASC & $7F
+    RESWORD "UTO", TOKEN_AUTO
+    RESWORD "ND", TOKEN_AND
+    RESWORD "BS", FUNCTION_ABS & $7F
+    RESWORD "TN", FUNCTION_ATN & $7F
+    RESWORD "SC", FUNCTION_ASC & $7F
     .byte 0
 
 ;; No reserved word starts with B: an empty list.
@@ -171,80 +171,80 @@ BTAB:
 
 ;; The reserved words that start with C.
 CTAB:
-    RESWORD "LOSE", TK_CLOSE
-    RESWORD "ONT", TK_CONT
-    RESWORD "LEAR", TK_CLEAR
-    RESWORD "INT", TF_CINT & $7F
-    RESWORD "SNG", TF_CSNG & $7F
-    RESWORD "DBL", TF_CDBL & $7F
-    RESWORD "VI", TF_CVI & $7F
-    RESWORD "VS", TF_CVS & $7F
-    RESWORD "VD", TF_CVD & $7F
-    RESWORD "OS", TF_COS & $7F
-    RESWORD "HR$", TF_CHR & $7F
-    RESWORD "ALL", TK_CALL
-    RESWORD "OMMON", TK_COMMON
-    RESWORD "HAIN", TK_CHAIN
+    RESWORD "LOSE", TOKEN_CLOSE
+    RESWORD "ONT", TOKEN_CONT
+    RESWORD "LEAR", TOKEN_CLEAR
+    RESWORD "INT", FUNCTION_CINT & $7F
+    RESWORD "SNG", FUNCTION_CSNG & $7F
+    RESWORD "DBL", FUNCTION_CDBL & $7F
+    RESWORD "VI", FUNCTION_CVI & $7F
+    RESWORD "VS", FUNCTION_CVS & $7F
+    RESWORD "VD", FUNCTION_CVD & $7F
+    RESWORD "OS", FUNCTION_COS & $7F
+    RESWORD "HR$", FUNCTION_CHR & $7F
+    RESWORD "ALL", TOKEN_CALL
+    RESWORD "OMMON", TOKEN_COMMON
+    RESWORD "HAIN", TOKEN_CHAIN
     .byte 0
 
 ;; The reserved words that start with D.
 DTAB:
-    RESWORD "ELETE", TK_DELETE
-    RESWORD "ATA", TK_DATA
-    RESWORD "IM", TK_DIM
-    RESWORD "EFSTR", TK_DEFSTR
-    RESWORD "EFINT", TK_DEFINT
-    RESWORD "EFSNG", TK_DEFSNG
-    RESWORD "EFDBL", TK_DEFDBL
-    RESWORD "EF", TK_DEF
+    RESWORD "ELETE", TOKEN_DELETE
+    RESWORD "ATA", TOKEN_DATA
+    RESWORD "IM", TOKEN_DIM
+    RESWORD "EFSTR", TOKEN_DEFSTR
+    RESWORD "EFINT", TOKEN_DEFINT
+    RESWORD "EFSNG", TOKEN_DEFSNG
+    RESWORD "EFDBL", TOKEN_DEFDBL
+    RESWORD "EF", TOKEN_DEF
     .byte 0
 
 ;; The reserved words that start with E.
 ETAB:
-    RESWORD "LSE", TK_ELSE
-    RESWORD "ND", TK_END
-    RESWORD "RASE", TK_ERASE
-    RESWORD "DIT", TK_EDIT
-    RESWORD "RROR", TK_ERROR
-    RESWORD "RL", TK_ERL
-    RESWORD "RR", TK_ERR
-    RESWORD "XP", TF_EXP & $7F
-    RESWORD "OF", TF_EOF & $7F
-    RESWORD "QV", TK_EQV
+    RESWORD "LSE", TOKEN_ELSE
+    RESWORD "ND", TOKEN_END
+    RESWORD "RASE", TOKEN_ERASE
+    RESWORD "DIT", TOKEN_EDIT
+    RESWORD "RROR", TOKEN_ERROR
+    RESWORD "RL", TOKEN_ERL
+    RESWORD "RR", TOKEN_ERR
+    RESWORD "XP", FUNCTION_EXP & $7F
+    RESWORD "OF", FUNCTION_EOF & $7F
+    RESWORD "QV", TOKEN_EQV
     .byte 0
 
 ;; The reserved words that start with F.
 FTAB:
-    RESWORD "OR", TK_FOR
-    RESWORD "IELD", TK_FIELD
-    RESWORD "ILES", TK_FILES
-    RESWORD "N", TK_FN
-    RESWORD "RE", TF_FRE & $7F
-    RESWORD "IX", TF_FIX & $7F
+    RESWORD "OR", TOKEN_FOR
+    RESWORD "IELD", TOKEN_FIELD
+    RESWORD "ILES", TOKEN_FILES
+    RESWORD "N", TOKEN_FN
+    RESWORD "RE", FUNCTION_FRE & $7F
+    RESWORD "IX", FUNCTION_FIX & $7F
     .byte 0
 
 ;; The reserved words that start with G.
 GTAB:
-    RESWORD "OTO", TK_GOTO
-    RESWORD "O TO", TK_GOTO
-    RESWORD "OSUB", TK_GOSUB
-    RESWORD "ET", TK_GET
+    RESWORD "OTO", TOKEN_GOTO
+    RESWORD "O TO", TOKEN_GOTO
+    RESWORD "OSUB", TOKEN_GOSUB
+    RESWORD "ET", TOKEN_GET
     .byte 0
 
 ;; The reserved words that start with H.
 HTAB:
-    RESWORD "EX$", TF_HEX & $7F
+    RESWORD "EX$", FUNCTION_HEX & $7F
     .byte 0
 
 ;; The reserved words that start with I.
 ITAB:
-    RESWORD "NPUT", TK_INPUT
-    RESWORD "F", TK_IF
-    RESWORD "NSTR", TK_INSTR
-    RESWORD "NT", TF_INT & $7F
-    RESWORD "NP", TF_INP & $7F
-    RESWORD "MP", TK_IMP
-    RESWORD "NKEY$", TK_INKEY
+    RESWORD "NPUT", TOKEN_INPUT
+    RESWORD "F", TOKEN_IF
+    RESWORD "NSTR", TOKEN_INSTR
+    RESWORD "NT", FUNCTION_INT & $7F
+    RESWORD "NP", FUNCTION_INP & $7F
+    RESWORD "MP", TOKEN_IMP
+    RESWORD "NKEY$", TOKEN_INKEY
     .byte 0
 
 ;; No reserved word starts with J: an empty list.
@@ -253,62 +253,62 @@ JTAB:
 
 ;; The reserved words that start with K.
 KTAB:
-    RESWORD "ILL", TK_KILL
+    RESWORD "ILL", TOKEN_KILL
     .byte 0
 
 ;; The reserved words that start with L.
 LTAB:
-    RESWORD "PRINT", TK_LPRINT
-    RESWORD "LIST", TK_LLIST
-    RESWORD "POS", TF_LPOS & $7F
-    RESWORD "ET", TK_LET
-    RESWORD "INE", TK_LINE
-    RESWORD "OAD", TK_LOAD
-    RESWORD "SET", TK_LSET
-    RESWORD "IST", TK_LIST
-    RESWORD "OG", TF_LOG & $7F
-    RESWORD "OC", TF_LOC & $7F
-    RESWORD "EN", TF_LEN & $7F
-    RESWORD "EFT$", TF_LEFT & $7F
-    RESWORD "OF", TF_LOF & $7F
+    RESWORD "PRINT", TOKEN_LPRINT
+    RESWORD "LIST", TOKEN_LLIST
+    RESWORD "POS", FUNCTION_LPOS & $7F
+    RESWORD "ET", TOKEN_LET
+    RESWORD "INE", TOKEN_LINE
+    RESWORD "OAD", TOKEN_LOAD
+    RESWORD "SET", TOKEN_LSET
+    RESWORD "IST", TOKEN_LIST
+    RESWORD "OG", FUNCTION_LOG & $7F
+    RESWORD "OC", FUNCTION_LOC & $7F
+    RESWORD "EN", FUNCTION_LEN & $7F
+    RESWORD "EFT$", FUNCTION_LEFT & $7F
+    RESWORD "OF", FUNCTION_LOF & $7F
     .byte 0
 
 ;; The reserved words that start with M.
 MTAB:
-    RESWORD "ERGE", TK_MERGE
-    RESWORD "OD", TK_MOD
-    RESWORD "KI$", TF_MKI & $7F
-    RESWORD "KS$", TF_MKS & $7F
-    RESWORD "KD$", TF_MKD & $7F
-    RESWORD "ID$", TF_MID & $7F
+    RESWORD "ERGE", TOKEN_MERGE
+    RESWORD "OD", TOKEN_MOD
+    RESWORD "KI$", FUNCTION_MKI & $7F
+    RESWORD "KS$", FUNCTION_MKS & $7F
+    RESWORD "KD$", FUNCTION_MKD & $7F
+    RESWORD "ID$", FUNCTION_MID & $7F
     .byte 0
 
 ;; The reserved words that start with N.
 NTAB:
-    RESWORD "EXT", TK_NEXT
-    RESWORD "ULL", TK_NULL
-    RESWORD "AME", TK_NAME
-    RESWORD "EW", TK_NEW
-    RESWORD "OT", TK_NOT
+    RESWORD "EXT", TOKEN_NEXT
+    RESWORD "ULL", TOKEN_NULL
+    RESWORD "AME", TOKEN_NAME
+    RESWORD "EW", TOKEN_NEW
+    RESWORD "OT", TOKEN_NOT
     .byte 0
 
 ;; The reserved words that start with O.
 OTAB:
-    RESWORD "PEN", TK_OPEN
-    RESWORD "UT", TK_OUT
-    RESWORD "N", TK_ON
-    RESWORD "R", TK_OR
-    RESWORD "CT$", TF_OCT & $7F
-    RESWORD "PTION", TK_OPTION
+    RESWORD "PEN", TOKEN_OPEN
+    RESWORD "UT", TOKEN_OUT
+    RESWORD "N", TOKEN_ON
+    RESWORD "R", TOKEN_OR
+    RESWORD "CT$", FUNCTION_OCT & $7F
+    RESWORD "PTION", TOKEN_OPTION
     .byte 0
 
 ;; The reserved words that start with P.
 PTAB:
-    RESWORD "RINT", TK_PRINT
-    RESWORD "UT", TK_PUT
-    RESWORD "OKE", TK_POKE
-    RESWORD "OS", TF_POS & $7F
-    RESWORD "EEK", TF_PEEK & $7F
+    RESWORD "RINT", TOKEN_PRINT
+    RESWORD "UT", TOKEN_PUT
+    RESWORD "OKE", TOKEN_POKE
+    RESWORD "OS", FUNCTION_POS & $7F
+    RESWORD "EEK", FUNCTION_PEEK & $7F
     .byte 0
 
 ;; No reserved word starts with Q: an empty list.
@@ -317,70 +317,70 @@ QTAB:
 
 ;; The reserved words that start with R.
 RTAB:
-    RESWORD "ETURN", TK_RETURN
-    RESWORD "EAD", TK_READ
-    RESWORD "UN", TK_RUN
-    RESWORD "ESTORE", TK_RESTORE
-    RESWORD "EM", TK_REM
-    RESWORD "ESUME", TK_RESUME
-    RESWORD "SET", TK_RSET
-    RESWORD "IGHT$", TF_RIGHT & $7F
-    RESWORD "ND", TF_RND & $7F
-    RESWORD "ENUM", TK_RENUM
-    RESWORD "ESET", TK_RESET
-    RESWORD "ANDOMIZE", TK_RANDOMIZE
+    RESWORD "ETURN", TOKEN_RETURN
+    RESWORD "EAD", TOKEN_READ
+    RESWORD "UN", TOKEN_RUN
+    RESWORD "ESTORE", TOKEN_RESTORE
+    RESWORD "EM", TOKEN_REM
+    RESWORD "ESUME", TOKEN_RESUME
+    RESWORD "SET", TOKEN_RSET
+    RESWORD "IGHT$", FUNCTION_RIGHT & $7F
+    RESWORD "ND", FUNCTION_RND & $7F
+    RESWORD "ENUM", TOKEN_RENUM
+    RESWORD "ESET", TOKEN_RESET
+    RESWORD "ANDOMIZE", TOKEN_RANDOMIZE
     .byte 0
 
 ;; The reserved words that start with S.
 STAB:
-    RESWORD "TOP", TK_STOP
-    RESWORD "WAP", TK_SWAP
-    RESWORD "AVE", TK_SAVE
-    RESWORD "PC(", TK_SPC
-    RESWORD "TEP", TK_STEP
-    RESWORD "GN", TF_SGN & $7F
-    RESWORD "QR", TF_SQR & $7F
-    RESWORD "IN", TF_SIN & $7F
-    RESWORD "TR$", TF_STR & $7F
-    RESWORD "TRING$", TK_STRING
-    RESWORD "PACE$", TF_SPACE & $7F
-    RESWORD "YSTEM", TK_SYSTEM
+    RESWORD "TOP", TOKEN_STOP
+    RESWORD "WAP", TOKEN_SWAP
+    RESWORD "AVE", TOKEN_SAVE
+    RESWORD "PC(", TOKEN_SPC
+    RESWORD "TEP", TOKEN_STEP
+    RESWORD "GN", FUNCTION_SGN & $7F
+    RESWORD "QR", FUNCTION_SQR & $7F
+    RESWORD "IN", FUNCTION_SIN & $7F
+    RESWORD "TR$", FUNCTION_STR & $7F
+    RESWORD "TRING$", TOKEN_STRING
+    RESWORD "PACE$", FUNCTION_SPACE & $7F
+    RESWORD "YSTEM", TOKEN_SYSTEM
     .byte 0
 
 ;; The reserved words that start with T.
 TTAB:
-    RESWORD "HEN", TK_THEN
-    RESWORD "RON", TK_TRON
-    RESWORD "ROFF", TK_TROFF
-    RESWORD "AB(", TK_TAB
-    RESWORD "O", TK_TO
-    RESWORD "AN", TF_TAN & $7F
+    RESWORD "HEN", TOKEN_THEN
+    RESWORD "RON", TOKEN_TRON
+    RESWORD "ROFF", TOKEN_TROFF
+    RESWORD "AB(", TOKEN_TAB
+    RESWORD "O", TOKEN_TO
+    RESWORD "AN", FUNCTION_TAN & $7F
     .byte 0
 
 ;; The reserved words that start with U.
 UTAB:
-    RESWORD "SING", TK_USING
-    RESWORD "SR", TK_USR
+    RESWORD "SING", TOKEN_USING
+    RESWORD "SR", TOKEN_USR
     .byte 0
 
 ;; The reserved words that start with V.
 VTAB:
-    RESWORD "AL", TF_VAL & $7F
-    RESWORD "ARPTR", TK_VARPTR
+    RESWORD "AL", FUNCTION_VAL & $7F
+    RESWORD "ARPTR", TOKEN_VARPTR
     .byte 0
 
 ;; The reserved words that start with W.
 WTAB:
-    RESWORD "IDTH", TK_WIDTH
-    RESWORD "AIT", TK_WAIT
-    RESWORD "HILE", TK_WHILE
-    RESWORD "END", TK_WEND
-    RESWORD "RITE", TK_WRITE
+    RESWORD "IDTH", TOKEN_WIDTH
+    RESWORD "AIT", TOKEN_WAIT
+    RESWORD "HILE", TOKEN_WHILE
+    RESWORD "END", TOKEN_WEND
+    RESWORD "RITE", TOKEN_WRITE
     .byte 0
 
 ;; The reserved words that start with X.
 XTAB:
-    RESWORD "OR", TK_XOR
+    RESWORD "OR", TOKEN_XOR
     .byte 0
 
 ;; No reserved word starts with Y: an empty list.
@@ -394,19 +394,19 @@ ZTAB:
 ;; The operators that are single characters, each with bit 7 set and then its token, ending with a zero. CRUNCH
 ;; looks a character up here when no reserved word starts with it.
 SPCTAB:
-    .byte '+' | $80, TK_PLUS
-    .byte '-' | $80, TK_MINUS
-    .byte '*' | $80, TK_TIMES
-    .byte '/' | $80, TK_DIVIDE
-    .byte '^' | $80, TK_POWER
-    .byte $DC, TK_IDIV              ; the backslash | $80: integer division
-    .byte $A7, TK_APOSTROPHE        ; the apostrophe | $80: a remark
-    .byte '>' | $80, TK_GREATER
-    .byte '=' | $80, TK_EQUAL
-    .byte '<' | $80, TK_LESS
+    .byte '+' | $80, TOKEN_PLUS
+    .byte '-' | $80, TOKEN_MINUS
+    .byte '*' | $80, TOKEN_TIMES
+    .byte '/' | $80, TOKEN_DIVIDE
+    .byte '^' | $80, TOKEN_POWER
+    .byte $DC, TOKEN_IDIV              ; the backslash | $80: integer division
+    .byte $A7, TOKEN_APOSTROPHE        ; the apostrophe | $80: a remark
+    .byte '>' | $80, TOKEN_GREATER
+    .byte '=' | $80, TOKEN_EQUAL
+    .byte '<' | $80, TOKEN_LESS
     .byte 0
 
-;; Each operator's precedence, by its token less TK_PLUS: + - * / ^ AND OR XOR EQV IMP MOD and the backslash. FRMEVL
+;; Each operator's precedence, by its token less TOKEN_PLUS: + - * / ^ AND OR XOR EQV IMP MOD and the backslash. FRMEVL
 ;; applies the operator on its left first when that one's precedence is at least as high.
 OPTAB:
     .byte 121                       ; +

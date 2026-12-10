@@ -41,7 +41,7 @@ ST_FOR:
     LD [SUBFLG],A
     CALL PTRGET                     ; DE = the loop variable's address
     CALL SYNCHR                     ; an equals sign must follow
-    .byte TK_EQUAL                  ; the = token
+    .byte TOKEN_EQUAL                  ; the = token
     PUSH DE                         ; keep the variable's address
     EX DE,HL
     LD [TEMP],HL                    ; and in TEMP, for later
@@ -99,7 +99,7 @@ NOTOL:
     LD HL,[CURLIN]
     EX [SP],HL                      ; stack the FOR's line number
     CALL SYNCHR                     ; TO must follow
-    .byte TK_TO                     ; the TO token
+    .byte TOKEN_TO                     ; the TO token
     CALL GETYPR                     ; the loop variable's type
     JP Z,TMERR                      ; strings cannot be loop variables
     JP NC,TMERR                     ; nor can double precision
@@ -112,7 +112,7 @@ NOTOL:
     EX [SP],HL                      ; stack the limit, HL = the text
     LD DE,$0001                     ; the default STEP of 1
     LD A,[HL]
-    CP TK_STEP                      ; the STEP token
+    CP TOKEN_STEP                      ; the STEP token
     CALL Z,GETINT                   ; DE = the step
     PUSH DE                         ; stack the step
     PUSH HL
@@ -131,7 +131,7 @@ SNGFOR:
     LD D,C
     LD E,D
     LD A,[HL]
-    CP TK_STEP                      ; the STEP token
+    CP TOKEN_STEP                      ; the STEP token
     LD A,$01                        ; the sign of the default step
     JP NZ,ONEON
     CALL FRMCHK                     ; the step
@@ -161,7 +161,7 @@ ONEON:
     LD [CURLIN],HL
     LD HL,[TEMP]
     EX [SP],HL                      ; stack the loop variable's address
-    LD B,TK_FOR                     ; the FOR token tags the entry
+    LD B,TOKEN_FOR                     ; the FOR token tags the entry
     PUSH BC
     INC SP                          ; only the token byte stays pushed
     PUSH AF                         ; the character after NEXT
@@ -170,7 +170,7 @@ ONEON:
 
 ;; Pushes the FOR token back onto the entry NEXT keeps, and goes on to the next statement.
 NXTCON:
-    LD B,TK_FOR                     ; the FOR token
+    LD B,TOKEN_FOR                     ; the FOR token
     PUSH BC
     INC SP                          ; only the token byte stays pushed
 
@@ -244,9 +244,9 @@ GONE:
 ;;
 ;; In:    A = the statement's first character, HL = the text at it
 GONE2:
-    SUB TK_END                      ; the first statement token, END
+    SUB TOKEN_END                      ; the first statement token, END
     JP C,LET                        ; not a keyword: an assignment without LET
-    CP TK_RESET-TK_END+1            ; past the last statement token
+    CP TOKEN_RESET-TOKEN_END+1            ; past the last statement token
     JP NC,ISMID                     ; maybe a MID$ assignment
     RLCA                            ; two bytes per entry of STMDSP
     LD C,A
@@ -283,26 +283,26 @@ CHRCON:
     JP NC,NOTLFT                    ; a printable character: is it a digit?
     OR A
     RET Z                           ; the end of the line
-    CP OCTCON                       ; OCTCON: below it, tabs and line feeds
+    CP OCTAL_CONSTANT                       ; OCTAL_CONSTANT: below it, tabs and line feeds
     JP C,NOTCON
-    CP CONCON                       ; CONCON: rescanning a constant already read
+    CP CONSTANT_REREAD                       ; CONSTANT_REREAD: rescanning a constant already read
     JP NZ,NTRSCC
     LD A,[CONSAV]                   ; the constant's token again
     OR A                            ; neither zero nor carry
     RET
 
-;; Reads the embedded constant whose token is in A, or passes over one (CONCN2) already read.
+;; Reads the embedded constant whose token is in A, or passes over one (CONSTANT_SCANNED) already read.
 NTRSCC:
-    CP CONCN2                       ; CONCN2: go past the constant
+    CP CONSTANT_SCANNED                       ; CONSTANT_SCANNED: go past the constant
     JP Z,CONSCN
     PUSH AF                         ; keep the token to return
     INC HL                          ; HL = the constant's value
     LD [CONSAV],A
-    SUB INTCON                      ; INTCON and above: integer, single and double constants
+    SUB INTEGER_CONSTANT                      ; INTEGER_CONSTANT and above: integer, single and double constants
     JP NC,MAKTKN
-    SUB (ONECON-INTCON) & $FF       ; the digits 0 to 9, in the token
+    SUB (SMALL_INTEGER-INTEGER_CONSTANT) & $FF       ; the digits 0 to 9, in the token
     JP NC,ONEI
-    CP (IN2CON-ONECON) & $FF        ; a one-byte integer
+    CP (SHORT_INTEGER-SMALL_INTEGER) & $FF        ; a one-byte integer
     JP NZ,FRCINC                    ; else a line number or pointer, two bytes
     LD A,[HL]
     INC HL
@@ -375,8 +375,8 @@ NOTLFT:
     DEC A                           ; zero for the zero byte
     RET
 
-;; The stand-in text CHRGTR leaves HL at after an embedded constant: CONCON to see the constant again, then
-;; CONCN2 to go past it.
+;; The stand-in text CHRGTR leaves HL at after an embedded constant: CONSTANT_REREAD to see the constant again, then
+;; CONSTANT_SCANNED to go past it.
 NUMCON:
     .byte $1E, $10
 
@@ -385,13 +385,13 @@ NUMCON:
 ;; Out:   VALTYP = the constant's type, FACLO = the value in the FAC (DFACLO for a double)
 CONFC1:
     LD A,[CONSAV]
-    CP LINCON+1                     ; above LINCON: a number
+    CP LINE_NUMBER+1                     ; above LINE_NUMBER: a number
     JP NC,NTLINE
-    CP PTRCON                       ; below PTRCON: a number
+    CP LINE_POINTER                       ; below LINE_POINTER: a number
     JP C,NTLINE
     LD HL,[CONLO]
-    JP NZ,FLTLIN                    ; LINCON: HL is the line number
-    INC HL                          ; PTRCON: get the number from the line
+    JP NZ,FLTLIN                    ; LINE_NUMBER: HL is the line number
+    INC HL                          ; LINE_POINTER: get the number from the line
     INC HL
     INC HL
     LD E,[HL]
@@ -450,7 +450,7 @@ DEFCON:
     LD C,A
     LD B,A                          ; B = the last letter, the same for one letter
     CALL CHRGTR
-    CP TK_MINUS                     ; the minus token makes a range
+    CP TOKEN_MINUS                     ; the minus token makes a range
     JP NZ,NOTRNG
     CALL CHRGTR
     CALL ISLET                      ; a letter must end the range
@@ -502,7 +502,7 @@ INTID2:
 
 ;; Reports an FC (Illegal function call) error.
 FCERR:
-    LD E,ERR_FC                     ; ERRFC
+    LD E,ERROR_ILLEGAL_FUNCTION_CALL                     ; ERRFC
     JP ERROR
 
 ;; Reads a line number at HL into DE, accepting a period for the current line (DOT).
@@ -521,7 +521,7 @@ LINSPC:
 ;; Reads a line number into DE, taking an embedded line number or line pointer constant as it is.
 ;;
 ;; A number is read digit by digit up to 65529; a digit that would take it further is left as the terminator,
-;; for the caller to give a syntax error. After a constant, CONSAV holds its token, LINCON or PTRCON (DE then
+;; for the caller to give a syntax error. After a constant, CONSAV holds its token, LINE_NUMBER or LINE_POINTER (DE then
 ;; being the line's address); after digits it is zero.
 ;;
 ;; In:    HL = the text, at the line number
@@ -532,9 +532,9 @@ LINGET:
     DEC HL
 LINGT2:
     CALL CHRGTR
-    CP LINCON                       ; LINCON: an embedded line number
+    CP LINE_NUMBER                       ; LINE_NUMBER: an embedded line number
     JP Z,LINGT3
-    CP PTRCON                       ; PTRCON: a line already converted to a pointer
+    CP LINE_POINTER                       ; LINE_POINTER: a line already converted to a pointer
 LINGT3:
     EX DE,HL
     LD HL,[CONLO]                   ; the constant's value
@@ -580,9 +580,9 @@ POPHSR:
 ;; In:    A = the character after RUN, zero = set for the end of the statement, HL = the text at it
 ST_RUN:
     JP Z,RUNC                       ; no argument, run from the start
-    CP LINCON                       ; LINCON: a line number
+    CP LINE_NUMBER                       ; LINE_NUMBER: a line number
     JP Z,CONRUN
-    CP PTRCON
+    CP LINE_POINTER
     JP NZ,LRUN                      ; a file name
 
 ;; Clears the variables and the stack, then goes to the line number at HL, returning to NEWSTT.
@@ -606,7 +606,7 @@ ST_GOSUB:
     PUSH HL
     LD HL,[CURLIN]
     EX [SP],HL                      ; stack the line of the GOSUB
-    LD A,TK_GOSUB                   ; the GOSUB token tags the entry
+    LD A,TOKEN_GOSUB                   ; the GOSUB token tags the entry
     PUSH AF
     INC SP                          ; only the token byte stays pushed
     PUSH BC
@@ -625,19 +625,19 @@ ST_GOTO:
 
 ;; Goes to the line DE, searching from the next line when it lies ahead, and makes the text's number a pointer.
 ;;
-;; A line-pointer constant (CONSAV = PTRCON) is used at once. A line-number constant is looked up, and the text
+;; A line-pointer constant (CONSAV = LINE_POINTER) is used at once. A line-number constant is looked up, and the text
 ;; then gets a pointer to the line in its place (CONCH2), so the next GOTO there needs no search.
 ;;
-;; In:    DE = the line number, or the line pointer for PTRCON, CONSAV = the constant's token,
+;; In:    DE = the line number, or the line pointer for LINE_POINTER, CONSAV = the constant's token,
 ;;        HL = the text after it
 ;; Out:   HL = the line, just before its link, for NEWSTT
 ;; Errors: SN, UL
 GOTO2:
     LD A,[CONSAV]                   ; what LINGET read
-    CP PTRCON                       ; PTRCON: DE is the line's address
+    CP LINE_POINTER                       ; LINE_POINTER: DE is the line's address
     EX DE,HL
     RET Z                           ; go straight on there
-    CP LINCON                       ; LINCON: the only other choice
+    CP LINE_NUMBER                       ; LINE_NUMBER: the only other choice
     JP NZ,SNERR
     EX DE,HL
     PUSH HL
@@ -653,7 +653,7 @@ GOTO2:
     CALL NC,FNDLIN                  ; behind, or not found, search from the start
     JP NC,USERR                     ; no such line
     DEC BC                          ; BC = the zero ending the line before
-    LD A,PTRCON
+    LD A,LINE_POINTER
     LD [PTRFLG],A                   ; the program now has line pointers
     POP HL                          ; HL = just after the constant
     CALL CONCH2                     ; change the constant to a pointer
@@ -663,7 +663,7 @@ GOTO2:
 
 ;; Reports a UL (Undefined line number) error.
 USERR:
-    LD E,ERR_US                     ; ERRUS
+    LD E,ERROR_UNDEFINED_LINE                     ; ERRUS
     JP ERROR
 
 ;; Runs RETURN: pops the stack to the latest GOSUB entry and continues after that GOSUB, or gives an RG error.
@@ -676,8 +676,8 @@ ST_RETURN:
     CALL FNDFOR                     ; past all the FOR entries
     LD SP,HL                        ; drop them
     LD [SAVSTK],HL
-    CP TK_GOSUB                     ; the GOSUB token?
-    LD E,ERR_RG                     ; ERRRG
+    CP TOKEN_GOSUB                     ; the GOSUB token?
+    LD E,ERROR_RETURN_WITHOUT_GOSUB                     ; ERRRG
     JP NZ,ERROR                     ; no GOSUB is active
     POP HL                          ; HL = the line of the GOSUB
     LD [CURLIN],HL
@@ -730,7 +730,7 @@ REMER1:
     JP Z,EXCHQT
     INC A                           ; $FF: a function token, skip its number
     JP Z,REMER1
-    SUB TK_IF+1                     ; the IF token
+    SUB TOKEN_IF+1                     ; the IF token
     JP NZ,REMER
     CP B                            ; carry for DATA outside quotes
     ADC A,D                         ; which counts the IFs in D
@@ -755,7 +755,7 @@ LETCON:
 LET:
     CALL PTRGET                     ; DE = the variable's address
     CALL SYNCHR                     ; an equals sign must follow
-    .byte TK_EQUAL                  ; the = token
+    .byte TOKEN_EQUAL                  ; the = token
     EX DE,HL
     LD [TEMP],HL                    ; for FOR, and user functions
     EX DE,HL
@@ -835,11 +835,11 @@ COPNUM:
 ;; In:    A = the character after ON, HL = the text at it
 ;; Errors: SN, UL, FC
 ST_ON:
-    CP TK_ERROR                     ; the ERROR token
+    CP TOKEN_ERROR                     ; the ERROR token
     JP NZ,NTOERR
     CALL CHRGTR
     CALL SYNCHR                     ; GOTO must follow ON ERROR
-    .byte TK_GOTO                   ; the GOTO token
+    .byte TOKEN_GOTO                   ; the GOTO token
     CALL LINGET                     ; DE = the trap line
     LD A,D
     OR E
@@ -869,10 +869,10 @@ NTOERR:
     CALL GETBYT                     ; E = n
     LD A,[HL]
     LD B,A                          ; B = the GOTO or GOSUB token
-    CP TK_GOSUB                     ; the GOSUB token
+    CP TOKEN_GOSUB                     ; the GOSUB token
     JP Z,ISGOSU
     CALL SYNCHR                     ; otherwise it must be GOTO
-    .byte TK_GOTO                   ; the GOTO token
+    .byte TOKEN_GOTO                   ; the GOTO token
     DEC HL
 ISGOSU:
     LD C,E                          ; C counts down to the line number
@@ -898,7 +898,7 @@ ST_RESUME:
     LD [ERRFLG],A                   ; ERRFLG, so Control-C gives no error
     LD [DE],A
     LD A,[HL]
-    CP TK_NEXT                      ; the NEXT token, for RESUME NEXT
+    CP TOKEN_NEXT                      ; the NEXT token, for RESUME NEXT
     JP Z,RESNXT
     CALL LINGET                     ; DE = the line, zero when none
     RET NZ                          ; anything more: syntax error
@@ -996,10 +996,10 @@ ST_IF:
     LD A,[HL]
     CP $2C                          ; a comma may come before THEN
     CALL Z,CHRGTR
-    CP TK_GOTO                      ; GOTO may stand for THEN
+    CP TOKEN_GOTO                      ; GOTO may stand for THEN
     JP Z,OKGOTO
     CALL SYNCHR                     ; otherwise THEN must follow
-    .byte TK_THEN                   ; the THEN token
+    .byte TOKEN_THEN                   ; the THEN token
     DEC HL
 
 ;; Tests the condition in the FAC, running the THEN part if it is true and looking for an ELSE if not.
@@ -1013,9 +1013,9 @@ OKGOTO:
 DOCOND:
     CALL CHRGTR
     RET Z                           ; THEN or ELSE with nothing after them
-    CP LINCON                       ; LINCON: a line number means GOTO
+    CP LINE_NUMBER                       ; LINE_NUMBER: a line number means GOTO
     JP Z,ST_GOTO
-    CP PTRCON                       ; PTRCON: a line pointer
+    CP LINE_POINTER                       ; LINE_POINTER: a line pointer
     JP NZ,GONE2                     ; anything else is a statement
     LD HL,[CONLO]                   ; HL = the line, for NEWSTT
     RET
@@ -1028,7 +1028,7 @@ SKPMRF:
     OR A
     RET Z                           ; the line ended with no ELSE
     CALL CHRGTR
-    CP TK_ELSE                      ; the ELSE token
+    CP TOKEN_ELSE                      ; the ELSE token
     JP NZ,SKPMRF
     DEC D                           ; a nested IF's ELSE: keep looking
     JP NZ,SKPMRF

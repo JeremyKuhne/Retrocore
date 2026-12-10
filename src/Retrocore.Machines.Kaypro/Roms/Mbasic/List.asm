@@ -12,7 +12,7 @@
 ;; - ST_DELETE removes a range of lines, printing Ok first, through DEL, which closes the gap in the text.
 ;; - FN_PEEK and ST_POKE, with FRMQNT and FRQINT, which read an address from -32768 to 65535.
 ;; - ST_RENUM renumbers lines (RESEQ), checking the new numbers, then fixes every line number in the program with
-;;   SCCLIN. SCCLIN and SCCPTR convert the program's line number constants (LINCON) to pointers (PTRCON) and
+;;   SCCLIN. SCCLIN and SCCPTR convert the program's line number constants (LINE_NUMBER) to pointers (LINE_POINTER) and
 ;;   back, and print "Undefined line" for a reference to a missing line; DEPTR converts back if pointers exist.
 ;; - ST_OPTION sets OPTION BASE 0 or 1, before any array exists.
 ;; - STRPRN and CALTTY print a message straight to the console, for the math package's overflow message.
@@ -125,9 +125,9 @@ PLOOP2:
     OR A
     LD [BC],A                       ; store it as it is
     RET Z                           ; the zero ends the line
-    CP OCTCON                       ; below OCTCON: not a constant
+    CP OCTAL_CONSTANT                       ; below OCTAL_CONSTANT: not a constant
     JP C,NTEMBL
-    CP DBLCON+1                     ; tokens $0B-$1F are embedded constants
+    CP DOUBLE_CONSTANT+1                     ; tokens $0B-$1F are embedded constants
     LD E,A
     JP C,PRTVAR
 NTEMBL:
@@ -172,7 +172,7 @@ PLOOPR:
     AND $7F
 NTFNTK:
     INC HL                          ; past the token
-    CP TK_APOSTROPHE                ; ' is stored as :REM'
+    CP TOKEN_APOSTROPHE                ; ' is stored as :REM'
     JP NZ,NTQTTK
     DEC BC                          ; take back the :REM already stored
     DEC BC
@@ -183,14 +183,14 @@ NTFNTK:
     INC D
     INC D
 NTQTTK:
-    CP TK_ELSE                      ; ELSE is stored as :ELSE
+    CP TOKEN_ELSE                      ; ELSE is stored as :ELSE
     CALL Z,DCXBRT                   ; take back the colon
-    CP TK_WHILE                     ; WHILE may be followed by a + token
+    CP TOKEN_WHILE                     ; WHILE may be followed by a + token
     JP NZ,BFNTWH
     LD A,[HL]
     INC HL
-    CP TK_PLUS                      ; the + token: skip it
-    LD A,TK_WHILE
+    CP TOKEN_PLUS                      ; the + token: skip it
+    LD A,TOKEN_WHILE
     JP Z,BFNTWH
     DEC HL
 BFNTWH:
@@ -216,9 +216,9 @@ RESSR2:
     CP B
     JP NZ,RESSR1
     EX DE,HL                        ; HL = the word, after its first letter
-    CP TK_USR                       ; USR and FN take no space after them
+    CP TOKEN_USR                       ; USR and FN take no space after them
     JP Z,NOISPA
-    CP TK_FN
+    CP TOKEN_FN
 NOISPA:
     LD A,C                          ; A = the word's letter
     POP DE
@@ -300,9 +300,9 @@ NUMLIN:
     POP AF                          ; A = its token
     LD BC,CONLIN                    ; the printing returns there
     PUSH BC
-    CP OCTCON
+    CP OCTAL_CONSTANT
     JP Z,FOUTO
-    CP HEXCON
+    CP HEX_CONSTANT
     JP Z,FOUTH
     LD HL,[CONLO]                   ; a line number constant's value
     JP FOUT
@@ -631,13 +631,13 @@ SCNEX2:
     OR A
     LD A,C
     JP Z,SCNPT2                     ; pointers to numbers
-    CP TK_ERROR                     ; ERROR
+    CP TOKEN_ERROR                     ; ERROR
     JP NZ,NTERRG
     CALL CHRGTR
-    CP TK_GOTO                      ; ERROR GOTO
+    CP TOKEN_GOTO                      ; ERROR GOTO
     JP NZ,SCNEX2
     CALL CHRGTR
-    CP LINCON
+    CP LINE_NUMBER
     JP NZ,SCNEX2
     PUSH DE
     CALL LINGT3                     ; DE = the line number
@@ -646,7 +646,7 @@ SCNEX2:
     JP NZ,CHGPTR
     JP SCNEX3                       ; ON ERROR GOTO 0 stays a number
 NTERRG:
-    CP LINCON                       ; LINCON: a line number
+    CP LINE_NUMBER                       ; LINE_NUMBER: a line number
     JP NZ,SCNEXT
     PUSH DE
     CALL LINGT3                     ; DE = the line number
@@ -654,7 +654,7 @@ CHGPTR:
     PUSH HL
     CALL FNDLIN                     ; find the line
     DEC BC                          ; BC = the zero ending the line before
-    LD A,PTRCON
+    LD A,LINE_POINTER
     JP C,MAKPTR                     ; found: make it a pointer
     CALL CRDONZ
     LD HL,LINM
@@ -679,7 +679,7 @@ JSCNXT:
 LINM:
     .byte "Undefined line ", 0
 SCNPT2:
-    CP PTRCON                       ; PTRCON: a pointer
+    CP LINE_POINTER                       ; LINE_POINTER: a pointer
     JP NZ,JSCNXT
     PUSH DE
     CALL LINGT3                     ; DE = the pointer
@@ -691,7 +691,7 @@ SCNPT2:
     LD C,[HL]                       ; BC = the line's number
     INC HL
     LD B,[HL]
-    LD A,LINCON
+    LD A,LINE_NUMBER
 MAKPTR:
     LD HL,SCNPOP                    ; go on scanning after the change
     PUSH HL

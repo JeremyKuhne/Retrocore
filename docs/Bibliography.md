@@ -28,6 +28,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | TRSDOS6 | The Programmer's Guide to TRSDOS Version 6 | 1983 | Tandy Corporation | |
 | CPM22OSM | CP/M 2.2 Operating System Manual, with its Interface Guide | 1982 | Digital Research | |
 | M6502 | BASIC M6502 8K version 1.1 source (MACRO-10), published under the MIT license | 1978 | Microsoft | <https://github.com/microsoft/BASIC-M6502> |
+| GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
 | ASTIL | Apple II Technical Information Library: "Applesoft: Internals" articles | | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Companies/Apple/Documentation/Apple%20Technical%20Information%20Library/> |
 | AS82 | Applesoft source listing, May 26, 1982 (Roger Wagner Publishing's reference copy) | 1982 | Apple Computer | <https://archive.org/details/roger_wagner_applesoft_source> |
 | ASRM78 | Applesoft II Reference Manual | 1978 | Apple Computer | <https://archive.org/details/Applesoft_II_Reference_Manual_1978-08_Apple> |
@@ -184,3 +185,18 @@ where the check found that the document gives that name for that thing:
   compatible with the mouse in every Apple II, and Table 10-4 (Mouse firmware calls) gives SETMOUSE ... INITMOUSE at $C412-$C419, BINITENTRY,
   BASICINPUT and BASICOUTPUT at $C400, $C405 and $C407, and, as "entry points compatible with AppleMouse card",
   DIAGMOUSE, COPYRIGHT, TIMEDATA, SETVBLCNTS, OPTMOUSE and STARTTIMER at $C41A-$C41F.
+
+## How the GW-BASIC source was checked
+
+- **GWBAS:** Microsoft's GW-BASIC source on the master branch of <https://github.com/microsoft/GW-BASIC>, read for the
+  MBASIC conversion and not stored in this repository. A constant is cited where that source defines the same name for
+  the same purpose at the same value. The error codes were counted from GWDATA.ASM's message table (`QQ` starts at 0
+  and each `DCL` adds one; disk errors set `QQ` to 49 first). The bytes that introduce a stored constant were read from
+  GWMAIN.ASM (`OCTCON` = 11 through `DBLCON` = 31). `DATPSC`, `MD_SQI` and `MD_SQO` were read from MSDOSU (`128`, `1`
+  and `2`). Token names are not cited: the reserve-word macro names each `$` plus its keyword, which is not an
+  identifier here, and the values match MBASIC's only through `ON`. Page zero cites `CPMWRM` at offset 0, `CPMENT`
+  at offset 5, and `TBUFF` and `DIRTMP` (`CPMWRM+128`). `CPMMEM` is offset 2 there, so it is not cited. The BDOS
+  function numbers cite MSDOSU's `C_REST` through `C_RNDW` where the value matches; 12, 18, 21, 35 and 36 are not
+  in that list. The file data block's offsets are not cited:
+  MSDOSU's layout has a different header, a 38-byte control block and device fields MBASIC does not have. `MD_RND` is
+  not cited: GW-BASIC's value is 4. The full notes are in [`docs/conversions/Mbasic.md`](conversions/Mbasic.md).

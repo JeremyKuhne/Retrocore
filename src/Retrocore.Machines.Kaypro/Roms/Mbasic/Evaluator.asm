@@ -26,7 +26,7 @@
 ;; Errors: SN without the equal sign
 FRMEQL:
     CALL SYNCHR
-    .byte TK_EQUAL                  ; the = token
+    .byte TOKEN_EQUAL                  ; the = token
     JP FRMEVL
 
 ;; Requires an opening parenthesis, then evaluates the expression after it.
@@ -78,11 +78,11 @@ RETAOP:
     POP BC                          ; B = the pending precedence
     LD A,[HL]
     LD [TEMP3],HL
-    CP TK_GREATER                   ; below >: not an operator
+    CP TOKEN_GREATER                   ; below >: not an operator
     RET C
-    CP TK_PLUS                      ; > = <: a relation, below +
+    CP TOKEN_PLUS                      ; > = <: a relation, below +
     JP C,DORELS
-    SUB TK_PLUS                     ; E = the operator, 0 for +
+    SUB TOKEN_PLUS                     ; E = the operator, 0 for +
     LD E,A
     JP NZ,NTPLUS
     LD A,[VALTYP]                   ; + of a string joins strings
@@ -180,7 +180,7 @@ FINTMP:
 DORELS:
     LD D,$00
 LOPREL:
-    SUB TK_GREATER                  ; > = < become 0 1 2
+    SUB TOKEN_GREATER                  ; > = < become 0 1 2
     JP C,FINREL
     CP $03
     JP NC,FINREL
@@ -403,17 +403,17 @@ EVAL:
     INC A                           ; $FF starts a function
     JP Z,ISFUN
     DEC A
-    CP TK_PLUS                      ; + is ignored
+    CP TOKEN_PLUS                      ; + is ignored
     JP Z,EVAL
-    CP TK_MINUS                     ; -
+    CP TOKEN_MINUS                     ; -
     JP Z,DOMIN
     CP '"'                          ; a string
     JP Z,STRLTI
-    CP TK_NOT                       ; NOT
+    CP TOKEN_NOT                       ; NOT
     JP Z,NOTER
     CP '&'                          ; &H or &O
     JP Z,OCTCNS
-    CP TK_ERR                       ; ERR
+    CP TOKEN_ERR                       ; ERR
     JP NZ,NTERC
     CALL CHRGTR
     LD A,[ERRFLG]                   ; the last error's code
@@ -427,7 +427,7 @@ EVAL:
 ;; In:    A = the token, HL = the text at it
 ;; Out:   HL = the text after the operand, FACLO = the value
 NTERC:
-    CP TK_ERL                       ; ERL
+    CP TOKEN_ERL                       ; ERL
     JP NZ,NTERL
     CALL CHRGTR
     PUSH HL
@@ -442,7 +442,7 @@ NTERC:
 ;; Out:   HL = the text after the operand, FACLO = the address, an integer
 ;; Errors: FC for a variable that does not exist yet
 NTERL:
-    CP TK_VARPTR                    ; VARPTR
+    CP TOKEN_VARPTR                    ; VARPTR
     JP NZ,NTVARP
     CALL CHRGTR
     CALL SYNCHR
@@ -482,17 +482,17 @@ VARRET:
 ;; In:    A = the token or character, HL = the text at it
 ;; Out:   HL = the text after the operand, FACLO = the value
 NTVARP:
-    CP TK_USR                       ; USR
+    CP TOKEN_USR                       ; USR
     JP Z,USRFN
-    CP TK_INSTR                     ; INSTR
+    CP TOKEN_INSTR                     ; INSTR
     JP Z,FN_INSTR
-    CP TK_INKEY                     ; INKEY$
+    CP TOKEN_INKEY                     ; INKEY$
     JP Z,INKEY
-    CP TK_STRING                    ; STRING$
+    CP TOKEN_STRING                    ; STRING$
     JP Z,FN_STRING
-    CP TK_INPUT                     ; INPUT$, which has INPUT's token
+    CP TOKEN_INPUT                     ; INPUT$, which has INPUT's token
     JP Z,FIXINP
-    CP TK_FN                        ; FN
+    CP TOKEN_FN                        ; FN
     JP Z,FNDOER
 
 ;; Evaluates an expression in parentheses.
@@ -673,8 +673,8 @@ HOCFIN:
 ISFUN:
     INC HL
     LD A,[HL]                       ; the function's token
-    SUB TF_LEFT                     ; A = its number from 0
-    CP TF_RND-TF_LEFT               ; RND?
+    SUB FUNCTION_LEFT                     ; A = its number from 0
+    CP FUNCTION_RND-FUNCTION_LEFT               ; RND?
     JP NZ,NTMRND
     PUSH HL
     CALL CHRGTR
@@ -754,14 +754,14 @@ DISPAT:
 ;; Out:   D = one less for a minus, zero = set for a sign, else HL = the text before the character
 MINPLS:
     DEC D                           ; assume minus
-    CP TK_MINUS                     ; the - token
+    CP TOKEN_MINUS                     ; the - token
     RET Z
     CP '-'
     RET Z
     INC D                           ; plus
     CP '+'
     RET Z
-    CP TK_PLUS                      ; the + token
+    CP TOKEN_PLUS                      ; the + token
     RET Z
     DEC HL                          ; no sign: read the digit again
     RET
@@ -1011,7 +1011,7 @@ DEFUSR:
     CALL SCNUSR                     ; DE = the entry
     PUSH DE
     CALL SYNCHR
-    .byte TK_EQUAL                  ; the = token
+    .byte TOKEN_EQUAL                  ; the = token
     CALL FRMQNT                     ; DE = the address
     EX [SP],HL
     LD [HL],E
@@ -1028,7 +1028,7 @@ DEFUSR:
 ;; Out:   HL = the end of the statement
 ;; Errors: ID in direct mode, SN
 ST_DEF:
-    CP TK_USR                       ; DEF USR
+    CP TOKEN_USR                       ; DEF USR
     JP Z,DEFUSR
     CALL GETFNM                     ; DE = the function's value
     CALL ERRDIR
@@ -1332,7 +1332,7 @@ ERRDIR:
     OR L
     POP HL
     RET NZ
-    LD E,ERR_ID                     ; Illegal direct
+    LD E,ERROR_ILLEGAL_DIRECT                     ; Illegal direct
     JP ERROR
 
 ;; Requires FN, then finds the function's variable: its name with bit 7 set in the first letter.
@@ -1342,7 +1342,7 @@ ERRDIR:
 ;; Errors: SN without FN
 GETFNM:
     CALL SYNCHR
-    .byte TK_FN                     ; the FN token
+    .byte TOKEN_FN                     ; the FN token
     LD A,$80                        ; no arrays
     LD [SUBFLG],A
     OR [HL]                         ; C = the first letter, bit 7 set
@@ -1351,15 +1351,15 @@ GETFNM:
 
 ;; Runs MID$ on the left of an assignment, the one function allowed there.
 ;;
-;; In:    A = the token less TK_END, TK_FUNCTION-TK_END for a function, HL = the text at it
+;; In:    A = the token less TOKEN_END, TOKEN_FUNCTION-TOKEN_END for a function, HL = the text at it
 ;; Errors: SN for anything but MID$
 ISMID:
-    CP TK_FUNCTION-TK_END           ; a function?
+    CP TOKEN_FUNCTION-TOKEN_END           ; a function?
     JP NZ,SNERR
     INC HL
     LD A,[HL]
     INC HL
-    CP TF_MID                       ; MID$
+    CP FUNCTION_MID                       ; MID$
     JP Z,LHSMID
     JP SNERR
 
@@ -1430,7 +1430,7 @@ CONSOL:
 ;; Errors: FC for a width past 255
 ;; Entry: ST_WIDTH_1 = sets the console's width
 ST_WIDTH:
-    CP TK_LPRINT                    ; LPRINT
+    CP TOKEN_LPRINT                    ; LPRINT
     JP NZ,ST_WIDTH_1
     CALL CHRGTR
     CALL GETBYT

@@ -28,7 +28,7 @@ import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./disp
 import { movesToActive, showsFrame } from "./displayFollow";
 import { HeldMatrixKeys, routeMatrixKey } from "./heldKeys";
 import { PictureCache } from "./pictures";
-import { groupCycleLines, type CycleLine } from "./cycles";
+import { groupCycleLines, SessionCycles, type CycleLine } from "./cycles";
 import { extendMarkdownIt } from "./bibliographyPreview";
 import { isAdapterClosedError } from "./adapterError";
 
@@ -85,6 +85,12 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     const cycleSessions = new Set<string>();
     let cycleLines: CycleLine[] = [];
     let callLines: CycleLine[] = [];
+    // Each session's counts; the editors show the session the screen shows.
+    const sessionCycles = new SessionCycles<string>();
+    const showCycles = (session: vscode.DebugSession | undefined): void => {
+        ({ lines: cycleLines, calls: callLines } = sessionCycles.get(session?.id));
+        annotate();
+    };
     const cycleDecorations = new Map<number, vscode.TextEditorDecorationType>();
     // A call line's latest call, a JSR's or a Z80 CALL's, goes after the line's text, where it moves nothing, and
     // carries the hover.
@@ -160,6 +166,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     context.subscriptions.push(vscode.window.onDidChangeVisibleTextEditors(annotate));
     context.subscriptions.push(vscode.debug.onDidTerminateDebugSession(session => {
         cycleSessions.delete(session.id);
+        sessionCycles.clear(session.id);
         heldMatrix.ended(session);
         pictures.delete(session.id);
         lastFrames.delete(session.id);
@@ -185,14 +192,14 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             annotate();
         }
     }));
+    // Clears the counts the editors show: the session the screen shows, or else the active one.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.clearCycles", async () => {
-        const session = vscode.debug.activeDebugSession;
+        const session = displaySession ?? vscode.debug.activeDebugSession;
         if (session?.type !== "retrocore") { await showError("No active Retrocore debug session."); return; }
         try {
             await session.customRequest("retro/cycles", { clear: true });
-            cycleLines = [];
-            callLines = [];
-            annotate();
+            sessionCycles.clear(session.id);
+            if (displaySession === undefined || displaySession === session) showCycles(session);
         } catch (error) { await showError(error); }
     }));
     // Model I media: each command sends retro/media to the active session.
@@ -272,6 +279,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         }
         displaySession = session;
         endedSession = undefined;
+        if (moved) showCycles(session);
         const machine = typeof body === "object" && body !== null && "machine" in body ? body.machine : undefined;
         displayMachine = machine;
         const model = typeof body === "object" && body !== null && "model" in body && typeof body.model === "string" ? body.model : undefined;
@@ -411,7 +419,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                 } else if (typeof input === "object" && input !== null && "command" in input && input.command === "basic") {
                     if (displaySession !== undefined) {
                         const column = panel?.viewColumn === vscode.ViewColumn.One ? vscode.ViewColumn.Two : vscode.ViewColumn.One;
-                        void vscode.commands.executeCommand("retrocore.basic.open", column).then(undefined, showError);
+                        void vscode.commands.executeCommand("retrocore.basic.open", column, displaySession).then(undefined, showError);
                     }
                 } else if (typeof input === "object" && input !== null && "error" in input && typeof input.error === "string") {
                     void showError(input.error);
@@ -481,10 +489,13 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                             void showError("Invalid source-cycle event from the debug host.");
                             return;
                         }
-                        cycleLines = message.body.lines;
                         const calls: unknown = "calls" in message.body ? message.body.calls : [];
-                        callLines = Array.isArray(calls) && calls.every(isCycleLine) ? calls : [];
-                        annotate();
+                        sessionCycles.set(session.id, {
+                            lines: message.body.lines,
+                            calls: Array.isArray(calls) && calls.every(isCycleLine) ? calls : []
+                        });
+                        // Another session's counts wait until the screen shows it.
+                        if (displaySession === undefined || displaySession === session) showCycles(session);
                         return;
                     }
                     if (message.event === "retro/audio") {

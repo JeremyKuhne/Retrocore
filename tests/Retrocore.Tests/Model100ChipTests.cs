@@ -8,7 +8,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Model 100's chips, as their data sheets describe them: the 8155's ports and timer, the HD44102's addressing
-///  and reads, and the uPD1990AC's shift register, commands and TP.
+///  and reads, the uPD1990AC's shift register, commands and TP, and the IM6402's format and timing.
 /// </summary>
 [TestClass]
 public sealed class Model100ChipTests
@@ -335,5 +335,67 @@ public sealed class Model100ChipTests
         clock.SetInputs(command, clock: false, dataIn: false);
         clock.SetStrobe(strobe: true);
         clock.SetStrobe(strobe: false);
+    }
+
+    /// <summary>
+    ///  The IM6402's control register picks the length, parity and stop bits, and so a character's 16x clocks: 8N1 is
+    ///  10 bits, 7E2 11, and 5N2 7½ (a stop bit and a half).
+    /// </summary>
+    [TestMethod]
+    public void UartFormatSetsTheCharacterLength()
+    {
+        Uart6402 uart = new();
+        uart.WriteControl(0x1C);
+        (uart.WordLength, uart.ParityEnabled, uart.ClocksPerCharacter).Should().Be((8, false, 160));
+        uart.WriteControl(0x13);
+        (uart.WordLength, uart.ParityEnabled, uart.ClocksPerCharacter).Should().Be((7, true, 176));
+        uart.WriteControl(0x05);
+        (uart.WordLength, uart.ParityEnabled, uart.ClocksPerCharacter).Should().Be((5, false, 120));
+    }
+
+    /// <summary>
+    ///  A character written moves to the shift register at the next clock, emptying the buffer, and leaves as its
+    ///  last bit does, masked to the word length; one written meanwhile waits in the buffer.
+    /// </summary>
+    [TestMethod]
+    public void UartSendsAtItsClock()
+    {
+        Uart6402 uart = new();
+        uart.WriteControl(0x14);
+        List<byte> sent = [];
+        uart.Transmitted = sent.Add;
+        (uart.Status & Uart6402.TransmitBufferEmpty).Should().NotBe(0);
+
+        uart.WriteData(0xC1);
+        (uart.Status & Uart6402.TransmitBufferEmpty).Should().Be(0);
+        uart.Clock();
+        (uart.Status & (Uart6402.TransmitBufferEmpty | Uart6402.TransmitterEmpty)).Should().Be(Uart6402.TransmitBufferEmpty);
+        uart.WriteData(0x42);
+        for (int clock = 1; clock < 144; clock++) { uart.Clock(); }
+        sent.Should().BeEmpty();
+        uart.Clock();
+        sent.Should().Equal(0x41);
+        (uart.Status & Uart6402.TransmitBufferEmpty).Should().NotBe(0, "the second character went straight on");
+        for (int clock = 0; clock < 144; clock++) { uart.Clock(); }
+        sent.Should().Equal(0x41, 0x42);
+        (uart.Status & Uart6402.TransmitterEmpty).Should().NotBe(0);
+    }
+
+    /// <summary>
+    ///  A received character sets DR until it is read; one that arrives before then is lost and sets OE, which the
+    ///  read clears.
+    /// </summary>
+    [TestMethod]
+    public void UartOverrunsWhenNotRead()
+    {
+        Uart6402 uart = new();
+        uart.WriteControl(0x1C);
+        uart.Receive(0x31);
+        uart.HasData.Should().BeTrue();
+        uart.Receive(0x32);
+        (uart.Status & Uart6402.OverrunError).Should().NotBe(0);
+        uart.ReadData().Should().Be(0x31);
+        uart.HasData.Should().BeFalse();
+        (uart.Status & Uart6402.OverrunError).Should().Be(0);
     }
 }

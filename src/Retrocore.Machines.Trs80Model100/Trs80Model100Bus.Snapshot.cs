@@ -15,6 +15,7 @@ public sealed partial class Trs80Model100Bus
     /// <param name="Ram">A copy of RAM.</param>
     /// <param name="Cassette">The deck's state.</param>
     /// <param name="Pio">The 8155's state.</param>
+    /// <param name="Uart">The UART's state.</param>
     /// <param name="Clock">The clock's state.</param>
     /// <param name="Lcd">The panel's state.</param>
     /// <param name="Keyboard">The keyboard's state.</param>
@@ -23,6 +24,7 @@ public sealed partial class Trs80Model100Bus
         byte[] Ram,
         Trs80Model100Cassette.Snapshot Cassette,
         Pio8155.Snapshot Pio,
+        Uart6402.Snapshot Uart,
         Rtc1990.Snapshot Clock,
         Trs80Model100Lcd.Snapshot Lcd,
         Trs80Model100Keyboard.Snapshot Keyboard);

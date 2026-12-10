@@ -282,13 +282,14 @@ public sealed class Trs80Model100MachineTests
     }
 
     /// <summary>
-    ///  The UART's status shows its transmitter empty and the power good, and ports no device answers read $FF.
+    ///  The UART's status shows its transmitter empty, no errors and no carrier, with RP, +5V and power good high, and
+    ///  ports no device answers read $FF.
     /// </summary>
     [TestMethod]
     public void UnconnectedPorts()
     {
         Trs80Model100Machine machine = Build($"{Setup}\n        hlt");
-        machine.Bus.PeekPort(0xD8).Should().Be(0x90);
+        machine.Bus.PeekPort(0xD8).Should().Be(0xF0);
         machine.Bus.PeekPort(0x80).Should().Be(0xFF);
         machine.Bus.PeekPort(0x00).Should().Be(0xFF);
         machine.Processor.Variant.Should().Be(I8080Variant.I8085);

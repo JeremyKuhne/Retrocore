@@ -280,6 +280,42 @@ try {
         await type("run\r");
         await screen(screenText => screenText.includes("CHANGED 42"), "the written program's output");
 
+        // LPRINT goes to the printer's file; the host's characters reach LINE INPUT # through the RS-232 port, whose
+        // UART raises RST 6.5 for each, and PRINT # sends back through it.
+        phase("the printer and the RS-232 port");
+        const ports = Object.fromEntries((await request("retro/devices")).devices.map(device => [device.id, device]));
+        assert.ok(ports.printer.operations.includes("record"));
+        assert.ok(ports.serial.operations.includes("send"));
+        const printed = join(files, "printed.txt");
+        await request("retro/device", { id: "printer", action: "record", path: printed });
+        await type("lprint \"ON PAPER\"\r");
+        await screen(screenText => /lprint "ON PAPER"\nOk/i.test(screenText), "LPRINT");
+        await request("retro/device", { id: "printer", action: "eject" });
+        assert.equal(readFileSync(printed, "latin1"), "ON PAPER\r", "LPRINT ends its line with a carriage return");
+        const echo = "open \"com:88n1e\" for input as 1:line input #1,a$:close:open \"com:88n1e\" for output as 1:print #1,a$;\"!\":close";
+        await type(`${echo}\r`);
+
+        // The host's characters wait until the whole line is typed and OPEN has set the UART's format; one sent
+        // sooner would arrive in the format the UART had.
+        const squeezed = screenText => screenText.replace(/[\s]/g, "");
+        let opened;
+        await screen((screenText, frame) => squeezed(screenText).includes(squeezed(echo))
+            && frame.cycles > (opened ??= frame.cycles) + 2457600, "a second for OPEN");
+        const serialOut = join(files, "serial.txt");
+        await request("retro/device", { id: "serial", action: "record", path: serialOut });
+        // Text's line endings go as carriage returns, and LINE INPUT # reads the character after one to see whether
+        // it is a line feed, so the line is followed by a second.
+        const sent = await request("retro/device", { id: "serial", action: "send", text: "FROM THE HOST\n\n" });
+        assert.equal(sent.sent, 15);
+        while ((await request("retro/devices")).devices.find(device => device.id === "serial").input.pending !== 0) {
+            if (!(await event("retro/frame")).running) throw new Error("Stopped before the UART took the line.");
+        }
+
+        let drained;
+        await screen((_, frame) => frame.cycles > (drained ??= frame.cycles) + 2457600, "a second for the line back");
+        await request("retro/device", { id: "serial", action: "eject" });
+        assert.equal(readFileSync(serialOut, "latin1"), "FROM THE HOST!\r\n");
+
         // CSAVE records onto a tape in the recorder, a changed tape that saving writes to its WAV file, and a launch
         // with that file as its cassette CLOADs the program back.
         phase("recording a tape");
@@ -330,7 +366,7 @@ try {
     console.log(skipped.length === 0
         ? "Model 100 DAP integration passed: the missing-ROM messages, a source's breakpoint, call stack, registers, a breakpoint in the ROM's SDK source, "
             + "step out and LCD output, a logpoint met once a run through RST 7.5, the menu, BASIC, POWER OFF and Reset, a RAM image resumed in a new session, "
-            + "a launch's files on the menu, BASIC's program read and written, a tape CSAVEd and CLOADed, and the "
+            + "a launch's files on the menu, BASIC's program read and written, LPRINT to the printer's file, a line from the host through the RS-232 port and back, a tape CSAVEd and CLOADed, and the "
             + "Tandy 102's menu."
         : `Model 100 DAP integration checked the missing-ROM messages${skipped.length === 1 && existsSync(model100) ? " and the Model 100" : ""}; `
             + `skipped (inconclusive, not passed): ${skipped.join("; ")}.`);

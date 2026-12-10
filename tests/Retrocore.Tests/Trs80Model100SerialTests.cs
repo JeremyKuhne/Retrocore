@@ -1,0 +1,64 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Trs80Model100;
+using System.Text;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Model 100's printer and RS-232 port, driven by its own ROM's BASIC.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The ROM is the user's, so the tests are inconclusive without it (<see cref="Trs80Model100RomTests"/>).
+///  </para>
+/// </remarks>
+[TestClass]
+public sealed class Trs80Model100SerialTests
+{
+    /// <summary>
+    ///  LPRINT puts each character on the 81C55's port A and strobes it, so the printer takes the line, which ends with
+    ///  a carriage return alone.
+    /// </summary>
+    [TestMethod]
+    public void LprintPrints()
+    {
+        Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
+        Trs80Model100RomTests.Type(machine, "\rlprint \"HELLO, PRINTER\"\r");
+        machine.RunSeconds(2);
+        Text(machine.Bus.Printer.Held).Should().Be("HELLO, PRINTER\r");
+    }
+
+    /// <summary>
+    ///  PRINT # to COM: sends through the UART at the rate and format the name gives, to the serial port's output.
+    /// </summary>
+    [TestMethod]
+    public void ComSends()
+    {
+        Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
+        Trs80Model100RomTests.Type(machine, "\ropen \"com:88n1e\" for output as 1:print #1,\"HELLO, LINE\":close\r");
+        machine.RunSeconds(2);
+        Text(machine.Bus.Serial.Device.Held).Should().Be("HELLO, LINE\r\n");
+        machine.Bus.Printer.Held.Length.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Characters sent from the host arrive through RST 6.5 and the ROM's queue, for LINE INPUT #, which reads the
+    ///  character after the carriage return to see whether it is a line feed, so the host sends both.
+    /// </summary>
+    [TestMethod]
+    public void ComReceives()
+    {
+        Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
+        const string Program = "\ropen \"com:88n1e\" for input as 1:line input #1,a$:print \"[\";a$;\"]\":close\r";
+        Trs80Model100RomTests.Type(machine, Program);
+        machine.RunSeconds(1);
+        machine.Bus.Serial.Sender.Send("FROM THE HOST\r\n"u8);
+        machine.RunSeconds(2);
+        machine.ScreenText().Should().Contain("[FROM THE HOST]");
+    }
+
+    private static string Text(ReadOnlySpan<byte> bytes) => Encoding.ASCII.GetString(bytes);
+}

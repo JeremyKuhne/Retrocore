@@ -307,7 +307,7 @@ public sealed class Trs80Model100MachineStateTests
         Trs80Model100Machine machine)
     {
         Trs80Model100Bus bus = machine.Bus;
-        return (bus.ModemControl, bus.UartFormat, bus.Speaker, bus.CassetteMotor, bus.OptionRomSelected, bus.Lcd.Blank);
+        return (bus.ModemControl, bus.Serial.Uart.Control, bus.Speaker, bus.CassetteMotor, bus.OptionRomSelected, bus.Lcd.Blank);
     }
 
     // Runs on, hashing every cycle's bus activity, acceleration, speaker and SID, and counting the speaker's changes,

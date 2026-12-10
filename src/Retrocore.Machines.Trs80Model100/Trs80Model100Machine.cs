@@ -15,8 +15,9 @@ namespace Retrocore.Machines.Trs80Model100;
 /// <remarks>
 ///  <para>
 ///   The clock's TP output, which the ROM sets to 256 Hz, drives RST 7.5; the ROM's handler scans the keyboard,
-///   blinks the cursor and counts down to the automatic power-off. TRAP (power failing), RST 6.5 (the UART) and
-///   RST 5.5 (the bar-code wand) are not driven yet. SOD and SID are the cassette's output and input (see
+///   blinks the cursor and counts down to the automatic power-off. RST 6.5 is the UART's received data (see
+///   <see cref="Trs80Model100Serial"/>). TRAP (power failing) and RST 5.5 (the bar-code wand) are not driven yet. SOD
+///   and SID are the cassette's output and input (see
 ///   <see cref="Trs80Model100Cassette"/>). The battery never runs low.
 ///  </para>
 ///  <para>
@@ -49,7 +50,7 @@ public sealed partial class Trs80Model100Machine
         Bus = new(configuration, roms) { PowerOff = TurnOff };
         Processor = new(Bus, I8080Variant.I8085);
         Processor.Signals = I8080Signals.SerialInput;
-        Devices = [Bus.CassetteDrive];
+        Devices = [Bus.CassetteDrive, Bus.Printer, Bus.Serial.Device];
     }
 
     /// <summary>
@@ -131,6 +132,7 @@ public sealed partial class Trs80Model100Machine
         I8080Signals signals = Processor.Signals;
         I8080Signals next = Bus.Clock.TimingPulse ? signals | I8080Signals.Restart75 : signals & ~I8080Signals.Restart75;
         next = Bus.Cassette.SerialInput ? next | I8080Signals.SerialInput : next & ~I8080Signals.SerialInput;
+        next = Bus.Serial.Uart.HasData ? next | I8080Signals.Restart65 : next & ~I8080Signals.Restart65;
         if (next != signals) { Processor.Signals = next; }
     }
 

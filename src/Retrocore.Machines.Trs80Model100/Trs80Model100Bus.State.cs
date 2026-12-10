@@ -8,7 +8,7 @@ public sealed partial class Trs80Model100Bus
 {
     /// <summary>
     ///  The bus's captured scalars: the keyboard and LCD select, the system control port, the speaker, and the modem
-    ///  and UART settings written.
+    ///  port's last value.
     /// </summary>
     internal struct State
     {
@@ -31,10 +31,5 @@ public sealed partial class Trs80Model100Bus
         ///  The modem port's last value.
         /// </summary>
         internal byte ModemControl;
-
-        /// <summary>
-        ///  The UART's word format's last value.
-        /// </summary>
-        internal byte UartFormat;
     }
 }

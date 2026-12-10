@@ -12,12 +12,16 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The ROM is the user's, so the tests are inconclusive without it (<see cref="Trs80Model100RomTests"/>).
+///   The ROMs are the user's, so the tests are inconclusive without them (<see cref="Trs80Model100RomTests"/>).
+///   Printing and sending run on both the Model 100's and the Tandy 102's; MAME 0.264's <c>trsm100</c> sends the
+///   same bytes to its null modem as <see cref="ComSends"/> expects.
 ///  </para>
 /// </remarks>
 [TestClass]
 public sealed class Trs80Model100SerialTests
 {
+    private static readonly string[] s_roms = ["m100.bin", "t102.bin"];
+
     /// <summary>
     ///  LPRINT puts each character on the 81C55's port A and strobes it, so the printer takes the line, which ends with
     ///  a carriage return alone.
@@ -25,10 +29,13 @@ public sealed class Trs80Model100SerialTests
     [TestMethod]
     public void LprintPrints()
     {
-        Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
-        Trs80Model100RomTests.Type(machine, "\rlprint \"HELLO, PRINTER\"\r");
-        machine.RunSeconds(2);
-        Text(machine.Bus.Printer.Held).Should().Be("HELLO, PRINTER\r");
+        foreach (string rom in s_roms)
+        {
+            Trs80Model100Machine machine = Trs80Model100RomTests.Boot(rom);
+            Trs80Model100RomTests.Type(machine, "\rlprint \"HELLO, PRINTER\"\r");
+            machine.RunSeconds(2);
+            Text(machine.Bus.Printer.Held).Should().Be("HELLO, PRINTER\r", "{0} prints the line", rom);
+        }
     }
 
     /// <summary>
@@ -37,11 +44,14 @@ public sealed class Trs80Model100SerialTests
     [TestMethod]
     public void ComSends()
     {
-        Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
-        Trs80Model100RomTests.Type(machine, "\ropen \"com:88n1e\" for output as 1:print #1,\"HELLO, LINE\":close\r");
-        machine.RunSeconds(2);
-        Text(machine.Bus.Serial.Device.Held).Should().Be("HELLO, LINE\r\n");
-        machine.Bus.Printer.Held.Length.Should().Be(0);
+        foreach (string rom in s_roms)
+        {
+            Trs80Model100Machine machine = Trs80Model100RomTests.Boot(rom);
+            Trs80Model100RomTests.Type(machine, "\ropen \"com:88n1e\" for output as 1:print #1,\"HELLO, LINE\":close\r");
+            machine.RunSeconds(2);
+            Text(machine.Bus.Serial.Device.Held).Should().Be("HELLO, LINE\r\n", "{0} sends the line", rom);
+            machine.Bus.Printer.Held.Length.Should().Be(0);
+        }
     }
 
     /// <summary>

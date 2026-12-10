@@ -296,7 +296,14 @@ public class BasicSaveInterruptTests
             }
             finally
             {
-                File.Delete(program);
+                try
+                {
+                    File.Delete(program);
+                }
+                catch (IOException)
+                {
+                    // Likewise: a temp file left behind matters less than why the setup failed.
+                }
             }
 
             throw;

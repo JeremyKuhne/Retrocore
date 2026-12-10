@@ -122,17 +122,18 @@ public class BasicSaveInterruptTests
             prompt: null);
 
     /// <summary>
-    ///  A save stopped at a BBC BASIC error that ON ERROR handles is taken at the start of the ON ERROR text's own
-    ///  statement, its GOTO, which <c>BRK_HANDLER</c> runs once it has reset the 6502 stack with TXS. Line 30 then masks
-    ///  IRQs and loops in machine code in RAM, so a save that missed that statement start would find no ROM code, not
-    ///  even the MOS's IRQ handler, and be refused.
+    ///  A save stopped at a BBC BASIC error that ON ERROR handles is taken at a statement start that follows: the ON
+    ///  ERROR text's GOTO, which <c>BRK_HANDLER</c> runs once it has reset the 6502 stack with TXS, or line 30's first
+    ///  statement. Line 30 then masks IRQs and loops in machine code in RAM, so a save that took no statement start
+    ///  would find no ROM code, not even the MOS's IRQ handler, and be refused.
     /// </summary>
     [TestMethod]
     [Timeout(120000)]
-    public void BbcSaveAtAHandledErrorTakesTheOnErrorStatement()
+    public void BbcSaveAtAHandledErrorTakesAStatementStart()
     {
         string program = Path.Join(Path.GetTempPath(), $"retrocore-save-{Environment.ProcessId}-{Guid.NewGuid():N}.bbcbasic.bas");
-        File.WriteAllText(program, "10 ON ERROR GOTO 30\n20 X=1/0\n30 !&900=&09014C78:CALL &900\n");   // SEI: JMP &0901
+        // SEI: JMP &0901, in the MOS's output buffer page at &900, which nothing uses while the test runs.
+        File.WriteAllText(program, "10 ON ERROR GOTO 30\n20 X=1/0\n30 !&900=&09014C78:CALL &900\n");
         try
         {
             using DapTestClient client = new();

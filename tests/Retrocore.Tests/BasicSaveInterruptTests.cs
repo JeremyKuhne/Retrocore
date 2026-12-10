@@ -121,6 +121,52 @@ public class BasicSaveInterruptTests
             mask: ("P", 0x04),
             prompt: null);
 
+    /// <summary>
+    ///  A save stopped at a BBC BASIC error that ON ERROR handles goes on to the next statement and is saved there.
+    ///  BASIC raises the error with BRK, whose frame the call tracker ends when the MOS's <c>IRQ_ENTRY</c> pulls the
+    ///  stacked P to test its B flag, and BASIC's <c>BRK_HANDLER</c> then resets the 6502 stack before running ON
+    ///  ERROR's GOTO; none of the frames it leaves is an interrupt's, so the statement start is taken.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void BbcSaveAtAnErrorOnErrorHandlesTakesItsNextStatement()
+    {
+        string program = Path.Join(Path.GetTempPath(), $"retrocore-save-{Environment.ProcessId}-{Guid.NewGuid():N}.bbcbasic.bas");
+        File.WriteAllText(program, "10 ON ERROR GOTO 30\n20 X=1/0\n30 GOTO 30\n");
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "bbc",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Acorn"),
+                ["roms"] = "sdk",
+                ["basic"] = program,
+                ["stopOnEntry"] = false,
+                ["speed"] = "max",
+                ["sound"] = "off"
+            });
+
+            JsonArray filters = ["basicErrors", "basicHandledErrors"];
+            client.Request("setExceptionBreakpoints", new() { ["filters"] = filters });
+            client.Request("configurationDone", []);
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("exception");
+            stop.String("description").Should().Contain("Division by zero");
+            client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray() });
+
+            JsonObject written = client.Request("retro/basic/write", new() { ["text"] = "10 PRINT 42\n" });
+            written.Bool("success").Should().BeTrue();
+            written.Bool("returnedToPrompt").Should().BeTrue();
+            client.Request("retro/basic/program", []).String("text").Should().Be("10 PRINT 42\n");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
     // Stops at an IRQ's handler at the prompt, as StopInHandler does, then saves with no wait.
     private static void Save(
         JsonObject launch,

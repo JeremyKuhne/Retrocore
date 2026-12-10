@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  A flat 64 KiB memory and an I/O space that replays scripted input and records output, for Z80 tests.
 /// </summary>
-internal sealed class Z80TestBus : IProcessorBus, IIoBus, IDebugMemory
+internal sealed class Z80TestBus : IBus<ushort, byte>, IPortBus<ushort, byte>, IDebugMemory
 {
     /// <summary>
     ///  Gets the memory.

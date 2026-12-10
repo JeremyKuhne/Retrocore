@@ -109,14 +109,14 @@ public sealed class BasicSharedCharacterReaderTests
         int textPointer = checked((int)reader.Symbol("TXTPTR"));
         int exit = destination + checked((int)(reader.Symbol("CHZRTS") - start));
 
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         reader.Sections[0].Bytes.Span.Slice(start, length).CopyTo(bus.Memory.AsSpan(destination));
         bus.Memory[textPointer] = 0xFE;
         bus.Memory[textPointer + 1] = 0x01;
         bus.Memory[0x01FF] = 0x20;
         bus.Memory[0x0200] = (byte)character;
 
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -194,11 +194,11 @@ public sealed class BasicSharedCharacterReaderTests
         int loop = checked((int)basic.Symbol("MOVCHG"));
         int seed = checked((int)basic.Symbol("RNDX"));
         int sourceSeed = checked((int)basic.Symbol("INIT")) - 5;
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         basic.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory.AsSpan(seed, 5).Fill(0x55);
 
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new() { ProgramCounter = checked((ushort)(loop - 2)), Status = StatusRegister.Unused }
         };

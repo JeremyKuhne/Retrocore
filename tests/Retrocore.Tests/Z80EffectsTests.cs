@@ -86,8 +86,8 @@ public class Z80EffectsTests
     public void Z80EffectsMatchExecution()
     {
         InstructionSet set = Z80Isa.InstructionSet;
-        Z80RecordingBus bus = new();
-        Z80Processor<Z80RecordingBus> cpu = new(bus);
+        RecordingBus<ushort, byte> bus = new();
+        Z80Processor<RecordingBus<ushort, byte>> cpu = new(bus);
         Z80Snapshot baseline = cpu.CaptureState();
         Random random = new(80);
         byte[] template = new byte[0x10000];
@@ -236,8 +236,8 @@ public class Z80EffectsTests
 
     // Changes each register and flag in turn: one not read must change nothing but itself.
     private static void Perturb(
-        Z80Processor<Z80RecordingBus> cpu,
-        Z80RecordingBus bus,
+        Z80Processor<RecordingBus<ushort, byte>> cpu,
+        RecordingBus<ushort, byte> bus,
         Z80Snapshot baseline,
         byte[] template,
         InstructionEffects effects,
@@ -344,8 +344,8 @@ public class Z80EffectsTests
     }
 
     private static Outcome Run(
-        Z80Processor<Z80RecordingBus> cpu,
-        Z80RecordingBus bus,
+        Z80Processor<RecordingBus<ushort, byte>> cpu,
+        RecordingBus<ushort, byte> bus,
         Z80Snapshot baseline,
         byte[] template,
         Z80Registers start,

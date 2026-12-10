@@ -2,22 +2,28 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Numerics;
+
 namespace Retrocore.Debug;
 
 /// <summary>
-///  64K of RAM and nothing else, which <see cref="InstructionCycles"/> runs an instruction over.
+///  RAM and nothing else, which <see cref="InstructionCycles"/> runs an instruction over.
 /// </summary>
-/// <param name="memory">The 64K.</param>
-internal readonly struct FlatBus(byte[] memory) : IProcessorBus
+/// <typeparam name="TAddress">The address type.</typeparam>
+/// <typeparam name="TData">The data type.</typeparam>
+/// <param name="memory">The memory, one element for each address the CPU can reach.</param>
+internal readonly struct FlatBus<TAddress, TData>(TData[] memory) : IBus<TAddress, TData>
+    where TAddress : unmanaged, IBinaryInteger<TAddress>
+    where TData : unmanaged, IBinaryInteger<TData>
 {
     /// <summary>
-    ///  Gets the 64K.
+    ///  Gets the memory.
     /// </summary>
-    public byte[] Memory { get; } = memory;
+    public TData[] Memory { get; } = memory;
 
     /// <inheritdoc/>
-    public byte Read(ushort address) => Memory[address];
+    public TData Read(TAddress address) => Memory[int.CreateTruncating(address)];
 
     /// <inheritdoc/>
-    public void Write(ushort address, byte value) => Memory[address] = value;
+    public void Write(TAddress address, TData value) => Memory[int.CreateTruncating(address)] = value;
 }

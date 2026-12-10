@@ -108,12 +108,12 @@ public sealed class BasicSharedExpressionTests
         AssemblyResult native = AssembleRegion(legacy, model == PetModel.Pet4032);
         int index = checked((int)native.Symbol("INDEX1"));
         ushort continueAt = checked((ushort)native.Symbol("FORPSH"));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[0x01FE] = (byte)returnLow;
         bus.Memory[0x01FF] = 0x30;
 
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -189,10 +189,10 @@ public sealed class BasicSharedExpressionTests
         native.Sections[0].Bytes.Slice(start, end - start).ToArray()
             .Should().Equal(legacy.Sections[0].Bytes.Slice(start, end - start).ToArray());
 
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[checked((int)native.Symbol("DOMASK"))] = equal ? (byte)2 : (byte)1;
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -224,7 +224,7 @@ public sealed class BasicSharedExpressionTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleLogicalOperators(legacy, bitwise: true);
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         byte high = checked((byte)native.Symbol("FACMO"));
         byte low = checked((byte)native.Symbol("FACLO"));
@@ -234,7 +234,7 @@ public sealed class BasicSharedExpressionTests
         byte[] moveArgument = [0xA9, 0x0F, 0x85, high, 0xA9, 0xF0, 0x85, low, 0x60];
         moveArgument.CopyTo(bus.Memory, checked((int)native.Symbol("MOVFA")));
 
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -271,11 +271,11 @@ public sealed class BasicSharedExpressionTests
             SdkModules.AppleSoftPath(Inputs, BasicSourceKind.Macro10), Apple2Model.IIeEnhanced);
 
         AssemblyResult native = AssembleLogicalOperators(legacy, bitwise: false);
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[checked((int)native.Symbol("ARGEXP"))] = argumentNonzero ? (byte)0x81 : (byte)0;
         bus.Memory[checked((int)native.Symbol("FACEXP"))] = 0x81;
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {

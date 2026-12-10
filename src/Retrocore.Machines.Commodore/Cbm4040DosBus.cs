@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Commodore;
 ///   <c>$5000-$7FFF</c>.
 ///  </para>
 /// </remarks>
-public sealed class Cbm4040DosBus : IProcessorBus
+public sealed class Cbm4040DosBus : IBus<ushort, byte>
 {
     private readonly Cbm4040 _unit;
 

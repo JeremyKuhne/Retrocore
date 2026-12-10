@@ -16,7 +16,7 @@ namespace Retrocore.Cpu.Z80;
 ///   later instructions observe: MEMPTR (WZ), Q for <c>SCF</c> and <c>CCF</c>, and the X and Y flags.
 ///  </para>
 /// </remarks>
-public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBus
+public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     // The activity of a T-state that WAIT stretched; LastCycle reports it as no operation, stalled.
     private const BusOperation StalledActivity = (BusOperation)0xFF;
@@ -29,15 +29,15 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
     /// </summary>
     /// <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
     /// <exception cref="ArgumentException">
-    ///  The bus implements <see cref="IOpcodeFetchBus"/>, which only the 6502 calls.
+    ///  The bus implements <see cref="IOpcodeFetchBus{TAddress, TData}"/>, which only the 6502 calls.
     /// </exception>
     public Z80Processor(TBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        if (bus is IOpcodeFetchBus)
+        if (bus is IOpcodeFetchBus<ushort, byte>)
         {
             throw new ArgumentException(
-                $"The Z80 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus)}.",
+                $"The Z80 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus<ushort, byte>)}.",
                 nameof(bus));
         }
 

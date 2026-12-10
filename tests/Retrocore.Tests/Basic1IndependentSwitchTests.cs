@@ -40,11 +40,11 @@ public sealed class Basic1IndependentSwitchTests
             ["PRECISE_OUTPUT_LIMIT"] = precise
         }));
 
-        RecordingBus bus = BusFor(image);
+        RecordingBus<ushort, byte> bus = BusFor(image);
         int pointer = checked((int)image.Symbol("FORPNT"));
         bus.Memory[pointer] = 0x11;
         bus.Memory[pointer + 1] = 0x22;
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -78,12 +78,12 @@ public sealed class Basic1IndependentSwitchTests
             ["PEEK_PAD_GUARD"] = padding
         }));
 
-        RecordingBus bus = BusFor(image);
+        RecordingBus<ushort, byte> bus = BusFor(image);
         int poker = checked((int)image.Symbol("POKER"));
         byte[] addressStub = [0xA9, 0xC0, 0xA0, 0x00, 0x84, (byte)poker, 0x85, (byte)(poker + 1), 0x60];
         addressStub.CopyTo(bus.Memory, checked((int)image.Symbol("GETADR")));
         bus.Memory[0xC000] = 0x42;
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -110,10 +110,10 @@ public sealed class Basic1IndependentSwitchTests
     public void StackReserveControlsGetstk(int reserve19, bool enoughSpace)
     {
         AssemblyResult image = RequireSuccess(Assemble(new() { ["STACK_RESERVE_19"] = reserve19 }));
-        RecordingBus bus = BusFor(image);
+        RecordingBus<ushort, byte> bus = BusFor(image);
         bus.Memory[0x013B] = (byte)((ReturnAddress - 1) & 0xFF);
         bus.Memory[0x013C] = (byte)((ReturnAddress - 1) >> 8);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -143,14 +143,14 @@ public sealed class Basic1IndependentSwitchTests
     public void NullCountUsesTheSelectedLimit(int limit, int count, bool accepted)
     {
         AssemblyResult image = RequireSuccess(Assemble(new() { ["NULL_INCREMENT_LIMIT"] = limit }));
-        RecordingBus bus = BusFor(image);
+        RecordingBus<ushort, byte> bus = BusFor(image);
         byte[] getByteStub = [0xA2, (byte)count, 0xA9, 0x00, 0x60];
         getByteStub.CopyTo(bus.Memory, checked((int)image.Symbol("GETBYT")));
         bus.Memory[0x01FE] = (byte)((ReturnAddress - 1) & 0xFF);
         bus.Memory[0x01FF] = (byte)((ReturnAddress - 1) >> 8);
         int nullCount = checked((int)image.Symbol("NULCNT"));
         bus.Memory[nullCount] = 0x77;
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -205,16 +205,16 @@ public sealed class Basic1IndependentSwitchTests
         return result;
     }
 
-    private static RecordingBus BusFor(AssemblyResult image)
+    private static RecordingBus<ushort, byte> BusFor(AssemblyResult image)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         image.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         return bus;
     }
 
     private static ushort Address(AssemblyResult image, string name) => checked((ushort)image.Symbol(name));
 
-    private static void RunUntil(Processor<RecordingBus> cpu, ushort target, ushort? alternate = null)
+    private static void RunUntil(Processor<RecordingBus<ushort, byte>> cpu, ushort target, ushort? alternate = null)
     {
         for (int instruction = 0; instruction < 100
             && cpu.Registers.ProgramCounter != target

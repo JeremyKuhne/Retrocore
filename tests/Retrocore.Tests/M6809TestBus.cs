@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  Emulates the timer and exit ports used by the pinned MC6809 test programs.
 /// </summary>
-internal sealed class M6809TestBus : IProcessorBus
+internal sealed class M6809TestBus : IBus<ushort, byte>
 {
     private ulong _start;
     private ulong _end;

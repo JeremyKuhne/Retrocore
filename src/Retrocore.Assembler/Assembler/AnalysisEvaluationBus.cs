@@ -10,7 +10,7 @@ namespace Retrocore.Assembler;
 ///  The bus <see cref="AnalysisEvaluator"/> runs an instruction on: it serves the instruction's own bytes and memory
 ///  the analysis knows, and notes any other read, and any port.
 /// </summary>
-internal sealed class AnalysisEvaluationBus : IProcessorBus, IIoBus
+internal sealed class AnalysisEvaluationBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     private readonly byte[] _bytes = new byte[8];
     private ushort _start;

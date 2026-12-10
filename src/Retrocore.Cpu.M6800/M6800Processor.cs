@@ -15,7 +15,7 @@ namespace Retrocore.Cpu.M6800;
 ///  Undefined opcodes are rejected rather than assigned undocumented behavior.
 /// </remarks>
 /// <typeparam name="TBus">The memory bus implementation.</typeparam>
-public sealed partial class M6800Processor<TBus> where TBus : IProcessorBus
+public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
 {
     private const byte Carry = 0x01;
     private const byte Overflow = 0x02;
@@ -35,7 +35,7 @@ public sealed partial class M6800Processor<TBus> where TBus : IProcessorBus
     public M6800Processor(TBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        if (bus is IOpcodeFetchBus)
+        if (bus is IOpcodeFetchBus<ushort, byte>)
         {
             throw new ArgumentException("The MC6800 does not use the 6502 opcode-fetch bus.", nameof(bus));
         }

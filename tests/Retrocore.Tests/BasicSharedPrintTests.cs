@@ -54,9 +54,9 @@ public sealed class BasicSharedPrintTests
             });
 
         native.Success.Should().BeTrue(string.Join(Environment.NewLine, native.Diagnostics.Select(diagnostic => diagnostic.Message)));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -116,7 +116,7 @@ public sealed class BasicSharedPrintTests
             });
 
         native.Success.Should().BeTrue(string.Join(Environment.NewLine, native.Diagnostics.Select(diagnostic => diagnostic.Message)));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[checked((int)native.Symbol("CHANNL"))] = (byte)channel;
         if (early) { bus.Memory[checked((int)native.Symbol("NULCNT"))] = 2; }
@@ -124,7 +124,7 @@ public sealed class BasicSharedPrintTests
         bus.Memory[outdo] = 0x60;
         bus.Memory[0x01FE] = (byte)((ReturnAddress - 1) & 0xFF);
         bus.Memory[0x01FF] = (byte)((ReturnAddress - 1) >> 8);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -186,7 +186,7 @@ public sealed class BasicSharedPrintTests
             });
 
         native.Success.Should().BeTrue(string.Join(Environment.NewLine, native.Diagnostics.Select(diagnostic => diagnostic.Message)));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int getByte = checked((int)native.Symbol("GTBYTC"));
         byte[] byteStub = [0xA2, 0x00, 0xA9, (byte)')', 0x60];
@@ -195,7 +195,7 @@ public sealed class BasicSharedPrintTests
         byte[] spaceStub = [0xA9, 0x1D, 0x60];
         spaceStub.CopyTo(bus.Memory, outSpace);
         bus.Memory[checked((int)native.Symbol("CHRGET"))] = 0x60;
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -264,7 +264,7 @@ public sealed class BasicSharedPrintTests
             });
 
         native.Success.Should().BeTrue(string.Join(Environment.NewLine, native.Diagnostics.Select(diagnostic => diagnostic.Message)));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[checked((int)native.Symbol("CHANNL"))] = (byte)channel;
         bus.Memory[checked((int)native.Symbol(flagSlot))] = setFlagSlot ? (byte)0x80 : (byte)0;
@@ -273,7 +273,7 @@ public sealed class BasicSharedPrintTests
         bus.Memory[outch] = 0x60;
         bus.Memory[0x01FE] = (byte)((ReturnAddress - 1) & 0xFF);
         bus.Memory[0x01FF] = (byte)((ReturnAddress - 1) >> 8);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {

@@ -107,8 +107,8 @@ public class M6809EffectsTests
     public void M6809EffectsMatchExecution()
     {
         InstructionSet set = M6809Isa.InstructionSet;
-        M6809RecordingBus bus = new();
-        M6809Processor<M6809RecordingBus> cpu = new(bus);
+        RecordingBus<ushort, byte> bus = new();
+        M6809Processor<RecordingBus<ushort, byte>> cpu = new(bus);
         M6809Snapshot baseline = cpu.CaptureState();
         Random random = new(6809);
         byte[] template = new byte[0x10000];
@@ -221,8 +221,8 @@ public class M6809EffectsTests
 
     // Changes each register and flag in turn: one not read must change nothing but itself.
     private static void Perturb(
-        M6809Processor<M6809RecordingBus> cpu,
-        M6809RecordingBus bus,
+        M6809Processor<RecordingBus<ushort, byte>> cpu,
+        RecordingBus<ushort, byte> bus,
         M6809Snapshot baseline,
         byte[] template,
         InstructionEffects effects,
@@ -332,8 +332,8 @@ public class M6809EffectsTests
     }
 
     private static Outcome Run(
-        M6809Processor<M6809RecordingBus> cpu,
-        M6809RecordingBus bus,
+        M6809Processor<RecordingBus<ushort, byte>> cpu,
+        RecordingBus<ushort, byte> bus,
         M6809Snapshot baseline,
         byte[] template,
         M6809Registers start)

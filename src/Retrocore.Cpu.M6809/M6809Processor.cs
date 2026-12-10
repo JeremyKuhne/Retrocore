@@ -30,7 +30,7 @@ namespace Retrocore.Cpu.M6809;
 ///   exception is indexed mode <c>1RRI1010</c>, which runs as <c>,R</c>.
 ///  </para>
 /// </remarks>
-public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
+public sealed partial class M6809Processor<TBus> where TBus : IBus<ushort, byte>
 {
     private TBus _bus;
     private M6809ExecutionState _state;
@@ -40,15 +40,15 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     /// </summary>
     /// <param name="bus">The caller-owned memory bus. A struct bus is stored by value.</param>
     /// <exception cref="ArgumentException">
-    ///  The bus implements <see cref="IOpcodeFetchBus"/>, which only the 6502 calls.
+    ///  The bus implements <see cref="IOpcodeFetchBus{TAddress, TData}"/>, which only the 6502 calls.
     /// </exception>
     public M6809Processor(TBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        if (bus is IOpcodeFetchBus)
+        if (bus is IOpcodeFetchBus<ushort, byte>)
         {
             throw new ArgumentException(
-                $"The 6809 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus)}.",
+                $"The 6809 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus<ushort, byte>)}.",
                 nameof(bus));
         }
 

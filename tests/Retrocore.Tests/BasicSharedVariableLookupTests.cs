@@ -294,7 +294,7 @@ public sealed class BasicSharedVariableLookupTests
         AssemblyResult native = AssembleRegion(legacy, features);
         foreach (bool useShared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateBus(legacy, native, useShared);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
             PrepareText(bus, legacy, "A%");
             bus.Memory[Address(legacy, "SUBFLG")] = (byte)flag;
             if (variant == Apple && flag == 0x40)
@@ -304,7 +304,7 @@ public sealed class BasicSharedVariableLookupTests
             }
 
             ushort returned = ReturnFor(legacy);
-            Processor<RecordingBus> cpu = Start(bus, Address(legacy, "PTRGET"), returned - 1);
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(legacy, "PTRGET"), returned - 1);
             ushort syntax = checked((ushort)legacy.Symbol("SNERR"));
             StepUntil(cpu, 5000, returned, syntax);
             bool rejected = variant != Apple || flag == 0x80;
@@ -347,7 +347,7 @@ public sealed class BasicSharedVariableLookupTests
         AssemblyResult native = AssembleRegion(legacy, features, omitConversion: true);
         foreach (bool integerName in (bool[])[false, true])
         {
-            RecordingBus bus = CreateBus(legacy, native, useShared: true);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared: true);
             PrepareText(bus, legacy, integerName ? "A%" : "A");
             bus.Memory[Address(legacy, "SUBFLG")] = 0x40;
             byte first = integerName ? (byte)0xC1 : (byte)'A';
@@ -356,7 +356,7 @@ public sealed class BasicSharedVariableLookupTests
             WriteWord(bus.Memory, Address(legacy, "STREND"), 0x5007);
             ushort returned = ReturnFor(legacy);
             ushort syntax = checked((ushort)legacy.Symbol("SNERR"));
-            Processor<RecordingBus> cpu = Start(bus, Address(native, "PTRGET"), returned - 1);
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "PTRGET"), returned - 1);
             StepUntil(cpu, 5000, returned, syntax);
             bool rejected = integerName && rejectAnyFlag;
             cpu.Registers.ProgramCounter.Should().Be(rejected ? syntax : returned);
@@ -387,7 +387,7 @@ public sealed class BasicSharedVariableLookupTests
         AssemblyResult native = AssembleRegion(legacy, Settings(Apple, 0xC4));
         foreach (bool useShared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateBus(legacy, native, useShared);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
             PrepareText(bus, legacy, "A%");
             bus.Memory[Address(legacy, "SUBFLG")] = 0x40;
             if (exists)
@@ -398,7 +398,7 @@ public sealed class BasicSharedVariableLookupTests
 
             ushort returned = ReturnFor(legacy);
             ushort error = checked((ushort)legacy.Symbol("ERROR"));
-            Processor<RecordingBus> cpu = Start(bus, Address(legacy, "PTRGET"), returned - 1);
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(legacy, "PTRGET"), returned - 1);
             StepUntil(cpu, 5000, returned, error);
             cpu.Registers.ProgramCounter.Should().Be(exists ? returned : error);
             if (exists)
@@ -456,7 +456,7 @@ public sealed class BasicSharedVariableLookupTests
     {
         foreach (bool useShared in includeLegacy ? (bool[])[false, true] : [true])
         {
-            RecordingBus bus = CreateBus(legacy, native, useShared);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
             PrepareText(bus, legacy, "V");
             byte[] arrays =
             [
@@ -477,7 +477,7 @@ public sealed class BasicSharedVariableLookupTests
             WriteWord(bus.Memory, 0x6000, 0x4108);
 
             ushort returned = ReturnFor(legacy);
-            Processor<RecordingBus> cpu = Start(bus, Address(legacy, "PTRGET"), returned - 1);
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(legacy, "PTRGET"), returned - 1);
             StepUntil(cpu, 10000, returned, checked((ushort)legacy.Symbol("ERROR")));
             cpu.Registers.ProgramCounter.Should().Be(returned);
             ReadWord(bus.Memory, Address(legacy, "ARYTAB")).Should().Be(0x40FF);
@@ -504,11 +504,11 @@ public sealed class BasicSharedVariableLookupTests
             AssemblyResult source = useShared ? native : legacy;
             foreach (string name in names)
             {
-                RecordingBus bus = CreateBus(legacy, native, useShared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
                 PrepareText(bus, legacy, name);
                 ushort returned = ReturnFor(legacy);
                 ushort syntax = checked((ushort)legacy.Symbol("SNERR"));
-                Processor<RecordingBus> cpu = Start(bus, Address(source, "PTRGET"), returned - 1);
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(source, "PTRGET"), returned - 1);
                 StepUntil(cpu, 5000, returned, syntax);
                 string significant = name[..2];
                 bool stringType = name.EndsWith('$');
@@ -540,14 +540,14 @@ public sealed class BasicSharedVariableLookupTests
         AssemblyResult legacy, AssemblyResult native, bool useShared, bool samePage, bool checkHigh)
     {
         AssemblyResult source = useShared ? native : legacy;
-        RecordingBus bus = CreateBus(legacy, native, useShared);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native, useShared);
         int name = Address(legacy, "VARNAM");
         bus.Memory[name] = (byte)'X';
         bus.Memory[name + 1] = 0;
         int stackedReturn = Address(legacy, "ISVRET") - 1;
         if (!samePage) { stackedReturn ^= 0x0100; }
         ushort returned = (ushort)((stackedReturn + 1) & 0xFFFF);
-        Processor<RecordingBus> cpu = Start(bus, Address(source, "NOTFNS"), stackedReturn);
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(source, "NOTFNS"), stackedReturn);
         StepUntil(cpu, 5000, returned, checked((ushort)legacy.Symbol("SNERR")));
         cpu.Registers.ProgramCounter.Should().Be(returned);
         bool zero = samePage || !checkHigh;
@@ -727,9 +727,9 @@ public sealed class BasicSharedVariableLookupTests
         next.Should().Be(end);
     }
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult native, bool useShared)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult native, bool useShared)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         if (useShared)
         {
@@ -746,7 +746,7 @@ public sealed class BasicSharedVariableLookupTests
         return bus;
     }
 
-    private static void PrepareText(RecordingBus bus, AssemblyResult legacy, string name)
+    private static void PrepareText(RecordingBus<ushort, byte> bus, AssemblyResult legacy, string name)
     {
         bus.Memory.AsSpan(Address(legacy, "INITAT"), 24).CopyTo(bus.Memory.AsSpan(Address(legacy, "CHRGET")));
         byte[] text = Encoding.ASCII.GetBytes(name + ":\0");
@@ -754,7 +754,7 @@ public sealed class BasicSharedVariableLookupTests
         WriteWord(bus.Memory, Address(legacy, "TXTPTR"), TextAddress);
     }
 
-    private static Processor<RecordingBus> Start(RecordingBus bus, int entry, int stackedReturn)
+    private static Processor<RecordingBus<ushort, byte>> Start(RecordingBus<ushort, byte> bus, int entry, int stackedReturn)
     {
         WriteWord(bus.Memory, 0x01FE, stackedReturn);
         return new(bus)
@@ -770,7 +770,7 @@ public sealed class BasicSharedVariableLookupTests
         };
     }
 
-    private static void StepUntil(Processor<RecordingBus> cpu, int limit, params ushort[] exits)
+    private static void StepUntil(Processor<RecordingBus<ushort, byte>> cpu, int limit, params ushort[] exits)
     {
         for (int instruction = 0; instruction < limit && !exits.Contains(cpu.Registers.ProgramCounter); instruction++)
         {

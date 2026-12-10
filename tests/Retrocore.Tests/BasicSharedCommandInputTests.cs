@@ -198,12 +198,12 @@ public sealed class BasicSharedCommandInputTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(PetInputs, model);
         AssemblyResult native = AssembleRegion(legacy, model);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         byte[] character = [0xA9, 0x0F, 0x60];
         character.CopyTo(bus.Memory, Address(native, "CQINCH"));
         bus.Memory[Address(native, "CHANNL")] = (byte)channel;
         bus.Memory[Address(native, "CNTWFL")] = 0x5A;
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "INCHR"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "INCHR"));
         StepUntil(cpu, 100, ReturnAddress);
 
         cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
@@ -222,11 +222,11 @@ public sealed class BasicSharedCommandInputTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(PetInputs, PetModel.Pet4032, original);
         AssemblyResult native = AssembleRegion(legacy, PetModel.Pet4032);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         byte[] character = [0xA9, 0x0F, 0x60];
         character.CopyTo(bus.Memory, Address(native, "CQINCH"));
         bus.Memory[Address(native, "DSDESC")] = 0x5A;
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "INLIN"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "INLIN"));
         ushort nextCharacter = checked((ushort)native.Symbol("INLINC"));
         for (int step = 0; step < 100 && (cpu.Registers.ProgramCounter != nextCharacter || cpu.Registers.X != 1); step++)
         {
@@ -252,11 +252,11 @@ public sealed class BasicSharedCommandInputTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(PetInputs, model);
         AssemblyResult native = AssembleRegion(legacy, model);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         byte[] character = [0xA9, (byte)'A', 0x60];
         character.CopyTo(bus.Memory, Address(native, "CQINCH"));
         bus.Memory[Address(native, "CHANNL")] = 0;
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "INLIN"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "INLIN"));
         ushort error = checked((ushort)native.Symbol("ERROR"));
         ushort nextCharacter = checked((ushort)native.Symbol("INLINC"));
         byte limit = checked((byte)native.Symbol("INPUT_BUFFER_LENGTH"));
@@ -282,10 +282,10 @@ public sealed class BasicSharedCommandInputTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(PetInputs, PetModel.Pet4032, original);
         AssemblyResult native = AssembleRegion(legacy, PetModel.Pet4032);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         byte[] character = [0xE0, 80, 0xD0, 3, 0xA9, 13, 0x60, 0xA9, (byte)'A', 0x60];
         character.CopyTo(bus.Memory, Address(native, "CQINCH"));
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "INLIN"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "INLIN"));
         ushort finish = checked((ushort)native.Symbol("FININL"));
         ushort error = checked((ushort)native.Symbol("ERROR"));
         StepUntil(cpu, 5000, finish, error);
@@ -309,7 +309,7 @@ public sealed class BasicSharedCommandInputTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(PetInputs, model);
         AssemblyResult native = AssembleRegion(legacy, model);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         string flag = model == PetModel.Pet4032 ? "DSDESC" : "CNTWFL";
         bus.Memory[Address(native, flag)] = 0xFF;
         bus.Memory[Address(native, "CHANNL")] = (byte)channel;
@@ -318,7 +318,7 @@ public sealed class BasicSharedCommandInputTests
             bus.Memory[Address(native, entry)] = 0x60;
         }
 
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "ERROR"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "ERROR"));
         cpu.Registers = cpu.Registers with { X = checked((byte)native.Symbol("ERROM")) };
         ushort finish = checked((ushort)native.Symbol("TYPERR"));
         ushort close = checked((ushort)native.Symbol("CQCCHN"));
@@ -354,11 +354,11 @@ public sealed class BasicSharedCommandInputTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(PetInputs, model);
         AssemblyResult native = AssembleRegion(legacy, model);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         bus.Memory[Address(native, "CURLIN") + 1] = (byte)highLine;
         bus.Memory[Address(native, "STROUT")] = 0x60;
         bus.Memory[Address(native, "INPRT")] = 0x60;
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "ERRFIN"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "ERRFIN"));
         cpu.Registers = cpu.Registers with { Accumulator = 0x34, Y = 0x56 };
         ushort ready = checked((ushort)native.Symbol("READY"));
         ushort output = checked((ushort)native.Symbol("STROUT"));
@@ -398,11 +398,11 @@ public sealed class BasicSharedCommandInputTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(PetInputs, model, original);
         AssemblyResult native = AssembleRegion(legacy, model);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         byte[] program = [1, 1, 10, 0, 65, 66, 67, 68, 69, 70, 0, 1, 1, 20, 0, 88, 0, 0, 0];
         program.CopyTo(bus.Memory, 0x40F8);
         WriteWord(bus.Memory, Address(native, "TXTTAB"), 0x40F8);
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "LNKPRG"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "LNKPRG"));
         ushort destination = model == PetModel.Pet2001 ? checked((ushort)native.Symbol("MAIN")) : ReturnAddress;
         StepUntil(cpu, 300, destination);
 
@@ -427,7 +427,7 @@ public sealed class BasicSharedCommandInputTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(PetInputs, model, original);
         AssemblyResult native = AssembleRegion(legacy, model);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         byte[] initial = [0xFE, 0x40, 10, 0, 65, 0, 0x04, 0x41, 30, 0, 66, 0, 0, 0];
         initial.CopyTo(bus.Memory, 0x40F8);
         WriteWord(bus.Memory, Address(native, "TXTTAB"), 0x40F8);
@@ -532,12 +532,12 @@ public sealed class BasicSharedCommandInputTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(PetInputs, model, original);
         AssemblyResult native = AssembleRegion(legacy, model);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         int buffer = Address(native, "BUF");
         input.CopyTo(bus.Memory, buffer);
         bus.Memory[buffer + input.Length] = 0;
         WriteWord(bus.Memory, Address(native, "TXTPTR"), buffer);
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "CRUNCH"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "CRUNCH"));
         StepUntil(cpu, 200_000, ReturnAddress);
 
         cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
@@ -548,9 +548,9 @@ public sealed class BasicSharedCommandInputTests
         ReadWord(bus.Memory, Address(native, "TXTPTR")).Should().Be(buffer - 1);
     }
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult native)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult native)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int start = Address(native, "OMERR");
         int end = Address(native, "COMMAND_INPUT_END");
@@ -559,14 +559,14 @@ public sealed class BasicSharedCommandInputTests
         return bus;
     }
 
-    private static void RunNumberedEdit(RecordingBus bus, AssemblyResult native, string text)
+    private static void RunNumberedEdit(RecordingBus<ushort, byte> bus, AssemblyResult native, string text)
     {
         int buffer = Address(native, "BUF");
         byte[] input = Encoding.ASCII.GetBytes(text);
         input.CopyTo(bus.Memory, buffer);
         bus.Memory[buffer + input.Length] = 0;
         WriteWord(bus.Memory, Address(native, "TXTPTR"), buffer);
-        Processor<RecordingBus> cpu = Start(bus, Address(native, "MAIN1"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(native, "MAIN1"));
         if (buffer >= 0x0200)
         {
             // The input buffer's link placeholder occupies the otherwise unused top of the stack.
@@ -595,7 +595,7 @@ public sealed class BasicSharedCommandInputTests
         cpu.Registers.ProgramCounter.Should().Be(main, $"edit {text}: X=${cpu.Registers.X:X2}, trace {details}");
     }
 
-    private static Processor<RecordingBus> Start(RecordingBus bus, int address)
+    private static Processor<RecordingBus<ushort, byte>> Start(RecordingBus<ushort, byte> bus, int address)
     {
         WriteWord(bus.Memory, 0x01FE, ReturnAddress - 1);
         return new(bus)
@@ -609,7 +609,7 @@ public sealed class BasicSharedCommandInputTests
         };
     }
 
-    private static void StepUntil(Processor<RecordingBus> cpu, int limit, params ushort[] exits)
+    private static void StepUntil(Processor<RecordingBus<ushort, byte>> cpu, int limit, params ushort[] exits)
     {
         for (int step = 0; step < limit && !exits.Contains(cpu.Registers.ProgramCounter); step++)
         {

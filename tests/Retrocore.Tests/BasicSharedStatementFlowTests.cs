@@ -79,7 +79,7 @@ public sealed class BasicSharedStatementFlowTests
         PetModel model = quoteFirst ? PetModel.Pet2001 : PetModel.Pet2001Basic2;
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
         AssemblyResult native = AssembleShared(legacy, quoteFirst, popExit: false, build: null);
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         const ushort textAddress = 0x0400;
         int pointer = checked((int)native.Symbol("TXTPTR"));
@@ -87,7 +87,7 @@ public sealed class BasicSharedStatementFlowTests
         bus.Memory[pointer + 1] = (byte)(textAddress >> 8);
         Encoding.ASCII.GetBytes(text).CopyTo(bus.Memory, textAddress);
         bus.Memory[textAddress + text.Length] = 0;
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {

@@ -74,7 +74,7 @@ public sealed class BasicSharedLineSearchTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleShared(legacy);
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int text = checked((int)native.Symbol("TXTTAB"));
         int number = checked((int)native.Symbol("LINNUM"));
@@ -88,7 +88,7 @@ public sealed class BasicSharedLineSearchTests
         const ushort complete = 0x4000;
         bus.Memory[0x01FE] = (byte)((complete - 1) & 0xFF);
         bus.Memory[0x01FF] = (byte)((complete - 1) >> 8);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {

@@ -5,7 +5,7 @@
 
 namespace Retrocore.Cpu.M6502;
 
-public sealed partial class Processor<TBus> where TBus : IProcessorBus
+public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
 {
     private bool IsStore => _state.Instruction.Instruction is
         Instruction.STA

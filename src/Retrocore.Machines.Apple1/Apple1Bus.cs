@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Apple1;
 ///   <c>$F000</c>-<c>$FFFF</c>. Everything else reads the high byte of the address.
 ///  </para>
 /// </remarks>
-public sealed class Apple1Bus : IProcessorBus
+public sealed class Apple1Bus : IBus<ushort, byte>
 {
     private const ushort CassetteStart = 0xC000;
     private const ushort CassetteEnd = 0xC200;

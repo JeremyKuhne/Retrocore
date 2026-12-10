@@ -28,7 +28,7 @@ namespace Retrocore.Machines.Commodore;
 ///   DAV, and CA1 and CB1 take ATN and SRQ.
 ///  </para>
 /// </remarks>
-public sealed class PetBus : IProcessorBus
+public sealed class PetBus : IBus<ushort, byte>
 {
     private const ushort VideoRamStart = 0x8000;
 

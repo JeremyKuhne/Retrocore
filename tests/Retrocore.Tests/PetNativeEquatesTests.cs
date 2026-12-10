@@ -701,7 +701,7 @@ public sealed class PetNativeEquatesTests
             name => name, name => legacy.Symbol(name), StringComparer.Ordinal);
 
         AssemblyResult native = RequireSuccess(Assemble(source, symbols));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int buffer = checked((int)native.Symbol("BUF"));
         int channelAddress = checked((int)native.Symbol("CHANNL"));
@@ -714,7 +714,7 @@ public sealed class PetNativeEquatesTests
         const ushort ReturnAddress = 0x3000;
         bus.Memory[0x01FE] = (byte)((ReturnAddress - 1) & 0xFF);
         bus.Memory[0x01FF] = (byte)((ReturnAddress - 1) >> 8);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -767,13 +767,13 @@ public sealed class PetNativeEquatesTests
             """;
 
         AssemblyResult native = RequireSuccess(Assemble(source, Features(model)));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int pointer = checked((int)native.Symbol("LINNUM"));
         bus.Memory[pointer] = 0xFE;
         bus.Memory[pointer + 1] = 0x7F;
         bus.Memory[0x8000] = 0x7E;
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -833,7 +833,7 @@ public sealed class PetNativeEquatesTests
         symbols.Add("INPUT_BUFFER_PAGE", early ? 0 : 2);
 
         AssemblyResult native = RequireSuccess(Assemble(source, symbols));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int text = direct ? (early ? 0x0040 : 0x0240) : 0x4000;
         int pointer = checked((int)native.Symbol("TXTPTR"));
@@ -845,7 +845,7 @@ public sealed class PetNativeEquatesTests
         bus.Memory[text] = (byte)':';
         bus.Memory[checked((int)native.Symbol("ISCNTC"))] = 0x60;
         ushort destination = checked((ushort)native.Symbol(early ? "GONE" : "MORSTS"));
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -877,14 +877,14 @@ public sealed class PetNativeEquatesTests
     public void RevisedBasic4RejectsPiAsAStatement(int token, string destination)
     {
         AssemblyResult native = AssembleRevisedBasic4Patches();
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int reader = checked((int)native.Symbol("CHRGET"));
         bus.Memory[reader] = 0xA9;
         bus.Memory[reader + 1] = (byte)token;
         bus.Memory[reader + 2] = 0x60;
         ushort finish = checked((ushort)native.Symbol(destination));
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -916,12 +916,12 @@ public sealed class PetNativeEquatesTests
     public void RevisedBasic4BlankInputHonorsTheChannelAndEof(int channel, int status, string destination)
     {
         AssemblyResult native = AssembleRevisedBasic4Patches();
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[checked((int)native.Symbol("CHANNL"))] = (byte)channel;
         bus.Memory[checked((int)native.Symbol("CQSTAT"))] = (byte)status;
         ushort finish = checked((ushort)native.Symbol(destination));
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -971,12 +971,12 @@ public sealed class PetNativeEquatesTests
             name => name, name => legacy.Symbol(name), StringComparer.Ordinal);
 
         AssemblyResult native = RequireSuccess(Assemble(source, symbols));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[checked((int)native.Symbol("COUNT"))] = 1;
         bus.Memory[checked((int)native.Symbol("INDICE")) + 1] = 1;
         bus.Memory[checked((int)native.Symbol("VARNAM"))] = (byte)'A';
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {

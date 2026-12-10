@@ -20,9 +20,9 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Rockwell65C02)]
     public void CliDelaysIrqByOneInstruction(ProcessorVariant variant)
     {
-        RecordingBus bus = Memory();
+        RecordingBus<ushort, byte> bus = Memory();
         bus.Memory[0x200] = 0x58;
-        Processor<RecordingBus> cpu = Create(bus, variant);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
         cpu.Signals = ProcessorSignals.InterruptRequest;
         cpu.StepInstruction().Cycles.Should().Be(2);
         cpu.Registers.ProgramCounter.Should().Be(0x201);
@@ -43,9 +43,9 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Rockwell65C02)]
     public void SeiDoesNotCancelAlreadySampledIrq(ProcessorVariant variant)
     {
-        RecordingBus bus = Memory();
+        RecordingBus<ushort, byte> bus = Memory();
         bus.Memory[0x200] = 0x78;
-        Processor<RecordingBus> cpu = Create(bus, variant);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
         ProcessorRegisters registers = cpu.Registers;
         registers.Status = StatusRegister.Unused;
         cpu.Registers = registers;
@@ -69,10 +69,10 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Rockwell65C02)]
     public void RdyWriteHandlingIsVariantSpecific(ProcessorVariant variant)
     {
-        RecordingBus bus = Memory();
+        RecordingBus<ushort, byte> bus = Memory();
         bus.Memory[0x200] = 0x85;
         bus.Memory[0x201] = 0x10;
-        Processor<RecordingBus> cpu = Create(bus, variant);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
         ProcessorRegisters registers = cpu.Registers;
         registers.Accumulator = 0x42;
         cpu.Registers = registers;
@@ -113,8 +113,8 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Rockwell65C02)]
     public void ResetRemainsHeldUntilReleased(ProcessorVariant variant)
     {
-        RecordingBus bus = Memory();
-        Processor<RecordingBus> cpu = Create(bus, variant);
+        RecordingBus<ushort, byte> bus = Memory();
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
         cpu.Signals = ProcessorSignals.Reset;
         cpu.Run(cycleBudget: 20);
         cpu.IsInstructionBoundary.Should().BeFalse();
@@ -141,9 +141,9 @@ public class ProcessorSignalTests
     [DataRow(data: true)]
     public void NmiRedirectsVectorAcquisition(bool software)
     {
-        RecordingBus bus = Memory();
+        RecordingBus<ushort, byte> bus = Memory();
         bus.Memory[0x200] = software ? (byte)0x00 : (byte)0xEA;
-        Processor<RecordingBus> cpu = Create(bus, ProcessorVariant.Mos6502);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, ProcessorVariant.Mos6502);
         ProcessorRegisters registers = cpu.Registers;
         registers.Status = StatusRegister.Unused;
         cpu.Registers = registers;
@@ -176,9 +176,9 @@ public class ProcessorSignalTests
     [DataRow(true, 7)]
     public void LateNmiWaitsForTheHandlersFirstInstruction(bool software, int cycle)
     {
-        RecordingBus bus = Memory();
+        RecordingBus<ushort, byte> bus = Memory();
         bus.Memory[0x200] = software ? (byte)0x00 : (byte)0xEA;
-        Processor<RecordingBus> cpu = Create(bus, ProcessorVariant.Mos6502);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, ProcessorVariant.Mos6502);
         ProcessorRegisters registers = cpu.Registers;
         registers.Status = StatusRegister.Unused;
         cpu.Registers = registers;
@@ -211,8 +211,8 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Wdc65C02, 3, 0x202)]
     public void NmiIsPolledOnTheLastCycle(ProcessorVariant variant, int cycle, int returnAddress)
     {
-        RecordingBus bus = Memory();
-        Processor<RecordingBus> cpu = Create(bus, variant);
+        RecordingBus<ushort, byte> bus = Memory();
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
         cpu.Run(cycleBudget: (ulong)cycle - 1);
         cpu.Signals = ProcessorSignals.NonMaskableInterrupt;
         while (cpu.Registers.ProgramCounter != 0x5000 || !cpu.IsInstructionBoundary)
@@ -243,11 +243,11 @@ public class ProcessorSignalTests
     [DataRow(ProcessorVariant.Rockwell65C02, false, 3, true)]
     public void TakenBranchPollsOnItsPage(ProcessorVariant variant, bool crossesPage, int cycle, bool takenAfterBranch)
     {
-        RecordingBus bus = Memory();
+        RecordingBus<ushort, byte> bus = Memory();
         ushort start = crossesPage ? (ushort)0x2FD : (ushort)0x200;
         bus.Memory[start] = 0xD0;
         bus.Memory[start + 1] = 0x01;
-        Processor<RecordingBus> cpu = Create(bus, variant);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
         ProcessorRegisters registers = cpu.Registers;
         registers.ProgramCounter = start;
         registers.Status = StatusRegister.Unused;
@@ -275,9 +275,9 @@ public class ProcessorSignalTests
     [TestMethod]
     public void UnmaskedIrqWakesWaiIntoInterrupt()
     {
-        RecordingBus bus = Memory();
+        RecordingBus<ushort, byte> bus = Memory();
         bus.Memory[0x200] = 0xCB;
-        Processor<RecordingBus> cpu = Create(bus, ProcessorVariant.Wdc65C02);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, ProcessorVariant.Wdc65C02);
         ProcessorRegisters registers = cpu.Registers;
         registers.Status = StatusRegister.Unused;
         cpu.Registers = registers;
@@ -298,10 +298,10 @@ public class ProcessorSignalTests
     [DataRow(data: true)]
     public void TakingInterruptMarksTheResponse(bool nmi)
     {
-        RecordingBus bus = Memory();
+        RecordingBus<ushort, byte> bus = Memory();
         bus.Memory[0xFFFA] = 0;
         bus.Memory[0xFFFB] = 0x30;
-        Processor<RecordingBus> cpu = Create(bus, ProcessorVariant.Mos6502);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, ProcessorVariant.Mos6502);
         ProcessorRegisters registers = cpu.Registers;
         registers.Status = StatusRegister.Unused;
         cpu.Registers = registers;
@@ -326,9 +326,9 @@ public class ProcessorSignalTests
         cpu.Registers.ProgramCounter.Should().Be(0x3000);
     }
 
-    private static RecordingBus Memory()
+    private static RecordingBus<ushort, byte> Memory()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         Array.Fill(bus.Memory, (byte)0xEA);
         bus.Memory[0xFFFE] = 0;
         bus.Memory[0xFFFF] = 0x30;
@@ -339,9 +339,9 @@ public class ProcessorSignalTests
         return bus;
     }
 
-    private static Processor<RecordingBus> Create(RecordingBus bus, ProcessorVariant variant)
+    private static Processor<RecordingBus<ushort, byte>> Create(RecordingBus<ushort, byte> bus, ProcessorVariant variant)
     {
-        Processor<RecordingBus> cpu = new(bus, variant);
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus, variant);
         ProcessorRegisters registers = cpu.Registers;
         registers.ProgramCounter = 0x200;
         cpu.Registers = registers;

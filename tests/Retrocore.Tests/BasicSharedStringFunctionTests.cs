@@ -143,7 +143,7 @@ public sealed class BasicSharedStringFunctionTests
         AssemblyResult region = AssembleRegion(legacy, rejectZeroSlices: false, indirectReturn: true, sharedLenJump: true, zeroTermViaY: true);
         foreach ((byte start, string expected) in ((byte, string)[])[(0, ""), (1, "ABCDE"), (2, "BCDE"), (6, "")])
         {
-            RecordingBus bus = CreateBus(legacy, region, useShared: true);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared: true);
             PrepareRuntime(bus, legacy);
             bus.Memory[Address(legacy, "CHKCLS")] = 0x60;
             bus.Memory[0x5000] = 5;
@@ -155,7 +155,7 @@ public sealed class BasicSharedStringFunctionTests
             bus.Memory[0x01FB] = start;
             SetWord(bus.Memory, 0x01FC, 0x5000);
             SetWord(bus.Memory, 0x01FE, ReturnAddress - 1);
-            Processor<RecordingBus> cpu = new(bus)
+            Processor<RecordingBus<ushort, byte>> cpu = new(bus)
             {
                 Registers = new()
                 {
@@ -191,14 +191,14 @@ public sealed class BasicSharedStringFunctionTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
         AssemblyResult region = AssembleRegion(legacy, rejectZeroSlices: false, indirectReturn: false, sharedLenJump, zeroTermViaY);
-        RecordingBus bus = CreateBus(legacy, region, useShared: true);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared: true);
         PrepareRuntime(bus, legacy);
         bus.Memory[0x5000] = 1;
         SetWord(bus.Memory, 0x5001, 0x60FE);
         bus.Memory[0x60FE] = 0xFF;
         SetWord(bus.Memory, Address(legacy, "FACMO"), 0x5000);
         bus.Memory[Address(legacy, "VALTYP")] = 0xFF;
-        Processor<RecordingBus> cpu = Start(bus, Address(region, "ASC"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(region, "ASC"));
         StepUntil(cpu, 10000, ReturnAddress, checked((ushort)legacy.Symbol("FCERR")));
         cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
         GetIntegerResult(bus, legacy).Should().Be(255);
@@ -271,7 +271,7 @@ public sealed class BasicSharedStringFunctionTests
         {
             foreach (byte argument in (byte[])[0, 2])
             {
-                RecordingBus bus = CreateBus(legacy, region, useShared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared);
                 bus.Memory[Address(legacy, "CHKCLS")] = 0x60;
                 SetWord(bus.Memory, 0x01F9, savedReturn);
                 bus.Memory[0x01FB] = 0xAA;
@@ -279,7 +279,7 @@ public sealed class BasicSharedStringFunctionTests
                 bus.Memory[0x01FD] = argument;
                 bus.Memory[0x01FE] = 0x34;
                 bus.Memory[0x01FF] = 0x12;
-                Processor<RecordingBus> cpu = new(bus)
+                Processor<RecordingBus<ushort, byte>> cpu = new(bus)
                 {
                     Registers = new()
                     {
@@ -342,12 +342,12 @@ public sealed class BasicSharedStringFunctionTests
         {
             foreach (bool useShared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, region, useShared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared);
                 PrepareRuntime(bus, legacy);
                 byte[] text = dialect.Tokenize(test.Expression);
                 text.CopyTo(bus.Memory, TextAddress);
                 SetWord(bus.Memory, Address(legacy, "TXTPTR"), TextAddress);
-                Processor<RecordingBus> cpu = Start(bus, Address(legacy, "FRMEVL"));
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(legacy, "FRMEVL"));
                 ushort error = checked((ushort)legacy.Symbol("FCERR"));
                 ushort syntax = checked((ushort)legacy.Symbol("SNERR"));
                 ushort otherError = checked((ushort)legacy.Symbol("ERROR"));
@@ -384,7 +384,7 @@ public sealed class BasicSharedStringFunctionTests
         const int callerText = 0x3500;
         foreach (bool useShared in (bool[])[false, true])
         {
-            RecordingBus bus = CreateBus(legacy, region, useShared);
+            RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared);
             PrepareRuntime(bus, legacy);
             bus.Memory[descriptor] = 4;
             SetWord(bus.Memory, descriptor + 1, characters);
@@ -393,7 +393,7 @@ public sealed class BasicSharedStringFunctionTests
             SetWord(bus.Memory, Address(legacy, "FACMO"), descriptor);
             bus.Memory[Address(legacy, "VALTYP")] = 0xFF;
             SetWord(bus.Memory, Address(legacy, "TXTPTR"), callerText);
-            Processor<RecordingBus> cpu = Start(bus, Address(useShared ? region : legacy, "VAL"));
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(useShared ? region : legacy, "VAL"));
             StepUntil(cpu, 30000, ReturnAddress, checked((ushort)legacy.Symbol("ERROR")));
             cpu.Registers.ProgramCounter.Should().Be(ReturnAddress);
             GetWord(bus.Memory, Address(legacy, "TXTPTR")).Should().Be(callerText);
@@ -403,7 +403,7 @@ public sealed class BasicSharedStringFunctionTests
 
             GetIntegerResult(bus, legacy).Should().Be(1234);
 
-            RecordingBus overflow = CreateBus(legacy, region, useShared);
+            RecordingBus<ushort, byte> overflow = CreateBus(legacy, region, useShared);
             PrepareRuntime(overflow, legacy);
             overflow.Memory[descriptor] = 5;
             SetWord(overflow.Memory, descriptor + 1, characters);
@@ -412,7 +412,7 @@ public sealed class BasicSharedStringFunctionTests
             SetWord(overflow.Memory, Address(legacy, "FACMO"), descriptor);
             overflow.Memory[Address(legacy, "VALTYP")] = 0xFF;
             SetWord(overflow.Memory, Address(legacy, "TXTPTR"), callerText);
-            Processor<RecordingBus> failed = Start(overflow, Address(useShared ? region : legacy, "VAL"));
+            Processor<RecordingBus<ushort, byte>> failed = Start(overflow, Address(useShared ? region : legacy, "VAL"));
             ushort error = checked((ushort)legacy.Symbol("OVERR"));
             StepUntil(failed, 30000, ReturnAddress, error);
             failed.Registers.ProgramCounter.Should().Be(error);
@@ -524,9 +524,9 @@ public sealed class BasicSharedStringFunctionTests
         next.Should().Be(end, "the native region must emit exactly CHR through VALRTS");
     }
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult region, bool useShared)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult region, bool useShared)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         if (useShared)
         {
@@ -538,7 +538,7 @@ public sealed class BasicSharedStringFunctionTests
         return bus;
     }
 
-    private static void PrepareRuntime(RecordingBus bus, AssemblyResult legacy)
+    private static void PrepareRuntime(RecordingBus<ushort, byte> bus, AssemblyResult legacy)
     {
         bus.Memory.AsSpan(Address(legacy, "INITAT"), 24).CopyTo(bus.Memory.AsSpan(Address(legacy, "CHRGET")));
         bus.Memory[Address(legacy, "JMPER")] = 0x4C;
@@ -550,7 +550,7 @@ public sealed class BasicSharedStringFunctionTests
         SetWord(bus.Memory, Address(legacy, "MEMSIZ"), 0x7000);
     }
 
-    private static Processor<RecordingBus> Start(RecordingBus bus, int address)
+    private static Processor<RecordingBus<ushort, byte>> Start(RecordingBus<ushort, byte> bus, int address)
     {
         SetWord(bus.Memory, 0x01FE, ReturnAddress - 1);
         return new(bus)
@@ -564,14 +564,14 @@ public sealed class BasicSharedStringFunctionTests
         };
     }
 
-    private static int GetIntegerResult(RecordingBus bus, AssemblyResult legacy)
+    private static int GetIntegerResult(RecordingBus<ushort, byte> bus, AssemblyResult legacy)
     {
-        Processor<RecordingBus> cpu = Start(bus, Address(legacy, "QINT"));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(legacy, "QINT"));
         StepUntil(cpu, 10000, ReturnAddress);
         return (bus.Memory[Address(legacy, "FACMO")] << 8) | bus.Memory[Address(legacy, "FACLO")];
     }
 
-    private static void StepUntil(Processor<RecordingBus> cpu, int limit, params ushort[] exits)
+    private static void StepUntil(Processor<RecordingBus<ushort, byte>> cpu, int limit, params ushort[] exits)
     {
         for (int instruction = 0; instruction < limit && !exits.Contains(cpu.Registers.ProgramCounter); instruction++)
         {

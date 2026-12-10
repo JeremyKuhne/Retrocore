@@ -71,7 +71,7 @@ public sealed class BasicSharedProgramTransfersTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleShared(legacy, apple: false, searchLow: false);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         byte[] program = forward
             ? [0x08, 0x20, 10, 0, (byte)'3', (byte)'0', (byte)'0', 0, 0x0E, 0x20, 0x2C, 1, (byte)'B', 0, 0, 0]
             : [0x06, 0x20, 10, 0, (byte)'A', 0, 0x0D, 0x20, 0x2C, 1, (byte)'1', (byte)'0', 0, 0, 0];
@@ -82,7 +82,7 @@ public sealed class BasicSharedProgramTransfersTests
         SetWord(bus.Memory, Address(native, "CURLIN"), forward ? 10 : 300);
         SetWord(bus.Memory, Address(native, "TXTPTR"), forward ? 0x2004 : 0x200A);
         SetWord(bus.Memory, 0x01FE, ReturnAddress - 1);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -110,10 +110,10 @@ public sealed class BasicSharedProgramTransfersTests
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
         bool searchLow = model == PetModel.Pet2001;
         AssemblyResult native = AssembleShared(legacy, apple: false, searchLow);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         SetWord(bus.Memory, Address(native, "FORPNT"), 0x3412);
         PrepareReturnFrame(bus.Memory, native);
-        Processor<RecordingBus> cpu = StartReturn(bus, native, y: 0);
+        Processor<RecordingBus<ushort, byte>> cpu = StartReturn(bus, native, y: 0);
 
         StepTo(cpu, ReturnAddress);
         GetWord(bus.Memory, Address(native, "FORPNT")).Should().Be(searchLow ? 0x34FF : 0xFF12);
@@ -129,9 +129,9 @@ public sealed class BasicSharedProgramTransfersTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
         AssemblyResult native = AssembleShared(legacy, apple: false, searchLow: false);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         bus.Memory[0x01F3] = 0;
-        Processor<RecordingBus> cpu = StartReturn(bus, native, y: 0);
+        Processor<RecordingBus<ushort, byte>> cpu = StartReturn(bus, native, y: 0);
 
         StepTo(cpu, Address(native, "ERROR"));
         cpu.Registers.X.Should().Be((byte)native.Symbol("ERRRG"));
@@ -150,7 +150,7 @@ public sealed class BasicSharedProgramTransfersTests
     {
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
         AssemblyResult native = AssembleShared(legacy, apple: false, searchLow: error);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         const byte stack = 0xC0;
         int frame = 0x0100 + stack + 3;
         bus.Memory[frame] = checked((byte)legacy.Symbol("FORTK"));
@@ -163,7 +163,7 @@ public sealed class BasicSharedProgramTransfersTests
         byte[] text = [(byte)'3', (byte)'0', (byte)'0', (byte)':', 0];
         text.CopyTo(bus.Memory, 0x3000);
         SetWord(bus.Memory, Address(native, "FORPNT"), 0x2212);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -226,14 +226,14 @@ public sealed class BasicSharedProgramTransfersTests
             });
 
         native.Success.Should().BeTrue(string.Join(Environment.NewLine, native.Diagnostics.Select(diagnostic => diagnostic.Message)));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         SetWord(bus.Memory, Address(native, "TXTPTR"), 0x00F0);
         SetWord(bus.Memory, Address(native, "CURLIN"), 0x1234);
         SetWord(bus.Memory, Address(native, "OLDTXT"), 0x7777);
         SetWord(bus.Memory, Address(native, "OLDLIN"), 0x5555);
         if (!disk) { bus.Memory[Address(native, "CNTWFL")] = 0x80; }
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -260,12 +260,12 @@ public sealed class BasicSharedProgramTransfersTests
             Apple2Model.IIeEnhanced);
 
         AssemblyResult native = AssembleShared(legacy, apple: true, searchLow: true);
-        RecordingBus bus = CreateBus(legacy, native);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, native);
         PrepareReturnFrame(bus.Memory, native);
         SetWord(bus.Memory, Address(native, "CURLIN"), 0x1234);
         SetWord(bus.Memory, Address(native, "TXTPTR"), 0x5678);
         byte pop = checked((byte)((native.Symbol("POPTK") - native.Symbol("ENDTK")) * 2));
-        Processor<RecordingBus> cpu = StartReturn(bus, native, pop);
+        Processor<RecordingBus<ushort, byte>> cpu = StartReturn(bus, native, pop);
 
         StepTo(cpu, ReturnAddress);
         GetWord(bus.Memory, Address(native, "CURLIN")).Should().Be(0x1234);
@@ -374,9 +374,9 @@ public sealed class BasicSharedProgramTransfersTests
             .Should().Equal(legacy.Sections[0].Bytes.Slice(start, end - start).ToArray());
     }
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult native)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult native)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int start = Address(legacy, "RUN");
         int end = Address(legacy, "DATA");
@@ -394,7 +394,7 @@ public sealed class BasicSharedProgramTransfersTests
         text.CopyTo(memory, 0x3000);
     }
 
-    private static Processor<RecordingBus> StartReturn(RecordingBus bus, AssemblyResult native, byte y) => new(bus)
+    private static Processor<RecordingBus<ushort, byte>> StartReturn(RecordingBus<ushort, byte> bus, AssemblyResult native, byte y) => new(bus)
     {
         Registers = new()
         {
@@ -405,7 +405,7 @@ public sealed class BasicSharedProgramTransfersTests
         }
     };
 
-    private static void StepTo(Processor<RecordingBus> cpu, int address)
+    private static void StepTo(Processor<RecordingBus<ushort, byte>> cpu, int address)
     {
         for (int instruction = 0; instruction < 1000 && cpu.Registers.ProgramCounter != address; instruction++)
         {

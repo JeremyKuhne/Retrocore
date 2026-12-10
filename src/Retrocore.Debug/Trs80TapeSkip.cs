@@ -61,7 +61,7 @@ internal static class Trs80TapeSkip
     private static Trs80TapeTransfer<TBus>? Prepare<TBus>(
         Z80Processor<TBus> cpu, TBus bus, Trs80CassetteDrive deck, bool model3, Func<ushort, bool> ram,
         string rom, string[] roms, string name, int start, byte[] program, int entry)
-        where TBus : IProcessorBus, IIoBus
+        where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         if (deck.Tape is not { IsDirty: false } tape
             || deck.Activity != Machines.Devices.DeviceActivity.Idle

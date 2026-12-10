@@ -50,7 +50,7 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   does not hold, also get the RAM, and are not repeated.
 ///  </para>
 /// </remarks>
-internal sealed class C64Bus : IProcessorBus, IVicIIMemory
+internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
 {
     // VICE's debug cartridge's register, in the SID's last mirror.
     private const ushort DebugCartridgeAddress = 0xD7FF;

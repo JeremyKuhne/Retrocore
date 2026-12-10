@@ -65,7 +65,7 @@ public sealed class PetBasic4RevisionTests
         AssemblyResult native = AssembleAdjustment(legacy, original);
         foreach (bool useNative in new[] { false, true })
         {
-            RecordingBus bus = new();
+            RecordingBus<ushort, byte> bus = new();
             legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
             if (useNative)
             {
@@ -86,7 +86,7 @@ public sealed class PetBasic4RevisionTests
             bus.Memory[status] = (byte)statusLength;
             bus.Memory[status + 1] = (byte)statusLow;
             bus.Memory[status + 2] = (byte)statusHigh;
-            Processor<RecordingBus> cpu = Start(bus, native, "STRADJ");
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "STRADJ");
             RunUntil(cpu, ReturnAddress, 100);
             cpu.Registers.Status.HasFlag(StatusRegister.Carry).Should().Be(expectedCarry,
                 useNative ? "native" : "legacy");
@@ -118,7 +118,7 @@ public sealed class PetBasic4RevisionTests
         CompareRegion(legacy, native, checked((int)legacy.Symbol("INPUT")), checked((int)legacy.Symbol("READ")));
         foreach (bool useNative in new[] { false, true })
         {
-            RecordingBus bus = new();
+            RecordingBus<ushort, byte> bus = new();
             legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
             if (useNative)
             {
@@ -129,7 +129,7 @@ public sealed class PetBasic4RevisionTests
             bus.Memory[checked((int)native.Symbol("BUF"))] = 0;
             bus.Memory[checked((int)native.Symbol("CHANNL"))] = (byte)channel;
             bus.Memory[checked((int)native.Symbol("CQSTAT"))] = (byte)status;
-            Processor<RecordingBus> cpu = Start(bus, native, "BUFFUL");
+            Processor<RecordingBus<ushort, byte>> cpu = Start(bus, native, "BUFFUL");
             RunUntil(cpu, checked((ushort)native.Symbol(destination)), 30);
         }
     }
@@ -230,17 +230,17 @@ public sealed class PetBasic4RevisionTests
         }
     }
 
-    private static void CopyRegion(AssemblyResult native, RecordingBus bus, string start, string end) =>
+    private static void CopyRegion(AssemblyResult native, RecordingBus<ushort, byte> bus, string start, string end) =>
         CopyRegion(native, bus, checked((int)native.Symbol(start)), checked((int)native.Symbol(end)));
 
-    private static void CopyRegion(AssemblyResult native, RecordingBus bus, int start, int end) =>
+    private static void CopyRegion(AssemblyResult native, RecordingBus<ushort, byte> bus, int start, int end) =>
         native.Sections[0].Bytes.Span.Slice(start, end - start).CopyTo(bus.Memory.AsSpan(start));
 
-    private static Processor<RecordingBus> Start(RecordingBus bus, AssemblyResult native, string entry)
+    private static Processor<RecordingBus<ushort, byte>> Start(RecordingBus<ushort, byte> bus, AssemblyResult native, string entry)
     {
         bus.Memory[0x01FE] = (byte)((ReturnAddress - 1) & 0xFF);
         bus.Memory[0x01FF] = (byte)((ReturnAddress - 1) >> 8);
-        return new Processor<RecordingBus>(bus)
+        return new Processor<RecordingBus<ushort, byte>>(bus)
         {
             Registers = new()
             {
@@ -251,7 +251,7 @@ public sealed class PetBasic4RevisionTests
         };
     }
 
-    private static void RunUntil(Processor<RecordingBus> cpu, ushort destination, int limit)
+    private static void RunUntil(Processor<RecordingBus<ushort, byte>> cpu, ushort destination, int limit)
     {
         for (int instruction = 0; instruction < limit && cpu.Registers.ProgramCounter != destination; instruction++)
         {

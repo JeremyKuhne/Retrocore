@@ -38,9 +38,9 @@ public class ProcessorTests
 
         foreach ((byte opcode, int cycles) in encodings)
         {
-            RecordingBus bus = new();
+            RecordingBus<ushort, byte> bus = new();
             bus.Memory[0x200] = opcode;
-            Processor<RecordingBus> cpu = Create(bus, variant);
+            Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
             ProcessorExecutionResult result = cpu.StepInstruction();
             result.Stop.Should().Be(StepStop.InstructionRetired, $"opcode ${opcode:X2}");
             result.Cycles.Should().Be((ulong)cycles, $"opcode ${opcode:X2}");
@@ -65,10 +65,10 @@ public class ProcessorTests
         {
             foreach (byte operand in operands)
             {
-                RecordingBus bus = new();
+                RecordingBus<ushort, byte> bus = new();
                 bus.Memory[0x200] = opcode;
                 bus.Memory[0x201] = operand;
-                Processor<RecordingBus> cpu = Create(bus, variant);
+                Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
                 ProcessorCycle fetch = cpu.NextCycle();
                 fetch.Number.Should().Be(1);
                 fetch.IsOpcodeFetch.Should().BeTrue();
@@ -140,9 +140,9 @@ public class ProcessorTests
 
         foreach ((byte opcode, byte a, byte x, byte y, byte s, byte p) in cases)
         {
-            RecordingBus bus = new();
+            RecordingBus<ushort, byte> bus = new();
             bus.Memory[0x200] = opcode;
-            Processor<RecordingBus> cpu = Create(bus, variant);
+            Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
             cpu.Registers = new()
             {
                 Accumulator = 0x80,
@@ -181,10 +181,10 @@ public class ProcessorTests
 
         foreach ((byte push, byte pull) in encodings)
         {
-            RecordingBus bus = new();
+            RecordingBus<ushort, byte> bus = new();
             bus.Memory[0x200] = push;
             bus.Memory[0x201] = pull;
-            Processor<RecordingBus> cpu = Create(bus, variant);
+            Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
             cpu.Registers = new()
             {
                 Accumulator = 0x80,
@@ -235,10 +235,10 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Rockwell65C02)]
     public void ResetPerformsSevenReadsWithoutWritingStack(ProcessorVariant variant)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0xFFFC] = 0x34;
         bus.Memory[0xFFFD] = 0x12;
-        Processor<RecordingBus> cpu = Create(bus, variant);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
         ProcessorRegisters registers = cpu.Registers;
         registers.StackPointer = 0;
         registers.Status = StatusRegister.DecimalMode;
@@ -275,12 +275,12 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Rockwell65C02)]
     public void SubroutineRoundTripHasExactBusTrace(ProcessorVariant variant)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0x200] = 0x20;
         bus.Memory[0x201] = 0x00;
         bus.Memory[0x202] = 0x30;
         bus.Memory[0x3000] = 0x60;
-        Processor<RecordingBus> cpu = Create(bus, variant);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
         cpu.StepInstruction().Cycles.Should().Be(6);
         cpu.Registers.ProgramCounter.Should().Be(0x3000);
         cpu.StepInstruction().Cycles.Should().Be(6);
@@ -315,11 +315,11 @@ public class ProcessorTests
     [DataRow(ProcessorVariant.Rockwell65C02)]
     public void BrkAndRtiRestoreRegistersAndStatus(ProcessorVariant variant)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0xFFFE] = 0x00;
         bus.Memory[0xFFFF] = 0x30;
         bus.Memory[0x3000] = 0x40;
-        Processor<RecordingBus> cpu = Create(bus, variant);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
         ProcessorRegisters registers = cpu.Registers;
         registers.Status = StatusRegister.DecimalMode | StatusRegister.Carry;
         cpu.Registers = registers;
@@ -348,12 +348,12 @@ public class ProcessorTests
     {
         foreach (bool nmi in new[] { false, true })
         {
-            RecordingBus bus = new();
+            RecordingBus<ushort, byte> bus = new();
             ushort vector = nmi ? (ushort)0xFFFA : (ushort)0xFFFE;
             bus.Memory[vector] = 0x00;
             bus.Memory[vector + 1] = 0x30;
             bus.Memory[0x3000] = 0xEA;
-            Processor<RecordingBus> cpu = Create(bus, variant);
+            Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
             ProcessorRegisters registers = cpu.Registers;
             registers.Status = StatusRegister.Carry | StatusRegister.DecimalMode;
             cpu.Registers = registers;
@@ -383,11 +383,11 @@ public class ProcessorTests
     [TestMethod]
     public void MidInstructionSnapshotRestoresLatchesAndCycleMetadata()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0x200] = 0x20;
         bus.Memory[0x201] = 0x34;
         bus.Memory[0x202] = 0x12;
-        Processor<RecordingBus> cpu = Create(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
         cpu.Run(cycleBudget: 3);
         ProcessorSnapshot snapshot = cpu.CaptureState();
         byte[] memory = (byte[])bus.Memory.Clone();
@@ -427,12 +427,12 @@ public class ProcessorTests
     {
         for (int phase = 1; phase < cycles; phase++)
         {
-            RecordingBus bus = new();
+            RecordingBus<ushort, byte> bus = new();
             bus.Memory[0x200] = (byte)opcode;
             bus.Memory[0x201] = 0xFF;
             bus.Memory[0x202] = 0x30;
             bus.Memory[0x3100] = 0x12;
-            Processor<RecordingBus> cpu = Create(bus, variant);
+            Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
             ProcessorRegisters registers = cpu.Registers;
             registers.X = 1;
             registers.Accumulator = 0x23;
@@ -494,7 +494,7 @@ public class ProcessorTests
         {
             for (int phase = 1; phase < 5; phase++)
             {
-                RecordingBus bus = new();
+                RecordingBus<ushort, byte> bus = new();
                 bus.Memory[0x200] = 0xBD;
                 bus.Memory[0x201] = 0xFF;
                 bus.Memory[0x202] = 0x30;
@@ -502,7 +502,7 @@ public class ProcessorTests
                 bus.Memory[0xFFFD] = 0x40;
                 bus.Memory[0x4000] = 0xA9;
                 bus.Memory[0x4001] = 0x42;
-                Processor<RecordingBus> cpu = Create(bus, variant);
+                Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
                 ProcessorRegisters registers = cpu.Registers;
                 registers.X = 1;
                 cpu.Registers = registers;
@@ -535,10 +535,10 @@ public class ProcessorTests
     [TestMethod]
     public void ReadStallRepeatsOperandWithoutAdvancingRegisters()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0x200] = 0xA9;
         bus.Memory[0x201] = 0x80;
-        Processor<RecordingBus> cpu = Create(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
         cpu.StepCycle();
         cpu.Signals = ProcessorSignals.ReadStall;
         cpu.StepInstruction(maximumCycles: 3).Stop.Should().Be(StepStop.BudgetExhausted);
@@ -564,10 +564,10 @@ public class ProcessorTests
     [TestMethod]
     public void DeviceInputChangesDuringStallAreNotRolledBack()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0x200] = 0xA9;
         bus.Memory[0x201] = 0x80;
-        Processor<RecordingBus> cpu = Create(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
         cpu.StepCycle();
         cpu.Signals = ProcessorSignals.ReadStall;
         bus.ReadCallback = address =>
@@ -594,13 +594,13 @@ public class ProcessorTests
     [TestMethod]
     public void SnapshotsPreservePendingInterruptsAndSampledEdges()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0x200] = 0xA9;
         bus.Memory[0x201] = 0x80;
         bus.Memory[0xFFFA] = 0x00;
         bus.Memory[0xFFFB] = 0x30;
         bus.Memory[0x3000] = 0xEA;
-        Processor<RecordingBus> cpu = Create(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
         cpu.StepCycle();
         cpu.Signals = ProcessorSignals.NonMaskableInterrupt;
         cpu.StepCycle();
@@ -625,9 +625,9 @@ public class ProcessorTests
     [TestMethod]
     public void StalledFetchDoesNotConsumeOpcode()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0x200] = 0x03;
-        Processor<RecordingBus> cpu = Create(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
         cpu.Signals = ProcessorSignals.ReadStall;
         cpu.NextCycle().IsStalled.Should().BeTrue();
         cpu.IsInstructionBoundary.Should().BeTrue();
@@ -644,10 +644,10 @@ public class ProcessorTests
     [TestMethod]
     public void OverflowInputIsEdgeSensitive()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         Array.Fill(bus.Memory, (byte)0xEA);
         bus.Memory[0x200] = 0xB8;
-        Processor<RecordingBus> cpu = Create(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
         cpu.Signals = ProcessorSignals.SetOverflow;
         cpu.StepCycle();
         cpu.Registers.Status.HasFlag(StatusRegister.Overflow).Should().BeTrue();
@@ -668,10 +668,10 @@ public class ProcessorTests
     [TestMethod]
     public void WdcWaitReturnsAndMaskedIrqResumesExecution()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0x200] = 0xCB;
         bus.Memory[0x201] = 0xEA;
-        Processor<RecordingBus> cpu = Create(bus, ProcessorVariant.Wdc65C02);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, ProcessorVariant.Wdc65C02);
         cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
         cpu.CycleCount.Should().Be(3);
         cpu.StepInstruction().Cycles.Should().Be(0);
@@ -697,12 +697,12 @@ public class ProcessorTests
         byte opcode,
         bool jammed)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0x200] = opcode;
         bus.Memory[0xFFFC] = 0x00;
         bus.Memory[0xFFFD] = 0x30;
         bus.Memory[0x3000] = 0xEA;
-        Processor<RecordingBus> cpu = Create(bus, variant);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
         cpu.StepInstruction().Stop.Should().Be(StepStop.Stopped);
         cpu.Status.Should().Be(ProcessorExecutionStatus.Stopped);
         cpu.IsJammed.Should().Be(jammed);
@@ -748,9 +748,9 @@ public class ProcessorTests
     [TestMethod]
     public void RunHonorsExactCycleBudgets()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         Array.Fill(bus.Memory, (byte)0xEA);
-        Processor<RecordingBus> cpu = Create(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
         cpu.Run(cycleBudget: 0).Cycles.Should().Be(0);
         bus.Accesses.Should().BeEmpty();
         cpu.Run(cycleBudget: 3).Cycles.Should().Be(3);
@@ -767,10 +767,10 @@ public class ProcessorTests
     [TestMethod]
     public void ProgramCounterWrapsAtEndOfAddressSpace()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0xFFFF] = 0xA9;
         bus.Memory[0] = 0xEA;
-        Processor<RecordingBus> cpu = Create(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
         ProcessorRegisters registers = cpu.Registers;
         registers.ProgramCounter = 0xFFFF;
         cpu.Registers = registers;
@@ -818,22 +818,22 @@ public class ProcessorTests
     [TestMethod]
     public void InvalidStateOperationsThrow()
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         bus.Memory[0x200] = 0xEA;
 #pragma warning disable CS8625 // Exercise the public constructor's null guard.
-        Action invalidBus = () => new Processor<RecordingBus>(bus: null);
+        Action invalidBus = () => new Processor<RecordingBus<ushort, byte>>(bus: null);
 #pragma warning restore CS8625
         invalidBus.Should().Throw<ArgumentNullException>();
-        Action invalidVariant = () => new Processor<RecordingBus>(bus, (ProcessorVariant)99);
+        Action invalidVariant = () => new Processor<RecordingBus<ushort, byte>>(bus, (ProcessorVariant)99);
         invalidVariant.Should().Throw<ArgumentOutOfRangeException>();
-        Processor<RecordingBus> cpu = Create(bus);
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus);
         Action invalidSignals = () => cpu.Signals = (ProcessorSignals)0x80;
         invalidSignals.Should().Throw<ArgumentOutOfRangeException>();
         Action invalidLimit = () => cpu.StepInstruction(maximumCycles: 0);
         invalidLimit.Should().Throw<ArgumentOutOfRangeException>();
         Action defaultSnapshot = () => cpu.RestoreState(snapshot: default);
         defaultSnapshot.Should().Throw<ArgumentException>();
-        ProcessorSnapshot otherVariant = new Processor<RecordingBus>(bus, ProcessorVariant.Wdc65C02).CaptureState();
+        ProcessorSnapshot otherVariant = new Processor<RecordingBus<ushort, byte>>(bus, ProcessorVariant.Wdc65C02).CaptureState();
         Action mismatchedSnapshot = () => cpu.RestoreState(otherVariant);
         mismatchedSnapshot.Should().Throw<ArgumentException>();
         cpu.StepCycle();
@@ -841,11 +841,11 @@ public class ProcessorTests
         overwrite.Should().Throw<InvalidOperationException>();
     }
 
-    private static Processor<RecordingBus> Create(
-        RecordingBus bus,
+    private static Processor<RecordingBus<ushort, byte>> Create(
+        RecordingBus<ushort, byte> bus,
         ProcessorVariant variant = ProcessorVariant.Mos6502)
     {
-        Processor<RecordingBus> cpu = new(bus, variant);
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus, variant);
         ProcessorRegisters registers = cpu.Registers;
         registers.ProgramCounter = 0x200;
         cpu.Registers = registers;

@@ -46,7 +46,7 @@ public class DebugTargetStopTests
     public void WaitingSixtyFiveC02Idles()
     {
         // $0200: JSR $0210, which waits.
-        (Processor<RecordingBus> cpu, Mos6502Stepper<Wdc65C02TestCore> stepper) = Wdc65C02(0x20, 0x10, 0x02);
+        (Processor<RecordingBus<ushort, byte>> cpu, Mos6502Stepper<Wdc65C02TestCore> stepper) = Wdc65C02(0x20, 0x10, 0x02);
         cpu.Bus.Memory[0x0210] = 0xCB;
 
         for (int cycle = 0; cycle < 100; cycle++) { stepper.Step(); }
@@ -75,7 +75,7 @@ public class DebugTargetStopTests
     public void StepReturnsTheCpusFetchedOpcode()
     {
         // $0200: NOP, JSR $0210, where LDA #$12 and WAI.
-        (Processor<RecordingBus> cpu, Mos6502Stepper<Wdc65C02TestCore> stepper) = Wdc65C02(0xEA, 0x20, 0x10, 0x02);
+        (Processor<RecordingBus<ushort, byte>> cpu, Mos6502Stepper<Wdc65C02TestCore> stepper) = Wdc65C02(0xEA, 0x20, 0x10, 0x02);
         cpu.Bus.Memory[0x0210] = 0xA9;
         cpu.Bus.Memory[0x0211] = 0x12;
         cpu.Bus.Memory[0x0212] = 0xCB;
@@ -108,7 +108,7 @@ public class DebugTargetStopTests
         step.Should().Throw<InvalidOperationException>().WithMessage("CPU stopped: Stopped.");
         stepper.IsIdle.Should().BeFalse();
 
-        (Processor<RecordingBus> cpu, Mos6502Stepper<Wdc65C02TestCore> untraced) = Wdc65C02(0xDB);
+        (Processor<RecordingBus<ushort, byte>> cpu, Mos6502Stepper<Wdc65C02TestCore> untraced) = Wdc65C02(0xDB);
         cpu.Status.Should().Be(ProcessorExecutionStatus.Running);
         Action run = () => untraced.Run(100);
         run.Should().Throw<InvalidOperationException>().WithMessage("CPU stopped: Stopped.");
@@ -147,13 +147,13 @@ public class DebugTargetStopTests
 
     // A WDC 65C02 reset to the code given at $0200, with its stepper. The NMI vector is $0300, whose zeros are BRKs
     // through the IRQ vector, $0000, more BRKs: none reaches a WAI or STP.
-    private static (Processor<RecordingBus> Cpu, Mos6502Stepper<Wdc65C02TestCore> Stepper) Wdc65C02(params byte[] code)
+    private static (Processor<RecordingBus<ushort, byte>> Cpu, Mos6502Stepper<Wdc65C02TestCore> Stepper) Wdc65C02(params byte[] code)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         code.CopyTo(bus.Memory, 0x0200);
         bus.Memory[0xFFFD] = 0x02;
         bus.Memory[0xFFFB] = 0x03;
-        Processor<RecordingBus> cpu = new(bus, ProcessorVariant.Wdc65C02);
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus, ProcessorVariant.Wdc65C02);
         cpu.Reset();
         return (cpu, new(new Wdc65C02TestCore(cpu), address => bus.Memory[address]));
     }

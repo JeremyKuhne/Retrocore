@@ -43,7 +43,7 @@ namespace Retrocore.Machines.Apple3;
 ///   6502 does. Slot interrupts are not wired yet.
 ///  </para>
 /// </remarks>
-public sealed class Apple3Bus : IOpcodeFetchBus
+public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
 {
     /// <summary>
     ///  Environment register bit 7: the CPU runs at 1 MHz rather than 2.

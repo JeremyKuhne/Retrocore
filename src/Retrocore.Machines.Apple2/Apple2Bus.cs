@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Apple2;
 ///   addresses are the keyboard's, the language card is a card in slot 0, and slot 3 takes a card like the others.
 ///  </para>
 /// </remarks>
-public sealed partial class Apple2Bus : IProcessorBus
+public sealed partial class Apple2Bus : IBus<ushort, byte>
 {
     private const byte ControlC = 3;
     private readonly Apple2Roms _roms;

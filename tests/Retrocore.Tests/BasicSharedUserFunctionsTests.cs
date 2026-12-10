@@ -79,7 +79,7 @@ public sealed class BasicSharedUserFunctionsTests
         PetModel model = early ? PetModel.Pet2001 : PetModel.Pet2001Basic2;
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), model);
         AssemblyResult native = AssembleShared(legacy, early);
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         foreach (string entry in (string[])["GETFNM", "PARCHK", "CHKNUM"])
         {
@@ -94,7 +94,7 @@ public sealed class BasicSharedUserFunctionsTests
         bus.Memory[0x0403] = (byte)(address >> 8);
         ushort error = checked((ushort)native.Symbol("ERROR"));
         ushort defined = checked((ushort)native.Symbol("DEFSTF"));
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {

@@ -7,7 +7,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  A mutable struct bus that exposes its internal read counter through a shared log.
 /// </summary>
-internal struct StatefulBus : IProcessorBus
+internal struct StatefulBus : IBus<ushort, byte>
 {
     private readonly List<int> _reads;
     private int _count;

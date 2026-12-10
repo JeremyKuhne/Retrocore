@@ -10,11 +10,11 @@ namespace Retrocore.Cpu.M6502;
 ///  Supports NMOS 6502, WDC W65C02S, and Rockwell R65C02 instruction encodings.
 /// </summary>
 /// <typeparam name="TBus">The memory and device bus implementation.</typeparam>
-public sealed partial class Processor<TBus> where TBus : IProcessorBus
+public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
 {
     // The bus, when it is a class that wants to know its opcode fetches. A field, not a static: class buses share one
     // copy of this generic code, where a static would be looked up on every fetch.
-    private readonly IOpcodeFetchBus? _opcodeFetchBus;
+    private readonly IOpcodeFetchBus<ushort, byte>? _opcodeFetchBus;
 
     // The variant's opcode table, resolved once rather than on every fetch.
     private readonly OpCode[] _opcodes;
@@ -27,7 +27,9 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     /// </summary>
     /// <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
     /// <param name="variant">The processor variant.</param>
-    /// <exception cref="ArgumentException">The bus is a struct implementing <see cref="IOpcodeFetchBus"/>.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The bus is a struct implementing <see cref="IOpcodeFetchBus{TAddress, TData}"/>.
+    /// </exception>
     public Processor(TBus bus, ProcessorVariant variant = ProcessorVariant.Mos6502)
     {
         ArgumentNullException.ThrowIfNull(bus);
@@ -36,7 +38,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             throw new ArgumentOutOfRangeException(nameof(variant));
         }
 
-        if (typeof(TBus).IsValueType && typeof(IOpcodeFetchBus).IsAssignableFrom(typeof(TBus)))
+        if (typeof(TBus).IsValueType && typeof(IOpcodeFetchBus<ushort, byte>).IsAssignableFrom(typeof(TBus)))
         {
             throw new ArgumentException(
                 $"{typeof(TBus).Name} is a struct, and only a class bus is told its opcode fetches; make it a class.",
@@ -44,7 +46,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         }
 
         _bus = bus;
-        _opcodeFetchBus = typeof(TBus).IsValueType ? null : bus as IOpcodeFetchBus;
+        _opcodeFetchBus = typeof(TBus).IsValueType ? null : bus as IOpcodeFetchBus<ushort, byte>;
         Variant = variant;
         _opcodes = OpcodeTable.Get(variant).ToArray();
         _continuations = _opcodes.Select(GetContinuation).ToArray();

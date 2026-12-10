@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Atari;
 ///   <c>$D500-$D7FF</c>, missing RAM) <c>$FF</c>.
 ///  </para>
 /// </remarks>
-public sealed class AtariBus : IProcessorBus
+public sealed class AtariBus : IBus<ushort, byte>
 {
     private const byte PageRam = 0;
     private const byte PageRom = 1;

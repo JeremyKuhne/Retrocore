@@ -114,11 +114,11 @@ public sealed class BasicSharedStringConcatenationTests
         {
             foreach (bool useShared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, region, useShared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared);
                 PrepareRuntime(bus, legacy);
                 dialect.Tokenize(test.Expression).CopyTo(bus.Memory, TextAddress);
                 SetWord(bus.Memory, Address(legacy, "TXTPTR"), TextAddress);
-                Processor<RecordingBus> cpu = Start(bus, Address(legacy, "FRMEVL"));
+                Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(legacy, "FRMEVL"));
                 ushort error = checked((ushort)legacy.Symbol("ERROR"));
                 RunTo(cpu, 50000, ReturnAddress, error);
                 cpu.Registers.ProgramCounter.Should().Be(
@@ -173,11 +173,11 @@ public sealed class BasicSharedStringConcatenationTests
         {
             foreach (bool useShared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, region, useShared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared);
                 byte[] characters = [.. Enumerable.Range(0, test.Length).Select(i => (byte)(i ^ 0xA5))];
                 characters.CopyTo(bus.Memory, test.Source);
                 SetWord(bus.Memory, Address(legacy, "FRESPC"), test.Destination);
-                Processor<RecordingBus> cpu = Start(
+                Processor<RecordingBus<ushort, byte>> cpu = Start(
                     bus, Address(useShared ? region : legacy, "MOVSTR"),
                     (byte)test.Length, (byte)test.Source, (byte)(test.Source >> 8));
 
@@ -220,10 +220,10 @@ public sealed class BasicSharedStringConcatenationTests
             {
                 foreach (bool useShared in (bool[])[false, true])
                 {
-                    RecordingBus bus = CreateBus(legacy, region, useShared);
+                    RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared);
                     bus.Memory[Address(legacy, "TEMPPT")] = (byte)(last + 3);
                     SetWord(bus.Memory, Address(legacy, "LASTPT"), lastAddress);
-                    Processor<RecordingBus> cpu = Start(
+                    Processor<RecordingBus<ushort, byte>> cpu = Start(
                         bus, Address(useShared ? region : legacy, "FRETMS"),
                         (byte)descriptor, 0xA7, (byte)(descriptor >> 8),
                         StatusRegister.Unused | StatusRegister.Zero | StatusRegister.Carry);
@@ -262,7 +262,7 @@ public sealed class BasicSharedStringConcatenationTests
             {
                 foreach (bool useShared in (bool[])[false, true])
                 {
-                    RecordingBus bus = CreateBus(legacy, region, useShared);
+                    RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared);
                     const int characters = 0x70FC;
                     int temp = Address(legacy, "TEMPST");
                     bus.Memory[Address(legacy, "TEMPPT")] = (byte)(temp + 3);
@@ -272,7 +272,7 @@ public sealed class BasicSharedStringConcatenationTests
                     SetWord(bus.Memory, Address(legacy, "FACMO"), temp);
                     bus.Memory[Address(legacy, "VALTYP")] = stringType ? (byte)0xFF : (byte)0;
                     string entry = checkType ? "FRESTR" : "FREFAC";
-                    Processor<RecordingBus> cpu = Start(bus, Address(useShared ? region : legacy, entry));
+                    Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(useShared ? region : legacy, entry));
                     ushort error = checked((ushort)legacy.Symbol("ERROR"));
                     RunTo(cpu, 500, ReturnAddress, error);
                     bool rejected = checkType && !stringType;
@@ -326,7 +326,7 @@ public sealed class BasicSharedStringConcatenationTests
         {
             foreach (bool useShared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, region, useShared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared);
                 int last = Address(legacy, "TEMPST") + 3;
                 int descriptor = test.Latest ? last : last - 3;
                 bus.Memory[Address(legacy, "TEMPPT")] = (byte)(last + 3);
@@ -336,7 +336,7 @@ public sealed class BasicSharedStringConcatenationTests
                 int link = test.Characters + test.Length;
                 bus.Memory[link] = 0xA6;
                 bus.Memory[link + 1] = 0x5C;
-                Processor<RecordingBus> cpu = Start(
+                Processor<RecordingBus<ushort, byte>> cpu = Start(
                     bus, Address(useShared ? region : legacy, "FRETMP"),
                     (byte)descriptor, 0xA7, (byte)(descriptor >> 8));
 
@@ -374,7 +374,7 @@ public sealed class BasicSharedStringConcatenationTests
         {
             foreach (bool useShared in (bool[])[false, true])
             {
-                RecordingBus bus = CreateBus(legacy, region, useShared);
+                RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared);
                 const int characters = 0x70FE;
                 int temp = Address(legacy, "TEMPST");
                 int status = Address(legacy, "DSDESC");
@@ -385,7 +385,7 @@ public sealed class BasicSharedStringConcatenationTests
                 SetDescriptor(bus.Memory, status, statusLength, characters);
                 bus.Memory[characters + 1] = 0xA6;
                 bus.Memory[characters + 2] = 0x5C;
-                Processor<RecordingBus> cpu = Start(
+                Processor<RecordingBus<ushort, byte>> cpu = Start(
                     bus, Address(useShared ? region : legacy, "FRETMP"), (byte)temp, 0xA7, (byte)(temp >> 8));
 
                 RunTo(cpu, 500, ReturnAddress);
@@ -410,7 +410,7 @@ public sealed class BasicSharedStringConcatenationTests
     {
         AssemblyResult legacy = Legacy(Pet4, original: false);
         AssemblyResult region = AssembleRegion(legacy, linked);
-        RecordingBus bus = CreateBus(legacy, region, useShared: true);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, region, useShared: true);
         const int characters = 0x70FE;
         int temp = Address(legacy, "TEMPST");
         bus.Memory[Address(legacy, "TEMPPT")] = (byte)(temp + 3);
@@ -419,7 +419,7 @@ public sealed class BasicSharedStringConcatenationTests
         SetDescriptor(bus.Memory, temp, 1, characters);
         bus.Memory[characters + 1] = 0xA6;
         bus.Memory[characters + 2] = 0x5C;
-        Processor<RecordingBus> cpu = Start(bus, Address(region, "FRETMP"), (byte)temp, 0xA7, (byte)(temp >> 8));
+        Processor<RecordingBus<ushort, byte>> cpu = Start(bus, Address(region, "FRETMP"), (byte)temp, 0xA7, (byte)(temp >> 8));
         RunTo(cpu, 500, ReturnAddress);
         GetWord(bus.Memory, Address(legacy, "FRETOP")).Should().Be(characters + (linked ? 3 : 1));
         bus.Memory[characters + 1].Should().Be(linked ? (byte)1 : (byte)0xA6);
@@ -624,9 +624,9 @@ public sealed class BasicSharedStringConcatenationTests
             $"{Path.GetFileName(problem.Path)}:{problem.Line + 1}: {problem.Message}")));
     }
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult region, bool useShared)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult region, bool useShared)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         if (useShared)
         {
@@ -638,7 +638,7 @@ public sealed class BasicSharedStringConcatenationTests
         return bus;
     }
 
-    private static void PrepareRuntime(RecordingBus bus, AssemblyResult legacy)
+    private static void PrepareRuntime(RecordingBus<ushort, byte> bus, AssemblyResult legacy)
     {
         bus.Memory.AsSpan(Address(legacy, "INITAT"), 24).CopyTo(bus.Memory.AsSpan(Address(legacy, "CHRGET")));
         bus.Memory[Address(legacy, "JMPER")] = 0x4C;
@@ -650,8 +650,8 @@ public sealed class BasicSharedStringConcatenationTests
         SetWord(bus.Memory, Address(legacy, "MEMSIZ"), 0x7000);
     }
 
-    private static Processor<RecordingBus> Start(
-        RecordingBus bus, int address, byte a = 0, byte x = 0, byte y = 0, StatusRegister status = StatusRegister.Unused)
+    private static Processor<RecordingBus<ushort, byte>> Start(
+        RecordingBus<ushort, byte> bus, int address, byte a = 0, byte x = 0, byte y = 0, StatusRegister status = StatusRegister.Unused)
     {
         SetWord(bus.Memory, 0x01FE, ReturnAddress - 1);
         return new(bus)
@@ -668,7 +668,7 @@ public sealed class BasicSharedStringConcatenationTests
         };
     }
 
-    private static void RunTo(Processor<RecordingBus> cpu, int limit, params ushort[] exits)
+    private static void RunTo(Processor<RecordingBus<ushort, byte>> cpu, int limit, params ushort[] exits)
     {
         for (int instruction = 0; instruction < limit && !exits.Contains(cpu.Registers.ProgramCounter); instruction++)
         {

@@ -23,8 +23,8 @@ using ListerOptions = (
     bool SpaceWords,
     string SecondBoundReturn);
 using ListingRun = (
-    Retrocore.Tests.RecordingBus Bus,
-    Retrocore.Cpu.M6502.Processor<Retrocore.Tests.RecordingBus> Cpu,
+    Retrocore.Tests.RecordingBus<ushort, byte> Bus,
+    Retrocore.Cpu.M6502.Processor<Retrocore.Tests.RecordingBus<ushort, byte>> Cpu,
     System.Collections.Generic.List<byte> Output,
     System.Collections.Generic.List<int> Numbers,
     ushort Exit,
@@ -308,13 +308,13 @@ public sealed class BasicSharedListerTests
     {
         AssemblyResult legacy = AppleLegacy(Apple2Model.IIeEnhanced);
         AssemblyResult region = AssembleRegion(legacy, AppleOptions(Apple2Model.IIeEnhanced));
-        RecordingBus bus = CreateBus(legacy, region, shared: true);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared: true);
         const int pointer = 0x2F10;
         int effective = pointer + offset + 1;
         SetWord(bus.Memory, Address(legacy, "FAC"), pointer);
         bus.Memory[effective] = (byte)value;
         SetWord(bus.Memory, 0x01FE, ReturnAddress - 1);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -407,7 +407,7 @@ public sealed class BasicSharedListerTests
         ListerOptions options,
         bool shared)
     {
-        RecordingBus bus = CreateBus(legacy, region, shared);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
         const int next = ProgramAddress + 0x100;
         SetWord(bus.Memory, ProgramAddress, next);
         SetWord(bus.Memory, ProgramAddress + 2, 10);
@@ -429,7 +429,7 @@ public sealed class BasicSharedListerTests
         bool shared,
         params byte[][] lines)
     {
-        RecordingBus bus = CreateBus(legacy, region, shared);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
         int address = ProgramAddress;
         for (int index = 0; index < lines.Length; index++)
         {
@@ -450,7 +450,7 @@ public sealed class BasicSharedListerTests
         bool shared,
         string command)
     {
-        RecordingBus bus = CreateBus(legacy, region, shared);
+        RecordingBus<ushort, byte> bus = CreateBus(legacy, region, shared);
         int next = ProgramAddress;
         for (int number = 10; number <= 30; number += 10)
         {
@@ -476,7 +476,7 @@ public sealed class BasicSharedListerTests
         ListerOptions options,
         bool apple,
         bool shared,
-        RecordingBus bus,
+        RecordingBus<ushort, byte> bus,
         string entry,
         byte accumulator = 0,
         StatusRegister status = StatusRegister.Unused,
@@ -484,7 +484,7 @@ public sealed class BasicSharedListerTests
     {
         if (options.ColumnMode != 0) { bus.Memory[Address(legacy, "TRMPOS")] = 0; }
         AssemblyResult code = shared ? region : legacy;
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -543,7 +543,7 @@ public sealed class BasicSharedListerTests
         throw new AssertFailedException($"LIST did not reach an expected exit; PC=${cpu.Registers.ProgramCounter:X4}.");
     }
 
-    private static void ReturnFromStub(Processor<RecordingBus> cpu, byte[] memory)
+    private static void ReturnFromStub(Processor<RecordingBus<ushort, byte>> cpu, byte[] memory)
     {
         ProcessorRegisters registers = cpu.Registers;
         byte low = memory[0x0100 | unchecked((byte)(registers.StackPointer + 1))];
@@ -650,9 +650,9 @@ public sealed class BasicSharedListerTests
         next.Should().Be(end);
     }
 
-    private static RecordingBus CreateBus(AssemblyResult legacy, AssemblyResult region, bool shared)
+    private static RecordingBus<ushort, byte> CreateBus(AssemblyResult legacy, AssemblyResult region, bool shared)
     {
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         if (shared)
         {

@@ -79,7 +79,7 @@ public sealed class BasicSharedAssignmentTests
     [DataRow(PetModel.Pet4032, "235959", 5183940)]
     public void ClockAssignmentConvertsTimeToTicks(PetModel model, string text, int ticks)
     {
-        (RecordingBus bus, Processor<RecordingBus> cpu, AssemblyResult native) = ClockAssignment(model, text);
+        (RecordingBus<ushort, byte> bus, Processor<RecordingBus<ushort, byte>> cpu, AssemblyResult native) = ClockAssignment(model, text);
         ushort complete = 0x4000;
         bus.Memory[0x01FE] = (byte)((complete - 1) & 0xFF);
         bus.Memory[0x01FF] = (byte)((complete - 1) >> 8);
@@ -106,7 +106,7 @@ public sealed class BasicSharedAssignmentTests
     [DataRow(PetModel.Pet4032, "12A456")]
     public void ClockAssignmentRejectsInvalidText(PetModel model, string text)
     {
-        (_, Processor<RecordingBus> cpu, AssemblyResult native) = ClockAssignment(model, text);
+        (_, Processor<RecordingBus<ushort, byte>> cpu, AssemblyResult native) = ClockAssignment(model, text);
         ushort error = checked((ushort)native.Symbol("FCERR"));
         for (int instruction = 0; instruction < 20000 && cpu.Registers.ProgramCounter != error; instruction++)
         {
@@ -126,7 +126,7 @@ public sealed class BasicSharedAssignmentTests
     [DataRow(PetModel.Pet4032)]
     public void ClockAssignmentPassesOrdinaryStringsThrough(PetModel model)
     {
-        (RecordingBus bus, Processor<RecordingBus> cpu, AssemblyResult native) = ClockAssignment(model, "123456");
+        (RecordingBus<ushort, byte> bus, Processor<RecordingBus<ushort, byte>> cpu, AssemblyResult native) = ClockAssignment(model, "123456");
         int destination = checked((int)native.Symbol("FORPNT"));
         int clock = checked((int)native.Symbol("CQTIMR"));
         bus.Memory[destination + 1] ^= 0x01;
@@ -171,7 +171,7 @@ public sealed class BasicSharedAssignmentTests
         AssemblyResult native = AssembleShared(
             legacy, standardStrings: false, longLengthError: false, patchedStatus: !original);
 
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int start = checked((int)native.Symbol("GETSPT"));
         int end = checked((int)legacy.Symbol("PRINTN"));
@@ -194,7 +194,7 @@ public sealed class BasicSharedAssignmentTests
         const ushort complete = 0x4000;
         bus.Memory[0x01FE] = (byte)((complete - 1) & 0xFF);
         bus.Memory[0x01FF] = (byte)((complete - 1) >> 8);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -240,7 +240,7 @@ public sealed class BasicSharedAssignmentTests
         AssemblyResult native = AssembleShared(
             legacy, standardStrings: false, longLengthError: false, patchedStatus: !original);
 
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int fac = checked((int)native.Symbol("FACMO"));
         int free = checked((int)native.Symbol("FRETOP"));
@@ -257,7 +257,7 @@ public sealed class BasicSharedAssignmentTests
         bus.Memory[disk + 2] = 0x60;
         ushort copy = checked((ushort)native.Symbol("COPY"));
         ushort direct = checked((ushort)native.Symbol("DNTCPY"));
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {
@@ -307,7 +307,7 @@ public sealed class BasicSharedAssignmentTests
         }
     }
 
-    private static (RecordingBus Bus, Processor<RecordingBus> Cpu, AssemblyResult Native) ClockAssignment(
+    private static (RecordingBus<ushort, byte> Bus, Processor<RecordingBus<ushort, byte>> Cpu, AssemblyResult Native) ClockAssignment(
         PetModel model,
         string text)
     {
@@ -315,7 +315,7 @@ public sealed class BasicSharedAssignmentTests
         AssemblyResult native = AssembleShared(
             legacy, model != PetModel.Pet4032, model == PetModel.Pet2001, patchedStatus: true);
 
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         legacy.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int start = checked((int)native.Symbol("INPCOM"));
         int end = checked((int)legacy.Symbol("GETSPT"));
@@ -339,7 +339,7 @@ public sealed class BasicSharedAssignmentTests
 
         int destination = checked((int)native.Symbol("FORPNT"));
         bus.Memory[destination + 1] = (byte)(native.Symbol("ZERO") >> 8);
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {

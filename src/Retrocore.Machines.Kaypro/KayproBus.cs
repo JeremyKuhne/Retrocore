@@ -28,7 +28,7 @@ namespace Retrocore.Machines.Kaypro;
 ///   The FD1793's interrupt and data requests reach the Z80's NMI only while the Z80 is halted.
 ///  </para>
 /// </remarks>
-public sealed class KayproBus : IProcessorBus, IIoBus
+public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     /// <summary>
     ///  Where the ROM's bank ends: the ROM, then nothing, up to video RAM.

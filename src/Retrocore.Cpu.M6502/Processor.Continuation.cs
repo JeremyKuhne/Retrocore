@@ -4,7 +4,7 @@
 
 namespace Retrocore.Cpu.M6502;
 
-public sealed partial class Processor<TBus> where TBus : IProcessorBus
+public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
 {
     private static ProcessorContinuation GetContinuation(OpCode opcode) => opcode.Instruction switch
     {

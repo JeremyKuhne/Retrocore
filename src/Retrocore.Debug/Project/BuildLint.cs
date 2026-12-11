@@ -13,6 +13,7 @@ namespace Retrocore.Debug.Project;
 /// </summary>
 internal sealed class BuildLint
 {
+    private bool _incomplete;
     private readonly Dictionary<string, int> _readBy = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<(string Path, int Line, string Message), (DocumentationDiagnostic Diagnostic, int Targets)> _unused = [];
 
@@ -42,11 +43,18 @@ internal sealed class BuildLint
     }
 
     /// <summary>
-    ///  Prints the exclusions that every target reading their file left unused, as information.
+    ///  Records that a target's check failed, so which files it read, and which exclusions it needed, is not known.
+    /// </summary>
+    internal void Failed() => _incomplete = true;
+
+    /// <summary>
+    ///  Prints the exclusions that every target reading their file left unused, as information; none once a target's
+    ///  check failed, as that target may have needed any of them.
     /// </summary>
     /// <param name="output">Where they go.</param>
     internal void ReportUnused(TextWriter output)
     {
+        if (_incomplete) { return; }
         foreach (((string path, int line, string _), (DocumentationDiagnostic diagnostic, int targets)) in _unused
             .OrderBy(pair => pair.Key.Path, StringComparer.OrdinalIgnoreCase)
             .ThenBy(pair => pair.Key.Line))

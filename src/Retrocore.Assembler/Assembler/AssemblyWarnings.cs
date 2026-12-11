@@ -36,7 +36,8 @@ internal static class AssemblyWarnings
 
     /// <summary>
     ///  Gets warnings without the repeats of one, as a <c>.repeat</c> body or a file included twice gives: the same rule
-    ///  and message at the same place, reached the same way.
+    ///  and message at the same place, from the same macro invocations. Where a file was included from does not tell
+    ///  them apart, as each is the same line to fix.
     /// </summary>
     /// <param name="warnings">The warnings, in order.</param>
     /// <returns>Each the first time.</returns>
@@ -49,6 +50,7 @@ internal static class AssemblyWarnings
             for (AssemblyLocation? at = warning.Location; at is not null; at = at.ExpandedFrom)
             {
                 key.Append($"\u0000{at.Path}:{at.Line}:{at.Column}");
+                if (!at.IsMacroExpansion) { break; }
             }
 
             if (seen.Add(key.ToString())) { yield return warning; }

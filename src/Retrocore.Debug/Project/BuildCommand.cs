@@ -171,6 +171,7 @@ internal static class BuildCommand
         catch (Exception exception)
         {
             error.WriteLine($"{build.Target.Project.Name}/{build.Target.Name}: its warnings could not be checked: {exception.Message}");
+            lint.Failed();
             return 0;
         }
 

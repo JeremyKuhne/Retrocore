@@ -110,6 +110,46 @@ public class AssemblyWarningTests
     }
 
     /// <summary>
+    ///  A warning in a file included from two lines is there once, as it is one line to fix; a macro that file invokes
+    ///  from two lines still gives one for each.
+    /// </summary>
+    [TestMethod]
+    public void WarningsInAFileIncludedTwiceAreThereOnce()
+    {
+        string folder = Path.Join(Path.GetTempPath(), Path.GetRandomFileName());
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllText(Path.Join(folder, "twice.inc"), """
+                .warning "Included"
+                    Far
+                    Far
+                """);
+
+            const string Main = """
+                .org $1000
+                .macro Far
+                    jmp ($13FF)
+                .endmacro
+                .include "twice.inc"
+                .include "twice.inc"
+                """;
+
+            AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
+                new AssemblySource(Main, Path.Join(folder, "main.asm")),
+                new AssemblyOptions("Mos6502", 0x1000, 0x100) { SourceResolver = new FileAssemblySourceResolver() });
+
+            result.Diagnostics.Should().BeEmpty();
+            result.Warnings.Select(warning => (warning.Message[..8], warning.Location?.Line, warning.Location?.ExpandedFrom?.Line))
+                .Should().Equal(("Included", (int?)0, (int?)4), ("JMP ($13", (int?)2, (int?)1), ("JMP ($13", (int?)2, (int?)2));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Notes about a successful assembly, as a <c>.using</c> nothing needs, are information, not errors or warnings.
     /// </summary>
     [TestMethod]

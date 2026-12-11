@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug.Language;
 using Retrocore.Documentation;
 
 namespace Retrocore.Debug.Project;
@@ -24,9 +25,9 @@ namespace Retrocore.Debug.Project;
 ///   A target that builds prints its warnings, as <c>path(line): warning rule: message</c>: the assembler's
 ///   (<c>.warning</c>, an NMOS <c>JMP ($xxFF)</c>) and the static analyses' (<c>keeps</c>, <c>uses</c>, and as
 ///   <c>info</c>, <c>never-taken</c> and <c>unreachable</c>), less what the sources' <c>ignore=</c> exclusions turn
-///   off. After the last target, an exclusion of the assembler's rules that no target reading its file used is
-///   information (<see cref="BuildLint"/>). Warnings do not fail the build unless <c>--warnings-as-errors</c> is
-///   given.
+///   off. After the last target, when every target built, an exclusion of the assembler's rules that no target
+///   reading its file used is information (<see cref="BuildLint"/>). Warnings do not fail the build unless
+///   <c>--warnings-as-errors</c> is given.
 ///  </para>
 /// </remarks>
 internal static class BuildCommand
@@ -84,6 +85,7 @@ internal static class BuildCommand
         }
 
         List<ProjectTarget> targets;
+        bool everyTarget;
         try
         {
             string path = projectPath
@@ -91,7 +93,9 @@ internal static class BuildCommand
                 ?? throw new ProjectException(
                     $"There is no {RetrocoreProject.FileName} in {Directory.GetCurrentDirectory()} or above it; give --project.");
 
-            targets = Select(RetrocoreProject.LoadAll(path), targetName, all);
+            List<RetrocoreProject> projects = RetrocoreProject.LoadAll(path);
+            targets = Select(projects, targetName, all);
+            everyTarget = targets.Count == projects.Sum(project => project.Targets.Count);
         }
         catch (Exception exception)
             when (exception is ProjectException or ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
@@ -107,7 +111,10 @@ internal static class BuildCommand
         Dictionary<RetrocoreProject, bool> steps = [];
 
         // The documentation of the files the targets share, read once for the warnings, and what each exclusion did.
+        // A target left out may need an exclusion the others don't, so none is reported unused.
         BuildLint lint = new();
+        if (!everyTarget) { lint.Failed(); }
+
         foreach (ProjectTarget target in targets)
         {
             if (steps.TryGetValue(target.Project, out bool stepsRan) && !stepsRan)
@@ -166,8 +173,8 @@ internal static class BuildCommand
         List<DocumentationDiagnostic> found;
         try
         {
-            // The module is the project's, as the editor names a target's root for it.
-            string module = build.Target.Project.Name;
+            // The module is the one the editor gives the target's root, <project>.<target>.s.
+            string module = SourceAnalysis.ModuleOf($"{build.Target.Project.Name}.{build.Target.Name}");
             DocumentationSet documentation = AssemblyLint.Documentation(build.Result, module, lint.Parsed);
             found = AssemblyLint.Check(build.Result, documentation);
             lint.Checked(documentation, found);

@@ -411,7 +411,8 @@ public sealed class ProjectBuildTests
     }
 
     /// <summary>
-    ///  An exclusion in a shared file is not reported unused while a target that may need it does not build.
+    ///  An exclusion in a shared file is not reported unused while a target that may need it does not build, or is
+    ///  left out.
     /// </summary>
     [TestMethod]
     public void AnUnbuiltTargetKeepsItsExclusions()
@@ -432,16 +433,21 @@ public sealed class ProjectBuildTests
         (int code, string output, _) = Run("--project", _folder, "--all");
         code.Should().Be(1);
         output.Should().NotContain("info exclusion");
+
+        (code, output, _) = Run("--project", _folder, "--target", "good");
+        code.Should().Be(0);
+        output.Should().NotContain("info exclusion");
     }
 
     /// <summary>
-    ///  The build names a target's module for the project, as the editor does, so a link that names it resolves.
+    ///  The build names a target's module as the editor names its root's, <c>&lt;project&gt;.&lt;target&gt;.s</c>, up
+    ///  to the first dot, so a link that names it resolves.
     /// </summary>
     [TestMethod]
     public void BuildLinksNameTheProjectsModule()
     {
         Write("retrocore.json", """
-            { "sdk": "1", "name": "linked", "cpu": "6502", "sources": ["main.s"],
+            { "sdk": "1", "name": "linked.app", "cpu": "6502", "sources": ["main.s"],
               "targets": { "t": { "machine": "apple2-iiplus", "environment": "bare" } } }
             """);
 

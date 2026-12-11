@@ -190,7 +190,7 @@ exist only in SourceGen, SixtyPical, go6asm's plans and compilers.
 
 Retrocore is ahead in its lint: named rules that are a public contract, exclusions that must turn something off, a
 CI gate over every source, and thousands of documented routine contracts. It is behind in the assembler's own
-warnings, which most assemblers have.
+warnings, which most assemblers have many of; Retrocore's are [just started](#the-assemblers-warnings).
 
 ### Gaps others have filled
 
@@ -833,16 +833,16 @@ work for it unchanged, and `AssemblyResult.Warnings` gives a successful assembly
 
 Where they go:
 
-- **`retrocore build`** prints a built target's warnings, the assembler's and the static analyses' (`keeps` and
-  `uses`, and as information `never-taken` and `unreachable`), as `path(line): warning rule: message` (or `info`),
-  after the target's own lines. `AssemblyLint` reads the documentation of every file the assembly took a statement
-  or definition from or a warning is in, each once for all the targets, and applies the files' exclusions. After the
-  last target, an exclusion of the assembler's rules that turns nothing off in any target that read its file, other
-  than on a line conditional assembly left out, is information, unless a target did not build or its check failed;
-  the analyses' are left to the editor and CI, as the build cannot see a contract inherited from another module.
-  Links name the project as the module, as the editor does for a target. Warnings do not fail the build;
-  `--warnings-as-errors` makes a target with one fail (its files are written all the same). A fault in checking them
-  is reported and leaves the target built. A `project` launch builds the same way but does not run them.
+- **`retrocore build`** prints a built target's warnings, the assembler's and the static analyses' (`keeps` and `uses`,
+  and as information `never-taken` and `unreachable`), as `path(line): warning rule: message` (or `info`), after the
+  target's own lines. `AssemblyLint` reads the documentation of every file the assembly took a statement or definition
+  from or a warning is in, each once for all the targets, and applies the files' exclusions. After the last target, an
+  exclusion of the assembler's rules that turns nothing off in any target that read its file, other than on a line
+  conditional assembly left out, is information, unless a target was left out (`--target`), did not build, or its check
+  failed; the analyses' are left to the editor and CI, as the build cannot see a contract inherited from another module.
+  Links name the module as the editor does for a target's root, `<project>.<target>.s`. Warnings do not fail the build;
+  `--warnings-as-errors` makes a target with one fail (its files are written all the same). A fault in checking them is
+  reported and leaves the target built. A `project` launch builds the same way but does not run them.
 - **The editor** shows the assembler's warnings with the documentation's, coded with their rules, and the analyses'
   after, as before.
 - **CI**'s check of every repository source runs them too, and there are none.

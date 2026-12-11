@@ -43,14 +43,14 @@ internal sealed class BuildLint
     }
 
     /// <summary>
-    ///  Records that a target did not build, or its check failed, so which files it reads, and which exclusions it
-    ///  needs, is not known.
+    ///  Records that a target was left out, did not build, or its check failed, so which files it reads, and which
+    ///  exclusions it needs, is not known.
     /// </summary>
     internal void Failed() => _incomplete = true;
 
     /// <summary>
-    ///  Prints the exclusions that every target reading their file left unused, as information; none once a target's
-    ///  check failed, as that target may have needed any of them.
+    ///  Prints the exclusions that every target reading their file left unused, as information; none once a target was
+    ///  left out, did not build, or its check failed, as that target may need any of them.
     /// </summary>
     /// <param name="output">Where they go.</param>
     internal void ReportUnused(TextWriter output)

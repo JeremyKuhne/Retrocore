@@ -900,7 +900,7 @@ internal static partial class InstructionInstance
     // NMOS 6502's ADC and SBC (and the undocumented ARR, ISC and RRA that use them) do; the 65C02 corrects them.
     private static bool BinaryFlags(in DisassembledInstruction instruction) =>
         instruction.InstructionName is "ADC" or "SBC" or "ARR" or "ISC" or "RRA"
-            && M6502Isa.VariantOf(instruction.InstructionSet) == ProcessorVariant.Mos6502;
+            && M6502Isa.VariantOf(instruction.InstructionSet) is ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502;
 
     // The register a compare compares, or null for another instruction.
     private static string? Compared(string instruction) => instruction switch

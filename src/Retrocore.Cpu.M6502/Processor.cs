@@ -33,7 +33,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
     public Processor(TBus bus, ProcessorVariant variant = ProcessorVariant.Mos6502)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        if (variant is < ProcessorVariant.Mos6502 or > ProcessorVariant.Rockwell65C02)
+        if (variant is < ProcessorVariant.Mos6502 or > ProcessorVariant.Mos8502)
         {
             throw new ArgumentOutOfRangeException(nameof(variant));
         }
@@ -473,7 +473,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
             _state.InterruptMasked = (_state.Registers.Status & StatusRegister.IRQBDisable) != 0;
             _state.Registers.ProgramCounter++;
             _state.Phase = 1;
-            if (Variant != ProcessorVariant.Mos6502
+            if (Variant is not (ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502)
                 && _state.Instruction.Instruction == Instruction.NOP
                 && _state.Instruction.AddressMode == AddressMode.Implied
                 && opcode != 0xEA
@@ -513,7 +513,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
             case 7:
                 _state.Registers.ProgramCounter = (ushort)(_state.Data | (Read(0xFFFD) << 8));
                 _state.Registers.Status |= StatusRegister.IRQBDisable;
-                if (Variant != ProcessorVariant.Mos6502)
+                if (Variant is not (ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502))
                 {
                     _state.Registers.Status &= ~StatusRegister.DecimalMode;
                 }
@@ -751,7 +751,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
     private void SetInterruptFlags()
     {
         _state.Registers.Status |= StatusRegister.IRQBDisable;
-        if (Variant != ProcessorVariant.Mos6502)
+        if (Variant is not (ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502))
         {
             _state.Registers.Status &= ~StatusRegister.DecimalMode;
         }
@@ -870,7 +870,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
     // bus sees while it waits, so the write is made once, on the cycle that completes it.
     private void Write(ushort address, byte value)
     {
-        bool stalled = Variant != ProcessorVariant.Mos6502
+        bool stalled = Variant is not (ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502)
             && (_state.PreviousSignals & ProcessorSignals.ReadStall) != 0;
 
         if (!stalled)

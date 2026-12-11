@@ -39,10 +39,10 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
     private bool IndexedExtra =>
         (_state.Address & 0xFF00) != (_state.BaseAddress & 0xFF00)
             || IsStore
-            || (IsModify && (Variant == ProcessorVariant.Mos6502
+            || (IsModify && (Variant is ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502
                 || _state.Instruction.Instruction is Instruction.INC or Instruction.DEC));
 
-    private ushort IndexedDummyAddress => Variant == ProcessorVariant.Mos6502
+    private ushort IndexedDummyAddress => Variant is ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502
         ? (ushort)((_state.BaseAddress & 0xFF00) | (_state.Address & 0xFF))
         : (ushort)(_state.Registers.ProgramCounter - 1);
 
@@ -100,7 +100,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
 
     private void FinishRead(byte value)
     {
-        if (Variant != ProcessorVariant.Mos6502
+        if (Variant is not (ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502)
             && (_state.Registers.Status & StatusRegister.DecimalMode) != 0
             && _state.Instruction.Instruction is Instruction.ADC or Instruction.SBC)
         {
@@ -131,7 +131,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
         }
         else if (_state.Phase == 240)
         {
-            if (Variant == ProcessorVariant.Mos6502)
+            if (Variant is ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502)
             {
                 Write(_state.Address, _state.Data);
             }
@@ -183,7 +183,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
                 break;
             case 4:
                 byte high = Read((ushort)((_state.Address & 0xFF00) | (byte)(_state.Address + 1)));
-                if (Variant == ProcessorVariant.Mos6502)
+                if (Variant is ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502)
                 {
                     _state.Registers.ProgramCounter = (ushort)(_state.Data | (high << 8));
                     Complete();
@@ -242,7 +242,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
             {
                 Complete();
             }
-            else if (Variant == ProcessorVariant.Mos6502
+            else if (Variant is ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502
                 && (_state.BaseAddress & 0xFF00) == (_state.Address & 0xFF00))
             {
                 // An NMOS 6502's taken branch that stays on its page polls here, as one not taken would, and not on
@@ -257,7 +257,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
             if ((_state.BaseAddress & 0xFF00) == (_state.Address & 0xFF00))
             {
                 _state.Registers.ProgramCounter = _state.Address;
-                if (Variant == ProcessorVariant.Mos6502)
+                if (Variant is ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502)
                 {
                     Finish();
                 }

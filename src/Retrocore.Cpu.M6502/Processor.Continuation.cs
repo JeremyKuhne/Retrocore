@@ -69,7 +69,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
 
                 break;
             case ProcessorContinuation.AbsoluteData:
-                if (Variant != ProcessorVariant.Mos6502 && _state.Instruction.Instruction == Instruction.NOP)
+                if (Variant is not (ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502) && _state.Instruction.Instruction == Instruction.NOP)
                 {
                     Read((ushort)(_state.Registers.ProgramCounter - 1));
                     Complete();

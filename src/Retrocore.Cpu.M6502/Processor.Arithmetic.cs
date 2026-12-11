@@ -33,7 +33,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
         }
 
         Flag(StatusRegister.Overflow, (~(a ^ value) & (a ^ result) & 0x80) != 0);
-        if (decimalMode && Variant == ProcessorVariant.Mos6502)
+        if (decimalMode && Variant is ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502)
         {
             Flag(StatusRegister.Zero, (byte)binary == 0);
             Flag(StatusRegister.Negative, (result & 0x80) != 0);
@@ -42,7 +42,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
         if (decimalMode && result >= 0xA0) { result += 0x60; }
         Flag(StatusRegister.Carry, result > 255);
         _state.Registers.Accumulator = (byte)result;
-        if (!decimalMode || Variant != ProcessorVariant.Mos6502)
+        if (!decimalMode || Variant is not (ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502))
         {
             SetNegativeZero((byte)result);
         }
@@ -60,7 +60,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
         if (decimalMode)
         {
             int low = (a & 15) - (value & 15) - borrow;
-            if (Variant == ProcessorVariant.Mos6502)
+            if (Variant is ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502)
             {
                 if (low < 0) { low = ((low - 6) & 15) - 16; }
                 result = (a & 0xF0) - (value & 0xF0) + low;
@@ -74,7 +74,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
         }
 
         _state.Registers.Accumulator = (byte)result;
-        SetNegativeZero((byte)(decimalMode && Variant == ProcessorVariant.Mos6502 ? binary : result));
+        SetNegativeZero((byte)(decimalMode && Variant is ProcessorVariant.Mos6502 or ProcessorVariant.Mos8502 ? binary : result));
     }
 
     private void ExecuteRead(byte value)

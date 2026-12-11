@@ -22,5 +22,11 @@ public enum ProcessorVariant : byte
     /// <summary>
     ///  The Rockwell R65C02.
     /// </summary>
-    Rockwell65C02
+    Rockwell65C02,
+
+    /// <summary>
+    ///  The MOS Technology 8502, the Commodore 128's CPU. It decodes exactly like the <see cref="Mos6502"/>,
+    ///  the undocumented opcodes included; only its timing differs, which is not modeled here.
+    /// </summary>
+    Mos8502
 }

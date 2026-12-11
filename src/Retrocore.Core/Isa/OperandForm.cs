@@ -163,7 +163,9 @@ public sealed class OperandForm
     public bool IsNarrow { get; init; }
 
     /// <summary>
-    ///  Gets whether the form's length depends on its operand: an indexed postbyte and the offset bytes it selects.
+    ///  Gets whether the form's length depends on its operand through an indexed postbyte and the offset bytes it
+    ///  selects. An <see cref="OperandFieldKind.Extended"/> field's length depends on its bits too, which decoding
+    ///  sizes through the set's <see cref="ExtensionWordCodec"/>.
     /// </summary>
     public bool HasVariableSize => _fields.Length == 1 && _fields[0] == OperandFieldKind.IndexedPostbyte;
 
@@ -184,7 +186,9 @@ public sealed class OperandForm
         or OperandFieldKind.UserStackMask;
 
     /// <summary>
-    ///  Gets the number of bytes a field encodes as (minimum size for variable-length postbytes).
+    ///  Gets the number of bytes a field encodes as (minimum size for variable-length postbytes, and none for a
+    ///  field held in opcode bits, including an <see cref="OperandFieldKind.Extended"/> one, whose extension words
+    ///  its codec sizes).
     /// </summary>
     /// <param name="field">The field.</param>
     /// <returns>Its size.</returns>
@@ -192,11 +196,26 @@ public sealed class OperandForm
     {
         OperandFieldKind.Word or OperandFieldKind.Relative16 => 2,
         OperandFieldKind.BitNumber or OperandFieldKind.Restart or OperandFieldKind.RestartNumber => 0,
+        OperandFieldKind.OpcodeBits
+            or OperandFieldKind.SignedOpcodeBits
+            or OperandFieldKind.QuickOpcodeBits
+            or OperandFieldKind.Extended => 0,
         _ => 1
     };
 
     /// <summary>
-    ///  Gets whether a field is held in the opcode's bits rather than in operand bytes.
+    ///  Gets whether a field is held in bits of an opcode word that a bit-pattern line binds by letter.
+    /// </summary>
+    /// <param name="field">The field.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsPatternField(OperandFieldKind field) => field is OperandFieldKind.OpcodeBits
+        or OperandFieldKind.SignedOpcodeBits
+        or OperandFieldKind.QuickOpcodeBits
+        or OperandFieldKind.Extended;
+
+    /// <summary>
+    ///  Gets whether a field is held in bits 3-5 of the last opcode byte rather than in operand bytes; a field in a
+    ///  bit pattern's letters is a pattern field instead (see <see cref="IsPatternField"/>).
     /// </summary>
     /// <param name="field">The field.</param>
     /// <returns>Whether it is.</returns>
@@ -204,7 +223,7 @@ public sealed class OperandForm
         field is OperandFieldKind.BitNumber or OperandFieldKind.Restart or OperandFieldKind.RestartNumber;
 
     /// <summary>
-    ///  Gets the index of the field held in the opcode's bits, or -1 when there is none.
+    ///  Gets the index of the field held in bits 3-5 of the last opcode byte, or -1 when there is none.
     /// </summary>
     public int OpcodeField { get; private init; } = -1;
 

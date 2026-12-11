@@ -18,9 +18,17 @@ namespace Retrocore.Isa;
 ///   the opcodes it lists, and inherits its entry points. <c>#</c> starts a comment outside quotes.
 ///  </para>
 ///  <para>
-///   An opcode is one to four hex bytes. A <c>*</c> among them marks where the operand bytes go when the rest
-///   of the opcode follows them, as in the Z80's <c>DD CB * 46</c>. With <c>literal-forms</c> set, an opcode
-///   line may name an undeclared form, which becomes a literal form whose pattern is its name.
+///   An opcode is one to four hex bytes, or a bit pattern (below). A <c>*</c> among the bytes marks where the
+///   operand bytes go when the rest of the opcode follows them, as in the Z80's <c>DD CB * 46</c>. With
+///   <c>literal-forms</c> set, an opcode line may name an undeclared form, which becomes a literal form whose
+///   pattern is its name.
+///  </para>
+///  <para>
+///   A set whose opcodes are 16-bit words with operand fields in their bits gives each as a bit pattern instead,
+///   such as <c>0111_DDD_0_iiiiiiii MOVEQ Quick $1=i $2=D</c>: <c>0</c> and <c>1</c> are fixed bits, letters are
+///   field bits, and <c>$n=letters</c> binds the form's field <c>n</c> to them, with <c>:class</c> after an
+///   <c>ext</c> field's letters for the set's <see cref="ExtensionWordCodec"/>. A word two patterns match
+///   decodes as the one that fixes more bits.
 ///  </para>
 /// </remarks>
 public static partial class IsaParser
@@ -33,9 +41,16 @@ public static partial class IsaParser
     ///  Supplies each instruction set's <see cref="PostbyteCodec"/> by set name, for a description whose forms
     ///  have postbyte fields; without one, those forms do not decode.
     /// </param>
+    /// <param name="extensions">
+    ///  Supplies each instruction set's <see cref="ExtensionWordCodec"/> by set name, for a description whose
+    ///  bit patterns have ext fields; without one, the patterns with ext fields do not decode.
+    /// </param>
     /// <returns>The description, with its instruction sets.</returns>
     /// <exception cref="FormatException">The text is malformed; the message names the line.</exception>
-    public static IsaDescription Parse(string text, Func<string, PostbyteCodec?>? postbytes = null)
+    public static IsaDescription Parse(
+        string text,
+        Func<string, PostbyteCodec?>? postbytes = null,
+        Func<string, ExtensionWordCodec?>? extensions = null)
     {
         Endianness endianness = Endianness.Little;
         int addressBits = 16;
@@ -93,18 +108,21 @@ public static partial class IsaParser
                 case "":
                     throw Error(number, "Expected a section.");
                 default:
+                    if (IsPattern(tokens[0]))
+                    {
+                        if (tokens.Count < 3) { throw Error(number, "Expected 'pattern Mnemonic Form'."); }
+                        LiteralForm(tokens[2], number, rules, formNames, forms);
+                        PatternLine(tokens, number, section, sets[section].Entries, listed, forms);
+                        break;
+                    }
+
                     (uint opcode, byte length, byte splitAt, int next) = Opcode(tokens, number);
                     (bool undocumented, byte cycles, byte taken) = Options(tokens, next + 2, number);
                     string formName = tokens[next + 1];
-                    if (rules.LiteralForms && !formNames.Contains(formName))
+                    LiteralForm(formName, number, rules, formNames, forms);
+                    if (forms.Find(form => form.Name == formName) is { } declared && HasPatternField(declared))
                     {
-                        if (formName.Contains("{}"))
-                        {
-                            throw Error(number, $"Form '{formName}' has an expression; declare it in [forms].");
-                        }
-
-                        formNames.Add(formName);
-                        forms.Add(new((ushort)forms.Count, formName, [formName], []));
+                        throw Error(number, $"Form '{formName}' holds fields in opcode bits; give the opcode as a bit pattern.");
                     }
 
                     // The length is part of the key, so a prefix byte and a longer opcode starting with it differ.
@@ -170,6 +188,7 @@ public static partial class IsaParser
                 excluded: null,
                 message: null,
                 postbytes?.Invoke(name),
+                extensions?.Invoke(name),
                 EntryPointsOf(name, sets[name].Base),
                 ScopesOf(name, sets[name].Base));
         }
@@ -189,6 +208,7 @@ public static partial class IsaParser
                 excluded,
                 message,
                 postbytes?.Invoke(name),
+                extensions?.Invoke(name),
                 EntryPointsOf(name, baseName),
                 ScopesOf(name, baseName));
         }
@@ -229,6 +249,19 @@ public static partial class IsaParser
 
             return points;
         }
+    }
+
+    // With literal-forms set, an undeclared form becomes a literal form whose pattern is its name.
+    private static void LiteralForm(string formName, int number, IsaRules rules, HashSet<string> formNames, List<OperandForm> forms)
+    {
+        if (!rules.LiteralForms || formNames.Contains(formName)) { return; }
+        if (formName.Contains("{}"))
+        {
+            throw Error(number, $"Form '{formName}' has an expression; declare it in [forms].");
+        }
+
+        formNames.Add(formName);
+        forms.Add(new((ushort)forms.Count, formName, [formName], []));
     }
 
     private static void Setting(
@@ -502,6 +535,10 @@ public static partial class IsaParser
                         "pair" => OperandFieldKind.RegisterPair,
                         "sysmask" => OperandFieldKind.SystemStackMask,
                         "usermask" => OperandFieldKind.UserStackMask,
+                        "bits" => OperandFieldKind.OpcodeBits,
+                        "sbits" => OperandFieldKind.SignedOpcodeBits,
+                        "quick" => OperandFieldKind.QuickOpcodeBits,
+                        "ext" => OperandFieldKind.Extended,
                         _ => throw Error(number, $"Unknown field kind '{field}'.")
                     });
                 }
@@ -543,6 +580,7 @@ public static partial class IsaParser
             if (OperandForm.IsOpcodeField(field)) { opcodeFields++; }
         }
 
+        // Bits 3-5 of an opcode byte hold one field; a bit pattern's letters hold as many as it binds.
         if (opcodeFields > 1) { throw Error(number, $"Form '{tokens[0]}' can hold only one field in the opcode."); }
         OperandForm result = new(id, tokens[0], patterns, fields)
         {

@@ -1,0 +1,233 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Isa;
+
+public sealed partial class InstructionSet
+{
+    private const int WordCount = 1 << 16;
+
+    // For a set whose opcodes are bit patterns: each encoding's pattern and its ext fields' classes by field, while
+    // building and then for decoding, and the encoding of every opcode word, -1 for none.
+    private List<(OpcodePattern Pattern, byte[]? Classes)>? _patterns;
+    private int[]? _wordDecode;
+
+    /// <summary>
+    ///  Gets the codec for the set's ext fields, or <see langword="null"/> when the set has none or its
+    ///  description was parsed without one.
+    /// </summary>
+    public ExtensionWordCodec? Extensions { get; private init; }
+
+    /// <summary>
+    ///  Gets whether the set's opcodes are 16-bit words given as bit patterns, with operand fields in their bits.
+    /// </summary>
+    public bool HasOpcodePatterns => _patterns is not null;
+
+    /// <summary>
+    ///  Gets an operand field held in an opcode word's bits: an unsigned number, a signed one, a quick count with
+    ///  all bits clear for one more than the largest, or the bits of an ext field for its codec.
+    /// </summary>
+    /// <param name="encoding">The encoding ID, of an opcode given as a bit pattern.</param>
+    /// <param name="field">The field index, of a field held in the opcode's bits.</param>
+    /// <param name="word">The opcode word.</param>
+    /// <returns>The field's value.</returns>
+    /// <exception cref="ArgumentException">The encoding holds no such field in its opcode bits.</exception>
+    public int OpcodeFieldValue(int encoding, int field, uint word)
+    {
+        OpcodeFieldBinding binding = BindingOf(encoding, field);
+        uint bits = binding.Extract(word);
+        int width = binding.Width;
+        return _formArray[_encodingArray[encoding].Form].Field(field) switch
+        {
+            OperandFieldKind.SignedOpcodeBits => (int)(bits << (32 - width)) >> (32 - width),
+            OperandFieldKind.QuickOpcodeBits => bits == 0 ? 1 << width : (int)bits,
+            _ => (int)bits
+        };
+    }
+
+    /// <summary>
+    ///  Puts an operand field's value into an opcode word's bits, the inverse of <see cref="OpcodeFieldValue"/>.
+    /// </summary>
+    /// <param name="encoding">The encoding ID, of an opcode given as a bit pattern.</param>
+    /// <param name="field">The field index, of a field held in the opcode's bits.</param>
+    /// <param name="word">The opcode word.</param>
+    /// <param name="value">The field's value.</param>
+    /// <param name="result">Receives the word with the field's bits replaced.</param>
+    /// <returns>Whether the value fits the field.</returns>
+    /// <exception cref="ArgumentException">The encoding holds no such field in its opcode bits.</exception>
+    public bool TryPutOpcodeField(int encoding, int field, uint word, int value, out uint result)
+    {
+        OpcodeFieldBinding binding = BindingOf(encoding, field);
+        int width = binding.Width;
+        long limit = 1L << width;
+        bool fits = _formArray[_encodingArray[encoding].Form].Field(field) switch
+        {
+            OperandFieldKind.SignedOpcodeBits => value >= -(limit >> 1) && value < (limit >> 1),
+            OperandFieldKind.QuickOpcodeBits => value >= 1 && value <= limit,
+            _ => value >= 0 && value < limit
+        };
+
+        result = fits ? binding.Insert(word, (uint)value) : word;
+        return fits;
+    }
+
+    /// <summary>
+    ///  Gets the class of an ext field, as the set's <see cref="Extensions"/> codec numbers it.
+    /// </summary>
+    /// <param name="encoding">The encoding ID, of an opcode given as a bit pattern.</param>
+    /// <param name="field">The field index, of an ext field.</param>
+    /// <returns>The class.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The field is no ext field, or the set has no codec to number its class.
+    /// </exception>
+    public byte ExtendedFieldClass(int encoding, int field)
+    {
+        OpcodeFieldBinding binding = BindingOf(encoding, field);
+        return binding.ClassName is not null && _patterns is { } patterns && patterns[encoding].Classes is { } classes
+            ? classes[field]
+            : throw new ArgumentException("The field is no ext field the set's codec knows.", nameof(field));
+    }
+
+    private OpcodeFieldBinding BindingOf(int encoding, int field) =>
+        _patterns is { } patterns && (uint)encoding < (uint)patterns.Count && patterns[encoding].Pattern.Binding(field) is { } binding
+            ? binding
+            : throw new ArgumentException("The encoding holds no such field in its opcode bits.", nameof(field));
+
+    // Numbers the pattern's ext classes with the set's codec; without one, its ext fields have none.
+    private void AddPattern(OpcodePattern pattern, OperandForm form)
+    {
+        byte[]? classes = null;
+        foreach (OpcodeFieldBinding binding in pattern.Bindings)
+        {
+            if (binding.ClassName is not { } className || Extensions is not { } codec) { continue; }
+            classes ??= new byte[form.FieldCount];
+            if (!codec.TryGetClass(className, out classes[binding.Field]))
+            {
+                throw new FormatException($"Instruction set '{Name}': the codec knows no class '{className}'.");
+            }
+        }
+
+        (_patterns ??= []).Add((pattern, classes));
+    }
+
+    // Every opcode word decodes as the pattern that matches it and fixes the most bits. The patterns are placed
+    // most specific first, so one that fixes fewer bits only fills the words left; two that fix as many and both
+    // match a word that no more specific pattern takes are an error.
+    private void BuildWordDecode(List<(OpcodePattern Pattern, byte[]? Classes)> patterns)
+    {
+        int[] words = new int[WordCount];
+        for (int index = 0; index < words.Length; index++) { words[index] = -1; }
+        int[] order = new int[patterns.Count];
+        int[] fixedBits = new int[patterns.Count];
+        for (int index = 0; index < order.Length; index++)
+        {
+            order[index] = index;
+            fixedBits[index] = patterns[index].Pattern.FixedBits;
+        }
+
+        // Most fixed bits first; an encoding ID breaks ties, so the order is the same on every run.
+        Array.Sort(order, (left, right) => fixedBits[left] != fixedBits[right]
+            ? fixedBits[right].CompareTo(fixedBits[left])
+            : left.CompareTo(right));
+
+        foreach (int encoding in order)
+        {
+            (OpcodePattern pattern, byte[]? classes) = patterns[encoding];
+            OperandForm form = Forms[_encodings[encoding].Form];
+            if (HasExtendedField(form) && classes is null) { continue; }
+            uint free = ~(uint)pattern.Mask & (WordCount - 1);
+            for (uint bits = free; ; bits = (bits - 1) & free)
+            {
+                uint word = pattern.Value | bits;
+                if (IsValid(pattern, classes, form, word))
+                {
+                    int other = words[word];
+                    if (other < 0)
+                    {
+                        words[word] = encoding;
+                    }
+                    else if (fixedBits[other] == fixedBits[encoding])
+                    {
+                        string first = $"{_mnemonics[_encodings[other].Mnemonic]} {Forms[_encodings[other].Form].Name}";
+                        string second = $"{_mnemonics[_encodings[encoding].Mnemonic]} {form.Name}";
+                        throw new FormatException($"Instruction set '{Name}': {first} and {second} both decode ${word:X4}.");
+                    }
+                }
+
+                if (bits == 0) { break; }
+            }
+        }
+
+        _wordDecode = words;
+    }
+
+    private static bool HasExtendedField(OperandForm form)
+    {
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            if (form.Field(index) == OperandFieldKind.Extended) { return true; }
+        }
+
+        return false;
+    }
+
+    // Whether every ext field's bits are valid in its class, as the codec says.
+    private bool IsValid(OpcodePattern pattern, byte[]? classes, OperandForm form, uint word)
+    {
+        if (classes is null || Extensions is not { } codec) { return true; }
+        foreach (OpcodeFieldBinding binding in pattern.Bindings)
+        {
+            if (form.Field(binding.Field) == OperandFieldKind.Extended
+                && !codec.IsValid(classes[binding.Field], binding.Extract(word)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // An opcode word, then the operand bytes and extension words of its fields in order.
+    private bool TryDecodeWord(
+        int[] words,
+        List<(OpcodePattern Pattern, byte[]? Classes)> patterns,
+        ReadOnlySpan<byte> bytes,
+        out int encoding,
+        out int size)
+    {
+        size = 0;
+        encoding = -1;
+        if (bytes.Length < 2) { return false; }
+        uint word = Endianness == Endianness.Big ? (uint)(bytes[0] << 8 | bytes[1]) : (uint)(bytes[0] | bytes[1] << 8);
+        encoding = words[word];
+        if (encoding < 0) { return false; }
+        (OpcodePattern pattern, byte[]? classes) = patterns[encoding];
+        OperandForm form = _formArray[_encodingArray[encoding].Form];
+        int extra = 0;
+        if (classes is not null && Extensions is { } codec)
+        {
+            // Fixed-size fields' bytes are in the encoding's size already; ext fields' words come between them, in
+            // the order of the form's fields.
+            int position = 2;
+            for (int field = 0; field < form.FieldCount; field++)
+            {
+                OperandFieldKind kind = form.Field(field);
+                if (kind != OperandFieldKind.Extended)
+                {
+                    position += OperandForm.FieldSize(kind);
+                    continue;
+                }
+
+                uint bits = pattern.Binding(field) is { } binding ? binding.Extract(word) : 0;
+                ReadOnlySpan<byte> extension = position <= bytes.Length ? bytes[position..] : [];
+                if (!codec.TryGetSize(classes[field], bits, extension, out int fieldSize)) { return false; }
+                position += fieldSize;
+                extra += fieldSize;
+            }
+        }
+
+        size = _sizeArray[encoding] + extra;
+        return true;
+    }
+}

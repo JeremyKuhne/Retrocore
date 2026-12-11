@@ -1,0 +1,73 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Isa;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  A 68000-like codec for <see cref="IsaPatternTests"/>: effective addresses as mode (bits 3-5) and register
+///  (bits 0-2), where modes 5 and 6 and mode 7's short address take a word and its long address two; alterable
+///  leaves out mode 7's registers 2 and up, and data-alterable address registers too. A branch's zero
+///  displacement takes a word.
+/// </summary>
+internal sealed class PatternTestCodec : ExtensionWordCodec
+{
+    /// <summary>
+    ///  The alterable class.
+    /// </summary>
+    public const byte Alterable = 1;
+
+    /// <summary>
+    ///  The data-alterable class.
+    /// </summary>
+    public const byte DataAlterable = 2;
+
+    /// <summary>
+    ///  The branch displacement class.
+    /// </summary>
+    public const byte Branch = 3;
+
+    /// <summary>
+    ///  Gets the codec.
+    /// </summary>
+    public static PatternTestCodec Instance { get; } = new();
+
+    /// <inheritdoc/>
+    public override bool TryGetClass(string name, out byte fieldClass)
+    {
+        fieldClass = name switch
+        {
+            "alterable" => Alterable,
+            "data-alterable" => DataAlterable,
+            "branch" => Branch,
+            _ => 0
+        };
+
+        return fieldClass != 0;
+    }
+
+    /// <inheritdoc/>
+    public override bool IsValid(byte fieldClass, uint bits) => fieldClass switch
+    {
+        Alterable => bits < 0b111_010,
+        DataAlterable => bits < 0b111_010 && bits >> 3 != 1,
+        _ => true
+    };
+
+    /// <inheritdoc/>
+    public override bool TryGetSize(byte fieldClass, uint bits, ReadOnlySpan<byte> extension, out int size)
+    {
+        size = fieldClass == Branch
+            ? bits == 0 ? 2 : 0
+            : (bits >> 3) switch
+            {
+                5 or 6 => 2,
+                7 => bits == 0b111_001 ? 4 : 2,
+                _ => 0
+            };
+
+        return extension.Length >= size;
+    }
+}

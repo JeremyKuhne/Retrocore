@@ -50,6 +50,13 @@ public readonly record struct IsaEncoding(
     public uint? FixedTarget { get; init; }
 
     /// <summary>
+    ///  Gets the bits of <see cref="Opcode"/> that the encoding fixes, laid out as it is: every bit of the opcode
+    ///  bytes, except bits 3-5 of the last byte when the form holds a field there, as the Z80's <c>BIT</c> does,
+    ///  and the bits a bit pattern holds operand fields in, as the 68000's do.
+    /// </summary>
+    public uint OpcodeMask { get; init; }
+
+    /// <summary>
     ///  Gets the number of opcode bytes before the operand bytes.
     /// </summary>
     public int OpcodeBytesBeforeOperands => SplitAt == 0 ? OpcodeLength : SplitAt;

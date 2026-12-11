@@ -245,7 +245,8 @@ public sealed partial class InstructionSet
         _exclusions.Count != 0 && _exclusions.TryGetValue(mnemonic, out string? reason) ? reason : null;
 
     /// <summary>
-    ///  Gets the total size of an encoding: its opcode and operand bytes.
+    ///  Gets the size of an encoding: its opcode and operand bytes, without those a postbyte or ext field selects,
+    ///  which <see cref="TryDecode(ReadOnlySpan{byte}, out int, out int)"/> counts in.
     /// </summary>
     /// <param name="encoding">The encoding ID.</param>
     /// <returns>The size in bytes.</returns>
@@ -464,7 +465,7 @@ public sealed partial class InstructionSet
         return TryDecodeSlow(bytes, out encoding, out size);
     }
 
-    // Prefixed opcodes, postbyte fields and bytes that start no opcode.
+    // Prefixed opcodes, postbyte fields, opcode words and bytes that start no opcode.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private bool TryDecodeSlow(ReadOnlySpan<byte> bytes, out int encoding, out int size)
     {
@@ -473,6 +474,11 @@ public sealed partial class InstructionSet
         {
             encoding = -1;
             return false;
+        }
+
+        if (_wordDecode is { } words && _patterns is { } patterns)
+        {
+            return TryDecodeWord(words, patterns, bytes, out encoding, out size);
         }
 
         int entry = _decode[bytes[0]];
@@ -654,12 +660,15 @@ public sealed partial class InstructionSet
         }
 
         int encoding = _encodings.Count;
-        _encodings.Add(new((ushort)id, form.Id, entry.Opcode, entry.Length, entry.Undocumented, entry.SplitAt)
+        // A bit pattern's word becomes bytes in the description's byte order, as a hex opcode line gives them.
+        uint bytes = entry.Pattern is { } word ? WordBytes(word.Value) : entry.Opcode;
+        _encodings.Add(new((ushort)id, form.Id, bytes, entry.Length, entry.Undocumented, entry.SplitAt)
         {
             Cycles = entry.Cycles,
             CyclesTaken = entry.CyclesTaken,
             FixedTarget = target,
-            IsConditional = conditional
+            IsConditional = conditional,
+            OpcodeMask = entry.Pattern is { } fixedBits ? WordBytes(fixedBits.Mask) : HexOpcodeMask(entry, form)
         });
 
         _flows.Add(flow);
@@ -667,6 +676,13 @@ public sealed partial class InstructionSet
         if (HasEffects) { _effects?.Add(effects); }
         _sizes.Add(checked((byte)(entry.Length + form.Size)));
         if (entry.SplitAt != 0) { AddSplit(entry, form); }
+
+        // A bit pattern's words decode through the table built once every encoding is added.
+        if (entry.Pattern is { } pattern)
+        {
+            AddPattern(pattern, form);
+            return;
+        }
 
         // A field held in bits 3-5 of the last opcode byte makes eight opcodes decode to this one encoding.
         int shift = (entry.Length - 1) * 8;
@@ -695,6 +711,17 @@ public sealed partial class InstructionSet
             }
         }
     }
+
+    // Every bit of a hex opcode's bytes, except bits 3-5 of the last when the form holds a field there.
+    private static uint HexOpcodeMask(IsaEntry entry, OperandForm form)
+    {
+        uint mask = entry.Length >= 4 ? uint.MaxValue : (1u << (entry.Length * 8)) - 1;
+        return form.OpcodeField >= 0 ? mask & ~(0x38u << ((entry.Length - 1) * 8)) : mask;
+    }
+
+    // An opcode word as bytes, first byte lowest.
+    private uint WordBytes(uint word) =>
+        Description.Endianness == Endianness.Big ? (word >> 8) | ((word & 0xFF) << 8) : word;
 
     // Split opcodes after one prefix share an operand size, so decoding knows which bytes to skip.
     private void AddSplit(IsaEntry entry, OperandForm form)

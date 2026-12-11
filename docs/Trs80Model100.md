@@ -178,14 +178,14 @@ reads the tape's level inverted, as MAME's driver has it, and is high with no ta
 - **Playing:** `cassette` in the launch, or **Insert** on the cassette in the **Drives** view, puts a tape in: a WAV
   file's, or a file's (below). It plays from its start once the ROM runs the motor, as `CLOAD` does.
 - **Files as tapes:** a `.ba`, `.do` or `.co` file, as the Model 100 holds it in RAM (Club 100's files, and
-  `--model100 extract`'s), goes in as the tape `CSAVE`, `SAVE "CAS:"` or `CSAVEM` would write of it, so `CLOAD`,
-  `OPEN "CAS:..." FOR INPUT` and `CLOADM` read it. The tape's name is the file's first six characters but spaces and dots, in capitals; a
-  `.ba` file's lines end at its zero link and a `.do` file's text at its first `$1A`, and the header's bytes the ROM
-  takes from memory and does not use are zeros. A text of a whole number of 256-byte blocks gets a block of `$1A`
-  after it, which the ROM's `CLOSE` leaves out, so a reader finds its end; such a text the ROM saved reads to the
-  block that is not its own. **Save As** a `.ba`, `.do` or `.co` file writes the last file of that kind on the tape,
-  a recording's newest; from a tape that is not that file alone, such as a recording, it asks before keeping only the
-  file. A file's tape saved as WAV is its sound.
+  `--model100 extract`'s), goes in as the tape `CSAVE`, `SAVE "CAS:"` or `CSAVEM` would write of it, so `CLOAD`, `OPEN
+  "CAS:..." FOR INPUT` and `CLOADM` read it. The tape's name is the file's first six characters that are not spaces or
+  dots, in capitals; a `.ba` file's lines end at its zero link and a `.do` file's text at its first `$1A`, and the
+  header's bytes the ROM takes from memory and does not use are zeros. A text of a whole number of 256-byte blocks gets
+  a block of `$1A` after it, which the ROM's `CLOSE` leaves out, so a reader finds its end; such a text the ROM saved
+  reads to the block that is not its own. **Save As** a `.ba`, `.do` or `.co` file writes the last file of that kind on
+  the tape, a recording's newest; from a tape that is not that file alone, such as a recording, it asks before keeping
+  only the file. A file's tape saved as WAV is its sound.
 - **Recording:** **Record** in the **Drives** view names the WAV file to write, which is written blank at once (a
   `.ba`, `.do` or `.co` file is refused: Save As makes one of a recording). The
   tape takes SOD's changes while the motor runs, as `CSAVE` runs it, and is a changed tape ([Devices.md](Devices.md)):

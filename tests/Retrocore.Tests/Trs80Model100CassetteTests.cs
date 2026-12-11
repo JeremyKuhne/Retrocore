@@ -430,10 +430,25 @@ public sealed class Trs80Model100CassetteTests
         damaged[sync - 2] = damaged[sync - 1] = 1028;
         Trs80Model100Tape lost = new(startsHigh: false, damaged);
         Trs80Model100TapeFiles.FromTape(lost).Should().ContainSingle().Subject.Bytes.Should().Equal(text);
+        // The bound: a text's second block, with noise before it as a recording's motor wait may hold, is read up to
+        // NextBlockBits from the first block's checksum, and not one bit further. The gap is 180 bits of zeros and
+        // 4104 of leader and sync, the motor's wait the leader's first bit.
+        byte[] two = [.. Encoding.ASCII.GetBytes(new string('w', 300)), 0x1A];
+        IReadOnlyList<int> plain = Trs80Model100TapeFiles.ToTape([new("TWO", "DO", two)]).HalfCycles;
+        int wait = plain.Select((half, index) => (half, index)).Where(pair => pair.half > 100_000).ElementAt(2).index;
+        int spare = Trs80Model100TapeFiles.NextBlockBits - (180 + 4104);
+        Trs80Model100TapeFiles.FromTape(Noisy(plain, wait, spare)).Should().ContainSingle().Subject.Bytes.Should().Equal(two);
+        Trs80Model100TapeFiles.FromTape(Noisy(plain, wait, spare + 1)).Should().ContainSingle()
+            .Subject.Bytes.Should().HaveCount(257, "the second block is past the bound, so the text ends with the first");
+
         Trs80Model100TapeFiles.NameFrom("my game.v2").Should().Be("MYGAME");
         Action nameless = () => Trs80Model100TapeFiles.NameFrom(" . ");
         nameless.Should().Throw<ArgumentException>();
     }
+
+    // A tape with bits of 1, as noise in the motor's wait reads, before the half cycle at an index.
+    private static Trs80Model100Tape Noisy(IReadOnlyList<int> halves, int at, int bits) =>
+        new(startsHigh: false, [.. halves.Take(at), .. Enumerable.Repeat(514, 2 * bits), .. halves.Skip(at)]);
 
     // Plays a tape to a fresh machine in BASIC, types what loads from it and runs for 20 seconds, then what runs it,
     // for 40, as a text of three blocks takes.

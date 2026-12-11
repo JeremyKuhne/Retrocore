@@ -27,8 +27,8 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   bytes its load address, length and entry; a <c>.DO</c> file's is blocks of <c>$8D</c> and 256 bytes of its text,
 ///   the last padded with <c>$1A</c>, the checksums leaving out the <c>$8D</c>. A text of a whole number of blocks gets
 ///   a block of <c>$1A</c> after it, so a reader finds its end, which the ROM's own <c>CLOSE</c> leaves out; reading
-///   one the ROM saved, the text ends where the next block is not its own. The header's bytes the ROM takes from
-///   memory and does not use are written as zeros.
+///   one the ROM saved, the text ends where the next block is not its own, or is further than a block's gap. The
+///   header's bytes the ROM takes from memory and does not use are written as zeros.
 ///  </para>
 /// </remarks>
 public static partial class Trs80Model100TapeFiles
@@ -46,9 +46,10 @@ public static partial class Trs80Model100TapeFiles
     private const int HeaderFields = 10;
     private const int TextBlock = 256;
 
-    // The most bits from a block's checksum to the next block's sync: its 20 zeros, the motor's wait, the leader and the
-    // sync, and some to spare; a text's next block is no further, or it is another file's.
-    private const int NextBlockBits = (TrailingZeros * 9) + 1 + ((LeaderBytes + 1) * 8) + 64;
+    // A data byte's bits, its start bit and eight, and a leader byte's eight.
+    private const int DataByteBits = 9;
+    private const int LeaderByteBits = 8;
+
 
     // Half cycles in the 80C85's cycles: a 1's and a 0's, a leader byte's and a data byte's first half, which the ROM's
     // work between bytes stretches, and the motor's wait to reach speed before a block, as a recording of CSAVE has
@@ -58,6 +59,14 @@ public static partial class Trs80Model100TapeFiles
     private const int LeaderFirstHalf = 1329;
     private const int DataFirstHalf = 1392;
     private const int MotorWait = 1_573_958;
+
+    /// <summary>
+    ///  The most bits from a block's checksum to the next block's sync: its 20 zeros, the leader and the sync, and the
+    ///  motor's wait, which a recording's noise may make as many bits as it holds cycles of 2400 Hz. A text's next
+    ///  block is no further, or it is not the text's own but a later file's, whose header was lost.
+    /// </summary>
+    internal const int NextBlockBits =
+        (TrailingZeros * DataByteBits) + ((LeaderBytes + 1) * LeaderByteBits) + (MotorWait / (2 * OneHalf)) + 1;
 
     // A half cycle shorter than a 1800 Hz cycle's is a 1's.
     private const int Threshold = Trs80Model100Timing.ClockHertz / 1800 / 2;
@@ -147,7 +156,8 @@ public static partial class Trs80Model100TapeFiles
     }
 
     // A text's blocks, to the first $1A; the ROM's CLOSE writes no block of $1A after a text of whole blocks, so one
-    // ends too where the next block is not one of its data blocks, or the tape ends.
+    // ends too where the next block is not one of its data blocks, is further than a block's gap (NextBlockBits), or
+    // the tape ends.
     private static Trs80Model100TapeFile? ReadText(BitReader reader, string name)
     {
         List<byte> text = [];
@@ -155,7 +165,7 @@ public static partial class Trs80Model100TapeFiles
         while (true)
         {
             int before = reader.Position;
-            if (Data(reader, TextBlock, within: blocks == 0 ? int.MaxValue : NextBlockBits) is not { } block)
+            if (Data(reader, TextBlock, within: NextBlockBits) is not { } block)
             {
                 reader.Position = before;
                 return blocks == 0 ? null : new(name, "DO", [.. text, EndOfText]);
@@ -262,8 +272,9 @@ public static partial class Trs80Model100TapeFiles
     }
 
     /// <summary>
-    ///  Checks a name for a tape's file: one to six printable characters, without spaces or dots, in capitals, as a name
-    ///  typed for CSAVE is.
+    ///  Checks a name for a tape's file: one to six printable characters, without spaces or dots, in capitals. The
+    ///  ROM's NAMFIL refuses only control characters and the dot; this leaves out spaces too, which a name read back
+    ///  loses.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>The name in capitals, without trailing spaces.</returns>
@@ -299,8 +310,8 @@ public static partial class Trs80Model100TapeFiles
     }
 
     /// <summary>
-    ///  Makes a tape file's name from a host file's: its letters, digits and other printable characters but spaces and
-    ///  dots, in capitals, the first six of them.
+    ///  Makes a tape file's name from a host file's: the first six of its printable characters that are not spaces or
+    ///  dots, in capitals.
     /// </summary>
     /// <param name="stem">The host file's name, without its extension.</param>
     /// <returns>The name.</returns>
@@ -308,10 +319,10 @@ public static partial class Trs80Model100TapeFiles
     public static string NameFrom(string stem)
     {
         ArgumentNullException.ThrowIfNull(stem);
-        string kept = new([.. stem.ToUpperInvariant().Where(c => c is > ' ' and <= '~' and not '.').Take(NameLength)]);
+        string kept = new([.. stem.Where(c => c is > ' ' and <= '~' and not '.').Take(NameLength)]);
         return kept.Length == 0
-            ? throw new ArgumentException($"\"{stem}\" has no characters for a Model 100 tape's file's name.", nameof(stem))
-            : kept;
+            ? throw new ArgumentException($"\"{stem}\" has no characters for a tape's file's name.", nameof(stem))
+            : kept.ToUpperInvariant();
     }
 
     // A header block: the leader, the kind, the name in six characters and the fields, with a checksum leaving out the

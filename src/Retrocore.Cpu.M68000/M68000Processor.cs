@@ -23,9 +23,12 @@ namespace Retrocore.Cpu.M68000;
 ///   <c>IR</c>'s.
 ///  </para>
 ///  <para>
-///   This first slice runs <c>NOP</c>, <c>MOVE</c>, <c>MOVEA</c>, <c>MOVEQ</c>, <c>LEA</c>, the branches,
-///   <c>DBcc</c>, <c>JMP</c>, <c>JSR</c> and <c>RTS</c>, with address errors (and the halt when one strikes while
-///   another is being processed); <see cref="Step"/> throws
+///   So far it runs <c>NOP</c>, <c>MOVE</c>, <c>MOVEA</c>, <c>MOVEQ</c>, <c>LEA</c>, <c>PEA</c>, the branches,
+///   <c>DBcc</c>, <c>JMP</c>, <c>JSR</c> and <c>RTS</c>; <c>ADD</c>, <c>SUB</c>, <c>AND</c>, <c>OR</c>,
+///   <c>EOR</c> and <c>CMP</c> with their address, immediate, quick and extended forms and <c>CMPM</c>; and
+///   <c>CLR</c>, <c>NEG</c>, <c>NEGX</c>, <c>NOT</c>, <c>TST</c>, <c>EXT</c>, <c>SWAP</c>, <c>EXG</c> and
+///   <c>Scc</c>. It takes address errors (and halts when one strikes while another is being processed);
+///   <see cref="Step"/> throws
 ///   <see cref="NotSupportedException"/> when it reaches any other opcode, until it is implemented. A cycle's
 ///   wait clocks are counted, but a bus error ending is not taken yet, and there is no reset, interrupt or trace.
 ///  </para>
@@ -51,6 +54,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     private uint _instructionEnd;
     private uint _address;
     private uint _data;
+    private uint _source;
     private uint _extension;
     private uint _extensionAddress;
     private int _count;

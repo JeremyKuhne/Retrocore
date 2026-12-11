@@ -30,6 +30,36 @@ internal enum M68000Action : byte
     LoadRegister,
 
     /// <summary>
+    ///  Copies the data latch into the source latch, for an operation that takes two operands.
+    /// </summary>
+    LatchSource,
+
+    /// <summary>
+    ///  Applies an <see cref="M68000Operation"/> at a size to the data latch, with the source latch.
+    /// </summary>
+    Operate,
+
+    /// <summary>
+    ///  Loads all ones or zeros at byte size into the data latch from a condition, as Scc does.
+    /// </summary>
+    SetCondition,
+
+    /// <summary>
+    ///  Exchanges two whole registers.
+    /// </summary>
+    Exchange,
+
+    /// <summary>
+    ///  Loads the opcode's quick count (1 to 8, from bits 11 to 9) into the data latch, as ADDQ and SUBQ do.
+    /// </summary>
+    LoadQuick,
+
+    /// <summary>
+    ///  Loads the address latch into the data latch, as PEA does.
+    /// </summary>
+    AddressToData,
+
+    /// <summary>
     ///  Loads the extension latch, at a size, into the data latch.
     /// </summary>
     LoadImmediate,

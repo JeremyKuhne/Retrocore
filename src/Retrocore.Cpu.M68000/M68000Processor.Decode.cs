@@ -27,6 +27,9 @@ public sealed partial class M68000Processor<TBus>
     {
         switch (opcode >> 12)
         {
+            case 0x0:
+                if (ImmediateOperation(opcode)) { return; }
+                break;
             case 0x1:
                 Move(opcode, Byte);
                 return;
@@ -37,7 +40,7 @@ public sealed partial class M68000Processor<TBus>
                 Move(opcode, Word);
                 return;
             case 0x4:
-                if (Miscellaneous(opcode)) { return; }
+                if (Miscellaneous(opcode) || UnaryOperation(opcode)) { return; }
                 break;
             case 0x5:
                 if ((opcode & 0xF8) == 0xC8)
@@ -46,6 +49,7 @@ public sealed partial class M68000Processor<TBus>
                     return;
                 }
 
+                if (QuickOperation(opcode)) { return; }
                 break;
             case 0x6:
                 Branch(opcode);
@@ -60,6 +64,13 @@ public sealed partial class M68000Processor<TBus>
                     return;
                 }
 
+                break;
+            case 0x8:
+            case 0x9:
+            case 0xB:
+            case 0xC:
+            case 0xD:
+                if (DyadicOperation(opcode)) { return; }
                 break;
         }
 
@@ -193,6 +204,16 @@ public sealed partial class M68000Processor<TBus>
         }, 8 + register);
     }
 
+    // The program counter an address error on a memory operand's read stacks: past the words an immediate before it
+    // took, past an absolute address's words, and two further for a byte or word -(An).
+    private void FaultBeforeRead(int mode, int size, int prior) => FaultProgramCounter(-2 + prior + mode switch
+    {
+        AbsoluteShort => 2,
+        AbsoluteLong => 4,
+        Predecrement when size != Long => 2,
+        _ => 0
+    });
+
     // Reads a source operand into the data latch.
     private void ReadOperand(int mode, int register, int size)
     {
@@ -224,6 +245,7 @@ public sealed partial class M68000Processor<TBus>
                 break;
         }
 
+        FaultBeforeRead(mode, size, prior: 0);
         EffectiveAddress(mode, register, size);
         ReadMemory(size, mode is ProgramDisplacement or ProgramIndexed ? M68000Access.Program : 0);
         if (mode == Postincrement && size == Long) { Act(M68000Action.Increment, 8 + register, Long); }
@@ -286,14 +308,6 @@ public sealed partial class M68000Processor<TBus>
         }
 
         // The program counter an address error stacks moves on as the 68000's microcode advances it.
-        FaultProgramCounter(source switch
-        {
-            AbsoluteShort => 0,
-            AbsoluteLong => 2,
-            Predecrement => size == Long ? -2 : 0,
-            _ => -2
-        });
-
         ReadOperand(source, opcode & 7, size);
         FaultProgramCounter(source switch
         {

@@ -51,6 +51,36 @@ public class M68000CoreTests
     }
 
     /// <summary>
+    ///  ADDQ carries out of a long register into X and C, and CMP sets the flags without changing the register.
+    /// </summary>
+    [TestMethod]
+    public void ArithmeticSetsTheFlags()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x1000, 0x70FF, 0x5280, 0xB280, 0x4E71);
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                ProgramCounter = 0x1000,
+                D1 = 5,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        RunInstruction(processor);
+        RunInstruction(processor);
+        RunInstruction(processor).Should().Be(8, "ADDQ.L #1,D0 is a prefetch and 4 idle clocks");
+        processor.Registers.D0.Should().Be(0u);
+        (processor.Registers.StatusRegister & 0x1F).Should().Be(0x15, "X, Z and C");
+
+        RunInstruction(processor).Should().Be(6, "CMP.L D0,D1 is a prefetch and 2 idle clocks");
+        processor.Registers.D1.Should().Be(5u);
+        (processor.Registers.StatusRegister & 0x1F).Should().Be(0x10, "5 - 0: X kept, the rest clear");
+    }
+
+    /// <summary>
     ///  A word write to an odd address stacks a group 0 frame and continues at vector 3's handler.
     /// </summary>
     [TestMethod]
@@ -148,7 +178,7 @@ public class M68000CoreTests
     public void UnimplementedOpcodeThrows()
     {
         M68000TestBus bus = new();
-        bus.Load(0x1000, 0xD041);
+        bus.Load(0x1000, 0xC0C1);
         M68000Processor<M68000TestBus> processor = new(bus)
         {
             Registers = new()

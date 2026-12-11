@@ -36,6 +36,25 @@ public sealed partial class M68000Processor<TBus>
             case M68000Action.LoadRegister:
                 _data = _registers[first];
                 break;
+            case M68000Action.LatchSource:
+                _source = _data;
+                break;
+            case M68000Action.Operate:
+                Operate((M68000Operation)first, second);
+                break;
+            case M68000Action.SetCondition:
+                _data = Condition(first) ? 0xFFu : 0u;
+                break;
+            case M68000Action.Exchange:
+                (_registers[first], _registers[second]) = (_registers[second], _registers[first]);
+                break;
+            case M68000Action.LoadQuick:
+                _data = (uint)((_ird >> 9) & 7);
+                if (_data == 0) { _data = 8; }
+                break;
+            case M68000Action.AddressToData:
+                _data = _address;
+                break;
             case M68000Action.LoadImmediate:
                 _data = second == Byte ? _extension & 0xFF : second == Word ? _extension & 0xFFFF : _extension;
                 break;
@@ -157,6 +176,141 @@ public sealed partial class M68000Processor<TBus>
             default:
                 throw new UnreachableException($"Unhandled 68000 action {micro.Action}.");
         }
+    }
+
+    // Applies an operation to the data latch with the source latch, setting the flags it sets.
+    private void Operate(M68000Operation operation, int size)
+    {
+        uint mask = size == Byte ? 0xFFu : size == Word ? 0xFFFFu : uint.MaxValue;
+        uint sign = size == Byte ? 0x80u : size == Word ? 0x8000u : 0x8000_0000u;
+        uint destination = _data & mask;
+        uint source = _source & mask;
+        uint extend = (_status & Extend) != 0 ? 1u : 0u;
+        uint result;
+        switch (operation)
+        {
+            case M68000Operation.Add:
+            case M68000Operation.AddExtended:
+            {
+                ulong sum = (ulong)destination + source + (operation == M68000Operation.AddExtended ? extend : 0);
+                result = (uint)sum & mask;
+                bool carry = (sum >> (size == Byte ? 8 : size == Word ? 16 : 32)) != 0;
+                bool overflow = ((~(destination ^ source) & (destination ^ result)) & sign) != 0;
+                SetArithmetic(result, sign, carry, overflow, extended: operation == M68000Operation.AddExtended, setExtend: true);
+                break;
+            }
+
+            case M68000Operation.Subtract:
+            case M68000Operation.SubtractExtended:
+            case M68000Operation.Compare:
+            case M68000Operation.Negate:
+            case M68000Operation.NegateExtended:
+            {
+                if (operation is M68000Operation.Negate or M68000Operation.NegateExtended)
+                {
+                    source = destination;
+                    destination = 0;
+                }
+
+                uint borrow = operation is M68000Operation.SubtractExtended or M68000Operation.NegateExtended ? extend : 0;
+                ulong difference = (ulong)destination - source - borrow;
+                result = (uint)difference & mask;
+                bool carry = ((ulong)source + borrow) > destination;
+                bool overflow = (((destination ^ source) & (destination ^ result)) & sign) != 0;
+                SetArithmetic(
+                    result,
+                    sign,
+                    carry,
+                    overflow,
+                    extended: operation is M68000Operation.SubtractExtended or M68000Operation.NegateExtended,
+                    setExtend: operation != M68000Operation.Compare);
+
+                if (operation == M68000Operation.Compare)
+                {
+                    return;
+                }
+
+                break;
+            }
+
+            case M68000Operation.And:
+                result = destination & source;
+                SetLogical(result, sign, mask);
+                break;
+            case M68000Operation.Or:
+                result = destination | source;
+                SetLogical(result, sign, mask);
+                break;
+            case M68000Operation.ExclusiveOr:
+                result = destination ^ source;
+                SetLogical(result, sign, mask);
+                break;
+            case M68000Operation.Not:
+                result = ~destination & mask;
+                SetLogical(result, sign, mask);
+                break;
+            case M68000Operation.Clear:
+                result = 0;
+                SetLogical(result, sign, mask);
+                break;
+            case M68000Operation.Test:
+                SetLogical(destination, sign, mask);
+                return;
+            case M68000Operation.Extend:
+                result = size == Word ? (uint)(sbyte)destination & 0xFFFF : (uint)(short)destination;
+                SetLogical(result, sign, mask);
+                break;
+            case M68000Operation.Swap:
+                result = (_data << 16) | (_data >> 16);
+                SetLogical(result, 0x8000_0000u, uint.MaxValue);
+                _data = result;
+                return;
+            case M68000Operation.AddAddress:
+                _data += size == Word ? (uint)(short)_source : _source;
+                return;
+            case M68000Operation.SubtractAddress:
+                _data -= size == Word ? (uint)(short)_source : _source;
+                return;
+            default:
+            {
+                // CompareAddress: a long comparison with the source sign-extended from a word.
+                uint full = size == Word ? (uint)(short)_source : _source;
+                ulong difference = (ulong)_data - full;
+                uint value = (uint)difference;
+                bool overflow = (((_data ^ full) & (_data ^ value)) & 0x8000_0000u) != 0;
+                SetArithmetic(value, 0x8000_0000u, full > _data, overflow, extended: false, setExtend: false);
+                return;
+            }
+        }
+
+        _data = (_data & ~mask) | result;
+    }
+
+    // Sets N, Z, V and C, and X with C where the operation sets it; an extended one only clears Z.
+    private void SetArithmetic(uint result, uint sign, bool carry, bool overflow, bool extended, bool setExtend)
+    {
+        int flags = _status & ~(Negative | Overflow | Carry | (extended ? 0 : Zero) | (setExtend ? Extend : 0));
+        if ((result & sign) != 0) { flags |= Negative; }
+        if (result != 0) { if (extended) { flags &= ~Zero; } }
+        else if (!extended) { flags |= Zero; }
+
+        if (overflow) { flags |= Overflow; }
+        if (carry)
+        {
+            flags |= Carry;
+            if (setExtend) { flags |= Extend; }
+        }
+
+        _status = (ushort)flags;
+    }
+
+    // Sets N and Z and clears V and C, as the logical operations do.
+    private void SetLogical(uint result, uint sign, uint mask)
+    {
+        int flags = _status & ~(Negative | Zero | Overflow | Carry);
+        if ((result & sign) != 0) { flags |= Negative; }
+        if ((result & mask) == 0) { flags |= Zero; }
+        _status = (ushort)flags;
     }
 
     // Replaces a register's low byte, low word or all of it.

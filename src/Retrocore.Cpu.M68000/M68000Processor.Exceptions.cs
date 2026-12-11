@@ -128,13 +128,14 @@ public sealed partial class M68000Processor<TBus>
         _exceptionInProgress = true;
         _status = (ushort)((_status & ~M68000StatusBits.Trace) | Supervisor | InterruptMask);
         Idle(16);
+        // Unlike every other vector, reset's are read from supervisor program space.
         Act(M68000Action.Vector, 0);
-        Emit(M68000MicroKind.Read, access: M68000Access.High);
-        Emit(M68000MicroKind.Read, access: M68000Access.Next);
+        Emit(M68000MicroKind.Read, access: M68000Access.Program | M68000Access.High);
+        Emit(M68000MicroKind.Read, access: M68000Access.Program | M68000Access.Next);
         Act(M68000Action.StoreAddress, 15, Long);
         Act(M68000Action.Vector, 1);
-        Emit(M68000MicroKind.Read, access: M68000Access.High);
-        Emit(M68000MicroKind.Read, access: M68000Access.Next);
+        Emit(M68000MicroKind.Read, access: M68000Access.Program | M68000Access.High);
+        Emit(M68000MicroKind.Read, access: M68000Access.Program | M68000Access.Next);
         Act(M68000Action.DataToAddress);
         Act(M68000Action.Jump);
         Emit(M68000MicroKind.Prefetch);

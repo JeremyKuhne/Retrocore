@@ -16,8 +16,8 @@ public class M68000ExceptionTests
     private const uint Handler = 0x2000;
 
     /// <summary>
-    ///  Reset reads the supervisor stack pointer and the program counter from the first two vectors, then fills the
-    ///  prefetch, in 40 clocks, leaving supervisor mode with interrupts masked.
+    ///  Reset reads the supervisor stack pointer and the program counter from the first two vectors, in supervisor
+    ///  program space, then fills the prefetch, in 40 clocks, leaving supervisor mode with interrupts masked.
     /// </summary>
     [TestMethod]
     public void ResetReadsTheFirstVectors()
@@ -29,6 +29,8 @@ public class M68000ExceptionTests
         processor.Reset();
 
         RunInstruction(processor).Should().Be(40);
+        M68000FunctionCode[] codes = [.. bus.Cycles.Take(4).Select(cycle => cycle.Access.FunctionCode)];
+        codes.Should().OnlyContain(code => code == M68000FunctionCode.SupervisorProgram, "reset's vectors are in program space");
         M68000Registers registers = processor.Registers;
         registers.SupervisorStackPointer.Should().Be(0x8000u);
         registers.ProgramCounter.Should().Be(0x1000u);

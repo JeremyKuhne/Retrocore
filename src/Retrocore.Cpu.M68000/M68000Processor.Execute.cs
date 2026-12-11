@@ -538,7 +538,8 @@ public sealed partial class M68000Processor<TBus>
     }
 
     // A group 0 exception, an address or bus error, after the faulting cycle: the 68000 stacks a 7-word frame and
-    // takes the vector. Another before the handler's first instruction starts halts it, as a double bus fault does.
+    // takes the vector. Another before the handler's first instruction (or an interrupt) starts halts it, as a double
+    // bus fault does.
     private void GroupZero(int vector, uint address, bool read, bool program)
     {
         _count = 0;

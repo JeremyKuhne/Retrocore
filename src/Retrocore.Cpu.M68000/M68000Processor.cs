@@ -62,8 +62,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     private bool _stopped;
     private bool _ready;
 
-    // Set while a group 0 exception or reset runs, until the handler's first instruction starts; an address or bus
-    // error then halts the 68000, as a double bus fault does.
+    // Set while a group 0 exception or reset runs, until the handler's first instruction or an interrupt starts; an
+    // address or bus error then halts the 68000, as a double bus fault does.
     private bool _exceptionInProgress;
     private ulong _clocks;
 

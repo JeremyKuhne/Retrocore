@@ -248,6 +248,35 @@ public class Trs80Model2RomTests
     }
 
     /// <summary>
+    ///  The screen these tests read is the one the 6845 shows, from its start address (R12 and R13), as a DOS that
+    ///  scrolls by moving it would leave it: an error on the bottom row, running from the last 128 bytes of video RAM
+    ///  past its end, where the 6845 wraps to its start, is seen. Read from offset 0, those rows were shifted and the
+    ///  error missed.
+    /// </summary>
+    [TestMethod]
+    public void ScreenFollowsTheStartAddress()
+    {
+        Trs80Model2Machine machine = Create();
+        const int Start = 2 * Columns;
+        machine.Bus.Out(0xFC, 12);
+        machine.Bus.Out(0xFD, Start >> 8);
+        machine.Bus.Out(0xFC, 13);
+        machine.Bus.Out(0xFD, Start & 0xFF);
+        int bottom = Start + ((Rows - 1) * Columns);
+        const int Column = 40;
+        foreach ((char character, int index) in "** ERROR 24 **".Select((character, index) => (character, index)))
+        {
+            machine.Bus.Video.Write(bottom + Column + index, (byte)(character | 0x80));
+        }
+
+        machine.Bus.Video.Write(Start, (byte)'T');
+        Screen(machine).Should().StartWith("T", "row 0 is at the start address");
+        Action check = () => ShowsNoError(machine);
+        check.Should().Throw<Exception>("the bottom row shows an error in inverse video")
+            .Which.Message.Should().Contain("** ERROR 24 **");
+    }
+
+    /// <summary>
     ///  Creates a Model II with version 5 of its boot ROM, as MAME's default BIOS.
     /// </summary>
     /// <returns>The machine.</returns>
@@ -379,33 +408,36 @@ public class Trs80Model2RomTests
     // shows as dots.
     private static void ShowsNoError(Trs80Model2Machine machine)
     {
-        char[] shown = new char[Rows * (Columns + 1)];
-        for (int row = 0; row < Rows; row++)
+        Trs80Model2Video video = machine.Bus.Video;
+        char[] shown = new char[video.Rows * (video.Columns + 1)];
+        for (int row = 0; row < video.Rows; row++)
         {
-            for (int column = 0; column < Columns; column++)
+            for (int column = 0; column < video.Columns; column++)
             {
-                shown[(row * (Columns + 1)) + column] = (char)(machine.Bus.Video.Read((row * Columns) + column) & 0x7F);
+                shown[(row * (video.Columns + 1)) + column] = (char)(video.Displayed(row, column) & 0x7F);
             }
 
-            shown[(row * (Columns + 1)) + Columns] = '\n';
+            shown[(row * (video.Columns + 1)) + video.Columns] = '\n';
         }
 
         new string(shown).Should().NotContainEquivalentOf("error");
     }
 
-    // Video RAM as text, a line to a row, with control codes and graphics as dots.
+    // The screen as shown, from the 6845's start address, as text, a line to a row, with control codes and graphics
+    // as dots.
     private static string Screen(Trs80Model2Machine machine)
     {
-        char[] screen = new char[Rows * (Columns + 1)];
-        for (int row = 0; row < Rows; row++)
+        Trs80Model2Video video = machine.Bus.Video;
+        char[] screen = new char[video.Rows * (video.Columns + 1)];
+        for (int row = 0; row < video.Rows; row++)
         {
-            for (int column = 0; column < Columns; column++)
+            for (int column = 0; column < video.Columns; column++)
             {
-                byte code = machine.Bus.Video.Read((row * Columns) + column);
-                screen[(row * (Columns + 1)) + column] = code is >= 0x20 and < 0x7F ? (char)code : '.';
+                byte code = video.Displayed(row, column);
+                screen[(row * (video.Columns + 1)) + column] = code is >= 0x20 and < 0x7F ? (char)code : '.';
             }
 
-            screen[(row * (Columns + 1)) + Columns] = '\n';
+            screen[(row * (video.Columns + 1)) + video.Columns] = '\n';
         }
 
         return new string(screen);

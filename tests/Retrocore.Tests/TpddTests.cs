@@ -793,6 +793,15 @@ public sealed class TpddTests
             locked.Request(0x01, [1]).Should().Equal(Normal(TpddError.None));
             locked.Request(0x02, []).Should().Equal(Normal(TpddError.None));
             File.Exists(Path.Join(folder, "X.DO")).Should().BeTrue();
+
+            // Protected mid-write, it refuses the next write.
+            locked.Request(0x00, Reference(TpddNames.FromText("X.DO"), 0));
+            locked.Request(0x01, [2]).Should().Equal(Normal(TpddError.None));
+            locked.Request(0x04, [1, 2]).Should().Equal(Normal(TpddError.None));
+            locked.Drive.Volume?.IsWriteProtected = true;
+            locked.Request(0x04, [3]).Should().Equal(Normal(TpddError.WriteProtected));
+            locked.Request(0x02, []);
+            File.ReadAllBytes(Path.Join(folder, "X.DO")).Should().Equal(1, 2);
             File.Delete(Path.Join(folder, "X.DO"));
 
             // A file the drive cannot carry is not served, and one past the first 40 cannot be opened. Where the host

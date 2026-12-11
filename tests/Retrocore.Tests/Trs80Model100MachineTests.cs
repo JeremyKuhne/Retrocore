@@ -557,9 +557,9 @@ public sealed class Trs80Model100MachineTests
     }
 
     /// <summary>
-    ///  The drive's answers follow the line: the state keeps those not yet delivered; a change of disk, the UART on the
-    ///  modem or the timer stopped loses them; and while the drive is plugged in the host's characters wait and the
-    ///  modem drops CTS and DSR.
+    ///  The drive's answers follow the line: the state keeps those not yet delivered; the UART on the modem, the timer
+    ///  stopped or a change of disk loses them, and a state is not restored onto another disk; and while the drive is
+    ///  plugged in the host's characters wait and the modem drops CTS and DSR.
     /// </summary>
     [TestMethod]
     public void DiskDriveAnswersFollowTheLine()
@@ -586,12 +586,6 @@ public sealed class Trs80Model100MachineTests
         machine.Restore(state);
         ReadAnswer(machine).Should().Equal(0x01, 0x00, 0xEC);
 
-        // A change of disk loses what is queued.
-        machine.Restore(state);
-        bus.Serial.DiskDrive.Eject();
-        bus.Serial.DiskDrive.Insert(TpddDisk.Create(TpddModel.Tpdd1), "blank");
-        ReadAnswer(machine).Should().BeEmpty();
-
         // So does the UART on the modem, which also drops CTS and DSR.
         machine.Restore(state);
         bus.Out(0xBA, 0x2D);
@@ -607,6 +601,14 @@ public sealed class Trs80Model100MachineTests
         machine.Run(1280 * 8);
         StartSerial(bus);
         ReadAnswer(machine).Should().BeEmpty();
+
+        // A change of disk loses what is queued, and the state captured with the other disk is not restored onto it.
+        machine.Restore(state);
+        bus.Serial.DiskDrive.Eject();
+        bus.Serial.DiskDrive.Insert(TpddDisk.Create(TpddModel.Tpdd1), "blank");
+        ReadAnswer(machine).Should().BeEmpty();
+        Action restore = () => machine.Restore(state);
+        restore.Should().Throw<InvalidOperationException>().WithMessage("*TPDD*changed*");
     }
 
     // Reads what arrives at the UART until the line has been quiet for eight characters' time.

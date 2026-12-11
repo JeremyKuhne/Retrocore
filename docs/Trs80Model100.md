@@ -226,7 +226,8 @@ DOSes send it from a disk or a folder, and it is plugged in only while it holds 
   to its image, kept in the recovery journal and undone as a disk is ([MediaPersistence.md](backlog/MediaPersistence.md)).
 - **A folder.** **Insert Folder** serves a folder on the host as a TPDD's disk, its files those whose names fit:
   a file TS-DOS saves is in the folder at once, there is nothing to save, and a restore of the machine's state does
-  not undo it. The Model 100's 6.2 names are padded before the dot (`TEST  .DO`), so a host's `TEST.DO` is listed
+  not undo it: a state captured in the middle of a save reopens the file at its end, so the save's rest is written
+  again after it. A state captured with a disk image is restored only while that disk is in the drive, unchanged. The Model 100's 6.2 names are padded before the dot (`TEST  .DO`), so a host's `TEST.DO` is listed
   that way and a name saved that way is written without the spaces. Files whose names start with a dot are not
   served, a folder is never formatted, and names Windows takes as devices are refused. A saved machine
   configuration remembers the folder, as it does a disk's image.

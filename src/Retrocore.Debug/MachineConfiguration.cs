@@ -151,7 +151,8 @@ internal static class MachineConfiguration
             return;
         }
 
-        if (!File.Exists(path) && !Directory.Exists(path)) { throw new IOException($"{path} no longer exists."); }
+        bool folder = device.Info.Operations.HasFlag(MediaOperations.Folder) && Directory.Exists(path);
+        if (!File.Exists(path) && !folder) { throw new IOException($"{path} no longer exists."); }
         bool same = string.Equals(device.Media?.Label, path, LaunchMedia.PathComparison);
         if (!same)
         {

@@ -25,11 +25,10 @@ namespace Retrocore.Cpu.M68000;
 ///  <para>
 ///   It runs the whole 68000 instruction set, and an opcode the 68000 does not have takes the illegal instruction
 ///   exception (or the line A or line F one). It takes the instructions' own exceptions (<c>TRAP</c>,
-///   <c>TRAPV</c>, <c>CHK</c>, divide by zero, privilege violations) and address errors (and halts when one
-///   strikes while another is being processed). <c>STOP</c> stops fetching and <c>RESET</c> takes its time, but
-///   there is no reset exception, interrupt or trace yet, so only setting <see cref="Registers"/> ends a
-///   <c>STOP</c>, and the bus sees no reset signal. A cycle's wait clocks are counted, but a bus error ending is
-///   not taken yet.
+///   <c>TRAPV</c>, <c>CHK</c>, divide by zero, privilege violations), address errors, bus errors (a cycle the bus
+///   ends with <see cref="BusEnding.BusError"/>), trace, interrupts (<see cref="InterruptLevel"/>) and reset
+///   (<see cref="Reset"/>), and halts when an address or bus error strikes while another is being processed. The
+///   bus sees no reset signal from <c>RESET</c>, which only takes its time.
 ///  </para>
 /// </remarks>
 public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint, ushort, M68000BusAccess>
@@ -102,14 +101,15 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     public bool IsInstructionBoundary => _index == _count;
 
     /// <summary>
-    ///  Gets whether the 68000 has halted on an address error during an address error's processing, as a double bus
-    ///  fault halts it. <see cref="Step"/> then only idles until <see cref="Registers"/> is set.
+    ///  Gets whether the 68000 has halted on an address or bus error during another's processing, as a double bus
+    ///  fault halts it. <see cref="Step"/> then only idles until <see cref="Registers"/> is set or
+    ///  <see cref="Reset"/> is called.
     /// </summary>
     public bool IsHalted => _halted;
 
     /// <summary>
-    ///  Gets whether a <c>STOP</c> has stopped the 68000. <see cref="Step"/> then only idles until
-    ///  <see cref="Registers"/> is set, since no interrupt can end it yet.
+    ///  Gets whether a <c>STOP</c> has stopped the 68000. <see cref="Step"/> then only idles until an interrupt above
+    ///  the mask, a trace, or <see cref="Reset"/> ends it, or <see cref="Registers"/> is set.
     /// </summary>
     public bool IsStopped => _stopped;
 
@@ -170,6 +170,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             _ready = true;
             _halted = false;
             _stopped = false;
+            _resetPending = false;
+            _tracePending = false;
             _exceptionInProgress = false;
         }
     }
@@ -193,6 +195,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _ready = true;
         _halted = false;
         _stopped = stopped;
+        _resetPending = false;
+        _tracePending = false;
         _exceptionInProgress = false;
     }
 
@@ -224,7 +228,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             throw new InvalidOperationException("Set the registers before stepping the 68000.");
         }
 
-        if (_halted || _stopped)
+        if (_halted || (_stopped && !InterruptDue()))
         {
             _clocks += 4;
             return;
@@ -301,7 +305,13 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             return;
         }
 
+        if (StartPendingException())
+        {
+            return;
+        }
+
         _exceptionInProgress = false;
+        _tracePending = (_status & M68000StatusBits.Trace) != 0;
         _ird = _ir;
         _irdAddress = _pc - 4;
         _instructionEnd = _irdAddress + 2;
@@ -326,6 +336,12 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
 
     private void Read(M68000Access access)
     {
+        if ((access & M68000Access.Acknowledge) != 0)
+        {
+            Acknowledge((_status & InterruptMask) >> 8);
+            return;
+        }
+
         uint address = (access & M68000Access.Next) != 0 ? _address + 2 : _address;
         bool program = (access & M68000Access.Program) != 0;
         bool isByte = (access & M68000Access.Byte) != 0;
@@ -341,6 +357,12 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
 
         BusResponse response = _bus.Read(address & 0xFF_FFFE, cycle, out ushort value);
         _clocks += 4u + response.WaitClocks;
+        if (response.Ending == BusEnding.BusError)
+        {
+            GroupZero(BusErrorVector, address, read: true, program);
+            return;
+        }
+
         uint word = isByte ? cycle.ByteOf(value) : value;
         _data = (access & M68000Access.High) != 0
             ? (word << 16) | (_data & 0xFFFF)
@@ -372,6 +394,12 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
 
         BusResponse response = _bus.Write(address & 0xFF_FFFE, cycle, word);
         _clocks += 4u + response.WaitClocks;
+        if (response.Ending == BusEnding.BusError)
+        {
+            GroupZero(BusErrorVector, address, read: false, program: false);
+            return;
+        }
+
         if ((access & M68000Access.Release) != 0)
         {
             _ir = _heldIr;
@@ -395,8 +423,15 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             _ir = _irc;
         }
 
-        BusResponse response = _bus.Read(_pc & 0xFF_FFFE, M68000BusAccess.ForWord(FunctionCode(program: true)), out _irc);
+        BusResponse response = _bus.Read(_pc & 0xFF_FFFE, M68000BusAccess.ForWord(FunctionCode(program: true)), out ushort value);
         _clocks += 4u + response.WaitClocks;
+        if (response.Ending == BusEnding.BusError)
+        {
+            GroupZero(BusErrorVector, _pc, read: true, program: true);
+            return;
+        }
+
+        _irc = value;
         _pc += 2;
     }
 }

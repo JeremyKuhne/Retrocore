@@ -1,0 +1,163 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using static Retrocore.Cpu.M68000.M68000StatusBits;
+
+namespace Retrocore.Cpu.M68000;
+
+public sealed partial class M68000Processor<TBus>
+{
+    private const byte BusErrorVector = 2;
+    private const byte TraceVector = 9;
+    private const byte SpuriousInterruptVector = 24;
+    private const byte AutovectorBase = 24;
+
+    private int _interruptLevel;
+    private bool _nonMaskablePending;
+    private bool _resetPending;
+    private bool _tracePending;
+
+    // The vector an interrupt acknowledge returned.
+    private int _vector;
+
+    /// <summary>
+    ///  Gets or sets the interrupt priority level the IPL lines present, 0 for none to 7, which no mask holds off.
+    /// </summary>
+    /// <remarks>
+    ///  The 68000 compares the level with the status register's mask between instructions and takes an interrupt
+    ///  when it is higher; level 7 is taken once each time it rises to 7, whatever the mask. The acknowledge is a
+    ///  CPU-space read (<see cref="M68000BusAccess.IsInterruptAcknowledge"/>) of the level's address, answered with a
+    ///  vector number in the low byte, with <see cref="BusEnding.Peripheral"/> for the level's autovector, or with
+    ///  <see cref="BusEnding.BusError"/> for the spurious interrupt. An interrupt also ends a <c>STOP</c>.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The level is outside 0 to 7.</exception>
+    public int InterruptLevel
+    {
+        get => _interruptLevel;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 7);
+            if (value == 7 && _interruptLevel != 7) { _nonMaskablePending = true; }
+            _interruptLevel = value;
+        }
+    }
+
+    /// <summary>
+    ///  Resets the 68000, as the RESET and HALT lines held together do: the next <see cref="Step"/>s abandon what is
+    ///  in progress and take the reset exception, which sets supervisor mode with interrupts masked, then reads the
+    ///  supervisor stack pointer from address 0 and the program counter from address 4 and fills the prefetch from
+    ///  there, in 40 clocks.
+    /// </summary>
+    public void Reset()
+    {
+        _resetPending = true;
+        _ready = true;
+        _halted = false;
+        _stopped = false;
+        _refill = false;
+        _tracePending = false;
+        _nonMaskablePending = false;
+        _exceptionInProgress = false;
+        _count = 0;
+        _index = 0;
+    }
+
+    // Starts a reset, trace or interrupt that is due at this boundary; false when the next instruction starts instead.
+    private bool StartPendingException()
+    {
+        if (_resetPending)
+        {
+            _resetPending = false;
+            ResetSequence();
+            return true;
+        }
+
+        if (_tracePending)
+        {
+            _tracePending = false;
+            Idle(4);
+            Act(M68000Action.BeginTrap, 2);
+            FrameWord(4, 0);
+            FrameWord(0, 2);
+            FrameWord(2, 1);
+            TakeVector(TraceVector);
+            return true;
+        }
+
+        int mask = (_status & InterruptMask) >> 8;
+        if (_nonMaskablePending || (_interruptLevel > mask && _interruptLevel != 7))
+        {
+            _nonMaskablePending = false;
+            Interrupt(_interruptLevel);
+            return true;
+        }
+
+        return false;
+    }
+
+    // Whether a STOP has something to end it.
+    private bool InterruptDue()
+    {
+        int mask = (_status & InterruptMask) >> 8;
+        return _resetPending || _tracePending || _nonMaskablePending || (_interruptLevel != 7 && _interruptLevel > mask);
+    }
+
+    // The reset exception: supervisor mode with interrupts masked and trace off, then the stack pointer and program
+    // counter from the first two vectors, then the prefetch from there.
+    private void ResetSequence()
+    {
+        _status = (ushort)((_status & ~M68000StatusBits.Trace) | Supervisor | InterruptMask);
+        Idle(16);
+        Act(M68000Action.Vector, 0);
+        Emit(M68000MicroKind.Read, access: M68000Access.High);
+        Emit(M68000MicroKind.Read, access: M68000Access.Next);
+        Act(M68000Action.StoreAddress, 15, Long);
+        Act(M68000Action.Vector, 1);
+        Emit(M68000MicroKind.Read, access: M68000Access.High);
+        Emit(M68000MicroKind.Read, access: M68000Access.Next);
+        Act(M68000Action.DataToAddress);
+        Act(M68000Action.Jump);
+        Emit(M68000MicroKind.Prefetch);
+        Emit(M68000MicroKind.PrefetchLast);
+    }
+
+    // An interrupt: the program counter's low word goes on the stack, then the acknowledge reads the vector, then
+    // the status register and the program counter's high word, then the handler's address and its first words; 44
+    // clocks with no wait.
+    private void Interrupt(int level)
+    {
+        Act(M68000Action.BeginInterrupt, level);
+        Idle(6);
+        FrameWord(4, 0);
+        Emit(M68000MicroKind.Read, access: M68000Access.Acknowledge);
+        Idle(4);
+        FrameWord(0, 2);
+        FrameWord(2, 1);
+        Act(M68000Action.AcknowledgedVector);
+        Emit(M68000MicroKind.Read, access: M68000Access.High);
+        Emit(M68000MicroKind.Read, access: M68000Access.Next);
+        Act(M68000Action.DataToAddress);
+        Act(M68000Action.Jump);
+        Emit(M68000MicroKind.Prefetch);
+        Idle(2);
+        Emit(M68000MicroKind.PrefetchLast);
+    }
+
+    // The interrupt acknowledge cycle: a CPU-space byte read at the level's address, which answers with a vector
+    // number, the autovector, or a bus error for the spurious interrupt.
+    private void Acknowledge(int level)
+    {
+        uint address = 0xFF_FFF1u | ((uint)level << 1);
+        M68000BusAccess cycle = M68000BusAccess.ForByte(M68000FunctionCode.CpuSpace, address);
+        BusResponse response = _bus.Read(address & 0xFF_FFFE, cycle, out ushort value);
+        _clocks += 4u + response.WaitClocks;
+        _vector = response.Ending switch
+        {
+            BusEnding.Peripheral => AutovectorBase + level,
+            BusEnding.BusError => SpuriousInterruptVector,
+            _ => cycle.ByteOf(value)
+        };
+    }
+}

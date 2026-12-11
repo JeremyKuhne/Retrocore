@@ -28,7 +28,7 @@ public sealed partial class M68000Processor<TBus>
         switch (opcode >> 12)
         {
             case 0x0:
-                if (ImmediateOperation(opcode) || BitInstruction(opcode)) { return; }
+                if (ImmediateOperation(opcode) || MovePeripheral(opcode) || BitInstruction(opcode)) { return; }
                 break;
             case 0x1:
                 Move(opcode, Byte);
@@ -40,7 +40,7 @@ public sealed partial class M68000Processor<TBus>
                 Move(opcode, Word);
                 return;
             case 0x4:
-                if (Miscellaneous(opcode) || MultipleOrUnary(opcode)) { return; }
+                if (Miscellaneous(opcode) || Check(opcode) || MultipleOrUnary(opcode)) { return; }
                 break;
             case 0x5:
                 if ((opcode & 0xF8) == 0xC8)
@@ -104,6 +104,12 @@ public sealed partial class M68000Processor<TBus>
             return true;
         }
 
+        if ((opcode & 0xFFF0) == 0x4E50)
+        {
+            Link(opcode);
+            return true;
+        }
+
         int mode = Mode((opcode >> 3) & 7, opcode & 7);
         if ((opcode & 0xFFC0) is 0x4EC0 or 0x4E80 && IsControl(mode))
         {
@@ -140,6 +146,74 @@ public sealed partial class M68000Processor<TBus>
         }
 
         return false;
+    }
+
+    // LINK An,#d16 pushes the register, points it at the stack and moves the stack by the displacement; UNLK An
+    // reverses that.
+    private void Link(ushort opcode)
+    {
+        int register = 8 + (opcode & 7);
+        if ((opcode & 8) == 0)
+        {
+            Act(M68000Action.TakeExtension);
+            Emit(M68000MicroKind.Prefetch);
+            Act(M68000Action.LoadRegister, register);
+            Act(M68000Action.Push);
+            Emit(M68000MicroKind.Write, access: M68000Access.High);
+            Emit(M68000MicroKind.Write, access: M68000Access.Next);
+            Act(M68000Action.LoadEffectiveAddress, register);
+            Act(M68000Action.LoadImmediate, second: Word);
+            Act(M68000Action.LatchSource);
+            Act(M68000Action.LoadRegister, 15);
+            Act(M68000Action.Operate, (int)M68000Operation.AddAddress, Word);
+            Act(M68000Action.StoreAddress, 15, Long);
+            Emit(M68000MicroKind.PrefetchLast);
+            return;
+        }
+
+        // The stack pointer takes the register's value only once both words are read, so a fault leaves it alone.
+        FaultProgramCounter(0);
+        Act(M68000Action.AddressRegister, register);
+        Emit(M68000MicroKind.Read, access: M68000Access.High);
+        Emit(M68000MicroKind.Read, access: M68000Access.Next);
+        Act(M68000Action.LoadEffectiveAddress, 15);
+        Act(M68000Action.Increment, 15, Long);
+        Act(M68000Action.StoreAddress, register, Long);
+        Emit(M68000MicroKind.PrefetchLast);
+    }
+
+    // MOVEP Dn,(d16,An) and (d16,An),Dn: a word's or long's bytes, highest first, at every other address.
+    private bool MovePeripheral(ushort opcode)
+    {
+        if ((opcode & 0x138) != 0x108)
+        {
+            return false;
+        }
+
+        int data = (opcode >> 9) & 7;
+        bool write = (opcode & 0x80) != 0;
+        int bytes = (opcode & 0x40) != 0 ? 4 : 2;
+        Act(M68000Action.TakeExtension);
+        Emit(M68000MicroKind.Prefetch);
+        Act(M68000Action.DisplacedRegister, 8 + (opcode & 7));
+        for (int index = bytes - 1; index >= 0; index--)
+        {
+            if (write)
+            {
+                Act(M68000Action.RegisterByte, data, 8 * index);
+                Emit(M68000MicroKind.Write, access: M68000Access.Byte);
+            }
+            else
+            {
+                Emit(M68000MicroKind.Read, access: M68000Access.Byte);
+                Act(M68000Action.StoreByte, data, 8 * index);
+            }
+
+            if (index != 0) { Act(M68000Action.StepAddress, 2); }
+        }
+
+        Emit(M68000MicroKind.PrefetchLast);
+        return true;
     }
 
     // Control addresses: memory operands that neither step a register nor are immediate.

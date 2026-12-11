@@ -247,5 +247,40 @@ internal enum M68000Action : byte
     /// <summary>
     ///  Addresses an exception vector.
     /// </summary>
-    Vector
+    Vector,
+
+    /// <summary>
+    ///  Multiplies a data register's low word by the data latch's, unsigned or signed (first 0 or 1), into the whole
+    ///  register (second), then ends the instruction: the last prefetch and an idle that grows with the source's bits.
+    /// </summary>
+    Multiply,
+
+    /// <summary>
+    ///  Divides a data register (second) by the data latch's low word, unsigned or signed (first 0 or 1), then ends
+    ///  the instruction: an idle that depends on the operands and the last prefetch, or the divide-by-zero trap.
+    /// </summary>
+    Divide,
+
+    /// <summary>
+    ///  Checks a data register's low word (first) against zero and the data latch's bound, as CHK does, then ends the
+    ///  instruction: an idle and the last prefetch, or an idle and the CHK trap.
+    /// </summary>
+    CheckBounds,
+
+    /// <summary>
+    ///  Starts a trap's frame: the program counter after the instruction to stack, supervisor mode, no trace, and the
+    ///  stack pointer three words lower.
+    /// </summary>
+    BeginTrap,
+
+    /// <summary>
+    ///  Loads a byte of a data register (first), shifted down by the second, into the data latch, as MOVEP writes it.
+    /// </summary>
+    RegisterByte,
+
+    /// <summary>
+    ///  Stores the data latch's low byte into a data register (first) at the bit position the second gives, as MOVEP
+    ///  reads it.
+    /// </summary>
+    StoreByte
 }

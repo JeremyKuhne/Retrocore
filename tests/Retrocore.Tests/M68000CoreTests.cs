@@ -263,6 +263,38 @@ public class M68000CoreTests
     }
 
     /// <summary>
+    ///  TAS reads and writes its byte in one read-modify-write cycle, which the bus sees, setting bit 7 after taking
+    ///  N and Z from the byte.
+    /// </summary>
+    [TestMethod]
+    public void TestAndSetLocksTheBus()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x1000, 0x4AD0, 0x4E71, 0x4E71);
+        bus.Memory[0x3000] = 0x05;
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                A0 = 0x3000,
+                ProgramCounter = 0x1000,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        RunInstruction(processor);
+        bus.Cycles.Clear();
+        RunInstruction(processor).Should().Be(14, "a read, two idle clocks, a write and a prefetch");
+        bus.Memory[0x3000].Should().Be(0x85);
+        (processor.Registers.StatusRegister & 0x0F).Should().Be(0, "the byte was neither negative nor zero");
+        bus.Cycles.Select(cycle => (cycle.Address, cycle.Operation, cycle.Access.IsReadModifyWrite)).Should().Equal(
+            (0x3000u, BusOperation.Read, true),
+            (0x3000u, BusOperation.Write, true),
+            (0x1004u, BusOperation.Read, false));
+    }
+
+    /// <summary>
     ///  An opcode the 68000 does not have, such as the 68010's MOVEC, takes the illegal instruction exception: the
     ///  opcode's own address is stacked and the 68000 continues at vector 4's handler.
     /// </summary>

@@ -336,7 +336,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         }
 
         M68000BusAccess cycle = isByte
-            ? M68000BusAccess.ForByte(FunctionCode(program), address)
+            ? M68000BusAccess.ForByte(FunctionCode(program), address, (access & M68000Access.Locked) != 0)
             : M68000BusAccess.ForWord(FunctionCode(program));
 
         BusResponse response = _bus.Read(address & 0xFF_FFFE, cycle, out ushort value);
@@ -363,7 +363,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         {
             // A byte goes out on both halves of the data bus.
             word = (ushort)((word & 0xFF) * 0x0101);
-            cycle = M68000BusAccess.ForByte(FunctionCode(program: false), address);
+            cycle = M68000BusAccess.ForByte(FunctionCode(program: false), address, (access & M68000Access.Locked) != 0);
         }
         else
         {

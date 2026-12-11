@@ -156,7 +156,7 @@ public sealed partial class M68000Processor<TBus>
     }
 
     // TAS: N and Z from the byte, V and C clear, then bit 7 set; a memory operand is read, then written back before
-    // the last prefetch.
+    // the last prefetch, in one read-modify-write cycle that the bus sees as such.
     private void TestAndSet(int mode, int register)
     {
         if (mode == DataDirect)
@@ -171,10 +171,10 @@ public sealed partial class M68000Processor<TBus>
         FaultBeforeRead(mode, Byte, prior: 0);
         if (mode == Predecrement) { Idle(2); }
         EffectiveAddress(mode, register, Byte);
-        ReadMemory(Byte, 0);
+        Emit(M68000MicroKind.Read, access: M68000Access.Byte | M68000Access.Locked);
         Act(M68000Action.TestAndSet);
         Idle(2);
-        WriteMemory(Byte, lowFirst: false);
+        Emit(M68000MicroKind.Write, access: M68000Access.Byte | M68000Access.Locked);
         Emit(M68000MicroKind.PrefetchLast);
     }
 

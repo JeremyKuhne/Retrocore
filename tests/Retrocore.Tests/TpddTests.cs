@@ -347,6 +347,20 @@ public sealed class TpddTests
         directory.BeginAppend(0, TpddNames.FromText("A.DO")).Should().Be(TpddError.None);
         directory.Append([1, 2, 3]).Should().Be(TpddError.SectorNumber);
         disk.ToImage().Should().Equal(before);
+
+        // Nor one whose sector the table says is free, nor one whose sector is on another file's chain.
+        disk.WriteData(0, 30, [1]);
+        disk.WriteData(0, TpddDirectory.SpaceMapOffset, [0x88]);
+        before = disk.ToImage();
+        directory.BeginAppend(0, TpddNames.FromText("A.DO")).Should().Be(TpddError.None);
+        directory.Append([1]).Should().Be(TpddError.SectorNumber);
+        disk.ToImage().Should().Equal(before);
+        disk.WriteData(0, TpddDirectory.SpaceMapOffset, [0xA8]);
+        disk.WriteData(0, 31 + 29, [1]);
+        before = disk.ToImage();
+        directory.BeginAppend(0, TpddNames.FromText("A.DO")).Should().Be(TpddError.None);
+        directory.Append([1]).Should().Be(TpddError.SectorNumber);
+        disk.ToImage().Should().Equal(before);
     }
 
     /// <summary>
@@ -571,6 +585,8 @@ public sealed class TpddTests
         drive.Send(new byte[256]);
         other.ToImage().Should().Equal(otherBefore);
         drive.Line("D-1").Should().Be("00000000", "D takes no parameter");
+        drive.Line("M-1").Should().BeEmpty("M ignores a bad parameter");
+        drive.Line(new string('x', 40) + "D").Should().Be("00000000", "a line keeps its last 32 characters");
         drive.Drive.Insert(new TpddDirectory(disk));
 
         drive.Line("M1").Should().BeEmpty();
@@ -648,6 +664,11 @@ public sealed class TpddTests
             drive.Request(0x05, []).Should().Equal(Normal(0));
             File.Exists(Path.Join(folder, "A.BA")).Should().BeFalse();
             drive.Request(0x06, []).Should().Equal(Normal(TpddError.WriteProtected));
+            File.Exists(Path.Join(folder, "B.DO")).Should().BeTrue();
+
+            // Renaming onto a file the folder has but does not serve (too long for a disk) finds it there.
+            drive.Request(0x00, Reference(TpddNames.FromText("B.DO"), 0));
+            volume.Rename(0, TpddNames.FromText("B.DO"), TpddNames.FromText("HUGE.DO"), (byte)'F').Should().Be(TpddError.FileExists);
             File.Exists(Path.Join(folder, "B.DO")).Should().BeTrue();
 
             // Names the host cannot take, or would take as something else, are refused.

@@ -28,10 +28,11 @@ namespace Retrocore.Media.Tpdd;
 ///   and a TPDD-2 sector a file takes has bit 7 of its ID section's first byte set, as every sector the shipped TPDD-2
 ///   disks' files were written to has (a fresh format's <c>$16</c> becomes <c>$96</c>). A file whose chain ends before
 ///   its size, as the utility disks' system files, written by sector, do, goes on through the sectors after the
-///   chain's last up to the block's last sector, each in use and on no other file's chain, which is how those files
-///   lie; a real drive may stop at the chain's
-///   end. A control block whose sectors do not hold its size or end at its last sector is not appended to: it is refused
-///   with a sector number error rather than written through.
+///   chain's last toward the block's last sector, stopping at one not in use or on another file's chain, which is
+///   how those files lie; a real drive may stop at the chain's
+///   end. A control block is appended to only if its sectors hold its size, end at its
+///   last sector, are in use and are on no other file's chain; otherwise it is refused with a sector number error
+///   rather than written through.
 ///  </para>
 /// </remarks>
 public sealed class TpddDirectory : TpddVolume
@@ -192,10 +193,8 @@ public sealed class TpddDirectory : TpddVolume
         // written through.
         int tail = entry[TailOffset];
         int head = entry[HeadOffset];
-        List<int> sectors = size > 0 ? Sectors(entry) : [];
-        if (size > 0 && (sectors.Count * TpddDisk.SectorSize < size || sectors[0] != head || sectors[^1] != tail))
+        if (size > 0 && !OwnsItsSectors(entry))
         {
-            // The block's sectors, by its chain, do not hold its size or do not end at its last sector.
             return TpddError.SectorNumber;
         }
 
@@ -314,6 +313,22 @@ public sealed class TpddDirectory : TpddVolume
         }
 
         return sectors;
+    }
+
+    // Whether a block's sectors hold its size, start and end at its first and last sectors, are all in use, and are on
+    // no other file's chain.
+    private bool OwnsItsSectors(ReadOnlySpan<byte> entry)
+    {
+        List<int> sectors = Sectors(entry);
+        if (sectors.Count * TpddDisk.SectorSize < Size(entry)
+            || sectors[0] != entry[HeadOffset]
+            || sectors[^1] != entry[TailOffset])
+        {
+            return false;
+        }
+
+        HashSet<int> others = OtherChains(entry);
+        return sectors.All(sector => IsUsed(sector) && !others.Contains(sector));
     }
 
     // The sectors on the chains of every file but one, in every directory.

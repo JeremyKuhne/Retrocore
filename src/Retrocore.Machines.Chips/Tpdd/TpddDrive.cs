@@ -32,9 +32,9 @@ namespace Retrocore.Machines.Chips.Tpdd;
 ///   (<c>$47</c>) too, as pdd.sh sends it. The TPDD's FDC-emulation mode reaches only a disk: a folder has no sectors,
 ///   and it reports one unformatted (<c>$A0</c>); a folder is a TPDD's disk, so the TPDD-2's sector buffer never
 ///   meets one. FDC-emulation
-///   mode takes the first command letter on a line and reads a missing or unreadable number as 0 for the sector and 1
-///   for the logical sector, as the manual's defaults are; a negative one is a parameter error (<c>$21</c>), as
-///   dlplus answers. The TPDD-2's memory outside its RAM at <c>$8000</c>-<c>$87FF</c> reads as zero and ignores
+///   mode takes the first command letter in a line's last 32 characters and reads a missing or unreadable number as 0
+///   for the sector and 1 for the logical sector, as the manual's defaults are; a negative one is a parameter error
+///   (<c>$21</c>), as dlplus answers, but for D and M, which ignore a bad one. The TPDD-2's memory outside its RAM at <c>$8000</c>-<c>$87FF</c> reads as zero and ignores
 ///   writes, and an access that straddles that RAM's ends is a parameter error; it runs no program sent to it
 ///   (<c>$34</c>). Changing the disk keeps the drive's mode and forgets what was referenced and open, and an
 ///   FDC-emulation command waiting for its data or its carriage return.
@@ -736,6 +736,6 @@ public sealed class TpddDrive
 
     private void FdcResult(int error, int sector, int length)
     {
-        foreach (char c in $"{error:X2}{sector:X2}{length:X4}") { Output?.Invoke((byte)c); }
+        foreach (char c in $"{error & 0xFF:X2}{sector & 0xFF:X2}{length & 0xFFFF:X4}") { Output?.Invoke((byte)c); }
     }
 }

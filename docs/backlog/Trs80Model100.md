@@ -545,8 +545,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   sectors files use as written here. Creating a file that exists is `$11`, the Base Protocol's "file exists".
 - **Open.** What a real drive does where the sources are silent: the order of a directory listing (the blocks' order
   here); the disk-change condition (never set here); and the utility disks' system files, written by sector with no
-  chain, which read here on from the chain's last sector through the sectors after it up to the block's last (in use and on
-  no other file's chain), where a real drive may stop at
+  chain, which read here on from the chain's last sector through the sectors after it toward the block's last,
+  stopping at one not in use or on another file's chain, where a real drive may stop at
   the chain's end.
 - **Next.** The drive on the Model 100's RS-232 port, with a disk image or a host folder in it, for TS-DOS; the
   images in the recovery journal's codecs.

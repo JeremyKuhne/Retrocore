@@ -684,6 +684,9 @@ internal sealed class MainWindow : Window
                 Code("Paste", 138, "PASTE: types the paste buffer");
                 Code("Pause", 139, "PAUSE (or Pause): the PAUSE/BREAK key, which pauses a listing or program");
                 Code("Break", 140, "BREAK: PAUSE/BREAK with SHIFT, which stops a BASIC program");
+                Code("Grph", 141, "GRPH: held with the next key typed, for its graphics character");
+                Code("Code", 142, "CODE: held with the next key typed, for its accented or foreign character");
+                Code("Num", 143, "NUM: held with the next key typed, so M, J, K, L, U, I and O type 0 to 6");
                 Reset("Reset", "The RESET button (or Ctrl+F12 or Ctrl+Break): the 80C85 starts again, keeping RAM, and turns the machine on after POWER OFF");
                 break;
             case "kaypro2":
@@ -766,7 +769,7 @@ internal sealed class MainWindow : Window
                 "trs80-model2" => "Esc: BREAK · Ctrl+letter: control character · arrows: the arrow keys · Ctrl+F12: reset",
                 "pet" => "Esc: STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: reset",
                 "kaypro2" => "Ctrl+letter: control character · Esc: ESC · arrows: the arrow keys · Ctrl+F12: reset",
-                "trs80-model100" => "Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · F1-F8: the function keys · Pause: PAUSE · Ctrl+F12: RESET",
+                "trs80-model100" => "Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · F1-F8: the function keys · Pause: PAUSE · the Grph, Code and Num buttons: held with the next key · Ctrl+F12: RESET",
                 "apple3" => "Ctrl+letter: control character · arrows and Esc: the arrow and ESCAPE keys · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Solid Apple",
                 "apple1" => "Backspace: the back arrow (_) · Esc: ESC · Ctrl+F12: RESET · letters arrive as capitals",
                 "altair" or "osi400" => "Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET",

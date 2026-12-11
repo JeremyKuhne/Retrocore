@@ -125,6 +125,9 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="138" title="PASTE: types the paste buffer">Paste</button>
 <button data-code="139" title="PAUSE (or Pause): the PAUSE/BREAK key, which pauses a listing or program">Pause</button>
 <button data-code="140" title="BREAK: PAUSE/BREAK with SHIFT, which stops a BASIC program">Break</button>
+<button data-code="141" title="GRPH: held with the next key typed, for its graphics character">Grph</button>
+<button data-code="142" title="CODE: held with the next key typed, for its accented or foreign character">Code</button>
+<button data-code="143" title="NUM: held with the next key typed, so M, J, K, L, U, I and O type 0 to 6">Num</button>
 <button id="model100-reset" title="The RESET button (or Ctrl+F12 or Ctrl+Break): the 80C85 starts again, keeping RAM, and turns the machine on after POWER OFF">Reset</button>
 </span>
 <span class="keys" data-machine="kaypro2">
@@ -610,7 +613,7 @@ const hints={
     'trs80-model3':'Esc: BREAK · Home: CLEAR · arrows: the arrow keys · Ctrl+F12: reset',
     'trs80-model2':'Keys are held as on the Model II, by their place on the keyboard · Esc: BREAK · Caps Lock: CAPS · Alt or the Repeat button: REPEAT, which sends a held key again · arrows: the arrow keys · Ctrl+F12: reset',
     'kaypro2':'Ctrl+letter: control character · Esc: ESC · arrows: the arrow keys · Ctrl+F12: reset',
-    'trs80-model100':'Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · Pause: PAUSE · the buttons: F1-F8, LABEL, PRINT, PASTE, PAUSE, BREAK · Ctrl+F12: RESET',
+    'trs80-model100':'Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · Pause: PAUSE · the buttons: F1-F8, LABEL, PRINT, PASTE, PAUSE, BREAK, and GRPH, CODE and NUM, held with the next key · Ctrl+F12: RESET',
     'apple3':'Ctrl+letter: control character · arrows and Esc: the arrow and ESCAPE keys · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Solid Apple',
     'apple1':'Backspace: the back arrow (_) · Esc: ESC · Ctrl+F12: RESET · letters arrive as capitals',
     'coco':'Esc: BREAK · Home: CLEAR · arrows: the arrow keys · Ctrl+F12: RESET',

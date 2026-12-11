@@ -91,7 +91,7 @@ public class MachineCapabilityTests
     // The largest key code each machine types; the others type ASCII.
     private static readonly Dictionary<string, int> s_maximumCodes = new()
     {
-        ["bbc"] = 0xFF, ["c64"] = 0xFF, ["kaypro2"] = 0xFF, ["pet"] = 0xFF, ["trs80-model2"] = 0xFF, ["trs80-model100"] = 140, ["vic20"] = 0xFF
+        ["bbc"] = 0xFF, ["c64"] = 0xFF, ["kaypro2"] = 0xFF, ["pet"] = 0xFF, ["trs80-model2"] = 0xFF, ["trs80-model100"] = 143, ["vic20"] = 0xFF
     };
 
     // The machines with a Z80, an 8080 or an 8085, whose NOP is zero.

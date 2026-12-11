@@ -256,7 +256,7 @@ Covington's names kept as historical names. Covington's map is a second set of n
   RAM (8-32 KB), the model (`100`, `102`), an option ROM, the clock's starting time (the host's by default), and a RAM
   image.
 - **The LCD** as the machine's screen, 240x64 at a chosen scale, with the gray-green panel; **the keyboard** mapped
-  from the host's, with F1-F8, PASTE, LABEL, PRINT, PAUSE and BREAK (GRPH, CODE and NUM are still to come).
+  from the host's, with F1-F8, PASTE, LABEL, PRINT, PAUSE and BREAK, and GRPH, CODE and NUM held with the next key.
 - **Assembling `source`** and loading `program` binaries, as `.CO` files placed in RAM's directory, so they appear
   on the menu; loading `.BA` and `.DO` files the same way.
 - **The call tracker** for `CALL`, `RST`, TRAP and RST 5.5-7.5; the register view with the 8085's flags and the
@@ -565,7 +565,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   firmware (the Brother FB-100 ROM, `$FB93`) does: the files with the attribute asked for, then the rest from the top,
   each "next" by its request's attribute, with the directory kept sorted and packed. TS-DOS asks for the first with
   `F` and the rest with `$F6`, and drops the first answer when it takes the drive for a TPDD (by its answer to the
-  carriage returns after `$08`), so it lists every file. The TPDD-2's firmware lists in order.
+  carriage returns after `$08`), so it lists every file. The TPDD-2 lists in directory order here; its firmware's
+  order has not been traced.
 - **The debugger and the editors.** **Insert** takes an image, **Insert Folder** (VS Code and the Desktop app; the new
   `folder` media operation) a folder, and the launch's `tpdd` either; write protection and eject as for a disk.
 - **Checked.** TS-DOS 4.10, installed by its loader down the line, lists a `.pdd1` disk and a `.pdd2` disk, saves to a
@@ -575,14 +576,12 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 
 ## Still open
 
-- **The RAM image and the recovery journal.** The image is saved when the session ends cleanly; a host that crashes
-  loses the session's changes since the last image, as the journal keeps disks but not this. Saving it from Retro
-  Devices on demand, and journalling it, are still to do.
+- **The RAM image and the recovery journal.** The image is saved when the session ends and at the journal's
+  checkpoints when the RAM has changed (built 2026-12-11), so a crash loses at most a checkpoint's changes. Saving
+  it from Retro Devices on demand is not built.
 - **Speed against MAME.** A BASIC loop printing numbers runs within a line in three seconds of MAME's, a little
   slower; MAME's 8085 counts TRAP and the RST 5.5-7.5 entries as 11 states and this core as 12, and the 8155's
   count-by-twos and the LCD's busy times are not modelled. A longer timed comparison would settle it.
-- **GRPH, CODE and NUM** have no key codes yet, so their characters cannot be typed from the debugger; the
-  machine's keyboard has the keys.
 
 ## Decisions (agreed 2026-11-26)
 

@@ -319,6 +319,34 @@ public sealed class DesktopRecoveryTests
     }
 
     /// <summary>
+    ///  The app's checkpoint writes the Model 100's RAM image once its RAM has changed, so a crash keeps it; inconclusive
+    ///  without the user's ROM.
+    /// </summary>
+    [TestMethod]
+    public void ACheckpointWritesTheModel100sRamImage()
+    {
+        byte[] rom = Trs80Model100RomTests.Rom("m100.bin");
+        string romFile = Path.Join(s_root, $"m100-{Guid.NewGuid():N}.bin");
+        File.WriteAllBytes(romFile, rom);
+        string image = Path.Join(s_root, $"m100-{Guid.NewGuid():N}.ram");
+        JsonObject configuration = new()
+        {
+            ["machine"] = "trs80-model100",
+            ["rom"] = romFile,
+            ["ramImage"] = image
+        };
+
+        DesktopSettings settings = Settings();
+        using MachineSession session = new(configuration, saved: null, settings, keep: true);
+        session.Host.SoundOn = false;
+        session.Start();
+        for (int i = 0; i < 200 && session.Host.CycleCount < 2 * 2_457_600; i++) { Thread.Sleep(50); }
+        File.Exists(image).Should().BeFalse("nothing is written before a checkpoint");
+        session.Host.CheckpointNow();
+        new FileInfo(image).Length.Should().Be(32 * 1024, "the checkpoint wrote the RAM, which the ROM has changed");
+    }
+
+    /// <summary>
     ///  A machine whose journal cannot be taken as it starts runs without one: it keeps none of its changed disks, so
     ///  Stop and closing ask about every one, and the window is told; switching to another machine still empties
     ///  the journal it let go of, which keeps what the machine's last stop kept.

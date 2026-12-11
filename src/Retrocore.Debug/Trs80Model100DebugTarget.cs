@@ -25,7 +25,7 @@ namespace Retrocore.Debug;
 ///   Keys are ASCII, with 8, 9 and 13 as DEL, TAB and ENTER and the other control codes from 1 to 26 as CTRL and a
 ///   letter, and these codes for the Model 100's own keys: 28 to 31 the arrows, right, left, up and down (the codes
 ///   its ROM gives them); 128 to 135 F1 to F8; 136 LABEL; 137 PRINT; 138 PASTE; 139 PAUSE, the PAUSE/BREAK key; 140
-///   BREAK, the same key with SHIFT.
+///   BREAK, the same key with SHIFT; and 141 GRPH, 142 CODE and 143 NUM, held with the next key typed.
 ///  </para>
 /// </remarks>
 internal sealed partial class Trs80Model100DebugTarget
@@ -42,6 +42,9 @@ internal sealed partial class Trs80Model100DebugTarget
     private readonly Trs80Model100Machine _machine;
     private readonly byte[] _pixels = new byte[Trs80Model100Lcd.Width * Trs80Model100Lcd.Height * 4];
     private string? _ramImagePath;
+
+    // The RAM as it was last written to the RAM image, or as the launch started it.
+    private byte[]? _savedRam;
 
     // The emulated seconds the ROM takes to reach its menu after the power comes on.
     private const double BootSeconds = 3;
@@ -266,16 +269,28 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   journal.
     ///  </para>
     /// </remarks>
-    public void SaveRecordings() => SaveRamImage();
+    public void SaveRecordings() => SaveRamImage(onlyChanged: false);
 
-    private void SaveRamImage()
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The RAM is written as it is at the checkpoint, between two of the CPU's instructions but perhaps in the middle
+    ///   of a program's change to its files, as the battery keeps it when the power goes at that moment.
+    ///  </para>
+    /// </remarks>
+    public void CheckpointRecordings() => SaveRamImage(onlyChanged: true);
+
+    private void SaveRamImage(bool onlyChanged)
     {
         if (_ramImagePath is not { } path) { return; }
+        byte[] ram = _machine.SaveRam();
+        if (onlyChanged && _savedRam is not null && ram.AsSpan().SequenceEqual(_savedRam)) { return; }
         string temporary = $"{path}.{Environment.ProcessId}.tmp";
         try
         {
-            File.WriteAllBytes(temporary, _machine.SaveRam());
+            File.WriteAllBytes(temporary, ram);
             File.Move(temporary, path, overwrite: true);
+            _savedRam = ram;
         }
         finally
         {

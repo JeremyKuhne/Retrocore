@@ -12,9 +12,9 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   The ROM's RST 7.5 handler scans the keyboard every third interrupt, about every 11.7 ms (its counter at
 ///   <c>$FF8F</c>), takes a key seen on two scans in a row, and forgets the last key once no key has been down for two
 ///   scans (<c>$FF90</c>). A typed key is held 50 ms and released for 50 ms before the next, so each is seen at least
-///   four times either way, and a doubled letter reads as two. A key's SHIFT or CTRL goes down 20 ms before it and
-///   up with it, since the ROM reads the modifiers' column apart from the others, and a key pressed between the two
-///   reads with its modifier would be taken without it. Held keys do not repeat in BASIC. MAME's
+///   four times either way, and a doubled letter reads as two. A key's SHIFT, CTRL, GRPH, CODE or NUM goes down 20 ms
+///   before it and up with it, since the ROM reads the modifiers' column apart from the others, and a key pressed
+///   between the two reads with its modifier would be taken without it. Held keys do not repeat in BASIC. MAME's
 ///   <c>trsm100</c> needs keys held longer, about 100 ms, as its driver's notes say its keyboard is slow.
 ///  </para>
 /// </remarks>
@@ -23,12 +23,15 @@ public sealed partial class Trs80Model100Keyboard
     private const int Columns = 9;
 
     private readonly byte[] _columns = new byte[Columns];
-    private readonly Queue<(Trs80Model100Key Key, Trs80Model100Key? Modifier)> _typed = new();
+    private readonly Queue<(Trs80Model100Key Key, Trs80Model100Modifiers Modifiers)> _typed = new();
     private readonly int _holdCycles;
     private readonly int _releaseCycles;
     private readonly int _leadCycles;
-    private (Trs80Model100Key Key, Trs80Model100Key? Modifier)? _current;
+    private (Trs80Model100Key Key, Trs80Model100Modifiers Modifiers)? _current;
     private int _remaining;
+
+    // The modifiers GRPH, CODE and NUM typed as prefixes, held with the next key typed.
+    private Trs80Model100Modifiers _prefix;
 
     // Whether the key itself is down yet; its modifier goes down first.
     private bool _keyDown;
@@ -69,20 +72,61 @@ public sealed partial class Trs80Model100Keyboard
     public bool IsPressed(Trs80Model100Key key) => (_columns[(int)key >> 3] & (1 << ((int)key & 7))) != 0;
 
     /// <summary>
-    ///  Types a character: presses its key, with SHIFT or CTRL if it needs one, holds it, and lets it go.
+    ///  Types a character: presses its key, with SHIFT or CTRL if it needs one and any GRPH, CODE or NUM typed before
+    ///  it, holds it, and lets it go.
     /// </summary>
     /// <param name="code">
     ///  The ASCII code: letters, digits and punctuation as the keycaps have them, carriage return for ENTER, backspace
     ///  for DEL, tab, escape, space, and the other control codes from 1 to 26 as CTRL and a letter; and for the Model
     ///  100's own keys, 28 to 31 for the arrows, right, left, up and down (the codes the ROM gives them), 128 to 135
-    ///  for F1 to F8, 136 LABEL, 137 PRINT, 138 PASTE, 139 PAUSE (the PAUSE/BREAK key) and 140 BREAK (it with SHIFT).
+    ///  for F1 to F8, 136 LABEL, 137 PRINT, 138 PASTE, 139 PAUSE (the PAUSE/BREAK key) and 140 BREAK (it with SHIFT);
+    ///  and 141 GRPH, 142 CODE and 143 NUM, which press nothing themselves but are held with the next key typed, with
+    ///  its SHIFT if it has one, so 141 then <c>p</c> types GRPH+P; a code that is no key, or a reset, forgets them.
     /// </param>
     /// <returns>Whether the keyboard can type it.</returns>
     public bool Type(byte code)
     {
-        if (Map(code) is not { } key) { return false; }
-        _typed.Enqueue(key);
+        Trs80Model100Modifiers prefix = code switch
+        {
+            GraphCode => Trs80Model100Modifiers.Graph,
+            CodeCode => Trs80Model100Modifiers.Code,
+            NumCode => Trs80Model100Modifiers.Num,
+            _ => Trs80Model100Modifiers.None
+        };
+
+        if (prefix != Trs80Model100Modifiers.None)
+        {
+            _prefix |= prefix;
+            return true;
+        }
+
+        if (Map(code) is not { } key)
+        {
+            _prefix = Trs80Model100Modifiers.None;
+            return false;
+        }
+
+        _typed.Enqueue((key.Key, key.Modifiers | _prefix));
+        _prefix = Trs80Model100Modifiers.None;
         return true;
+    }
+
+    /// <summary>
+    ///  Forgets a GRPH, CODE or NUM typed for the next key, as the machine's reset does.
+    /// </summary>
+    internal void ForgetPrefix() => _prefix = Trs80Model100Modifiers.None;
+
+    private const byte GraphCode = 141;
+    private const byte CodeCode = 142;
+    private const byte NumCode = 143;
+
+    private void SetModifiers(Trs80Model100Modifiers modifiers, bool pressed)
+    {
+        if ((modifiers & Trs80Model100Modifiers.Shift) != 0) { Set(Trs80Model100Key.Shift, pressed); }
+        if ((modifiers & Trs80Model100Modifiers.Control) != 0) { Set(Trs80Model100Key.Control, pressed); }
+        if ((modifiers & Trs80Model100Modifiers.Graph) != 0) { Set(Trs80Model100Key.Graph, pressed); }
+        if ((modifiers & Trs80Model100Modifiers.Code) != 0) { Set(Trs80Model100Key.Code, pressed); }
+        if ((modifiers & Trs80Model100Modifiers.Num) != 0) { Set(Trs80Model100Key.Num, pressed); }
     }
 
     /// <summary>
@@ -119,20 +163,20 @@ public sealed partial class Trs80Model100Keyboard
         if (_current is { } released)
         {
             Set(released.Key, pressed: false);
-            if (released.Modifier is { } modifier) { Set(modifier, pressed: false); }
+            SetModifiers(released.Modifiers, pressed: false);
             _current = null;
             _keyDown = false;
             _remaining = _releaseCycles;
             return;
         }
 
-        if (!_typed.TryDequeue(out (Trs80Model100Key Key, Trs80Model100Key? Modifier) next)) { return; }
+        if (!_typed.TryDequeue(out (Trs80Model100Key Key, Trs80Model100Modifiers Modifiers) next)) { return; }
         _current = next;
-        if (next.Modifier is { } pressedModifier)
+        if (next.Modifiers != Trs80Model100Modifiers.None)
         {
-            // The modifier goes down first, as a typist presses it: the ROM reads the modifiers' column apart from the
+            // The modifiers go down first, as a typist presses them: the ROM reads the modifiers' column apart from the
             // others, so a key and its SHIFT pressed together can be taken as the key alone.
-            Set(pressedModifier, pressed: true);
+            SetModifiers(next.Modifiers, pressed: true);
             _remaining = _leadCycles;
             return;
         }
@@ -142,16 +186,17 @@ public sealed partial class Trs80Model100Keyboard
         _remaining = _holdCycles;
     }
 
-    private static (Trs80Model100Key Key, Trs80Model100Key? Modifier)? Map(byte code)
+    private static (Trs80Model100Key Key, Trs80Model100Modifiers Modifiers)? Map(byte code)
     {
-        const Trs80Model100Key Shift = Trs80Model100Key.Shift;
+        const Trs80Model100Modifiers Shift = Trs80Model100Modifiers.Shift;
+        const Trs80Model100Modifiers None = Trs80Model100Modifiers.None;
         return (char)code switch
         {
-            >= 'a' and <= 'z' => (Letter(code - 'a'), null),
+            >= 'a' and <= 'z' => (Letter(code - 'a'), None),
             >= 'A' and <= 'Z' => (Letter(code - 'A'), Shift),
-            >= '1' and <= '8' => ((Trs80Model100Key)(code - '1' + (int)Trs80Model100Key.D1), null),
-            '9' => (Trs80Model100Key.D9, null),
-            '0' => (Trs80Model100Key.D0, null),
+            >= '1' and <= '8' => ((Trs80Model100Key)(code - '1' + (int)Trs80Model100Key.D1), None),
+            '9' => (Trs80Model100Key.D9, None),
+            '0' => (Trs80Model100Key.D0, None),
             '!' => (Trs80Model100Key.D1, Shift),
             '@' => (Trs80Model100Key.D2, Shift),
             '#' => (Trs80Model100Key.D3, Shift),
@@ -162,38 +207,38 @@ public sealed partial class Trs80Model100Keyboard
             '*' => (Trs80Model100Key.D8, Shift),
             '(' => (Trs80Model100Key.D9, Shift),
             ')' => (Trs80Model100Key.D0, Shift),
-            '-' => (Trs80Model100Key.Minus, null),
+            '-' => (Trs80Model100Key.Minus, None),
             '_' => (Trs80Model100Key.Minus, Shift),
-            '=' => (Trs80Model100Key.Equals, null),
+            '=' => (Trs80Model100Key.Equals, None),
             '+' => (Trs80Model100Key.Equals, Shift),
-            '[' => (Trs80Model100Key.Brackets, null),
+            '[' => (Trs80Model100Key.Brackets, None),
             ']' => (Trs80Model100Key.Brackets, Shift),
-            ';' => (Trs80Model100Key.Semicolon, null),
+            ';' => (Trs80Model100Key.Semicolon, None),
             ':' => (Trs80Model100Key.Semicolon, Shift),
-            '\'' => (Trs80Model100Key.Quote, null),
+            '\'' => (Trs80Model100Key.Quote, None),
             '"' => (Trs80Model100Key.Quote, Shift),
-            ',' => (Trs80Model100Key.Comma, null),
+            ',' => (Trs80Model100Key.Comma, None),
             '<' => (Trs80Model100Key.Comma, Shift),
-            '.' => (Trs80Model100Key.Period, null),
+            '.' => (Trs80Model100Key.Period, None),
             '>' => (Trs80Model100Key.Period, Shift),
-            '/' => (Trs80Model100Key.Slash, null),
+            '/' => (Trs80Model100Key.Slash, None),
             '?' => (Trs80Model100Key.Slash, Shift),
-            ' ' => (Trs80Model100Key.Space, null),
-            '\r' => (Trs80Model100Key.Enter, null),
-            '\b' => (Trs80Model100Key.Delete, null),
-            '\t' => (Trs80Model100Key.Tab, null),
-            '\u001B' => (Trs80Model100Key.Escape, null),
-            '\u001C' => (Trs80Model100Key.Right, null),
-            '\u001D' => (Trs80Model100Key.Left, null),
-            '\u001E' => (Trs80Model100Key.Up, null),
-            '\u001F' => (Trs80Model100Key.Down, null),
-            >= '\u0080' and <= '\u0087' => ((Trs80Model100Key)(code - 0x80 + (int)Trs80Model100Key.F1), null),
-            '\u0088' => (Trs80Model100Key.Label, null),
-            '\u0089' => (Trs80Model100Key.Print, null),
-            '\u008A' => (Trs80Model100Key.Paste, null),
-            '\u008B' => (Trs80Model100Key.Break, null),
+            ' ' => (Trs80Model100Key.Space, None),
+            '\r' => (Trs80Model100Key.Enter, None),
+            '\b' => (Trs80Model100Key.Delete, None),
+            '\t' => (Trs80Model100Key.Tab, None),
+            '\u001B' => (Trs80Model100Key.Escape, None),
+            '\u001C' => (Trs80Model100Key.Right, None),
+            '\u001D' => (Trs80Model100Key.Left, None),
+            '\u001E' => (Trs80Model100Key.Up, None),
+            '\u001F' => (Trs80Model100Key.Down, None),
+            >= '\u0080' and <= '\u0087' => ((Trs80Model100Key)(code - 0x80 + (int)Trs80Model100Key.F1), None),
+            '\u0088' => (Trs80Model100Key.Label, None),
+            '\u0089' => (Trs80Model100Key.Print, None),
+            '\u008A' => (Trs80Model100Key.Paste, None),
+            '\u008B' => (Trs80Model100Key.Break, None),
             '\u008C' => (Trs80Model100Key.Break, Shift),
-            >= '\u0001' and <= '\u001A' => (Letter(code - 1), Trs80Model100Key.Control),
+            >= '\u0001' and <= '\u001A' => (Letter(code - 1), Trs80Model100Modifiers.Control),
             _ => null
         };
     }

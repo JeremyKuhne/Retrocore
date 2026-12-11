@@ -46,8 +46,10 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   RAM's bytes, from its first address to $FFFF. When it exists it is loaded before the power comes on, so the
     ///   ROM finds its RAM valid and carries on, the clock taken from <c>time</c> or the host; when it does not, the
     ///   machine cold-starts and the file is written. Either way the RAM is saved to it when the session ends or
-    ///   another launch replaces it (see <see cref="SaveRecordings"/>). <c>coldStart</c>, true, starts from empty RAM
-    ///   even when the file exists, and replaces it when the session ends.
+    ///   another launch replaces it (see <see cref="SaveRecordings"/>), and at the recovery journal's checkpoints once
+    ///   it has changed (see <see cref="CheckpointRecordings"/>). <c>coldStart</c>, true, starts from empty RAM even
+    ///   when the file exists, and replaces it at the first journal checkpoint after the RAM changes, or when the
+    ///   session ends.
     ///  </para>
     ///  <para>
     ///   <c>files</c> lists host files to put in RAM's directory, as <see cref="Model100Command.FromHost"/> reads
@@ -107,6 +109,9 @@ internal sealed partial class Trs80Model100DebugTarget
             }
 
             target._ramImagePath = path;
+
+            // A checkpoint writes the image once the RAM differs from the launch's.
+            target._savedRam = machine.SaveRam();
         }
 
         target.FastCassette = args.Bool("fastCassette") ?? true;

@@ -97,10 +97,14 @@ view and breakpoints as the other machines:
 - `rom`, `romDirectory`: the ROM, as above; `roms`, if given, is `dumps`;
 - `ramKilobytes`: 8, 16, 24 or 32;
 - `optionRom`: an option ROM's file;
-- `ramImage`: a file that keeps the RAM between sessions, as the battery does. When it exists, it is loaded before
-  the power comes on, and the ROM carries on where it was; when it does not, the machine starts cold. The RAM is
-  saved to it as the session ends or another launch replaces the machine, through a file beside it, so a save that
-  fails leaves the old image and can be tried again. The CPU's state is not kept, as it is not when the power goes;
+- `ramImage`: a file that keeps the RAM between sessions, as the battery does. When it exists, it is loaded before the
+  power comes on, and the ROM carries on where it was; when it does not, the machine starts cold. The RAM is saved to it
+  as the session ends or another launch replaces the machine, and at the recovery journal's checkpoints (every 30
+  seconds) once it differs from the last save or the launch's, so a host that crashes loses at most what changed since
+  the last (the RAM is written just before the checkpoint's disks are kept, so a crash between the two leaves it a
+  checkpoint ahead of them); a session that keeps no journal (another session keeps the machine's) saves it only as it
+  ends. Each save goes through a file beside it, so one that fails leaves the old image and can be tried again. The
+  CPU's state is not kept, as it is not when the power goes;
 - `coldStart`: start from empty RAM even when `ramImage` exists;
 - `time`: the clock's start, such as `2026-11-26T09:30:00`;
 - `files`: host files to put in RAM's directory, so the menu lists them (see [Files](#files));
@@ -118,7 +122,8 @@ its flags by name.
 **Keys.** Typed keys are ASCII, with Ctrl and a letter for CTRL; the arrows are the codes the ROM gives them (28-31),
 and Pause is PAUSE; 8, 9 and 13 (Ctrl+H, I and M) are DEL, TAB and ENTER. The display panel's buttons are F1-F8,
 LABEL, PRINT, PASTE, PAUSE and BREAK (PAUSE/BREAK with SHIFT), since VS Code keeps its F keys; the Desktop takes
-F1-F8 from the keyboard.
+F1-F8 from the keyboard. GRPH, CODE and NUM are buttons too (codes 141, 142 and 143), each held with the next key
+typed, with its SHIFT if it has one: GRPH then `p` types the ROM's `$80`, CODE then `p` `$AC`, and NUM then `j` a 1.
 
 **The display** is the LCD, a pixel to a dot, in its dark dots on a gray-green ground, and the ROM's screen copy as
 text. The Machine view lists the ROM, the option ROM, the RAM and its image, the clock's TP, the power and the files

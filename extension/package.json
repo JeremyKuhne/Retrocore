@@ -2041,7 +2041,7 @@
               },
               "ramImage": {
                 "type": "string",
-                "description": "Model 100 and Tandy 102: a file that keeps the RAM between sessions, as the battery does. When it exists it loads before the power comes on and the ROM carries on; when it does not, the machine starts cold. The RAM is saved to it as the session ends."
+                "description": "Model 100 and Tandy 102: a file that keeps the RAM between sessions, as the battery does. When it exists it loads before the power comes on and the ROM carries on; when it does not, the machine starts cold. The RAM is saved to it as the session ends, and at the recovery journal's checkpoints once it has changed."
               },
               "files": {
                 "type": "array",
@@ -2053,7 +2053,7 @@
               "coldStart": {
                 "type": "boolean",
                 "default": false,
-                "description": "Model 100 and Tandy 102: start from empty RAM even when ramImage exists, and replace it as the session ends."
+                "description": "Model 100 and Tandy 102: start from empty RAM even when ramImage exists, and replace it at the first checkpoint after the RAM changes or as the session ends."
               },
               "time": {
                 "type": "string",

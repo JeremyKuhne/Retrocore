@@ -115,6 +115,7 @@ public sealed partial class Trs80Model100Machine
         Bus.Lcd.Blank = false;
         Bus.Reset();
         Processor.Reset();
+        Keyboard.ForgetPrefix();
     }
 
     /// <summary>
@@ -287,10 +288,10 @@ public sealed partial class Trs80Model100Machine
     void IAudioSource.Flush() => Bus.Audio.Flush();
 
     /// <inheritdoc/>
-    int IKeyboard.MaximumCode => 140;
+    int IKeyboard.MaximumCode => 143;
 
     /// <inheritdoc/>
-    bool IKeyboard.Type(int code) => code is >= 0 and <= 140 && Keyboard.Type((byte)code);
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 255 && Keyboard.Type((byte)code);
 
     /// <inheritdoc/>
     int? IKeyboard.Pending => null;

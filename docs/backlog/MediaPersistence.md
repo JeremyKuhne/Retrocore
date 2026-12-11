@@ -372,8 +372,8 @@ raw block images, after the rest is in use. Before it is offered, it needs:
 - what a checkpoint, a backup and a history version mean when the image is the medium.
 
 AppleSharp's Disk II write-back on motor-off stays behind its explicit writable option until AppleSharp moves onto
-machine files ([phase 6 there](MachineFiles.md#phases)); it then follows this plan, with write-through as the
-opt-in.
+machine files, if it does ([an open question there](MachineFiles.md#open-questions)); it then follows this plan, with
+write-through as the opt-in.
 
 ## The debug protocol
 
@@ -1236,9 +1236,9 @@ After the reviews:
      Retrocore Desktop has no history setting of its own yet (on, 1 GB), no per-disk toggle, and no Save As, Restore to
      Image or Compare from its list. The costs with four 32 MB ProFiles and two sessions are still to be measured.
 6. **Machine files.** The [`Unsaved\` mirror](MachineFiles.md#the-unsaved-mirror), with
-   [machine files](MachineFiles.md#phases)' fourth phase. Machine ids, which are the machines' recovery ids, replace
-   a launch's `recoveryId` with machine files' second and third phases, and Retrocore Desktop's `desktop.recoveryId`
-   and `desktop.setAside` with their sixth; a library's lock comes with their fifth.
+   [machine files](MachineFiles.md#phases)' fourth phase. A machine file's id becomes the recovery id its launches
+   give, with machine files' second and third phases, and replaces Retrocore Desktop's `desktop.recoveryId` and
+   `desktop.setAside` with their sixth; a library's lock comes with their fifth.
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.
 8. **Later.** Write-through, under [its conditions](#write-through); a `.d13` writer; WAV to CAS; the Altair's
    disks, which follow this model from the start.

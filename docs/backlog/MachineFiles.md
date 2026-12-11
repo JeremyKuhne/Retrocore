@@ -6,7 +6,7 @@ state, so VS Code and Retrocore Desktop open the same machines, and users can se
 **Status:** proposed 2026-11-14 and revised the same day after two reviews; the
 [decisions](#decisions-agreed-2026-11-14) were agreed on 2026-11-14. Reviewed against the code on 2026-12-10 and
 [revised](#revised-2026-12-10), after [saving media back to images](MediaPersistence.md) built its phases 1 to 5
-and Retrocore Desktop took the standalone emulator's place. No machine file, data folder or library is built yet;
+and Retrocore Desktop became the standalone emulator. No machine file, data folder or library is built yet;
 local data, roaming `settings.json`, and a machine in use recorded in local data are, as the media plan and Retrocore
 Desktop needed them ([what there is](#what-there-is)). The media plan's sixth phase is this plan's
 [fourth](#phases). [Questions](#open-questions) wait on the user.
@@ -24,7 +24,7 @@ Desktop needed them ([what there is](#what-there-is)). The media plan's sixth ph
 | Retrocore Desktop's settings, its one machine (launch configuration, cards and media), that machine's recovery id, and the machines set aside | Retrocore's roaming `settings.json`, under `desktop`: `machine`, `machineState`, `recoveryId` (`desktop-` and a GUID) and `setAside` ([DesktopSettings.cs](../../src/Retrocore.Desktop/DesktopSettings.cs)) |
 | Local data: the recovery journal (`Recovery\`), the media history (`History\`), each image's one backup (`Backups\`) and the image locks (`Locks\`) | `%LOCALAPPDATA%\Retrocore\`, or `RETROCORE_LOCAL_DATA` ([LocalData.cs](../../src/Retrocore.Debug/LocalData.cs)) |
 | AppleSharp's settings | `%LOCALAPPDATA%\AppleSharp\settings.json` |
-| Fetched ROM dumps, test images and the SDK's boot media | `RETROCORE_CACHE`, by default `%USERPROFILE%\Retrocore` ([BootMedia.cs](../../src/Retrocore.Debug/Project/BootMedia.cs), [ExternalTestData.cs](../../tests/Retrocore.Tests/ExternalTestData.cs) and the `tools\` scripts each work it out) |
+| Fetched ROM dumps, test images and the SDK's boot media | `RETROCORE_CACHE`, by default `%USERPROFILE%\Retrocore` ([BootMedia.cs](../../src/Retrocore.Debug/Project/BootMedia.cs), [ExternalTestData.cs](../../tests/Retrocore.Tests/ExternalTestData.cs), [MachineLoopCase.cs](../../tests/Retrocore.Perf/MachineLoopCase.cs) and the `tools\` scripts each work it out) |
 
 The debug host and the language server are one executable, `Retrocore.Debug`, and Retrocore Desktop references it,
 so the three hosts already share `LocalData`, `RecoveryJournal` and `MediaHistory`. AppleSharp references none of
@@ -63,7 +63,7 @@ machine files ([phase 6](#phases)).
 
 `RETROCORE_CACHE` keeps working, but its default moves to `%LOCALAPPDATA%\Retrocore\Cache`, so a user does not see a
 `Retrocore` folder in their profile beside the one in Documents; the old default is still read if it exists. This
-waits on [a question](#open-questions): the old default is in about 100 places (the debug host's ROM and boot-media
+waits on [a question](#open-questions): the old default is in over 100 places (the debug host's ROM and boot-media
 lookups, the tests' `ExternalTestData`, the `tools\` fetch and test scripts, `.vscode/launch.json`, the extension's
 `package.json` and the machines' docs), and users' caches hold the fetched dumps.
 
@@ -89,9 +89,11 @@ Documents\Retrocore\
     library.retrocore
 ```
 
-- **Everything in a data folder is a file a person can open.** Machines are JSON; disks and tapes are ordinary
-  `.woz`, `.po`, `.dsk`, `.cas` and `.wav` images, but for `Unsaved\`, which holds the journal's own snapshots
-  ([below](#the-unsaved-mirror)). Stores no one browses (the history's chunks, indexes) are in local data only.
+- **Everything in a data folder is a file a person can open.** Machines are JSON; disks and tapes are ordinary `.woz`,
+  `.po`, `.dsk`, `.cas` and `.wav` images, but for `Unsaved\`, which holds the journal's own snapshots
+  ([below](#the-unsaved-mirror)). A drive that serves a folder, as the Model 100's Portable Disk Drive does, refers to
+  the folder as a disk refers to its image, and has nothing unsaved, as it writes the folder's files directly. Stores no
+  one browses (the history's chunks, indexes) are in local data only.
 - **One folder per machine**, with the machine file inside, named as the folder is. Copying, zipping, backing up or
   sharing a machine is one folder, and renaming or moving it cannot part the file from its state. Renaming the machine
   in Retrocore renames both; a folder renamed by hand still opens, and the machine takes the folder's name.
@@ -101,18 +103,22 @@ Documents\Retrocore\
 
 ### The `Unsaved\` mirror
 
-What a machine changed and did not save is kept in its recovery journal in local data
-([the media plan](MediaPersistence.md#the-recovery-journal)), as built: `Recovery\<id>\`, with `session.json`,
-numbered snapshots in `Media\` that are never rewritten, and `journal.json`, which names each disk's latest snapshot
-with its drive, image, baseline and codec. After a clean stop the language server or Retrocore Desktop, not the
-stopping session, opens the journal without claiming it (as the off machine does), copies the snapshots
-`journal.json` names into `Unsaved\`, and writes `unsaved.json` beside them: the same entries, with the machine's id
-and the time of the commit it copied. So a backup of the machine's folder has them.
-
-- The snapshots stay in the journal's formats. Most are ordinary images (WOZ2, 2MG, DMK, G64, ATR, CAS, UEF, TAP),
-  though the journal names several files by their snapshot's kind (`.atari-disk`, `.acorn-tape`), so the mirror
-  gives each its image's extension. Some media have no lossless standard format and use Retrocore's own: the
-  Apple-1's and the Model 100's half cycles, and the Commodores' tape pulses. `unsaved.json` names each one's kind.
+What a machine changed and did not save is kept in its recovery journal in local data ([the media
+plan](MediaPersistence.md#the-recovery-journal)), as built: `Recovery\<id>\`, with `session.json`, numbered snapshots in
+`Media\` that are never rewritten, and `journal.json`, which names each disk's latest snapshot with its drive, image,
+baseline and codec. After a clean stop the language server or Retrocore Desktop, not the stopping session, copies the
+snapshots `journal.json` names into `Unsaved\`, and writes `unsaved.json` beside them: the same entries, with the
+machine's id and the time of the commit it copied. So a backup of the machine's folder has them.
+- The copy does not open the journal. `RecoveryJournal.Open` holds `journal.lock` unshared even when it does not
+  claim the journal, and a launch that cannot take the lock within a moment keeps no journal, which a long copy of
+  large snapshots could cause. Instead, as snapshots are never rewritten, the copy reads `journal.json` without the
+  lock, copies what it names, and reads `journal.json` again; a commit meanwhile, or a snapshot removed after one,
+  starts it over.
+- The snapshots stay in the journal's formats. Most are ordinary images (WOZ2, 2MG, DMK, G64, ATR, CAS, UEF, TAP, WAV,
+  the TPDD's `.pdd1` and `.pdd2`, the Altair's raw disk), though the journal names every file but its WOZ2, 2MG, G64 and
+  TAP snapshots by the snapshot's kind (`.atari-disk`, `.acorn-tape`, `.altair-dsk`), so the mirror gives each its
+  image's extension. Some media have no lossless standard format and use Retrocore's own: the Apple-1's and the Model
+  100's half cycles, and the Commodores' tape pulses. `unsaved.json` names each one's kind.
 - A copy is written beside the old one and then replaces it, so a mirror is never half one stop's and half another's.
 - On a PC with no journal for the machine, the mirror is its unsaved state: starting the machine makes a journal from
   it, under the machine's id, before the session claims it.
@@ -151,7 +157,8 @@ configuration changes (a card, a disk inserted, a lock or history choice), never
   host as today's `recoveryId`, so the journal (`Recovery\<id>\`) and a built disk's history, whose id is made from
   the recovery id and the drive, carry on. A machine moved from a launch configuration or from Retrocore Desktop
   keeps the recovery id it had, whatever its form (a GUID, or `desktop-` and one), so nothing its journal or history
-  kept is lost; a new machine's is a GUID.
+  kept is lost; a new machine's is a GUID. An id is what a journal takes today: ASCII letters, digits, `-` and `_`, at
+  most 64.
 - The history is not keyed by the machine: a disk's history follows its image's path into any machine that loads it
   (`MediaActions.HistoryId`), and only a built disk's belongs to its machine.
 - `machine`, `options` and `run` are a favorite's setup: the catalog machine, its settings that differ from their
@@ -169,8 +176,9 @@ configuration changes (a card, a disk inserted, a lock or history choice), never
     `library.retrocore`; other machines find the image by path first, so their older hash only matters when the path
     breaks;
   - **relative**: to the machine's folder, as its own `Disks/Scratch.woz`, or a repository's `../disks/build.dsk`;
-  - **absolute**: anything else, which is one PC's, and reported when it is not there, as a kept disk's gone image is
-    today: the drive is left empty for the journal's disk where one is kept (`OffMachine.WithoutGoneImages`).
+  - **absolute**: anything else, which is one PC's, and reported when it is not there, as a saved machine's gone
+    image is today (`MachineConfiguration.Restore` says it no longer exists, and the drive keeps what the launch gave
+    it).
 - **Unsaved changes are not in the machine file**: they are in the recovery journal, and in the `Unsaved\` mirror
   on a PC that has no journal for the machine. A missing recovered copy keeps its entry and asks, rather than
   inserting the original in its place.
@@ -224,7 +232,7 @@ A library is a folder of images, organized however its owner likes, with one `li
   images, so OneDrive's files-on-demand placeholders stay in the cloud until a disk is inserted.
 - **Read-only libraries**, such as a mirror of an archive, are marked so in `locations.json`; their images are
   read-only images, which load locked and save only as new files, as an image in the cache does today
-  (`MediaActions.IsReadOnlyImage`, whose `readOnly` answer gains the reason `library`).
+  (`MediaActions.IsReadOnlyImage`); the `readOnly` answer (`DeviceJson`) gains the reason `library`.
 - **Locked libraries.** A library can be set to load its disks locked (`"loadLocked": true` in `library.retrocore`),
   for master disks; the machine can still unlock one. This is the library's lock the media plan's phase 4 left here:
   it joins the source-aware default lock where the host records a disk's source (`MediaActions.Register`).
@@ -248,10 +256,10 @@ A library is a folder of images, organized however its owner likes, with one `li
 }
 ```
 
-Retrocore Desktop already writes this file, keeping what it does not know as it was, and keeps its own settings
-under `desktop`. None of the shared `media` settings is read from it yet: VS Code's `retrocore.media.history.*` go to
-the hosts with the extension's requests, and the checkpoint's interval is the hosts' own (30 seconds, or
-`RETROCORE_CHECKPOINT_SECONDS` for tests).
+Retrocore Desktop already writes this file, keeping the keys outside `desktop` as they were, and keeps its own settings
+under `desktop`, which it writes whole. None of the shared `media` settings is read from it yet: VS Code's
+`retrocore.media.history.*` go to the hosts with the extension's requests, and the checkpoint's interval is the hosts'
+own (30 seconds, or `RETROCORE_CHECKPOINT_SECONDS` for tests).
 
 `locations.json`, local:
 
@@ -308,11 +316,12 @@ and the clock show and change them. The extension keeps the two in step at the u
   media, into the default data folder. When a quick start stops with changed media, the stop notice adds **Save as
   Machine...**, since local data is not backed up. Starting an eleventh drops the oldest, unless its journal keeps
   anything; those wait until saved or discarded.
-- **Retrocore Desktop** ([its plan](Desktop.md)) opens `.machine.retrocore` files, by file association and from its
-  own list of the data folders' machines and the recent quick starts, and writes them as the debug host does. Its
-  Start Machine is a quick start. Its one machine and the machines it sets aside become recent quick starts, each with
-  its recovery id, so `desktop.machine`, `machineState`, `recoveryId` and `setAside` leave `settings.json`, and a
-  machine shown again is one of them rather than a `--machine` start's match.
+- **Retrocore Desktop** ([its plan](Desktop.md)) opens `.machine.retrocore` files, by file association and from its own
+  list of the data folders' machines and the recent quick starts, and writes them as the debug host does. Its Start
+  Machine is a quick start. Its one machine and the machines it sets aside become recent quick starts (or machine files,
+  as [question 5](#open-questions) decides), each with its recovery id, so `desktop.machine`, `machineState`,
+  `recoveryId` and `setAside` leave `settings.json`, and a machine shown again is one of them rather than a `--machine`
+  start's match.
 - **AppleSharp** keeps its own settings and its Disk II write-back for now. Whether it moves onto machine files and the
   shared `settings.json` is [open](#open-questions).
 
@@ -326,9 +335,13 @@ On the first start of a version with machine files, the extension, asking once:
   workspace**, such as `Boot Disk (retro-games)`, numbered when that is taken too, so two workspaces' "Boot Disk"
   configurations stay apart; in a multi-root workspace, each folder's configurations separately; a project launch's
   for each target it has a saved machine for;
+- writes each favorite's or Start Machine setup's own saved machine and journal, kept under its name as a launch
+  configuration's are, with its machine file or, for a setup that is no favorite, as a recent quick start;
 - gives each machine file the recovery id its configuration had (`retrocore.recoveryId:`, or its own `recoveryId`),
   so the next launch finds the journal and the built disks' histories; a configuration with a journal and no saved
-  machine gets a machine file too, as its journal holds unsaved media;
+  machine gets a machine file too, as its journal holds unsaved media. A configuration that has owned several ids
+  (`retrocore.recoveryOwner:`, after it was given a `recoveryId`) takes the one its launches use now; the journals of
+  the others stay offered, as they are now, until saved or discarded;
 - links each configuration to its machine in workspace state, so `launch.json` is not edited; adding `machineFile`
   makes the link explicit;
 - keeps `${workspaceFolder}` and other variables in paths as they were written, and turns absolute media paths into
@@ -339,8 +352,8 @@ On the first start of a version with machine files, the extension, asking once:
   nothing, and says what it did.
 
 Retrocore Desktop moves its own the same way on its first start with machine files: its machine and each machine set
-aside become recent quick starts, with their recovery ids, and `settings.json` keeps the old keys until the move is
-recorded, so an older version still finds them.
+aside become recent quick starts (or machine files, as [question 5](#open-questions) decides), with their recovery ids,
+and `settings.json` keeps the old keys until the move is recorded, so an older version still finds them.
 
 ## Safety and sync
 
@@ -391,25 +404,26 @@ recorded, so an older version still finds them.
 
 ## Phases
 
-1. **The places.** One class in `Retrocore.Debug`, `RetrocorePlaces`, gives the roaming settings file, local data,
-   the default data folder and the cache, from the special folders and each place's variable, through a small
-   `PlaceFolders` record of the folders and variables it reads, so a test gives it Windows', macOS's or Linux's.
-   `LocalData.Root`, `DesktopSettings.DefaultPath`, `BootMedia.CacheDirectory` and the tests' `ExternalTestData.Root`
-   come from it rather than each working out their own. `Locations` reads and writes `locations.json` (data folders
-   and libraries) atomically, keeping what it does not know. The language server answers `retrocore/places` with
-   them, for the extension. The cache's new default, with the old one still read, and the sweep of its other uses
-   (the `tools\` scripts, `.vscode/launch.json`, `package.json`, the docs) come only if the
-   [question](#open-questions) says so. It lives in `Retrocore.Debug` because the three hosts that use it already share
-   that assembly; it moves with the rest when Retrocore Desktop's `Retrocore.Hosting` library is made
-   ([its phase 1](Desktop.md#phase-1-the-shared-host-library)). Tests: `RetrocorePlacesTests`, for each system's
-   places, the variables, Linux without a Documents folder, the Windows places unchanged, and the cache's default;
-   `LocationsTests`, for the round trip, an atomic write that fails and keys kept. Done when the debug host, the
-   language server and Retrocore Desktop resolve every place through `RetrocorePlaces`, with those tests, and no
-   existing journal, history, backup or Desktop setting moves on Windows.
+1. **The places.** One class in `Retrocore.Debug`, `RetrocorePlaces`, gives the roaming settings file, local data, the
+   default data folder and the cache, from the special folders and each place's variable, through a small `PlaceFolders`
+   record of the folders and variables it reads, so a test gives it Windows', macOS's or Linux's. `LocalData.Root`,
+   `DesktopSettings.DefaultPath`, `BootMedia.CacheDirectory`, the tests' `ExternalTestData.Root` and the performance
+   tests' `MachineLoopCase` come from it rather than each working out their own. `Locations` reads and writes
+   `locations.json` (data folders and libraries) atomically, keeping what it does not know. The language server answers
+   `retrocore/places` with them, for the extension. The cache's new default, with the old one still read, and the sweep
+   of its other uses (the `tools\` scripts, `.vscode/launch.json`, `package.json`, the docs) come only if the
+   [question](#open-questions) says so; making them one also makes an empty `RETROCORE_CACHE` mean the default for the
+   tests, as it already does for the debug host. It lives in `Retrocore.Debug`, unless the [question](#open-questions)
+   says otherwise, because the three hosts that use it already share that assembly; it moves with the rest when
+   Retrocore Desktop's `Retrocore.Hosting` library is made ([its phase 1](Desktop.md#phase-1-the-shared-host-library)).
+   Tests: `RetrocorePlacesTests`, for each system's places, the variables, Linux without a Documents folder, the Windows
+   places unchanged, and the cache's default; `LocationsTests`, for the round trip, an atomic write that fails and keys
+   kept. Done when the debug host, the language server and Retrocore Desktop resolve every place through
+   `RetrocorePlaces`, with those tests, and no existing journal, history, backup or Desktop setting moves on Windows.
 2. **The machine file.** Its schema, ids, reading and writing; the launch's `machineFile` option, the file's id given
    as the recovery id; `retrocore/machine/describe` and `change` on files; the host writing it as the machine changes;
-   `session.json` naming the file. Done when a machine file launches as its launch configuration did, off and running,
-   keeping its journal under its id.
+   `session.json` naming the file; a project target's `machineFile`. Done when a machine file launches as its launch
+   configuration did, off and running, keeping its journal under its id, and a project target launches one.
 3. **VS Code moves over.** The Machines view in place of Favorites, New Machine..., Recent quick starts and Save as
    Machine..., keeping the settings in step, linking launch configurations, and moving existing favorites, saved
    machines and recovery ids. Done when an existing user's favorites and saved machines open as machine files with
@@ -427,14 +441,15 @@ recorded, so an older version still finds them.
    which give it a history setting of its own. This is its plan's [phase 3](Desktop.md#phase-3-machine-files-and-media)
    for machine files. AppleSharp too, if the [question](#open-questions) says so. Done when a machine made in VS Code
    opens and runs in Retrocore Desktop with its unsaved media, and the reverse.
-7. **ROM libraries.** Finding dumps by hash before `RETROCORE_CACHE`.
+7. **ROM libraries.** Finding dumps by hash before `RETROCORE_CACHE`. Done when a machine whose dumps are only in a
+   ROM library, under other names, starts with them, and a launch's explicit paths still win.
 
 ## Open questions
 
 Raised by the review of 2026-12-10, for the user to decide:
 
 1. **The cache's default.** Move `RETROCORE_CACHE`'s default to `%LOCALAPPDATA%\Retrocore\Cache`, reading the old
-   `%USERPROFILE%\Retrocore` when it exists, as agreed, with a sweep of its about 100 uses; or keep
+   `%USERPROFILE%\Retrocore` when it exists, as agreed, with a sweep of its over 100 uses; or keep
    `%USERPROFILE%\Retrocore`, beside which the default data folder in Documents would be a second `Retrocore` folder.
 2. **AppleSharp.** Move it onto machine files and the shared `settings.json`, as the plan had it before Retrocore
    Desktop, whose plan says AppleSharp stays as the minimal SDL emulator; or leave it as it is, with its own settings
@@ -472,6 +487,8 @@ After the reviews:
 ### Revised 2026-12-10
 
 The decisions above stand, but where the code built since has overtaken them:
+- **Phase 1 is proposed in `Retrocore.Debug`**, which the debug host, the language server and Retrocore Desktop
+  share, rather than a new library; a choice, not a change the code made, and [open](#open-questions).
 - **The standalone emulator is Retrocore Desktop**, not AppleSharp, which
   [its plan](Desktop.md#decisions-agreed-2026-11-14) keeps as the minimal SDL emulator; whether AppleSharp moves too
   is [open](#open-questions).
@@ -484,8 +501,6 @@ The decisions above stand, but where the code built since has overtaken them:
   data share `Application Support/Retrocore/` (there is no roaming profile there to keep apart from), and on Linux the
   folders are `Retrocore`, not `retrocore`. The plan had `Local/` on macOS and lower case on Linux, which would have
   moved data the hosts already keep.
-- **The places live in `Retrocore.Debug`** for now, which the debug host, the language server and Retrocore Desktop
-  share, rather than a new library; [open](#open-questions).
 - **The machine file's media are `MachineConfiguration.Capture`'s**: `lock` only where it differs from the
   source-aware default lock, and the hardware's `settings`, in place of `locked` on every drive.
 - **`Unsaved\` holds the journal's snapshots as they are**, some in Retrocore's own formats, as the media plan's

@@ -5,9 +5,10 @@ every procedure and to its bytes but for one jump table entry. It is written to 
 [Pascal style](../../../../../docs/PascalStyle.md);
 [its conversion log](../../../../../docs/conversions/PascalCompiler12.md) says how it was made.
 
-It is [1.3's Compiler](../apple2-1.3) without what 1.3 added: OTHERWISE, the byte and word streams, the listing file
-prompt, and `ScanIdentifier` and `SearchTree` in 6502 code. 1.2 calls the standard procedures `IDSEARCH` and
-`TREESEARCH` instead, so there is no `ASSEMBLED.TEXT`, and no Assembler or Linker step. What the two have in common has
+It is [1.3's Compiler](../apple2-1.3) without what 1.3 added, such as OTHERWISE, the byte and word streams, the listing
+file prompt, and `ScanIdentifier` and `SearchTree` in 6502 code, and with smaller limits (a code buffer of 1,300 bytes,
+150 routines a segment). 1.2 calls the standard procedures `IDSEARCH` and `TREESEARCH` instead of the 6502 code, so
+there is no `ASSEMBLED.TEXT`, and no Assembler or Linker step. What the two have in common has
 1.3's names and docs.
 
 Start with `COMPILER.TEXT`: its doc says what the Compiler is and how its files are laid out, and it includes the

@@ -1,7 +1,7 @@
 (** SYSGLOBALS.TEXT: the system's globals and the headings of its procedures, as
     the Compiler uses them, compiled with the U- option as part of the system.
     SYSTEM.PASCAL's source completes it; the types it uses (SystemHead,
-    FileReference) are for now the including program's.
+    FileReference, FileTitle) are for now the including program's.
 
     Included by COMPILER.TEXT after TYPES2.TEXT and before PASCALCO1A.TEXT.
 
@@ -78,7 +78,9 @@ VAR
   (** A slow terminal: the Compiler does not show its progress.
       Also: SLOWTERM (UCSD20) *)
   SlowTerminal: BOOLEAN;
-  (** The escape key, which stops the Compiler at an error's prompt.
+
+  (** The system's escape key, which ends the wait for a key at an error's
+      prompt, as space and E do; the Compiler then stops only for CHR(27).
       Also: ALTMODE (UCSD20) *)
   EscapeKey: CHAR;
 

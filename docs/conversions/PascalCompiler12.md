@@ -15,7 +15,7 @@ others in order, one of them, `SYSGLOBALS.TEXT`, from `src/Retrocore.Pascal/Sdk/
 
 - **PC12-1. The source.** Retrocore's decompilation of 1.2's `SYSTEM.COMPILER`, named privately with 1.3's names. 1.2's
   Compiler is 1.3's but for what 1.3 added: the two decompilations have the same 15 segments in the same order and
-  the same routines (233 to 1.3's 235), and with their numbers left out, differ in 347 lines of about 8,400. A
+  the same routines (233 to 1.3's 235), and with their numbers left out, differ in 345 lines of about 8,500. A
   script carried 1.3's names over: both were decompiled with every name the decompiler could give replaced by a tag
   for its key (a routine, a variable by its word, a type, a field), their tokens aligned, and each of 1.2's keys took
   the 1.3 key it lined up with most; where the votes were thin, rules decided (the system's globals and the types by
@@ -34,7 +34,8 @@ others in order, one of them, `SYSGLOBALS.TEXT`, from `src/Retrocore.Pascal/Sdk/
   same before and after, and the round trip gives the same result. The files split by size as 1.3's do, so the types
   are in two files, not three.
 - **PC12-4. 1.2's own names.** Two things 1.3 doesn't have: `FileTitle`, the `STRING[40]` type of a file's title
-  (`$I`, `$L`), and `EscapeKey`, the system's global that `Error` compares a key with, where 1.3 uses `CHR(27)`: II.0's
+  (`$I`, `$L`), and `EscapeKey`, the system's global that ends `Error`'s wait for a key, where 1.3 uses `CHR(27)` (both then stop
+  the Compiler only for `CHR(27)`): II.0's
   `USERINFO.ALTMODE`, which follows `SLOWTERM` and `STUPID` in the listing (UCSD20). [PascalCompiler12Renames.md](PascalCompiler12Renames.md)
   has them; every other name is 1.3's, in [PascalCompiler13Renames.md](PascalCompiler13Renames.md).
 - **PC12-5. The docs.** A doc is 1.3's where the code is the same; all but 19 are word for word. The others say what

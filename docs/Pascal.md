@@ -504,7 +504,7 @@ and `Pascal/System/apple2-1.3/`. It compiles, assembles and links back to the sa
 folder's README has the commands, and [PascalCompiler13.md](conversions/PascalCompiler13.md) its conversion. 1.2's
 Compiler is beside it, in [`Sdk/Compiler/apple2-1.2`](../src/Retrocore.Pascal/Sdk/Compiler/apple2-1.2) and
 [`Sdk/System/apple2-1.2`](../src/Retrocore.Pascal/Sdk/System/apple2-1.2): 1.3's without what 1.3 added, with 1.3's
-names. It compiles with 1.2's Compiler to Apple's p-code, and to its bytes but for one jump table entry
+names but for two of its own. It compiles with 1.2's Compiler to Apple's p-code, and to its bytes but for one jump table entry
 ([PascalCompiler12.md](conversions/PascalCompiler12.md)).
 
 ## Testing

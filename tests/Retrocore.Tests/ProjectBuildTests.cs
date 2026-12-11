@@ -351,6 +351,25 @@ public sealed class ProjectBuildTests
         code.Should().Be(1);
         error.Should().Contain("warn/t: failed, as it has warnings and --warnings-as-errors was given.");
 
+        // The analyses' exclusions turn their warnings off in the build as the assembler's do.
+        Write("main.s", """
+            Start:
+                jsr ClearA
+                jmp ($12FF) ; retrocore: ignore=indirect-page-wrap -- a test
+            .warning "Check the timing" ; retrocore: ignore=user-warning -- a test
+
+            ;; Clears A.
+            ;; Keeps: X
+            ClearA:
+                lda #0
+                ldx #1 ; retrocore: ignore=keeps:X -- a test
+                rts
+            """);
+
+        (code, output, error) = Run("--project", _folder, "--warnings-as-errors");
+        code.Should().Be(0, error);
+        output.Should().NotContain("warning").And.NotContain("info");
+
         Write("main.s", "    rts ; retrocore: ignore=indirect-page-wrap -- nothing here\n");
         (code, output, _) = Run("--project", _folder, "--warnings-as-errors");
         code.Should().Be(0);

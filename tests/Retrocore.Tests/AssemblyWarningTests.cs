@@ -65,6 +65,10 @@ public class AssemblyWarningTests
         (warning.Location?.Line ?? -1).Should().Be(1);
         warning.Message.Should().Be("JMP ($12FF) reads its target's high byte from $1200 on the NMOS 6502, not from $1300.");
         Assemble(Source, "Wdc65C02").Warnings.Should().BeEmpty();
+
+        // The next page after the last is the first, as the address bus wraps.
+        Assemble(".org $1000\n    jmp ($FFFF)\n", "Mos6502").Warnings.Should().ContainSingle().Which.Message
+            .Should().Be("JMP ($FFFF) reads its target's high byte from $FF00 on the NMOS 6502, not from $0000.");
     }
 
     /// <summary>

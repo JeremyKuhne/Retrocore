@@ -27,7 +27,7 @@ internal static class AssemblyWarnings
             if (IndirectPageWrap(statement, sections) is { } pointer)
             {
                 yield return new(
-                    $"JMP (${pointer:X4}) reads its target's high byte from ${pointer & 0xFF00:X4} on the NMOS 6502, not from ${pointer + 1:X4}.",
+                    $"JMP (${pointer:X4}) reads its target's high byte from ${pointer & 0xFF00:X4} on the NMOS 6502, not from ${(pointer + 1) & 0xFFFF:X4}.",
                     statement.Location,
                     DocumentationRules.IndirectPageWrap);
             }

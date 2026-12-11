@@ -336,8 +336,19 @@ public class SdkDocumentationTests
         return resolver.Lint(
                 [.. analyses, .. AssemblyLint.Warnings(analysis.Result)],
                 [.. DocumentationRules.AnalysisRules, .. DocumentationRules.AssemblerRules])
+            .Where(problem => !SkippedAnalysisExclusion(problem, analysis.Result))
             .Where(problem => Path.GetFullPath(problem.Path) == root || SourceIncludes.RootOf(Path.GetFullPath(problem.Path)) == root)
             .Select(problem => $"{label} {Path.GetRelativePath(folder, problem.Path)}:{problem.Line + 1}: {problem.Text}");
+    }
+
+    // An exclusion of the analyses' or the assembler's rules on a line conditional assembly left out, which the editor
+    // does not report unused, as nothing there was checked.
+    private static bool SkippedAnalysisExclusion(DocumentationDiagnostic problem, AssemblyResult result)
+    {
+        if (problem.Rule != DocumentationRules.Exclusion || problem.Name is not { } written) { return false; }
+        string rule = written.Split(':')[0];
+        return (DocumentationRules.AnalysisRules.Contains(rule) || DocumentationRules.AssemblerRules.Contains(rule))
+            && result.SkippedLines?.IsAssembled(problem.Path, problem.Line) == false;
     }
 
     private static string RepositoryRoot()

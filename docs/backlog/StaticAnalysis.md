@@ -854,10 +854,12 @@ Not yet:
   symbols.
 - **ca65's warning severities.** `.assert e, warning, "message"` (and `ldwarning`) still fails like `error`; it
   could warn under `user-warning`.
-- **The other ways to assemble.** `--assemble` and `retrocore new`'s own build do not print warnings yet.
-- **The editor's documentation set.** The build reads only the files the assembly took, so a contract inherited
-  from another module is not checked there, and it gives the set no model (`Enhanced`, `Original`), so a section
-  under a model condition does not apply; the editor's analyses can find what the build's do not.
+- **The other ways to assemble.** `--assemble` does not print warnings yet.
+- **The editor's documentation set.** The build reads only the files the assembly took, so an `Inherit:` of
+  another module's routine does not resolve there, and it gives the set no model (`Enhanced`, `Original`), so a
+  section under a model condition does not apply. The two can differ either way: the editor's analyses can find
+  what the build's do not, and a routine with its own `Uses:` that inherits another module's `Out:` gets a `uses`
+  warning in the build alone. Passing the SDK's documentation to the build would close it.
 
 ## Open questions
 

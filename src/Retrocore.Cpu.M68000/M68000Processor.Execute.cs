@@ -139,6 +139,7 @@ public sealed partial class M68000Processor<TBus>
                 _address = _data;
                 break;
             case M68000Action.BeginGroupZero:
+                _tracePending = false;
                 EnterSupervisor();
                 _registers[15] -= 14;
                 break;
@@ -194,9 +195,30 @@ public sealed partial class M68000Processor<TBus>
                 CheckBounds(first);
                 break;
             case M68000Action.BeginTrap:
-                _faultPc = first != 0 ? _irdAddress : _instructionEnd;
+                // A stopped 68000 has fetched nothing past STOP, so a trace stacks the program counter itself.
+                _faultPc = first switch
+                {
+                    0 => _instructionEnd,
+                    1 => _irdAddress,
+                    _ => _stopped ? _pc : _pc - 4
+                };
+
+                _stopped = false;
+
+                // An instruction that faults on its own opcode is not traced.
+                if (first == 1) { _tracePending = false; }
                 EnterSupervisor();
                 _registers[15] -= 6;
+                break;
+            case M68000Action.BeginInterrupt:
+                _faultPc = _stopped ? _pc : _pc - 4;
+                _stopped = false;
+                EnterSupervisor();
+                _status = (ushort)((_status & ~InterruptMask) | (first << 8));
+                _registers[15] -= 6;
+                break;
+            case M68000Action.AcknowledgedVector:
+                _address = (uint)_vector * 4;
                 break;
             case M68000Action.ApplyToStatus:
                 ApplyToStatus(first, whole: second != 0);
@@ -508,11 +530,18 @@ public sealed partial class M68000Processor<TBus>
         _status = (ushort)((_status | Supervisor) & ~M68000StatusBits.Trace);
     }
 
-    // An odd word access: the cycle runs without address strobe, then the 68000 stacks a group 0 frame and takes
-    // vector 3. Another before the handler's first instruction starts halts it.
+    // An odd word access: the cycle runs without address strobe, then the 68000 takes a group 0 exception, vector 3.
     private void AddressError(uint address, bool read, bool program)
     {
         _clocks += 4;
+        GroupZero(AddressErrorVector, address, read, program);
+    }
+
+    // A group 0 exception, an address or bus error, after the faulting cycle: the 68000 stacks a 7-word frame and
+    // takes the vector. Another before the handler's first instruction (or an interrupt) starts halts it, as a double
+    // bus fault does.
+    private void GroupZero(int vector, uint address, bool read, bool program)
+    {
         _count = 0;
         _index = 0;
         if (_exceptionInProgress)
@@ -535,7 +564,7 @@ public sealed partial class M68000Processor<TBus>
         FrameWord(4, 4);
         FrameWord(0, 6);
         FrameWord(2, 5);
-        TakeVector(AddressErrorVector);
+        TakeVector(vector);
     }
 
     // A group 1 or 2 exception's frame and vector: the program counter (after the instruction, or the opcode's own

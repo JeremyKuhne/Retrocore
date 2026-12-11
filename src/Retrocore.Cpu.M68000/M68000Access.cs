@@ -50,5 +50,10 @@ internal enum M68000Access : byte
     ///  On a byte access, part of an indivisible read-modify-write cycle, as TAS's read and write are; the bus sees
     ///  <see cref="M68000BusAccess.IsReadModifyWrite"/>. Word accesses ignore it, since no word one is locked.
     /// </summary>
-    Locked = 64
+    Locked = 64,
+
+    /// <summary>
+    ///  The interrupt acknowledge: a CPU-space read of the vector for the level being taken.
+    /// </summary>
+    Acknowledge = 128
 }

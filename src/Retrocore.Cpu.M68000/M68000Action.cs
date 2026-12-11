@@ -269,9 +269,21 @@ internal enum M68000Action : byte
 
     /// <summary>
     ///  Starts a group 1 or 2 exception's frame: the program counter to stack (after the instruction, or the opcode's
-    ///  own address if first is 1), supervisor mode, no trace, and the stack pointer three words lower.
+    ///  own address if first is 1, or the next instruction's if first is 2, as a trace stacks it), supervisor mode, no
+    ///  trace, and the stack pointer three words lower.
     /// </summary>
     BeginTrap,
+
+    /// <summary>
+    ///  Starts an interrupt's frame: the next instruction's address to stack, supervisor mode, no trace, the mask
+    ///  raised to the level (first), and the stack pointer three words lower.
+    /// </summary>
+    BeginInterrupt,
+
+    /// <summary>
+    ///  Addresses the vector the interrupt acknowledge returned.
+    /// </summary>
+    AcknowledgedVector,
 
     /// <summary>
     ///  ANDs, ORs, EORs or moves (first 0 to 3) the source latch into the condition codes, or into the whole status

@@ -68,7 +68,7 @@ public sealed partial class M68000Processor<TBus>
                 Emit(M68000MicroKind.PrefetchLast);
                 return true;
             case 0x4E72:
-                // STOP: the new status, then no more fetches until an interrupt, which is not modelled yet.
+                // STOP: the new status, then no more fetches until an interrupt, a trace or a reset.
                 if (PrivilegeViolation()) { return true; }
 
                 Act(M68000Action.TakeExtension);

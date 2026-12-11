@@ -70,27 +70,57 @@ public class M68000ExceptionTests
         M68000Processor<M68000TestBus> processor = Start(bus, status: 0x2000);
         processor.InterruptLevel = 3;
 
-        RunInstruction(processor);
+        RunInstruction(processor).Should().Be(44);
         processor.Registers.ProgramCounter.Should().Be(Handler);
+        processor.Registers.StatusRegister.Should().Be(0x2300);
+        Frame(bus, 0x7FFA).Should().Equal(0x20, 0x00, 0x00, 0x00, 0x10, 0x00);
     }
 
     /// <summary>
-    ///  An interrupt at or below the mask waits, and level 7 is taken once as it rises, whatever the mask.
+    ///  An interrupt at the mask waits. Level 7 is taken as it rises even with the mask at 7, and not again while it
+    ///  is held; once the mask drops below 7, the held level is above it and is taken again.
     /// </summary>
     [TestMethod]
     public void MaskHoldsOffAllButLevelSeven()
     {
         M68000TestBus bus = Program(vector: 31);
+        bus.Load(30 * 4, 0x0000, (ushort)Handler);
         bus.Respond = (_, access, _) => access.IsInterruptAcknowledge ? BusResponse.Peripheral : BusResponse.Acknowledged;
-        M68000Processor<M68000TestBus> processor = Start(bus, status: 0x2700);
+        M68000Processor<M68000TestBus> processor = Start(bus, status: 0x2600);
         processor.InterruptLevel = 6;
 
         RunInstruction(processor).Should().Be(4, "a NOP, since 6 is not above the mask");
         processor.InterruptLevel = 7;
-        RunInstruction(processor);
+        RunInstruction(processor).Should().Be(44, "the rise to 7");
         processor.Registers.ProgramCounter.Should().Be(Handler);
+        processor.Registers.StatusRegister.Should().Be(0x2700);
 
         RunInstruction(processor).Should().Be(4, "the handler's NOP: level 7 held does not interrupt again");
+
+        M68000Registers registers = processor.Registers;
+        registers.StatusRegister = 0x2600;
+        processor.Registers = registers;
+        RunInstruction(processor);
+        RunInstruction(processor).Should().Be(44, "7 is above a mask of 6");
+    }
+
+    /// <summary>
+    ///  Reset from user mode loads only the supervisor stack pointer; the user stack pointer keeps its value.
+    /// </summary>
+    [TestMethod]
+    public void ResetKeepsTheUserStackPointer()
+    {
+        M68000TestBus bus = Program(vector: 1);
+        bus.Load(0, 0x0000, 0x7000);
+        M68000Processor<M68000TestBus> processor = Start(bus, status: 0x0000);
+        processor.Reset();
+
+        RunInstruction(processor).Should().Be(40);
+        M68000Registers registers = processor.Registers;
+        registers.SupervisorStackPointer.Should().Be(0x7000u);
+        registers.UserStackPointer.Should().Be(0x9000u);
+        registers.ProgramCounter.Should().Be(Handler);
+        registers.StatusRegister.Should().Be(0x2700);
     }
 
     /// <summary>

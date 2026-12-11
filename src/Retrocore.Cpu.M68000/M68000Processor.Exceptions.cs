@@ -26,7 +26,7 @@ public sealed partial class M68000Processor<TBus>
     /// </summary>
     /// <remarks>
     ///  The 68000 compares the level with the status register's mask between instructions and takes an interrupt
-    ///  when it is higher; level 7 is taken once each time it rises to 7, whatever the mask. The acknowledge is a
+    ///  when it is higher; level 7 is also taken once each time it rises to 7, even with the mask at 7. The acknowledge is a
     ///  CPU-space read (<see cref="M68000BusAccess.IsInterruptAcknowledge"/>) of the level's address, answered with a
     ///  vector number in the low byte, with <see cref="BusEnding.Peripheral"/> for the level's autovector, or with
     ///  <see cref="BusEnding.BusError"/> for the spurious interrupt. An interrupt also ends a <c>STOP</c>.
@@ -39,7 +39,8 @@ public sealed partial class M68000Processor<TBus>
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 7);
-            if (value == 7 && _interruptLevel != 7) { _nonMaskablePending = true; }
+            // The rise to 7 is latched until it is taken, unless the level drops first.
+            _nonMaskablePending = value == 7 && (_nonMaskablePending || _interruptLevel != 7);
             _interruptLevel = value;
         }
     }
@@ -48,7 +49,8 @@ public sealed partial class M68000Processor<TBus>
     ///  Resets the 68000, as the RESET and HALT lines held together do: the next <see cref="Step"/>s abandon what is
     ///  in progress and take the reset exception, which sets supervisor mode with interrupts masked, then reads the
     ///  supervisor stack pointer from address 0 and the program counter from address 4 and fills the prefetch from
-    ///  there, in 40 clocks.
+    ///  there, in 40 clocks. Setting <see cref="Registers"/> before then cancels it. An address or bus error during
+    ///  the reset halts the 68000.
     /// </summary>
     public void Reset()
     {
@@ -74,8 +76,10 @@ public sealed partial class M68000Processor<TBus>
             return true;
         }
 
+        // A trace or interrupt starts new exception processing: a group 0 fault in it is taken, not a double fault.
         if (_tracePending)
         {
+            _exceptionInProgress = false;
             _tracePending = false;
             Idle(4);
             Act(M68000Action.BeginTrap, 2);
@@ -87,8 +91,9 @@ public sealed partial class M68000Processor<TBus>
         }
 
         int mask = (_status & InterruptMask) >> 8;
-        if (_nonMaskablePending || (_interruptLevel > mask && _interruptLevel != 7))
+        if (_nonMaskablePending || _interruptLevel > mask)
         {
+            _exceptionInProgress = false;
             _nonMaskablePending = false;
             Interrupt(_interruptLevel);
             return true;
@@ -101,13 +106,20 @@ public sealed partial class M68000Processor<TBus>
     private bool InterruptDue()
     {
         int mask = (_status & InterruptMask) >> 8;
-        return _resetPending || _tracePending || _nonMaskablePending || (_interruptLevel != 7 && _interruptLevel > mask);
+        return _resetPending || _tracePending || _nonMaskablePending || _interruptLevel > mask;
     }
 
-    // The reset exception: supervisor mode with interrupts masked and trace off, then the stack pointer and program
-    // counter from the first two vectors, then the prefetch from there.
+    // The reset exception: supervisor mode with interrupts masked and trace off, then the supervisor stack pointer
+    // and program counter from the first two vectors, then the prefetch from there.
     private void ResetSequence()
     {
+        // The user stack pointer keeps its value; a fault before the handler's first instruction halts.
+        if ((_status & Supervisor) == 0)
+        {
+            (_registers[15], _otherStackPointer) = (_otherStackPointer, _registers[15]);
+        }
+
+        _exceptionInProgress = true;
         _status = (ushort)((_status & ~M68000StatusBits.Trace) | Supervisor | InterruptMask);
         Idle(16);
         Act(M68000Action.Vector, 0);

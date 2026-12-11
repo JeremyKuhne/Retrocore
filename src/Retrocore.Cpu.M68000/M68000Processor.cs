@@ -108,8 +108,9 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     public bool IsHalted => _halted;
 
     /// <summary>
-    ///  Gets whether a <c>STOP</c> has stopped the 68000. <see cref="Step"/> then only idles until an interrupt above
-    ///  the mask, a trace, or <see cref="Reset"/> ends it, or <see cref="Registers"/> is set.
+    ///  Gets whether a <c>STOP</c> has stopped the 68000. <see cref="Step"/> then only idles until an interrupt it
+    ///  takes (see <see cref="InterruptLevel"/>), a trace, or <see cref="Reset"/> ends it, or
+    ///  <see cref="Registers"/> is set.
     /// </summary>
     public bool IsStopped => _stopped;
 
@@ -172,6 +173,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             _stopped = false;
             _resetPending = false;
             _tracePending = false;
+            _nonMaskablePending = false;
             _exceptionInProgress = false;
         }
     }
@@ -197,13 +199,15 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _stopped = stopped;
         _resetPending = false;
         _tracePending = false;
+        _nonMaskablePending = false;
         _exceptionInProgress = false;
     }
 
     /// <summary>
     ///  Gets the registers with the program counter as the next prefetch's address, for tests; a stopped 68000 also
     ///  needs <see cref="IsStopped"/> to resume as it was. Save only once the prefetch is filled: a refill still
-    ///  pending after <see cref="Registers"/> is set is lost, and so is a halt or an address error being processed.
+    ///  pending after <see cref="Registers"/> is set is lost, and so are a halt, an address or bus error being
+    ///  processed, and a pending reset, trace or level 7 interrupt.
     /// </summary>
     /// <param name="ir">Receives the next instruction's first word.</param>
     /// <param name="irc">Receives the word after it.</param>
@@ -414,6 +418,15 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             return;
         }
 
+        BusResponse response = _bus.Read(_pc & 0xFF_FFFE, M68000BusAccess.ForWord(FunctionCode(program: true)), out ushort value);
+        _clocks += 4u + response.WaitClocks;
+        if (response.Ending == BusEnding.BusError)
+        {
+            // As for an address error, the queue is left as it was.
+            GroupZero(BusErrorVector, _pc, read: true, program: true);
+            return;
+        }
+
         if ((access & M68000Access.Held) != 0)
         {
             _heldIr = _irc;
@@ -421,14 +434,6 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         else if (last)
         {
             _ir = _irc;
-        }
-
-        BusResponse response = _bus.Read(_pc & 0xFF_FFFE, M68000BusAccess.ForWord(FunctionCode(program: true)), out ushort value);
-        _clocks += 4u + response.WaitClocks;
-        if (response.Ending == BusEnding.BusError)
-        {
-            GroupZero(BusErrorVector, _pc, read: true, program: true);
-            return;
         }
 
         _irc = value;

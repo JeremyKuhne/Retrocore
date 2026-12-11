@@ -91,7 +91,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     public ulong Clocks => _clocks;
 
     /// <summary>
-    ///  Gets whether no instruction, exception or prefetch refill is in progress, or the 68000 has halted.
+    ///  Gets whether no instruction, exception or prefetch refill is in progress (a refill new registers still need
+    ///  has not started, so does not count), or the 68000 has halted.
     /// </summary>
     public bool IsInstructionBoundary => _index == _count;
 

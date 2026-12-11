@@ -855,11 +855,11 @@ Not yet:
 - **ca65's warning severities.** `.assert e, warning, "message"` (and `ldwarning`) still fails like `error`; it
   could warn under `user-warning`.
 - **The other ways to assemble.** `--assemble` does not print warnings yet.
-- **The editor's documentation set.** The build reads only the files the assembly took, so an `Inherit:` of
-  another module's routine does not resolve there, and it gives the set no model (`Enhanced`, `Original`), so a
-  section under a model condition does not apply. The two can differ either way: the editor's analyses can find
-  what the build's do not, and a routine with its own `Uses:` that inherits another module's `Out:` gets a `uses`
-  warning in the build alone where a path changes a register that `Out:` lists. Passing the SDK's documentation to the build would close it.
+- **The editor's documentation set.** The build reads only the files the assembly took, so an `Inherit:` of another
+  module's routine does not resolve there, and it gives the set no model (`Enhanced`, `Original`), so a section under a
+  model condition does not apply. The two can differ either way: the editor's analyses can find what the build's do not,
+  and a routine with its own `Uses:` that inherits another module's `Out:` gets a `uses` warning in the build alone
+  where a path changes a register that `Out:` lists. Passing the SDK's documentation to the build would close it.
 
 ## Open questions
 

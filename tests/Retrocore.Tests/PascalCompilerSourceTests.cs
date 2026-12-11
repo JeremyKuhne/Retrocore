@@ -12,8 +12,9 @@ using System.Security.Cryptography;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's Pascal source for Apple Pascal 1.3's Compiler, <c>Pascal/Compiler/apple2-1.3</c>, with the
-///  system's globals it includes from <c>Pascal/System/apple2-1.3</c>.
+///  Verifies the SDK's Pascal sources for Apple Pascal 1.3's and 1.2's Compilers, <c>Pascal/Compiler/apple2-1.3</c>
+///  and <c>Pascal/Compiler/apple2-1.2</c>, with the system's globals each includes from its <c>Pascal/System</c>
+///  folder.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -21,7 +22,9 @@ namespace Retrocore.Tests;
 ///   can't. With Apple Pascal 1.3's disks (<c>UCSD Pascal 1.3_1.DSK</c> to <c>_3.DSK</c>, or the WOZ images, in
 ///   <c>RETROCORE_APPLE2_PASCAL_DISKS</c>), it is compiled with APPLE2's Compiler, its assembled procedures assembled
 ///   and linked, and the result has the same segments as APPLE2's <c>SYSTEM.COMPILER</c>; that takes about two
-///   minutes.
+///   minutes. 1.2's, with 1.2's disks (<c>UCSD Pascal 1.2_1.DSK</c> to <c>_3.DSK</c>), compiles with APPLE2's
+///   Compiler to Apple's p-code in every procedure and its bytes but for one jump table entry (see
+///   <see cref="PascalCompilerRoundTripTests.ApplePascal12CompilerRebuildsItselfButForOneJumpTableEntry"/>).
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -34,6 +37,12 @@ public sealed class PascalCompilerSourceTests
     // The SHA-256 of SYSTEM.COMPILER on Apple Pascal 1.3's APPLE2.
     private const string CompilerHash = "D18595C2EA04F9B5CDD84C7EEBF3DC871FE8D850173CF86DE8339BEF2E7F0E51";
 
+    // 1.2's code's shape, which its private named source has too (docs/conversions/PascalCompiler12.md).
+    private const string Shape12 = "2FBE1E4275FDB00934000D068D6F0A3D3BD485B7AD97245508391172A5CF003A";
+
+    // The SHA-256 of SYSTEM.COMPILER on Apple Pascal 1.2's APPLE2.
+    private const string Compiler12Hash = "29483091A2FD98BA6AA8A461407E163CDD2F6D2892827EFA8A54FE3380A349EA";
+
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
     /// <summary>
@@ -42,9 +51,20 @@ public sealed class PascalCompilerSourceTests
     [TestMethod]
     public void CompilerKeepsItsCode()
     {
-        PascalProgram program = Analyze();
+        PascalProgram program = Analyze("1.3");
         program.Includes.Select(include => include.Path).Should().NotContainNulls();
         PascalCodeShape.Digest(program).Should().Be(Shape);
+    }
+
+    /// <summary>
+    ///  1.2's source's code has the shape of 1.2's SYSTEM.COMPILER's decompiled source.
+    /// </summary>
+    [TestMethod]
+    public void Compiler12KeepsItsCode()
+    {
+        PascalProgram program = Analyze("1.2");
+        program.Includes.Select(include => include.Path).Should().NotContainNulls();
+        PascalCodeShape.Digest(program).Should().Be(Shape12);
     }
 
     /// <summary>
@@ -67,28 +87,12 @@ public sealed class PascalCompilerSourceTests
 
         Convert.ToHexString(SHA256.HashData(original)).Should().Be(CompilerHash);
 
-        (string compiler, string system) = Folders();
-        Dictionary<string, string> included = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach (string file in Directory.EnumerateFiles(compiler, "*.TEXT").Concat(Directory.EnumerateFiles(system, "*.TEXT")))
-        {
-            string name = Path.GetFileName(file);
-            // The Compiler's folder first, as --includes and the editor look.
-            if (name is not ("COMPILER.TEXT" or "ASSEMBLED.TEXT")) { included.TryAdd(name, File.ReadAllText(file)); }
-        }
-
+        (string compiler, _) = Folders("1.3");
         string boot = Path.Join(Path.GetTempPath(), $"Retrocore-{Guid.NewGuid():N}-APPLE1-128K.dsk");
         try
         {
             File.WriteAllBytes(boot, PascalCompilerRoundTripTests.Boot128K(apple1, apple3));
-            (byte[]? compiled, string screen) = EmulatedPascalCompiler.CompileFiles(
-                File.ReadAllText(Path.Join(compiler, "COMPILER.TEXT")),
-                included,
-                boot,
-                apple2,
-                s_inputs,
-                Apple2Model.IIeEnhanced);
-
-            if (compiled is null) { Assert.Fail($"The Compiler stopped:\n{screen}"); }
+            byte[] compiled = Compile("1.3", boot, apple2);
 
             string assembly = File.ReadAllText(Path.Join(compiler, "ASSEMBLED.TEXT"));
             (byte[]? assembled, string assembling) = EmulatedPascalTools.Assemble(assembly, apple1, apple2, s_inputs, Apple2Model.IIeEnhanced);
@@ -105,9 +109,68 @@ public sealed class PascalCompilerSourceTests
         }
     }
 
-    private static PascalProgram Analyze()
+    /// <summary>
+    ///  With Apple Pascal 1.2's disks, 1.2's source compiles with APPLE2's Compiler to Apple's p-code in every
+    ///  procedure, and to its bytes but for one jump table entry of PASCALCO.6, which only the Compiler Apple built
+    ///  it with could have written.
+    /// </summary>
+    [TestMethod]
+    public void Compiler12RebuildsSystemCompilerButForOneJumpTableEntry()
     {
-        (string compiler, _) = Folders();
+        string apple1 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_1.DSK");
+        string apple2 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_2.DSK");
+        string apple3 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_3.DSK");
+        if (!File.Exists(apple1) || !File.Exists(apple2) || !File.Exists(apple3))
+        {
+            Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal 1.2's disks.");
+        }
+
+        byte[] original = PascalVolume.Read(PascalCompilerRoundTripTests.Sectors(apple2), proDosOrder: false)
+            .ReadFile("SYSTEM.COMPILER");
+
+        Convert.ToHexString(SHA256.HashData(original)).Should().Be(Compiler12Hash);
+
+        string boot = Path.Join(Path.GetTempPath(), $"Retrocore-{Guid.NewGuid():N}-APPLE1-128K.dsk");
+        byte[] compiled;
+        try
+        {
+            File.WriteAllBytes(boot, PascalCompilerRoundTripTests.Boot128K(apple1, apple3));
+            compiled = Compile("1.2", boot, apple2);
+        }
+        finally
+        {
+            File.Delete(boot);
+        }
+
+        PascalCompilerRoundTripTests.RebuildsApple12ButForOneJumpTableEntry(original, compiled);
+    }
+
+    // Compiles a version's source, its main file and the files it includes, on a 128K IIe.
+    private static byte[] Compile(string version, string boot, string apple2)
+    {
+        (string compiler, string system) = Folders(version);
+        Dictionary<string, string> included = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach (string file in Directory.EnumerateFiles(compiler, "*.TEXT").Concat(Directory.EnumerateFiles(system, "*.TEXT")))
+        {
+            string name = Path.GetFileName(file);
+            // The Compiler's folder first, as --includes and the editor look.
+            if (name is not ("COMPILER.TEXT" or "ASSEMBLED.TEXT")) { included.TryAdd(name, File.ReadAllText(file)); }
+        }
+
+        (byte[]? compiled, string screen) = EmulatedPascalCompiler.CompileFiles(
+            File.ReadAllText(Path.Join(compiler, "COMPILER.TEXT")),
+            included,
+            boot,
+            apple2,
+            s_inputs,
+            Apple2Model.IIeEnhanced);
+
+        return compiled ?? throw new AssertFailedException($"The Compiler stopped:\n{screen}");
+    }
+
+    private static PascalProgram Analyze(string version)
+    {
+        (string compiler, _) = Folders(version);
         string main = Path.Join(compiler, "COMPILER.TEXT");
         return PascalProgram.Analyze(
             main,
@@ -115,8 +178,8 @@ public sealed class PascalCompilerSourceTests
             PascalIncludeFolders.For(main));
     }
 
-    // The source's folders in the repository.
-    private static (string Compiler, string System) Folders()
+    // A version's source's folders in the repository.
+    private static (string Compiler, string System) Folders(string version)
     {
         string? root = AppContext.BaseDirectory;
         while (root is not null && !Directory.Exists(Path.Join(root, "src", "Retrocore.Pascal", "Sdk")))
@@ -125,6 +188,6 @@ public sealed class PascalCompilerSourceTests
         }
 
         string sdk = Path.Join(root ?? throw new AssertFailedException("src/Retrocore.Pascal/Sdk is not above the test's folder."), "src", "Retrocore.Pascal", "Sdk");
-        return (Path.Join(sdk, "Compiler", "apple2-1.3"), Path.Join(sdk, "System", "apple2-1.3"));
+        return (Path.Join(sdk, "Compiler", $"apple2-{version}"), Path.Join(sdk, "System", $"apple2-{version}"));
     }
 }

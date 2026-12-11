@@ -235,8 +235,8 @@ keeps (`X4N`) are named as other fields are.
 With `--pcode`, each statement is written below the p-code it was decompiled from, in a brace comment (`{SLDO4;
 SLDC 10; LESI; FJP $0019}` above a `WHILE`): a compound statement's own code (an IF's or a loop's test, a CASE's
 selector) above it, and what follows its statements (a loop's jump back, a REPEAT's test) below them. Comments
-compile to nothing, so the source still compiles to the same code. Apple Pascal 1.3's Compiler is maintained in the SDK
-under [`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.3`](../src/Retrocore.Pascal/Sdk/Compiler/apple2-1.3).
+compile to nothing, so the source still compiles to the same code. Apple Pascal 1.3's and 1.2's Compilers are
+maintained in the SDK under [`src/Retrocore.Pascal/Sdk/Compiler`](../src/Retrocore.Pascal/Sdk/Compiler).
 
 A unit's procedures are named from its interface text in the library (by default the disk's `SYSTEM.LIBRARY`, or
 `--library disk NAME`); the source `USES` them as the program did. Where some code cannot be decompiled, the
@@ -501,7 +501,11 @@ The SDK has Apple Pascal 1.3's Compiler, `SYSTEM.COMPILER`, as such a source:
 [`Sdk/Compiler/apple2-1.3`](../src/Retrocore.Pascal/Sdk/Compiler/apple2-1.3), with the system's globals it uses in
 [`Sdk/System/apple2-1.3`](../src/Retrocore.Pascal/Sdk/System/apple2-1.3), shipped as `Pascal/Compiler/apple2-1.3/`
 and `Pascal/System/apple2-1.3/`. It compiles, assembles and links back to the same segments as APPLE2's file; its
-folder's README has the commands, and [PascalCompiler13.md](conversions/PascalCompiler13.md) its conversion.
+folder's README has the commands, and [PascalCompiler13.md](conversions/PascalCompiler13.md) its conversion. 1.2's
+Compiler is beside it, in [`Sdk/Compiler/apple2-1.2`](../src/Retrocore.Pascal/Sdk/Compiler/apple2-1.2) and
+[`Sdk/System/apple2-1.2`](../src/Retrocore.Pascal/Sdk/System/apple2-1.2): 1.3's without what 1.3 added, with 1.3's
+names but for two of its own. It compiles with 1.2's Compiler to Apple's p-code, and to its bytes but for one jump table entry
+([PascalCompiler12.md](conversions/PascalCompiler12.md)).
 
 ## Testing
 

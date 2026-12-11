@@ -180,8 +180,9 @@ public sealed partial class M68000Processor<TBus>
         Emit(M68000MicroKind.PrefetchLast);
     }
 
-    // CHK: a register above the bound traps after 8 clocks, a negative one after 10; N shows the register's sign, Z
-    // whether it is zero, and V and C clear. Within bounds, it idles 6 clocks before the last prefetch.
+    // CHK: a register above the bound traps after 8 clocks, a negative one within it after 10 (or 8 when the bound
+    // less the register overflows a word); N shows the register's sign, Z whether it is zero, and V and C clear.
+    // Within bounds, it idles 6 clocks before the last prefetch.
     private void CheckBounds(int register)
     {
         short value = (short)_registers[register];

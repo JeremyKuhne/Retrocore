@@ -16,6 +16,7 @@ if ($Cache.Equals($repo, [StringComparison]::OrdinalIgnoreCase) -or $Cache.Start
 
 # SingleStepTests/m68000: one binary file per instruction (v1/*.json.bin, the format its decode.py reads).
 $repository = 'SingleStepTests/m68000'
+# M68000ConformanceTests.Pin names the same revision; change both together.
 $pin = '64b253116a3de04aaac4346c43680960dc9b67e5'
 $root = Join-Path $Cache $pin
 New-Item -ItemType Directory -Path $root -Force | Out-Null

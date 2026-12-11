@@ -21,7 +21,8 @@ namespace Retrocore.Tests;
 public class M68000ConformanceTests
 {
     /// <summary>
-    ///  The pinned MIT SingleStepTests m68000 revision, which <c>tools/Fetch-M68000Tests.ps1</c> fetches.
+    ///  The pinned MIT SingleStepTests m68000 revision, which <c>tools/Fetch-M68000Tests.ps1</c> fetches; change both
+    ///  together.
     /// </summary>
     private const string Pin = "64b253116a3de04aaac4346c43680960dc9b67e5";
 

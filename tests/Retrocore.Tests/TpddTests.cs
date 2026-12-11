@@ -4,6 +4,7 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using Retrocore.Media;
 using Retrocore.Media.Tpdd;
 
 namespace Retrocore.Tests;
@@ -175,7 +176,7 @@ public sealed class TpddTests
         Write(directory, 0, "A.DO", [1, 2, 3]);
         disk.Version.Should().BeGreaterThan(version);
         disk.IsDirty.Should().BeTrue();
-        Retrocore.Media.MediumSnapshot snapshot = disk.Snapshot();
+        MediumSnapshot snapshot = disk.Snapshot();
         disk.MarkSaved();
         disk.IsDirty.Should().BeFalse();
 
@@ -602,6 +603,8 @@ public sealed class TpddTests
         drive.Line("S").Should().Be("00000000");
         drive.Send(new byte[12].Select(_ => (byte)0x77).ToArray()).Should().Equal(Encoding.ASCII.GetBytes("3CFF0500"));
 
+        drive.Line("G2").Should().Be("00000000");
+        disk.LogicalSize(5).Should().Be(128);
         drive.Line("G").Should().Be("00000000");
         disk.LogicalSize(5).Should().Be(256, "F and G's size code is 3 by default");
         drive.Line("R5,5").Should().Be("00050100");

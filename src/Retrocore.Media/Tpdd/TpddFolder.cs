@@ -19,12 +19,12 @@ namespace Retrocore.Media.Tpdd;
 ///   take; the folder does not hold the machine to them, only each file to 65,534 bytes.
 ///  </para>
 ///  <para>
-///   Writes go to the folder as they arrive, so a file the machine saves is there to open at once; there is nothing
-///   to save, and a session's writes are not undone by restoring the machine's state. A name is one the host can carry
-///   if it is printable ASCII without <c>\ / : * ? " &lt; &gt; |</c>, does not end in a dot or a space, and is not a
-///   device's name on Windows (<c>CON</c>, <c>CONIN$</c>, <c>CONOUT$</c>, <c>PRN</c>, <c>AUX</c>, <c>NUL</c>, <c>COM0</c>-<c>COM9</c>,
-///   <c>LPT0</c>-<c>LPT9</c>, with or without an extension); creating or renaming to another is refused with a
-///   parameter error. A folder that cannot be read serves no files.
+///   Writes go to the folder as they arrive, so a file the machine saves is there to open at once; there is nothing to
+///   save, and a session's writes are not undone by restoring the machine's state. A name is one the host can carry if
+///   it is printable ASCII without <c>\ / : * ? " &lt; &gt; |</c>, does not end in a dot or a space, and is not a
+///   device's name on Windows (<c>CON</c>, <c>CONIN$</c>, <c>CONOUT$</c>, <c>PRN</c>, <c>AUX</c>, <c>NUL</c>,
+///   <c>COM0</c>-<c>COM9</c>, <c>LPT0</c>-<c>LPT9</c>, with or without an extension); creating or renaming to another
+///   is refused with a parameter error. A folder that cannot be read serves no files.
 ///  </para>
 /// </remarks>
 public sealed class TpddFolder : TpddVolume

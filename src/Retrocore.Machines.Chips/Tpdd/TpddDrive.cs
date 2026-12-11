@@ -36,11 +36,12 @@ namespace Retrocore.Machines.Chips.Tpdd;
 ///   one. FDC-emulation mode takes the first command letter in a line's last 32 characters and reads a missing or
 ///   unreadable number as the manual's default (the sector 0, the logical sector 1, F's and G's size code 3, 256
 ///   bytes); a negative one is a parameter error (<c>$21</c>), as dlplus answers, but for D, which takes none, and M,
-///   which leaves the mode only for M1. A sector number past two hex digits, which only F and G take, replies as
-///   <c>$FF</c>. The TPDD-2's memory outside its RAM at <c>$8000</c>-<c>$87FF</c> reads as zero and ignores writes, and
-///   an access that straddles that RAM's ends is a parameter error; it runs no program sent to it (<c>$34</c>).
-///   Changing the disk keeps the drive's mode and forgets what was referenced and open, and an FDC-emulation command
-///   waiting for its data or its carriage return.
+///   which leaves the mode only for M1. F's and G's first number is the size code, not a sector, so a large one is not
+///   refused as a sector; where an error's reply carries it, past two hex digits, it replies as <c>$FF</c>. The
+///   TPDD-2's memory outside its RAM at <c>$8000</c>-<c>$87FF</c> reads as zero and ignores writes, and an access that
+///   straddles that RAM's ends is a parameter error; it runs no program sent to it (<c>$34</c>). Changing the disk
+///   keeps the drive's mode and forgets what was referenced and open, and an FDC-emulation command waiting for its data
+///   or its carriage return.
 ///  </para>
 /// </remarks>
 public sealed class TpddDrive
@@ -736,14 +737,15 @@ public sealed class TpddDrive
     }
 
     private static int Number(string[] parameters, int index, int fallback) =>
-        index < parameters.Length
-            && int.TryParse(parameters[index], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value)
-                ? value
-                : fallback;
+        index < parameters.Length && int.TryParse(parameters[index], Style, CultureInfo.InvariantCulture, out int value)
+            ? value
+            : fallback;
+
+    private const NumberStyles Style = NumberStyles.AllowLeadingSign;
 
     private void FdcResult(int error, int sector, int length)
     {
-        // F and G take any sector number, so one past two digits, in an error's reply, is $FF.
+        // F's and G's size code, in an error's reply, can be past two digits; it replies as $FF.
         sector = sector is >= 0 and <= 0xFF ? sector : 0xFF;
         foreach (char c in $"{error:X2}{sector:X2}{length:X4}") { Output?.Invoke((byte)c); }
     }

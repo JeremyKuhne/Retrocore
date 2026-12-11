@@ -25,9 +25,9 @@ namespace Retrocore.Debug.Project;
 ///   A target that builds prints its warnings, as <c>path(line): warning rule: message</c>: the assembler's
 ///   (<c>.warning</c>, an NMOS <c>JMP ($xxFF)</c>) and the static analyses' (<c>keeps</c>, <c>uses</c>, and as
 ///   <c>info</c>, <c>never-taken</c> and <c>unreachable</c>), less what the sources' <c>ignore=</c> exclusions turn
-///   off. After the last target, when every target built, an exclusion of the assembler's rules that no target
-///   reading its file used is information (<see cref="BuildLint"/>). Warnings do not fail the build unless
-///   <c>--warnings-as-errors</c> is given.
+///   off. After the last target, when no target was left out, failed to build or failed its check, an exclusion of
+///   the assembler's rules that no target reading its file used is information (<see cref="BuildLint"/>). Warnings
+///   do not fail the build unless <c>--warnings-as-errors</c> is given.
 ///  </para>
 /// </remarks>
 internal static class BuildCommand
@@ -173,7 +173,7 @@ internal static class BuildCommand
         List<DocumentationDiagnostic> found;
         try
         {
-            // The module is the one the editor gives the target's root, <project>.<target>.s.
+            // The module, not the model, is the one the editor gives the target's root, <project>.<target>.s.
             string module = SourceAnalysis.ModuleOf($"{build.Target.Project.Name}.{build.Target.Name}");
             DocumentationSet documentation = AssemblyLint.Documentation(build.Result, module, lint.Parsed);
             found = AssemblyLint.Check(build.Result, documentation);

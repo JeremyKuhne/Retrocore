@@ -33,9 +33,9 @@ public abstract class TpddVolume
     public virtual int Banks => 1;
 
     /// <summary>
-    ///  Gets whether the volume takes no writes.
+    ///  Gets or sets whether the volume takes no writes, as a disk's write-protect tab sets it.
     /// </summary>
-    public abstract bool IsWriteProtected { get; }
+    public abstract bool IsWriteProtected { get; set; }
 
     /// <summary>
     ///  Lists a bank's files in the directory's order.

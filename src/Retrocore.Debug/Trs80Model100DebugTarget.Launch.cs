@@ -112,6 +112,7 @@ internal sealed partial class Trs80Model100DebugTarget
         target.FastCassette = args.Bool("fastCassette") ?? true;
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
+        if (args.String("tpdd") is { } disk) { target.InsertDisk(disk); }
 
         if (args["files"] is { } files)
         {

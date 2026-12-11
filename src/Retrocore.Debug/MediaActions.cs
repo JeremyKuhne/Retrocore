@@ -16,6 +16,7 @@ using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using Retrocore.Media.Tpdd;
 
 namespace Retrocore.Debug;
 
@@ -529,7 +530,7 @@ internal static partial class MediaActions
     // The codec that writes a drive's medium as an extension says, among the formats the drive saves: a Disk II disk
     // as WOZ or sectors, a TRS-80, Color Computer or Kaypro floppy as JV1, JV3, JVC, DMK, IMD or a raw Kaypro image, a
     // Commodore tape as TAP or WAV, a block device as bare blocks or 2MG, a Commodore disk as G64, D64 or D67, an Atari
-    // disk as ATR or XFD and its tape as CAS, a TRS-80 tape as CAS, a Color Computer tape or recording as CAS or WAV,
+    // disk as ATR or XFD and its tape as CAS, a Portable Disk Drive's disk as the .pdd1 or .pdd2 its model takes, a TRS-80 tape as CAS, a Color Computer tape or recording as CAS or WAV,
     // an Altair tape as TAP, an Apple-1 or Model 100 tape as WAV, and a tape that is a recording as the WAV file it is.
     private static IImageCodec? CodecFor(IDevice device, IMedium medium, string extension)
     {
@@ -548,6 +549,8 @@ internal static partial class MediaActions
             CommodoreDisk => new CommodoreDiskCodec(extension.TrimStart('.').ToUpperInvariant()),
             AltairDisk => new AltairDiskCodec(),
             AtariDisk => AtariDiskCodec.For(extension),
+            TpddDisk tpdd when TpddDiskCodec.For(extension) is { } codec && codec.Format == Trs80Model100DiskDrive.Format(tpdd) => codec,
+            TpddDisk => null,
             AtariTape => new AtariTapeCodec(),
             CassetteImage or WaveTape when device is CocoCassetteDrive => new CocoTapeCodec(extension),
             CassetteImage => new CassetteCodec(),

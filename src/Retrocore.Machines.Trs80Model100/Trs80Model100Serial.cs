@@ -27,6 +27,15 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   arrives. With bit 3 high the UART is on the modem, which has no telephone line here: what it sends is lost,
 ///   nothing arrives, and there is never a carrier.
 ///  </para>
+///  <para>
+///   With a disk or folder in the Portable Disk Drive (<see cref="DiskDrive"/>), the drive is the connector's other
+///   end: it takes what the UART sends, which the serial device still records, and its answers go to the UART at the
+///   line's rate, whether or not the UART has read the last, as a drive sends them: TS-DOS does not read the drive's
+///   answers to its probe for DeskLink's extensions, which the drive's next answers overrun. While it is plugged in,
+///   the host's characters wait, and since its requests are binary, the machine's XON and XOFF among them do not hold
+///   the line. What it sends while the machine is off, the UART is on the modem or the timer is stopped is lost, as
+///   is what it has not yet sent when the machine is reset or the disk changes.
+///  </para>
 /// </remarks>
 public sealed class Trs80Model100Serial : ISerialLine
 {
@@ -40,6 +49,10 @@ public sealed class Trs80Model100Serial : ISerialLine
     // Whether the machine's last XON or XOFF on the line was XOFF.
     private bool _stopped;
 
+    // What the disk drive has sent and the line has not yet delivered, and the CPU cycles until the next can go.
+    private readonly Queue<byte> _fromDrive = new();
+    private int _driveWait;
+
     /// <summary>
     ///  Builds the port.
     /// </summary>
@@ -50,7 +63,14 @@ public sealed class Trs80Model100Serial : ISerialLine
         Uart.Transmitted = Send;
         Sender = new(this);
         Device.Input = Sender;
+        DiskDrive.Drive.Output = _fromDrive.Enqueue;
+        DiskDrive.MediaChanged = ClearFromDrive;
     }
+
+    /// <summary>
+    ///  Gets the Portable Disk Drive, on the RS-232 connector while it holds a disk or folder.
+    /// </summary>
+    public Trs80Model100DiskDrive DiskDrive { get; } = new();
 
     /// <summary>
     ///  Gets the UART.
@@ -92,9 +112,10 @@ public sealed class Trs80Model100Serial : ISerialLine
 
     /// <summary>
     ///  Gets whether the far end may send: the line has been ready (the UART on the RS-232 connector, RTS asserted
-    ///  and the timer clocking it) for a character's time, and the UART's receive buffer is empty.
+    ///  and the timer clocking it) for a character's time, the UART's receive buffer is empty, and the disk drive,
+    ///  which takes the connector while it holds a disk or folder, does not.
     /// </summary>
-    public bool CanReceive => _ready >= CyclesPerCharacter && !_stopped && !Uart.HasData;
+    public bool CanReceive => _ready >= CyclesPerCharacter && !_stopped && !Uart.HasData && !DiskDrive.Connected;
 
     /// <summary>
     ///  Gets or sets whether the far end holds its characters because the machine sent XOFF and not yet XON, which the
@@ -113,6 +134,37 @@ public sealed class Trs80Model100Serial : ISerialLine
     {
         get => _ready;
         set => _ready = value;
+    }
+
+    /// <summary>
+    ///  Gets or sets what the disk drive has sent and the line has not yet delivered, which the bus's state keeps.
+    /// </summary>
+    internal byte[] FromDriveQueue
+    {
+        get => [.. _fromDrive];
+        set
+        {
+            _fromDrive.Clear();
+            foreach (byte b in value) { _fromDrive.Enqueue(b); }
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets the CPU cycles until the line can deliver the drive's next character, which the bus's state keeps.
+    /// </summary>
+    internal int DriveWait
+    {
+        get => _driveWait;
+        set => _driveWait = value;
+    }
+
+    /// <summary>
+    ///  Forgets what the disk drive has sent and the line has not yet delivered, as a reset or a change of disk does.
+    /// </summary>
+    internal void ClearFromDrive()
+    {
+        _fromDrive.Clear();
+        _driveWait = 0;
     }
 
     /// <summary>
@@ -143,13 +195,39 @@ public sealed class Trs80Model100Serial : ISerialLine
         }
 
         Sender.Advance(1);
+        DiskDrive.Tick();
+        FromDrive(poweredOff);
+    }
+
+    // The drive sends at the line's rate whether or not the UART has read the last character, as a drive does; one the
+    // UART has not read is overrun. What it sends while the machine is off, the UART is on the modem or the timer has
+    // stopped clocking it is lost.
+    private void FromDrive(bool poweredOff)
+    {
+        if (!DiskDrive.Connected || poweredOff || OnModem || !_pio.TimerRunning)
+        {
+            ClearFromDrive();
+            return;
+        }
+
+        if (_driveWait > 0) { _driveWait--; }
+        if (_driveWait > 0 || _fromDrive.Count == 0) { return; }
+        Uart.Receive(_fromDrive.Dequeue());
+        _driveWait = CyclesPerCharacter;
     }
 
     private void Send(byte value)
     {
         if (OnModem) { return; }
-        if (value is Xoff or Xon) { _stopped = value == Xoff; }
         Device.Send(value);
         Transmitted?.Invoke(value);
+        if (DiskDrive.Connected)
+        {
+            // The drive's requests are binary, so an XON or XOFF among them is data, not flow control.
+            DiskDrive.Drive.Receive(value);
+            return;
+        }
+
+        if (value is Xoff or Xon) { _stopped = value == Xoff; }
     }
 }

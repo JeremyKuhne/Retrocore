@@ -7,8 +7,8 @@ namespace Retrocore.Machines.Trs80Model100;
 public sealed partial class Trs80Model100Bus
 {
     /// <summary>
-    ///  The bus's captured scalars: the keyboard and LCD select, the system control port, the speaker, and the modem
-    ///  port's last value.
+    ///  The bus's captured scalars: the keyboard and LCD select, the system control port, the speaker, the modem port's
+    ///  last value, the RS-232 line's readiness, and what the disk drive has sent that the line has not yet delivered.
     /// </summary>
     internal struct State
     {
@@ -41,5 +41,15 @@ public sealed partial class Trs80Model100Bus
         ///  Whether the RS-232 line's far end holds its characters after the machine's XOFF.
         /// </summary>
         internal bool SerialStopped;
+
+        /// <summary>
+        ///  What the disk drive has sent and the RS-232 line has not yet delivered.
+        /// </summary>
+        internal byte[] SerialFromDrive;
+
+        /// <summary>
+        ///  The CPU cycles until the RS-232 line can deliver the disk drive's next character.
+        /// </summary>
+        internal int SerialDriveWait;
     }
 }

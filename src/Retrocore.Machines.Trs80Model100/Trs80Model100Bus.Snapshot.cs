@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Chips.Tpdd;
 
 namespace Retrocore.Machines.Trs80Model100;
 
@@ -19,6 +20,7 @@ public sealed partial class Trs80Model100Bus
     /// <param name="Clock">The clock's state.</param>
     /// <param name="Lcd">The panel's state.</param>
     /// <param name="Keyboard">The keyboard's state.</param>
+    /// <param name="Tpdd">The Portable Disk Drive's state.</param>
     internal readonly record struct Snapshot(
         State State,
         byte[] Ram,
@@ -27,5 +29,6 @@ public sealed partial class Trs80Model100Bus
         Uart6402.Snapshot Uart,
         Rtc1990.Snapshot Clock,
         Trs80Model100Lcd.Snapshot Lcd,
-        Trs80Model100Keyboard.Snapshot Keyboard);
+        Trs80Model100Keyboard.Snapshot Keyboard,
+        TpddDrive.Snapshot Tpdd);
 }

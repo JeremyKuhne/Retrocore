@@ -14,8 +14,10 @@ namespace Retrocore.Media.Tpdd;
 ///  <para>
 ///   The disk is a TPDD's, one bank of 40 files. Its files are the folder's files (not its folders, links, or hidden
 ///   or system files) whose names the host and the drive can both carry and whose size is 65,534 bytes at most, in
-///   ordinal order, the first 40 of them; each has attribute <c>'F'</c>. A name from the machine is matched to one of
-///   those exactly, or else ignoring case. The free sectors are the 79 a disk has for files less those the files would
+///   ordinal order, the first 40 of them; each has attribute <c>'F'</c>. The Model 100's DOSes write 6.2 names padded
+///   before the dot (<c>TEST  .DO</c>), as DeskLink serves them, so a host file with such a name (<c>TEST.DO</c>) is
+///   listed padded, and a name from the machine loses the spaces before its dot. It is matched to a file exactly, or
+///   else ignoring case. The free sectors are the 79 a disk has for files less those the files would
 ///   take; the folder does not hold the machine to them, only each file to 65,534 bytes.
 ///  </para>
 ///  <para>
@@ -54,13 +56,13 @@ public sealed class TpddFolder : TpddVolume
     public override TpddModel Model => TpddModel.Tpdd1;
 
     /// <inheritdoc/>
-    public override bool IsWriteProtected { get; }
+    public override bool IsWriteProtected { get; set; }
 
     /// <inheritdoc/>
     public override IReadOnlyList<TpddEntry> List(int bank)
     {
         CheckBank(bank);
-        return [.. Served().Select(file => new TpddEntry(TpddNames.FromText(file.Name), (byte)'F', (int)file.Length))];
+        return [.. Served().Select(file => new TpddEntry(ClientName(file.Name), (byte)'F', (int)file.Length))];
     }
 
     /// <inheritdoc/>
@@ -114,6 +116,7 @@ public sealed class TpddFolder : TpddVolume
     public override byte Append(ReadOnlySpan<byte> data)
     {
         if (_writing is not { } stream) { return TpddError.OpenFormatMismatch; }
+        if (IsWriteProtected) { return TpddError.WriteProtected; }
         try
         {
             if (stream.Length + data.Length > TpddEntry.MaxSize) { return TpddError.FileTooLong; }
@@ -218,12 +221,24 @@ public sealed class TpddFolder : TpddVolume
             if (b is < (byte)' ' or > (byte)'~' || "\\/:*?\"<>|".Contains((char)b)) { return null; }
         }
 
+        // The Model 100's 6.2 names come padded before the dot ("TEST  .DO"); the host's file has none.
         string text = Encoding.ASCII.GetString(trimmed);
-        if (text is "." or ".." || text.EndsWith('.') || text.EndsWith(' ')) { return null; }
+        int dot = text.LastIndexOf('.');
+        if (dot > 0) { text = string.Concat(text.AsSpan(0, dot).TrimEnd(' '), text.AsSpan(dot)); }
+        if (text is "." or ".." || text.StartsWith('.') || text.EndsWith('.') || text.EndsWith(' ')) { return null; }
         string stem = text.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
         if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$") { return null; }
         bool port = stem.Length == 4 && stem[..3] is "COM" or "LPT" && char.IsAsciiDigit(stem[3]);
         return port ? null : text;
+    }
+
+    // The name the machine sees for a host file: a 6.2 name padded to six before its dot, as the Model 100's DOSes
+    // write and look for them; any other as it is.
+    private static byte[] ClientName(string name)
+    {
+        int dot = name.LastIndexOf('.');
+        bool sixTwo = dot is > 0 and <= 6 && name.Length - dot - 1 is 1 or 2 && name.IndexOf('.') == dot;
+        return TpddNames.FromText(sixTwo ? string.Concat(name.AsSpan(0, dot).ToString().PadRight(6), name.AsSpan(dot)) : name);
     }
 
     // The files served, in order: the first 40 the drive can carry.

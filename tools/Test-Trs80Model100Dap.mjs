@@ -11,9 +11,9 @@
 // interrupting logs once per run, and one at $003C once per interrupt. Then a launch with no program boots to the menu,
 // enters BASIC with ENTER, runs a line typed at it, and turns the power off and back on with Reset. A launch's files go
 // on the menu, BASIC's program is read and written through the debugger, LPRINT goes to the printer's file, a line the
-// host sends comes back through the RS-232 port, and a program goes onto a tape with CSAVE and back with CLOAD. The
-// Tandy 102's ROM, when present, boots to the menu too. Without the ROM, everything after the first launch is skipped,
-// which is not a pass.
+// host sends comes back through the RS-232 port, the Portable Disk Drive takes a folder and a disk image, and a program
+// goes onto a tape with CSAVE and back with CLOAD. The Tandy 102's ROM, when present, boots to the menu too. Without
+// the ROM, everything after the first launch is skipped, which is not a pass.
 
 import { resolve, join } from "node:path";
 import { writeFileSync, readFileSync, existsSync, unlinkSync, statSync, mkdtempSync, rmSync } from "node:fs";
@@ -132,7 +132,7 @@ try {
         assert.equal((await request("evaluate", { expression: "PC" })).result, "$E000 (57344)");
         assert.equal((await request("threads")).threads[0].name, "TRS-80 Model 100 80C85");
         const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
-        assert.deepEqual(Object.keys(hardware), ["model", "rom", "optionRom", "memory", "lcd", "clock", "power", "ramImage", "files", "cassette", "sound", "io"]);
+        assert.deepEqual(Object.keys(hardware), ["model", "rom", "optionRom", "memory", "lcd", "clock", "power", "ramImage", "files", "cassette", "tpdd", "sound", "io"]);
         assert.equal(hardware.rom.value, "32 KB, the US Model 100's");
         assert.equal(hardware.memory.value, "32 KB at $8000-$FFFF");
         assert.equal(hardware.clock.value, "uPD1990AC, TP at 256 Hz on RST 7.5");
@@ -317,6 +317,26 @@ try {
         await request("retro/device", { id: "serial", action: "eject" });
         assert.equal(readFileSync(serialOut, "latin1"), "FROM THE HOST!\r\n");
 
+        // The Portable Disk Drive takes a folder, which it serves as a TPDD's disk, or a .pdd1 or .pdd2 image, and is
+        // unplugged when empty.
+        phase("the disk drive");
+        const drive = () => request("retro/devices").then(devices => devices.devices.find(device => device.id === "tpdd"));
+        assert.deepEqual((await drive()).operations, ["insert", "eject", "writeProtect", "save", "folder"]);
+        assert.equal((await drive()).media, null);
+        await request("retro/device", { id: "tpdd", action: "insert", path: files });
+        assert.equal((await drive()).media.label, files);
+        assert.equal((await drive()).media.format, "Folder");
+        const pdd = join(files, "blank.pdd1");
+        writeFileSync(pdd, Buffer.alloc(80 * 1293));
+        await request("retro/device", { id: "tpdd", action: "insert", path: pdd });
+        assert.equal((await drive()).media.format, "PDD1");
+        await request("retro/device", { id: "tpdd", action: "writeProtect", writeProtected: true });
+        assert.equal((await drive()).media.writeProtected, true);
+        const diskHardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
+        assert.equal(diskHardware.tpdd.value, pdd);
+        await request("retro/device", { id: "tpdd", action: "eject" });
+        assert.equal((await drive()).media, null);
+
         // CSAVE records onto a tape in the recorder, a changed tape that saving writes to its WAV file, and a launch
         // with that file as its cassette CLOADs the program back.
         phase("recording a tape");
@@ -332,12 +352,13 @@ try {
         assert.equal(ejected.cassette.path, null);
         assert.ok(statSync(tape).size > 100000, "the WAV file holds the recording");
         events.length = 0;
-        await request("launch", { machine: "trs80-model100", roms: "dumps", stopOnEntry: false, speed: "max", cassette: tape });
+        await request("launch", { machine: "trs80-model100", roms: "dumps", stopOnEntry: false, speed: "max", cassette: tape, tpdd: files });
         await request("setExceptionBreakpoints", { filters: [] });
         await request("configurationDone");
         const tapeMenu = await screen(screenText => screenText.includes("Select:"), "the menu with a tape in");
         const tapeHardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
         assert.equal(tapeHardware.cassette.value, tape);
+        assert.equal(tapeHardware.tpdd.value, files, "the launch's tpdd puts the folder in the drive");
         await screen((_, running) => running.cycles > tapeMenu.cycles + 2 * 2457600, "two seconds at the menu");
         await type("BASIC\r");
         await screen(screenText => /^Ok$/m.test(screenText), "BASIC from the menu");
@@ -367,7 +388,7 @@ try {
     console.log(skipped.length === 0
         ? "Model 100 DAP integration passed: the missing-ROM messages, a source's breakpoint, call stack, registers, a breakpoint in the ROM's SDK source, "
             + "step out and LCD output, a logpoint met once a run through RST 7.5, the menu, BASIC, POWER OFF and Reset, a RAM image resumed in a new session, "
-            + "a launch's files on the menu, BASIC's program read and written, LPRINT to the printer's file, a line from the host through the RS-232 port and back, a tape CSAVEd and CLOADed, and the "
+            + "a launch's files on the menu, BASIC's program read and written, LPRINT to the printer's file, a line from the host through the RS-232 port and back, a folder and a disk image in the disk drive, a tape CSAVEd and CLOADed, and the "
             + "Tandy 102's menu."
         : `Model 100 DAP integration checked the missing-ROM messages${skipped.length === 1 && existsSync(model100) ? " and the Model 100" : ""}; `
             + `skipped (inconclusive, not passed): ${skipped.join("; ")}.`);

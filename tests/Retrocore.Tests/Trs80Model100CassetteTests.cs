@@ -5,6 +5,7 @@
 using Retrocore.Debug;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -15,6 +16,34 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class Trs80Model100CassetteTests
 {
+    /// <summary>
+    ///  A saved configuration remembers a folder in the disk drive and its lock, and puts it back.
+    /// </summary>
+    [TestMethod]
+    public void ConfigurationRemembersADiskDrivesFolder()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-tpdd-config").FullName;
+        try
+        {
+            Trs80Model100Machine machine = new(new(), new(new byte[Trs80Model100Roms.RomSize]));
+            Trs80Model100DebugTarget target = new(machine);
+            Trs80Model100DiskDrive drive = machine.Bus.Serial.DiskDrive;
+            target.InsertDisk(folder);
+            drive.Drive.Volume?.IsWriteProtected = true;
+            JsonObject saved = MachineConfiguration.Capture(target);
+            (saved["media"]?["tpdd"]?.String("path")).Should().Be(folder);
+
+            drive.Eject();
+            MachineConfiguration.Restore(target, saved).Should().BeEmpty();
+            drive.Folder?.Path.Should().Be(folder);
+            (drive.Media?.WriteProtected).Should().BeTrue();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     /// <summary>
     ///  Fast and unsupported Skip follow the Model 100's actual tape motion.
     /// </summary>
@@ -158,7 +187,7 @@ public sealed class Trs80Model100CassetteTests
         bus.Audio.Flush();
         changes.Should().BeGreaterThan(100, "the timer toggles the buzzer");
         sink.Peak.Should().BeGreaterThan(0.1f);
-        machine.Devices.Should().Equal(bus.CassetteDrive, bus.Printer, bus.Serial.Device);
+        machine.Devices.Should().Equal(bus.CassetteDrive, bus.Serial.DiskDrive, bus.Printer, bus.Serial.Device);
 
         // The motor stops with the power.
         bus.CassetteDrive.Record(new Trs80Model100Tape(), "tape.wav");

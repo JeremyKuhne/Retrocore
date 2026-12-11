@@ -366,6 +366,12 @@ internal sealed partial class Trs80Model100DebugTarget
                 "SOD and SID, the motor on port $E0 bit 3; the launch's cassette option puts a WAV file's tape in.",
                 [_machine.Bus.CassetteDrive.Id]),
             new(
+                "tpdd",
+                "Disk drive",
+                _machine.Bus.Serial.DiskDrive.Media?.Label ?? "unplugged",
+                "A Portable Disk Drive on the RS-232 port while it holds a .pdd1 or .pdd2 disk or a host folder; the launch's tpdd option puts one in.",
+                [_machine.Bus.Serial.DiskDrive.Id]),
+            new(
                 "sound",
                 "Sound",
                 SoundMode == "off" ? "off" : "piezo buzzer",

@@ -967,6 +967,11 @@
           "group": "2_media@1"
         },
         {
+          "command": "retrocore.device.insertFolder",
+          "when": "view == retrocore.drives && viewItem =~ /\\bfolder\\b/",
+          "group": "2_media@2"
+        },
+        {
           "command": "retrocore.device.ejectedSave",
           "when": "view == retrocore.drives && viewItem =~ /\\bejectedDisk\\b/",
           "group": "inline@1"
@@ -1182,6 +1187,10 @@
         },
         {
           "command": "retrocore.device.insert",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.insertFolder",
           "when": "false"
         },
         {
@@ -1603,6 +1612,11 @@
         "command": "retrocore.device.insert",
         "title": "Insert Media...",
         "icon": "$(add)"
+      },
+      {
+        "command": "retrocore.device.insertFolder",
+        "title": "Insert Folder...",
+        "icon": "$(folder)"
       },
       {
         "command": "retrocore.device.record",
@@ -2178,6 +2192,10 @@
                 ],
                 "default": "none",
                 "description": "Model I: a double-density doubler: percom (selected by $FE/$FF commands, as NEWDOS/80 expects), tandy (the Radio Shack doubler, selected by $80/$A0 sector writes) or both."
+              },
+              "tpdd": {
+                "type": "string",
+                "description": "Model 100 and Tandy 102: a .pdd1 disk image (a Portable Disk Drive) or .pdd2 (a Portable Disk Drive 2), or a folder on the host served as a disk, in a disk drive on the RS-232 port, for TS-DOS and the drive's other DOSes."
               },
               "cassette": {
                 "type": "string",

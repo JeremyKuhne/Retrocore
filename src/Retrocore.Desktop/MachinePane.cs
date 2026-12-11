@@ -324,6 +324,11 @@ internal sealed class MachinePane : ScrollViewer
         // recovery journal kept from its last run.
         List<TreeAction> inline = [];
         if (device.Can(MediaOperations.Insert)) { inline.Add(new("add", "Insert Media...", () => _ = Insert(device))); }
+        if (device.Can(MediaOperations.Folder))
+        {
+            inline.Add(new("folder", "Insert Folder...", () => _ = InsertFolder(device)));
+        }
+
         // A tape drive with keys, as the PET's Datasettes have, presses them on the tape in it. Others record to a
         // file named first. Either way a recording is a changed tape, saved as a disk is.
         bool deck = device.Kind == DeviceKind.TapeDrive && device.Can(MediaOperations.Keys);
@@ -1272,6 +1277,21 @@ internal sealed class MachinePane : ScrollViewer
         });
 
         if (files.Count != 0 && files[0].TryGetLocalPath() is { } path)
+        {
+            Act(device, "insert", new JsonObject { ["path"] = path });
+        }
+    }
+
+    // A drive that serves a folder on the host as its disk, such as the Model 100's Portable Disk Drive.
+    private async Task InsertFolder(DeviceState device)
+    {
+        IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = $"Insert a folder in {device.Info.Name}",
+            AllowMultiple = false,
+        });
+
+        if (folders.Count != 0 && folders[0].TryGetLocalPath() is { } path)
         {
             Act(device, "insert", new JsonObject { ["path"] = path });
         }

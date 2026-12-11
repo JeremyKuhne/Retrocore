@@ -25,7 +25,11 @@ public sealed partial class Trs80Model100Machine
             Processor = machine.Processor.CaptureState();
             Bus = machine.Bus.CaptureState();
             IsPoweredOff = machine.IsPoweredOff;
-            Media = [MediumMark.Of(machine.Bus.CassetteDrive, machine.Bus.CassetteDrive.Info.Name)];
+            Media =
+            [
+                MediumMark.Of(machine.Bus.CassetteDrive, machine.Bus.CassetteDrive.Info.Name),
+                MediumMark.Of(machine.Bus.Serial.DiskDrive, machine.Bus.Serial.DiskDrive.Info.Name)
+            ];
         }
 
         /// <summary>

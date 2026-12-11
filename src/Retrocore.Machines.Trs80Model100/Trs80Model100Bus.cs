@@ -30,7 +30,7 @@ namespace Retrocore.Machines.Trs80Model100;
 ///     driver 8, bit 1 selects driver 9, bit 2 picks the beeper's source, bit 3 puts the UART on the modem, bit 4 turns
 ///     the power off, bit 5 is the beeper's level, and bits 6 and 7 are RS-232 DTR and RTS, active low. Port C reads
 ///     the clock's DATA OUT (bit 0), the printer's BUSY low and high (bits 1 and 2), the bar-code wand (bit 3), and
-///     RS-232 CTS and DSR, active low (bits 4 and 5).
+///     RS-232 CTS and DSR, active low (bits 4 and 5), asserted while the Portable Disk Drive is plugged in.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -284,6 +284,7 @@ public sealed partial class Trs80Model100Bus : IBus<ushort, byte>, IPortBus<usho
     {
         Pio.Reset();
         Serial.Uart.Reset();
+        Serial.ClearFromDrive();
         Lcd.Reset();
         _control = 0;
         Clock.SetStrobe(strobe: false);
@@ -310,8 +311,10 @@ public sealed partial class Trs80Model100Bus : IBus<ushort, byte>, IPortBus<usho
         }
     }
 
-    // Port C's inputs: the clock's DATA OUT, the printer not busy, no wand, and RS-232 CTS and DSR not asserted.
-    private byte PortC => (byte)((Clock.DataOut ? 1 : 0) | 0x02 | 0x30);
+    // Port C's inputs: the clock's DATA OUT, the printer not busy, no wand, and RS-232 CTS and DSR (active low),
+    // which the Portable Disk Drive's cable asserts while it is plugged in and the UART is not on the modem, and
+    // nothing else does.
+    private byte PortC => (byte)((Clock.DataOut ? 1 : 0) | 0x02 | (Serial.DiskDrive.Connected && !Serial.OnModem ? 0 : 0x30));
 
     private void PortAWritten(byte value)
     {

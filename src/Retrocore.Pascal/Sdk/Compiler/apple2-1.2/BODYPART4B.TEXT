@@ -7,7 +7,7 @@
           KeepRoutineResident *)
 
       (** Makes a string or a character a packed array of characters, for one
-          compared or assigned to it.
+          compared to it.
           Also: MAKEPA (UCSD20) *)
       PROCEDURE MakePackedArray(VAR StringConstantType: Structure;
           ArrayStructure: Structure);

@@ -17,9 +17,10 @@
         IncrementChecked
         TakeSegmentSlot *)
 
-  (** Reports error ErrorCode at the current line: shows the line and asks
-      whether to continue, stop or edit; a fatal error (above 400) or ESC
-      stops the Compiler, and E goes to the Editor at the error. *)
+  (** Reports error ErrorCode at the current line: shows the line (with its
+      prompt unless quiet) and waits for a key to continue, stop or edit; a
+      fatal error (above 400) or ESC stops the Compiler, and E goes to the
+      Editor at the error. *)
   PROCEDURE Error;
     VAR
       (** The key pressed.

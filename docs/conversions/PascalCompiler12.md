@@ -36,7 +36,7 @@ others in order, one of them, `SYSGLOBALS.TEXT`, from `src/Retrocore.Pascal/Sdk/
 - **PC12-4. 1.2's own names.** Two things 1.3 doesn't have: `FileTitle`, the `STRING[40]` type of a file's title
   (`$I`, `$L`), and `EscapeKey`, the system's global that ends `Error`'s wait for a key, where 1.3 uses `CHR(27)`:
   II.0's `USERINFO.ALTMODE`, which follows `SLOWTERM` and `STUPID` in the listing (UCSD20). Both versions then stop
-  the Compiler for `CHR(27)`, or for an error above 400 whatever the key.
+  the Compiler for `CHR(27)`, or for an error above 400 whatever key ends the wait.
   [PascalCompiler12Renames.md](PascalCompiler12Renames.md) has the two; every other name is 1.3's, in
   [PascalCompiler13Renames.md](PascalCompiler13Renames.md).
 - **PC12-5. The docs.** A doc is 1.3's where the code is the same; all but 19 are word for word. The others say what

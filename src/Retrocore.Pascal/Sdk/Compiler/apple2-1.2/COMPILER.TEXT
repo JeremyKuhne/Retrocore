@@ -18,8 +18,9 @@
     It is 1.3's Compiler, in Compiler/apple2-1.3, without what 1.3 added,
     such as OTHERWISE, the byte and word streams, the listing file prompt,
     and the 6502 code of IDSEARCH and TREESEARCH, which 1.2 calls as standard
-    procedures; and with smaller limits (a code buffer of 1,300 bytes, 150
-    routines a segment). The names are 1.3's for what both have.
+    procedures; and with smaller limits (a code buffer of 1,300 bytes,
+    routine numbers up to 149 a segment). The names are 1.3's for what both
+    have.
 
     Building: put the files on Pascal volumes with room, name each file's
     volume in its directive here (SOURCE:DECLARAT1.TEXT), and compile this

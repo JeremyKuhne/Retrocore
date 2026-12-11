@@ -80,7 +80,7 @@ VAR
   SlowTerminal: BOOLEAN;
   (** The system's escape key, which ends the wait for a key at an error's
       prompt, as space and E do; the Compiler stops for CHR(27), or for an
-      error above 400 whatever the key.
+      error above 400 whatever key ends the wait.
       Also: ALTMODE (UCSD20) *)
   EscapeKey: CHAR;
 

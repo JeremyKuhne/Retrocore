@@ -29,9 +29,16 @@ public sealed class AssemblyOptions
     /// <param name="variant">An existing CPU variant.</param>
     /// <param name="origin">The load address.</param>
     /// <param name="imageSize">The full output size.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The origin or size is outside the 6502's 64 KiB.</exception>
     public AssemblyOptions(ProcessorVariant variant, int origin, int imageSize)
         : this(VariantName(variant), origin, imageSize)
     {
+        // Every 6502 variant addresses 64 KiB, so its options can say so before assembly does.
+        if (origin > InstructionEncoding.AddressSpaceSize - imageSize)
+        {
+            string name = origin >= InstructionEncoding.AddressSpaceSize ? nameof(origin) : nameof(imageSize);
+            throw new ArgumentOutOfRangeException(name);
+        }
     }
 
     /// <summary>
@@ -41,13 +48,20 @@ public sealed class AssemblyOptions
     /// <param name="origin">The address of the first image byte.</param>
     /// <param name="imageSize">The image size in bytes.</param>
     /// <exception cref="ArgumentException"><paramref name="cpu"/> is empty.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The origin or size is outside the address space.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  The origin or size is outside the widest address space the assembler supports; assembly then checks them
+    ///  against the widest of the source's CPUs.
+    /// </exception>
     public AssemblyOptions(string cpu, int origin, int imageSize)
     {
         // The generator's .NET Standard 2.0 lacks ArgumentException.ThrowIfNullOrWhiteSpace.
         if (string.IsNullOrWhiteSpace(cpu)) { throw new ArgumentException("A CPU name is required.", nameof(cpu)); }
-        if (origin < 0 || origin > ushort.MaxValue) { throw new ArgumentOutOfRangeException(nameof(origin)); }
-        if (imageSize <= 0 || imageSize > InstructionEncoding.AddressSpaceSize - origin)
+        if (origin < 0 || origin >= InstructionEncoding.MaximumAddressSpaceSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(origin));
+        }
+
+        if (imageSize <= 0 || imageSize > InstructionEncoding.MaximumAddressSpaceSize - origin)
         {
             throw new ArgumentOutOfRangeException(nameof(imageSize));
         }

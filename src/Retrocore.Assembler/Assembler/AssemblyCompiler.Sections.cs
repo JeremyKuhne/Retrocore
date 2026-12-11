@@ -121,13 +121,27 @@ internal static partial class AssemblyCompiler
         LayoutStatement[] statements,
         int count,
         List<LayoutSection> sections,
+        InstructionSet codes,
+        List<InstructionSet>? cpuSettings,
         List<AssemblyError> errors)
     {
         foreach (LayoutStatement statement in statements.AsSpan(0, count))
         {
             if (statement.Size == 0) { continue; }
+
+            // As in Layout, an instruction is bounded by its own CPU, and anything else by the widest in the source.
+            InstructionSet own = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
+            int addressSpace = InstructionEncoding.AddressSpace(own);
+            if (statement.Kind != LayoutOperation.Instruction && cpuSettings is not null)
+            {
+                foreach (InstructionSet set in cpuSettings)
+                {
+                    addressSpace = Math.Max(addressSpace, InstructionEncoding.AddressSpace(set));
+                }
+            }
+
             if (statement.Address < 0
-                || statement.Size > InstructionEncoding.AddressSpaceSize - statement.Address
+                || statement.Size > addressSpace - statement.Address
                 || (!statement.IsDummy && statement.Size > sections[statement.Section].Capacity - statement.Offset))
             {
                 errors.Add(new(statement.Line, "Statement exceeds the current section."));
@@ -171,7 +185,7 @@ internal static partial class AssemblyCompiler
         return symbols.Declare(name);
     }
 
-    private static bool PlaceSections(List<LayoutSection> sections)
+    private static bool PlaceSections(List<LayoutSection> sections, int addressSpace)
     {
         bool changed = false;
         int precedingEnd = sections[0].Origin;
@@ -196,16 +210,20 @@ internal static partial class AssemblyCompiler
                 }
 
                 int origin = definition.Origin ?? AlignAddress(preceding, definition.Alignment);
-                int bound = definition.Memory?.End ?? InstructionEncoding.AddressSpaceSize;
+                int bound = definition.Memory?.End ?? addressSpace;
                 int capacity = definition.Size ?? bound - origin;
                 bool emptyEnd = definition.Memory is not null && capacity == 0 && origin == bound && previousSize == 0;
                 if (origin < 0
-                    || (origin > ushort.MaxValue && !emptyEnd)
+                    || (origin >= addressSpace && !emptyEnd)
                     || capacity < 0
                     || (capacity == 0 && definition.Memory is null)
-                    || capacity > InstructionEncoding.AddressSpaceSize - origin)
+                    || capacity > addressSpace - origin
+                    || definition.RunOrigin >= addressSpace
+                    || (definition.Origin is null && definition.Alignment > addressSpace))
                 {
-                    throw new AssemblyError(section.Line, $"Section '{section.Name}' must fit within the 64 KiB address space.");
+                    throw new AssemblyError(
+                        section.Line,
+                        $"Section '{section.Name}' must fit within the {AddressSpaceText(addressSpace)} address space.");
                 }
 
                 changed |= section.Origin != origin;
@@ -285,7 +303,7 @@ internal static partial class AssemblyCompiler
                 throw new AssemblyError(statement.Line, $"Duplicate section '{name}'.");
             }
 
-            LayoutSection definition = SectionOperands(in statement, symbols, context.Address);
+            LayoutSection definition = SectionOperands(in statement, symbols, context.Address, context.AddressSpace);
             selected.Origin = definition.Origin;
             selected.RunOrigin = definition.RunOrigin;
             selected.Capacity = definition.Capacity;

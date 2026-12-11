@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M6502;
+using Retrocore.Isa;
 
 namespace Retrocore.Assembler;
 
@@ -17,6 +18,35 @@ internal static class InstructionEncoding
     ///  The number of bytes addressable by a 16-bit CPU.
     /// </summary>
     internal const int AddressSpaceSize = ushort.MaxValue + 1;
+
+    /// <summary>
+    ///  The number of bytes addressable by the widest CPU the assembler supports, the 68000's 24-bit bus.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Options, section declarations and linker configurations are checked against this bound when they are created;
+    ///   layout then checks them against the widest address space of the source's CPUs, and each instruction against
+    ///   its own CPU's (see <see cref="AddressSpace"/>).
+    ///  </para>
+    /// </remarks>
+    internal const int MaximumAddressBits = 24;
+
+    /// <summary>
+    ///  The number of bytes in a <see cref="MaximumAddressBits"/>-bit address space.
+    /// </summary>
+    internal const int MaximumAddressSpaceSize = 1 << MaximumAddressBits;
+
+    /// <summary>
+    ///  Gets the number of bytes a CPU's addresses reach.
+    /// </summary>
+    /// <param name="set">The CPU's instruction set.</param>
+    /// <returns>The address space size, at most <see cref="MaximumAddressSpaceSize"/>.</returns>
+    /// <exception cref="AssemblyError">The CPU's addresses are wider than the assembler supports.</exception>
+    internal static int AddressSpace(InstructionSet set) => set.AddressBits <= MaximumAddressBits
+        ? 1 << set.AddressBits
+        : throw new AssemblyError(
+            line: 0,
+            $"The {set.Name} has {set.AddressBits}-bit addresses; the assembler supports {MaximumAddressBits}.");
 
     /// <summary>
     ///  The number of opcode encodings in a complete CPU map.

@@ -397,12 +397,12 @@ internal sealed partial class AssemblyLinker
         }
 
         Unknown(values);
-        if (alignment <= 0 || alignment > 65536)
+        if (alignment <= 0 || alignment > InstructionEncoding.MaximumAddressSpaceSize)
         {
             throw Failure("Segment alignment must be positive and within the address space.");
         }
 
-        if (origin is < 0 or > ushort.MaxValue)
+        if (origin is < 0 or >= InstructionEncoding.MaximumAddressSpaceSize)
         {
             throw Failure($"Segment '{name}' must start within the address space.");
         }

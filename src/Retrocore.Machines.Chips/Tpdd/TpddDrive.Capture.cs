@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Tpdd;
+
 namespace Retrocore.Machines.Chips.Tpdd;
 
 public sealed partial class TpddDrive
@@ -45,7 +47,8 @@ public sealed partial class TpddDrive
     /// <remarks>
     ///  <para>
     ///   A file open to write is opened again at its end, as the volume's own write was not captured; if the volume no
-    ///   longer has it, the file is closed. A volume in the drive keeps its own model.
+    ///   longer has it, the file is closed. A volume in the drive keeps its own model, so a TPDD-2's drive is never
+    ///   left in FDC-emulation mode, and a reference to a bank the volume lacks is dropped.
     ///  </para>
     /// </remarks>
     public void RestoreState(Snapshot snapshot)
@@ -53,7 +56,7 @@ public sealed partial class TpddDrive
         ArgumentNullException.ThrowIfNull(snapshot);
         Volume?.EndWrite();
         _model = Volume?.Model ?? snapshot.Model;
-        _fdc = snapshot.Fdc;
+        _fdc = snapshot.Fdc && _model == TpddModel.Tpdd1;
         _syncs = snapshot.Syncs;
         _received = snapshot.Received;
         snapshot.Request.CopyTo(_request, 0);
@@ -66,7 +69,7 @@ public sealed partial class TpddDrive
         _secondPass = snapshot.SecondPass;
         _openMode = snapshot.OpenMode;
         _readData = snapshot.ReadData;
-        _readOffset = snapshot.ReadOffset;
+        _readOffset = Math.Clamp(snapshot.ReadOffset, 0, _readData.Length);
         _line.Clear().Append(snapshot.Line);
         _fdcData.Clear();
         _fdcData.AddRange(snapshot.FdcData);
@@ -78,6 +81,7 @@ public sealed partial class TpddDrive
         Reads = snapshot.Reads;
         Writes = snapshot.Writes;
 
+        if (Volume is not null && _referenceBank >= Volume.Banks) { _referenced = false; }
         if (_openMode is OpenWrite or OpenAppend
             && (Volume is null || _referenceBank >= Volume.Banks || Volume.BeginAppend(_referenceBank, _reference) != 0))
         {

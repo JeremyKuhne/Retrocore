@@ -88,7 +88,11 @@ public sealed class TpddDirectory : TpddVolume
     public override int Banks => _disk.Model == TpddModel.Tpdd2 ? 2 : 1;
 
     /// <inheritdoc/>
-    public override bool IsWriteProtected => _disk.IsWriteProtected;
+    public override bool IsWriteProtected
+    {
+        get => _disk.IsWriteProtected;
+        set => _disk.IsWriteProtected = value;
+    }
 
     private bool IsTpdd2 => _disk.Model == TpddModel.Tpdd2;
 

@@ -97,12 +97,17 @@ public sealed class Trs80Model100TpddTests
             Press(machine, '\r');
             File.ReadAllText(Path.Join(folder, "TEST.DO")).Should().Be("HELLO, DISK\r\n");
 
+            // The RAM's view shows no HOST.DO until it is loaded from the folder's.
             string disk = Press(machine, F4);
+            disk.Should().Contain("HOST  .DO", disk);
+            string before = Press(machine, F4);
+            before.Should().Contain("TEST  .DO", before).And.NotContain("HOST", before);
+            disk = Press(machine, F4);
             disk.Should().Contain("HOST  .DO", disk);
             Press(machine, F1);
             string loaded = Press(machine, '\r');
             string ram = Press(machine, F4);
-            ram.Should().Contain("HOST  .DO", loaded + ram);
+            ram.Should().Contain("HOST  .DO", loaded + ram).And.Contain("TEST  .DO", ram);
         }
         finally
         {

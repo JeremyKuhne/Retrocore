@@ -21,7 +21,9 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </remarks>
     /// <param name="path">The image or the folder.</param>
     /// <exception cref="ArgumentException">Neither a file nor a folder is there.</exception>
-    /// <exception cref="InvalidDataException">The file is not a .pdd1 or .pdd2 image.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The file is not a .pdd1 or .pdd2 image, or its name says one model and it holds the other.
+    /// </exception>
     internal void InsertDisk(string path)
     {
         string full = Path.GetFullPath(path);
@@ -37,6 +39,13 @@ internal sealed partial class Trs80Model100DebugTarget
         byte[] bytes = File.ReadAllBytes(full);
         TpddDisk disk = TpddDisk.Load(bytes);
         string format = Trs80Model100DiskDrive.Format(disk);
+        string extension = Path.GetExtension(full);
+        if ((extension.Equals(".pdd1", StringComparison.OrdinalIgnoreCase) && format != "PDD1")
+            || (extension.Equals(".pdd2", StringComparison.OrdinalIgnoreCase) && format != "PDD2"))
+        {
+            throw new InvalidDataException($"{full} holds a {format} disk, not a {extension[1..].ToUpperInvariant()} disk.");
+        }
+
         drive.Eject();
         MediaActions.Register(disk, full, TpddDiskCodec.For(format), bytes);
         drive.Insert(disk, full);

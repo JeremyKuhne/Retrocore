@@ -193,9 +193,10 @@ internal static class MachineConfiguration
         return before == true && device is Apple2FloppyDrive ? null : before;
     }
 
-    // An image the host inserted from a file that is still there. A tape's file is its image too, while it records: a
-    // recording's file is written blank as it starts and saved like a disk's, so the tape goes back in to play, and
-    // the recovery journal puts back what was not saved.
-    private static bool Reinsertable(MediaState media) =>
-        Path.IsPathFullyQualified(media.Label) && File.Exists(media.Label);
+    // An image the host inserted from a file that is still there, or a folder a drive serves (the Model 100's disk
+    // drive) that is still there. A tape's file is its image too, while it records: a recording's file is written blank
+    // as it starts and saved like a disk's, so the tape goes back in to play, and the recovery journal puts back what
+    // was not saved.
+    private static bool Reinsertable(MediaState media) => Path.IsPathFullyQualified(media.Label)
+        && (File.Exists(media.Label) || (media.Format == "Folder" && Directory.Exists(media.Label)));
 }

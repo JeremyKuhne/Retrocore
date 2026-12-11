@@ -532,8 +532,10 @@ public sealed class Trs80Model100MachineTests
         // Unread, the answer's first bytes are overrun by its last.
         SendToLine(machine, [.. "ZZ"u8, 0x07, 0x00, 0xF8]);
         machine.Run(1280 * 8);
+        bus.Serial.Uart.HasData.Should().BeTrue();
         bus.In(0xC8).Should().Be(0xEC);
         (bus.Serial.Uart.Status & Uart6402.OverrunError).Should().NotBe(0);
+        bus.Serial.Uart.HasData.Should().BeFalse();
 
         // The machine's state keeps the drive's: a request half taken is taken again after a restore.
         SendToLine(machine, [.. "ZZ"u8, 0x07]);
@@ -544,13 +546,83 @@ public sealed class Trs80Model100MachineTests
         machine.Restore(state);
         SendToLine(machine, [0x00, 0xF8]);
         machine.Run(1280 * 8);
-        bus.In(0xC8).Should().Be(0xEC, "the restored drive finished the request");
+        bus.Serial.Uart.HasData.Should().BeTrue("the restored drive finished the request");
+        bus.In(0xC8).Should().Be(0xEC);
 
         // Ejected, the drive is unplugged: what the UART sends is the host's again, and CTS and DSR drop.
         bus.Serial.DiskDrive.Eject().Should().NotBeNull();
         (bus.In(0xBB) & 0x30).Should().Be(0x30);
         SendToLine(machine, [0x13]);
         bus.Serial.Stopped.Should().BeTrue("XOFF is flow control again");
+    }
+
+    /// <summary>
+    ///  The drive's answers follow the line: the state keeps those not yet delivered; a change of disk, the UART on the
+    ///  modem or the timer stopped loses them; and while the drive is plugged in the host's characters wait and the
+    ///  modem drops CTS and DSR.
+    /// </summary>
+    [TestMethod]
+    public void DiskDriveAnswersFollowTheLine()
+    {
+        Trs80Model100Machine machine = Build($"{Setup}\n        hlt");
+        Trs80Model100Bus bus = machine.Bus;
+        StartSerial(bus);
+        bus.Out(0xBA, 0x25);
+        machine.Run(1280 * 2);
+        bus.Serial.CanReceive.Should().BeTrue("the host may send while the drive is unplugged");
+        bus.Serial.DiskDrive.Insert(TpddDisk.Create(TpddModel.Tpdd1), "blank");
+        bus.Serial.CanReceive.Should().BeFalse("the drive has the connector");
+
+        // Captured with the answer queued, the state delivers the same answer again.
+        byte[] request = [.. "ZZ"u8, 0x07, 0x00, 0xF8];
+        SendToLine(machine, request[..^1]);
+        while ((bus.Serial.Uart.Status & Uart6402.TransmitBufferEmpty) == 0) { machine.Run(10); }
+        bus.Out(0xC8, request[^1]);
+        while (bus.Serial.FromDriveQueue.Length == 0) { machine.Run(10); }
+        bus.In(0xC8).Should().Be(0x12, "the line delivers the first at once");
+        MachineState state = machine.Capture();
+        ReadAnswer(machine).Should().Equal(0x01, 0x00, 0xEC);
+        machine.Restore(state);
+        ReadAnswer(machine).Should().Equal(0x01, 0x00, 0xEC);
+
+        // A change of disk loses what is queued.
+        machine.Restore(state);
+        bus.Serial.DiskDrive.Eject();
+        bus.Serial.DiskDrive.Insert(TpddDisk.Create(TpddModel.Tpdd1), "blank");
+        ReadAnswer(machine).Should().BeEmpty();
+
+        // So does the UART on the modem, which also drops CTS and DSR.
+        machine.Restore(state);
+        bus.Out(0xBA, 0x2D);
+        (bus.In(0xBB) & 0x30).Should().Be(0x30, "the drive's cable is not the modem's");
+        machine.Run(1280 * 8);
+        bus.Out(0xBA, 0x25);
+        (bus.In(0xBB) & 0x30).Should().Be(0);
+        ReadAnswer(machine).Should().BeEmpty();
+
+        // And the timer stopped.
+        machine.Restore(state);
+        bus.Out(0xB8, 0x43);
+        machine.Run(1280 * 8);
+        StartSerial(bus);
+        ReadAnswer(machine).Should().BeEmpty();
+    }
+
+    // Reads what arrives at the UART until the line has been quiet for eight characters' time.
+    private static List<byte> ReadAnswer(Trs80Model100Machine machine)
+    {
+        List<byte> answer = [];
+        for (int quiet = 0; quiet < 1280 * 8; quiet += 10)
+        {
+            machine.Run(10);
+            if (machine.Bus.Serial.Uart.HasData)
+            {
+                answer.Add(machine.Bus.In(0xC8));
+                quiet = 0;
+            }
+        }
+
+        return answer;
     }
 
     /// <summary>

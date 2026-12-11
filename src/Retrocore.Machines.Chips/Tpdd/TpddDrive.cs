@@ -31,9 +31,11 @@ namespace Retrocore.Machines.Chips.Tpdd;
 ///   The drive answers at once; a real one takes a moment to seek and turn. A read at the end of a file returns no
 ///   data, and a write is answered, as pdd.sh finds real drives do; a write's data is 1 to 128 bytes. The TPDD-2's
 ///   directory reference closes with an empty entry, as pdd.sh waits for, and takes its status with bank 1's bit
-///   (<c>$47</c>) too, as pdd.sh sends it. The TPDD's FDC-emulation mode reaches only a disk: a folder has no sectors,
-///   and it reports one unformatted (<c>$A0</c>); a folder is a TPDD's disk, so the TPDD-2's sector buffer never meets
-///   one. FDC-emulation mode takes the first command letter in a line's last 32 characters and reads a missing or
+///   (<c>$47</c>) too, as pdd.sh sends it. A TPDD lists its directory as its firmware does, the files with the asked
+///   attribute first and then the rest, and keeps one state for the reference and the listing, which a read, write,
+///   close or delete ends; a TPDD-2 lists its bank in directory order, its firmware's order not traced. The TPDD's
+///   FDC-emulation mode reaches only a disk: a folder has no sectors, and it reports one unformatted (<c>$A0</c>); a
+///   folder is a TPDD's disk, so the TPDD-2's sector buffer never meets one. FDC-emulation mode takes the first command letter in a line's last 32 characters and reads a missing or
 ///   unreadable number as the manual's default (the sector 0, the logical sector 1, F's and G's size code 3, 256
 ///   bytes); a negative one is a parameter error (<c>$21</c>), as dlplus answers, but for D, which takes none, and M,
 ///   which leaves the mode only for M1. F's and G's first number is the size code, not a sector, so a large one is not
@@ -211,15 +213,15 @@ public sealed partial class TpddDrive
     {
         Volume?.EndWrite();
         Forget();
-        _syncs = 0;
-        _received = 0;
         _fdc = false;
         Array.Clear(_ram);
     }
 
-    // What a disk change ends: the reference, open file and listings, and an FDC-emulation command half done.
+    // What a disk change ends: a request or FDC-emulation command half received, the reference, open file and listings.
     private void Forget()
     {
+        _syncs = 0;
+        _received = 0;
         _line.Clear();
         _fdcData.Clear();
         _fdcAwaiting = 0;
@@ -311,10 +313,13 @@ public sealed partial class TpddDrive
                 _referenceAttribute = data[TpddEntry.NameSize];
                 _referenceBank = bank;
                 _referenced = _reference[0] != 0;
+                _listing = false;
                 Access(write: false);
                 EntryReturn(volume, bank, _referenced ? volume.Find(bank, _reference) : null);
                 break;
             case 1 when _model == TpddModel.Tpdd1:
+                // The firmware keeps one state for the reference and the listing, so a listing ends the reference.
+                _referenced = false;
                 _listing = true;
                 _secondPass = false;
                 _cursor[0] = -1;
@@ -434,6 +439,7 @@ public sealed partial class TpddDrive
 
     private void CloseFile()
     {
+        EndReference();
         if (Volume is { } volume) { EndFile(volume); }
         Normal(TpddError.None);
     }
@@ -451,6 +457,7 @@ public sealed partial class TpddDrive
         if (Volume is null) { Normal(TpddError.NoDisk); return; }
         if (_openMode == 0) { Normal(TpddError.NoFileName); return; }
         if (_openMode != OpenRead) { Normal(TpddError.OpenFormatMismatch); return; }
+        EndReference();
         int count = Math.Min(128, _readData.Length - _readOffset);
         Send(ReadReturn, _readData.AsSpan(_readOffset, count));
         _readOffset += count;
@@ -463,6 +470,7 @@ public sealed partial class TpddDrive
         if (_openMode == 0) { Normal(TpddError.NoFileName); return; }
         if (_openMode is not (OpenWrite or OpenAppend)) { Normal(TpddError.OpenFormatMismatch); return; }
         if (data.Length is < 1 or > 128) { Normal(TpddError.Parameter); return; }
+        EndReference();
         byte error = volume.Append(data);
         if (error == TpddError.None) { Access(write: true); }
         Normal(error);
@@ -475,7 +483,17 @@ public sealed partial class TpddDrive
         EndFile(volume);
         byte error = volume.Delete(bank, _reference);
         if (error == TpddError.None) { Access(write: true); }
+        EndReference();
         Normal(error);
+    }
+
+    // The TPDD's firmware forgets the reference and any listing once a file is read, written, closed or deleted; the
+    // file stays open. The TPDD-2 keeps its reference.
+    private void EndReference()
+    {
+        if (_model != TpddModel.Tpdd1) { return; }
+        _referenced = false;
+        _listing = false;
     }
 
     private void RenameFile(int bank, ReadOnlySpan<byte> data)

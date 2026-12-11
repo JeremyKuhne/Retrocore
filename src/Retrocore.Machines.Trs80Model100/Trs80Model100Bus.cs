@@ -284,6 +284,7 @@ public sealed partial class Trs80Model100Bus : IBus<ushort, byte>, IPortBus<usho
     {
         Pio.Reset();
         Serial.Uart.Reset();
+        Serial.ClearFromDrive();
         Lcd.Reset();
         _control = 0;
         Clock.SetStrobe(strobe: false);
@@ -312,7 +313,7 @@ public sealed partial class Trs80Model100Bus : IBus<ushort, byte>, IPortBus<usho
 
     // Port C's inputs: the clock's DATA OUT, the printer not busy, no wand, and RS-232 CTS and DSR (active low),
     // which the Portable Disk Drive's cable asserts while it is plugged in and nothing else does.
-    private byte PortC => (byte)((Clock.DataOut ? 1 : 0) | 0x02 | (Serial.DiskDrive.Connected ? 0 : 0x30));
+    private byte PortC => (byte)((Clock.DataOut ? 1 : 0) | 0x02 | (Serial.DiskDrive.Connected && !Serial.OnModem ? 0 : 0x30));
 
     private void PortAWritten(byte value)
     {

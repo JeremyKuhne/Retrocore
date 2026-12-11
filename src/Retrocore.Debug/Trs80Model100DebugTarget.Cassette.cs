@@ -52,9 +52,8 @@ internal sealed partial class Trs80Model100DebugTarget
                 break;
             case (Trs80Model100DiskDrive drive, "writeProtect"):
                 bool writeProtected = args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required.");
-                if (drive.Disk is { } disk) { disk.IsWriteProtected = writeProtected; }
-                else if (drive.Folder is { } folder) { drive.Insert(new TpddFolder(folder.Path, writeProtected)); }
-                else { throw new ArgumentException($"{drive.Info.Name} is empty."); }
+                TpddVolume volume = drive.Drive.Volume ?? throw new ArgumentException($"{drive.Info.Name} is empty.");
+                volume.IsWriteProtected = writeProtected;
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");

@@ -481,6 +481,8 @@ public sealed class TpddTests
         drive.Request(0x04, []).Should().Equal(Normal(TpddError.Parameter));
         drive.Request(0x04, new byte[129]).Should().Equal(Normal(TpddError.Parameter));
         drive.Request(0x02, []).Should().Equal(Normal(0));
+        drive.Request(0x05, []).Should().Equal(Normal(TpddError.NoFileName), "a close ends the reference ($FB60)");
+        drive.Request(0x00, Reference(TpddNames.FromText("LENGTH.DO"), 0));
         drive.Request(0x05, []).Should().Equal(Normal(0));
         drive.Request(0x00, reference);
 
@@ -489,7 +491,11 @@ public sealed class TpddTests
         Encoding.ASCII.GetString(first, 2, 8).Should().Be("HELLO.DO");
         drive.Request(0x00, Reference(new byte[24], 2))[2].Should().Be(0);
 
-        drive.Request(0x05, []).Should().Equal(Normal(0), "the reference is still HELLO.DO");
+        // A listing replaces the reference, as the firmware keeps one state for both ($D9).
+        drive.Request(0x05, []).Should().Equal(Normal(TpddError.NoFileName), "the listing ended the reference");
+        drive.Request(0x00, reference);
+        drive.Request(0x00, Reference(new byte[24], 2)).Should().Equal(Normal(TpddError.NoFileName), "a reference ends the listing");
+        drive.Request(0x05, []).Should().Equal(Normal(0), "the reference is HELLO.DO");
         drive.Request(0x00, reference)[2].Should().Be(0);
     }
 
@@ -780,6 +786,14 @@ public sealed class TpddTests
             locked.Request(0x00, Reference(TpddNames.FromText("X.DO"), 0));
             locked.Request(0x01, [1]).Should().Equal(Normal(TpddError.WriteProtected));
             File.Exists(Path.Join(folder, "X.DO")).Should().BeFalse();
+
+            // Its tab can be moved while it is in the drive, as a disk's can.
+            locked.Drive.Volume.Should().NotBeNull();
+            locked.Drive.Volume?.IsWriteProtected = false;
+            locked.Request(0x01, [1]).Should().Equal(Normal(TpddError.None));
+            locked.Request(0x02, []).Should().Equal(Normal(TpddError.None));
+            File.Exists(Path.Join(folder, "X.DO")).Should().BeTrue();
+            File.Delete(Path.Join(folder, "X.DO"));
 
             // A file the drive cannot carry is not served, and one past the first 40 cannot be opened. Where the host
             // tells case apart, an exact name wins over one that differs only in case.

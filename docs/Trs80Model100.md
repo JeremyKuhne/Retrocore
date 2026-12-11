@@ -223,28 +223,34 @@ DOSes send it from a disk or a folder, and it is plugged in only while it holds 
 - **A disk image.** **Insert** in the **Drives** view, or the launch's `tpdd`, takes a `.pdd1` image (bkw777's dl2
   and pdd.sh), which makes the drive a TPDD (26-3808, 100 KB, one directory of 40 files), or a `.pdd2`, a TPDD-2
   (26-3814, 200 KB as two banks). The disk is a disk like any other: the machine writes it in memory, and it is saved
-  to its image, kept in the recovery journal and undone as a disk is ([MediaPersistence.md](MediaPersistence.md)).
+  to its image, kept in the recovery journal and undone as a disk is ([MediaPersistence.md](backlog/MediaPersistence.md)).
 - **A folder.** **Insert Folder** serves a folder on the host as a TPDD's disk, its files those whose names fit:
   a file TS-DOS saves is in the folder at once, there is nothing to save, and a restore of the machine's state does
   not undo it. The Model 100's 6.2 names are padded before the dot (`TEST  .DO`), so a host's `TEST.DO` is listed
-  that way and a name saved that way is written without the spaces. A folder is never formatted, and names Windows
-  takes as devices are refused.
+  that way and a name saved that way is written without the spaces. Files whose names start with a dot are not
+  served, a folder is never formatted, and names Windows takes as devices are refused. A saved machine
+  configuration remembers the folder, as it does a disk's image.
 - **The line.** While plugged in, the drive's cable asserts CTS and DSR (port C bits 4 and 5), which TS-DOS checks
-  first; the drive takes what the UART sends, XON and XOFF among it as data, and answers at the line's rate whether or
-  not the machine reads it, as a drive does. Empty, it is unplugged, and the port is the host's again.
+  first, except while port B puts the UART on the modem. The drive takes what the UART sends, XON and XOFF among it
+  as data, and answers at the line's rate whether or not the machine reads it; what it sends while the machine is
+  off, the UART is on the modem or the timer is stopped is lost. The host's characters wait while it is plugged in.
+  Empty, it is unplugged, and the port is the host's again.
 
 The disks' files are as Tandy's *Portable Disk Drive Software Manual* (26-3808S) lays them out: 40 file control blocks
 and a space management table in a directory sector, and each file's sectors chained through their ID sections. The
 directory is kept sorted, and a TPDD lists it as its firmware does: the files whose attribute is the one asked for,
 then the rest from the top, each "next" by its own request's attribute, which is how TS-DOS, asking for the first with
-`F` and the others with `$F6`, lists every file. TS-DOS tells the drives apart by their answers to `$08` and the
+`F` and the others with `$F6`, lists every file. As in its firmware, a TPDD's listing replaces the file referenced,
+and reading, writing, closing or deleting ends both. A TPDD-2 here lists its banks in directory order; its firmware's
+order has not been traced. TS-DOS tells the drives apart by their answers to `$08` and the
 carriage returns after it: a TPDD answers them in its FDC-emulation mode, a TPDD-2 answers `$08` with a parameter
 error. Both drives' requests, the TPDD's FDC-emulation mode and the TPDD-2's sector buffer are supported
 ([backlog](backlog/Trs80Model100.md#phase-4-part-2-the-tpdds-drive-built-2026-12-11)).
 
-TS-DOS 4.10, installed over the line as its loader is (`RUN "COM:98N1E"`), lists, loads and saves through the drive
-with a `.pdd1` disk, a `.pdd2` disk and a folder (`Trs80Model100TpddTests`, which need the ROM and TS-DOS's loader
-and are inconclusive without them).
+TS-DOS 4.10, installed over the line as its loader is (`RUN "COM:98N1E"`), lists a `.pdd1` disk, a `.pdd2` disk and
+a folder, saves to a `.pdd1` disk and a folder, and loads from a folder (`Trs80Model100TpddTests`, which need the ROM
+and TS-DOS's loader and are inconclusive without them). Its other paths, such as loading from a disk image or saving
+to a TPDD-2, are untested.
 
 ## The ROM's source
 

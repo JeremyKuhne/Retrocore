@@ -56,7 +56,7 @@ public sealed class TpddFolder : TpddVolume
     public override TpddModel Model => TpddModel.Tpdd1;
 
     /// <inheritdoc/>
-    public override bool IsWriteProtected { get; }
+    public override bool IsWriteProtected { get; set; }
 
     /// <inheritdoc/>
     public override IReadOnlyList<TpddEntry> List(int bank)

@@ -96,7 +96,7 @@ public sealed class Trs80Model100DiskDrive : IDiskDrive, IMediumSlot
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <returns>The format.</returns>
-    public static string Format(TpddDisk disk) => disk?.Model == TpddModel.Tpdd2 ? "PDD2" : "PDD1";
+    public static string Format(TpddDisk disk) => disk.Model == TpddModel.Tpdd2 ? "PDD2" : "PDD1";
 
     /// <inheritdoc/>
     public DeviceActivity Activity => _busy == 0 || !Connected
@@ -108,6 +108,12 @@ public sealed class Trs80Model100DiskDrive : IDiskDrive, IMediumSlot
 
     /// <inheritdoc/>
     IMedium? IMediumSlot.Medium => Disk;
+
+    /// <summary>
+    ///  Gets or sets what is called when a disk or folder goes in or comes out, which the serial port uses to forget
+    ///  the drive's answers it has not yet delivered.
+    /// </summary>
+    internal Action? MediaChanged { get; set; }
 
     /// <inheritdoc/>
     public int MountGeneration { get; private set; } = MountGenerations.Next();
@@ -141,11 +147,13 @@ public sealed class Trs80Model100DiskDrive : IDiskDrive, IMediumSlot
     /// <returns>The disk, or null for none or a folder.</returns>
     public TpddDisk? Eject()
     {
+        if (!Connected) { return null; }
         TpddDisk? disk = Disk;
         Drive.Eject();
         _label = "";
         _busy = 0;
         MountGeneration = MountGenerations.Next();
+        MediaChanged?.Invoke();
         return disk;
     }
 
@@ -177,5 +185,6 @@ public sealed class Trs80Model100DiskDrive : IDiskDrive, IMediumSlot
         _label = label;
         _busy = 0;
         MountGeneration = MountGenerations.Next();
+        MediaChanged?.Invoke();
     }
 }

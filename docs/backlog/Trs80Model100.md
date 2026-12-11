@@ -523,6 +523,30 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   framing errors, which whole characters cannot have; the TPDD.
 - **Next.** The TPDD and TPDD-2 on the RS-232 port, in file-access mode on `.pdd1` and `.pdd2` images, for TS-DOS.
 
+## Phase 4, part 2: the TPDD's drive (built 2026-12-11)
+
+- **The disks.** [`TpddDisk`](../../src/Retrocore.Media/Tpdd/TpddDisk.cs): a `.pdd1` (TPDD, 80 sectors) or `.pdd2`
+  (TPDD-2, 160) image as its sectors' ID sections, the byte each keeps besides (the TPDD's logical sector size code,
+  or the byte after the ID in the TPDD-2's buffer) and data; it saves as the image it came from, and a new one is
+  formatted as the drives' operation mode formats theirs (pdd.sh's dumps).
+- **The files.** [`TpddDirectory`](../../src/Retrocore.Media/Tpdd/TpddDirectory.cs), from Tandy's *Portable Disk Drive
+  Software Manual* (26-3808S): 40 file control blocks and the space management table in a directory's sector (the
+  TPDD's sector 0; the TPDD-2's sectors 0 and 1, one a bank, sharing the table), and each file's sectors chained
+  through their ID sections (the TPDD's first byte, the TPDD-2's second; `$FF` ends it). New files take the first free
+  block and the lowest free sectors. [`TpddFolder`](../../src/Retrocore.Media/Tpdd/TpddFolder.cs) serves a host folder
+  as a TPDD's disk instead, writing as the machine does.
+- **The drive.** [`TpddDrive`](../../src/Retrocore.Machines.Chips/Tpdd/TpddDrive.cs): the operation mode's requests
+  (`ZZ`, format, length, data, checksum) for both drives, the TPDD-2's banks, condition, rename, version and system
+  information, the TPDD's FDC-emulation mode, and the TPDD-2's sector buffer and memory.
+- **Checked.** The shipped disks (Tandy's utility disks, TS-DOS's and Disk Power's) list their files and read them by
+  their chains: their BASIC programs' line links hold across every sector to the directory's size, on both kinds of
+  disk. Their tables count the sectors files use as written here. The utility disks' system files were written by
+  sector, unchained, so read as their first sector.
+- **Open.** What a real drive does where the sources are silent: the error for opening an existing file to write
+  (`$37` here), the order of a directory listing (the blocks' order here), and the disk-change condition (never set
+  here).
+- **Next.** The drive on the Model 100's RS-232 port, with a disk image or a host folder in it, for TS-DOS.
+
 ## Still open
 
 - **The RAM image and the recovery journal.** The image is saved when the session ends cleanly; a host that crashes

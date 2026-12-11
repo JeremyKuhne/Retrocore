@@ -67,7 +67,7 @@ internal sealed class PatternTestCodec : ExtensionWordCodec
     {
         if (fieldClass == Counted)
         {
-            size = extension.Length >= 2 ? ((extension[0] << 8) | extension[1]) * 2 : 2;
+            size = extension.Length >= 2 ? Math.Max((extension[0] << 8) | extension[1], 1) * 2 : 2;
             return extension.Length >= size;
         }
 

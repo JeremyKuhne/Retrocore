@@ -3,12 +3,14 @@
 `src/Retrocore.Machines.Kaypro/Roms/Mbasic/`: Microsoft's BASIC-80 5.21 for CP/M, `MBASIC.COM`, in 19 modules and
 `Equates.asm`, assembling byte for byte to the program (`KayproTests.MbasicSourceMatchesMbasicCom`). The modules' labels
 are **named but not yet converted** to the maintained style, except the equates, the dispatch tables, the
-interpreter's variables, the interpreter and the statements: each other label is Microsoft's own name where one is
-known, not a current name with the old one in `Also:` ([ConvertingSources.md](../ConvertingSources.md)).
-`Equates.asm`, `Tables.asm`, `Storage.asm`, `Interpreter.asm` and `Statements.asm` are converted; see
+interpreter's variables, the interpreter, the statements, and PRINT, LINE INPUT, INPUT and READ: each other label is
+Microsoft's own name where one is known, not a current name with the old one in `Also:`
+([ConvertingSources.md](../ConvertingSources.md)).
+`Equates.asm`, `Tables.asm`, `Storage.asm`, `Interpreter.asm`, `Statements.asm` and `PrintInput.asm` are converted; see
 [Equates converted](#equates-converted-2026-12-09),
-[Tables and variables converted](#tables-and-variables-converted-2026-12-09) and
-[Interpreter and statements converted](#interpreter-and-statements-converted-2026-12-10). This log records where each name came from, so that the
+[Tables and variables converted](#tables-and-variables-converted-2026-12-09),
+[Interpreter and statements converted](#interpreter-and-statements-converted-2026-12-10) and
+[PRINT, LINE INPUT, INPUT and READ converted](#print-line-input-input-and-read-converted-2026-12-10). This log records where each name came from, so that the
 conversion can cite the right document for each `Also:`, and knows which names are the SDK's and which Microsoft names
 are in doubt.
 
@@ -155,8 +157,8 @@ conversion should confirm each before citing it.
 - `RUNFLG` or `LSTFRE` for `$079E`.
 - The file data block's offsets under Microsoft's names (`F_BREM`, `FD_SIZ`, `FD_OPS` and the rest).
 - The conversion itself: current names, with the names here in `Also:` citing GW, L2 or Memory. The equates, the
-  dispatch tables, the interpreter's variables, the interpreter and the statements are converted (below); the other
-  modules are not.
+  dispatch tables, the interpreter's variables, the interpreter, the statements, and PRINT, LINE INPUT, INPUT and
+  READ are converted (below); the other modules are not.
 
 ## Open questions settled (2026-12-09)
 
@@ -247,3 +249,24 @@ resolve through `Also:`. A name with no document behind it has no `Also:`, and a
   SDK's numbered labels inside a routine (MN3), so they have none either. `REPCAL` is
   `ReadyForCommand::PrintOkCall` and `NEWSTT_1` is `NextStatement::StatusCall`: Init.asm patches those addresses.
   `KBFLEN` is `CrunchBufferLength` and cites GW-BASIC.
+
+## PRINT, LINE INPUT, INPUT and READ converted (2026-12-10)
+
+`PrintInput.asm` is in the maintained style. The bytes are unchanged
+(`KayproTests.MbasicSourceMatchesMbasicCom`). The modules that are not converted still call Microsoft's names, which
+resolve through `Also:`. `ST_LINE` has no document behind that spelling, so `Tables.asm`'s statement entry calls
+`LineInputStatement`.
+
+- MB12. `PrintNextItem` is the 6502 name for continuing PRINT at the current character (`NEWCHR`): both re-read
+  the byte the pointer already names. The statement
+  entries are `LprintStatement`, `PrintStatement`, `LineInputStatement`, `InputStatement` and `ReadStatement`, the
+  same form as `ForStatement`. `PrintStringItem` is not used for `STRDON`: the 6502 routine only prints the string,
+  and this one starts a new line first when the item would not fit. The 6502 local for `PRINTC` is `Item`; this
+  source calls it `PrintItem`. `AssignInputList` is not used for `INPCON`: the 6502 routine points at the input
+  buffer and sets the input mode, and this entry receives the data pointer and the variable list and only clears
+  the mode (`AssignInput`).
+- MB13. A routine is cited from GW-BASIC where GIO86.ASM or GWMAIN.ASM defines that label. Level II's
+  `ST_LPRINT`, `ST_PRINT`, `ISTTY`, `ISCTTY`, `TTYIST`, `ST_INPUT` and `ST_READ` are cited from Level2.asm where
+  GW-BASIC does not define that spelling. A name both sources define cites GW-BASIC.
+- MB14. `ST_LINE` is not cited: GW-BASIC names that routine `LINE`. `TABER_1` through `TABER_4` are numbered
+  labels inside `TABER` (MN3), so they have no `Also:`.

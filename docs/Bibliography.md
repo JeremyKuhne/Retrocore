@@ -194,7 +194,9 @@ where the check found that the document gives that name for that thing:
   the same purpose at the same value. A table or variable is cited where that source defines the same name for the
   same purpose: the dispatch and operator tables and the error messages in IBMRES.ASM and GWDATA.ASM, and the
   interpreter's variables in GWDATA.ASM in the same order. A routine in the interpreter or the statements is cited
-  where GWMAIN.ASM defines the same label, and a disk-error entry where BINTRP.H's `DERMAK` builds that label
+  where GWMAIN.ASM defines the same label. A routine in PRINT, LINE INPUT, INPUT or READ is cited where
+  GIO86.ASM or GWMAIN.ASM defines the same label. GW-BASIC names LINE INPUT's entry `LINE`, so `ST_LINE` is not
+  cited. A disk-error entry is cited where BINTRP.H's `DERMAK` builds that label
   (`DER` plus the suffix). `DERDIO` and `DERIFN` are not those labels (`DERIOE` and `DERNMF`), so they are not cited.
   `LINLEN` is GWRAM.ASM's line width. `FILNM` and `FILEXT`
   are `FILNAM+1` and the extension. `LPTLST` is the byte between the error code and the printer column, kept for an
@@ -215,6 +217,7 @@ where the check found that the document gives that name for that thing:
   trs-80.com's annotated disassembly of Level II gives them, apart from names that say what they are. A name is cited
   where that file defines it for the same byte. The addresses differ: Level II keeps these bytes in RAM. Cited for the
   held key (`CHARC`) and the mantissa bytes `FACHI` and `ARGHI`. The statement handlers `ST_FOR` through `ST_IF`, and
-  `NOTTRC`, are cited where this file defines that label and GW-BASIC does not. `FAC_ROUND_BYTE`, `DFAC_MID` and `FAC_SIGN_TEMP` are
+  `NOTTRC`, are cited where this file defines that label and GW-BASIC does not. `ST_LPRINT`, `ST_PRINT`, `ISTTY`,
+  `ISCTTY`, `TTYIST`, `ST_INPUT` and `ST_READ` are cited the same way. `FAC_ROUND_BYTE`, `DFAC_MID` and `FAC_SIGN_TEMP` are
   descriptive spellings in that file, and `FAC_SIGN_TEMP` is the byte after the sign (`UNPACK` stores the sign at
   `FAC`+1), so none of them is cited. A name GW-BASIC also defines cites GWBAS.

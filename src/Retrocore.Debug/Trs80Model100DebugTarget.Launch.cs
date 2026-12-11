@@ -48,8 +48,8 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   machine cold-starts and the file is written. Either way the RAM is saved to it when the session ends or
     ///   another launch replaces it (see <see cref="SaveRecordings"/>), and at the recovery journal's checkpoints once it
     ///   has changed (see <see cref="CheckpointRecordings"/>). <c>coldStart</c>, true, starts from empty RAM even when
-    ///   the file exists, and replaces it at the first checkpoint after the RAM changes, which is at once, or when the
-    ///   session ends.
+    ///   the file exists, and replaces it at the first journal checkpoint after the RAM changes, or when the session
+    ///   ends.
     ///  </para>
     ///  <para>
     ///   <c>files</c> lists host files to put in RAM's directory, as <see cref="Model100Command.FromHost"/> reads

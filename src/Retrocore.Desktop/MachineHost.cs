@@ -790,7 +790,9 @@ internal sealed class MachineHost : DisposableBase
             if (_checkpoints is null) { return null; }
             bool running = _stopped is null && _target.CycleCount < _holdAt;
             List<JournalDisk> disks = take(_target.Devices, running);
-            CheckpointRecordings();
+
+            // A checkpoint looks again while a drive is writing; the RAM is written with the look that ends it.
+            if (!disks.Exists(disk => disk.Waiting)) { CheckpointRecordings(); }
             return disks;
         }
     }

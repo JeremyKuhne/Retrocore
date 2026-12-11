@@ -278,21 +278,7 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   of a program's change to its files, as the battery keeps it when the power goes at that moment.
     ///  </para>
     /// </remarks>
-    public void CheckpointRecordings()
-    {
-        // A checkpoint that waits for a disk to stop looks at the machine again and again; the RAM is written once.
-        long now = Environment.TickCount64;
-        if (now - _lastCheckpoint < CheckpointSpacingMilliseconds) { return; }
-        _lastCheckpoint = now;
-        SaveRamImage(onlyChanged: true);
-    }
-
-    /// <summary>
-    ///  Gets or sets the least time between two checkpoints' writes of the RAM image, a second unless a test says.
-    /// </summary>
-    internal int CheckpointSpacingMilliseconds { get; set; } = 1000;
-
-    private long _lastCheckpoint = long.MinValue / 2;
+    public void CheckpointRecordings() => SaveRamImage(onlyChanged: true);
 
     private void SaveRamImage(bool onlyChanged)
     {

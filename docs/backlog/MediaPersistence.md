@@ -1237,7 +1237,7 @@ After the reviews:
      Image or Compare from its list. The costs with four 32 MB ProFiles and two sessions are still to be measured.
 6. **Machine files.** The [`Unsaved\` mirror](MachineFiles.md#the-unsaved-mirror), with
    [machine files](MachineFiles.md#phases)' fourth phase. A machine file's id becomes the recovery id its launches
-   give, with machine files' second and third phases, and replaces Retrocore Desktop's `desktop.recoveryId` and
+   use, with machine files' second and third phases, and replaces Retrocore Desktop's `desktop.recoveryId` and
    `desktop.setAside` with their sixth; a library's lock comes with their fifth.
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.
 8. **Later.** Write-through, under [its conditions](#write-through); a `.d13` writer; WAV to CAS; the Altair's

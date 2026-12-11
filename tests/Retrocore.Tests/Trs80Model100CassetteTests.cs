@@ -425,8 +425,9 @@ public sealed class Trs80Model100CassetteTests
         byte[] other = [.. Encoding.ASCII.GetBytes(new string('u', 100)), 0x1A];
         Trs80Model100TapeFile[] texts = [new("TXT", "DO", text), new("LOST", "DO", other)];
         List<int> damaged = [.. Trs80Model100TapeFiles.ToTape(texts, endWholeText: false).HalfCycles];
-        int header = Trs80Model100TapeFiles.ToTape([texts[0]], endWholeText: false).HalfCycles.Count + (513 * 16);
-        damaged[header] = damaged[header + 1] = 514;
+        // The sync's last bit, a 1, made a 0: the header's block is not found.
+        int sync = Trs80Model100TapeFiles.ToTape([texts[0]], endWholeText: false).HalfCycles.Count + (513 * 16);
+        damaged[sync - 2] = damaged[sync - 1] = 1028;
         Trs80Model100Tape lost = new(startsHigh: false, damaged);
         Trs80Model100TapeFiles.FromTape(lost).Should().ContainSingle().Subject.Bytes.Should().Equal(text);
         Trs80Model100TapeFiles.NameFrom("my game.v2").Should().Be("MYGAME");

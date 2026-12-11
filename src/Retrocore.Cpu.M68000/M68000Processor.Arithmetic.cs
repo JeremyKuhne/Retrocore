@@ -330,7 +330,8 @@ public sealed partial class M68000Processor<TBus>
         return true;
     }
 
-    // Reads -(An) for ADDX and SUBX: a long operand's low word first, the register stepping only once it is read.
+    // Reads -(An) for ADDX and SUBX: a long operand's low word first, its register stepping once that word is read; a
+    // byte or word one steps before its read.
     private void ReadPredecremented(int register, int size)
     {
         if (size == Long)
@@ -414,7 +415,7 @@ public sealed partial class M68000Processor<TBus>
         if (size == Long && longIdle != 0) { Idle(longIdle); }
     }
 
-    // An operation on a memory operand with the source latch: read, prefetch, then write back unless it compares.
+    // An operation on a memory operand with the source latch: read, prefetch, then write back unless it compares or tests.
     private void MemoryOperation(M68000Operation operation, int size, int mode, int register, int prior)
     {
         FaultBeforeRead(mode, size, prior);

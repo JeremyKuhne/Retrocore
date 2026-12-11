@@ -82,7 +82,8 @@ internal enum M68000Action : byte
 
     /// <summary>
     ///  Addresses an address register's value less an operand's size, leaving the register for a
-    ///  <see cref="LoadEffectiveAddress"/> after the first write, as a long MOVE to -(An) does.
+    ///  <see cref="LoadEffectiveAddress"/> after the first word's cycle, as a long MOVE to -(An) does after its first
+    ///  write and a long ADDX or SUBX after each operand's first read.
     /// </summary>
     PreDecrementLater,
 

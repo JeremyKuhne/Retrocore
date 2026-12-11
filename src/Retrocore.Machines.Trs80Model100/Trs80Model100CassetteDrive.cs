@@ -33,6 +33,7 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
             Controller = "SOD and SID, with the motor on port $E0 bit 3",
             Formats = ["wav", "ba", "do", "co"],
             SaveFormats = ["wav", "ba", "do", "co"],
+            RecordFormats = ["wav"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save
         };
     }

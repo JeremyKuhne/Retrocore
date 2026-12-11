@@ -447,7 +447,9 @@ public sealed class TapeMediaTests
         File.ReadAllBytes(saved).Should().Equal(program);
         (drive.Media?.Format).Should().Be("BA", "the recording now comes from its .BA file");
 
-        // A recording is a WAV file; Record refuses a .BA.
+        // A recording is a WAV file: Record offers only WAV, and refuses a .BA.
+        drive.Info.RecordFormats.Should().Equal(["wav"]);
+        (DeviceJson.Write(drive)["recordFormats"] as JsonArray)?.Select(format => format?.GetValue<string>()).Should().Equal(["wav"]);
         Action record = () => target.DeviceAction(drive, "record", At(Path.Join(folder, "new.ba")));
         record.Should().Throw<ArgumentException>().WithMessage("*.wav*Save As*");
 

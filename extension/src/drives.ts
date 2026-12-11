@@ -71,6 +71,7 @@ export interface Device {
     controller: string;
     formats: string[];
     saveFormats?: string[];
+    recordFormats?: string[];
     /** What can be done with its media; keys, that a tape deck has PLAY, STOP and REWIND to press on its tape. */
     operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys" | "send" | "folder")[];
     tracks: number;

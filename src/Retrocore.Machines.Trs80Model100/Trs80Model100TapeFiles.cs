@@ -87,7 +87,8 @@ public static partial class Trs80Model100TapeFiles
     /// <returns>The tape, starting low with the motor's wait.</returns>
     /// <exception cref="ArgumentException">
     ///  A file's name or kind is not a tape file's, or its bytes are not as RAM holds such a file: a <c>.BA</c> file's
-    ///  lines without their zero link, or a <c>.CO</c> file shorter than its header's length.
+    ///  lines without their zero link (an ASCII listing has none), or of none or more than 65535 bytes, or a <c>.CO</c>
+    ///  file shorter than its header's length.
     /// </exception>
     public static Trs80Model100Tape ToTape(IEnumerable<Trs80Model100TapeFile> files) => ToTape(files, endWholeText: true);
 
@@ -168,8 +169,8 @@ public static partial class Trs80Model100TapeFiles
     }
 
     // A text's blocks, to the first $1A. The ROM's CLOSE writes no block of $1A after a text of whole blocks, so one ends
-    // too where no next block follows within NextBlockCycles or the next is not a data block; a data block that fails
-    // its checksum or is cut short is damage, which leaves the file out.
+    // too where no data block follows within NextBlockCycles; a data block that fails its checksum or is cut short is
+    // damage, which leaves the file out.
     private static Trs80Model100TapeFile? ReadText(BitReader reader, string name)
     {
         List<byte> text = [];
@@ -241,7 +242,9 @@ public static partial class Trs80Model100TapeFiles
             {
                 if (BasicLength(bytes) is not int length)
                 {
-                    throw new ArgumentException($"{file.Name}.BA's lines do not end with the zero link.", nameof(file));
+                    throw new ArgumentException(
+                        $"{file.Name}.BA's lines do not end with the zero link: is it an ASCII listing rather than BASIC's tokens?",
+                        nameof(file));
                 }
 
                 if (length is 0 or > ushort.MaxValue)

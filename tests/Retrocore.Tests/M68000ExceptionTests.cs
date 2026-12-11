@@ -29,6 +29,7 @@ public class M68000ExceptionTests
         processor.Reset();
 
         RunInstruction(processor).Should().Be(40);
+        bus.Cycles.Take(4).Select(cycle => cycle.Address).Should().Equal(0u, 2u, 4u, 6u);
         M68000FunctionCode[] codes = [.. bus.Cycles.Take(4).Select(cycle => cycle.Access.FunctionCode)];
         codes.Should().OnlyContain(code => code == M68000FunctionCode.SupervisorProgram, "reset's vectors are in program space");
         M68000Registers registers = processor.Registers;

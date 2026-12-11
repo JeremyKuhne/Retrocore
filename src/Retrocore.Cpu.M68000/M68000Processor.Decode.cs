@@ -339,7 +339,8 @@ public sealed partial class M68000Processor<TBus>
 
         if (destination is Indexed) { Idle(2); }
 
-        // From memory, a long absolute destination's second word is fetched after the write.
+        // From memory, a long absolute destination takes both its words first, but the prefetch that would refill the
+        // queue behind its second one waits until the write is done.
         bool memory = source is not (DataDirect or AddressDirect or Immediate);
         bool late = destination == AbsoluteLong && memory;
         if (destination == Postincrement)

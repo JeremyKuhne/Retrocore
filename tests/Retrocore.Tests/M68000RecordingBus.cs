@@ -17,7 +17,7 @@ internal sealed class M68000RecordingBus : ISignaledBus<uint, ushort, M68000BusA
     public Dictionary<uint, byte> Memory { get; } = [];
 
     /// <summary>
-    ///  Gets the cycles since the last clear, with zero clocks; the caller fills them in.
+    ///  Gets the cycles performed, in order, with zero clocks; the caller fills them in.
     /// </summary>
     public List<M68000Transaction> Cycles { get; } = [];
 

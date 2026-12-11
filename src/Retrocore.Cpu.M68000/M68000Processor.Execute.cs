@@ -151,9 +151,11 @@ public sealed partial class M68000Processor<TBus>
             case M68000Action.CounterExpired:
                 _address = _pc;
                 break;
-            default:
+            case M68000Action.Vector:
                 _address = (uint)first * 4;
                 break;
+            default:
+                throw new UnreachableException($"Unhandled 68000 action {micro.Action}.");
         }
     }
 
@@ -204,16 +206,23 @@ public sealed partial class M68000Processor<TBus>
     }
 
     // An odd word access: the cycle runs without address strobe, then the 68000 stacks a group 0 frame and takes
-    // vector 3.
+    // vector 3. Another before the handler's first instruction starts halts it.
     private void AddressError(uint address, bool read, bool program)
     {
+        _clocks += 4;
+        _count = 0;
+        _index = 0;
+        if (_exceptionInProgress)
+        {
+            _halted = true;
+            return;
+        }
+
+        _exceptionInProgress = true;
         _faultAddress = address;
         // The status word's high bits are IR's, as MAME's microcoded 68000 leaves them; and SingleStepTests, made
         // from it, clear I/N for every access, which this follows.
         _faultStatus = (ushort)((_ir & 0xFFE0) | (read ? 0x10 : 0) | (int)FunctionCode(program));
-        _clocks += 4;
-        _count = 0;
-        _index = 0;
         Idle(8);
         Act(M68000Action.BeginGroupZero);
         FrameWord(12, 0);

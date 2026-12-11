@@ -87,6 +87,59 @@ public class M68000CoreTests
     }
 
     /// <summary>
+    ///  Registers read back as set before the refill runs, and can be set again then.
+    /// </summary>
+    [TestMethod]
+    public void RegistersReadBackBeforeTheRefill()
+    {
+        M68000Processor<M68000TestBus> processor = new(new M68000TestBus());
+        M68000Registers registers = new()
+        {
+            ProgramCounter = 0x1000,
+            SupervisorStackPointer = 0x8000,
+            StatusRegister = SupervisorMasked
+        };
+
+        processor.Registers = registers;
+        processor.IsInstructionBoundary.Should().BeTrue();
+        processor.Registers.Should().Be(registers);
+        processor.Registers = registers with { ProgramCounter = 0x2000 };
+        processor.Registers.ProgramCounter.Should().Be(0x2000u);
+        RunInstruction(processor).Should().Be(8);
+        processor.Registers.ProgramCounter.Should().Be(0x2000u);
+    }
+
+    /// <summary>
+    ///  An odd address-error vector faults again before the handler starts, which halts the 68000.
+    /// </summary>
+    [TestMethod]
+    public void AddressErrorInAddressErrorHalts()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x000C, 0x0000, 0x3001);
+        bus.Load(0x1000, 0x3080);
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                ProgramCounter = 0x1000,
+                A0 = 0x2001,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        RunInstruction(processor);
+        RunInstruction(processor);
+        processor.IsHalted.Should().BeTrue();
+        processor.IsInstructionBoundary.Should().BeTrue();
+        processor.Registers.SupervisorStackPointer.Should().Be(0x8000u - 14, "only the first fault stacked a frame");
+        int cycles = bus.Cycles.Count;
+        processor.Step();
+        bus.Cycles.Count.Should().Be(cycles, "a halted 68000 runs no cycles");
+    }
+
+    /// <summary>
     ///  An opcode the core does not run yet throws rather than running as something else.
     /// </summary>
     [TestMethod]

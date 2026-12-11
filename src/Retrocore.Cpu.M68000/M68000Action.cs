@@ -25,7 +25,7 @@ internal enum M68000Action : byte
     TakeExtensionLow,
 
     /// <summary>
-    ///  Loads a register, at a size, into the data latch.
+    ///  Loads a whole register into the data latch.
     /// </summary>
     LoadRegister,
 
@@ -190,8 +190,8 @@ internal enum M68000Action : byte
     LowWordFlags,
 
     /// <summary>
-    ///  Sets N and Z from the long data latch, keeping V and C, as a long MOVE from a register to (d16,An) or
-    ///  (d8,An,Xn) does before its first write.
+    ///  Sets N and Z from the long data latch, keeping V and C, as a long MOVE from a register or an immediate to
+    ///  (d16,An) or (d8,An,Xn) does before its first write.
     /// </summary>
     NegativeZero,
 

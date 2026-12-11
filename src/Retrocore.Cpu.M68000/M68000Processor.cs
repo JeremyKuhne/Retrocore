@@ -24,7 +24,8 @@ namespace Retrocore.Cpu.M68000;
 ///  </para>
 ///  <para>
 ///   This first slice runs <c>NOP</c>, <c>MOVE</c>, <c>MOVEA</c>, <c>MOVEQ</c>, <c>LEA</c>, the branches,
-///   <c>DBcc</c>, <c>JMP</c>, <c>JSR</c> and <c>RTS</c>, with address errors; <see cref="Step"/> throws
+///   <c>DBcc</c>, <c>JMP</c>, <c>JSR</c> and <c>RTS</c>, with address errors (and the halt when one strikes while
+///   another is being processed); <see cref="Step"/> throws
 ///   <see cref="NotSupportedException"/> when it reaches any other opcode, until it is implemented. A cycle's
 ///   wait clocks are counted, but a bus error ending is not taken yet, and there is no reset, interrupt or trace.
 ///  </para>
@@ -54,6 +55,12 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     private uint _extensionAddress;
     private int _count;
     private int _index;
+    private bool _refill;
+    private bool _halted;
+
+    // Set while a group 0 exception runs, until the handler's first instruction starts; a second address error then
+    // halts the 68000, as a double bus fault does.
+    private bool _exceptionInProgress;
     private ulong _clocks;
 
     // A group 0 exception's frame.
@@ -84,13 +91,20 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     public ulong Clocks => _clocks;
 
     /// <summary>
-    ///  Gets whether no instruction or exception is in progress.
+    ///  Gets whether no instruction, exception or prefetch refill is in progress, or the 68000 has halted.
     /// </summary>
     public bool IsInstructionBoundary => _index == _count;
 
     /// <summary>
-    ///  Gets or sets the registers at an instruction boundary. Setting them refills the prefetch from the new program
-    ///  counter before the next instruction.
+    ///  Gets whether the 68000 has halted on an address error during an address error's processing, as a double bus
+    ///  fault halts it. <see cref="Step"/> then only idles until <see cref="Registers"/> is set.
+    /// </summary>
+    public bool IsHalted => _halted;
+
+    /// <summary>
+    ///  Gets or sets the registers at an instruction boundary. Setting them leaves the prefetch to be refilled from
+    ///  the new program counter, in two prefetch cycles, by the next <see cref="Step"/>s; until then the program
+    ///  counter reads back as set.
     /// </summary>
     /// <exception cref="InvalidOperationException">Execution is not at an instruction boundary.</exception>
     public M68000Registers Registers
@@ -117,7 +131,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
                 A6 = _registers[14],
                 UserStackPointer = supervisor ? _otherStackPointer : _registers[15],
                 SupervisorStackPointer = supervisor ? _registers[15] : _otherStackPointer,
-                ProgramCounter = _pc - 4,
+                ProgramCounter = _refill ? _pc : _pc - 4,
                 StatusRegister = _status
             };
         }
@@ -132,8 +146,9 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             _pc = value.ProgramCounter;
             _count = 0;
             _index = 0;
-            Emit(M68000MicroKind.Prefetch);
-            Emit(M68000MicroKind.PrefetchLast);
+            _refill = true;
+            _halted = false;
+            _exceptionInProgress = false;
         }
     }
 
@@ -151,6 +166,9 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _irc = irc;
         _count = 0;
         _index = 0;
+        _refill = false;
+        _halted = false;
+        _exceptionInProgress = false;
     }
 
     /// <summary>
@@ -169,10 +187,16 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     }
 
     /// <summary>
-    ///  Performs one bus cycle or internal slot.
+    ///  Performs one bus cycle or internal slot; once halted, idles four clocks.
     /// </summary>
     public void Step()
     {
+        if (_halted)
+        {
+            _clocks += 4;
+            return;
+        }
+
         while (true)
         {
             if (_index == _count)
@@ -228,11 +252,20 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _otherStackPointer = supervisor ? value.UserStackPointer : value.SupervisorStackPointer;
     }
 
-    // Starts the next instruction from IR.
+    // Starts the next instruction from IR, or the refill that new registers need first.
     private void Start()
     {
         _index = 0;
         _count = 0;
+        if (_refill)
+        {
+            _refill = false;
+            Emit(M68000MicroKind.Prefetch);
+            Emit(M68000MicroKind.PrefetchLast);
+            return;
+        }
+
+        _exceptionInProgress = false;
         _ird = _ir;
         _irdAddress = _pc - 4;
         _instructionEnd = _irdAddress + 2;

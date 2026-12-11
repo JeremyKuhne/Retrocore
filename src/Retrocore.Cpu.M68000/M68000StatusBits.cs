@@ -55,7 +55,7 @@ internal static class M68000StatusBits
     public const ushort Implemented = Trace | Supervisor | InterruptMask | Extend | Negative | Zero | Overflow | Carry;
 
     /// <summary>
-    ///  The condition codes, the low byte of the status register.
+    ///  The condition codes X, N, Z, V and C, in the status register's low byte.
     /// </summary>
     public const ushort ConditionCodes = Extend | Negative | Zero | Overflow | Carry;
 }

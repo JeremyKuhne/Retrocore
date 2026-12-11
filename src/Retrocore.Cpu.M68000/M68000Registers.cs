@@ -109,7 +109,7 @@ public record struct M68000Registers
 
     /// <summary>
     ///  Gets or sets the status register: the trace bit (15), supervisor bit (13), interrupt mask (10-8) and the
-    ///  condition codes X, N, Z, V and C (4-0). Other bits read as zero.
+    ///  condition codes X, N, Z, V and C (4-0). The processor reads its other bits as zero.
     /// </summary>
     public ushort StatusRegister { get; set; }
 

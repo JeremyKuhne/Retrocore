@@ -7,8 +7,8 @@ using Retrocore.Isa;
 namespace Retrocore.Cpu.M68000;
 
 /// <summary>
-///  Reads the 68000's ext fields: effective addresses and the extension words they select, immediates, branch
-///  displacements and <c>MOVEM</c>'s register lists.
+///  Reads and writes the 68000's ext fields: effective addresses and the extension words they select, immediates,
+///  branch displacements and <c>MOVEM</c>'s register lists.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -23,7 +23,7 @@ namespace Retrocore.Cpu.M68000;
 ///   <c>branch-word</c>, <c>displacement</c>, <c>list</c> and <c>list-reversed</c>.
 ///  </para>
 /// </remarks>
-public sealed class M68000ExtensionCodec : ExtensionWordCodec
+public sealed partial class M68000ExtensionCodec : ExtensionWordCodec
 {
     private const int SizeShift = 4;
     // The category index is the class's low four bits, so there can be at most 16 categories.
@@ -128,7 +128,14 @@ public sealed class M68000ExtensionCodec : ExtensionWordCodec
     public override bool IsValid(byte fieldClass, uint bits)
     {
         (_, M68000ExtensionCategory kind, ushort modes) = s_categories[fieldClass & CategoryMask];
-        return kind != M68000ExtensionCategory.Address || (modes & ModeBit(bits)) != 0;
+
+        // A short branch's zero displacement is the word branch's opcode.
+        return kind switch
+        {
+            M68000ExtensionCategory.Address => (modes & ModeBit(bits)) != 0,
+            M68000ExtensionCategory.Branch => bits != 0,
+            _ => true
+        };
     }
 
     /// <inheritdoc/>
@@ -139,7 +146,7 @@ public sealed class M68000ExtensionCodec : ExtensionWordCodec
         size = kind switch
         {
             M68000ExtensionCategory.Immediate => operandSize == 3 ? 4 : 2,
-            M68000ExtensionCategory.Branch => bits == 0 ? 2 : 0,
+            M68000ExtensionCategory.Branch => 0,
             M68000ExtensionCategory.Address => ModeBit(bits) switch
             {
                 Displacement or Indexed or AbsoluteShort or ProgramDisplacement or ProgramIndexed => 2,
@@ -161,9 +168,7 @@ public sealed class M68000ExtensionCodec : ExtensionWordCodec
         return unchecked(kind switch
         {
             M68000ExtensionCategory.Immediate => ImmediateValue(operandSize, extension),
-            M68000ExtensionCategory.Branch => bits == 0
-                ? extensionAddress + (uint)(short)Word(extension)
-                : extensionAddress + (uint)(sbyte)bits,
+            M68000ExtensionCategory.Branch => extensionAddress + (uint)(sbyte)bits,
             M68000ExtensionCategory.BranchWord => extensionAddress + (uint)(short)Word(extension),
             M68000ExtensionCategory.Displacement => (uint)(short)Word(extension),
             M68000ExtensionCategory.List => Word(extension),

@@ -39,7 +39,7 @@ public class M68000IsaTests
     [DataRow("48E7FFFE", "MOVEM.L", "ListToPredecrement", 4)]
     [DataRow("48D00003", "MOVEM.L", "ListToAddress", 4)]
     [DataRow("4AFC", "ILLEGAL", "Implied", 2)]
-    [DataRow("60000010", "BRA", "Address", 4)]
+    [DataRow("60000010", "BRA.W", "Address", 4)]
     [DataRow("61FE", "BSR", "Address", 2)]
     [DataRow("6706", "BEQ", "Address", 2)]
     [DataRow("51C8FFFE", "DBF", "DataToAddress", 4)]

@@ -419,13 +419,18 @@ internal sealed partial class LanguageWorkspace
             return false;
         }
 
+        // An 8-bit CPU's .w suffix forces absolute or extended addressing; a 68000 mnemonic's size suffix is its own.
         ReadOnlySpan<char> mnemonic = statement.OperationMemory.Span;
-        if (mnemonic.EndsWith(".w", StringComparison.OrdinalIgnoreCase)) { mnemonic = mnemonic[..^2]; }
+        bool wide = mnemonic.EndsWith(".w", StringComparison.OrdinalIgnoreCase);
         InstructionSet? cpu = analysis.InstructionSetAt(path, line, out bool ambiguous);
         bool operation = statement.OperationMemory.Equals(text.Slice(start, length));
-        if (ambiguous) { return operation && InstructionDocs.IsMnemonic(mnemonic.ToString()); }
+        if (ambiguous)
+        {
+            return operation && InstructionDocs.IsMnemonic((wide ? mnemonic[..^2] : mnemonic).ToString());
+        }
 
         cpu ??= SourceText.InstructionSetOf(lines, line);
+        if (wide && !cpu.HasOpcodePatterns) { mnemonic = mnemonic[..^2]; }
         int id = cpu.GetMnemonic(mnemonic);
         if (id == InstructionSet.UnknownMnemonic) { return false; }
         if (operation) { return true; }

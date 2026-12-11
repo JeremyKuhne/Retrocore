@@ -130,11 +130,12 @@ internal static partial class InstructionDocs
     /// <param name="mnemonic">The mnemonic, such as LDA, BBR3 or LDIR.</param>
     /// <param name="set">The CPU's instruction set, whose encodings to list.</param>
     /// <returns>
-    ///  Markdown text; null for a macro-only CPU, such as <c>Pcode</c>, whose macros say what they are.
+    ///  Markdown text; null for a macro-only CPU, such as <c>Pcode</c>, whose macros say what they are, and for a
+    ///  CPU whose opcodes are bit patterns, such as the 68000, whose mnemonics have no documentation yet.
     /// </returns>
     internal static string? Describe(string mnemonic, InstructionSet set) => set switch
     {
-        { IsMacroOnly: true } => null,
+        { IsMacroOnly: true } or { HasOpcodePatterns: true } => null,
         _ when ReferenceEquals(set.Description, Z80Isa.Description) => DescribeZ80(mnemonic, set),
         _ when ReferenceEquals(set.Description, M6809Isa.Description) => DescribeM6809(mnemonic, set),
         _ when ReferenceEquals(set.Description, I8080Isa.Description) => DescribeI8080(mnemonic, set),
@@ -150,7 +151,7 @@ internal static partial class InstructionDocs
     /// <returns>The summary and flags, or null where the CPU's mnemonics have no documentation.</returns>
     internal static (string Summary, string Flags)? Brief(string mnemonic, InstructionSet set)
     {
-        if (set.IsMacroOnly) { return null; }
+        if (set.IsMacroOnly || set.HasOpcodePatterns) { return null; }
         if (ReferenceEquals(set.Description, M6800Isa.Description))
         {
             string? m6800Summary = M6800Summary(mnemonic, set);
@@ -329,6 +330,7 @@ internal static partial class InstructionDocs
     internal static IEnumerable<string> MnemonicsFor(InstructionSet set) => set switch
     {
         { IsMacroOnly: true } => [],
+        { HasOpcodePatterns: true } => Enumerable.Range(0, set.MnemonicCount).Select(set.MnemonicName),
         _ when ReferenceEquals(set.Description, Z80Isa.Description)
             || ReferenceEquals(set.Description, I8080Isa.Description) =>
             Enumerable.Range(0, set.MnemonicCount).Select(set.MnemonicName),

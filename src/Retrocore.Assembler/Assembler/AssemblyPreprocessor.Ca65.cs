@@ -27,6 +27,7 @@ internal sealed partial class AssemblyPreprocessor
             _ when string.Equals(name, "M6809", StringComparison.OrdinalIgnoreCase) => 0,
             _ when string.Equals(name, "I8080", StringComparison.OrdinalIgnoreCase) => 0,
             _ when string.Equals(name, "I8085", StringComparison.OrdinalIgnoreCase) => 0,
+            _ when string.Equals(name, "M68000", StringComparison.OrdinalIgnoreCase) => 0,
             _ => 2
         };
 

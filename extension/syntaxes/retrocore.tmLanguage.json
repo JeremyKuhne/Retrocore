@@ -872,7 +872,7 @@
               "include": "#comments"
             },
             {
-              "match": "\\b(?i:65SC02|I8080|I8085|M6800|M6809|Mos6502|Rockwell65C02|Wdc65C02|Z80)\\b",
+              "match": "\\b(?i:65SC02|I8080|I8085|M6800|M68000|M6809|Mos6502|Rockwell65C02|Wdc65C02|Z80)\\b",
               "name": "constant.language.processor.retrocore"
             },
             {

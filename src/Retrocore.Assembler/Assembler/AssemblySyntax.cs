@@ -174,13 +174,18 @@ internal static class AssemblySyntax
     }
 
     /// <summary>
-    ///  Measures a <c>.w</c> mnemonic suffix that forces absolute addressing.
+    ///  Measures a size suffix on a mnemonic: <c>.w</c>, which forces absolute addressing on an 8-bit CPU, or
+    ///  <c>.b</c>, <c>.w</c> or <c>.l</c>, which a 68000 mnemonic such as <c>MOVE.L</c> names its size with.
     /// </summary>
     /// <param name="text">The text immediately after the mnemonic.</param>
     /// <returns>The suffix length, or zero when the text does not start with a complete suffix.</returns>
-    internal static int WideSuffixLength(ReadOnlySpan<char> text) =>
-        text.Length >= 2 && text[0] == '.' && text[1] is 'w' or 'W' && (text.Length == 2 || char.IsWhiteSpace(text[2]))
-            ? 2 : 0;
+    internal static int SizeSuffixLength(ReadOnlySpan<char> text) =>
+        text.Length >= 2
+            && text[0] == '.'
+            && text[1] is 'b' or 'B' or 'w' or 'W' or 'l' or 'L'
+            && (text.Length == 2 || char.IsWhiteSpace(text[2]))
+                ? 2
+                : 0;
 
     /// <summary>
     ///  Measures an <c>a:</c> or <c>!</c> operand prefix that forces absolute addressing.

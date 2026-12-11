@@ -35,15 +35,15 @@ namespace Retrocore.Machines.Chips.Tpdd;
 ///   attribute first and then the rest, and keeps one state for the reference and the listing, which a read, write,
 ///   close or delete ends; a TPDD-2 lists its bank in directory order, its firmware's order not traced. The TPDD's
 ///   FDC-emulation mode reaches only a disk: a folder has no sectors, and it reports one unformatted (<c>$A0</c>); a
-///   folder is a TPDD's disk, so the TPDD-2's sector buffer never meets one. FDC-emulation mode takes the first command letter in a line's last 32 characters and reads a missing or
-///   unreadable number as the manual's default (the sector 0, the logical sector 1, F's and G's size code 3, 256
-///   bytes); a negative one is a parameter error (<c>$21</c>), as dlplus answers, but for D, which takes none, and M,
-///   which leaves the mode only for M1. F's and G's first number is the size code, not a sector, so a large one is not
-///   refused as a sector; where an error's reply carries it, past two hex digits, it replies as <c>$FF</c>. The
-///   TPDD-2's memory outside its RAM at <c>$8000</c>-<c>$87FF</c> reads as zero and ignores writes, and an access that
-///   straddles that RAM's ends is a parameter error; it runs no program sent to it (<c>$34</c>). Changing the disk
-///   keeps the drive's mode and forgets what was referenced and open, and an FDC-emulation command waiting for its data
-///   or its carriage return.
+///   folder is a TPDD's disk, so the TPDD-2's sector buffer never meets one. FDC-emulation mode takes the first command
+///   letter in a line's last 32 characters and reads a missing or unreadable number as the manual's default (the sector
+///   0, the logical sector 1, F's and G's size code 3, 256 bytes); a negative one is a parameter error (<c>$21</c>), as
+///   dlplus answers, but for D, which takes none, and M, which leaves the mode only for M1. F's and G's first number is
+///   the size code, not a sector, so a large one is not refused as a sector; where an error's reply carries it, past
+///   two hex digits, it replies as <c>$FF</c>. The TPDD-2's memory outside its RAM at <c>$8000</c>-<c>$87FF</c> reads
+///   as zero and ignores writes, and an access that straddles that RAM's ends is a parameter error; it runs no program
+///   sent to it (<c>$34</c>). Changing the disk keeps the drive's mode and forgets what was referenced and open, and an
+///   FDC-emulation command waiting for its data or its carriage return.
 ///  </para>
 /// </remarks>
 public sealed partial class TpddDrive
@@ -487,8 +487,8 @@ public sealed partial class TpddDrive
         Normal(error);
     }
 
-    // The TPDD's firmware forgets the reference and any listing once a file is read, written, closed or deleted; the
-    // file stays open. The TPDD-2 keeps its reference.
+    // The TPDD's firmware forgets the reference and any listing once a file is read, written, closed or deleted; a file
+    // read or written stays open. The TPDD-2 keeps its reference.
     private void EndReference()
     {
         if (_model != TpddModel.Tpdd1) { return; }

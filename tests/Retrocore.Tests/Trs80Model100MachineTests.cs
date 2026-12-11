@@ -578,7 +578,8 @@ public sealed class Trs80Model100MachineTests
         SendToLine(machine, request[..^1]);
         while ((bus.Serial.Uart.Status & Uart6402.TransmitBufferEmpty) == 0) { machine.Run(10); }
         bus.Out(0xC8, request[^1]);
-        while (bus.Serial.FromDriveQueue.Length == 0) { machine.Run(10); }
+        for (int i = 0; i < 1_000 && bus.Serial.FromDriveQueue.Length == 0; i++) { machine.Run(10); }
+        bus.Serial.FromDriveQueue.Should().NotBeEmpty();
         bus.In(0xC8).Should().Be(0x12, "the line delivers the first at once");
         MachineState state = machine.Capture();
         ReadAnswer(machine).Should().Equal(0x01, 0x00, 0xEC);
@@ -594,7 +595,7 @@ public sealed class Trs80Model100MachineTests
         // So does the UART on the modem, which also drops CTS and DSR.
         machine.Restore(state);
         bus.Out(0xBA, 0x2D);
-        (bus.In(0xBB) & 0x30).Should().Be(0x30, "the drive's cable is not the modem's");
+        (bus.In(0xBB) & 0x30).Should().Be(0x30, "the UART on the modem is off the drive's cable");
         machine.Run(1280 * 8);
         bus.Out(0xBA, 0x25);
         (bus.In(0xBB) & 0x30).Should().Be(0);

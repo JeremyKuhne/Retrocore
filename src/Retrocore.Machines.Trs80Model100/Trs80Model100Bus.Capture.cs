@@ -13,7 +13,8 @@ public sealed partial class Trs80Model100Bus
     /// <remarks>
     ///  <para>
     ///   The ROMs are fixed, and the speaker's sound, the printer's and serial port's output and the characters the
-    ///   host has queued to send are the host's, so none is captured; nor is the disk drive's disk or folder.
+    ///   host has queued to send are the host's, so none is captured; nor is the disk drive's disk or folder. What the
+    ///   drive has sent and the line not yet delivered is.
     ///  </para>
     /// </remarks>
     internal Snapshot CaptureState() => new(

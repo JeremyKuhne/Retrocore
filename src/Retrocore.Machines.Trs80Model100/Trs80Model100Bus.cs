@@ -312,7 +312,8 @@ public sealed partial class Trs80Model100Bus : IBus<ushort, byte>, IPortBus<usho
     }
 
     // Port C's inputs: the clock's DATA OUT, the printer not busy, no wand, and RS-232 CTS and DSR (active low),
-    // which the Portable Disk Drive's cable asserts while it is plugged in and nothing else does.
+    // which the Portable Disk Drive's cable asserts while it is plugged in and the UART is not on the modem, and
+    // nothing else does.
     private byte PortC => (byte)((Clock.DataOut ? 1 : 0) | 0x02 | (Serial.DiskDrive.Connected && !Serial.OnModem ? 0 : 0x30));
 
     private void PortAWritten(byte value)

@@ -116,6 +116,7 @@ public sealed class TpddFolder : TpddVolume
     public override byte Append(ReadOnlySpan<byte> data)
     {
         if (_writing is not { } stream) { return TpddError.OpenFormatMismatch; }
+        if (IsWriteProtected) { return TpddError.WriteProtected; }
         try
         {
             if (stream.Length + data.Length > TpddEntry.MaxSize) { return TpddError.FileTooLong; }

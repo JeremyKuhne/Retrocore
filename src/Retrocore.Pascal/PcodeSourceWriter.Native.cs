@@ -69,7 +69,7 @@ public static partial class PcodeSourceWriter
             }
 
             instructions.Add((at, instruction));
-            if (instruction.RelativeTarget is { } branch) { targets.Add(branch); }
+            if ((int?)instruction.RelativeTarget is { } branch) { targets.Add(branch); }
             at += instruction.Size;
             if (instruction.Flow is DisassemblyFlow.Return or DisassemblyFlow.Jump or DisassemblyFlow.IndirectJump or DisassemblyFlow.Break
                 && !targets.Contains(at))
@@ -163,7 +163,7 @@ public static partial class PcodeSourceWriter
             int space = text.IndexOf(' ', StringComparison.Ordinal);
             string mnemonic = (space < 0 ? text : text[..space]).ToLowerInvariant();
             string operand = space < 0 ? "" : text[(space + 1)..];
-            if (instruction.RelativeTarget is { } branch)
+            if ((int?)instruction.RelativeTarget is { } branch)
             {
                 string label = Reference(branch);
                 operand = HexOperand().Replace(operand, _ => label, 1);

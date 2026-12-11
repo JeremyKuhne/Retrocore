@@ -137,7 +137,7 @@ internal static class DisassemblyExporter
 
                 // An unrepresentable instruction at this address is emitted as bytes; the run stops at the next start.
                 int nextStart = next + (decoded ? 1 : 0) < instructions.Length
-                    ? instructions[next + (decoded ? 1 : 0)].Address : int.MaxValue;
+                    ? (int)instructions[next + (decoded ? 1 : 0)].Address : int.MaxValue;
 
                 // Raw runs must not swallow a label, comment or another decoded instruction's start.
                 while (count < BytesPerDataLine && offset + count < result.Image.Length)
@@ -190,7 +190,7 @@ internal static class DisassemblyExporter
         for (int index = 1; index < instruction.Size; index++)
         {
             // Native instruction text cannot place a label or comment in the middle of its own encoding.
-            ushort address = (ushort)(instruction.Address + index);
+            ushort address = (ushort)((ushort)instruction.Address + index);
             if (symbols.ContainsKey(address) || comments.ContainsKey(address)) { return false; }
         }
 
@@ -207,7 +207,7 @@ internal static class DisassemblyExporter
     {
         OperandForm form = instruction.Form;
         return form.Narrow >= 0
-            && instruction.Operand <= (1 << (codes.Forms[form.Narrow].Size * InstructionEncoding.BitsPerByte)) - 1
+            && (ushort)instruction.Operand <= (1 << (codes.Forms[form.Narrow].Size * InstructionEncoding.BitsPerByte)) - 1
             && codes.Has(instruction.Encoding.Mnemonic, form.Narrow);
     }
 

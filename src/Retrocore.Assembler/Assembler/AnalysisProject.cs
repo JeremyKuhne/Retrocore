@@ -27,10 +27,19 @@ public sealed class AnalysisProject
     /// </summary>
     /// <param name="image">The bytes to analyze, copied.</param>
     /// <param name="origin">The address of the first byte.</param>
-    /// <param name="set">The CPU's instruction set, such as one from <see cref="CpuCatalog"/>.</param>
+    /// <param name="set">
+    ///  The CPU's instruction set, such as one from <see cref="CpuCatalog"/>, with 16 address bits.
+    /// </param>
+    /// <exception cref="ArgumentException">The set's addresses are wider than 16 bits.</exception>
     public AnalysisProject(ReadOnlySpan<byte> image, int origin, Retrocore.Isa.InstructionSet set)
     {
         ArgumentNullException.ThrowIfNull(set);
+        if (set.AddressBits > 16)
+        {
+            // Analysis models 16-bit address spaces; a wider set's targets would alias.
+            throw new ArgumentException($"Analysis supports 16-bit address spaces, not {set.Name}'s.", nameof(set));
+        }
+
         if (image.IsEmpty) { throw new ArgumentException("An analysis image cannot be empty.", nameof(image)); }
         ArgumentOutOfRangeException.ThrowIfNegative(origin);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(origin, ushort.MaxValue);

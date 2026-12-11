@@ -315,7 +315,7 @@ internal sealed class AnalysisRoutineEngine
                     else { Return(state); }
                     return;
                 case DisassemblyFlow.Jump or DisassemblyFlow.ConditionalBranch:
-                    if (instruction.DirectTarget is not { } target)
+                    if ((ushort?)instruction.DirectTarget is not { } target)
                     {
                         Stop("it jumps where the analysis cannot see", pc);
                         return;
@@ -402,7 +402,7 @@ internal sealed class AnalysisRoutineEngine
                 state = Refined(state, effects, taken: true);
             }
 
-            ushort? target = instruction.DirectTarget;
+            ushort? target = (ushort?)instruction.DirectTarget;
             if (target is { } observed) { CallObserver?.Invoke(pc, observed, state); }
             AnalysisRoutineSummary? callee = target is { } address ? _callee(address) : null;
             // A callee that changes the stack under its return address changes this routine's frame: with data
@@ -542,7 +542,7 @@ internal sealed class AnalysisRoutineEngine
         {
             for (int offset = 0; offset < width; offset++)
             {
-                ushort address = (ushort)(value.Bits + instruction.Operand + offset);
+                ushort address = (ushort)(value.Bits + (ushort)instruction.Operand + offset);
                 (targets ??= []).Add(address);
                 if (_defined[address] && _map?[address] != MemoryKind.Rom) { return true; }
             }
@@ -602,7 +602,7 @@ internal sealed class AnalysisRoutineEngine
     {
         int span = _spans[instruction.Form.Id];
         if (span == 0 || (_directPage >= 0 && instruction.Effects.Reads(_directPage))) { return (0, 0, false); }
-        return (instruction.Operand, span, instruction.Form.Size == 1 && span > 2);
+        return ((ushort)instruction.Operand, span, instruction.Form.Size == 1 && span > 2);
     }
 
     // How many bytes each memory form's store may write from its operand: 2 for a fixed address (the byte and the
@@ -646,7 +646,7 @@ internal sealed class AnalysisRoutineEngine
     /// <param name="instruction">The instruction.</param>
     /// <returns>The address, or -1.</returns>
     internal int StaticAddress(DisassembledInstruction instruction) =>
-        _fixedForms[instruction.Form.Id] && (_directPage < 0 || !instruction.Effects.Reads(_directPage)) ? instruction.Operand : -1;
+        _fixedForms[instruction.Form.Id] && (_directPage < 0 || !instruction.Effects.Reads(_directPage)) ? (ushort)instruction.Operand : -1;
 
     // The stack pointers: those calls and returns use, and any with data pushed on it, as the 6809's U.
     private uint StackPointers(AnalysisRoutineState state)
@@ -661,9 +661,9 @@ internal sealed class AnalysisRoutineEngine
     private int FixedAddress(AnalysisRoutineState state, DisassembledInstruction instruction, InstructionEffects effects)
     {
         if (!_fixedForms[instruction.Form.Id]) { return -1; }
-        if (_directPage < 0 || !effects.Reads(_directPage)) { return instruction.Operand; }
+        if (_directPage < 0 || !effects.Reads(_directPage)) { return (ushort)instruction.Operand; }
         AnalysisValue page = state.Slots[_directPage];
-        return page.IsConstant(0xFF) ? ((page.Bits & 0xFF) << 8) | (instruction.Operand & 0xFF) : -1;
+        return page.IsConstant(0xFF) ? ((page.Bits & 0xFF) << 8) | ((ushort)instruction.Operand & 0xFF) : -1;
     }
 
     // The forms whose memory operand is a fixed address: a memory form whose address is the operand alone, as the

@@ -72,7 +72,7 @@ internal sealed partial class AnalysisContracts
             // The way never gone: past a branch or return always taken, the code after it; a branch never taken,
             // its target. A call goes on after it either way, and its callee is entered as a routine of its own.
             ushort? way = instruction.Flow == DisassemblyFlow.ConditionalBranch
-                ? taken ? next : instruction.DirectTarget
+                ? taken ? next : (ushort?)instruction.DirectTarget
                 : ConditionalReturn(instruction) && taken ? next : null;
 
             if (way is not { } start || !_instructionSet.Contains(start) || live.Contains(start)) { continue; }
@@ -113,7 +113,7 @@ internal sealed partial class AnalysisContracts
         bool jumps = instruction.Flow == DisassemblyFlow.Jump
             || (instruction.Flow == DisassemblyFlow.ConditionalBranch && decided != false);
 
-        if (jumps && instruction.DirectTarget is { } target && _instructionSet.Contains(target))
+        if (jumps && (ushort?)instruction.DirectTarget is { } target && _instructionSet.Contains(target))
         {
             yield return target;
         }

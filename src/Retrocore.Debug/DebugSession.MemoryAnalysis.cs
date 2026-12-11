@@ -215,7 +215,7 @@ internal sealed partial class DebugSession
 
         foreach (DisassembledInstruction instruction in result.Instructions)
         {
-            int address = instruction.Address;
+            int address = (int)instruction.Address;
             kinds[address] = GuessKind.Start;
             for (int index = 1; index < instruction.Size && address + index < end; index++)
             {

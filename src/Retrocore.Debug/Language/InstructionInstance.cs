@@ -133,7 +133,7 @@ internal static partial class InstructionInstance
         if (expression.Length == 0 || IsLiteral(expression)) { return null; }
         bool zeroPage = mode.ToString().StartsWith("ZeroPage", StringComparison.Ordinal);
 
-        string address = $"{Code(expression)} = {Code(Hex(instruction.Operand, zeroPage ? 2 : 4))}";
+        string address = $"{Code(expression)} = {Code(Hex((int)instruction.Operand, zeroPage ? 2 : 4))}";
         return mode switch
         {
             AddressMode.ZeroPageIndexedX or AddressMode.AbsoluteIndexedX => $"Address: {address} + X",
@@ -237,7 +237,7 @@ internal static partial class InstructionInstance
         if ((form.Fields.Contains(OperandFieldKind.Restart) || form.Fields.Contains(OperandFieldKind.RestartNumber))
             && instruction.DirectTarget is { } restart)
         {
-            return $"Target: {Code(Hex(restart, 4))}";
+            return $"Target: {Code(Hex((int)restart, 4))}";
         }
 
         if (ReferenceEquals(set.Description, Z80Isa.Description)
@@ -266,7 +266,7 @@ internal static partial class InstructionInstance
             bool bracketed = field.StartsWith('[') && field.EndsWith(']');
             expression = Expression(bracketed ? field[1..^1] : field);
             int width = form.Field(0) == OperandFieldKind.Byte ? 2 : 4;
-            ushort value = instruction.Operand;
+            ushort value = (ushort)instruction.Operand;
             bool immediate = form.Role == OperandRole.None
                 && instruction.Flow is DisassemblyFlow.Next or DisassemblyFlow.ConditionalBranch
                 && !bracketed;
@@ -332,7 +332,7 @@ internal static partial class InstructionInstance
         if (form.Name is "Immediate8" or "Immediate16")
         {
             int width = form.Name == "Immediate8" ? 2 : 4;
-            ushort value = instruction.Operand;
+            ushort value = (ushort)instruction.Operand;
             string text = $"Value: {(IsLiteral(expression) ? "" : $"{Code(expression)} = ")}{Code(Hex(value, width))} = {value.ToString(CultureInfo.InvariantCulture)}";
             return width == 2 ? text + Character((byte)value) : text;
         }
@@ -340,14 +340,14 @@ internal static partial class InstructionInstance
         if (form.Name == "Direct")
         {
             string named = IsLiteral(expression) ? "" : $"{Code(expression)} = ";
-            return $"Direct-page offset: {named}{Code(Hex(instruction.Operand, 2))}; effective address depends on DP.";
+            return $"Direct-page offset: {named}{Code(Hex((int)instruction.Operand, 2))}; effective address depends on DP.";
         }
 
         if (form.Name == "Extended")
         {
             string named = IsLiteral(expression) ? "" : $"{Code(expression)} = ";
             string kind = instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call ? "Target" : "Address";
-            return $"{kind}: {named}{Code(Hex(instruction.Operand, 4))}";
+            return $"{kind}: {named}{Code(Hex((int)instruction.Operand, 4))}";
         }
 
         if (form.Name == "Indexed")
@@ -355,7 +355,7 @@ internal static partial class InstructionInstance
             if (instruction.PostbyteReference == PostbyteReference.Target && instruction.RelativeTarget is { } target)
             {
                 string targetKind = instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call ? "Target" : "Effective address";
-                return $"{targetKind}: {Code(Hex(target, 4))}";
+                return $"{targetKind}: {Code(Hex((int)target, 4))}";
             }
 
             string kind = instruction.PostbyteReference == PostbyteReference.Pointer ? "Pointer address" : "Effective address";
@@ -505,7 +505,7 @@ internal static partial class InstructionInstance
             : operand;
 
         List<AssemblySourceMapEntry> placed = [.. entries.DistinctBy(entry => entry.Address)];
-        ushort target = instruction.RelativeTarget ?? 0;
+        ushort target = (ushort)(instruction.RelativeTarget ?? 0);
         int offset = (sbyte)instruction.GetByte(instruction.Size - 1);
         bool named = expression.Length != 0 && !IsLiteral(expression);
         List<string> names = [];
@@ -527,7 +527,7 @@ internal static partial class InstructionInstance
         List<AssemblySourceMapEntry> placed = [.. entries.DistinctBy(entry => entry.Address)];
         List<string> parts = OperandParts(operand);
         string expression = ConditionalReturn(instruction) || parts.Count == 0 ? "" : parts[^1];
-        ushort? target = instruction.DirectTarget ?? instruction.RelativeTarget;
+        ushort? target = (ushort?)(instruction.DirectTarget ?? instruction.RelativeTarget);
         bool named = expression.Length != 0 && !IsLiteral(Expression(expression));
         List<string> targetParts = [];
         if (named) { targetParts.Add(Code(expression)); }
@@ -761,7 +761,7 @@ internal static partial class InstructionInstance
         if (immediate)
         {
             int width = form.FieldCount != 0 && form.Field(0) == OperandFieldKind.Byte ? 2 : 4;
-            return Code(expression.Length == 0 ? Hex(instruction.Operand, width) : expression);
+            return Code(expression.Length == 0 ? Hex((int)instruction.Operand, width) : expression);
         }
 
         bool m6809 = ReferenceEquals(instruction.InstructionSet.Description, M6809Isa.Description);

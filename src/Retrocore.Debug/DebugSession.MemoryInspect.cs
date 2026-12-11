@@ -315,7 +315,7 @@ internal sealed partial class DebugSession
     private static List<(int Target, DisassemblyReferenceKind Kind)> ReferencesOf(in DisassembledInstruction instruction)
     {
         List<(int Target, DisassemblyReferenceKind Kind)> references = [];
-        if (instruction.DirectTarget is { } direct)
+        if ((int?)instruction.DirectTarget is { } direct)
         {
             DisassemblyReferenceKind flow = instruction.Flow switch
             {
@@ -341,15 +341,15 @@ internal sealed partial class DebugSession
             if (postbyte == PostbyteReference.None) { return references; }
             if (instruction.Flow == DisassemblyFlow.IndirectJump)
             {
-                references.Add((instruction.Operand, DisassemblyReferenceKind.IndirectJump));
+                references.Add(((int)instruction.Operand, DisassemblyReferenceKind.IndirectJump));
             }
             else if (postbyte == PostbyteReference.Pointer)
             {
-                references.Add((instruction.Operand, DisassemblyReferenceKind.Read));
+                references.Add(((int)instruction.Operand, DisassemblyReferenceKind.Read));
             }
             else if (instruction.DirectTarget is null)
             {
-                references.Add((instruction.Operand, access));
+                references.Add(((int)instruction.Operand, access));
             }
 
             return references;
@@ -358,15 +358,18 @@ internal sealed partial class DebugSession
         if (form.IsRegisterRelative) { return references; }
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
-            if (form.FieldCount != 0) { references.Add((instruction.Operand, DisassemblyReferenceKind.IndirectJump)); }
+            if (form.FieldCount != 0)
+            {
+                references.Add(((int)instruction.Operand, DisassemblyReferenceKind.IndirectJump));
+            }
         }
         else if (form.Role == OperandRole.Pointer)
         {
-            references.Add((instruction.Operand, DisassemblyReferenceKind.Read));
+            references.Add(((int)instruction.Operand, DisassemblyReferenceKind.Read));
         }
         else if (form.Role == OperandRole.Memory && (instruction.RelativeTarget is not null || instruction.DirectTarget is null))
         {
-            references.Add((instruction.Operand, access));
+            references.Add(((int)instruction.Operand, access));
         }
 
         return references;

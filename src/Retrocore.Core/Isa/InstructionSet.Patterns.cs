@@ -89,6 +89,86 @@ public sealed partial class InstructionSet
             : throw new ArgumentException("The field is no ext field the set's codec knows.", nameof(field));
     }
 
+    /// <summary>
+    ///  Finds an operand field's bytes in a decoded instruction whose opcode is given as a bit pattern: an ext
+    ///  field's extension words, or a fixed-size field's operand bytes.
+    /// </summary>
+    /// <param name="encoding">The encoding ID, of an opcode given as a bit pattern.</param>
+    /// <param name="field">The field index.</param>
+    /// <param name="bytes">The whole instruction, opcode word first.</param>
+    /// <param name="offset">
+    ///  Receives the offset of the field's first byte, or of where it would be when the field takes none, as a
+    ///  field held only in opcode bits does.
+    /// </param>
+    /// <param name="size">Receives the field's length in bytes.</param>
+    /// <returns>Whether the instruction is long enough for its fields and the codec accepts their words.</returns>
+    /// <exception cref="ArgumentException">The encoding's opcode is not a bit pattern.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The form has no such field.</exception>
+    public bool TryGetFieldBytes(int encoding, int field, ReadOnlySpan<byte> bytes, out int offset, out int size)
+    {
+        if (_patterns is not { } patterns || (uint)encoding >= (uint)patterns.Count)
+        {
+            throw new ArgumentException("The encoding's opcode is not a bit pattern.", nameof(encoding));
+        }
+
+        if ((uint)field >= (uint)_formArray[_encodingArray[encoding].Form].FieldCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(field), field, "The encoding's form has no such field.");
+        }
+
+        offset = 0;
+        size = 0;
+        if (bytes.Length < 2) { return false; }
+        uint word = Endianness == Endianness.Big ? (uint)(bytes[0] << 8 | bytes[1]) : (uint)(bytes[0] | bytes[1] << 8);
+        return TryWalkFields(patterns[encoding], encoding, word, bytes, field, out offset, out size, out _);
+    }
+
+    // Walks a pattern's fields from the opcode word: fixed-size fields' bytes, and between them ext fields' words, in
+    // the order of the form's fields or its extension order. Gives the position and length of one field, if asked,
+    // and the length of every ext field's words together.
+    private bool TryWalkFields(
+        (OpcodePattern Pattern, byte[]? Classes) entry,
+        int encoding,
+        uint word,
+        ReadOnlySpan<byte> bytes,
+        int target,
+        out int offset,
+        out int size,
+        out int extra)
+    {
+        offset = 0;
+        size = 0;
+        extra = 0;
+        (OpcodePattern pattern, byte[]? classes) = entry;
+        OperandForm form = _formArray[_encodingArray[encoding].Form];
+        ExtensionWordCodec? codec = classes is null ? null : Extensions;
+        int position = 2;
+        IReadOnlyList<int> order = form.ExtensionOrder;
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            int field = order.Count == 0 ? index : order[index];
+            OperandFieldKind kind = form.Field(field);
+            int fieldSize = OperandForm.FieldSize(kind);
+            if (kind == OperandFieldKind.Extended && codec is not null && classes is not null)
+            {
+                uint bits = pattern.Binding(field) is { } binding ? binding.Extract(word) : 0;
+                ReadOnlySpan<byte> extension = position <= bytes.Length ? bytes[position..] : [];
+                if (!codec.TryGetSize(classes[field], bits, extension, out fieldSize)) { return false; }
+                extra += fieldSize;
+            }
+
+            if (field == target)
+            {
+                offset = position;
+                size = fieldSize;
+            }
+
+            position += fieldSize;
+        }
+
+        return position <= bytes.Length || target < 0;
+    }
+
     private OpcodeFieldBinding BindingOf(int encoding, int field) =>
         _patterns is { } patterns && (uint)encoding < (uint)patterns.Count && patterns[encoding].Pattern.Binding(field) is { } binding
             ? binding
@@ -202,31 +282,9 @@ public sealed partial class InstructionSet
         uint word = Endianness == Endianness.Big ? (uint)(bytes[0] << 8 | bytes[1]) : (uint)(bytes[0] | bytes[1] << 8);
         encoding = words[word];
         if (encoding < 0) { return false; }
-        (OpcodePattern pattern, byte[]? classes) = patterns[encoding];
-        OperandForm form = _formArray[_encodingArray[encoding].Form];
-        int extra = 0;
-        if (classes is not null && Extensions is { } codec)
+        if (!TryWalkFields(patterns[encoding], encoding, word, bytes, -1, out _, out _, out int extra))
         {
-            // Fixed-size fields' bytes are in the encoding's size already; ext fields' words come between them, in
-            // the order of the form's fields or its extension order.
-            int position = 2;
-            IReadOnlyList<int> order = form.ExtensionOrder;
-            for (int index = 0; index < form.FieldCount; index++)
-            {
-                int field = order.Count == 0 ? index : order[index];
-                OperandFieldKind kind = form.Field(field);
-                if (kind != OperandFieldKind.Extended)
-                {
-                    position += OperandForm.FieldSize(kind);
-                    continue;
-                }
-
-                uint bits = pattern.Binding(field) is { } binding ? binding.Extract(word) : 0;
-                ReadOnlySpan<byte> extension = position <= bytes.Length ? bytes[position..] : [];
-                if (!codec.TryGetSize(classes[field], bits, extension, out int fieldSize)) { return false; }
-                position += fieldSize;
-                extra += fieldSize;
-            }
+            return false;
         }
 
         size = _sizeArray[encoding] + extra;

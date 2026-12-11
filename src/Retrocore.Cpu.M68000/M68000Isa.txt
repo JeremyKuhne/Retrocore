@@ -10,12 +10,12 @@
 # Programmer's Reference Manual (all, data, memory, control, alterable and their combinations) and the modes of
 # two instructions (bit-test for BTST #n, movem-load for MOVEM's loads); one that can be an immediate names its
 # size (data.w), since that sets the immediate's length. The other ext fields are immediates (immediate.w),
-# branch displacements (branch, branch-word) and MOVEM's register lists (list, list-reversed). Where two patterns
-# match a word the one that fixes more bits wins, and a word an address's class rejects goes to the next pattern
-# that matches it, or to none.
+# branch displacements (branch, branch-word), signed displacement words (displacement, for LINK and MOVEP) and
+# MOVEM's register lists (list, list-reversed). Where two patterns match a word the one that fixes more bits
+# wins, and a word an address's class rejects goes to the next pattern that matches it, or to none.
 #
 # Native syntax writes memory operands in brackets, as the Z80's does, so parentheses always group expressions:
-# [A0], [A0]+, -[A0], [8,A0], [8,A0,D1.W], [Label,PC]. Each size is its own mnemonic, as MOVE.B, MOVE.W and
+# [A0], [A0]+, -[A0], [$0008,A0], [$08,A0,D1.W], [Label,PC]. Each size is its own mnemonic, as MOVE.B, MOVE.W and
 # MOVE.L; an instruction of one size has none, as LEA and MOVEQ.
 
 [isa]
@@ -45,7 +45,7 @@ Address              "{}"              fields=ext
 AddressToAddress     "{},{}"           fields=ext,ext
 Immediate            "#{},{}"          fields=ext,ext
 ImmediateWord        "#{}"             fields=word
-ImmediateToCcr       "#{},CCR"         fields=word
+ImmediateToCcr       "#{},CCR"         fields=ext
 ImmediateToSr        "#{},SR"          fields=word
 DataToAddress        "D{},{}"          fields=bits,ext
 AddressToData        "{},D{}"          fields=ext,bits
@@ -61,9 +61,9 @@ DataToAddressReg     "D{},A{}"         fields=bits,bits
 Predecrement         "-[A{}],-[A{}]"   fields=bits,bits
 Postincrement        "[A{}]+,[A{}]+"   fields=bits,bits
 QuickToData          "#{},D{}"         fields=quick,bits
-Link                 "A{},#{}"         fields=bits,word
-PeripheralToData     "[{},A{}],D{}"    fields=word,bits,bits
-DataToPeripheral     "D{},[{},A{}]"    fields=bits,word,bits
+Link                 "A{},#{}"         fields=bits,ext
+PeripheralToData     "[{},A{}],D{}"    fields=ext,bits,bits
+DataToPeripheral     "D{},[{},A{}]"    fields=bits,ext,bits
 AddressRegToUsp      "A{},USP"         fields=bits
 UspToAddressReg      "USP,A{}"         fields=bits
 AddressToCcr         "{},CCR"          fields=ext
@@ -78,12 +78,12 @@ ListToPredecrement   "{},-[A{}]"       fields=ext,bits
 0000_0000_00_MMMRRR  ORI.B   Immediate       $1=:immediate.b $2=MR:data-alterable
 0000_0000_01_MMMRRR  ORI.W   Immediate       $1=:immediate.w $2=MR:data-alterable
 0000_0000_10_MMMRRR  ORI.L   Immediate       $1=:immediate.l $2=MR:data-alterable
-0000_0000_0011_1100  ORI     ImmediateToCcr
+0000_0000_0011_1100  ORI     ImmediateToCcr  $1=:immediate.b
 0000_0000_0111_1100  ORI     ImmediateToSr
 0000_0010_00_MMMRRR  ANDI.B  Immediate       $1=:immediate.b $2=MR:data-alterable
 0000_0010_01_MMMRRR  ANDI.W  Immediate       $1=:immediate.w $2=MR:data-alterable
 0000_0010_10_MMMRRR  ANDI.L  Immediate       $1=:immediate.l $2=MR:data-alterable
-0000_0010_0011_1100  ANDI    ImmediateToCcr
+0000_0010_0011_1100  ANDI    ImmediateToCcr  $1=:immediate.b
 0000_0010_0111_1100  ANDI    ImmediateToSr
 0000_0100_00_MMMRRR  SUBI.B  Immediate       $1=:immediate.b $2=MR:data-alterable
 0000_0100_01_MMMRRR  SUBI.W  Immediate       $1=:immediate.w $2=MR:data-alterable
@@ -94,7 +94,7 @@ ListToPredecrement   "{},-[A{}]"       fields=ext,bits
 0000_1010_00_MMMRRR  EORI.B  Immediate       $1=:immediate.b $2=MR:data-alterable
 0000_1010_01_MMMRRR  EORI.W  Immediate       $1=:immediate.w $2=MR:data-alterable
 0000_1010_10_MMMRRR  EORI.L  Immediate       $1=:immediate.l $2=MR:data-alterable
-0000_1010_0011_1100  EORI    ImmediateToCcr
+0000_1010_0011_1100  EORI    ImmediateToCcr  $1=:immediate.b
 0000_1010_0111_1100  EORI    ImmediateToSr
 0000_1100_00_MMMRRR  CMPI.B  Immediate       $1=:immediate.b $2=MR:data-alterable
 0000_1100_01_MMMRRR  CMPI.W  Immediate       $1=:immediate.w $2=MR:data-alterable
@@ -110,10 +110,10 @@ ListToPredecrement   "{},-[A{}]"       fields=ext,bits
 0000_DDD_101_MMMRRR   BCHG     DataToAddress     $1=D $2=MR:data-alterable
 0000_DDD_110_MMMRRR   BCLR     DataToAddress     $1=D $2=MR:data-alterable
 0000_DDD_111_MMMRRR   BSET     DataToAddress     $1=D $2=MR:data-alterable
-0000_DDD_100_001_AAA  MOVEP.W  PeripheralToData  $2=A $3=D
-0000_DDD_101_001_AAA  MOVEP.L  PeripheralToData  $2=A $3=D
-0000_DDD_110_001_AAA  MOVEP.W  DataToPeripheral  $1=D $3=A
-0000_DDD_111_001_AAA  MOVEP.L  DataToPeripheral  $1=D $3=A
+0000_DDD_100_001_AAA  MOVEP.W  PeripheralToData  $1=:displacement $2=A $3=D
+0000_DDD_101_001_AAA  MOVEP.L  PeripheralToData  $1=:displacement $2=A $3=D
+0000_DDD_110_001_AAA  MOVEP.W  DataToPeripheral  $1=D $2=:displacement $3=A
+0000_DDD_111_001_AAA  MOVEP.L  DataToPeripheral  $1=D $2=:displacement $3=A
 
 # MOVE and MOVEA; the destination's register comes before its mode.
 0001_RRR_MMM_mmm_rrr  MOVE.B   AddressToAddress     $1=mr:data.b $2=MR:data-alterable
@@ -158,7 +158,7 @@ ListToPredecrement   "{},-[A{}]"       fields=ext,bits
 0100_1010_11_MMMRRR   TAS      Address              $1=MR:data-alterable
 0100_1010_1111_1100   ILLEGAL  Implied
 0100_1110_0100_vvvv   TRAP     Trap                 $1=v
-0100_1110_0101_0AAA   LINK     Link                 $1=A
+0100_1110_0101_0AAA   LINK     Link                 $1=A $2=:displacement
 0100_1110_0101_1AAA   UNLK     AddressRegister      $1=A
 0100_1110_0110_0AAA   MOVE     AddressRegToUsp      $1=A
 0100_1110_0110_1AAA   MOVE     UspToAddressReg      $1=A

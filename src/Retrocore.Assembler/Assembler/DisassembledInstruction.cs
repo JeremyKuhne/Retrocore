@@ -166,6 +166,12 @@ public readonly struct DisassembledInstruction
                 return Field(relative);
             }
 
+            if (InstructionSet.HasOpcodePatterns)
+            {
+                int target = ExtendedField(form, ExtensionReference.Target);
+                return target >= 0 ? Field(target) : null;
+            }
+
             return PostbyteReference == PostbyteReference.Target ? Field(0) : null;
         }
     }
@@ -227,14 +233,16 @@ public readonly struct DisassembledInstruction
     /// </summary>
     /// <param name="index">The field index in <see cref="Form"/>.</param>
     /// <returns>
-    ///  The value; a displacement's is sign-extended to 16 bits, and a target wraps at the set's address width
-    ///  (an MC6809 postbyte target at 16 bits).
+    ///  The value; a <see cref="OperandFieldKind.Displacement8"/> field's is sign-extended to 16 bits, and a target
+    ///  wraps at the set's address width (an MC6809 postbyte target at 16 bits). An ext field's is its codec's
+    ///  value, with an address wrapped.
     /// </returns>
     public uint Field(int index)
     {
         InstructionSet set = InstructionSet;
         IsaEncoding encoding = set.GetEncoding(_encoding);
         OperandForm form = set.GetForm(encoding.Form);
+        if (set.HasOpcodePatterns) { return PatternField(set, index, form.Field(index)); }
         int offset = encoding.OpcodeBytesBeforeOperands + form.FieldOffset(index);
         uint next = Address + (uint)Size;
         return form.Field(index) switch
@@ -251,6 +259,97 @@ public readonly struct DisassembledInstruction
                 or OperandFieldKind.UserStackMask => PostbyteField(form.Field(index)),
             _ => Word(set, offset)
         };
+    }
+
+    /// <summary>
+    ///  Gets an ext field's reference, or <see cref="ExtensionReference.None"/> for any other field.
+    /// </summary>
+    /// <param name="index">The field index in <see cref="Form"/>.</param>
+    /// <returns>What the field's value refers to.</returns>
+    public ExtensionReference GetExtensionReference(int index)
+    {
+        InstructionSet set = InstructionSet;
+        if (!set.HasOpcodePatterns
+            || Form.Field(index) != OperandFieldKind.Extended
+            || set.Extensions is not { } codec)
+        {
+            return ExtensionReference.None;
+        }
+
+        return codec.GetReference(set.ExtendedFieldClass(_encoding, index), OpcodeBits(set, index));
+    }
+
+    /// <summary>
+    ///  Copies an ext field's extension words, the field's address and its class, to format it.
+    /// </summary>
+    /// <param name="index">The field index in <see cref="Form"/>, of an ext field.</param>
+    /// <param name="buffer">At least <see cref="MaximumSize"/> bytes.</param>
+    /// <param name="extensionAddress">Receives the address of the field's first extension word.</param>
+    /// <param name="fieldClass">Receives the field's class.</param>
+    /// <param name="bits">Receives the field's opcode bits.</param>
+    /// <returns>The field's extension words.</returns>
+    internal ReadOnlySpan<byte> ExtensionBytes(
+        int index,
+        Span<byte> buffer,
+        out uint extensionAddress,
+        out byte fieldClass,
+        out uint bits)
+    {
+        InstructionSet set = InstructionSet;
+        ReadOnlySpan<byte> bytes = CopyBytes(buffer);
+        set.TryGetFieldBytes(_encoding, index, bytes, out int offset, out int size);
+        extensionAddress = Address + (uint)offset;
+        fieldClass = set.ExtendedFieldClass(_encoding, index);
+        bits = OpcodeBits(set, index);
+        return bytes.Slice(offset, size);
+    }
+
+    // The first ext field that refers to an address of a kind, or -1.
+    private int ExtendedField(OperandForm form, ExtensionReference reference)
+    {
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            if (GetExtensionReference(index) == reference) { return index; }
+        }
+
+        return -1;
+    }
+
+    // A field of a set whose opcodes are bit patterns: a number in the opcode word, an ext field's value (an address
+    // wrapped at the set's width), or an operand after the opcode word and the extension words before it.
+    private uint PatternField(InstructionSet set, int index, OperandFieldKind kind)
+    {
+        if (kind is OperandFieldKind.OpcodeBits or OperandFieldKind.SignedOpcodeBits or OperandFieldKind.QuickOpcodeBits)
+        {
+            return unchecked((uint)set.OpcodeFieldValue(_encoding, index, OpcodeWord(set)));
+        }
+
+        if (kind == OperandFieldKind.Extended)
+        {
+            if (set.Extensions is not { } codec) { return OpcodeBits(set, index); }
+            Span<byte> buffer = stackalloc byte[MaximumSize];
+            ReadOnlySpan<byte> extension = ExtensionBytes(index, buffer, out uint address, out byte fieldClass, out uint bits);
+            uint value = codec.Decode(fieldClass, bits, extension, address);
+            return codec.GetReference(fieldClass, bits) == ExtensionReference.None ? value : value & set.AddressMask;
+        }
+
+        Span<byte> copy = stackalloc byte[MaximumSize];
+        set.TryGetFieldBytes(_encoding, index, CopyBytes(copy), out int offset, out _);
+        return kind == OperandFieldKind.Byte ? GetByte(offset) : Word(set, offset);
+    }
+
+    // An ext field's bits of the opcode word.
+    private uint OpcodeBits(InstructionSet set, int index) =>
+        (uint)set.OpcodeFieldValue(_encoding, index, OpcodeWord(set));
+
+    private uint OpcodeWord(InstructionSet set) => Word(set, 0);
+
+    // The whole instruction's bytes.
+    private ReadOnlySpan<byte> CopyBytes(Span<byte> buffer)
+    {
+        int size = Size;
+        for (int index = 0; index < size; index++) { buffer[index] = GetByte(index); }
+        return buffer[..size];
     }
 
     /// <summary>
@@ -292,6 +391,13 @@ public readonly struct DisassembledInstruction
         }
 
         OperandForm form = Form;
+        if (InstructionSet.HasOpcodePatterns)
+        {
+            // A jump or call to an absolute address, such as the 68000's JMP [$FC0000].
+            int absolute = ExtendedField(form, ExtensionReference.Address);
+            return absolute >= 0 ? Field(absolute) : null;
+        }
+
         if (form.FieldCount != 1) { return null; }
         OperandFieldKind field = form.Field(0);
         bool address = form is { Role: OperandRole.Memory, IsIndexed: false } && field == OperandFieldKind.Word;

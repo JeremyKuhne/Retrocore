@@ -30,6 +30,11 @@ internal enum M68000ExtensionCategory : byte
     BranchWord,
 
     /// <summary>
+    ///  A signed 16-bit displacement word, as <c>LINK</c>'s and <c>MOVEP</c>'s.
+    /// </summary>
+    Displacement,
+
+    /// <summary>
     ///  <c>MOVEM</c>'s register list word, D0 in bit 0 to A7 in bit 15.
     /// </summary>
     List,

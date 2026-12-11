@@ -48,4 +48,47 @@ public abstract class ExtensionWordCodec
     /// <param name="size">Receives the length in bytes, 0 when the field takes none.</param>
     /// <returns>Whether the extension words are valid and present.</returns>
     public abstract bool TryGetSize(byte fieldClass, uint bits, ReadOnlySpan<byte> extension, out int size);
+
+    /// <summary>
+    ///  Gets a decoded field's value: its target or absolute address, an immediate, a displacement word, a register
+    ///  list's mask in the CPU's usual register order, or otherwise its bits, as a register's mode and number.
+    /// </summary>
+    /// <param name="fieldClass">The class.</param>
+    /// <param name="bits">The field's bits.</param>
+    /// <param name="extension">The field's extension words, as many as <see cref="TryGetSize"/> gives.</param>
+    /// <param name="extensionAddress">
+    ///  The address of the field's first extension word, or of where it would be when the field takes none.
+    /// </param>
+    /// <returns>
+    ///  The value; the disassembler wraps an address that <see cref="GetReference"/> names at the set's address
+    ///  width, so the codec need not, but the codec wraps any other address it gives, such as an indexed base.
+    /// </returns>
+    public abstract uint Decode(byte fieldClass, uint bits, ReadOnlySpan<byte> extension, uint extensionAddress);
+
+    /// <summary>
+    ///  Gets what a decoded field refers to, which gives an instruction's relative and direct targets.
+    /// </summary>
+    /// <param name="fieldClass">The class.</param>
+    /// <param name="bits">The field's bits.</param>
+    /// <returns>The kind of address the field's <see cref="Decode"/> value is, if any.</returns>
+    public abstract ExtensionReference GetReference(byte fieldClass, uint bits);
+
+    /// <summary>
+    ///  Formats a decoded field in native syntax.
+    /// </summary>
+    /// <param name="fieldClass">The class.</param>
+    /// <param name="bits">The field's bits.</param>
+    /// <param name="extension">The field's extension words, as many as <see cref="TryGetSize"/> gives.</param>
+    /// <param name="extensionAddress">
+    ///  The address of the field's first extension word, or of where it would be when the field takes none.
+    /// </param>
+    /// <param name="buffer">The destination.</param>
+    /// <param name="length">The write position, advanced past the field.</param>
+    public abstract void Format(
+        byte fieldClass,
+        uint bits,
+        ReadOnlySpan<byte> extension,
+        uint extensionAddress,
+        Span<char> buffer,
+        ref int length);
 }

@@ -98,10 +98,12 @@ view and breakpoints as the other machines:
 - `ramKilobytes`: 8, 16, 24 or 32;
 - `optionRom`: an option ROM's file;
 - `ramImage`: a file that keeps the RAM between sessions, as the battery does. When it exists, it is loaded before
-  the power comes on, and the ROM carries on where it was; when it does not, the machine starts cold. The RAM is
-  saved to it as the session ends or another launch replaces the machine, and at the recovery journal's checkpoints
-  (every 30 seconds) when it has changed, so a host that crashes loses at most what changed since the last; each
-  save goes through a file beside it, so one that fails leaves the old image and can be tried again. The CPU's state is not kept, as it is not when the power goes;
+  the power comes on, and the ROM carries on where it was; when it does not, the machine starts cold. The RAM is saved
+  to it as the session ends or another launch replaces the machine, and at the recovery journal's checkpoints (every 30
+  seconds) once it differs from the last save or the launch's, so a host that crashes loses at most what changed since
+  the last; a session that keeps no journal (another session keeps the machine's) saves it only as it ends. Each save
+  goes through a file beside it, so one that fails leaves the old image and can be tried again. The CPU's state is not
+  kept, as it is not when the power goes;
 - `coldStart`: start from empty RAM even when `ramImage` exists;
 - `time`: the clock's start, such as `2026-11-26T09:30:00`;
 - `files`: host files to put in RAM's directory, so the menu lists them (see [Files](#files));

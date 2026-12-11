@@ -43,7 +43,7 @@ internal sealed partial class Trs80Model100DebugTarget
     private readonly byte[] _pixels = new byte[Trs80Model100Lcd.Width * Trs80Model100Lcd.Height * 4];
     private string? _ramImagePath;
 
-    // The RAM as it was last written to the RAM image, or as the launch loaded it.
+    // The RAM as it was last written to the RAM image, or as the launch started it.
     private byte[]? _savedRam;
 
     // The emulated seconds the ROM takes to reach its menu after the power comes on.
@@ -274,11 +274,25 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The RAM is written as it is at the checkpoint, perhaps in the middle of a program's change to it, as the
-    ///   battery keeps it when the power goes at that moment.
+    ///   The RAM is written as it is at the checkpoint, between two of the CPU's instructions but perhaps in the middle
+    ///   of a program's change to its files, as the battery keeps it when the power goes at that moment.
     ///  </para>
     /// </remarks>
-    public void CheckpointRecordings() => SaveRamImage(onlyChanged: true);
+    public void CheckpointRecordings()
+    {
+        // A checkpoint that waits for a disk to stop looks at the machine again and again; the RAM is written once.
+        long now = Environment.TickCount64;
+        if (now - _lastCheckpoint < CheckpointSpacingMilliseconds) { return; }
+        _lastCheckpoint = now;
+        SaveRamImage(onlyChanged: true);
+    }
+
+    /// <summary>
+    ///  Gets or sets the least time between two checkpoints' writes of the RAM image, a second unless a test says.
+    /// </summary>
+    internal int CheckpointSpacingMilliseconds { get; set; } = 1000;
+
+    private long _lastCheckpoint = long.MinValue / 2;
 
     private void SaveRamImage(bool onlyChanged)
     {

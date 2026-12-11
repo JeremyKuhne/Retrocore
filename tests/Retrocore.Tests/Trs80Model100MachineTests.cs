@@ -147,6 +147,28 @@ public sealed class Trs80Model100MachineTests
         while (machine.Keyboard.IsTyping) { machine.Run(10_000); }
         machine.RunSeconds(0.06);
 
+        // A code that is no key, or a reset, forgets a GRPH typed for the next key.
+        machine.Keyboard.Type(141).Should().BeTrue();
+        machine.Keyboard.Type(200).Should().BeFalse();
+        machine.Keyboard.Type((byte)'a').Should().BeTrue();
+        machine.RunSeconds(0.03);
+        machine.Keyboard.IsPressed(Trs80Model100Key.A).Should().BeTrue();
+        machine.Keyboard.IsPressed(Trs80Model100Key.Graph).Should().BeFalse("the rejected code forgot it");
+        while (machine.Keyboard.IsTyping) { machine.Run(10_000); }
+        machine.RunSeconds(0.06);
+        machine.Keyboard.Type(141).Should().BeTrue();
+        machine.Reset();
+        machine.Keyboard.Type((byte)'a').Should().BeTrue();
+        machine.RunSeconds(0.03);
+        machine.Keyboard.IsPressed(Trs80Model100Key.Graph).Should().BeFalse("the reset forgot it");
+        while (machine.Keyboard.IsTyping) { machine.Run(10_000); }
+        machine.RunSeconds(0.06);
+        ((IKeyboard)machine).MaximumCode.Should().Be(143);
+        ((IKeyboard)machine).Type(143).Should().BeTrue("the host's keyboard takes NUM");
+        machine.Keyboard.Type((byte)'a');
+        while (machine.Keyboard.IsTyping) { machine.Run(10_000); }
+        machine.RunSeconds(0.06);
+
         foreach ((byte code, Trs80Model100Key key, Trs80Model100Key? modifier) in cases)
         {
             machine.Keyboard.Type(code).Should().BeTrue();

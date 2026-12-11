@@ -81,7 +81,7 @@ public sealed partial class Trs80Model100Keyboard
     ///  100's own keys, 28 to 31 for the arrows, right, left, up and down (the codes the ROM gives them), 128 to 135
     ///  for F1 to F8, 136 LABEL, 137 PRINT, 138 PASTE, 139 PAUSE (the PAUSE/BREAK key) and 140 BREAK (it with SHIFT);
     ///  and 141 GRPH, 142 CODE and 143 NUM, which press nothing themselves but are held with the next key typed, with its
-    ///  SHIFT if it has one, so 141 then <c>p</c> types GRPH+P.
+    ///  SHIFT if it has one, so 141 then <c>p</c> types GRPH+P; a code that is no key, or a reset, forgets them.
     /// </param>
     /// <returns>Whether the keyboard can type it.</returns>
     public bool Type(byte code)
@@ -100,11 +100,21 @@ public sealed partial class Trs80Model100Keyboard
             return true;
         }
 
-        if (Map(code) is not { } key) { return false; }
+        if (Map(code) is not { } key)
+        {
+            _prefix = Trs80Model100Modifiers.None;
+            return false;
+        }
+
         _typed.Enqueue((key.Key, key.Modifiers | _prefix));
         _prefix = Trs80Model100Modifiers.None;
         return true;
     }
+
+    /// <summary>
+    ///  Forgets a GRPH, CODE or NUM typed for the next key, as the machine's reset does.
+    /// </summary>
+    internal void ForgetPrefix() => _prefix = Trs80Model100Modifiers.None;
 
     private const byte GraphCode = 141;
     private const byte CodeCode = 142;

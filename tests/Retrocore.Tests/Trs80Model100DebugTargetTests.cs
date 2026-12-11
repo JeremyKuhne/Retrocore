@@ -70,18 +70,19 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
-    ///  The target takes the Model 100's key codes up to 140, BREAK, and no further.
+    ///  The target takes the Model 100's key codes up to 143, NUM, and no further.
     /// </summary>
     [TestMethod]
-    public void KeysGoUpToBreak()
+    public void KeysGoUpToNum()
     {
         string folder = Folder();
         try
         {
             Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"));
-            target.MaximumKey.Should().Be(140);
+            target.MaximumKey.Should().Be(143);
             target.Key(140).Should().BeTrue();
-            target.Key(141).Should().BeFalse();
+            target.Key(141).Should().BeTrue("GRPH waits for the next key");
+            target.Key(144).Should().BeFalse();
         }
         finally
         {
@@ -318,6 +319,7 @@ public sealed class Trs80Model100DebugTargetTests
             string image = Path.Join(folder, "m100.ram");
             Trs80Model100DebugTarget first = Launch(image);
             first.RamImagePath.Should().Be(image);
+            first.CheckpointSpacingMilliseconds = 0;
             Run(first, 4);
             Type(first, "\ra=42\rpower off,resume\r");
             Run(first, 2);
@@ -345,6 +347,21 @@ public sealed class Trs80Model100DebugTargetTests
             Run(cold, 4);
             cold.Machine.ScreenText()[7].Should().Be("Select: _              29638 Bytes free");
             cold.Machine.ScreenText()[0].Should().StartWith("Jan 01,1900", "a cold start clears the date");
+
+            // Checkpoints a second apart write the changed RAM once, as a checkpoint that waits for a disk looks again.
+            byte[] before = File.ReadAllBytes(image);
+            first.Machine.PowerOn();
+            Run(first, 3);
+            Type(first, "b=1\r");
+            Run(first, 1);
+            first.CheckpointRecordings();
+            byte[] written = File.ReadAllBytes(image);
+            written.Should().NotEqual(before, "the RAM changed since the last write");
+            first.CheckpointSpacingMilliseconds = 60_000;
+            Type(first, "c=2\r");
+            Run(first, 1);
+            first.CheckpointRecordings();
+            File.ReadAllBytes(image).Should().Equal(written, "the second look came too soon");
         }
         finally
         {

@@ -951,6 +951,7 @@ internal sealed partial class DebugSession
 
         (_target as IRecordingTarget)?.SaveRecordings();
         (_target as IDisposable)?.Dispose();
+        _recordingFailing = false;
     }
 
     private JsonObject Reply(Func<JsonObject> action)

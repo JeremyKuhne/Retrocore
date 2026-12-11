@@ -16,7 +16,7 @@
 // the ROM, everything after the first launch is skipped, which is not a pass.
 
 import { resolve, join } from "node:path";
-import { writeFileSync, readFileSync, existsSync, unlinkSync, statSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, readFileSync, existsSync, unlinkSync, statSync, mkdtempSync, rmSync, copyFileSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
@@ -102,6 +102,7 @@ async function type(line) {
 
 const source = join(tmpdir(), `retrocore-model100-${process.pid}.asm`);
 const ramImage = join(tmpdir(), `retrocore-model100-${process.pid}.ram`);
+const checkpointed = join(tmpdir(), `retrocore-model100-${process.pid}-checkpoint.ram`);
 const files = mkdtempSync(join(tmpdir(), "retrocore-model100-files-"));
 const skipped = [];
 try {
@@ -247,10 +248,11 @@ try {
         // and the next session resumes from it: BASIC after POWER OFF,RESUME, with its variable.
         await type("\ra=42\rpower off,resume\r");
         await screen((_, running) => running.poweredOff === true, "the power to go off again");
-        for (let wait = 0; !existsSync(ramImage); wait++) {
-            assert.ok(wait < 100, "a checkpoint writes the RAM image while the session runs");
-            await new Promise(done => setTimeout(done, 100));
-        }
+        // Powered off, the RAM stays as it is, so the checkpoints after these few seconds have written it: a copy of the
+        // image now is what a crash would have left, and it resumes too.
+        await new Promise(done => setTimeout(done, 6000));
+        assert.ok(existsSync(ramImage), "a checkpoint writes the RAM image while the session runs");
+        copyFileSync(ramImage, checkpointed);
 
         events.length = 0;
         await request("launch", { machine: "trs80-model100", roms: "dumps", ramImage, recoveryId, stopOnEntry: false, speed: "max" });
@@ -260,8 +262,21 @@ try {
         await screen((_, running) => running.cycles > 3 * 2457600, "the resumed machine to settle");
         await type("?a\r");
         await screen(screenText => /^ 42$/m.test(screenText), "BASIC to resume with its variable");
+
+        // NUM held with J types a 1 (codes 141-143 hold GRPH, CODE and NUM with the next key).
+        await type("?\u008Fj\r");
+        await screen(screenText => /^ 1$/m.test(screenText), "NUM and J to type 1");
         const ramHardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
         assert.equal(ramHardware.ramImage.value, ramImage);
+
+        // The checkpoint's image alone resumes BASIC with its variable.
+        events.length = 0;
+        await request("launch", { machine: "trs80-model100", roms: "dumps", ramImage: checkpointed, stopOnEntry: false, speed: "max" });
+        await request("setExceptionBreakpoints", { filters: [] });
+        await request("configurationDone");
+        await screen((_, running) => running.cycles > 3 * 2457600, "the checkpoint's machine to settle");
+        await type("?a\r");
+        await screen(screenText => /^ 42$/m.test(screenText), "the checkpoint's image to resume with the variable");
 
         // A launch's files go into RAM's directory and on the menu; BASIC loads one, and the debugger reads its program
         // and writes another over it, which BASIC then runs.
@@ -406,6 +421,7 @@ try {
     clearTimeout(timeout);
     if (existsSync(source)) unlinkSync(source);
     if (existsSync(ramImage)) unlinkSync(ramImage);
+    if (existsSync(checkpointed)) unlinkSync(checkpointed);
     rmSync(localData, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     rmSync(files, { recursive: true, force: true });
     await close();

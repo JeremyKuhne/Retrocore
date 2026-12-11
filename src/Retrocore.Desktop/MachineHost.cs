@@ -77,6 +77,9 @@ internal sealed class MachineHost : DisposableBase
     // The machine's recovery id, which names the history of a disk its launch built.
     private string? _recoveryId;
     private bool _journalFailing;
+
+    // Whether the last checkpoint could not write the target's own file (the Model 100's RAM image).
+    private bool _recordingFailing;
     private readonly ConcurrentQueue<string> _journalNotes = new();
 
     // Measured on the run thread over the last second.
@@ -786,8 +789,35 @@ internal sealed class MachineHost : DisposableBase
         {
             if (_checkpoints is null) { return null; }
             bool running = _stopped is null && _target.CycleCount < _holdAt;
-            return take(_target.Devices, running);
+            List<JournalDisk> disks = take(_target.Devices, running);
+            CheckpointRecordings();
+            return disks;
         }
+    }
+
+    // Writes what the target keeps in a file of its own (the Model 100's RAM image) at a checkpoint, if it has changed,
+    // saying when it cannot be written, and when it can again.
+    private void CheckpointRecordings()
+    {
+        if (_target is not IRecordingTarget recording) { return; }
+        string? note = null;
+        try
+        {
+            recording.CheckpointRecordings();
+            if (_recordingFailing) { note = "The RAM image can be written again."; }
+            _recordingFailing = false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (!_recordingFailing)
+            {
+                note = $"The RAM image could not be written at a checkpoint: {exception.Message}";
+            }
+
+            _recordingFailing = true;
+        }
+
+        if (note is not null) { _journalNotes.Enqueue(note); }
     }
 
     // After a commit, says when the journal cannot be written, and when it can again.

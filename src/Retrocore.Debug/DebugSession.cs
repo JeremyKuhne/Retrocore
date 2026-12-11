@@ -2355,7 +2355,10 @@ internal sealed partial class DebugSession
                 }
 
                 // An automation run observes this boundary too: the run loop next sees the 6502 inside the instruction
-                // it starts here, so a stop at the address it resumes at would otherwise wait for it to come back.
+                // it starts here, so a stop at the address it resumes at would otherwise wait for it to come back. It
+                // comes after breakpoints, as in the run loop. No guest-demand key goes in from here; a keyboard read
+                // polls, so the run loop delivers at a later boundary where the run can advance (any boundary, for a
+                // scripted run). BASIC, Pascal and BRK stops are not checked at this boundary, with or without a run.
                 if (_interaction is { } run && ObserveInteraction(run, Cpu, boundary: true, canAdvance: false))
                 {
                     return false;

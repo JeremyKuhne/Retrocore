@@ -33,14 +33,15 @@ public class SoftCardAutomationTests
     [Timeout(30000)]
     public void GuestInputWaitsForTheAppleToHaveTheBus()
     {
-        // A launch with no boot time skips the Monitor's reset, so the program sets up what ReadKey reads itself.
+        // A launch with no boot time skips the Monitor's reset, so the program sets up what ReadKey reads itself, with
+        // the cursor at the top left of text page 1.
         byte[] apple =
         [
-            0xA9, 0x1B, 0x85, 0x38, // $0200: LDA #<KeyboardIn; STA InputHook          (KEYIN, KSWL)
-            0xA9, 0xFD, 0x85, 0x39, // $0204: LDA #>KeyboardIn; STA InputHookHigh      (KSWH)
+            0xA9, 0x1B, 0x85, 0x38, // $0200: LDA #<KeyboardIn; STA InputHook           (KEYIN, KSWL)
+            0xA9, 0xFD, 0x85, 0x39, // $0204: LDA #>KeyboardIn; STA InputHookHigh       (KSWH)
             0xA9, 0x00, 0x85, 0x28, // $0208: LDA #0; STA TextBase                      (BASL)
             0x85, 0x24,             // $020C: STA CursorColumn                          (CH)
-            0xA9, 0x04, 0x85, 0x29, // $020E: LDA #4; STA TextBaseHigh   (BASH)  the cursor is at the top left of text page 1
+            0xA9, 0x04, 0x85, 0x29, // $020E: LDA #4; STA TextBaseHigh                  (BASH)
             .. s_handOff,           // $0212
             0x20, 0x0C, 0xFD,       // $0217: JSR ReadKey                               (RDKEY)
             0x8D, 0x00, 0x03,       // $021A: STA $0300

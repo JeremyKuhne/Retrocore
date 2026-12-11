@@ -28,7 +28,7 @@ public sealed partial class M68000Processor<TBus>
         switch (opcode >> 12)
         {
             case 0x0:
-                if (ImmediateOperation(opcode)) { return; }
+                if (ImmediateOperation(opcode) || BitInstruction(opcode)) { return; }
                 break;
             case 0x1:
                 Move(opcode, Byte);
@@ -40,7 +40,7 @@ public sealed partial class M68000Processor<TBus>
                 Move(opcode, Word);
                 return;
             case 0x4:
-                if (Miscellaneous(opcode) || UnaryOperation(opcode)) { return; }
+                if (Miscellaneous(opcode) || MultipleOrUnary(opcode)) { return; }
                 break;
             case 0x5:
                 if ((opcode & 0xF8) == 0xC8)
@@ -64,6 +64,9 @@ public sealed partial class M68000Processor<TBus>
                     return;
                 }
 
+                break;
+            case 0xE:
+                if (ShiftOperation(opcode)) { return; }
                 break;
             case 0x8:
             case 0x9:

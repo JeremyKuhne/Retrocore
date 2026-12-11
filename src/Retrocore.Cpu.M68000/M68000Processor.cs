@@ -26,17 +26,17 @@ namespace Retrocore.Cpu.M68000;
 ///   So far it runs <c>NOP</c>, <c>MOVE</c>, <c>MOVEA</c>, <c>MOVEQ</c>, <c>LEA</c>, <c>PEA</c>, the branches,
 ///   <c>DBcc</c>, <c>JMP</c>, <c>JSR</c> and <c>RTS</c>; <c>ADD</c> and <c>SUB</c> with their address,
 ///   immediate, quick and extended forms; <c>CMP</c> with its address and immediate forms and <c>CMPM</c>;
-///   <c>AND</c>, <c>OR</c> and <c>EOR</c> with their immediate forms (but not to CCR or SR); and
-///   <c>CLR</c>, <c>NEG</c>, <c>NEGX</c>, <c>NOT</c>, <c>TST</c>, <c>EXT</c>, <c>SWAP</c>, <c>EXG</c> and
-///   <c>Scc</c>. It takes address errors (and halts when one strikes while another is being processed);
-///   <see cref="Step"/> throws
+///   <c>AND</c>, <c>OR</c> and <c>EOR</c> with their immediate forms (but not to CCR or SR); <c>CLR</c>,
+///   <c>NEG</c>, <c>NEGX</c>, <c>NOT</c>, <c>TST</c>, <c>EXT</c>, <c>SWAP</c>, <c>EXG</c> and <c>Scc</c>; the
+///   shifts and rotates; <c>BTST</c>, <c>BCHG</c>, <c>BCLR</c> and <c>BSET</c>; and <c>MOVEM</c>. It takes address
+///   errors (and halts when one strikes while another is being processed); <see cref="Step"/> throws
 ///   <see cref="NotSupportedException"/> when it reaches any other opcode, until it is implemented. A cycle's
 ///   wait clocks are counted, but a bus error ending is not taken yet, and there is no reset, interrupt or trace.
 ///  </para>
 /// </remarks>
 public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint, ushort, M68000BusAccess>
 {
-    private const int ProgramCapacity = 48;
+    private const int ProgramCapacity = 128;
     private const int Byte = 0;
     private const int Word = 1;
     private const int Long = 2;

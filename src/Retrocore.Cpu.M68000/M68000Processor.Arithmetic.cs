@@ -416,20 +416,26 @@ public sealed partial class M68000Processor<TBus>
     }
 
     // An operation on a memory operand with the source latch: read, prefetch, then write back unless it compares or tests.
-    private void MemoryOperation(M68000Operation operation, int size, int mode, int register, int prior)
+    private void MemoryOperation(M68000Operation operation, int size, int mode, int register, int prior) =>
+        ReadModifyWrite(
+            mode,
+            register,
+            size,
+            prior,
+            M68000Action.Operate,
+            (int)operation,
+            write: operation is not (M68000Operation.Compare or M68000Operation.Test));
+
+    // Reads a memory operand, applies an action to it, prefetches, then writes it back if asked.
+    private void ReadModifyWrite(int mode, int register, int size, int prior, M68000Action action, int first, bool write)
     {
         FaultBeforeRead(mode, size, prior);
         if (mode == Predecrement) { Idle(2); }
         EffectiveAddress(mode, register, size);
-        ReadMemory(size, 0);
+        ReadMemory(size, mode is ProgramDisplacement or ProgramIndexed ? M68000Access.Program : 0);
         if (mode == Postincrement && size == Long) { Act(M68000Action.Increment, 8 + register, Long); }
-        Act(M68000Action.Operate, (int)operation, size);
+        Act(action, first, size);
         Emit(M68000MicroKind.PrefetchLast);
-        if (operation is M68000Operation.Compare or M68000Operation.Test)
-        {
-            return;
-        }
-
-        WriteMemory(size, lowFirst: true);
+        if (write) { WriteMemory(size, lowFirst: true); }
     }
 }

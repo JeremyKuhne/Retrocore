@@ -27,12 +27,11 @@ namespace Retrocore.Media.Tpdd;
 ///   disk's sector, once a file's, has logical sector size code 0, as pdd.sh's dumps of disks real drives wrote show;
 ///   and a TPDD-2 sector a file takes has bit 7 of its ID section's first byte set, as every sector the shipped TPDD-2
 ///   disks' files were written to has (a fresh format's <c>$16</c> becomes <c>$96</c>). A file whose chain ends before
-///   its size, as the utility disks' system files, written by sector, do, goes on through the sectors after the
-///   chain's last toward the block's last sector, stopping at one not in use or on another file's chain, which is
-///   how those files lie; a real drive may stop at the chain's
-///   end. A control block is appended to only if its sectors hold its size, start and
-///   end at its first and last sectors, are in use and are on no other file's chain; otherwise it is refused with a sector number error
-///   rather than written through.
+///   its size, as the utility disks' system files, written by sector, do, goes on through the sectors after the chain's
+///   last toward the block's last sector, stopping at one not in use or on another file's chain, which is how those
+///   files lie; a real drive may stop at the chain's end. A control block is appended to only if its sectors hold its
+///   size, start and end at its first and last sectors, are in use and are on no other file's chain; otherwise it is
+///   refused with a sector number error rather than written through.
 ///  </para>
 /// </remarks>
 public sealed class TpddDirectory : TpddVolume

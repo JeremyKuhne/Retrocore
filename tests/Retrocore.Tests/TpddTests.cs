@@ -594,7 +594,7 @@ public sealed class TpddTests
         drive.Send(new byte[256]);
         other.ToImage().Should().Equal(otherBefore);
         drive.Line("D-1").Should().Be("00000000", "D takes no parameter");
-        drive.Line("M-1").Should().BeEmpty("M ignores a negative parameter");
+        drive.Line("M-1").Should().BeEmpty("M is not M1");
         drive.Line("F1000").Should().Be("33000000");
         drive.Line("R300").Should().Be("13FF0000");
         drive.Line("D" + new string('x', 40)).Should().Be("C1000000", "a line keeps its last 32 characters");

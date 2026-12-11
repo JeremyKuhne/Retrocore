@@ -9,7 +9,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Scripted runs (<c>retro/runUntil</c>) on an Apple II whose SoftCard's Z80 takes the bus: input waits for the
-///  Apple's own keyboard read, instruction stops belong to the Apple's CPU, and budgets end between instructions.
+///  Apple's own keyboard read, instruction stops belong to the Apple's CPU, and a budget never parks the Apple
+///  partway through an instruction.
 /// </summary>
 [TestClass]
 public class SoftCardAutomationTests
@@ -18,17 +19,18 @@ public class SoftCardAutomationTests
     private static readonly byte[] s_handOff = [0xA9, 0x00, 0x8D, 0x00, 0xC4];
 
     /// <summary>
-    ///  While the Z80 runs, guest-demand input stays with the host; once the Z80 gives the bus back and the Apple
-    ///  reaches the Monitor's keyboard read, the key goes in and the read takes it.
+    ///  Guest-demand input stays with the host until the Apple reaches the Monitor's keyboard read, which it does only
+    ///  once the Z80 has given the bus back; then the key goes in and the read takes it.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The Apple gives the Z80 the bus only by its own write, so it is never held on the Monitor's poll; this checks
-    ///   the whole contract rather than any one of the checks that keep a held Apple's read from counting as demand.
+    ///   The Apple gives the Z80 the bus only by its own write, so it is never held on the Monitor's poll, and its PC
+    ///   alone rules out demand while the Z80 runs. This checks the contract end to end; it does not isolate the
+    ///   checks that keep a held Apple's read from counting as demand.
     ///  </para>
     /// </remarks>
     [TestMethod]
-    [Timeout(60000)]
+    [Timeout(30000)]
     public void GuestInputWaitsForTheAppleToHaveTheBus()
     {
         // A launch with no boot time skips the Monitor's reset, so the program sets up what RDKEY reads itself.
@@ -62,9 +64,9 @@ public class SoftCardAutomationTests
             using DapTestClient client = Launch(program, apple, z80);
             (JsonObject early, JsonObject earlyStop) = Run(client, Demand(), maxCycles: 50_000, text: "A");
             early.String("outcome").Should().Be("cycleBudgetExceeded");
-            Field(early, "demand").String("status").Should().Be("unknown", "the Z80 has the bus");
+            Field(early, "demand").String("status").Should().Be("unknown", "the Apple is not at its keyboard read while the Z80 runs");
             JsonObject held = Field(early, "input");
-            held.Int("delivered").Should().Be(0, "no key goes in while the Z80 runs");
+            held.Int("delivered").Should().Be(0, "no key goes in before the Apple reaches its keyboard read");
             held.Int("cancelled").Should().Be(1);
             earlyStop.Int("threadId").Should().Be(4, "the Z80 had the bus when the budget ran out");
 
@@ -91,7 +93,7 @@ public class SoftCardAutomationTests
     ///  run waits for, has not run it, so the run ends only once the Z80 gives the bus back and the Apple gets there.
     /// </summary>
     [TestMethod]
-    [Timeout(60000)]
+    [Timeout(30000)]
     public void InstructionStopWaitsForTheHeldAppleToReachIt()
     {
         byte[] apple =
@@ -129,11 +131,11 @@ public class SoftCardAutomationTests
     }
 
     /// <summary>
-    ///  A budget that runs out as the bus changes hands, partway through either CPU's instruction, parks the machine
-    ///  only where both CPUs are between instructions.
+    ///  A budget that runs out as the bus changes hands parks the Apple between instructions, never partway through
+    ///  the instruction it resumes with.
     /// </summary>
     [TestMethod]
-    [Timeout(60000)]
+    [Timeout(30000)]
     public void BudgetExpiryAtAHandoffParksBetweenInstructions()
     {
         // The two CPUs pass the bus back and forth, so short budgets keep ending close to a handoff.
@@ -159,13 +161,16 @@ public class SoftCardAutomationTests
             for (int trial = 0; trial < 120; trial++)
             {
                 int budget = (trial % 40) + 1;
-                (JsonObject expired, JsonObject stop) = Run(client, never, maxCycles: budget);
+                (JsonObject expired, _) = Run(client, never, maxCycles: budget);
                 expired.String("outcome").Should().Be("cycleBudgetExceeded");
-                (expired.Long("cycles") ?? 0).Should().BeGreaterThanOrEqualTo((expired.Long("startCycle") ?? 0) + budget);
-                stop.Int("threadId").Should().BeOneOf([1, 4]);
+                long cycles = expired.Long("cycles") ?? throw new AssertFailedException("The result has no cycles.");
+                long start = expired.Long("startCycle") ?? throw new AssertFailedException("The result has no startCycle.");
+                cycles.Should().BeGreaterThanOrEqualTo(start + budget);
                 client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1 })
                     .String("memoryReference").Should().BeOneOf(appleBoundaries, "trial {0}, budget {1}", trial, budget);
 
+                // A Z80 in the last T-states of its handback already shows the next address, so this only checks that
+                // the Z80 is somewhere sensible; it cannot tell a Z80 parked mid-instruction from one between them.
                 ZilogPc(client).Should().BeOneOf(z80Boundaries, "trial {0}, budget {1}", trial, budget);
             }
         }

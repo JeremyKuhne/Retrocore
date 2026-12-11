@@ -366,6 +366,40 @@ public class MachineCapabilityTests
     }
 
     /// <summary>
+    ///  Inspection takes addresses as wide as any CPU's, and a 16-bit machine uses the low 16 bits of one, as its CPU
+    ///  does.
+    /// </summary>
+    /// <param name="id">The machine.</param>
+    [TestMethod]
+    [DynamicData(nameof(Machines))]
+    public void WideAddressesUseTheBitsTheCpuDrives(string id)
+    {
+        IMachine machine = s_machines[id]();
+        Run(machine, 1000);
+        IMemoryInspection memory = (IMemoryInspection)machine;
+        for (uint address = 0; address < 0x10000; address += 0x101)
+        {
+            foreach (uint wide in (uint[])[address | 0x1_0000, address | 0xFF_0000, address | 0xFFFF_0000])
+            {
+                machine.Peek(wide).Should().Be(machine.Peek(address), $"${wide:X8} is ${address:X4}");
+                machine.MemoryArea(wide).Should().Be(machine.MemoryArea(address));
+                memory.ReadArea(wide).Should().Be(memory.ReadArea(address));
+                memory.WriteArea(wide).Should().Be(memory.WriteArea(address));
+                memory.KindAt(wide).Should().Be(memory.KindAt(address));
+                memory.CanPoke(wide).Should().Be(memory.CanPoke(address));
+            }
+
+            if (memory.KindAt(address) == MemoryKind.Ram)
+            {
+                byte before = machine.Peek(address);
+                memory.Poke(address | 0x1_0000, (byte)(before ^ 0xA5));
+                machine.Peek(address).Should().Be((byte)(before ^ 0xA5), $"${address | 0x1_0000:X5} pokes ${address:X4}");
+                memory.Poke(address, before);
+            }
+        }
+    }
+
+    /// <summary>
     ///  The video's own memory is video wherever a machine has some apart from main RAM, and nowhere else.
     /// </summary>
     [TestMethod]

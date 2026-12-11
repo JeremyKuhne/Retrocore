@@ -97,16 +97,21 @@ public interface IMachine
     /// <summary>
     ///  Reads what the CPU would see at an address, without side effects.
     /// </summary>
-    /// <param name="address">The CPU address.</param>
+    /// <param name="address">
+    ///  The CPU address. A machine whose address bus is narrower uses only the bits its CPU drives, so a 16-bit
+    ///  machine reads <c>$10000</c> as <c>$0000</c>.
+    /// </param>
     /// <returns>The value.</returns>
-    byte Peek(ushort address);
+    byte Peek(uint address);
 
     /// <summary>
     ///  Gets which memory area currently backs a CPU address, such as main RAM or a bank of ROM.
     /// </summary>
-    /// <param name="address">The CPU address.</param>
+    /// <param name="address">
+    ///  The CPU address, of which the machine uses the bits its CPU drives, as <see cref="Peek"/> does.
+    /// </param>
     /// <returns>An index into <see cref="MemoryAreas"/>.</returns>
-    int MemoryArea(ushort address);
+    int MemoryArea(uint address);
 
     /// <summary>
     ///  Gets what kind of memory an area of <see cref="MemoryAreas"/> is: RAM, ROM, devices or nothing.

@@ -303,10 +303,10 @@ public sealed partial class Apple2Machine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(ushort address) => (int)Bus.ReadArea(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((Apple2MemoryArea)area);
@@ -367,13 +367,13 @@ public sealed partial class Apple2Machine
     int? IKeyboard.Pending => Bus.KeysWaiting;
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.ReadArea(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.WriteArea(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.WriteArea((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.ReadArea(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.ReadArea((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Apple2MemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -382,12 +382,12 @@ public sealed partial class Apple2Machine
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) => Bus.HoldsRam(Bus.ReadArea(address), address);
+    bool IMemoryInspection.CanPoke(uint address) => Bus.HoldsRam(Bus.ReadArea((ushort)address), (ushort)address);
 
     /// <inheritdoc/>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
-        if (!Bus.PokeArea(Bus.ReadArea(address), address, value))
+        if (!Bus.PokeArea(Bus.ReadArea((ushort)address), (ushort)address, value))
         {
             throw new ArgumentException($"${address:X4} is not RAM.");
         }

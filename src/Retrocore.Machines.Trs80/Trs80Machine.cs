@@ -212,10 +212,10 @@ public sealed partial class Trs80Machine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((Trs80MemoryArea)area);
@@ -264,13 +264,13 @@ public sealed partial class Trs80Machine
     int? IKeyboard.Pending => null;
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Trs80MemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -279,7 +279,7 @@ public sealed partial class Trs80Machine
     bool IMemoryInspection.IsVideo(Enum area) => area is Trs80MemoryArea.Video;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) is Trs80MemoryArea.Ram or Trs80MemoryArea.Video;
+    bool IMemoryInspection.CanPoke(uint address) => Bus.Area((ushort)address) is Trs80MemoryArea.Ram or Trs80MemoryArea.Video;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -287,15 +287,15 @@ public sealed partial class Trs80Machine
     ///   Video memory is written directly, so the poke makes no snow on the screen as the CPU's write would.
     ///  </para>
     /// </remarks>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
-        switch (Bus.Area(address))
+        switch (Bus.Area((ushort)address))
         {
             case Trs80MemoryArea.Ram:
-                Bus.Write(address, value);
+                Bus.Write((ushort)address, value);
                 break;
             case Trs80MemoryArea.Video:
-                Bus.Video.Write(address & 0x3FF, value);
+                Bus.Video.Write((int)(address & 0x3FF), value);
                 break;
             default:
                 throw new ArgumentException($"${address:X4} is not RAM or video RAM.");

@@ -500,10 +500,10 @@ internal sealed class C64Machine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((C64MemoryArea)area);
@@ -553,13 +553,13 @@ internal sealed class C64Machine
     void IKeyMatrix.Release(int key) => Hold(key, pressed: false);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.WriteArea(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.WriteArea((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is C64MemoryArea c64 ? Kind(c64) : MemoryKind.None;
@@ -568,7 +568,7 @@ internal sealed class C64Machine
     bool IMemoryInspection.IsVideo(Enum area) => area is C64MemoryArea.ColourRam;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) is C64MemoryArea.Ram or C64MemoryArea.ColourRam;
+    bool IMemoryInspection.CanPoke(uint address) => Bus.Area((ushort)address) is C64MemoryArea.Ram or C64MemoryArea.ColourRam;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -576,15 +576,15 @@ internal sealed class C64Machine
     ///   Colour RAM is written directly, keeping its four bits, rather than through the I/O space.
     ///  </para>
     /// </remarks>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
-        switch (Bus.Area(address))
+        switch (Bus.Area((ushort)address))
         {
             case C64MemoryArea.Ram:
-                Bus.Write(address, value);
+                Bus.Write((ushort)address, value);
                 break;
             case C64MemoryArea.ColourRam:
-                Bus.ColourRam[address & 0x3FF] = (byte)(value & 0x0F);
+                Bus.ColourRam[(int)(address & 0x3FF)] = (byte)(value & 0x0F);
                 break;
             default:
                 throw new ArgumentException($"${address:X4} is not RAM.");

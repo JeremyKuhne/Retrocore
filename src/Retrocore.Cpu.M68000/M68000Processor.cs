@@ -111,11 +111,11 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     /// <remarks>
     ///  <para>
     ///   Read between boundaries, or while <see cref="IsHalted"/>, the registers show partial state and the program
-    ///   counter means nothing.
+    ///   counter is not meaningful.
     ///  </para>
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    ///  They are set when execution is not at an instruction boundary.
+    ///  Thrown when they are set while execution is not at an instruction boundary.
     /// </exception>
     public M68000Registers Registers
     {
@@ -277,7 +277,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _count = 0;
         if (_refill)
         {
-            // An odd program counter faults here, stacking it as the instruction it would have run.
+            // An odd program counter faults here; the frame stacks the program counter that was set (a choice no fixture
+            // checks yet).
             _refill = false;
             _faultPc = _pc;
             Emit(M68000MicroKind.Prefetch);

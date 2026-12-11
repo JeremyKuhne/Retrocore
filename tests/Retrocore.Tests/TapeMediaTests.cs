@@ -395,6 +395,55 @@ public sealed class TapeMediaTests
         again.Commit(MediaActions.Journal(next.Devices, again), close: true);
     }
 
+    /// <summary>
+    ///  A Model 100 tape inserted from a .BA file is the file's CSAVE blocks and shows as BA; it saves as the file again,
+    ///  as WAV, and not as a .DO it does not hold. A recording saves as the .BA file on it, each other file a loss to
+    ///  accept.
+    /// </summary>
+    [TestMethod]
+    public void AModel100FileIsATape()
+    {
+        string folder = Path.Join(s_root, $"model100-files-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        byte[] program = [0x05, 0x80, 0x0A, 0x00, 0x8E, 0x00, 0x00, 0x00];
+        string ba = Path.Join(folder, "prog.ba");
+        File.WriteAllBytes(ba, program);
+        Trs80Model100DebugTarget target = Model100(Path.Join(folder, "m100.ram"));
+        Trs80Model100CassetteDrive drive = target.Machine.Bus.CassetteDrive;
+        Act(target, drive, "insert", At(ba));
+        (drive.Media?.Format).Should().Be("BA");
+        Trs80Model100Tape tape = drive.Tape ?? throw new InvalidOperationException("The recorder is empty.");
+        Trs80Model100TapeFile inserted = Trs80Model100TapeFiles.FromTape(tape).Should().ContainSingle().Subject;
+        (inserted.Name, inserted.Extension).Should().Be(("PROG", "BA"));
+        inserted.Bytes.Should().Equal(program);
+
+        (Act(target, drive, "save", Speaking())?.String("outcome")).Should().Be("saved");
+        File.ReadAllBytes(ba).Should().Equal(program);
+        string copy = Path.Join(folder, "copy.ba");
+        (Act(target, drive, "save", To(copy))?.String("outcome")).Should().Be("saved");
+        File.ReadAllBytes(copy).Should().Equal(program);
+        string wav = Path.Join(folder, "copy.wav");
+        (Act(target, drive, "save", To(wav))?.String("outcome")).Should().Be("saved");
+        Trs80Model100Tape fromWave = Trs80Model100Tape.FromWave(File.ReadAllBytes(wav));
+        Trs80Model100TapeFiles.FromTape(fromWave).Should().ContainSingle().Subject.Bytes.Should().Equal(program);
+        Action text = () => Act(target, drive, "save", To(Path.Join(folder, "copy.do")));
+        text.Should().Throw<ArgumentException>().WithMessage("*no .DO file, only PROG.BA*");
+
+        // A recording of two files: the .BA file saves with the other as a loss.
+        Trs80Model100TapeFile[] files = [new("NOTE", "DO", [.. "HI\r\n"u8, 0x1A]), new("PROG", "BA", program)];
+        Trs80Model100Tape recording = Trs80Model100TapeFiles.ToTape(files);
+        drive.Eject();
+        drive.Record(recording, Path.Join(folder, "rec.wav"));
+        string saved = Path.Join(folder, "rec.ba");
+        JsonObject losses = Act(target, drive, "save", To(saved)) ?? throw new InvalidOperationException("No answer.");
+        losses.String("outcome").Should().Be("losses");
+        (losses["losses"] as JsonArray).Should().ContainSingle().Which?.GetValue<string>().Should().Contain("NOTE.DO");
+        JsonObject accept = To(saved);
+        accept["acceptLosses"] = true;
+        (Act(target, drive, "save", accept)?.String("outcome")).Should().Be("saved");
+        File.ReadAllBytes(saved).Should().Equal(program);
+    }
+
     // A Model I with Level II from the SDK's sources, run to its READY prompt.
     private static Trs80DebugTarget Trs80()
     {
@@ -487,4 +536,7 @@ public sealed class TapeMediaTests
 
     // Arguments from a client that speaks media's answers.
     private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
+
+    // Asks to save a drive's medium to a path, as a client that speaks retro/media does.
+    private static JsonObject To(string path) => new() { ["supportsRetrocoreMedia"] = 1, ["path"] = path };
 }

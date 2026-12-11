@@ -108,8 +108,9 @@ view and breakpoints as the other machines:
 - `coldStart`: start from empty RAM even when `ramImage` exists;
 - `time`: the clock's start, such as `2026-11-26T09:30:00`;
 - `files`: host files to put in RAM's directory, so the menu lists them (see [Files](#files));
-- `cassette`: a WAV file's tape to put in the recorder (see [The cassette](#the-cassette)); `fastCassette`, true by
-  default, runs the machine as fast as it can while the motor moves a tape;
+- `cassette`: a WAV file's tape, or a `.ba`, `.do` or `.co` file's, to put in the recorder (see
+  [The cassette](#the-cassette)); `fastCassette`, true by default, runs the machine as fast as it can while the motor
+  moves a tape;
 - `tpdd`: a `.pdd1` or `.pdd2` disk image, or a folder, to put in the disk drive (see [The disk drive](#the-disk-drive));
 - `sound`: `speaker` (the default) plays the buzzer, `off` doesn't.
 
@@ -161,10 +162,13 @@ the bottom of RAM, so adding, changing or removing one moves those after it. Ret
 ## The cassette
 
 The ROM writes a tape through the 8085's SOD and reads one through SID, and port `$E0` bit 3 runs the recorder's
-motor through its REM jack. A bit is one cycle: 2400 Hz for a 1 and 1200 Hz for a 0. A block is a leader of `$55`
-bytes, a `$7F`, then bytes of eight bits, most significant first, each with a ninth after it. `CSAVE` writes a header
-block (`$D3`, the six-character name, the length and a checksum) and a data block (`$8D`, the program and a
-checksum).
+motor through its REM jack. A bit is one cycle: 2400 Hz for a 1 and 1200 Hz for a 0. A block starts with the motor's
+two thirds of a second to reach speed, then a leader of 512 `$55` bytes and a `$7F`, eight bits each, most significant
+first; its bytes follow, each a start bit of 0 and eight bits, then a checksum (the bytes' negated sum) and 20 zeros.
+A file is a header block (`$D3` for `.BA`, `$9C` for `.DO`, `$D0` for `.CO`, the six-character name and ten bytes:
+the length for `.BA`, the load address, length and entry for `.CO`) and its data: one block of `$8D` and the program
+(without its zero link) or the bytes for `.BA` and `.CO`, and blocks of `$8D` and 256 bytes of text, the last padded
+with `$1A`, for `.DO`.
 
 Retrocore keeps a tape as its level changes, timed in the 80C85's cycles while the motor runs, and reads and writes WAV
 files (8, 16, 24 or 32-bit PCM or 32-bit float in, 16-bit 44.1 kHz out). The tape moves only while the motor runs. SID
@@ -172,6 +176,12 @@ reads the tape's level inverted, as MAME's driver has it, and is high with no ta
 
 - **Playing:** `cassette` in the launch, or **Insert** on the cassette in the **Drives** view, puts a WAV file's tape in.
   It plays from its start once the ROM runs the motor, as `CLOAD` does.
+- **Files as tapes:** a `.ba`, `.do` or `.co` file, as the Model 100 holds it in RAM (Club 100's files, and
+  `--model100 extract`'s), goes in as the tape `CSAVE`, `SAVE "CAS:"` or `CSAVEM` would write of it, so `CLOAD`,
+  `OPEN "CAS:..." FOR INPUT` and `CLOADM` read it; the file's name is the tape's. A text of a whole number of 256-byte
+  blocks gets a block of `$1A` after it, so a reader finds its end. **Save As** a `.ba`, `.do` or `.co` file writes
+  the first file of that kind on the tape, a recording's too, and asks before leaving out the others; the tape's sound
+  is not kept. A file's tape saved as WAV is its sound.
 - **Recording:** **Record** in the **Drives** view names the WAV file to write, which is written blank at once. The
   tape takes SOD's changes while the motor runs, as `CSAVE` runs it, and is a changed tape ([Devices.md](Devices.md)):
   **Save** writes it to the file, **Eject** and **Insert** ask about it first, and the recovery journal keeps its
@@ -179,7 +189,10 @@ reads the tape's level inverted, as MAME's driver has it, and is high with no ta
 
 Checked by hand against MAME 0.264 (2026-11-27): `CLOAD` read MAME's recording of a `CSAVE`, and MAME's `CLOAD`
 read Retrocore's. The tests check Retrocore's own `CSAVE` and `CLOAD` against each other, and the recording's blocks
-against the format MAME's showed.
+against the format MAME's showed. A file's tape has a `CSAVE` recording's blocks byte for byte, and the ROM's `CLOAD`,
+`CLOADM` and `OPEN "CAS:"` read `.ba`, `.co` and `.do` tapes, a text of up to four blocks included (the
+`Trs80Model100CassetteTests`, which need the ROM). No byte-level tape format for the Model 100 was found (MAME's driver
+takes WAV and FLAC), so the Model 100's own files stand in for one.
 
 ## Sound
 

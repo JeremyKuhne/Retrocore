@@ -5,6 +5,7 @@
 using Retrocore.Debug;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -236,6 +237,127 @@ public sealed class Trs80Model100CassetteTests
         loader.RunSeconds(1);
         string screen = string.Join("\n", loader.ScreenText());
         screen.Should().Contain("Found:PROG").And.Contain("TAPE 42");
+    }
+
+    /// <summary>
+    ///  The files on a CSAVE's recording read back as RAM holds them, and a tape made of them is the same file again;
+    ///  inconclusive without the user's ROM.
+    /// </summary>
+    [TestMethod]
+    public void RecordedFilesReadBack()
+    {
+        Trs80Model100Machine saver = Trs80Model100RomTests.Boot("m100.bin");
+        Trs80Model100RomTests.Type(saver, "BASIC\r");
+        saver.RunSeconds(1);
+        Trs80Model100RomTests.Type(saver, "10 PRINT \"TAPE\";6*7\r");
+        Trs80Model100Tape tape = new();
+        saver.Bus.CassetteDrive.Record(tape, "tape.wav");
+        Trs80Model100RomTests.Type(saver, "CSAVE \"PROG\"\r");
+        saver.RunSeconds(15);
+        saver.Bus.CassetteDrive.Eject();
+
+        Trs80Model100TapeFile file = Trs80Model100TapeFiles.FromTape(tape).Should().ContainSingle().Subject;
+        file.Name.Should().Be("PROG");
+        file.Extension.Should().Be("BA");
+        file.Bytes.Should().Equal([0x12, 0x80, 0x0A, 0x00, 0xA3, 0x20, .. "\"TAPE\";6"u8, 0xD2, (byte)'7', 0x00, 0x00, 0x00]);
+        Trs80Model100TapeFiles.FromTape(Trs80Model100Tape.FromWave(tape.ToWave())).Should().ContainSingle()
+            .Which.Bytes.Should().Equal(file.Bytes, "a WAV of the recording reads the same");
+
+        // The tape made of the file has the recording's blocks.
+        List<byte[]> made = Blocks(Trs80Model100TapeFiles.ToTape([file]));
+        List<byte[]> recorded = Blocks(tape);
+        made.Should().HaveSameCount(recorded);
+        for (int index = 0; index < made.Count; index++)
+        {
+            made[index].Should().Equal(recorded[index]);
+        }
+    }
+
+    /// <summary>
+    ///  A tape made of a .BA file loads with CLOAD and runs; inconclusive without the user's ROM.
+    /// </summary>
+    [TestMethod]
+    public void BasicFileTapeLoads()
+    {
+        byte[] program = [0x12, 0x80, 0x0A, 0x00, 0xA3, 0x20, .. "\"TAPE\";6"u8, 0xD2, (byte)'7', 0x00, 0x00, 0x00];
+        string screen = Load(Trs80Model100TapeFiles.ToTape([new("PROG", "BA", program)]), "CLOAD \"PROG\"\r", "RUN\r");
+        screen.Should().Contain("Found:PROG").And.Contain("TAPE 42");
+    }
+
+    /// <summary>
+    ///  A tape made of a .CO file loads with CLOADM at its address, below the top of memory CLEAR sets; inconclusive
+    ///  without the user's ROM.
+    /// </summary>
+    [TestMethod]
+    public void MachineFileTapeLoads()
+    {
+        byte[] code = [0x00, 0xE0, 0x03, 0x00, 0x00, 0xE0, 0xC9, 0x2A, 0x99];
+        string screen = Load(Trs80Model100TapeFiles.ToTape([new("MC", "CO", code)]), "CLEAR 256,57344:CLOADM \"MC\"\r", "?PEEK(57344);PEEK(57345);PEEK(57346)\r");
+        screen.Should().Contain(" 201  42  153");
+    }
+
+    /// <summary>
+    ///  A tape made of a .DO file reads through OPEN "CAS:", across its 256-byte blocks, to the end of the text, also
+    ///  when the text fills its last block; inconclusive without the user's ROM.
+    /// </summary>
+    /// <param name="length">The text's length.</param>
+    [TestMethod]
+    [DataRow(12)]
+    [DataRow(300)]
+    [DataRow(512)]
+    public void TextFileTapeReads(int length)
+    {
+        string text = string.Concat(Enumerable.Repeat("ABCDEFGHI\r\n", length / 11 + 1))[..(length - 2)] + "Z\n";
+        byte[] bytes = [.. Encoding.ASCII.GetBytes(text), 0x1A];
+        const string Read = "10 OPEN \"CAS:TXT\" FOR INPUT AS 1\r20 IF EOF(1) THEN 40\r30 A$=INPUT$(1,1):N=N+1:GOTO 20\r";
+        const string Count = "40 PRINT \"N=\";N:CLOSE\r";
+        string screen = Load(Trs80Model100TapeFiles.ToTape([new("TXT", "DO", bytes)]), Read + Count, then: "RUN\r");
+        screen.Should().Contain($"N= {length}", screen);
+    }
+
+    /// <summary>
+    ///  A tape of a .DO file reads back as the file; a .BA file without its zero link, a .CO file whose header does not
+    ///  give its length, and another kind are refused.
+    /// </summary>
+    [TestMethod]
+    public void FileTapesRoundTrip()
+    {
+        byte[] text = [.. Encoding.ASCII.GetBytes(new string('x', 256)), 0x1A];
+        Trs80Model100TapeFile[] files =
+        [
+            new("ONE", "DO", text),
+            new("TWO", "BA", [0x05, 0x80, 0x0A, 0x00, 0x00, 0x00, 0x00]),
+            new("THREE", "CO", [0x00, 0xE0, 0x01, 0x00, 0x00, 0xE0, 0xC9])
+        ];
+
+        IReadOnlyList<Trs80Model100TapeFile> back = Trs80Model100TapeFiles.FromTape(Trs80Model100TapeFiles.ToTape(files));
+        back.Select(file => (file.Name, file.Extension)).Should().Equal([("ONE", "DO"), ("TWO", "BA"), ("THREE", "CO")]);
+        for (int index = 0; index < files.Length; index++)
+        {
+            back[index].Bytes.Should().Equal(files[index].Bytes);
+        }
+
+        Action noLink = () => Trs80Model100TapeFiles.ToTape([new("BAD", "BA", [0x05, 0x80])]);
+        noLink.Should().Throw<ArgumentException>();
+        Action badLength = () => Trs80Model100TapeFiles.ToTape([new("BAD", "CO", [0x00, 0xE0, 0x05, 0x00, 0x00, 0xE0, 0xC9])]);
+        badLength.Should().Throw<ArgumentException>();
+        Action kind = () => Trs80Model100TapeFiles.ToTape([new("BAD", "TXT", [1])]);
+        kind.Should().Throw<ArgumentException>();
+    }
+
+    // Plays a tape to a fresh machine in BASIC, types what loads from it and runs for 20 seconds, then what runs it, for 40, as
+    // a text of four blocks takes.
+    private static string Load(Trs80Model100Tape tape, string load, string then)
+    {
+        Trs80Model100Machine loader = Trs80Model100RomTests.Boot("m100.bin");
+        Trs80Model100RomTests.Type(loader, "BASIC\r");
+        loader.RunSeconds(1);
+        loader.Bus.CassetteDrive.Play(tape, "tape");
+        Trs80Model100RomTests.Type(loader, load);
+        loader.RunSeconds(20);
+        Trs80Model100RomTests.Type(loader, then);
+        loader.RunSeconds(40);
+        return string.Join("\n", loader.ScreenText());
     }
 
     /// <summary>

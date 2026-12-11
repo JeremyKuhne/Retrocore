@@ -118,11 +118,12 @@ public sealed partial class M68000Processor<TBus>
         return true;
     }
 
-    // MOVEM shares group 4's EXT encodings, which take a data register where MOVEM takes memory.
+    // 0x4880 and 0x48C0 (and their loads at 0x4C80 and 0x4CC0) are MOVEM, except that mode 0 of the first two is EXT.
     private bool MultipleOrUnary(ushort opcode) =>
         (opcode & 0xFB80) == 0x4880 && (opcode & 0x38) != 0 ? MoveMultiple(opcode) : UnaryOperation(opcode);
 
-    // MOVEM, registers to memory (a control address or -(An)) or memory to registers (a control address or (An)+).
+    // MOVEM, registers to memory (a control alterable address, not PC-relative, or -(An)) or memory to registers (a
+    // control address or (An)+).
     private bool MoveMultiple(ushort opcode)
     {
         int mode = Mode((opcode >> 3) & 7, opcode & 7);
@@ -138,7 +139,8 @@ public sealed partial class M68000Processor<TBus>
         ushort list = _irc;
         int step = size == Long ? 4 : 2;
 
-        // An address error stacks the address past the list and the address's words, plus two.
+        // An address error stacks the program counter two bytes past the end of the instruction (the list word and the
+        // address's extension words).
         FaultProgramCounter(2 + mode switch
         {
             AbsoluteLong => 4,

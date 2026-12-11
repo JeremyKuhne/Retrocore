@@ -1,0 +1,160 @@
+(** COMPINIT2.TEXT: part 2 of 2 of COMPINIT, segment 7: starting a compile.
+
+    Included by COMPILER.TEXT after COMPINIT1.TEXT and before DECLARAT1.TEXT.
+
+    Procedures here, nested ones indented:
+          MakeTokenSets
+          CheckSystemVersion *)
+
+    (** Sets the symbol sets.
+        Also: INITSETS (UCSD20) *)
+    PROCEDURE MakeTokenSets;
+    BEGIN
+      SignedConstantStarters := [NameToken, IntegerToken..StringToken,
+          AdditiveToken, LongNumberToken];
+      SimpleStarters := [LeftParenthesisToken] + SignedConstantStarters;
+      TypeStarters := [ArrowToken, SetToken..FileToken] + SimpleStarters;
+      CompositeStarters := [SetToken, ArrayToken..FileToken];
+      BlockStarters := [BeginToken, LabelToken..ProgramToken, UsesToken];
+      SelectionStarters := [LeftBracketToken, ArrowToken, PeriodToken];
+      FactorStarters := [NameToken, LeftParenthesisToken, LeftBracketToken,
+          IntegerToken..NotToken, LongNumberToken];
+      StartersOfStatement := [BeginToken..GotoToken];
+      ClassesOfVariable := [FormalClass, ActualClass]
+    END;
+
+    (** Stops with 'Version 1.2 of SYSTEM.COMPILER cannot run with a non-1.2
+        version of SYSTEM.PASCAL' unless the system's byte at $BF21 is 3; and
+        reads its flag at $BF22. *)
+    PROCEDURE CheckSystemVersion;
+      VAR
+        (** The system's byte. *)
+        SystemByte: MemoryCell;
+    BEGIN
+      SystemByte.Address := -16607;
+      IF SystemByte.Bytes^[0] <> CHR(3) THEN
+      BEGIN
+        WRITELN(OUTPUT);
+        WRITELN(OUTPUT);
+        WRITELN('Version 1.2 of SYSTEM.COMPILER cannot run');
+        WRITELN('with a non-1.2 version of SYSTEM.PASCAL');
+        EXIT(PASCALCO)
+      END;
+      SystemByte.Address := -16606;
+      UnitsWithoutSwapping := SystemByte.Bits^[6]
+    END;
+
+  BEGIN
+    CheckSystemVersion;
+    SetGlobals;
+    MakeTokenSets;
+    Level := 0;
+    DisplayTop := 0;
+    IF Noisy THEN
+    BEGIN
+      FOR CodeCounter := 1 TO 7 DO
+        WRITELN(OUTPUT);
+      WRITELN('Apple Pascal Compiler [1.2]');
+      WRITE('<   0>')
+    END;
+    WITH Display[0] DO
+    BEGIN
+      Tree.Entry := NIL;
+      Files.Entry := NIL;
+      Labels.Entry := NIL;
+      Kind := BlockScope
+    END;
+    LeastMemory := MEMAVAIL;
+    ReadSourcePage;
+    NextToken;
+    MakeStandardTypes;
+    EnterStandardNames;
+    MakeDummies;
+    EnterSpecialRoutines;
+    EnterSystemRoutines;
+    IF CompilingSystem THEN
+    BEGIN
+      ProgramIdentifier.Entry := NIL;
+      CurrentSegment := 0;
+      NextSegment := 1;
+      GlobalLevel := 1;
+      BlockStarters := BlockStarters + [UnitToken]
+    END
+    ELSE
+    BEGIN
+      DisplayTop := 1;
+      Level := 1;
+      WITH Display[1] DO
+      BEGIN
+        Tree.Entry := NIL;
+        Files.Entry := NIL;
+        Labels.Entry := NIL;
+        Kind := BlockScope
+      END;
+      DataCounter := DataCounter + 2;
+      GlobalLevel := 3;
+      SegmentDictionary[LastSegmentSlot].Number := CurrentSegment;
+      NEW(ProgramIdentifier.Entry, RoutineIdentifierSize);
+      WITH ProgramIdentifier.Entry^ DO
+      BEGIN
+        Next.Entry := NIL;
+        LocalsStart := DataCounter;
+        Name := 'PROGRAM ';
+        DataType := NIL;
+        Class := ProperProcedureClass;
+        StaticLevel := 1;
+        Offset := 0;
+        RoutineNumber := 1;
+        CodeSegment := CurrentSegment;
+        RoutineKind := 0;
+        IsForward := FALSE;
+        IsExternal := FALSE;
+        IsOpen := TRUE
+      END
+    END;
+    SlotOfSegment[CurrentSegment] := LastSegmentSlot;
+    IF Token = ProgramToken THEN
+    BEGIN
+      NextToken;
+      IF Token = NameToken THEN
+      BEGIN
+        SegmentDictionary[LastSegmentSlot].NameOfSegment := TokenName;
+        IF ProgramIdentifier.Entry <> NIL THEN
+        BEGIN
+          ProgramIdentifier.Entry^.Name := TokenName;
+          EnterIdentifier(ProgramIdentifier.Entry)
+        END
+      END
+      ELSE
+        Error(2);
+      NextToken;
+      IF Token = LeftParenthesisToken THEN
+      BEGIN
+        REPEAT
+          NextToken
+        UNTIL Token IN [SemicolonToken, RightParenthesisToken] + BlockStarters;
+        IF Token = RightParenthesisToken THEN
+          NextToken
+        ELSE
+          Error(4)
+      END;
+      IF Token = SemicolonToken THEN
+        NextToken
+      ELSE
+        Error(14)
+    END;
+    MARK(HeapMark);
+    NEW(LexicalStack);
+    WITH LexicalStack^ DO
+    BEGIN
+      OuterLevel := NIL;
+      EndingToken := PeriodToken;
+      RoutineEntry.Entry := ProgramIdentifier.Entry;
+      SavedDataCounter := DataCounter;
+      SavedLevel := Level;
+      SavedTop := DisplayTop;
+      SavedRoutine := CurrentRoutine;
+      IsSegment := FALSE;
+      ReleaseMark := HeapMark
+    END
+  END;

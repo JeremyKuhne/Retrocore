@@ -23,6 +23,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The TRS-80 Model 100's and Tandy 102's ROM (`src/Retrocore.Machines.Trs80Model100/Roms/`), named in part | Named in part, not converted | [Model100.md](Model100.md) |
 | Apple Pascal 1.1's interpreter, SYSTEM.APPLE (`src/Retrocore.Pascal/Sdk/Interpreter/1.1/`) | Converted | [PascalInterpreter.md](PascalInterpreter.md), [renames](PascalInterpreterRenames.md) |
 | Apple Pascal 1.3's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.3/`) | Converted | [PascalCompiler13.md](PascalCompiler13.md), [renames](PascalCompiler13Renames.md) |
+| Apple Pascal 1.2's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.2/`) | Converted | [PascalCompiler12.md](PascalCompiler12.md), [renames](PascalCompiler12Renames.md) |
 | The VIC-20's BASIC, kernal and character ROM (`src/Retrocore.Machines.Commodore/Roms/Vic20/`) | BASIC, the kernal and the character ROM converted | [Vic20.md](Vic20.md), [kernal renames](Vic20KernalRenames.md) |
 | The 64's BASIC, kernal and character ROM (`src/Retrocore.Machines.Commodore/Roms/C64/`) | BASIC, the kernal and the character ROM converted | [C64.md](C64.md), [kernal renames](C64KernalRenames.md) |
 | The 1541's and 1540's DOS (`src/Retrocore.Machines.Commodore/Roms/Serial/Dos1541.*`) | Converted | [Dos1541.md](Dos1541.md), [renames](Dos1541Renames.md) |

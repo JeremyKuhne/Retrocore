@@ -28,19 +28,27 @@ public sealed partial class M68000Processor<TBus>
         switch (opcode >> 12)
         {
             case 0x0:
-                if (ImmediateOperation(opcode) || MovePeripheral(opcode) || BitInstruction(opcode)) { return; }
+                if (StatusImmediate(opcode) || ImmediateOperation(opcode) || MovePeripheral(opcode) || BitInstruction(opcode))
+                {
+                    return;
+                }
+
                 break;
             case 0x1:
-                Move(opcode, Byte);
-                return;
+                if (Move(opcode, Byte)) { return; }
+                break;
             case 0x2:
-                Move(opcode, Long);
-                return;
+                if (Move(opcode, Long)) { return; }
+                break;
             case 0x3:
-                Move(opcode, Word);
-                return;
+                if (Move(opcode, Word)) { return; }
+                break;
             case 0x4:
-                if (Miscellaneous(opcode) || Check(opcode) || MultipleOrUnary(opcode)) { return; }
+                if (Miscellaneous(opcode) || SystemControl(opcode) || Check(opcode) || MultipleOrUnary(opcode))
+                {
+                    return;
+                }
+
                 break;
             case 0x5:
                 if ((opcode & 0xF8) == 0xC8)
@@ -77,7 +85,7 @@ public sealed partial class M68000Processor<TBus>
                 break;
         }
 
-        throw new NotSupportedException($"The 68000 core does not yet run opcode ${opcode:X4}.");
+        Illegal(opcode);
     }
 
     private void FaultProgramCounter(int offset) => Act(M68000Action.FaultProgramCounter, (byte)(sbyte)offset);
@@ -371,7 +379,7 @@ public sealed partial class M68000Processor<TBus>
         }
     }
 
-    private void Move(ushort opcode, int size)
+    private bool Move(ushort opcode, int size)
     {
         int source = Mode((opcode >> 3) & 7, opcode & 7);
         int destination = Mode((opcode >> 6) & 7, (opcode >> 9) & 7);
@@ -381,7 +389,7 @@ public sealed partial class M68000Processor<TBus>
             || (source == AddressDirect && size == Byte)
             || source > Immediate)
         {
-            throw new NotSupportedException($"The 68000 core does not yet run opcode ${opcode:X4}.");
+            return false;
         }
 
         // The program counter an address error stacks moves on as the 68000's microcode advances it.
@@ -400,11 +408,11 @@ public sealed partial class M68000Processor<TBus>
                 Act(M68000Action.MoveFlags, second: size);
                 Act(M68000Action.StoreData, destinationRegister, size);
                 Emit(M68000MicroKind.PrefetchLast);
-                return;
+                return true;
             case AddressDirect:
                 Act(M68000Action.StoreAddress, 8 + destinationRegister, size);
                 Emit(M68000MicroKind.PrefetchLast);
-                return;
+                return true;
             case Predecrement:
                 if (size == Long)
                 {
@@ -425,7 +433,7 @@ public sealed partial class M68000Processor<TBus>
                     WriteMemory(size, lowFirst: false);
                 }
 
-                return;
+                return true;
         }
 
         if (destination is Indexed) { Idle(2); }
@@ -474,6 +482,7 @@ public sealed partial class M68000Processor<TBus>
         if (destination == Postincrement) { Act(M68000Action.Increment, 8 + destinationRegister, size); }
         if (late) { Emit(M68000MicroKind.Prefetch); }
         Emit(M68000MicroKind.PrefetchLast);
+        return true;
     }
 
     private bool Condition(int condition)

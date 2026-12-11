@@ -138,6 +138,26 @@ public class M68000ConformanceTests
     [DataRow("LINK")]
     [DataRow("UNLINK")]
     [DataRow("CHK")]
+    [DataRow("ANDItoCCR")]
+    [DataRow("ANDItoSR")]
+    [DataRow("EORItoCCR")]
+    [DataRow("EORItoSR")]
+    [DataRow("ORItoCCR")]
+    [DataRow("ORItoSR")]
+    [DataRow("ILLEGAL_LINEA")]
+    [DataRow("ILLEGAL_LINEF")]
+    [DataRow("MOVEfromSR")]
+    [DataRow("MOVEfromUSP")]
+    [DataRow("MOVEtoCCR")]
+    [DataRow("MOVEtoSR")]
+    [DataRow("MOVEtoUSP")]
+    [DataRow("RESET")]
+    [DataRow("RTE")]
+    [DataRow("RTR")]
+    [DataRow("STOP")]
+    [DataRow("TAS")]
+    [DataRow("TRAP")]
+    [DataRow("TRAPV")]
     public void InstructionsMatch(string file)
     {
         string root = Path.Join(ExternalTestData.Cache, Pin);
@@ -182,24 +202,17 @@ public class M68000ConformanceTests
         M68000Processor<M68000RecordingBus> processor = new(bus);
         processor.LoadState(test.Initial.Registers, test.Initial.Ir, test.Initial.Irc);
         List<M68000Transaction> actual = [];
-        try
+        do
         {
-            do
-            {
-                ulong before = processor.Clocks;
-                int cycles = bus.Cycles.Count;
-                processor.Step();
-                int clocks = (int)(processor.Clocks - before);
-                actual.Add(bus.Cycles.Count > cycles
-                    ? bus.Cycles[^1] with { Clocks = clocks }
-                    : new(M68000TransactionKind.Idle, clocks, 0, 0, 0, M68000DataStrobes.None));
-            }
-            while (!processor.IsInstructionBoundary && actual.Count < 200);
+            ulong before = processor.Clocks;
+            int cycles = bus.Cycles.Count;
+            processor.Step();
+            int clocks = (int)(processor.Clocks - before);
+            actual.Add(bus.Cycles.Count > cycles
+                ? bus.Cycles[^1] with { Clocks = clocks }
+                : new(M68000TransactionKind.Idle, clocks, 0, 0, 0, M68000DataStrobes.None));
         }
-        catch (NotSupportedException exception)
-        {
-            return exception.Message;
-        }
+        while (!processor.IsInstructionBoundary && actual.Count < 200);
 
         List<M68000Transaction> expected = Merge(test.Transactions.Select(transaction =>
             transaction.Kind is M68000TransactionKind.ReadAddressError or M68000TransactionKind.WriteAddressError

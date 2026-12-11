@@ -268,10 +268,46 @@ internal enum M68000Action : byte
     CheckBounds,
 
     /// <summary>
-    ///  Starts a trap's frame: the program counter after the instruction to stack, supervisor mode, no trace, and the
-    ///  stack pointer three words lower.
+    ///  Starts a group 1 or 2 exception's frame: the program counter to stack (after the instruction, or the opcode's
+    ///  own address if first is 1), supervisor mode, no trace, and the stack pointer three words lower.
     /// </summary>
     BeginTrap,
+
+    /// <summary>
+    ///  ANDs, ORs, EORs or moves (first 0 to 3) the source latch into the condition codes, or into the whole status
+    ///  register if second is 1, swapping the stack pointers if S changes.
+    /// </summary>
+    ApplyToStatus,
+
+    /// <summary>
+    ///  Loads the status register into the data latch's low word, as MOVE from SR does.
+    /// </summary>
+    LoadStatus,
+
+    /// <summary>
+    ///  Points the program counter back at the end of the instruction, so the prefetch fetches again from there.
+    /// </summary>
+    Refetch,
+
+    /// <summary>
+    ///  Stops fetching until an interrupt, as STOP does.
+    /// </summary>
+    Stop,
+
+    /// <summary>
+    ///  Copies an address register (first) into the user stack pointer, from supervisor mode.
+    /// </summary>
+    ToUserStack,
+
+    /// <summary>
+    ///  Copies the user stack pointer into an address register (first), from supervisor mode.
+    /// </summary>
+    FromUserStack,
+
+    /// <summary>
+    ///  Sets N and Z from the data latch's byte and clears V and C, then sets the byte's bit 7, as TAS does.
+    /// </summary>
+    TestAndSet,
 
     /// <summary>
     ///  Loads a byte of a data register (first), shifted down by the second, into the data latch, as MOVEP writes it.

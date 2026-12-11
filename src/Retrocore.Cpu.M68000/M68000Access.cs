@@ -44,5 +44,11 @@ internal enum M68000Access : byte
     /// <summary>
     ///  After a write, moves the opcode a <see cref="Held"/> prefetch kept back into IR.
     /// </summary>
-    Release = 32
+    Release = 32,
+
+    /// <summary>
+    ///  On a byte access, part of an indivisible read-modify-write cycle, as TAS's read and write are; the bus sees
+    ///  <see cref="M68000BusAccess.IsReadModifyWrite"/>. Word accesses ignore it, since no word one is locked.
+    /// </summary>
+    Locked = 64
 }

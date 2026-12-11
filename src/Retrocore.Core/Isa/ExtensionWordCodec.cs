@@ -5,8 +5,9 @@
 namespace Retrocore.Isa;
 
 /// <summary>
-///  Reads an instruction set's <see cref="OperandFieldKind.Extended"/> fields: bits of an opcode word, and the
-///  extension words they select, such as a 68000 effective address and its displacement.
+///  Reads, and for an assembler writes, an instruction set's <see cref="OperandFieldKind.Extended"/> fields: bits
+///  of an opcode word, and the extension words they select, such as a 68000 effective address and its
+///  displacement.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -91,4 +92,65 @@ public abstract class ExtensionWordCodec
         uint extensionAddress,
         Span<char> buffer,
         ref int length);
+
+    /// <summary>
+    ///  Gets whether a word in operand text is a register, and so no symbol.
+    /// </summary>
+    /// <param name="text">The operand text.</param>
+    /// <returns>Whether the word is a register.</returns>
+    public virtual bool IsRegister(ReadOnlySpan<char> text) => false;
+
+    /// <summary>
+    ///  Parses operand text written in the class's syntax into its opcode bits and the one expression the assembler
+    ///  must evaluate, if any.
+    /// </summary>
+    /// <param name="fieldClass">The class.</param>
+    /// <param name="text">The operand text, as <see cref="Format"/> writes it.</param>
+    /// <param name="operand">Receives the parsed operand.</param>
+    /// <param name="error">Receives the diagnostic when the text is malformed or the class does not allow it.</param>
+    /// <returns>Whether the text parsed.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   A codec that only reads, as for a CPU the assembler does not support, refuses every text.
+    ///  </para>
+    /// </remarks>
+    public virtual bool TryParse(
+        byte fieldClass,
+        ReadOnlyMemory<char> text,
+        out ExtensionOperand operand,
+        [NotNullWhen(returnValue: false)] out string? error)
+    {
+        operand = default;
+        error = "This instruction set's operands cannot be assembled.";
+        return false;
+    }
+
+    /// <summary>
+    ///  Gets the length of the extension words a parsed field takes, which its text fixes.
+    /// </summary>
+    /// <param name="operand">An operand <see cref="TryParse"/> gave.</param>
+    /// <returns>The length in bytes, 0 when the field takes none.</returns>
+    /// <exception cref="NotSupportedException">The codec cannot assemble.</exception>
+    public virtual int GetSize(in ExtensionOperand operand) => throw new NotSupportedException();
+
+    /// <summary>
+    ///  Encodes a parsed field's opcode bits and extension words.
+    /// </summary>
+    /// <param name="operand">An operand <see cref="TryParse"/> gave.</param>
+    /// <param name="value">The expression's value, or 0 when there is none.</param>
+    /// <param name="extensionAddress">
+    ///  The address of the field's first extension word, or of where it would be when the field takes none.
+    /// </param>
+    /// <param name="bits">Receives the field's opcode bits.</param>
+    /// <param name="destination">The field's extension words, as many as <see cref="GetSize"/> gives.</param>
+    /// <param name="error">Receives the diagnostic when the value does not fit.</param>
+    /// <returns>Whether the field encoded.</returns>
+    /// <exception cref="NotSupportedException">The codec cannot assemble.</exception>
+    public virtual bool TryEncode(
+        in ExtensionOperand operand,
+        long value,
+        uint extensionAddress,
+        out uint bits,
+        Span<byte> destination,
+        [NotNullWhen(returnValue: false)] out string? error) => throw new NotSupportedException();
 }

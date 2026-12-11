@@ -20,12 +20,13 @@ internal enum M68000ExtensionCategory : byte
     Immediate,
 
     /// <summary>
-    ///  A branch's 8-bit displacement in the opcode word; zero takes a 16-bit displacement word instead.
+    ///  A short branch's 8-bit displacement in the opcode word, which is never zero: zero is the word branch's opcode,
+    ///  whose displacement is a <see cref="BranchWord"/>.
     /// </summary>
     Branch,
 
     /// <summary>
-    ///  A 16-bit displacement word, as <c>DBcc</c>'s.
+    ///  A 16-bit displacement word, as <c>DBcc</c>'s and a word branch's, as <c>BRA.W</c>.
     /// </summary>
     BranchWord,
 

@@ -12,17 +12,18 @@
 # size (data.w), since that sets the immediate's length. The other ext fields are immediates (immediate.w),
 # branch displacements (branch, branch-word), signed displacement words (displacement, for LINK and MOVEP) and
 # MOVEM's register lists (list, list-reversed). Where two patterns match a word the one that fixes more bits
-# wins, and a word an address's class rejects goes to the next pattern that matches it, or to none.
+# wins, and a word a field's class rejects (an address's mode, or a short branch's zero displacement) goes to the
+# next pattern that matches it, or to none.
 #
 # Native syntax writes memory operands in brackets, as the Z80's does, so parentheses always group expressions:
 # [A0], [A0]+, -[A0], [$0008,A0], [$08,A0,D1.W], [Label,PC]. Each size is its own mnemonic, as MOVE.B, MOVE.W and
-# MOVE.L; an instruction of one size has none, as LEA and MOVEQ.
+# MOVE.L; an instruction of one size has none, as LEA and MOVEQ, and a branch has .W only for its word form.
 
 [isa]
 endian big
 address-bits 24
 registers D0:32 D1:32 D2:32 D3:32 D4:32 D5:32 D6:32 D7:32 A0:32 A1:32 A2:32 A3:32 A4:32 A5:32 A6:32 A7:32 USP:32 SSP:32 PC:32 SR:16 CCR:8
-alias DBRA=DBF BHS=BCC BLO=BCS
+alias DBRA=DBF BHS=BCC BLO=BCS BHS.W=BCC.W BLO.W=BCS.W
 flags CCR X=4 N=3 Z=2 V=1 C=0
 flag X extend "Set like C by arithmetic and shifts, and added in by the multiple-precision ADDX, SUBX, NEGX, ABCD, SBCD and NBCD and the ROXL and ROXR rotates."
 flag N negative "Set when a result's most significant bit is 1, a negative number in two's complement."
@@ -32,9 +33,9 @@ flag C carry "Set when an add carries out of the top bit, a subtract or compare 
 
 # Control flow, for disassembly and analysis. DBT's condition always holds, so it never branches and goes on as
 # other instructions do; TRAPV and CHK trap only on a condition, so they go on too.
-flow branch BHI BLS BCC BCS BNE BEQ BVC BVS BPL BMI BGE BLT BGT BLE DBF DBHI DBLS DBCC DBCS DBNE DBEQ DBVC DBVS DBPL DBMI DBGE DBLT DBGT DBLE
-flow jump BRA JMP
-flow call BSR JSR
+flow branch BHI BLS BCC BCS BNE BEQ BVC BVS BPL BMI BGE BLT BGT BLE BHI.W BLS.W BCC.W BCS.W BNE.W BEQ.W BVC.W BVS.W BPL.W BMI.W BGE.W BLT.W BGT.W BLE.W DBF DBHI DBLS DBCC DBCS DBNE DBEQ DBVC DBVS DBPL DBMI DBGE DBLT DBGT DBLE
+flow jump BRA BRA.W JMP
+flow call BSR BSR.W JSR
 flow return RTS RTE RTR
 flow break TRAP ILLEGAL
 flow wait STOP
@@ -212,7 +213,8 @@ ListToPredecrement   "{},-[A{}]"       fields=ext,bits
 0101_1111_11_MMMRRR   SLE     Address        $1=MR:data-alterable
 0101_1111_11001_DDD   DBLE    DataToAddress  $1=D $2=:branch-word
 
-# Branches: a zero 8-bit displacement takes a word instead, and both count from the word after the opcode.
+# Branches: a short one's 8-bit displacement is in the opcode word, and a zero one there takes a word instead,
+# the .W branch; both count from the word after the opcode.
 0110_0000_dddddddd   BRA    Address    $1=d:branch
 0110_0001_dddddddd   BSR    Address    $1=d:branch
 0110_0010_dddddddd   BHI    Address    $1=d:branch
@@ -229,6 +231,22 @@ ListToPredecrement   "{},-[A{}]"       fields=ext,bits
 0110_1101_dddddddd   BLT    Address    $1=d:branch
 0110_1110_dddddddd   BGT    Address    $1=d:branch
 0110_1111_dddddddd   BLE    Address    $1=d:branch
+0110_0000_00000000   BRA.W  Address    $1=:branch-word
+0110_0001_00000000   BSR.W  Address    $1=:branch-word
+0110_0010_00000000   BHI.W  Address    $1=:branch-word
+0110_0011_00000000   BLS.W  Address    $1=:branch-word
+0110_0100_00000000   BCC.W  Address    $1=:branch-word
+0110_0101_00000000   BCS.W  Address    $1=:branch-word
+0110_0110_00000000   BNE.W  Address    $1=:branch-word
+0110_0111_00000000   BEQ.W  Address    $1=:branch-word
+0110_1000_00000000   BVC.W  Address    $1=:branch-word
+0110_1001_00000000   BVS.W  Address    $1=:branch-word
+0110_1010_00000000   BPL.W  Address    $1=:branch-word
+0110_1011_00000000   BMI.W  Address    $1=:branch-word
+0110_1100_00000000   BGE.W  Address    $1=:branch-word
+0110_1101_00000000   BLT.W  Address    $1=:branch-word
+0110_1110_00000000   BGT.W  Address    $1=:branch-word
+0110_1111_00000000   BLE.W  Address    $1=:branch-word
 0111_DDD_0_iiiiiiii  MOVEQ  MoveQuick  $1=i $2=D
 
 # Arithmetic and logic between an address and a data or address register, and the multiple-precision forms that

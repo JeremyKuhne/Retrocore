@@ -46,6 +46,11 @@ public static class TpddError
     public const byte OpenFormatMismatch = 0x37;
 
     /// <summary>
+    ///  A sector number out of range, such as a file control block naming a sector that is not the file's.
+    /// </summary>
+    public const byte SectorNumber = 0x4A;
+
+    /// <summary>
     ///  A read of the disk failed.
     /// </summary>
     public const byte ReadTimeout = 0x4B;
@@ -54,6 +59,11 @@ public static class TpddError
     ///  The disk is write-protected.
     /// </summary>
     public const byte WriteProtected = 0x50;
+
+    /// <summary>
+    ///  The disk is not formatted, or has no sectors, as a folder served as a disk has none.
+    /// </summary>
+    public const byte NotFormatted = 0x5E;
 
     /// <summary>
     ///  The directory has no room for another file.

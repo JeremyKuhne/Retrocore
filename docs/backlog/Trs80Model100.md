@@ -4,7 +4,7 @@ Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes but not yet byt
 (2026-11-28)**: the ROM as an SDK source, byte-identical for both models and mapped by the debugger, its names
 started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part, BASIC's debugging, is built too
 (2026-11-28), and every module is named and documented (2026-12-08). Phase 4's first part, the RS-232 port and the
-printer, is built (2026-12-10); the TPDD comes next.
+printer, is built (2026-12-10), and the TPDD's drive (2026-12-11); connecting it to the Model 100 comes next.
 
 ## Why the Model 100
 
@@ -533,19 +533,22 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   Software Manual* (26-3808S): 40 file control blocks and the space management table in a directory's sector (the
   TPDD's sector 0; the TPDD-2's sectors 0 and 1, one a bank, sharing the table), and each file's sectors chained
   through their ID sections (the TPDD's first byte, the TPDD-2's second; `$FF` ends it). New files take the first free
-  block and the lowest free sectors. [`TpddFolder`](../../src/Retrocore.Media/Tpdd/TpddFolder.cs) serves a host folder
-  as a TPDD's disk instead, writing as the machine does.
+  block and the lowest free sectors; a TPDD-2 sector a file takes has its ID's bit 7 set, as on the shipped disks.
+  [`TpddFolder`](../../src/Retrocore.Media/Tpdd/TpddFolder.cs) serves a host folder as a TPDD's disk instead, writing
+  as the machine does, refusing names Windows would take as devices, and not holding the machine to a disk's space.
 - **The drive.** [`TpddDrive`](../../src/Retrocore.Machines.Chips/Tpdd/TpddDrive.cs): the operation mode's requests
   (`ZZ`, format, length, data, checksum) for both drives, the TPDD-2's banks, condition, rename, version and system
   information, the TPDD's FDC-emulation mode, and the TPDD-2's sector buffer and memory.
 - **Checked.** The shipped disks (Tandy's utility disks, TS-DOS's and Disk Power's) list their files and read them by
   their chains: their BASIC programs' line links hold across every sector to the directory's size, on both kinds of
-  disk. Their tables count the sectors files use as written here. The utility disks' system files were written by
-  sector, unchained, so read as their first sector.
-- **Open.** What a real drive does where the sources are silent: the error for opening an existing file to write
-  (`$37` here), the order of a directory listing (the blocks' order here), and the disk-change condition (never set
-  here).
-- **Next.** The drive on the Model 100's RS-232 port, with a disk image or a host folder in it, for TS-DOS.
+  disk; their chains run in order, so a hand-built chain that jumps back and forth is read too. Their tables count the
+  sectors files use as written here. Creating a file that exists is `$11`, the Base Protocol's "file exists".
+- **Open.** What a real drive does where the sources are silent: the order of a directory listing (the blocks' order
+  here); the disk-change condition (never set here); and the utility disks' system files, written by sector with no
+  chain, which read here through the sectors after the first up to the block's last, where a real drive may stop at
+  the chain's end.
+- **Next.** The drive on the Model 100's RS-232 port, with a disk image or a host folder in it, for TS-DOS; the
+  images in the recovery journal's codecs.
 
 ## Still open
 

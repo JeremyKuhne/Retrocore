@@ -126,6 +126,12 @@ public abstract class TpddVolume
     public abstract byte Rename(int bank, ReadOnlySpan<byte> name, ReadOnlySpan<byte> newName, byte attribute);
 
     /// <summary>
+    ///  Throws for a bank the volume does not have.
+    /// </summary>
+    /// <param name="bank">The bank.</param>
+    protected void CheckBank(int bank) => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)bank, (uint)Banks, nameof(bank));
+
+    /// <summary>
     ///  Formats the volume, deleting every file.
     /// </summary>
     /// <returns>The error code.</returns>

@@ -23,9 +23,14 @@ namespace Retrocore.Media.Tpdd;
 ///  </para>
 ///  <para>
 ///   What the manual leaves open is as the drives' own disks show it, or as written here: a new file takes the first
-///   empty control block; a sector for a file is the lowest one free; a TPDD disk's sector, once a file's, has logical
-///   sector size code 0, as pdd.sh's dumps of disks real drives wrote show; and a TPDD-2 sector keeps the first byte
-///   of its ID section. A file whose chain ends before its size reads to the chain's end.
+///   empty control block, its name padded to 24 bytes with spaces; a sector for a file is the lowest one free; a TPDD
+///   disk's sector, once a file's, has logical sector size code 0, as pdd.sh's dumps of disks real drives wrote show;
+///   and a TPDD-2 sector a file takes has bit 7 of its ID section's first byte set, as every sector the shipped TPDD-2
+///   disks' files were written to has (a fresh format's <c>$16</c> becomes <c>$96</c>). A file whose chain ends before
+///   its size, as the utility disks' system files, written by sector, do, goes on through the sectors after the
+///   chain's last up to the block's last sector, which is how those files lie; a real drive may stop at the chain's
+///   end. A control block whose size needs sectors that are not the disk's files' is refused with a sector number
+///   error rather than written through.
 ///  </para>
 /// </remarks>
 public sealed class TpddDirectory : TpddVolume
@@ -86,6 +91,7 @@ public sealed class TpddDirectory : TpddVolume
     /// <inheritdoc/>
     public override IReadOnlyList<TpddEntry> List(int bank)
     {
+        CheckBank(bank);
         List<TpddEntry> entries = [];
         ReadOnlySpan<byte> directory = _disk.Data(bank);
         for (int index = 0; index < DirectorySize; index++)
@@ -99,8 +105,14 @@ public sealed class TpddDirectory : TpddVolume
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A TPDD-2 disk's banks share its sectors, so both report the disk's free sectors.
+    ///  </para>
+    /// </remarks>
     public override int FreeSectors(int bank)
     {
+        CheckBank(bank);
         int free = 0;
         for (int sector = DirectorySectors; sector < _disk.SectorCount; sector++)
         {
@@ -113,32 +125,31 @@ public sealed class TpddDirectory : TpddVolume
     /// <inheritdoc/>
     public override byte Read(int bank, ReadOnlySpan<byte> name, out byte[] data)
     {
+        CheckBank(bank);
         data = [];
         if (FindEntry(bank, name) is not int index) { return TpddError.FileNotFound; }
         ReadOnlySpan<byte> entry = Entry(bank, index);
         int size = Size(entry);
-        data = new byte[size];
-        int read = 0;
-        int sector = entry[HeadOffset];
-        for (int step = 0; read < size && step < _disk.SectorCount; step++)
+        List<int> sectors = Sectors(entry);
+        data = new byte[Math.Min(size, sectors.Count * TpddDisk.SectorSize)];
+        for (int i = 0; i < sectors.Count; i++)
         {
-            if (sector < DirectorySectors || sector >= _disk.SectorCount) { break; }
-            int count = Math.Min(TpddDisk.SectorSize, size - read);
-            _disk.Data(sector)[..count].CopyTo(data.AsSpan(read));
-            read += count;
-            sector = Next(sector);
+            int offset = i * TpddDisk.SectorSize;
+            int count = Math.Min(TpddDisk.SectorSize, data.Length - offset);
+            _disk.Data(sectors[i])[..count].CopyTo(data.AsSpan(offset));
         }
 
-        if (read < size) { data = data[..read]; }
         return TpddError.None;
     }
 
     /// <inheritdoc/>
     public override byte Create(int bank, ReadOnlySpan<byte> name, byte attribute)
     {
+        CheckBank(bank);
         EndWrite();
+        if (!IsName(name)) { return TpddError.Parameter; }
         if (_disk.IsWriteProtected) { return TpddError.WriteProtected; }
-        if (FindEntry(bank, name) is not null) { return TpddError.OpenFormatMismatch; }
+        if (FindEntry(bank, name) is not null) { return TpddError.FileExists; }
         int index = -1;
         for (int i = 0; i < DirectorySize; i++)
         {
@@ -147,7 +158,7 @@ public sealed class TpddDirectory : TpddVolume
 
         if (index < 0) { return TpddError.DirectoryFull; }
         byte[] entry = new byte[EntrySize];
-        name[..Math.Min(name.Length, TpddEntry.NameSize)].CopyTo(entry);
+        Padded(name).CopyTo(entry, 0);
         entry[AttributeOffset] = attribute;
         _disk.WriteData(bank, index * EntrySize, entry);
         _writeDirectory = bank;
@@ -158,6 +169,7 @@ public sealed class TpddDirectory : TpddVolume
     /// <inheritdoc/>
     public override byte BeginAppend(int bank, ReadOnlySpan<byte> name)
     {
+        CheckBank(bank);
         EndWrite();
         if (FindEntry(bank, name) is not int index) { return TpddError.FileNotFound; }
         if (_disk.IsWriteProtected) { return TpddError.WriteProtected; }
@@ -175,14 +187,21 @@ public sealed class TpddDirectory : TpddVolume
         int size = Size(entry);
         if (size + data.Length > TpddEntry.MaxSize) { return TpddError.FileTooLong; }
 
-        // The room left in the last sector, and the sectors still needed: all checked before anything is written.
+        // A file with data ends in a sector of the disk's files that is in use; a block that says otherwise is not
+        // written through.
         int tail = entry[TailOffset];
+        int head = entry[HeadOffset];
+        if (size > 0 && (!IsFileSector(head) || !IsFileSector(tail) || !IsUsed(tail)))
+        {
+            return TpddError.SectorNumber;
+        }
+
+        // The room left in the last sector, and the sectors still needed: all checked before anything is written.
         int room = size == 0 ? 0 : ((TpddDisk.SectorSize - (size % TpddDisk.SectorSize)) % TpddDisk.SectorSize);
         int needed = Math.Max(0, data.Length - room);
         needed = (needed + TpddDisk.SectorSize - 1) / TpddDisk.SectorSize;
         if (needed > FreeSectors(_writeDirectory)) { return TpddError.DiskFull; }
 
-        int head = entry[HeadOffset];
         int offset = size % TpddDisk.SectorSize;
         while (!data.IsEmpty)
         {
@@ -219,19 +238,11 @@ public sealed class TpddDirectory : TpddVolume
     /// <inheritdoc/>
     public override byte Delete(int bank, ReadOnlySpan<byte> name)
     {
+        CheckBank(bank);
         EndWrite();
         if (FindEntry(bank, name) is not int index) { return TpddError.FileNotFound; }
         if (_disk.IsWriteProtected) { return TpddError.WriteProtected; }
-        ReadOnlySpan<byte> entry = Entry(bank, index);
-        int sectors = (Size(entry) + TpddDisk.SectorSize - 1) / TpddDisk.SectorSize;
-        int sector = entry[HeadOffset];
-        for (int i = 0; i < sectors && sector >= DirectorySectors && sector < _disk.SectorCount; i++)
-        {
-            int next = Next(sector);
-            Release(sector);
-            sector = next;
-        }
-
+        foreach (int sector in Sectors(Entry(bank, index))) { Release(sector); }
         _disk.WriteData(bank, index * EntrySize, new byte[EntrySize]);
         return TpddError.None;
     }
@@ -239,12 +250,14 @@ public sealed class TpddDirectory : TpddVolume
     /// <inheritdoc/>
     public override byte Rename(int bank, ReadOnlySpan<byte> name, ReadOnlySpan<byte> newName, byte attribute)
     {
+        CheckBank(bank);
         EndWrite();
+        if (!IsName(newName)) { return TpddError.Parameter; }
         if (FindEntry(bank, name) is not int index) { return TpddError.FileNotFound; }
         if (_disk.IsWriteProtected) { return TpddError.WriteProtected; }
         if (FindEntry(bank, newName) is int other && other != index) { return TpddError.FileExists; }
         byte[] update = new byte[TpddEntry.NameSize + 1];
-        newName[..Math.Min(newName.Length, TpddEntry.NameSize)].CopyTo(update);
+        Padded(newName).CopyTo(update, 0);
         update[AttributeOffset] = attribute;
         _disk.WriteData(bank, index * EntrySize, update);
         return TpddError.None;
@@ -257,6 +270,45 @@ public sealed class TpddDirectory : TpddVolume
         if (_disk.IsWriteProtected) { return TpddError.WriteProtected; }
         _disk.FormatForFiles();
         return TpddError.None;
+    }
+
+    // A name a control block can hold: its first byte not zero, which marks an empty block, and not blank.
+    private static bool IsName(ReadOnlySpan<byte> name) => !name.IsEmpty && name[0] != 0 && !TpddNames.Trim(name).IsEmpty;
+
+    // A name as 24 bytes, padded with spaces as the DOSes pad theirs.
+    private static byte[] Padded(ReadOnlySpan<byte> name)
+    {
+        byte[] padded = new byte[TpddEntry.NameSize];
+        padded.AsSpan().Fill((byte)' ');
+        name[..Math.Min(name.Length, TpddEntry.NameSize)].CopyTo(padded);
+        return padded;
+    }
+
+    private bool IsFileSector(int sector) => sector >= DirectorySectors && sector < _disk.SectorCount;
+
+    // A file's sectors, as many as its size needs: by its chain, then, where the chain ends first, the sectors after
+    // the chain's last up to the block's last sector. Fewer when neither reaches.
+    private List<int> Sectors(ReadOnlySpan<byte> entry)
+    {
+        int needed = (Size(entry) + TpddDisk.SectorSize - 1) / TpddDisk.SectorSize;
+        int tail = entry[TailOffset];
+        List<int> sectors = [];
+        int sector = entry[HeadOffset];
+        while (sectors.Count < needed && IsFileSector(sector) && !sectors.Contains(sector))
+        {
+            sectors.Add(sector);
+            sector = Next(sector);
+        }
+
+        if (sectors.Count > 0)
+        {
+            for (int next = sectors[^1] + 1; sectors.Count < needed && next <= tail && IsFileSector(next); next++)
+            {
+                sectors.Add(next);
+            }
+        }
+
+        return sectors;
     }
 
     private static int Size(ReadOnlySpan<byte> entry) => BinaryPrimitives.ReadUInt16BigEndian(entry[SizeOffset..]);
@@ -294,17 +346,21 @@ public sealed class TpddDirectory : TpddVolume
 
     private int Allocate()
     {
+        // Append counts the free sectors before it takes any.
         int sector = DirectorySectors;
-        while (IsUsed(sector))
-        {
-            // Append counts the free sectors before it takes any.
-            sector++;
-            Debug.Assert(sector < _disk.SectorCount);
-        }
-
+        while (sector < _disk.SectorCount && IsUsed(sector)) { sector++; }
+        if (sector >= _disk.SectorCount) { throw new InvalidOperationException("The disk has no free sector."); }
         SetUsed(sector, used: true);
         SetNext(sector, EndOfChain);
-        if (!IsTpdd2) { _disk.WriteExtra(sector, 0); }
+        if (IsTpdd2)
+        {
+            _disk.WriteId(sector, 0, [(byte)(_disk.Id(sector)[0] | 0x80)]);
+        }
+        else
+        {
+            _disk.WriteExtra(sector, 0);
+        }
+
         _disk.WriteData(sector, 0, new byte[TpddDisk.SectorSize]);
         return sector;
     }
@@ -320,7 +376,7 @@ public sealed class TpddDirectory : TpddVolume
         (int index, byte mask) = Bit(sector);
         ReadOnlySpan<byte> map = _disk.Data(0).Slice(SpaceMapOffset, 21);
         byte bits = (byte)(used ? map[index] | mask : map[index] & ~mask);
-        byte count = (byte)(map[20] + (used ? 1 : -1));
+        byte count = (byte)Math.Clamp(map[20] + (used ? 1 : -1), 0, 0xFF);
         for (int directory = 0; directory < DirectorySectors; directory++)
         {
             _disk.WriteData(directory, SpaceMapOffset + index, [bits]);

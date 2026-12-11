@@ -182,7 +182,7 @@ public sealed class TpddDisk : IMedium
     /// <param name="source">The bytes.</param>
     public void WriteId(int sector, int offset, ReadOnlySpan<byte> source)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)offset + (uint)source.Length, (uint)IdSize, nameof(offset));
+        CheckRange(offset, source.Length, IdSize);
         Write(IdOffset(sector) + offset, source);
     }
 
@@ -194,7 +194,7 @@ public sealed class TpddDisk : IMedium
     /// <param name="source">The bytes.</param>
     public void WriteData(int sector, int offset, ReadOnlySpan<byte> source)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)offset + (uint)source.Length, (uint)SectorSize, nameof(offset));
+        CheckRange(offset, source.Length, SectorSize);
         Write(DataOffset(sector) + offset, source);
     }
 
@@ -268,6 +268,12 @@ public sealed class TpddDisk : IMedium
 
     /// <inheritdoc/>
     public void MarkChanged() => IsDirty = true;
+
+    private static void CheckRange(int offset, int length, int size)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, size - length);
+    }
 
     private void Write(int offset, ReadOnlySpan<byte> source)
     {

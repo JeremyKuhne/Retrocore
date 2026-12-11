@@ -12,15 +12,19 @@ namespace Retrocore.Media.Tpdd;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The disk is a TPDD's, one bank of 40 files. Its files are the folder's files (not its folders) whose names are 24
-///   printable ASCII characters at most and whose size is 65,534 bytes at most, in ordinal order, the first 40 of
-///   them; each has attribute <c>'F'</c>. A name from the machine is matched to a file exactly, or else ignoring case,
-///   as the host's file system may. The free sectors are the 79 a disk has for files less those the files would take.
+///   The disk is a TPDD's, one bank of 40 files. Its files are the folder's files (not its folders, links, or hidden
+///   or system files) whose names the host and the drive can both carry and whose size is 65,534 bytes at most, in
+///   ordinal order, the first 40 of them; each has attribute <c>'F'</c>. A name from the machine is matched to one of
+///   those exactly, or else ignoring case. The free sectors are the 79 a disk has for files less those the files would
+///   take; the folder does not hold the machine to them, only each file to 65,534 bytes.
 ///  </para>
 ///  <para>
 ///   Writes go to the folder as they arrive, so a file the machine saves is there to open at once; there is nothing
-///   to save, and a session's writes are not undone by restoring the machine's state. A name the host cannot take
-///   (one with <c>\ / : * ? " &lt; &gt; |</c>, or ending in a dot or a space) is refused with a parameter error.
+///   to save, and a session's writes are not undone by restoring the machine's state. A name is one the host can carry
+///   if it is printable ASCII without <c>\ / : * ? " &lt; &gt; |</c>, does not end in a dot or a space, and is not a
+///   device's name on Windows (<c>CON</c>, <c>PRN</c>, <c>AUX</c>, <c>NUL</c>, <c>COM0</c>-<c>COM9</c>,
+///   <c>LPT0</c>-<c>LPT9</c>, with or without an extension); creating or renaming to another is refused with a
+///   parameter error. A folder that cannot be read serves no files.
 ///  </para>
 /// </remarks>
 public sealed class TpddFolder : TpddVolume
@@ -55,22 +59,14 @@ public sealed class TpddFolder : TpddVolume
     /// <inheritdoc/>
     public override IReadOnlyList<TpddEntry> List(int bank)
     {
-        List<TpddEntry> entries = [];
-        if (!Directory.Exists(Path)) { return entries; }
-        foreach (FileInfo file in new DirectoryInfo(Path).EnumerateFiles()
-            .Where(file => IsServed(file))
-            .OrderBy(file => file.Name, StringComparer.Ordinal)
-            .Take(DirectorySize))
-        {
-            entries.Add(new(TpddNames.FromText(file.Name), (byte)'F', (int)file.Length));
-        }
-
-        return entries;
+        CheckBank(bank);
+        return [.. Served().Select(file => new TpddEntry(TpddNames.FromText(file.Name), (byte)'F', (int)file.Length))];
     }
 
     /// <inheritdoc/>
     public override int FreeSectors(int bank)
     {
+        CheckBank(bank);
         int used = List(bank).Sum(entry => (entry.Size + TpddDisk.SectorSize - 1) / TpddDisk.SectorSize);
         return Math.Max(0, SectorsForFiles - used);
     }
@@ -78,6 +74,7 @@ public sealed class TpddFolder : TpddVolume
     /// <inheritdoc/>
     public override byte Read(int bank, ReadOnlySpan<byte> name, out byte[] data)
     {
+        CheckBank(bank);
         data = [];
         if (Locate(name) is not FileInfo file) { return TpddError.FileNotFound; }
         try
@@ -94,10 +91,11 @@ public sealed class TpddFolder : TpddVolume
     /// <inheritdoc/>
     public override byte Create(int bank, ReadOnlySpan<byte> name, byte attribute)
     {
+        CheckBank(bank);
         EndWrite();
-        if (IsWriteProtected) { return TpddError.WriteProtected; }
         if (HostName(name) is not string host) { return TpddError.Parameter; }
-        if (Locate(name) is not null) { return TpddError.OpenFormatMismatch; }
+        if (IsWriteProtected) { return TpddError.WriteProtected; }
+        if (Locate(name) is not null) { return TpddError.FileExists; }
         if (List(0).Count >= DirectorySize) { return TpddError.DirectoryFull; }
         return OpenWrite(System.IO.Path.Join(Path, host), FileMode.CreateNew);
     }
@@ -105,6 +103,7 @@ public sealed class TpddFolder : TpddVolume
     /// <inheritdoc/>
     public override byte BeginAppend(int bank, ReadOnlySpan<byte> name)
     {
+        CheckBank(bank);
         EndWrite();
         if (Locate(name) is not FileInfo file) { return TpddError.FileNotFound; }
         if (IsWriteProtected) { return TpddError.WriteProtected; }
@@ -122,7 +121,11 @@ public sealed class TpddFolder : TpddVolume
             stream.Flush();
             return TpddError.None;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (UnauthorizedAccessException)
+        {
+            return TpddError.WriteProtected;
+        }
+        catch (IOException)
         {
             return TpddError.DiskFull;
         }
@@ -146,6 +149,7 @@ public sealed class TpddFolder : TpddVolume
     /// <inheritdoc/>
     public override byte Delete(int bank, ReadOnlySpan<byte> name)
     {
+        CheckBank(bank);
         EndWrite();
         if (Locate(name) is not FileInfo file) { return TpddError.FileNotFound; }
         if (IsWriteProtected) { return TpddError.WriteProtected; }
@@ -163,10 +167,11 @@ public sealed class TpddFolder : TpddVolume
     /// <inheritdoc/>
     public override byte Rename(int bank, ReadOnlySpan<byte> name, ReadOnlySpan<byte> newName, byte attribute)
     {
+        CheckBank(bank);
         EndWrite();
+        if (HostName(newName) is not string host) { return TpddError.Parameter; }
         if (Locate(name) is not FileInfo file) { return TpddError.FileNotFound; }
         if (IsWriteProtected) { return TpddError.WriteProtected; }
-        if (HostName(newName) is not string host) { return TpddError.Parameter; }
         if (Locate(newName) is FileInfo other && other.FullName != file.FullName) { return TpddError.FileExists; }
         try
         {
@@ -189,35 +194,51 @@ public sealed class TpddFolder : TpddVolume
     public override byte Format() => TpddError.WriteProtected;
 
     private static bool IsServed(FileInfo file) => file.Length <= TpddEntry.MaxSize
+        && (file.Attributes & (FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint)) == 0
         && file.Name.Length <= TpddEntry.NameSize
-        && file.Name.All(c => c is >= ' ' and <= '~')
-        && (file.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0;
+        && HostName(Encoding.ASCII.GetBytes(file.Name)) == file.Name;
 
     // The host's name for a name from the machine, or null for one the host cannot take.
     private static string? HostName(ReadOnlySpan<byte> name)
     {
         ReadOnlySpan<byte> trimmed = TpddNames.Trim(name);
-        if (trimmed.IsEmpty) { return null; }
+        if (trimmed.IsEmpty || trimmed.Length > TpddEntry.NameSize) { return null; }
         foreach (byte b in trimmed)
         {
             if (b is < (byte)' ' or > (byte)'~' || "\\/:*?\"<>|".Contains((char)b)) { return null; }
         }
 
         string text = Encoding.ASCII.GetString(trimmed);
-        return text is "." or ".." || text.EndsWith('.') || text.EndsWith(' ') ? null : text;
+        if (text is "." or ".." || text.EndsWith('.') || text.EndsWith(' ')) { return null; }
+        string stem = text.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
+        if (stem is "CON" or "PRN" or "AUX" or "NUL") { return null; }
+        bool port = stem.Length == 4 && stem[..3] is "COM" or "LPT" && char.IsAsciiDigit(stem[3]);
+        return port ? null : text;
+    }
+
+    // The files served, in order: the first 40 the drive can carry.
+    private List<FileInfo> Served()
+    {
+        try
+        {
+            if (!Directory.Exists(Path)) { return []; }
+            return [.. new DirectoryInfo(Path).EnumerateFiles()
+                .Where(IsServed)
+                .OrderBy(file => file.Name, StringComparer.Ordinal)
+                .Take(DirectorySize)];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return [];
+        }
     }
 
     private FileInfo? Locate(ReadOnlySpan<byte> name)
     {
-        if (HostName(name) is not string host || !Directory.Exists(Path)) { return null; }
-        FileInfo? folded = null;
-        foreach (FileInfo file in new DirectoryInfo(Path).EnumerateFiles().Where(file => IsServed(file)))
-        {
-            if (file.Name == host) { return file; }
-            if (folded is null && string.Equals(file.Name, host, StringComparison.OrdinalIgnoreCase)) { folded = file; }
-        }
-
-        return folded;
+        if (HostName(name) is not string host) { return null; }
+        List<FileInfo> files = Served();
+        return files.FirstOrDefault(file => file.Name == host)
+            ?? files.FirstOrDefault(file => string.Equals(file.Name, host, StringComparison.OrdinalIgnoreCase));
     }
 
     private byte OpenWrite(string path, FileMode mode)
@@ -227,9 +248,18 @@ public sealed class TpddFolder : TpddVolume
             _writing = new FileStream(path, mode, FileAccess.Write, FileShare.Read);
             return TpddError.None;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (UnauthorizedAccessException)
         {
             return TpddError.WriteProtected;
+        }
+        catch (IOException) when (mode == FileMode.CreateNew && File.Exists(path))
+        {
+            // A file the folder does not serve, such as a hidden one or one too long, already has the name.
+            return TpddError.FileExists;
+        }
+        catch (IOException)
+        {
+            return TpddError.DiskFull;
         }
     }
 }

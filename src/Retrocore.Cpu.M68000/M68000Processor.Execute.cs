@@ -55,6 +55,15 @@ public sealed partial class M68000Processor<TBus>
             case M68000Action.AddressToData:
                 _data = _address;
                 break;
+            case M68000Action.Shift:
+                Shift(first, second);
+                break;
+            case M68000Action.BitOperation:
+                BitOperation(first, second);
+                break;
+            case M68000Action.StepAddress:
+                _address += (uint)(sbyte)(byte)first;
+                break;
             case M68000Action.LoadImmediate:
                 _data = second == Byte ? _extension & 0xFF : second == Word ? _extension & 0xFFFF : _extension;
                 break;
@@ -287,6 +296,66 @@ public sealed partial class M68000Processor<TBus>
         }
 
         _data = (_data & ~mask) | result;
+    }
+
+    // Shifts or rotates the data latch, a bit at a time, as Shift describes.
+    private void Shift(int kind, int size)
+    {
+        int bits = size == Byte ? 8 : size == Word ? 16 : 32;
+        ulong mask = (1UL << bits) - 1;
+        ulong sign = 1UL << (bits - 1);
+        ulong value = _data & mask;
+        int count = (kind & 8) != 0 ? 1 : (int)(_source & 63);
+        bool left = (kind & 1) != 0;
+        int type = (kind >> 1) & 3;
+        int flags = _status & ~(Negative | Zero | Overflow | Carry);
+        bool extend = (_status & Extend) != 0;
+        bool carry = false;
+        bool overflow = false;
+        for (int index = 0; index < count; index++)
+        {
+            bool outgoing = left ? (value & sign) != 0 : (value & 1) != 0;
+            ulong incoming = type switch
+            {
+                0 when !left => value & sign,
+                2 => extend ? (left ? 1UL : sign) : 0,
+                3 => outgoing ? (left ? 1UL : sign) : 0,
+                _ => 0
+            };
+
+            ulong before = value;
+            value = left ? ((value << 1) & mask) | incoming : (value >> 1) | incoming;
+            if (type == 0 && left && ((before ^ value) & sign) != 0) { overflow = true; }
+            carry = outgoing;
+            if (type != 3) { extend = outgoing; }
+        }
+
+        // With no count, C is X for a rotate through X and clear otherwise.
+        if (count == 0) { carry = type == 2 && extend; }
+
+        if ((value & sign) != 0) { flags |= Negative; }
+        if (value == 0) { flags |= Zero; }
+        if (overflow) { flags |= Overflow; }
+        if (carry) { flags |= Carry; }
+        if (type != 3 && count != 0) { flags = extend ? flags | Extend : flags & ~Extend; }
+
+        _status = (ushort)flags;
+        _data = (_data & ~(uint)mask) | (uint)value;
+    }
+
+    // Tests a bit into Z, then changes, clears or sets it.
+    private void BitOperation(int operation, int size)
+    {
+        int bit = (int)(_source & (size == Byte ? 7u : 31u));
+        uint mask = 1u << bit;
+        _status = (_data & mask) == 0 ? (ushort)(_status | Zero) : (ushort)(_status & ~Zero);
+        _data = operation switch
+        {
+            1 => _data ^ mask,
+            2 => _data & ~mask,
+            3 => _data | mask,
+            _ => _data
+        };
     }
 
     // Sets N, Z, V and C, and X with C where the operation sets it; an extended one only clears Z.

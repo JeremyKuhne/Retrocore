@@ -60,6 +60,24 @@ internal enum M68000Action : byte
     AddressToData,
 
     /// <summary>
+    ///  Shifts or rotates the data latch at a size by the source latch's count (modulo 64), or by one for a memory
+    ///  shift, setting the flags; the first value holds the kind (bits 1 and 2: arithmetic, logical, rotate with X,
+    ///  rotate), the direction (bit 0, set for left) and bit 3 for a count of one.
+    /// </summary>
+    Shift,
+
+    /// <summary>
+    ///  Tests a bit of the data latch, numbered by the source latch modulo the size's bits, into Z, then leaves it,
+    ///  changes, clears or sets it as the first value (0 to 3) says.
+    /// </summary>
+    BitOperation,
+
+    /// <summary>
+    ///  Moves the address latch on by a signed byte, as MOVEM does between registers.
+    /// </summary>
+    StepAddress,
+
+    /// <summary>
     ///  Loads the extension latch, at a size, into the data latch.
     /// </summary>
     LoadImmediate,

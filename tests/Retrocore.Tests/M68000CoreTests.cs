@@ -81,6 +81,31 @@ public class M68000CoreTests
     }
 
     /// <summary>
+    ///  A register shift takes two clocks a bit, and the last bit out goes to X and C.
+    /// </summary>
+    [TestMethod]
+    public void ShiftsTakeTwoClocksABit()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x1000, 0xE188, 0x4E71);
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                ProgramCounter = 0x1000,
+                D0 = 0x0180_0001,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        RunInstruction(processor);
+        RunInstruction(processor).Should().Be(24, "LSL.L #8,D0 is a prefetch, 4 idle clocks and 2 a bit");
+        processor.Registers.D0.Should().Be(0x8000_0100u);
+        (processor.Registers.StatusRegister & 0x1F).Should().Be(0x19, "X, N and C from the last bit out");
+    }
+
+    /// <summary>
     ///  A word write to an odd address stacks a group 0 frame and continues at vector 3's handler.
     /// </summary>
     [TestMethod]

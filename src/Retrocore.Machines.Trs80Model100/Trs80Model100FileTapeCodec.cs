@@ -70,7 +70,7 @@ public sealed class Trs80Model100FileTapeCodec : IImageCodec
         List<string> losses = [];
         if (!IsOnly(file, tape))
         {
-            losses.Add($"The tape is not kept, only its {Describe(file)}, as CSAVE would write it.");
+            losses.Add($"The tape is not kept, only its {Describe(file)}.");
             foreach (Trs80Model100TapeFile other in files)
             {
                 if (!ReferenceEquals(other, file)) { losses.Add($"The tape's {Describe(other)} is not kept."); }
@@ -86,7 +86,9 @@ public sealed class Trs80Model100FileTapeCodec : IImageCodec
     {
         try
         {
-            return Trs80Model100TapeFiles.ToTape([file]).HalfCycles.SequenceEqual(tape.HalfCycles);
+            // A text of whole blocks is the file's alone with or without the block of $1A the ROM leaves out.
+            return Trs80Model100TapeFiles.ToTape([file], endWholeText: true).HalfCycles.SequenceEqual(tape.HalfCycles)
+                || Trs80Model100TapeFiles.ToTape([file], endWholeText: false).HalfCycles.SequenceEqual(tape.HalfCycles);
         }
         catch (ArgumentException)
         {

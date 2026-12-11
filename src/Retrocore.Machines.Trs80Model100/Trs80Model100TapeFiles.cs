@@ -27,9 +27,9 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   bytes its load address, length and entry; a <c>.DO</c> file's is blocks of <c>$8D</c> and 256 bytes of its text,
 ///   the last padded with <c>$1A</c>, the checksums leaving out the <c>$8D</c>. A text of a whole number of blocks gets
 ///   a block of <c>$1A</c> after it, so a reader finds its end, which the ROM's own <c>CLOSE</c> leaves out; reading
-///   one the ROM saved, the text ends where the next block is not one of its data blocks or is further on than half
-///   as long again as a block's gap. The
-///   header's bytes the ROM takes from memory and does not use are written as zeros.
+///   one the ROM saved, the text ends where no data block follows within half as long again as a block's gap
+///   (<see cref="NextBlockCycles"/>). The header's bytes the ROM takes from memory and does not use are written as
+///   zeros, and a <c>.CO</c> file's bytes past its header's length are left out.
 ///  </para>
 /// </remarks>
 public static partial class Trs80Model100TapeFiles
@@ -64,10 +64,17 @@ public static partial class Trs80Model100TapeFiles
     internal static long GapCycles { get; } = Gap();
 
     /// <summary>
-    ///  Gets the most CPU cycles from a block's checksum to the next block's sync for the next to be a text's own: half
-    ///  as long again as the ROM's gap. A later file's block, whose header was lost, is a whole header further on, about
-    ///  twice the gap. Time, unlike bits, does not grow with noise in the gap.
+    ///  Gets the most CPU cycles from a block's checksum to the next data block's sync for the next to be the same
+    ///  file's: half as long again as the ROM's gap. A later file's data block, whose header was lost, is a whole header
+    ///  further on, about twice the gap. Noise in the gap counts only for its time, not for the bits it makes.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The ROM turns the motor off between a file's blocks while it makes the next, and the tape does not move then,
+    ///   here or on a recorder whose REM jack the motor drives. A recording made with the recorder running regardless
+    ///   holds that time too, and a block made more than half a gap's time later is not taken as the file's.
+    ///  </para>
+    /// </remarks>
     internal static long NextBlockCycles => GapCycles * 3 / 2;
 
     // A half cycle shorter than a 1800 Hz cycle's is a 1's.
@@ -79,7 +86,8 @@ public static partial class Trs80Model100TapeFiles
     /// <param name="files">The files.</param>
     /// <returns>The tape, starting low with the motor's wait.</returns>
     /// <exception cref="ArgumentException">
-    ///  A file's name or kind is not a Model 100 file's, or its bytes are not as RAM holds such a file.
+    ///  A file's name or kind is not a tape file's, or its bytes are not as RAM holds such a file: a <c>.BA</c> file's
+    ///  lines without their zero link, or a <c>.CO</c> file shorter than its header's length.
     /// </exception>
     public static Trs80Model100Tape ToTape(IEnumerable<Trs80Model100TapeFile> files) => ToTape(files, endWholeText: true);
 
@@ -190,18 +198,27 @@ public static partial class Trs80Model100TapeFiles
     }
 
     // A data block's bytes, or null for none or a damaged one.
-    private static byte[]? Data(BitReader reader, int length) => NextData(reader, length, long.MaxValue).Bytes;
+    private static byte[]? Data(BitReader reader, int length) => NextData(reader, length, NextBlockCycles).Bytes;
 
     // The next data block, its sync within so many CPU cycles of here: its bytes, after its mark, with a checksum that
-    // holds. None is there when no block's sync is near enough or its mark is not a data block's; one is damaged when
-    // its mark is a data block's but its bytes are cut short or fail their checksum.
+    // holds. A sync whose mark is not a data block's, such as one noise makes by chance or another file's header, is
+    // passed over for the next. None is there when no data block's sync is near enough; one is damaged when its mark
+    // is a data block's but its bytes are cut short or fail their checksum.
     private static (byte[]? Bytes, bool Damaged) NextData(BitReader reader, int length, long within)
     {
         int from = reader.Position;
-        if (!reader.NextBlock() || reader.Cycles(from, reader.Position) > within) { return (null, false); }
-        if (reader.Bytes(1) is not [DataMark]) { return (null, false); }
-        if (reader.Bytes(length + 1) is not { } block || !Sums(block)) { return (null, true); }
-        return (block[..^1], false);
+        while (reader.NextBlock() && reader.Cycles(from, reader.Position) <= within)
+        {
+            int after = reader.Position;
+            if (reader.Bytes(1) is [DataMark])
+            {
+                return reader.Bytes(length + 1) is { } block && Sums(block) ? (block[..^1], false) : (null, true);
+            }
+
+            reader.Position = after;
+        }
+
+        return (null, false);
     }
 
     // Whether bytes and the checksum after them add to 0.

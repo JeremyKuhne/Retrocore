@@ -298,6 +298,45 @@ public sealed class Trs80Model100CassetteTests
     }
 
     /// <summary>
+    ///  Save As keeps a tape that is its file's alone whole, as a text of whole blocks the ROM saved without a block of
+    ///  $1A is; a file whose name has a space, which CSAVE allows and a file's tape does not, saves with the tape a loss.
+    /// </summary>
+    [TestMethod]
+    public void FileTapeCodecKeepsWhatItCan()
+    {
+        byte[] text = [.. Encoding.ASCII.GetBytes(new string('t', 256)), 0x1A];
+        Trs80Model100Tape saved = Trs80Model100TapeFiles.ToTape([new("TXT", "DO", text)], endWholeText: false);
+        EncodedImage whole = new Trs80Model100FileTapeCodec("do").Encode(saved.Snapshot());
+        whole.IsLossless.Should().BeTrue();
+        whole.Bytes.Should().Equal(text);
+
+        // MYPRG with its P a space and the header's checksum made good again.
+        byte[] program = [0x05, 0x80, 0x0A, 0x00, 0x00, 0x00, 0x00];
+        List<int> halves = [.. Trs80Model100TapeFiles.ToTape([new("MYPRG", "BA", program)]).HalfCycles];
+        byte[] header = [0xD3, .. "MY RG "u8, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+        header[^1] = (byte)-header[1..^1].Sum(value => value);
+        for (int index = 0; index < header.Length; index++) { SetByte(halves, (513 * 16) + (index * 18), header[index]); }
+
+        Trs80Model100Tape spaced = new(startsHigh: false, halves);
+        Trs80Model100TapeFiles.FromTape(spaced).Should().ContainSingle().Which.Name.Should().Be("MY RG");
+        EncodedImage encoded = new Trs80Model100FileTapeCodec("BA").Encode(spaced.Snapshot());
+        encoded.Losses.Should().ContainSingle().Which.Should().Contain("MY RG.BA");
+        encoded.Bytes.Should().Equal(program);
+    }
+
+    // Writes a data byte's half cycles at an index: its start bit, its first half stretched, then its eight bits.
+    private static void SetByte(List<int> halves, int at, byte value)
+    {
+        halves[at] = 1392;
+        halves[at + 1] = 1028;
+        for (int bit = 0; bit < 8; bit++)
+        {
+            int half = (value & (0x80 >> bit)) != 0 ? 514 : 1028;
+            halves[at + 2 + (bit * 2)] = halves[at + 3 + (bit * 2)] = half;
+        }
+    }
+
+    /// <summary>
     ///  A tape made of a .BA file loads with CLOAD and runs; inconclusive without the user's ROM.
     /// </summary>
     [TestMethod]
@@ -402,7 +441,7 @@ public sealed class Trs80Model100CassetteTests
     /// <summary>
     ///  A tape's files are read past a damaged one: a header whose checksum fails, or a data block cut short, leaves
     ///  its file out and the next is read. A .BA file's lines end at its zero link, whatever pads it; a text the ROM
-    ///  saved in whole blocks, with no block of $1A after it, ends where the next block is not its own.
+    ///  saved in whole blocks, with no block of $1A after it, ends where no data block of its own follows.
     /// </summary>
     [TestMethod]
     public void FileTapesReadPastDamage()
@@ -473,6 +512,12 @@ public sealed class Trs80Model100CassetteTests
         Trs80Model100TapeFiles.FromTape(new Trs80Model100Tape(startsHigh: false, flipped)).Should().BeEmpty();
         Trs80Model100Tape cutShort = new(startsHigh: false, [.. plain.Take(dataStart + 1000)]);
         Trs80Model100TapeFiles.FromTape(cutShort).Should().BeEmpty();
+
+        // A sync that noise makes by chance before the second block is passed over for the block's own.
+        bool[] sync = [false, true, false, true, false, true, false, true, false, true, true, true, true, true, true, true];
+        List<int> chance = [.. plain.Take(wait), .. sync.SelectMany(bit => bit ? (int[])[514, 514] : [1028, 1028]), .. plain.Skip(wait)];
+        Trs80Model100TapeFiles.FromTape(new Trs80Model100Tape(startsHigh: false, chance)).Should().ContainSingle()
+            .Subject.Bytes.Should().Equal(two);
 
         Trs80Model100TapeFiles.NameFrom("my game.v2").Should().Be("MYGAME");
         Action nameless = () => Trs80Model100TapeFiles.NameFrom(" . ");

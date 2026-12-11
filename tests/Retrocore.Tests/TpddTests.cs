@@ -1,0 +1,526 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Buffers.Binary;
+using System.Text;
+using Retrocore.Media.Tpdd;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Tandy Portable Disk Drives: their disks' files, and the drive's protocol.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The disks Tandy and Traveling Software shipped (the <c>trs80m100-tpdd</c> folder of the external test data, from
+///   bkw777's pdd.sh, which dumps them from real drives) are the independent check of how a file's sectors chain: a
+///   tokenized BASIC program's lines each start with the address of the next, so a program read across its sectors in
+///   the wrong order, or cut short, breaks that chain. Without the disks those tests are inconclusive.
+///  </para>
+/// </remarks>
+[TestClass]
+public sealed class TpddTests
+{
+    private const string TsDos1 = "TS-DOS_200_2.02.pdd1";
+    private const string TsDos2 = "TS-DOS_200_3.02.pdd2";
+    private const string Utility1 = "TPDD1_26-3808_Utility_Disk.pdd1";
+    private const string Utility2 = "TPDD2_26-3814_Utility_Disk.pdd2";
+
+    /// <summary>
+    ///  The shipped disks' directories list their files, and the space management table counts the sectors they use,
+    ///  not the directory's.
+    /// </summary>
+    [TestMethod]
+    public void ShippedDisksListTheirFiles()
+    {
+        TpddDirectory tsDos = new(Load(TsDos1));
+        tsDos.Model.Should().Be(TpddModel.Tpdd1);
+        (string, int)[] files = [(" Boot", 2560), ("DOS200.CO", 5359), ("SAMPLE.BA", 3972), ("TSLOAD.CO", 532)];
+        tsDos.List(0).Select(e => (e.Text, e.Size)).Should().Equal(files);
+        tsDos.FreeSectors(0).Should().Be(80 - 1 - 12);
+        tsDos.Disk.Data(0)[1260].Should().Be(12);
+
+        TpddDirectory tsDos2 = new(Load(TsDos2));
+        tsDos2.Banks.Should().Be(2);
+        tsDos2.List(0).Select(e => e.Text).Should().Equal("\u0001Boot2", "DOS200.CO", "SAMPLE.BA", "TSLOAD.CO");
+        tsDos2.List(1).Should().BeEmpty();
+        tsDos2.FreeSectors(0).Should().Be(160 - 2 - 12);
+    }
+
+    /// <summary>
+    ///  A file reads by its sectors' chain: the BASIC programs on the shipped disks, which cross sectors, come back
+    ///  with every line's link to the next intact, ending at the directory's size, from both kinds of disk.
+    /// </summary>
+    [TestMethod]
+    public void FilesReadAcrossTheirChains()
+    {
+        foreach ((string image, string name, int lines) in new[]
+        {
+            (TsDos1, "SAMPLE.BA", 163),
+            (TsDos2, "SAMPLE.BA", 170),
+            (Utility2, "BACKUP.BA", 77),
+            (Utility1, "SETRAM.BA", 8)
+        })
+        {
+            TpddDirectory directory = new(Load(image));
+            directory.Read(0, TpddNames.FromText(name), out byte[] data).Should().Be(TpddError.None);
+            TpddEntry entry = directory.Find(0, TpddNames.FromText(name)) ?? throw new InvalidOperationException(name);
+            data.Length.Should().Be(entry.Size);
+            BasicLines(data).Should().Be(lines, "{0}'s {1} links each line to the next", image, name);
+        }
+
+        // The utility disks' system files were written by sector, not chained: their first sector says it is the last.
+        TpddDirectory utility = new(Load(Utility1));
+        utility.Read(0, TpddNames.FromText("Floppy_SYS"), out byte[] system).Should().Be(TpddError.None);
+        system.Length.Should().Be(TpddDisk.SectorSize);
+    }
+
+    /// <summary>
+    ///  A disk saves as the image it came from, byte for byte, and a new one is formatted as the drives format theirs.
+    /// </summary>
+    [TestMethod]
+    public void DisksSaveAsTheirImages()
+    {
+        foreach (string image in new[] { TsDos1, TsDos2, Utility1, Utility2 })
+        {
+            byte[] bytes = File.ReadAllBytes(Fixture(image));
+            TpddDisk.Load(bytes).ToImage().Should().Equal(bytes, image);
+        }
+
+        TpddDisk tpdd = TpddDisk.Create(TpddModel.Tpdd1);
+        tpdd.SectorCount.Should().Be(80);
+        tpdd.Extra(0).Should().Be(0);
+        tpdd.Extra(1).Should().Be(1);
+        tpdd.Data(0)[TpddDirectory.SpaceMapOffset].Should().Be(0x80);
+        tpdd.IsDirty.Should().BeFalse();
+        tpdd.Snapshot().Kind.Should().Be("pdd1");
+
+        TpddDisk tpdd2 = TpddDisk.Create(TpddModel.Tpdd2);
+        tpdd2.SectorCount.Should().Be(160);
+        tpdd2.Id(1)[..2].ToArray().Should().Equal(0x16, 0xFF);
+        tpdd2.Id(2)[..2].ToArray().Should().Equal(0x16, 0x00);
+        tpdd2.Data(1)[TpddDirectory.SpaceMapOffset].Should().Be(0xC0);
+        Codec(".pdd2").Encode(tpdd2.Snapshot()).Bytes.Should().Equal(tpdd2.ToImage());
+        FluentActions.Invoking(() => Codec("pdd1").Encode(tpdd2.Snapshot())).Should().Throw<ArgumentException>();
+        TpddDiskCodec.For(".atr").Should().BeNull();
+        FluentActions.Invoking(() => TpddDisk.Load(new byte[100])).Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  A file written to a disk takes the lowest free sectors, chained through their ID sections, so after a delete a
+    ///  new file fills the gap and goes on past the next file; it reads back whole, and deleting it frees its sectors.
+    /// </summary>
+    [TestMethod]
+    public void WritesChainFreeSectors()
+    {
+        TpddDisk disk = TpddDisk.Create(TpddModel.Tpdd1);
+        TpddDirectory directory = new(disk);
+        Write(directory, 0, "A.DO", Pattern(2000, 1));
+        Write(directory, 0, "B.DO", Pattern(100, 2));
+        directory.Delete(0, TpddNames.FromText("A.DO")).Should().Be(TpddError.None);
+        byte[] c = Pattern(3000, 3);
+        Write(directory, 0, "C.DO", c);
+
+        // C takes 1 and 2, which A left, then 4, past B's 3.
+        disk.Id(1)[0].Should().Be(2);
+        disk.Id(2)[0].Should().Be(4);
+        disk.Id(4)[0].Should().Be(0xFF);
+        disk.Extra(4).Should().Be(0, "a sector a file takes has logical sector size code 0");
+        directory.Read(0, TpddNames.FromText("C.DO"), out byte[] read).Should().Be(TpddError.None);
+        read.Should().Equal(c);
+        disk.Data(0)[TpddDirectory.SpaceMapOffset].Should().Be(0xAA);
+        disk.Data(0)[TpddDirectory.SpaceMapOffset + 1].Should().Be(0x80);
+        disk.Data(0)[1260].Should().Be(4);
+        directory.FreeSectors(0).Should().Be(75);
+
+        directory.Delete(0, TpddNames.FromText("C.DO")).Should().Be(TpddError.None);
+        directory.FreeSectors(0).Should().Be(78);
+        directory.List(0).Select(e => e.Text).Should().Equal("B.DO");
+    }
+
+    /// <summary>
+    ///  Appending fills the last sector before taking another, and a file written to a shipped disk leaves its files
+    ///  as they were.
+    /// </summary>
+    [TestMethod]
+    public void AppendsAndKeepsOtherFiles()
+    {
+        TpddDisk disk = Load(TsDos1);
+        TpddDirectory directory = new(disk);
+        directory.Read(0, TpddNames.FromText("SAMPLE.BA"), out byte[] sample);
+        byte[] first = Pattern(1000, 4);
+        byte[] second = Pattern(600, 5);
+        Write(directory, 0, "NEW.DO", first);
+        directory.BeginAppend(0, TpddNames.FromText("NEW.DO")).Should().Be(TpddError.None);
+        directory.Append(second).Should().Be(TpddError.None);
+        directory.EndWrite();
+
+        directory.Read(0, TpddNames.FromText("NEW.DO"), out byte[] read);
+        read.Should().Equal([.. first, .. second]);
+        disk.Id(13)[0].Should().Be(14);
+        disk.Data(0)[1260].Should().Be(14);
+        directory.Read(0, TpddNames.FromText("SAMPLE.BA"), out byte[] after);
+        after.Should().Equal(sample);
+    }
+
+    /// <summary>
+    ///  A TPDD-2 disk's banks have their own directories in sectors 0 and 1 and share the sectors, whose table both
+    ///  keep; the chain is the ID section's second byte, and its first is left as it was.
+    /// </summary>
+    [TestMethod]
+    public void Tpdd2BanksShareTheSectors()
+    {
+        TpddDisk disk = TpddDisk.Create(TpddModel.Tpdd2);
+        TpddDirectory directory = new(disk);
+        Write(directory, 1, "BANK1.DO", Pattern(1500, 6));
+        Write(directory, 0, "BANK0.DO", Pattern(10, 7));
+        directory.List(1).Select(e => e.Text).Should().Equal("BANK1.DO");
+        directory.List(0).Select(e => e.Text).Should().Equal("BANK0.DO");
+        disk.Id(2)[..2].ToArray().Should().Equal(0x16, 3);
+        disk.Id(3)[..2].ToArray().Should().Equal(0x16, 0xFF);
+        byte[] copy = disk.Data(1).Slice(TpddDirectory.SpaceMapOffset, 21).ToArray();
+        disk.Data(0).Slice(TpddDirectory.SpaceMapOffset, 21).ToArray().Should().Equal(copy);
+        disk.Data(0)[TpddDirectory.SpaceMapOffset].Should().Be(0xF8);
+        disk.Data(0)[1260].Should().Be(3);
+        directory.Read(1, TpddNames.FromText("BANK1.DO"), out byte[] read);
+        read.Should().Equal(Pattern(1500, 6));
+    }
+
+    /// <summary>
+    ///  A write that would not fit changes nothing: past the disk's space, past 65,534 bytes, past 40 files, or to a
+    ///  protected disk.
+    /// </summary>
+    [TestMethod]
+    public void FullDisksRefuseWrites()
+    {
+        TpddDisk disk = TpddDisk.Create(TpddModel.Tpdd1);
+        TpddDirectory directory = new(disk);
+        directory.Create(0, TpddNames.FromText("BIG"), (byte)'F').Should().Be(TpddError.None);
+        directory.Append(Pattern(TpddEntry.MaxSize, 0)).Should().Be(TpddError.None);
+        directory.FreeSectors(0).Should().Be(79 - 52);
+        directory.Create(0, TpddNames.FromText("MORE"), (byte)'F').Should().Be(TpddError.None);
+        long version = disk.Version;
+        directory.Append(new byte[(TpddDisk.SectorSize * 27) + 1]).Should().Be(TpddError.DiskFull);
+        disk.Version.Should().Be(version);
+        directory.Append(new byte[TpddDisk.SectorSize * 27]).Should().Be(TpddError.None);
+        directory.FreeSectors(0).Should().Be(0);
+
+        TpddDirectory fresh = new(TpddDisk.Create(TpddModel.Tpdd1));
+        fresh.Create(0, TpddNames.FromText("LONG"), (byte)'F');
+        fresh.Append(new byte[TpddEntry.MaxSize]).Should().Be(TpddError.None);
+        fresh.Append([0]).Should().Be(TpddError.FileTooLong);
+        for (int i = 1; i < TpddVolume.DirectorySize; i++)
+        {
+            fresh.Create(0, TpddNames.FromText($"F{i}"), (byte)'F').Should().Be(TpddError.None);
+        }
+
+        fresh.Create(0, TpddNames.FromText("F40"), (byte)'F').Should().Be(TpddError.DirectoryFull);
+        fresh.Create(0, TpddNames.FromText("F1"), (byte)'F').Should().Be(TpddError.OpenFormatMismatch);
+
+        TpddDisk locked = TpddDisk.Create(TpddModel.Tpdd1);
+        locked.IsWriteProtected = true;
+        new TpddDirectory(locked).Create(0, TpddNames.FromText("X"), (byte)'F').Should().Be(TpddError.WriteProtected);
+        new TpddDirectory(locked).Format().Should().Be(TpddError.WriteProtected);
+    }
+
+    /// <summary>
+    ///  A file saved and loaded through the operation mode's requests: the directory reference, open, write in blocks of
+    ///  up to 128 bytes, close, and the reads back, the last short and then one with no data.
+    /// </summary>
+    [TestMethod]
+    public void SavesAndLoadsThroughRequests()
+    {
+        TpddHarness drive = new(new TpddDirectory(TpddDisk.Create(TpddModel.Tpdd1)));
+        byte[] name = TpddNames.FromText("HELLO.DO");
+        byte[] reference = Reference(name, 0);
+        byte[] entry = drive.Request(0x00, reference);
+        entry[0].Should().Be(0x11);
+        entry[2].Should().Be(0, "no such file yet: the name comes back zero");
+        entry[29].Should().Be(79, "the free sectors");
+
+        drive.Request(0x01, [1]).Should().Equal(Normal(0));
+        byte[] text = Pattern(300, 8);
+        foreach (byte[] block in text.Chunk(128)) { drive.Request(0x04, block).Should().Equal(Normal(0)); }
+        drive.Request(0x02, []).Should().Equal(Normal(0));
+
+        entry = drive.Request(0x00, reference);
+        Encoding.ASCII.GetString(entry, 2, 8).Should().Be("HELLO.DO");
+        entry[26].Should().Be((byte)'F');
+        BinaryPrimitives.ReadUInt16BigEndian(entry.AsSpan(27)).Should().Be(300);
+        entry[29].Should().Be(79 - 1);
+
+        drive.Request(0x01, [3]).Should().Equal(Normal(0));
+        List<byte> read = [];
+        int[] lengths = [128, 128, 44, 0];
+        foreach (int length in lengths)
+        {
+            byte[] block = drive.Request(0x03, []);
+            block[0].Should().Be(0x10);
+            block[1].Should().Be((byte)length);
+            read.AddRange(block.AsSpan(2, length).ToArray());
+        }
+
+        read.Should().Equal(text);
+        drive.Request(0x04, [1]).Should().Equal(Normal(TpddError.OpenFormatMismatch));
+        drive.Request(0x02, []).Should().Equal(Normal(0));
+
+        // The directory: the first entry, then past the end, a name of zeros.
+        byte[] first = drive.Request(0x00, Reference(new byte[24], 1));
+        Encoding.ASCII.GetString(first, 2, 8).Should().Be("HELLO.DO");
+        drive.Request(0x00, Reference(new byte[24], 2))[2].Should().Be(0);
+
+        drive.Request(0x05, []).Should().Equal(Normal(0), "the reference is still HELLO.DO");
+        drive.Request(0x00, reference)[2].Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The operation mode's errors: no reference to open, nothing open to read or write, no disk, and a request whose
+    ///  checksum is wrong, which gets no answer at all.
+    /// </summary>
+    [TestMethod]
+    public void RequestsOutOfTurnFail()
+    {
+        TpddHarness drive = new(new TpddDirectory(TpddDisk.Create(TpddModel.Tpdd1)));
+        drive.Request(0x01, [3]).Should().Equal(Normal(TpddError.NoFileName));
+        drive.Request(0x03, []).Should().Equal(Normal(TpddError.NoFileName));
+        drive.Request(0x04, [1]).Should().Equal(Normal(TpddError.NoFileName));
+        drive.Request(0x00, Reference(TpddNames.FromText("NONE.DO"), 0));
+        drive.Request(0x01, [3]).Should().Equal(Normal(TpddError.FileNotFound));
+        drive.Request(0x01, [9]).Should().Equal(Normal(TpddError.Parameter));
+        drive.Request(0x07, []).Should().Equal(Normal(0));
+
+        drive.Send([.. "ZZ"u8, 0x07, 0x00, 0x00]).Should().BeEmpty("the checksum should be $F8");
+        drive.Send([.. "ZZZZ"u8, 0x07, 0x00, 0xF8]).Should().Equal(Normal(0), "more than two Z's still start a request");
+
+        drive.Drive.Eject();
+        drive.Request(0x07, []).Should().Equal(Normal(TpddError.NoDisk));
+        drive.Request(0x00, Reference(new byte[24], 1)).Should().Equal(Normal(TpddError.NoDisk));
+    }
+
+    /// <summary>
+    ///  Each drive answers only its own requests: the TPDD ignores the TPDD-2's, and the TPDD-2 reports its version,
+    ///  system, condition, takes bank 1 by bit 6, renames, and has no FDC-emulation mode.
+    /// </summary>
+    [TestMethod]
+    public void EachModelAnswersItsOwnRequests()
+    {
+        TpddHarness tpdd = new(new TpddDirectory(TpddDisk.Create(TpddModel.Tpdd1)));
+        tpdd.Request(0x23, []).Should().BeEmpty();
+        tpdd.Request(0x0C, []).Should().BeEmpty();
+        tpdd.Request(0x41, [3]).Should().BeEmpty("the TPDD has no bank 1");
+
+        TpddHarness tpdd2 = new(new TpddDirectory(TpddDisk.Create(TpddModel.Tpdd2)));
+        byte[] version = [0x41, 0x10, 0x01, 0x00, 0x50, 0x05, 0x00, 0x02, 0x00, 0x28, 0x00, 0xE1, 0x00, 0x00, 0x00];
+        tpdd2.Request(0x23, []).Should().Equal(Return(0x14, version));
+        tpdd2.Request(0x33, []).Should().Equal(Return(0x3A, [0x80, 0x13, 0x05, 0x00, 0x10, 0xE1]));
+        tpdd2.Request(0x0C, []).Should().Equal(Return(0x15, [0]));
+        tpdd2.Request(0x08, []).Should().BeEmpty();
+        tpdd2.Drive.InFdcMode.Should().BeFalse();
+
+        byte[] name = TpddNames.FromText("ONE.DO");
+        tpdd2.Request(0x40, Reference(name, 0))[2].Should().Be(0);
+        tpdd2.Request(0x41, [1]).Should().Equal(Normal(0));
+        tpdd2.Request(0x44, [.. "BANK 1"u8]).Should().Equal(Normal(0));
+        tpdd2.Request(0x02, []).Should().Equal(Normal(0));
+        tpdd2.Request(0x01, [3]).Should().Equal(Normal(TpddError.NoFileName), "the reference is bank 1's");
+        tpdd2.Request(0x4D, [.. TpddNames.FromText("TWO.DO"), (byte)'F']).Should().Equal(Normal(0));
+        (tpdd2.Drive.Volume as TpddDirectory ?? throw new InvalidOperationException()).List(1).Select(e => e.Text).Should().Equal("TWO.DO");
+        tpdd2.Request(0x00, Reference(new byte[24], 1))[2].Should().Be(0, "bank 0 is empty");
+
+        tpdd2.Drive.Eject();
+        tpdd2.Request(0x0C, []).Should().Equal(Return(0x15, [0x04]));
+    }
+
+    /// <summary>
+    ///  The TPDD's FDC-emulation mode reads and writes a disk's sectors by their logical sectors, and its ID sections,
+    ///  finds an ID section, reports the drive's condition, and returns to operation mode with M1.
+    /// </summary>
+    [TestMethod]
+    public void FdcModeReachesTheSectors()
+    {
+        TpddDisk disk = Load(TsDos1);
+        TpddHarness drive = new(new TpddDirectory(disk));
+        drive.Request(0x08, []).Should().BeEmpty();
+        drive.Drive.InFdcMode.Should().BeTrue();
+
+        drive.Line("D").Should().Be("00000000");
+        drive.Line("").Should().Be("C1000000", "a line with no command");
+        drive.Line("R 1").Should().Be("00010500", "sector 1's logical sectors are 1,280 bytes");
+        drive.Send([0x0D]).Should().Equal(disk.Data(1).ToArray());
+        drive.Line("R1,2").Should().Be("12010500");
+        drive.Line("R80").Should().Be("13FF0000");
+        drive.Line("A3").Should().Be("00030500");
+        drive.Send([0x0D]).Should().Equal(disk.Id(3).ToArray());
+        drive.Line("A3").Should().Be("00030500");
+        drive.Send([(byte)'N']).Should().BeEmpty("anything but a carriage return drops the data");
+
+        byte[] sector = Pattern(TpddDisk.SectorSize, 9);
+        drive.Line("W20").Should().Be("00140500");
+        drive.Send(sector).Should().Equal(Encoding.ASCII.GetBytes("00140500"));
+        disk.Data(20).ToArray().Should().Equal(sector);
+
+        byte[] id = [0x99, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        drive.Line("B21").Should().Be("00150500");
+        drive.Send(id).Should().Equal(Encoding.ASCII.GetBytes("00150500"));
+        disk.Id(21).ToArray().Should().Equal(id);
+        drive.Line("S").Should().Be("00000000");
+        drive.Send(id).Should().Equal(Encoding.ASCII.GetBytes("00150500"));
+        drive.Line("S").Should().Be("00000000");
+        drive.Send(new byte[12].Select(_ => (byte)0x77).ToArray()).Should().Equal(Encoding.ASCII.GetBytes("3CFF0500"));
+
+        drive.Line("G3").Should().Be("00000000");
+        disk.LogicalSize(5).Should().Be(256);
+        drive.Line("R5,5").Should().Be("00050100");
+        drive.Send([0x0D]).Should().Equal(disk.Data(5)[1024..].ToArray());
+        drive.Line("R5,6").Should().Be("12050100");
+
+        drive.Line("M1").Should().BeEmpty();
+        drive.Drive.InFdcMode.Should().BeFalse();
+        drive.Request(0x07, []).Should().Equal(Normal(0));
+
+        disk.IsWriteProtected = true;
+        drive.Request(0x08, []);
+        drive.Line("D").Should().Be("00200000");
+        drive.Line("W1").Should().Be("B0010100");
+    }
+
+    /// <summary>
+    ///  The TPDD-2's sector buffer: a sector loads into it, its data and the drive's RAM around it read and write, and
+    ///  it commits back to the disk.
+    /// </summary>
+    [TestMethod]
+    public void Tpdd2BufferReachesTheSectors()
+    {
+        TpddDisk disk = Load(TsDos2);
+        TpddHarness drive = new(new TpddDirectory(disk));
+        drive.Request(0x30, [0, 0, 0, 0, 0]).Should().Equal(Return(0x38, [0]));
+        byte[] map = [0, 0x04, 0xD8, .. disk.Data(0).Slice(TpddDirectory.SpaceMapOffset, 21)];
+        drive.Request(0x32, [0, 0x04, 0xD8, 21]).Should().Equal(Return(0x39, map));
+        drive.Request(0x32, [1, 0x80, 0x04, 12]).Should().Equal(Return(0x39, [1, 0x80, 0x04, .. disk.Id(0)]));
+        drive.Request(0x32, [1, 0x00, 0x84, 1]).Should().Equal(Return(0x39, [1, 0x00, 0x84, 0]), "memory not kept reads zero");
+
+        drive.Request(0x30, [0, 0, 7, 0, 1]).Should().Equal(Return(0x38, [0]));
+        drive.Request(0x31, [0, 0, 0, 0xAB, 0xCD]).Should().Equal(Return(0x38, [0]));
+        drive.Request(0x30, [1, 0, 7, 0, 1]).Should().Equal(Return(0x38, [0]));
+        disk.Data(15)[..2].ToArray().Should().Equal(0xAB, 0xCD);
+        drive.Request(0x30, [0, 0, 80, 0, 0]).Should().Equal(Return(0x38, [TpddError.Parameter]));
+        drive.Request(0x32, [0, 0x05, 0x00, 1]).Should().Equal(Return(0x38, [TpddError.Parameter]));
+    }
+
+    /// <summary>
+    ///  A folder serves its files: those with names the drive can carry, in order; a file saved through the requests
+    ///  is in the folder at once, a name the host cannot take is refused, a name matches in any case, and the folder
+    ///  is never formatted.
+    /// </summary>
+    [TestMethod]
+    public void FoldersServeTheirFiles()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-tpdd").FullName;
+        try
+        {
+            File.WriteAllBytes(Path.Join(folder, "B.DO"), Pattern(1300, 1));
+            File.WriteAllBytes(Path.Join(folder, "A.BA"), Pattern(10, 2));
+            File.WriteAllBytes(Path.Join(folder, "A NAME LONGER THAN 24 BYTES.DO"), [1]);
+            File.WriteAllBytes(Path.Join(folder, "HUGE.DO"), new byte[TpddEntry.MaxSize + 1]);
+            Directory.CreateDirectory(Path.Join(folder, "SUB"));
+
+            TpddFolder volume = new(folder);
+            volume.List(0).Select(e => (e.Text, e.Size)).Should().Equal(("A.BA", 10), ("B.DO", 1300));
+            volume.FreeSectors(0).Should().Be(79 - 3);
+            volume.Read(0, TpddNames.FromText("b.do"), out byte[] read).Should().Be(TpddError.None);
+            read.Should().Equal(Pattern(1300, 1));
+
+            TpddHarness drive = new(volume);
+            drive.Request(0x00, Reference(TpddNames.FromText("NEW.DO"), 0));
+            drive.Request(0x01, [1]).Should().Equal(Normal(0));
+            drive.Request(0x04, [.. "SAVED"u8]).Should().Equal(Normal(0));
+            File.ReadAllBytes(Path.Join(folder, "NEW.DO")).Should().Equal("SAVED"u8.ToArray(), "a write is in the folder at once");
+            drive.Request(0x02, []).Should().Equal(Normal(0));
+
+            drive.Request(0x00, Reference(TpddNames.FromText("BAD:NAME"), 0));
+            drive.Request(0x01, [1]).Should().Equal(Normal(TpddError.Parameter));
+            drive.Request(0x00, Reference(TpddNames.FromText("A.BA"), 0));
+            drive.Request(0x05, []).Should().Equal(Normal(0));
+            File.Exists(Path.Join(folder, "A.BA")).Should().BeFalse();
+            drive.Request(0x06, []).Should().Equal(Normal(TpddError.WriteProtected));
+            File.Exists(Path.Join(folder, "B.DO")).Should().BeTrue();
+
+            drive.Request(0x08, []);
+            drive.Line("R1").Should().Be("A0000000", "a folder has no sectors");
+
+            TpddHarness locked = new(new TpddFolder(folder, writeProtected: true));
+            locked.Request(0x00, Reference(TpddNames.FromText("X.DO"), 0));
+            locked.Request(0x01, [1]).Should().Equal(Normal(TpddError.WriteProtected));
+            File.Exists(Path.Join(folder, "X.DO")).Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static string Fixture(string image)
+    {
+        string path = Path.Join(ExternalTestData.Root, "trs80m100-tpdd", "disks", image);
+        if (!File.Exists(path)) { Assert.Inconclusive($"The TPDD disk image ({path}) is missing."); }
+        return path;
+    }
+
+    private static TpddDiskCodec Codec(string extension) =>
+        TpddDiskCodec.For(extension) ?? throw new InvalidOperationException(extension);
+
+    private static TpddDisk Load(string image) => TpddDisk.Load(File.ReadAllBytes(Fixture(image)));
+
+    private static void Write(TpddVolume volume, int bank, string name, byte[] data)
+    {
+        volume.Create(bank, TpddNames.FromText(name), (byte)'F').Should().Be(TpddError.None);
+        foreach (byte[] block in data.Chunk(128)) { volume.Append(block).Should().Be(TpddError.None); }
+        volume.EndWrite();
+    }
+
+    private static byte[] Pattern(int length, int seed)
+    {
+        byte[] data = new byte[length];
+        for (int i = 0; i < length; i++) { data[i] = (byte)((i * 7) + seed); }
+        return data;
+    }
+
+    // Counts a tokenized BASIC program's lines, checking each line's link (the address of the next line) is this line's
+    // own address plus its length, and that the lines end exactly at the file's end.
+    private static int BasicLines(byte[] data)
+    {
+        int position = 0;
+        int lines = 0;
+        int previousLink = -1;
+        while (position + 4 <= data.Length)
+        {
+            int link = data[position] | (data[position + 1] << 8);
+            int end = Array.IndexOf(data, (byte)0, position + 4);
+            end.Should().BeGreaterThan(0, "line {0} ends", lines);
+            int length = end + 1 - position;
+            if (previousLink >= 0)
+            {
+                (link - previousLink).Should().Be(length, "line {0} follows line {1}", lines, lines - 1);
+            }
+
+            previousLink = link;
+            position = end + 1;
+            lines++;
+        }
+
+        position.Should().Be(data.Length);
+        return lines;
+    }
+
+    private static byte[] Reference(byte[] name, byte form) => [.. name, (byte)'F', form];
+
+    private static byte[] Normal(byte error) => Return(0x12, [error]);
+
+    private static byte[] Return(byte format, byte[] data)
+    {
+        byte sum = (byte)(format + data.Length);
+        foreach (byte b in data) { sum += b; }
+        return [format, (byte)data.Length, .. data, (byte)~sum];
+    }
+}

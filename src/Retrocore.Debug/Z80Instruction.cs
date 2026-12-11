@@ -136,7 +136,7 @@ internal struct Z80Instruction
             return;
         }
 
-        Fetched(cycle.Value);
+        Fetched((byte)cycle.Value);
     }
 
     private void Fetched(byte value)

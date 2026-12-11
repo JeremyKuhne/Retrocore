@@ -52,23 +52,28 @@ internal sealed class IsaRules
     /// <summary>
     ///  Gets the addresses of the hardware vectors, pointers to code, in the order analysis follows them.
     /// </summary>
-    internal List<ushort> Vectors { get; } = [];
+    internal List<uint> Vectors { get; } = [];
 
     /// <summary>
     ///  Gets the fixed addresses where the hardware starts code, such as the Z80's restarts.
     /// </summary>
-    internal List<ushort> EntryPoints { get; } = [];
+    internal List<uint> EntryPoints { get; } = [];
 
     /// <summary>
     ///  Gets the entry points of one instruction set, by its name, beyond the description's.
     /// </summary>
-    internal Dictionary<string, List<ushort>> SetEntryPoints { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    internal Dictionary<string, List<uint>> SetEntryPoints { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///  Gets the fixed target of an instruction whose opcode implies it, by <c>Mnemonic</c> or
     ///  <c>Mnemonic:Form</c>.
     /// </summary>
-    internal Dictionary<string, ushort> Targets { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    internal Dictionary<string, uint> Targets { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    ///  Gets every address the description gives, with its line, to check against <c>address-bits</c> once it is known.
+    /// </summary>
+    internal List<(uint Address, int Line)> AddressLines { get; } = [];
 
     /// <summary>
     ///  Gets the instructions, by <c>Mnemonic</c> or <c>Mnemonic:Form</c>, that the <c>conditional</c> line marks.

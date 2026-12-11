@@ -82,7 +82,7 @@ internal struct M6800Stepper<TCore> : IStepper where TCore : struct, IM6800Core
         bool fetched = _core.FetchedOpcode;
 
         // The opcode the instruction fetched is what ran, whatever memory holds after it.
-        if (fetched && !_fetched) { _opcode = _core.LastCycle.Value; }
+        if (fetched && !_fetched) { _opcode = (byte)_core.LastCycle.Value; }
         _fetched |= fetched;
         _interrupt |= _core.IsTakingInterrupt;
         if (_core.IsInstructionBoundary && _instruction)

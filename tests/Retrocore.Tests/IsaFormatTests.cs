@@ -90,6 +90,49 @@ public class IsaFormatTests
     }
 
     /// <summary>
+    ///  <c>address-bits</c> gives the address mask and digits, allows addresses past 16 bits, and bounds every address
+    ///  the description gives, wherever the line comes.
+    /// </summary>
+    [TestMethod]
+    public void AddressBitsBoundTheAddresses()
+    {
+        const string Text = """
+            [isa]
+            vectors 000004
+            entry-points FFFFFF
+            flow call TRAPV
+            target TRAPV 00001C
+            address-bits 24
+            [forms]
+            Implied ""
+            [Cpu]
+            4E TRAPV Implied
+            """;
+
+        IsaDescription description = IsaParser.Parse(Text);
+        description.AddressBits.Should().Be(24);
+        description.AddressMask.Should().Be(0xFFFFFFu);
+        description.AddressDigits.Should().Be(6);
+        description.Vectors.Should().Equal(0x000004u);
+        description.EntryPoints.Should().Equal(0xFFFFFFu);
+        InstructionSet set = description.InstructionSets["Cpu"];
+        set.AddressMask.Should().Be(0xFFFFFFu);
+        set.TryDecode([0x4E], out int trapv).Should().BeTrue();
+        set.GetEncoding(trapv).FixedTarget.Should().Be(0x00001Cu);
+
+        IsaParser.Parse("[isa]\n[forms]\nImplied \"\"\n").AddressMask.Should().Be(0xFFFFu, "16 bits is the default");
+        IsaParser.Parse("[isa]\naddress-bits 32\n[forms]\nImplied \"\"\n").AddressDigits.Should().Be(8);
+
+        Action wide = () => IsaParser.Parse(Text.Replace("address-bits 24", "address-bits 16", StringComparison.Ordinal));
+        wide.Should().Throw<FormatException>().WithMessage("Line 3: *FFFFFF is wider than address-bits 16*");
+        foreach (string bits in (string[])["7", "33", "x", "16 24"])
+        {
+            Action invalid = () => IsaParser.Parse(Text.Replace("address-bits 24", $"address-bits {bits}", StringComparison.Ordinal));
+            invalid.Should().Throw<FormatException>().WithMessage("*from 8 to 32*");
+        }
+    }
+
+    /// <summary>
     ///  The <c>conditional</c> line marks instructions by mnemonic or by mnemonic and form; cycles alone do not, as the
     ///  6809's <c>RTI</c> lists two counts without being conditional.
     /// </summary>

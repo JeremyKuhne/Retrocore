@@ -301,7 +301,7 @@ public class StepInstructionTests
         {
             target.StepCycle();
             ProcessorCycle cycle = card.Processor.LastCycle;
-            if (cycle.Operation == BusOperation.InterruptAcknowledge) { acknowledged = cycle.Value; }
+            if (cycle.Operation == BusOperation.InterruptAcknowledge) { acknowledged = (byte)cycle.Value; }
         }
         while (card.Processor.CycleCount == start || !card.Processor.IsInstructionBoundary);
 

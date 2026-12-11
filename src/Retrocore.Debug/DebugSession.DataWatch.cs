@@ -47,7 +47,7 @@ internal sealed partial class DebugSession
             };
 
             if (!kind || cycle.IsStalled || !(write ? Writes : Reads)) { return false; }
-            int address = Port && Start + Length <= 0x100 ? cycle.Address & 0xFF : cycle.Address;
+            int address = (int)(Port && Start + Length <= 0x100 ? cycle.Address & 0xFF : cycle.Address);
             return address >= Start && address < Start + Length;
         }
     }

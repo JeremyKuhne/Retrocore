@@ -26,7 +26,7 @@ public class CpuDebugRegisterTests
         view.TrySetRegister("PC", 0x1234);
         foreach (string name in (string[])["", "X", "foo", "AF''", "PSWX"])
         {
-            foreach (int value in (int[])[int.MinValue, -1, 0, 256, 65536, int.MaxValue])
+            foreach (uint value in (uint[])[0, 256, 65536, int.MaxValue, uint.MaxValue])
             {
                 view.TrySetRegister(name, value).Should().BeFalse();
             }
@@ -52,17 +52,17 @@ public class CpuDebugRegisterTests
 
         foreach (string name in bytes.Concat(words))
         {
-            int maximum = name.Length == 1 ? byte.MaxValue : ushort.MaxValue;
+            uint maximum = name.Length == 1 ? byte.MaxValue : (uint)ushort.MaxValue;
             view.TrySetRegister(name.ToLowerInvariant(), 0).Should().BeTrue();
             view.TrySetRegister(name, maximum).Should().BeTrue();
-            view.TryGetRegister(name.ToLowerInvariant(), out int actual).Should().BeTrue();
+            view.TryGetRegister(name.ToLowerInvariant(), out uint actual).Should().BeTrue();
             // The 8080 fixes reserved flag bits in F and PSW.
             if (z80 || name is not ("F" or "PSW")) { actual.Should().Be(maximum); }
-            foreach (int value in (int[])[-1, maximum + 1])
+            foreach (uint value in (uint[])[maximum + 1, uint.MaxValue])
             {
                 Action set = () => view.TrySetRegister(name.ToLowerInvariant(), value);
                 set.Should().Throw<ArgumentOutOfRangeException>();
-                view.TryGetRegister(name, out int unchanged).Should().BeTrue();
+                view.TryGetRegister(name, out uint unchanged).Should().BeTrue();
                 unchanged.Should().Be(actual);
             }
         }

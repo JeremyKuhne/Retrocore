@@ -40,12 +40,12 @@ public interface ICpuDebugView
     /// <summary>
     ///  Gets the address of the next instruction.
     /// </summary>
-    ushort ProgramCounter { get; }
+    uint ProgramCounter { get; }
 
     /// <summary>
     ///  Gets the address the stack pointer refers to, such as <c>$0100 + S</c> on the 6502.
     /// </summary>
-    ushort StackAddress { get; }
+    uint StackAddress { get; }
 
     /// <summary>
     ///  Reads a register by its instruction-set name, such as <c>A</c> or <c>PC</c>.
@@ -53,7 +53,7 @@ public interface ICpuDebugView
     /// <param name="name">The name, in any case.</param>
     /// <param name="value">The value.</param>
     /// <returns>Whether the CPU has the register.</returns>
-    bool TryGetRegister(string name, out int value);
+    bool TryGetRegister(string name, out uint value);
 
     /// <summary>
     ///  Writes a register by its instruction-set name at an instruction boundary.
@@ -63,5 +63,5 @@ public interface ICpuDebugView
     /// <returns>False for unknown names, regardless of the value; otherwise true.</returns>
     /// <exception cref="InvalidOperationException">Execution is not at a running instruction boundary.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A recognized register cannot hold the value.</exception>
-    bool TrySetRegister(string name, int value);
+    bool TrySetRegister(string name, uint value);
 }

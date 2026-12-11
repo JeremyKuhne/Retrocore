@@ -183,7 +183,7 @@ public readonly struct DisassembledInstruction
     /// </summary>
     public ushort? DirectTarget =>
         Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch
-            ? RelativeTarget ?? AbsoluteTarget() ?? Encoding.FixedTarget
+            ? RelativeTarget ?? AbsoluteTarget() ?? (ushort?)Encoding.FixedTarget
             : null;
 
     /// <summary>
@@ -252,7 +252,7 @@ public readonly struct DisassembledInstruction
     private ushort PostbyteField(OperandFieldKind kind)
     {
         Span<byte> buffer = stackalloc byte[MaximumPostbyteField];
-        return Postbytes.Decode(kind, PostbyteBytes(buffer), unchecked((ushort)(Address + Size)));
+        return (ushort)Postbytes.Decode(kind, PostbyteBytes(buffer), unchecked((ushort)(Address + Size)));
     }
 
     // A field held in the opcode is in bits 3-5 of its last byte, which a split opcode puts after the operands.

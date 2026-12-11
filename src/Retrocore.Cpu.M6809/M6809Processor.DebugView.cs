@@ -12,16 +12,16 @@ public sealed partial class M6809Processor<TBus> : ICpuDebugView
     InstructionSet ICpuDebugView.InstructionSet => M6809Isa.InstructionSet;
 
     /// <inheritdoc/>
-    ushort ICpuDebugView.ProgramCounter => _state.Registers.PC;
+    uint ICpuDebugView.ProgramCounter => _state.Registers.PC;
 
     /// <inheritdoc/>
-    ushort ICpuDebugView.StackAddress => _state.Registers.S;
+    uint ICpuDebugView.StackAddress => _state.Registers.S;
 
     /// <inheritdoc/>
-    bool ICpuDebugView.TryGetRegister(string name, out int value)
+    bool ICpuDebugView.TryGetRegister(string name, out uint value)
     {
         M6809Registers r = _state.Registers;
-        int? result = name.ToUpperInvariant() switch
+        uint? result = name.ToUpperInvariant() switch
         {
             "A" => r.A,
             "B" => r.B,
@@ -41,7 +41,7 @@ public sealed partial class M6809Processor<TBus> : ICpuDebugView
     }
 
     /// <inheritdoc/>
-    bool ICpuDebugView.TrySetRegister(string name, int value)
+    bool ICpuDebugView.TrySetRegister(string name, uint value)
     {
         string register = name.ToUpperInvariant();
         if (register is not ("A" or "B" or "D" or "X" or "Y" or "U" or "S" or "DP" or "CC" or "PC"))
@@ -50,8 +50,7 @@ public sealed partial class M6809Processor<TBus> : ICpuDebugView
         }
 
         bool wide = register is "D" or "X" or "Y" or "U" or "S" or "PC";
-        ArgumentOutOfRangeException.ThrowIfNegative(value);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, wide ? ushort.MaxValue : byte.MaxValue);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, wide ? ushort.MaxValue : (uint)byte.MaxValue);
 
         M6809Registers r = _state.Registers;
         switch (register)

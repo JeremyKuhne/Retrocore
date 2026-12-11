@@ -83,12 +83,12 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
         // memory holds afterwards.
         if (fetched && !_fetched)
         {
-            _opcode = _core.LastCycle.Value;
+            _opcode = (byte)_core.LastCycle.Value;
             _pagePending = _opcode is 0x10 or 0x11;
         }
         else if (_pagePending && _core.LastCycle is { Operation: BusOperation.Read } read)
         {
-            _page = read.Value;
+            _page = (byte)read.Value;
             _pagePending = false;
         }
 

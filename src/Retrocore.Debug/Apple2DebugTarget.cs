@@ -877,7 +877,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         if (Stepped)
         {
             ProcessorCycle cycle = _machine.LastCycle;
-            if (cycle.IsOpcodeFetch && !cycle.IsStalled) { ObserveFetch(cycle.Address, cycle.Value); }
+            if (cycle.IsOpcodeFetch && !cycle.IsStalled) { ObserveFetch((ushort)cycle.Address, (byte)cycle.Value); }
             _calls.Observe(cycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
         }
 

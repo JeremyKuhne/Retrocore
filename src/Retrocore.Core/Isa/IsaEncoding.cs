@@ -47,7 +47,7 @@ public readonly record struct IsaEncoding(
     ///  Gets the address a jump or call goes to that its opcode implies without an operand, such as the 8085's
     ///  <c>RSTV</c> to <c>$40</c>, or <see langword="null"/>.
     /// </summary>
-    public ushort? FixedTarget { get; init; }
+    public uint? FixedTarget { get; init; }
 
     /// <summary>
     ///  Gets the number of opcode bytes before the operand bytes.

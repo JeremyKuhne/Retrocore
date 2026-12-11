@@ -121,6 +121,16 @@ public static partial class IsaParser
             }
         }
 
+        // address-bits can follow the lines that give addresses, so they are checked once all are read.
+        uint mask = uint.MaxValue >> (32 - addressBits);
+        foreach ((uint address, int line) in rules.AddressLines)
+        {
+            if (address > mask)
+            {
+                throw Error(line, $"The address {address:X} is wider than address-bits {addressBits}.");
+            }
+        }
+
         IsaDescription description = new()
         {
             Endianness = endianness,
@@ -201,14 +211,14 @@ public static partial class IsaParser
         }
 
         // The description's entry points, then the set's own and those of the sets it is built on.
-        List<ushort> EntryPointsOf(string name, string? baseName)
+        List<uint> EntryPointsOf(string name, string? baseName)
         {
-            List<ushort> points = [.. rules.EntryPoints];
+            List<uint> points = [.. rules.EntryPoints];
             for (string? current = name; current is not null; )
             {
-                if (rules.SetEntryPoints.TryGetValue(current, out List<ushort>? own))
+                if (rules.SetEntryPoints.TryGetValue(current, out List<uint>? own))
                 {
-                    foreach (ushort point in own)
+                    foreach (uint point in own)
                     {
                         if (!points.Contains(point)) { points.Add(point); }
                     }
@@ -242,9 +252,11 @@ public static partial class IsaParser
                 endianness = tokens[1] == "big" ? Endianness.Big : Endianness.Little;
                 break;
             case "address-bits":
-                addressBits = tokens.Count == 2 && int.TryParse(tokens[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
-                    ? bits
-                    : throw Error(number, "Expected 'address-bits n'.");
+                addressBits = tokens.Count == 2
+                    && int.TryParse(tokens[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
+                    && bits is >= 8 and <= 32
+                        ? bits
+                        : throw Error(number, "Expected 'address-bits n', with n from 8 to 32.");
 
                 break;
             case "registers":
@@ -361,24 +373,24 @@ public static partial class IsaParser
                 rules.LiteralForms = tokens.Count == 1 ? true : throw Error(number, "Expected 'literal-forms'.");
                 break;
             case "vectors":
-                Addresses(tokens, number, rules.Vectors);
+                Addresses(tokens, number, rules.Vectors, rules.AddressLines);
                 break;
             case "entry-points":
                 // entry-points a b ...: every set's; entry-points in Name a b ...: one set's, and those built on it.
                 if (tokens.Count > 1 && tokens[1] == "in")
                 {
                     if (tokens.Count < 4) { throw Error(number, "Expected 'entry-points in Name address ...'."); }
-                    if (!rules.SetEntryPoints.TryGetValue(tokens[2], out List<ushort>? own))
+                    if (!rules.SetEntryPoints.TryGetValue(tokens[2], out List<uint>? own))
                     {
                         own = [];
                         rules.SetEntryPoints[tokens[2]] = own;
                     }
 
-                    Addresses(tokens.GetRange(2, tokens.Count - 2), number, own);
+                    Addresses(tokens.GetRange(2, tokens.Count - 2), number, own, rules.AddressLines);
                     break;
                 }
 
-                Addresses(tokens, number, rules.EntryPoints);
+                Addresses(tokens, number, rules.EntryPoints, rules.AddressLines);
                 break;
             case "conditional":
                 // conditional Mnemonic[:Form] ...: calls (and returns) that run only when a condition holds.
@@ -388,12 +400,13 @@ public static partial class IsaParser
             case "target":
                 // target Mnemonic[:Form] address: a fixed target the opcode implies, such as the 8085's RSTV to $40.
                 if (tokens.Count != 3
-                    || !ushort.TryParse(tokens[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ushort target))
+                    || !uint.TryParse(tokens[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint target))
                 {
                     throw Error(number, "Expected 'target Mnemonic hex-address'.");
                 }
 
                 rules.Targets[tokens[1]] = target;
+                rules.AddressLines.Add((target, number));
                 break;
             case "indirect-page-wrap":
                 for (int index = 1; index < tokens.Count; index++) { rules.IndirectPageWrap.Add(tokens[index]); }
@@ -420,13 +433,16 @@ public static partial class IsaParser
         }
     }
 
-    private static void Addresses(List<string> tokens, int number, List<ushort> addresses)
+    private static void Addresses(List<string> tokens, int number, List<uint> addresses, List<(uint, int)> lines)
     {
         for (int index = 1; index < tokens.Count; index++)
         {
-            addresses.Add(ushort.TryParse(tokens[index], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ushort address)
-                ? address
-                : throw Error(number, $"Expected a hex address, not '{tokens[index]}'."));
+            uint address = uint.TryParse(tokens[index], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint parsed)
+                ? parsed
+                : throw Error(number, $"Expected a hex address, not '{tokens[index]}'.");
+
+            addresses.Add(address);
+            lines.Add((address, number));
         }
     }
 

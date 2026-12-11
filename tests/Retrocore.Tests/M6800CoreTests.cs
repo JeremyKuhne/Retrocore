@@ -779,7 +779,7 @@ public class M6800CoreTests
         view.InstructionSet.Should().BeSameAs(M6800Isa.InstructionSet);
         view.TrySetRegister("x", 0x1234).Should().BeTrue();
         view.TrySetRegister("cc", 0).Should().BeTrue();
-        view.TryGetRegister("X", out int x).Should().BeTrue();
+        view.TryGetRegister("X", out uint x).Should().BeTrue();
         x.Should().Be(0x1234);
         cpu.Registers.CC.Should().Be(0xC0);
         view.TrySetRegister("Y", 1).Should().BeFalse();
@@ -804,7 +804,7 @@ public class M6800CoreTests
         {
             cpu.StepCycle();
             ProcessorCycle activity = cpu.LastCycle;
-            result[cycle] = (activity.Operation, activity.Operation == BusOperation.None ? (ushort)0 : activity.Address);
+            result[cycle] = (activity.Operation, activity.Operation == BusOperation.None ? (ushort)0 : (ushort)activity.Address);
         }
 
         return result;

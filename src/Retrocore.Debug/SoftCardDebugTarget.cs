@@ -186,7 +186,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
             // The Z80's memory accesses reach the Apple's memory through the card, so data breakpoints watch them there.
             ProcessorCycle cycle = Card.Processor.LastCycle;
             return cycle.Operation is BusOperation.Read or BusOperation.Write
-                ? cycle with { Address = Card.Translate(cycle.Address) }
+                ? cycle with { Address = Card.Translate((ushort)cycle.Address) }
                 : cycle;
         }
     }

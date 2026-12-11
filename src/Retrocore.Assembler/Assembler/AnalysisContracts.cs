@@ -157,7 +157,7 @@ internal sealed partial class AnalysisContracts
         }
 
         _ambiguousVectors = set.Name == M6800Isa.Name
-            && set.Description.Vectors.Any(vector => _ambiguousImage.Contains(vector)
+            && set.Description.Vectors.Any(vector => _ambiguousImage.Contains((ushort)vector)
                 || _ambiguousImage.Contains((ushort)(vector + 1)));
 
         _engine = new(set, _memory, _defined, Callee, RoutineAt, AnalysisEvaluator.For(set), map, _data, _patched, _foreignCode)
@@ -572,8 +572,10 @@ internal sealed partial class AnalysisContracts
         bool[] executable = (bool[])_localCode.Clone();
         HashSet<ushort> reached = [];
         Queue<ushort> work = new(_instructions);
-        foreach (ushort vector in _set.Description.Vectors)
+        foreach (uint wide in _set.Description.Vectors)
         {
+            // The analysis engine models 16-bit address spaces.
+            ushort vector = (ushort)wide;
             ushort next = (ushort)(vector + 1);
             executable[vector] = executable[next] = true;
             if (!_defined[vector] || !_defined[next]) { continue; }

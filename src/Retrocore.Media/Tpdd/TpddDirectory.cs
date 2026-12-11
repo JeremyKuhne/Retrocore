@@ -22,17 +22,22 @@ namespace Retrocore.Media.Tpdd;
 ///   own are not counted. The disks Tandy and Traveling Software shipped (TS-DOS's, and Disk Power's) bear this out.
 ///  </para>
 ///  <para>
-///   What the manual leaves open is as the drives' own disks show it, or as written here: a new file takes the first
-///   empty control block, its name padded to 24 bytes with spaces; a sector for a file is the lowest one free; a TPDD
-///   disk's sector, once a file's, has logical sector size code 0, as pdd.sh's dumps of disks real drives wrote show;
-///   and a TPDD-2 sector a file takes has bit 7 of its ID section's first byte set, as the sectors the shipped TPDD-2
-///   disks' files were written to through the operation mode have (their boot files, written by sector, keep
-///   <c>$16</c>) (a fresh format's <c>$16</c> becomes <c>$96</c>). A file whose chain ends before its size, as the
-///   utility disks' system files, written by sector, do, goes on through the sectors after the chain's last toward the
-///   block's last sector, stopping at one not in use or on another file's chain, which is how those files lie; a real
-///   drive may stop at the chain's end. A control block is appended to only if its sectors hold its size, start and end
-///   at its first and last sectors, are in use and are on no other file's chain; otherwise it is refused with a sector
-///   number error rather than written through.
+///   The directory is kept sorted by name and attribute, with no empty blocks between files, as the TPDD's firmware
+///   keeps it (its search for a name stops at the first block past it) and the shipped disks have it: a new or
+///   renamed file's block goes in its place, and a deleted file's is closed up.
+///  </para>
+///  <para>
+///   What the manual leaves open is as the drives' own disks show it, or as written here: a new file's name is padded
+///   to 24 bytes with spaces; a sector for a file is the lowest one free; a TPDD disk's sector, once a file's, has
+///   logical sector size code 0, as pdd.sh's dumps of disks real drives wrote show; and a TPDD-2 sector a file takes
+///   has bit 7 of its ID section's first byte set, as the sectors the shipped TPDD-2 disks' files were written to
+///   through the operation mode have (their boot files, written by sector, keep <c>$16</c>) (a fresh format's
+///   <c>$16</c> becomes <c>$96</c>). A file whose chain ends before its size, as the utility disks' system files,
+///   written by sector, do, goes on through the sectors after the chain's last toward the block's last sector, stopping
+///   at one not in use or on another file's chain, which is how those files lie; a real drive may stop at the chain's
+///   end. A control block is appended to only if its sectors hold its size, start and end at its first and last
+///   sectors, are in use and are on no other file's chain; otherwise it is refused with a sector number error rather
+///   than written through.
 ///  </para>
 /// </remarks>
 public sealed class TpddDirectory : TpddVolume
@@ -152,19 +157,14 @@ public sealed class TpddDirectory : TpddVolume
         if (!IsName(name)) { return TpddError.Parameter; }
         if (_disk.IsWriteProtected) { return TpddError.WriteProtected; }
         if (FindEntry(bank, name) is not null) { return TpddError.FileExists; }
-        int index = -1;
-        for (int i = 0; i < DirectorySize; i++)
-        {
-            if (Entry(bank, i)[0] == 0) { index = i; break; }
-        }
-
-        if (index < 0) { return TpddError.DirectoryFull; }
+        List<byte[]> entries = Blocks(bank);
+        if (entries.Count >= DirectorySize) { return TpddError.DirectoryFull; }
         byte[] entry = new byte[EntrySize];
         Padded(name).CopyTo(entry, 0);
         entry[AttributeOffset] = attribute;
-        _disk.WriteData(bank, index * EntrySize, entry);
+        _writeEntry = Insert(entries, entry);
+        WriteBlocks(bank, entries);
         _writeDirectory = bank;
-        _writeEntry = index;
         return TpddError.None;
     }
 
@@ -245,7 +245,9 @@ public sealed class TpddDirectory : TpddVolume
         if (FindEntry(bank, name) is not int index) { return TpddError.FileNotFound; }
         if (_disk.IsWriteProtected) { return TpddError.WriteProtected; }
         foreach (int sector in Sectors(Entry(bank, index))) { Release(sector); }
-        _disk.WriteData(bank, index * EntrySize, new byte[EntrySize]);
+        List<byte[]> entries = Blocks(bank);
+        entries.RemoveAt(Position(bank, index));
+        WriteBlocks(bank, entries);
         return TpddError.None;
     }
 
@@ -258,10 +260,14 @@ public sealed class TpddDirectory : TpddVolume
         if (FindEntry(bank, name) is not int index) { return TpddError.FileNotFound; }
         if (_disk.IsWriteProtected) { return TpddError.WriteProtected; }
         if (FindEntry(bank, newName) is int other && other != index) { return TpddError.FileExists; }
-        byte[] update = new byte[TpddEntry.NameSize + 1];
-        Padded(newName).CopyTo(update, 0);
-        update[AttributeOffset] = attribute;
-        _disk.WriteData(bank, index * EntrySize, update);
+        List<byte[]> entries = Blocks(bank);
+        int position = Position(bank, index);
+        byte[] entry = entries[position];
+        entries.RemoveAt(position);
+        Padded(newName).CopyTo(entry, 0);
+        entry[AttributeOffset] = attribute;
+        Insert(entries, entry);
+        WriteBlocks(bank, entries);
         return TpddError.None;
     }
 
@@ -272,6 +278,50 @@ public sealed class TpddDirectory : TpddVolume
         if (_disk.IsWriteProtected) { return TpddError.WriteProtected; }
         _disk.FormatForFiles();
         return TpddError.None;
+    }
+
+    // The directory's blocks in use, in order.
+    private List<byte[]> Blocks(int bank)
+    {
+        List<byte[]> entries = [];
+        for (int index = 0; index < DirectorySize; index++)
+        {
+            ReadOnlySpan<byte> entry = Entry(bank, index);
+            if (entry[0] != 0) { entries.Add(entry.ToArray()); }
+        }
+
+        return entries;
+    }
+
+    // Where a block is among those in use.
+    private int Position(int bank, int index)
+    {
+        int position = 0;
+        for (int i = 0; i < index; i++)
+        {
+            if (Entry(bank, i)[0] != 0) { position++; }
+        }
+
+        return position;
+    }
+
+    // Puts a block in its place by its name and attribute, as the drives keep their directories.
+    private static int Insert(List<byte[]> entries, byte[] entry)
+    {
+        int position = 0;
+        while (position < entries.Count && Key(entries[position]).SequenceCompareTo(Key(entry)) <= 0) { position++; }
+        entries.Insert(position, entry);
+        return position;
+    }
+
+    private static ReadOnlySpan<byte> Key(byte[] entry) => entry.AsSpan(0, TpddEntry.NameSize + 1);
+
+    // Writes the blocks packed from the directory's start, the rest empty.
+    private void WriteBlocks(int bank, List<byte[]> entries)
+    {
+        byte[] directory = new byte[DirectorySize * EntrySize];
+        for (int i = 0; i < entries.Count; i++) { entries[i].CopyTo(directory, i * EntrySize); }
+        _disk.WriteData(bank, 0, directory);
     }
 
     // A name a control block can hold: its first byte not zero, which marks an empty block, and not blank.

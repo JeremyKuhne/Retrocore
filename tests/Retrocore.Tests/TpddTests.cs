@@ -494,6 +494,44 @@ public sealed class TpddTests
     }
 
     /// <summary>
+    ///  The TPDD lists as its firmware does: first the files whose attribute is the request's, then, from the top, the
+    ///  others, each "next" by its own request's attribute; so TS-DOS, which asks for the first with 'F' and the rest
+    ///  with $F6, gets the first file twice. Its directory is sorted and packed, as the firmware keeps it.
+    /// </summary>
+    [TestMethod]
+    public void TpddListsByAttribute()
+    {
+        TpddDisk disk = TpddDisk.Create(TpddModel.Tpdd1);
+        TpddDirectory directory = new(disk);
+        foreach ((string name, char attribute) in new[] { ("C.DO", 'F'), ("A.DO", 'F'), ("B.DO", 'X') })
+        {
+            directory.Create(0, TpddNames.FromText(name), (byte)attribute).Should().Be(TpddError.None);
+            directory.Append([1]);
+            directory.EndWrite();
+        }
+
+        directory.List(0).Select(e => e.Text).Should().Equal("A.DO", "B.DO", "C.DO");
+        Encoding.ASCII.GetString(disk.Data(0)[..4]).Should().Be("A.DO", "the blocks are packed in order");
+
+        TpddHarness drive = new(directory);
+        drive.Request(0x00, Reference(new byte[24], 2)).Should().Equal(Normal(TpddError.NoFileName), "no listing yet");
+        string Listed(byte form, char attribute)
+        {
+            byte[] answer = drive.Request(0x00, [.. new byte[24], (byte)attribute, form]);
+            return answer[2] == 0 ? "" : Encoding.ASCII.GetString(answer, 2, 4);
+        }
+
+        string[] byF = [Listed(1, 'F'), Listed(2, 'F'), Listed(2, 'F'), Listed(2, 'F')];
+        byF.Should().Equal("A.DO", "C.DO", "B.DO", "");
+        string[] tsDos = [Listed(1, 'F'), Listed(2, '\u00F6'), Listed(2, '\u00F6'), Listed(2, '\u00F6'), Listed(2, '\u00F6')];
+        tsDos.Should().Equal("A.DO", "A.DO", "B.DO", "C.DO", "");
+
+        directory.Delete(0, TpddNames.FromText("B.DO")).Should().Be(TpddError.None);
+        Encoding.ASCII.GetString(disk.Data(0).Slice(TpddDirectory.EntrySize, 4)).Should().Be("C.DO", "a deleted block closes up");
+        disk.Data(0)[2 * TpddDirectory.EntrySize].Should().Be(0);
+    }
+
+    /// <summary>
     ///  The operation mode's errors: no reference to open, nothing open to read or write, no disk, and a request whose
     ///  checksum is wrong, which gets no answer at all.
     /// </summary>
@@ -560,7 +598,7 @@ public sealed class TpddTests
         byte[] closed = tpdd2.Request(0x00, Reference(new byte[24], 4));
         closed[0].Should().Be(0x11);
         closed[2].Should().Be(0);
-        tpdd.Request(0x00, Reference(new byte[24], 4)).Should().Equal(Normal(TpddError.Parameter), "the TPDD has no close");
+        tpdd.Request(0x00, Reference(new byte[24], 4)).Should().Equal(Normal(TpddError.NoFileName), "the TPDD has no close");
 
         tpdd2.Drive.Eject();
         tpdd2.Request(0x0C, []).Should().Equal(Return(0x15, [0x04]));
@@ -697,7 +735,7 @@ public sealed class TpddTests
             Directory.CreateDirectory(Path.Join(folder, "SUB"));
 
             TpddFolder volume = new(folder);
-            volume.List(0).Select(e => (e.Text, e.Size)).Should().Equal(("A.BA", 10), ("B.DO", 1300));
+            volume.List(0).Select(e => (e.Text, e.Size)).Should().Equal(("A     .BA", 10), ("B     .DO", 1300));
             volume.FreeSectors(0).Should().Be(79 - 3);
             volume.Read(0, TpddNames.FromText("b.do"), out byte[] read).Should().Be(TpddError.None);
             read.Should().Equal(Pattern(1300, 1));

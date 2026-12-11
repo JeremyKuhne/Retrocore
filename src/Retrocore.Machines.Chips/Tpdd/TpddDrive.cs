@@ -44,7 +44,7 @@ namespace Retrocore.Machines.Chips.Tpdd;
 ///   or its carriage return.
 ///  </para>
 /// </remarks>
-public sealed class TpddDrive
+public sealed partial class TpddDrive
 {
     private const byte Sync = (byte)'Z';
     private const byte CarriageReturn = 0x0D;
@@ -122,6 +122,10 @@ public sealed class TpddDrive
     private byte _referenceAttribute;
     private int _referenceBank;
     private readonly int[] _cursor = [-1, -1];
+
+    // The TPDD's listing: whether one is in progress, and whether it is past the files with the asked-for attribute.
+    private bool _listing;
+    private bool _secondPass;
     private byte _openMode;
     private byte[] _readData = [];
     private int _readOffset;
@@ -168,6 +172,11 @@ public sealed class TpddDrive
     ///  Gets the number of requests that wrote the disk, which counts up as the drive works.
     /// </summary>
     public long Writes { get; private set; }
+
+    /// <summary>
+    ///  Gets or sets what is told of each request that reads (false) or writes (true) the disk, as it does.
+    /// </summary>
+    public Action<bool>? Accessed { get; set; }
 
     /// <summary>
     ///  Puts a disk or folder in the drive, which becomes its model's drive; a TPDD-2 has no FDC-emulation mode.
@@ -217,6 +226,8 @@ public sealed class TpddDrive
         _referenced = false;
         _cursor[0] = -1;
         _cursor[1] = -1;
+        _listing = false;
+        _secondPass = false;
         _openMode = 0;
         _readData = [];
         _readOffset = 0;
@@ -300,12 +311,23 @@ public sealed class TpddDrive
                 _referenceAttribute = data[TpddEntry.NameSize];
                 _referenceBank = bank;
                 _referenced = _reference[0] != 0;
-                Reads++;
+                Access(write: false);
                 EntryReturn(volume, bank, _referenced ? volume.Find(bank, _reference) : null);
+                break;
+            case 1 when _model == TpddModel.Tpdd1:
+                _listing = true;
+                _secondPass = false;
+                _cursor[0] = -1;
+                Access(write: false);
+                EntryReturn(volume, bank, NextByAttribute(entries, data[TpddEntry.NameSize]));
+                break;
+            case 2 when _model == TpddModel.Tpdd1:
+                if (!_listing) { Normal(TpddError.NoFileName); break; }
+                EntryReturn(volume, bank, NextByAttribute(entries, data[TpddEntry.NameSize]));
                 break;
             case 1:
                 _cursor[bank] = 0;
-                Reads++;
+                Access(write: false);
                 EntryReturn(volume, bank, At(entries, 0));
                 break;
             case 2:
@@ -321,9 +343,40 @@ public sealed class TpddDrive
                 EntryReturn(volume, bank, entry: null);
                 break;
             default:
-                Normal(TpddError.Parameter);
+                Normal(_model == TpddModel.Tpdd1 ? TpddError.NoFileName : TpddError.Parameter);
                 break;
         }
+    }
+
+    // The TPDD's next file in a listing, as its firmware finds it: first those whose attribute is the request's, then,
+    // from the top again, those whose attribute is not, each "next" with its own request's attribute. TS-DOS asks for
+    // the first with 'F' and the rest with $F6, so it gets the first file twice, and shows the second answer on.
+    private TpddEntry? NextByAttribute(IReadOnlyList<TpddEntry> entries, byte attribute)
+    {
+        for (int i = _cursor[0] + 1; !_secondPass && i < entries.Count; i++)
+        {
+            if (entries[i].Attribute == attribute) { _cursor[0] = i; return entries[i]; }
+        }
+
+        if (!_secondPass)
+        {
+            _secondPass = true;
+            _cursor[0] = -1;
+        }
+
+        for (int i = _cursor[0] + 1; i < entries.Count; i++)
+        {
+            if (entries[i].Attribute != attribute) { _cursor[0] = i; return entries[i]; }
+        }
+
+        _cursor[0] = entries.Count;
+        return null;
+    }
+
+    private void Access(bool write)
+    {
+        if (write) { Writes++; } else { Reads++; }
+        Accessed?.Invoke(write);
     }
 
     private static TpddEntry? At(IReadOnlyList<TpddEntry> entries, int index) =>
@@ -363,7 +416,7 @@ public sealed class TpddDrive
         {
             case OpenWrite:
                 error = volume.Create(bank, _reference, _referenceAttribute);
-                if (error == TpddError.None) { Writes++; }
+                if (error == TpddError.None) { Access(write: true); }
                 break;
             case OpenAppend:
                 error = volume.BeginAppend(bank, _reference);
@@ -371,7 +424,7 @@ public sealed class TpddDrive
             default:
                 error = volume.Read(bank, _reference, out _readData);
                 _readOffset = 0;
-                Reads++;
+                Access(write: false);
                 break;
         }
 
@@ -401,7 +454,7 @@ public sealed class TpddDrive
         int count = Math.Min(128, _readData.Length - _readOffset);
         Send(ReadReturn, _readData.AsSpan(_readOffset, count));
         _readOffset += count;
-        Reads++;
+        Access(write: false);
     }
 
     private void WriteFile(ReadOnlySpan<byte> data)
@@ -411,7 +464,7 @@ public sealed class TpddDrive
         if (_openMode is not (OpenWrite or OpenAppend)) { Normal(TpddError.OpenFormatMismatch); return; }
         if (data.Length is < 1 or > 128) { Normal(TpddError.Parameter); return; }
         byte error = volume.Append(data);
-        if (error == TpddError.None) { Writes++; }
+        if (error == TpddError.None) { Access(write: true); }
         Normal(error);
     }
 
@@ -421,7 +474,7 @@ public sealed class TpddDrive
         if (!_referenced || bank != _referenceBank) { Normal(TpddError.NoFileName); return; }
         EndFile(volume);
         byte error = volume.Delete(bank, _reference);
-        if (error == TpddError.None) { Writes++; }
+        if (error == TpddError.None) { Access(write: true); }
         Normal(error);
     }
 
@@ -435,7 +488,7 @@ public sealed class TpddDrive
         if (error == TpddError.None)
         {
             data[..TpddEntry.NameSize].CopyTo(_reference);
-            Writes++;
+            Access(write: true);
         }
 
         Normal(error);
@@ -447,7 +500,7 @@ public sealed class TpddDrive
         EndFile(volume);
         Forget();
         byte error = volume.Format();
-        if (error == TpddError.None) { Writes++; }
+        if (error == TpddError.None) { Access(write: true); }
         Normal(error);
     }
 
@@ -494,7 +547,7 @@ public sealed class TpddDrive
                 disk.Id(physical).CopyTo(_ram.AsSpan(BufferIdOffset));
                 _ram[BufferExtraOffset] = disk.Extra(physical);
                 disk.Data(physical).CopyTo(_ram.AsSpan(BufferDataOffset));
-                Reads++;
+                Access(write: false);
                 BufferResult(TpddError.None);
                 break;
             case 1 or 2:
@@ -502,7 +555,7 @@ public sealed class TpddDrive
                 disk.WriteId(physical, 0, _ram.AsSpan(BufferIdOffset, TpddDisk.IdSize));
                 disk.WriteExtra(physical, _ram[BufferExtraOffset]);
                 disk.WriteData(physical, 0, _ram.AsSpan(BufferDataOffset, TpddDisk.SectorSize));
-                Writes++;
+                Access(write: true);
                 BufferResult(TpddError.None);
                 break;
             default:
@@ -632,7 +685,7 @@ public sealed class TpddDrive
                 if (disk.IsWriteProtected) { FdcResult(FdcWriteProtected, 0, 0); return; }
                 Volume.EndWrite();
                 disk.FormatSectors(physical);
-                Writes++;
+                Access(write: true);
                 FdcResult(0, 0, 0);
                 return;
             case 'S':
@@ -690,7 +743,7 @@ public sealed class TpddDrive
             if (value != CarriageReturn) { return; }
             ReadOnlySpan<byte> bytes = _fdcCommand == 'A' ? disk.Id(_fdcSector) : disk.Data(_fdcSector);
             if (_fdcCommand == 'R') { bytes = bytes.Slice((_fdcLogical - 1) * size, size); }
-            Reads++;
+            Access(write: false);
             foreach (byte b in bytes) { Output?.Invoke(b); }
             return;
         }
@@ -709,7 +762,7 @@ public sealed class TpddDrive
         switch (_fdcCommand)
         {
             case 'S':
-                Reads++;
+                Access(write: false);
                 for (int sector = 0; sector < disk.SectorCount; sector++)
                 {
                     if (disk.Id(sector).SequenceEqual(data))
@@ -724,13 +777,13 @@ public sealed class TpddDrive
             case 'B' or 'C':
                 Volume.EndWrite();
                 disk.WriteId(_fdcSector, 0, data);
-                Writes++;
+                Access(write: true);
                 FdcResult(0, _fdcSector, size);
                 return;
             default:
                 Volume.EndWrite();
                 disk.WriteData(_fdcSector, (_fdcLogical - 1) * size, data);
-                Writes++;
+                Access(write: true);
                 FdcResult(0, _fdcSector, size);
                 return;
         }

@@ -50,7 +50,7 @@ public sealed partial class Trs80Model100Machine
         Bus = new(configuration, roms) { PowerOff = TurnOff };
         Processor = new(Bus, I8080Variant.I8085);
         Processor.Signals = I8080Signals.SerialInput;
-        Devices = [Bus.CassetteDrive, Bus.Printer, Bus.Serial.Device];
+        Devices = [Bus.CassetteDrive, Bus.Serial.DiskDrive, Bus.Printer, Bus.Serial.Device];
     }
 
     /// <summary>

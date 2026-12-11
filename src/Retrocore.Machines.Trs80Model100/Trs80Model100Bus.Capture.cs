@@ -7,13 +7,13 @@ namespace Retrocore.Machines.Trs80Model100;
 public sealed partial class Trs80Model100Bus
 {
     /// <summary>
-    ///  Captures the bus's state: RAM, its ports, and the deck, 8155, UART, clock, panel and keyboard.
+    ///  Captures the bus's state: RAM, its ports, and the deck, 8155, UART, clock, panel, keyboard and disk drive.
     /// </summary>
     /// <returns>The snapshot.</returns>
     /// <remarks>
     ///  <para>
     ///   The ROMs are fixed, and the speaker's sound, the printer's and serial port's output and the characters the
-    ///   host has queued to send are the host's, so none is captured.
+    ///   host has queued to send are the host's, so none is captured; nor is the disk drive's disk or folder.
     ///  </para>
     /// </remarks>
     internal Snapshot CaptureState() => new(
@@ -32,7 +32,8 @@ public sealed partial class Trs80Model100Bus
         Serial.Uart.CaptureState(),
         Clock.CaptureState(),
         Lcd.CaptureState(),
-        Keyboard.CaptureState());
+        Keyboard.CaptureState(),
+        Serial.DiskDrive.Drive.CaptureState());
 
     /// <summary>
     ///  Restores a state from <see cref="CaptureState"/>.
@@ -53,5 +54,6 @@ public sealed partial class Trs80Model100Bus
         Clock.RestoreState(snapshot.Clock);
         Lcd.RestoreState(snapshot.Lcd);
         Keyboard.RestoreState(snapshot.Keyboard);
+        Serial.DiskDrive.Drive.RestoreState(snapshot.Tpdd);
     }
 }

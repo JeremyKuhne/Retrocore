@@ -5,7 +5,7 @@ Status: **survey, with item 4's groundwork done for every CPU (the 6502 family, 
 [flag values](#flag-values), in the editor as lint rules ([In the editor](#in-the-editor))**. This note gathers
 what Retrocore already checks, what other assemblers and tools check, and where the two differ, as the starting
 point for a design. The [effects lines](#register-and-flag-effects) are decided, and so is where the checks run:
-the language server, after its other diagnostics, with the assembler's warning tier still to come.
+the language server, after its other diagnostics, and `retrocore build`, with the assembler's warnings.
 
 ## What Retrocore has
 
@@ -167,13 +167,13 @@ Read from each project's manual or source, where the manual's site could not be 
 
 | Category | Who has it | Retrocore |
 | --- | --- | --- |
-| Warning categories and switches | 64tass, RGBDS, sjasmplus, Asar, vasm | Lint only; the assembler has errors alone |
+| Warning categories and switches | 64tass, RGBDS, sjasmplus, Asar, vasm | The lint, and the assembler's warnings under its rules |
 | Per-line and per-region suppression | sjasmplus (`id-ok`); RGBDS, Asar (push and pop) | `ignore=` for a file, a line, a `;;` block |
 | Unused and shadowed symbols | 64tass, ca65 `-W2`, DASM | No |
 | Larger addressing than needed | 64tass `optimize`, lwasm `operandsizewarning` | No |
 | Range and truncation | All, as errors; RGBDS leveled | Errors |
 | Page crossing and timing | 64tass `branch-page`, `.page`; SourceGen and lwasm cycle counts | Cycle counts in the debugger and hover |
-| CPU bugs and wraps | 64tass, ACME | The ISA knows `indirect-page-wrap`; nothing warns |
+| CPU bugs and wraps | 64tass, ACME | `indirect-page-wrap` warns for an NMOS `JMP ($xxFF)` |
 | Memory map and overlap | BeebAsm, ACME, Asar, sjasmplus, go6asm, Kick Assembler (`min`/`max`, overlap) | No |
 | Link-time assertions | ca65, RGBDS (Kick Assembler's `.assert` is a unit test) | `.assert` after layout |
 | Reachability, code and data | SourceGen, DeZog, go6asm, Regenerator 2000, Ghidra | `AnalysisEngine`, for disassembly and memory |
@@ -200,7 +200,8 @@ warnings, which most assemblers have.
 2. **Unused and shadowed symbols:** labels, constants and macros nothing uses, in the editor, where
    [Using.md](Using.md)'s name resolution already knows each use.
 3. **CPU pitfalls:** NMOS `JMP ($xxFF)`, a zero-page pointer at $FF, undocumented or unstable opcodes on a CPU
-   that has them, and, opted into like `.page`, a branch that crosses a page in timed code.
+   that has them, and, opted into like `.page`, a branch that crosses a page in timed code. Started: NMOS
+   `JMP ($xxFF)`, in [The assembler's warnings](#the-assemblers-warnings).
 
 ### What no one does yet
 
@@ -695,9 +696,9 @@ allocation, and a follow-up could cut them.
 
 ## In the editor
 
-The analyses are lint rules in the language server (`AnalysisLint`, in `Retrocore.Assembler` so that the assembler's
-warning tier can take it later). They are warnings and information under four rule IDs, so `ignore=`, its quick
-fixes, rule completion and hover work for them as for the others
+The analyses are lint rules in the language server (`AnalysisLint`, in `Retrocore.Assembler`), which `retrocore build`
+also runs ([The assembler's warnings](#the-assemblers-warnings)). They are warnings and information under four rule IDs,
+so `ignore=`, its quick fixes, rule completion and hover work for them as for the others
 ([DocComments.md](../DocComments.md#5-checked-contracts)):
 
 | ID | Severity | What it reports, and where |
@@ -711,8 +712,8 @@ fixes, rule completion and hover work for them as for the others
 
 - **Language-server warnings, not assembler ones.** The editor is where the documentation lint already runs, with
   exclusions, quick fixes and a CI gate over every source, and the analyses need what it has: the documentation
-  set, other modules' documentation for `Inherit:`, and the assembled image. The assembler's warning tier stays a
-  separate task.
+  set, other modules' documentation for `Inherit:`, and the assembled image. The assembler's warnings came later
+  and are published beside them ([The assembler's warnings](#the-assemblers-warnings)).
 - **In code, excluded with the promise.** A finding is reported where the code breaks the promise, but the line is
   often one with a comment of its own, which leaves no room for a trailing pragma, or in code another routine
   shares. So a finding carries the routine's own `;;` block as its promise (`DocumentationDiagnostic.Promise`):
@@ -837,10 +838,11 @@ Where they go:
   after the target's own lines. `AssemblyLint` reads the documentation of every file the assembly took a statement
   or definition from or a warning is in, each once for all the targets, and applies the files' exclusions. After the
   last target, an exclusion of the assembler's rules that turns nothing off in any target that read its file, other
-  than on a line conditional assembly left out, is information; the analyses' are left to the editor and CI, as the
-  build cannot see a contract inherited from another module. Warnings do not fail the build; `--warnings-as-errors`
-  makes a target with one fail (its files are written all the same). A fault in checking them is reported and
-  leaves the target built. A `project` launch builds the same way but does not run them.
+  than on a line conditional assembly left out, is information, unless a target did not build or its check failed;
+  the analyses' are left to the editor and CI, as the build cannot see a contract inherited from another module.
+  Links name the project as the module, as the editor does for a target. Warnings do not fail the build;
+  `--warnings-as-errors` makes a target with one fail (its files are written all the same). A fault in checking them
+  is reported and leaves the target built. A `project` launch builds the same way but does not run them.
 - **The editor** shows the assembler's warnings with the documentation's, coded with their rules, and the analyses'
   after, as before.
 - **CI**'s check of every repository source runs them too, and there are none.

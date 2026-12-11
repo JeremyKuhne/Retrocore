@@ -351,10 +351,12 @@ linker configuration: its five machines link by their maps. The run-time warning
 
 ## Building
 
-`retrocore build [--target <name>|--all]` reads `retrocore.json`, runs its steps, assembles each target, and writes
-its output. It is the .NET tool's command, grown from the debug host's `--assemble`, which already takes a dialect, a
-CPU, an origin, a linker configuration and defines. The debugger builds through the same code, so CI and F5 always
-produce the same bytes. The command also prints the deprecation warnings that only the editor shows today.
+`retrocore build [--target <name>|--all] [--project <path>] [--warnings-as-errors]` reads `retrocore.json`, runs its
+steps, assembles each target, and writes its output. It is the .NET tool's command, grown from the debug host's
+`--assemble`, which already takes a dialect, a CPU, an origin, a linker configuration and defines. The debugger builds
+through the same code, so CI and F5 always produce the same bytes. The command also prints each target's warnings, the
+assembler's and the static analyses' ([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)); the deprecation
+warnings are still the editor's alone.
 
 The debug host packs as the tool (`dotnet pack src/Retrocore.Debug`, package `retrocore`, command `retrocore`), which
 CI installs from its own package folder and builds and debugs the project sample with. Its `Sdk/` and `Schemas/`

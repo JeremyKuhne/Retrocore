@@ -7,8 +7,8 @@ using Retrocore.Documentation;
 namespace Retrocore.Debug.Project;
 
 /// <summary>
-///  <c>retrocore build [--target name|--all] [--project path]</c>: builds a project's targets as
-///  <see cref="ProjectBuild"/> does.
+///  <c>retrocore build [--target name|--all] [--project path] [--warnings-as-errors]</c>: builds a project's targets
+///  as <see cref="ProjectBuild"/> does.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -113,6 +113,7 @@ internal static class BuildCommand
             if (steps.TryGetValue(target.Project, out bool stepsRan) && !stepsRan)
             {
                 error.WriteLine($"{target.Project.Name}/{target.Name}: not built, as the project's steps failed.");
+                lint.Failed();
                 failed++;
                 continue;
             }
@@ -148,6 +149,7 @@ internal static class BuildCommand
                 when (exception is ProjectException or ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
             {
                 error.WriteLine(exception.Message);
+                lint.Failed();
                 failed++;
             }
         }
@@ -164,7 +166,9 @@ internal static class BuildCommand
         List<DocumentationDiagnostic> found;
         try
         {
-            DocumentationSet documentation = AssemblyLint.Documentation(build.Result, build.Target.Name, lint.Parsed);
+            // The module is the project's, as the editor names a target's root for it.
+            string module = build.Target.Project.Name;
+            DocumentationSet documentation = AssemblyLint.Documentation(build.Result, module, lint.Parsed);
             found = AssemblyLint.Check(build.Result, documentation);
             lint.Checked(documentation, found);
         }

@@ -74,7 +74,7 @@ internal static class DirectiveDocs
         [".hibytes"] = "Emits the high byte of each expression.",
         [".error"] = "Fails the assembly with a message.",
         [".fatal"] = "Fails the assembly with a message.",
-        [".warning"] = "Accepted and ignored.",
+        [".warning"] = "Gives a warning with a message, under the lint rule user-warning.",
         [".out"] = "Accepted and ignored."
     };
 

@@ -408,9 +408,9 @@ Supported translations include:
   accepted), `.code`, `.rodata`, `.data`, `.bss` and `.zeropage`;
 - `.org` and `.reloc`, `.addr`, `.dword`, `.res`, `.align`, `.mac`, `.endmac` and
   `.endrep`;
-- `.assert expression, severity, "message"`. Diagnostics have no warning level, so
-  `warning` and `ldwarning` fail like `error` and `lderror` when the condition is
-  false;
+- `.assert expression, severity, "message"`. Its warning severities are not yet
+  assembler warnings, so `warning` and `ldwarning` fail like `error` and `lderror`
+  when the condition is false;
 - `.import` and `.importzp`, `.exportzp`, and `.global`/`.globalzp`, which export a
   name when it is defined and otherwise ignore it, as ca65 treats an unused import;
 - `.macpack name`, which includes `name.mac` from the include path. ca65 builds its

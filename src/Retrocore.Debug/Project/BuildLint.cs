@@ -43,7 +43,8 @@ internal sealed class BuildLint
     }
 
     /// <summary>
-    ///  Records that a target's check failed, so which files it read, and which exclusions it needed, is not known.
+    ///  Records that a target did not build, or its check failed, so which files it reads, and which exclusions it
+    ///  needs, is not known.
     /// </summary>
     internal void Failed() => _incomplete = true;
 

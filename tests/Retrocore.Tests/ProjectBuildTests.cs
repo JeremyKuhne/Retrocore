@@ -410,6 +410,64 @@ public sealed class ProjectBuildTests
             .Should().Be(1);
     }
 
+    /// <summary>
+    ///  An exclusion in a shared file is not reported unused while a target that may need it does not build.
+    /// </summary>
+    [TestMethod]
+    public void AnUnbuiltTargetKeepsItsExclusions()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "partial", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "good": { "machine": "apple2-iiplus", "environment": "bare" },
+                           "bad": { "machine": "apple2-iiplus", "environment": "bare", "defines": { "BAD": 1 } } } }
+            """);
+
+        Write("main.s", """
+            .ifdef BAD
+                not_an_instruction
+            .endif
+                jmp ($1234) ; retrocore: ignore=indirect-page-wrap -- needed by a target that does not build
+            """);
+
+        (int code, string output, _) = Run("--project", _folder, "--all");
+        code.Should().Be(1);
+        output.Should().NotContain("info exclusion");
+    }
+
+    /// <summary>
+    ///  The build names a target's module for the project, as the editor does, so a link that names it resolves.
+    /// </summary>
+    [TestMethod]
+    public void BuildLinksNameTheProjectsModule()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "linked", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iiplus", "environment": "bare" } } }
+            """);
+
+        Write("main.s", """
+            Start:
+                jsr ClearA
+                rts
+
+            ;; Clears A.
+            ;; Keeps: X
+            Base:
+                rts
+
+            ;; Clears A.
+            ;; Inherit: <linked:Base>
+            ClearA:
+                lda #0
+                ldx #1
+                rts
+            """);
+
+        (int code, string output, string error) = Run("--project", _folder);
+        code.Should().Be(0, error);
+        output.Should().Contain($"{Path.Join(_folder, "main.s")}(14): warning keeps:");
+    }
+
     private static (int Code, string Output, string Error) Run(params string[] args)
     {
         using StringWriter output = new() { NewLine = "\n" };

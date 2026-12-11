@@ -83,7 +83,7 @@ internal sealed partial class Trs80Model100DebugTarget
     ///  <para>
     ///   The new tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in. A
     ///   changed recording in the recorder is asked about first, as a changed disk is (<see cref="MediaActions"/>). A
-    ///   file's tape is named by the file's first six characters, in capitals, and saves as the file again; a
+    ///   file's tape is named by the file's first six characters but spaces and dots, in capitals, and saves as the file again; a
     ///   <c>.do</c> file's text is taken to its first <c>$1A</c>.
     ///  </para>
     /// </remarks>
@@ -102,9 +102,8 @@ internal sealed partial class Trs80Model100DebugTarget
         IImageCodec codec;
         if (Trs80Model100FileTapeCodec.IsFileFormat(extension))
         {
-            // The tape's name is the file's, its first six characters, as CSAVE takes a name.
-            string stem = Path.GetFileNameWithoutExtension(full);
-            string name = Trs80Model100TapeFiles.CheckName(stem[..Math.Min(stem.Length, 6)]);
+            // The tape's name is the file's first six characters but spaces and dots, as CSAVE takes a name.
+            string name = Trs80Model100TapeFiles.NameFrom(Path.GetFileNameWithoutExtension(full));
             codec = new Trs80Model100FileTapeCodec(extension);
             tape = Trs80Model100TapeFiles.ToTape([new(name, codec.Format, bytes)]);
         }

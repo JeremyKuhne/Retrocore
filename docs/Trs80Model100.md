@@ -179,7 +179,7 @@ reads the tape's level inverted, as MAME's driver has it, and is high with no ta
   file's, or a file's (below). It plays from its start once the ROM runs the motor, as `CLOAD` does.
 - **Files as tapes:** a `.ba`, `.do` or `.co` file, as the Model 100 holds it in RAM (Club 100's files, and
   `--model100 extract`'s), goes in as the tape `CSAVE`, `SAVE "CAS:"` or `CSAVEM` would write of it, so `CLOAD`,
-  `OPEN "CAS:..." FOR INPUT` and `CLOADM` read it. The tape's name is the file's first six characters, in capitals; a
+  `OPEN "CAS:..." FOR INPUT` and `CLOADM` read it. The tape's name is the file's first six characters but spaces and dots, in capitals; a
   `.ba` file's lines end at its zero link and a `.do` file's text at its first `$1A`, and the header's bytes the ROM
   takes from memory and does not use are zeros. A text of a whole number of 256-byte blocks gets a block of `$1A`
   after it, which the ROM's `CLOSE` leaves out, so a reader finds its end; such a text the ROM saved reads to the

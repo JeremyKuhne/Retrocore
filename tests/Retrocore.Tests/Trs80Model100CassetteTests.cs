@@ -392,6 +392,12 @@ public sealed class Trs80Model100CassetteTests
         IReadOnlyList<Trs80Model100TapeFile> read = Trs80Model100TapeFiles.FromTape(new Trs80Model100Tape(startsHigh: false, halves));
         read.Should().ContainSingle().Which.Name.Should().Be("TWO");
 
+        // The header's kind with its start bit a 1: its bytes do not read, and the next file's do.
+        halves = [.. tape.HalfCycles];
+        halves[513 * 16] = halves[(513 * 16) + 1] = 514;
+        read = Trs80Model100TapeFiles.FromTape(new Trs80Model100Tape(startsHigh: false, halves));
+        read.Should().ContainSingle().Which.Name.Should().Be("TWO");
+
         // The first file's data block cut off, then the second file.
         Trs80Model100Tape cut = Trs80Model100TapeFiles.ToTape([first]);
         List<int> joined = [.. cut.HalfCycles.Take(cut.HalfCycles.Count - 400), .. Trs80Model100TapeFiles.ToTape([second]).HalfCycles];
@@ -413,6 +419,19 @@ public sealed class Trs80Model100CassetteTests
         IReadOnlyList<Trs80Model100TapeFile> both = Trs80Model100TapeFiles.FromTape(saved);
         both.Select(file => file.Name).Should().Equal(["TXT", "ONE"]);
         both[0].Bytes.Should().Equal(text);
+
+        // Such a text, then a text whose header is lost: the second's blocks, further on than a text's next block, are
+        // not the first's.
+        byte[] other = [.. Encoding.ASCII.GetBytes(new string('u', 100)), 0x1A];
+        Trs80Model100TapeFile[] texts = [new("TXT", "DO", text), new("LOST", "DO", other)];
+        List<int> damaged = [.. Trs80Model100TapeFiles.ToTape(texts, endWholeText: false).HalfCycles];
+        int header = Trs80Model100TapeFiles.ToTape([texts[0]], endWholeText: false).HalfCycles.Count + (513 * 16);
+        damaged[header] = damaged[header + 1] = 514;
+        Trs80Model100Tape lost = new(startsHigh: false, damaged);
+        Trs80Model100TapeFiles.FromTape(lost).Should().ContainSingle().Subject.Bytes.Should().Equal(text);
+        Trs80Model100TapeFiles.NameFrom("my game.v2").Should().Be("MYGAME");
+        Action nameless = () => Trs80Model100TapeFiles.NameFrom(" . ");
+        nameless.Should().Throw<ArgumentException>();
     }
 
     // Plays a tape to a fresh machine in BASIC, types what loads from it and runs for 20 seconds, then what runs it,

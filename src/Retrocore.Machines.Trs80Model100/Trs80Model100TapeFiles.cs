@@ -46,6 +46,10 @@ public static partial class Trs80Model100TapeFiles
     private const int HeaderFields = 10;
     private const int TextBlock = 256;
 
+    // The most bits from a block's checksum to the next block's sync: its 20 zeros, the motor's wait, the leader and the
+    // sync, and some to spare; a text's next block is no further, or it is another file's.
+    private const int NextBlockBits = (TrailingZeros * 9) + 1 + ((LeaderBytes + 1) * 8) + 64;
+
     // Half cycles in the 80C85's cycles: a 1's and a 0's, a leader byte's and a data byte's first half, which the ROM's
     // work between bytes stretches, and the motor's wait to reach speed before a block, as a recording of CSAVE has
     // them.
@@ -151,7 +155,7 @@ public static partial class Trs80Model100TapeFiles
         while (true)
         {
             int before = reader.Position;
-            if (Data(reader, TextBlock) is not { } block)
+            if (Data(reader, TextBlock, within: blocks == 0 ? int.MaxValue : NextBlockBits) is not { } block)
             {
                 reader.Position = before;
                 return blocks == 0 ? null : new(name, "DO", [.. text, EndOfText]);
@@ -169,10 +173,16 @@ public static partial class Trs80Model100TapeFiles
         }
     }
 
-    // A data block's bytes: the next block, its mark, the bytes, and a checksum that holds.
-    private static byte[]? Data(BitReader reader, int length)
+    // A data block's bytes: the next block, its sync within so many bits of here, its mark, the bytes, and a checksum
+    // that holds.
+    private static byte[]? Data(BitReader reader, int length, int within = int.MaxValue)
     {
-        if (!reader.NextBlock() || reader.Bytes(1 + length + 1) is not { } block) { return null; }
+        int from = reader.Position;
+        if (!reader.NextBlock() || reader.Position - from > within || reader.Bytes(1 + length + 1) is not { } block)
+        {
+            return null;
+        }
+
         if (block[0] != DataMark || !Sums(block.AsSpan(1))) { return null; }
         return block[1..^1];
     }
@@ -252,8 +262,8 @@ public static partial class Trs80Model100TapeFiles
     }
 
     /// <summary>
-    ///  Checks a name for a tape's file, as the ROM's NAMFIL makes them: one to six printable characters, no dot, in
-    ///  capitals.
+    ///  Checks a name for a tape's file: one to six printable characters, without spaces or dots, in capitals, as a name
+    ///  typed for CSAVE is.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>The name in capitals, without trailing spaces.</returns>
@@ -286,6 +296,22 @@ public static partial class Trs80Model100TapeFiles
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///  Makes a tape file's name from a host file's: its letters, digits and other printable characters but spaces and
+    ///  dots, in capitals, the first six of them.
+    /// </summary>
+    /// <param name="stem">The host file's name, without its extension.</param>
+    /// <returns>The name.</returns>
+    /// <exception cref="ArgumentException">The name has none of those characters.</exception>
+    public static string NameFrom(string stem)
+    {
+        ArgumentNullException.ThrowIfNull(stem);
+        string kept = new([.. stem.ToUpperInvariant().Where(c => c is > ' ' and <= '~' and not '.').Take(NameLength)]);
+        return kept.Length == 0
+            ? throw new ArgumentException($"\"{stem}\" has no characters for a Model 100 tape's file's name.", nameof(stem))
+            : kept;
     }
 
     // A header block: the leader, the kind, the name in six characters and the fields, with a checksum leaving out the

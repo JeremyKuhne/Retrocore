@@ -292,19 +292,20 @@ public sealed class Trs80Model100CassetteTests
     public void MachineFileTapeLoads()
     {
         byte[] code = [0x00, 0xE0, 0x03, 0x00, 0x00, 0xE0, 0xC9, 0x2A, 0x99];
-        string screen = Load(Trs80Model100TapeFiles.ToTape([new("MC", "CO", code)]), "CLEAR 256,57344:CLOADM \"MC\"\r", "?PEEK(57344);PEEK(57345);PEEK(57346)\r");
+        string screen = Load(Trs80Model100TapeFiles.ToTape([new("MC", "CO", code)]), "CLEAR 256,57000:CLOADM \"MC\"\r", "?PEEK(57344);PEEK(57345);PEEK(57346)\r");
         screen.Should().Contain(" 201  42  153");
     }
 
     /// <summary>
-    ///  A tape made of a .DO file reads through OPEN "CAS:", across its 256-byte blocks, to the end of the text, also
-    ///  when the text fills its last block; inconclusive without the user's ROM.
+    ///  A tape made of a .DO file reads through OPEN "CAS:", across its 256-byte blocks (three of 700 bytes), to the
+    ///  end of the text, also when the text fills its last block; inconclusive without the user's ROM.
     /// </summary>
     /// <param name="length">The text's length.</param>
     [TestMethod]
     [DataRow(12)]
     [DataRow(300)]
     [DataRow(512)]
+    [DataRow(700)]
     public void TextFileTapeReads(int length)
     {
         string text = string.Concat(Enumerable.Repeat("ABCDEFGHI\r\n", length / 11 + 1))[..(length - 2)] + "Z\n";
@@ -345,8 +346,77 @@ public sealed class Trs80Model100CassetteTests
         kind.Should().Throw<ArgumentException>();
     }
 
-    // Plays a tape to a fresh machine in BASIC, types what loads from it and runs for 20 seconds, then what runs it, for 40, as
-    // a text of four blocks takes.
+    /// <summary>
+    ///  A .BA file's tape has the blocks a recording of the ROM's CSAVE "PROG" holds, here as literal bytes: the
+    ///  header's kind, name, the length in its third and fourth bytes, a checksum leaving out the kind and 20 zeros;
+    ///  the data block's mark, the lines without the zero link, and a checksum leaving out the mark. Its half cycles
+    ///  are those CSAVE writes: the motor's wait, the leader's bytes, and each byte's start bit with its first half
+    ///  stretched.
+    /// </summary>
+    [TestMethod]
+    public void FileTapesHaveCsavesBlocks()
+    {
+        byte[] lines = [0x12, 0x80, 0x0A, 0x00, 0xA3, 0x20, .. "\"TAPE\";6"u8, 0xD2, (byte)'7', 0x00];
+        Trs80Model100Tape tape = Trs80Model100TapeFiles.ToTape([new("prog", "ba", [.. lines, 0x00, 0x00])]);
+        List<byte[]> blocks = Blocks(tape);
+        blocks.Should().HaveCount(2);
+        blocks[0].Take(38).Should().Equal([0xD3, .. "PROG  "u8, 0x00, 0x00, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x77, .. new byte[20]]);
+        // Blocks takes each start bit as the ninth bit of the byte before, so the last byte, with none after it, is
+        // not read.
+        blocks[1].Take(38).Should().Equal([0x8D, .. lines, 0xB9, .. new byte[19]]);
+
+        IReadOnlyList<int> halves = tape.HalfCycles;
+        halves[0].Should().Be(1_573_958, "the motor's wait comes first");
+        halves.Skip(1).Take(15).Should().Equal([1028, 514, 514, 1028, 1028, 514, 514, 1028, 1028, 514, 514, 1028, 1028, 514, 514]);
+        halves[16].Should().Be(1329, "a leader byte's first half is stretched");
+        int kind = 513 * 16;
+        halves.Skip(kind).Take(4).Should().Equal([1392, 1028, 514, 514], "the kind's start bit, stretched, then its 1");
+    }
+
+    /// <summary>
+    ///  A tape's files are read past a damaged one: a header whose checksum fails, or a data block cut short, leaves
+    ///  its file out and the next is read. A .BA file's lines end at its zero link, whatever pads it; a text the ROM
+    ///  saved in whole blocks, with no block of $1A after it, ends where the next block is not its own.
+    /// </summary>
+    [TestMethod]
+    public void FileTapesReadPastDamage()
+    {
+        Trs80Model100TapeFile first = new("ONE", "BA", [0x05, 0x80, 0x0A, 0x00, 0x00, 0x00, 0x00]);
+        Trs80Model100TapeFile second = new("TWO", "CO", [0x00, 0xE0, 0x01, 0x00, 0x00, 0xE0, 0xC9]);
+        Trs80Model100Tape tape = Trs80Model100TapeFiles.ToTape([first, second]);
+        List<int> halves = [.. tape.HalfCycles];
+
+        // The header's last name byte, its last bit a 0 made a 1: the header's checksum fails.
+        int nameEnd = (513 * 16) + (7 * 18) - 2;
+        halves[nameEnd] = halves[nameEnd + 1] = 514;
+        IReadOnlyList<Trs80Model100TapeFile> read = Trs80Model100TapeFiles.FromTape(new Trs80Model100Tape(startsHigh: false, halves));
+        read.Should().ContainSingle().Which.Name.Should().Be("TWO");
+
+        // The first file's data block cut off, then the second file.
+        Trs80Model100Tape cut = Trs80Model100TapeFiles.ToTape([first]);
+        List<int> joined = [.. cut.HalfCycles.Take(cut.HalfCycles.Count - 400), .. Trs80Model100TapeFiles.ToTape([second]).HalfCycles];
+        Trs80Model100Tape joinedTape = new(startsHigh: false, joined);
+        Trs80Model100TapeFiles.FromTape(joinedTape).Should().ContainSingle().Subject.Name.Should().Be("TWO");
+
+        // A .BA file padded past its zero link, as XMODEM pads one.
+        Trs80Model100TapeFile padded = new("PAD", "BA", [0x05, 0x80, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x1A, 0x1A, 0x00, 0x00]);
+        Trs80Model100Tape padTape = Trs80Model100TapeFiles.ToTape([padded]);
+        Trs80Model100TapeFiles.FromTape(padTape).Should().ContainSingle().Subject.Bytes.Should().Equal(first.Bytes);
+        Action unended = () => Trs80Model100TapeFiles.ToTape([new("BAD", "BA", [0x05, 0x80, 0x0A, 0x00, 0x41])]);
+        unended.Should().Throw<ArgumentException>();
+        Action named = () => Trs80Model100TapeFiles.ToTape([new("A.B", "BA", first.Bytes)]);
+        named.Should().Throw<ArgumentException>();
+
+        // A text of one whole block as the ROM saves it, with no block of $1A, then a program.
+        byte[] text = [.. Encoding.ASCII.GetBytes(new string('t', 256)), 0x1A];
+        Trs80Model100Tape saved = Trs80Model100TapeFiles.ToTape([new("TXT", "DO", text), first], endWholeText: false);
+        IReadOnlyList<Trs80Model100TapeFile> both = Trs80Model100TapeFiles.FromTape(saved);
+        both.Select(file => file.Name).Should().Equal(["TXT", "ONE"]);
+        both[0].Bytes.Should().Equal(text);
+    }
+
+    // Plays a tape to a fresh machine in BASIC, types what loads from it and runs for 20 seconds, then what runs it,
+    // for 40, as a text of three blocks takes.
     private static string Load(Trs80Model100Tape tape, string load, string then)
     {
         Trs80Model100Machine loader = Trs80Model100RomTests.Boot("m100.bin");

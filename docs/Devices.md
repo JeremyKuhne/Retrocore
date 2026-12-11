@@ -266,15 +266,15 @@ bytes are left out of the events, not the file. `watching` false stops them. Any
 or not it has an input.
 
 A recording is a changed tape. The recorders without keys (the Apple-1's, the TRS-80s', the Model 100's, the Color
-Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image: the
-tape is `changed` once the recorder hears anything, `save` writes it there (CAS on the TRS-80s, CAS or WAV on the Color
-Computer as the path's extension says, TAP on the Altair, WAV on the Apple-1, WAV or the `.ba`, `.do` or `.co` file on it on the Model 100) with the answers a disk's
-save gives, a file written at the path since the recording started is a `conflict`, and an eject, an insert or another
-`record` over a changed recording answers `changed` first. Nothing but a save writes it, not an eject and not the
-session's end; the recovery journal keeps it (below). A WAV save moves each change of level to its sample, which the
-machines read the same, and says so in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to
-find where bytes start; a save or a snapshot while it records takes the bytes those bits make so far, without stopping
-it.
+Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image:
+the tape is `changed` once the recorder hears anything, `save` writes it there (CAS on the TRS-80s, CAS or WAV on the
+Color Computer as the path's extension says, TAP on the Altair, WAV on the Apple-1, WAV, or the `.ba`, `.do` or `.co`
+file on it, which Save As writes, on the Model 100) with the answers a disk's save gives, a file written at the path
+since the recording started is a `conflict`, and an eject, an insert or another `record` over a changed recording
+answers `changed` first. Nothing but a save writes it, not an eject and not the session's end; the recovery journal
+keeps it (below). A WAV save moves each change of level to its sample, which the machines read the same, and says so
+in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes start; a save or
+a snapshot while it records takes the bytes those bits make so far, without stopping it.
 
 ### The default lock
 

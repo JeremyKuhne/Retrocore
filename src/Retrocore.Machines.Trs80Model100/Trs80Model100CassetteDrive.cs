@@ -59,7 +59,7 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
         {
             if (Tape is not { } tape) { return null; }
             bool recording = _cassette.Mode == TapeMode.Recording;
-            return new(_label, recording ? Trs80Model100TapeCodec.Name : _format, WriteProtected: !recording, Changed: tape.IsDirty);
+            return new(_label, _format, WriteProtected: !recording, Changed: tape.IsDirty);
         }
     }
 
@@ -87,7 +87,7 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
         _cassette.Play(tape);
         _tape = tape;
         _label = label;
-        _format = format;
+        _format = format.ToUpperInvariant();
         MountGeneration = MountGenerations.Next();
     }
 
@@ -101,6 +101,7 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
         _cassette.Record(tape);
         _tape = tape;
         _label = label;
+        _format = Trs80Model100TapeCodec.Name;
         MountGeneration = MountGenerations.Next();
     }
 
@@ -129,7 +130,7 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
     {
         if (Tape is not { } tape) { throw new InvalidOperationException("There is no tape in the recorder."); }
         _label = label;
-        _format = format;
+        _format = format.ToUpperInvariant();
         if (whole) { tape.MarkSaved(); } else { tape.MarkChanged(); }
     }
 

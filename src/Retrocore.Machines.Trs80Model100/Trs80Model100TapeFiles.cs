@@ -12,12 +12,12 @@ namespace Retrocore.Machines.Trs80Model100;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each block, as the ROM writes it (<c>Files.asm</c> and <c>Devices.asm</c>), starts with the motor's two thirds of a
-///   second to reach speed, then a leader of 512 bytes of <c>$55</c> and the sync byte <c>$7F</c>, each eight cycles
-///   with the most significant bit first (<c>CASBYT</c>). Its bytes follow, each a start cycle of a 0 and then eight
-///   bits (<c>DATAW</c>), and it ends with its checksum, the negated sum of its bytes, and 20 zeros (<c>CASEND</c>). A
-///   1 is a cycle of 2400 Hz and a 0 one of 1200 Hz; each byte's first half cycle is longer by the ROM's work between
-///   bytes, as a recording of its <c>CSAVE</c> times them.
+///   Each block, as the ROM writes it (<c>Files.asm</c> and <c>Devices.asm</c>), starts with the motor's wait, about
+///   two thirds of a second to reach speed, then a leader of 512 bytes of <c>$55</c> and the sync byte <c>$7F</c>, each
+///   eight cycles with the most significant bit first (<c>CASBYT</c>). Its bytes follow, each a start cycle of a 0 and
+///   then eight bits (<c>DATAW</c>), and it ends with its checksum, the negated sum of its bytes, and 20 zeros
+///   (<c>CASEND</c>). A 1 is a cycle of 2400 Hz and a 0 one of 1200 Hz; each byte's first half cycle is longer by the
+///   ROM's work between bytes, as a recording of its <c>CSAVE</c> times them.
 ///  </para>
 ///  <para>
 ///   A file is a header block, its kind (<c>$D3</c> for <c>.BA</c>, <c>$9C</c> for <c>.DO</c>, <c>$D0</c> for
@@ -26,7 +26,9 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   third and fourth bytes give; a <c>.CO</c> file's is one block of <c>$8D</c> and its bytes, its header's first six
 ///   bytes its load address, length and entry; a <c>.DO</c> file's is blocks of <c>$8D</c> and 256 bytes of its text,
 ///   the last padded with <c>$1A</c>, the checksums leaving out the <c>$8D</c>. A text of a whole number of blocks gets
-///   a block of <c>$1A</c> after it, so a reader finds its end, which the ROM's own <c>CLOSE</c> leaves out.
+///   a block of <c>$1A</c> after it, so a reader finds its end, which the ROM's own <c>CLOSE</c> leaves out; reading
+///   one the ROM saved, the text ends where the next block is not its own. The header's bytes the ROM takes from
+///   memory and does not use are written as zeros.
 ///  </para>
 /// </remarks>
 public static partial class Trs80Model100TapeFiles
@@ -45,7 +47,8 @@ public static partial class Trs80Model100TapeFiles
     private const int TextBlock = 256;
 
     // Half cycles in the 80C85's cycles: a 1's and a 0's, a leader byte's and a data byte's first half, which the ROM's
-    // work between bytes stretches, and the motor's wait to reach speed before a block, as a recording of CSAVE has them.
+    // work between bytes stretches, and the motor's wait to reach speed before a block, as a recording of CSAVE has
+    // them.
     private const int OneHalf = 514;
     private const int ZeroHalf = 1028;
     private const int LeaderFirstHalf = 1329;
@@ -63,11 +66,20 @@ public static partial class Trs80Model100TapeFiles
     /// <exception cref="ArgumentException">
     ///  A file's name or kind is not a Model 100 file's, or its bytes are not as RAM holds such a file.
     /// </exception>
-    public static Trs80Model100Tape ToTape(IEnumerable<Trs80Model100TapeFile> files)
+    public static Trs80Model100Tape ToTape(IEnumerable<Trs80Model100TapeFile> files) => ToTape(files, endWholeText: true);
+
+    /// <summary>
+    ///  Makes a tape of files, with or without the block of <c>$1A</c> after a text of whole blocks, which the ROM's
+    ///  <c>CLOSE</c> leaves out.
+    /// </summary>
+    /// <param name="files">The files.</param>
+    /// <param name="endWholeText">Whether a text of whole blocks gets a block of <c>$1A</c> after it.</param>
+    /// <returns>The tape.</returns>
+    internal static Trs80Model100Tape ToTape(IEnumerable<Trs80Model100TapeFile> files, bool endWholeText)
     {
         ArgumentNullException.ThrowIfNull(files);
         List<int> halves = [];
-        foreach (Trs80Model100TapeFile file in files) { Write(halves, file); }
+        foreach (Trs80Model100TapeFile file in files) { Write(halves, file, endWholeText); }
         return new Trs80Model100Tape(startsHigh: false, halves);
     }
 
@@ -85,8 +97,14 @@ public static partial class Trs80Model100TapeFiles
         List<Trs80Model100TapeFile> files = [];
         while (reader.NextBlock())
         {
-            if (reader.Bytes(1 + NameLength + HeaderFields + 1) is not { } header) { break; }
-            if (header[0] is not (BasicKind or TextKind or MachineKind) || !Sums(header.AsSpan(1))) { continue; }
+            // A block that is not a good header, garbled or a data block, is passed over for the next.
+            if (reader.Bytes(1 + NameLength + HeaderFields + 1) is not { } header
+                || header[0] is not (BasicKind or TextKind or MachineKind)
+                || !Sums(header.AsSpan(1)))
+            {
+                continue;
+            }
+
             string name = Encoding.ASCII.GetString(header, 1, NameLength).TrimEnd(' ');
             ReadOnlySpan<byte> fields = header.AsSpan(1 + NameLength, HeaderFields);
             int resume = reader.Position;
@@ -124,23 +142,31 @@ public static partial class Trs80Model100TapeFiles
         return new(name, "CO", [.. fields[..6], .. bytes]);
     }
 
+    // A text's blocks, to the first $1A; the ROM's CLOSE writes no block of $1A after a text of whole blocks, so one
+    // ends too where the next block is not one of its data blocks, or the tape ends.
     private static Trs80Model100TapeFile? ReadText(BitReader reader, string name)
     {
         List<byte> text = [];
-        while (Data(reader, TextBlock) is { } block)
+        int blocks = 0;
+        while (true)
         {
+            int before = reader.Position;
+            if (Data(reader, TextBlock) is not { } block)
+            {
+                reader.Position = before;
+                return blocks == 0 ? null : new(name, "DO", [.. text, EndOfText]);
+            }
+
+            blocks++;
             int end = Array.IndexOf(block, EndOfText);
             if (end >= 0)
             {
                 text.AddRange(block.AsSpan(0, end));
-                text.Add(EndOfText);
-                return new(name, "DO", [.. text]);
+                return new(name, "DO", [.. text, EndOfText]);
             }
 
             text.AddRange(block);
         }
-
-        return null;
     }
 
     // A data block's bytes: the next block, its mark, the bytes, and a checksum that holds.
@@ -159,25 +185,26 @@ public static partial class Trs80Model100TapeFiles
         return sum == 0;
     }
 
-    private static void Write(List<int> halves, Trs80Model100TapeFile file)
+    private static void Write(List<int> halves, Trs80Model100TapeFile file, bool endWholeText)
     {
         ArgumentNullException.ThrowIfNull(file);
-        string name = file.Name.ToUpperInvariant();
-        if (name.Length is 0 or > NameLength || name.Any(c => c is < ' ' or > '~'))
-        {
-            throw new ArgumentException($"{file.Name} is not a Model 100 file's name: one to six characters.", nameof(file));
-        }
-
+        string name = CheckName(file.Name);
         byte[] bytes = file.Bytes;
         byte[] fields = new byte[HeaderFields];
         switch (file.Extension.ToUpperInvariant())
         {
             case "BA":
             {
-                int length = bytes.Length - 2;
-                if (length < 1 || bytes[^1] != 0 || bytes[^2] != 0)
+                if (BasicLength(bytes) is not int length)
                 {
-                    throw new ArgumentException($"{file.Name}.BA does not end with its zero link.", nameof(file));
+                    throw new ArgumentException($"{file.Name}.BA's lines do not end with the zero link.", nameof(file));
+                }
+
+                if (length is 0 or > ushort.MaxValue)
+                {
+                    throw new ArgumentException(
+                        $"{file.Name}.BA has {length} bytes of lines; a tape's file has 1 to 65535.",
+                        nameof(file));
                 }
 
                 fields[2] = (byte)length;
@@ -211,6 +238,7 @@ public static partial class Trs80Model100TapeFiles
                     block.AsSpan().Fill(EndOfText);
                     int count = Math.Min(TextBlock, text.Length - at);
                     text.Slice(at, count).CopyTo(block);
+                    if (count == 0 && at != 0 && !endWholeText) { break; }
                     Block(halves, block);
                     if (count < TextBlock) { break; }
                 }
@@ -223,7 +251,45 @@ public static partial class Trs80Model100TapeFiles
         }
     }
 
-    // A header block: the leader, the kind, the name in six characters and the fields, with a checksum leaving out the kind.
+    /// <summary>
+    ///  Checks a name for a tape's file, as the ROM's NAMFIL makes them: one to six printable characters, no dot, in
+    ///  capitals.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The name in capitals, without trailing spaces.</returns>
+    /// <exception cref="ArgumentException">The name is not a tape file's.</exception>
+    public static string CheckName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        string upper = name.TrimEnd(' ').ToUpperInvariant();
+        if (upper.Length is 0 or > NameLength || upper.Any(c => c is <= ' ' or > '~' or '.'))
+        {
+            throw new ArgumentException(
+                $"\"{name}\" is not a name for a Model 100 tape's file: one to six printable characters, without spaces or dots.",
+                nameof(name));
+        }
+
+        return upper;
+    }
+
+    // A .BA file's lines' length, to its zero link: each line is a link, a line number and tokens ended by a zero.
+    private static int? BasicLength(ReadOnlySpan<byte> bytes)
+    {
+        int at = 0;
+        while (at + 1 < bytes.Length)
+        {
+            if (bytes[at] == 0 && bytes[at + 1] == 0) { return at; }
+            if (at + 4 > bytes.Length) { return null; }
+            int end = bytes[(at + 4)..].IndexOf((byte)0);
+            if (end < 0) { return null; }
+            at += 4 + end + 1;
+        }
+
+        return null;
+    }
+
+    // A header block: the leader, the kind, the name in six characters and the fields, with a checksum leaving out the
+    // kind.
     private static void Header(List<int> halves, byte kind, string name, ReadOnlySpan<byte> fields)
     {
         byte[] bytes = new byte[NameLength + HeaderFields];

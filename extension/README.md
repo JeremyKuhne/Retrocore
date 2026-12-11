@@ -1171,7 +1171,7 @@ options:
 - `files`: host files to put in RAM's directory, so the menu lists them: `.ba`, `.do` and `.co` files, BASIC text
   as `.bas` and text as `.txt`;
 - `cassette`: a `.wav` tape, or a `.ba`, `.do` or `.co` file, which goes on tape as the ROM saves it; it plays when the
-  ROM runs the motor (`CLOAD`), and Record in Retro Devices makes one;
+  ROM runs the motor (`CLOAD`, `OPEN "CAS:"` or `CLOADM`), and Record in Retro Devices makes a `.wav` one;
 - `fastCassette`: run as fast as possible while the motor moves a tape, true by default;
 - `sound`: `speaker` (the buzzer) or `off`.
 

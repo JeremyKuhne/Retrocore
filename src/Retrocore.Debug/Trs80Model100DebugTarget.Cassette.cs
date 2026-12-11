@@ -36,6 +36,13 @@ internal sealed partial class Trs80Model100DebugTarget
                 Insert(path ?? throw new ArgumentException("path is required."));
                 break;
             case (Trs80Model100CassetteDrive cassette, "record"):
+                // A recording is a WAV file; a .BA, .DO or .CO file of it is saved with Save As.
+                if (path is not null && Trs80Model100FileTapeCodec.IsFileFormat(Path.GetExtension(path)))
+                {
+                    throw new ArgumentException(
+                        $"A recording is a .wav file: record to one, then save its {Path.GetExtension(path).ToUpperInvariant()} file with Save As.");
+                }
+
                 // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
                 Trs80Model100Tape blank = new();
                 string full = TapeMedia.Record(path, blank, new Trs80Model100TapeCodec());
@@ -68,14 +75,16 @@ internal sealed partial class Trs80Model100DebugTarget
     }
 
     /// <summary>
-    ///  Puts a tape in the recorder, to play once the ROM runs the motor: a WAV file's, or one of a <c>.ba</c>, <c>.do</c>
-    ///  or <c>.co</c> file, as CSAVE, SAVE "CAS:" or CSAVEM would write it (<see cref="Trs80Model100TapeFiles"/>).
+    ///  Puts a tape in the recorder, to play once the ROM runs the motor: a WAV file's, or one of a <c>.ba</c>,
+    ///  <c>.do</c> or <c>.co</c> file, as CSAVE, SAVE "CAS:" or CSAVEM would write it (<see
+    ///  cref="Trs80Model100TapeFiles"/>).
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The new tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in. A
     ///   changed recording in the recorder is asked about first, as a changed disk is (<see cref="MediaActions"/>). A
-    ///   file's tape saves as the file again.
+    ///   file's tape is named by the file's first six characters, in capitals, and saves as the file again; a
+    ///   <c>.do</c> file's text is taken to its first <c>$1A</c>.
     ///  </para>
     /// </remarks>
     /// <param name="path">The WAV, <c>.ba</c>, <c>.do</c> or <c>.co</c> file.</param>
@@ -93,9 +102,11 @@ internal sealed partial class Trs80Model100DebugTarget
         IImageCodec codec;
         if (Trs80Model100FileTapeCodec.IsFileFormat(extension))
         {
-            (string name, byte[] file) = Model100Command.FromHost(full);
-            tape = Trs80Model100TapeFiles.ToTape([new(name[..name.IndexOf('.')], extension.TrimStart('.').ToUpperInvariant(), file)]);
+            // The tape's name is the file's, its first six characters, as CSAVE takes a name.
+            string stem = Path.GetFileNameWithoutExtension(full);
+            string name = Trs80Model100TapeFiles.CheckName(stem[..Math.Min(stem.Length, 6)]);
             codec = new Trs80Model100FileTapeCodec(extension);
+            tape = Trs80Model100TapeFiles.ToTape([new(name, codec.Format, bytes)]);
         }
         else
         {

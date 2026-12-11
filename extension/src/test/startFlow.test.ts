@@ -43,7 +43,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("coco3"), ["machine", "source", "program", "basic", "disk", "tape"], "the CoCo 3 runs Color BASIC files on Super Extended BASIC");
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
-    assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "tape"], "the Model 100 runs its BASIC files and plays WAV tapes; its disk drive comes later");
+    assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "tape"], "the Model 100 runs its BASIC files and plays WAV tapes and its .BA, .DO and .CO files as tapes; its disk drive comes later");
     assert.deepEqual(kinds("pet2001-basic2"), ["machine", "source", "program", "basic", "tape"], "the PET has tapes and no disks");
     assert.deepEqual(kinds("pet2001"), ["machine", "source", "program", "basic", "tape"]);
     assert.deepEqual(kinds("pet4032"), ["machine", "source", "program", "basic", "disk", "tape"], "the 4032 comes with a 4040");

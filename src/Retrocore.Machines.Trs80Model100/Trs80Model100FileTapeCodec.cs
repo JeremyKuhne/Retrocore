@@ -12,8 +12,9 @@ namespace Retrocore.Machines.Trs80Model100;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The file is the tape's first of the kind. The tape's other files, and its sound, are not kept: each other file is a
-///   loss the save asks about, and the sound a note.
+///   The file is the tape's last of the kind, a recording's newest. A tape that is that file alone, as a file's tape
+///   is, is kept whole; of any other, such as a recording, only the file is kept, and the rest is a loss the save
+///   asks about.
 ///  </para>
 /// </remarks>
 public sealed class Trs80Model100FileTapeCodec : IImageCodec
@@ -55,27 +56,28 @@ public sealed class Trs80Model100FileTapeCodec : IImageCodec
             throw new ArgumentException($"A .{Format} file holds a Model 100 tape's file, not a {snapshot.Kind} snapshot.", nameof(snapshot));
         }
 
-        IReadOnlyList<Trs80Model100TapeFile> files = Trs80Model100TapeFiles.FromTape(Trs80Model100Tape.FromSnapshot(snapshot.Image.Span));
-        Trs80Model100TapeFile file = files.FirstOrDefault(file => file.Extension == Format)
+        Trs80Model100Tape tape = Trs80Model100Tape.FromSnapshot(snapshot.Image.Span);
+        IReadOnlyList<Trs80Model100TapeFile> files = Trs80Model100TapeFiles.FromTape(tape);
+        Trs80Model100TapeFile file = files.LastOrDefault(file => file.Extension == Format)
             ?? throw new ArgumentException(
                 files.Count == 0
                     ? $"The tape holds no file the Model 100 can read, so there is no .{Format} file to save."
                     : $"The tape holds no .{Format} file, only {string.Join(", ", files.Select(Describe))}.",
                 nameof(snapshot));
 
+        // The file keeps all of a tape that is only the file, as a file's tape is; of any other, such as a recording,
+        // it keeps only the file.
         List<string> losses = [];
-        foreach (Trs80Model100TapeFile other in files)
+        if (!Trs80Model100TapeFiles.ToTape([file]).HalfCycles.SequenceEqual(tape.HalfCycles))
         {
-            if (!ReferenceEquals(other, file))
+            losses.Add($"The tape is not kept, only its {Describe(file)}, as CSAVE would write it.");
+            foreach (Trs80Model100TapeFile other in files)
             {
-                losses.Add($"The tape's {Describe(other)} is not kept: a .{Format} file holds only {Describe(file)}.");
+                if (!ReferenceEquals(other, file)) { losses.Add($"The tape's {Describe(other)} is not kept."); }
             }
         }
 
-        return new(file.Bytes, losses)
-        {
-            Notes = [$"The .{Format} file is {Describe(file)}, without the tape's sound; inserted again, it plays as CSAVE writes it."]
-        };
+        return new(file.Bytes, losses);
     }
 
     private static string Describe(Trs80Model100TapeFile file) => $"{file.Name}.{file.Extension}";

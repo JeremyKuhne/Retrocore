@@ -415,8 +415,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   became changed tapes, saved like a disk ([MediaPersistence.md](MediaPersistence.md#phases), phase 4); the Machine
   view's Cassette and Sound rows; the display panel's sound.
 - **Not yet.** A byte-level tape format (no common one for the Model 100 was found); the Model 100's own `.BA`, `.DO`
-  and `.CO` files stand in for one (part 3). The cassette's tape is kept in the
-  recovery journal, as its half cycles, since phase 4 of [MediaPersistence.md](MediaPersistence.md#phases).
+  and `.CO` files stand in for one (part 3). The cassette's tape is kept in the recovery journal, as its half cycles,
+  since phase 4 of [MediaPersistence.md](MediaPersistence.md#phases).
 
 ## Phase 3, part 3: files as tapes (built 2026-12-11)
 
@@ -430,9 +430,11 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 - **Built.** [`Trs80Model100TapeFiles`](../../src/Retrocore.Machines.Trs80Model100/Trs80Model100TapeFiles.cs) makes a
   tape of files and reads them back from any tape, a WAV's or a recording's; the cassette takes `.ba`, `.do` and `.co`
   files, and **Save As** writes a tape's file of that kind, asking before leaving out its others. The ROM's `CLOAD`,
-  `CLOADM` and `OPEN "CAS:"` read the tapes; a file's tape has a recording's blocks byte for byte.
+  `CLOADM` and `OPEN "CAS:"` read the tapes; a `.ba` file's tape has a recording's blocks byte for byte. Save As
+  keeps a tape's last file of the kind, asking first when the tape is more than that file; Record takes only WAV.
 - **Not the ROM's.** A text of a whole number of blocks gets a block of `$1A`, which the ROM's `CLOSE` leaves out, so
-  a reader finds its end.
+  a reader finds its end; reading one the ROM saved, the text ends where the blocks that follow are not its own. The
+  header's bytes the ROM takes from memory and does not use (past a `.CO` file's six) are zeros.
 
 ## Phase 5, part 1 (built 2026-11-28)
 

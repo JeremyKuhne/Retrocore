@@ -396,9 +396,9 @@ public sealed class TapeMediaTests
     }
 
     /// <summary>
-    ///  A Model 100 tape inserted from a .BA file is the file's CSAVE blocks and shows as BA; it saves as the file again,
-    ///  as WAV, and not as a .DO it does not hold. A recording saves as the .BA file on it, each other file a loss to
-    ///  accept.
+    ///  A Model 100 tape inserted from a .BA file is the file's CSAVE blocks and shows as BA; it saves as the file
+    ///  again, as WAV, and not as a .DO it does not hold. A recording saves as the .BA file on it, each other file a
+    ///  loss to accept.
     /// </summary>
     [TestMethod]
     public void AModel100FileIsATape()
@@ -437,11 +437,60 @@ public sealed class TapeMediaTests
         string saved = Path.Join(folder, "rec.ba");
         JsonObject losses = Act(target, drive, "save", To(saved)) ?? throw new InvalidOperationException("No answer.");
         losses.String("outcome").Should().Be("losses");
-        (losses["losses"] as JsonArray).Should().ContainSingle().Which?.GetValue<string>().Should().Contain("NOTE.DO");
+        string?[] said = [.. (losses["losses"] as JsonArray ?? []).Select(loss => loss?.GetValue<string>())];
+        said.Should().HaveCount(2);
+        said[0].Should().Contain("tape is not kept");
+        said[1].Should().Contain("NOTE.DO");
         JsonObject accept = To(saved);
         accept["acceptLosses"] = true;
         (Act(target, drive, "save", accept)?.String("outcome")).Should().Be("saved");
         File.ReadAllBytes(saved).Should().Equal(program);
+        (drive.Media?.Format).Should().Be("BA", "the recording now comes from its .BA file");
+
+        // A recording is a WAV file; Record refuses a .BA.
+        Action record = () => target.DeviceAction(drive, "record", At(Path.Join(folder, "new.ba")));
+        record.Should().Throw<ArgumentException>().WithMessage("*.wav*Save As*");
+
+        // A file's name longer than a tape's is cut to six characters.
+        string longer = Path.Join(folder, "adventure.ba");
+        File.WriteAllBytes(longer, program);
+        drive.Eject();
+        Act(target, drive, "insert", At(longer));
+        Trs80Model100Tape named = drive.Tape ?? throw new InvalidOperationException("The recorder is empty.");
+        Trs80Model100TapeFiles.FromTape(named).Should().ContainSingle().Subject.Name.Should().Be("ADVENT");
+    }
+
+    /// <summary>
+    ///  A Model 100 recording saved as a .BA file, which keeps only its program, stays changed and is kept by the
+    ///  recovery journal with that file's format and codec, so the next launch's save asks again.
+    /// </summary>
+    [TestMethod]
+    public void AModel100RecordingSavedAsAFileIsKept()
+    {
+        string id = Id();
+        string folder = Path.Join(s_root, $"model100-kept-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        byte[] program = [0x05, 0x80, 0x0A, 0x00, 0x8E, 0x00, 0x00, 0x00];
+        Trs80Model100DebugTarget target = Model100(Path.Join(folder, "m100.ram"));
+        Trs80Model100CassetteDrive drive = target.Machine.Bus.CassetteDrive;
+        Trs80Model100TapeFile[] files = [new("PROG", "BA", program), new("NOTE", "DO", [.. "HI\r\n"u8, 0x1A])];
+        drive.Record(Trs80Model100TapeFiles.ToTape(files), Path.Join(folder, "rec.wav"));
+        drive.Tape?.MarkChanged();
+        string saved = Path.Join(folder, "rec.ba");
+        JsonObject accept = To(saved);
+        accept["acceptLosses"] = true;
+        (Act(target, drive, "save", accept)?.String("outcome")).Should().Be("saved");
+
+        RecoveryJournal journal = Open(id);
+        journal.Commit(MediaActions.Journal(target.Devices, journal, whole: true), close: true);
+        Trs80Model100DebugTarget next = Model100(Path.Join(folder, "m100.ram"));
+        RecoveryJournal again = Open(id);
+        MediaActions.Recover(next.Devices, again).Should().BeEmpty();
+        Trs80Model100CassetteDrive back = next.Machine.Bus.CassetteDrive;
+        (back.Media?.Format).Should().Be("BA");
+        (back.Media?.Changed).Should().BeTrue("a lossy save leaves the recording changed");
+        (Act(next, back, "save", Speaking())?.String("outcome")).Should().Be("losses", "the .BA file's codec came back");
+        again.Commit(MediaActions.Journal(next.Devices, again), close: true);
     }
 
     // A Model I with Level II from the SDK's sources, run to its READY prompt.

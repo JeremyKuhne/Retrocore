@@ -44,11 +44,16 @@ internal static partial class AssemblyCompiler
     /// </summary>
     /// <param name="project">The linked project.</param>
     /// <param name="symbols">Values from the previous pass, including each region's last address.</param>
+    /// <param name="addressSpace">The number of bytes the assembly's widest CPU addresses.</param>
     /// <param name="firstPass">
     ///  Whether layout has not run yet, so a region placed after another region's last address is not known.
     /// </param>
     /// <returns>Whether any linker value changed.</returns>
-    private static bool EvaluateLinkerValues(AssemblyProject project, AssemblySymbols symbols, bool firstPass)
+    private static bool EvaluateLinkerValues(
+        AssemblyProject project,
+        AssemblySymbols symbols,
+        int addressSpace,
+        bool firstPass)
     {
         bool changed = false;
         if (project.LinkerSymbols is { } linked)
@@ -73,16 +78,18 @@ internal static partial class AssemblyCompiler
             if (start is not { } first || size is not { } length)
             {
                 // Only the first pass reaches here: allow the whole address space until the region is known.
-                memory.Start = (int)Math.Max(0, Math.Min(start ?? 0, ushort.MaxValue));
-                memory.Size = InstructionEncoding.AddressSpaceSize - memory.Start;
+                memory.Start = (int)Math.Max(0, Math.Min(start ?? 0, addressSpace - 1));
+                memory.Size = addressSpace - memory.Start;
                 memory.Resolved = false;
                 changed = true;
                 continue;
             }
 
-            if (first is < 0 or > ushort.MaxValue || length <= 0 || length > InstructionEncoding.AddressSpaceSize - first)
+            if (first < 0 || first >= addressSpace || length <= 0 || length > addressSpace - first)
             {
-                throw new AssemblyError(-1, $"MEMORY region '{memory.Name}' must fit within the 64 KiB address space.");
+                throw new AssemblyError(
+                    -1,
+                    $"MEMORY region '{memory.Name}' must fit within the {AddressSpaceText(addressSpace)} address space.");
             }
 
             changed |= memory.Start != (int)first || memory.Size != (int)length || !memory.Resolved;

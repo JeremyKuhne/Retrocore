@@ -26,9 +26,14 @@ public sealed class AssemblySectionDefinition
             throw new ArgumentException("Invalid section name.", nameof(name));
         }
 
-        if (origin is < 0 or > ushort.MaxValue) { throw new ArgumentOutOfRangeException(nameof(origin)); }
-        if (size is <= 0 or > InstructionEncoding.AddressSpaceSize
-            || (origin is { } start && size is { } length && length > InstructionEncoding.AddressSpaceSize - start))
+        // These bound the widest CPU the assembler supports; layout checks the widest of the source's CPUs.
+        if (origin is < 0 or >= InstructionEncoding.MaximumAddressSpaceSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(origin));
+        }
+
+        if (size is <= 0 or > InstructionEncoding.MaximumAddressSpaceSize
+            || (origin is { } start && size is { } length && length > InstructionEncoding.MaximumAddressSpaceSize - start))
         {
             throw new ArgumentOutOfRangeException(nameof(size));
         }
@@ -54,14 +59,15 @@ public sealed class AssemblySectionDefinition
     public int? Size { get; }
 
     /// <summary>
-    ///  Gets the alignment for automatic placement; as in ld65, any positive multiple is allowed.
+    ///  Gets the alignment for automatic placement; as in ld65, any positive multiple within the address space is
+    ///  allowed.
     /// </summary>
     public int Alignment
     {
         get => _alignment;
         init
         {
-            if (value <= 0 || value > InstructionEncoding.AddressSpaceSize)
+            if (value <= 0 || value > InstructionEncoding.MaximumAddressSpaceSize)
             {
                 throw new ArgumentOutOfRangeException(nameof(value));
             }
@@ -78,7 +84,11 @@ public sealed class AssemblySectionDefinition
         get => _runOrigin;
         init
         {
-            if (value is < 0 or > ushort.MaxValue) { throw new ArgumentOutOfRangeException(nameof(value)); }
+            if (value is < 0 or >= InstructionEncoding.MaximumAddressSpaceSize)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
             _runOrigin = value;
         }
     }

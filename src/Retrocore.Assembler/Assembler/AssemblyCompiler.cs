@@ -288,6 +288,21 @@ internal static partial class AssemblyCompiler
             throw new AssemblyError(line: 0, "A known CPU is required.");
         }
 
+        // The widest CPU bounds sections and counters; each instruction is also bounded by its own CPU (see Layout).
+        InstructionSet widest = codes;
+        foreach (InstructionSet set in cpuSettings ?? [])
+        {
+            if (set.AddressBits > widest.AddressBits) { widest = set; }
+        }
+
+        int addressSpace = InstructionEncoding.AddressSpace(widest);
+        if (options.Origin > addressSpace - options.ImageSize)
+        {
+            throw new AssemblyError(
+                line: 0,
+                $"The image must fit the {widest.Name}'s {AddressSpaceText(addressSpace)} address space.");
+        }
+
         // A .cpu declaration may follow instructions, so mnemonics and operand syntax resolve once the CPU is final.
         // Sets of one description share its operand forms; a .cpu of another family, such as the Z80 in a 6502
         // source, brings its own.
@@ -344,8 +359,8 @@ internal static partial class AssemblyCompiler
         List<(int Line, string Message)>? clamped = null;
         for (int pass = 0; pass < MaximumLayoutPasses; pass++)
         {
-            bool changed = EvaluateLinkerValues(project, symbols, firstPass: pass == 0);
-            changed |= PlaceSections(sections);
+            bool changed = EvaluateLinkerValues(project, symbols, addressSpace, firstPass: pass == 0);
+            changed |= PlaceSections(sections, addressSpace);
             bool allowShrink = pass < ShrinkingLayoutPasses;
             symbols.ResetBindings();
 
@@ -354,6 +369,7 @@ internal static partial class AssemblyCompiler
             LayoutContext context = new()
             {
                 Address = sections[current].RunOrigin,
+                AddressSpace = addressSpace,
                 Capacity = sections[current].Capacity,
                 ShrinkBudget = sections[current].ShrinkBudget,
                 NoOutput = sections[current].NoOutput,
@@ -441,7 +457,11 @@ internal static partial class AssemblyCompiler
         // A .res or .org still behind the counter in the stable layout really is.
         foreach ((int line, string message) in clamped ?? []) { errors.Add(new(line, message)); }
         CheckSections(sections, errors);
-        if (needsBoundsCheck) { CheckStatementBounds(statements, statementCount, sections, errors); }
+        if (needsBoundsCheck)
+        {
+            CheckStatementBounds(statements, statementCount, sections, codes, cpuSettings, errors);
+        }
+
         if (errors.Count != 0) { return null; }
 
         // Zero-initialized fixed images supply .org gaps and any unused tail padding.
@@ -635,7 +655,7 @@ internal static partial class AssemblyCompiler
                 // An empty .logicalorg ends a logical region: the counter returns to the section's own address.
                 int target = statement.Kind == LayoutOperation.LogicalOrigin && statement.EncodingOperand.IsEmpty
                     ? context.RunOrigin + offset
-                    : Word(LayoutValue(ref statement, statement.EncodingOperand, symbols, address), statement.Line);
+                    : Address(LayoutValue(ref statement, statement.EncodingOperand, symbols, address), context.AddressSpace, statement.Line);
 
                 if (statement.Kind == LayoutOperation.LogicalOrigin)
                 {
@@ -711,7 +731,7 @@ internal static partial class AssemblyCompiler
                     target = address;
                 }
 
-                if (target > InstructionEncoding.AddressSpaceSize)
+                if (target > context.AddressSpace)
                 {
                     throw new AssemblyError(statement.Line, ".org exceeds the current section.");
                 }
@@ -742,7 +762,7 @@ internal static partial class AssemblyCompiler
                 ReadOnlyMemory<char> reserveCount = ReserveOperands(statement.EncodingOperand, statement.Line, out _);
                 long count = LayoutValue(ref statement, reserveCount, symbols, address);
                 long remaining = context.DummyLine >= 0
-                    ? InstructionEncoding.AddressSpaceSize - (long)address : context.Capacity - (long)offset;
+                    ? context.AddressSpace - (long)address : context.Capacity - (long)offset;
 
                 if (count < -(long)context.ShrinkBudget || count > remaining + context.ShrinkBudget)
                 {
@@ -761,9 +781,11 @@ internal static partial class AssemblyCompiler
             case LayoutOperation.Align:
                 ReadOnlyMemory<char> alignmentOperand = ReserveOperands(statement.EncodingOperand, statement.Line, out _);
                 long alignment = LayoutValue(ref statement, alignmentOperand, symbols, address);
-                if (alignment <= 0 || alignment > InstructionEncoding.AddressSpaceSize || (alignment & (alignment - 1)) != 0)
+                if (alignment <= 0 || alignment > context.AddressSpace || (alignment & (alignment - 1)) != 0)
                 {
-                    throw new AssemblyError(statement.Line, ".align requires a power-of-two alignment within 64 KiB.");
+                    throw new AssemblyError(
+                        statement.Line,
+                        $".align requires a power-of-two alignment within the {AddressSpaceText(context.AddressSpace)} address space.");
                 }
 
                 // As in ld65, a linker segment aligns relative to its own start; an absolute counter aligns itself.
@@ -792,7 +814,8 @@ internal static partial class AssemblyCompiler
                 break;
         }
 
-        int available = InstructionEncoding.AddressSpaceSize - address;
+        // A 16-bit CPU's instructions stay within its own 64 KiB even when another CPU in the source reaches further.
+        int available = (encoding is not null ? InstructionEncoding.AddressSpace(codes) : context.AddressSpace) - address;
         if (context.DummyLine < 0) { available = Math.Min(available, context.Capacity - offset); }
         if (length < 0)
         {
@@ -1350,6 +1373,29 @@ internal static partial class AssemblyCompiler
         ? (int)value : throw new AssemblyError(line, "Operand is outside the 16-bit address range.");
 
     /// <summary>
+    ///  Checks that a value is an address within the assembly's address space.
+    /// </summary>
+    /// <param name="value">The resolved value.</param>
+    /// <param name="addressSpace">The number of bytes the assembly's widest CPU addresses.</param>
+    /// <param name="line">The input-model statement index for diagnostics.</param>
+    /// <returns>The validated address.</returns>
+    private static int Address(long value, int addressSpace, int line) => value >= 0 && value < addressSpace
+        ? (int)value : throw new AssemblyError(line, $"Operand is outside the {AddressSpaceText(addressSpace)} address range.");
+
+    /// <summary>
+    ///  Names an address space by its width, as diagnostics do.
+    /// </summary>
+    /// <param name="addressSpace">The number of addressable bytes.</param>
+    /// <returns>The width, such as <c>16-bit</c> or <c>24-bit</c>.</returns>
+    private static string AddressSpaceText(int addressSpace)
+    {
+        // The generator's .NET Standard 2.0 lacks BitOperations.
+        int bits = 0;
+        while (bits < 31 && 1 << bits < addressSpace) { bits++; }
+        return $"{bits}-bit";
+    }
+
+    /// <summary>
     ///  Evaluates operands that layout otherwise defers to emission, surfacing early variable reads.
     /// </summary>
     /// <param name="statement">A data or assertion statement.</param>
@@ -1604,8 +1650,9 @@ internal static partial class AssemblyCompiler
     /// <param name="statement">The .section statement.</param>
     /// <param name="symbols">Values known so far in this layout pass.</param>
     /// <param name="address">The location counter before the section starts.</param>
+    /// <param name="addressSpace">The number of bytes the assembly's widest CPU addresses.</param>
     /// <returns>The validated section.</returns>
-    private static LayoutSection SectionOperands(in LayoutStatement statement, AssemblySymbols symbols, int address)
+    private static LayoutSection SectionOperands(in LayoutStatement statement, AssemblySymbols symbols, int address, int addressSpace)
     {
         int line = statement.Line;
         AssemblyOperands operands = new(statement.EncodingOperand, line);
@@ -1621,8 +1668,8 @@ internal static partial class AssemblyCompiler
 
         long start = Value(origin, symbols, address, line);
         long length = Value(size, symbols, address, line);
-        return start is < 0 or > ushort.MaxValue || length <= 0 || length > InstructionEncoding.AddressSpaceSize - start
-            ? throw new AssemblyError(line, ".section must fit within the 64 KiB address space.")
+        return start < 0 || start >= addressSpace || length <= 0 || length > addressSpace - start
+            ? throw new AssemblyError(line, $".section must fit within the {AddressSpaceText(addressSpace)} address space.")
             : new(name.ToString(), (int)start, (int)length, line)
             {
                 FillByte = fill.IsEmpty ? (byte)0 : Byte(Value(fill, symbols, address, line), line),

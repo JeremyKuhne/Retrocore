@@ -363,7 +363,7 @@ public class AssemblerSpanTests
     [DataRow("nop\n.section Low, $C002, 4", "overlaps section '.text'")]
     [DataRow(".section A, $D000, 2\n.section A, $E000, 2", "Duplicate section 'A'")]
     [DataRow(".section A, $FFFE, 2\n.byte 1, 2, 3", "exceeds the current section")]
-    [DataRow(".section A, $FFFE, 3", "64 KiB")]
+    [DataRow(".section A, $FFFE, 3", "16-bit address space")]
     [DataRow(".section A, $D000", "name, origin and size")]
     [DataRow(".section $D000, $D000, 1", "name, origin and size")]
     public void InvalidSectionsAreDiagnosed(string text, string message)

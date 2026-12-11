@@ -390,7 +390,7 @@ and `\xNN` for exactly two hexadecimal digits. Unknown or incomplete escapes are
 | Directive | Does |
 | --- | --- |
 | `.org address` | Moves forward to an address, filling the gap. It cannot move backward. |
-| `.align size[, fill]` | Pads to a multiple of `size`, a power of two up to 64K. |
+| `.align size[, fill]` | Pads to a multiple of `size`, a power of two up to the size of the CPU's address space (64K for the 8-bit CPUs). |
 | `.logicalorg [address]` | Assembles following code for another address without moving in the output, as for code copied elsewhere before it runs; an empty operand returns to the output's own addresses. |
 | `.dum address` ... `.dend` | Lays out labels from `address` without emitting bytes, for storage maps. |
 | `.checksum` | Emits the XOR of every byte before it in the current section. |

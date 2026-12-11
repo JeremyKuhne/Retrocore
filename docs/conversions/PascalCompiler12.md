@@ -34,10 +34,11 @@ others in order, one of them, `SYSGLOBALS.TEXT`, from `src/Retrocore.Pascal/Sdk/
   same before and after, and the round trip gives the same result. The files split by size as 1.3's do, so the types
   are in two files, not three.
 - **PC12-4. 1.2's own names.** Two things 1.3 doesn't have: `FileTitle`, the `STRING[40]` type of a file's title
-  (`$I`, `$L`), and `EscapeKey`, the system's global that ends `Error`'s wait for a key, where 1.3 uses `CHR(27)` (both then stop
-  the Compiler only for `CHR(27)`): II.0's
-  `USERINFO.ALTMODE`, which follows `SLOWTERM` and `STUPID` in the listing (UCSD20). [PascalCompiler12Renames.md](PascalCompiler12Renames.md)
-  has them; every other name is 1.3's, in [PascalCompiler13Renames.md](PascalCompiler13Renames.md).
+  (`$I`, `$L`), and `EscapeKey`, the system's global that ends `Error`'s wait for a key, where 1.3 uses `CHR(27)`:
+  II.0's `USERINFO.ALTMODE`, which follows `SLOWTERM` and `STUPID` in the listing (UCSD20). Both versions then stop
+  the Compiler for `CHR(27)`, or for an error above 400 whatever the key.
+  [PascalCompiler12Renames.md](PascalCompiler12Renames.md) has the two; every other name is 1.3's, in
+  [PascalCompiler13Renames.md](PascalCompiler13Renames.md).
 - **PC12-5. The docs.** A doc is 1.3's where the code is the same; all but 19 are word for word. The others say what
   1.2's code does, checked against it: the version checks (`CheckSystemVersion` wants the system's byte at `$BF21` to
   be 3, and the segments' version is 5), the scanner calling `IDSEARCH` and `TREESEARCH`, `CASESTAT`'s `EndJump`

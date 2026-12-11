@@ -1088,12 +1088,12 @@ internal sealed partial class DebugSession
             // only accesses to soft switches change it.
             if (!own
                 && watch.Bank is { } bank
-                && !bank.Areas.Contains(write ? Target.WriteArea(cycle.Address) : Target.ReadArea(cycle.Address)))
+                && !bank.Areas.Contains(write ? Target.WriteArea((ushort)cycle.Address) : Target.ReadArea((ushort)cycle.Address)))
             {
                 continue;
             }
 
-            int address = watch.Port && watch.Start + watch.Length <= 0x100 ? cycle.Address & 0xFF : cycle.Address;
+            int address = (int)(watch.Port && watch.Start + watch.Length <= 0x100 ? cycle.Address & 0xFF : cycle.Address);
             string place = Describe(watch.Port, address, length: 1, watch.Bank?.Name);
             string description = write ? $"Wrote ${cycle.Value:X2} to {place}." : $"Read ${cycle.Value:X2} from {place}.";
             hits.Add((watch.Breakpoint, description));

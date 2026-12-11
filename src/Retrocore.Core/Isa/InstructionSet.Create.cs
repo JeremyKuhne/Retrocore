@@ -47,7 +47,7 @@ public sealed partial class InstructionSet
         HashSet<string>? excluded,
         string? message,
         PostbyteCodec? postbytes,
-        IReadOnlyList<ushort> entryPoints,
+        IReadOnlyList<uint> entryPoints,
         IReadOnlyList<string> scopes)
     {
         InstructionSet set = new(name, description)
@@ -83,9 +83,9 @@ public sealed partial class InstructionSet
                 : rules.Flows.TryGetValue(entry.Instruction, out InstructionFlow generalFlow) ? generalFlow : InstructionFlow.Next;
 
             MemoryAccess access = rules.Access.TryGetValue(entry.Instruction, out MemoryAccess general) ? general : MemoryAccess.Read;
-            ushort? target = rules.Targets.TryGetValue(specificKey, out ushort specificTarget)
+            uint? target = rules.Targets.TryGetValue(specificKey, out uint specificTarget)
                 ? specificTarget
-                : rules.Targets.TryGetValue(entry.Instruction, out ushort generalTarget) ? generalTarget : null;
+                : rules.Targets.TryGetValue(entry.Instruction, out uint generalTarget) ? generalTarget : null;
 
             InstructionEffects effects = default;
             if (set.HasEffects)

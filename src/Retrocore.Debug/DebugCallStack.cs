@@ -97,7 +97,7 @@ internal sealed class DebugCallStack : FrameTracker
         if (cycle.IsOpcodeFetch)
         {
             _beforeInstruction = before;
-            _opcode = cycle.Value;
+            _opcode = (byte)cycle.Value;
             _instruction = true;
             _page = _currentStack();
         }

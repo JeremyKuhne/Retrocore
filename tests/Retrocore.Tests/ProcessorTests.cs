@@ -461,7 +461,7 @@ public class ProcessorTests
                 {
                     ProcessorCycle cycle = cpu.NextCycle();
                     cycle.IsStalled.Should().BeTrue();
-                    (cycle.Address, cycle.Value, cycle.Operation).Should().Be(trace[0]);
+                    ((ushort)cycle.Address, (byte)cycle.Value, cycle.Operation).Should().Be(trace[0]);
                     cpu.IsInstructionBoundary.Should().BeFalse();
                     bus.Accesses.Count.Should().Be(repeats ? i + 1 : 0);
                 }

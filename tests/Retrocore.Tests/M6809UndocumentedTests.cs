@@ -47,7 +47,7 @@ public class M6809UndocumentedTests
 
         // Every cycle matches but the opcode fetch's value, which is the opcode itself.
         static (BusOperation, ushort, byte) Bus(ProcessorCycle cycle, int index) =>
-            (cycle.Operation, cycle.Address, index == 0 ? (byte)0 : cycle.Value);
+            (cycle.Operation, (ushort)cycle.Address, index == 0 ? (byte)0 : (byte)cycle.Value);
 
         actualCycles.Select(Bus).Should().Equal(expectedCycles.Select(Bus));
         actual.Should().Be(expected);

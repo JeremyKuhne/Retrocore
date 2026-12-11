@@ -102,6 +102,16 @@ public sealed partial class InstructionSet
     public Endianness Endianness => Description.Endianness;
 
     /// <summary>
+    ///  Gets the width of an address, in bits.
+    /// </summary>
+    public int AddressBits => Description.AddressBits;
+
+    /// <summary>
+    ///  Gets the mask of an address's bits, where an address computed past the top wraps.
+    /// </summary>
+    public uint AddressMask => Description.AddressMask;
+
+    /// <summary>
     ///  Gets the encodings, indexed by encoding ID.
     /// </summary>
     public IReadOnlyList<IsaEncoding> Encodings => _encodingArray;
@@ -122,7 +132,7 @@ public sealed partial class InstructionSet
     ///  Gets the addresses where code starts on this CPU without a vector pointing there, such as the Z80's and
     ///  8080's restarts and the 8085's interrupt entries: the description's, and the set's own.
     /// </summary>
-    public IReadOnlyList<ushort> EntryPoints { get; private init; } = [];
+    public IReadOnlyList<uint> EntryPoints { get; private init; } = [];
 
     /// <summary>
     ///  Gets a small number that identifies this set for the life of the process, so unmanaged values such as
@@ -616,7 +626,7 @@ public sealed partial class InstructionSet
         MemoryAccess access,
         MemoryAccess encodingAccess,
         bool prefer,
-        ushort? target,
+        uint? target,
         bool conditional,
         InstructionEffects effects)
     {

@@ -38,7 +38,7 @@ public abstract class PostbyteCodec
     /// <param name="operand">The field's bytes, postbyte first.</param>
     /// <param name="nextAddress">The address after the whole instruction.</param>
     /// <returns>The value.</returns>
-    public abstract ushort Decode(OperandFieldKind kind, ReadOnlySpan<byte> operand, ushort nextAddress);
+    public abstract uint Decode(OperandFieldKind kind, ReadOnlySpan<byte> operand, uint nextAddress);
 
     /// <summary>
     ///  Gets what a decoded field refers to, for flow analysis and symbolic export.
@@ -59,7 +59,7 @@ public abstract class PostbyteCodec
     public abstract void Format(
         OperandFieldKind kind,
         ReadOnlySpan<byte> operand,
-        ushort nextAddress,
+        uint nextAddress,
         Span<char> buffer,
         ref int length);
 

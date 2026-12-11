@@ -680,8 +680,8 @@ public class M6809CoreTests
 
         view.InstructionSet.Name.Should().Be("M6809");
         view.TrySetRegister("D", 0x1234).Should().BeTrue();
-        view.TryGetRegister("a", out int a).Should().BeTrue();
-        view.TryGetRegister("b", out int b).Should().BeTrue();
+        view.TryGetRegister("a", out uint a).Should().BeTrue();
+        view.TryGetRegister("b", out uint b).Should().BeTrue();
         a.Should().Be(0x12);
         b.Should().Be(0x34);
 

@@ -109,14 +109,16 @@ internal sealed class AnalysisEngine
                     if (_project.FollowVectors && _project.CpuVectors)
                     {
                         bool littleEndian = _set.Endianness == Endianness.Little;
-                        foreach (ushort vector in _set.Description.Vectors)
+                        // The analysis engine models 16-bit address spaces.
+                        foreach (uint wide in _set.Description.Vectors)
                         {
+                            ushort vector = (ushort)wide;
                             ushort low = littleEndian ? vector : (ushort)(vector + 1);
                             ushort high = littleEndian ? (ushort)(vector + 1) : vector;
                             FollowVector(vector, low, high);
                         }
 
-                        foreach (ushort entry in _set.EntryPoints) { Enqueue(entry, entryPoint: false); }
+                        foreach (uint entry in _set.EntryPoints) { Enqueue((ushort)entry, entryPoint: false); }
                     }
 
                     foreach (ushort entry in _project.EntryPoints) { Enqueue(entry, entryPoint: true); }

@@ -276,9 +276,9 @@ public class Z80CoreTests
         ICpuDebugView view = Create(0x00);
         view.TrySetRegister("HL", 0x1234).Should().BeTrue();
         view.TrySetRegister("AF'", 0xBEEF).Should().BeTrue();
-        view.TryGetRegister("h", out int high).Should().BeTrue();
+        view.TryGetRegister("h", out uint high).Should().BeTrue();
         high.Should().Be(0x12);
-        view.TryGetRegister("AF'", out int alternate).Should().BeTrue();
+        view.TryGetRegister("AF'", out uint alternate).Should().BeTrue();
         alternate.Should().Be(0xBEEF);
         view.TryGetRegister("X", out _).Should().BeFalse();
         view.InstructionSet.Name.Should().Be("Z80");

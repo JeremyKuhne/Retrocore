@@ -1,0 +1,338 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
+using Retrocore.Machines.Lisa;
+using NativeAssembler = Retrocore.Assembler.Assembler;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Lisa's processor board: special I/O, main memory and the I/O latches, driven by the bus directly and by
+///  68000 programs that set the MMU up as a boot ROM does.
+/// </summary>
+[TestClass]
+public class LisaBusTests
+{
+    private static readonly M68000BusAccess s_supervisorWord = new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Word);
+    private static readonly M68000BusAccess s_upperByte = new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Upper);
+    private static readonly M68000BusAccess s_lowerByte = new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Lower);
+
+    /// <summary>
+    ///  A program in the boot ROM, run from reset in setup mode, moves to the ROM's address in segment 127, maps
+    ///  memory and I/O as the boot ROM does, leaves setup mode through I/O, writes memory through the MMU, and reads
+    ///  itself through segment 127.
+    /// </summary>
+    [TestMethod]
+    public void BootProgramMapsMemoryAndLeavesSetup()
+    {
+        LisaBus bus = new(Rom("""
+                    .cpu M68000
+                    .org 0
+                    .dbyt $0000, $8000          ; the stack, which is mapped by the time it is used
+                    .dbyt $0000, Start
+            Start:  JMP [Mapped + $FE0000].L     ; segment 0 is memory once setup mode ends
+            Mapped: MOVE.W #$0700,[$008000].L    ; segment 0: read/write memory, 128K, origin 0
+                    MOVE.W #$0000,[$008008].L
+                    MOVE.W #$0900,[$FC8000].L    ; segment 126: I/O
+                    MOVE.W #$0000,[$FC8008].L
+                    MOVE.W #$0F00,[$FE8000].L    ; segment 127: special I/O
+                    MOVE.W #$0000,[$FE8008].L
+                    TST.W [$FCE012].L            ; leave setup mode
+                    MOVE.L #$12345678,[$1000].L
+                    MOVE.W [$FE0006].L,D0        ; the reset PC's low word, through segment 127
+                    MOVE.W [$FCF800].L,D1        ; the status register
+            Done:   BRA Done
+            """));
+
+        M68000Processor<LisaBus> processor = new(bus);
+        processor.Reset();
+        Run(processor, instructions: 13);
+
+        bus.Mmu.IsSetup.Should().BeFalse();
+        bus.Ram[0x1000..0x1004].ToArray().Should().Equal(0x12, 0x34, 0x56, 0x78);
+        M68000Registers registers = processor.Registers;
+        (registers.D0 & 0xFFFF).Should().Be(0x0008u, "the reset PC is Start");
+        (registers.D1 & 0xFFFF).Should().Be(LisaBus.StatusIdle);
+    }
+
+    /// <summary>
+    ///  A user program in another context that writes outside its segment takes the bus error vector.
+    /// </summary>
+    [TestMethod]
+    public void UserAccessPastItsLimitIsABusError()
+    {
+        LisaBus bus = new(Rom("""
+                    .cpu M68000
+                    .org 0
+                    .dbyt $0000, $8000
+                    .dbyt $0000, Start
+            Start:  JMP [Mapped + $FE0000].L
+            Mapped: MOVE.W #$0700,[$008000].L    ; context 0, segment 0: memory 0-$1FFFF
+                    MOVE.W #$0000,[$008008].L
+                    MOVE.W #$0900,[$FC8000].L
+                    MOVE.W #$0000,[$FC8008].L
+                    MOVE.W #$0F00,[$FE8000].L
+                    MOVE.W #$0000,[$FE8008].L
+                    TST.W [$FCE00A].L            ; context 1
+                    MOVE.W #$07FF,[$008000].L    ; context 1, segment 0: one page at $10000
+                    MOVE.W #$0080,[$008008].L
+                    MOVE.W #$0F00,[$FE8000].L    ; context 1, segment 127: the ROM, for the user program
+                    MOVE.W #$0000,[$FE8008].L
+                    TST.W [$FCE012].L
+                    LEA [Fault + $FE0000].L,A0   ; the bus error vector, in memory
+                    MOVE.L A0,[$0008].L
+                    LEA [$1000].W,A0
+                    MOVE A0,USP
+                    MOVE #$0000,SR                ; user mode
+                    MOVE.W #$5555,[$0100].L      ; inside the page
+                    MOVE.W #$AAAA,[$0200].L      ; past it
+            Done:   BRA Done
+            Fault:  MOVEQ #-1,D7
+                    BRA Fault
+            """));
+
+        M68000Processor<LisaBus> processor = new(bus);
+        processor.Reset();
+        Run(processor, instructions: 24);
+
+        bus.Ram[0x10100..0x10102].ToArray().Should().Equal(0x55, 0x55);
+        bus.Ram[0x10200..0x10202].ToArray().Should().Equal(0x00, 0x00);
+        processor.Registers.D7.Should().Be(0xFFFF_FFFFu);
+    }
+
+    /// <summary>
+    ///  The MMU's registers are at bit 15 in special I/O, the segment in bits 17-23 and bit 3 picking the origin;
+    ///  a byte write changes its half. Bit 16 set reaches nothing.
+    /// </summary>
+    [TestMethod]
+    public void SpecialIoReachesTheRegisters()
+    {
+        LisaBus bus = new(new byte[LisaBus.BootRomSize]);
+        bus.Write(0x0A_8008, s_supervisorWord, 0x0123).Should().Be(BusResponse.Acknowledged);
+        bus.Write(0x0A_BFF0, s_supervisorWord, 0x0567).Should().Be(BusResponse.Acknowledged);
+        bus.Write(0x0A_8000, s_lowerByte, 0x9999).Should().Be(BusResponse.Acknowledged);
+
+        bus.Mmu.ReadOrigin(5).Should().Be(0x123);
+        bus.Mmu.ReadLimit(5).Should().Be(0x599);
+        bus.Read(0x0A_800E, s_supervisorWord, out ushort origin).Should().Be(BusResponse.Acknowledged);
+        origin.Should().Be(0x123);
+        bus.Read(0x0B_0000, s_supervisorWord, out _).Should().Be(BusResponse.BusError);
+    }
+
+    /// <summary>
+    ///  Out of setup mode, a special I/O segment decodes the logical address, whatever its origin: segment 127
+    ///  reaches its own registers.
+    /// </summary>
+    [TestMethod]
+    public void SpecialSegmentsDecodeTheLogicalAddress()
+    {
+        LisaBus bus = new(new byte[LisaBus.BootRomSize]);
+        Map(bus, segment: 127, origin: 0x123, limit: 0xF00);
+        bus.Mmu.IsSetup = false;
+
+        bus.Read(0xFE_8008, s_supervisorWord, out ushort origin).Should().Be(BusResponse.Acknowledged);
+        origin.Should().Be(0x123);
+    }
+
+    /// <summary>
+    ///  The boot ROM is at every special I/O address with bits 14-16 clear, and ignores writes.
+    /// </summary>
+    [TestMethod]
+    public void BootRomMirrorsInSpecialIo()
+    {
+        byte[] rom = new byte[LisaBus.BootRomSize];
+        rom[0x3FFE] = 0xAB;
+        rom[0x3FFF] = 0xCD;
+        LisaBus bus = new(rom);
+
+        bus.Read(0x00_3FFE, s_supervisorWord, out ushort value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0xABCD);
+        bus.Read(0xFE_3FFE, s_lowerByte, out value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0xABCD);
+        bus.Write(0xFE_3FFE, s_supervisorWord, 0).Should().Be(BusResponse.Acknowledged);
+        bus.Read(0xFE_3FFE, s_supervisorWord, out value);
+        value.Should().Be(0xABCD);
+
+        Map(bus, segment: 127, origin: 0, limit: 0xF00);
+        bus.Mmu.IsSetup = false;
+        bus.Read(0xFE_7FFE, s_supervisorWord, out _).Should().Be(BusResponse.BusError, "bit 14 set is neither");
+    }
+
+    /// <summary>
+    ///  Each pair of latch addresses resets then sets one latch, on a read or a write of either byte, through the
+    ///  latches' 2K block.
+    /// </summary>
+    /// <param name="write">Whether to write rather than read.</param>
+    /// <param name="strobes">The byte or word the access strobes.</param>
+    [TestMethod]
+    [DataRow(false, M68000DataStrobes.Word)]
+    [DataRow(false, M68000DataStrobes.Upper)]
+    [DataRow(false, M68000DataStrobes.Lower)]
+    [DataRow(true, M68000DataStrobes.Lower)]
+    [DataRow(true, M68000DataStrobes.Upper)]
+    public void LatchesFollowTheirAddresses(bool write, M68000DataStrobes strobes)
+    {
+        LisaBus bus = MappedIo();
+        M68000BusAccess access = new(M68000FunctionCode.SupervisorData, strobes);
+        void Touch(uint offset)
+        {
+            BusResponse response = write
+                ? bus.Write(0xFC_0000 | offset, access, 0)
+                : bus.Read(0xFC_0000 | offset, access, out _);
+
+            response.Should().Be(BusResponse.Acknowledged);
+        }
+
+        foreach (uint offset in (uint[])[0xE002, 0xE006, 0xE00A, 0xE00E, 0xE016, 0xE01A, 0xE01E])
+        {
+            Touch(offset);
+        }
+
+        bus.DiagnosticOne.Should().BeTrue();
+        bus.DiagnosticTwo.Should().BeTrue();
+        bus.Mmu.Context.Should().Be(3);
+        bus.SoftErrorDetect.Should().BeTrue();
+        bus.VerticalRetraceInterrupt.Should().BeTrue();
+        bus.HardErrorDetect.Should().BeTrue();
+
+        foreach (uint offset in (uint[])[0xE000, 0xE004, 0xE7E8, 0xE00C, 0xE014, 0xE018, 0xE01C])
+        {
+            Touch(offset);
+        }
+
+        bus.DiagnosticOne.Should().BeFalse();
+        bus.DiagnosticTwo.Should().BeFalse();
+        bus.Mmu.Context.Should().Be(0, "$E7E8 mirrors $E008");
+        bus.SoftErrorDetect.Should().BeFalse();
+        bus.VerticalRetraceInterrupt.Should().BeFalse();
+        bus.HardErrorDetect.Should().BeFalse();
+
+        Touch(0xE010);
+        bus.Mmu.IsSetup.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The video address latch is the even byte of its block; the memory error latch reads $FFFF with no error; the
+    ///  status register reads idle through its block; empty slots read $FFFF; and an address no device answers yet
+    ///  ends in a bus error.
+    /// </summary>
+    [TestMethod]
+    public void IoRegistersAnswer()
+    {
+        LisaBus bus = MappedIo();
+        bus.VideoBase.Should().Be(LisaBus.VideoBaseAtReset);
+        bus.Write(0xFC_E800, s_upperByte, 0x2A2A).Should().Be(BusResponse.Acknowledged);
+        bus.VideoBase.Should().Be(0x2A);
+        bus.Write(0xFC_E800, s_lowerByte, 0x1515).Should().Be(BusResponse.Acknowledged);
+        bus.VideoBase.Should().Be(0x2A);
+        bus.Read(0xFC_EFFE, s_upperByte, out ushort value).Should().Be(BusResponse.Acknowledged);
+        (value >> 8).Should().Be(0x2A);
+
+        bus.Read(0xFC_F000, s_supervisorWord, out value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0xFFFF);
+        bus.Read(0xFC_FFFE, s_supervisorWord, out value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(LisaBus.StatusIdle);
+        bus.Read(0xFC_2000, s_supervisorWord, out value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0xFFFF);
+        bus.Read(0xFC_DD80, s_lowerByte, out _).Should().Be(BusResponse.BusError);
+    }
+
+    /// <summary>
+    ///  Reset enters setup mode in context 0 and clears the latches, and leaves memory and the MMU's registers.
+    /// </summary>
+    [TestMethod]
+    public void ResetKeepsMemoryAndRegisters()
+    {
+        LisaBus bus = MappedIo();
+        bus.Ram[0x100] = 0x42;
+        foreach (uint offset in (uint[])[0xE002, 0xE006, 0xE00A, 0xE016, 0xE01A, 0xE01E])
+        {
+            bus.Read(0xFC_0000 | offset, s_supervisorWord, out _);
+        }
+
+        bus.Write(0xFC_E800, s_upperByte, 0x1000);
+        bus.Reset();
+
+        bus.Mmu.IsSetup.Should().BeTrue();
+        bus.Mmu.Context.Should().Be(0);
+        bus.DiagnosticOne.Should().BeFalse();
+        bus.DiagnosticTwo.Should().BeFalse();
+        bus.SoftErrorDetect.Should().BeFalse();
+        bus.VerticalRetraceInterrupt.Should().BeFalse();
+        bus.HardErrorDetect.Should().BeFalse();
+        bus.VideoBase.Should().Be(LisaBus.VideoBaseAtReset);
+        bus.Ram[0x100].Should().Be(0x42);
+        bus.Mmu.ReadLimit(126).Should().Be(0x900);
+    }
+
+    /// <summary>
+    ///  Byte writes to memory change only the strobed half; an address above the installed memory is a bus error.
+    /// </summary>
+    [TestMethod]
+    public void MemoryHonorsStrobesAndSize()
+    {
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], ramSize: 0x2_0000);
+        Map(bus, segment: 0, origin: 0, limit: 0x700);
+        bus.Mmu.IsSetup = false;
+
+        bus.Write(0x00_0100, s_upperByte, 0x1111).Should().Be(BusResponse.Acknowledged);
+        bus.Write(0x00_0100, s_lowerByte, 0x2222).Should().Be(BusResponse.Acknowledged);
+        bus.Read(0x00_0100, s_supervisorWord, out ushort value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0x1122);
+
+        Map(bus, segment: 1, origin: 0x100, limit: 0x700);
+        bus.Read(0x02_0000, s_supervisorWord, out _).Should().Be(BusResponse.BusError);
+    }
+
+    /// <summary>
+    ///  Interrupt acknowledges are autovectored.
+    /// </summary>
+    [TestMethod]
+    public void InterruptsAreAutovectored()
+    {
+        LisaBus bus = new(new byte[LisaBus.BootRomSize]);
+        M68000BusAccess acknowledge = new(M68000FunctionCode.CpuSpace, M68000DataStrobes.Lower);
+        bus.Read(0xFF_FFF4, acknowledge, out _).Should().Be(BusResponse.Peripheral);
+    }
+
+    private static LisaBus MappedIo()
+    {
+        LisaBus bus = new(new byte[LisaBus.BootRomSize]);
+        Map(bus, segment: 126, origin: 0, limit: 0x900);
+        bus.Mmu.IsSetup = false;
+        return bus;
+    }
+
+    private static void Map(LisaBus bus, int segment, ushort origin, ushort limit)
+    {
+        bus.Mmu.WriteOrigin(segment, origin);
+        bus.Mmu.WriteLimit(segment, limit);
+    }
+
+    private static byte[] Rom(string source)
+    {
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource(source),
+            new AssemblyOptions(M68000Isa.Name, 0, LisaBus.BootRomSize));
+
+        result.Diagnostics.Should().BeEmpty();
+        byte[] rom = new byte[LisaBus.BootRomSize];
+        result.Sections[0].Bytes.Span.CopyTo(rom);
+        return rom;
+    }
+
+    private static void Run(M68000Processor<LisaBus> processor, int instructions)
+    {
+        for (int count = 0; count < instructions; count++)
+        {
+            do
+            {
+                processor.Step();
+            }
+            while (!processor.IsInstructionBoundary);
+        }
+    }
+}

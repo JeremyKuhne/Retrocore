@@ -27,8 +27,8 @@ namespace Retrocore.Cpu.M68000;
 ///   exception (or the line A or line F one). It takes the instructions' own exceptions (<c>TRAP</c>,
 ///   <c>TRAPV</c>, <c>CHK</c>, divide by zero, privilege violations) and address errors (and halts when one
 ///   strikes while another is being processed). <c>STOP</c> stops fetching and <c>RESET</c> takes its time, but
-///   there is no reset exception, interrupt or trace yet, so nothing ends a <c>STOP</c>, and the bus sees no reset
-///   signal. A cycle's wait clocks are counted, but a bus error ending is not taken yet.
+///   there is no reset exception, interrupt or trace yet, so only setting <see cref="Registers"/> ends a
+///   <c>STOP</c>, and the bus sees no reset signal. A cycle's wait clocks are counted, but a bus error ending is not taken yet.
 ///  </para>
 /// </remarks>
 public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint, ushort, M68000BusAccess>
@@ -107,6 +107,12 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     public bool IsHalted => _halted;
 
     /// <summary>
+    ///  Gets whether a <c>STOP</c> has stopped the 68000. <see cref="Step"/> then only idles until
+    ///  <see cref="Registers"/> is set, since no interrupt can end it yet.
+    /// </summary>
+    public bool IsStopped => _stopped;
+
+    /// <summary>
     ///  Gets or sets the registers at an instruction boundary. Setting them leaves the prefetch to be refilled from
     ///  the new program counter, in two prefetch cycles, by the next <see cref="Step"/>s; until those start, the
     ///  program counter reads back as set.
@@ -173,7 +179,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     /// <param name="registers">The registers; the program counter is the next prefetch's address.</param>
     /// <param name="ir">The next instruction's first word.</param>
     /// <param name="irc">The word after it.</param>
-    internal void LoadState(M68000Registers registers, ushort ir, ushort irc)
+    /// <param name="stopped">Whether a <c>STOP</c> has stopped the 68000, as <see cref="IsStopped"/> read it.</param>
+    internal void LoadState(M68000Registers registers, ushort ir, ushort irc, bool stopped = false)
     {
         SetRegisters(registers);
         _pc = registers.ProgramCounter;
@@ -184,12 +191,13 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _refill = false;
         _ready = true;
         _halted = false;
-        _stopped = false;
+        _stopped = stopped;
         _exceptionInProgress = false;
     }
 
     /// <summary>
-    ///  Gets the registers with the program counter as the next prefetch's address, for tests.
+    ///  Gets the registers with the program counter as the next prefetch's address, for tests; a stopped 68000 also
+    ///  needs <see cref="IsStopped"/> to resume as it was.
     /// </summary>
     /// <param name="ir">Receives the next instruction's first word.</param>
     /// <param name="irc">Receives the word after it.</param>
@@ -204,7 +212,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     }
 
     /// <summary>
-    ///  Performs one bus cycle or internal slot; once halted, idles four clocks.
+    ///  Performs one bus cycle or internal slot; once halted or stopped, idles four clocks.
     /// </summary>
     /// <exception cref="InvalidOperationException"><see cref="Registers"/> has not been set.</exception>
     public void Step()

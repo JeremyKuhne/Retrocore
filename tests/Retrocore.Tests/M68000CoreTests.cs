@@ -229,6 +229,40 @@ public class M68000CoreTests
     }
 
     /// <summary>
+    ///  STOP loads the status register and stops: the program counter reads back as the instruction after it, and
+    ///  each step idles four clocks, saved and loaded state included.
+    /// </summary>
+    [TestMethod]
+    public void StopStops()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x1000, 0x4E72, 0x2015, 0x4E71);
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                ProgramCounter = 0x1000,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        RunInstruction(processor);
+        RunInstruction(processor).Should().Be(4);
+        processor.IsStopped.Should().BeTrue();
+        processor.Registers.ProgramCounter.Should().Be(0x1004u);
+        processor.Registers.StatusRegister.Should().Be(0x2015);
+
+        M68000Registers saved = processor.SaveState(out ushort ir, out ushort irc);
+        processor.LoadState(saved, ir, irc, processor.IsStopped);
+        ulong clocks = processor.Clocks;
+        processor.Step();
+        (processor.Clocks - clocks).Should().Be(4);
+        processor.IsStopped.Should().BeTrue();
+        bus.Cycles.Should().HaveCount(2, "only the first prefetches, and nothing after STOP");
+    }
+
+    /// <summary>
     ///  An opcode the 68000 does not have, such as the 68010's MOVEC, takes the illegal instruction exception: the
     ///  opcode's own address is stacked and the 68000 continues at vector 4's handler.
     /// </summary>

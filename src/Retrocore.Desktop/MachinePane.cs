@@ -1297,10 +1297,12 @@ internal sealed class MachinePane : ScrollViewer
         }
     }
 
-    // The files Record offers: those the deck saves its tapes as, or the ones it takes for a deck that saves none. An
-    // Atari's .xex goes in but is not written.
+    // The files Record offers: those the deck records to, where it names fewer than it saves (the Model 100's records to
+    // WAV and saves its files too), else those it saves its tapes as, or the ones it takes for a deck that saves none.
+    // An Atari's .xex goes in but is not written.
     private static IReadOnlyList<string> RecordFormats(DeviceState device) =>
-        device.Info.SaveFormats.Count > 0 ? device.Info.SaveFormats : device.Info.Formats;
+        device.Info.RecordFormats.Count > 0 ? device.Info.RecordFormats
+            : device.Info.SaveFormats.Count > 0 ? device.Info.SaveFormats : device.Info.Formats;
 
     private async Task Record(DeviceState device)
     {

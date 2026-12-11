@@ -594,7 +594,7 @@ export const machines: readonly Machine[] = [
         detail: "80C85 at 2.4 MHz, a 240x64 LCD and 32 KB, from your ROM",
         configuration: { machine: "trs80-model100", model: "100" },
         diskFormats: [],
-        tapeFormats: ["wav"],
+        tapeFormats: ["wav", "ba", "do", "co"],
         basicDialects: ["model100"],
         dos: false,
         choices: [model100Ram, model100Sound]
@@ -605,7 +605,7 @@ export const machines: readonly Machine[] = [
         detail: "The Model 100 with its revised ROM: 80C85, a 240x64 LCD and 32 KB, from your ROM",
         configuration: { machine: "trs80-model100", model: "102" },
         diskFormats: [],
-        tapeFormats: ["wav"],
+        tapeFormats: ["wav", "ba", "do", "co"],
         basicDialects: ["model100"],
         dos: false,
         choices: [model100Ram, model100Sound]

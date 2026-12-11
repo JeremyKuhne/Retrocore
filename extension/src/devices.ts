@@ -1190,7 +1190,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // Record offers the formats the deck saves its tapes as, or, on a deck that writes the recording itself, the ones
     // it takes. An Atari's .xex goes in but is not written.
     const recordFilters = (device: Device): Record<string, string[]> =>
-        ({ [`${device.name} images`]: device.saveFormats?.length ? device.saveFormats : device.formats });
+        ({ [`${device.name} images`]: device.recordFormats?.length ? device.recordFormats : device.saveFormats?.length ? device.saveFormats : device.formats });
 
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", async (node?: Node) => {
         if (node === undefined || !("device" in node)) return;

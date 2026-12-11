@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Media;
 using Retrocore.Media.Tpdd;
 using System.Text.Json.Nodes;
 
@@ -35,6 +36,13 @@ internal sealed partial class Trs80Model100DebugTarget
                 Insert(path ?? throw new ArgumentException("path is required."));
                 break;
             case (Trs80Model100CassetteDrive cassette, "record"):
+                // A recording is a WAV file; a .BA, .DO or .CO file of it is saved with Save As.
+                if (path is not null && Trs80Model100FileTapeCodec.IsFileFormat(Path.GetExtension(path)))
+                {
+                    throw new ArgumentException(
+                        $"A recording is a .wav file: record to one, then save its {Path.GetExtension(path).ToUpperInvariant()} file with Save As.");
+                }
+
                 // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
                 Trs80Model100Tape blank = new();
                 string full = TapeMedia.Record(path, blank, new Trs80Model100TapeCodec());
@@ -67,26 +75,47 @@ internal sealed partial class Trs80Model100DebugTarget
     }
 
     /// <summary>
-    ///  Puts a WAV file's tape in the recorder, to play once the ROM runs the motor.
+    ///  Puts a tape in the recorder, to play once the ROM runs the motor: a WAV file's, or one of a <c>.ba</c>,
+    ///  <c>.do</c> or <c>.co</c> file, as CSAVE, SAVE "CAS:" or CSAVEM would write it (<see
+    ///  cref="Trs80Model100TapeFiles"/>).
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The new tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in. A
-    ///   changed recording in the recorder is asked about first, as a changed disk is (<see cref="MediaActions"/>).
+    ///   changed recording in the recorder is asked about first, as a changed disk is (<see cref="MediaActions"/>). A
+    ///   file's tape is named by the file's first six characters that are not spaces or dots, in capitals, and saves as
+    ///   the file again; a <c>.do</c> file's text is taken to its first <c>$1A</c>.
     ///  </para>
     /// </remarks>
-    /// <param name="path">The WAV file.</param>
-    /// <exception cref="ArgumentException">The file does not exist.</exception>
+    /// <param name="path">The WAV, <c>.ba</c>, <c>.do</c> or <c>.co</c> file.</param>
+    /// <exception cref="ArgumentException">
+    ///  The file does not exist, or its name or bytes are not a Model 100 file's.
+    /// </exception>
     /// <exception cref="InvalidDataException">The file is not a PCM or float WAV file.</exception>
     internal void Insert(string path)
     {
         string full = Path.GetFullPath(path);
         if (!File.Exists(full)) { throw new ArgumentException($"The tape {full} does not exist."); }
         byte[] bytes = File.ReadAllBytes(full);
-        Trs80Model100Tape tape = Trs80Model100Tape.FromWave(bytes);
-        MediaActions.Register(tape, full, new Trs80Model100TapeCodec(), bytes);
+        string extension = Path.GetExtension(full);
+        Trs80Model100Tape tape;
+        IImageCodec codec;
+        if (Trs80Model100FileTapeCodec.IsFileFormat(extension))
+        {
+            // The tape's name is the file's first six characters that are not spaces or dots.
+            string name = Trs80Model100TapeFiles.NameFrom(Path.GetFileNameWithoutExtension(full));
+            codec = new Trs80Model100FileTapeCodec(extension);
+            tape = Trs80Model100TapeFiles.ToTape([new(name, codec.Format, bytes)]);
+        }
+        else
+        {
+            tape = Trs80Model100Tape.FromWave(bytes);
+            codec = new Trs80Model100TapeCodec();
+        }
+
+        MediaActions.Register(tape, full, codec, bytes);
         _machine.Bus.CassetteDrive.Eject();
-        _machine.Bus.CassetteDrive.Play(tape, full);
+        _machine.Bus.CassetteDrive.Play(tape, full, codec.Format);
     }
 
     // retro/media: inserts, records and ejects the cassette's tapes.

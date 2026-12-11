@@ -57,6 +57,7 @@ internal static class DeviceJson
             ["controller"] = info.Controller,
             ["formats"] = info.Formats.ToJsonArray(),
             ["saveFormats"] = info.SaveFormats.ToJsonArray(),
+            ["recordFormats"] = info.RecordFormats.Count > 0 ? info.RecordFormats.ToJsonArray() : null,
             ["operations"] = Operations(info.Operations),
             ["tracks"] = info.Tracks,
             ["sides"] = info.Sides,

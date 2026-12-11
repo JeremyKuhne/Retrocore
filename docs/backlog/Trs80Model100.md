@@ -1,10 +1,11 @@
 # Backlog: the TRS-80 Model 100
 
-Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes but not yet byte tapes, and **phase 5's first part
-(2026-11-28)**: the ROM as an SDK source, byte-identical for both models and mapped by the debugger, its names
-started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part, BASIC's debugging, is built too
-(2026-11-28), and every module is named and documented (2026-12-08). Phase 4's first part, the RS-232 port and the
-printer, is built (2026-12-10), and the TPDD and TPDD-2 on the RS-232 port, for TS-DOS (2026-12-11).
+Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes, and `.BA`, `.DO` and `.CO` files as tapes
+(2026-12-11), and **phase 5's first part (2026-11-28)**: the ROM as an SDK source, byte-identical for both models and
+mapped by the debugger, its names started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part,
+BASIC's debugging, is built too (2026-11-28), and every module is named and documented (2026-12-08). Phase 4's first
+part, the RS-232 port and the printer, is built (2026-12-10), and the TPDD and TPDD-2 on the RS-232 port, for TS-DOS
+(2026-12-11).
 
 ## Why the Model 100
 
@@ -413,8 +414,35 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   Record and Eject), saved through a file beside the recording when it came out or the session ended, until recordings
   became changed tapes, saved like a disk ([MediaPersistence.md](MediaPersistence.md#phases), phase 4); the Machine
   view's Cassette and Sound rows; the display panel's sound.
-- **Not yet.** A byte-level tape format (no common one for the Model 100 was found). The cassette's tape is kept in the
-  recovery journal, as its half cycles, since phase 4 of [MediaPersistence.md](MediaPersistence.md#phases).
+- **Not yet.** A byte-level tape format (no common one for the Model 100 was found); the Model 100's own `.BA`, `.DO`
+  and `.CO` files stand in for one (part 3). The cassette's tape is kept in the recovery journal, as its half cycles,
+  since phase 4 of [MediaPersistence.md](MediaPersistence.md#phases).
+
+## Phase 3, part 3: files as tapes (built 2026-12-11)
+
+- **No byte format.** MAME's `trsm100` takes WAV and FLAC for its cassette (`-listmedia`), unlike the Model I's
+  `.cas`, and none was found for the Model 100 elsewhere, so the user chose its own files as its byte tapes.
+- **The blocks**, from a `CSAVE` recording and the ROM's source (`Files.asm`, `Devices.asm`): the motor's wait, 512
+  leader bytes of `$55` and a `$7F` with no start bits, then bytes of a start bit of 0 and eight, most significant
+  first, each byte's first half cycle stretched by the ROM's work; a checksum (the negated sum, leaving out the kind or
+  the `$8D` mark) and 20 zeros end each block. A `.BA` file's length leaves out its zero link; a `.CO` file's header
+  holds its load address, length and entry; a `.DO` file is 256-byte blocks padded with `$1A`.
+- **Built.** [`Trs80Model100TapeFiles`](../../src/Retrocore.Machines.Trs80Model100/Trs80Model100TapeFiles.cs) makes a
+  tape of files and reads them back from any tape, a WAV's or a recording's; the cassette takes `.ba`, `.do` and `.co`
+  files, and **Save As** writes a tape's file of that kind, asking before leaving out its others. The ROM's `CLOAD`,
+  `CLOADM` and `OPEN "CAS:"` read the tapes; a `.ba` file's tape has a recording's blocks byte for byte. Save As
+  keeps a tape's last file of the kind, asking first when the tape is more than that file; Record takes only WAV.
+- **Not the ROM's.** A text of a whole number of blocks gets a block of `$1A`, which the ROM's `CLOSE` leaves out, so
+  a reader finds its end (a review's probe through the ROM, unkept, saw the ROM reading its own such text, saved before
+  a `CSAVE`, give `?IO Error`); reading one the ROM saved, the text ends where no data block follows within half as long
+  again as a block's gap, timed in cycles, so noise in a recording's gap counts for its time and not for the bits it
+  makes. The tape stops while the ROM turns the motor off between blocks, so the program's time between them is not on
+  it; a recording made with the recorder running regardless may hold a later block the reader does not take. A text
+  block that fails its checksum or is cut short leaves the file out. The header's bytes the ROM takes from memory and
+  does not use (past a `.CO` file's six) are zeros. A data block's sync in a recording's noise, followed by `$8D` and a
+  failing checksum, by chance, leaves its file out; and an empty text, which the ROM saves as a header alone, is not
+  read. The bound applies to a `.BA` or `.CO` file's data block as to a text's. Record offers only WAV
+  (`DeviceInfo.RecordFormats`).
 
 ## Phase 5, part 1 (built 2026-11-28)
 

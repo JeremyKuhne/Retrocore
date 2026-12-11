@@ -433,15 +433,16 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   `CLOADM` and `OPEN "CAS:"` read the tapes; a `.ba` file's tape has a recording's blocks byte for byte. Save As
   keeps a tape's last file of the kind, asking first when the tape is more than that file; Record takes only WAV.
 - **Not the ROM's.** A text of a whole number of blocks gets a block of `$1A`, which the ROM's `CLOSE` leaves out, so
-  a reader finds its end (the ROM reading its own such text runs into the next file and gives `?IO Error`); reading one
-  the ROM saved, the text ends where no data block follows within half as long again as a block's gap, timed in cycles,
-  so noise in a recording's gap counts for its time and not for the bits it makes. The tape stops while the ROM turns
-  the motor off between blocks, so the program's time between them is not on it; a recording made with the recorder
-  running regardless may hold a later block the reader does not take. A text block that fails its checksum or is cut
-  short leaves the file out. The header's bytes the ROM takes from memory and does not use (past a `.CO` file's six) are
-  zeros. A data block's sync in a recording's noise, followed by `$8D` and a failing checksum, by chance, leaves its
-  file out; and an empty text, which the ROM saves as a header alone, is not read. The bound applies to a `.BA` or `.CO`
-  file's data block as to a text's. Record offers only WAV (`DeviceInfo.RecordFormats`).
+  a reader finds its end (a review's probe through the ROM, unkept, saw the ROM reading its own such text, saved before
+  a `CSAVE`, give `?IO Error`); reading one the ROM saved, the text ends where no data block follows within half as long
+  again as a block's gap, timed in cycles, so noise in a recording's gap counts for its time and not for the bits it
+  makes. The tape stops while the ROM turns the motor off between blocks, so the program's time between them is not on
+  it; a recording made with the recorder running regardless may hold a later block the reader does not take. A text
+  block that fails its checksum or is cut short leaves the file out. The header's bytes the ROM takes from memory and
+  does not use (past a `.CO` file's six) are zeros. A data block's sync in a recording's noise, followed by `$8D` and a
+  failing checksum, by chance, leaves its file out; and an empty text, which the ROM saves as a header alone, is not
+  read. The bound applies to a `.BA` or `.CO` file's data block as to a text's. Record offers only WAV
+  (`DeviceInfo.RecordFormats`).
 
 ## Phase 5, part 1 (built 2026-11-28)
 

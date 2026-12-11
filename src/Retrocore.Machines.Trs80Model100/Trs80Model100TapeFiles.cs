@@ -87,7 +87,7 @@ public static partial class Trs80Model100TapeFiles
     /// <returns>The tape, starting low with the motor's wait.</returns>
     /// <exception cref="ArgumentException">
     ///  A file's name or kind is not a tape file's, or its bytes are not as RAM holds such a file: a <c>.BA</c> file's
-    ///  lines without their zero link (an ASCII listing has none), or of none or more than 65535 bytes, or a <c>.CO</c>
+    ///  lines without their zero link (an ASCII listing has none), or of no bytes or more than 65535, or a <c>.CO</c>
     ///  file shorter than its header's length.
     /// </exception>
     public static Trs80Model100Tape ToTape(IEnumerable<Trs80Model100TapeFile> files) => ToTape(files, endWholeText: true);
@@ -243,7 +243,7 @@ public static partial class Trs80Model100TapeFiles
                 if (BasicLength(bytes) is not int length)
                 {
                     throw new ArgumentException(
-                        $"{file.Name}.BA's lines do not end with the zero link: is it an ASCII listing rather than BASIC's tokens?",
+                        $"{file.Name}.BA's lines do not end with the zero link, as an ASCII listing's or a cut-short file's do not.",
                         nameof(file));
                 }
 

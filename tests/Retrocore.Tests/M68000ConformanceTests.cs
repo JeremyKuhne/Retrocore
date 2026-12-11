@@ -121,7 +121,7 @@ public class M68000ConformanceTests
 
         // Failures without an address error come first: they are usually the simpler mistakes.
         failures.Should().BeEmpty(
-            $"{failures.Count} of {tests.Count} failed, {plain.Count} without an address error; first: {string.Join(Environment.NewLine, plain.Concat(failures).Take(5))}");
+            $"{failures.Count} of {tests.Count} failed, {plain.Count} without an address error; first: {string.Join(Environment.NewLine, plain.Concat(failures.Except(plain)).Take(5))}");
     }
 
     private static bool IsAddressError(M68000Transaction transaction) =>

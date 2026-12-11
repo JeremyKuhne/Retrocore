@@ -247,7 +247,7 @@ public sealed partial class M68000Processor<TBus>
             Act(M68000Action.Operate, (int)address, addressSize);
             if (group != 0xB) { Act(M68000Action.StoreAddress, 8 + data, Long); }
             Emit(M68000MicroKind.PrefetchLast);
-            bool register32 = addressSize == Long && mode is DataDirect or AddressDirect or Immediate;
+            bool register32 = addressSize == Long && mode is (DataDirect or AddressDirect or Immediate);
             Idle(group == 0xB ? 2 : addressSize == Word || register32 ? 4 : 2);
             return true;
         }
@@ -255,9 +255,7 @@ public sealed partial class M68000Processor<TBus>
         if (opmode < 4 || (group == 0xB && mode == DataDirect))
         {
             // <ea>,Dn; or EOR Dn,Dn, which is Dn,<ea> with a register destination.
-            if (mode > Immediate
-                || (mode == AddressDirect && (size == Byte || group is 0x8 or 0xC))
-                || (group == 0xB && opmode >= 4 && mode != DataDirect))
+            if (mode > Immediate || (mode == AddressDirect && (size == Byte || group is 0x8 or 0xC)))
             {
                 return false;
             }
@@ -353,7 +351,8 @@ public sealed partial class M68000Processor<TBus>
     private bool CompareMemory(int size, int source, int destination)
     {
         FaultProgramCounter(0);
-        // The source register steps by a word before its first read; the destination steps only after its reads.
+        // A long source steps by a word before its first read and again after; a byte or word one steps at its read.
+        // The destination steps only after its reads.
         if (size == Long)
         {
             Act(M68000Action.AddressRegister, 8 + source);

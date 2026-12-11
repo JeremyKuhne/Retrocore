@@ -25,12 +25,13 @@ internal enum M68000Operation : byte
     Compare,
 
     /// <summary>
-    ///  Adds the source and X, clearing Z only for a nonzero result.
+    ///  Adds the source and X, setting X, N, V and C, and clearing Z for a nonzero result while leaving it for zero.
     /// </summary>
     AddExtended,
 
     /// <summary>
-    ///  Subtracts the source and X, clearing Z only for a nonzero result.
+    ///  Subtracts the source and X, setting X, N, V and C, and clearing Z for a nonzero result while leaving it for
+    ///  zero.
     /// </summary>
     SubtractExtended,
 
@@ -55,7 +56,7 @@ internal enum M68000Operation : byte
     Negate,
 
     /// <summary>
-    ///  Negates with X, clearing Z only for a nonzero result.
+    ///  Negates with X, setting X, N, V and C, and clearing Z for a nonzero result while leaving it for zero.
     /// </summary>
     NegateExtended,
 
@@ -95,7 +96,8 @@ internal enum M68000Operation : byte
     SubtractAddress,
 
     /// <summary>
-    ///  Compares the whole latch with the source, sign-extended from a word if the size is word.
+    ///  Compares the whole latch with the source, sign-extended from a word if the size is word, setting N, Z, V and
+    ///  C and leaving the latch.
     /// </summary>
     CompareAddress
 }

@@ -271,9 +271,9 @@ public sealed partial class M68000Processor<TBus>
             case M68000Operation.SubtractAddress:
                 _data -= size == Word ? (uint)(short)_source : _source;
                 return;
-            default:
+            case M68000Operation.CompareAddress:
             {
-                // CompareAddress: a long comparison with the source sign-extended from a word.
+                // A long comparison with the source sign-extended from a word.
                 uint full = size == Word ? (uint)(short)_source : _source;
                 ulong difference = (ulong)_data - full;
                 uint value = (uint)difference;
@@ -281,6 +281,9 @@ public sealed partial class M68000Processor<TBus>
                 SetArithmetic(value, 0x8000_0000u, full > _data, overflow, extended: false, setExtend: false);
                 return;
             }
+
+            default:
+                throw new UnreachableException($"Unhandled 68000 operation {operation}.");
         }
 
         _data = (_data & ~mask) | result;

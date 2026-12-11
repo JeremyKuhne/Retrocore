@@ -69,7 +69,7 @@ internal static class InstructionCycles
             int? most = null;
             foreach (byte flags in s_m6809Flags)
             {
-                if (Run6809(bytes, instruction.Address, flags) is not { } cycles) { return null; }
+                if (Run6809(bytes, (ushort)instruction.Address, flags) is not { } cycles) { return null; }
                 fewest = Math.Min(fewest ?? cycles, cycles);
                 most = Math.Max(most ?? cycles, cycles);
             }
@@ -84,12 +84,12 @@ internal static class InstructionCycles
             if (instruction.Mnemonic.StartsWith("BB", StringComparison.OrdinalIgnoreCase) && bytes.Length == 3)
             {
                 int zeroPage = bytes[1];
-                if ((ushort)(zeroPage - instruction.Address) >= bytes.Length) { tested = zeroPage; }
+                if ((ushort)(zeroPage - (ushort)instruction.Address) >= bytes.Length) { tested = zeroPage; }
             }
 
             ProcessorVariant variant = M6502Isa.VariantOf(set);
-            first = Run6502(bytes, instruction.Address, variant, flags: false, tested: null);
-            second = Run6502(bytes, instruction.Address, variant, flags: true, tested);
+            first = Run6502(bytes, (ushort)instruction.Address, variant, flags: false, tested: null);
+            second = Run6502(bytes, (ushort)instruction.Address, variant, flags: true, tested);
         }
 
         if (first is not { } clear || second is not { } flagged) { return null; }
@@ -117,8 +117,8 @@ internal static class InstructionCycles
         bytes[0] = instruction.GetByte(0);
         bytes.AsSpan(1).Fill(0xFF);
         ProcessorVariant variant = M6502Isa.VariantOf(set);
-        int? straight = Run6502(bytes, instruction.Address, variant, flags: false, tested: null);
-        int? crossed = Run6502(bytes, instruction.Address, variant, flags: false, tested: null, across: true);
+        int? straight = Run6502(bytes, (ushort)instruction.Address, variant, flags: false, tested: null);
+        int? crossed = Run6502(bytes, (ushort)instruction.Address, variant, flags: false, tested: null, across: true);
         return crossed > straight ? crossed : null;
     }
 

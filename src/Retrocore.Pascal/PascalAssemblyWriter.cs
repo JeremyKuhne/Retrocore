@@ -167,7 +167,7 @@ public static partial class PascalAssemblyWriter
                 }
 
                 procedure.Starts[at] = instruction;
-                if (instruction.RelativeTarget is { } branch)
+                if ((int?)instruction.RelativeTarget is { } branch)
                 {
                     procedure.Targets.Add(branch);
                     roots.Enqueue(branch);
@@ -420,7 +420,7 @@ public static partial class PascalAssemblyWriter
             int space = text.IndexOf(' ', StringComparison.Ordinal);
             string mnemonic = space < 0 ? text : text[..space];
             string operand = space < 0 ? "" : text[(space + 1)..];
-            if (instruction.RelativeTarget is { } branch)
+            if ((int?)instruction.RelativeTarget is { } branch)
             {
                 operand = HexNumber().Replace(operand, _ => Reference(branch), 1);
             }

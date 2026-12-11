@@ -22,13 +22,15 @@ public static partial class Disassembler
     ///  Decodes one complete instruction without copying or allocating an input buffer.
     /// </summary>
     /// <param name="bytes">Bytes starting at the instruction.</param>
-    /// <param name="address">The instruction address; relative targets wrap at 16 bits.</param>
+    /// <param name="address">
+    ///  The instruction address, masked to the set's address width; relative targets wrap at that width.
+    /// </param>
     /// <param name="variant">The CPU encoding set.</param>
     /// <param name="instruction">The decoded value, or default when more bytes are required.</param>
     /// <returns>Whether enough bytes were supplied for a complete instruction.</returns>
     public static bool TryDecode(
         ReadOnlySpan<byte> bytes,
-        ushort address,
+        uint address,
         ProcessorVariant variant,
         out DisassembledInstruction instruction) =>
             TryDecode(bytes, address, M6502Isa.Get(variant), out instruction);
@@ -37,42 +39,37 @@ public static partial class Disassembler
     ///  Decodes one complete instruction of any instruction set without copying or allocating an input buffer.
     /// </summary>
     /// <param name="bytes">Bytes starting at the instruction.</param>
-    /// <param name="address">The instruction address; relative targets wrap at 16 bits.</param>
+    /// <param name="address">
+    ///  The instruction address, masked to the set's address width; relative targets wrap at that width.
+    /// </param>
     /// <param name="set">The instruction set.</param>
     /// <param name="instruction">The decoded value, or default when more bytes are required.</param>
     /// <returns>Whether enough bytes were supplied for a complete instruction.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///  The instruction is longer than <see cref="DisassembledInstruction.MaximumSize"/> bytes.
+    /// </exception>
     public static bool TryDecode(
         ReadOnlySpan<byte> bytes,
-        ushort address,
+        uint address,
         InstructionSet set,
         out DisassembledInstruction instruction)
     {
         instruction = default;
         if (!set.TryDecode(bytes, out int encoding, out int size) || bytes.Length < size) { return false; }
+        if (size > DisassembledInstruction.MaximumSize) { ThrowTooLong(set, size); }
 
-        instruction = new(address, set.Handle, (ushort)encoding, Pack(bytes, size, out byte fifthByte), (byte)size, fifthByte);
+        // The value copies the original bytes, so it never borrows the caller's span.
+        instruction = new(address & set.AddressMask, set.Handle, (ushort)encoding, bytes, size);
         return true;
-    }
-
-    // Packs the original bytes into the value so the decoded instruction never borrows the caller's span.
-    private static uint Pack(ReadOnlySpan<byte> bytes, int size, out byte fifthByte)
-    {
-        uint value = bytes[0];
-        int limit = Math.Min(size, sizeof(uint));
-        for (int index = 1; index < limit; index++)
-        {
-            value |= (uint)bytes[index] << (index * InstructionEncoding.BitsPerByte);
-        }
-
-        fifthByte = size > sizeof(uint) ? bytes[sizeof(uint)] : (byte)0;
-        return value;
     }
 
     /// <summary>
     ///  Decodes complete instructions into caller storage, reporting truncation and capacity explicitly.
     /// </summary>
     /// <param name="bytes">The encoded stream.</param>
-    /// <param name="address">The first address; subsequent addresses wrap at 16 bits.</param>
+    /// <param name="address">
+    ///  The first address, masked to the set's address width; subsequent addresses wrap at that width.
+    /// </param>
     /// <param name="variant">The CPU encoding set.</param>
     /// <param name="destination">Storage for decoded values.</param>
     /// <param name="bytesRead">Bytes consumed by complete instructions.</param>
@@ -80,7 +77,7 @@ public static partial class Disassembler
     /// <returns>Done, NeedMoreData for a truncated tail, or DestinationTooSmall.</returns>
     public static OperationStatus Decode(
         ReadOnlySpan<byte> bytes,
-        ushort address,
+        uint address,
         ProcessorVariant variant,
         Span<DisassembledInstruction> destination,
         out int bytesRead,
@@ -100,9 +97,12 @@ public static partial class Disassembler
     ///  <see cref="OperationStatus.Done"/>, <see cref="OperationStatus.DestinationTooSmall"/>, or
     ///  <see cref="OperationStatus.NeedMoreData"/> at an undecodable or truncated instruction.
     /// </returns>
+    /// <exception cref="InvalidOperationException">
+    ///  An instruction is longer than <see cref="DisassembledInstruction.MaximumSize"/> bytes.
+    /// </exception>
     public static OperationStatus Decode(
         ReadOnlySpan<byte> bytes,
-        ushort address,
+        uint address,
         InstructionSet set,
         Span<DisassembledInstruction> destination,
         out int bytesRead,
@@ -112,6 +112,7 @@ public static partial class Disassembler
 
         // The handle and first-byte map are fixed for the whole stream, so they are read once.
         ushort handle = set.Handle;
+        uint mask = set.AddressMask;
         ReadOnlySpan<uint> map = set.FirstByteMap;
         bytesRead = 0;
         instructionsWritten = 0;
@@ -133,13 +134,13 @@ public static partial class Disassembler
             }
 
             if (rest.Length < size) { return OperationStatus.NeedMoreData; }
+            if (size > DisassembledInstruction.MaximumSize) { ThrowTooLong(set, size); }
             destination[instructionsWritten++] = new(
-                unchecked((ushort)(address + bytesRead)),
+                unchecked(address + (uint)bytesRead) & mask,
                 handle,
                 (ushort)encoding,
-                Pack(rest, size, out byte fifthByte),
-                (byte)size,
-                fifthByte);
+                rest,
+                size);
 
             bytesRead += size;
         }
@@ -218,14 +219,14 @@ public static partial class Disassembler
             instruction.Postbytes.Format(
                 kind,
                 instruction.PostbyteBytes(bytes),
-                unchecked((ushort)(instruction.Address + instruction.Size)),
+                (instruction.Address + (uint)instruction.Size) & instruction.InstructionSet.AddressMask,
                 buffer,
                 ref length);
 
             return;
         }
 
-        ushort value = instruction.Field(fieldIndex);
+        uint value = instruction.Field(fieldIndex);
         switch (kind)
         {
             case OperandFieldKind.Byte or OperandFieldKind.Restart:
@@ -234,7 +235,7 @@ public static partial class Disassembler
             case OperandFieldKind.Displacement8:
                 int signed = (short)value;
                 buffer[length++] = signed < 0 ? '-' : '+';
-                AppendHex(buffer, ref length, (ushort)Math.Abs(signed), 2);
+                AppendHex(buffer, ref length, (uint)Math.Abs(signed), 2);
                 break;
             case OperandFieldKind.BitNumber:
                 buffer[length++] = (char)('0' + value);
@@ -243,6 +244,10 @@ public static partial class Disassembler
                 // Intel's RST names the restart by number; the field's value is its address.
                 buffer[length++] = (char)('0' + (value >> 3));
                 break;
+            case OperandFieldKind.Relative8 or OperandFieldKind.Relative16:
+                // A target is an address, as wide as the set's.
+                AppendHex(buffer, ref length, value, instruction.InstructionSet.Description.AddressDigits);
+                break;
             default:
                 AppendHex(buffer, ref length, value, 4);
                 break;
@@ -250,19 +255,29 @@ public static partial class Disassembler
     }
 
     /// <summary>
+    ///  Reports an encoding longer than a decoded instruction can hold, rather than losing its bytes.
+    /// </summary>
+    /// <param name="set">The instruction set that decoded it.</param>
+    /// <param name="size">The encoding's length in bytes.</param>
+    [DoesNotReturn]
+    private static void ThrowTooLong(InstructionSet set, int size) =>
+        throw new InvalidOperationException(
+            $"{set.Name} decoded a {size}-byte instruction; at most {DisassembledInstruction.MaximumSize} bytes are held.");
+
+    /// <summary>
     ///  Appends a fixed-width native hexadecimal operand to an already bounded formatting buffer.
     /// </summary>
     /// <param name="buffer">The instruction scratch buffer.</param>
     /// <param name="length">The next write position, advanced past the complete number.</param>
     /// <param name="value">The address or byte value.</param>
-    /// <param name="digits">Two for byte operands or four for addresses.</param>
-    private static void AppendHex(Span<char> buffer, ref int length, ushort value, int digits)
+    /// <param name="digits">Two for byte operands, four for words, the set's address digits for targets.</param>
+    private static void AppendHex(Span<char> buffer, ref int length, uint value, int digits)
     {
         const string HexDigits = "0123456789ABCDEF";
         buffer[length++] = '$';
         for (int shift = (digits - 1) * 4; shift >= 0; shift -= 4)
         {
-            buffer[length++] = HexDigits[(value >> shift) & 15];
+            buffer[length++] = HexDigits[(int)((value >> shift) & 15)];
         }
     }
 }

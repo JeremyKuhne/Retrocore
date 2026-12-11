@@ -338,13 +338,13 @@ internal sealed partial class AnalysisContracts
         {
             if (!_engine.TryDecode(address, out DisassembledInstruction instruction)) { continue; }
             _instructionSet.Add(address);
-            if (instruction.DirectTarget is { } target)
+            if ((ushort?)instruction.DirectTarget is { } target)
             {
                 _entered.Add(target);
                 _targets.Add(target);
             }
 
-            if (instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.ConditionalBranch && instruction.DirectTarget is { } jumped)
+            if (instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.ConditionalBranch && (ushort?)instruction.DirectTarget is { } jumped)
             {
                 if (!_jumpSites.TryGetValue(jumped, out List<ushort>? jumps)) { _jumpSites[jumped] = jumps = []; }
                 jumps.Add(address);
@@ -352,13 +352,13 @@ internal sealed partial class AnalysisContracts
 
             if (instruction.Form.FieldCount != 0
                 && !instruction.Form.IsRegisterRelative
-                && instruction.DirectTarget != instruction.Operand)
+                && (ushort?)instruction.DirectTarget != (ushort)instruction.Operand)
             {
-                _numbers.Add(instruction.Operand);
-                _numbers.Add((ushort)(instruction.Operand + 1));
+                _numbers.Add((ushort)instruction.Operand);
+                _numbers.Add((ushort)((ushort)instruction.Operand + 1));
             }
 
-            if (instruction.Flow == DisassemblyFlow.Call && instruction.DirectTarget is { } called)
+            if (instruction.Flow == DisassemblyFlow.Call && (ushort?)instruction.DirectTarget is { } called)
             {
                 if (!_callSites.TryGetValue(called, out List<ushort>? sites)) { _callSites[called] = sites = []; }
                 sites.Add(address);
@@ -420,7 +420,7 @@ internal sealed partial class AnalysisContracts
                 && _engine.TryDecode((ushort)entry.Address, out DisassembledInstruction instruction))
             {
                 if (instruction.Form.IsRegisterRelative) { continue; }
-                target = instruction.DirectTarget;
+                target = (ushort?)instruction.DirectTarget;
             }
 
             foreach (System.Text.RegularExpressions.Match name in Identifier().Matches(entry.Operand))
@@ -558,7 +558,7 @@ internal sealed partial class AnalysisContracts
             ushort address = (ushort)entry.Address;
             if (!_engine.TryDecode(address, out DisassembledInstruction composed)
                 || composed.EncodingId != instruction.EncodingId
-                || composed.Operand != instruction.Operand)
+                || composed.Operand != (ushort)instruction.Operand)
             {
                 PatchAllWritable();
                 return;
@@ -664,7 +664,7 @@ internal sealed partial class AnalysisContracts
             }
 
             if (instruction.Flow is DisassemblyFlow.Call or DisassemblyFlow.Jump or DisassemblyFlow.ConditionalBranch
-                && instruction.DirectTarget is { } target)
+                && (ushort?)instruction.DirectTarget is { } target)
             {
                 if (!_instructionSet.Contains(pc))
                 {
@@ -792,7 +792,7 @@ internal sealed partial class AnalysisContracts
                 if (_patched[(ushort)(pc + offset)]) { return null; }
             }
 
-            if (pc == site) { return index is { } value ? (ushort)(value + instruction.Operand) : null; }
+            if (pc == site) { return index is { } value ? (ushort)(value + (ushort)instruction.Operand) : null; }
             if (instruction.Flow is not (DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.Wait))
             {
                 return null;
@@ -801,7 +801,7 @@ internal sealed partial class AnalysisContracts
             InstructionEffects effects = instruction.Effects;
             if (instruction.InstructionName == "LDX" && instruction.Form.Name == "Immediate16")
             {
-                index = instruction.Operand;
+                index = (ushort)instruction.Operand;
             }
             else if (!effects.IsKnown
                 || ((effects.RegistersWritten | effects.RegistersMayWrite) & indexMask) != 0
@@ -886,7 +886,7 @@ internal sealed partial class AnalysisContracts
             if (GoesOn(flow) || MayResumeAfterBreak(instruction)) { Add(next, from); }
 
             if (flow is DisassemblyFlow.Call or DisassemblyFlow.Jump or DisassemblyFlow.ConditionalBranch
-                && instruction.DirectTarget is { } target)
+                && (ushort?)instruction.DirectTarget is { } target)
             {
                 Add(target, from);
             }

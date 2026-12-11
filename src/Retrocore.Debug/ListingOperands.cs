@@ -34,25 +34,25 @@ internal static class ListingOperands
         {
             // An opcode that implies its target, as the 8080's RST 1 does for $0008: the text may show the target
             // or a number for it, which -1 says.
-            return (instruction.DirectTarget, instruction.DirectTarget is null ? null : -1);
+            return ((int?)instruction.DirectTarget, instruction.DirectTarget is null ? null : -1);
         }
         else if (form.HasPostbyte)
         {
-            target = instruction.PostbyteReference == PostbyteReference.None ? null : instruction.Field(0);
+            target = instruction.PostbyteReference == PostbyteReference.None ? null : (int)instruction.Field(0);
         }
-        else if (instruction.RelativeTarget is { } relative) { target = relative; }
+        else if ((int?)instruction.RelativeTarget is { } relative) { target = relative; }
         else if (form.IsRegisterRelative) { return (null, null); }
         else if (form.Role == OperandRole.None)
         {
             // A restart's text gives its number or its address, as RST 1 and RST $08 do.
-            return (instruction.DirectTarget, instruction.DirectTarget is null ? null : -1);
+            return ((int?)instruction.DirectTarget, instruction.DirectTarget is null ? null : -1);
         }
         else if (directPage is { } page && form.Field(0) == OperandFieldKind.Byte)
         {
-            int offset = instruction.Operand & 0xFF;
+            int offset = (int)instruction.Operand & 0xFF;
             return page < 0 ? (null, null) : ((page << 8) | offset, offset);
         }
-        else { target = instruction.Operand; }
+        else { target = (int)instruction.Operand; }
 
         return (target, target);
     }

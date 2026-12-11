@@ -373,7 +373,7 @@ internal sealed class AnalysisEngine
             _decoded[offset] = instruction;
             _instructionCount++;
             AddReferences(in instruction);
-            if (_project.Mode == DisassemblyMode.Flow && instruction.DirectTarget is { } target)
+            if (_project.Mode == DisassemblyMode.Flow && (ushort?)instruction.DirectTarget is { } target)
             {
                 Enqueue(target, entryPoint: false);
             }
@@ -389,7 +389,7 @@ internal sealed class AnalysisEngine
             offset += instruction.Size;
 
             if (instruction.Flow == DisassemblyFlow.Call
-                && instruction.DirectTarget is { } callee
+                && (ushort?)instruction.DirectTarget is { } callee
                 && _project.Calls.TryGetValue(callee, out AnalysisCall? call))
             {
                 if (instruction.Encoding.IsConditional)
@@ -485,7 +485,7 @@ internal sealed class AnalysisEngine
     /// <param name="instruction">The indirect jump.</param>
     private void FollowIndirectJump(in DisassembledInstruction instruction)
     {
-        ushort pointer = instruction.Operand;
+        ushort pointer = (ushort)instruction.Operand;
         if (instruction.InstructionSet.Endianness == Endianness.Big)
         {
             FollowVector(pointer, (ushort)(pointer + 1), pointer);
@@ -499,7 +499,7 @@ internal sealed class AnalysisEngine
             high = (ushort)(pointer & ~byte.MaxValue);
             _diagnostics.Add(new(
                 "RCDIS008",
-                instruction.Address,
+                (ushort)instruction.Address,
                 $"{instruction} reads its high byte from ${high:X4} on NMOS processors."));
         }
 
@@ -545,7 +545,7 @@ internal sealed class AnalysisEngine
     /// <param name="instruction">The newly accepted instruction.</param>
     private void AddReferences(in DisassembledInstruction instruction)
     {
-        if (instruction.DirectTarget is { } target)
+        if ((ushort?)instruction.DirectTarget is { } target)
         {
             DisassemblyReferenceKind kind = instruction.Flow switch
             {
@@ -554,7 +554,7 @@ internal sealed class AnalysisEngine
                 _ => DisassemblyReferenceKind.Branch
             };
 
-            AddReference(instruction.Address, target, kind);
+            AddReference((ushort)instruction.Address, target, kind);
         }
 
         OperandForm form = instruction.Form;
@@ -569,13 +569,13 @@ internal sealed class AnalysisEngine
 
             if (instruction.Flow == DisassemblyFlow.IndirectJump)
             {
-                AddReference(instruction.Address, instruction.Operand, DisassemblyReferenceKind.IndirectJump);
+                AddReference((ushort)instruction.Address, (ushort)instruction.Operand, DisassemblyReferenceKind.IndirectJump);
             }
             else if (reference == PostbyteReference.Pointer)
             {
-                AddReference(instruction.Address, instruction.Operand, DisassemblyReferenceKind.Read);
+                AddReference((ushort)instruction.Address, (ushort)instruction.Operand, DisassemblyReferenceKind.Read);
             }
-            else if (instruction.DirectTarget is null)
+            else if ((ushort?)instruction.DirectTarget is null)
             {
                 DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
                 {
@@ -584,7 +584,7 @@ internal sealed class AnalysisEngine
                     _ => DisassemblyReferenceKind.Read
                 };
 
-                AddReference(instruction.Address, instruction.Operand, kind);
+                AddReference((ushort)instruction.Address, (ushort)instruction.Operand, kind);
             }
 
             return;
@@ -596,15 +596,15 @@ internal sealed class AnalysisEngine
             // A jump through a register, such as the Z80's JP [HL], encodes no address.
             if (form.FieldCount != 0)
             {
-                AddReference(instruction.Address, instruction.Operand, DisassemblyReferenceKind.IndirectJump);
+                AddReference((ushort)instruction.Address, (ushort)instruction.Operand, DisassemblyReferenceKind.IndirectJump);
             }
         }
         else if (form.Role == OperandRole.Pointer)
         {
             // Indirect stores read their pointer; their eventual write address requires register/RAM state.
-            AddReference(instruction.Address, instruction.Operand, DisassemblyReferenceKind.Read);
+            AddReference((ushort)instruction.Address, (ushort)instruction.Operand, DisassemblyReferenceKind.Read);
         }
-        else if (form.Role == OperandRole.Memory && (instruction.RelativeTarget is not null || instruction.DirectTarget is null))
+        else if (form.Role == OperandRole.Memory && ((ushort?)instruction.RelativeTarget is not null || (ushort?)instruction.DirectTarget is null))
         {
             // A direct jump, call or absolute branch's address is its target, recorded above.
             DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
@@ -614,7 +614,7 @@ internal sealed class AnalysisEngine
                 _ => DisassemblyReferenceKind.Read
             };
 
-            AddReference(instruction.Address, instruction.Operand, kind);
+            AddReference((ushort)instruction.Address, (ushort)instruction.Operand, kind);
         }
     }
 

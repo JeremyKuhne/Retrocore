@@ -294,10 +294,10 @@ internal sealed partial class SourceMapModule : IDebugModule
         if (form.FieldCount == 0) { return null; }
         if (form.HasPostbyte)
         {
-            return instruction.PostbyteReference == PostbyteReference.None ? null : instruction.Field(0);
+            return instruction.PostbyteReference == PostbyteReference.None ? null : (ushort)instruction.Field(0);
         }
 
-        return form.Role == OperandRole.None || form.IsRegisterRelative ? null : instruction.Operand;
+        return form.Role == OperandRole.None || form.IsRegisterRelative ? null : (ushort)instruction.Operand;
     }
 
     // The constants an operand's names can mean.

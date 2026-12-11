@@ -101,7 +101,7 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
     {
         if (!GoesOn(instruction.Flow)) { return []; }
         if (instruction.Flow != DisassemblyFlow.Call
-            || instruction.DirectTarget is not { } callee
+            || (ushort?)instruction.DirectTarget is not { } callee
             || !Hints.Calls.TryGetValue(callee, out AnalysisCall? call))
         {
             return [next];

@@ -39,6 +39,7 @@ internal static class Codicon
         ["extensions"] = '\uEAE6',
         ["file-binary"] = '\uEAE8',
         ["file-code"] = '\uEAE9',
+        ["folder"] = '\uEA83',
         ["game"] = '\uEC17',
         ["history"] = '\uEA82',
         ["info"] = '\uEA74',

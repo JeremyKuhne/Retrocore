@@ -39,9 +39,11 @@ run as well.
 | Option ROM | `$0000`-`$7FFF` | Up to 32 KB (`optionRom`); an empty socket reads `$FF`. |
 | UART | Ports `$C0`-`$CF`, `$D0`-`$DF` | The IM6402 ([`Uart6402`](../src/Retrocore.Machines.Chips/Uart6402.cs)), clocked by the 81C55's timer, on the RS-232 connector or the modem as port B bit 3 picks ([`Trs80Model100Serial`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100Serial.cs)); its received data drives RST 6.5. |
 | Printer | Port A, `$E0` bit 1, port C | The parallel printer port: the byte on port A as STROBE goes active. |
+| Disk drive | The RS-232 connector, port C bits 4 and 5 | A Portable Disk Drive or Portable Disk Drive 2 ([`Trs80Model100DiskDrive`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100DiskDrive.cs)) with a `.pdd1` or `.pdd2` disk or a host folder, plugged in while it holds one. |
 
-The cassette, the buzzer, the RS-232 port and the printer are connected (see [The cassette](#the-cassette),
-[Sound](#sound) and [The serial port and printer](#the-serial-port-and-printer)). The modem (`$A0`) has no telephone
+The cassette, the buzzer, the RS-232 port, the printer and a Portable Disk Drive are connected (see
+[The cassette](#the-cassette), [Sound](#sound), [The serial port and printer](#the-serial-port-and-printer) and
+[The disk drive](#the-disk-drive)). The modem (`$A0`) has no telephone
 line and the bar-code wand is not there.
 
 **The CPU and interrupts.** The clock's TP drives RST 7.5, whose handler at `$003C` scans the keyboard every third
@@ -104,6 +106,7 @@ view and breakpoints as the other machines:
 - `files`: host files to put in RAM's directory, so the menu lists them (see [Files](#files));
 - `cassette`: a WAV file's tape to put in the recorder (see [The cassette](#the-cassette)); `fastCassette`, true by
   default, runs the machine as fast as it can while the motor moves a tape;
+- `tpdd`: a `.pdd1` or `.pdd2` disk image, or a folder, to put in the disk drive (see [The disk drive](#the-disk-drive));
 - `sound`: `speaker` (the default) plays the buzzer, `off` doesn't.
 
 A `source` or `program` loads at `$E000` by default, once the ROM has had 3 seconds to set up its RAM
@@ -199,7 +202,7 @@ its first read with fewer than 3 characters queued. A character that arrives bef
 and sets the overrun bit, as the IM6402's data sheet has it; the host's never do. BASIC's `LINE INPUT #` reads the
 character after a carriage return to see whether it is a line feed, so a line the host sends ends with both; text sent
 from the host's **Send** goes with its line endings as carriage returns, so end it with an empty line too. CTS and DSR
-read not asserted, and the ROM does not wait for them. With port B bit 3 set the UART is on the modem instead, which
+read not asserted while the disk drive is unplugged, and the ROM does not wait for them. With port B bit 3 set the UART is on the modem instead, which
 has no line: what it sends is lost and nothing arrives. A state the debugger goes back to keeps the UART, a character
 in the middle of sending included, but not the host's files: running on sends again what it sends again.
 
@@ -210,6 +213,38 @@ STROBE (port `$E0` bit 1), and the byte goes to the file Record names (`.txt` or
 `PRINT #` to `COM:` sends the same bytes as MAME 0.264's `trsm100` sends to its null modem (checked 2026-12-10, at
 9600 baud, 8N1). MAME's centronics printer never reads ready to the ROM, so the printer was checked against the
 ROM's own code, and the receiving side against the ROM's queue, not MAME.
+
+## The disk drive
+
+The `tpdd` device is a Tandy Portable Disk Drive on the RS-232 connector, at the protocol level
+([`TpddDrive`](../src/Retrocore.Machines.Chips/Tpdd/TpddDrive.cs)): it answers what TS-DOS, Floppy and the other
+DOSes send it from a disk or a folder, and it is plugged in only while it holds one.
+
+- **A disk image.** **Insert** in the **Drives** view, or the launch's `tpdd`, takes a `.pdd1` image (bkw777's dl2
+  and pdd.sh), which makes the drive a TPDD (26-3808, 100 KB, one directory of 40 files), or a `.pdd2`, a TPDD-2
+  (26-3814, 200 KB as two banks). The disk is a disk like any other: the machine writes it in memory, and it is saved
+  to its image, kept in the recovery journal and undone as a disk is ([MediaPersistence.md](MediaPersistence.md)).
+- **A folder.** **Insert Folder** serves a folder on the host as a TPDD's disk, its files those whose names fit:
+  a file TS-DOS saves is in the folder at once, there is nothing to save, and a restore of the machine's state does
+  not undo it. The Model 100's 6.2 names are padded before the dot (`TEST  .DO`), so a host's `TEST.DO` is listed
+  that way and a name saved that way is written without the spaces. A folder is never formatted, and names Windows
+  takes as devices are refused.
+- **The line.** While plugged in, the drive's cable asserts CTS and DSR (port C bits 4 and 5), which TS-DOS checks
+  first; the drive takes what the UART sends, XON and XOFF among it as data, and answers at the line's rate whether or
+  not the machine reads it, as a drive does. Empty, it is unplugged, and the port is the host's again.
+
+The disks' files are as Tandy's *Portable Disk Drive Software Manual* (26-3808S) lays them out: 40 file control blocks
+and a space management table in a directory sector, and each file's sectors chained through their ID sections. The
+directory is kept sorted, and a TPDD lists it as its firmware does: the files whose attribute is the one asked for,
+then the rest from the top, each "next" by its own request's attribute, which is how TS-DOS, asking for the first with
+`F` and the others with `$F6`, lists every file. TS-DOS tells the drives apart by their answers to `$08` and the
+carriage returns after it: a TPDD answers them in its FDC-emulation mode, a TPDD-2 answers `$08` with a parameter
+error. Both drives' requests, the TPDD's FDC-emulation mode and the TPDD-2's sector buffer are supported
+([backlog](backlog/Trs80Model100.md#phase-4-part-2-the-tpdds-drive-built-2026-12-11)).
+
+TS-DOS 4.10, installed over the line as its loader is (`RUN "COM:98N1E"`), lists, loads and saves through the drive
+with a `.pdd1` disk, a `.pdd2` disk and a folder (`Trs80Model100TpddTests`, which need the ROM and TS-DOS's loader
+and are inconclusive without them).
 
 ## The ROM's source
 

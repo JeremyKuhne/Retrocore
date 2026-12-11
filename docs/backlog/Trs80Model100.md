@@ -4,7 +4,7 @@ Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes but not yet byt
 (2026-11-28)**: the ROM as an SDK source, byte-identical for both models and mapped by the debugger, its names
 started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part, BASIC's debugging, is built too
 (2026-11-28), and every module is named and documented (2026-12-08). Phase 4's first part, the RS-232 port and the
-printer, is built (2026-12-10), and the TPDD's drive (2026-12-11); connecting it to the Model 100 comes next.
+printer, is built (2026-12-10), and the TPDD and TPDD-2 on the RS-232 port, for TS-DOS (2026-12-11).
 
 ## Why the Model 100
 
@@ -551,8 +551,27 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   the chain's end.
 - **Also open.** A data disk, such as Sardine's dictionary, has no directory, and is listed here as whatever its
   sector 0 holds; a real drive presumably does the same.
-- **Next.** The drive on the Model 100's RS-232 port, with a disk image or a host folder in it, for TS-DOS; the
-  images in the recovery journal's codecs.
+- **Next.** The drive on the Model 100's RS-232 port (part 3).
+
+## Phase 4, part 3: the drive on the Model 100 (built 2026-12-11)
+
+- **The drive on the line.** [`Trs80Model100DiskDrive`](../../src/Retrocore.Machines.Trs80Model100/Trs80Model100DiskDrive.cs),
+  the `tpdd` device, holds a `.pdd1` or `.pdd2` disk (the host's medium, saved, journalled and undone as a disk is) or
+  a host folder, and is on the RS-232 connector while it holds one. Its cable asserts CTS and DSR (port C bits 4 and
+  5), which TS-DOS checks before it sends; what the UART sends goes to the drive, XON and XOFF as data; and its answers
+  come at the line's rate whether or not they are read, so the answers to TS-DOS's probe it does not read are overrun,
+  as a real drive's are. The bus's state keeps the drive's.
+- **The TPDD's firmware.** TS-DOS left the first file out of a TPDD's listing until the drive listed as the TPDD's own
+  firmware (the Brother FB-100 ROM, `$FB93`) does: the files with the attribute asked for, then the rest from the top,
+  each "next" by its request's attribute, with the directory kept sorted and packed. TS-DOS asks for the first with
+  `F` and the rest with `$F6`, and drops the first answer when it takes the drive for a TPDD (by its answer to the
+  carriage returns after `$08`), so it lists every file. The TPDD-2's firmware lists in order.
+- **The debugger and the editors.** **Insert** takes an image, **Insert Folder** (VS Code and the Desktop app; the new
+  `folder` media operation) a folder, and the launch's `tpdd` either; write protection and eject as for a disk.
+- **Checked.** TS-DOS 4.10, installed by its loader down the line, lists a `.pdd1` disk and a `.pdd2` disk, saves to a
+  blank disk (a 6.2 name, padded) and to a folder, and loads from a folder (`Trs80Model100TpddTests`).
+- **Open.** The TPDD-2's own listing beyond what TS-DOS needs; Floppy (the utility disk's) and the drives' boot
+  (initialization) mode, which loads it, are not tried.
 
 ## Still open
 

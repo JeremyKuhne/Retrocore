@@ -259,7 +259,7 @@ public class M68000CoreTests
         processor.Step();
         (processor.Clocks - clocks).Should().Be(4);
         processor.IsStopped.Should().BeTrue();
-        bus.Cycles.Should().HaveCount(2, "only the first prefetches, and nothing after STOP");
+        bus.Cycles.Should().HaveCount(2, "only the refill's two prefetches, none after STOP");
     }
 
     /// <summary>

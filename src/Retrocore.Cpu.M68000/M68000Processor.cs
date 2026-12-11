@@ -28,7 +28,8 @@ namespace Retrocore.Cpu.M68000;
 ///   <c>TRAPV</c>, <c>CHK</c>, divide by zero, privilege violations) and address errors (and halts when one
 ///   strikes while another is being processed). <c>STOP</c> stops fetching and <c>RESET</c> takes its time, but
 ///   there is no reset exception, interrupt or trace yet, so only setting <see cref="Registers"/> ends a
-///   <c>STOP</c>, and the bus sees no reset signal. A cycle's wait clocks are counted, but a bus error ending is not taken yet.
+///   <c>STOP</c>, and the bus sees no reset signal. A cycle's wait clocks are counted, but a bus error ending is
+///   not taken yet.
 ///  </para>
 /// </remarks>
 public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint, ushort, M68000BusAccess>
@@ -197,7 +198,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
 
     /// <summary>
     ///  Gets the registers with the program counter as the next prefetch's address, for tests; a stopped 68000 also
-    ///  needs <see cref="IsStopped"/> to resume as it was.
+    ///  needs <see cref="IsStopped"/> to resume as it was. A halted 68000, or one processing an address error, cannot
+    ///  be saved: loading clears both.
     /// </summary>
     /// <param name="ir">Receives the next instruction's first word.</param>
     /// <param name="irc">Receives the word after it.</param>

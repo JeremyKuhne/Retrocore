@@ -10,7 +10,8 @@ public static partial class Trs80Model100TapeFiles
     ///  Reads a tape's bits: finds a block's leader and sync, then its bytes, each a start bit of 0 and eight bits.
     /// </summary>
     /// <param name="bits">The tape's bits, a 1 as true.</param>
-    private sealed class BitReader(List<bool> bits)
+    /// <param name="ends">The CPU cycles from the tape's start to the end of each bit.</param>
+    private sealed class BitReader(List<bool> bits, List<long> ends)
     {
         // The end of a leader and the sync: $55 then $7F, the most significant bits first.
         private static readonly bool[] s_sync =
@@ -20,6 +21,15 @@ public static partial class Trs80Model100TapeFiles
         ///  Gets or sets the bit read next.
         /// </summary>
         internal int Position { get; set; }
+
+        /// <summary>
+        ///  Gets the CPU cycles from one bit to another, the first's start to the end of the one before the second.
+        /// </summary>
+        /// <param name="from">The first bit.</param>
+        /// <param name="to">The bit after the last.</param>
+        /// <returns>The cycles.</returns>
+        internal long Cycles(int from, int to) =>
+            to == 0 ? 0 : ends[to - 1] - (from == 0 ? 0 : ends[from - 1]);
 
         /// <summary>
         ///  Moves past the next block's sync, if there is one.

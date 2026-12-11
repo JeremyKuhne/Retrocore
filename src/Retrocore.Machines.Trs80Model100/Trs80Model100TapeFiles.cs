@@ -27,7 +27,8 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   bytes its load address, length and entry; a <c>.DO</c> file's is blocks of <c>$8D</c> and 256 bytes of its text,
 ///   the last padded with <c>$1A</c>, the checksums leaving out the <c>$8D</c>. A text of a whole number of blocks gets
 ///   a block of <c>$1A</c> after it, so a reader finds its end, which the ROM's own <c>CLOSE</c> leaves out; reading
-///   one the ROM saved, the text ends where the next block is not its own, or is further than a block's gap. The
+///   one the ROM saved, the text ends where the next block is not one of its data blocks or is further on than half
+///   as long again as a block's gap. The
 ///   header's bytes the ROM takes from memory and does not use are written as zeros.
 ///  </para>
 /// </remarks>
@@ -46,10 +47,6 @@ public static partial class Trs80Model100TapeFiles
     private const int HeaderFields = 10;
     private const int TextBlock = 256;
 
-    // A data byte's bits, its start bit and eight, and a leader byte's eight.
-    private const int DataByteBits = 9;
-    private const int LeaderByteBits = 8;
-
 
     // Half cycles in the 80C85's cycles: a 1's and a 0's, a leader byte's and a data byte's first half, which the ROM's
     // work between bytes stretches, and the motor's wait to reach speed before a block, as a recording of CSAVE has
@@ -61,12 +58,17 @@ public static partial class Trs80Model100TapeFiles
     private const int MotorWait = 1_573_958;
 
     /// <summary>
-    ///  The most bits from a block's checksum to the next block's sync: its 20 zeros, the leader and the sync, and the
-    ///  motor's wait, which a recording's noise may make as many bits as it holds cycles of 2400 Hz. A text's next
-    ///  block is no further, or it is not the text's own but a later file's, whose header was lost.
+    ///  Gets the CPU cycles of a block's gap as the ROM writes it, from the checksum before it to its sync's end: the 20
+    ///  zeros, the motor's wait and the leader and sync.
     /// </summary>
-    internal const int NextBlockBits =
-        (TrailingZeros * DataByteBits) + ((LeaderBytes + 1) * LeaderByteBits) + (MotorWait / (2 * OneHalf)) + 1;
+    internal static long GapCycles { get; } = Gap();
+
+    /// <summary>
+    ///  Gets the most CPU cycles from a block's checksum to the next block's sync for the next to be a text's own: half
+    ///  as long again as the ROM's gap. A later file's block, whose header was lost, is a whole header further on, about
+    ///  twice the gap. Time, unlike bits, does not grow with noise in the gap.
+    /// </summary>
+    internal static long NextBlockCycles => GapCycles * 3 / 2;
 
     // A half cycle shorter than a 1800 Hz cycle's is a 1's.
     private const int Threshold = Trs80Model100Timing.ClockHertz / 1800 / 2;
@@ -101,12 +103,14 @@ public static partial class Trs80Model100TapeFiles
     /// </summary>
     /// <param name="tape">The tape.</param>
     /// <returns>
-    ///  The files, in the tape's order; a file whose data is cut short or fails its checksum is left out.
+    ///  The files, in the tape's order; a file whose data, or any of a text's blocks, is cut short or fails its
+    ///  checksum is left out.
     /// </returns>
     public static IReadOnlyList<Trs80Model100TapeFile> FromTape(Trs80Model100Tape tape)
     {
         ArgumentNullException.ThrowIfNull(tape);
-        BitReader reader = new(Bits(tape.HalfCycles));
+        (List<bool> bits, List<long> ends) = Bits(tape.HalfCycles);
+        BitReader reader = new(bits, ends);
         List<Trs80Model100TapeFile> files = [];
         while (reader.NextBlock())
         {
@@ -155,9 +159,9 @@ public static partial class Trs80Model100TapeFiles
         return new(name, "CO", [.. fields[..6], .. bytes]);
     }
 
-    // A text's blocks, to the first $1A; the ROM's CLOSE writes no block of $1A after a text of whole blocks, so one
-    // ends too where the next block is not one of its data blocks, is further than a block's gap (NextBlockBits), or
-    // the tape ends.
+    // A text's blocks, to the first $1A. The ROM's CLOSE writes no block of $1A after a text of whole blocks, so one ends
+    // too where no next block follows within NextBlockCycles or the next is not a data block; a data block that fails
+    // its checksum or is cut short is damage, which leaves the file out.
     private static Trs80Model100TapeFile? ReadText(BitReader reader, string name)
     {
         List<byte> text = [];
@@ -165,7 +169,9 @@ public static partial class Trs80Model100TapeFiles
         while (true)
         {
             int before = reader.Position;
-            if (Data(reader, TextBlock, within: NextBlockBits) is not { } block)
+            (byte[]? block, bool damaged) = NextData(reader, TextBlock, NextBlockCycles);
+            if (damaged) { return null; }
+            if (block is null)
             {
                 reader.Position = before;
                 return blocks == 0 ? null : new(name, "DO", [.. text, EndOfText]);
@@ -183,18 +189,19 @@ public static partial class Trs80Model100TapeFiles
         }
     }
 
-    // A data block's bytes: the next block, its sync within so many bits of here, its mark, the bytes, and a checksum
-    // that holds.
-    private static byte[]? Data(BitReader reader, int length, int within = int.MaxValue)
+    // A data block's bytes, or null for none or a damaged one.
+    private static byte[]? Data(BitReader reader, int length) => NextData(reader, length, long.MaxValue).Bytes;
+
+    // The next data block, its sync within so many CPU cycles of here: its bytes, after its mark, with a checksum that
+    // holds. None is there when no block's sync is near enough or its mark is not a data block's; one is damaged when
+    // its mark is a data block's but its bytes are cut short or fail their checksum.
+    private static (byte[]? Bytes, bool Damaged) NextData(BitReader reader, int length, long within)
     {
         int from = reader.Position;
-        if (!reader.NextBlock() || reader.Position - from > within || reader.Bytes(1 + length + 1) is not { } block)
-        {
-            return null;
-        }
-
-        if (block[0] != DataMark || !Sums(block.AsSpan(1))) { return null; }
-        return block[1..^1];
+        if (!reader.NextBlock() || reader.Cycles(from, reader.Position) > within) { return (null, false); }
+        if (reader.Bytes(1) is not [DataMark]) { return (null, false); }
+        if (reader.Bytes(length + 1) is not { } block || !Sums(block)) { return (null, true); }
+        return (block[..^1], false);
     }
 
     // Whether bytes and the checksum after them add to 0.
@@ -236,14 +243,16 @@ public static partial class Trs80Model100TapeFiles
 
             case "CO":
             {
-                if (bytes.Length < 6 || (bytes[2] | (bytes[3] << 8)) != bytes.Length - 6)
+                // Bytes past the header's length, such as XMODEM's padding, are left out.
+                int length = bytes.Length < 6 ? -1 : bytes[2] | (bytes[3] << 8);
+                if (length < 0 || bytes.Length - 6 < length)
                 {
-                    throw new ArgumentException($"{file.Name}.CO's header does not give its length.", nameof(file));
+                    throw new ArgumentException($"{file.Name}.CO is shorter than its header's length.", nameof(file));
                 }
 
                 bytes.AsSpan(0, 6).CopyTo(fields);
                 Header(halves, MachineKind, name, fields);
-                Block(halves, bytes.AsSpan(6));
+                Block(halves, bytes.AsSpan(6, length));
                 break;
             }
 
@@ -387,25 +396,40 @@ public static partial class Trs80Model100TapeFiles
         }
     }
 
-    // The tape's bits: two half cycles alike are a cycle, short a 1 and long a 0; a half that does not pair with the
-    // next is passed over, so the reading finds its way back to the cycles.
-    private static List<bool> Bits(IReadOnlyList<int> halves)
+    // The tape's bits, and the CPU cycles at the end of each: two half cycles alike are a cycle, short a 1 and long a 0;
+    // a half that does not pair with the next is passed over, so the reading finds its way back to the cycles.
+    private static (List<bool> Bits, List<long> Ends) Bits(IReadOnlyList<int> halves)
     {
         List<bool> bits = [];
+        List<long> ends = [];
+        long time = 0;
         int index = 0;
         while (index + 1 < halves.Count)
         {
             bool shortFirst = halves[index] < Threshold;
             if (shortFirst != halves[index + 1] < Threshold)
             {
+                time += halves[index];
                 index++;
                 continue;
             }
 
+            time += halves[index] + halves[index + 1];
             bits.Add(shortFirst);
+            ends.Add(time);
             index += 2;
         }
 
-        return bits;
+        return (bits, ends);
+    }
+
+    // The CPU cycles of a block's gap as CSAVE writes it: the 20 zeros after a checksum, the motor's wait, the leader
+    // and the sync.
+    private static long Gap()
+    {
+        List<int> halves = [];
+        for (int zero = 0; zero < TrailingZeros; zero++) { DataByte(halves, 0); }
+        LeaderAndSync(halves);
+        return halves.Sum(half => (long)half);
     }
 }

@@ -5,6 +5,7 @@
 using Retrocore.Debug;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Media;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -274,6 +275,29 @@ public sealed class Trs80Model100CassetteTests
     }
 
     /// <summary>
+    ///  A recording of CSAVE "MY PRG", a name with a space the ROM allows and a file's tape does not, saves as its .BA
+    ///  file, the recording a loss; inconclusive without the user's ROM.
+    /// </summary>
+    [TestMethod]
+    public void RecordedSpacedNameSaves()
+    {
+        Trs80Model100Machine saver = Trs80Model100RomTests.Boot("m100.bin");
+        Trs80Model100RomTests.Type(saver, "BASIC\r");
+        saver.RunSeconds(1);
+        Trs80Model100RomTests.Type(saver, "10 PRINT 1\r");
+        Trs80Model100Tape tape = new();
+        saver.Bus.CassetteDrive.Record(tape, "tape.wav");
+        Trs80Model100RomTests.Type(saver, "CSAVE \"MY PRG\"\r");
+        saver.RunSeconds(15);
+        saver.Bus.CassetteDrive.Eject();
+
+        Trs80Model100TapeFiles.FromTape(tape).Should().ContainSingle().Which.Name.Should().Be("MY PRG");
+        EncodedImage encoded = new Trs80Model100FileTapeCodec("BA").Encode(tape.Snapshot());
+        encoded.Losses.Should().ContainSingle().Which.Should().Contain("MY PRG.BA");
+        encoded.Bytes.Should().EndWith([0x00, 0x00, 0x00]);
+    }
+
+    /// <summary>
     ///  A tape made of a .BA file loads with CLOAD and runs; inconclusive without the user's ROM.
     /// </summary>
     [TestMethod]
@@ -340,6 +364,8 @@ public sealed class Trs80Model100CassetteTests
 
         Action noLink = () => Trs80Model100TapeFiles.ToTape([new("BAD", "BA", [0x05, 0x80])]);
         noLink.Should().Throw<ArgumentException>();
+        Trs80Model100Tape paddedCode = Trs80Model100TapeFiles.ToTape([new("PAD", "CO", [.. files[2].Bytes, 0x1A, 0x1A])]);
+        Trs80Model100TapeFiles.FromTape(paddedCode).Should().ContainSingle().Subject.Bytes.Should().Equal(files[2].Bytes);
         Action badLength = () => Trs80Model100TapeFiles.ToTape([new("BAD", "CO", [0x00, 0xE0, 0x05, 0x00, 0x00, 0xE0, 0xC9])]);
         badLength.Should().Throw<ArgumentException>();
         Action kind = () => Trs80Model100TapeFiles.ToTape([new("BAD", "TXT", [1])]);
@@ -430,25 +456,33 @@ public sealed class Trs80Model100CassetteTests
         damaged[sync - 2] = damaged[sync - 1] = 1028;
         Trs80Model100Tape lost = new(startsHigh: false, damaged);
         Trs80Model100TapeFiles.FromTape(lost).Should().ContainSingle().Subject.Bytes.Should().Equal(text);
-        // The bound: a text's second block, with noise before it as a recording's motor wait may hold, is read up to
-        // NextBlockBits from the first block's checksum, and not one bit further. The gap is 180 bits of zeros and
-        // 4104 of leader and sync, the motor's wait the leader's first bit.
+        // The bound: a text's second block, with noise of any speed before it as a recording's motor wait may hold, is
+        // read up to NextBlockCycles from the first block's checksum, and not further.
         byte[] two = [.. Encoding.ASCII.GetBytes(new string('w', 300)), 0x1A];
         IReadOnlyList<int> plain = Trs80Model100TapeFiles.ToTape([new("TWO", "DO", two)]).HalfCycles;
         int wait = plain.Select((half, index) => (half, index)).Where(pair => pair.half > 100_000).ElementAt(2).index;
-        int spare = Trs80Model100TapeFiles.NextBlockBits - (180 + 4104);
+        long spare = Trs80Model100TapeFiles.NextBlockCycles - Trs80Model100TapeFiles.GapCycles;
         Trs80Model100TapeFiles.FromTape(Noisy(plain, wait, spare)).Should().ContainSingle().Subject.Bytes.Should().Equal(two);
-        Trs80Model100TapeFiles.FromTape(Noisy(plain, wait, spare + 1)).Should().ContainSingle()
+        Trs80Model100TapeFiles.FromTape(Noisy(plain, wait, spare + 120)).Should().ContainSingle()
             .Subject.Bytes.Should().HaveCount(257, "the second block is past the bound, so the text ends with the first");
+
+        // A text's second block that fails its checksum, or is cut short, is damage: the file is left out.
+        List<int> flipped = [.. plain];
+        int dataStart = wait + (513 * 16) + 18;
+        flipped[dataStart + 4] = flipped[dataStart + 5] = flipped[dataStart + 4] < 700 ? 1028 : 514;
+        Trs80Model100TapeFiles.FromTape(new Trs80Model100Tape(startsHigh: false, flipped)).Should().BeEmpty();
+        Trs80Model100Tape cutShort = new(startsHigh: false, [.. plain.Take(dataStart + 1000)]);
+        Trs80Model100TapeFiles.FromTape(cutShort).Should().BeEmpty();
 
         Trs80Model100TapeFiles.NameFrom("my game.v2").Should().Be("MYGAME");
         Action nameless = () => Trs80Model100TapeFiles.NameFrom(" . ");
         nameless.Should().Throw<ArgumentException>();
     }
 
-    // A tape with bits of 1, as noise in the motor's wait reads, before the half cycle at an index.
-    private static Trs80Model100Tape Noisy(IReadOnlyList<int> halves, int at, int bits) =>
-        new(startsHigh: false, [.. halves.Take(at), .. Enumerable.Repeat(514, 2 * bits), .. halves.Skip(at)]);
+    // A tape with noise of 60-cycle half cycles, faster than any bit, for so many CPU cycles before the half cycle at
+    // an index.
+    private static Trs80Model100Tape Noisy(IReadOnlyList<int> halves, int at, long cycles) =>
+        new(startsHigh: false, [.. halves.Take(at), .. Enumerable.Repeat(60, (int)(cycles / 120) * 2), .. halves.Skip(at)]);
 
     // Plays a tape to a fresh machine in BASIC, types what loads from it and runs for 20 seconds, then what runs it,
     // for 40, as a text of three blocks takes.

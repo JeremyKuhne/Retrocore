@@ -68,7 +68,7 @@ public sealed class Trs80Model100FileTapeCodec : IImageCodec
         // The file keeps all of a tape that is only the file, as a file's tape is; of any other, such as a recording,
         // it keeps only the file.
         List<string> losses = [];
-        if (!Trs80Model100TapeFiles.ToTape([file]).HalfCycles.SequenceEqual(tape.HalfCycles))
+        if (!IsOnly(file, tape))
         {
             losses.Add($"The tape is not kept, only its {Describe(file)}, as CSAVE would write it.");
             foreach (Trs80Model100TapeFile other in files)
@@ -78,6 +78,20 @@ public sealed class Trs80Model100FileTapeCodec : IImageCodec
         }
 
         return new(file.Bytes, losses);
+    }
+
+    // Whether a tape is a file's alone, as its tape writes it; a file a tape cannot be made of, such as one whose name
+    // CSAVE gave a space, is not.
+    private static bool IsOnly(Trs80Model100TapeFile file, Trs80Model100Tape tape)
+    {
+        try
+        {
+            return Trs80Model100TapeFiles.ToTape([file]).HalfCycles.SequenceEqual(tape.HalfCycles);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static string Describe(Trs80Model100TapeFile file) => $"{file.Name}.{file.Extension}";

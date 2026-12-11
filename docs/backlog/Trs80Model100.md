@@ -433,7 +433,9 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   `CLOADM` and `OPEN "CAS:"` read the tapes; a `.ba` file's tape has a recording's blocks byte for byte. Save As
   keeps a tape's last file of the kind, asking first when the tape is more than that file; Record takes only WAV.
 - **Not the ROM's.** A text of a whole number of blocks gets a block of `$1A`, which the ROM's `CLOSE` leaves out, so
-  a reader finds its end; reading one the ROM saved, the text ends where the blocks that follow are not its own. The
+  a reader finds its end; reading one the ROM saved, the text ends where the next block is not a data block or is
+  further on than half as long again as a block's gap, timed in cycles so noise in a recording's gap does not count.
+  A text block that fails its checksum or is cut short leaves the file out. The
   header's bytes the ROM takes from memory and does not use (past a `.CO` file's six) are zeros.
 
 ## Phase 5, part 1 (built 2026-11-28)

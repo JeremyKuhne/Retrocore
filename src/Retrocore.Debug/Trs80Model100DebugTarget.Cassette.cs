@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Media.Tpdd;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -42,6 +43,18 @@ internal sealed partial class Trs80Model100DebugTarget
                 break;
             case (Trs80Model100CassetteDrive cassette, "eject"):
                 cassette.Eject();
+                break;
+            case (Trs80Model100DiskDrive, "insert"):
+                InsertDisk(path ?? throw new ArgumentException("path is required."));
+                break;
+            case (Trs80Model100DiskDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (Trs80Model100DiskDrive drive, "writeProtect"):
+                bool writeProtected = args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required.");
+                if (drive.Disk is { } disk) { disk.IsWriteProtected = writeProtected; }
+                else if (drive.Folder is { } folder) { drive.Insert(new TpddFolder(folder.Path, writeProtected)); }
+                else { throw new ArgumentException($"{drive.Info.Name} is empty."); }
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
@@ -113,6 +126,14 @@ internal sealed partial class Trs80Model100DebugTarget
             ["atEnd"] = _machine.Bus.Cassette.AtEnd
         };
 
-        return new JsonObject { ["cassette"] = cassette };
+        Trs80Model100DiskDrive disk = _machine.Bus.Serial.DiskDrive;
+        JsonObject tpdd = new()
+        {
+            ["path"] = disk.Media?.Label,
+            ["format"] = disk.Media?.Format,
+            ["writeProtected"] = disk.Media?.WriteProtected
+        };
+
+        return new JsonObject { ["cassette"] = cassette, ["tpdd"] = tpdd };
     }
 }

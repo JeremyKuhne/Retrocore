@@ -72,7 +72,7 @@ export interface Device {
     formats: string[];
     saveFormats?: string[];
     /** What can be done with its media; keys, that a tape deck has PLAY, STOP and REWIND to press on its tape. */
-    operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys" | "send")[];
+    operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys" | "send" | "folder")[];
     tracks: number;
     sides: number;
     media: Media | null;
@@ -335,6 +335,8 @@ export function contextWords(device: Device, running: boolean): string[] {
     const words = ["device", device.media ? "loaded" : "empty"];
     const live = running || device.media?.changed === true;
     if (device.operations.includes("insert")) words.push("insert");
+    // A drive that serves a host folder as its disk.
+    if (device.operations.includes("folder")) words.push("folder");
     // A deck with keys records onto its tape, or a blank one, with nothing to name; its other keys move the tape.
     const keys = hasTapeKeys(device);
     if (running && device.operations.includes("record")) words.push(keys ? "recordKey" : "record");

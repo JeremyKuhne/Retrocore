@@ -5,7 +5,9 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Media.Tpdd;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Tests;
@@ -494,6 +496,78 @@ public sealed class Trs80Model100MachineTests
         bus.Out(0xB8, 0xC3);
         machine.Run(1300);
         bus.Serial.Uart.ReceiveData.Should().Be((byte)'U');
+    }
+
+    /// <summary>
+    ///  The Portable Disk Drive is on the line while it holds a disk: its cable asserts CTS and DSR, it takes what the
+    ///  UART sends, XON and XOFF among it as data, and its answers come at the line's rate whether or not they are read,
+    ///  so one not read is overrun.
+    /// </summary>
+    [TestMethod]
+    public void DiskDriveIsOnTheLine()
+    {
+        Trs80Model100Machine machine = Build($"{Setup}\n        hlt");
+        Trs80Model100Bus bus = machine.Bus;
+        StartSerial(bus);
+        bus.Out(0xBA, 0x25);
+        (bus.In(0xBB) & 0x30).Should().Be(0x30, "nothing asserts CTS or DSR");
+        bus.Serial.DiskDrive.Connected.Should().BeFalse();
+
+        bus.Serial.DiskDrive.Insert(TpddDisk.Create(TpddModel.Tpdd1), "blank");
+        (bus.In(0xBB) & 0x30).Should().Be(0, "the drive's cable asserts both");
+        machine.Devices.Should().Contain(bus.Serial.DiskDrive);
+
+        // A stray XOFF, then the status request: the line is not held, and the drive answers.
+        SendToLine(machine, [0x13, .. "ZZ"u8, 0x07, 0x00, 0xF8]);
+        bus.Serial.Stopped.Should().BeFalse("the drive's line carries binary");
+        List<byte> answer = [];
+        for (int i = 0; i < 20_000 && answer.Count < 4; i++)
+        {
+            machine.Run(10);
+            if (bus.Serial.Uart.HasData) { answer.Add(bus.In(0xC8)); }
+        }
+
+        answer.Should().Equal(0x12, 0x01, 0x00, 0xEC);
+
+        // Unread, the answer's first bytes are overrun by its last.
+        SendToLine(machine, [.. "ZZ"u8, 0x07, 0x00, 0xF8]);
+        machine.Run(1280 * 8);
+        bus.In(0xC8).Should().Be(0xEC);
+        (bus.Serial.Uart.Status & Uart6402.OverrunError).Should().NotBe(0);
+
+        // The machine's state keeps the drive's: a request half taken is taken again after a restore.
+        SendToLine(machine, [.. "ZZ"u8, 0x07]);
+        MachineState state = machine.Capture();
+        SendToLine(machine, [0x00, 0xF8]);
+        machine.Run(1280 * 8);
+        bus.In(0xC8).Should().Be(0xEC);
+        machine.Restore(state);
+        SendToLine(machine, [0x00, 0xF8]);
+        machine.Run(1280 * 8);
+        bus.In(0xC8).Should().Be(0xEC, "the restored drive finished the request");
+
+        // Ejected, the drive is unplugged: what the UART sends is the host's again, and CTS and DSR drop.
+        bus.Serial.DiskDrive.Eject().Should().NotBeNull();
+        (bus.In(0xBB) & 0x30).Should().Be(0x30);
+        SendToLine(machine, [0x13]);
+        bus.Serial.Stopped.Should().BeTrue("XOFF is flow control again");
+    }
+
+    /// <summary>
+    ///  Sends bytes through the UART as a program does, each when the transmit buffer is empty, and runs until the last
+    ///  has left.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="bytes">The bytes.</param>
+    private static void SendToLine(Trs80Model100Machine machine, byte[] bytes)
+    {
+        foreach (byte value in bytes)
+        {
+            while ((machine.Bus.Serial.Uart.Status & Uart6402.TransmitBufferEmpty) == 0) { machine.Run(10); }
+            machine.Bus.Out(0xC8, value);
+        }
+
+        machine.Run(1280 * 2);
     }
 
     // Ports A and B as outputs, the timer at a count of 8 (19,200 baud) and the UART at 8N1.

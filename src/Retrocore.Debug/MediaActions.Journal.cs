@@ -17,6 +17,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using Retrocore.Media.Tpdd;
 
 namespace Retrocore.Debug;
 
@@ -314,6 +315,7 @@ internal static partial class MediaActions
             (nameof(CommodoreTape), CommodoreTape.SnapshotKind) => CommodoreTape.FromSnapshot(image),
             (nameof(AltairDisk), AltairDisk.SnapshotKind) => AltairDisk.Load(image),
             (nameof(AtariDisk), AtariDisk.SnapshotKind) => AtariDisk.Load(image),
+            (nameof(TpddDisk), TpddDisk.Tpdd1SnapshotKind or TpddDisk.Tpdd2SnapshotKind) => TpddDisk.Load(image),
             (nameof(AtariTape), AtariTape.SnapshotKind) => AtariTape.Load(image),
             (nameof(CassetteImage), CassetteImage.SnapshotKind) => new CassetteImage(image),
             (nameof(AltairTape), AltairTape.SnapshotKind) => new AltairTape(image),
@@ -363,6 +365,7 @@ internal static partial class MediaActions
         },
         AltairDiskCodec => new() { ["kind"] = "altairDisk" },
         AtariDiskCodec atari => new() { ["kind"] = "atariDisk", ["format"] = atari.Format },
+        TpddDiskCodec tpdd => new() { ["kind"] = "tpddDisk", ["format"] = tpdd.Format },
         AtariTapeCodec => new() { ["kind"] = "atariTape" },
         CassetteCodec => new() { ["kind"] = "cassette" },
         AltairTapeCodec => new() { ["kind"] = "altairTape" },
@@ -390,6 +393,7 @@ internal static partial class MediaActions
             "commodoreTape" => new CommodoreTapeCodec(format, (byte)(codec.Int("machine") ?? TapFormat.PetMachine), (byte)(codec.Int("video") ?? TapFormat.Pal)),
             "altairDisk" => new AltairDiskCodec(),
             "atariDisk" => AtariDiskCodec.For(format),
+            "tpddDisk" => TpddDiskCodec.For(format),
             "atariTape" => new AtariTapeCodec(),
             "cassette" => new CassetteCodec(),
             "altairTape" => new AltairTapeCodec(),

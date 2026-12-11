@@ -1200,6 +1200,14 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         }))?.[0];
         if (file) await act(node, "insert", { path: file.fsPath });
     }));
+    // A drive that serves a folder on the host as its disk, such as the Model 100's Portable Disk Drive.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insertFolder", async (node?: Node) => {
+        if (node === undefined || !("device" in node)) return;
+        const folder = (await vscode.window.showOpenDialog({
+            title: `Insert a folder in ${node.device.name}`, canSelectMany: false, canSelectFiles: false, canSelectFolders: true
+        }))?.[0];
+        if (folder) await act(node, "insert", { path: folder.fsPath });
+    }));
     // A Datasette's keys, pressed on the tape in it. RECORD with none in it puts in a blank tape, which is saved later
     // with Save As, as a changed disk is.
     for (const key of ["play", "stop", "rewind"]) {

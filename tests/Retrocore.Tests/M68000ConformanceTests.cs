@@ -45,6 +45,57 @@ public class M68000ConformanceTests
     [DataRow("JMP")]
     [DataRow("JSR")]
     [DataRow("RTS")]
+    [DataRow("ADD.b")]
+    [DataRow("ADD.w")]
+    [DataRow("ADD.l")]
+    [DataRow("SUB.b")]
+    [DataRow("SUB.w")]
+    [DataRow("SUB.l")]
+    [DataRow("AND.b")]
+    [DataRow("AND.w")]
+    [DataRow("AND.l")]
+    [DataRow("OR.b")]
+    [DataRow("OR.w")]
+    [DataRow("OR.l")]
+    [DataRow("EOR.b")]
+    [DataRow("EOR.w")]
+    [DataRow("EOR.l")]
+    [DataRow("CMP.b")]
+    [DataRow("CMP.w")]
+    [DataRow("CMP.l")]
+    [DataRow("ADDX.b")]
+    [DataRow("ADDX.w")]
+    [DataRow("ADDX.l")]
+    [DataRow("SUBX.b")]
+    [DataRow("SUBX.w")]
+    [DataRow("SUBX.l")]
+    [DataRow("CLR.b")]
+    [DataRow("CLR.w")]
+    [DataRow("CLR.l")]
+    [DataRow("NEG.b")]
+    [DataRow("NEG.w")]
+    [DataRow("NEG.l")]
+    [DataRow("NEGX.b")]
+    [DataRow("NEGX.w")]
+    [DataRow("NEGX.l")]
+    [DataRow("NOT.b")]
+    [DataRow("NOT.w")]
+    [DataRow("NOT.l")]
+    [DataRow("TST.b")]
+    [DataRow("TST.w")]
+    [DataRow("TST.l")]
+    [DataRow("ADDA.w")]
+    [DataRow("ADDA.l")]
+    [DataRow("SUBA.w")]
+    [DataRow("SUBA.l")]
+    [DataRow("CMPA.w")]
+    [DataRow("CMPA.l")]
+    [DataRow("EXT.w")]
+    [DataRow("EXT.l")]
+    [DataRow("SWAP")]
+    [DataRow("EXG")]
+    [DataRow("Scc")]
+    [DataRow("PEA")]
     public void InstructionsMatch(string file)
     {
         string root = Path.Join(ExternalTestData.Cache, Pin);
@@ -55,16 +106,26 @@ public class M68000ConformanceTests
 
         List<M68000SingleStepTest> tests = M68000SingleStepFile.Read(ExternalTestData.Read(Pin, $"v1/{file}.json.bin"));
         List<string> failures = [];
+        List<string> plain = [];
         foreach (M68000SingleStepTest test in tests)
         {
             if (Run(test) is { } failure)
             {
                 failures.Add($"{test.Name}: {failure}");
+                if (!test.Transactions.Any(IsAddressError))
+                {
+                    plain.Add($"{test.Name}: {failure}");
+                }
             }
         }
 
-        failures.Should().BeEmpty($"{failures.Count} of {tests.Count} failed; first: {string.Join(Environment.NewLine, failures.Take(5))}");
+        // Failures without an address error come first: they are usually the simpler mistakes.
+        failures.Should().BeEmpty(
+            $"{failures.Count} of {tests.Count} failed, {plain.Count} without an address error; first: {string.Join(Environment.NewLine, plain.Concat(failures.Except(plain)).Take(5))}");
     }
+
+    private static bool IsAddressError(M68000Transaction transaction) =>
+        transaction.Kind is M68000TransactionKind.ReadAddressError or M68000TransactionKind.WriteAddressError;
 
     // Runs one test, returning what differs, or null.
     private static string? Run(M68000SingleStepTest test)

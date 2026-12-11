@@ -198,8 +198,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
 
     /// <summary>
     ///  Gets the registers with the program counter as the next prefetch's address, for tests; a stopped 68000 also
-    ///  needs <see cref="IsStopped"/> to resume as it was. A halted 68000, or one processing an address error, cannot
-    ///  be saved: loading clears both.
+    ///  needs <see cref="IsStopped"/> to resume as it was. Save only once the prefetch is filled: a refill still
+    ///  pending after <see cref="Registers"/> is set is lost, and so is a halt or an address error being processed.
     /// </summary>
     /// <param name="ir">Receives the next instruction's first word.</param>
     /// <param name="irc">Receives the word after it.</param>

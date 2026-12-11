@@ -62,8 +62,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     private bool _stopped;
     private bool _ready;
 
-    // Set while a group 0 exception runs, until the handler's first instruction starts; a second address error then
-    // halts the 68000, as a double bus fault does.
+    // Set while a group 0 exception or reset runs, until the handler's first instruction starts; an address or bus
+    // error then halts the 68000, as a double bus fault does.
     private bool _exceptionInProgress;
     private ulong _clocks;
 
@@ -123,6 +123,9 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     ///  <para>
     ///   Read between boundaries, or while <see cref="IsHalted"/>, the registers show partial state and the program
     ///   counter is not meaningful.
+    ///  </para>
+    ///  <para>
+    ///   Setting them also ends a halt or a <c>STOP</c> and drops a pending reset, trace, or rise to level 7.
     ///  </para>
     /// </remarks>
     /// <exception cref="InvalidOperationException">

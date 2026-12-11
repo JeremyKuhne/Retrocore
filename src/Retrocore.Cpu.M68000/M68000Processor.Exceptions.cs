@@ -22,14 +22,20 @@ public sealed partial class M68000Processor<TBus>
     private int _vector;
 
     /// <summary>
-    ///  Gets or sets the interrupt priority level the IPL lines present, 0 for none to 7, which no mask holds off.
+    ///  Gets or sets the interrupt priority level the IPL lines present, 0 for none to 7.
     /// </summary>
     /// <remarks>
-    ///  The 68000 compares the level with the status register's mask between instructions and takes an interrupt
-    ///  when it is higher; level 7 is also taken once each time it rises to 7, even with the mask at 7. The acknowledge is a
-    ///  CPU-space read (<see cref="M68000BusAccess.IsInterruptAcknowledge"/>) of the level's address, answered with a
-    ///  vector number in the low byte, with <see cref="BusEnding.Peripheral"/> for the level's autovector, or with
-    ///  <see cref="BusEnding.BusError"/> for the spurious interrupt. An interrupt also ends a <c>STOP</c>.
+    ///  <para>
+    ///   The 68000 compares the level with the status register's mask between instructions and takes an interrupt
+    ///   when it is higher. Level 7 is also taken once when it rises to 7, even with the mask at 7: the rise is
+    ///   latched until then, unless a lower level is set first, and setting <see cref="Registers"/> clears it.
+    ///  </para>
+    ///  <para>
+    ///   The acknowledge is a CPU-space read (<see cref="M68000BusAccess.IsInterruptAcknowledge"/>) of the level's
+    ///   address, answered with a vector number in the low byte, with <see cref="BusEnding.Peripheral"/> for the
+    ///   level's autovector, or with <see cref="BusEnding.BusError"/> for the spurious interrupt. An interrupt also
+    ///   ends a <c>STOP</c>.
+    ///  </para>
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The level is outside 0 to 7.</exception>
     public int InterruptLevel
@@ -76,10 +82,8 @@ public sealed partial class M68000Processor<TBus>
             return true;
         }
 
-        // A trace or interrupt starts new exception processing: a group 0 fault in it is taken, not a double fault.
         if (_tracePending)
         {
-            _exceptionInProgress = false;
             _tracePending = false;
             Idle(4);
             Act(M68000Action.BeginTrap, 2);
@@ -93,6 +97,8 @@ public sealed partial class M68000Processor<TBus>
         int mask = (_status & InterruptMask) >> 8;
         if (_nonMaskablePending || _interruptLevel > mask)
         {
+            // An interrupt straight after a group 0 frame starts new exception processing: a fault in it is taken,
+            // not a double fault.
             _exceptionInProgress = false;
             _nonMaskablePending = false;
             Interrupt(_interruptLevel);

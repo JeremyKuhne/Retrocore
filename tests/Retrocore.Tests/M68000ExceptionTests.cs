@@ -84,24 +84,82 @@ public class M68000ExceptionTests
     public void MaskHoldsOffAllButLevelSeven()
     {
         M68000TestBus bus = Program(vector: 31);
-        bus.Load(30 * 4, 0x0000, (ushort)Handler);
         bus.Respond = (_, access, _) => access.IsInterruptAcknowledge ? BusResponse.Peripheral : BusResponse.Acknowledged;
         M68000Processor<M68000TestBus> processor = Start(bus, status: 0x2600);
         processor.InterruptLevel = 6;
+        RunInstruction(processor).Should().Be(4, "a NOP, since 6 is not above a mask of 6");
 
-        RunInstruction(processor).Should().Be(4, "a NOP, since 6 is not above the mask");
+        SetStatus(processor, 0x2700);
         processor.InterruptLevel = 7;
-        RunInstruction(processor).Should().Be(44, "the rise to 7");
+        RunInstruction(processor).Should().Be(44, "the rise to 7, with the mask at 7");
         processor.Registers.ProgramCounter.Should().Be(Handler);
         processor.Registers.StatusRegister.Should().Be(0x2700);
-
         RunInstruction(processor).Should().Be(4, "the handler's NOP: level 7 held does not interrupt again");
 
-        M68000Registers registers = processor.Registers;
-        registers.StatusRegister = 0x2600;
-        processor.Registers = registers;
-        RunInstruction(processor);
+        SetStatus(processor, 0x2600);
         RunInstruction(processor).Should().Be(44, "7 is above a mask of 6");
+    }
+
+    /// <summary>
+    ///  A rise to 7 that drops to a level the mask holds off before the 68000 reaches a boundary is not taken.
+    /// </summary>
+    [TestMethod]
+    public void LevelSevenDroppedBeforeTakenIsNotTaken()
+    {
+        M68000TestBus bus = Program(vector: 31);
+        M68000Processor<M68000TestBus> processor = Start(bus, status: 0x2700);
+        processor.InterruptLevel = 7;
+        processor.InterruptLevel = 3;
+
+        RunInstruction(processor).Should().Be(4, "a NOP");
+        processor.Registers.ProgramCounter.Should().Be(0x1002u);
+    }
+
+    /// <summary>
+    ///  A bus error while reset reads its vectors halts the 68000, as a double bus fault does.
+    /// </summary>
+    [TestMethod]
+    public void BusErrorInResetHalts()
+    {
+        M68000TestBus bus = Program(vector: 1);
+        bus.Respond = (address, _, _) => address == 4 ? BusResponse.BusError : BusResponse.Acknowledged;
+        M68000Processor<M68000TestBus> processor = new(bus);
+        processor.Reset();
+
+        for (int step = 0; step < 20 && !processor.IsHalted; step++)
+        {
+            processor.Step();
+        }
+
+        processor.IsHalted.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A prefetch the bus ends with an error takes the bus error exception with IR as it was: the frame's
+    ///  instruction word is the opcode that was running, not the word that would have followed it.
+    /// </summary>
+    [TestMethod]
+    public void BusErrorInPrefetchKeepsTheOpcode()
+    {
+        M68000TestBus bus = Program(vector: 2);
+        bus.Load(0x1000, 0x4E71, 0x7001);
+        bus.Respond = (address, _, _) => address == 0x1004 ? BusResponse.BusError : BusResponse.Acknowledged;
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                ProgramCounter = 0x1000,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = 0x2700
+            }
+        };
+
+        // The refill reads $1000 and $1002; the NOP's prefetch of $1004 faults.
+        processor.Step();
+        processor.Step();
+        RunInstruction(processor);
+        processor.Registers.ProgramCounter.Should().Be(Handler);
+        bus.Memory.AsSpan(0x8000 - 14 + 6, 2).ToArray().Should().Equal(0x4E, 0x71);
     }
 
     /// <summary>
@@ -214,6 +272,15 @@ public class M68000ExceptionTests
         RunInstruction(processor);
         bus.Cycles.Clear();
         return processor;
+    }
+
+    // Replaces the status register, then refills the prefetch from the same program counter.
+    private static void SetStatus(M68000Processor<M68000TestBus> processor, ushort status)
+    {
+        M68000Registers registers = processor.Registers;
+        registers.StatusRegister = status;
+        processor.Registers = registers;
+        RunInstruction(processor);
     }
 
     // The six bytes of a group 1 or 2 frame: the status register, then the program counter.

@@ -351,7 +351,7 @@ public sealed partial class M68000Processor<TBus>
     private bool CompareMemory(int size, int source, int destination)
     {
         FaultProgramCounter(0);
-        // A long source steps by a word before its first read and again after; a byte or word one steps at its read.
+        // A long source steps by a word before its first read and again after; a byte or word one steps before its read.
         // The destination steps only after its reads.
         if (size == Long)
         {

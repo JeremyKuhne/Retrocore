@@ -24,9 +24,9 @@ namespace Retrocore.Cpu.M68000;
 ///  </para>
 ///  <para>
 ///   So far it runs <c>NOP</c>, <c>MOVE</c>, <c>MOVEA</c>, <c>MOVEQ</c>, <c>LEA</c>, <c>PEA</c>, the branches,
-///   <c>DBcc</c>, <c>JMP</c>, <c>JSR</c> and <c>RTS</c>; <c>ADD</c>, <c>SUB</c> and <c>CMP</c> with their
-///   address, immediate and quick (or <c>CMPM</c>) forms, <c>ADDX</c> and <c>SUBX</c>; <c>AND</c>, <c>OR</c> and
-///   <c>EOR</c> with their immediate forms; and
+///   <c>DBcc</c>, <c>JMP</c>, <c>JSR</c> and <c>RTS</c>; <c>ADD</c> and <c>SUB</c> with their address,
+///   immediate, quick and extended forms; <c>CMP</c> with its address and immediate forms and <c>CMPM</c>;
+///   <c>AND</c>, <c>OR</c> and <c>EOR</c> with their immediate forms (but not to CCR or SR); and
 ///   <c>CLR</c>, <c>NEG</c>, <c>NEGX</c>, <c>NOT</c>, <c>TST</c>, <c>EXT</c>, <c>SWAP</c>, <c>EXG</c> and
 ///   <c>Scc</c>. It takes address errors (and halts when one strikes while another is being processed);
 ///   <see cref="Step"/> throws

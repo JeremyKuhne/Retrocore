@@ -969,7 +969,8 @@ overlay's base.
 | `.global Name, ...` | Like `.export`, but an undefined name is ignored. |
 | `.assert e[, "message"]` | Fails when `e` is zero once every address is known. |
 | `.error "message"`, `.fatal "message"` | Fails with the message. |
-| `.out`, `.warning` | Accepted and ignored. |
+| `.warning "message"` | A warning with the message, under the lint rule `user-warning`: `retrocore build` prints it and the editor shows it, and an `ignore=` exclusion turns it off. |
+| `.out` | Accepted and ignored. |
 
 ```asm
 Size = End - Start

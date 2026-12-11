@@ -66,4 +66,38 @@ public class AnalysisLintEditorTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    /// <summary>
+    ///  The assembler's warnings are published with the other diagnostics, each coded with its rule, and an exclusion
+    ///  turns one off.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task AssemblerWarningsArePublished()
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-warnings").FullName;
+        try
+        {
+            string path = Path.Join(directory, "test.asm");
+            const string Text = ".cpu Mos6502\n.org $6000\n    jmp ($12FF)\n";
+            File.WriteAllText(path, Text);
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            DocumentUri uri = DocumentUri.FromFileSystemPath(path);
+            workspace.Update(path, Text);
+            List<Diagnostic> published = await client.Wait(uri, found => found.Any(diagnostic => diagnostic.Code == "indirect-page-wrap"));
+            Diagnostic warning = published.Should().ContainSingle(diagnostic => diagnostic.Code == "indirect-page-wrap").Subject;
+            warning.Range.Start.Line.Should().Be(2);
+            warning.Severity.Should().Be(DiagnosticSeverity.Warning);
+
+            workspace.Update(path, Text.Replace("($12FF)", "($12FF) ; retrocore: ignore=indirect-page-wrap -- a test", StringComparison.Ordinal));
+            await workspace.IdleAsync(path, CancellationToken.None);
+            published = await client.Wait(uri, found => !found.Any(diagnostic => diagnostic.Code == "indirect-page-wrap"));
+            published.Should().NotContain(diagnostic => diagnostic.Code == "indirect-page-wrap" || diagnostic.Code == "exclusion");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }

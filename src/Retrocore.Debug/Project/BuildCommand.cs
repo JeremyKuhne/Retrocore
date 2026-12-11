@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Documentation;
+
 namespace Retrocore.Debug.Project;
 
 /// <summary>
@@ -18,10 +20,17 @@ namespace Retrocore.Debug.Project;
 ///   <c>--sdk-roms</c>, which the host reads for every command, is accepted but changes only where machines load
 ///   their ROMs.
 ///  </para>
+///  <para>
+///   A target that builds prints its warnings, as <c>path(line): warning rule: message</c>: the assembler's
+///   (<c>.warning</c>, an NMOS <c>JMP ($xxFF)</c>) and the static analyses' (<c>keeps</c>, <c>uses</c>,
+///   <c>never-taken</c>, <c>unreachable</c>), less what the sources' <c>ignore=</c> exclusions turn off, and an
+///   exclusion of those rules that turns nothing off as information. They do not fail the build unless
+///   <c>--warnings-as-errors</c> is given.
+///  </para>
 /// </remarks>
 internal static class BuildCommand
 {
-    private const string Usage = "Usage: retrocore build [--target name|--all] [--project path]";
+    private const string Usage = "Usage: retrocore build [--target name|--all] [--project path] [--warnings-as-errors]";
 
     /// <summary>
     ///  Runs the command.
@@ -30,20 +39,24 @@ internal static class BuildCommand
     /// <param name="output">Where each built target's line goes.</param>
     /// <param name="error">Where errors go.</param>
     /// <returns>
-    ///  0 when every target built; 1 when one failed, or the project could not be read or the target chosen; 2 for
-    ///  wrong arguments.
+    ///  0 when every target built; 1 when one failed, or had warnings with <c>--warnings-as-errors</c>, or the project
+    ///  could not be read or the target chosen; 2 for wrong arguments.
     /// </returns>
     internal static int Run(string[] args, TextWriter output, TextWriter error)
     {
         string? targetName = null;
         string? projectPath = null;
         bool all = false;
+        bool warningsAsErrors = false;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
             {
                 case "--all":
                     all = true;
+                    break;
+                case "--warnings-as-errors":
+                    warningsAsErrors = true;
                     break;
                 case "--target" when index + 1 < args.Length:
                     targetName = args[++index];
@@ -91,6 +104,10 @@ internal static class BuildCommand
         // they fail, the error is shown once and the project's other targets are not built.
         int failed = 0;
         Dictionary<RetrocoreProject, bool> steps = [];
+
+        // The documentation of the files the targets share, read once for the warnings; a step that writes a source
+        // runs before the first target that reads it.
+        Dictionary<string, DocumentationFile> parsed = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (ProjectTarget target in targets)
         {
             if (steps.TryGetValue(target.Project, out bool stepsRan) && !stepsRan)
@@ -121,6 +138,11 @@ internal static class BuildCommand
                 if (media.File is { } file) { output.WriteLine($"{name}: {file} ({media.FileKind})"); }
                 if (media.Image is { } image) { output.WriteLine($"{name}: {image} ({media.ImageKind})"); }
                 if (media.Note is { } note) { output.WriteLine($"{name}: {note}"); }
+                if (Warn(build, output, parsed) != 0 && warningsAsErrors)
+                {
+                    error.WriteLine($"{name}: failed, as it has warnings and --warnings-as-errors was given.");
+                    failed++;
+                }
             }
             catch (Exception exception)
                 when (exception is ProjectException or ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
@@ -131,6 +153,25 @@ internal static class BuildCommand
         }
 
         return failed == 0 ? 0 : 1;
+    }
+
+    // Prints a built target's warnings and the information on its unused exclusions, in file and line order, and
+    // returns the number of warnings.
+    private static int Warn(TargetBuild build, TextWriter output, Dictionary<string, DocumentationFile> parsed)
+    {
+        List<DocumentationDiagnostic> found = AssemblyLint.Check(
+            build.Result,
+            AssemblyLint.Documentation(build.Result, build.Target.Name, parsed));
+
+        foreach (DocumentationDiagnostic diagnostic in found
+            .OrderBy(diagnostic => diagnostic.Path, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(diagnostic => diagnostic.Line))
+        {
+            string severity = diagnostic.Severity == DocumentationSeverity.Warning ? "warning" : "info";
+            output.WriteLine($"{diagnostic.Path}({diagnostic.Line + 1}): {severity} {diagnostic.Rule}: {diagnostic.Message}");
+        }
+
+        return found.Count(diagnostic => diagnostic.Severity == DocumentationSeverity.Warning);
     }
 
     // Each step that ran, with what it read and wrote and what it printed.

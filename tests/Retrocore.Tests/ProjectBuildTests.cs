@@ -313,6 +313,50 @@ public sealed class ProjectBuildTests
         output.Should().StartWith("tool/pet: ");
     }
 
+    /// <summary>
+    ///  A target that builds prints its warnings, the assembler's and the static analyses', each with its rule and
+    ///  line; an <c>ignore=</c> exclusion turns one off, and one that turns nothing off is information. Warnings fail
+    ///  the build only with <c>--warnings-as-errors</c>.
+    /// </summary>
+    [TestMethod]
+    public void CommandPrintsWarnings()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "warn", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iiplus", "environment": "bare" } } }
+            """);
+
+        Write("main.s", """
+            Start:
+                jsr ClearA
+                jmp ($12FF)
+            .warning "Check the timing" ; retrocore: ignore=user-warning -- a test
+
+            ;; Clears A.
+            ;; Keeps: X
+            ClearA:
+                lda #0
+                ldx #1
+                rts
+            """);
+
+        string main = Path.Join(_folder, "main.s");
+        (int code, string output, string error) = Run("--project", _folder);
+        code.Should().Be(0, error);
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).Should().Equal(
+            $"{main}(3): warning indirect-page-wrap: JMP ($12FF) reads its target's high byte from $1200 on the NMOS 6502, not from $1300.",
+            $"{main}(10): warning keeps: This changes X on a path to a return, but ClearA's Keeps: lists it.");
+
+        (code, _, error) = Run("--project", _folder, "--warnings-as-errors");
+        code.Should().Be(1);
+        error.Should().Contain("warn/t: failed, as it has warnings and --warnings-as-errors was given.");
+
+        Write("main.s", "    rts ; retrocore: ignore=indirect-page-wrap -- nothing here\n");
+        (code, output, _) = Run("--project", _folder, "--warnings-as-errors");
+        code.Should().Be(0);
+        output.Should().Contain($"{main}(1): info exclusion: Nothing here breaks indirect-page-wrap; remove the exclusion.");
+    }
+
     private static (int Code, string Output, string Error) Run(params string[] args)
     {
         using StringWriter output = new() { NewLine = "\n" };

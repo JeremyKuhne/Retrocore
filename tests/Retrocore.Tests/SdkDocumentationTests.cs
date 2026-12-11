@@ -333,7 +333,9 @@ public class SdkDocumentationTests
 
         string root = Path.GetFullPath(analysis.Root);
         string folder = Path.GetDirectoryName(root) ?? "";
-        return resolver.Lint(analyses, DocumentationRules.AnalysisRules)
+        return resolver.Lint(
+                [.. analyses, .. AssemblyLint.Warnings(analysis.Result)],
+                [.. DocumentationRules.AnalysisRules, .. DocumentationRules.AssemblerRules])
             .Where(problem => Path.GetFullPath(problem.Path) == root || SourceIncludes.RootOf(Path.GetFullPath(problem.Path)) == root)
             .Select(problem => $"{label} {Path.GetRelativePath(folder, problem.Path)}:{problem.Line + 1}: {problem.Text}");
     }

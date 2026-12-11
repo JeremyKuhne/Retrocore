@@ -114,9 +114,17 @@ internal sealed partial class LanguageWorkspace
     private Dictionary<string, List<Diagnostic>> DocumentationDiagnostics(SourceAnalysis analysis)
     {
         Dictionary<DocumentationDiagnostic, (string Name, string? Alternative)> replacements = [];
-        List<DocumentationDiagnostic> own = [.. Deprecated(analysis), .. HistoricalNames(analysis, replacements)];
+        // The assembler's warnings come with the documentation's, as a successful assembly gives them at once; its
+        // rules' exclusions are checked only then.
+        List<DocumentationDiagnostic> own =
+            [.. Deprecated(analysis), .. HistoricalNames(analysis, replacements), .. AssemblyLint.Warnings(analysis.Result)];
+
+        IEnumerable<string> run = analysis.Result.Success
+            ? [.. DocumentationRules.NameRules, .. DocumentationRules.AssemblerRules]
+            : DocumentationRules.NameRules;
+
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach (DocumentationDiagnostic diagnostic in ResolverFor(analysis).Lint(own, DocumentationRules.NameRules))
+        foreach (DocumentationDiagnostic diagnostic in ResolverFor(analysis).Lint(own, run))
         {
             string path = Path.GetFullPath(diagnostic.Path);
             if (!byFile.TryGetValue(path, out List<Diagnostic>? list)) { byFile[path] = list = []; }

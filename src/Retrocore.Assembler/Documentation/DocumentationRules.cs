@@ -127,6 +127,16 @@ public static class DocumentationRules
     public const string Unreachable = "unreachable";
 
     /// <summary>
+    ///  A <c>.warning</c> directive's message.
+    /// </summary>
+    public const string UserWarning = "user-warning";
+
+    /// <summary>
+    ///  An NMOS 6502 <c>JMP ($xxFF)</c>, which reads its target's high byte from <c>$xx00</c>.
+    /// </summary>
+    public const string IndirectPageWrap = "indirect-page-wrap";
+
+    /// <summary>
     ///  Gets every rule, in the order the documentation lists them.
     /// </summary>
     public static IReadOnlyList<DocumentationRule> All { get; } =
@@ -153,15 +163,17 @@ public static class DocumentationRules
         new(Keeps, "A routine keeps what its `Keeps:` lists on every path to its return. Narrow it to registers and flags: `keeps:X`.", TakesNames: true, Ignorable: true),
         new(Uses, "A routine with a `Uses:` section changes only what `Uses:`, `Out:` and `Keeps:` list. Narrow it to registers: `uses:Y`.", TakesNames: true, Ignorable: true),
         new(NeverTaken, "A conditional branch, call or return can go both ways: one whose flags are always the same there is never taken.", TakesNames: false, Ignorable: true),
-        new(Unreachable, "Code runs: code that only the way a condition never goes leads to is unreachable.", TakesNames: false, Ignorable: true)
+        new(Unreachable, "Code runs: code that only the way a condition never goes leads to is unreachable.", TakesNames: false, Ignorable: true),
+        new(UserWarning, "A `.warning` directive's message, which the assembler reports and the build prints.", TakesNames: false, Ignorable: true),
+        new(IndirectPageWrap, "On the NMOS 6502, `JMP ($xxFF)` reads its target's high byte from `$xx00`, not the next page.", TakesNames: false, Ignorable: true)
     ];
 
     /// <summary>
-    ///  Gets the rules only the editor runs, on code rather than documentation: a caller of
-    ///  <c>DocumentationResolver.Lint</c> passes their problems in.
+    ///  Gets the rules the documentation lint does not run itself, on code rather than documentation: the editor's and
+    ///  the assembler's. A caller of <c>DocumentationResolver.Lint</c> passes their problems in.
     /// </summary>
     public static IReadOnlyCollection<string> EditorRules { get; } =
-        [HistoricalName, Deprecated, UsingShadow, Keeps, Uses, NeverTaken, Unreachable];
+        [HistoricalName, Deprecated, UsingShadow, Keeps, Uses, NeverTaken, Unreachable, UserWarning, IndirectPageWrap];
 
     /// <summary>
     ///  Gets the editor's rules on how code uses names, which it checks with the documentation.
@@ -173,6 +185,12 @@ public static class DocumentationRules
     ///  the edit path (<c>AnalysisLint</c>).
     /// </summary>
     public static IReadOnlyCollection<string> AnalysisRules { get; } = [Keeps, Uses, NeverTaken, Unreachable];
+
+    /// <summary>
+    ///  Gets the assembler's warnings' rules (<c>AssemblyResult.Warnings</c>), which a caller passes to
+    ///  <c>DocumentationResolver.Lint</c> as it does the editor's.
+    /// </summary>
+    public static IReadOnlyCollection<string> AssemblerRules { get; } = [UserWarning, IndirectPageWrap];
 
     /// <summary>
     ///  Gets the rules the resolver checks in each topic's <c>;;</c> blocks, and so only in the build that assembles

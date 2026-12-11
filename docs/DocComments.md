@@ -546,6 +546,8 @@ broken link.
   | `uses` | A register a routine with `Uses:` surely changes that `Uses:`, `Out:` and `Keeps:` don't list, at the instruction that changes it. |
   | `never-taken` | Information on a conditional branch, call or return whose flags are the same on every path to it, so it is never taken; faded as unnecessary. |
   | `unreachable` | Information on code that only the way a condition never goes reaches; faded as unnecessary. |
+  | `user-warning` | The assembler's: a `.warning` directive's message. |
+  | `indirect-page-wrap` | The assembler's: an NMOS 6502 `JMP ($xxFF)`, which reads its target's high byte from `$xx00`. |
 
   The IDs are a public contract: a rule may be split, with its old ID still covering both, but not renamed.
 
@@ -555,9 +557,9 @@ broken link.
   to names (`ignore=link:Nowhere`, `ignore=keeps:X|Y`); another rule with a name is an error. Errors can't be
   ignored, so naming `placement` or `exclusion` is an error. An unknown ID is a warning, and an exclusion that turns
   nothing off is information. That is reported only where the lint looked: `historical-name`, `deprecated`,
-  `using-shadow` and the four analysis rules run in the editor alone (and in the CI check of the repository's
-  sources), the analysis rules only on an assembly without errors, and a `;;` block of a definition another build
-  assembles is checked by that build.
+  `using-shadow`, the four analysis rules and the assembler's two run in the editor alone (and in the CI check of the
+  repository's sources), the analysis rules and the assembler's only on an assembly without errors and also in
+  `retrocore build`, and a `;;` block of a definition another build assembles is checked by that build.
 
   A `keeps` or `uses` warning is in code, but breaks a promise in a `;;` block: an exclusion that covers that
   block's `Keeps:`, `Uses:` or `Entry:` line covers the warning too, so the reason can sit with the promise, on the

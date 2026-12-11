@@ -5,7 +5,7 @@
 namespace Retrocore.Assembler;
 
 /// <summary>
-///  An immutable assembly-source/model error with an optional real source location.
+///  An immutable assembly-source/model error, or a warning under a lint rule, with an optional real source location.
 /// </summary>
 public sealed class AssemblyDiagnostic
 {
@@ -21,6 +21,29 @@ public sealed class AssemblyDiagnostic
         Location = location;
         StatementIndex = statementIndex;
     }
+
+    /// <summary>
+    ///  Creates a warning under a lint rule, which an <c>ignore=</c> exclusion can turn off.
+    /// </summary>
+    /// <param name="message">The warning.</param>
+    /// <param name="location">A real source location, or null for a programmatic node.</param>
+    /// <param name="rule">The rule's ID, one of <c>DocumentationRules.AssemblerRules</c>.</param>
+    internal AssemblyDiagnostic(string message, AssemblyLocation? location, string rule)
+        : this(message, location)
+    {
+        Severity = AssemblyDiagnosticSeverity.Warning;
+        Rule = rule;
+    }
+
+    /// <summary>
+    ///  Gets how serious the diagnostic is: an error fails the assembly, a warning does not.
+    /// </summary>
+    public AssemblyDiagnosticSeverity Severity { get; } = AssemblyDiagnosticSeverity.Error;
+
+    /// <summary>
+    ///  Gets the ID of the lint rule a warning is under, as <c>indirect-page-wrap</c>, or null for an error.
+    /// </summary>
+    public string? Rule { get; }
 
     /// <summary>
     ///  Gets a stable diagnostic family.

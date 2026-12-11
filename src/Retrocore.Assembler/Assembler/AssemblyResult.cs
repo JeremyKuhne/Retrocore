@@ -57,6 +57,7 @@ public sealed class AssemblyResult
         }
 
         SourceMap = Array.AsReadOnly(mappings);
+        Warnings = Array.AsReadOnly([.. image.Project.Warnings, .. AssemblyWarnings.Check(mappings, image.Sections)]);
     }
 
     /// <summary>
@@ -67,6 +68,7 @@ public sealed class AssemblyResult
     {
         Diagnostics = Array.AsReadOnly(diagnostics);
         Information = [];
+        Warnings = [];
         Usings = [];
         Sections = Array.AsReadOnly(Array.Empty<AssemblySection>());
         SourceMap = Array.AsReadOnly(Array.Empty<AssemblySourceMapEntry>());
@@ -171,6 +173,13 @@ public sealed class AssemblyResult
     ///  Gets assembly errors.
     /// </summary>
     public IReadOnlyList<AssemblyDiagnostic> Diagnostics { get; }
+
+    /// <summary>
+    ///  Gets a successful assembly's warnings, each under a lint rule (<see cref="AssemblyDiagnostic.Rule"/>): a
+    ///  <c>.warning</c> directive's message, and what the assembler checks of the code laid out, as an NMOS
+    ///  <c>JMP ($xxFF)</c>. They are before <c>ignore=</c> exclusions, which their callers apply.
+    /// </summary>
+    public IReadOnlyList<AssemblyDiagnostic> Warnings { get; }
 
     /// <summary>
     ///  Gets notes about a successful assembly that are not errors, such as a <c>.using</c> whose scopes give the

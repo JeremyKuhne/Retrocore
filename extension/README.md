@@ -163,7 +163,10 @@ one. The sections below describe each machine's launch options.
 ## Projects
 
 A folder with a `retrocore.json` is a Retrocore project: its sources, defines and the
-machine targets it builds for (`retrocore build` builds them from a terminal). The
+machine targets it builds for (`retrocore build` builds them from a terminal, printing
+each warning as `path(line): warning rule: message`: the assembler's and the static
+analyses' below, less what `ignore=` turns off; `--warnings-as-errors` fails the build
+on one). The
 status bar shows the **active target**, such as `hello · apple2-iie`; click it to pick
 another of the workspace's targets, grouped by project when there are several. The
 choice is kept for the workspace.
@@ -304,6 +307,10 @@ includes and macros:
 - **Documentation checks** as warnings: `;;` comments that document nothing,
   links and `Inherit:` targets that don't resolve, unknown registers or symbols in
   `In:`/`Out:`/`Keeps:`, and uses of definitions marked `Deprecated:`.
+- **Assembler warnings**, as the build prints them: a `.warning` directive's message
+  (`user-warning`) and an NMOS 6502 `JMP ($xxFF)`, which reads its high byte from
+  `$xx00` (`indirect-page-wrap`). `ignore=` and its quick fixes work for them as for
+  the documentation checks.
 - **Static analysis** of each routine's documented contract, once the other
   diagnostics are shown: a warning where a path to a return changes a register or
   flag that `Keeps:` lists (`keeps`), or one that `Uses:`, `Out:` and `Keeps:` don't
@@ -520,10 +527,11 @@ The ca65 front end also supports:
   the existing conditional family. `.cpu` and instruction-set masks describe
   the selected CPU. Reference-dependent `.ifref` / `.ifnref` and `.referenced`
   remain errors.
-- Labels on `.proc` lines. Listing/debug controls and `.out` / `.warning` are
+- Labels on `.proc` lines. Listing/debug controls and `.out` are
   accepted without emitting bytes or forwarding messages to a host output
-  stream. `.error` / `.fatal` fail with source-located messages. The
-  `ubiquitous_idents` feature is accepted; unsupported feature flags are errors.
+  stream; `.warning` is a warning under the `user-warning` rule. `.error` /
+  `.fatal` fail with source-located messages. The `ubiquitous_idents` feature
+  is accepted; unsupported feature flags are errors.
 
 The optional `Ca65SdkTests` use all 75 cached cc65 `.inc` headers, selected with
 `RETROCORE_CA65_ASMINC` or the sibling `asminc` directory in the dependency cache.

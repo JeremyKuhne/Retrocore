@@ -291,7 +291,7 @@ public sealed partial class Trs80Model100Machine
     int IKeyboard.MaximumCode => 143;
 
     /// <inheritdoc/>
-    bool IKeyboard.Type(int code) => code is >= 0 and <= 143 && Keyboard.Type((byte)code);
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 255 && Keyboard.Type((byte)code);
 
     /// <inheritdoc/>
     int? IKeyboard.Pending => null;

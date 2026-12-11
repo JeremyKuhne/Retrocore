@@ -7,8 +7,8 @@ namespace Retrocore.Machines.Trs80Model100;
 public sealed partial class Trs80Model100Keyboard
 {
     /// <summary>
-    ///  Captures the keyboard's state: the keys down, the key being typed, the keys still to type and a GRPH, CODE or NUM typed
-    ///  for the next.
+    ///  Captures the keyboard's state: the keys down, the key being typed, the keys still to type and a GRPH, CODE or
+    ///  NUM typed for the next.
     /// </summary>
     /// <returns>The snapshot.</returns>
     internal Snapshot CaptureState() => new([.. _columns], [.. _typed], _current, _remaining, _keyDown, _prefix);

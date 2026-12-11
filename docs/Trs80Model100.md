@@ -123,7 +123,7 @@ its flags by name.
 and Pause is PAUSE; 8, 9 and 13 (Ctrl+H, I and M) are DEL, TAB and ENTER. The display panel's buttons are F1-F8,
 LABEL, PRINT, PASTE, PAUSE and BREAK (PAUSE/BREAK with SHIFT), since VS Code keeps its F keys; the Desktop takes
 F1-F8 from the keyboard. GRPH, CODE and NUM are buttons too (codes 141, 142 and 143), each held with the next key
-typed, with its SHIFT if it has one: GRPH then P types the ROM's `$80`, CODE then P `$AC`, and NUM then J a 1.
+typed, with its SHIFT if it has one: GRPH then `p` types the ROM's `$80`, CODE then `p` `$AC`, and NUM then `j` a 1.
 
 **The display** is the LCD, a pixel to a dot, in its dark dots on a gray-green ground, and the ROM's screen copy as
 text. The Machine view lists the ROM, the option ROM, the RAM and its image, the clock's TP, the power and the files

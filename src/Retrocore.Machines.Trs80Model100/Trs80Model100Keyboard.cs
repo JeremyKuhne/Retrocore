@@ -72,16 +72,16 @@ public sealed partial class Trs80Model100Keyboard
     public bool IsPressed(Trs80Model100Key key) => (_columns[(int)key >> 3] & (1 << ((int)key & 7))) != 0;
 
     /// <summary>
-    ///  Types a character: presses its key, with SHIFT or CTRL if it needs one and any GRPH, CODE or NUM typed before it,
-    ///  holds it, and lets it go.
+    ///  Types a character: presses its key, with SHIFT or CTRL if it needs one and any GRPH, CODE or NUM typed before
+    ///  it, holds it, and lets it go.
     /// </summary>
     /// <param name="code">
     ///  The ASCII code: letters, digits and punctuation as the keycaps have them, carriage return for ENTER, backspace
     ///  for DEL, tab, escape, space, and the other control codes from 1 to 26 as CTRL and a letter; and for the Model
     ///  100's own keys, 28 to 31 for the arrows, right, left, up and down (the codes the ROM gives them), 128 to 135
     ///  for F1 to F8, 136 LABEL, 137 PRINT, 138 PASTE, 139 PAUSE (the PAUSE/BREAK key) and 140 BREAK (it with SHIFT);
-    ///  and 141 GRPH, 142 CODE and 143 NUM, which press nothing themselves but are held with the next key typed, with its
-    ///  SHIFT if it has one, so 141 then <c>p</c> types GRPH+P; a code that is no key, or a reset, forgets them.
+    ///  and 141 GRPH, 142 CODE and 143 NUM, which press nothing themselves but are held with the next key typed, with
+    ///  its SHIFT if it has one, so 141 then <c>p</c> types GRPH+P; a code that is no key, or a reset, forgets them.
     /// </param>
     /// <returns>Whether the keyboard can type it.</returns>
     public bool Type(byte code)

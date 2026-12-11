@@ -1157,7 +1157,8 @@ options:
 - `ramKilobytes`: 8, 16, 24 or 32 (the default);
 - `optionRom`: an option ROM's file;
 - `ramImage`: a file that keeps the RAM between sessions, loaded before the power comes on and saved as the session
-  ends; `coldStart` starts from empty RAM anyway;
+  ends and at the recovery journal's checkpoints once it has changed; `coldStart` starts from empty RAM anyway, and
+  replaces the image at the first checkpoint after;
 - `time`: the clock's start, the host's time by default;
 - `files`: host files to put in RAM's directory, so the menu lists them: `.ba`, `.do` and `.co` files, BASIC text
   as `.bas` and text as `.txt`;
@@ -1166,12 +1167,12 @@ options:
 - `sound`: `speaker` (the buzzer) or `off`.
 
 Model 100 BASIC has `.model100.bas` source files, and `.ba` files open as listings. While BASIC is at its prompt,
-**Retrocore: Open BASIC Program** edits the program it has open. With the US Model 100's or Tandy 102's ROM, the
-SDK's source of the ROM is mapped, so the debugger steps through the ROM by name, and `basic` launches a BASIC file
-on a BASIC thread: statements, breakpoints on its lines, GOSUBs on the call stack, the BCD variables and FOR loops,
-and BASIC's errors. A program (`source` or `program`, loaded at `$E000` by
-default) runs once the ROM has set up its RAM, and can print with `RST 4`. The display is the 240x64 LCD; its buttons
-are F1-F8, LABEL, PRINT, PASTE, PAUSE and BREAK, and Reset turns the machine back on after `POWER OFF`. [The Model 100
+**Retrocore: Open BASIC Program** edits the program it has open. With the US Model 100's or Tandy 102's ROM, the SDK's
+source of the ROM is mapped, so the debugger steps through the ROM by name, and `basic` launches a BASIC file on a
+BASIC thread: statements, breakpoints on its lines, GOSUBs on the call stack, the BCD variables and FOR loops, and
+BASIC's errors. A program (`source` or `program`, loaded at `$E000` by default) runs once the ROM has set up its RAM,
+and can print with `RST 4`. The display is the 240x64 LCD; its buttons are F1-F8, LABEL, PRINT, PASTE, PAUSE, BREAK,
+and GRPH, CODE and NUM, held with the next key, and Reset turns the machine back on after `POWER OFF`. [The Model 100
 guide](../docs/Trs80Model100.md) has the rest.
 
 ## Debugging on the Altair 8800

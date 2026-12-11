@@ -86,7 +86,7 @@ public sealed partial class InstructionSet
             OperandForm form = description.Form(entry.Form)
                 ?? throw new FormatException($"Instruction set '{name}': unknown form '{entry.Form}' for {entry.Instruction}.");
 
-            string mnemonic = rules.BitSuffix.Contains(entry.Instruction)
+            string mnemonic = entry.Pattern is null && rules.BitSuffix.Contains(entry.Instruction)
                 ? entry.Instruction + ((entry.Opcode >> 4) & 7).ToString(CultureInfo.InvariantCulture)
                 : entry.Instruction;
 
@@ -124,7 +124,7 @@ public sealed partial class InstructionSet
                 flow,
                 access,
                 rules.Access.TryGetValue(specificKey, out MemoryAccess specific) ? specific : access,
-                rules.Preferred.Contains(entry.Opcode),
+                entry.Pattern is null && rules.Preferred.Contains(entry.Opcode),
                 target,
                 rules.Conditional.Contains(entry.Instruction) || rules.Conditional.Contains(specificKey),
                 effects);

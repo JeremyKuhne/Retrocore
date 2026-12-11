@@ -18,9 +18,10 @@ namespace Retrocore.Isa;
 ///   the opcodes it lists, and inherits its entry points. <c>#</c> starts a comment outside quotes.
 ///  </para>
 ///  <para>
-///   An opcode is one to four hex bytes. A <c>*</c> among them marks where the operand bytes go when the rest
-///   of the opcode follows them, as in the Z80's <c>DD CB * 46</c>. With <c>literal-forms</c> set, an opcode
-///   line may name an undeclared form, which becomes a literal form whose pattern is its name.
+///   An opcode is one to four hex bytes, or a bit pattern (below). A <c>*</c> among the bytes marks where the
+///   operand bytes go when the rest of the opcode follows them, as in the Z80's <c>DD CB * 46</c>. With
+///   <c>literal-forms</c> set, an opcode line may name an undeclared form, which becomes a literal form whose
+///   pattern is its name.
 ///  </para>
 ///  <para>
 ///   A set whose opcodes are 16-bit words with operand fields in their bits gives each as a bit pattern instead,
@@ -111,7 +112,7 @@ public static partial class IsaParser
                     {
                         if (tokens.Count < 3) { throw Error(number, "Expected 'pattern Mnemonic Form'."); }
                         LiteralForm(tokens[2], number, rules, formNames, forms);
-                        PatternLine(tokens, number, endianness, section, sets[section].Entries, listed, forms);
+                        PatternLine(tokens, number, section, sets[section].Entries, listed, forms);
                         break;
                     }
 

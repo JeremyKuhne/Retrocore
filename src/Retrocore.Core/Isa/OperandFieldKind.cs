@@ -93,7 +93,8 @@ public enum OperandFieldKind : byte
 
     /// <summary>
     ///  A field in bits of an opcode word that the set's <see cref="ExtensionWordCodec"/> reads, with the extension
-    ///  words it selects, such as a 68000 effective address; its class, which the line names, says which kind.
+    ///  words it selects, such as a 68000 effective address; the class the line names says which bits are valid
+    ///  and what extension words they take.
     /// </summary>
     Extended
 }

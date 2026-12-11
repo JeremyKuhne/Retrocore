@@ -7,7 +7,10 @@ namespace Retrocore.Isa;
 /// <summary>
 ///  One opcode line of an instruction-set section, before its names are resolved.
 /// </summary>
-/// <param name="Opcode">The opcode bytes, first byte in the low eight bits.</param>
+/// <param name="Opcode">
+///  The opcode bytes, first byte in the low eight bits; for a bit pattern, the word's fixed bits, which the set
+///  puts into bytes.
+/// </param>
 /// <param name="Length">The number of opcode bytes.</param>
 /// <param name="Instruction">The instruction name, without a bit suffix.</param>
 /// <param name="Form">The operand form name.</param>
@@ -28,7 +31,7 @@ internal readonly record struct IsaEntry(uint Opcode, byte Length, string Instru
 
     /// <summary>
     ///  Gets the bit pattern of an opcode word a line gives as one, whose fixed bits <see cref="Opcode"/> holds
-    ///  as bytes; <see langword="null"/> for an opcode given as hex bytes.
+    ///  as a word until the set puts them into bytes; <see langword="null"/> for an opcode given as hex bytes.
     /// </summary>
     internal OpcodePattern? Pattern { get; init; }
 }

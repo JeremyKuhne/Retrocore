@@ -209,7 +209,27 @@ public class IsaPatternTests
     }
 
     /// <summary>
-    ///  Hex opcode lines keep every bit of their bytes fixed.
+    ///  The byte order is the description's, even where <c>endian</c> follows the pattern lines.
+    /// </summary>
+    [TestMethod]
+    public void ByteOrderComesFromTheWholeDescription()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [forms]
+            Implied ""
+            [Cpu]
+            0100_1110_0111_0001  NOP  Implied
+            [isa]
+            endian big
+            """).InstructionSets["Cpu"];
+
+        set.TryDecode([0x4E, 0x71], out int nop).Should().BeTrue();
+        set.GetEncoding(nop).Opcode.Should().Be(0x714Eu);
+        set.GetEncoding(nop).OpcodeByte(0).Should().Be(0x4E);
+    }
+
+    /// <summary>
+    ///  Hex opcode lines keep every bit of their bytes fixed, except a field's bits 3-5.
     /// </summary>
     [TestMethod]
     public void HexOpcodesFixEveryBit()
@@ -218,14 +238,21 @@ public class IsaPatternTests
             [isa]
             [forms]
             Implied ""
+            Bit     "{},B"  fields=bit
             [Cpu]
             00 NOP Implied
             ED 44 NEG Implied
+            CB 40 BIT Bit
             """).InstructionSets["Cpu"];
 
         set.HasOpcodePatterns.Should().BeFalse();
         set.GetEncoding(0).OpcodeMask.Should().Be(0xFFu);
-        set.GetEncoding(1).OpcodeMask.Should().Be(0xFFFFu);
+        set.TryDecode([0xED, 0x44], out int neg).Should().BeTrue();
+        set.GetEncoding(neg).OpcodeMask.Should().Be(0xFFFFu);
+
+        // Bits 3-5 of BIT's last byte hold its bit number.
+        set.TryDecode([0xCB, 0x48], out int bit).Should().BeTrue();
+        set.GetEncoding(bit).OpcodeMask.Should().Be(0xC7FFu);
     }
 
     /// <summary>

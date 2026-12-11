@@ -41,7 +41,8 @@ public abstract class ExtensionWordCodec
     /// <param name="fieldClass">The class.</param>
     /// <param name="bits">The field's bits, which <see cref="IsValid"/> accepts.</param>
     /// <param name="extension">
-    ///  The bytes from the field's first extension word to the end of the available input.
+    ///  The bytes from the field's first extension word to the end of the available input. Extension words are
+    ///  taken in the order of the form's fields, after any fixed-size operand bytes of the fields before it.
     /// </param>
     /// <param name="size">Receives the length in bytes, 0 when the field takes none.</param>
     /// <returns>Whether the extension words are valid and present.</returns>

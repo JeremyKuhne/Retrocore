@@ -50,7 +50,6 @@ public static partial class IsaParser
     private static void PatternLine(
         List<string> tokens,
         int number,
-        Endianness endianness,
         string section,
         SortedDictionary<ulong, IsaEntry> entries,
         HashSet<(string Section, ulong Key)> listed,
@@ -123,12 +122,11 @@ public static partial class IsaParser
             }
         }
 
-        // The opcode as bytes, first byte lowest, as a hex opcode line gives it.
-        uint opcode = endianness == Endianness.Big ? (value >> 8) | ((value & 0xFF) << 8) : value;
         ulong key = (1UL << 63) | ((ulong)mask << PatternBits) | value;
         if (!listed.Add((section, key))) { throw Error(number, "The section lists this pattern twice."); }
         bindings.Sort((left, right) => left.Field.CompareTo(right.Field));
-        entries[key] = new(opcode, 2, tokens[1], formName, undocumented)
+        // The set puts the word into bytes once the description's byte order is known.
+        entries[key] = new(value, 2, tokens[1], formName, undocumented)
         {
             Cycles = cycles,
             CyclesTaken = taken,

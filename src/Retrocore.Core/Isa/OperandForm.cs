@@ -184,8 +184,9 @@ public sealed class OperandForm
         or OperandFieldKind.UserStackMask;
 
     /// <summary>
-    ///  Gets the number of bytes a field encodes as (minimum size for variable-length postbytes, and none for an
-    ///  <see cref="OperandFieldKind.Extended"/> field, whose extension words its codec sizes).
+    ///  Gets the number of bytes a field encodes as (minimum size for variable-length postbytes, and none for a
+    ///  field held in opcode bits, including an <see cref="OperandFieldKind.Extended"/> one, whose extension words
+    ///  its codec sizes).
     /// </summary>
     /// <param name="field">The field.</param>
     /// <returns>Its size.</returns>
@@ -211,7 +212,8 @@ public sealed class OperandForm
         or OperandFieldKind.Extended;
 
     /// <summary>
-    ///  Gets whether a field is held in the opcode's bits rather than in operand bytes.
+    ///  Gets whether a field is held in bits 3-5 of the last opcode byte rather than in operand bytes; a field in a
+    ///  bit pattern's letters is a pattern field instead (see <see cref="IsPatternField"/>).
     /// </summary>
     /// <param name="field">The field.</param>
     /// <returns>Whether it is.</returns>
@@ -219,7 +221,7 @@ public sealed class OperandForm
         field is OperandFieldKind.BitNumber or OperandFieldKind.Restart or OperandFieldKind.RestartNumber;
 
     /// <summary>
-    ///  Gets the index of the field held in the opcode's bits, or -1 when there is none.
+    ///  Gets the index of the field held in bits 3-5 of the last opcode byte, or -1 when there is none.
     /// </summary>
     public int OpcodeField { get; private init; } = -1;
 

@@ -158,7 +158,7 @@ public sealed class Trs80Model100CassetteTests
         bus.Audio.Flush();
         changes.Should().BeGreaterThan(100, "the timer toggles the buzzer");
         sink.Peak.Should().BeGreaterThan(0.1f);
-        machine.Devices.Should().Equal(bus.CassetteDrive, bus.Printer, bus.Serial.Device);
+        machine.Devices.Should().Equal(bus.CassetteDrive, bus.Serial.DiskDrive, bus.Printer, bus.Serial.Device);
 
         // The motor stops with the power.
         bus.CassetteDrive.Record(new Trs80Model100Tape(), "tape.wav");

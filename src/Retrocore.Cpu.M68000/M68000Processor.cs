@@ -28,7 +28,9 @@ namespace Retrocore.Cpu.M68000;
 ///   immediate, quick and extended forms; <c>CMP</c> with its address and immediate forms and <c>CMPM</c>;
 ///   <c>AND</c>, <c>OR</c> and <c>EOR</c> with their immediate forms (but not to CCR or SR); <c>CLR</c>,
 ///   <c>NEG</c>, <c>NEGX</c>, <c>NOT</c>, <c>TST</c>, <c>EXT</c>, <c>SWAP</c>, <c>EXG</c> and <c>Scc</c>; the
-///   shifts and rotates; <c>BTST</c>, <c>BCHG</c>, <c>BCLR</c> and <c>BSET</c>; and <c>MOVEM</c>. It takes address
+///   shifts and rotates; <c>BTST</c>, <c>BCHG</c>, <c>BCLR</c> and <c>BSET</c>; <c>MOVEM</c> and <c>MOVEP</c>;
+///   <c>MULU</c>, <c>MULS</c>, <c>DIVU</c> and <c>DIVS</c>; <c>ABCD</c>, <c>SBCD</c> and <c>NBCD</c>;
+///   <c>LINK</c> and <c>UNLK</c>; and <c>CHK</c>, with the CHK and divide-by-zero traps. It takes address
 ///   errors (and halts when one strikes while another is being processed); <see cref="Step"/> throws
 ///   <see cref="NotSupportedException"/> when it reaches any other opcode, until it is implemented. A cycle's
 ///   wait clocks are counted, but a bus error ending is not taken yet, and there is no reset, interrupt or trace.

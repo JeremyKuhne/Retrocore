@@ -126,6 +126,18 @@ public class M68000ConformanceTests
     [DataRow("BSET")]
     [DataRow("MOVEM.w")]
     [DataRow("MOVEM.l")]
+    [DataRow("MULU")]
+    [DataRow("MULS")]
+    [DataRow("DIVU")]
+    [DataRow("DIVS")]
+    [DataRow("ABCD")]
+    [DataRow("SBCD")]
+    [DataRow("NBCD")]
+    [DataRow("MOVEP.w")]
+    [DataRow("MOVEP.l")]
+    [DataRow("LINK")]
+    [DataRow("UNLINK")]
+    [DataRow("CHK")]
     public void InstructionsMatch(string file)
     {
         string root = Path.Join(ExternalTestData.Cache, Pin);

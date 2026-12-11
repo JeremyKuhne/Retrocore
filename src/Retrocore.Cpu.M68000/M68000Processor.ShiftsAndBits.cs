@@ -58,7 +58,7 @@ public sealed partial class M68000Processor<TBus>
         bool dynamic = (opcode & 0x100) != 0;
         if (dynamic ? mode == AddressDirect : (opcode & 0xFF00) != 0x0800)
         {
-            // MOVEP, or not a bit instruction.
+            // Not a bit instruction: a register bit number with An direct is MOVEP, which decodes before this.
             return false;
         }
 

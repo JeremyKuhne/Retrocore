@@ -117,7 +117,7 @@ public sealed partial class M68000Processor<TBus>
         return true;
     }
 
-    // NEGX, CLR, NEG, NOT, TST, EXT, SWAP and PEA.
+    // NBCD, NEGX, CLR, NEG, NOT, TST, EXT, SWAP and PEA.
     private bool UnaryOperation(ushort opcode)
     {
         int size = (opcode >> 6) & 3;
@@ -166,6 +166,24 @@ public sealed partial class M68000Processor<TBus>
         if (size == 3)
         {
             return false;
+        }
+
+        if ((opcode & 0xFFC0) == 0x4800)
+        {
+            // NBCD: a byte, which idles after its register form.
+            if (!IsDataAlterable(mode)) { return false; }
+
+            if (mode == DataDirect)
+            {
+                RegisterOperation(M68000Operation.NegateDecimal, Byte, register, longIdle: 0);
+                Idle(2);
+            }
+            else
+            {
+                MemoryOperation(M68000Operation.NegateDecimal, Byte, mode, register, prior: 0);
+            }
+
+            return true;
         }
 
         M68000Operation operation;
@@ -227,7 +245,12 @@ public sealed partial class M68000Processor<TBus>
 
         if (opmode is 3 or 7)
         {
-            if (group is 0x8 or 0xC || mode > Immediate)
+            if (group is 0x8 or 0xC)
+            {
+                return MultiplyOrDivide(opcode);
+            }
+
+            if (mode > Immediate)
             {
                 return false;
             }
@@ -249,6 +272,11 @@ public sealed partial class M68000Processor<TBus>
             Emit(M68000MicroKind.PrefetchLast);
             bool register32 = addressSize == Long && mode is (DataDirect or AddressDirect or Immediate);
             Idle(group == 0xB ? 2 : addressSize == Word || register32 ? 4 : 2);
+            return true;
+        }
+
+        if (group is 0x8 or 0xC && DecimalOperation(opcode))
+        {
             return true;
         }
 
@@ -279,7 +307,12 @@ public sealed partial class M68000Processor<TBus>
         {
             return group switch
             {
-                0x9 or 0xD => Extended(operation == M68000Operation.Add, size, mode, register, data),
+                0x9 or 0xD => Extended(
+                    operation == M68000Operation.Add ? M68000Operation.AddExtended : M68000Operation.SubtractExtended,
+                    size,
+                    mode,
+                    register,
+                    data),
                 0xB => CompareMemory(size, register, data),
                 0xC => Exchange(opcode),
                 _ => false
@@ -297,15 +330,15 @@ public sealed partial class M68000Processor<TBus>
         return true;
     }
 
-    // ADDX and SUBX, register to register or -(An) to -(An).
-    private bool Extended(bool add, int size, int mode, int source, int destination)
+    // ADDX, SUBX, ABCD and SBCD, register to register or -(An) to -(An); a decimal one idles after its register form.
+    private bool Extended(M68000Operation operation, int size, int mode, int source, int destination)
     {
-        M68000Operation operation = add ? M68000Operation.AddExtended : M68000Operation.SubtractExtended;
         if (mode == DataDirect)
         {
             Act(M68000Action.LoadRegister, source);
             Act(M68000Action.LatchSource);
             RegisterOperation(operation, size, destination, longIdle: 4);
+            if (operation is M68000Operation.AddDecimal or M68000Operation.SubtractDecimal) { Idle(2); }
             return true;
         }
 

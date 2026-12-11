@@ -197,13 +197,45 @@ public class M68000CoreTests
     }
 
     /// <summary>
+    ///  DIVU by zero takes the divide-by-zero trap: the program counter after the instruction and the status register
+    ///  go on the supervisor stack, and the 68000 continues at vector 5's handler with the register unchanged. No
+    ///  SingleStepTests case divides by zero, so this checks the path.
+    /// </summary>
+    [TestMethod]
+    public void DivideByZeroTraps()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x14, 0x0000, 0x2000);
+        bus.Load(0x1000, 0x80C1);
+        bus.Load(0x2000, 0x4E71, 0x4E71);
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                D0 = 100,
+                ProgramCounter = 0x1000,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        RunInstruction(processor);
+        RunInstruction(processor).Should().Be(38, "the manual gives 38 clocks for a divide by zero");
+        M68000Registers registers = processor.Registers;
+        registers.ProgramCounter.Should().Be(0x2000u);
+        registers.SupervisorStackPointer.Should().Be(0x7FFAu);
+        registers.D0.Should().Be(100u);
+        bus.Memory.AsSpan(0x7FFA, 6).ToArray().Should().Equal(0x27, 0x00, 0x00, 0x00, 0x10, 0x02);
+    }
+
+    /// <summary>
     ///  An opcode the core does not run yet throws rather than running as something else.
     /// </summary>
     [TestMethod]
     public void UnimplementedOpcodeThrows()
     {
         M68000TestBus bus = new();
-        bus.Load(0x1000, 0xC0C1);
+        bus.Load(0x1000, 0x4E73);
         M68000Processor<M68000TestBus> processor = new(bus)
         {
             Registers = new()

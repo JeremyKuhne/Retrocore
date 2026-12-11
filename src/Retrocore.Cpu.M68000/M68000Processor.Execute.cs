@@ -9,6 +9,8 @@ namespace Retrocore.Cpu.M68000;
 public sealed partial class M68000Processor<TBus>
 {
     private const byte AddressErrorVector = 3;
+    private const byte DivideByZeroVector = 5;
+    private const byte CheckVector = 6;
 
     // The status register an exception stacks.
     private ushort _savedStatus;
@@ -182,6 +184,26 @@ public sealed partial class M68000Processor<TBus>
             case M68000Action.Vector:
                 _address = (uint)first * 4;
                 break;
+            case M68000Action.Multiply:
+                Multiply(signed: first != 0, second);
+                break;
+            case M68000Action.Divide:
+                Divide(signed: first != 0, second);
+                break;
+            case M68000Action.CheckBounds:
+                CheckBounds(first);
+                break;
+            case M68000Action.BeginTrap:
+                _faultPc = _instructionEnd;
+                EnterSupervisor();
+                _registers[15] -= 6;
+                break;
+            case M68000Action.RegisterByte:
+                _data = (_registers[first] >> second) & 0xFF;
+                break;
+            case M68000Action.StoreByte:
+                _registers[first] = (_registers[first] & ~(0xFFu << second)) | ((_data & 0xFF) << second);
+                break;
             default:
                 throw new UnreachableException($"Unhandled 68000 action {micro.Action}.");
         }
@@ -280,6 +302,11 @@ public sealed partial class M68000Processor<TBus>
             case M68000Operation.SubtractAddress:
                 _data -= size == Word ? (uint)(short)_source : _source;
                 return;
+            case M68000Operation.AddDecimal:
+            case M68000Operation.SubtractDecimal:
+            case M68000Operation.NegateDecimal:
+                result = Decimal(operation, destination, source, extend);
+                break;
             case M68000Operation.CompareAddress:
             {
                 // A long comparison with the source sign-extended from a word.
@@ -459,6 +486,17 @@ public sealed partial class M68000Processor<TBus>
         FrameWord(0, 6);
         FrameWord(2, 5);
         TakeVector(AddressErrorVector);
+    }
+
+    // A group 2 exception, as CHK and a divide by zero take: the program counter after the instruction goes on the
+    // supervisor stack, low word first, then the status register and the program counter's high word.
+    private void Trap(int vector)
+    {
+        Act(M68000Action.BeginTrap);
+        FrameWord(4, 0);
+        FrameWord(0, 2);
+        FrameWord(2, 1);
+        TakeVector(vector);
     }
 
     private void FrameWord(int offset, int value)

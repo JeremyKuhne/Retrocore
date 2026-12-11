@@ -99,5 +99,23 @@ internal enum M68000Operation : byte
     ///  Compares the whole latch with the source, sign-extended from a word if the size is word, setting N, Z, V and
     ///  C and leaving the latch.
     /// </summary>
-    CompareAddress
+    CompareAddress,
+
+    /// <summary>
+    ///  Adds the source byte and X in binary-coded decimal, setting X and C on a decimal carry, clearing Z for a
+    ///  nonzero result while leaving it for zero, and setting N and V as the 68000's correction leaves them.
+    /// </summary>
+    AddDecimal,
+
+    /// <summary>
+    ///  Subtracts the source byte and X in binary-coded decimal, setting the flags as <see cref="AddDecimal"/> does
+    ///  for a borrow.
+    /// </summary>
+    SubtractDecimal,
+
+    /// <summary>
+    ///  Subtracts the latch's byte and X from zero in binary-coded decimal, setting the flags as
+    ///  <see cref="SubtractDecimal"/> does.
+    /// </summary>
+    NegateDecimal
 }

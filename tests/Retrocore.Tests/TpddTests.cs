@@ -162,6 +162,42 @@ public sealed class TpddTests
     }
 
     /// <summary>
+    ///  A disk counts its changes as a medium does: a write raises its version and marks it changed, a save clears that,
+    ///  its lock is part of its version but not a change to save (its images keep none), a refused write changes
+    ///  nothing, and a snapshot does not follow later writes.
+    /// </summary>
+    [TestMethod]
+    public void DisksTrackTheirChanges()
+    {
+        TpddDisk disk = TpddDisk.Create(TpddModel.Tpdd1);
+        TpddDirectory directory = new(disk);
+        long version = disk.Version;
+        Write(directory, 0, "A.DO", [1, 2, 3]);
+        disk.Version.Should().BeGreaterThan(version);
+        disk.IsDirty.Should().BeTrue();
+        Retrocore.Media.MediumSnapshot snapshot = disk.Snapshot();
+        disk.MarkSaved();
+        disk.IsDirty.Should().BeFalse();
+
+        version = disk.Version;
+        disk.IsWriteProtected = true;
+        disk.Version.Should().Be(version + 1);
+        disk.IsDirty.Should().BeFalse();
+        version = disk.Version;
+        directory.Delete(0, TpddNames.FromText("A.DO")).Should().Be(TpddError.WriteProtected);
+        FluentActions.Invoking(() => disk.WriteData(1, 0, [0])).Should().Throw<InvalidOperationException>();
+        disk.Version.Should().Be(version);
+        disk.IsDirty.Should().BeFalse();
+        snapshot.WriteProtected.Should().BeFalse();
+
+        disk.IsWriteProtected = false;
+        Write(directory, 0, "B.DO", [4]);
+        new TpddDirectory(TpddDisk.Load(snapshot.Image.Span)).List(0).Select(e => e.Text).Should().Equal("A.DO");
+        disk.MarkChanged();
+        disk.IsDirty.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  A file written to a disk takes the lowest free sectors, chained through their ID sections, so after a delete a
     ///  new file fills the gap and goes on past the next file; it reads back whole, and deleting it frees its sectors.
     /// </summary>
@@ -498,7 +534,7 @@ public sealed class TpddTests
         tpdd2.Request(0x33, []).Should().Equal(Return(0x3A, [0x80, 0x13, 0x05, 0x00, 0x10, 0xE1]));
         tpdd2.Request(0x0C, []).Should().Equal(Return(0x15, [0]));
         tpdd2.Request(0x47, []).Should().Equal(Normal(0), "pdd.sh asks bank 1's status");
-        tpdd2.Request(0x08, []).Should().BeEmpty();
+        tpdd2.Request(0x08, []).Should().Equal(Normal(TpddError.Parameter), "TS-DOS tells the drives apart by it");
         tpdd2.Drive.InFdcMode.Should().BeFalse();
 
         byte[] name = TpddNames.FromText("ONE.DO");
@@ -566,8 +602,8 @@ public sealed class TpddTests
         drive.Line("S").Should().Be("00000000");
         drive.Send(new byte[12].Select(_ => (byte)0x77).ToArray()).Should().Equal(Encoding.ASCII.GetBytes("3CFF0500"));
 
-        drive.Line("G3").Should().Be("00000000");
-        disk.LogicalSize(5).Should().Be(256);
+        drive.Line("G").Should().Be("00000000");
+        disk.LogicalSize(5).Should().Be(256, "F and G's size code is 3 by default");
         drive.Line("R5,5").Should().Be("00050100");
         drive.Send([0x0D]).Should().Equal(disk.Data(5)[1024..].ToArray());
         drive.Line("R5,6").Should().Be("12050100");
@@ -596,6 +632,7 @@ public sealed class TpddTests
         drive.Line("D-1").Should().Be("00000000", "D takes no parameter");
         drive.Line("M-1").Should().BeEmpty("M is not M1");
         drive.Line("F1000").Should().Be("33000000");
+        drive.Line("G300,0").Should().Be("11FF0000", "a sector past two digits replies as $FF");
         drive.Line("R300").Should().Be("13FF0000");
         drive.Line("D" + new string('x', 40)).Should().Be("C1000000", "a line keeps its last 32 characters");
         drive.Drive.Insert(new TpddDirectory(disk));

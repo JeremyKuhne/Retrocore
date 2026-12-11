@@ -22,7 +22,7 @@ namespace Retrocore.Media.Tpdd;
 ///   Writes go to the folder as they arrive, so a file the machine saves is there to open at once; there is nothing
 ///   to save, and a session's writes are not undone by restoring the machine's state. A name is one the host can carry
 ///   if it is printable ASCII without <c>\ / : * ? " &lt; &gt; |</c>, does not end in a dot or a space, and is not a
-///   device's name on Windows (<c>CON</c>, <c>PRN</c>, <c>AUX</c>, <c>NUL</c>, <c>COM0</c>-<c>COM9</c>,
+///   device's name on Windows (<c>CON</c>, <c>CONIN$</c>, <c>CONOUT$</c>, <c>PRN</c>, <c>AUX</c>, <c>NUL</c>, <c>COM0</c>-<c>COM9</c>,
 ///   <c>LPT0</c>-<c>LPT9</c>, with or without an extension); creating or renaming to another is refused with a
 ///   parameter error. A folder that cannot be read serves no files.
 ///  </para>
@@ -221,7 +221,7 @@ public sealed class TpddFolder : TpddVolume
         string text = Encoding.ASCII.GetString(trimmed);
         if (text is "." or ".." || text.EndsWith('.') || text.EndsWith(' ')) { return null; }
         string stem = text.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
-        if (stem is "CON" or "PRN" or "AUX" or "NUL") { return null; }
+        if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$") { return null; }
         bool port = stem.Length == 4 && stem[..3] is "COM" or "LPT" && char.IsAsciiDigit(stem[3]);
         return port ? null : text;
     }

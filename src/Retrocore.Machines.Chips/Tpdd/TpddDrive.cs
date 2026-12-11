@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
 using Retrocore.Media.Tpdd;
 
@@ -14,16 +15,17 @@ namespace Retrocore.Machines.Chips.Tpdd;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Tandy's <i>Portable Disk Drive Software Manual</i> (26-3808S) gives the operation mode: each request is
-///   <c>ZZ</c>, a block format, a length, up to 128 bytes of data and a checksum (the sum of the format, length and
-///   data, inverted), and each return the same without the <c>ZZ</c>. The drive answers a request whose checksum does
-///   not match with nothing. Formats <c>$00</c>-<c>$07</c> are the directory reference, open, close, read, write,
-///   delete, format and status; <c>$08</c> puts the TPDD into its FDC-emulation mode, whose commands are a letter, its
-///   decimal parameters and a carriage return, each answered with eight hex digits (the error, a sector and a length).
-///   The TPDD-2 has no FDC-emulation mode; it takes bank 1 with bit 6 of the format, and adds the condition
-///   (<c>$0C</c>), rename (<c>$0D</c>), version (<c>$23</c>), its sector buffer's load and commit (<c>$30</c>) and its
-///   memory's write (<c>$31</c>) and read (<c>$32</c>), and system information (<c>$33</c>), as the Bitchin100 wiki
-///   and bkw777's pdd.sh, which drives real ones, give them. Each drive ignores the other's formats.
+///   Tandy's <i>Portable Disk Drive Software Manual</i> (26-3808S) gives the operation mode: each request is <c>ZZ</c>,
+///   a block format, a length, up to 128 bytes of data and a checksum (the sum of the format, length and data,
+///   inverted), and each return the same without the <c>ZZ</c>. The drive answers a request whose checksum does not
+///   match with nothing. Formats <c>$00</c>-<c>$07</c> are the directory reference, open, close, read, write, delete,
+///   format and status; <c>$08</c> puts the TPDD into its FDC-emulation mode, whose commands are a letter, its decimal
+///   parameters and a carriage return, each answered with eight hex digits (the error, a sector and a length). The
+///   TPDD-2 has no FDC-emulation mode; it takes bank 1 with bit 6 of the format, and adds the condition (<c>$0C</c>),
+///   rename (<c>$0D</c>), version (<c>$23</c>), its sector buffer's load and commit (<c>$30</c>) and its memory's write
+///   (<c>$31</c>) and read (<c>$32</c>), and system information (<c>$33</c>), as the Bitchin100 wiki and bkw777's
+///   pdd.sh, which drives real ones, give them. Each drive ignores the other's formats, but for the TPDD-2's answer to
+///   <c>$08</c>, a parameter error, by which TS-DOS tells the drives apart (dlplus's <c>req_fdc</c>).
 ///  </para>
 ///  <para>
 ///   The drive answers at once; a real one takes a moment to seek and turn. A read at the end of a file returns no
@@ -32,12 +34,13 @@ namespace Retrocore.Machines.Chips.Tpdd;
 ///   (<c>$47</c>) too, as pdd.sh sends it. The TPDD's FDC-emulation mode reaches only a disk: a folder has no sectors,
 ///   and it reports one unformatted (<c>$A0</c>); a folder is a TPDD's disk, so the TPDD-2's sector buffer never meets
 ///   one. FDC-emulation mode takes the first command letter in a line's last 32 characters and reads a missing or
-///   unreadable number as 0 for the sector and 1 for the logical sector, as the manual's defaults are; a negative one
-///   is a parameter error (<c>$21</c>), as dlplus answers; D and M ignore their parameters but M's mode. The TPDD-2's
-///   memory outside its RAM at <c>$8000</c>-<c>$87FF</c> reads as zero and ignores writes, and an access that straddles
-///   that RAM's ends is a parameter error; it runs no program sent to it (<c>$34</c>). Changing the disk keeps the
-///   drive's mode and forgets what was referenced and open, and an FDC-emulation command waiting for its data or its
-///   carriage return.
+///   unreadable number as the manual's default (the sector 0, the logical sector 1, F's and G's size code 3, 256
+///   bytes); a negative one is a parameter error (<c>$21</c>), as dlplus answers, but for D, which takes none, and M,
+///   which leaves the mode only for M1. A sector number past two hex digits, which only F and G take, replies as
+///   <c>$FF</c>. The TPDD-2's memory outside its RAM at <c>$8000</c>-<c>$87FF</c> reads as zero and ignores writes, and
+///   an access that straddles that RAM's ends is a parameter error; it runs no program sent to it (<c>$34</c>).
+///   Changing the disk keeps the drive's mode and forgets what was referenced and open, and an FDC-emulation command
+///   waiting for its data or its carriage return.
 ///  </para>
 /// </remarks>
 public sealed class TpddDrive
@@ -269,6 +272,7 @@ public sealed class TpddDrive
             case FormatDisk: Format(); break;
             case Status: Normal(Volume is null ? TpddError.NoDisk : TpddError.None); break;
             case FdcMode when _model == TpddModel.Tpdd1: EnterFdc(); break;
+            case FdcMode: Normal(TpddError.Parameter); break;
             case Condition when _model == TpddModel.Tpdd2: ReportCondition(); break;
             case Rename when _model == TpddModel.Tpdd2: RenameFile(bank, data); break;
             case Version when _model == TpddModel.Tpdd2: Send(VersionReturn, VersionData); break;
@@ -595,7 +599,7 @@ public sealed class TpddDrive
         if (start < 0) { FdcResult(FdcCommand, 0, 0); return; }
         char command = line[start];
         string[] parameters = line[(start + 1)..].Replace(" ", "", StringComparison.Ordinal).Split(',');
-        int physical = Number(parameters, 0, 0);
+        int physical = Number(parameters, 0, command is 'F' or 'G' ? 3 : 0);
         int logical = Number(parameters, 1, 1);
         if (command == 'M')
         {
@@ -732,10 +736,15 @@ public sealed class TpddDrive
     }
 
     private static int Number(string[] parameters, int index, int fallback) =>
-        index < parameters.Length && int.TryParse(parameters[index], out int value) ? value : fallback;
+        index < parameters.Length
+            && int.TryParse(parameters[index], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value)
+                ? value
+                : fallback;
 
     private void FdcResult(int error, int sector, int length)
     {
+        // F and G take any sector number, so one past two digits, in an error's reply, is $FF.
+        sector = sector is >= 0 and <= 0xFF ? sector : 0xFF;
         foreach (char c in $"{error:X2}{sector:X2}{length:X4}") { Output?.Invoke((byte)c); }
     }
 }

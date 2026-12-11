@@ -533,7 +533,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   Software Manual* (26-3808S): 40 file control blocks and the space management table in a directory's sector (the
   TPDD's sector 0; the TPDD-2's sectors 0 and 1, one a bank, sharing the table), and each file's sectors chained
   through their ID sections (the TPDD's first byte, the TPDD-2's second; `$FF` ends it). New files take the first free
-  block and the lowest free sectors; a TPDD-2 sector a file takes has its ID's bit 7 set, as on the shipped disks.
+  block and the lowest free sectors; a TPDD-2 sector a file takes has its ID's bit 7 set, as on the shipped disks' files written
+  through the operation mode.
   [`TpddFolder`](../../src/Retrocore.Media/Tpdd/TpddFolder.cs) serves a host folder as a TPDD's disk instead, writing
   as the machine does, refusing names Windows would take as devices, and not holding the machine to a disk's space.
 - **The drive.** [`TpddDrive`](../../src/Retrocore.Machines.Chips/Tpdd/TpddDrive.cs): the operation mode's requests
@@ -548,6 +549,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   chain, which read here on from the chain's last sector through the sectors after it toward the block's last,
   stopping at one not in use or on another file's chain, where a real drive may stop at
   the chain's end.
+- **Also open.** A data disk, such as Sardine's dictionary, has no directory, and is listed here as whatever its
+  sector 0 holds; a real drive presumably does the same.
 - **Next.** The drive on the Model 100's RS-232 port, with a disk image or a host folder in it, for TS-DOS; the
   images in the recovery journal's codecs.
 

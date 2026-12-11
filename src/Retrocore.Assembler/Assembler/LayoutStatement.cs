@@ -119,8 +119,8 @@ internal partial struct LayoutStatement
     internal int ProgramLength { get; set; }
 
     /// <summary>
-    ///  Gets or sets a layout value fixed by the statement's text: a literal layout expression's value, or a
-    ///  data directive's byte count.
+    ///  Gets or sets a layout value fixed by the statement's text: a literal layout expression's value, a data
+    ///  directive's byte count, or the length of an instruction whose opcode is a bit pattern.
     /// </summary>
     internal long? LiteralValue
     {

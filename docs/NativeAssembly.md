@@ -1,11 +1,11 @@
 # Native assembly language reference
 
 The native dialect is Retrocore's own assembly language. It reads the same on every CPU: 6502-family, Z80, 6800, 6809,
-8080 and 8085 sources share their directives, expressions, preprocessing and scopes, and differ only in their
+8080, 8085 and 68000 sources share their directives, expressions, preprocessing and scopes, and differ only in their
 instructions. The SDK's ROM sources are written in it.
 
 Native borrows ca65's preprocessing (macros, `.define`, `.struct`, `.charmap` and its functions) but has its own
-expression syntax, and it writes Z80 memory operands in brackets so that parentheses always group.
+expression syntax, and it writes Z80 and 68000 memory operands in brackets so that parentheses always group.
 
 Every example in an `asm` block on this page assembles; [`NativeAssemblyDocsTests`](../tests/Retrocore.Tests/NativeAssemblyDocsTests.cs)
 checks them.
@@ -22,6 +22,7 @@ checks them.
 - [6800 operands](#6800-operands)
 - [6809 operands](#6809-operands)
 - [8080 and 8085 operands](#8080-and-8085-operands)
+- [68000 operands](#68000-operands)
 - [Macros](#macros)
 - [Conditionals](#conditionals)
 - [Repeats](#repeats)
@@ -439,6 +440,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `M6800` | The documented Motorola MC6800 instruction set. Indexed operands use an unsigned byte offset from X, not a 6809 postbyte. |
 | `I8080` | The Intel 8080. Its undocumented opcodes disassemble as the `NOP`, `JMP`, `RET` and `CALL` they act as. |
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
+| `M68000` | The Motorola 68000, with 24-bit addresses. |
 | `Pcode` | Apple Pascal's p-code, which has no instructions of its own: [`Pcode.asm`](../src/Retrocore.Pascal/Pcode.asm) writes each p-code as a macro. |
 
 An instruction is a mnemonic and its operand. Where one instruction has several encodings, such as the Z80's
@@ -666,6 +668,46 @@ Table:  .byte 0, 0
 | `DB`, `DW`, `DS` | `.byte`, `.word`, `.res` |
 | `ORG` | `.org` |
 | Labels without colons | Labels with colons |
+
+## 68000 operands
+
+Each size is its own mnemonic, as the disassembler writes it: `MOVE.B`, `MOVE.W` and `MOVE.L`; an instruction of one
+size has none, as `LEA`, `MOVEQ` and `EXG`. A branch is short (a byte displacement) unless it says `.W`, as
+`BRA.W`, `BNE.W` and `BSR.W`; a short branch cannot go to the next instruction, since that displacement is the word
+branch's opcode. Memory operands are in brackets:
+
+| Operand | Addressing |
+| --- | --- |
+| `D0`-`D7`, `A0`-`A7`, `SP` | A data or address register; `SP` is `A7`. |
+| `[An]` `[An]+` `-[An]` | Indirect, postincrement and predecrement. |
+| `[d,An]` | A signed 16-bit displacement from an address register. |
+| `[d,An,Xn.W]` `[d,An,Xn.L]` | A signed 8-bit displacement and an index register's low word or whole value; no size is `.W`. |
+| `[e].W` `[e]` | A short absolute address (a word the 68000 sign-extends: `-$8000` to `$FFFF`, `$FF8000`-`$FFFFFF`, or `$FFFF8000` and up) or a long one. |
+| `[target,PC]` `[target,PC,Xn.W]` | Relative to the program counter, written by the target, as a branch is. |
+| `#e` | An immediate, at the instruction's size; a byte one may be -128 to 255, or a whole word up to `$FFFF`. |
+| `D0-D3/A6` | A `MOVEM` register list, or `#mask` with D0 in bit 0. |
+
+The other operands are as Motorola writes them, with numbers where it has registers: `MOVEQ #e,D0`, `ADDQ.L #8,A1`
+(1-8), `TRAP #15`, `LINK A6,#-4`, `MOVE A0,USP`, `ORI #$2700,SR`, `MOVEP.W [2,A0],D0`. Each instruction reads back as
+the one it was written as: an operand the instruction cannot take is an error rather than another instruction.
+`.word` keeps its little-endian order; `.dbyt` writes the 68000's big-endian words.
+
+```asm
+.cpu M68000
+Start:  moveq #1,d0
+Loop:   addq.l #1,d0
+        cmp.l #10,d0
+        bne Loop
+        lea [Table,PC],a0
+        move.w [2,a0],d1
+        movem.l d0-d1/a0,-[sp]
+        movem.l [sp]+,d0-d1/a0
+        move.l d1,[$FC0000]
+        move.w [Low].W,d2
+        bra.w Start
+Low = $0400
+Table:  .dbyt $1234, $5678
+```
 
 ## Macros
 

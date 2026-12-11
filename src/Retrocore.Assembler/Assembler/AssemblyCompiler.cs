@@ -315,13 +315,15 @@ internal static partial class AssemblyCompiler
             if (statement.Kind == LayoutOperation.Instruction)
             {
                 ReadOnlySpan<char> mnemonic = project.Statements[statement.Line].OperationMemory.Span;
-                if (mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase))
+                InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
+
+                // A bit-pattern set's sizes are mnemonics of their own, as the 68000's MOVE.W and BRA.W.
+                if (mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase) && !selected.HasOpcodePatterns)
                 {
                     statement.ForcesAbsolute = true;
                     mnemonic = mnemonic[..^2];
                 }
 
-                InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
                 statement.Mnemonic = selected.GetMnemonic(mnemonic);
                 ClassifyOperand(selected, matchers?[statement.CpuIndex] ?? matcher, ref statement);
                 shrinkBudget += ShrinkBytes(in statement, selected);
@@ -805,6 +807,12 @@ internal static partial class AssemblyCompiler
             case LayoutOperation.Assertion: length = 0;
                 break;
             default:
+                if (codes.HasOpcodePatterns)
+                {
+                    encoding = LayoutPattern(codes, matcher, ref statement, project, out length);
+                    break;
+                }
+
                 int selected = SelectEncoding(codes, matcher, ref statement, symbols, project, address, allowShrink);
                 encoding = selected;
                 length = codes.Postbytes is { } postbytes && codes.Forms[codes.Encodings[selected].Form].HasPostbyte
@@ -962,6 +970,12 @@ internal static partial class AssemblyCompiler
                 }
 
                 return;
+        }
+
+        if (codes.HasOpcodePatterns)
+        {
+            EmitPattern(in statement, codes, matcher, symbols, image.AsSpan(offset, statement.Size));
+            return;
         }
 
         IsaEncoding encoding = codes.Encodings[statement.Encoding
@@ -1129,6 +1143,12 @@ internal static partial class AssemblyCompiler
     /// </remarks>
     private static void ClassifyOperand(InstructionSet codes, OperandFormMatcher matcher, ref LayoutStatement statement)
     {
+        if (codes.HasOpcodePatterns)
+        {
+            ClassifyPattern(codes, matcher, ref statement);
+            return;
+        }
+
         int prefix = AssemblySyntax.AbsolutePrefixLength(statement.EncodingOperand.Span);
         if (prefix != 0)
         {

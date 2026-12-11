@@ -102,8 +102,12 @@ internal sealed class HoverHandler
             && analysis?.ExpandsMacro(path, line) == true
             && analysis.Find(word.Word, analysis.UsesMacro10(path)).Any(site => site.Kind == SymbolSiteKind.Macro);
 
-        // A mnemonic's .w suffix forces absolute addressing; the instruction is the same.
-        string mnemonic = word.Word.EndsWith(".w", StringComparison.OrdinalIgnoreCase) ? word.Word[..^2] : word.Word;
+        // An 8-bit CPU's .w suffix forces absolute or extended addressing; the instruction is the same. A 68000
+        // mnemonic's size suffix is part of its name.
+        InstructionSet lineSet = SourceText.InstructionSetOf(lines, line);
+        string mnemonic = !lineSet.HasOpcodePatterns && word.Word.EndsWith(".w", StringComparison.OrdinalIgnoreCase)
+            ? word.Word[..^2]
+            : word.Word;
 
         // An assembled instruction is described as it is, with its operand; a mnemonic not yet assembled, by its forms.
         // An analysis older than an edit to any of its open files may have the line at another address or for another
@@ -119,7 +123,7 @@ internal sealed class HoverHandler
         string? instruction = instance;
         if (instruction is null && operation && !expanded)
         {
-            instruction = InstructionDocs.Describe(mnemonic, SourceText.InstructionSetOf(lines, line));
+            instruction = InstructionDocs.Describe(mnemonic, lineSet);
         }
 
         IReadOnlyList<SymbolSite> sites = instruction is null ? LanguageHost.SitesAt(_workspace, path, request.Position) : [];

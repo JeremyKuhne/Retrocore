@@ -73,6 +73,31 @@ public sealed partial class InstructionSet
     }
 
     /// <summary>
+    ///  Gets whether an operand field is held in bits of its encoding's opcode word, as a register number or an
+    ///  address's mode and register are; an ext field such as an immediate has only extension words.
+    /// </summary>
+    /// <param name="encoding">The encoding ID, of an opcode given as a bit pattern.</param>
+    /// <param name="field">The field index.</param>
+    /// <returns>Whether the field has opcode bits.</returns>
+    public bool HasOpcodeField(int encoding, int field) =>
+        _patterns is { } patterns
+            && (uint)encoding < (uint)patterns.Count
+            && patterns[encoding].Pattern.Binding(field) is { Widths.Length: > 0 };
+
+    /// <summary>
+    ///  Gets the encoding an opcode word decodes as, so an assembler can check that the word it built reads back as
+    ///  the instruction it meant.
+    /// </summary>
+    /// <param name="word">The opcode word.</param>
+    /// <param name="encoding">Receives the encoding ID, or -1.</param>
+    /// <returns>Whether the word decodes as an encoding of this set; never for a set without bit patterns.</returns>
+    public bool TryDecodeOpcodeWord(uint word, out int encoding)
+    {
+        encoding = _wordDecode is { } words && word < WordCount ? words[word] : -1;
+        return encoding >= 0;
+    }
+
+    /// <summary>
     ///  Gets the class of an ext field, as the set's <see cref="Extensions"/> codec numbers it.
     /// </summary>
     /// <param name="encoding">The encoding ID, of an opcode given as a bit pattern.</param>

@@ -606,7 +606,11 @@ internal sealed partial class AssemblyNameResolver
         if (instruction && codes is not null)
         {
             ReadOnlySpan<char> mnemonic = node.OperationMemory.Span;
-            if (mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase)) { mnemonic = mnemonic[..^2]; }
+            if (!codes.HasOpcodePatterns && mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase))
+            {
+                mnemonic = mnemonic[..^2];
+            }
+
             int id = codes.GetMnemonic(mnemonic);
             matcher = OperandFormMatcher.Get(codes.Description);
             ReadOnlySpan<char> trimmed = text.Trim();

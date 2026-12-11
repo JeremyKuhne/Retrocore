@@ -208,10 +208,12 @@ public sealed partial class InstructionSet
         if (classes is not null && Extensions is { } codec)
         {
             // Fixed-size fields' bytes are in the encoding's size already; ext fields' words come between them, in
-            // the order of the form's fields.
+            // the order of the form's fields or its extension order.
             int position = 2;
-            for (int field = 0; field < form.FieldCount; field++)
+            IReadOnlyList<int> order = form.ExtensionOrder;
+            for (int index = 0; index < form.FieldCount; index++)
             {
+                int field = order.Count == 0 ? index : order[index];
                 OperandFieldKind kind = form.Field(field);
                 if (kind != OperandFieldKind.Extended)
                 {

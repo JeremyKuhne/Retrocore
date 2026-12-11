@@ -189,6 +189,42 @@ public class IsaPatternTests
     }
 
     /// <summary>
+    ///  A form's extension order says which field's extension words come first, whatever the operand order.
+    /// </summary>
+    [TestMethod]
+    public void ExtensionOrderPlacesEachFieldsWords()
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            {{Header}}
+            Reordered "{},{}" fields=ext,ext extension-order=2,1
+            [Cpu]
+            0100_1100_10_MMMRRR  LOAD  Reordered $1=MR:alterable $2=:counted
+            """, extensions: _ => PatternTestCodec.Instance).InstructionSets["Cpu"];
+
+        set.GetForm(set.GetEncoding(0).Form).ExtensionOrder.Should().Equal(1, 0);
+
+        // The counted field's word comes first and counts itself and one more word; then mode 7, register 1's two.
+        set.TryDecode([0x4C, 0xB9, 0x00, 0x02, 0x00, 0x00, 0x12, 0x34, 0x56, 0x78], out _, out int size).Should().BeTrue();
+        size.Should().Be(10);
+    }
+
+    /// <summary>
+    ///  An extension order names every field once, and only fields held in opcode bits.
+    /// </summary>
+    /// <param name="form">The form line.</param>
+    [TestMethod]
+    [DataRow("Bad \"{},{}\" fields=ext,ext extension-order=1")]
+    [DataRow("Bad \"{},{}\" fields=ext,ext extension-order=1,1")]
+    [DataRow("Bad \"{},{}\" fields=ext,ext extension-order=2,3")]
+    [DataRow("Bad \"{},{}\" fields=ext,word extension-order=2,1")]
+    [DataRow("Bad \"{},{}\" fields=ext,ext extension-order=2,x")]
+    public void MalformedExtensionOrdersAreErrors(string form)
+    {
+        Action parse = () => IsaParser.Parse($"{Header}\n{form}\n");
+        parse.Should().Throw<FormatException>().WithMessage("*xtension*order*");
+    }
+
+    /// <summary>
     ///  Without a codec, patterns with ext fields do not decode and the others still do; a derived set replaces a
     ///  pattern its base lists.
     /// </summary>

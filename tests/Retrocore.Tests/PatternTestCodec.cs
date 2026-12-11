@@ -10,7 +10,7 @@ namespace Retrocore.Tests;
 ///  A 68000-like codec for <see cref="IsaPatternTests"/>: effective addresses as mode (bits 3-5) and register
 ///  (bits 0-2), where modes 5 and 6 and mode 7's short address take a word and its long address two; alterable
 ///  leaves out mode 7's registers 2 and up, and data-alterable address registers too. A branch's zero
-///  displacement takes a word.
+///  displacement takes a word, and a counted field's first word counts its words.
 /// </summary>
 internal sealed class PatternTestCodec : ExtensionWordCodec
 {
@@ -30,6 +30,11 @@ internal sealed class PatternTestCodec : ExtensionWordCodec
     public const byte Branch = 3;
 
     /// <summary>
+    ///  A class with no opcode bits whose first extension word counts its words.
+    /// </summary>
+    public const byte Counted = 4;
+
+    /// <summary>
     ///  Gets the codec.
     /// </summary>
     public static PatternTestCodec Instance { get; } = new();
@@ -42,6 +47,7 @@ internal sealed class PatternTestCodec : ExtensionWordCodec
             "alterable" => Alterable,
             "data-alterable" => DataAlterable,
             "branch" => Branch,
+            "counted" => Counted,
             _ => 0
         };
 
@@ -59,6 +65,12 @@ internal sealed class PatternTestCodec : ExtensionWordCodec
     /// <inheritdoc/>
     public override bool TryGetSize(byte fieldClass, uint bits, ReadOnlySpan<byte> extension, out int size)
     {
+        if (fieldClass == Counted)
+        {
+            size = extension.Length >= 2 ? Math.Max((extension[0] << 8) | extension[1], 1) * 2 : 2;
+            return extension.Length >= size;
+        }
+
         size = fieldClass == Branch
             ? bits == 0 ? 2 : 0
             : (bits >> 3) switch

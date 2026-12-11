@@ -490,6 +490,7 @@ public static partial class IsaParser
         OperandRole role = OperandRole.None;
         int narrowOf = -1;
         string? message = null;
+        List<int> order = [];
         for (int index = 1; index < tokens.Count; index++)
         {
             string token = tokens[index];
@@ -549,6 +550,15 @@ public static partial class IsaParser
                 narrowOf = forms.FindIndex(form => form.Name == wide);
                 if (narrowOf < 0) { throw Error(number, $"'{wide}' must be a form declared earlier."); }
             }
+            else if (token.StartsWith("extension-order=", StringComparison.Ordinal))
+            {
+                foreach (string field in token[16..].Split(','))
+                {
+                    order.Add(int.TryParse(field, NumberStyles.None, CultureInfo.InvariantCulture, out int position)
+                        ? position - 1
+                        : throw Error(number, "Expected 'extension-order=n,n,...'."));
+                }
+            }
             else if (token.StartsWith("message=", StringComparison.Ordinal))
             {
                 message = Unquote(token[8..]);
@@ -582,6 +592,25 @@ public static partial class IsaParser
 
         // Bits 3-5 of an opcode byte hold one field; a bit pattern's letters hold as many as it binds.
         if (opcodeFields > 1) { throw Error(number, $"Form '{tokens[0]}' can hold only one field in the opcode."); }
+
+        // An extension order names every field once and moves only extension words, so no field has operand bytes:
+        // each is held in opcode bits or is an ext field.
+        if (order.Count != 0)
+        {
+            bool[] seen = new bool[fields.Count];
+            bool valid = order.Count == fields.Count && fields.TrueForAll(OperandForm.IsPatternField);
+            foreach (int field in order)
+            {
+                valid &= field >= 0 && field < seen.Length && !seen[field];
+                if (valid) { seen[field] = true; }
+            }
+
+            if (!valid)
+            {
+                throw Error(number, "An extension order names each field once, and only opcode-bit and ext fields.");
+            }
+        }
+
         OperandForm result = new(id, tokens[0], patterns, fields)
         {
             Exclusive = exclusive,
@@ -590,7 +619,8 @@ public static partial class IsaParser
             Role = role,
             IsIndexed = indexed,
             IsRegisterRelative = registerRelative,
-            FieldMessage = message
+            FieldMessage = message,
+            ExtensionOrder = order
         };
 
         if (narrowOf >= 0) { forms[narrowOf].Narrow = id; }

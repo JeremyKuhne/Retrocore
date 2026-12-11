@@ -105,7 +105,7 @@ StatementTable:
     Statement ST_DEFINT, TOKEN_DEFINT
     Statement ST_DEFSNG, TOKEN_DEFSNG
     Statement ST_DEFDBL, TOKEN_DEFDBL
-    Statement ST_LINE, TOKEN_LINE
+    Statement LineInputStatement, TOKEN_LINE
     Statement 0, $B2                     ; no reserved word
     Statement 0, $B3                     ; no reserved word
     Statement ST_WHILE, TOKEN_WHILE

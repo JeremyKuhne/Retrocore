@@ -25,7 +25,8 @@ namespace Retrocore.Cpu.M68000;
 ///  <para>
 ///   This first slice runs <c>NOP</c>, <c>MOVE</c>, <c>MOVEA</c>, <c>MOVEQ</c>, <c>LEA</c>, the branches,
 ///   <c>DBcc</c>, <c>JMP</c>, <c>JSR</c> and <c>RTS</c>, with address errors; <see cref="Step"/> throws
-///   <see cref="NotSupportedException"/> when it reaches any other opcode, until it is implemented.
+///   <see cref="NotSupportedException"/> when it reaches any other opcode, until it is implemented. A cycle's
+///   wait clocks are counted, but a bus error ending is not taken yet, and there is no reset, interrupt or trace.
 ///  </para>
 /// </remarks>
 public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint, ushort, M68000BusAccess>

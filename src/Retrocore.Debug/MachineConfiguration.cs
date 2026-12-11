@@ -151,8 +151,13 @@ internal static class MachineConfiguration
             return;
         }
 
-        bool folder = device.Info.Operations.HasFlag(MediaOperations.Folder) && Directory.Exists(path);
-        if (!File.Exists(path) && !folder) { throw new IOException($"{path} no longer exists."); }
+        bool folder = Directory.Exists(path);
+        if (folder && !device.Info.Operations.HasFlag(MediaOperations.Folder))
+        {
+            throw new IOException($"{path} is a folder, which {device.Info.Name} does not take.");
+        }
+
+        if (!folder && !File.Exists(path)) { throw new IOException($"{path} no longer exists."); }
         bool same = string.Equals(device.Media?.Label, path, LaunchMedia.PathComparison);
         if (!same)
         {

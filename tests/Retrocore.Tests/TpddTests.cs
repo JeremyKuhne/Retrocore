@@ -800,7 +800,7 @@ public sealed class TpddTests
             locked.Request(0x04, [1, 2]).Should().Equal(Normal(TpddError.None));
             locked.Drive.Volume?.IsWriteProtected = true;
             locked.Request(0x04, [3]).Should().Equal(Normal(TpddError.WriteProtected));
-            locked.Request(0x02, []);
+            locked.Request(0x02, []).Should().Equal(Normal(TpddError.None));
             File.ReadAllBytes(Path.Join(folder, "X.DO")).Should().Equal(1, 2);
             File.Delete(Path.Join(folder, "X.DO"));
 

@@ -215,7 +215,8 @@ internal static class Ca65Frontend
         string expression = Expression(parts[0], time);
         if (parts.Count == 1) { return expression; }
 
-        // Diagnostics have no warning level, so warning severities fail like errors when the condition is false.
+        // ca65's warning severities are not yet mapped to the assembler's warnings, so they fail like errors when the
+        // condition is false.
         string severity = parts[1].ToLowerInvariant();
         return severity is not ("error" or "warning" or "lderror" or "ldwarning")
             ? throw new AssemblyError(0, $"Unknown .assert severity '{parts[1]}'.")

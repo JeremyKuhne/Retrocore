@@ -114,7 +114,11 @@ internal sealed partial class LanguageWorkspace
     private Dictionary<string, List<Diagnostic>> DocumentationDiagnostics(SourceAnalysis analysis)
     {
         Dictionary<DocumentationDiagnostic, (string Name, string? Alternative)> replacements = [];
-        List<DocumentationDiagnostic> own = [.. Deprecated(analysis), .. HistoricalNames(analysis, replacements)];
+        // The assembler's warnings come with the documentation's, as a successful assembly gives them at once; the
+        // analyses' pass reports their rules' unused exclusions, by the build each file belongs to.
+        List<DocumentationDiagnostic> own =
+            [.. Deprecated(analysis), .. HistoricalNames(analysis, replacements), .. AssemblyLint.Warnings(analysis.Result)];
+
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (DocumentationDiagnostic diagnostic in ResolverFor(analysis).Lint(own, DocumentationRules.NameRules))
         {
@@ -152,14 +156,18 @@ internal sealed partial class LanguageWorkspace
             analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation),
             cancellation);
 
-        // Only the analysis rules' exclusions are checked here; the others were with the documentation. One in a file
-        // other builds include too, as a shared BASIC source, is checked by the build the file belongs to, as the CI
-        // check of the repository's sources does, since another build's code may be what it is for.
-        List<DocumentationDiagnostic> kept = DocumentationExclusions.Apply(
-            found,
+        // Only the analysis rules' and the assembler's exclusions are checked here; the others were with the
+        // documentation, which published the assembler's warnings, so those only mark their exclusions used. One in a
+        // file other builds include too, as a shared BASIC source, is checked by the build the file belongs to, as the
+        // CI check of the repository's sources does, since another build's code may be what it is for, and one on a
+        // line conditional assembly left out is not checked.
+        List<DocumentationDiagnostic> kept = [.. DocumentationExclusions.Apply(
+            [.. found, .. AssemblyLint.Warnings(analysis.Result)],
             analysis.Documentation.Files,
-            exclusion => DocumentationRules.AnalysisRules.Contains(exclusion.Rule)
-                && string.Equals(RootOf(Path.GetFullPath(exclusion.Path)), analysis.Root, StringComparison.OrdinalIgnoreCase));
+            exclusion => (DocumentationRules.AnalysisRules.Contains(exclusion.Rule) || DocumentationRules.AssemblerRules.Contains(exclusion.Rule))
+                && string.Equals(RootOf(Path.GetFullPath(exclusion.Path)), analysis.Root, StringComparison.OrdinalIgnoreCase)
+                && analysis.Result.SkippedLines?.IsAssembled(exclusion.Path, exclusion.Line) != false)
+            .Where(diagnostic => !DocumentationRules.AssemblerRules.Contains(diagnostic.Rule))];
 
         // Each file's lines read once, rather than for each diagnostic and place.
         Dictionary<string, string[]> lines = [with(StringComparer.OrdinalIgnoreCase)];

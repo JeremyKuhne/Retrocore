@@ -155,7 +155,8 @@ internal sealed partial class AssemblyNameResolver
                 (notes ??= []).Add(new(
                     $"Nothing uses a name from {directive.Names[at]} through this .using; it is unnecessary.",
                     location,
-                    directive.Index));
+                    directive.Index,
+                    AssemblyDiagnosticSeverity.Information));
             }
         }
 

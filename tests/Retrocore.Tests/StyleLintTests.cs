@@ -619,7 +619,7 @@ public sealed class StyleLintTests
             "line-length", "ascii", "trailing-doc", "label-alone", "address-name", "column-zero", "indent",
             "comment-indent", "unlinked-name", "link", "ambiguous-link", "also", "sections", "historical-name",
             "deprecated", "using-shadow", "undocumented-export", "placement", "exclusion", "keeps", "uses", "never-taken",
-            "unreachable");
+            "unreachable", "user-warning", "indirect-page-wrap");
 
         DocumentationRules.All.Where(rule => !rule.Ignorable).Select(rule => rule.Id).Should().Equal("placement", "exclusion");
 

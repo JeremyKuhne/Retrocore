@@ -313,6 +313,167 @@ public sealed class ProjectBuildTests
         output.Should().StartWith("tool/pet: ");
     }
 
+    /// <summary>
+    ///  A target that builds prints its warnings, the assembler's and the static analyses', each with its rule and
+    ///  line; an <c>ignore=</c> exclusion turns one off, and one that turns nothing off is information. Warnings fail
+    ///  the build only with <c>--warnings-as-errors</c>.
+    /// </summary>
+    [TestMethod]
+    public void CommandPrintsWarnings()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "warn", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iiplus", "environment": "bare" } } }
+            """);
+
+        Write("main.s", """
+            Start:
+                jsr ClearA
+                jmp ($12FF)
+            .warning "Check the timing" ; retrocore: ignore=user-warning -- a test
+
+            ;; Clears A.
+            ;; Keeps: X
+            ClearA:
+                lda #0
+                ldx #1
+                rts
+            """);
+
+        string main = Path.Join(_folder, "main.s");
+        (int code, string output, string error) = Run("--project", _folder);
+        code.Should().Be(0, error);
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).Should().Equal(
+            $"{main}(3): warning indirect-page-wrap: JMP ($12FF) reads its target's high byte from $1200 on the NMOS 6502, not from $1300.",
+            $"{main}(10): warning keeps: This changes X on a path to a return, but ClearA's Keeps: lists it.");
+
+        (code, _, error) = Run("--project", _folder, "--warnings-as-errors");
+        code.Should().Be(1);
+        error.Should().Contain("warn/t: failed, as it has warnings and --warnings-as-errors was given.");
+
+        // The analyses' exclusions turn their warnings off in the build as the assembler's do.
+        Write("main.s", """
+            Start:
+                jsr ClearA
+                jmp ($12FF) ; retrocore: ignore=indirect-page-wrap -- a test
+            .warning "Check the timing" ; retrocore: ignore=user-warning -- a test
+
+            ;; Clears A.
+            ;; Keeps: X
+            ClearA:
+                lda #0
+                ldx #1 ; retrocore: ignore=keeps:X -- a test
+                rts
+            """);
+
+        (code, output, error) = Run("--project", _folder, "--warnings-as-errors");
+        code.Should().Be(0, error);
+        output.Should().NotContain("warning").And.NotContain("info");
+
+        Write("main.s", "    rts ; retrocore: ignore=indirect-page-wrap -- nothing here\n");
+        (code, output, _) = Run("--project", _folder, "--warnings-as-errors");
+        code.Should().Be(0);
+        output.Should().Contain($"{main}(1): info exclusion: Nothing here breaks indirect-page-wrap; remove the exclusion.");
+    }
+
+    /// <summary>
+    ///  An exclusion in a file that emits and defines nothing turns its warning off in the build too, and one in a file
+    ///  two targets share is reported unused only when neither needs it.
+    /// </summary>
+    [TestMethod]
+    public void BuildExclusionsFollowTheirFiles()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "shared", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "nmos": { "machine": "apple2-iiplus", "environment": "bare" },
+                           "cmos": { "machine": "apple2-iie-enhanced", "environment": "bare", "cpu": "65c02" } } }
+            """);
+
+        Write("config.inc", ".warning \"Using defaults\" ; retrocore: ignore=user-warning -- a test\n");
+        Write("main.s", """
+            .include "config.inc"
+                jmp ($12FF) ; retrocore: ignore=indirect-page-wrap -- only the NMOS target needs it
+            """);
+
+        (int code, string output, string error) = Run("--project", _folder, "--all", "--warnings-as-errors");
+        code.Should().Be(0, error);
+        output.Should().NotContain("warning").And.NotContain("info");
+
+        // Neither target needs it once the pointer no longer ends a page.
+        Write("main.s", """
+            .include "config.inc"
+                jmp ($1234) ; retrocore: ignore=indirect-page-wrap -- not needed now
+            """);
+
+        (_, output, _) = Run("--project", _folder, "--all");
+        output.Split('\n').Count(line => line.Contains("info exclusion: Nothing here breaks indirect-page-wrap", StringComparison.Ordinal))
+            .Should().Be(1);
+    }
+
+    /// <summary>
+    ///  An exclusion in a shared file is not reported unused while a target that may need it does not build, or is
+    ///  left out.
+    /// </summary>
+    [TestMethod]
+    public void AnUnbuiltTargetKeepsItsExclusions()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "partial", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "good": { "machine": "apple2-iiplus", "environment": "bare" },
+                           "bad": { "machine": "apple2-iiplus", "environment": "bare", "defines": { "BAD": 1 } } } }
+            """);
+
+        Write("main.s", """
+            .ifdef BAD
+                not_an_instruction
+            .endif
+                jmp ($1234) ; retrocore: ignore=indirect-page-wrap -- needed by a target that does not build
+            """);
+
+        (int code, string output, _) = Run("--project", _folder, "--all");
+        code.Should().Be(1);
+        output.Should().NotContain("info exclusion");
+
+        (code, output, _) = Run("--project", _folder, "--target", "good");
+        code.Should().Be(0);
+        output.Should().NotContain("info exclusion");
+    }
+
+    /// <summary>
+    ///  The build names a target's module as the editor names its root's, <c>&lt;project&gt;.&lt;target&gt;.s</c>, up
+    ///  to the first dot, so a link that names it resolves.
+    /// </summary>
+    [TestMethod]
+    public void BuildLinksNameTheProjectsModule()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "linked.app", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iiplus", "environment": "bare" } } }
+            """);
+
+        Write("main.s", """
+            Start:
+                jsr ClearA
+                rts
+
+            ;; Clears A.
+            ;; Keeps: X
+            Base:
+                rts
+
+            ;; Clears A.
+            ;; Inherit: <linked:Base>
+            ClearA:
+                lda #0
+                ldx #1
+                rts
+            """);
+
+        (int code, string output, string error) = Run("--project", _folder);
+        code.Should().Be(0, error);
+        output.Should().Contain($"{Path.Join(_folder, "main.s")}(14): warning keeps:");
+    }
+
     private static (int Code, string Output, string Error) Run(params string[] args)
     {
         using StringWriter output = new() { NewLine = "\n" };

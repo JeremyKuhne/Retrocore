@@ -85,7 +85,13 @@ internal sealed partial class AssemblyPreprocessor
         }
 
         if (operation is ".ERROR" or ".FATAL") { throw new AssemblyError(0, Ca65String(operand.ToString())); }
-        if (operation is ".OUT" or ".WARNING" or ".DEBUGINFO" or ".LIST" or ".SMART") { return true; }
+        if (operation == ".WARNING")
+        {
+            _project.Warnings.Add(new(Ca65String(operand.ToString()), original.Location, Retrocore.Documentation.DocumentationRules.UserWarning));
+            return true;
+        }
+
+        if (operation is ".OUT" or ".DEBUGINFO" or ".LIST" or ".SMART") { return true; }
         if (operation == ".FEATURE")
         {
             if (operand.Equals("string_escapes", StringComparison.OrdinalIgnoreCase))

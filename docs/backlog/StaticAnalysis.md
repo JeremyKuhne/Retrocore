@@ -5,7 +5,7 @@ Status: **survey, with item 4's groundwork done for every CPU (the 6502 family, 
 [flag values](#flag-values), in the editor as lint rules ([In the editor](#in-the-editor))**. This note gathers
 what Retrocore already checks, what other assemblers and tools check, and where the two differ, as the starting
 point for a design. The [effects lines](#register-and-flag-effects) are decided, and so is where the checks run:
-the language server, after its other diagnostics, with the assembler's warning tier still to come.
+the language server, after its other diagnostics, and `retrocore build`, with the assembler's warnings.
 
 ## What Retrocore has
 
@@ -33,9 +33,10 @@ Two features use it:
 
 ### The assembler
 
-Every assembler diagnostic is an error, with one code (`RETROCOREASM001`, `AssemblyDiagnostic`). Out-of-range
-operands, branches and displacements are errors. There is no warning tier and no categories; `.warning` and `.out`
-are accepted and ignored. `.assert e[, "message"]` is checked once every address is known, and `.error` and
+Every assembler error has one code (`RETROCOREASM001`, `AssemblyDiagnostic`). Out-of-range operands, branches and
+displacements are errors. A successful assembly also has warnings, each under a lint rule
+([The assembler's warnings](#the-assemblers-warnings)): `.warning`'s message, and an NMOS `JMP ($xxFF)`. `.out` is
+accepted and ignored. `.assert e[, "message"]` is checked once every address is known, and `.error` and
 `.fatal` fail ([NativeAssembly.md](../NativeAssembly.md#exports-assertions-and-messages)).
 
 ### The lint
@@ -166,13 +167,13 @@ Read from each project's manual or source, where the manual's site could not be 
 
 | Category | Who has it | Retrocore |
 | --- | --- | --- |
-| Warning categories and switches | 64tass, RGBDS, sjasmplus, Asar, vasm | Lint only; the assembler has errors alone |
+| Warning categories and switches | 64tass, RGBDS, sjasmplus, Asar, vasm | The lint, and the assembler's warnings under its rules |
 | Per-line and per-region suppression | sjasmplus (`id-ok`); RGBDS, Asar (push and pop) | `ignore=` for a file, a line, a `;;` block |
 | Unused and shadowed symbols | 64tass, ca65 `-W2`, DASM | No |
 | Larger addressing than needed | 64tass `optimize`, lwasm `operandsizewarning` | No |
 | Range and truncation | All, as errors; RGBDS leveled | Errors |
 | Page crossing and timing | 64tass `branch-page`, `.page`; SourceGen and lwasm cycle counts | Cycle counts in the debugger and hover |
-| CPU bugs and wraps | 64tass, ACME | The ISA knows `indirect-page-wrap`; nothing warns |
+| CPU bugs and wraps | 64tass, ACME | `indirect-page-wrap` warns for an NMOS `JMP ($xxFF)` |
 | Memory map and overlap | BeebAsm, ACME, Asar, sjasmplus, go6asm, Kick Assembler (`min`/`max`, overlap) | No |
 | Link-time assertions | ca65, RGBDS (Kick Assembler's `.assert` is a unit test) | `.assert` after layout |
 | Reachability, code and data | SourceGen, DeZog, go6asm, Regenerator 2000, Ghidra | `AnalysisEngine`, for disassembly and memory |
@@ -189,16 +190,18 @@ exist only in SourceGen, SixtyPical, go6asm's plans and compilers.
 
 Retrocore is ahead in its lint: named rules that are a public contract, exclusions that must turn something off, a
 CI gate over every source, and thousands of documented routine contracts. It is behind in the assembler's own
-warnings, which most assemblers have.
+warnings, which most assemblers have many of; Retrocore's are [just started](#the-assemblers-warnings).
 
 ### Gaps others have filled
 
 1. **A warning tier in the assembler.** Named, ignorable assembler warnings, through the same rule IDs and
    `ignore=` as the lint. Everything below needs it; [LintExclusions.md](LintExclusions.md) left it out of scope.
+   Started: see [The assembler's warnings](#the-assemblers-warnings).
 2. **Unused and shadowed symbols:** labels, constants and macros nothing uses, in the editor, where
    [Using.md](Using.md)'s name resolution already knows each use.
 3. **CPU pitfalls:** NMOS `JMP ($xxFF)`, a zero-page pointer at $FF, undocumented or unstable opcodes on a CPU
-   that has them, and, opted into like `.page`, a branch that crosses a page in timed code.
+   that has them, and, opted into like `.page`, a branch that crosses a page in timed code. Started: NMOS
+   `JMP ($xxFF)`, in [The assembler's warnings](#the-assemblers-warnings).
 
 ### What no one does yet
 
@@ -693,9 +696,9 @@ allocation, and a follow-up could cut them.
 
 ## In the editor
 
-The analyses are lint rules in the language server (`AnalysisLint`, in `Retrocore.Assembler` so that the assembler's
-warning tier can take it later). They are warnings and information under four rule IDs, so `ignore=`, its quick
-fixes, rule completion and hover work for them as for the others
+The analyses are lint rules in the language server (`AnalysisLint`, in `Retrocore.Assembler`), which `retrocore build`
+also runs ([The assembler's warnings](#the-assemblers-warnings)). They are warnings and information under four rule IDs,
+so `ignore=`, its quick fixes, rule completion and hover work for them as for the others
 ([DocComments.md](../DocComments.md#5-checked-contracts)):
 
 | ID | Severity | What it reports, and where |
@@ -709,8 +712,8 @@ fixes, rule completion and hover work for them as for the others
 
 - **Language-server warnings, not assembler ones.** The editor is where the documentation lint already runs, with
   exclusions, quick fixes and a CI gate over every source, and the analyses need what it has: the documentation
-  set, other modules' documentation for `Inherit:`, and the assembled image. The assembler's warning tier stays a
-  separate task.
+  set, other modules' documentation for `Inherit:`, and the assembled image. The assembler's warnings came later
+  and are published beside them ([The assembler's warnings](#the-assemblers-warnings)).
 - **In code, excluded with the promise.** A finding is reported where the code breaks the promise, but the line is
   often one with a comment of its own, which leaves no room for a trailing pragma, or in code another routine
   shares. So a finding carries the routine's own `;;` block as its promise (`DocumentationDiagnostic.Promise`):
@@ -809,18 +812,61 @@ above changes no size.
 
 ### Limits and follow-ups
 
-- **The assembler's warning tier** can run `AnalysisLint` and print its diagnostics with their IDs.
+- **The assembler's warning tier** runs `AnalysisLint` in `retrocore build` now
+  ([The assembler's warnings](#the-assemblers-warnings)).
 - **A memory map from the source or target**, so the editor's check knows ROM tables, as the report test does.
 - **Keeps: items not verified**, as an information rule a project turns on.
 - **Paths kept apart** through a join, for flags pushed and tested twice; **constants a compare proves**, as
   `cmp #X` then `beq` then `lda #X`; **calls that never return** whose code the analysis cannot follow to its end.
 
+## The assembler's warnings
+
+Item 1's first slice. The assembler's diagnostics have a severity (`AssemblyDiagnosticSeverity`): an error fails the
+assembly, a warning does not. A warning names a lint rule (`AssemblyDiagnostic.Rule`), from the same table as the
+documentation lint's (`DocumentationRules.AssemblerRules`), so `ignore=`, its quick fixes, rule completion and hover
+work for it unchanged, and `AssemblyResult.Warnings` gives a successful assembly's, before exclusions:
+
+| ID | What it reports |
+|---|---|
+| `user-warning` | A `.warning` directive's message, in native syntax and ca65's, where conditional assembly keeps it. |
+| `indirect-page-wrap` | An NMOS 6502 `JMP ($xxFF)`, which reads its target's high byte from `$xx00`: a check of the code laid out (`AssemblyWarnings`), on the CPUs the instruction-set description gives the quirk (`indirect-page-wrap Mos6502`). |
+
+Where they go:
+
+- **`retrocore build`** prints a built target's warnings, the assembler's and the static analyses' (`keeps` and `uses`,
+  and as information `never-taken` and `unreachable`), as `path(line): warning rule: message` (or `info`), after the
+  target's own lines. `AssemblyLint` reads the documentation of every file the assembly took a statement or definition
+  from or a warning is in, each once for all the targets, and applies the files' exclusions. After the last target, an
+  exclusion of the assembler's rules that turns nothing off in any target that read its file, other than on a line
+  conditional assembly left out, is information, unless a target was left out (`--target`), did not build, or its check
+  failed; the analyses' are left to the editor and CI, as the build cannot see a contract inherited from another module.
+  Links name the module as the editor does for a target's root, `<project>.<target>.s`. Warnings do not fail the build;
+  `--warnings-as-errors` makes a target with one fail (its files are written all the same). A fault in checking them is
+  reported and leaves the target built. A `project` launch builds the same way but does not run them.
+- **The editor** shows the assembler's warnings with the documentation's, coded with their rules, and the analyses'
+  after, as before.
+- **CI**'s check of every repository source runs them too, and there are none.
+
+Not yet:
+
+- **More rules.** The rest of item 3, CPU pitfalls (a zero-page pointer at `$FF`, undocumented or unstable opcodes on
+  a CPU that has them, a branch that crosses a page in timed code, opted into), and item 2, unused and shadowed
+  symbols.
+- **ca65's warning severities.** `.assert e, warning, "message"` (and `ldwarning`) still fails like `error`; it
+  could warn under `user-warning`.
+- **The other ways to assemble.** `--assemble` does not print warnings yet.
+- **The editor's documentation set.** The build reads only the files the assembly took, so an `Inherit:` of another
+  module's routine does not resolve there, and it gives the set no model (`Enhanced`, `Original`), so a section under a
+  model condition does not apply. The two can differ either way: the editor's analyses can find what the build's do not,
+  and a routine with its own `Uses:` that inherits another module's `Out:` gets a `uses` warning in the build alone
+  where a path changes a register that `Out:` lists. Passing the SDK's documentation to the build would close it.
+
 ## Open questions
 
 - Where analysis runs: decided, see [In the editor](#in-the-editor). The language server runs the analyses as
-  lint rules, and CI fails on them through the editor's lint of every repository source; the assembler's warning
-  tier, for `retrocore build` and other assemblers' users, is a later task that can take the same rules and
-  `AnalysisLint`.
+  lint rules, and CI fails on them through the editor's lint of every repository source. `retrocore build` prints
+  them with the assembler's own warnings ([The assembler's warnings](#the-assemblers-warnings)), and fails on them
+  only with `--warnings-as-errors`.
 - How a source says what the hints file says for disassembly: entry points, calls that never return or take inline
   bytes, data. Perhaps `;;` sections, which documentation already uses for `Entry:`.
 - How `.if` builds are analyzed: once per build, as the documentation lint resolves each build's topics.

@@ -315,7 +315,10 @@ public sealed class Trs80Model100CassetteTests
         List<int> halves = [.. Trs80Model100TapeFiles.ToTape([new("MYPRG", "BA", program)]).HalfCycles];
         byte[] header = [0xD3, .. "MY RG "u8, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
         header[^1] = (byte)-header[1..^1].Sum(value => value);
-        for (int index = 0; index < header.Length; index++) { SetByte(halves, (513 * 16) + (index * 18), header[index]); }
+        for (int index = 0; index < header.Length; index++)
+        {
+            SetByte(halves, (513 * 16) + (index * 18), header[index]);
+        }
 
         Trs80Model100Tape spaced = new(startsHigh: false, halves);
         Trs80Model100TapeFiles.FromTape(spaced).Should().ContainSingle().Which.Name.Should().Be("MY RG");
@@ -514,8 +517,14 @@ public sealed class Trs80Model100CassetteTests
         Trs80Model100TapeFiles.FromTape(cutShort).Should().BeEmpty();
 
         // A sync that noise makes by chance before the second block is passed over for the block's own.
-        bool[] sync = [false, true, false, true, false, true, false, true, false, true, true, true, true, true, true, true];
-        List<int> chance = [.. plain.Take(wait), .. sync.SelectMany(bit => bit ? (int[])[514, 514] : [1028, 1028]), .. plain.Skip(wait)];
+        bool[] fakeSync = [false, true, false, true, false, true, false, true, false, true, true, true, true, true, true, true];
+        List<int> chance = [.. plain.Take(wait)];
+        foreach (bool bit in fakeSync)
+        {
+            chance.AddRange(bit ? [514, 514] : [1028, 1028]);
+        }
+
+        chance.AddRange(plain.Skip(wait));
         Trs80Model100TapeFiles.FromTape(new Trs80Model100Tape(startsHigh: false, chance)).Should().ContainSingle()
             .Subject.Bytes.Should().Equal(two);
 

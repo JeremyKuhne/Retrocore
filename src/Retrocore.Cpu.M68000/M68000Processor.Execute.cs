@@ -194,9 +194,32 @@ public sealed partial class M68000Processor<TBus>
                 CheckBounds(first);
                 break;
             case M68000Action.BeginTrap:
-                _faultPc = _instructionEnd;
+                _faultPc = first != 0 ? _irdAddress : _instructionEnd;
                 EnterSupervisor();
                 _registers[15] -= 6;
+                break;
+            case M68000Action.ApplyToStatus:
+                ApplyToStatus(first, whole: second != 0);
+                break;
+            case M68000Action.LoadStatus:
+                _data = (_data & 0xFFFF_0000) | _status;
+                break;
+            case M68000Action.Refetch:
+                _pc = _instructionEnd;
+                break;
+            case M68000Action.Stop:
+                _stopped = true;
+                break;
+            case M68000Action.ToUserStack:
+                _otherStackPointer = _registers[first];
+                break;
+            case M68000Action.FromUserStack:
+                _registers[first] = _otherStackPointer;
+                break;
+            case M68000Action.TestAndSet:
+                SetNegativeZero(_data, Byte);
+                _status &= unchecked((ushort)~(Overflow | Carry));
+                _data |= 0x80;
                 break;
             case M68000Action.RegisterByte:
                 _data = (_registers[first] >> second) & 0xFF;
@@ -446,6 +469,33 @@ public sealed partial class M68000Processor<TBus>
         _status = flags;
     }
 
+    // ANDI, ORI, EORI or MOVE (operation 0 to 3) of the source latch into the condition codes or the whole status
+    // register; a change of S swaps the stack pointers.
+    private void ApplyToStatus(int operation, bool whole)
+    {
+        int value = (int)(_source & 0xFFFF);
+        int result = operation switch
+        {
+            0 => _status & value,
+            1 => _status | value,
+            2 => _status ^ value,
+            _ => value
+        };
+
+        if (!whole)
+        {
+            _status = (ushort)((_status & 0xFF00) | (result & ConditionCodes));
+            return;
+        }
+
+        bool wasSupervisor = (_status & Supervisor) != 0;
+        _status = (ushort)(result & Implemented);
+        if (wasSupervisor != ((_status & Supervisor) != 0))
+        {
+            (_registers[15], _otherStackPointer) = (_otherStackPointer, _registers[15]);
+        }
+    }
+
     // Saves the status register, then sets S, clears T and switches to the supervisor stack.
     private void EnterSupervisor()
     {
@@ -488,11 +538,13 @@ public sealed partial class M68000Processor<TBus>
         TakeVector(AddressErrorVector);
     }
 
-    // A group 2 exception, as CHK and a divide by zero take: the program counter after the instruction goes on the
-    // supervisor stack, low word first, then the status register and the program counter's high word.
-    private void Trap(int vector)
+    // A group 1 or 2 exception's frame and vector: the program counter (after the instruction, or the opcode's own
+    // address) goes on the supervisor stack, low word first, then the status register and the program counter's high
+    // word. TRAPV refills the prefetch's second word, in supervisor mode, before its frame.
+    private void Trap(int vector, bool atOpcode = false, bool prefetchFirst = false)
     {
-        Act(M68000Action.BeginTrap);
+        Act(M68000Action.BeginTrap, atOpcode ? 1 : 0);
+        if (prefetchFirst) { Emit(M68000MicroKind.Prefetch); }
         FrameWord(4, 0);
         FrameWord(0, 2);
         FrameWord(2, 1);

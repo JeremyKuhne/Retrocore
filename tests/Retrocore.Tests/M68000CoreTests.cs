@@ -229,13 +229,16 @@ public class M68000CoreTests
     }
 
     /// <summary>
-    ///  An opcode the core does not run yet throws rather than running as something else.
+    ///  An opcode the 68000 does not have, such as the 68010's MOVEC, takes the illegal instruction exception: the
+    ///  opcode's own address is stacked and the 68000 continues at vector 4's handler.
     /// </summary>
     [TestMethod]
-    public void UnimplementedOpcodeThrows()
+    public void IllegalOpcodeTraps()
     {
         M68000TestBus bus = new();
-        bus.Load(0x1000, 0x4E73);
+        bus.Load(0x10, 0x0000, 0x2000);
+        bus.Load(0x1000, 0x4E7B, 0x0801);
+        bus.Load(0x2000, 0x4E71, 0x4E71);
         M68000Processor<M68000TestBus> processor = new(bus)
         {
             Registers = new()
@@ -247,8 +250,11 @@ public class M68000CoreTests
         };
 
         RunInstruction(processor);
-        Action step = processor.Step;
-        step.Should().Throw<NotSupportedException>();
+        RunInstruction(processor).Should().Be(34, "four clocks, then the frame and the vector");
+        M68000Registers registers = processor.Registers;
+        registers.ProgramCounter.Should().Be(0x2000u);
+        registers.SupervisorStackPointer.Should().Be(0x7FFAu);
+        bus.Memory.AsSpan(0x7FFA, 6).ToArray().Should().Equal(0x27, 0x00, 0x00, 0x00, 0x10, 0x00);
     }
 
     // Steps to the next instruction boundary, returning the clocks taken.

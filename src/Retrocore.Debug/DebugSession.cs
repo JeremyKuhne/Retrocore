@@ -2354,6 +2354,13 @@ internal sealed partial class DebugSession
                     return false;
                 }
 
+                // An automation run observes this boundary too: the run loop next sees the 6502 inside the instruction
+                // it starts here, so a stop at the address it resumes at would otherwise wait for it to come back.
+                if (_interaction is { } run && ObserveInteraction(run, Cpu, boundary: true, canAdvance: false))
+                {
+                    return false;
+                }
+
                 // The 6502's instruction is observed as at any boundary, for its line and the call it may start.
                 if (!Observe(Cpu)) { return false; }
                 hostLine = true;

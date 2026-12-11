@@ -8,9 +8,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Scripted runs (<c>retro/runUntil</c>) on an Apple II whose SoftCard's Z80 takes the bus: input waits for the
-///  Apple's own keyboard read, instruction stops belong to the Apple's CPU, and a budget never parks the Apple
-///  partway through an instruction.
+///  Scripted runs (<c>retro/runUntil</c>) on an Apple II or III whose SoftCard's Z80 takes the bus: input waits for
+///  the Apple's own keyboard read, instruction stops belong to the Apple's CPU and see where it resumes, and a budget
+///  never parks the Apple partway through an instruction.
 /// </summary>
 [TestClass]
 public class SoftCardAutomationTests
@@ -33,16 +33,16 @@ public class SoftCardAutomationTests
     [Timeout(30000)]
     public void GuestInputWaitsForTheAppleToHaveTheBus()
     {
-        // A launch with no boot time skips the Monitor's reset, so the program sets up what RDKEY reads itself.
+        // A launch with no boot time skips the Monitor's reset, so the program sets up what ReadKey reads itself.
         byte[] apple =
         [
-            0xA9, 0x1B, 0x85, 0x38, // $0200: LDA #<KEYIN; STA KSWL
-            0xA9, 0xFD, 0x85, 0x39, // $0204: LDA #>KEYIN; STA KSWH
-            0xA9, 0x00, 0x85, 0x28, // $0208: LDA #0; STA BASL
-            0x85, 0x24,             // $020C: STA CH
-            0xA9, 0x04, 0x85, 0x29, // $020E: LDA #4; STA BASH       the cursor is at the top left of text page 1
+            0xA9, 0x1B, 0x85, 0x38, // $0200: LDA #<KeyboardIn; STA InputHook          (KEYIN, KSWL)
+            0xA9, 0xFD, 0x85, 0x39, // $0204: LDA #>KeyboardIn; STA InputHookHigh      (KSWH)
+            0xA9, 0x00, 0x85, 0x28, // $0208: LDA #0; STA TextBase                      (BASL)
+            0x85, 0x24,             // $020C: STA CursorColumn                          (CH)
+            0xA9, 0x04, 0x85, 0x29, // $020E: LDA #4; STA TextBaseHigh   (BASH)  the cursor is at the top left of text page 1
             .. s_handOff,           // $0212
-            0x20, 0x0C, 0xFD,       // $0217: JSR RDKEY
+            0x20, 0x0C, 0xFD,       // $0217: JSR ReadKey                               (RDKEY)
             0x8D, 0x00, 0x03,       // $021A: STA $0300
             0x4C, 0x17, 0x02        // $021D: JMP $0217
         ];
@@ -80,7 +80,7 @@ public class SoftCardAutomationTests
             readyStop.Int("threadId").Should().Be(1);
 
             client.Request("readMemory", new() { ["memoryReference"] = "0x0300", ["count"] = 1 })
-                .String("data").Should().Be(Convert.ToBase64String([0xC1]), "RDKEY returned the key with its high bit set");
+                .String("data").Should().Be(Convert.ToBase64String([0xC1]), "ReadKey returned the key with its high bit set");
         }
         finally
         {
@@ -89,40 +89,67 @@ public class SoftCardAutomationTests
     }
 
     /// <summary>
-    ///  An instruction stop is an address of the Apple's CPU. The Apple, held by the Z80 on the very instruction the
-    ///  run waits for, has not run it, so the run ends only once the Z80 gives the bus back and the Apple gets there.
+    ///  An instruction stop is an address of the host's CPU. The host, held by the Z80 on the very instruction the run
+    ///  waits for, has not run it, so the run ends as the Z80 gives the bus back and the host reaches it, before the
+    ///  host runs it.
     /// </summary>
+    /// <param name="apple3">Whether the host is an Apple III.</param>
     [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
     [Timeout(30000)]
-    public void InstructionStopWaitsForTheHeldAppleToReachIt()
+    public void InstructionStopMatchesWhereTheHeldHostResumes(bool apple3)
     {
-        byte[] apple =
-        [
-            .. s_handOff,           // $02FB
-            0x4C, 0x00, 0x03        // $0300: JMP $0300    where the Apple is held while the Z80 runs
-        ];
+        // The host's hand-off ends just before $0300, where it is held while the Z80 runs.
+        byte[] host = apple3
+            ?
+            [
+                0xA9, 0x10,         // $02F8: LDA #$10
+                0x8D, 0xC0, 0xC0,   // $02FA: STA $C0C0     gives the bus to the slot-4 SoftCard's Z80
+                0xAD, 0xFC, 0xFF,   // $02FD: LDA $FFFC     still runs before the Z80 takes the bus
+                0xE6, 0x06,         // $0300: INC $06       must not have run when the run matches
+                0x4C, 0x00, 0x03    // $0302: JMP $0300
+            ]
+            :
+            [
+                .. s_handOff,       // $02FB
+                0xE6, 0x06,         // $0300: INC $06       must not have run when the run matches
+                0x4C, 0x00, 0x03    // $0302: JMP $0300
+            ];
 
-        byte[] z80 =
-        [
-            0x00,                   // $0000: NOP
-            0x00,                   // $0001: NOP
-            0x32, 0x00, 0xE4,       // $0002: LD ($E400),A      gives the bus back to the Apple
-            0x18, 0xFE              // $0005: JR $0005
-        ];
+        byte[] z80 = apple3
+            ?
+            [
+                0x3E, 0x5A,         // $0000: LD A,$5A
+                0x06, 0x00,         // $0002: LD B,0
+                0xD3, 0x00,         // $0004: OUT ($00),A   gives the bus back to the Apple III
+                0x18, 0xFE          // $0006: JR $0006
+            ]
+            :
+            [
+                0x00,               // $0000: NOP
+                0x00,               // $0001: NOP
+                0x32, 0x00, 0xE4,   // $0002: LD ($E400),A  gives the bus back to the Apple
+                0x18, 0xFE          // $0005: JR $0005
+            ];
 
         string program = Path.GetTempFileName();
         try
         {
-            using DapTestClient client = Launch(program, apple, z80, loadAddress: 0x02FB);
+            using DapTestClient client = Launch(program, host, z80, loadAddress: apple3 ? 0x02F8 : 0x02FB, apple3);
+            Write(client, "0x0006", [0]);
             (JsonObject matched, JsonObject stop) = Run(
                 client, new JsonObject { ["kind"] = "instruction", ["address"] = 0x0300 }, maxCycles: 1_000_000);
 
             matched.String("outcome").Should().Be("matched");
-            stop.Int("threadId").Should().Be(1, "only the Apple's CPU reaching $0300 can match");
+            stop.Int("threadId").Should().Be(1, "only the host's CPU reaching $0300 can match");
             client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1 })
                 .String("memoryReference").Should().Be("0x0300");
 
-            ZilogPc(client).Should().Be("z80:0x0005", "the Z80 ran its NOPs and gave the bus back first");
+            client.Request("readMemory", new() { ["memoryReference"] = "0x0006", ["count"] = 1 })
+                .String("data").Should().Be(Convert.ToBase64String([0]), "the run matches the host's first arrival");
+
+            ZilogPc(client).Should().Be(apple3 ? "z80:0x0006" : "z80:0x0005", "the Z80 gave the bus back first");
         }
         finally
         {
@@ -193,27 +220,26 @@ public class SoftCardAutomationTests
         });
 
     /// <summary>
-    ///  Launches an Apple II Plus with a SoftCard in slot 4, its program and the Z80's (at the Z80's $0000) in place,
-    ///  and waits for the stop on entry.
+    ///  Launches an Apple II Plus (or an Apple III) with a SoftCard in slot 4, its program and the Z80's (at the Z80's
+    ///  $0000) in place, and waits for the stop on entry.
     /// </summary>
     /// <param name="program">The file to hold the Apple's program.</param>
     /// <param name="apple">The Apple's program.</param>
     /// <param name="z80">The Z80's program.</param>
     /// <param name="loadAddress">Where the Apple's program loads and starts.</param>
+    /// <param name="apple3">Whether the host is an Apple III, with its SoftCard in slot 4.</param>
     /// <returns>The connected client.</returns>
-    private static DapTestClient Launch(string program, byte[] apple, byte[] z80, int loadAddress = 0x0200)
+    private static DapTestClient Launch(
+        string program, byte[] apple, byte[] z80, int loadAddress = 0x0200, bool apple3 = false)
     {
         File.WriteAllBytes(program, apple);
         DapTestClient client = new();
         try
         {
             client.Request("initialize", []);
-            client.Request("launch", new()
+            JsonObject launch = new()
             {
-                ["machine"] = "apple2",
-                ["model"] = "iiplus",
-                ["controllers"] = false,
-                ["softCard"] = 4,
+                ["machine"] = apple3 ? "apple3" : "apple2",
                 ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
                 ["sound"] = "off",
                 ["textOnly"] = true,
@@ -221,7 +247,17 @@ public class SoftCardAutomationTests
                 ["loadAddress"] = loadAddress,
                 ["bootSeconds"] = 0,
                 ["stopOnEntry"] = true
-            });
+            };
+
+            if (apple3) { launch["softCard3"] = 4; }
+            else
+            {
+                launch["model"] = "iiplus";
+                launch["controllers"] = false;
+                launch["softCard"] = 4;
+            }
+
+            client.Request("launch", launch);
 
             Write(client, "z80:0x0000", z80);
             client.Request("configurationDone", []);

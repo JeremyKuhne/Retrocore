@@ -36,7 +36,7 @@ public class AssemblyWarningTests
         warning.Severity.Should().Be(AssemblyDiagnosticSeverity.Warning);
         warning.Rule.Should().Be(DocumentationRules.UserWarning);
         warning.Message.Should().Be("Check the timing");
-        warning.Location?.Line.Should().Be(2);
+        (warning.Location?.Line ?? -1).Should().Be(2);
         result.Sections.Single().Bytes.Span[0].Should().Be(0x60);
 
         AssemblyResult ca65 = new Retrocore.Assembler.Assembler().Assemble(
@@ -62,7 +62,7 @@ public class AssemblyWarningTests
 
         AssemblyDiagnostic warning = Assemble(Source, "Mos6502").Warnings.Should().ContainSingle().Subject;
         warning.Rule.Should().Be(DocumentationRules.IndirectPageWrap);
-        warning.Location?.Line.Should().Be(1);
+        (warning.Location?.Line ?? -1).Should().Be(1);
         warning.Message.Should().Be("JMP ($12FF) reads its target's high byte from $1200 on the NMOS 6502, not from $1300.");
         Assemble(Source, "Wdc65C02").Warnings.Should().BeEmpty();
     }
@@ -79,6 +79,51 @@ public class AssemblyWarningTests
 
         result.Success.Should().BeFalse();
         result.Warnings.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A warning a <c>.repeat</c> gives each time round is there once; a macro invoked from two lines gives one for
+    ///  each.
+    /// </summary>
+    [TestMethod]
+    public void RepeatedWarningsAreThereOnce()
+    {
+        const string Source = """
+            .cpu Mos6502
+            .org $1000
+            .repeat 3
+                jmp ($12FF)
+            .endrepeat
+            .macro Far
+                jmp ($13FF)
+            .endmacro
+                Far
+                Far
+            """;
+
+        Assemble(Source, "Mos6502").Warnings.Select(warning => (warning.Message[..10], warning.Location?.ExpandedFrom?.Line))
+            .Should().Equal(("JMP ($12FF", (int?)null), ("JMP ($13FF", (int?)8), ("JMP ($13FF", (int?)9));
+    }
+
+    /// <summary>
+    ///  Notes about a successful assembly, as a <c>.using</c> nothing needs, are information, not errors or warnings.
+    /// </summary>
+    [TestMethod]
+    public void NotesAreInformation()
+    {
+        const string Source = """
+            .cpu Mos6502
+            .org $1000
+            .scope Inner
+            Value = 1
+            .endscope
+            .using Inner
+                rts
+            """;
+
+        AssemblyDiagnostic note = Assemble(Source, "Mos6502").Information.Should().ContainSingle().Subject;
+        note.Severity.Should().Be(AssemblyDiagnosticSeverity.Information);
+        note.Rule.Should().BeNull();
     }
 
     private static AssemblyResult Assemble(string source, string cpu)

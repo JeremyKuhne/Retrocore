@@ -557,9 +557,11 @@ broken link.
   to names (`ignore=link:Nowhere`, `ignore=keeps:X|Y`); another rule with a name is an error. Errors can't be
   ignored, so naming `placement` or `exclusion` is an error. An unknown ID is a warning, and an exclusion that turns
   nothing off is information. That is reported only where the lint looked: `historical-name`, `deprecated`,
-  `using-shadow`, the four analysis rules and the assembler's two run in the editor alone (and in the CI check of the
-  repository's sources), the analysis rules and the assembler's only on an assembly without errors and also in
-  `retrocore build`, and a `;;` block of a definition another build assembles is checked by that build.
+  `using-shadow`, the four analysis rules and the assembler's two are not the documentation lint's but the editor's
+  (and the CI check of the repository's sources), the analysis rules and the assembler's only on an assembly without
+  errors, not on a line conditional assembly left out, and in a file several builds include, by the build it belongs
+  to; `retrocore build` reports the assembler's rules' unused exclusions too, when no target that read the file used
+  them; and a `;;` block of a definition another build assembles is checked by that build.
 
   A `keeps` or `uses` warning is in code, but breaks a promise in a `;;` block: an exclusion that covers that
   block's `Keeps:`, `Uses:` or `Entry:` line covers the warning too, so the reason can sit with the promise, on the

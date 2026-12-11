@@ -57,7 +57,7 @@ public sealed class AssemblyResult
         }
 
         SourceMap = Array.AsReadOnly(mappings);
-        Warnings = Array.AsReadOnly([.. image.Project.Warnings, .. AssemblyWarnings.Check(mappings, image.Sections)]);
+        Warnings = Array.AsReadOnly([.. AssemblyWarnings.Distinct([.. image.Project.Warnings, .. AssemblyWarnings.Check(mappings, image.Sections)])]);
     }
 
     /// <summary>
@@ -177,7 +177,10 @@ public sealed class AssemblyResult
     /// <summary>
     ///  Gets a successful assembly's warnings, each under a lint rule (<see cref="AssemblyDiagnostic.Rule"/>): a
     ///  <c>.warning</c> directive's message, and what the assembler checks of the code laid out, as an NMOS
-    ///  <c>JMP ($xxFF)</c>. They are before <c>ignore=</c> exclusions, which their callers apply.
+    ///  <c>JMP ($xxFF)</c>. They are before <c>ignore=</c> exclusions, which their callers apply. One that the same
+    ///  place gives more than once, as a <c>.repeat</c> or a file included twice does, is here once. A
+    ///  <c>.warning</c>'s comes from the source as parsed, so a project whose statements a caller edits afterwards
+    ///  keeps the ones it was parsed with.
     /// </summary>
     public IReadOnlyList<AssemblyDiagnostic> Warnings { get; }
 

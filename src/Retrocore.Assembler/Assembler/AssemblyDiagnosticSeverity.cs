@@ -18,5 +18,11 @@ public enum AssemblyDiagnosticSeverity
     ///  The source assembles, but something in it is likely a mistake; a lint rule names it, and an <c>ignore=</c>
     ///  exclusion can turn it off.
     /// </summary>
-    Warning
+    Warning,
+
+    /// <summary>
+    ///  A note about a successful assembly, such as a <c>.using</c> nothing needs, which an editor shows as
+    ///  unnecessary.
+    /// </summary>
+    Information
 }

@@ -357,6 +357,40 @@ public sealed class ProjectBuildTests
         output.Should().Contain($"{main}(1): info exclusion: Nothing here breaks indirect-page-wrap; remove the exclusion.");
     }
 
+    /// <summary>
+    ///  An exclusion in a file that emits and defines nothing turns its warning off in the build too, and one in a file
+    ///  two targets share is reported unused only when neither needs it.
+    /// </summary>
+    [TestMethod]
+    public void BuildExclusionsFollowTheirFiles()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "shared", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "nmos": { "machine": "apple2-iiplus", "environment": "bare" },
+                           "cmos": { "machine": "apple2-iie-enhanced", "environment": "bare", "cpu": "65c02" } } }
+            """);
+
+        Write("config.inc", ".warning \"Using defaults\" ; retrocore: ignore=user-warning -- a test\n");
+        Write("main.s", """
+            .include "config.inc"
+                jmp ($12FF) ; retrocore: ignore=indirect-page-wrap -- only the NMOS target needs it
+            """);
+
+        (int code, string output, string error) = Run("--project", _folder, "--all", "--warnings-as-errors");
+        code.Should().Be(0, error);
+        output.Should().NotContain("warning").And.NotContain("info");
+
+        // Neither target needs it once the pointer no longer ends a page.
+        Write("main.s", """
+            .include "config.inc"
+                jmp ($1234) ; retrocore: ignore=indirect-page-wrap -- not needed now
+            """);
+
+        (_, output, _) = Run("--project", _folder, "--all");
+        output.Split('\n').Count(line => line.Contains("info exclusion: Nothing here breaks indirect-page-wrap", StringComparison.Ordinal))
+            .Should().Be(1);
+    }
+
     private static (int Code, string Output, string Error) Run(params string[] args)
     {
         using StringWriter output = new() { NewLine = "\n" };

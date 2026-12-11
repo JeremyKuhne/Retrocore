@@ -832,12 +832,15 @@ work for it unchanged, and `AssemblyResult.Warnings` gives a successful assembly
 
 Where they go:
 
-- **`retrocore build`** prints a built target's warnings, the assembler's and the static analyses' (`keeps`, `uses`,
-  `never-taken`, `unreachable`), as `path(line): warning rule: message`, with the information on an exclusion of
-  those rules that turns nothing off, after the target's own lines. `AssemblyLint` reads the documentation of every
-  file the assembly took a statement or definition from and applies the files' exclusions, as the editor does.
-  Warnings do not fail the build; `--warnings-as-errors` makes a target with one fail. A `project` launch builds the
-  same way but does not run them.
+- **`retrocore build`** prints a built target's warnings, the assembler's and the static analyses' (`keeps` and
+  `uses`, and as information `never-taken` and `unreachable`), as `path(line): warning rule: message` (or `info`),
+  after the target's own lines. `AssemblyLint` reads the documentation of every file the assembly took a statement
+  or definition from or a warning is in, each once for all the targets, and applies the files' exclusions. After the
+  last target, an exclusion of the assembler's rules that turns nothing off in any target that read its file, other
+  than on a line conditional assembly left out, is information; the analyses' are left to the editor and CI, as the
+  build cannot see a contract inherited from another module. Warnings do not fail the build; `--warnings-as-errors`
+  makes a target with one fail (its files are written all the same). A fault in checking them is reported and
+  leaves the target built. A `project` launch builds the same way but does not run them.
 - **The editor** shows the assembler's warnings with the documentation's, coded with their rules, and the analyses'
   after, as before.
 - **CI**'s check of every repository source runs them too, and there are none.
@@ -850,8 +853,9 @@ Not yet:
 - **ca65's warning severities.** `.assert e, warning, "message"` (and `ldwarning`) still fails like `error`; it
   could warn under `user-warning`.
 - **The other ways to assemble.** `--assemble` and `retrocore new`'s own build do not print warnings yet.
-- **Other modules' documentation** for `Inherit:`, which the editor reaches through the SDK's index: the build reads
-  only the files the assembly took, so a contract inherited from another module is not checked there.
+- **The editor's documentation set.** The build reads only the files the assembly took, so a contract inherited
+  from another module is not checked there, and it gives the set no model (`Enhanced`, `Original`), so a section
+  under a model condition does not apply; the editor's analyses can find what the build's do not.
 
 ## Open questions
 

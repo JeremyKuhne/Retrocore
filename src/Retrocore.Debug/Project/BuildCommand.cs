@@ -22,10 +22,11 @@ namespace Retrocore.Debug.Project;
 ///  </para>
 ///  <para>
 ///   A target that builds prints its warnings, as <c>path(line): warning rule: message</c>: the assembler's
-///   (<c>.warning</c>, an NMOS <c>JMP ($xxFF)</c>) and the static analyses' (<c>keeps</c>, <c>uses</c>,
-///   <c>never-taken</c>, <c>unreachable</c>), less what the sources' <c>ignore=</c> exclusions turn off, and an
-///   exclusion of those rules that turns nothing off as information. They do not fail the build unless
-///   <c>--warnings-as-errors</c> is given.
+///   (<c>.warning</c>, an NMOS <c>JMP ($xxFF)</c>) and the static analyses' (<c>keeps</c>, <c>uses</c>, and as
+///   <c>info</c>, <c>never-taken</c> and <c>unreachable</c>), less what the sources' <c>ignore=</c> exclusions turn
+///   off. After the last target, an exclusion of the assembler's rules that no target reading its file used is
+///   information (<see cref="BuildLint"/>). Warnings do not fail the build unless <c>--warnings-as-errors</c> is
+///   given.
 ///  </para>
 /// </remarks>
 internal static class BuildCommand
@@ -105,9 +106,8 @@ internal static class BuildCommand
         int failed = 0;
         Dictionary<RetrocoreProject, bool> steps = [];
 
-        // The documentation of the files the targets share, read once for the warnings; a step that writes a source
-        // runs before the first target that reads it.
-        Dictionary<string, DocumentationFile> parsed = [with(StringComparer.OrdinalIgnoreCase)];
+        // The documentation of the files the targets share, read once for the warnings, and what each exclusion did.
+        BuildLint lint = new();
         foreach (ProjectTarget target in targets)
         {
             if (steps.TryGetValue(target.Project, out bool stepsRan) && !stepsRan)
@@ -138,7 +138,7 @@ internal static class BuildCommand
                 if (media.File is { } file) { output.WriteLine($"{name}: {file} ({media.FileKind})"); }
                 if (media.Image is { } image) { output.WriteLine($"{name}: {image} ({media.ImageKind})"); }
                 if (media.Note is { } note) { output.WriteLine($"{name}: {note}"); }
-                if (Warn(build, output, parsed) != 0 && warningsAsErrors)
+                if (Warn(build, output, error, lint) != 0 && warningsAsErrors)
                 {
                     error.WriteLine($"{name}: failed, as it has warnings and --warnings-as-errors was given.");
                     failed++;
@@ -152,26 +152,35 @@ internal static class BuildCommand
             }
         }
 
+        lint.ReportUnused(output);
         return failed == 0 ? 0 : 1;
     }
 
-    // Prints a built target's warnings and the information on its unused exclusions, in file and line order, and
-    // returns the number of warnings.
-    private static int Warn(TargetBuild build, TextWriter output, Dictionary<string, DocumentationFile> parsed)
+    // Prints a built target's warnings, in file and line order, and returns how many; the information on unused
+    // exclusions waits for the last target (BuildLint.ReportUnused). A fault in checking them is reported, and leaves
+    // the target built.
+    private static int Warn(TargetBuild build, TextWriter output, TextWriter error, BuildLint lint)
     {
-        List<DocumentationDiagnostic> found = AssemblyLint.Check(
-            build.Result,
-            AssemblyLint.Documentation(build.Result, build.Target.Name, parsed));
-
-        foreach (DocumentationDiagnostic diagnostic in found
-            .OrderBy(diagnostic => diagnostic.Path, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(diagnostic => diagnostic.Line))
+        List<DocumentationDiagnostic> found;
+        try
         {
-            string severity = diagnostic.Severity == DocumentationSeverity.Warning ? "warning" : "info";
-            output.WriteLine($"{diagnostic.Path}({diagnostic.Line + 1}): {severity} {diagnostic.Rule}: {diagnostic.Message}");
+            DocumentationSet documentation = AssemblyLint.Documentation(build.Result, build.Target.Name, lint.Parsed);
+            found = AssemblyLint.Check(build.Result, documentation);
+            lint.Checked(documentation, found);
+        }
+        catch (Exception exception)
+        {
+            error.WriteLine($"{build.Target.Project.Name}/{build.Target.Name}: its warnings could not be checked: {exception.Message}");
+            return 0;
         }
 
-        return found.Count(diagnostic => diagnostic.Severity == DocumentationSeverity.Warning);
+        List<DocumentationDiagnostic> warnings = [.. found
+            .Where(diagnostic => diagnostic.Rule != DocumentationRules.Exclusion)
+            .OrderBy(diagnostic => diagnostic.Path, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(diagnostic => diagnostic.Line)];
+
+        foreach (DocumentationDiagnostic diagnostic in warnings) { output.WriteLine(BuildLint.Line(diagnostic)); }
+        return warnings.Count(diagnostic => diagnostic.Severity == DocumentationSeverity.Warning);
     }
 
     // Each step that ran, with what it read and wrote and what it printed.

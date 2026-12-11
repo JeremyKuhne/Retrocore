@@ -34,6 +34,27 @@ internal static class AssemblyWarnings
         }
     }
 
+    /// <summary>
+    ///  Gets warnings without the repeats of one, as a <c>.repeat</c> body or a file included twice gives: the same rule
+    ///  and message at the same place, reached the same way.
+    /// </summary>
+    /// <param name="warnings">The warnings, in order.</param>
+    /// <returns>Each the first time.</returns>
+    internal static IEnumerable<AssemblyDiagnostic> Distinct(IEnumerable<AssemblyDiagnostic> warnings)
+    {
+        HashSet<string> seen = [with(StringComparer.Ordinal)];
+        foreach (AssemblyDiagnostic warning in warnings)
+        {
+            System.Text.StringBuilder key = new($"{warning.Rule}\u0000{warning.Message}");
+            for (AssemblyLocation? at = warning.Location; at is not null; at = at.ExpandedFrom)
+            {
+                key.Append($"\u0000{at.Path}:{at.Line}:{at.Column}");
+            }
+
+            if (seen.Add(key.ToString())) { yield return warning; }
+        }
+    }
+
     // The pointer of an indirect JMP whose two bytes straddle a page, on a CPU that reads the second from the start
     // of the first's page, as the NMOS 6502 does; null for any other statement.
     private static int? IndirectPageWrap(AssemblySourceMapEntry statement, IReadOnlyList<AssemblySection> sections)

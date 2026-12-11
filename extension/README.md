@@ -164,9 +164,9 @@ one. The sections below describe each machine's launch options.
 
 A folder with a `retrocore.json` is a Retrocore project: its sources, defines and the
 machine targets it builds for (`retrocore build` builds them from a terminal, printing
-each warning as `path(line): warning rule: message`: the assembler's and the static
-analyses' below, less what `ignore=` turns off; `--warnings-as-errors` fails the build
-on one). The
+each warning as `path(line): warning rule: message`, or `info` for information: the
+assembler's and the static analyses' below, less what `ignore=` turns off;
+`--warnings-as-errors` fails the build on a warning). The
 status bar shows the **active target**, such as `hello · apple2-iie`; click it to pick
 another of the workspace's targets, grouped by project when there are several. The
 choice is kept for the workspace.

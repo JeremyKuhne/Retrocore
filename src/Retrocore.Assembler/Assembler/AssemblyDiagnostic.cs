@@ -33,7 +33,18 @@ public sealed class AssemblyDiagnostic
     {
         Severity = AssemblyDiagnosticSeverity.Warning;
         Rule = rule;
+        Code = rule;
     }
+
+    /// <summary>
+    ///  Creates a note about a successful assembly.
+    /// </summary>
+    /// <param name="message">The note.</param>
+    /// <param name="location">A real source location, or null for a programmatic node.</param>
+    /// <param name="statementIndex">The model node it is about.</param>
+    /// <param name="severity">Its severity, <see cref="AssemblyDiagnosticSeverity.Information"/>.</param>
+    internal AssemblyDiagnostic(string message, AssemblyLocation? location, int statementIndex, AssemblyDiagnosticSeverity severity)
+        : this(message, location, statementIndex) => Severity = severity;
 
     /// <summary>
     ///  Gets how serious the diagnostic is: an error fails the assembly, a warning does not.
@@ -46,7 +57,7 @@ public sealed class AssemblyDiagnostic
     public string? Rule { get; }
 
     /// <summary>
-    ///  Gets a stable diagnostic family.
+    ///  Gets a stable diagnostic family: <c>RETROCOREASM001</c> for an error or a note, and a warning's rule.
     /// </summary>
     public string Code { get; } = "RETROCOREASM001";
 

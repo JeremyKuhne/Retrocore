@@ -108,8 +108,8 @@ public class SoftCardAutomationTests
             ?
             [
                 0xA9, 0x10,         // $02F8: LDA #$10
-                0x8D, 0xC0, 0xC0,   // $02FA: STA $C0C0     gives the bus to the slot-4 SoftCard's Z80
-                0xAD, 0xFC, 0xFF,   // $02FD: LDA $FFFC     still runs before the Z80 takes the bus
+                0x8D, 0xC0, 0xC0,   // $02FA: STA $C0C0     lets the slot-4 SoftCard answer $FFFC
+                0xAD, 0xFC, 0xFF,   // $02FD: LDA $FFFC     gives the Z80 the bus
                 0xE6, 0x06,         // $0300: INC $06       must not have run when the run matches
                 0x4C, 0x00, 0x03    // $0302: JMP $0300
             ]

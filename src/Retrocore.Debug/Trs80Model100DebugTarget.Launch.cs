@@ -104,6 +104,7 @@ internal sealed partial class Trs80Model100DebugTarget
 
                 machine.LoadRam(ram);
                 machine.PowerOn();
+                target._savedRam = ram;
             }
 
             target._ramImagePath = path;

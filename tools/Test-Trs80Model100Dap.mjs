@@ -25,6 +25,12 @@ const root = resolve(import.meta.dirname, "..");
 // The SDK's source for the ROM, which the debugger maps the US Model 100's ROM to.
 const sdkRoms = join(root, "src", "Retrocore.Machines.Trs80Model100", "Roms");
 const output = join(sdkRoms, "Output.asm");
+// The host keeps its recovery journal in the test's own local data, checkpointing every two seconds, so the RAM image
+// is written while the session runs.
+const localData = mkdtempSync(join(tmpdir(), "retrocore-m100-recovery-"));
+process.env.RETROCORE_LOCAL_DATA = localData;
+process.env.RETROCORE_CHECKPOINT_SECONDS = "2";
+const recoveryId = `test-m100-${process.pid}`;
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";
 const timeout = setTimeout(() => fail(new Error(`Model 100 DAP integration timed out; the screen was:
@@ -212,7 +218,7 @@ try {
         phase("launching to the menu");
         events.length = 0;
         await request("launch", {
-            machine: "trs80-model100", roms: "dumps", ramImage, stopOnEntry: false, speed: "max", time: "2026-11-26T09:30:00"
+            machine: "trs80-model100", roms: "dumps", ramImage, recoveryId, stopOnEntry: false, speed: "max", time: "2026-11-26T09:30:00"
         });
         await request("setExceptionBreakpoints", { filters: [] });
         await request("configurationDone");
@@ -237,13 +243,17 @@ try {
         // seconds pass before the next key, however fast the host runs the machine.
         await screen((_, running) => running.cycles > reset.cycles + 2 * 2457600, "two seconds after Reset");
 
-        // The RAM image is written as another launch replaces the machine, and the next session resumes from it: BASIC
-        // after POWER OFF,RESUME, with its variable.
-        assert.ok(!existsSync(ramImage), "nothing is written while the session runs");
+        // The RAM image is written at a checkpoint while the session runs, and as another launch replaces the machine,
+        // and the next session resumes from it: BASIC after POWER OFF,RESUME, with its variable.
         await type("\ra=42\rpower off,resume\r");
         await screen((_, running) => running.poweredOff === true, "the power to go off again");
+        for (let wait = 0; !existsSync(ramImage); wait++) {
+            assert.ok(wait < 100, "a checkpoint writes the RAM image while the session runs");
+            await new Promise(done => setTimeout(done, 100));
+        }
+
         events.length = 0;
-        await request("launch", { machine: "trs80-model100", roms: "dumps", ramImage, stopOnEntry: false, speed: "max" });
+        await request("launch", { machine: "trs80-model100", roms: "dumps", ramImage, recoveryId, stopOnEntry: false, speed: "max" });
         assert.equal(statSync(ramImage).size, 32768, "the relaunch saved the RAM");
         await request("setExceptionBreakpoints", { filters: [] });
         await request("configurationDone");
@@ -396,6 +406,7 @@ try {
     clearTimeout(timeout);
     if (existsSync(source)) unlinkSync(source);
     if (existsSync(ramImage)) unlinkSync(ramImage);
+    rmSync(localData, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     rmSync(files, { recursive: true, force: true });
     await close();
 }

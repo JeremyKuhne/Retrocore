@@ -305,9 +305,9 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
-    ///  A RAM image that does not exist yet starts the machine cold and is written when the session ends; the next
-    ///  session loads it, and the ROM carries on in BASIC where POWER OFF,RESUME left it, with its variables.
-    ///  <c>coldStart</c> starts from empty RAM all the same.
+    ///  A RAM image that does not exist yet starts the machine cold and is written at a checkpoint once the RAM has
+    ///  changed, and when the session ends; the next session loads it, and the ROM carries on in BASIC where POWER
+    ///  OFF,RESUME left it, with its variables. <c>coldStart</c> starts from empty RAM all the same.
     /// </summary>
     [TestMethod]
     public void RamImageKeepsTheSession()
@@ -322,10 +322,17 @@ public sealed class Trs80Model100DebugTargetTests
             Type(first, "\ra=42\rpower off,resume\r");
             Run(first, 2);
             first.Machine.IsPoweredOff.Should().BeTrue();
-            File.Exists(image).Should().BeFalse("nothing is written until the session ends");
-            first.SaveRecordings();
+            File.Exists(image).Should().BeFalse("nothing is written until the session ends or a checkpoint");
+            first.CheckpointRecordings();
             new FileInfo(image).Length.Should().Be(32 * 1024);
             Directory.GetFiles(folder).Should().ContainSingle("the save leaves no temporary file");
+
+            // A checkpoint with the RAM unchanged writes nothing; the session's end writes it all the same.
+            File.Delete(image);
+            first.CheckpointRecordings();
+            File.Exists(image).Should().BeFalse("the RAM has not changed since the last checkpoint");
+            first.SaveRecordings();
+            File.Exists(image).Should().BeTrue();
 
             Trs80Model100DebugTarget second = Launch(image);
             second.Machine.IsPoweredOff.Should().BeFalse();

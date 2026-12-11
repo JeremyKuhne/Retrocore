@@ -14,10 +14,12 @@ public sealed partial class Trs80Model100Keyboard
     /// <param name="Current">The key being typed, if any.</param>
     /// <param name="Remaining">The cycles left in the key's hold or release.</param>
     /// <param name="KeyDown">Whether the typed key itself is down yet.</param>
+    /// <param name="Prefix">The GRPH, CODE or NUM typed to be held with the next key.</param>
     internal readonly record struct Snapshot(
         byte[] Columns,
-        (Trs80Model100Key Key, Trs80Model100Key? Modifier)[] Typed,
-        (Trs80Model100Key Key, Trs80Model100Key? Modifier)? Current,
+        (Trs80Model100Key Key, Trs80Model100Modifiers Modifiers)[] Typed,
+        (Trs80Model100Key Key, Trs80Model100Modifiers Modifiers)? Current,
         int Remaining,
-        bool KeyDown);
+        bool KeyDown,
+        Trs80Model100Modifiers Prefix);
 }

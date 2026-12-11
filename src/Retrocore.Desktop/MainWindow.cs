@@ -684,6 +684,9 @@ internal sealed class MainWindow : Window
                 Code("Paste", 138, "PASTE: types the paste buffer");
                 Code("Pause", 139, "PAUSE (or Pause): the PAUSE/BREAK key, which pauses a listing or program");
                 Code("Break", 140, "BREAK: PAUSE/BREAK with SHIFT, which stops a BASIC program");
+                Code("Grph", 141, "GRPH: held with the next key typed, for its graphics character");
+                Code("Code", 142, "CODE: held with the next key typed, for its accented or foreign character");
+                Code("Num", 143, "NUM: held with the next key typed, so M, J, K, L, U, I and O type 0 to 6");
                 Reset("Reset", "The RESET button (or Ctrl+F12 or Ctrl+Break): the 80C85 starts again, keeping RAM, and turns the machine on after POWER OFF");
                 break;
             case "kaypro2":

@@ -163,6 +163,9 @@ internal sealed partial class DebugSession
     private RecoveryJournal? _looked;
     private JournalCheckpoints? _checkpoints;
 
+    // Whether the last checkpoint could not write the target's own file (the Model 100's RAM image).
+    private bool _recordingFailing;
+
     // The launch's recovery id, which names the history of a disk it built.
     private string? _recoveryId;
 
@@ -800,12 +803,31 @@ internal sealed partial class DebugSession
             {
                 bool running = _running is { CanBeCanceled: true, IsCancellationRequested: false };
                 disks = take(_target.Devices, running);
+                CheckpointRecordings();
             }
 
             return [];
         });
 
         return disks;
+    }
+
+    // Writes what the target keeps in a file of its own (the Model 100's RAM image) at a checkpoint, if it has changed,
+    // saying in the console when it cannot be written, and when it can again.
+    private void CheckpointRecordings()
+    {
+        if (_target is not IRecordingTarget recording) { return; }
+        try
+        {
+            recording.CheckpointRecordings();
+            if (_recordingFailing) { Say("The RAM image can be written again."); }
+            _recordingFailing = false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (!_recordingFailing) { Say($"The RAM image could not be written at a checkpoint: {exception.Message}"); }
+            _recordingFailing = true;
+        }
     }
 
     // A checkpoint soon, off the machine's thread, as the machine ejects a disk.

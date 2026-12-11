@@ -28,9 +28,10 @@ namespace Retrocore.Media.Tpdd;
 ///   and a TPDD-2 sector a file takes has bit 7 of its ID section's first byte set, as every sector the shipped TPDD-2
 ///   disks' files were written to has (a fresh format's <c>$16</c> becomes <c>$96</c>). A file whose chain ends before
 ///   its size, as the utility disks' system files, written by sector, do, goes on through the sectors after the
-///   chain's last up to the block's last sector, which is how those files lie; a real drive may stop at the chain's
-///   end. A control block whose size needs sectors that are not the disk's files' is refused with a sector number
-///   error rather than written through.
+///   chain's last up to the block's last sector, each in use and on no other file's chain, which is how those files
+///   lie; a real drive may stop at the chain's
+///   end. A control block whose sectors do not hold its size or end at its last sector is not appended to: it is refused
+///   with a sector number error rather than written through.
 ///  </para>
 /// </remarks>
 public sealed class TpddDirectory : TpddVolume
@@ -191,8 +192,10 @@ public sealed class TpddDirectory : TpddVolume
         // written through.
         int tail = entry[TailOffset];
         int head = entry[HeadOffset];
-        if (size > 0 && (!IsFileSector(head) || !IsFileSector(tail) || !IsUsed(tail)))
+        List<int> sectors = size > 0 ? Sectors(entry) : [];
+        if (size > 0 && (sectors.Count * TpddDisk.SectorSize < size || sectors[0] != head || sectors[^1] != tail))
         {
+            // The block's sectors, by its chain, do not hold its size or do not end at its last sector.
             return TpddError.SectorNumber;
         }
 
@@ -287,8 +290,9 @@ public sealed class TpddDirectory : TpddVolume
     private bool IsFileSector(int sector) => sector >= DirectorySectors && sector < _disk.SectorCount;
 
     // A file's sectors, as many as its size needs: by its chain, then, where the chain ends first, the sectors after
-    // the chain's last up to the block's last sector. Fewer when neither reaches.
-    private List<int> Sectors(ReadOnlySpan<byte> entry)
+    // the chain's last up to the block's last sector, each in use and on no other file's chain. Fewer when neither
+    // reaches.
+    private List<int> Sectors(ReadOnlySpan<byte> entry, bool chainOnly = false)
     {
         int needed = (Size(entry) + TpddDisk.SectorSize - 1) / TpddDisk.SectorSize;
         int tail = entry[TailOffset];
@@ -300,11 +304,29 @@ public sealed class TpddDirectory : TpddVolume
             sector = Next(sector);
         }
 
-        if (sectors.Count > 0)
+        if (chainOnly || sectors.Count == 0 || sectors.Count == needed) { return sectors; }
+
+        HashSet<int> others = OtherChains(entry);
+        for (int next = sectors[^1] + 1; sectors.Count < needed && next <= tail && IsFileSector(next); next++)
         {
-            for (int next = sectors[^1] + 1; sectors.Count < needed && next <= tail && IsFileSector(next); next++)
+            if (!IsUsed(next) || others.Contains(next)) { break; }
+            sectors.Add(next);
+        }
+
+        return sectors;
+    }
+
+    // The sectors on the chains of every file but one, in every directory.
+    private HashSet<int> OtherChains(ReadOnlySpan<byte> entry)
+    {
+        HashSet<int> sectors = [];
+        for (int directory = 0; directory < DirectorySectors; directory++)
+        {
+            for (int index = 0; index < DirectorySize; index++)
             {
-                sectors.Add(next);
+                ReadOnlySpan<byte> other = Entry(directory, index);
+                if (other[0] == 0 || other.SequenceEqual(entry)) { continue; }
+                sectors.UnionWith(Sectors(other, chainOnly: true));
             }
         }
 

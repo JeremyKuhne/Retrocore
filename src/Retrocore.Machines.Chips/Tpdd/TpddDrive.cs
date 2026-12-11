@@ -35,8 +35,9 @@ namespace Retrocore.Machines.Chips.Tpdd;
 ///   mode takes the first command letter on a line and reads a missing or unreadable number as 0 for the sector and 1
 ///   for the logical sector, as the manual's defaults are; a negative one is a parameter error (<c>$21</c>), as
 ///   dlplus answers. The TPDD-2's memory outside its RAM at <c>$8000</c>-<c>$87FF</c> reads as zero and ignores
-///   writes, and it runs no program sent to it (<c>$34</c>). Changing the disk keeps the drive's mode and forgets
-///   what was referenced and open.
+///   writes, and an access that straddles that RAM's ends is a parameter error; it runs no program sent to it
+///   (<c>$34</c>). Changing the disk keeps the drive's mode and forgets what was referenced and open, and an
+///   FDC-emulation command waiting for its data or its carriage return.
 ///  </para>
 /// </remarks>
 public sealed class TpddDrive
@@ -200,14 +201,15 @@ public sealed class TpddDrive
         _syncs = 0;
         _received = 0;
         _fdc = false;
-        _line.Clear();
-        _fdcData.Clear();
-        _fdcAwaiting = 0;
         Array.Clear(_ram);
     }
 
+    // What a disk change ends: the reference, open file and listings, and an FDC-emulation command half done.
     private void Forget()
     {
+        _line.Clear();
+        _fdcData.Clear();
+        _fdcAwaiting = 0;
         _referenced = false;
         _cursor[0] = -1;
         _cursor[1] = -1;
@@ -575,7 +577,9 @@ public sealed class TpddDrive
 
         if (value != CarriageReturn)
         {
-            if (_line.Length < 32) { _line.Append((char)value); }
+            // A line keeps its last 32 characters, so stray bytes before a command do not crowd it out.
+            if (_line.Length >= 32) { _line.Remove(0, 1); }
+            _line.Append((char)value);
             return;
         }
 
@@ -593,11 +597,6 @@ public sealed class TpddDrive
         string[] parameters = line[(start + 1)..].Replace(" ", "", StringComparison.Ordinal).Split(',');
         int physical = Number(parameters, 0, 0);
         int logical = Number(parameters, 1, 1);
-        if (physical < 0 || logical < 0) { FdcResult(FdcParameter, 0xFF, 0); return; }
-        if (physical > 79 && command is not ('F' or 'G')) { FdcResult(FdcPhysicalHigh, 0xFF, 0); return; }
-        if (logical < 1) { FdcResult(FdcLogicalLow, physical, 0); return; }
-        if (logical > 20) { FdcResult(FdcLogicalHigh, physical, 0); return; }
-
         if (command == 'M')
         {
             // M1 returns to operation mode; neither answers.
@@ -612,6 +611,11 @@ public sealed class TpddDrive
             FdcResult(0, condition, 0);
             return;
         }
+
+        if (physical < 0 || logical < 0) { FdcResult(FdcParameter, 0xFF, 0); return; }
+        if (physical > 79 && command is not ('F' or 'G')) { FdcResult(FdcPhysicalHigh, 0xFF, 0); return; }
+        if (logical < 1) { FdcResult(FdcLogicalLow, physical, 0); return; }
+        if (logical > 20) { FdcResult(FdcLogicalHigh, physical, 0); return; }
 
         if (Volume is null) { FdcResult(FdcNoDisk, 0, 0); return; }
         if (Volume is not TpddDirectory { Disk: { } disk }) { FdcResult(FdcNotFormatted, 0, 0); return; }

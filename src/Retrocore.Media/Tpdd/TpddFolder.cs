@@ -114,9 +114,9 @@ public sealed class TpddFolder : TpddVolume
     public override byte Append(ReadOnlySpan<byte> data)
     {
         if (_writing is not { } stream) { return TpddError.OpenFormatMismatch; }
-        if (stream.Length + data.Length > TpddEntry.MaxSize) { return TpddError.FileTooLong; }
         try
         {
+            if (stream.Length + data.Length > TpddEntry.MaxSize) { return TpddError.FileTooLong; }
             stream.Write(data);
             stream.Flush();
             return TpddError.None;
@@ -160,6 +160,7 @@ public sealed class TpddFolder : TpddVolume
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            // The host would not let it go, as a file another program has open.
             return TpddError.WriteProtected;
         }
     }
@@ -178,7 +179,16 @@ public sealed class TpddFolder : TpddVolume
             file.MoveTo(System.IO.Path.Join(Path, host));
             return TpddError.None;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (UnauthorizedAccessException)
+        {
+            return TpddError.WriteProtected;
+        }
+        catch (IOException) when (File.Exists(System.IO.Path.Join(Path, host)))
+        {
+            // A file the folder does not serve, such as a hidden one, already has the name.
+            return TpddError.FileExists;
+        }
+        catch (IOException)
         {
             return TpddError.WriteProtected;
         }

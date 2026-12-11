@@ -338,6 +338,41 @@ public sealed class TpddTests
         directory.Append([1, 2, 3]).Should().Be(TpddError.SectorNumber);
         disk.ToImage().Should().Equal(before);
         FluentActions.Invoking(() => directory.List(1)).Should().Throw<ArgumentOutOfRangeException>();
+
+        // A block whose last sector is another file's is not appended to either.
+        disk.WriteData(0, 30, [1]);
+        Write(directory, 0, "B.DO", Pattern(100, 2));
+        disk.WriteData(0, 30, [2]);
+        before = disk.ToImage();
+        directory.BeginAppend(0, TpddNames.FromText("A.DO")).Should().Be(TpddError.None);
+        directory.Append([1, 2, 3]).Should().Be(TpddError.SectorNumber);
+        disk.ToImage().Should().Equal(before);
+    }
+
+    /// <summary>
+    ///  A file whose chain ends short goes on only through sectors in use that no other file's chain holds, so a
+    ///  broken block neither reads nor frees another file's sectors.
+    /// </summary>
+    [TestMethod]
+    public void ShortChainsStopAtOtherFiles()
+    {
+        TpddDisk disk = TpddDisk.Create(TpddModel.Tpdd1);
+        TpddDirectory directory = new(disk);
+        Write(directory, 0, "A.DO", Pattern(100, 1));
+        Write(directory, 0, "B.DO", Pattern(2000, 2));
+
+        // A claims 3,000 bytes to sector 3, but its chain is sector 1 alone; sectors 2 and 3 are B's.
+        byte[] update = new byte[6];
+        BinaryPrimitives.WriteUInt16BigEndian(update, 3000);
+        update[4] = 1;
+        update[5] = 3;
+        disk.WriteData(0, 25, update);
+        directory.Read(0, TpddNames.FromText("A.DO"), out byte[] read).Should().Be(TpddError.None);
+        read.Length.Should().Be(TpddDisk.SectorSize);
+        directory.Delete(0, TpddNames.FromText("A.DO")).Should().Be(TpddError.None);
+        directory.FreeSectors(0).Should().Be(79 - 2);
+        directory.Read(0, TpddNames.FromText("B.DO"), out byte[] b);
+        b.Should().Equal(Pattern(2000, 2));
     }
 
     /// <summary>
@@ -526,9 +561,17 @@ public sealed class TpddTests
         disk.ToImage().Should().Equal(beforeWrite);
         disk.IsWriteProtected = false;
 
-        // A disk changed in FDC-emulation mode leaves the drive in it.
-        drive.Drive.Insert(new TpddDirectory(disk));
+        // A disk changed in FDC-emulation mode leaves the drive in it, and drops a command waiting for its data, which
+        // then reads as a line with no command.
+        drive.Line("W7,1").Should().Be("00070100");
+        TpddDisk other = TpddDisk.Create(TpddModel.Tpdd1);
+        drive.Drive.Insert(new TpddDirectory(other));
         drive.Drive.InFdcMode.Should().BeTrue();
+        byte[] otherBefore = other.ToImage();
+        drive.Send(new byte[256]);
+        other.ToImage().Should().Equal(otherBefore);
+        drive.Line("D-1").Should().Be("00000000", "D takes no parameter");
+        drive.Drive.Insert(new TpddDirectory(disk));
 
         drive.Line("M1").Should().BeEmpty();
         drive.Drive.InFdcMode.Should().BeFalse();
@@ -644,6 +687,22 @@ public sealed class TpddTests
             for (int i = 0; i < 40; i++) { File.WriteAllBytes(Path.Join(folder, $"F{i:D2}"), [1]); }
             volume.List(0).Count.Should().Be(TpddVolume.DirectorySize);
             volume.Read(0, TpddNames.FromText("NEW.DO"), out _).Should().Be(TpddError.FileNotFound, "it is the 41st");
+
+            // A link is not served, so a write cannot follow it out of the folder.
+            if (OperatingSystem.IsLinux())
+            {
+                string outside = Directory.CreateTempSubdirectory("retrocore-tpdd-outside").FullName;
+                try
+                {
+                    File.WriteAllBytes(Path.Join(outside, "T.DO"), [5]);
+                    File.CreateSymbolicLink(Path.Join(folder, "LINK.DO"), Path.Join(outside, "T.DO"));
+                    new TpddFolder(folder).Find(0, TpddNames.FromText("LINK.DO")).Should().BeNull();
+                }
+                finally
+                {
+                    Directory.Delete(outside, recursive: true);
+                }
+            }
         }
         finally
         {

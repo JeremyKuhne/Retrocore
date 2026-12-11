@@ -1,0 +1,179 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.M68000;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The 68000 core on hand-built programs, so the build checks it without the external fixtures.
+/// </summary>
+[TestClass]
+public class M68000CoreTests
+{
+    private const ushort SupervisorMasked = 0x2700;
+
+    /// <summary>
+    ///  Setting the registers fills the prefetch; MOVEQ and a long MOVE to a short absolute address then run in their
+    ///  documented clocks, with their flags and bus cycles.
+    /// </summary>
+    [TestMethod]
+    public void MovesRunInTheirClocks()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x1000, 0x72FF, 0x21C1, 0x2000, 0x4E71);
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                ProgramCounter = 0x1000,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        RunInstruction(processor).Should().Be(8, "the two prefetches that refill the queue");
+        RunInstruction(processor).Should().Be(4, "MOVEQ is one prefetch");
+        processor.Registers.D1.Should().Be(0xFFFF_FFFF);
+        (processor.Registers.StatusRegister & 0x1F).Should().Be(0x08, "MOVEQ #-1 sets N and clears Z, V and C");
+
+        bus.Cycles.Clear();
+        RunInstruction(processor).Should().Be(16, "MOVE.L Dn,(xxx).W is 4 cycles");
+        bus.Memory.AsSpan(0x2000, 4).ToArray().Should().Equal(0xFF, 0xFF, 0xFF, 0xFF);
+        bus.Cycles.Select(cycle => (cycle.Address, cycle.Operation)).Should().Equal(
+            (0x1006u, BusOperation.Read),
+            (0x2000u, BusOperation.Write),
+            (0x2002u, BusOperation.Write),
+            (0x1008u, BusOperation.Read));
+
+        processor.Registers.ProgramCounter.Should().Be(0x1006u, "the NOP is next");
+    }
+
+    /// <summary>
+    ///  A word write to an odd address stacks a group 0 frame and continues at vector 3's handler.
+    /// </summary>
+    [TestMethod]
+    public void OddWriteTakesAnAddressError()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x000C, 0x0000, 0x3000);
+        bus.Load(0x1000, 0x3080);
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                ProgramCounter = 0x1000,
+                A0 = 0x2001,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        RunInstruction(processor);
+        RunInstruction(processor).Should().Be(
+            58,
+            "the faulted cycle, 8 idle clocks, 7 frame writes, 2 vector reads and the refill with its 2 idle clocks");
+
+        M68000Registers registers = processor.Registers;
+        registers.ProgramCounter.Should().Be(0x3000u);
+        registers.SupervisorStackPointer.Should().Be(0x8000u - 14);
+        ushort Word(uint address) => (ushort)((bus.Memory[address] << 8) | bus.Memory[address + 1]);
+        Word(0x8000 - 14).Should().Be(0x3080 & 0xFFE0 | 0x05, "a data write in supervisor mode");
+        Word(0x8000 - 12).Should().Be(0x0000);
+        Word(0x8000 - 10).Should().Be(0x2001, "the faulting address");
+        Word(0x8000 - 8).Should().Be(0x3080, "the opcode");
+        Word(0x8000 - 6).Should().Be(SupervisorMasked | 0x04, "MOVE sets Z from D0 before its write");
+    }
+
+    /// <summary>
+    ///  Registers read back as set before the refill runs, and can be set again then.
+    /// </summary>
+    [TestMethod]
+    public void RegistersReadBackBeforeTheRefill()
+    {
+        M68000Processor<M68000TestBus> processor = new(new M68000TestBus());
+        M68000Registers registers = new()
+        {
+            ProgramCounter = 0x1000,
+            SupervisorStackPointer = 0x8000,
+            StatusRegister = SupervisorMasked
+        };
+
+        Action early = processor.Step;
+        early.Should().Throw<InvalidOperationException>("nothing says where to run yet");
+        processor.Registers = registers;
+        processor.IsInstructionBoundary.Should().BeTrue();
+        processor.Registers.Should().Be(registers);
+        processor.Registers = registers with { ProgramCounter = 0x2000 };
+        processor.Registers.ProgramCounter.Should().Be(0x2000u);
+        RunInstruction(processor).Should().Be(8);
+        processor.Registers.ProgramCounter.Should().Be(0x2000u);
+    }
+
+    /// <summary>
+    ///  An odd address-error vector faults again before the handler starts, which halts the 68000.
+    /// </summary>
+    [TestMethod]
+    public void AddressErrorInAddressErrorHalts()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x000C, 0x0000, 0x3001);
+        bus.Load(0x1000, 0x3080);
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                ProgramCounter = 0x1000,
+                A0 = 0x2001,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        RunInstruction(processor);
+        RunInstruction(processor);
+        processor.IsHalted.Should().BeTrue();
+        processor.IsInstructionBoundary.Should().BeTrue();
+        processor.Registers.SupervisorStackPointer.Should().Be(0x8000u - 14, "only the first fault stacked a frame");
+        int cycles = bus.Cycles.Count;
+        processor.Step();
+        bus.Cycles.Count.Should().Be(cycles, "a halted 68000 runs no cycles");
+    }
+
+    /// <summary>
+    ///  An opcode the core does not run yet throws rather than running as something else.
+    /// </summary>
+    [TestMethod]
+    public void UnimplementedOpcodeThrows()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x1000, 0xD041);
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                ProgramCounter = 0x1000,
+                SupervisorStackPointer = 0x8000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        RunInstruction(processor);
+        Action step = processor.Step;
+        step.Should().Throw<NotSupportedException>();
+    }
+
+    // Steps to the next instruction boundary, returning the clocks taken.
+    private static ulong RunInstruction(M68000Processor<M68000TestBus> processor)
+    {
+        ulong start = processor.Clocks;
+        do
+        {
+            processor.Step();
+        }
+        while (!processor.IsInstructionBoundary);
+
+        return processor.Clocks - start;
+    }
+}

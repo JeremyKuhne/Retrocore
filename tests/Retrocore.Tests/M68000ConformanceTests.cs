@@ -12,13 +12,19 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The fixtures live outside the repository, in <c>m68000/v1</c> under the external test cache; without them the
-///   tests are inconclusive.
+///   The fixtures live outside the repository, in the external test cache under their pinned revision, where
+///   <c>tools/Fetch-M68000Tests.ps1</c> puts them and each file's Git blob hash is checked; without them the tests
+///   are inconclusive.
 ///  </para>
 /// </remarks>
 [TestClass]
 public class M68000ConformanceTests
 {
+    /// <summary>
+    ///  The pinned MIT SingleStepTests m68000 revision, which <c>tools/Fetch-M68000Tests.ps1</c> fetches.
+    /// </summary>
+    private const string Pin = "64b253116a3de04aaac4346c43680960dc9b67e5";
+
     /// <summary>
     ///  Every test of an instruction file passes.
     /// </summary>
@@ -40,13 +46,13 @@ public class M68000ConformanceTests
     [DataRow("RTS")]
     public void InstructionsMatch(string file)
     {
-        string path = Path.Join(ExternalTestData.Cache, "m68000", "v1", file + ".json.bin");
-        if (!File.Exists(path))
+        string root = Path.Join(ExternalTestData.Cache, Pin);
+        if (!File.Exists(Path.Join(root, "manifest.json")))
         {
-            Assert.Inconclusive($"68000 fixture {path} is missing.");
+            Assert.Inconclusive($"68000 fixtures are missing from {root}. Run tools\\Fetch-M68000Tests.ps1 with PowerShell 7.");
         }
 
-        List<M68000SingleStepTest> tests = M68000SingleStepFile.Read(File.ReadAllBytes(path));
+        List<M68000SingleStepTest> tests = M68000SingleStepFile.Read(ExternalTestData.Read(Pin, $"v1/{file}.json.bin"));
         List<string> failures = [];
         foreach (M68000SingleStepTest test in tests)
         {

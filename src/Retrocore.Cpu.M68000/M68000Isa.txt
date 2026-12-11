@@ -7,10 +7,12 @@
 # Opcodes are 16-bit words given as bit patterns (see IsaParser): 0 and 1 are fixed bits, letters are operand
 # fields, and $n=letters binds form field n to them. An effective address is an ext field, MR for its mode and
 # register, read by M68000ExtensionCodec, whose classes are the addressing categories of the M68000 Family
-# Programmer's Reference Manual (all, data, memory, control, alterable and their combinations); one that can be
-# an immediate names its size (data.w), since that sets the immediate's length. Where two patterns match a word
-# the one that fixes more bits wins, and a word an address's class rejects goes to the next pattern that matches
-# it, or to none.
+# Programmer's Reference Manual (all, data, memory, control, alterable and their combinations) and the modes of
+# two instructions (bit-test for BTST #n, movem-load for MOVEM's loads); one that can be an immediate names its
+# size (data.w), since that sets the immediate's length. The other ext fields are immediates (immediate.w),
+# branch displacements (branch, branch-word) and MOVEM's register lists (list, list-reversed). Where two patterns
+# match a word the one that fixes more bits wins, and a word an address's class rejects goes to the next pattern
+# that matches it, or to none.
 #
 # Native syntax writes memory operands in brackets, as the Z80's does, so parentheses always group expressions:
 # [A0], [A0]+, -[A0], [8,A0], [8,A0,D1.W], [Label,PC]. Each size is its own mnemonic, as MOVE.B, MOVE.W and
@@ -28,8 +30,9 @@ flag Z zero "Set when a result is zero; the multiple-precision instructions only
 flag V overflow "Set when signed arithmetic overflows two's-complement range."
 flag C carry "Set when an add carries out of the top bit, a subtract or compare borrows, or a shift moves a 1 out."
 
-# Control flow, for disassembly and analysis.
-flow branch BHI BLS BCC BCS BNE BEQ BVC BVS BPL BMI BGE BLT BGT BLE DBT DBF DBHI DBLS DBCC DBCS DBNE DBEQ DBVC DBVS DBPL DBMI DBGE DBLT DBGT DBLE
+# Control flow, for disassembly and analysis. DBT's condition always holds, so it never branches and goes on as
+# other instructions do; TRAPV and CHK trap only on a condition, so they go on too.
+flow branch BHI BLS BCC BCS BNE BEQ BVC BVS BPL BMI BGE BLT BGT BLE DBF DBHI DBLS DBCC DBCS DBNE DBEQ DBVC DBVS DBPL DBMI DBGE DBLT DBGT DBLE
 flow jump BRA JMP
 flow call BSR JSR
 flow return RTS RTE RTR
@@ -67,7 +70,7 @@ AddressToCcr         "{},CCR"          fields=ext
 AddressToSr          "{},SR"           fields=ext
 SrToAddress          "SR,{}"           fields=ext
 ListToAddress        "{},{}"           fields=ext,ext
-AddressToList        "{},{}"           fields=ext,ext
+AddressToList        "{},{}"           fields=ext,ext extension-order=2,1
 ListToPredecrement   "{},-[A{}]"       fields=ext,bits
 
 [M68000]

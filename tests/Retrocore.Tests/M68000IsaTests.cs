@@ -70,7 +70,7 @@ public class M68000IsaTests
     [DataRow("80FC0002", "DIVU", "AddressToData", 4)]
     [DataRow("C1D0", "MULS", "AddressToData", 2)]
     [DataRow("8150", "OR.W", "DataToAddress", 2)]
-    [DataRow("41F9 00123456", "LEA", "AddressToAddressReg", 6)]
+    [DataRow("41F900123456", "LEA", "AddressToAddressReg", 6)]
     [DataRow("4EB900FC0000", "JSR", "Address", 6)]
     [DataRow("4ED0", "JMP", "Address", 2)]
     [DataRow("4E60", "MOVE", "AddressRegToUsp", 2)]
@@ -92,10 +92,14 @@ public class M68000IsaTests
     [DataRow("5300", "SUBQ.B", "Quick", 2)]
     [DataRow("4280", "CLR.L", "Address", 2)]
     [DataRow("4E77", "RTR", "Implied", 2)]
+    // MOVEM's lengths come out the same in either word order; IsaPatternTests checks the extension order itself.
+    [DataRow("4CFA00030010", "MOVEM.L", "AddressToList", 6)]
+    [DataRow("4CA800100004", "MOVEM.W", "AddressToList", 6)]
+    [DataRow("4E76", "TRAPV", "Implied", 2)]
     public void WordsDecodeAsTheManualEncodesThem(string hex, string mnemonic, string form, int size)
     {
         InstructionSet set = M68000Isa.InstructionSet;
-        set.TryDecode(Convert.FromHexString(hex.Replace(" ", "")), out int encoding, out int length).Should().BeTrue();
+        set.TryDecode(Convert.FromHexString(hex), out int encoding, out int length).Should().BeTrue();
         IsaEncoding decoded = set.GetEncoding(encoding);
         set.MnemonicName(decoded.Mnemonic).Should().Be(mnemonic);
         set.Forms[decoded.Form].Name.Should().Be(form);
@@ -123,6 +127,10 @@ public class M68000IsaTests
     [DataRow("4EFC")] // JMP #imm.
     [DataRow("4E7F")]
     [DataRow("207D")] // MOVEA.L with mode 7, register 5.
+    [DataRow("083C")] // BTST #n,#imm: only BTST Dn takes an immediate.
+    [DataRow("48D8")] // MOVEM to [A0]+: a store can't postincrement.
+    [DataRow("4CE0")] // MOVEM from -[A0]: a load can't predecrement.
+    [DataRow("4EE0")] // JMP -[A0]: not control.
     public void WordsWithoutAnInstructionDoNotDecode(string hex)
     {
         byte[] bytes = [.. Convert.FromHexString(hex), 0, 0, 0, 0, 0, 0, 0, 0];

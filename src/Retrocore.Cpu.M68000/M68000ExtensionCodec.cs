@@ -15,10 +15,12 @@ namespace Retrocore.Cpu.M68000;
 ///   An effective address's bits are its mode, then its register: mode 0 is a data register, 1 an address
 ///   register, 2 <c>[An]</c>, 3 <c>[An]+</c>, 4 <c>-[An]</c>, 5 <c>[d16,An]</c> and 6 <c>[d8,An,Xn]</c>, each with a
 ///   word of extension but the first five; mode 7 picks by register: 0 a short absolute address (a word), 1 a long
-///   one (two words), 2 <c>[d16,PC]</c>, 3 <c>[d8,PC,Xn]</c> (a word each) and 4 an immediate. A class is an
-///   addressing category of the M68000 Family Programmer's Reference Manual, as <c>data-alterable</c>; one that
-///   allows an immediate names its size, as <c>data.w</c>, since a byte or word immediate takes a word and a long
-///   one two.
+///   one (two words), 2 <c>[d16,PC]</c>, 3 <c>[d8,PC,Xn]</c> (a word each) and 4 an immediate. An address's class
+///   is an addressing category of the M68000 Family Programmer's Reference Manual, as <c>data-alterable</c>, or
+///   the modes one instruction takes: <c>bit-test</c> for <c>BTST #n</c> and <c>movem-load</c> for <c>MOVEM</c>'s
+///   loads. One that allows an immediate names its size, as <c>data.w</c>, since a byte or word immediate takes a
+///   word and a long one two. The other classes are <c>immediate</c> (with a size), <c>branch</c>,
+///   <c>branch-word</c>, <c>list</c> and <c>list-reversed</c>.
 ///  </para>
 /// </remarks>
 public sealed class M68000ExtensionCodec : ExtensionWordCodec
@@ -49,7 +51,7 @@ public sealed class M68000ExtensionCodec : ExtensionWordCodec
 
     private const ushort All = Alterable | ProgramDisplacement | ProgramIndexed | Immediate;
 
-    // The classes by name; a category whose modes include an immediate takes a size, the others none.
+    // The classes by name; immediate, and a category whose modes include an immediate, take a size, the others none.
     private static readonly (string Name, M68000ExtensionCategory Category, ushort Modes)[] s_categories =
     [
         ("all", M68000ExtensionCategory.Address, All),

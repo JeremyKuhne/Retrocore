@@ -157,6 +157,20 @@ public sealed class OperandForm
     public string? FieldMessage { get; init; }
 
     /// <summary>
+    ///  Gets the field indexes in the order their extension words follow the opcode, where that differs from the
+    ///  order of the operands, as in the 68000's <c>MOVEM [8,A0],D0-D3</c>, whose register list word comes first;
+    ///  empty when they follow in field order.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Only a form whose fields are all opcode-bit or <see cref="OperandFieldKind.Extended"/> fields, with no
+    ///   operand bytes, has an order, so only extension words move. An ext field's words are found by walking the
+    ///   fields in this order with the set's <see cref="ExtensionWordCodec"/>, not by <see cref="FieldOffset"/>.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<int> ExtensionOrder { get; init; } = [];
+
+    /// <summary>
     ///  Gets whether the form takes a narrow address, such as a zero-page one, alone or as the narrow
     ///  alternative of a wider form.
     /// </summary>

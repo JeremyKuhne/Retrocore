@@ -96,6 +96,9 @@ public class M68000IsaTests
     [DataRow("4CFA00030010", "MOVEM.L", "AddressToList", 6)]
     [DataRow("4CA800100004", "MOVEM.W", "AddressToList", 6)]
     [DataRow("4E76", "TRAPV", "Implied", 2)]
+    [DataRow("003C0012", "ORI", "ImmediateToCcr", 4)]
+    [DataRow("023C0012", "ANDI", "ImmediateToCcr", 4)]
+    [DataRow("0A3C0012", "EORI", "ImmediateToCcr", 4)]
     public void WordsDecodeAsTheManualEncodesThem(string hex, string mnemonic, string form, int size)
     {
         InstructionSet set = M68000Isa.InstructionSet;

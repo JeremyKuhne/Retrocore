@@ -16,7 +16,7 @@ public static partial class Disassembler
     /// <summary>
     ///  Bounded scratch storage for the longest supported mnemonic and formatted operands.
     /// </summary>
-    internal const int InstructionTextBufferSize = 32;
+    internal const int InstructionTextBufferSize = 64;
 
     /// <summary>
     ///  Decodes one complete instruction without copying or allocating an input buffer.
@@ -204,7 +204,8 @@ public static partial class Disassembler
         return true;
     }
 
-    // Relative fields show their target address, a displacement its sign and a bit number one digit.
+    // Relative fields show their target address, a displacement its sign and a bit number one digit; opcode-bit
+    // fields show in decimal, and ext fields as their codec formats them.
     private static void AppendField(
         in DisassembledInstruction instruction,
         Span<char> buffer,
@@ -226,9 +227,33 @@ public static partial class Disassembler
             return;
         }
 
+        if (kind == OperandFieldKind.Extended && instruction.InstructionSet.Extensions is { } codec)
+        {
+            // The instruction set's codec formats its ext fields, such as the 68000's [$0008,A0] or D0-D3/A6.
+            Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
+            ReadOnlySpan<byte> extension = instruction.ExtensionBytes(
+                fieldIndex,
+                bytes,
+                out uint extensionAddress,
+                out byte fieldClass,
+                out uint bits);
+
+            codec.Format(fieldClass, bits, extension, extensionAddress, buffer, ref length);
+            return;
+        }
+
         uint value = instruction.Field(fieldIndex);
         switch (kind)
         {
+            case OperandFieldKind.OpcodeBits or OperandFieldKind.QuickOpcodeBits:
+                // Register numbers, quick counts and trap vectors, in decimal.
+                AppendDecimal(buffer, ref length, value);
+                break;
+            case OperandFieldKind.SignedOpcodeBits:
+                int number = (int)value;
+                if (number < 0) { buffer[length++] = '-'; }
+                AppendHex(buffer, ref length, (uint)Math.Abs(number), 2);
+                break;
             case OperandFieldKind.Byte or OperandFieldKind.Restart:
                 AppendHex(buffer, ref length, value, 2);
                 break;
@@ -263,6 +288,13 @@ public static partial class Disassembler
     private static void ThrowTooLong(InstructionSet set, int size) =>
         throw new InvalidOperationException(
             $"{set.Name} decoded a {size}-byte instruction; at most {DisassembledInstruction.MaximumSize} bytes are held.");
+
+    // A small unsigned number without leading zeros.
+    private static void AppendDecimal(Span<char> buffer, ref int length, uint value)
+    {
+        if (value >= 10) { AppendDecimal(buffer, ref length, value / 10); }
+        buffer[length++] = (char)('0' + (value % 10));
+    }
 
     /// <summary>
     ///  Appends a fixed-width native hexadecimal operand to an already bounded formatting buffer.

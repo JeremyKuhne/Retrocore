@@ -82,4 +82,33 @@ internal sealed class PatternTestCodec : ExtensionWordCodec
 
         return extension.Length >= size;
     }
+
+    /// <inheritdoc/>
+    public override uint Decode(byte fieldClass, uint bits, ReadOnlySpan<byte> extension, uint extensionAddress) =>
+        fieldClass == Branch
+            ? unchecked(extensionAddress + (bits == 0 ? (uint)(short)((extension[0] << 8) | extension[1]) : (uint)(sbyte)bits))
+            : bits;
+
+    /// <inheritdoc/>
+    public override ExtensionReference GetReference(byte fieldClass, uint bits) =>
+        fieldClass == Branch ? ExtensionReference.Target : ExtensionReference.None;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A field shows as <c>m</c> and its bits in octal, then its extension bytes in hexadecimal, as <c>m51:0008</c>.
+    ///  </para>
+    /// </remarks>
+    public override void Format(
+        byte fieldClass,
+        uint bits,
+        ReadOnlySpan<byte> extension,
+        uint extensionAddress,
+        Span<char> buffer,
+        ref int length)
+    {
+        string text = $"m{Convert.ToString(bits, 8)}:{Convert.ToHexString(extension)}";
+        text.CopyTo(buffer[length..]);
+        length += text.Length;
+    }
 }

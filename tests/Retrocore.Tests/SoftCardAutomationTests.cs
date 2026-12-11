@@ -65,7 +65,8 @@ public class SoftCardAutomationTests
             using DapTestClient client = Launch(program, apple, z80);
             (JsonObject early, JsonObject earlyStop) = Run(client, Demand(), maxCycles: 50_000, text: "A");
             early.String("outcome").Should().Be("cycleBudgetExceeded");
-            Field(early, "demand").String("status").Should().Be("unknown", "the Apple is not at its keyboard read while the Z80 runs");
+            Field(early, "demand").String("status")
+                .Should().Be("unknown", "the Apple is not at its keyboard read while the Z80 runs");
             JsonObject held = Field(early, "input");
             held.Int("delivered").Should().Be(0, "no key goes in before the Apple reaches its keyboard read");
             held.Int("cancelled").Should().Be(1);
@@ -81,7 +82,8 @@ public class SoftCardAutomationTests
             readyStop.Int("threadId").Should().Be(1);
 
             client.Request("readMemory", new() { ["memoryReference"] = "0x0300", ["count"] = 1 })
-                .String("data").Should().Be(Convert.ToBase64String([0xC1]), "ReadKey returned the key with its high bit set");
+                .String("data").Should().Be(
+                    Convert.ToBase64String([0xC1]), "ReadKey returned the key with its high bit set");
         }
         finally
         {
@@ -192,10 +194,12 @@ public class SoftCardAutomationTests
                 (JsonObject expired, _) = Run(client, never, maxCycles: budget);
                 expired.String("outcome").Should().Be("cycleBudgetExceeded");
                 long cycles = expired.Long("cycles") ?? throw new AssertFailedException("The result has no cycles.");
-                long start = expired.Long("startCycle") ?? throw new AssertFailedException("The result has no startCycle.");
+                long start = expired.Long("startCycle")
+                    ?? throw new AssertFailedException("The result has no startCycle.");
                 cycles.Should().BeGreaterThanOrEqualTo(start + budget);
                 client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1 })
-                    .String("memoryReference").Should().BeOneOf(appleBoundaries, "trial {0}, budget {1}", trial, budget);
+                    .String("memoryReference")
+                    .Should().BeOneOf(appleBoundaries, "trial {0}, budget {1}", trial, budget);
 
                 // A Z80 in the last T-states of its handback already shows the next address, so this only checks that
                 // the Z80 is somewhere sensible; it cannot tell a Z80 parked mid-instruction from one between them.
@@ -295,7 +299,8 @@ public class SoftCardAutomationTests
         result.Long("launchId").Should().Be(started.Long("launchId"));
         result.Long("runId").Should().Be(started.Long("runId"));
         JsonObject stop = client.Event("stopped");
-        stop.String("reason").Should().Be("pause", "the run parked: {0} {1}", stop.ToJsonString(), result.ToJsonString());
+        stop.String("reason")
+            .Should().Be("pause", "the run parked: {0} {1}", stop.ToJsonString(), result.ToJsonString());
         return (result, stop);
     }
 

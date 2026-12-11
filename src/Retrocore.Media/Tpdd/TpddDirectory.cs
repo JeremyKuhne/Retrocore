@@ -30,8 +30,8 @@ namespace Retrocore.Media.Tpdd;
 ///   its size, as the utility disks' system files, written by sector, do, goes on through the sectors after the
 ///   chain's last toward the block's last sector, stopping at one not in use or on another file's chain, which is
 ///   how those files lie; a real drive may stop at the chain's
-///   end. A control block is appended to only if its sectors hold its size, end at its
-///   last sector, are in use and are on no other file's chain; otherwise it is refused with a sector number error
+///   end. A control block is appended to only if its sectors hold its size, start and
+///   end at its first and last sectors, are in use and are on no other file's chain; otherwise it is refused with a sector number error
 ///   rather than written through.
 ///  </para>
 /// </remarks>
@@ -289,9 +289,9 @@ public sealed class TpddDirectory : TpddVolume
     private bool IsFileSector(int sector) => sector >= DirectorySectors && sector < _disk.SectorCount;
 
     // A file's sectors, as many as its size needs: by its chain, then, where the chain ends first, the sectors after
-    // the chain's last up to the block's last sector, each in use and on no other file's chain. Fewer when neither
-    // reaches.
-    private List<int> Sectors(ReadOnlySpan<byte> entry, bool chainOnly = false)
+    // the chain's last toward the block's last sector, stopping at one not in use or on another file's chain. Fewer
+    // when neither reaches.
+    private List<int> Sectors(ReadOnlySpan<byte> entry)
     {
         int needed = (Size(entry) + TpddDisk.SectorSize - 1) / TpddDisk.SectorSize;
         int tail = entry[TailOffset];
@@ -303,7 +303,7 @@ public sealed class TpddDirectory : TpddVolume
             sector = Next(sector);
         }
 
-        if (chainOnly || sectors.Count == 0 || sectors.Count == needed) { return sectors; }
+        if (sectors.Count == 0 || sectors.Count == needed) { return sectors; }
 
         HashSet<int> others = OtherChains(entry);
         for (int next = sectors[^1] + 1; sectors.Count < needed && next <= tail && IsFileSector(next); next++)
@@ -341,7 +341,11 @@ public sealed class TpddDirectory : TpddVolume
             {
                 ReadOnlySpan<byte> other = Entry(directory, index);
                 if (other[0] == 0 || other.SequenceEqual(entry)) { continue; }
-                sectors.UnionWith(Sectors(other, chainOnly: true));
+
+                // The whole chain, however far it runs past the block's size.
+                for (int sector = other[HeadOffset]; IsFileSector(sector) && sectors.Add(sector); sector = Next(sector))
+                {
+                }
             }
         }
 

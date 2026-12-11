@@ -19,6 +19,7 @@
   <Project Path="src/Retrocore.Cpu.M6502/Retrocore.Cpu.M6502.csproj" />
   <Project Path="src/Retrocore.Cpu.M6800/Retrocore.Cpu.M6800.csproj" />
   <Project Path="src/Retrocore.Cpu.M6809/Retrocore.Cpu.M6809.csproj" />
+  <Project Path="src/Retrocore.Cpu.M68000/Retrocore.Cpu.M68000.csproj" />
   <Project Path="src/Retrocore.Cpu.Z80/Retrocore.Cpu.Z80.csproj" />
   <Project Path="src/Retrocore.Assembler/Retrocore.Assembler.csproj" />
   <Project Path="src/Retrocore.Basic/Retrocore.Basic.csproj" />

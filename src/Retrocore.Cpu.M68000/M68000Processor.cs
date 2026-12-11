@@ -57,6 +57,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     private int _index;
     private bool _refill;
     private bool _halted;
+    private bool _ready;
 
     // Set while a group 0 exception runs, until the handler's first instruction starts; a second address error then
     // halts the 68000, as a double bus fault does.
@@ -104,10 +105,18 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
 
     /// <summary>
     ///  Gets or sets the registers at an instruction boundary. Setting them leaves the prefetch to be refilled from
-    ///  the new program counter, in two prefetch cycles, by the next <see cref="Step"/>s; until then the program
-    ///  counter reads back as set.
+    ///  the new program counter, in two prefetch cycles, by the next <see cref="Step"/>s; until those start, the
+    ///  program counter reads back as set.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Execution is not at an instruction boundary.</exception>
+    /// <remarks>
+    ///  <para>
+    ///   Read between boundaries, or while <see cref="IsHalted"/>, the registers show partial state and the program
+    ///   counter means nothing.
+    ///  </para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    ///  They are set when execution is not at an instruction boundary.
+    /// </exception>
     public M68000Registers Registers
     {
         get
@@ -148,6 +157,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             _count = 0;
             _index = 0;
             _refill = true;
+            _ready = true;
             _halted = false;
             _exceptionInProgress = false;
         }
@@ -168,6 +178,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _count = 0;
         _index = 0;
         _refill = false;
+        _ready = true;
         _halted = false;
         _exceptionInProgress = false;
     }
@@ -190,8 +201,14 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     /// <summary>
     ///  Performs one bus cycle or internal slot; once halted, idles four clocks.
     /// </summary>
+    /// <exception cref="InvalidOperationException"><see cref="Registers"/> has not been set.</exception>
     public void Step()
     {
+        if (!_ready)
+        {
+            throw new InvalidOperationException("Set the registers before stepping the 68000.");
+        }
+
         if (_halted)
         {
             _clocks += 4;
@@ -260,7 +277,9 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _count = 0;
         if (_refill)
         {
+            // An odd program counter faults here, stacking it as the instruction it would have run.
             _refill = false;
+            _faultPc = _pc;
             Emit(M68000MicroKind.Prefetch);
             Emit(M68000MicroKind.PrefetchLast);
             return;

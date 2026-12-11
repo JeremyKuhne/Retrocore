@@ -73,7 +73,7 @@ public class M68000CoreTests
         RunInstruction(processor);
         RunInstruction(processor).Should().Be(
             58,
-            "the faulted cycle, 8 idle clocks, 7 frame writes, 2 vector reads and the refill, as SingleStepTests time it");
+            "the faulted cycle, 8 idle clocks, 7 frame writes, 2 vector reads and the refill with its 2 idle clocks");
 
         M68000Registers registers = processor.Registers;
         registers.ProgramCounter.Should().Be(0x3000u);
@@ -100,6 +100,8 @@ public class M68000CoreTests
             StatusRegister = SupervisorMasked
         };
 
+        Action early = processor.Step;
+        early.Should().Throw<InvalidOperationException>("nothing says where to run yet");
         processor.Registers = registers;
         processor.IsInstructionBoundary.Should().BeTrue();
         processor.Registers.Should().Be(registers);

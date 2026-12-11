@@ -67,6 +67,7 @@ public class SoftCardAutomationTests
             early.String("outcome").Should().Be("cycleBudgetExceeded");
             Field(early, "demand").String("status")
                 .Should().Be("unknown", "the Apple is not at its keyboard read while the Z80 runs");
+
             JsonObject held = Field(early, "input");
             held.Int("delivered").Should().Be(0, "no key goes in before the Apple reaches its keyboard read");
             held.Int("cancelled").Should().Be(1);
@@ -196,6 +197,7 @@ public class SoftCardAutomationTests
                 long cycles = expired.Long("cycles") ?? throw new AssertFailedException("The result has no cycles.");
                 long start = expired.Long("startCycle")
                     ?? throw new AssertFailedException("The result has no startCycle.");
+
                 cycles.Should().BeGreaterThanOrEqualTo(start + budget);
                 client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1 })
                     .String("memoryReference")
@@ -301,6 +303,7 @@ public class SoftCardAutomationTests
         JsonObject stop = client.Event("stopped");
         stop.String("reason")
             .Should().Be("pause", "the run parked: {0} {1}", stop.ToJsonString(), result.ToJsonString());
+
         return (result, stop);
     }
 

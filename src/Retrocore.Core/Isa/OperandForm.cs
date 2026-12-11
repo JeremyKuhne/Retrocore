@@ -163,7 +163,9 @@ public sealed class OperandForm
     public bool IsNarrow { get; init; }
 
     /// <summary>
-    ///  Gets whether the form's length depends on its operand: an indexed postbyte and the offset bytes it selects.
+    ///  Gets whether the form's length depends on its operand through an indexed postbyte and the offset bytes it
+    ///  selects. An <see cref="OperandFieldKind.Extended"/> field's length depends on its bits too, which decoding
+    ///  sizes through the set's <see cref="ExtensionWordCodec"/>.
     /// </summary>
     public bool HasVariableSize => _fields.Length == 1 && _fields[0] == OperandFieldKind.IndexedPostbyte;
 

@@ -27,8 +27,8 @@ public class IsaPatternTests
         Branch        "{}"             fields=ext
         """;
 
-    // A 68000-like set: NOP and TRAP share a prefix, CMPM takes the words EOR's class leaves out, and ADDQ's and
-    // BRA's ext fields take extension words.
+    // A 68000-like set: NOP and TRAP share a prefix, CMPM fixes more bits than EOR where their words overlap, and
+    // ADDQ's and BRA's ext fields take extension words.
     private const string Cpu = """
         [Cpu]
         0100_1110_0111_0001    NOP    Implied t=4
@@ -122,10 +122,10 @@ public class IsaPatternTests
     }
 
     /// <summary>
-    ///  Words a pattern's class leaves out decode as another pattern, as EOR's leave address registers to CMPM.
+    ///  Where EOR's and CMPM's patterns overlap, CMPM fixes more bits and takes the words.
     /// </summary>
     [TestMethod]
-    public void ClassesLeaveWordsToOtherPatterns()
+    public void MoreSpecificPatternsTakeOverlappingWords()
     {
         InstructionSet set = Parse();
         set.TryDecode([0xB3, 0x40], out int eor).Should().BeTrue();
@@ -162,6 +162,30 @@ public class IsaPatternTests
             """);
 
         tie.Should().Throw<FormatException>().WithMessage("*HIGH Trap and LOW Trap both decode $0000*");
+    }
+
+    /// <summary>
+    ///  A word whose bits a pattern's ext class rejects decodes as the next pattern that matches it.
+    /// </summary>
+    [TestMethod]
+    public void ClassesLeaveWordsToPatternsThatFixFewerBits()
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            {{Header}}
+            [Cpu]
+            0100_0000_00_MMMRRR  TST  Branch $1=MR:data-alterable
+            0100_0000_aaaa_aaaa  ANY  Trap $1=a
+            """, extensions: _ => PatternTestCodec.Instance).InstructionSets["Cpu"];
+
+        set.TryDecode([0x40, 0x00], out int data).Should().BeTrue();
+        Name(set, data).Should().Be("TST");
+
+        // Mode 1, an address register, is not data-alterable.
+        set.TryDecode([0x40, 0x08], out int address).Should().BeTrue();
+        Name(set, address).Should().Be("ANY");
+        set.OpcodeFieldValue(address, 0, 0x4008).Should().Be(0x08);
+        set.TryDecode([0x40, 0x09], out int other).Should().BeTrue();
+        Name(set, other).Should().Be("ANY");
     }
 
     /// <summary>

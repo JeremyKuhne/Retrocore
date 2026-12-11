@@ -1244,6 +1244,84 @@ keypad joystick and key bar were not tried in a real editor window.
 
 ### The Commodore 128
 
+#### Facts checked against the manuals and the emulators (2026-12-07)
+
+- The 8502 keeps the NMOS 6502's illegal opcodes, not the Rockwell/80186 additions: `ALR`/`ARR`/`AXS`/`ANC` and the
+  shifted `ASR` and `RMB`/`BBR`/`LAM` are all absent, and the surviving illegal opcodes behave as on the 6510
+  (PRG 2-3..2-7, 2-15). `HOLD` is dropped and `RDY` is level-triggered, with its three states sampled on -0's
+  falling edge, so `Rdy` gating can be judged from -0's phase rather than cycle counting (PRG 2-15).
+  VICE's checked-out C128 build does *not* have its own 8502 fetch model: its C128 CPU wrapper selects the generic
+  6510 core, which charges one clock per fetched byte and keeps a per-opcode fetch table only to decide whether the
+  *third* operand fetch happens. The core's CPU clock-stretch indicator, written live only in fast mode, is never
+  consumed: every read of it, and of the prefetch-fetch table, sits in the never-compiled 8502-only region of the
+  CPU core (the build's 8502 switch is defined nowhere in the tree). The `+1` "read-ahead offset" is modelled
+  nowhere either: no fetch-offset macro exists in the checkout, and the C128 CPU wrapper has no header of its own.
+  What VICE *does* spend time on is scalar and secondary: its video chip's clock read and write stretch helpers
+  add or halve half-cycle delays for memory refresh and are gated on fast mode, i.e. 2 MHz mode only, and
+  `$DE00`/`$DF00` reads return the last byte the CPU fetched and route through that same clock-stretch helper.
+  The C128 CPU wrapper's "DMA" hook is a time-sliced call into the optional 80-column VDC's Z80 coprocessor,
+  not bus arbitration. So the contention during fetches is designed from PRG Ch. 10 and the
+  service-manual schematic, and the checked-out VICE and MAME emulators are reference only, not truth (see the
+  [research note](../research/vice-c128-bus-research.md), re-checked against the checkout 2026-12-08).
+- The 128 has two 64K address maps and two speeds for each, selected by the `FAST`/`SLOW` key and MMU bit 4
+  (`CPUSel`, 0 selects 2 MHz); there is no one-cycle ROM fetch mode (that was the 128D's 8521). The "fast shared
+  memory" the manuals describe is `$DE00` (64K + 8K RAM from bank 1 under the character and function ROMs) and
+  `$DF00` (128K, VIC-IIe off) self-configurations, and VICE follows the `Mapping the 128` bank-config table,
+  including the colour RAM staying visible under the character and function ROM areas when the MMU's bit 0 clears
+  `CLRBANK`, and two 64K banks mapping at once (a bank at `$4000-$7FFF` and `$C000-$FFFF` under its $C000 overlay).
+- "DMA" on the 128 means two different things. The display fetches - the VDC's and VIC-IIe's character, attribute
+  and bitmap reads - are memory fetches like the 64's, counted as bus slots; they either cycle-steal from the CPU
+  or hold it on `Rdy` - that is the meaning carried by the service-manual schematic and PRG Ch. 10, not something
+  this VICE checkout models. What VICE actually does instead, kept only as a tolerance reference, is scalar and
+  alarm/delay based, not slot based: the VIC-IIe bad-line matrix fetch *steals* `40 + 3` CPU cycles per bad line
+  (one matrix fetch per bad line, covering the character and attribute bytes of a whole forty-column text row at
+  once, with a sprite-fetch twin of the same shape later in the line that charges its cycles from a fetch-count
+  table of its own), and every steal site is gated on slow mode - so VICE's C128 does no cycle stealing at all in 2 MHz mode.
+  The VDC charges block ops only as a *delayed clock*: COPY arms its status-clear alarm `blklen*120/100` cycles
+  ahead, FILL `blklen*66/100`, and its block move copies bytes strictly between private VRAM locations through
+  private-VRAM read and write helpers - VICE has no main-RAM read path for VDC block ops at all. Nothing in this
+  checkout models main-RAM contention with per-column fetch slots: the CPU core's 8502-only region - with its
+  prefetch-fetch table and every consumer of the clock-stretch indicator - is compiled out, the live core's
+  per-opcode fetch table exists only to choose the optional third operand fetch, and the shipped C128
+  core fetches main RAM one byte per 1 MHz cycle with no contention (re-checked against the checkout
+  2026-12-08). The other "DMA" is an optional expansion-RAM DMA controller at `$DF00`
+  (status `$DF00`, command `$DF01`, address, count and bank at `$DF02-$DF06`), reached through BASIC 7.0's `FETCH`, `STASH` and `SWAP` and the kernal's `DMA CALL` at
+  `$FF50` through the `$3F0` handler; it shuts the 8502 down and runs only at 1 MHz slow speed (hardware
+  manuals; nothing like it is modeled in VICE). It is a device of its own, like the REU, not part of the fetch
+  model, and whether to ship it is D1's decision.
+- With VICK inactive the video-fetch slots are free: no master is *guaranteed* to own them (the VIC or VDC is
+  master in some blocks and the CPU in others, and which master owns a given block is not fixed per column).
+  Nothing requires VICK and the CPU to be active together, so a slot with no consumer is legal and the
+  model must not force the CPU to yield wherever VICK is inactive (PRG Ch. 1 and the service-manual schematic;
+  **[UNVERIFIED]** against VICE - this checkout carries no 128 fetch-slot or cycle-map tables to check that
+  against: no dual-DMA-fetch experiment, no free-, I/O- or DMA-cycle timing names and no C128 memory-map header,
+  checked 2026-12-08). A VDC cycle is one system-clock beat in either speed (two in fast), and a
+  discontinuity under the MGL line is representable: the 64's `HackedMemory`/`MemoryArea.RomUnderRam` already model
+  the video fetches that leave the bus discontinuity and compute the block deviation for it.
+- The VDC's memory is local to the 8563, not in the processor's address space, fetched through the CPU-visible
+  read/write pointer pair with the read-ahead offset (the `+1`) discussed above - never a direct bank-2 mapping -
+  and the chip has no internal character generator: the editor's `INIT80` (aka `DLCHR`, called at reset) copies the
+  VIC's 8 x 8 character definitions from the character ROM (bank 14, read as `$D000-$DFFF`) into VRAM at
+  `$2000-$3FFF`, padding each cell to 8 x 16 with nulls, so a missing character ROM is a cosmetic loss, unlike on
+  the VIC-20 and 64 (PRG Ch. 10, Fig. 10-1; PRG's editor-utility list. VICE keeps nothing of the kind to check
+  that against: the VDC's private-VRAM read helper addresses private VRAM only, with no read offset anywhere in
+  its drawing or memory code, and block copy and fill are charged only as the `120/100` and `66/100` clock-delay
+  constants quoted above - so **[UNVERIFIED]** against VICE rather than contradicted by it). VDC character and
+  attribute fetches come in {code, attribute} byte pairs that are address-adjacent in VRAM, 8 bytes per character
+  cell; on a second-block source the table start is offset by 1, so a group's attribute can come from table offset
+  +1, and one of the pair may lie in the discontinuity under the MGL line (PRG Fig. 10-1; **[UNVERIFIED]** against
+  VICE - this checkout has no fetch-table updater anywhere, and its VDC drawing code has no +1-offset fetch table). A
+  changed start or width takes effect on the display that same line, not latched to the row end (PRG Fig. 10-1;
+  **[UNVERIFIED]** against VICE, whose VDC code is a drawing part and a memory part with nothing like the
+  8563's latching behaviour in either).
+- VICE's VDC core is reference, not truth, and its register indexing disagrees with the summary earlier in this
+  file (since corrected): in the 8563's own register map (PRG Fig. 10-1) the light pen is R16/R17, the cursor
+  scan-lines are R10/R11 and the cursor position R14/R15 - the "R7 is the cursor, R17 bits 2/3/5 latch" note was
+  garbled and the file's PRG-page citation with it. The per-register descriptions are in PRG Ch. 10, and VICE's
+  own comments say its latch and attribute-fetch timing are guesses ("Probably not exactly what the chip does").
+  Block copy and fill go through the block-transfer counter with the write flag in the command register, and
+  inverse and underline are attribute bits (PRG Ch. 10; verify the exact command bits there, not in VICE).
+
 #### D1. C128 mode
 
 - `C128Machine`, `C128Bus`: the 8502 at 1 and 2 MHz, the MMU and 8721 PLA, both RAM banks and common RAM, the page
@@ -1252,8 +1330,12 @@ keypad joystick and key bar were not tried in a real editor window.
 - `Vdc8563` with 16 KB (64 KB as an option): its registers, the 80-column text and attributes, block copy and fill,
   the cursor and smooth scrolling, and bitmaps. The machine has two screens; the display view and the Desktop show
   either, and the 40/80 key picks which BASIC uses.
-- **Done when** BASIC 7.0 reaches `READY.` with 122,365 bytes free on both screens, `FAST` and `SLOW` work, traces
-  match MAME's `c128` from power-on, and the 64's chip tests pass on the 128's VIC-IIe.
+- **Done when** BASIC 7.0 reaches `READY.` with 122,365 bytes free on both screens, `FAST` and `SLOW` work, boot
+  traces match the oracle's from power-on (checked 2026-12-07 and -08: MAME's `c128` core is only a partial oracle - its 8502-equivalent CPU's
+  interrupt-scan routine is commented out in 0.289, so that CPU ignores `Rdy` and decodes with the M74011
+  clone's instruction table - and VICE's x128 is an approximate timing oracle, whose fetch-table and stretch constants
+  compensate for its missing contention model and run in 1 MHz mode only, so neither is cycle truth and the
+  contention is designed from the manuals and the schematic), and the 64's chip tests pass on the 128's VIC-IIe.
 
 #### D2. C64 mode
 
@@ -1262,15 +1344,34 @@ keypad joystick and key bar were not tried in a real editor window.
 
 #### D3. The 1571 and the fast serial bus
 
-- `Cbm1571`: the 6502, two VIAs, the CIA's fast serial port, the WD1770 (a variant of the shared Western Digital
-  controller), double-sided GCR and MFM, and the 1541 mode.
-- `.d71` images, and MFM images for CP/M disks.
-- **Done when** burst loads work in C128 mode, the drive runs as a 1541 for C64 mode and the VIC-20, and traces match
-  MAME's `c1571`.
+- `Cbm1571`: its 8-bit drive CPU (the private core docs list the 1571 as running "a WD1772 LFP disk controller
+  and two 6522 CIA-VIAs"; the staged VICE sources list the 1571 drive with the 1571CR as a
+  variant - confirm the CPU, its reset wiring and the controller against the 1571 service manual, the 1571
+  schematic and a WD1772 datasheet before coding), the CIA's fast serial port, double-sided GCR and MFM, and the
+  1541 mode. Whether the drive keeps command and data on separate strobed lines, or multiplexes them on one like
+  the drive-less IEEE-488 machines do, must be checked the same way: MAME's `c1571` drives its controller chip
+  and drives that handshaking style, VICE's full source runs its disk drives on a 6502 with its own side-port
+  handshakes, and neither matches the private core's drive-less IEEE-488 description, so none is proof. The
+  1571's 40-track double-sided GCR and MFM formats use a 16-sector interleave where the 1541's uses 10, and the
+  disk monitors' block 18 and 19 read directly from disk instead of the BAM.
+- `.d71` images, and MFM images for CP/M disks. (2026-12-07: of the four `c128_flop` sets, the 57 disks whose
+  hashes and contents are checked are staged, including all four `c128_flop` MFM rasters and both dual-sided
+  `c1541_dd` GCR sets; the other 24 `c128_flop` disks are additions to the hash after MAME 0.202 and are not in
+  the split set, so their hashes and contents are unchecked.)
+- **Done when** burst loads work in C128 mode, the drive runs as a 1541 for C64 mode and the VIC-20, and traces
+  match the oracle's (checked 2026-12-07: MAME's `c1571` drive has its interrupt-scan routine commented out too, so
+  its traces are reference only, not cycle truth).
 
 #### D4. CP/M mode
 
 - The Z80 on the 128's bus, its wait states, its I/O map, the MMU's Z80 view, and the BIOS in the kernal chip.
+- Whether the Z80, while it holds the bus, is HALT-ed during VDC fetches or runs free (MAME and VICE both HALT it
+  during display DMA, so neither decides it). Bus ownership is settled: one processor at a time, the MMU switching
+  them, with the hand-over through the two mailboxes the 8502's `$FFD0` and the Z80's `$FEE0` surrender routines
+  park each other in, copied into bank-0 RAM as part of the Z80's boot. The 40-column screen is sampled on `DONEB`,
+  at the end of the CPU's cycle (PRG 2-15), so whichever way it is built, whether the processors and the VDC see
+  the corrected or the stale data and colour bytes decides display, keyboard, DOS and CP/M boot timing, and cannot
+  be left implicit.
 - **Done when** CP/M 3.0 from `c128_flop` boots on a 1571 and runs its utilities in 40 and 80 columns.
 
 #### D5. ROM sources

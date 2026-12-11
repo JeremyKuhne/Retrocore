@@ -47,13 +47,14 @@ The .NET special folders give the first three on every system (`ApplicationData`
 `MyDocuments`), which is where the code already puts the roaming settings and local data. On macOS both of the first two
 are `Application Support`, so the settings sit beside local data: macOS has no roaming profile to keep apart from. On
 Linux `MyDocuments` is `XDG_DOCUMENTS_DIR`, else `~/Documents`. Unless asked not to verify, .NET gives an empty path for
-a folder it cannot read, as a missing one, so `RetrocorePlaces` asks with `SpecialFolderOption.DoNotVerify` and checks
-for itself: the data folder falls back to `~/Retrocore/` without a Documents folder, and local data and the settings are
-made where .NET names them. Today `LocalData.Root` and `DesktopSettings.DefaultPath` use the default option, so on a
-Linux account with no `~/.local/share` or `~/.config` they become relative paths; so does AppleSharp's settings file,
-which is left with [question 2](#open-questions). Each place has a variable that moves it, as `RETROCORE_LOCAL_DATA`
-moves local data, so tests never touch a user's. The debug host, the language server and Retrocore Desktop find them
-alike, through one class; the extension asks the language server rather than working them out itself.
+a folder it cannot read, as a missing one, so `RetrocorePlaces` is to ask with `SpecialFolderOption.DoNotVerify` and
+check for itself: the data folder falls back to `~/Retrocore/` without a Documents folder, and local data and the
+settings are made where .NET names them. Today `LocalData.Root` and `DesktopSettings.DefaultPath` use the default
+option, so on a Linux account with no `~/.local/share` or `~/.config` they become relative paths; so does AppleSharp's
+settings file, which is left with [question 2](#open-questions). Each place has a variable that moves it, as
+`RETROCORE_LOCAL_DATA` moves local data, so tests never touch a user's. The debug host, the language server and
+Retrocore Desktop find them alike, through one class; the extension asks the language server rather than working them
+out itself.
 
 **Why Documents.** On Windows, OneDrive's folder backup (Known Folder Move), on by default for most new installs,
 backs up Documents, Desktop and Pictures, and nothing under AppData or the user's profile folder itself. Documents is
@@ -163,9 +164,9 @@ configuration changes (a card, a disk inserted, a lock or history choice), never
 - The history is not keyed by the machine: a disk's history follows its image's path into any machine that loads it
   (`MediaActions.HistoryId`), and only a built disk's belongs to its machine.
 - `machine`, `options` and `run` are a favorite's setup: the catalog machine, its settings that differ from their
-  defaults, and what it runs (a program, a source file, BASIC); `options` is left out when empty, and `run` for the
-  machine alone. The host translates the catalog machine to its own machine and model options, as Start Machine does
-  now.
+  defaults, and what it runs (a program, a source file, BASIC); `options` is left out when empty, and `run` for a
+  machine that runs nothing. The host translates the catalog machine to its own machine and model options, as Start
+  Machine does now.
 - `cards`, `settings` and `media` are today's saved machine, as `MachineConfiguration.Capture` writes it: the cards by
   slot, the hardware's switches by row, and each drive's medium by device id, null for an empty drive. `lock` is there
   only where the drive's choice differs from the lock the disk loads with
@@ -336,9 +337,9 @@ On the first start of a version with machine files, the extension, asking once:
 - writes each launch configuration's saved machine as a machine file named for the configuration **and its workspace**,
   such as `Boot Disk (retro-games)`, numbered when that is taken too, so two workspaces' "Boot Disk" configurations stay
   apart; a project launch's for each target it has a saved machine for. In a multi-root workspace each folder's
-  configurations get their own machine and journal (the recovery id is kept per folder), but the saved machine is kept
-  by name alone (`retrocore.savedMachine:<name>`), so configurations of one name in two folders each get a machine file
-  of their own, both made from the one saved machine they share;
+  configurations get their own machine file and journal (the recovery id is kept per folder), but the saved machine is
+  kept by name alone (`retrocore.savedMachine:<name>`), so configurations of one name in two folders each get a machine
+  file of their own, both made from the one saved machine state they share;
 - writes each favorite's or Start Machine setup's own saved machine and journal, kept under its name as a launch
   configuration's are, with its machine file or, for a setup that is no favorite, as a recent quick start;
 - gives each machine file the recovery id its configuration had (`retrocore.recoveryId:`, or its own `recoveryId`),

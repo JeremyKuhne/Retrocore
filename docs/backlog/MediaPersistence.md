@@ -1235,8 +1235,10 @@ After the reviews:
      carry the history's size (a view title's tooltip is fixed), so the gear and **Clear Media History...** say it.
      Retrocore Desktop has no history setting of its own yet (on, 1 GB), no per-disk toggle, and no Save As, Restore to
      Image or Compare from its list. The costs with four 32 MB ProFiles and two sessions are still to be measured.
-6. **Machine files.** The `Unsaved\` mirror and machine ids, with [machine files](MachineFiles.md#phases)' fourth
-   phase.
+6. **Machine files.** The [`Unsaved\` mirror](MachineFiles.md#the-unsaved-mirror), with
+   [machine files](MachineFiles.md#phases)' fourth phase. Machine ids, which are the machines' recovery ids, replace
+   a launch's `recoveryId` with machine files' second and third phases, and Retrocore Desktop's `desktop.recoveryId`
+   and `desktop.setAside` with their sixth; a library's lock comes with their fifth.
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.
 8. **Later.** Write-through, under [its conditions](#write-through); a `.d13` writer; WAV to CAS; the Altair's
    disks, which follow this model from the start.

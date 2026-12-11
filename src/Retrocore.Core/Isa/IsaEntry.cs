@@ -25,4 +25,10 @@ internal readonly record struct IsaEntry(uint Opcode, byte Length, string Instru
     ///  Gets the nominal clock cycles of a conditional instruction when it is taken.
     /// </summary>
     internal byte CyclesTaken { get; init; }
+
+    /// <summary>
+    ///  Gets the bit pattern of an opcode word a line gives as one, whose fixed bits <see cref="Opcode"/> holds
+    ///  as bytes; <see langword="null"/> for an opcode given as hex bytes.
+    /// </summary>
+    internal OpcodePattern? Pattern { get; init; }
 }

@@ -464,7 +464,7 @@ public sealed partial class InstructionSet
         return TryDecodeSlow(bytes, out encoding, out size);
     }
 
-    // Prefixed opcodes, postbyte fields and bytes that start no opcode.
+    // Prefixed opcodes, postbyte fields, opcode words and bytes that start no opcode.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private bool TryDecodeSlow(ReadOnlySpan<byte> bytes, out int encoding, out int size)
     {
@@ -473,6 +473,11 @@ public sealed partial class InstructionSet
         {
             encoding = -1;
             return false;
+        }
+
+        if (_wordDecode is { } words && _patterns is { } patterns)
+        {
+            return TryDecodeWord(words, patterns, bytes, out encoding, out size);
         }
 
         int entry = _decode[bytes[0]];
@@ -659,7 +664,12 @@ public sealed partial class InstructionSet
             Cycles = entry.Cycles,
             CyclesTaken = entry.CyclesTaken,
             FixedTarget = target,
-            IsConditional = conditional
+            IsConditional = conditional,
+            OpcodeMask = entry.Pattern is { } fixedBits
+                ? Description.Endianness == Endianness.Big
+                    ? (uint)(fixedBits.Mask >> 8) | (uint)((fixedBits.Mask & 0xFF) << 8)
+                    : fixedBits.Mask
+                : entry.Length >= 4 ? uint.MaxValue : (1u << (entry.Length * 8)) - 1
         });
 
         _flows.Add(flow);
@@ -667,6 +677,13 @@ public sealed partial class InstructionSet
         if (HasEffects) { _effects?.Add(effects); }
         _sizes.Add(checked((byte)(entry.Length + form.Size)));
         if (entry.SplitAt != 0) { AddSplit(entry, form); }
+
+        // A bit pattern's words decode through the table built once every encoding is added.
+        if (entry.Pattern is { } pattern)
+        {
+            AddPattern(pattern, form);
+            return;
+        }
 
         // A field held in bits 3-5 of the last opcode byte makes eight opcodes decode to this one encoding.
         int shift = (entry.Length - 1) * 8;

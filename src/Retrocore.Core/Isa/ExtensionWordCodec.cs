@@ -1,0 +1,49 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Isa;
+
+/// <summary>
+///  Reads an instruction set's <see cref="OperandFieldKind.Extended"/> fields: bits of an opcode word, and the
+///  extension words they select, such as a 68000 effective address and its displacement.
+/// </summary>
+/// <remarks>
+///  <para>
+///   A bit-pattern line binds an extended field to letters of its pattern and names the field's class, such as
+///   <c>$1=MR:alterable</c>. The class says which modes the instruction allows and what its extension words
+///   hold; the codec gives each class name a number when the set is built. The CPU's project supplies the codec,
+///   one per instruction set, so a later CPU of a family can read the same classes differently.
+///  </para>
+/// </remarks>
+public abstract class ExtensionWordCodec
+{
+    /// <summary>
+    ///  Gets the number the codec knows a class by.
+    /// </summary>
+    /// <param name="name">The class name, as a bit-pattern line gives it.</param>
+    /// <param name="fieldClass">Receives the number.</param>
+    /// <returns>Whether the codec knows the class.</returns>
+    public abstract bool TryGetClass(string name, out byte fieldClass);
+
+    /// <summary>
+    ///  Gets whether a field's opcode bits are valid in its class, so an opcode word whose bits are not, such as
+    ///  an address register where only data is allowed, decodes as another instruction or as none.
+    /// </summary>
+    /// <param name="fieldClass">The class.</param>
+    /// <param name="bits">The field's bits, in the order the line binds them.</param>
+    /// <returns>Whether they are valid.</returns>
+    public abstract bool IsValid(byte fieldClass, uint bits);
+
+    /// <summary>
+    ///  Gets the length of the extension words a field takes.
+    /// </summary>
+    /// <param name="fieldClass">The class.</param>
+    /// <param name="bits">The field's bits, which <see cref="IsValid"/> accepts.</param>
+    /// <param name="extension">
+    ///  The bytes from the field's first extension word to the end of the available input.
+    /// </param>
+    /// <param name="size">Receives the length in bytes, 0 when the field takes none.</param>
+    /// <returns>Whether the extension words are valid and present.</returns>
+    public abstract bool TryGetSize(byte fieldClass, uint bits, ReadOnlySpan<byte> extension, out int size);
+}

@@ -1,0 +1,261 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Isa;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Opcode words given as bit patterns, with operand fields in their bits, as the 68000's are: parsing, the word
+///  decode table, which pattern wins a word, and ext fields sized by the set's codec.
+/// </summary>
+[TestClass]
+public class IsaPatternTests
+{
+    private const string Header = """
+        [isa]
+        endian big
+        [forms]
+        Implied       ""
+        Quick         "#{},D{}"        fields=sbits,bits
+        AddQuick      "#{},{}"         fields=quick,ext
+        Trap          "#{}"            fields=bits
+        Immediate     "#{}"            fields=word
+        DataToEa      "D{},{}"         fields=bits,ext
+        Postincrement "[A{}+],[A{}+]"  fields=bits,bits
+        Branch        "{}"             fields=ext
+        """;
+
+    // A 68000-like set: NOP and TRAP share a prefix, CMPM takes the words EOR's class leaves out, and ADDQ's and
+    // BRA's ext fields take extension words.
+    private const string Cpu = """
+        [Cpu]
+        0100_1110_0111_0001    NOP    Implied t=4
+        0100_1110_0100_vvvv    TRAP   Trap $1=v
+        0100_1110_0111_0010    STOP   Immediate
+        0111_DDD_0_iiiiiiii    MOVEQ  Quick $1=i $2=D
+        0101_qqq_0_01_MMMRRR   ADDQ.W AddQuick $1=q $2=MR:alterable
+        1011_DDD_1_01_MMMRRR   EOR.W  DataToEa $1=D $2=MR:data-alterable
+        1011_XXX_1_01_001_YYY  CMPM.W Postincrement $1=Y $2=X
+        0110_0000_dddddddd     BRA    Branch $1=d:branch
+        """;
+
+    /// <summary>
+    ///  A word decodes to its pattern's encoding, whose fields read and write back through the opcode's bits.
+    /// </summary>
+    [TestMethod]
+    public void FieldsAreReadFromAndPutIntoTheOpcodeBits()
+    {
+        InstructionSet set = Parse();
+        set.HasOpcodePatterns.Should().BeTrue();
+        set.FirstByteMap[0x76].Should().Be(InstructionSet.NoSingleByteOpcode);
+
+        // MOVEQ #-1,D3.
+        set.TryDecode([0x76, 0xFF], out int moveq, out int size).Should().BeTrue();
+        Name(set, moveq).Should().Be("MOVEQ");
+        size.Should().Be(2);
+        set.OpcodeFieldValue(moveq, 0, 0x76FF).Should().Be(-1);
+        set.OpcodeFieldValue(moveq, 1, 0x76FF).Should().Be(3);
+
+        set.TryPutOpcodeField(moveq, 0, 0x7000, -128, out uint word).Should().BeTrue();
+        set.TryPutOpcodeField(moveq, 1, word, 7, out word).Should().BeTrue();
+        word.Should().Be(0x7E80);
+        set.TryPutOpcodeField(moveq, 0, 0x7000, 128, out _).Should().BeFalse();
+        set.TryPutOpcodeField(moveq, 1, 0x7000, 8, out _).Should().BeFalse();
+
+        // The fixed bits, as bytes in the order a hex opcode line gives them.
+        IsaEncoding encoding = set.GetEncoding(moveq);
+        encoding.OpcodeLength.Should().Be(2);
+        encoding.Opcode.Should().Be(0x0070u);
+        encoding.OpcodeMask.Should().Be(0x00F1u);
+        encoding.OpcodeByte(0).Should().Be(0x70);
+
+        set.TryDecode([0x4E, 0x71], out int nop, out size).Should().BeTrue();
+        Name(set, nop).Should().Be("NOP");
+        set.GetEncoding(nop).Cycles.Should().Be(4);
+        set.GetEncoding(nop).OpcodeMask.Should().Be(0xFFFFu);
+        set.TryDecode([0x4E, 0x4F], out int trap).Should().BeTrue();
+        set.OpcodeFieldValue(trap, 0, 0x4E4F).Should().Be(15);
+        set.TryDecode([0x4E, 0x72, 0x27, 0x00], out int stop, out size).Should().BeTrue();
+        Name(set, stop).Should().Be("STOP");
+        size.Should().Be(4);
+
+        set.TryDecode([0x4E, 0x73], out _).Should().BeFalse();
+        set.TryDecode([0x4E], out _).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A quick count reads all bits clear as one more than the largest value they hold, and its ext field's
+    ///  extension words count in the size.
+    /// </summary>
+    [TestMethod]
+    public void ExtFieldsAddTheirExtensionWords()
+    {
+        InstructionSet set = Parse();
+
+        // ADDQ.W #8,$12345678 (mode 7, register 1: a long absolute address).
+        set.TryDecode([0x50, 0x79, 0x12, 0x34, 0x56, 0x78], out int addq, out int size).Should().BeTrue();
+        Name(set, addq).Should().Be("ADDQ.W");
+        size.Should().Be(6);
+        set.OpcodeFieldValue(addq, 0, 0x5079).Should().Be(8);
+        set.OpcodeFieldValue(addq, 1, 0x5079).Should().Be(0b111_001);
+        set.ExtendedFieldClass(addq, 1).Should().Be(PatternTestCodec.Alterable);
+        set.TryPutOpcodeField(addq, 0, 0x5079, 8, out uint word).Should().BeTrue();
+        word.Should().Be(0x5079);
+        set.TryPutOpcodeField(addq, 0, 0x5079, 0, out _).Should().BeFalse();
+
+        // Its extension words are missing.
+        set.TryDecode([0x50, 0x79, 0x12, 0x34], out _, out _).Should().BeFalse();
+
+        // ADDQ.W #1,D0 takes none; mode 7, register 2 is not alterable, so the word decodes as nothing.
+        set.TryDecode([0x52, 0x40], out _, out size).Should().BeTrue();
+        size.Should().Be(2);
+        set.TryDecode([0x50, 0x7A, 0x00, 0x00], out _, out _).Should().BeFalse();
+
+        // BRA with a zero 8-bit displacement takes a 16-bit one.
+        set.TryDecode([0x60, 0x00, 0x00, 0x10], out int bra, out size).Should().BeTrue();
+        size.Should().Be(4);
+        set.TryDecode([0x60, 0x10], out _, out size).Should().BeTrue();
+        size.Should().Be(2);
+        set.OpcodeFieldValue(bra, 0, 0x6010).Should().Be(0x10);
+    }
+
+    /// <summary>
+    ///  Words a pattern's class leaves out decode as another pattern, as EOR's leave address registers to CMPM.
+    /// </summary>
+    [TestMethod]
+    public void ClassesLeaveWordsToOtherPatterns()
+    {
+        InstructionSet set = Parse();
+        set.TryDecode([0xB3, 0x40], out int eor).Should().BeTrue();
+        Name(set, eor).Should().Be("EOR.W");
+        set.TryDecode([0xB3, 0x48], out int cmpm).Should().BeTrue();
+        Name(set, cmpm).Should().Be("CMPM.W");
+        set.OpcodeFieldValue(cmpm, 0, 0xB348).Should().Be(0);
+        set.OpcodeFieldValue(cmpm, 1, 0xB348).Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A word two patterns match decodes as the one that fixes more bits; two that fix as many are an error.
+    /// </summary>
+    [TestMethod]
+    public void ThePatternThatFixesMoreBitsWins()
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            {{Header}}
+            [Cpu]
+            0000_0000_0000_aaaa  ANY  Trap $1=a
+            0000_0000_0000_0001  ONE  Implied
+            """).InstructionSets["Cpu"];
+
+        set.TryDecode([0x00, 0x01], out int one).Should().BeTrue();
+        Name(set, one).Should().Be("ONE");
+        set.TryDecode([0x00, 0x02], out int any).Should().BeTrue();
+        Name(set, any).Should().Be("ANY");
+
+        Action tie = () => IsaParser.Parse($$"""
+            {{Header}}
+            [Cpu]
+            0000_0000_aaaa_0000  HIGH  Trap $1=a
+            0000_0000_0000_bbbb  LOW   Trap $1=b
+            """);
+
+        tie.Should().Throw<FormatException>().WithMessage("*HIGH Trap and LOW Trap both decode $0000*");
+    }
+
+    /// <summary>
+    ///  Without a codec, patterns with ext fields do not decode and the others still do; a derived set replaces a
+    ///  pattern its base lists.
+    /// </summary>
+    [TestMethod]
+    public void PatternsWithExtFieldsNeedACodec()
+    {
+        IsaDescription description = IsaParser.Parse($"""
+            {Header}
+            {Cpu}
+            [Later : Cpu]
+            0100_1110_0111_0001  NOP2  Implied
+            """);
+
+        InstructionSet set = description.InstructionSets["Cpu"];
+        set.Extensions.Should().BeNull();
+        set.TryDecode([0x76, 0xFF], out _).Should().BeTrue();
+        set.TryDecode([0x52, 0x40], out _).Should().BeFalse();
+        set.TryDecode([0xB3, 0x48], out _).Should().BeTrue();
+
+        InstructionSet later = description.InstructionSets["Later"];
+        later.TryDecode([0x4E, 0x71], out int nop).Should().BeTrue();
+        Name(later, nop).Should().Be("NOP2");
+    }
+
+    /// <summary>
+    ///  A little-endian description reads the opcode word low byte first.
+    /// </summary>
+    [TestMethod]
+    public void LittleEndianWordsReadLowByteFirst()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            [forms]
+            Implied ""
+            [Cpu]
+            0100_1110_0111_0001  NOP  Implied
+            """).InstructionSets["Cpu"];
+
+        set.TryDecode([0x71, 0x4E], out int nop).Should().BeTrue();
+        set.GetEncoding(nop).Opcode.Should().Be(0x4E71u);
+        set.TryDecode([0x4E, 0x71], out _).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Hex opcode lines keep every bit of their bytes fixed.
+    /// </summary>
+    [TestMethod]
+    public void HexOpcodesFixEveryBit()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            [forms]
+            Implied ""
+            [Cpu]
+            00 NOP Implied
+            ED 44 NEG Implied
+            """).InstructionSets["Cpu"];
+
+        set.HasOpcodePatterns.Should().BeFalse();
+        set.GetEncoding(0).OpcodeMask.Should().Be(0xFFu);
+        set.GetEncoding(1).OpcodeMask.Should().Be(0xFFFFu);
+    }
+
+    /// <summary>
+    ///  Malformed pattern lines name what is wrong.
+    /// </summary>
+    /// <param name="lines">The set's lines.</param>
+    /// <param name="message">The error's pattern.</param>
+    [TestMethod]
+    [DataRow("0100_1110_0100_vvvv TRAP Trap", "*bind it with $1=letters*")]
+    [DataRow("0100_1110_0100_vvvv TRAP Implied", "*No field is bound to the pattern's 'v' bits*")]
+    [DataRow("0100_1110_0100_vvvv TRAP Trap $1=w", "*no 'w' bits*")]
+    [DataRow("0100_1110_0100_vvvv TRAP Trap $2=v", "*n a field of form 'Trap'*")]
+    [DataRow("0100_1110_0100_vvvv TRAP Trap $1=v:class", "*Only an ext field names a class*")]
+    [DataRow("0110_0000_dddddddd BRA Branch $1=d", "*name its class*")]
+    [DataRow("0100_1110_0100_vvvv STOP Immediate $1=v", "*not held in opcode bits*")]
+    [DataRow("0111_DDD_0_iiiiiiii MOVEQ Quick $1=i $2=D $2=D", "*bound twice*")]
+    [DataRow("0111_DDD_0_iiiiiiii MOVEQ Quick $1=iD $2=D", "*'D' bits are bound twice*")]
+    [DataRow("0100_1110_0111_0001 NOP Implied\n0100_1110_0111_0001 NOP Implied", "*lists this pattern twice*")]
+    [DataRow("0100_1110_0111_0001 NOP Implied\n00 OTHER Implied", "*some opcodes as bit patterns and others as bytes*")]
+    [DataRow("4E TRAP Trap", "*give the opcode as a bit pattern*")]
+    [DataRow("0100_1110_0111_0001 NOP Missing", "*Unknown form 'Missing'*")]
+    [DataRow("0110_0000_dddddddd BRA Branch $1=d:unknown", "*knows no class 'unknown'*")]
+    public void MalformedPatternLinesAreErrors(string lines, string message)
+    {
+        Action parse = () => IsaParser.Parse($"{Header}\n[Cpu]\n{lines}\n", extensions: _ => PatternTestCodec.Instance);
+        parse.Should().Throw<FormatException>().WithMessage(message);
+    }
+
+    private static InstructionSet Parse() =>
+        IsaParser.Parse($"{Header}\n{Cpu}\n", extensions: _ => PatternTestCodec.Instance).InstructionSets["Cpu"];
+
+    private static string Name(InstructionSet set, int encoding) => set.MnemonicName(set.GetEncoding(encoding).Mnemonic);
+}

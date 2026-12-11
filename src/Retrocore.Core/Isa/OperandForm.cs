@@ -184,7 +184,8 @@ public sealed class OperandForm
         or OperandFieldKind.UserStackMask;
 
     /// <summary>
-    ///  Gets the number of bytes a field encodes as (minimum size for variable-length postbytes).
+    ///  Gets the number of bytes a field encodes as (minimum size for variable-length postbytes, and none for an
+    ///  <see cref="OperandFieldKind.Extended"/> field, whose extension words its codec sizes).
     /// </summary>
     /// <param name="field">The field.</param>
     /// <returns>Its size.</returns>
@@ -192,8 +193,22 @@ public sealed class OperandForm
     {
         OperandFieldKind.Word or OperandFieldKind.Relative16 => 2,
         OperandFieldKind.BitNumber or OperandFieldKind.Restart or OperandFieldKind.RestartNumber => 0,
+        OperandFieldKind.OpcodeBits
+            or OperandFieldKind.SignedOpcodeBits
+            or OperandFieldKind.QuickOpcodeBits
+            or OperandFieldKind.Extended => 0,
         _ => 1
     };
+
+    /// <summary>
+    ///  Gets whether a field is held in bits of an opcode word that a bit-pattern line binds by letter.
+    /// </summary>
+    /// <param name="field">The field.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsPatternField(OperandFieldKind field) => field is OperandFieldKind.OpcodeBits
+        or OperandFieldKind.SignedOpcodeBits
+        or OperandFieldKind.QuickOpcodeBits
+        or OperandFieldKind.Extended;
 
     /// <summary>
     ///  Gets whether a field is held in the opcode's bits rather than in operand bytes.

@@ -50,6 +50,12 @@ public readonly record struct IsaEncoding(
     public uint? FixedTarget { get; init; }
 
     /// <summary>
+    ///  Gets the bits of <see cref="Opcode"/> that the encoding fixes, laid out as it is: every bit of the opcode
+    ///  bytes, except where a bit pattern holds operand fields in the others, as the 68000's do.
+    /// </summary>
+    public uint OpcodeMask { get; init; }
+
+    /// <summary>
     ///  Gets the number of opcode bytes before the operand bytes.
     /// </summary>
     public int OpcodeBytesBeforeOperands => SplitAt == 0 ? OpcodeLength : SplitAt;

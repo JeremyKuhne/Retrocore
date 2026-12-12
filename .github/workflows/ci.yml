@@ -104,7 +104,7 @@ jobs:
           node-version: 24
 
       - name: Build
-        run: dotnet build Retrocore.slnx -c Release
+        run: dotnet build src/Retrocore.Debug/Retrocore.Debug.csproj -c Release
 
       - name: Assemble the IIe sample
         run: |
@@ -226,7 +226,7 @@ jobs:
       # The language server and debug host the tests run, and the IIe sample they load.
       - name: Build
         run: |
-          dotnet build Retrocore.slnx -c Release
+          dotnet build src/Retrocore.Debug/Retrocore.Debug.csproj -c Release
           mkdir -p artifacts/iie-sample
           dotnet artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll --assemble sample/iie/main.s artifacts/iie-sample/main.bin --dialect ca65 --config sample/iie/link.cfg
 

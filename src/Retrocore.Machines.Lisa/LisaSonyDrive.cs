@@ -14,21 +14,29 @@ namespace Retrocore.Machines.Lisa;
 ///  <para>
 ///   The registers are MAME's (<c>mac_floppy_device</c> in <c>src/devices/imagedev/floppy.cpp</c>, BSD-3-Clause),
 ///   numbered SEL, CA2, CA1, CA0 from the high bit. Reading register n puts its bit on the sense line: 0 the step
-///   direction, 1 1 once a step is done (steps finish at once here), 2 1 while the motor is off, 3 the change flag (set at
-///   power-up and by an eject, cleared by inserting a disk or command <c>$C</c>), 6 0 (one side), 7 0 (a drive is there), 8 1 while no disk is in, 9 1 unless the
-///   disk is write-protected, <c>$A</c> 1 off track 0, <c>$B</c> the tachometer, 60 pulses a revolution, <c>$E</c>
-///   1 until the motor turns a disk, and the rest 0. A rising LSTRB runs command n: 0 step direction inward
-///   (toward track 79), 1 step, 2 motor on, 4 direction outward, 6 motor off, 7 eject, <c>$C</c> clear the change
-///   flag.
+///   direction, 1 1 once a step is done (steps finish at once here), 2 1 while the motor is off, 3 the change flag (set
+///   at power-up and by an eject, cleared by inserting a disk or command <c>$C</c>), 6 0 (one side), 7 0 (a drive is
+///   there), 8 1 while no disk is in, 9 1 unless the disk is write-protected, <c>$A</c> 1 off track 0, <c>$B</c> the
+///   tachometer, 60 pulses a revolution, <c>$E</c> 1 until the motor turns a disk, and the rest 0. A rising LSTRB runs
+///   command n: 0 step direction inward (toward track 79), 1 step, 2 motor on, 4 direction outward, 6 motor off, 7
+///   eject, <c>$C</c> clear the change flag.
 ///  </para>
 ///  <para>
 ///   The controller sets the drive's speed for each zone of 16 tracks by the speed byte, then times six periods of the
 ///   tachometer and adjusts the byte until the count falls in a window its ROM holds (the table at <c>$1100</c>,
-///   checked at <c>$1E2B</c>); each count is a 36-cycle loop at 2 MHz. Here the disk turns at the middle of each
-///   window whatever the byte: a revolution of 60 periods of <c>3 * count</c> microseconds, 90 times the count in
+///   checked at <c>$1E2B</c>); each count is a 36-cycle loop at 2 MHz. Here the disk turns at the middle of each window
+///   whatever the byte: a revolution of 60 periods of <c>3 * count</c> microseconds, 90 times the count in
 ///   2-microsecond bit cells, one every 8 state machine clocks. That is 73,710 bits on tracks 0-15 (about 407 rpm),
-///   down to 48,960 on tracks 64-79 (about 613 rpm), about 6,115 to 6,153 bits a sector in every zone, and the tracks are
-///   laid out by <see cref="SonyGcrTrack"/> to that length. The drive doesn't write.
+///   down to 48,960 on tracks 64-79 (about 613 rpm), about 6,115 to 6,153 bits a sector in every zone, and the tracks
+///   are laid out by <see cref="SonyGcrTrack"/> to that length.
+///  </para>
+///  <para>
+///   While the controller asserts WRQ/ (its latch set) the drive records a bit each cell, a 1 where the write data line
+///   changed during the cell (in the cell the write starts in, during its part after WRQ/), unless the disk is
+///   write-protected. A cell the head steps away from, or the motor stops in, isn't recorded. It keeps the track's
+///   written bits, which it reads from then on, and when the write ends (or the motor stops, the head moves or the disk
+///   is ejected) it reads the track's sectors back into the disk (<see cref="SonyGcrTrack.ReadSectors"/>), so a sector
+///   the controller wrote is in the image.
 ///  </para>
 /// </remarks>
 public sealed class LisaSonyDrive
@@ -52,6 +60,10 @@ public sealed class LisaSonyDrive
     private int _phases;
     private int _clock;
     private bool _select;
+    private bool _writing;
+    private bool _writeFlux;
+    private bool _trackWritten;
+    private readonly Dictionary<int, byte[]> _writtenTracks = [];
 
     /// <summary>
     ///  Gets the disk in the drive, if any.
@@ -102,9 +114,10 @@ public sealed class LisaSonyDrive
             throw new ArgumentException("The Lisa's Sony drive reads 400K disks.", nameof(disk));
         }
 
+        ReadBackTrack();
         Disk = disk;
         DiskChanged = false;
-        _bitTrack = -1;
+        ForgetTracks();
     }
 
     /// <summary>
@@ -113,11 +126,11 @@ public sealed class LisaSonyDrive
     /// <returns>The disk that was in the drive.</returns>
     public DiskCopyImage? Eject()
     {
+        ReadBackTrack();
         DiskCopyImage? disk = Disk;
         Disk = null;
         DiskChanged = true;
-        _bits = null;
-        _bitTrack = -1;
+        ForgetTracks();
         return disk;
     }
 
@@ -172,6 +185,8 @@ public sealed class LisaSonyDrive
                 break;
             case 0x6:
                 IsMotorOn = false;
+                _writing = _writeFlux = false;
+                ReadBackTrack();
                 break;
             case 0x7:
                 Eject();
@@ -185,10 +200,13 @@ public sealed class LisaSonyDrive
     /// <summary>
     ///  Turns the disk one state machine clock, a quarter microsecond.
     /// </summary>
+    /// <param name="writing">Whether the controller asserts WRQ/ during this clock.</param>
+    /// <param name="flux">Whether the write data line changes during this clock.</param>
     /// <returns>
-    ///  Whether the head reads a flux transition at this clock: at the start of a bit cell holding a 1.
+    ///  Whether the head reads a flux transition at this clock: at the start of a bit cell holding a 1, while not
+    ///  writing.
     /// </returns>
-    internal bool Tick()
+    internal bool Tick(bool writing, bool flux)
     {
         if (!IsMotorOn || Disk is null)
         {
@@ -199,22 +217,78 @@ public sealed class LisaSonyDrive
         _clock = clock + 1 == ClocksPerBit ? 0 : clock + 1;
         if (clock != 0)
         {
+            _writing |= writing;
+            _writeFlux |= writing && flux;
             return false;
         }
 
         byte[]? bits = _bits;
         if (_bitTrack != Track || bits is null)
         {
+            // The window open when the head moved isn't recorded.
+            ReadBackTrack();
+            _writing = _writeFlux = false;
+
             // The disk keeps turning as the head moves: start the new track at the same angle.
             int count = BitCount(Track);
             BitPosition = _bitCount == 0 ? 0 : (int)((long)BitPosition * count / _bitCount);
             _bitCount = count;
-            bits = _bits = SonyGcrTrack.Build(Disk, Track, side: 0, count);
+            if (!_writtenTracks.TryGetValue(Track, out bits))
+            {
+                bits = SonyGcrTrack.Build(Disk, Track, side: 0, count);
+            }
+
+            _bits = bits;
             _bitTrack = Track;
         }
 
         int position = BitPosition;
+        if (_writing && !IsWriteProtected)
+        {
+            // The cell just ended, the one before this, takes a 1 if the write data line changed during it.
+            int previous = position == 0 ? _bitCount - 1 : position - 1;
+            int previousMask = 0x80 >> (previous & 7);
+            byte cell = bits[previous >> 3];
+            bits[previous >> 3] = (byte)(_writeFlux ? cell | previousMask : cell & ~previousMask);
+            _writtenTracks[Track] = bits;
+            _trackWritten = true;
+        }
+
+        // This clock starts the next cell's window.
+        _writing = writing;
+        _writeFlux = writing && flux;
         BitPosition = position + 1 == _bitCount ? 0 : position + 1;
+        if (writing)
+        {
+            return false;
+        }
+
+        if (_trackWritten)
+        {
+            ReadBackTrack();
+        }
+
         return (bits[position >> 3] & (0x80 >> (position & 7))) != 0;
+    }
+
+    private void ForgetTracks()
+    {
+        _bits = null;
+        _bitTrack = -1;
+        _writtenTracks.Clear();
+        _writing = _writeFlux = _trackWritten = false;
+    }
+
+    // Reads the sectors of the track last written back into the disk.
+    private void ReadBackTrack()
+    {
+        if (!_trackWritten || Disk is null || _bits is null)
+        {
+            _trackWritten = false;
+            return;
+        }
+
+        _trackWritten = false;
+        SonyGcrTrack.ReadSectors(_bits, _bitCount, Disk, _bitTrack, side: 0);
     }
 }

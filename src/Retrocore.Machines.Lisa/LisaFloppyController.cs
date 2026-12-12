@@ -14,34 +14,39 @@ namespace Retrocore.Machines.Lisa;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The 6504 runs at 2 MHz, from the controller's own 16 MHz oscillator, as in MAME. The 68000 sees the RAM on the
-///   low byte of the bus at <c>$FCC000</c>-<c>$FCC7FF</c>, a byte every two addresses; while the 6504 holds DIS, the
+///   The 6504 runs at 2 MHz, from the controller's own 16 MHz oscillator, as in MAME. The 68000 sees the RAM on the low
+///   byte of the bus at <c>$FCC000</c>-<c>$FCC7FF</c>, a byte every two addresses; while the 6504 holds DIS, the
 ///   controller doesn't answer, and the 68000's bus timer ends the cycle with a bus error (the manual, 6.2.2).
 ///  </para>
 ///  <para>
 ///   The latches (MAME's <c>lisafdc.cpp</c>, and the manual, 6.2.5-6.2.6): 0-3 the stepper phases PH0-PH3, 4 HDS, 5
-///   which MAME's notes call the state machine's clock enable, 6-7 its PROM's A2 and A3 (and WRQ), 8-9 the drive
-///   selects, 10-11 the motors, 12 DIS, 14 DSKDIAG, which the parallel port VIA reads on PB6, and 15 FDIR, which the
-///   keyboard VIA reads on PB4 and which requests an interrupt at level 1.
+///   WRQ/, the drive's write request, asserted while the latch is set (MAME's notes call it the state machine's clock
+///   enable), 6-7 its PROM's A2 and A3, 8-9 the drive selects, 10-11 the motors, 12 DIS, 14 DSKDIAG, which the parallel
+///   port VIA reads on PB6, and 15 FDIR, which the keyboard VIA reads on PB4 and which requests an interrupt at level
+///   1.
 ///  </para>
 ///  <para>
 ///   The Lisa 2's program (341-0290-B) drives a Sony 400K drive (<see cref="LisaSonyDrive"/>) through these: PH0-PH2
 ///   are its CA0-CA2 and PH3 its LSTRB, SEL is HDS inverted, latch 9 enables it, and a speed byte is shifted to the
-///   board most significant bit first, on PH0, by pulses of latch 11. The program reads the register numbers MAME
-///   gives the Macintosh's drive this way: it probes register 7 (drive there) and 6 (two sides) at start-up, starts
-///   the motor with 2, steps with 1 after setting the direction with 0 or 4, and ejects with 7.
+///   board most significant bit first, on PH0, by pulses of latch 11. The program reads the register numbers MAME gives
+///   the Macintosh's drive this way: it probes register 7 (drive there) and 6 (two sides) at start-up, starts the motor
+///   with 2, steps with 1 after setting the direction with 0 or 4, and ejects with 7.
 ///  </para>
 ///  <para>
 ///   The disk state machine is a 256-byte PROM (341-0172-A), a latch of its state and an LS323 shift register, clocked
-///   at 4 MHz, two clocks a 6504 cycle. It runs whatever latch 5 holds: the program sets latch 5 only to write (at
-///   <c>$1538</c>, clearing it at <c>$1BD9</c>) and reads with it clear. Its PROM is the Disk II's 341-0028 but for the
-///   write columns (A3 set), where it shifts (A2 clear) and loads (A2 set) at other states, so it is wired as
+///   at 4 MHz, two clocks a 6504 cycle. It runs whatever latch 5 holds: the program sets latch 5 (WRQ/) only to write
+///   (at <c>$1538</c>, clearing it at <c>$1BD9</c>) and reads with it clear. Its PROM is the Disk II's 341-0028 but for
+///   the write columns (A3 set), where it shifts (A2 clear) and loads (A2 set) at other states, so it is wired as
 ///   Retrocore's Disk II wires that one (see the Apple II's <c>DiskIIFirmware</c>): the state's high 4 bits, A3 and A2
 ///   (latches 7 and 6), the register's top bit and the read pulse address it, and its high 4 bits are the next state.
 ///   With A3 and A2 clear it reads, a read pulse shifting a 1 in and a 2-microsecond bit cell without one a 0 (the
 ///   manual, 6.3.5); with A2 set it senses, shifting the drive's sense line into the top bit. A read of an even latch
-///   address (<c>$0400</c>-<c>$040E</c>; MAME's notes) returns the register. Writing isn't supported: the drive ignores
-///   what the state machine writes.
+///   address (<c>$0400</c>-<c>$040E</c>; MAME's notes) returns the register.
+///  </para>
+///  <para>
+///   To write, the program sets WRQ/ and A3 and loads each byte with A2 (<c>$1A0E</c>); the state machine then shifts
+///   it out a bit each 2-microsecond cell, most significant first, changing its state's top bit, the write data line as
+///   on the Disk II, for each 1. The drive records what the line does while WRQ/ is set.
 ///  </para>
 /// </remarks>
 public sealed class LisaFloppyController
@@ -82,6 +87,7 @@ public sealed class LisaFloppyController
     public const int DriveEnableLatch = 9;
 
     private const int SelectLatch = 4;
+    private const int WriteRequestLatch = 5;
     private const int SenseLatch = 6;
     private const int SpeedClockLatch = 11;
 
@@ -284,10 +290,13 @@ public sealed class LisaFloppyController
     private void ClockStateMachine()
     {
         bool enabled = IsLatchSet(DriveEnableLatch);
-        bool transition = Drive.Tick() && enabled;
         int mode = (Latches >> (SenseLatch - 2)) & 0x0C;
         int address = (_state & 0xF0) | mode | ((DataLatch & 0x80) >> 6) | (_pulse == 0 ? 1 : 0);
         byte next = _sequencer[address];
+
+        // The state's top bit is the write data line (WRD).
+        bool flux = ((next ^ _state) & 0x80) != 0;
+        bool transition = Drive.Tick(enabled && IsLatchSet(WriteRequestLatch), flux) && enabled;
         _state = next;
         DataLatch = (next & 0xF) switch
         {

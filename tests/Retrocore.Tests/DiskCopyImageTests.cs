@@ -146,6 +146,81 @@ public class DiskCopyImageTests
         tooShort.Should().Throw<ArgumentOutOfRangeException>();
     }
 
+    /// <summary>
+    ///  A track's sectors read back from its bits match the disk's, wherever the track's start falls, and a damaged
+    ///  sector is left out.
+    /// </summary>
+    [TestMethod]
+    public void TrackReadsBackItsSectors()
+    {
+        Random random = new(1984);
+        byte[] data = new byte[409_600];
+        byte[] tags = new byte[9_600];
+        random.NextBytes(data);
+        random.NextBytes(tags);
+        DiskCopyImage disk = DiskCopyImage.Create("source", data, tags, formatByte: 2);
+        foreach (int track in (int[])[0, 17, 66, 79])
+        {
+            int bits = 6_200 * DiskCopyImage.SectorsOnTrack(track);
+            byte[] built = SonyGcrTrack.Build(disk, track, side: 0, bits);
+
+            // Turn the track so that its start falls inside a sector.
+            byte[] turned = new byte[built.Length];
+            int shift = 3_001 + (track * 7);
+            for (int bit = 0; bit < bits; bit++)
+            {
+                int from = (bit + shift) % bits;
+                if ((built[from >> 3] & (0x80 >> (from & 7))) != 0)
+                {
+                    turned[bit >> 3] |= (byte)(0x80 >> (bit & 7));
+                }
+            }
+
+            DiskCopyImage copy = DiskCopyImage.Create("copy", new byte[409_600], [], formatByte: 2);
+            SonyGcrTrack.ReadSectors(turned, bits, copy, track, side: 0).Should().Be(DiskCopyImage.SectorsOnTrack(track));
+            copy.IsDirty.Should().BeTrue();
+            for (int sector = 0; sector < DiskCopyImage.SectorsOnTrack(track); sector++)
+            {
+                copy.SectorData(track, 0, sector).ToArray().Should().Equal(disk.SectorData(track, 0, sector).ToArray());
+                copy.SectorTags(track, 0, sector).ToArray().Should().Equal(disk.SectorTags(track, 0, sector).ToArray());
+            }
+
+            SonyGcrTrack.ReadSectors(turned, bits, copy, track + (track == 79 ? -1 : 1), side: 0)
+                .Should().Be(0, "the address fields name another track");
+        }
+
+        // Flip a bit in the middle of the first sector's data field: its checksum no longer matches.
+        int length = 6_200 * 12;
+        byte[] damaged = SonyGcrTrack.Build(disk, 0, side: 0, length);
+        int gap = length - (12 * 6_024);
+        int middle = gap + 200 + 500 + 3_000;
+        damaged[middle >> 3] ^= (byte)(0x80 >> (middle & 7));
+        DiskCopyImage blank = DiskCopyImage.Create("blank", new byte[409_600], [], formatByte: 2);
+        SonyGcrTrack.ReadSectors(damaged, length, blank, 0, side: 0).Should().Be(11);
+        blank.SectorData(0, 0, 0).ToArray().Should().OnlyContain(b => b == 0, "the damaged sector isn't read");
+    }
+
+    /// <summary>
+    ///  Writing a sector changes the disk only when its bytes change.
+    /// </summary>
+    [TestMethod]
+    public void WriteSectorMarksTheDiskDirty()
+    {
+        DiskCopyImage disk = Numbered();
+        disk.WriteSector(3, 0, 5, disk.SectorTags(3, 0, 5).ToArray(), disk.SectorData(3, 0, 5).ToArray());
+        disk.IsDirty.Should().BeFalse("nothing changed");
+
+        byte[] data = new byte[512];
+        data[0] = 0x5A;
+        disk.WriteSector(3, 0, 5, new byte[12], data);
+        disk.IsDirty.Should().BeTrue();
+        disk.SectorData(3, 0, 5).ToArray().Should().Equal(data);
+        DiskCopyImage.Load(disk.ToImage()).SectorData(3, 0, 5).ToArray().Should().Equal(data);
+
+        Action wrongSize = () => disk.WriteSector(3, 0, 5, new byte[12], new byte[511]);
+        wrongSize.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
     // A disk whose every sector's data and tags start with its index.
     private static DiskCopyImage Numbered()
     {

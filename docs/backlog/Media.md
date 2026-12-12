@@ -71,7 +71,7 @@ All four share one model and differ only in presentation:
 - **VS Code view.** A tree of mounted and workspace images beside the debugger. You can open a BASIC file as
   detokenized text, drag a file in or out, and mount an image into the running machine's slot.
 - **Avalonia app.** A desktop browser for people who do not use VS Code: open, browse, extract, add and
-  convert, sharing AppleSharp's packaging.
+  convert, sharing Retrocore Desktop's packaging.
 
 ## Order of work
 

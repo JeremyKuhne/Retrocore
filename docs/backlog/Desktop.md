@@ -178,12 +178,12 @@ Phase 2 came first (decided 2026-11-14), so progress on the views shows sooner; 
 devices and hardware actions, the machine configuration, and local data, the recovery journal and the media history.
 `Retrocore.Debug` and Retrocore Desktop both use it, and it gives the tests and the performance tests the internals
 `Retrocore.Debug` gives them today.
-Done when the debug host's tests pass on it unchanged and the desktop app no longer sees `Retrocore.Debug`'s
-internals.
+Done when the debug host's tests pass on it unchanged, the desktop app no longer sees `Retrocore.Debug`'s internals,
+and the PGO profile has been assessed, and refreshed and validated if it no longer matches.
 
-It comes next ([decided 2026-12-11](#decided-2026-12-11)), before [machine files](MachineFiles.md#phases)' first
-phase, which puts Retrocore's places (`RetrocorePlaces` and `Locations`) in it. It moves the running machine's host
-loop, a hot path, into another assembly, and the profile names methods by their assembly, so it needs the PGO
+It comes next ([decided 2026-12-11](#decided-2026-12-11)), before [machine files](MachineFiles.md#phases)' first phase,
+which puts Retrocore's places (`RetrocorePlaces` and `Locations`) in it. It moves the machine-running code the host loop
+calls, a hot path, into another assembly, and the profile names methods by their assembly, so it needs the PGO
 assessment [AGENTS.md](../../AGENTS.md#native-aot-pgo-maintenance) asks for, and likely a refreshed profile.
 
 ### Phase 2: the views as the extension has them
@@ -251,10 +251,10 @@ What the views turned up:
 
 ### Phase 3: machine files and media
 
-The app opens and writes `.machine.retrocore` files and shares settings, the recovery journal and the history, as
-those plans' phases land. This is where the two hosts are tested against each other. Its machine and those it set
-aside become recent quick starts, with **Save as Machine...** offered for the one it was showing
-([decided 2026-12-11](#decided-2026-12-11)).
+The app opens and writes `.machine.retrocore` files and shares settings, the recovery journal and the history, as those
+plans' phases land. This is where the two hosts are tested against each other. Its machine and those it set aside become
+recent quick starts, with **Save as Machine...** offered for the one it was showing ([decided
+2026-12-11](#decided-2026-12-11)); machine files' [sixth phase](MachineFiles.md#phases) says when that is done.
 
 **Starting a machine with media, built 2026-12-05.** Start Machine asks, after the machine, what to start it with, as
 the extension's second quick pick does: **Just the machine**, then **An executable**, **A cartridge**, **A disk image**

@@ -65,7 +65,7 @@ public class LisaVideoTests
         int states,
         int interruptState)
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Load(set, file), LisaVideoProms.IdleCop);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Load(set, file), LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy);
         LisaVideo video = bus.Video;
         video.Width.Should().Be(width);
         video.Height.Should().Be(height);
@@ -82,15 +82,15 @@ public class LisaVideoTests
     public void BadPromsAreRefused()
     {
         byte[] rom = new byte[LisaBus.BootRomSize];
-        Action wrongSize = () => _ = new LisaBus(rom, new byte[255], LisaVideoProms.IdleCop);
+        Action wrongSize = () => _ = new LisaBus(rom, new byte[255], LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy);
         wrongSize.Should().Throw<ArgumentException>().WithParameterName("videoProm");
 
-        Action endless = () => _ = new LisaBus(rom, new byte[256], LisaVideoProms.IdleCop);
+        Action endless = () => _ = new LisaBus(rom, new byte[256], LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy);
         endless.Should().Throw<ArgumentException>().WithMessage("*never ends a frame*");
 
         byte[] blank = new byte[256];
         blank.AsSpan().Fill(0x09);
-        Action nothing = () => _ = new LisaBus(rom, blank, LisaVideoProms.IdleCop);
+        Action nothing = () => _ = new LisaBus(rom, blank, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy);
         nothing.Should().Throw<ArgumentException>().WithMessage("*shows nothing*");
     }
 
@@ -252,7 +252,7 @@ public class LisaVideoTests
         byte[] rom = new byte[LisaBus.BootRomSize];
         result.Sections[0].Bytes.Span.CopyTo(rom);
 
-        LisaBus bus = new(rom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop);
+        LisaBus bus = new(rom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy);
         M68000Processor<LisaBus> processor = new(bus);
         processor.Reset();
         while (processor.Clocks < (ulong)(3 * bus.Video.CyclesPerFrame))
@@ -266,7 +266,7 @@ public class LisaVideoTests
         processor.IsStopped.Should().BeTrue();
     }
 
-    private static LisaBus Bus() => new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop);
+    private static LisaBus Bus() => new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy);
 
     private static LisaBus MappedBus()
     {

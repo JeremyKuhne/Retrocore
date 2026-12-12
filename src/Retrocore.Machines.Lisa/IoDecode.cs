@@ -25,18 +25,21 @@ internal enum IoDecode : byte
     FloppyRam,
 
     /// <summary>
-    ///  The I/O board's keyboard VIA, <c>$DD80</c>-<c>$DD9F</c>, its registers at odd addresses two apart.
+    ///  The I/O board's keyboard VIA, <c>$DC00</c>-<c>$DFFF</c>, its registers at odd addresses two apart from
+    ///  <c>$DD81</c>, repeating every 32 bytes.
     /// </summary>
     KeyboardVia,
 
     /// <summary>
-    ///  The I/O board's parallel port VIA, <c>$D900</c>-<c>$D97F</c>, its registers at odd addresses eight apart.
+    ///  The I/O board's parallel port VIA, <c>$D800</c>-<c>$DBFF</c>, its registers at odd addresses eight apart from
+    ///  <c>$D901</c>, repeating every 128 bytes.
     /// </summary>
     ParallelVia,
 
     /// <summary>
-    ///  The I/O board's serial controller, <c>$D240</c>-<c>$D247</c>, its ports at odd addresses: channel B's control
-    ///  and data at <c>$D241</c> and <c>$D245</c>, channel A's at <c>$D243</c> and <c>$D247</c>.
+    ///  The I/O board's serial controller, <c>$D000</c>-<c>$D3FF</c>, its ports at odd addresses that repeat every
+    ///  eight bytes: channel B's control and data at <c>$D241</c> and <c>$D245</c>, channel A's at <c>$D243</c> and
+    ///  <c>$D247</c>.
     /// </summary>
     Scc,
 

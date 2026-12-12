@@ -21,8 +21,14 @@ namespace Retrocore.Machines.Lisa;
 ///   parallel port VIA, eight apart), on the low byte of the bus, as the manual's figures 2-12 and 2-13 give them,
 ///   ending their cycles with VPA; the floppy disk controller's shared RAM answers at <c>$C001</c>-<c>$C7FF</c>, on the
 ///   low byte too (see <see cref="LisaFloppyController"/>), and the serial controller's ports at <c>$D241</c>-<c>$D247</c>
-///   (manual section 2.5.2). An access to an address in <c>$C000</c>-<c>$DFFF</c> nothing answers ends in a bus error,
-///   as a cycle nothing answers does on the Lisa, whose bus timer ends it after 30-300 µs. The expansion slots,
+///   (manual section 2.5.2). Each device answers through its whole block of the manual's figure 2-5, the serial
+///   controller <c>$D000</c>-<c>$D3FF</c>, the parallel port VIA <c>$D800</c>-<c>$DBFF</c> and the keyboard VIA
+///   <c>$DC00</c>-<c>$DFFF</c>, seeing only its register-select lines. MAME maps only the addresses above; LisaEm
+///   decodes the VIAs' blocks so, but the serial controller only in <c>$D200</c>-<c>$D3FF</c>, where this follows
+///   the figure and answers <c>$D000</c>-<c>$D1FF</c> too. The Office System programs the serial controller at
+///   <c>$D201</c> and <c>$D203</c>, and its long write to <c>$D01C</c> reaches the data ports. An access to an
+///   address in <c>$C000</c>-<c>$DFFF</c> nothing answers ends in a bus error, as a cycle nothing answers does on the
+///   Lisa, whose bus timer ends it after 30-300 µs. The expansion slots,
 ///   <c>$0000</c>-<c>$BFFF</c>, are empty and read <c>$FFFF</c>, as MAME's do.
 ///  </para>
 ///  <para>
@@ -87,12 +93,12 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const uint BoardStart = 0xE000;
     private const uint FloppyRamStart = 0xC000;
     private const uint FloppyRamEnd = 0xC800;
-    private const uint KeyboardViaStart = 0xDD80;
-    private const uint KeyboardViaEnd = 0xDDA0;
-    private const uint ParallelViaStart = 0xD900;
-    private const uint ParallelViaEnd = 0xD980;
-    private const uint SccStart = 0xD240;
-    private const uint SccEnd = 0xD248;
+    private const uint KeyboardViaStart = 0xDC00;
+    private const uint KeyboardViaEnd = 0xE000;
+    private const uint ParallelViaStart = 0xD800;
+    private const uint ParallelViaEnd = 0xDC00;
+    private const uint SccStart = 0xD000;
+    private const uint SccEnd = 0xD400;
 
     private readonly byte[] _rom;
     private readonly byte[] _ram;

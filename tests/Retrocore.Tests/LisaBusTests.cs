@@ -49,7 +49,7 @@ public class LisaBusTests
                     MOVE.W [$FE0006].L,D0        ; the reset PC's low word, through segment 127
                     MOVE.W [$FCF800].L,D1        ; the status register
             Done:   BRA Done
-            """), LisaVideoProms.Synthetic);
+            """), LisaVideoProms.Synthetic, LisaVideoProms.IdleCop);
 
         M68000Processor<LisaBus> processor = new(bus);
         processor.Reset();
@@ -96,7 +96,7 @@ public class LisaBusTests
             Done:   BRA Done
             Fault:  MOVEQ #-1,D7
                     BRA Fault
-            """), LisaVideoProms.Synthetic);
+            """), LisaVideoProms.Synthetic, LisaVideoProms.IdleCop);
 
         M68000Processor<LisaBus> processor = new(bus);
         processor.Reset();
@@ -114,7 +114,7 @@ public class LisaBusTests
     [TestMethod]
     public void SpecialIoReachesTheRegisters()
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop);
         bus.Write(0x0A_8008, s_supervisorWord, 0x0123).Should().Be(BusResponse.Acknowledged);
         bus.Write(0x0A_BFF0, s_supervisorWord, 0x0567).Should().Be(BusResponse.Acknowledged);
         bus.Write(0x0A_8000, s_lowerByte, 0x9999).Should().Be(BusResponse.Acknowledged);
@@ -133,7 +133,7 @@ public class LisaBusTests
     [TestMethod]
     public void SpecialSegmentsDecodeTheLogicalAddress()
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop);
         Map(bus, segment: 127, origin: 0x123, limit: 0xF00);
         bus.Mmu.IsSetup = false;
 
@@ -150,7 +150,7 @@ public class LisaBusTests
         byte[] rom = new byte[LisaBus.BootRomSize];
         rom[0x3FFE] = 0xAB;
         rom[0x3FFF] = 0xCD;
-        LisaBus bus = new(rom, LisaVideoProms.Synthetic);
+        LisaBus bus = new(rom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop);
 
         bus.Read(0x00_3FFE, s_supervisorWord, out ushort value).Should().Be(BusResponse.Acknowledged);
         value.Should().Be(0xABCD);
@@ -278,7 +278,7 @@ public class LisaBusTests
     [TestMethod]
     public void MemoryHonorsStrobesAndSize()
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, ramSize: 0x2_0000);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, ramSize: 0x2_0000);
         Map(bus, segment: 0, origin: 0, limit: 0x700);
         bus.Mmu.IsSetup = false;
 
@@ -297,14 +297,14 @@ public class LisaBusTests
     [TestMethod]
     public void InterruptsAreAutovectored()
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop);
         M68000BusAccess acknowledge = new(M68000FunctionCode.CpuSpace, M68000DataStrobes.Lower);
         bus.Read(0xFF_FFF4, acknowledge, out _).Should().Be(BusResponse.Peripheral);
     }
 
     private static LisaBus MappedIo()
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop);
         Map(bus, segment: 126, origin: 0, limit: 0x900);
         bus.Mmu.IsSetup = false;
         return bus;

@@ -12,7 +12,7 @@ namespace Retrocore.Machines.Lisa;
 /// <summary>
 ///  The Lisa's processor board as the 68000 sees it: the MMU, main memory, the boot ROM and the MMU's registers in
 ///  special I/O, the video, and the board's latches, video address latch, memory error latch and status register in
-///  I/O space; and of the I/O board, so far, its two VIAs.
+///  I/O space; and of the I/O board, so far, its two VIAs and the COPs.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -80,12 +80,18 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// </summary>
     /// <param name="bootRom">The 16K boot ROM, high byte first, copied.</param>
     /// <param name="videoProm">The 256-byte video state PROM (see <see cref="LisaVideo"/>).</param>
+    /// <param name="copRom">The COPs' 1K firmware, 341-0064A (see <see cref="LisaCops"/>).</param>
     /// <param name="ramSize">The size of main memory, a multiple of 512 bytes up to 2 MB; 1 MB by default.</param>
     /// <exception cref="ArgumentException">
-    ///  <paramref name="bootRom"/> is not 16K, or <paramref name="videoProm"/> is not a video state PROM.
+    ///  <paramref name="bootRom"/> is not 16K, <paramref name="videoProm"/> is not a video state PROM, or
+    ///  <paramref name="copRom"/> is not 1K.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="ramSize"/> is out of range.</exception>
-    public LisaBus(ReadOnlySpan<byte> bootRom, ReadOnlySpan<byte> videoProm, int ramSize = 0x10_0000)
+    public LisaBus(
+        ReadOnlySpan<byte> bootRom,
+        ReadOnlySpan<byte> videoProm,
+        ReadOnlySpan<byte> copRom,
+        int ramSize = 0x10_0000)
     {
         if (bootRom.Length != BootRomSize)
         {
@@ -97,11 +103,17 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             throw new ArgumentOutOfRangeException(nameof(ramSize), ramSize, "Memory is whole 512-byte pages, up to 2 MB.");
         }
 
+        if (copRom.Length != LisaCops.RomSize)
+        {
+            throw new ArgumentException("The COPs' firmware is 1K.", nameof(copRom));
+        }
+
         _rom = bootRom.ToArray();
         _ram = new byte[ramSize];
         Video = new LisaVideo(videoProm, _ram);
         KeyboardVia = new Via6522(ViaClock);
         ParallelVia = new Via6522(ViaClock);
+        Cops = new LisaCops(copRom, KeyboardVia);
         Reset();
     }
 
@@ -142,6 +154,12 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public Via6522 ParallelVia { get; }
 
     /// <summary>
+    ///  Gets the I/O board's and the keyboard's COPs, which run from power-up: the 68000 is to be held in reset until
+    ///  <see cref="LisaCops.PowerOn"/>.
+    /// </summary>
+    public LisaCops Cops { get; }
+
+    /// <summary>
     ///  Gets the interrupt level the boards request: 2 for the keyboard VIA, else 1 for the vertical retrace interrupt
     ///  or the parallel port VIA, else 0. All are autovectored.
     /// </summary>
@@ -150,7 +168,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         : Video.InterruptRequest || ParallelVia.InterruptRequested ? 1 : 0;
 
     /// <summary>
-    ///  Runs the video and the VIAs to a 68000 clock.
+    ///  Runs the video, the VIAs and the COPs to a 68000 clock, the VIAs and the COPs in step.
     /// </summary>
     /// <param name="clocks">The 68000 clocks since power-up.</param>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -160,9 +178,26 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         Video.RunTo(clocks);
         long cycles = (long)(clocks / ClocksPerViaCycle);
-        while (ViaClock.Cycles < cycles)
+        while (true)
         {
-            ViaClock.Advance();
+            ulong cop = Cops.NextCycleClock;
+            bool viaDue = ViaClock.Cycles < cycles;
+            if (viaDue && (ulong)(ViaClock.Cycles + 1) * ClocksPerViaCycle <= cop)
+            {
+                ViaClock.Advance();
+            }
+            else if (cop <= clocks)
+            {
+                Cops.Step();
+            }
+            else if (viaDue)
+            {
+                ViaClock.Advance();
+            }
+            else
+            {
+                break;
+            }
         }
     }
 
@@ -188,8 +223,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     /// <summary>
     ///  Resets the board: setup mode in context 0, interrupts and error detection off, and the video address latch at
-    ///  <see cref="LisaVideo.PageAtReset"/>, and the VIAs reset. Memory, the MMU's registers and the video's timing
-    ///  keep on.
+    ///  <see cref="LisaVideo.PageAtReset"/>, and the VIAs reset. Memory, the MMU's registers, the video's timing and
+    ///  the COPs keep on.
     /// </summary>
     public void Reset()
     {

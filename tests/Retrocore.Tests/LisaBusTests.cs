@@ -241,7 +241,7 @@ public class LisaBusTests
         value.Should().Be(Status);
         bus.Read(0xFC_2000, s_supervisorWord, out value).Should().Be(BusResponse.Acknowledged);
         value.Should().Be(0xFFFF);
-        bus.Read(0xFC_DD80, s_lowerByte, out _).Should().Be(BusResponse.BusError);
+        bus.Read(0xFC_D240, s_lowerByte, out _).Should().Be(BusResponse.BusError); // the serial controller, still to come
     }
 
     /// <summary>

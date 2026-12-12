@@ -10,6 +10,7 @@
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Chips\Retrocore.Machines.Chips.csproj" />
   </ItemGroup>
 
 </Project>

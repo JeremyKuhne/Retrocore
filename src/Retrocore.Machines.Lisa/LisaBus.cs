@@ -5,20 +5,23 @@
 using System.Buffers.Binary;
 using Retrocore.Cpu;
 using Retrocore.Cpu.M68000;
+using Retrocore.Machines.Chips;
 
 namespace Retrocore.Machines.Lisa;
 
 /// <summary>
 ///  The Lisa's processor board as the 68000 sees it: the MMU, main memory, the boot ROM and the MMU's registers in
 ///  special I/O, the video, and the board's latches, video address latch, memory error latch and status register in
-///  I/O space.
+///  I/O space; and of the I/O board, so far, its two VIAs.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The I/O board's devices (the floppy controller, the serial controller, the VIAs, at <c>$C000</c>-<c>$DFFF</c>)
-///   come in later slices; until then an access to them ends in a bus error, as a cycle nothing answers does on the
-///   Lisa, whose bus timer ends it after 30-300 µs. The expansion slots, <c>$0000</c>-<c>$BFFF</c>, are empty and
-///   read <c>$FFFF</c>, as MAME's do.
+///   The I/O board's VIAs answer at <c>$DD81</c> (the keyboard VIA, registers two bytes apart) and <c>$D901</c>
+///   (the parallel port VIA, eight apart), on the low byte of the bus, as the manual's figures 2-12 and 2-13 give
+///   them, ending their cycles with VPA. Its other devices (the floppy controller's shared memory, the serial
+///   controller) come in later slices; until then an access to them, or to an address in <c>$C000</c>-<c>$DFFF</c>
+///   nothing answers, ends in a bus error, as a cycle nothing answers does on the Lisa, whose bus timer ends it after
+///   30-300 µs. The expansion slots, <c>$0000</c>-<c>$BFFF</c>, are empty and read <c>$FFFF</c>, as MAME's do.
 ///  </para>
 ///  <para>
 ///   Main memory starts at physical address 0 and is <see cref="RamSize"/> bytes; an access above it ends in a bus
@@ -48,6 +51,12 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// </summary>
     public const ushort StatusFixed = 0x0083;
 
+    /// <summary>
+    ///  The 68000 clocks in a cycle of the VIAs' clock, the 68000's E clock, on the Lisa and Lisa 2/5 (MAME gives the
+    ///  Lisa 2/10's and the Macintosh XL's VIAs a cycle of four 68000 clocks).
+    /// </summary>
+    public const int ClocksPerViaCycle = 10;
+
     // Special I/O decodes the logical address. The manual's section 2.4 gives the fields: bits 14-16 clear for the
     // boot ROM and 010 for the MMU's registers, bits 17-23 a register's segment, and bit 3 the origin (1) or the
     // limit (0). Its section 4 is not consistent about the levels; MAME selects with the same bits.
@@ -58,6 +67,10 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // I/O space.
     private const uint SlotsEnd = 0xC000;
     private const uint BoardStart = 0xE000;
+    private const uint KeyboardViaStart = 0xDD80;
+    private const uint KeyboardViaEnd = 0xDDA0;
+    private const uint ParallelViaStart = 0xD900;
+    private const uint ParallelViaEnd = 0xD980;
 
     private readonly byte[] _rom;
     private readonly byte[] _ram;
@@ -87,6 +100,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _rom = bootRom.ToArray();
         _ram = new byte[ramSize];
         Video = new LisaVideo(videoProm, _ram);
+        KeyboardVia = new Via6522(ViaClock);
+        ParallelVia = new Via6522(ViaClock);
         Reset();
     }
 
@@ -111,10 +126,45 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public LisaVideo Video { get; }
 
     /// <summary>
-    ///  Gets the interrupt level the board requests: 1 for the vertical retrace interrupt, or 0. The I/O board's
-    ///  devices join it in later slices.
+    ///  Gets the clock the VIAs run on, one cycle every <see cref="ClocksPerViaCycle"/> 68000 clocks.
     /// </summary>
-    public int InterruptLevel => Video.InterruptRequest ? 1 : 0;
+    public CycleClock ViaClock { get; } = new();
+
+    /// <summary>
+    ///  Gets the keyboard VIA, which talks to the keyboard, mouse and clock COP on port A and drives the speaker and
+    ///  two parallel port lines. It interrupts at level 2.
+    /// </summary>
+    public Via6522 KeyboardVia { get; }
+
+    /// <summary>
+    ///  Gets the parallel port VIA, whose port A also loads the contrast latch. It interrupts at level 1.
+    /// </summary>
+    public Via6522 ParallelVia { get; }
+
+    /// <summary>
+    ///  Gets the interrupt level the boards request: 2 for the keyboard VIA, else 1 for the vertical retrace interrupt
+    ///  or the parallel port VIA, else 0. All are autovectored.
+    /// </summary>
+    public int InterruptLevel => KeyboardVia.InterruptRequested
+        ? 2
+        : Video.InterruptRequest || ParallelVia.InterruptRequested ? 1 : 0;
+
+    /// <summary>
+    ///  Runs the video and the VIAs to a 68000 clock.
+    /// </summary>
+    /// <param name="clocks">The 68000 clocks since power-up.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  <paramref name="clocks"/> is before <see cref="LisaVideo.Clock"/>.
+    /// </exception>
+    public void RunTo(ulong clocks)
+    {
+        Video.RunTo(clocks);
+        long cycles = (long)(clocks / ClocksPerViaCycle);
+        while (ViaClock.Cycles < cycles)
+        {
+            ViaClock.Advance();
+        }
+    }
 
     /// <summary>
     ///  Gets whether the DIAG1 latch is set, which forces soft memory errors on ECC boards.
@@ -138,7 +188,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     /// <summary>
     ///  Resets the board: setup mode in context 0, interrupts and error detection off, and the video address latch at
-    ///  <see cref="LisaVideo.PageAtReset"/>. Memory, the MMU's registers and the video's timing keep on.
+    ///  <see cref="LisaVideo.PageAtReset"/>, and the VIAs reset. Memory, the MMU's registers and the video's timing
+    ///  keep on.
     /// </summary>
     public void Reset()
     {
@@ -148,6 +199,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         SoftErrorDetect = false;
         HardErrorDetect = false;
         Video.Reset();
+        KeyboardVia.Reset();
+        ParallelVia.Reset();
     }
 
     /// <inheritdoc/>
@@ -169,7 +222,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case LisaSpace.SpecialIo:
                 return ReadSpecial(physical, out value);
             case LisaSpace.Io:
-                return ReadIo(physical, out value);
+                return ReadIo(physical, access.Strobes, out value);
             default:
                 return BusResponse.BusError;
         }
@@ -247,7 +300,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
     }
 
-    private BusResponse ReadIo(uint address, out ushort value)
+    private BusResponse ReadIo(uint address, M68000DataStrobes strobes, out ushort value)
     {
         value = 0;
         switch (IoBlock(address))
@@ -255,6 +308,12 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case IoDecode.Slot:
                 value = 0xFFFF;
                 return BusResponse.Acknowledged;
+            case IoDecode.KeyboardVia:
+                value = ReadVia(KeyboardVia, (byte)((address >> 1) & 0xF), strobes);
+                return BusResponse.Peripheral;
+            case IoDecode.ParallelVia:
+                value = ReadVia(ParallelVia, (byte)((address >> 3) & 0xF), strobes);
+                return BusResponse.Peripheral;
             case IoDecode.Latches:
                 // A read sets or clears a latch as a write does, and reads nothing in particular.
                 Latch(address);
@@ -280,6 +339,12 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         {
             case IoDecode.Slot:
                 return BusResponse.Acknowledged;
+            case IoDecode.KeyboardVia:
+                WriteVia(KeyboardVia, (byte)((address >> 1) & 0xF), strobes, value);
+                return BusResponse.Peripheral;
+            case IoDecode.ParallelVia:
+                WriteVia(ParallelVia, (byte)((address >> 3) & 0xF), strobes, value);
+                return BusResponse.Peripheral;
             case IoDecode.Latches:
                 Latch(address);
                 return BusResponse.Acknowledged;
@@ -303,6 +368,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private static IoDecode IoBlock(uint address) => address switch
     {
         < SlotsEnd => IoDecode.Slot,
+        >= KeyboardViaStart and < KeyboardViaEnd => IoDecode.KeyboardVia,
+        >= ParallelViaStart and < ParallelViaEnd => IoDecode.ParallelVia,
         < BoardStart => IoDecode.None,
         < 0x1_0000 => (IoDecode)((int)IoDecode.Latches + (int)((address >> 11) & 3)),
         _ => IoDecode.None
@@ -341,6 +408,16 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 HardErrorDetect = set;
                 break;
         }
+    }
+
+    // A VIA is on the low byte of the bus; an access that doesn't strobe it doesn't reach the VIA. What the high byte
+    // reads isn't known; it reads $FF here, as the empty slots do.
+    private static ushort ReadVia(Via6522 via, byte register, M68000DataStrobes strobes) =>
+        (strobes & M68000DataStrobes.Lower) != 0 ? (ushort)(0xFF00 | via.Read(register)) : (ushort)0xFFFF;
+
+    private static void WriteVia(Via6522 via, byte register, M68000DataStrobes strobes, ushort value)
+    {
+        if ((strobes & M68000DataStrobes.Lower) != 0) { via.Write(register, (byte)value); }
     }
 
     private static int Segment(uint address) => (int)((address >> 17) & 0x7F);

@@ -135,7 +135,8 @@ from the Drives view or the launch; the machine can write to it, and the changes
 $Cn01-$Cn05, its driver's offset at $CnFF), so ProDOS lists it and the startup scan boots it, from the highest slot
 first. The firmware talks to the ProFile as Apple's SOS driver does on the Apple III: CMD and BSY handshakes, the
 six-byte command, four status bytes and the block, a byte at a time through the card's ports at $C080 plus 16 times the
-slot. `ProFileDrive` plays the ProFile's Z8 controller, shared with the [Apple III](Apple3.md#the-profile)'s card.
+slot. `ProFileDrive` plays the ProFile's Z8 controller, shared with the [Apple III](Apple3.md#the-profile)'s card and the
+Lisa's parallel port.
 
 | Port | What it does |
 | --- | --- |

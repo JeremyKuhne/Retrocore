@@ -5,26 +5,27 @@
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
-namespace Retrocore.Machines.Apple2;
+namespace Retrocore.Machines.Chips.ProFile;
 
 /// <summary>
-///  Apple's ProFile hard disk as its interface card sees it: the Z8 controller's side of the CMD-BSY handshake, its
-///  one-block buffer, and the blocks of a ProDOS-order image.
+///  Apple's ProFile hard disk as its host's interface sees it: the Z8 controller's side of the CMD-BSY handshake, its
+///  one-block buffer, and the blocks of an image.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The host and the ProFile talk through a data port and two lines: CMD, which the host raises, and BSY, which the
-///   ProFile raises. Each exchange is a handshake: the host raises CMD; the ProFile raises BSY with a response byte on
-///   the port saying what it is ready for; the host answers $55 to go on (or $AA to refuse) and drops CMD; the ProFile
-///   does what it said and drops BSY. A read or write of a block takes these handshakes:
+///   ProFile raises (the Lisa's parallel port drives and reads them as the active-low CMD/ and BSY/). Each exchange
+///   is a handshake: the host raises CMD; the ProFile raises BSY with a response byte on the port saying what it is
+///   ready for; the host answers $55 to go on (or $AA to refuse) and drops CMD; the ProFile does what it said and
+///   drops BSY. A read or write of a block takes these handshakes:
 ///  </para>
 ///  <para>
 ///   Response 1 is ready for a command: the host then writes six bytes into the buffer, the command (0 read, 1
 ///   write, 2 write and verify), the three-byte block number, the retry count and the sparing threshold. For a read,
-///   response 2: the ProFile reads the block, and the buffer holds four status bytes, the 512 bytes of data and the
-///   block's 20 tag bytes, which the host reads in that order. For a write, response 3 (4 to verify): the host
-///   writes the data and its tags into the buffer; at the next handshake, response 6, the ProFile writes the block,
-///   and the buffer holds the four status bytes.
+///   response 2: the ProFile reads the block, and the buffer holds four status bytes and then the block, its 512 bytes
+///   of data and 20 tag bytes in the host's order (below), which the host reads. For a write, response 3 (4 to
+///   verify): the host writes the block's data and tags into the buffer, in its order; at the next handshake,
+///   response 6, the ProFile writes the block, and the buffer holds the four status bytes.
 ///  </para>
 ///  <para>
 ///   Any other command byte, such as the $FF that Apple's SOS driver sends after its last block, ends the exchange
@@ -34,8 +35,11 @@ namespace Retrocore.Machines.Apple2;
 ///   error ($27) and SOS an I/O error, as neither can be told the disk is write-protected.
 ///  </para>
 ///  <para>
-///   The drive answers at once, with no seek or rotation time, and keeps no tags: they read as zeros. With no image
-///   it is not connected, which the card reports.
+///   A block is 532 bytes on the disk, which the host splits into 512 of data and 20 of tags. Apple II and III hosts
+///   take the data first and the tags after; the Lisa takes the tags first, which <c>tagsFirst</c> sets. The tags are
+///   kept when the image is an <see cref="ITaggedBlockDevice"/> with 20-byte tags, and otherwise read as zeros and
+///   are lost when written. The drive answers at once, with no seek or rotation time. With no image it is not
+///   connected, which the host's interface reports.
 ///  </para>
 /// </remarks>
 public sealed class ProFileDrive : IBlockStorage, IMediumSlot
@@ -89,6 +93,7 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     private readonly byte[] _buffer = new byte[BufferLength];
     private readonly Func<long> _clock;
     private readonly long _activityTime;
+    private readonly bool _tagsFirst;
 
     private IBlockDevice? _image;
     private string _label = "";
@@ -108,15 +113,25 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     /// </summary>
     /// <param name="id">The device's identifier, such as <c>slot4profile</c>.</param>
     /// <param name="name">The name the machine's documentation uses, such as <c>.PROFILE</c>.</param>
-    /// <param name="controller">The card that drives it.</param>
+    /// <param name="controller">The host's interface that drives it, such as a card or a port.</param>
     /// <param name="clock">The machine's time, in any unit, for <see cref="Activity"/>.</param>
     /// <param name="activityTime">How long a block shows as reading or writing, in the clock's unit.</param>
-    public ProFileDrive(string id, string name, string controller, Func<long> clock, long activityTime)
+    /// <param name="tagsFirst">
+    ///  Whether the host takes a block's tags before its data, as the Lisa does, rather than after.
+    /// </param>
+    public ProFileDrive(
+        string id,
+        string name,
+        string controller,
+        Func<long> clock,
+        long activityTime,
+        bool tagsFirst = false)
     {
         ArgumentNullException.ThrowIfNull(clock);
         Id = id;
         _clock = clock;
         _activityTime = activityTime;
+        _tagsFirst = tagsFirst;
         Info = new()
         {
             Name = name,
@@ -144,6 +159,7 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
         {
             MemoryBlockDevice memory => memory.IsDirty,
             Disk35Disk disk => disk.IsDirty,
+            TaggedBlockDevice tagged => tagged.IsDirty,
             _ => _changed,
         });
 
@@ -281,7 +297,7 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     }
 
     /// <summary>
-    ///  Resets the ProFile's controller, as the card's reset line does: it forgets any exchange and drops BSY.
+    ///  Resets the ProFile's controller, as the host's reset line does: it forgets any exchange and drops BSY.
     /// </summary>
     public void Reset()
     {
@@ -320,6 +336,14 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
         if (_pointer >= BufferLength) { return 0; }
         return _buffer[_pointer++];
     }
+
+    /// <summary>
+    ///  Gets the byte on the port without taking it: the response during a handshake, otherwise the buffer's next byte,
+    ///  which <see cref="ReadData"/> then returns.
+    /// </summary>
+    /// <returns>The byte.</returns>
+    public byte PeekData() =>
+        _phase == ProFilePhase.Responding ? _response : _pointer < BufferLength ? _buffer[_pointer] : (byte)0;
 
     /// <summary>
     ///  Writes the port: the host's answer during a handshake, otherwise the next byte of the buffer.
@@ -405,14 +429,17 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     private void Read(uint block)
     {
         Array.Clear(_buffer);
-        Span<byte> data = _buffer.AsSpan(StatusLength, DataLength);
+        Span<byte> data = _buffer.AsSpan(StatusLength + (_tagsFirst ? TagLength : 0), DataLength);
+        Span<byte> tags = _buffer.AsSpan(StatusLength + (_tagsFirst ? 0 : DataLength), TagLength);
         if (block == IdentificationBlock)
         {
-            Identify(data);
+            // The drive sends the block as it is, whichever part a host calls its tags.
+            Identify(_buffer.AsSpan(StatusLength, DataLength));
         }
         else if (_image is { } image && block < image.BlockCount)
         {
             image.ReadBlock(block, data);
+            if (image is ITaggedBlockDevice { TagSize: TagLength } tagged) { tagged.ReadTags(block, tags); }
             Touch(block, write: false);
         }
         else if (block != IdentificationBlock - 1)
@@ -426,7 +453,12 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
         bool done = false;
         if (_image is { IsReadOnly: false } image && block < image.BlockCount)
         {
-            image.WriteBlock(block, _buffer.AsSpan(0, DataLength));
+            image.WriteBlock(block, _buffer.AsSpan(_tagsFirst ? TagLength : 0, DataLength));
+            if (image is ITaggedBlockDevice { TagSize: TagLength } tagged)
+            {
+                tagged.WriteTags(block, _buffer.AsSpan(_tagsFirst ? 0 : DataLength, TagLength));
+            }
+
             _changed = true;
             Touch(block, write: true);
             done = true;

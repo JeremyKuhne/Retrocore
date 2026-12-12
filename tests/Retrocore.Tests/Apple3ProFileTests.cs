@@ -3,8 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple3;
+using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Media;
 
 namespace Retrocore.Tests;

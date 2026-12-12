@@ -153,10 +153,10 @@ public class LisaCopsTests
     public void FirmwareMustBe1K()
     {
         byte[] rom = new byte[LisaBus.BootRomSize];
-        Action wrongSize = () => _ = new LisaBus(rom, LisaVideoProms.Synthetic, new byte[512], LisaVideoProms.IdleFloppy);
+        Action wrongSize = () => _ = new LisaBus(rom, LisaVideoProms.Synthetic, new byte[512], LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
         wrongSize.Should().Throw<ArgumentException>().WithParameterName("copRom");
     }
 
     private static LisaBus Bus() =>
-        new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy);
+        new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
 }

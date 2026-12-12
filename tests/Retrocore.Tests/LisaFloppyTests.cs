@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Lisa;
+using Retrocore.Media;
 
 namespace Retrocore.Tests;
 
@@ -89,8 +90,70 @@ public class LisaFloppyTests
     public void RomMustBe4K()
     {
         byte[] rom = new byte[LisaBus.BootRomSize];
-        Action wrongSize = () => _ = new LisaBus(rom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, new byte[2048]);
+        Action wrongSize = () => _ = new LisaBus(rom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, new byte[2048], LisaVideoProms.IdleFloppyState);
         wrongSize.Should().Throw<ArgumentException>().WithParameterName("floppyRom");
+    }
+
+    /// <summary>
+    ///  The disk state machine's PROM must be 256 bytes.
+    /// </summary>
+    [TestMethod]
+    public void StatePromMustBe256Bytes()
+    {
+        byte[] rom = new byte[LisaBus.BootRomSize];
+        Action wrongSize = () => _ = new LisaBus(rom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, new byte[512]);
+        wrongSize.Should().Throw<ArgumentException>().WithParameterName("floppyStateProm");
+    }
+
+    /// <summary>
+    ///  The drive sees PH0-PH3 as CA0-CA2 and LSTRB, and HDS inverted as SEL, only while latch 9 enables it; latch 11
+    ///  shifts PH0 into the speed byte.
+    /// </summary>
+    [TestMethod]
+    public void LatchesDriveTheDrive()
+    {
+        byte[] code =
+        [
+            0x8D, 0x09, 0x04,   // STA $0409    HDS: SEL low
+            0x8D, 0x03, 0x04,   // STA $0403    CA1: motor on (register 2) while the drive is off
+            0x8D, 0x07, 0x04,   // STA $0407    LSTRB
+            0x8D, 0x06, 0x04,   // STA $0406
+            0x8D, 0x13, 0x04,   // STA $0413    enable it
+            0x8D, 0x07, 0x04,   // STA $0407    LSTRB: motor on
+            0x8D, 0x06, 0x04,   // STA $0406
+            0x8D, 0x01, 0x04,   // STA $0401    PH0 = 1
+            0x8D, 0x17, 0x04,   // STA $0417    clock it into the speed byte
+            0x8D, 0x16, 0x04,   // STA $0416
+            0x8D, 0x00, 0x04,   // STA $0400    PH0 = 0
+            0x8D, 0x17, 0x04,   // STA $0417
+            0x8D, 0x16, 0x04,   // STA $0416
+        ];
+
+        LisaBus bus = MappedBus(Program(code));
+        bus.Floppy.Drive.Insert(DiskCopyImage.Create("Blank", new byte[409_600], [], formatByte: 2));
+        RunTo(bus, 0x100C);
+        bus.Floppy.Drive.IsMotorOn.Should().BeFalse("the drive was not enabled");
+        RunTo(bus, 0x1000 + code.Length);
+
+        bus.Floppy.Drive.IsMotorOn.Should().BeTrue();
+        (bus.Floppy.SpeedCode & 3).Should().Be(0b10);
+        bus.Floppy.Drive.Sense.Should().BeFalse("register 2 reads 0 while the motor runs");
+        bus.Floppy.Drive.Track.Should().Be(0);
+    }
+
+    // Runs the 6504 until it fetches the instruction at an address.
+    private static void RunTo(LisaBus bus, int address)
+    {
+        for (int i = 0; i < 1_000; i++)
+        {
+            bus.Floppy.Step();
+            if (bus.Floppy.Processor.FetchedOpcode && bus.Floppy.Processor.LastCycle.Address == address)
+            {
+                return;
+            }
+        }
+
+        Assert.Fail($"The 6504 didn't reach ${address:X4}.");
     }
 
     // A ROM that runs the given code from $1000, then loops.
@@ -108,7 +171,7 @@ public class LisaFloppyTests
 
     private static LisaBus MappedBus(byte[] floppyRom)
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, floppyRom);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, floppyRom, LisaVideoProms.IdleFloppyState);
         bus.Mmu.WriteOrigin(126, 0);
         bus.Mmu.WriteLimit(126, 0x900);
         bus.Mmu.IsSetup = false;

@@ -13,10 +13,10 @@ namespace Retrocore.Machines.Lisa;
 /// <remarks>
 ///  <para>
 ///   An access to <c>$0400</c>-<c>$041F</c>, read or write, sets latch (address bits 1-4) to address bit 0: all 16,
-///   as the two LS259s decode them, where MAME's <c>lisafdc.cpp</c> maps only those it emulates. A read there returns
-///   the disk state machine's data latch; which of those addresses read it on the board (MAME's notes say the even
-///   ones with bits 4-5 clear) is to settle with the state machine. Nothing else answers; a read elsewhere returns 0,
-///   as in MAME.
+///   as the two LS259s decode them, where MAME's <c>lisafdc.cpp</c> maps only those it emulates. A read of an even
+///   address with bit 4 clear (<c>$0400</c>-<c>$040E</c>, MAME's notes) returns the disk state machine's shift
+///   register, which is how the program reads disk bytes and the sense line; a write leaves its byte on the bus for
+///   the state machine to load. Nothing else answers; a read elsewhere returns 0, as in MAME.
 ///  </para>
 /// </remarks>
 public sealed class LisaFloppyBus : IBus<ushort, byte>
@@ -51,7 +51,7 @@ public sealed class LisaFloppyBus : IBus<ushort, byte>
         if (a is >= LatchesStart and < LatchesEnd)
         {
             _controller.SetLatch((a >> 1) & 0xF, (a & 1) != 0);
-            return _controller.DataLatch;
+            return (a & 0x11) == 0 ? _controller.DataLatch : (byte)0;
         }
 
         return 0;
@@ -67,6 +67,7 @@ public sealed class LisaFloppyBus : IBus<ushort, byte>
         }
         else if (a is >= LatchesStart and < LatchesEnd)
         {
+            _controller.BusValue = value;
             _controller.SetLatch((a >> 1) & 0xF, (a & 1) != 0);
         }
     }

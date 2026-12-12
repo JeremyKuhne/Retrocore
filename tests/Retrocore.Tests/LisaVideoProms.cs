@@ -29,6 +29,12 @@ internal static class LisaVideoProms
     public static byte[] IdleCop { get; } = new byte[Retrocore.Machines.Lisa.LisaCops.RomSize];
 
     /// <summary>
+    ///  Gets a floppy disk controller ROM whose reset vector points at a <c>JMP</c> to itself at <c>$1000</c>, which
+    ///  leaves the shared RAM and the latches alone.
+    /// </summary>
+    public static byte[] IdleFloppy { get; } = BuildIdleFloppy();
+
+    /// <summary>
     ///  Gets the folder holding MAME's <c>lisavideo</c> and <c>macxlvideo</c> sets, each in its folder.
     /// </summary>
     public static string Directory => Environment.GetEnvironmentVariable("RETROCORE_LISA_ROMS")
@@ -50,6 +56,15 @@ internal static class LisaVideoProms
         }
 
         return File.ReadAllBytes(path);
+    }
+
+    private static byte[] BuildIdleFloppy()
+    {
+        byte[] rom = new byte[Retrocore.Machines.Lisa.LisaFloppyController.RomSize];
+        rom[0] = 0x4C;          // JMP $1000
+        rom[2] = 0x10;
+        rom[0xFFD] = 0x10;      // reset vector: $1000
+        return rom;
     }
 
     private static byte[] BuildSynthetic()

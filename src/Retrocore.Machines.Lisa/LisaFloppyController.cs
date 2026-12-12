@@ -8,8 +8,9 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Lisa;
 
 /// <summary>
-///  The I/O board's floppy disk controller: a 6504 running its program ROM, with 1K of RAM it shares with the 68000
-///  and two LS259 latches that drive the drives and signal the 68000.
+///  The I/O board's floppy disk controller: a 6504 running its program ROM, with 1K of RAM it shares with the 68000,
+///  two LS259 latches that drive the drive and signal the 68000, and the disk state machine that turns the drive's
+///  bits into bytes.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -18,11 +19,29 @@ namespace Retrocore.Machines.Lisa;
 ///   controller doesn't answer, and the 68000's bus timer ends the cycle with a bus error (the manual, 6.2.2).
 ///  </para>
 ///  <para>
-///   The latches (MAME's <c>lisafdc.cpp</c>, and the manual, 6.2.5-6.2.6): 0-3 the stepper phases PH0-PH3, 4 HDS,
-///   5 the state machine's clock enable, 6-7 its PROM's A2 and A3 (and WRQ), 8-9 the drive selects, 10-11 the
-///   motors, 12 DIS, 14 DSKDIAG, which the parallel port VIA reads on PB6, and 15 FDIR, which the keyboard VIA reads
-///   on PB4 and which requests an interrupt at level 1. The disk state machine isn't emulated yet; its data latch
-///   reads 0, as MAME's, which has none.
+///   The latches (MAME's <c>lisafdc.cpp</c>, and the manual, 6.2.5-6.2.6): 0-3 the stepper phases PH0-PH3, 4 HDS, 5
+///   which MAME's notes call the state machine's clock enable, 6-7 its PROM's A2 and A3 (and WRQ), 8-9 the drive
+///   selects, 10-11 the motors, 12 DIS, 14 DSKDIAG, which the parallel port VIA reads on PB6, and 15 FDIR, which the
+///   keyboard VIA reads on PB4 and which requests an interrupt at level 1.
+///  </para>
+///  <para>
+///   The Lisa 2's program (341-0290-B) drives a Sony 400K drive (<see cref="LisaSonyDrive"/>) through these: PH0-PH2
+///   are its CA0-CA2 and PH3 its LSTRB, SEL is HDS inverted, latch 9 enables it, and a speed byte is shifted to the
+///   board most significant bit first, on PH0, by pulses of latch 11. The program reads the register numbers MAME
+///   gives the Macintosh's drive this way: it probes register 7 (drive there) and 6 (two sides) at start-up, starts
+///   the motor with 2, steps with 1 after setting the direction with 0 or 4, and ejects with 7.
+///  </para>
+///  <para>
+///   The disk state machine is a 256-byte PROM (341-0172-A), a latch of its state and an LS323 shift register, clocked
+///   at 4 MHz, two clocks a 6504 cycle. It runs whatever latch 5 holds: the program sets latch 5 only to write (at
+///   <c>$1538</c>, clearing it at <c>$1BD9</c>) and reads with it clear. Its PROM is the Disk II's 341-0028 but for the
+///   write columns (A3 set), where it shifts (A2 clear) and loads (A2 set) at other states, so it is wired as
+///   Retrocore's Disk II wires that one (see the Apple II's <c>DiskIIFirmware</c>): the state's high 4 bits, A3 and A2
+///   (latches 7 and 6), the register's top bit and the read pulse address it, and its high 4 bits are the next state.
+///   With A3 and A2 clear it reads, a read pulse shifting a 1 in and a 2-microsecond bit cell without one a 0 (the
+///   manual, 6.3.5); with A2 set it senses, shifting the drive's sense line into the top bit. A read of an even latch
+///   address (<c>$0400</c>-<c>$040E</c>; MAME's notes) returns the register. Writing isn't supported: the drive ignores
+///   what the state machine writes.
 ///  </para>
 /// </remarks>
 public sealed class LisaFloppyController
@@ -52,28 +71,67 @@ public sealed class LisaFloppyController
     /// </summary>
     public const int InterruptLatch = 15;
 
+    /// <summary>
+    ///  The disk state machine PROM's size.
+    /// </summary>
+    public const int StatePromSize = 0x100;
+
+    /// <summary>
+    ///  The latch that enables the drive.
+    /// </summary>
+    public const int DriveEnableLatch = 9;
+
+    private const int SelectLatch = 4;
+    private const int SenseLatch = 6;
+    private const int SpeedClockLatch = 11;
+
     // A 6504 cycle is 8 periods of 16 MHz and a 68000 clock 4 of 20.37504 MHz: 39,795/15,625 clocks.
     private const ulong ClocksPerCycleNumerator = 39_795;
     private const ulong ClocksPerCycleDenominator = 15_625;
 
     private readonly byte[] _rom;
     private readonly byte[] _ram = new byte[RamSize];
+    private readonly byte[] _sequencer = new byte[StatePromSize];
     private readonly Via6522 _keyboardVia;
     private readonly Via6522 _parallelVia;
+    private byte _state;
+    private int _pulse;
 
     /// <summary>
     ///  Creates the controller at power-up, its 6504 starting its reset sequence and its RAM holding <c>$FF</c>, as
     ///  MAME's does (the program reads a byte of it before writing it).
     /// </summary>
     /// <param name="rom">The 4K program ROM, copied.</param>
+    /// <param name="stateProm">The 256-byte disk state machine PROM, as read from the chip, copied.</param>
     /// <param name="keyboardVia">The keyboard VIA, which reads FDIR on PB4.</param>
     /// <param name="parallelVia">The parallel port VIA, which reads DSKDIAG on PB6.</param>
-    /// <exception cref="ArgumentException"><paramref name="rom"/> is not 4K.</exception>
-    public LisaFloppyController(ReadOnlySpan<byte> rom, Via6522 keyboardVia, Via6522 parallelVia)
+    /// <exception cref="ArgumentException">
+    ///  <paramref name="rom"/> is not 4K, or <paramref name="stateProm"/> is not 256 bytes.
+    /// </exception>
+    public LisaFloppyController(
+        ReadOnlySpan<byte> rom,
+        ReadOnlySpan<byte> stateProm,
+        Via6522 keyboardVia,
+        Via6522 parallelVia)
     {
         if (rom.Length != RomSize)
         {
             throw new ArgumentException("The floppy disk controller's ROM is 4K.", nameof(rom));
+        }
+
+        if (stateProm.Length != StatePromSize)
+        {
+            throw new ArgumentException("The disk state machine's PROM is 256 bytes.", nameof(stateProm));
+        }
+
+        // The chip's address pins A7-A0 carry state bits 7 and 6, state bit 4, the read pulse, A3, A2, the register's
+        // top bit and state bit 5; put each byte where the state, A3, A2, the top bit and the pulse address it.
+        for (int source = 0; source < StatePromSize; source++)
+        {
+            int stateBits = (source & 0xC0) | ((source & 0x20) >> 1) | ((source & 1) << 5);
+            int pulse = (source >> 4) & 1;
+            int address = stateBits | (source & 0x0E) | pulse;
+            _sequencer[address] = stateProm[source];
         }
 
         ArgumentNullException.ThrowIfNull(keyboardVia);
@@ -118,10 +176,29 @@ public sealed class LisaFloppyController
     public bool InterruptRequest => (Latches & (1 << InterruptLatch)) != 0;
 
     /// <summary>
-    ///  Gets the disk state machine's data latch, which a read of the latches returns; 0 until the state machine is
-    ///  emulated.
+    ///  Gets the drive.
     /// </summary>
-    public byte DataLatch { get; }
+    public LisaSonyDrive Drive { get; } = new();
+
+    /// <summary>
+    ///  Gets the disk state machine's shift register, which a read of an even latch address returns.
+    /// </summary>
+    public byte DataLatch { get; private set; }
+
+    /// <summary>
+    ///  Gets the disk state machine's state.
+    /// </summary>
+    public byte State => _state;
+
+    /// <summary>
+    ///  Gets the last 8 bits shifted to the board's speed register.
+    /// </summary>
+    public byte SpeedCode { get; private set; }
+
+    /// <summary>
+    ///  Gets or sets the byte last written to a latch address, which the state machine loads when writing.
+    /// </summary>
+    internal byte BusValue { get; set; }
 
     /// <summary>
     ///  Gets the 6504 cycles run since power-up.
@@ -135,9 +212,15 @@ public sealed class LisaFloppyController
         (((Cycles + 1) * ClocksPerCycleNumerator) + ClocksPerCycleDenominator - 1) / ClocksPerCycleDenominator;
 
     /// <summary>
-    ///  Runs the 6504 one cycle, the one ending at <see cref="NextCycleClock"/>.
+    ///  Runs the 6504 one cycle, the one ending at <see cref="NextCycleClock"/>, and the disk and its state machine
+    ///  two clocks.
     /// </summary>
-    public void Step() => Processor.StepCycle();
+    public void Step()
+    {
+        Processor.StepCycle();
+        ClockStateMachine();
+        ClockStateMachine();
+    }
 
     /// <summary>
     ///  Reads the shared RAM for the 68000.
@@ -176,10 +259,55 @@ public sealed class LisaFloppyController
     internal void SetLatch(int latch, bool value)
     {
         ushort latches = value ? (ushort)(Latches | (1 << latch)) : (ushort)(Latches & ~(1 << latch));
-        if (latches != Latches)
+        if (latches == Latches)
         {
-            Latches = latches;
-            UpdateOutputs();
+            return;
+        }
+
+        Latches = latches;
+        if (latch == SpeedClockLatch && value)
+        {
+            SpeedCode = (byte)((SpeedCode << 1) | (latches & 1));
+        }
+
+        if (latch <= SelectLatch || latch == DriveEnableLatch)
+        {
+            // A disabled drive sees no strobe.
+            Drive.SetLines(IsLatchSet(DriveEnableLatch) ? latches & 0xF : latches & 7, select: !IsLatchSet(SelectLatch));
+        }
+
+        UpdateOutputs();
+    }
+
+    private bool IsLatchSet(int latch) => (Latches & (1 << latch)) != 0;
+
+    private void ClockStateMachine()
+    {
+        bool enabled = IsLatchSet(DriveEnableLatch);
+        bool transition = Drive.Tick() && enabled;
+        int mode = (Latches >> (SenseLatch - 2)) & 0x0C;
+        int address = (_state & 0xF0) | mode | ((DataLatch & 0x80) >> 6) | (_pulse == 0 ? 1 : 0);
+        byte next = _sequencer[address];
+        _state = next;
+        DataLatch = (next & 0xF) switch
+        {
+            8 or 12 => DataLatch,
+            9 => (byte)(DataLatch << 1),
+            13 => (byte)((DataLatch << 1) | 1),
+            10 or 14 => (byte)((DataLatch >> 1) | (!enabled || Drive.Sense ? 0x80 : 0)),
+            11 or 15 => BusValue,
+            _ => 0
+        };
+
+        // The edge detector's two flops hold a transition for one clock.
+        if (_pulse != 0)
+        {
+            _pulse--;
+        }
+
+        if (transition)
+        {
+            _pulse = 1;
         }
     }
 

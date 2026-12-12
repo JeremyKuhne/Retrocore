@@ -16,7 +16,8 @@ namespace Retrocore.Tests;
 ///  </para>
 ///  <para>
 ///   Both run 3 seconds from power-up, ours with nothing on the 68000: the program sets up its latches, probes the
-///   drives through the state machine's data latch, which reads 0 in both, and settles into its wait. Loops that wait
+///   drives through the state machine's data latch, and settles into its wait. MAME's controller has no state machine,
+///   and its data latch reads 0; ours runs a state PROM that only clears the latch, so it reads 0 too. Loops that wait
 ///   run as many times as the clocks say, so a run of up to 8 addresses repeated back to back counts once, and the two
 ///   traces may stop a few instructions apart in the last loop.
 ///  </para>
@@ -37,7 +38,7 @@ public class LisaFloppyOracleTests
         List<ushort> expected = LisaMameTraces.Collapse(LisaMameTraces.RunMame(seconds: 3).Floppy);
         expected.Count.Should().BeGreaterThan(1_000, "MAME's 6504 ran");
 
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, rom);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, rom, LisaVideoProms.IdleFloppyState);
         List<ushort> addresses = [];
         for (ulong clock = 1; clock <= ThreeSeconds; clock++)
         {

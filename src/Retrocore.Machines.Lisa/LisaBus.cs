@@ -87,10 +87,12 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <param name="floppyRom">
     ///  The floppy disk controller's 4K program ROM (see <see cref="LisaFloppyController"/>).
     /// </param>
+    /// <param name="floppyStateProm">The floppy disk controller's 256-byte disk state machine PROM, 341-0172-A.</param>
     /// <param name="ramSize">The size of main memory, a multiple of 512 bytes up to 2 MB; 1 MB by default.</param>
     /// <exception cref="ArgumentException">
     ///  <paramref name="bootRom"/> is not 16K, <paramref name="videoProm"/> is not a video state PROM, or
-    ///  <paramref name="copRom"/> is not 1K, or <paramref name="floppyRom"/> is not 4K.
+    ///  <paramref name="copRom"/> is not 1K, <paramref name="floppyRom"/> is not 4K, or
+    ///  <paramref name="floppyStateProm"/> is not 256 bytes.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="ramSize"/> is out of range.</exception>
     public LisaBus(
@@ -98,6 +100,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         ReadOnlySpan<byte> videoProm,
         ReadOnlySpan<byte> copRom,
         ReadOnlySpan<byte> floppyRom,
+        ReadOnlySpan<byte> floppyStateProm,
         int ramSize = 0x10_0000)
     {
         if (bootRom.Length != BootRomSize)
@@ -120,13 +123,18 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             throw new ArgumentException("The floppy disk controller's ROM is 4K.", nameof(floppyRom));
         }
 
+        if (floppyStateProm.Length != LisaFloppyController.StatePromSize)
+        {
+            throw new ArgumentException("The disk state machine's PROM is 256 bytes.", nameof(floppyStateProm));
+        }
+
         _rom = bootRom.ToArray();
         _ram = new byte[ramSize];
         Video = new LisaVideo(videoProm, _ram);
         KeyboardVia = new Via6522(ViaClock);
         ParallelVia = new Via6522(ViaClock);
         Cops = new LisaCops(copRom, KeyboardVia);
-        Floppy = new LisaFloppyController(floppyRom, KeyboardVia, ParallelVia);
+        Floppy = new LisaFloppyController(floppyRom, floppyStateProm, KeyboardVia, ParallelVia);
         Reset();
     }
 

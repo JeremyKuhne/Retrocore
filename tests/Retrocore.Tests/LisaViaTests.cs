@@ -114,7 +114,7 @@ public class LisaViaTests
         byte[] rom = new byte[LisaBus.BootRomSize];
         result.Sections[0].Bytes.Span.CopyTo(rom);
 
-        LisaBus bus = new(rom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy);
+        LisaBus bus = new(rom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
         M68000Processor<LisaBus> processor = new(bus);
         processor.Reset();
         while (processor.Clocks < 10_500 * LisaBus.ClocksPerViaCycle)
@@ -129,7 +129,7 @@ public class LisaViaTests
 
     private static LisaBus MappedBus()
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
         bus.Mmu.WriteOrigin(126, 0);
         bus.Mmu.WriteLimit(126, 0x900);
         bus.Mmu.IsSetup = false;

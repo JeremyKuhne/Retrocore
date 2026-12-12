@@ -51,7 +51,7 @@ public class LisaCopsOracleTests
         int polls = mameIo.Count(address => address == CommandTest);
         polls.Should().BeGreaterThan(1, "the COP polls before the 68000 sends a command");
 
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, rom, LisaVideoProms.IdleFloppy);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, rom, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
         List<ushort> io = [];
         List<ushort> keyboard = [];
         ulong powerOn = 0;

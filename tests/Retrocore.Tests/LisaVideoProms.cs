@@ -35,6 +35,11 @@ internal static class LisaVideoProms
     public static byte[] IdleFloppy { get; } = BuildIdleFloppy();
 
     /// <summary>
+    ///  Gets a disk state machine PROM that only clears its register.
+    /// </summary>
+    public static byte[] IdleFloppyState { get; } = new byte[0x100];
+
+    /// <summary>
     ///  Gets the folder holding MAME's <c>lisavideo</c> and <c>macxlvideo</c> sets, each in its folder.
     /// </summary>
     public static string Directory => Environment.GetEnvironmentVariable("RETROCORE_LISA_ROMS")

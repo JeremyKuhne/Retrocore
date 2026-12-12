@@ -454,8 +454,7 @@ machine the app was showing, as local data is not backed up.
 The review of 2026-12-10 raised five questions, which the user decided on 2026-12-11:
 
 1. **The cache keeps its default**, `%USERPROFILE%\Retrocore`, rather than moving to `%LOCALAPPDATA%\Retrocore\Cache`
-   as agreed on 2026-11-14: a move would change over 100 places, and `RetrocorePlaces` keeps a later move to one
-   change.
+   as agreed on 2026-11-14.
 2. **AppleSharp is to be retired**, rather than moved onto machine files or kept: Retrocore Desktop runs the Apple IIe
    and every other machine, and is the standalone host machine files are for. Its Disk II write-back and its slot 7
    write-through go with it.

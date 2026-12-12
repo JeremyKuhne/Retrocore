@@ -1175,7 +1175,8 @@ After the reviews:
      day, of each day for a month and of each week before, then drops the oldest it may toward the target, never a
      pinned version, a medium's newest or its newest that is its image as loaded or saved, and reports how far over what
      it keeps is. `HistoryDifferences` says what changed between two snapshots by track (WOZ2's quarter tracks, DMK's
-     tracks and sides), block (2MG) or byte, and whether the lock did.
+     tracks and sides), block (2MG) or byte, and whether the lock did. The disk's own choice stays in `medium.json`
+     rather than moving into machine files ([decided 2026-12-11](MachineFiles.md#decided-2026-12-11)).
    - **Taking versions (built).** `JournalCheckpoints` has a `HistoryKeeper`, so the debug host and Retrocore Desktop
      both keep the history from the looks they take for the journal: a medium as it first goes in (`inserted`, or
      `built`), each checkpoint that changed it, reusing the journal's snapshot (`checkpoint`), the session's last

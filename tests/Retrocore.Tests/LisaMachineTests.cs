@@ -92,4 +92,31 @@ public class LisaMachineTests
         machine.Processor.IsHalted.Should().BeFalse();
         machine.Processor.Registers.ProgramCounter.Should().BeLessThan(0xFE_0000u, "LisaTest runs from memory");
     }
+
+    /// <summary>
+    ///  The Office System 3.0 startup diskette boots: its loader programs the serial controller at <c>$D201</c> and
+    ///  <c>$D203</c> and writes <c>$D01C</c>, which a decode of only <c>$D240</c>-<c>$D247</c> answered with a bus
+    ///  error and the error 10201 it reports through the boot ROM, and the operating system comes up and enters user
+    ///  mode.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void BootsTheOfficeSystemFromTheFloppyDrive()
+    {
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        string image = Path.Join(LisaDiskController.DiskDirectory(), "Lisa Office System (1984)(Apple)(Disk 1 of 5).image");
+        machine.Bus.Floppy.Drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(image)));
+
+        ulong end = 70 * LisaMachine.ClocksPerSecond;
+        bool user = false;
+        while (!user && machine.Clock < end)
+        {
+            machine.Step();
+            user = machine.Processor.IsInstructionBoundary
+                && !machine.Processor.IsHalted
+                && (machine.Processor.Registers.StatusRegister & 0x2000) == 0;
+        }
+
+        user.Should().BeTrue("the operating system starts a program in user mode");
+    }
 }

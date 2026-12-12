@@ -242,7 +242,7 @@ public class LisaBusTests
         value.Should().Be(Status);
         bus.Read(0xFC_2000, s_supervisorWord, out value).Should().Be(BusResponse.Acknowledged);
         value.Should().Be(0xFFFF);
-        bus.Read(0xFC_D200, s_lowerByte, out _).Should().Be(BusResponse.BusError); // nothing answers here
+        bus.Read(0xFC_D400, s_lowerByte, out _).Should().Be(BusResponse.BusError); // nothing answers here
     }
 
     /// <summary>
@@ -326,7 +326,7 @@ public class LisaBusTests
 
     /// <summary>
     ///  The serial controller's ports are on the low byte at <c>$D241</c>-<c>$D247</c>: channel B's control and data,
-    ///  then channel A's, two apart.
+    ///  then channel A's, two apart, repeating every eight bytes through <c>$D000</c>-<c>$D3FF</c>.
     /// </summary>
     [TestMethod]
     public void SerialControllerAnswersAtD241()
@@ -357,6 +357,9 @@ public class LisaBusTests
         value.Should().Be(0xFF77);
         bus.Read(0xFC_D247, s_upperByte, out value).Should().Be(BusResponse.Acknowledged);
         value.Should().Be(0xFFFF, "the upper byte is not the controller's");
+        bus.Write(0xFC_D203, s_lowerByte, 0x02);
+        bus.Read(0xFC_D203, s_lowerByte, out value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0xFF5A, "$D203 is channel A's control port again");
     }
 
     /// <summary>

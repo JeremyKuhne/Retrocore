@@ -22,7 +22,9 @@ public class LisaViaTests
     /// <summary>
     ///  The keyboard VIA's registers are two bytes apart from <c>$DD81</c> and the parallel VIA's eight apart from
     ///  <c>$D901</c>, on the low byte, and end their cycles with VPA; an access to the high byte alone doesn't reach
-    ///  the VIA. Outside the VIAs' blocks is a bus error.
+    ///  the VIA. Each VIA answers through its block, the parallel VIA's <c>$D800</c>-<c>$DBFF</c> and the keyboard
+    ///  VIA's <c>$DC00</c>-<c>$DFFF</c>, its registers repeating; below them, <c>$D400</c>-<c>$D7FF</c>, is a bus
+    ///  error.
     /// </summary>
     [TestMethod]
     public void RegistersAnswerAtTheirAddresses()
@@ -47,9 +49,18 @@ public class LisaViaTests
         Write(bus, 0xD971, 0xC0);
         bus.ParallelVia.Read(14).Should().Be(0xC0);
 
-        bus.Read(0xFC_DDA0, s_word, out _).Should().Be(BusResponse.BusError);
-        bus.Read(0xFC_D980, s_word, out _).Should().Be(BusResponse.BusError);
-        bus.Read(0xFC_D8FE, s_word, out _).Should().Be(BusResponse.BusError);
+        // DDRA again, 32 bytes on in the keyboard VIA's block and 128 on in the parallel VIA's.
+        bus.Read(0xFC_DDA6, s_lower, out value).Should().Be(BusResponse.Peripheral);
+        (value & 0xFF).Should().Be(0x5A);
+        bus.Read(0xFC_DC06, s_lower, out value).Should().Be(BusResponse.Peripheral);
+        (value & 0xFF).Should().Be(0x5A);
+        bus.Read(0xFC_D998, s_lower, out value).Should().Be(BusResponse.Peripheral);
+        (value & 0xFF).Should().Be(0xA5);
+        bus.Read(0xFC_D818, s_lower, out value).Should().Be(BusResponse.Peripheral);
+        (value & 0xFF).Should().Be(0xA5);
+
+        bus.Read(0xFC_D400, s_word, out _).Should().Be(BusResponse.BusError);
+        bus.Read(0xFC_D7FE, s_word, out _).Should().Be(BusResponse.BusError);
     }
 
     /// <summary>

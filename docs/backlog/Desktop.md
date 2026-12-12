@@ -4,17 +4,19 @@ A desktop app that runs Retrocore's machines outside VS Code, with the same mach
 options, so the shared model in [machine files](MachineFiles.md) and [saving media](MediaPersistence.md) is proven
 by a second host before it is built into both.
 
-**Status:** proposed 2026-11-14; the [spike](#phase-0-the-spike) is built and passes on Windows, with 60 Hz pacing
-still to check on a local display, and [phase 2](#phase-2-the-views-as-the-extension-has-them)'s views are built, ahead of
-phase 1's library. "Retrocore Desktop" is a working name. The [decisions](#decisions-agreed-2026-11-14) were agreed on 2026-11-14.
+**Status:** proposed 2026-11-14; the [spike](#phase-0-the-spike) is built and passes on Windows, with 60 Hz pacing still
+to check on a local display, and [phase 2](#phase-2-the-views-as-the-extension-has-them)'s views are built, ahead of
+phase 1's library. "Retrocore Desktop" is a working name. The [decisions](#decisions-agreed-2026-11-14) were agreed on
+2026-11-14. On 2026-12-11, [phase 1](#phase-1-the-shared-host-library)'s library was made the next step, before machine
+files' first phase, and AppleSharp is to be retired ([decided](#decided-2026-12-11)).
 
 ## Why
 
-The plans for machine files and media assume two hosts, VS Code and a standalone emulator, sharing machines,
-settings, the recovery journal and the history. Today the standalone emulator is AppleSharp: an SDL window for the
-Apple II alone, with its own settings and its own way of writing disks back. A second host that runs every machine,
-and looks and works like the extension's views, tests those plans where they are weakest: two processes on one
-history, machines opened outside VS Code, settings kept in step, and the UI's prompts without VS Code's dialogs.
+The plans for machine files and media assume two hosts, VS Code and a standalone emulator, sharing machines, settings,
+the recovery journal and the history. When this was proposed, the standalone emulator was AppleSharp: an SDL window for
+the Apple II alone, with its own settings and its own way of writing disks back. A second host that runs every machine,
+and looks and works like the extension's views, tests those plans where they are weakest: two processes on one history,
+machines opened outside VS Code, settings kept in step, and the UI's prompts without VS Code's dialogs.
 
 ## What there is
 
@@ -27,9 +29,9 @@ history, machines opened outside VS Code, settings kept in step, and the UI's pr
 | The Machine and Drives views ([devices.ts](../../extension/src/devices.ts)) | The machine's row, its settings, its hardware slot by slot, and its drives with their media, head and activity |
 | AppleSharp ([src/AppleSharp](../../src/AppleSharp)) | SDL3 audio, game controllers, frame clock and Native AOT publishing, for the Apple II |
 
-`Retrocore.Debug` is an executable whose types are internal. The spike references it and sees its internals; the
-first phase after the spike moves what both hosts need into a library, `Retrocore.Hosting`, so neither depends on
-the other's internals.
+`Retrocore.Debug` is an executable whose types are internal. The spike references it and sees its internals; the library
+phase, [phase 1](#phase-1-the-shared-host-library), moves what both hosts need into a library, `Retrocore.Hosting`, so
+neither depends on the other's internals.
 
 ## The technology
 
@@ -43,7 +45,8 @@ the other's internals.
 - **SDL3** for audio and game controllers, as AppleSharp and the debug host already use it; Avalonia owns the window.
 - **Native AOT** on win-x64, linux-x64 and osx-arm64. Windows is built and tested first; the others follow once the
   spike passes there.
-- **AppleSharp stays**, as the minimal SDL emulator for the Apple II.
+- **AppleSharp stayed**, as the minimal SDL emulator for the Apple II, until it was decided on 2026-12-11 to retire it
+  ([decided](#decided-2026-12-11)).
 
 ## The window
 
@@ -172,9 +175,17 @@ What the spike turned up:
 Phase 2 came first (decided 2026-11-14), so progress on the views shows sooner; the library follows it.
 
 `Retrocore.Hosting`, holding what both hosts need: building and running a machine, its frames, audio and keys, its
-devices and hardware actions, and the machine configuration. `Retrocore.Debug` and Retrocore Desktop both use it.
-Done when the debug host's tests pass on it unchanged and the desktop app no longer sees `Retrocore.Debug`'s
-internals.
+devices and hardware actions, the machine configuration, and local data, the recovery journal and the media history.
+`Retrocore.Debug` and Retrocore Desktop both use it, and it gives the tests and the performance tests the internals
+`Retrocore.Debug` gives them today.
+Done when the debug host's tests pass on it unchanged, the desktop app no longer sees `Retrocore.Debug`'s internals,
+and the PGO profile has been assessed, and refreshed and validated if it no longer matches.
+
+It comes next ([decided 2026-12-11](#decided-2026-12-11)), before [machine files](MachineFiles.md#phases)' first phase,
+which puts Retrocore's places (`RetrocorePlaces` and `Locations`) in it. It moves the machine-running code that
+Retrocore Desktop's `MachineHost` loop calls, a hot path, into another assembly, and the profile names methods by their
+assembly, so it needs the PGO assessment [AGENTS.md](../../AGENTS.md#native-aot-pgo-maintenance) asks for, and likely a
+refreshed profile.
 
 ### Phase 2: the views as the extension has them
 
@@ -207,7 +218,7 @@ What the extension's views and panel do, the desktop app does, with the extensio
 | Switch Machine, the off machine's settings (changed while off, keeping the cards and media added, as `changesFrom` does), Start This Machine, Start Machine, Reset Saved Machine | The same, with the catalog ported from `machines.ts`; the machine starts and stops in the window, Restart and Stop being the machine row's actions while it runs (the debug toolbar's in VS Code); Start Machine starts it with a disk, a tape, a cartridge or an executable ([phase 3](#phase-3-machine-files-and-media)) |
 | Add Card and Remove Card, a card's switches as check boxes | The same, through `HardwareAction`, with the cards `hardware.ts` offers |
 | The Drives view: controllers, drives with their summary, details and activity colours, Insert Media, Record to, Eject, Write Protect, Allow Writes, Save to Its Image, Save Disk As | The same, through `DeviceAction`, with the system's file pickers |
-| The saved machine, restored when it starts again | Kept in `settings.json` under `desktop.machine` and `desktop.machineState` until machine files replace it; a recording is a changed tape, which switching and resetting the saved machine ask about as they do a changed disk; the Model 100's RAM image is written when it stops or the app closes, and at the journal's checkpoints once it has changed, as a debug session's is |
+| The saved machine, restored when it starts again | Kept in `settings.json` under `desktop.machine` and `desktop.machineState` until machine files make it a recent quick start; a recording is a changed tape, which switching and resetting the saved machine ask about as they do a changed disk; the Model 100's RAM image is written when it stops or the app closes, and at the journal's checkpoints once it has changed, as a debug session's is |
 | The recovery journal: checkpoints, the stop notice, a crash offered as the app starts, and the off machine's kept disks | The same journal (`desktop.recoveryId` names it): changed disks and tapes are kept as the machine runs, stops and the app closes, and are back in their drives, changed, the next time; Stop, Restart and closing ask only about a disk the journal cannot keep; a run that did not end cleanly is offered as the app starts, the machine waiting off, with **Recover**, **Review** and **Discard**; a drive's row says `kept from the last run` and how its disk is kept, and is marked `⚠ recovery behind` when its journal cannot keep up; a `--machine` start of another machine sets the one kept aside with its journal (`desktop.setAside`), offered as the app starts with **Show It** and **Discard** until the person decides ([the media plan](MediaPersistence.md#phases)) |
 | The panel's keys: Ctrl (latched), Ctrl-C, Ctrl-Reset, Esc, Open and Closed (or Solid) Apple, the II's game-port buttons, Break, Clear, Hold, F1, F2, Reset, Clear Screen | The status bar's keys, by machine, with the panel's tooltips, and its keyboard hint on the keyboard icon |
 | Ctrl+F12 or Ctrl+Break to reset, the Alt keys for the Apple keys, Shift+Insert and right-click to paste (at the machine's typing pace) | The same on the screen |
@@ -241,8 +252,10 @@ What the views turned up:
 
 ### Phase 3: machine files and media
 
-The app opens and writes `.machine.retrocore` files and shares settings, the recovery journal and the history, as
-those plans' phases land. This is where the two hosts are tested against each other.
+The app opens and writes `.machine.retrocore` files and shares settings, the recovery journal and the history, as those
+plans' phases land. This is where the two hosts are tested against each other. Its machine and those it set aside become
+recent quick starts, with **Save as Machine...** offered for the one it was showing ([decided
+2026-12-11](#decided-2026-12-11)); machine files' [sixth phase](MachineFiles.md#phases) says when that is done.
 
 **Starting a machine with media, built 2026-12-05.** Start Machine asks, after the machine, what to start it with, as
 the extension's second quick pick does: **Just the machine**, then **An executable**, **A cartridge**, **A disk image**
@@ -279,5 +292,14 @@ Publishing and testing on linux-x64 and osx-arm64, with Wayland and the macOS me
 
 - **Avalonia 12 with SDL3** for audio and controllers, and Avalonia's GPU-backed Skia for the screen, proven by a spike.
 - **Windows, macOS and Linux**, with Windows tested first.
-- **AppleSharp stays** as the minimal SDL emulator.
+- **AppleSharp stays** as the minimal SDL emulator; changed on 2026-12-11, [below](#decided-2026-12-11).
 - **Retrocore Desktop** is the working name, for the window title, `src/Retrocore.Desktop` and `retrocore-desktop`.
+
+### Decided 2026-12-11
+
+Decided by the user with [machine files](MachineFiles.md#decided-2026-12-11)' open questions:
+- **AppleSharp is to be retired**, as Retrocore Desktop runs the Apple IIe and every other machine and is the
+  standalone host machine files are for.
+- **`Retrocore.Hosting` comes next**, before machine files' first phase, which builds on it.
+- **Its machines become recent quick starts** when it moves onto machine files, with **Save as Machine...** offered for
+  the one it was showing.

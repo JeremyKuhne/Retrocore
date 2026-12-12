@@ -24,6 +24,11 @@ internal static class LisaVideoProms
     public static byte[] Synthetic { get; } = BuildSynthetic();
 
     /// <summary>
+    ///  Gets COP firmware that runs <c>CLRA</c> at every address, which leaves D, L and G as reset sets them.
+    /// </summary>
+    public static byte[] IdleCop { get; } = new byte[Retrocore.Machines.Lisa.LisaCops.RomSize];
+
+    /// <summary>
     ///  Gets the folder holding MAME's <c>lisavideo</c> and <c>macxlvideo</c> sets, each in its folder.
     /// </summary>
     public static string Directory => Environment.GetEnvironmentVariable("RETROCORE_LISA_ROMS")

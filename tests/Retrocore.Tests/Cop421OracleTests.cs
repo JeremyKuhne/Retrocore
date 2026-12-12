@@ -3,8 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.Cop400;
-using System.Diagnostics;
-using System.Globalization;
 
 namespace Retrocore.Tests;
 
@@ -13,9 +11,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   MAME (<c>RETROCORE_MAME</c>, or <c>%USERPROFILE%\Retrocore\mame\mame.exe</c>) runs <c>tools\LisaCopOracle.lua</c>,
-///   which traces the COP with its debugger, on the <c>lisa2</c> set in <c>RETROCORE_LISA_ROMS</c>. The test is
-///   inconclusive without MAME or the ROM set.
+///   MAME traces the COP as <see cref="LisaCopTraces"/> describes. The test is inconclusive without MAME or the ROM
+///   set. <see cref="LisaCopsOracleTests"/> runs the firmware further, on the Lisa's wiring.
 ///  </para>
 ///  <para>
 ///   Our COP runs alone, its inputs held: G at 4, L at $FF and SI high, which is what MAME's Lisa shows it through
@@ -40,65 +37,13 @@ public class Cop421OracleTests
     [TestCategory("Conformance")]
     public void StartUpMatchesMame()
     {
-        string mame = System.Environment.GetEnvironmentVariable("RETROCORE_MAME")
-            ?? Path.Join(ExternalTestData.Root, "mame", "mame.exe");
-
-        string rom = Path.Join(LisaVideoProms.Directory, "lisa2", "341-0064a.u9f");
-        if (!File.Exists(mame) || !File.Exists(rom))
-        {
-            Assert.Inconclusive("MAME or the Lisa 2 ROM set (RETROCORE_LISA_ROMS) is missing.");
-        }
-
-        List<ushort> mameAddresses = RunMame(mame, LisaVideoProms.Directory, seconds: 1);
-        int tests = mameAddresses.Count(address => address == PowerSwitchTest);
+        byte[] rom = LisaCopTraces.LoadRomOrSkip();
+        List<ushort> mame = LisaCopTraces.CutBefore(LisaCopTraces.RunMame(seconds: 1).Io, PowerSwitchTest, PowerSwitchOn);
+        int tests = mame.Count(address => address == PowerSwitchTest);
         tests.Should().BeGreaterThan(1, "the switch reads 0 at first");
-        List<ushort> expected = Collapse(mameAddresses);
+        List<ushort> expected = LisaCopTraces.Collapse(mame);
         expected.Count.Should().BeGreaterThan(400, "MAME reached the power switch test");
-        List<ushort> actual = Collapse(RunCop(File.ReadAllBytes(rom), tests));
-
-        int count = Math.Min(expected.Count, actual.Count);
-        for (int i = 0; i < count; i++)
-        {
-            if (expected[i] != actual[i])
-            {
-                int first = Math.Max(0, i - 8);
-                string context = string.Join(
-                    '\n',
-                    Enumerable.Range(first, Math.Min(12, count - first))
-                        .Select(j => $"{expected[j]:X3}    {actual[j]:X3}"));
-
-                Assert.Fail($"Instruction {i} differs (MAME, then ours):\n{context}");
-            }
-        }
-
-        actual.Count.Should().Be(expected.Count);
-    }
-
-    // Drops every repeat of a run of up to 8 addresses that comes straight after itself.
-    private static List<ushort> Collapse(IEnumerable<ushort> addresses)
-    {
-        List<ushort> collapsed = [];
-        foreach (ushort address in addresses)
-        {
-            collapsed.Add(address);
-            for (int length = 1; length <= 8 && collapsed.Count >= 2 * length; length++)
-            {
-                int start = collapsed.Count - length;
-                bool repeat = true;
-                for (int i = 0; i < length && repeat; i++)
-                {
-                    repeat = collapsed[start + i] == collapsed[start - length + i];
-                }
-
-                if (repeat)
-                {
-                    collapsed.RemoveRange(start, length);
-                    break;
-                }
-            }
-        }
-
-        return collapsed;
+        LisaCopTraces.ShouldMatch(expected, LisaCopTraces.Collapse(RunCop(rom, tests)));
     }
 
     // The address of each instruction run, skipped ones left out as in MAME's trace, through the given number of
@@ -120,65 +65,5 @@ public class Cop421OracleTests
         }
 
         return addresses;
-    }
-
-    private static List<ushort> RunMame(string mame, string roms, int seconds)
-    {
-        string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
-        try
-        {
-            string output = Path.Join(work, "trace.log");
-            ProcessStartInfo start = new(mame)
-            {
-                WorkingDirectory = work,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-
-            string[] arguments =
-            [
-                "lisa2", "-rompath", roms, "-cfg_directory", work, "-nvram_directory", work,
-                "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
-                "-debug", "-debugger", "none", "-seconds_to_run", (seconds + 5).ToString(CultureInfo.InvariantCulture),
-                "-autoboot_script", FindTool("LisaCopOracle.lua"), "-autoboot_delay", "0"
-            ];
-
-            foreach (string argument in arguments) { start.ArgumentList.Add(argument); }
-            start.Environment["RETRO_END"] = seconds.ToString(CultureInfo.InvariantCulture);
-            start.Environment["RETRO_OUT"] = output;
-            using (Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start."))
-            {
-                process.StandardOutput.ReadToEnd();
-                process.WaitForExit(300_000).Should().BeTrue("MAME finishes");
-            }
-
-            File.Exists(output).Should().BeTrue("the Lua script traces");
-            List<ushort> addresses = [];
-            foreach (string line in File.ReadLines(output))
-            {
-                if (line.Length < 4 || line[3] != ':') { continue; }
-                ushort address = ushort.Parse(line.AsSpan(0, 3), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-                if (address == PowerSwitchOn && addresses.Count > 0 && addresses[^1] == PowerSwitchTest) { break; }
-                addresses.Add(address);
-            }
-
-            return addresses;
-        }
-        finally
-        {
-            Directory.Delete(work, recursive: true);
-        }
-    }
-
-    private static string FindTool(string name)
-    {
-        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            string candidate = Path.Join(directory.FullName, "tools", name);
-            if (File.Exists(candidate)) { return candidate; }
-        }
-
-        throw new FileNotFoundException(name);
     }
 }

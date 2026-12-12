@@ -603,7 +603,8 @@ public sealed class Cop421Processor<TPins> where TPins : ICop421Pins
         }
     }
 
-    // SK is the SK latch in counter mode; in shift register mode it is low between SYNC pulses.
+    // SK is the SK latch in counter mode; in shift register mode it goes low here, and each cycle's SYNC pulse, low
+    // then high as in MAME, leaves it high while the SK latch is set.
     private void UpdateSk() => _pins.WriteSK((Enable & 1) != 0 && SkLatch);
 
     private void SerialTick()

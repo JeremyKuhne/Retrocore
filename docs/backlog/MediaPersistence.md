@@ -1159,8 +1159,8 @@ After the reviews:
    - **Left for the next parts.** A library's lock (with [machine files](MachineFiles.md#libraries)). Built disks
      are done: the history keeps what the last run changed of one, with a notice (phase 5), and a built disk still
      loads locked. In Retrocore Desktop: a recovery id per machine once it keeps more
-     than one (its machines become recent quick starts, each with its recovery id, and move out of `desktop.recoveryId`
-     and `desktop.setAside`: [decided 2026-12-11](MachineFiles.md#decided-2026-12-11)); and a
+     than one (its machines become recent quick starts, each with its recovery id, and move out of `desktop.machine`,
+     `machineState`, `recoveryId` and `setAside`: [decided 2026-12-11](MachineFiles.md#decided-2026-12-11)); and a
      crash test that ends the app's process rather than letting go of the journal in process, which needs a way to run
      the app without a display.
 5. **The history.** The chunk store with its lock and grace window, thinning to a target, the History rows, Compare, the
@@ -1236,11 +1236,11 @@ After the reviews:
      **Clear Media History...** say it. Retrocore Desktop has no history setting of its own yet (on, 1 GB), no per-disk
      toggle, and no Save As, Restore to Image or Compare from its list. The costs with four 32 MB ProFiles and two
      sessions are still to be measured.
-6. **Machine files.** The [`Unsaved\` mirror](MachineFiles.md#the-unsaved-mirror), with
-   [machine files](MachineFiles.md#phases)' fourth phase. A machine file's id becomes the recovery id its launches
-   use, with machine files' second and third phases. Retrocore Desktop's machines, held in `desktop.recoveryId` and
-   `desktop.setAside`, become recent quick starts that keep their recovery ids, with machine files' sixth phase; a
-   library's lock comes with their fifth.
+6. **Machine files.** The [`Unsaved\` mirror](MachineFiles.md#the-unsaved-mirror), with [machine
+   files](MachineFiles.md#phases)' fourth phase. A machine file's id becomes the recovery id its launches use, with
+   machine files' second and third phases. Retrocore Desktop's machines, held in `desktop.machine`, `machineState`,
+   `recoveryId` and `setAside`, become recent quick starts that keep their recovery ids, with machine files' sixth
+   phase; a library's lock comes with their fifth.
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.
 8. **Later.** Write-through, under [its conditions](#write-through); a `.d13` writer; WAV to CAS; the Altair's
    disks, which follow this model from the start.

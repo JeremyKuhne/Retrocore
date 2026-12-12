@@ -10,7 +10,8 @@ namespace Retrocore.Machines.Lisa;
 
 /// <summary>
 ///  The Lisa's processor board as the 68000 sees it: the MMU, main memory, the boot ROM and the MMU's registers in
-///  special I/O, and the board's latches, video address latch, memory error latch and status register in I/O space.
+///  special I/O, the video, and the board's latches, video address latch, memory error latch and status register in
+///  I/O space.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -42,15 +43,10 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public const int MaximumRamSize = 0x20_0000;
 
     /// <summary>
-    ///  The video address latch's value at reset.
+    ///  The status register's bits the video doesn't drive: bits 0 and 1, the soft and hard memory errors, active low,
+    ///  read 1 with no memory error; bit 7 reads 1, and bit 3, the bus timeout, 0, as MAME's do.
     /// </summary>
-    public const byte VideoBaseAtReset = 0x3F;
-
-    /// <summary>
-    ///  The status register with no memory error and no vertical retrace interrupt, whose bits are active low; bit 7
-    ///  reads 1, and bit 3, the bus timeout, 0, as MAME's do.
-    /// </summary>
-    public const ushort StatusIdle = 0x0087;
+    public const ushort StatusFixed = 0x0083;
 
     // Special I/O decodes the logical address. The manual's section 2.4 gives the fields: bits 14-16 clear for the
     // boot ROM and 010 for the MMU's registers, bits 17-23 a register's segment, and bit 3 the origin (1) or the
@@ -70,10 +66,13 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Creates the board, reset.
     /// </summary>
     /// <param name="bootRom">The 16K boot ROM, high byte first, copied.</param>
+    /// <param name="videoProm">The 256-byte video state PROM (see <see cref="LisaVideo"/>).</param>
     /// <param name="ramSize">The size of main memory, a multiple of 512 bytes up to 2 MB; 1 MB by default.</param>
-    /// <exception cref="ArgumentException"><paramref name="bootRom"/> is not 16K.</exception>
+    /// <exception cref="ArgumentException">
+    ///  <paramref name="bootRom"/> is not 16K, or <paramref name="videoProm"/> is not a video state PROM.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="ramSize"/> is out of range.</exception>
-    public LisaBus(ReadOnlySpan<byte> bootRom, int ramSize = 0x10_0000)
+    public LisaBus(ReadOnlySpan<byte> bootRom, ReadOnlySpan<byte> videoProm, int ramSize = 0x10_0000)
     {
         if (bootRom.Length != BootRomSize)
         {
@@ -87,6 +86,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         _rom = bootRom.ToArray();
         _ram = new byte[ramSize];
+        Video = new LisaVideo(videoProm, _ram);
         Reset();
     }
 
@@ -106,9 +106,15 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public Span<byte> Ram => _ram;
 
     /// <summary>
-    ///  Gets the video address latch: bits 15-20 of the physical address of the 32K screen.
+    ///  Gets the video, which holds the video address latch and the vertical retrace interrupt's enable latch.
     /// </summary>
-    public byte VideoBase { get; private set; }
+    public LisaVideo Video { get; }
+
+    /// <summary>
+    ///  Gets the interrupt level the board requests: 1 for the vertical retrace interrupt, or 0. The I/O board's
+    ///  devices join it in later slices.
+    /// </summary>
+    public int InterruptLevel => Video.InterruptRequest ? 1 : 0;
 
     /// <summary>
     ///  Gets whether the DIAG1 latch is set, which forces soft memory errors on ECC boards.
@@ -131,23 +137,17 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public bool HardErrorDetect { get; private set; }
 
     /// <summary>
-    ///  Gets whether vertical retrace interrupts are enabled.
-    /// </summary>
-    public bool VerticalRetraceInterrupt { get; private set; }
-
-    /// <summary>
     ///  Resets the board: setup mode in context 0, interrupts and error detection off, and the video address latch at
-    ///  <see cref="VideoBaseAtReset"/>. Memory and the MMU's registers keep their contents.
+    ///  <see cref="LisaVideo.PageAtReset"/>. Memory, the MMU's registers and the video's timing keep on.
     /// </summary>
     public void Reset()
     {
         Mmu.Reset();
-        VideoBase = VideoBaseAtReset;
         DiagnosticOne = false;
         DiagnosticTwo = false;
         SoftErrorDetect = false;
         HardErrorDetect = false;
-        VerticalRetraceInterrupt = false;
+        Video.Reset();
     }
 
     /// <inheritdoc/>
@@ -210,9 +210,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case SpecialRegisters:
                 int segment = Segment(address);
 
-                // Bit 15 of a register read is the serial number bit the video state ROM shifts out, which comes with
-                // the video slice.
+                // Bit 15 of a register read is the serial number bit the video state PROM gives at the time.
                 value = (address & OriginSelect) != 0 ? Mmu.ReadOrigin(segment) : Mmu.ReadLimit(segment);
+                if (Video.SerialNumberBit) { value |= 0x8000; }
                 return BusResponse.Acknowledged;
             default:
                 value = 0;
@@ -260,14 +260,14 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 Latch(address);
                 return BusResponse.Acknowledged;
             case IoDecode.VideoLatch:
-                value = (ushort)(VideoBase << 8);
+                value = (ushort)(Video.Page << 8);
                 return BusResponse.Acknowledged;
             case IoDecode.ErrorLatch:
                 // No memory error is recorded until memory errors are emulated; $FFFF is what MAME's latch reads with none.
                 value = 0xFFFF;
                 return BusResponse.Acknowledged;
             case IoDecode.Status:
-                value = StatusIdle;
+                value = (ushort)(StatusFixed | Video.StatusBits);
                 return BusResponse.Acknowledged;
             default:
                 return BusResponse.BusError;
@@ -285,7 +285,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 return BusResponse.Acknowledged;
             case IoDecode.VideoLatch:
                 // The latch is a byte at the even address, on the upper half of the bus.
-                if ((strobes & M68000DataStrobes.Upper) != 0) { VideoBase = (byte)(value >> 8); }
+                if ((strobes & M68000DataStrobes.Upper) != 0) { Video.Page = (byte)(value >> 8); }
                 return BusResponse.Acknowledged;
             case IoDecode.ErrorLatch or IoDecode.Status:
                 // Read-only; the write is answered and lost.
@@ -334,7 +334,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 SoftErrorDetect = set;
                 break;
             case 6:
-                VerticalRetraceInterrupt = set;
+                // $E01A enables the vertical retrace interrupt and $E018 disables it, ending a request.
+                Video.InterruptEnabled = set;
                 break;
             default:
                 HardErrorDetect = set;

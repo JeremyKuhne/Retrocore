@@ -4,6 +4,7 @@
 
 using Retrocore.Debug;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Buffers.Binary;

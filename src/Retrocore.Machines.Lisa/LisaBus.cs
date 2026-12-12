@@ -99,6 +99,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const uint ParallelViaEnd = 0xDC00;
     private const uint SccStart = 0xD000;
     private const uint SccEnd = 0xD400;
+    private const byte ParallelControlRegister = 12;
+    private const long ProFileActivityClocks = 5_093_760 / 4;
 
     private readonly byte[] _rom;
     private readonly byte[] _ram;
@@ -164,8 +166,14 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         ParallelVia = new Via6522(ViaClock);
         Cops = new LisaCops(copRom, KeyboardVia);
         Floppy = new LisaFloppyController(floppyRom, floppyStateProm, KeyboardVia, ParallelVia);
+        ProFile = new LisaProFilePort(ParallelVia, KeyboardVia, () => (long)_clock, ProFileActivityClocks);
         Reset();
     }
+
+    /// <summary>
+    ///  Gets the built-in parallel port, with its ProFile.
+    /// </summary>
+    public LisaProFilePort ProFile { get; }
 
     /// <summary>
     ///  Gets the MMU.
@@ -303,8 +311,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     /// <summary>
     ///  Resets the board: setup mode in context 0, interrupts and error detection off, and the video address latch at
-    ///  <see cref="LisaVideo.PageAtReset"/>, and the VIAs reset. Memory, the MMU's registers, the video's timing, the
-    ///  COPs and the floppy disk controller keep on.
+    ///  <see cref="LisaVideo.PageAtReset"/>, and the VIAs, the serial controller and the ProFile's controller reset.
+    ///  Memory, the MMU's registers, the video's timing, the COPs and the floppy disk controller keep on.
     /// </summary>
     public void Reset()
     {
@@ -318,6 +326,10 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         KeyboardVia.Reset();
         ParallelVia.Reset();
         Scc.Reset();
+
+        // RESET/ pulls CRES/ low for the pulse, which resets the drive's controller.
+        ProFile.Reset();
+        ProFile.LinesChanged();
     }
 
     /// <inheritdoc/>
@@ -457,7 +469,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 value = ReadVia(KeyboardVia, (byte)((address >> 1) & 0xF), strobes);
                 return BusResponse.Peripheral;
             case IoDecode.ParallelVia:
-                value = ReadVia(ParallelVia, (byte)((address >> 3) & 0xF), strobes);
+                value = AccessParallelVia(address, strobes, write: false, 0);
                 return BusResponse.Peripheral;
             case IoDecode.Scc:
                 value = ReadScc(address, strobes);
@@ -490,9 +502,10 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 return WriteFloppy(address, strobes, value);
             case IoDecode.KeyboardVia:
                 WriteVia(KeyboardVia, (byte)((address >> 1) & 0xF), strobes, value);
+                ProFile.LinesChanged();
                 return BusResponse.Peripheral;
             case IoDecode.ParallelVia:
-                WriteVia(ParallelVia, (byte)((address >> 3) & 0xF), strobes, value);
+                AccessParallelVia(address, strobes, write: true, value);
                 return BusResponse.Peripheral;
             case IoDecode.Scc:
                 WriteScc(address, strobes, value);
@@ -574,6 +587,28 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private static void WriteVia(Via6522 via, byte register, M68000DataStrobes strobes, ushort value)
     {
         if ((strobes & M68000DataStrobes.Lower) != 0) { via.Write(register, (byte)value); }
+    }
+
+    // The parallel port VIA, with the ProFile's lines on its inputs before the access and the strobe it makes passed
+    // to the drive after.
+    private ushort AccessParallelVia(uint address, M68000DataStrobes strobes, bool write, ushort value)
+    {
+        if ((strobes & M68000DataStrobes.Lower) == 0) { return 0xFFFF; }
+        byte register = (byte)((address >> 3) & 0xF);
+        ProFile.BeforeAccess();
+        byte control = ParallelVia.Peek(ParallelControlRegister);
+        ushort result = 0xFFFF;
+        if (write)
+        {
+            ParallelVia.Write(register, (byte)value);
+        }
+        else
+        {
+            result = (ushort)(0xFF00 | ParallelVia.Read(register));
+        }
+
+        ProFile.AfterAccess(register, write, control);
+        return result;
     }
 
     // A byte's parity bit records only whether it is bad.

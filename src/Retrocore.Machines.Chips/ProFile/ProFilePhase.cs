@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Machines.Apple2;
+namespace Retrocore.Machines.Chips.ProFile;
 
 /// <summary>
 ///  Where a <see cref="ProFileDrive"/> is in an exchange with its host.

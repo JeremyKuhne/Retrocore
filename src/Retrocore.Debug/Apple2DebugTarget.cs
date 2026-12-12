@@ -6,6 +6,7 @@ using Retrocore.Basic;
 using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 using Touki;

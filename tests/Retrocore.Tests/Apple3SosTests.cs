@@ -6,6 +6,7 @@ using Retrocore.Basic;
 using Retrocore.Debug;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
+using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Media;
 
 namespace Retrocore.Tests;
@@ -231,7 +232,7 @@ public class Apple3SosTests
     }
 
     // The blocks in a ProFile's image.
-    private static byte[] Image(Machines.Apple2.ProFileDrive? drive)
+    private static byte[] Image(ProFileDrive? drive)
     {
         IBlockDevice device = drive?.Image ?? throw new InvalidOperationException("The ProFile has no image.");
         byte[] image = new byte[device.BlockCount * 512];

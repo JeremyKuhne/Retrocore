@@ -20,6 +20,16 @@ internal enum IoDecode : byte
     Slot,
 
     /// <summary>
+    ///  The I/O board's keyboard VIA, <c>$DD80</c>-<c>$DD9F</c>, its registers at odd addresses two apart.
+    /// </summary>
+    KeyboardVia,
+
+    /// <summary>
+    ///  The I/O board's parallel port VIA, <c>$D900</c>-<c>$D97F</c>, its registers at odd addresses eight apart.
+    /// </summary>
+    ParallelVia,
+
+    /// <summary>
     ///  The processor board's control latches, <c>$E000</c>-<c>$E7FF</c>.
     /// </summary>
     Latches,

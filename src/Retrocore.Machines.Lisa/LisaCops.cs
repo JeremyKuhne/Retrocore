@@ -92,7 +92,8 @@ public sealed class LisaCops
     public Cop421Processor<LisaKeyboardCopPins> KeyboardCop { get; }
 
     /// <summary>
-    ///  Gets whether the I/O board's COP has the power on. Until it does, the 68000 is to be held in reset.
+    ///  Gets whether the I/O board's COP has the power on. Until it does, the 68000 waits in reset (see
+    ///  <see cref="LisaMachine"/>).
     /// </summary>
     public bool PowerOn { get; private set; }
 

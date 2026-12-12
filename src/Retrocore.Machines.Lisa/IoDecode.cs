@@ -35,6 +35,12 @@ internal enum IoDecode : byte
     ParallelVia,
 
     /// <summary>
+    ///  The I/O board's serial controller, <c>$D240</c>-<c>$D247</c>, its ports at odd addresses: channel B's control
+    ///  and data at <c>$D241</c> and <c>$D245</c>, channel A's at <c>$D243</c> and <c>$D247</c>.
+    /// </summary>
+    Scc,
+
+    /// <summary>
     ///  The processor board's control latches, <c>$E000</c>-<c>$E7FF</c>.
     /// </summary>
     Latches,

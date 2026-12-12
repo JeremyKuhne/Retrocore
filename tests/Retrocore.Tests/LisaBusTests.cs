@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Lisa;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
@@ -22,7 +23,7 @@ public class LisaBusTests
 
     // The status register early in the synthetic PROM's first line: no interrupt requested (bit 2), out of composite
     // sync (bit 5), and a white pixel (bit 4 clear).
-    private const ushort Status = LisaBus.StatusFixed | 0x24;
+    private const ushort Status = LisaBus.StatusFixed | LisaBus.StatusNoHardError | 0x24;
 
     /// <summary>
     ///  A program in the boot ROM, run from reset in setup mode, moves to the ROM's address in segment 127, maps
@@ -241,7 +242,7 @@ public class LisaBusTests
         value.Should().Be(Status);
         bus.Read(0xFC_2000, s_supervisorWord, out value).Should().Be(BusResponse.Acknowledged);
         value.Should().Be(0xFFFF);
-        bus.Read(0xFC_D240, s_lowerByte, out _).Should().Be(BusResponse.BusError); // the serial controller, still to come
+        bus.Read(0xFC_D200, s_lowerByte, out _).Should().Be(BusResponse.BusError); // nothing answers here
     }
 
     /// <summary>
@@ -273,7 +274,8 @@ public class LisaBusTests
     }
 
     /// <summary>
-    ///  Byte writes to memory change only the strobed half; an address above the installed memory is a bus error.
+    ///  Byte writes to memory change only the strobed half; above the installed memory, a read gives 0 and a write is
+    ///  lost, with no bus error.
     /// </summary>
     [TestMethod]
     public void MemoryHonorsStrobesAndSize()
@@ -288,7 +290,9 @@ public class LisaBusTests
         value.Should().Be(0x1122);
 
         Map(bus, segment: 1, origin: 0x100, limit: 0x700);
-        bus.Read(0x02_0000, s_supervisorWord, out _).Should().Be(BusResponse.BusError);
+        bus.Write(0x02_0000, s_supervisorWord, 0x1234).Should().Be(BusResponse.Acknowledged);
+        bus.Read(0x02_0000, s_supervisorWord, out value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0);
     }
 
     /// <summary>
@@ -300,6 +304,103 @@ public class LisaBusTests
         LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
         M68000BusAccess acknowledge = new(M68000FunctionCode.CpuSpace, M68000DataStrobes.Lower);
         bus.Read(0xFF_FFF4, acknowledge, out _).Should().Be(BusResponse.Peripheral);
+    }
+
+    /// <summary>
+    ///  A memory cycle starts on a clock that is a multiple of 4, the bus holding the 68000 until then; an interrupt
+    ///  acknowledge doesn't wait.
+    /// </summary>
+    [TestMethod]
+    public void MemoryCyclesKeepStepWithTheVideo()
+    {
+        LisaBus bus = MappedIo();
+        M68000BusAccess acknowledge = new(M68000FunctionCode.CpuSpace, M68000DataStrobes.Lower);
+        foreach ((ulong clock, int wait) in (ReadOnlySpan<(ulong, int)>)[(0, 0), (1, 3), (2, 2), (3, 1), (4, 0), (7, 1)])
+        {
+            bus.RunTo(clock);
+            bus.Read(0xFC_F800, s_supervisorWord, out _).WaitClocks.Should().Be((byte)wait);
+            bus.Write(0xFC_E800, s_upperByte, 0x3F00).WaitClocks.Should().Be((byte)wait);
+            bus.Read(0xFF_FFF4, acknowledge, out _).WaitClocks.Should().Be(0);
+        }
+    }
+
+    /// <summary>
+    ///  The serial controller's ports are on the low byte at <c>$D241</c>-<c>$D247</c>: channel B's control and data,
+    ///  then channel A's, two apart.
+    /// </summary>
+    [TestMethod]
+    public void SerialControllerAnswersAtD241()
+    {
+        LisaBus bus = MappedIo();
+        bus.Write(0xFC_D243, s_lowerByte, 0x02).Should().Be(BusResponse.Acknowledged);
+        bus.Write(0xFC_D243, s_lowerByte, 0x5A).Should().Be(BusResponse.Acknowledged);
+        bus.Write(0xFC_D241, s_lowerByte, 0x0C).Should().Be(BusResponse.Acknowledged);
+        bus.Write(0xFC_D241, s_lowerByte, 0x34).Should().Be(BusResponse.Acknowledged);
+        bus.Scc.WriteRegister(channelB: false, 2).Should().Be(0x5A);
+        bus.Scc.WriteRegister(channelB: true, 12).Should().Be(0x34);
+
+        bus.Write(0xFC_D243, s_lowerByte, 0x02);
+        bus.Read(0xFC_D243, s_lowerByte, out ushort value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0xFF5A);
+        bus.Read(0xFC_D241, s_lowerByte, out value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0xFF00 | Scc8530.TransmitBufferEmpty | Scc8530.TransmitUnderrun);
+
+        // Channel B in local loopback, its receiver and transmitter enabled, gets what its data port sends.
+        foreach ((byte register, byte setting) in (ReadOnlySpan<(byte, byte)>)[(3, 0xC1), (5, 0x68), (14, 0x10)])
+        {
+            bus.Write(0xFC_D241, s_lowerByte, register);
+            bus.Write(0xFC_D241, s_lowerByte, setting);
+        }
+
+        bus.Write(0xFC_D245, s_lowerByte, 0x77).Should().Be(BusResponse.Acknowledged);
+        bus.Read(0xFC_D245, s_lowerByte, out value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0xFF77);
+        bus.Read(0xFC_D247, s_upperByte, out value).Should().Be(BusResponse.Acknowledged);
+        value.Should().Be(0xFFFF, "the upper byte is not the controller's");
+    }
+
+    /// <summary>
+    ///  A byte written while DIAG2 is set has bad parity: read back with hard error detection on, it latches a hard
+    ///  error, which requests level 7, clears status bit 1 and holds the address over 32 in the error latch, until
+    ///  detection is masked. Reading only the good byte of the word, or with detection masked, latches nothing.
+    /// </summary>
+    [TestMethod]
+    public void BadParityLatchesAHardError()
+    {
+        LisaBus bus = MappedIo();
+        Map(bus, segment: 0, origin: 0, limit: 0x700);
+
+        bus.Read(0xFC_E006, s_supervisorWord, out _);
+        bus.Write(0x00_0460, s_upperByte, 0x1234);
+        bus.Read(0xFC_E004, s_supervisorWord, out _);
+        bus.Write(0x00_0480, s_supervisorWord, 0x5678);
+
+        bus.Read(0x00_0460, s_supervisorWord, out _);
+        bus.HardError.Should().BeFalse("detection is masked");
+        bus.Read(0xFC_E01E, s_supervisorWord, out _);
+        bus.HardErrorDetect.Should().BeTrue();
+        bus.Read(0x00_0460, s_lowerByte, out _);
+        bus.Read(0x00_0480, s_supervisorWord, out _);
+        bus.HardError.Should().BeFalse("the bad byte wasn't read");
+
+        bus.Read(0x00_0460, s_supervisorWord, out ushort value);
+        value.Should().Be(0x1200);
+        bus.HardError.Should().BeTrue();
+        bus.InterruptLevel.Should().Be(7);
+        bus.Read(0xFC_F800, s_supervisorWord, out value);
+        (value & LisaBus.StatusNoHardError).Should().Be(0);
+        bus.Read(0xFC_F000, s_supervisorWord, out value);
+        value.Should().Be((0x0460 >> 5) & 0xFFFE, "A6-A20, and bit 0 clear for a CPU access");
+
+        bus.Read(0xFC_E01C, s_supervisorWord, out _);
+        bus.HardError.Should().BeFalse();
+        bus.InterruptLevel.Should().Be(0);
+
+        // A good write clears the bad parity.
+        bus.Write(0x00_0460, s_supervisorWord, 0x1234);
+        bus.Read(0xFC_E01E, s_supervisorWord, out _);
+        bus.Read(0x00_0460, s_supervisorWord, out _);
+        bus.HardError.Should().BeFalse();
     }
 
     private static LisaBus MappedIo()

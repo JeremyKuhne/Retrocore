@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   MAME traces the COP as <see cref="LisaCopTraces"/> describes. The test is inconclusive without MAME or the ROM
+///   MAME traces the COP as <see cref="LisaMameTraces"/> describes. The test is inconclusive without MAME or the ROM
 ///   set. <see cref="LisaCopsOracleTests"/> runs the firmware further, on the Lisa's wiring.
 ///  </para>
 ///  <para>
@@ -37,13 +37,13 @@ public class Cop421OracleTests
     [TestCategory("Conformance")]
     public void StartUpMatchesMame()
     {
-        byte[] rom = LisaCopTraces.LoadRomOrSkip();
-        List<ushort> mame = LisaCopTraces.CutBefore(LisaCopTraces.RunMame(seconds: 1).Io, PowerSwitchTest, PowerSwitchOn);
+        byte[] rom = LisaMameTraces.LoadRomOrSkip();
+        List<ushort> mame = LisaMameTraces.CutBefore(LisaMameTraces.RunMame(seconds: 1).Io, PowerSwitchTest, PowerSwitchOn);
         int tests = mame.Count(address => address == PowerSwitchTest);
         tests.Should().BeGreaterThan(1, "the switch reads 0 at first");
-        List<ushort> expected = LisaCopTraces.Collapse(mame);
+        List<ushort> expected = LisaMameTraces.Collapse(mame);
         expected.Count.Should().BeGreaterThan(400, "MAME reached the power switch test");
-        LisaCopTraces.ShouldMatch(expected, LisaCopTraces.Collapse(RunCop(rom, tests)));
+        LisaMameTraces.ShouldMatch(expected, LisaMameTraces.Collapse(RunCop(rom, tests)));
     }
 
     // The address of each instruction run, skipped ones left out as in MAME's trace, through the given number of

@@ -49,7 +49,7 @@ public class VideoSourceFrameTests
         [typeof(VicII)] = () => new VicII(new VicIITestMemory(), VicIIModel.Mos6567R8),
         [typeof(PetVideo)] = () => new PetVideo(new byte[0x400], new byte[0x800]),
         [typeof(KayproVideo)] = () => new KayproVideo(new byte[0x1000]),
-        [typeof(LisaVideo)] = () => new LisaBus(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop).Video,
+        [typeof(LisaVideo)] = () => new LisaBus(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy).Video,
         [typeof(Trs80Model2Video)] = () => new Trs80Model2Video(new byte[0x1000]),
         [typeof(Trs80Model3Video)] = () => new Trs80Model3Video(new byte[0x1000], model4: false),
         [typeof(Trs80Video)] = () => new Trs80Video(new byte[0x1000], lowercase: false),

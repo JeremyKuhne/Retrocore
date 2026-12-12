@@ -42,7 +42,7 @@ public class LisaCopsTests
         LisaIoCopPins pins = bus.Cops.IoCop.Pins;
         bus.Cops.PowerButtonPressed.Should().BeTrue();
         (pins.ReadG() & 8).Should().Be(0);
-        bus.KeyboardVia.PortBInput.Should().Be(0xBF, "reset drives D3, and so PB6, low");
+        (bus.KeyboardVia.PortBInput & 0x40).Should().Be(0, "reset drives D3, and so PB6, low");
 
         bus.RunTo(LisaCops.PowerButtonClocks + 21);
         bus.Cops.PowerButtonPressed.Should().BeFalse();
@@ -51,7 +51,7 @@ public class LisaCopsTests
         pins.WriteD(9);
         bus.Cops.PowerOn.Should().BeTrue();
         bus.Cops.CopReady.Should().BeTrue();
-        bus.KeyboardVia.PortBInput.Should().Be(0xFF);
+        (bus.KeyboardVia.PortBInput & 0x40).Should().Be(0x40);
         (pins.ReadG() & 8).Should().Be(0, "G3 is held low after power-on");
         bus.RunTo(bus.Cops.NextCycleClock + LisaCops.PowerOnClocks);
         (pins.ReadG() & 8).Should().Be(8);
@@ -60,7 +60,7 @@ public class LisaCopsTests
         (pins.ReadG() & 8).Should().Be(0);
         pins.WriteD(0);
         bus.Cops.PowerOn.Should().BeFalse();
-        bus.KeyboardVia.PortBInput.Should().Be(0xBF);
+        (bus.KeyboardVia.PortBInput & 0x40).Should().Be(0);
     }
 
     /// <summary>
@@ -153,10 +153,10 @@ public class LisaCopsTests
     public void FirmwareMustBe1K()
     {
         byte[] rom = new byte[LisaBus.BootRomSize];
-        Action wrongSize = () => _ = new LisaBus(rom, LisaVideoProms.Synthetic, new byte[512]);
+        Action wrongSize = () => _ = new LisaBus(rom, LisaVideoProms.Synthetic, new byte[512], LisaVideoProms.IdleFloppy);
         wrongSize.Should().Throw<ArgumentException>().WithParameterName("copRom");
     }
 
     private static LisaBus Bus() =>
-        new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop);
+        new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy);
 }

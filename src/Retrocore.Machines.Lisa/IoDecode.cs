@@ -20,6 +20,11 @@ internal enum IoDecode : byte
     Slot,
 
     /// <summary>
+    ///  The floppy disk controller's shared RAM, <c>$C000</c>-<c>$C7FF</c>, a byte at each odd address.
+    /// </summary>
+    FloppyRam,
+
+    /// <summary>
     ///  The I/O board's keyboard VIA, <c>$DD80</c>-<c>$DD9F</c>, its registers at odd addresses two apart.
     /// </summary>
     KeyboardVia,

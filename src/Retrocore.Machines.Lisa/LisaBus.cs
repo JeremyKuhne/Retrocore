@@ -12,16 +12,17 @@ namespace Retrocore.Machines.Lisa;
 /// <summary>
 ///  The Lisa's processor board as the 68000 sees it: the MMU, main memory, the boot ROM and the MMU's registers in
 ///  special I/O, the video, and the board's latches, video address latch, memory error latch and status register in
-///  I/O space; and of the I/O board, so far, its two VIAs and the COPs.
+///  I/O space; and of the I/O board, so far, its two VIAs, the COPs and the floppy disk controller.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The I/O board's VIAs answer at <c>$DD81</c> (the keyboard VIA, registers two bytes apart) and <c>$D901</c>
-///   (the parallel port VIA, eight apart), on the low byte of the bus, as the manual's figures 2-12 and 2-13 give
-///   them, ending their cycles with VPA. Its other devices (the floppy controller's shared memory, the serial
-///   controller) come in later slices; until then an access to them, or to an address in <c>$C000</c>-<c>$DFFF</c>
-///   nothing answers, ends in a bus error, as a cycle nothing answers does on the Lisa, whose bus timer ends it after
-///   30-300 µs. The expansion slots, <c>$0000</c>-<c>$BFFF</c>, are empty and read <c>$FFFF</c>, as MAME's do.
+///   The I/O board's VIAs answer at <c>$DD81</c> (the keyboard VIA, registers two bytes apart) and <c>$D901</c> (the
+///   parallel port VIA, eight apart), on the low byte of the bus, as the manual's figures 2-12 and 2-13 give them,
+///   ending their cycles with VPA; the floppy disk controller's shared RAM answers at <c>$C001</c>-<c>$C7FF</c>, on the
+///   low byte too (see <see cref="LisaFloppyController"/>). The serial controller comes in a later slice; until then an
+///   access to it, or to an address in <c>$C000</c>-<c>$DFFF</c> nothing answers, ends in a bus error, as a cycle
+///   nothing answers does on the Lisa, whose bus timer ends it after 30-300 µs. The expansion slots,
+///   <c>$0000</c>-<c>$BFFF</c>, are empty and read <c>$FFFF</c>, as MAME's do.
 ///  </para>
 ///  <para>
 ///   Main memory starts at physical address 0 and is <see cref="RamSize"/> bytes; an access above it ends in a bus
@@ -67,6 +68,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // I/O space.
     private const uint SlotsEnd = 0xC000;
     private const uint BoardStart = 0xE000;
+    private const uint FloppyRamStart = 0xC000;
+    private const uint FloppyRamEnd = 0xC800;
     private const uint KeyboardViaStart = 0xDD80;
     private const uint KeyboardViaEnd = 0xDDA0;
     private const uint ParallelViaStart = 0xD900;
@@ -81,16 +84,20 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <param name="bootRom">The 16K boot ROM, high byte first, copied.</param>
     /// <param name="videoProm">The 256-byte video state PROM (see <see cref="LisaVideo"/>).</param>
     /// <param name="copRom">The COPs' 1K firmware, 341-0064A (see <see cref="LisaCops"/>).</param>
+    /// <param name="floppyRom">
+    ///  The floppy disk controller's 4K program ROM (see <see cref="LisaFloppyController"/>).
+    /// </param>
     /// <param name="ramSize">The size of main memory, a multiple of 512 bytes up to 2 MB; 1 MB by default.</param>
     /// <exception cref="ArgumentException">
     ///  <paramref name="bootRom"/> is not 16K, <paramref name="videoProm"/> is not a video state PROM, or
-    ///  <paramref name="copRom"/> is not 1K.
+    ///  <paramref name="copRom"/> is not 1K, or <paramref name="floppyRom"/> is not 4K.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="ramSize"/> is out of range.</exception>
     public LisaBus(
         ReadOnlySpan<byte> bootRom,
         ReadOnlySpan<byte> videoProm,
         ReadOnlySpan<byte> copRom,
+        ReadOnlySpan<byte> floppyRom,
         int ramSize = 0x10_0000)
     {
         if (bootRom.Length != BootRomSize)
@@ -108,12 +115,18 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             throw new ArgumentException("The COPs' firmware is 1K.", nameof(copRom));
         }
 
+        if (floppyRom.Length != LisaFloppyController.RomSize)
+        {
+            throw new ArgumentException("The floppy disk controller's ROM is 4K.", nameof(floppyRom));
+        }
+
         _rom = bootRom.ToArray();
         _ram = new byte[ramSize];
         Video = new LisaVideo(videoProm, _ram);
         KeyboardVia = new Via6522(ViaClock);
         ParallelVia = new Via6522(ViaClock);
         Cops = new LisaCops(copRom, KeyboardVia);
+        Floppy = new LisaFloppyController(floppyRom, KeyboardVia, ParallelVia);
         Reset();
     }
 
@@ -160,15 +173,21 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public LisaCops Cops { get; }
 
     /// <summary>
-    ///  Gets the interrupt level the boards request: 2 for the keyboard VIA, else 1 for the vertical retrace interrupt
-    ///  or the parallel port VIA, else 0. All are autovectored.
+    ///  Gets the floppy disk controller, which runs from power-up.
+    /// </summary>
+    public LisaFloppyController Floppy { get; }
+
+    /// <summary>
+    ///  Gets the interrupt level the boards request: 2 for the keyboard VIA, else 1 for the vertical retrace interrupt,
+    ///  the parallel port VIA or the floppy disk controller, else 0. All are autovectored.
     /// </summary>
     public int InterruptLevel => KeyboardVia.InterruptRequested
         ? 2
-        : Video.InterruptRequest || ParallelVia.InterruptRequested ? 1 : 0;
+        : Video.InterruptRequest || ParallelVia.InterruptRequested || Floppy.InterruptRequest ? 1 : 0;
 
     /// <summary>
-    ///  Runs the video, the VIAs and the COPs to a 68000 clock, the VIAs and the COPs in step.
+    ///  Runs the video, the VIAs, the COPs and the floppy disk controller to a 68000 clock, all but the video in step,
+    ///  each cycle in the order it ends.
     /// </summary>
     /// <param name="clocks">The 68000 clocks since power-up.</param>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -180,19 +199,20 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         long cycles = (long)(clocks / ClocksPerViaCycle);
         while (true)
         {
+            ulong via = ViaClock.Cycles < cycles ? (ulong)(ViaClock.Cycles + 1) * ClocksPerViaCycle : ulong.MaxValue;
             ulong cop = Cops.NextCycleClock;
-            bool viaDue = ViaClock.Cycles < cycles;
-            if (viaDue && (ulong)(ViaClock.Cycles + 1) * ClocksPerViaCycle <= cop)
+            ulong floppy = Floppy.NextCycleClock;
+            if (via <= cop && via <= floppy && via != ulong.MaxValue)
             {
                 ViaClock.Advance();
             }
-            else if (cop <= clocks)
+            else if (cop <= floppy && cop <= clocks)
             {
                 Cops.Step();
             }
-            else if (viaDue)
+            else if (floppy <= clocks)
             {
-                ViaClock.Advance();
+                Floppy.Step();
             }
             else
             {
@@ -223,8 +243,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     /// <summary>
     ///  Resets the board: setup mode in context 0, interrupts and error detection off, and the video address latch at
-    ///  <see cref="LisaVideo.PageAtReset"/>, and the VIAs reset. Memory, the MMU's registers, the video's timing and
-    ///  the COPs keep on.
+    ///  <see cref="LisaVideo.PageAtReset"/>, and the VIAs reset. Memory, the MMU's registers, the video's timing, the
+    ///  COPs and the floppy disk controller keep on.
     /// </summary>
     public void Reset()
     {
@@ -343,6 +363,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case IoDecode.Slot:
                 value = 0xFFFF;
                 return BusResponse.Acknowledged;
+            case IoDecode.FloppyRam:
+                return ReadFloppy(address, strobes, out value);
             case IoDecode.KeyboardVia:
                 value = ReadVia(KeyboardVia, (byte)((address >> 1) & 0xF), strobes);
                 return BusResponse.Peripheral;
@@ -374,6 +396,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         {
             case IoDecode.Slot:
                 return BusResponse.Acknowledged;
+            case IoDecode.FloppyRam:
+                return WriteFloppy(address, strobes, value);
             case IoDecode.KeyboardVia:
                 WriteVia(KeyboardVia, (byte)((address >> 1) & 0xF), strobes, value);
                 return BusResponse.Peripheral;
@@ -403,6 +427,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private static IoDecode IoBlock(uint address) => address switch
     {
         < SlotsEnd => IoDecode.Slot,
+        >= FloppyRamStart and < FloppyRamEnd => IoDecode.FloppyRam,
         >= KeyboardViaStart and < KeyboardViaEnd => IoDecode.KeyboardVia,
         >= ParallelViaStart and < ParallelViaEnd => IoDecode.ParallelVia,
         < BoardStart => IoDecode.None,
@@ -453,6 +478,37 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private static void WriteVia(Via6522 via, byte register, M68000DataStrobes strobes, ushort value)
     {
         if ((strobes & M68000DataStrobes.Lower) != 0) { via.Write(register, (byte)value); }
+    }
+
+    // The floppy disk controller's RAM is on the low byte of the bus, as the VIAs are; its high byte reads $FF here
+    // too. While DIS is set the controller doesn't answer, and the bus timer ends the cycle with a bus error.
+    private BusResponse ReadFloppy(uint address, M68000DataStrobes strobes, out ushort value)
+    {
+        value = 0xFFFF;
+        if ((strobes & M68000DataStrobes.Lower) == 0)
+        {
+            return Floppy.IsDisabled ? BusResponse.BusError : BusResponse.Acknowledged;
+        }
+
+        if (!Floppy.TryRead((int)((address >> 1) & 0x3FF), out byte data))
+        {
+            return BusResponse.BusError;
+        }
+
+        value = (ushort)(0xFF00 | data);
+        return BusResponse.Acknowledged;
+    }
+
+    private BusResponse WriteFloppy(uint address, M68000DataStrobes strobes, ushort value)
+    {
+        if ((strobes & M68000DataStrobes.Lower) == 0)
+        {
+            return Floppy.IsDisabled ? BusResponse.BusError : BusResponse.Acknowledged;
+        }
+
+        return Floppy.TryWrite((int)((address >> 1) & 0x3FF), (byte)value)
+            ? BusResponse.Acknowledged
+            : BusResponse.BusError;
     }
 
     private static int Segment(uint address) => (int)((address >> 17) & 0x7F);

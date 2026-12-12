@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   MAME traces both COPs as <see cref="LisaCopTraces"/> describes. The test is inconclusive without MAME or the ROM
+///   MAME traces both COPs as <see cref="LisaMameTraces"/> describes. The test is inconclusive without MAME or the ROM
 ///   set.
 ///  </para>
 ///  <para>
@@ -44,14 +44,14 @@ public class LisaCopsOracleTests
     [TestCategory("Conformance")]
     public void PowerOnMatchesMame()
     {
-        byte[] rom = LisaCopTraces.LoadRomOrSkip();
-        (List<ushort> mameIo, List<ushort> mameKeyboard) = LisaCopTraces.RunMame(seconds: 3);
-        mameIo = LisaCopTraces.CutBefore(mameIo, CommandTest, Command);
-        mameKeyboard = LisaCopTraces.CutBefore(mameKeyboard, KeyboardLineWait, KeyboardLineLow);
+        byte[] rom = LisaMameTraces.LoadRomOrSkip();
+        (List<ushort> mameIo, List<ushort> mameKeyboard, _) = LisaMameTraces.RunMame(seconds: 3);
+        mameIo = LisaMameTraces.CutBefore(mameIo, CommandTest, Command);
+        mameKeyboard = LisaMameTraces.CutBefore(mameKeyboard, KeyboardLineWait, KeyboardLineLow);
         int polls = mameIo.Count(address => address == CommandTest);
         polls.Should().BeGreaterThan(1, "the COP polls before the 68000 sends a command");
 
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, rom);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, rom, LisaVideoProms.IdleFloppy);
         List<ushort> io = [];
         List<ushort> keyboard = [];
         ulong powerOn = 0;
@@ -80,8 +80,8 @@ public class LisaCopsOracleTests
         polls.Should().Be(0, "ours polls as often");
         powerOn.Should().BeInRange(1, LisaCops.PowerButtonClocks - 1, "the held button turns the power on");
         bus.Cops.PowerButtonPressed.Should().BeFalse();
-        LisaCopTraces.ShouldMatch(LisaCopTraces.Collapse(mameIo), LisaCopTraces.Collapse(io));
-        LisaCopTraces.ShouldMatch(LisaCopTraces.Collapse(mameKeyboard), LisaCopTraces.Collapse(keyboard));
+        LisaMameTraces.ShouldMatch(LisaMameTraces.Collapse(mameIo), LisaMameTraces.Collapse(io));
+        LisaMameTraces.ShouldMatch(LisaMameTraces.Collapse(mameKeyboard), LisaMameTraces.Collapse(keyboard));
 
         static int? Next<TPins>(Cop421Processor<TPins> cop)
             where TPins : ICop421Pins

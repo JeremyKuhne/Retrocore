@@ -8,15 +8,16 @@ using System.Globalization;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Lisa COPs' instruction traces from MAME, for the COP oracle tests.
+///  The instruction traces of the Lisa's COPs and floppy disk controller from MAME, for the oracle tests.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   MAME (<c>RETROCORE_MAME</c>, or <c>%USERPROFILE%\Retrocore\mame\mame.exe</c>) runs <c>tools\LisaCopOracle.lua</c>
-///   on the <c>lisa2</c> set in <c>RETROCORE_LISA_ROMS</c>, which traces both COPs with its debugger.
+///   MAME (<c>RETROCORE_MAME</c>, or <c>%USERPROFILE%\Retrocore\mame\mame.exe</c>) runs <c>tools\LisaOracle.lua</c>
+///   on the <c>lisa2</c> set in <c>RETROCORE_LISA_ROMS</c>, which traces both COPs and the floppy disk controller's
+///   6504 with its debugger.
 ///  </para>
 /// </remarks>
-internal static class LisaCopTraces
+internal static class LisaMameTraces
 {
     /// <summary>
     ///  Gets the path to MAME.
@@ -30,31 +31,43 @@ internal static class LisaCopTraces
     public static string Rom => Path.Join(LisaVideoProms.Directory, "lisa2", "341-0064a.u9f");
 
     /// <summary>
-    ///  Loads the COPs' firmware, or ends the test inconclusive without it or MAME.
+    ///  Loads the COPs' firmware, or ends the test inconclusive without MAME or the sets it runs.
     /// </summary>
     /// <returns>The firmware.</returns>
     public static byte[] LoadRomOrSkip()
     {
-        if (!File.Exists(Mame) || !File.Exists(Rom))
-        {
-            Assert.Inconclusive("MAME or the Lisa 2 ROM set (RETROCORE_LISA_ROMS) is missing.");
-        }
-
+        SkipWithoutMame();
         return File.ReadAllBytes(Rom);
     }
 
     /// <summary>
-    ///  Runs MAME's Lisa 2 from power-up and traces both COPs.
+    ///  Gets the path to the floppy disk controller's ROM in the <c>lisa2fdc</c> set.
+    /// </summary>
+    public static string FloppyRom => Path.Join(LisaVideoProms.Directory, "lisa2fdc", "341-0290-b");
+
+    /// <summary>
+    ///  Loads the floppy disk controller's ROM, or ends the test inconclusive without MAME or the sets it runs.
+    /// </summary>
+    /// <returns>The ROM.</returns>
+    public static byte[] LoadFloppyRomOrSkip()
+    {
+        SkipWithoutMame();
+        return File.ReadAllBytes(FloppyRom);
+    }
+
+    /// <summary>
+    ///  Runs MAME's Lisa 2 from power-up and traces both COPs and the floppy disk controller.
     /// </summary>
     /// <param name="seconds">The emulated seconds to run.</param>
-    /// <returns>The address of each instruction each COP ran, skipped ones left out.</returns>
-    public static (List<ushort> Io, List<ushort> Keyboard) RunMame(int seconds)
+    /// <returns>The address of each instruction each processor ran, skipped ones left out.</returns>
+    public static (List<ushort> Io, List<ushort> Keyboard, List<ushort> Floppy) RunMame(int seconds)
     {
         string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
         {
             string output = Path.Join(work, "io.log");
             string keyboard = Path.Join(work, "keyboard.log");
+            string floppy = Path.Join(work, "floppy.log");
             ProcessStartInfo start = new(Mame)
             {
                 WorkingDirectory = work,
@@ -68,13 +81,14 @@ internal static class LisaCopTraces
                 "lisa2", "-rompath", LisaVideoProms.Directory, "-cfg_directory", work, "-nvram_directory", work,
                 "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                 "-debug", "-debugger", "none", "-seconds_to_run", (seconds + 5).ToString(CultureInfo.InvariantCulture),
-                "-autoboot_script", FindTool("LisaCopOracle.lua"), "-autoboot_delay", "0"
+                "-autoboot_script", FindTool("LisaOracle.lua"), "-autoboot_delay", "0"
             ];
 
             foreach (string argument in arguments) { start.ArgumentList.Add(argument); }
             start.Environment["RETRO_END"] = seconds.ToString(CultureInfo.InvariantCulture);
             start.Environment["RETRO_OUT"] = output;
             start.Environment["RETRO_KEYBOARD_OUT"] = keyboard;
+            start.Environment["RETRO_FLOPPY_OUT"] = floppy;
             using (Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start."))
             {
                 process.StandardOutput.ReadToEnd();
@@ -83,7 +97,8 @@ internal static class LisaCopTraces
 
             File.Exists(output).Should().BeTrue("the Lua script traces");
             File.Exists(keyboard).Should().BeTrue("the Lua script traces");
-            return (Read(output), Read(keyboard));
+            File.Exists(floppy).Should().BeTrue("the Lua script traces");
+            return (Read(output), Read(keyboard), Read(floppy));
         }
         finally
         {
@@ -95,8 +110,10 @@ internal static class LisaCopTraces
             List<ushort> addresses = [];
             foreach (string line in File.ReadLines(path))
             {
-                if (line.Length < 4 || line[3] != ':') { continue; }
-                addresses.Add(ushort.Parse(line.AsSpan(0, 3), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                int colon = line.IndexOf(':', StringComparison.Ordinal);
+                if (colon is < 3 or > 4) { continue; }
+                addresses.Add(
+                    ushort.Parse(line.AsSpan(0, colon), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
             }
 
             return addresses;
@@ -179,6 +196,15 @@ internal static class LisaCopTraces
         }
 
         actual.Count.Should().Be(expected.Count);
+    }
+
+    // MAME's lisa2 needs both sets, the machine's and the floppy disk controller's.
+    private static void SkipWithoutMame()
+    {
+        if (!File.Exists(Mame) || !File.Exists(Rom) || !File.Exists(FloppyRom))
+        {
+            Assert.Inconclusive("MAME or the Lisa 2 ROM sets (lisa2, lisa2fdc in RETROCORE_LISA_ROMS) are missing.");
+        }
     }
 
     private static string FindTool(string name)

@@ -343,10 +343,11 @@ history or all of them, asking first. No machine needs the history to start: the
 
 ### On, off and settings
 
-History is on by default, and can be turned off for all media or for one disk; a disk's own choice wins and is kept
-in the machine's state. With history off a disk keeps no versions, but the journal still keeps its latest snapshot,
-a save still keeps one backup, and Undo still works, from the journal, until the next change. Turning history off
-asks whether to keep or clear the versions already there.
+History is on by default, and can be turned off for all media or for one disk; a disk's own choice wins and is kept with
+its history in local data, so it follows the image into any machine ([decided
+2026-12-11](MachineFiles.md#decided-2026-12-11)). With history off a disk keeps no versions, but the journal still keeps
+its latest snapshot, a save still keeps one backup, and Undo still works, from the journal, until the next change.
+Turning history off asks whether to keep or clear the versions already there.
 
 | Setting | Default | What |
 | --- | --- | --- |
@@ -371,9 +372,8 @@ raw block images, after the rest is in use. Before it is offered, it needs:
   after a write succeeds;
 - what a checkpoint, a backup and a history version mean when the image is the medium.
 
-AppleSharp's Disk II write-back on motor-off stays behind its explicit writable option until AppleSharp moves onto
-machine files, if it does ([an open question there](MachineFiles.md#open-questions)); it then follows this plan, with
-write-through as the opt-in.
+AppleSharp's Disk II write-back on motor-off stays behind its explicit writable option until AppleSharp is retired
+([decided 2026-12-11](MachineFiles.md#decided-2026-12-11)); it does not move onto this plan.
 
 ## The debug protocol
 
@@ -1227,14 +1227,14 @@ After the reviews:
      adding none; a `dos` launch whose program writes its unlocked disk, stopped and launched again with a new build,
      running the build and keeping the last run's disk as `rebuilt`, said in the console and by `retro/rebuilt`), and
      the extension's `history.test.ts` (with the notice's wording, buttons and save path).
-   - **Left for later.** A revision of an image
-     written outside Retrocore that a save replaces is kept only as the save's one backup, not as a version. Chunks are
-     4 KB of the lossless snapshot rather than a Disk II's or floppy's own tracks, and the differences are by track or
-     block, not sector; by file waits for the media library's filesystems. A disk's own choice is kept in the history's
-     `medium.json`, not in the machine's state, until machine files give media ids there. The clock's tooltip cannot
-     carry the history's size (a view title's tooltip is fixed), so the gear and **Clear Media History...** say it.
-     Retrocore Desktop has no history setting of its own yet (on, 1 GB), no per-disk toggle, and no Save As, Restore to
-     Image or Compare from its list. The costs with four 32 MB ProFiles and two sessions are still to be measured.
+   - **Left for later.** A revision of an image written outside Retrocore that a save replaces is kept only as the
+     save's one backup, not as a version. Chunks are 4 KB of the lossless snapshot rather than a Disk II's or floppy's
+     own tracks, and the differences are by track or block, not sector; by file waits for the media library's
+     filesystems. A disk's own choice is kept in the history's `medium.json`, where it stays ([decided
+     2026-12-11](MachineFiles.md#decided-2026-12-11)). The clock's tooltip cannot carry the history's size (a view
+     title's tooltip is fixed), so the gear and **Clear Media History...** say it. Retrocore Desktop has no history
+     setting of its own yet (on, 1 GB), no per-disk toggle, and no Save As, Restore to Image or Compare from its list.
+     The costs with four 32 MB ProFiles and two sessions are still to be measured.
 6. **Machine files.** The [`Unsaved\` mirror](MachineFiles.md#the-unsaved-mirror), with
    [machine files](MachineFiles.md#phases)' fourth phase. A machine file's id becomes the recovery id its launches
    use, with machine files' second and third phases, and replaces Retrocore Desktop's `desktop.recoveryId` and

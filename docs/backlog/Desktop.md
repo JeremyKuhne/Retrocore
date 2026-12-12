@@ -4,17 +4,19 @@ A desktop app that runs Retrocore's machines outside VS Code, with the same mach
 options, so the shared model in [machine files](MachineFiles.md) and [saving media](MediaPersistence.md) is proven
 by a second host before it is built into both.
 
-**Status:** proposed 2026-11-14; the [spike](#phase-0-the-spike) is built and passes on Windows, with 60 Hz pacing
-still to check on a local display, and [phase 2](#phase-2-the-views-as-the-extension-has-them)'s views are built, ahead of
-phase 1's library. "Retrocore Desktop" is a working name. The [decisions](#decisions-agreed-2026-11-14) were agreed on 2026-11-14.
+**Status:** proposed 2026-11-14; the [spike](#phase-0-the-spike) is built and passes on Windows, with 60 Hz pacing still
+to check on a local display, and [phase 2](#phase-2-the-views-as-the-extension-has-them)'s views are built, ahead of
+phase 1's library. "Retrocore Desktop" is a working name. The [decisions](#decisions-agreed-2026-11-14) were agreed on
+2026-11-14. On 2026-12-11, [phase 1](#phase-1-the-shared-host-library)'s library was made the next step, before machine
+files' first phase, and AppleSharp is to be retired ([decided](#decided-2026-12-11)).
 
 ## Why
 
-The plans for machine files and media assume two hosts, VS Code and a standalone emulator, sharing machines,
-settings, the recovery journal and the history. Today the standalone emulator is AppleSharp: an SDL window for the
-Apple II alone, with its own settings and its own way of writing disks back. A second host that runs every machine,
-and looks and works like the extension's views, tests those plans where they are weakest: two processes on one
-history, machines opened outside VS Code, settings kept in step, and the UI's prompts without VS Code's dialogs.
+The plans for machine files and media assume two hosts, VS Code and a standalone emulator, sharing machines, settings,
+the recovery journal and the history. When this was proposed, the standalone emulator was AppleSharp: an SDL window for
+the Apple II alone, with its own settings and its own way of writing disks back. A second host that runs every machine,
+and looks and works like the extension's views, tests those plans where they are weakest: two processes on one history,
+machines opened outside VS Code, settings kept in step, and the UI's prompts without VS Code's dialogs.
 
 ## What there is
 
@@ -43,7 +45,8 @@ the other's internals.
 - **SDL3** for audio and game controllers, as AppleSharp and the debug host already use it; Avalonia owns the window.
 - **Native AOT** on win-x64, linux-x64 and osx-arm64. Windows is built and tested first; the others follow once the
   spike passes there.
-- **AppleSharp stays**, as the minimal SDL emulator for the Apple II.
+- **AppleSharp stayed**, as the minimal SDL emulator for the Apple II, until it was decided on 2026-12-11 to retire it
+  ([decided](#decided-2026-12-11)).
 
 ## The window
 
@@ -176,6 +179,11 @@ devices and hardware actions, and the machine configuration. `Retrocore.Debug` a
 Done when the debug host's tests pass on it unchanged and the desktop app no longer sees `Retrocore.Debug`'s
 internals.
 
+It comes next ([decided 2026-12-11](#decided-2026-12-11)), before [machine files](MachineFiles.md#phases)' first
+phase, which puts Retrocore's places (`RetrocorePlaces` and `Locations`) in it, beside `LocalData`, the recovery
+journal and the history, which move into it here. It moves the machines' hot paths into another assembly, so it needs
+the PGO assessment [AGENTS.md](../../AGENTS.md#native-aot-pgo-maintenance) asks for, and likely a refreshed profile.
+
 ### Phase 2: the views as the extension has them
 
 The Machine, Drives and Display and Sound sections with their actions: switching machines, cards, inserting and
@@ -279,5 +287,12 @@ Publishing and testing on linux-x64 and osx-arm64, with Wayland and the macOS me
 
 - **Avalonia 12 with SDL3** for audio and controllers, and Avalonia's GPU-backed Skia for the screen, proven by a spike.
 - **Windows, macOS and Linux**, with Windows tested first.
-- **AppleSharp stays** as the minimal SDL emulator.
+- **AppleSharp stays** as the minimal SDL emulator; changed on 2026-12-11, [below](#decided-2026-12-11).
 - **Retrocore Desktop** is the working name, for the window title, `src/Retrocore.Desktop` and `retrocore-desktop`.
+
+### Decided 2026-12-11
+
+Decided by the user with [machine files](MachineFiles.md#decided-2026-12-11)' open questions:
+- **AppleSharp is to be retired**, as Retrocore Desktop runs the Apple IIe and every other machine and is the
+  standalone host machine files are for.
+- **`Retrocore.Hosting` comes next**, before machine files' first phase, which builds on it.

@@ -98,7 +98,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly byte[] _ram;
     private readonly ulong[] _badParity;
     private ulong _clock;
-    private uint _errorAddress = uint.MaxValue;
+    private ushort _errorLatch = 0xFFFF;
 
     /// <summary>
     ///  Creates the board, reset.
@@ -464,8 +464,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 value = (ushort)(Video.Page << 8);
                 return BusResponse.Acknowledged;
             case IoDecode.ErrorLatch:
-                // The physical address of the last hard error over 32; before any, $FFFF, as MAME's latch reads.
-                value = (ushort)(_errorAddress >> 5);
+                value = _errorLatch;
                 return BusResponse.Acknowledged;
             case IoDecode.Status:
                 value = (ushort)(StatusFixed | Video.StatusBits | (HardError ? 0 : StatusNoHardError));
@@ -592,8 +591,10 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         bool lower = (strobes & M68000DataStrobes.Lower) != 0 && (bits & 2) != 0;
         if ((upper || lower) && HardErrorDetect && !HardError)
         {
+            // The latch holds A6-A20 in bits 1-15, and bit 0 clear for an error on a CPU access (manual section
+            // 2.7), where MAME's gives A5 in bit 0. Until the first error it reads $FFFF, as MAME's does.
             HardError = true;
-            _errorAddress = (uint)word;
+            _errorLatch = (ushort)((word >> 5) & 0xFFFE);
         }
     }
 

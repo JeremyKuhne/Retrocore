@@ -56,9 +56,9 @@ public class Scc8530Tests
         scc.ReadControl(channelB: false).Should().Be(0xA5);
 
         scc.WriteControl(channelB: false, 0x08 | 0x07);
-        scc.WriteControl(channelB: false, 0x00);
+        scc.WriteControl(channelB: false, 0xFF);
         scc.WriteControl(channelB: false, 0x08 | 0x07);
-        scc.ReadControl(channelB: false).Should().Be(0x00);
+        scc.ReadControl(channelB: false).Should().Be(0xFA, "RR15's bits 0 and 2 read 0");
     }
 
     /// <summary>
@@ -87,7 +87,15 @@ public class Scc8530Tests
         scc.ReadData(channelB: true).Should().Be(0x33);
         scc.ReadControl(channelB: true).Should().Be(0x44);
         scc.ReadControl(channelB: false).Should().Be(0x44, "channel A got nothing");
-        sent.Should().Equal((true, (byte)0x22), (true, (byte)0x33));
+
+        // WR8 and RR8 are the data port's buffers.
+        scc.WriteControl(channelB: true, 0x08 | 0x00);
+        scc.WriteControl(channelB: true, 0x44);
+        scc.ReadControl(channelB: true).Should().Be(0x44 | Scc8530.ReceiveCharacterAvailable);
+        scc.WriteControl(channelB: true, 0x08 | 0x00);
+        scc.ReadControl(channelB: true).Should().Be(0x44);
+        scc.ReadControl(channelB: true).Should().Be(0x44, "reading RR8 took the character");
+        sent.Should().Equal((true, (byte)0x22), (true, (byte)0x33), (true, (byte)0x44));
 
         static void Set(Scc8530 scc, byte register, byte value)
         {

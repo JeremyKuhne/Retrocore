@@ -390,7 +390,7 @@ public class LisaBusTests
         bus.Read(0xFC_F800, s_supervisorWord, out value);
         (value & LisaBus.StatusNoHardError).Should().Be(0);
         bus.Read(0xFC_F000, s_supervisorWord, out value);
-        value.Should().Be(0x0460 >> 5);
+        value.Should().Be((0x0460 >> 5) & 0xFFFE, "A6-A20, and bit 0 clear for a CPU access");
 
         bus.Read(0xFC_E01C, s_supervisorWord, out _);
         bus.HardError.Should().BeFalse();

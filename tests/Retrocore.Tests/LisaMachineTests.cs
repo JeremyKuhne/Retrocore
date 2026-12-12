@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Lisa as a whole: the 68000 held in reset until the I/O board's COP turns the power on, then the boot ROM's
-///  self tests, its start-up screen, and a boot from a floppy disk.
+///  self tests and a boot from a floppy disk.
 /// </summary>
 /// <remarks>
 ///  <para>

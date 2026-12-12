@@ -63,7 +63,8 @@ public sealed class LisaMachine
     public M68000Processor<LisaBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the 68000 clocks since power-up the machine has run to.
+    ///  Gets the clock, in 68000 clocks since power-up, the next step starts at. The boards run to it at the start of
+    ///  that step, or at the end of <see cref="RunTo"/>.
     /// </summary>
     public ulong Clock => _clock;
 
@@ -73,42 +74,38 @@ public sealed class LisaMachine
     public bool IsRunning => _running;
 
     /// <summary>
-    ///  Runs the 68000 one bus cycle or internal slot, or, while it waits in reset, the boards one COP cycle.
+    ///  Runs the boards to <see cref="Clock"/>, then the 68000 one bus cycle or internal slot, or, while the power is
+    ///  off, moves the clock on to the end of the COPs' next cycle.
     /// </summary>
     public void Step()
     {
-        if (_running && !Bus.Cops.PowerOn)
+        Bus.RunTo(_clock);
+        if (!Bus.Cops.PowerOn)
         {
+            // The boards have run to the clock, so the COP's next cycle ends after it.
             _running = false;
+            _clock = Bus.Cops.NextCycleClock;
+            return;
         }
 
         if (!_running)
         {
-            if (Bus.Cops.PowerOn)
-            {
-                // The 68000 leaves reset in step with the memory cycles (see LisaBus).
-                _clock += (LisaBus.MemoryCycleClocks - (_clock % LisaBus.MemoryCycleClocks)) % LisaBus.MemoryCycleClocks;
-                Bus.Reset();
-                Processor.Reset();
-                _start = _clock - Processor.Clocks;
-                _running = true;
-            }
-            else
-            {
-                _clock = Bus.Cops.NextCycleClock;
-                Bus.RunTo(_clock);
-                return;
-            }
+            // The 68000 leaves reset in step with the memory cycles (see LisaBus).
+            _clock += (LisaBus.MemoryCycleClocks - (_clock % LisaBus.MemoryCycleClocks)) % LisaBus.MemoryCycleClocks;
+            Bus.RunTo(_clock);
+            Bus.Reset();
+            Processor.Reset();
+            _start = _clock - Processor.Clocks;
+            _running = true;
         }
 
-        Bus.RunTo(_clock);
         Processor.InterruptLevel = Bus.InterruptLevel;
         Processor.Step();
         _clock = _start + Processor.Clocks;
     }
 
     /// <summary>
-    ///  Runs the machine until its clock reaches <paramref name="clocks"/>.
+    ///  Runs the machine until its clock reaches <paramref name="clocks"/>, and the boards to its clock.
     /// </summary>
     /// <param name="clocks">The 68000 clocks since power-up to run to.</param>
     public void RunTo(ulong clocks)
@@ -117,5 +114,7 @@ public sealed class LisaMachine
         {
             Step();
         }
+
+        Bus.RunTo(_clock);
     }
 }

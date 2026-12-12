@@ -13,11 +13,12 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   A channel's control port reaches its registers through WR0: a write to WR0 sets the register pointer in bits
 ///   0-2, and command 1 (bits 3-5 <c>001</c>) adds 8 to it. The next access to the control port reads or writes the
-///   register the pointer selects and returns the pointer to 0. WR9 and RR2 are shared by both channels; a read of
+///   register the pointer selects and returns the pointer to 0. WR2 and WR9 are shared by both channels; a read of
 ///   RR2 on channel A gives WR2's vector, and on channel B the vector as modified by status (here, unmodified, as no
-///   interrupt is pending). RR3, the interrupt pending bits, reads 0 on channel B. RR8 reads the receive buffer, RR12
-///   and RR13 the time constant in WR12 and WR13, RR15 WR15; RR4-RR7 and RR9-RR11 and RR14 read as RR0-RR3, RR13,
-///   RR10 and RR15 do on the NMOS part.
+///   interrupt is pending). RR3, the interrupt pending bits, reads 0 on channel B. RR8 and WR8 are the data port's
+///   receive and transmit buffers, RR12 and RR13 read the time constant in WR12 and WR13, and RR15 reads WR15 with
+///   its unused bits 0 and 2 clear; RR4-RR7 and RR9-RR11 and RR14 read as RR0-RR3, RR13, RR10 and RR15 do on the
+///   NMOS part.
 ///  </para>
 ///  <para>
 ///   In local loopback (WR14 bit 4), a character written to the data port with the transmitter enabled (WR5 bit 3)
@@ -110,11 +111,12 @@ public sealed class Scc8530
             1 or 5 => _special[channel],
             2 or 6 => _write[0][2],
             3 or 7 => 0,
-            8 => 0,
+            8 => ReadData(channelB),
             9 or 13 => _write[channel][13],
             10 or 14 => 0,
             12 => _write[channel][12],
-            _ => _write[channel][15]
+            // Bits 0 and 2 of WR15 are unused and read 0.
+            _ => (byte)(_write[channel][15] & 0xFA)
         };
     }
 
@@ -148,6 +150,9 @@ public sealed class Scc8530
                         break;
                 }
 
+                break;
+            case 8:
+                WriteData(channelB, value);
                 break;
             case 2:
                 // The interrupt vector is shared.

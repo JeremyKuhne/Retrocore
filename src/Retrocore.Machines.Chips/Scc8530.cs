@@ -11,14 +11,14 @@ namespace Retrocore.Machines.Chips;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A channel's control port reaches its registers through WR0: a write to WR0 sets the register pointer in bits
-///   0-2, and command 1 (bits 3-5 <c>001</c>) adds 8 to it. The next access to the control port reads or writes the
-///   register the pointer selects and returns the pointer to 0. WR2 and WR9 are shared by both channels; a read of
-///   RR2 on channel A gives WR2's vector, and on channel B the vector as modified by status (here, unmodified, as no
-///   interrupt is pending). RR3, the interrupt pending bits, reads 0 on channel B. RR8 and WR8 are the data port's
-///   receive and transmit buffers, RR12 and RR13 read the time constant in WR12 and WR13, and RR15 reads WR15 with
-///   its unused bits 0 and 2 clear; RR4-RR7 and RR9-RR11 and RR14 read as RR0-RR3, RR13, RR10 and RR15 do on the
-///   NMOS part.
+///   A channel's control port reaches its registers through WR0: a write to WR0 sets the register pointer in bits 0-2,
+///   and command 1 (bits 3-5 <c>001</c>) adds 8 to it. The next access to the control port reads or writes the register
+///   the pointer selects and returns the pointer to 0. WR2 and WR9 are shared by both channels; a read of RR2 on
+///   channel A gives WR2's vector, and on channel B the vector unmodified, as MAME's does (the chip's would carry
+///   status, 011 with no interrupt pending). RR3, the interrupt pending bits, reads 0 on channel B. RR8 and WR8 are the
+///   data port's receive and transmit buffers, RR12 and RR13 read the time constant in WR12 and WR13, and RR15 reads
+///   WR15 with its unused bits 0 and 2 clear; RR4-RR7 and RR9-RR11 and RR14 read as RR0-RR3, RR13, RR10 and RR15 do on
+///   the NMOS part.
 ///  </para>
 ///  <para>
 ///   In local loopback (WR14 bit 4), a character written to the data port with the transmitter enabled (WR5 bit 3)

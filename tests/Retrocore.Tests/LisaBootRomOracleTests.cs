@@ -24,9 +24,9 @@ namespace Retrocore.Tests;
 ///   MAME interleaves the processors, so the comparison stops there.
 ///  </para>
 ///  <para>
-///   MAME runs the 68000 from power-up, as its <c>lisa.cpp</c> holds it in reset only until the machine's reset ends;
-///   ours waits for the COP to turn the power on, as the Lisa does. The boot ROM doesn't see the difference until it
-///   talks to the COP.
+///   MAME runs the 68000 from power-up, as the reset that follows its <c>lisa.cpp</c>'s <c>machine_start</c> resumes
+///   the 68000 that suspended (its trace starts at clock 36); ours waits for the COP to turn the power on, as the Lisa
+///   does. The boot ROM doesn't see the difference until it talks to the COP.
 ///  </para>
 /// </remarks>
 [TestClass]

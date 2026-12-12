@@ -65,40 +65,8 @@ internal static class LisaMameTraces
         string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
         {
-            string output = Path.Join(work, "io.log");
-            string keyboard = Path.Join(work, "keyboard.log");
-            string floppy = Path.Join(work, "floppy.log");
-            ProcessStartInfo start = new(Mame)
-            {
-                WorkingDirectory = work,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-
-            string[] arguments =
-            [
-                "lisa2", "-rompath", LisaVideoProms.Directory, "-cfg_directory", work, "-nvram_directory", work,
-                "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
-                "-debug", "-debugger", "none", "-seconds_to_run", (seconds + 5).ToString(CultureInfo.InvariantCulture),
-                "-autoboot_script", FindTool("LisaOracle.lua"), "-autoboot_delay", "0"
-            ];
-
-            foreach (string argument in arguments) { start.ArgumentList.Add(argument); }
-            start.Environment["RETRO_END"] = seconds.ToString(CultureInfo.InvariantCulture);
-            start.Environment["RETRO_OUT"] = output;
-            start.Environment["RETRO_KEYBOARD_OUT"] = keyboard;
-            start.Environment["RETRO_FLOPPY_OUT"] = floppy;
-            using (Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start."))
-            {
-                process.StandardOutput.ReadToEnd();
-                process.WaitForExit(300_000).Should().BeTrue("MAME finishes");
-            }
-
-            File.Exists(output).Should().BeTrue("the Lua script traces");
-            File.Exists(keyboard).Should().BeTrue("the Lua script traces");
-            File.Exists(floppy).Should().BeTrue("the Lua script traces");
-            return (Read(output), Read(keyboard), Read(floppy));
+            Run(work, seconds, main: false);
+            return (Read(Path.Join(work, "io.log")), Read(Path.Join(work, "keyboard.log")), Read(Path.Join(work, "floppy.log")));
         }
         finally
         {
@@ -118,6 +86,78 @@ internal static class LisaMameTraces
 
             return addresses;
         }
+    }
+
+    /// <summary>
+    ///  Runs MAME's Lisa 2 from power-up and traces the 68000.
+    /// </summary>
+    /// <param name="seconds">The emulated seconds to run.</param>
+    /// <returns>
+    ///  The address of each instruction the 68000 ran, skipped ones left out, with the 68000's clocks when it started.
+    /// </returns>
+    public static List<(uint Address, ulong Clocks)> RunMameMain(int seconds)
+    {
+        string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
+        try
+        {
+            Run(work, seconds, main: true);
+            List<(uint Address, ulong Clocks)> instructions = [];
+            foreach (string line in File.ReadLines(Path.Join(work, "main.log")))
+            {
+                // "36 FE00F6: move.w ...", or a note such as "   (interrupted at FE0DA2, IRQ 64)".
+                int space = line.IndexOf(' ', StringComparison.Ordinal);
+                if (space <= 0 || line.Length < space + 8 || line[space + 7] != ':') { continue; }
+                instructions.Add((
+                    uint.Parse(line.AsSpan(space + 1, 6), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+                    ulong.Parse(line.AsSpan(0, space), NumberStyles.None, CultureInfo.InvariantCulture)));
+            }
+
+            return instructions;
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    // Runs MAME with the Lua script, leaving the traces in the work folder.
+    private static void Run(string work, int seconds, bool main)
+    {
+        string output = Path.Join(work, "io.log");
+        string keyboard = Path.Join(work, "keyboard.log");
+        string floppy = Path.Join(work, "floppy.log");
+        ProcessStartInfo start = new(Mame)
+        {
+            WorkingDirectory = work,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
+        string[] arguments =
+        [
+            "lisa2", "-rompath", LisaVideoProms.Directory, "-cfg_directory", work, "-nvram_directory", work,
+            "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
+            "-debug", "-debugger", "none", "-seconds_to_run", (seconds + 5).ToString(CultureInfo.InvariantCulture),
+            "-autoboot_script", FindTool("LisaOracle.lua"), "-autoboot_delay", "0"
+        ];
+
+        foreach (string argument in arguments) { start.ArgumentList.Add(argument); }
+        start.Environment["RETRO_END"] = seconds.ToString(CultureInfo.InvariantCulture);
+        start.Environment["RETRO_OUT"] = output;
+        start.Environment["RETRO_KEYBOARD_OUT"] = keyboard;
+        start.Environment["RETRO_FLOPPY_OUT"] = floppy;
+        if (main) { start.Environment["RETRO_MAIN_OUT"] = Path.Join(work, "main.log"); }
+        using (Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start."))
+        {
+            process.StandardOutput.ReadToEnd();
+            process.WaitForExit(300_000).Should().BeTrue("MAME finishes");
+        }
+
+        File.Exists(output).Should().BeTrue("the Lua script traces");
+        File.Exists(keyboard).Should().BeTrue("the Lua script traces");
+        File.Exists(floppy).Should().BeTrue("the Lua script traces");
+        if (main) { File.Exists(Path.Join(work, "main.log")).Should().BeTrue("the Lua script traces"); }
     }
 
     /// <summary>

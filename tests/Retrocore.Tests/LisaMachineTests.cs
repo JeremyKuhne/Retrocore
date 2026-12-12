@@ -1,0 +1,95 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Lisa;
+using Retrocore.Media;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Lisa as a whole: the 68000 held in reset until the I/O board's COP turns the power on, then the boot ROM's
+///  self tests, its start-up screen, and a boot from a floppy disk.
+/// </summary>
+/// <remarks>
+///  <para>
+///   All but the first need MAME's <c>lisa2</c>, <c>lisa2fdc</c> and <c>lisavideo</c> sets (see
+///   <see cref="LisaRoms"/>), and the boot needs the TOSEC images (see <see cref="LisaDiskController"/>); without them
+///   they are inconclusive.
+///  </para>
+/// </remarks>
+[TestClass]
+public class LisaMachineTests
+{
+    // In the Rev H boot ROM: the 68000's first instruction, from the reset vector, and the branch taken when the self
+    // tests found no error (at $FE13C4, D7 masked with $0E7FFFFF is 0).
+    private const uint ResetEntry = 0xFE_00F6;
+    private const uint TestsPassed = 0xFE_15E6;
+
+    // Where the boot ROM loads a floppy's boot sectors and starts them.
+    private const uint BootEntry = 0x02_0000;
+
+    /// <summary>
+    ///  With COP firmware that never turns the power on, the 68000 never leaves reset, while the boards run.
+    /// </summary>
+    [TestMethod]
+    public void The68000WaitsForThePower()
+    {
+        LisaMachine machine = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
+        machine.RunTo(LisaMachine.ClocksPerSecond / 5);
+        machine.IsRunning.Should().BeFalse();
+        machine.Processor.Clocks.Should().Be(0);
+        machine.Bus.Video.Clock.Should().BeGreaterThanOrEqualTo(LisaMachine.ClocksPerSecond / 5);
+        machine.Clock.Should().BeGreaterThanOrEqualTo(LisaMachine.ClocksPerSecond / 5);
+    }
+
+    /// <summary>
+    ///  The COP turns the power on about 75 ms after power-up; the 68000 then takes its reset exception, in step with
+    ///  the memory cycles, and starts at the boot ROM's entry.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void PowerOnStartsTheBootRom()
+    {
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaRoms.RunUntil(machine, ResetEntry, seconds: 0.2).Should().BeTrue();
+        ulong start = machine.Clock - machine.Processor.Clocks;
+        (start % LisaBus.MemoryCycleClocks).Should().Be(0);
+        ((double)start / LisaMachine.ClocksPerSecond).Should().BeApproximately(0.075, 0.001);
+        machine.Bus.Cops.PowerOn.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  With 1 MB and no disk, the boot ROM's self tests (CPU board, memory, I/O board) find no error.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void BootRomSelfTestsPass()
+    {
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue("the self tests finish without an error");
+        (machine.Processor.Registers.D7 & 0x0E7F_FFFF).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The boot ROM reads LisaTest's boot sectors from the floppy drive and starts them, and LisaTest runs.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void BootsLisaTestFromTheFloppyDrive()
+    {
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        string image = Path.Join(LisaDiskController.DiskDirectory(), "LisaTest (1984)(Apple)(Disk 1 of 2).image");
+        machine.Bus.Floppy.Drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(image)));
+
+        LisaRoms.RunUntil(machine, BootEntry, seconds: 30).Should().BeTrue("the boot ROM starts the boot sectors");
+        machine.RunTo(machine.Clock + (5 * LisaMachine.ClocksPerSecond));
+        while (!machine.Processor.IsInstructionBoundary)
+        {
+            machine.Step();
+        }
+
+        machine.Processor.IsHalted.Should().BeFalse();
+        machine.Processor.Registers.ProgramCounter.Should().BeLessThan(0xFE_0000u, "LisaTest runs from memory");
+    }
+}

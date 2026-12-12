@@ -12,22 +12,28 @@ namespace Retrocore.Machines.Lisa;
 /// <summary>
 ///  The Lisa's processor board as the 68000 sees it: the MMU, main memory, the boot ROM and the MMU's registers in
 ///  special I/O, the video, and the board's latches, video address latch, memory error latch and status register in
-///  I/O space; and of the I/O board, so far, its two VIAs, the COPs and the floppy disk controller.
+///  I/O space; and of the I/O board, so far, its two VIAs, the serial controller, the COPs and the floppy disk
+///  controller.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The I/O board's VIAs answer at <c>$DD81</c> (the keyboard VIA, registers two bytes apart) and <c>$D901</c> (the
 ///   parallel port VIA, eight apart), on the low byte of the bus, as the manual's figures 2-12 and 2-13 give them,
 ///   ending their cycles with VPA; the floppy disk controller's shared RAM answers at <c>$C001</c>-<c>$C7FF</c>, on the
-///   low byte too (see <see cref="LisaFloppyController"/>). The serial controller comes in a later slice; until then an
-///   access to it, or to an address in <c>$C000</c>-<c>$DFFF</c> nothing answers, ends in a bus error, as a cycle
-///   nothing answers does on the Lisa, whose bus timer ends it after 30-300 µs. The expansion slots,
+///   low byte too (see <see cref="LisaFloppyController"/>), and the serial controller's ports at <c>$D241</c>-<c>$D247</c>
+///   (manual section 2.5.2). An access to an address in <c>$C000</c>-<c>$DFFF</c> nothing answers ends in a bus error,
+///   as a cycle nothing answers does on the Lisa, whose bus timer ends it after 30-300 µs. The expansion slots,
 ///   <c>$0000</c>-<c>$BFFF</c>, are empty and read <c>$FFFF</c>, as MAME's do.
 ///  </para>
 ///  <para>
-///   Main memory starts at physical address 0 and is <see cref="RamSize"/> bytes; an access above it ends in a bus
-///   error. Where the memory boards sit for sizes under 2 MB, and what the boot ROM expects of the space above them,
-///   is still to check against the boot ROM.
+///   Main memory starts at physical address 0 and is <see cref="RamSize"/> bytes. Above it, up to 2 MB, a read gives
+///   0 and a write is lost, with no bus error: the boot ROM sizes memory by writing and reading back patterns in each
+///   128K, before it has set up the bus error vector, so it expects the cycle to end. (MAME's Lisa always has 2 MB.)
+///  </para>
+///  <para>
+///   Memory cycles keep step with the video's: a bus cycle (but an interrupt acknowledge) starts only on a 68000 clock
+///   that is a multiple of 4, as in MAME's <c>lisammu.cpp</c>, waiting for it otherwise. The clock is the one the
+///   board last ran to (<see cref="RunTo"/>), which the 68000's owner sets to the start of each of its cycles.
 ///  </para>
 ///  <para>
 ///   Sources: the Lisa Hardware Reference Manual (May 1983) sections 2.3-2.8 and 4.7, and MAME's <c>lisa.cpp</c> and
@@ -47,16 +53,27 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public const int MaximumRamSize = 0x20_0000;
 
     /// <summary>
-    ///  The status register's bits the video doesn't drive: bits 0 and 1, the soft and hard memory errors, active low,
-    ///  read 1 with no memory error; bit 7 reads 1, and bit 3, the bus timeout, 0, as MAME's do.
+    ///  The status register's bits neither the video nor a memory error drives: bit 0, the soft memory error (active
+    ///  low; there are no ECC boards), and bit 7 read 1, and bit 3, the bus timeout, 0, as MAME's do. Bit 1, the hard
+    ///  memory error, is active low too (see <see cref="HardError"/>).
     /// </summary>
-    public const ushort StatusFixed = 0x0083;
+    public const ushort StatusFixed = 0x0081;
+
+    /// <summary>
+    ///  The status register's hard memory error bit, which reads 1 with no error.
+    /// </summary>
+    public const ushort StatusNoHardError = 0x0002;
 
     /// <summary>
     ///  The 68000 clocks in a cycle of the VIAs' clock, the 68000's E clock, on the Lisa and Lisa 2/5 (MAME gives the
     ///  Lisa 2/10's and the Macintosh XL's VIAs a cycle of four 68000 clocks).
     /// </summary>
     public const int ClocksPerViaCycle = 10;
+
+    /// <summary>
+    ///  The 68000 clocks a memory cycle is aligned to.
+    /// </summary>
+    public const int MemoryCycleClocks = 4;
 
     // Special I/O decodes the logical address. The manual's section 2.4 gives the fields: bits 14-16 clear for the
     // boot ROM and 010 for the MMU's registers, bits 17-23 a register's segment, and bit 3 the origin (1) or the
@@ -74,9 +91,14 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const uint KeyboardViaEnd = 0xDDA0;
     private const uint ParallelViaStart = 0xD900;
     private const uint ParallelViaEnd = 0xD980;
+    private const uint SccStart = 0xD240;
+    private const uint SccEnd = 0xD248;
 
     private readonly byte[] _rom;
     private readonly byte[] _ram;
+    private readonly ulong[] _badParity;
+    private ulong _clock;
+    private uint _errorAddress = uint.MaxValue;
 
     /// <summary>
     ///  Creates the board, reset.
@@ -130,6 +152,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         _rom = bootRom.ToArray();
         _ram = new byte[ramSize];
+        _badParity = new ulong[ramSize / 64];
         Video = new LisaVideo(videoProm, _ram);
         KeyboardVia = new Via6522(ViaClock);
         ParallelVia = new Via6522(ViaClock);
@@ -175,8 +198,13 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public Via6522 ParallelVia { get; }
 
     /// <summary>
-    ///  Gets the I/O board's and the keyboard's COPs, which run from power-up: the 68000 is to be held in reset until
-    ///  <see cref="LisaCops.PowerOn"/>.
+    ///  Gets the I/O board's serial controller, for the two serial ports.
+    /// </summary>
+    public Scc8530 Scc { get; } = new();
+
+    /// <summary>
+    ///  Gets the I/O board's and the keyboard's COPs, which run from power-up; the 68000 waits in reset until
+    ///  <see cref="LisaCops.PowerOn"/> (see <see cref="LisaMachine"/>).
     /// </summary>
     public LisaCops Cops { get; }
 
@@ -186,12 +214,15 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public LisaFloppyController Floppy { get; }
 
     /// <summary>
-    ///  Gets the interrupt level the boards request: 2 for the keyboard VIA, else 1 for the vertical retrace interrupt,
-    ///  the parallel port VIA or the floppy disk controller, else 0. All are autovectored.
+    ///  Gets the interrupt level the boards request: 7 for a hard memory error, else 2 for the keyboard VIA, else 1 for
+    ///  the vertical retrace interrupt, the parallel port VIA or the floppy disk controller, else 0. All are
+    ///  autovectored.
     /// </summary>
-    public int InterruptLevel => KeyboardVia.InterruptRequested
-        ? 2
-        : Video.InterruptRequest || ParallelVia.InterruptRequested || Floppy.InterruptRequest ? 1 : 0;
+    public int InterruptLevel => HardError
+        ? 7
+        : KeyboardVia.InterruptRequested
+            ? 2
+            : Video.InterruptRequest || ParallelVia.InterruptRequested || Floppy.InterruptRequest ? 1 : 0;
 
     /// <summary>
     ///  Runs the video, the VIAs, the COPs and the floppy disk controller to a 68000 clock, all but the video in step,
@@ -204,6 +235,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public void RunTo(ulong clocks)
     {
         Video.RunTo(clocks);
+        _clock = clocks;
         long cycles = (long)(clocks / ClocksPerViaCycle);
         while (true)
         {
@@ -250,6 +282,20 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public bool HardErrorDetect { get; private set; }
 
     /// <summary>
+    ///  Gets whether a hard memory error is latched: the 68000 read a byte written with bad parity while
+    ///  <see cref="HardErrorDetect"/> was set. It requests the level 7 interrupt, clears the status register's bit 1,
+    ///  and holds the error address latch (<c>$F000</c>), until the latch at <c>$E01C</c> masks detection.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Parity is odd and byte-wide (manual section 5.3.2): a write while <see cref="DiagnosticTwo"/> is set stores
+    ///   bad parity with the bytes it writes, any other write good parity, and a read checks only the bytes it reads.
+    ///   The video's reads, which on the Lisa report a bad word 60 times a second, are not checked here.
+    ///  </para>
+    /// </remarks>
+    public bool HardError { get; private set; }
+
+    /// <summary>
     ///  Resets the board: setup mode in context 0, interrupts and error detection off, and the video address latch at
     ///  <see cref="LisaVideo.PageAtReset"/>, and the VIAs reset. Memory, the MMU's registers, the video's timing, the
     ///  COPs and the floppy disk controller keep on.
@@ -261,9 +307,11 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         DiagnosticTwo = false;
         SoftErrorDetect = false;
         HardErrorDetect = false;
+        HardError = false;
         Video.Reset();
         KeyboardVia.Reset();
         ParallelVia.Reset();
+        Scc.Reset();
     }
 
     /// <inheritdoc/>
@@ -276,19 +324,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             return BusResponse.Peripheral;
         }
 
-        switch (Mmu.Translate(address, access.IsSupervisor, write: false, out uint physical))
-        {
-            case LisaSpace.Memory:
-                if (physical >= (uint)_ram.Length) { return BusResponse.BusError; }
-                value = BinaryPrimitives.ReadUInt16BigEndian(_ram.AsSpan((int)(physical & ~1u)));
-                return BusResponse.Acknowledged;
-            case LisaSpace.SpecialIo:
-                return ReadSpecial(physical, out value);
-            case LisaSpace.Io:
-                return ReadIo(physical, access.Strobes, out value);
-            default:
-                return BusResponse.BusError;
-        }
+        return ReadDecoded(address, access, out value).Delayed(PhaseWait);
     }
 
     /// <inheritdoc/>
@@ -299,13 +335,51 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             return BusResponse.BusError;
         }
 
+        return WriteDecoded(address, access, value).Delayed(PhaseWait);
+    }
+
+    // The clocks to the next memory cycle's start.
+    private int PhaseWait => (int)((MemoryCycleClocks - (_clock % MemoryCycleClocks)) % MemoryCycleClocks);
+
+    private BusResponse ReadDecoded(uint address, M68000BusAccess access, out ushort value)
+    {
+        value = 0;
+        switch (Mmu.Translate(address, access.IsSupervisor, write: false, out uint physical))
+        {
+            case LisaSpace.Memory:
+                if (physical >= (uint)_ram.Length) { return BusResponse.Acknowledged; }
+                int word = (int)(physical & ~1u);
+                value = BinaryPrimitives.ReadUInt16BigEndian(_ram.AsSpan(word));
+                CheckParity(word, access.Strobes);
+                return BusResponse.Acknowledged;
+            case LisaSpace.SpecialIo:
+                return ReadSpecial(physical, out value);
+            case LisaSpace.Io:
+                return ReadIo(physical, access.Strobes, out value);
+            default:
+                return BusResponse.BusError;
+        }
+    }
+
+    private BusResponse WriteDecoded(uint address, M68000BusAccess access, ushort value)
+    {
         switch (Mmu.Translate(address, access.IsSupervisor, write: true, out uint physical))
         {
             case LisaSpace.Memory:
-                if (physical >= (uint)_ram.Length) { return BusResponse.BusError; }
+                if (physical >= (uint)_ram.Length) { return BusResponse.Acknowledged; }
                 int even = (int)(physical & ~1u);
-                if ((access.Strobes & M68000DataStrobes.Upper) != 0) { _ram[even] = (byte)(value >> 8); }
-                if ((access.Strobes & M68000DataStrobes.Lower) != 0) { _ram[even + 1] = (byte)value; }
+                if ((access.Strobes & M68000DataStrobes.Upper) != 0)
+                {
+                    _ram[even] = (byte)(value >> 8);
+                    SetParity(even);
+                }
+
+                if ((access.Strobes & M68000DataStrobes.Lower) != 0)
+                {
+                    _ram[even + 1] = (byte)value;
+                    SetParity(even + 1);
+                }
+
                 return BusResponse.Acknowledged;
             case LisaSpace.SpecialIo:
                 return WriteSpecial(physical, access.Strobes, value);
@@ -379,6 +453,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case IoDecode.ParallelVia:
                 value = ReadVia(ParallelVia, (byte)((address >> 3) & 0xF), strobes);
                 return BusResponse.Peripheral;
+            case IoDecode.Scc:
+                value = ReadScc(address, strobes);
+                return BusResponse.Acknowledged;
             case IoDecode.Latches:
                 // A read sets or clears a latch as a write does, and reads nothing in particular.
                 Latch(address);
@@ -387,11 +464,11 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 value = (ushort)(Video.Page << 8);
                 return BusResponse.Acknowledged;
             case IoDecode.ErrorLatch:
-                // No memory error is recorded until memory errors are emulated; $FFFF is what MAME's latch reads with none.
-                value = 0xFFFF;
+                // The physical address of the last hard error over 32; before any, $FFFF, as MAME's latch reads.
+                value = (ushort)(_errorAddress >> 5);
                 return BusResponse.Acknowledged;
             case IoDecode.Status:
-                value = (ushort)(StatusFixed | Video.StatusBits);
+                value = (ushort)(StatusFixed | Video.StatusBits | (HardError ? 0 : StatusNoHardError));
                 return BusResponse.Acknowledged;
             default:
                 return BusResponse.BusError;
@@ -412,6 +489,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case IoDecode.ParallelVia:
                 WriteVia(ParallelVia, (byte)((address >> 3) & 0xF), strobes, value);
                 return BusResponse.Peripheral;
+            case IoDecode.Scc:
+                WriteScc(address, strobes, value);
+                return BusResponse.Acknowledged;
             case IoDecode.Latches:
                 Latch(address);
                 return BusResponse.Acknowledged;
@@ -438,6 +518,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         >= FloppyRamStart and < FloppyRamEnd => IoDecode.FloppyRam,
         >= KeyboardViaStart and < KeyboardViaEnd => IoDecode.KeyboardVia,
         >= ParallelViaStart and < ParallelViaEnd => IoDecode.ParallelVia,
+        >= SccStart and < SccEnd => IoDecode.Scc,
         < BoardStart => IoDecode.None,
         < 0x1_0000 => (IoDecode)((int)IoDecode.Latches + (int)((address >> 11) & 3)),
         _ => IoDecode.None
@@ -473,7 +554,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 Video.InterruptEnabled = set;
                 break;
             default:
+                // $E01E detects hard errors and $E01C masks them, ending a latched error.
                 HardErrorDetect = set;
+                if (!set) { HardError = false; }
                 break;
         }
     }
@@ -486,6 +569,55 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private static void WriteVia(Via6522 via, byte register, M68000DataStrobes strobes, ushort value)
     {
         if ((strobes & M68000DataStrobes.Lower) != 0) { via.Write(register, (byte)value); }
+    }
+
+    // A byte's parity bit records only whether it is bad.
+    private void SetParity(int address)
+    {
+        ulong bit = 1UL << (address & 63);
+        if (DiagnosticTwo)
+        {
+            _badParity[address >> 6] |= bit;
+        }
+        else
+        {
+            _badParity[address >> 6] &= ~bit;
+        }
+    }
+
+    private void CheckParity(int word, M68000DataStrobes strobes)
+    {
+        ulong bits = _badParity[word >> 6] >> (word & 63);
+        bool upper = (strobes & M68000DataStrobes.Upper) != 0 && (bits & 1) != 0;
+        bool lower = (strobes & M68000DataStrobes.Lower) != 0 && (bits & 2) != 0;
+        if ((upper || lower) && HardErrorDetect && !HardError)
+        {
+            HardError = true;
+            _errorAddress = (uint)word;
+        }
+    }
+
+    // The serial controller is on the low byte of the bus: A1 selects channel A, A2 the data port.
+    private ushort ReadScc(uint address, M68000DataStrobes strobes)
+    {
+        if ((strobes & M68000DataStrobes.Lower) == 0) { return 0xFFFF; }
+        bool channelB = (address & 2) == 0;
+        byte value = (address & 4) != 0 ? Scc.ReadData(channelB) : Scc.ReadControl(channelB);
+        return (ushort)(0xFF00 | value);
+    }
+
+    private void WriteScc(uint address, M68000DataStrobes strobes, ushort value)
+    {
+        if ((strobes & M68000DataStrobes.Lower) == 0) { return; }
+        bool channelB = (address & 2) == 0;
+        if ((address & 4) != 0)
+        {
+            Scc.WriteData(channelB, (byte)value);
+        }
+        else
+        {
+            Scc.WriteControl(channelB, (byte)value);
+        }
     }
 
     // The floppy disk controller's RAM is on the low byte of the bus, as the VIAs are; its high byte reads $FF here

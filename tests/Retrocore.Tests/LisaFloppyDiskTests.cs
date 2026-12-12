@@ -54,6 +54,42 @@ public class LisaFloppyDiskTests
     }
 
     /// <summary>
+    ///  Sectors written through the controller's program land in the image and read back, and the sectors around
+    ///  them are untouched.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void WritesSectors()
+    {
+        LisaDiskController controller = LisaDiskController.Start(BootDisk);
+        DiskCopyImage original = DiskCopyImage.Load(controller.Disk.ToImage());
+        Random random = new(1983);
+        foreach ((int track, int sector) in (ReadOnlySpan<(int, int)>)[(0, 5), (40, 0), (79, 7), (40, 9)])
+        {
+            byte[] tags = new byte[DiskCopyImage.TagSize];
+            byte[] data = new byte[DiskCopyImage.SectorSize];
+            random.NextBytes(tags);
+            random.NextBytes(data);
+            controller.ShouldWrite(track, sector, tags, data);
+            controller.Disk.SectorTags(track, side: 0, sector).ToArray().Should().Equal(tags);
+            controller.Disk.SectorData(track, side: 0, sector).ToArray().Should().Equal(data);
+            controller.ShouldRead(track, sector);
+        }
+
+        controller.Disk.IsDirty.Should().BeTrue();
+        controller.ShouldRead(track: 40, sector: 1);
+        controller.Disk.SectorData(40, side: 0, 1).ToArray().Should().Equal(original.SectorData(40, 0, 1).ToArray());
+        controller.Disk.SectorData(0, side: 0, 4).ToArray().Should().Equal(original.SectorData(0, 0, 4).ToArray());
+
+        controller.Bus.Floppy.Drive.IsWriteProtected = true;
+        controller.Command(0x85, 0xFF);
+        controller.Command(0x81, 0x01, 0x80, 0x00, 0x02, 0x00, 0x00, 0xFF);
+        controller.WaitForInterrupt();
+        controller.Read(8).Should().NotBe(0, "the disk is write-protected");
+        controller.Disk.SectorData(0, side: 0, 2).ToArray().Should().Equal(original.SectorData(0, 0, 2).ToArray());
+    }
+
+    /// <summary>
     ///  A sector in each zone of every disk of the set, read out of order.
     /// </summary>
     [TestMethod]

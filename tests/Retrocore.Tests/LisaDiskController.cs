@@ -102,6 +102,37 @@ internal sealed class LisaDiskController
     }
 
     /// <summary>
+    ///  Writes a sector through the controller's write command and checks that the write succeeds.
+    /// </summary>
+    /// <param name="track">The track.</param>
+    /// <param name="sector">The sector.</param>
+    /// <param name="tags">The 12 tag bytes.</param>
+    /// <param name="data">The 512 data bytes.</param>
+    public void ShouldWrite(int track, int sector, ReadOnlySpan<byte> tags, ReadOnlySpan<byte> data)
+    {
+        RunUntil(() => !Bus.Floppy.IsDisabled, seconds: 1);
+        for (int i = 0; i < tags.Length; i++)
+        {
+            Bus.Floppy.TryWrite(0x1F4 + i, tags[i]).Should().BeTrue();
+        }
+
+        for (int i = 0; i < data.Length; i++)
+        {
+            Bus.Floppy.TryWrite(0x200 + i, data[i]).Should().BeTrue();
+        }
+
+        Command(0x85, 0xFF);
+        Command(0x81, 0x01, 0x80, 0x00, (byte)sector, (byte)track, 0x00, 0xFF);
+        WaitForInterrupt();
+        Read(8).Should().Be(0, $"track {track}, sector {sector} writes");
+    }
+
+    /// <summary>
+    ///  Waits for the program to request an interrupt, as it does when a command finishes.
+    /// </summary>
+    public void WaitForInterrupt() => RunUntil(() => Bus.Floppy.InterruptRequest, seconds: 3);
+
+    /// <summary>
     ///  Writes a command's parameters, then its command byte, and waits for the program to take it.
     /// </summary>
     /// <param name="bytes">The command byte, then the parameters from <c>$0001</c>.</param>

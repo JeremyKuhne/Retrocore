@@ -102,7 +102,7 @@ public class LisaSonyDriveTests
         LisaSonyDrive drive = new();
         DiskCopyImage disk = Blank();
         drive.Insert(disk);
-        drive.Tick().Should().BeFalse("the motor is off");
+        drive.Tick(writing: false, flux: false).Should().BeFalse("the motor is off");
         Run(drive, 0x2);
         int bits = LisaSonyDrive.BitCount(0);
         bits.Should().Be(73_710);
@@ -114,10 +114,10 @@ public class LisaSonyDriveTests
         for (int bit = 0; bit < bits; bit++)
         {
             bool one = (track[bit >> 3] & (0x80 >> (bit & 7))) != 0;
-            drive.Tick().Should().Be(one, $"bit {bit}");
+            drive.Tick(writing: false, flux: false).Should().Be(one, $"bit {bit}");
             for (int clock = 1; clock < 8; clock++)
             {
-                drive.Tick().Should().BeFalse();
+                drive.Tick(writing: false, flux: false).Should().BeFalse();
             }
 
             if (drive.Sense != tachometer)
@@ -129,6 +129,110 @@ public class LisaSonyDriveTests
 
         drive.BitPosition.Should().Be(0);
         changes.Should().Be(120);
+    }
+
+    /// <summary>
+    ///  While writing, each cell takes a 1 if the write data line changed during it; the drive reads the written bits
+    ///  from then on and, when the write ends, reads the track's sectors back into the disk. A write-protected disk
+    ///  keeps its sectors.
+    /// </summary>
+    [TestMethod]
+    public void WritesBits()
+    {
+        LisaSonyDrive drive = new();
+        DiskCopyImage disk = Blank();
+        drive.Insert(disk);
+        Run(drive, 0x2);
+        int bits = LisaSonyDrive.BitCount(0);
+
+        // A copy of the track with sector 0's first data byte changed, written over the whole revolution.
+        byte[] data = new byte[512];
+        data[0] = 0xC3;
+        DiskCopyImage changed = Blank();
+        changed.WriteSector(0, 0, 0, new byte[12], data);
+        byte[] track = SonyGcrTrack.Build(changed, 0, 0, bits);
+        Write(drive, track, bits);
+        disk.IsDirty.Should().BeFalse("the write hasn't ended");
+
+        // The first clock of bit 0 ends the last cell's window and the write.
+        for (int bit = 0; bit < bits; bit++)
+        {
+            bool one = (track[bit >> 3] & (0x80 >> (bit & 7))) != 0;
+            drive.Tick(writing: false, flux: false).Should().Be(one, $"bit {bit}");
+            for (int clock = 1; clock < 8; clock++)
+            {
+                drive.Tick(writing: false, flux: false);
+            }
+        }
+
+        Run(drive, 0x6);
+        disk.IsDirty.Should().BeTrue();
+        disk.SectorData(0, 0, 0).ToArray().Should().Equal(data);
+
+        LisaSonyDrive locked = new() { IsWriteProtected = true };
+        DiskCopyImage kept = Blank();
+        locked.Insert(kept);
+        Run(locked, 0x2);
+        Write(locked, track, bits);
+        Run(locked, 0x6);
+        kept.IsDirty.Should().BeFalse("the disk is write-protected");
+    }
+
+    /// <summary>
+    ///  A track written and not yet read back reaches its disk when the disk is ejected or another goes in, and a
+    ///  write window open at the eject doesn't land on the next disk.
+    /// </summary>
+    [TestMethod]
+    public void EjectAndInsertReadBackTheTrack()
+    {
+        int bits = LisaSonyDrive.BitCount(0);
+        byte[] data = new byte[512];
+        data[0] = 0x3C;
+        DiskCopyImage changed = Blank();
+        changed.WriteSector(0, 0, 0, new byte[12], data);
+        byte[] track = SonyGcrTrack.Build(changed, 0, 0, bits);
+
+        LisaSonyDrive drive = new();
+        DiskCopyImage first = Blank();
+        drive.Insert(first);
+        Run(drive, 0x2);
+        Write(drive, track, bits);
+        drive.Tick(writing: false, flux: false);
+        first.IsDirty.Should().BeTrue("the write ended");
+
+        DiskCopyImage second = Blank();
+        drive.Insert(second);
+        Write(drive, track, bits);
+        drive.Eject().Should().BeSameAs(second);
+        second.IsDirty.Should().BeTrue("the eject read the track back");
+        second.SectorData(0, 0, 0).ToArray().Should().Equal(data);
+
+        DiskCopyImage third = Blank();
+        drive.Insert(third);
+        Write(drive, track, bits);
+        DiskCopyImage fourth = Blank();
+        drive.Insert(fourth);
+        third.SectorData(0, 0, 0).ToArray().Should().Equal(data, "inserting another disk read the track back");
+        for (int i = 0; i < 8 * bits; i++)
+        {
+            drive.Tick(writing: false, flux: false);
+        }
+
+        fourth.IsDirty.Should().BeFalse("no write reached the new disk");
+    }
+
+    // Writes a revolution: the write data line changes once in each cell that holds a 1, at its fourth clock. The
+    // last cell's window ends at the next cell's first clock.
+    private static void Write(LisaSonyDrive drive, byte[] track, int bits)
+    {
+        for (int bit = 0; bit < bits; bit++)
+        {
+            bool one = (track[bit >> 3] & (0x80 >> (bit & 7))) != 0;
+            for (int clock = 0; clock < 8; clock++)
+            {
+                drive.Tick(writing: true, flux: one && clock == 3);
+            }
+        }
     }
 
     private static DiskCopyImage Blank() => DiskCopyImage.Create("Blank", new byte[409_600], [], formatByte: 2);

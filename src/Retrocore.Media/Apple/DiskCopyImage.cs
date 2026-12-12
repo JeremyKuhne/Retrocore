@@ -198,6 +198,36 @@ public sealed class DiskCopyImage
         _tags.AsSpan(IndexOf(track, side, sector) * TagSize, TagSize);
 
     /// <summary>
+    ///  Gets whether a sector has changed since the disk was read or made.
+    /// </summary>
+    public bool IsDirty { get; private set; }
+
+    /// <summary>
+    ///  Writes a sector's tag and data bytes.
+    /// </summary>
+    /// <param name="track">The track, 0-79.</param>
+    /// <param name="side">The side, 0 or 1.</param>
+    /// <param name="sector">The sector on the track.</param>
+    /// <param name="tags">The 12 tag bytes.</param>
+    /// <param name="data">The 512 data bytes.</param>
+    public void WriteSector(int track, int side, int sector, ReadOnlySpan<byte> tags, ReadOnlySpan<byte> data)
+    {
+        ArgumentOutOfRangeException.ThrowIfNotEqual(tags.Length, TagSize, nameof(tags));
+        ArgumentOutOfRangeException.ThrowIfNotEqual(data.Length, SectorSize, nameof(data));
+        int index = IndexOf(track, side, sector);
+        Span<byte> sectorTags = _tags.AsSpan(index * TagSize, TagSize);
+        Span<byte> sectorData = _data.AsSpan(index * SectorSize, SectorSize);
+        if (sectorTags.SequenceEqual(tags) && sectorData.SequenceEqual(data))
+        {
+            return;
+        }
+
+        tags.CopyTo(sectorTags);
+        data.CopyTo(sectorData);
+        IsDirty = true;
+    }
+
+    /// <summary>
     ///  Writes the disk as a DiskCopy 4.2 image, with its tags.
     /// </summary>
     /// <returns>The image.</returns>

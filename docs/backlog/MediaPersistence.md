@@ -1159,7 +1159,7 @@ After the reviews:
    - **Left for the next parts.** A library's lock (with [machine files](MachineFiles.md#libraries)). Built disks
      are done: the history keeps what the last run changed of one, with a notice (phase 5), and a built disk still
      loads locked. In Retrocore Desktop: a recovery id per machine once it keeps more
-     than one (its machines become recent quick starts, each with its recovery id, which replace `desktop.recoveryId`
+     than one (its machines become recent quick starts, each with its recovery id, and move out of `desktop.recoveryId`
      and `desktop.setAside`: [decided 2026-12-11](MachineFiles.md#decided-2026-12-11)); and a
      crash test that ends the app's process rather than letting go of the journal in process, which needs a way to run
      the app without a display.
@@ -1238,8 +1238,9 @@ After the reviews:
      sessions are still to be measured.
 6. **Machine files.** The [`Unsaved\` mirror](MachineFiles.md#the-unsaved-mirror), with
    [machine files](MachineFiles.md#phases)' fourth phase. A machine file's id becomes the recovery id its launches
-   use, with machine files' second and third phases; Retrocore Desktop's `desktop.recoveryId` and `desktop.setAside`
-   become recent quick starts that keep their recovery ids with their sixth; a library's lock comes with their fifth.
+   use, with machine files' second and third phases. Retrocore Desktop's machines, held in `desktop.recoveryId` and
+   `desktop.setAside`, become recent quick starts that keep their recovery ids, with machine files' sixth phase; a
+   library's lock comes with their fifth.
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.
 8. **Later.** Write-through, under [its conditions](#write-through); a `.d13` writer; WAV to CAS; the Altair's
    disks, which follow this model from the start.

@@ -10,9 +10,12 @@ Prerequisites:
 - the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) (pinned in [`global.json`](../global.json));
 - [Node.js](https://nodejs.org) with npm, for the debug-adapter scripts and the VS Code extension.
 
-[CI](../.github/workflows/ci.yml) runs the build, the .NET test suite, the multi-target sample builds, the debug-adapter
-scripts that need nothing external, and the extension's grammar, language-server, and editor tests (in a downloaded
-pinned VS Code) on every push to `main` and every pull request:
+[CI](../.github/workflows/ci.yml) runs three jobs in parallel on every push to `main` and every pull request. One job
+runs the .NET suite, Desktop benchmark parity, and the extension's grammar tests. Another builds the samples and runs
+the debug-adapter scripts and packaged-tool checks. The required `build-and-test` check passes only when both jobs
+succeed. The editor job runs the extension's language-server and editor tests in a downloaded, pinned VS Code.
+
+To build and test locally:
 
 ```powershell
 dotnet build Retrocore.slnx -c Release

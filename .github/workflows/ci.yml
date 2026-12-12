@@ -1,8 +1,7 @@
-# Builds Retrocore and runs every test that needs nothing outside the repository: the .NET tests (those that need
-# ROM dumps, disk images or other external files report inconclusive), the debug adapter scripts, and the
-# extension's grammar and unit tests. A second job runs the extension's editor tests in a pinned VS Code, which
-# they download, under xvfb, against the Release debug host, which also runs the language servers. Whether fresh
-# clones of a retrocore new project and of the adventure sample build is checked by fresh-clone.yml, run by hand.
+# Builds Retrocore and runs the .NET suite and debug adapter scripts in parallel. Tests that need external ROM
+# dumps or disks report inconclusive. A separate job runs the extension's editor tests in a pinned VS Code under
+# xvfb, against the Release debug host, which also runs the language servers. Whether fresh clones of a retrocore
+# new project and of the adventure sample build is checked by fresh-clone.yml, run by hand.
 
 name: CI
 
@@ -25,7 +24,7 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
 
 jobs:
-  build-and-test:
+  dotnet-tests:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     env:
@@ -57,6 +56,55 @@ jobs:
 
       - name: Test
         run: dotnet test Retrocore.slnx -c Release --no-build --logger trx --results-directory "${{ github.workspace }}/test-results"
+
+      - name: Desktop benchmark parity
+        run: node tools/Test-DesktopBenchmark.mjs
+
+      - name: Extension tests
+        working-directory: Retrocore/extension
+        run: |
+          npm ci
+          # Check the committed grammars before compile regenerates them, so a
+          # stale grammar (an *Isa.txt or keyword change not regenerated) fails.
+          npm run check:grammar
+          npm run compile
+          npm run test:grammar
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: ${{ github.workspace }}/test-results
+          if-no-files-found: ignore
+
+  debug-adapter-tests:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      # An empty cache folder, so no test finds external files on the runner by accident.
+      RETROCORE_CACHE: ${{ github.workspace }}/cache
+    defaults:
+      run:
+        working-directory: Retrocore
+    steps:
+      - name: Check out Retrocore
+        uses: actions/checkout@v7
+        with:
+          path: Retrocore
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: Retrocore/global.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build
+        run: dotnet build Retrocore.slnx -c Release
 
       - name: Assemble the IIe sample
         run: |
@@ -111,9 +159,6 @@ jobs:
           node tools/Test-NewProjectDap.mjs
           node tools/Test-OffMachine.mjs
 
-      - name: Desktop benchmark parity
-        run: node tools/Test-DesktopBenchmark.mjs
-
       # The host packed as the .NET tool retrocore, installed from that package alone into a local folder (it is
       # published nowhere, and no other source may supply a package of its name), builds and debugs the project sample
       # as the host itself does, and makes a project with retrocore new from the templates it carries, builds it and runs
@@ -128,23 +173,22 @@ jobs:
           RETROCORE_DAP_HOST="$PWD/artifacts/tool/retrocore" node tools/Test-ProjectDap.mjs
           RETROCORE_DAP_HOST="$PWD/artifacts/tool/retrocore" node tools/Test-NewProjectDap.mjs
 
-      - name: Extension tests
-        working-directory: Retrocore/extension
+  # Branch protection requires this check. Run it even if a required test job did not succeed.
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [dotnet-tests, debug-adapter-tests]
+    if: ${{ always() }}
+    steps:
+      - name: Require both test jobs to pass
+        env:
+          DOTNET_TESTS_RESULT: ${{ needs.dotnet-tests.result }}
+          DEBUG_ADAPTER_TESTS_RESULT: ${{ needs.debug-adapter-tests.result }}
         run: |
-          npm ci
-          # Check the committed grammars before compile regenerates them, so a
-          # stale grammar (an *Isa.txt or keyword change not regenerated) fails.
-          npm run check:grammar
-          npm run compile
-          npm run test:grammar
-
-      - name: Upload test results
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-results
-          path: ${{ github.workspace }}/test-results
-          if-no-files-found: ignore
+          if [[ "$DOTNET_TESTS_RESULT" != success || "$DEBUG_ADAPTER_TESTS_RESULT" != success ]]; then
+            echo "::error::Required jobs did not both succeed: dotnet-tests=$DOTNET_TESTS_RESULT, debug-adapter-tests=$DEBUG_ADAPTER_TESTS_RESULT"
+            exit 1
+          fi
 
   editor-tests:
     runs-on: ubuntu-24.04

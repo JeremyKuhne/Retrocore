@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Isa;
 using Retrocore.Machines.Apple2;
 using System.Buffers;
 using System.Runtime.CompilerServices;
@@ -159,6 +160,31 @@ public class DisassemblerTests
         result.Instructions.Count.Should().Be(2);
         result.Regions.Should().ContainSingle(region => region.Kind == AnalysisRegionKind.Code);
         AssertRoundTrip(result);
+    }
+
+    /// <summary>
+    ///  A repeat instruction can loop and still continue to the following instruction when it completes.
+    /// </summary>
+    [TestMethod]
+    public void RepeatInstructionsFallThroughInFlowAnalysis()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            endian little
+            address-bits 16
+            flow repeat MVN
+            [forms]
+            Implied ""
+            BlockMove "{},{}" fields=byte,byte
+            [Cpu]
+            EA NOP Implied
+            54 MVN BlockMove
+            """).InstructionSets["Cpu"];
+
+        DisassemblyResult result = Disassembler.Analyze(new AnalysisProject([0x54, 0x12, 0x34, 0xEA], 0x1000, set));
+
+        result.Instructions.Select(instruction => (instruction.Address, instruction.InstructionName))
+            .Should().Equal((0x1000u, "MVN"), (0x1003u, "NOP"));
     }
 
     /// <summary>

@@ -114,7 +114,7 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
     // a conditional call goes on to both.
     private List<long> Continuations(DisassembledInstruction instruction, long next)
     {
-        if (!GoesOn(instruction.Flow)) { return []; }
+        if (!instruction.Flow.CanFallThrough()) { return []; }
         if (instruction.Flow != DisassemblyFlow.Call
             || instruction.DirectTarget is not { } callee
             || !Hints.Calls.TryGetValue(callee, out AnalysisCall? call))
@@ -130,10 +130,6 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
 
         return found;
     }
-
-    // Whether an instruction goes on to the next.
-    private static bool GoesOn(DisassemblyFlow flow) =>
-        flow is DisassemblyFlow.Next or DisassemblyFlow.ConditionalBranch or DisassemblyFlow.Call or DisassemblyFlow.Wait;
 
     // The inline bytes a hinted subroutine reads after its call, or -1 where a zero-terminated run has no end.
     private int InlineLength(AnalysisCall call, long next)

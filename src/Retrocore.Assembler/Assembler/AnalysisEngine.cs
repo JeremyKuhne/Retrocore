@@ -701,9 +701,11 @@ internal sealed class AnalysisEngine
     /// </summary>
     /// <param name="flow">The instruction's static flow category.</param>
     /// <returns>Whether a fallthrough path is retained under the project's BRK policy.</returns>
-    private bool FallsThrough(DisassemblyFlow flow) => flow is
-        DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch or DisassemblyFlow.Wait
-            || (flow == DisassemblyFlow.Break && !_project.StopOnBreak);
+    private bool FallsThrough(DisassemblyFlow flow) => flow switch
+    {
+        DisassemblyFlow.Break => !_project.StopOnBreak,
+        _ => flow.CanFallThrough()
+    };
 
     /// <summary>
     ///  Records an invalid project input that prevents successful analysis/export.

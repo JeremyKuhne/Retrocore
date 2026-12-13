@@ -193,6 +193,25 @@ public class IsaDescriptionTests
         parse.Should().Throw<FormatException>().WithMessage("Line 2:*");
     }
 
+    /// <summary>
+    ///  A register alias cannot begin before its backing register.
+    /// </summary>
+    [TestMethod]
+    public void RegisterAliasRejectsNegativeOffset()
+    {
+        Action parse = () => IsaParser.Parse("""
+            [isa]
+            registers A:16
+            register-alias Bad A -1 8
+            [forms]
+            Implied ""
+            [Cpu]
+            EA NOP Implied
+            """);
+
+        parse.Should().Throw<FormatException>().WithMessage("Line 3:*");
+    }
+
     // The flow classes the disassembler hard-coded before the description declared them.
     private static InstructionFlow ExpectedFlow(OpCode opcode) => opcode.Instruction switch
     {

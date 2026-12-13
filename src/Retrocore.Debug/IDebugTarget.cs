@@ -103,6 +103,12 @@ internal interface IDebugTarget : IDebugMemory
     int StackMask => 0xFFFF;
 
     /// <summary>
+    ///  Gets the most steps (<see cref="StepCycle"/>) an instruction, or an interrupt's response, takes: 64 covers an
+    ///  8-bit CPU's longest with its waits, and a 68000's are longer.
+    /// </summary>
+    int InstructionSteps => 64;
+
+    /// <summary>
     ///  Gets whether an instruction has started and not finished, as opposed to an interrupt's response.
     /// </summary>
     bool InInstruction { get; }

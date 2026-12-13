@@ -1,0 +1,257 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using System.Reflection;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Lisa under the debugger: its launch from a folder of ROMs, stopping at the 68000's reset entry, breakpoints and
+///  the call stack past 64K, its 68000 registers, and its screen. A synthetic boot ROM stands in for Apple's, which CI
+///  does not have; Apple's run when <c>RETROCORE_LISA_ROMS</c> names MAME's sets.
+/// </summary>
+[TestClass]
+public sealed class LisaDebugTargetTests
+{
+    // Where the synthetic boot ROM's code is, once it runs from $FE0000.
+    private const uint Call = 0xFE_0080;
+    private const uint Back = Call + 6;
+    private const uint Routine = 0xFE_0100;
+
+    // The reset vector's entry, in setup mode, where the ROM is at every address with bits 14-16 clear.
+    private const uint Entry = 0x00_0008;
+
+    private const string Program = """
+                .cpu M68000
+                .org 0
+                .dbyt $0000, $8000          ; the stack, which is mapped by the time it is used
+                .dbyt $0000, Start
+        Start:  JMP [Mapped + $FE0000].L
+        Mapped: MOVE.W #$0700,[$008000].L    ; segment 0: read/write memory, 128K, origin 0
+                MOVE.W #$0000,[$008008].L
+                MOVE.W #$0900,[$FC8000].L    ; segment 126: I/O
+                MOVE.W #$0000,[$FC8008].L
+                MOVE.W #$0F00,[$FE8000].L    ; segment 127: special I/O
+                MOVE.W #$0000,[$FE8008].L
+                TST.W [$FCE012].L            ; leave setup mode
+                JMP [$FE0080].L
+                .org $80
+                JSR [$FE0100].L
+        Done:   BRA Done
+                .org $F0
+                .dbyt $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF ; line F words, which decode to nothing
+                MOVEQ #1,D0
+                RTS
+        """;
+
+    /// <summary>
+    ///  The launch runs from power-up until the COP turns the power on and the 68000 takes its reset exception, and
+    ///  stops at the reset vector's entry, with the 68000's registers in its frame.
+    /// </summary>
+    [TestMethod]
+    public void LaunchStopsAtTheResetEntry()
+    {
+        string folder = RomFolder();
+        try
+        {
+            LisaDebugTarget target = LisaDebugTarget.Launch(new JsonObject { ["romDirectory"] = folder });
+            target.IsInstructionBoundary.Should().BeTrue();
+            target.ProgramCounter.Should().Be(Entry);
+            target.TakeResetStop().Should().BeFalse("the launch is not a reset");
+            target.Frame.StackPointer.Should().Be(0x8000);
+            target.Frame.ProgramCounter.Should().Be(Entry);
+            target.StackMask.Should().Be(0xFF_FFFF);
+            target.InstructionSet.AddressMask.Should().Be(0xFF_FFFF);
+            target.Peek(Entry).Should().Be(0x4E, "JMP's opcode, from the ROM");
+            target.CallStack.Depth().Should().Be(0);
+            target.Hardware().Select(row => row.Id).Should().Equal("model", "rom", "memory", "chips", "disk", "profile");
+            target.Devices.Select(device => device.Id).Should().Equal("floppy", "profile");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The SDK has no Lisa ROMs, so a launch without the dumps fails, saying what it needs.
+    /// </summary>
+    /// <param name="roms">The launch's roms option.</param>
+    [TestMethod]
+    [DataRow("sdk")]
+    [DataRow("dumps")]
+    public void LaunchNeedsTheDumps(string roms)
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-lisa-").FullName;
+        try
+        {
+            Action launch = () => LisaDebugTarget.Launch(new JsonObject { ["roms"] = roms, ["romDirectory"] = folder });
+            launch.Should().Throw<ArgumentException>().WithMessage(roms == "sdk" ? "*no sources*" : "*missing*lisa2*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A breakpoint in the ROM past 64K stops there, inside a call that the call stack follows back to its caller, and
+    ///  a step over the call's return lands after the call.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointAndCallStackPast64K()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new JsonObject
+            {
+                ["machine"] = "lisa",
+                ["romDirectory"] = folder,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = $"0x{Routine:X6}" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            Pc(client).Should().Be(Entry);
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            Pc(client).Should().Be(Routine);
+
+            JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+            JsonArray frames = trace["stackFrames"] as JsonArray ?? throw new AssertFailedException("No frames.");
+            frames.Should().HaveCount(2, "the routine, and its caller");
+            (frames[1]?["instructionPointerReference"]?.GetValue<string>()).Should().Be($"0x{Call:X6}");
+            client.Request("evaluate", new() { ["expression"] = "A7" }).String("result").Should().StartWith("$7FFC ");
+
+            // The words before the breakpoint that are no instruction are listed as words, on even addresses, as the
+            // 68000's instructions are.
+            JsonObject listing = client.Request("disassemble", new()
+            {
+                ["memoryReference"] = $"0x{Routine:X6}",
+                ["instructionOffset"] = -3,
+                ["instructionCount"] = 4
+            });
+
+            JsonObject[] instructions = [.. (listing["instructions"] as JsonArray ?? []).OfType<JsonObject>()];
+            instructions.Should().HaveCount(4);
+            uint[] addresses = [.. instructions.Select(item => Convert.ToUInt32(item.String("address"), 16))];
+            addresses.Should().AllSatisfy(address => (address % 2).Should().Be(0));
+            addresses[^1].Should().Be(Routine);
+            instructions[^1].String("instruction").Should().StartWith("MOVEQ");
+            instructions[0].String("instruction").Should().Be(".dbyt $FFFF");
+
+            JsonObject step = new() { ["threadId"] = 1, ["granularity"] = "instruction" };
+            client.Request("next", step.DeepClone().AsObject());
+            client.Event("stopped").String("reason").Should().Be("step");
+            Pc(client).Should().Be(Routine + 2);
+            client.Request("stepOut", step.DeepClone().AsObject());
+            client.Event("stopped").String("reason").Should().Be("step");
+            Pc(client).Should().Be(Back);
+
+            JsonObject video = client.Request("retro/video", []);
+            int width = video.Int("width") ?? 0, height = video.Int("height") ?? 0;
+            width.Should().Be(720, "the synthetic PROM fetches the Lisa's 45 words a line");
+            height.Should().BePositive();
+            Convert.FromBase64String(video.String("pixels") ?? "").Length.Should().Be(width * height * 4);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's 68000 program assembles for the Lisa's CPU, loads into main memory at its physical address, and
+    ///  the PC is set to it.
+    /// </summary>
+    [TestMethod]
+    public void ProgramLoadsIntoMainMemory()
+    {
+        string folder = RomFolder();
+        try
+        {
+            string source = Path.Join(folder, "program.s");
+            File.WriteAllText(source, """
+                .cpu M68000
+                        MOVEQ #1,D0
+                """);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new JsonObject
+            {
+                ["machine"] = "lisa",
+                ["romDirectory"] = folder,
+                ["source"] = source,
+                ["stopOnEntry"] = true
+            });
+
+            LisaDebugTarget target = (LisaDebugTarget)(typeof(DebugSession)
+                .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(client.Session) ?? throw new AssertFailedException("No target field."));
+
+            target.Machine.Bus.Ram[0x2_0000..0x2_0002].ToArray().Should().Equal(0x70, 0x01);
+            target.ProgramCounter.Should().Be(0x2_0000u, "the PC is set to the program's address, past 64K");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Apple's ROMs: the launch stops at the boot ROM's reset entry, and a run of a second leaves the 68000 in its self
+    ///  tests, in the ROM.
+    /// </summary>
+    [TestMethod]
+    public void AppleRomsStopAtTheBootRomsEntry()
+    {
+        _ = LisaRoms.CreateMachineOrSkip();
+        LisaDebugTarget target = LisaDebugTarget.Launch(new JsonObject { ["romDirectory"] = LisaVideoProms.Directory });
+        target.ProgramCounter.Should().Be(0xFE_00F6);
+        target.Boot(1);
+        target.IsInstructionBoundary.Should().BeTrue();
+        target.ProgramCounter.Should().BeInRange(0xFE_0000, 0xFE_3FFF);
+    }
+
+    // The value of PC, from the start of the result the debugger evaluates it to, such as $FE0100.
+    private static uint Pc(DapTestClient client)
+    {
+        string result = client.Request("evaluate", new JsonObject { ["expression"] = "PC" }).String("result") ?? "";
+        return Convert.ToUInt32(result.TrimStart('$').Split(' ')[0], 16);
+    }
+
+    // A folder of chips named as MAME's are, all in one folder: the synthetic boot ROM split into its high and low
+    // bytes, a synthetic video PROM, COP firmware that turns the power on at once, and an idle floppy controller.
+    private static string RomFolder()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-lisa-").FullName;
+        byte[] boot = LisaBusTests.Rom(Program);
+        byte[] high = new byte[boot.Length / 2], low = new byte[boot.Length / 2];
+        for (int index = 0; index < high.Length; index++)
+        {
+            high[index] = boot[2 * index];
+            low[index] = boot[(2 * index) + 1];
+        }
+
+        File.WriteAllBytes(Path.Join(folder, "341-0175-h"), high);
+        File.WriteAllBytes(Path.Join(folder, "341-0176-h"), low);
+        File.WriteAllBytes(Path.Join(folder, "341-0229-a.rom"), LisaVideoProms.Synthetic);
+        File.WriteAllBytes(Path.Join(folder, "341-0064a.u9f"), LisaVideoProms.PowerOnCop);
+        File.WriteAllBytes(Path.Join(folder, "341-0290-b"), LisaVideoProms.IdleFloppy);
+        File.WriteAllBytes(Path.Join(folder, "341-0172-a"), LisaVideoProms.IdleFloppyState);
+        return folder;
+    }
+}

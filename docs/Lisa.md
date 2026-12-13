@@ -1,0 +1,64 @@
+# The Apple Lisa 2
+
+Retrocore's Lisa 2 is [`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine.cs): Apple's 1984 Lisa, a 5 MHz
+68000 with 1 MB of memory behind an MMU, a 720-by-364 black-and-white screen, a keyboard and mouse read by a COP421, a
+400K Sony floppy drive run by a 6504, and a ProFile hard disk on the parallel port. It runs Apple's own ROMs, which you
+supply, and boots LisaTest and the Lisa Office System from disk images. This guide covers launching it under the
+debugger and what debugging it shows. [The plan](backlog/M68000-Lisa.md) has the hardware's details and what comes
+next.
+
+## Launching
+
+A launch configuration with `"machine": "lisa"` starts a Lisa 2. It needs MAME's `lisa2`, `lisa2fdc` and `lisavideo`
+ROM sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROMS`, else the cache's
+`lisa-roms/extract` folder; each chip may be in that folder or in its set's folder there:
+
+| Chip | MAME's file | Set |
+| --- | --- | --- |
+| Boot ROM, high bytes and low bytes (revision H) | `341-0175-h`, `341-0176-h` | `lisa2` |
+| Video state PROM | `341-0229-a.rom` | `lisavideo` |
+| COP421 firmware (keyboard, mouse, clock and power) | `341-0064a.u9f` | `lisa2` |
+| Floppy disk controller program ROM | `341-0290-b` | `lisa2fdc` |
+| Floppy disk state machine PROM | `341-0172-a` | `lisa2` |
+
+The SDK has no sources for these chips, so `roms` cannot be `sdk`, and the launch fails, saying what it needs, without
+the dumps.
+
+| Option | What it does |
+| --- | --- |
+| `disks` | The floppy disk: a DiskCopy 4.2 image of a 400K disk (TOSEC's `.image` files). |
+| `profile` | The ProFile's disk: raw 532-byte blocks (each block's 20 tag bytes, then its 512 data bytes, in block order) or a DiskCopy 4.2 image with 20-byte tags. |
+| `bootSeconds` | How long to run before stopping, from the reset entry; without it, the launch stops at the entry. |
+| `screen` | `white` (the default), `green` or `amber`. |
+
+The machine starts with the power off. The launch runs until the COP turns the power on, about 75 ms with Apple's
+firmware, and the 68000 takes its reset exception, then stops at the boot ROM's entry, `$FE00F6` with revision H.
+With a ProFile that holds a system, the boot ROM boots from it; with only a floppy disk, from the disk.
+
+A launch's program (`source` or `program`) loads into main memory at its physical address, `$020000` by default,
+past the MMU, and the PC is set to that address. It runs from there only once a segment maps that memory. In setup mode,
+as the 68000 leaves reset, an address with bits 14-16 clear, as `$020000` is, bypasses the MMU and reads the boot ROM.
+
+Neither drive saves yet: the host has no codec that writes a DiskCopy image, so changes to a disk stay in the session.
+
+## Debugging
+
+Addresses are the 68000's 24-bit logical addresses, translated by the MMU as the 68000's mode reads them now:
+supervisor mode's in context 0, user mode's in the current context, and before the boot ROM sets the MMU up, setup
+mode's, where the ROM is at every address with bits 14-16 clear. A breakpoint at an address meets whatever is mapped
+there when the 68000 gets to it. The Variables view shows `D0`-`D7`, `A0`-`A7` (A7 the active stack pointer), `USP`,
+`SSP`, `PC`, `SR` and `CCR`, and expressions read memory as `[address]`, `[address].w` or `[address].l`.
+
+The call stack follows `JSR`, `BSR` and `TRAP` on the user and supervisor stacks, and the interrupts, traces, bus and
+address errors and the exceptions an instruction takes (`CHK`, a division by zero, an illegal opcode) as frames on the
+supervisor stack ([`M68000CallStack`](../src/Retrocore.Debug/M68000CallStack.cs)). Scrolling back in the
+Disassembly view finds the instructions before an address on even addresses, as the 68000's are, and lists words that
+are no instruction as `.dbyt`.
+
+The keyboard types ASCII through the Lisa's keys, holding Shift for capitals; the Lisa has no control key. The
+`lisa/mouse` request moves the mouse `dx` steps right and `dy` steps down and sets its button with `pressed`. A reset
+presses the reset switch on the back, which resets the boards, the floppy disk controller and the 68000, keeping
+memory, as a double bus fault does.
+
+Still to come: the desktop app's Lisa window, the editor's display of its screen and mouse, the memory view past 64K,
+data breakpoints past `$FFFF`, and the `;; Keeps:` contracts, which the Lisa does not check yet.

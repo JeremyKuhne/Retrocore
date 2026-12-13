@@ -1478,3 +1478,31 @@ Two more alternating rounds in the window, shipped against new: the IIe with an 
 `StepCycle`, the Model I and the CoCo lost most of what the profile gave them when their code moved; the new profile
 gives it back. The PET's ranges do not overlap, a loss under 2%; the rest overlap. Kept. Stepping and batching end
 alike on every IIe workload with the new build. The Lisa was not measured: its ROM dumps are not on this machine.
+
+### The Desktop's profile retrained after the shared host library's namespace (2026-12-13)
+
+The code that moved into `Retrocore.Hosting` kept the `Retrocore.Debug` namespace, and the profile above was trained
+on it. A follow-up gave it the library's own namespace, `Retrocore.Hosting`; the profile names methods by their type's
+namespace too, so its entries for that code stopped matching. It was retrained on the renamed source with the
+unchanged corpus. Same source, Release Native AOT, `--Ot`, `x86-64-v3` (each build's `--mibc` checked in its
+`.ilc.rsp`), the profile above against the new one, three alternating rounds at affinity `0x50`, medians in MHz:
+
+| Workload | Above | New | Change |
+| --- | ---: | ---: | ---: |
+| IIe, `--benchmark 10`, host at max speed | 61.09 (60.72-61.16) | 61.75 (60.52-62.16) | +1.1% |
+| IIe, its `StepCycle` | 35.92 (35.66-36.43) | 46.61 (46.45-46.65) | +29.8% |
+| IIe, its `RunCycles` | 61.34 (59.15-61.44) | 62.34 (60.32-62.45) | +1.6% |
+| IIe, graphics disk, in the window | 60.88 (60.72-61.27) | 61.10 (61.08-61.15) | +0.4% |
+| IIe, active stereo Mockingboard, in the window | 34.12 (33.84-34.14) | 33.42 (33.38-33.42) | -2.1% |
+| PET, `--benchmark 3` | 57.13 (56.92-57.16) | 56.69 (56.22-57.07) | -0.8% |
+| VIC-20 | 40.18 (39.48-40.40) | 39.66 (39.08-40.17) | -1.3% |
+| Atari 800 | 13.69 (13.69-13.91) | 14.43 (14.40-14.56) | +5.4% |
+| BBC Micro | 26.76 (26.06-26.79) | 27.04 (26.78-27.07) | +1.0% |
+| Model I | 107.76 (106.59-107.90) | 160.34 (158.27-160.91) | +48.8% |
+| CoCo 2 | 43.65 (42.24-43.76) | 50.40 (50.31-50.60) | +15.5% |
+| 64 | 17.23 (17.16-17.24) | 17.45 (17.44-17.50) | +1.3% |
+
+The rename cost `StepCycle`, the Model I and the CoCo what the retrain above had given back, as the move had; the new
+profile gives it back again. The Mockingboard's ranges do not overlap, a loss of 2%; the rest overlap or gain. Kept.
+Stepping and batching end alike on the IIe with the new build. The Lisa was not measured: its ROM dumps are not on
+this machine.

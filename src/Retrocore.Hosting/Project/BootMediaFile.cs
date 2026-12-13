@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Debug.Project;
+namespace Retrocore.Hosting.Project;
 
 /// <summary>
 ///  A file of a boot media set.

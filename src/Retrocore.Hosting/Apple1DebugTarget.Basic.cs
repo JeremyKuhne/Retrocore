@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Machines.Apple1;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // Apple-1 BASIC: loading it into the $E000 bank as its tape would, and, while it is there, where it starts statements,
 // keeps its GOSUBs and reports errors, for the BASIC thread.

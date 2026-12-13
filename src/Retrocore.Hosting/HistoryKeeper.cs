@@ -8,7 +8,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Touki;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Takes a running machine's media versions into the media history (<see cref="MediaHistory"/>): each disk or tape as

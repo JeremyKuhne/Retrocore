@@ -6,7 +6,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Touki;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Keeps a running machine's changed disks and tapes in its recovery journal: a checkpoint every 30 seconds, and one

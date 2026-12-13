@@ -5,7 +5,7 @@
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A changed disk as a checkpoint takes it, under the machine's lock.

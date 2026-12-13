@@ -7,7 +7,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // The joysticks in the control ports: game controllers, which SDL reads on a thread of its own whatever window has
 // focus, and the display's keys, through retro/joystick. A port's stick is the two together, so either moves it.

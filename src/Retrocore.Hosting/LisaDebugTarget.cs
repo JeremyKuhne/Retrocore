@@ -7,7 +7,7 @@ using Retrocore.Isa;
 using Retrocore.Machines.Lisa;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Debugs a Lisa 2: its 68000 through the MMU as the 68000's mode reads memory, the screen, the keyboard, the mouse,

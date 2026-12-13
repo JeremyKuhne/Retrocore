@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
 

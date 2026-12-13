@@ -3,8 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.RegularExpressions;
-using Retrocore.Debug;
 using Retrocore.Debug.Language;
+using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
 

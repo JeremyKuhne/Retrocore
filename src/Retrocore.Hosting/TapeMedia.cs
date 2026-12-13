@@ -5,7 +5,7 @@
 using Retrocore.Media;
 using Retrocore.Media.Trs80;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The tapes of the drives that record to a file named first, the TRS-80's, the Color Computer's, the Apple-1's,

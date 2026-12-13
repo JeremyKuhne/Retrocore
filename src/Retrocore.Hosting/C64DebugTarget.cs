@@ -11,7 +11,7 @@ using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Commodore 64 as the debugger sees it: a 6510, BASIC and the kernal as the PLA maps them, the VIC-II's screen,

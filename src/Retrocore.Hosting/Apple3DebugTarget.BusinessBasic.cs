@@ -5,7 +5,7 @@
 using Retrocore.Basic;
 using Touki.Text;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class Apple3DebugTarget
 {

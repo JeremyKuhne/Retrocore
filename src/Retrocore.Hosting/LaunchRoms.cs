@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug.Project;
+using Retrocore.Hosting.Project;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Chooses a launch's ROMs between MAME's dumps and the SDK's build of the same chips, by one rule for every machine

@@ -9,7 +9,7 @@ using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The BBC Micro as the debugger sees it: a 6502 at 2 MHz, the MOS and the paged ROM ROMSEL selects, the screen in

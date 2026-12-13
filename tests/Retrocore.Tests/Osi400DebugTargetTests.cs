@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.M6800;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Osi;
 using System.Reflection;
 using System.Text.Json.Nodes;

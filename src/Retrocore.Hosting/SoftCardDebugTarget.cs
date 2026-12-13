@@ -9,7 +9,7 @@ using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A Z80 card's Z80 as the debugger sees it, the Apple II's Z80 SoftCard's or the Apple III's SoftCard ///'s: its own

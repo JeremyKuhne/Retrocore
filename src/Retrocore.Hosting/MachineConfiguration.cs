@@ -7,7 +7,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The part of a machine a launch can restore: the cards in its slots and the media in its drives. The editor

@@ -5,7 +5,7 @@
 using Retrocore.Basic;
 using Retrocore.Cpu.Z80;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Level I BASIC as the BASIC thread sees it, on the Model I and the Model III: where it starts statements, keeps its

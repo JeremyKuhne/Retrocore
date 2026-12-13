@@ -4,7 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  One machine's Z80, as a <see cref="Z80Stepper{TCore}"/> reaches it: a struct that holds the machine and reads its

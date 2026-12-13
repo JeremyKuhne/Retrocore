@@ -4,7 +4,7 @@
 
 using Retrocore.Basic;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A launched machine's memory as BASIC sees it: the CPU's memory map, read and written without side effects.

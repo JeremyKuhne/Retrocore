@@ -198,6 +198,11 @@ namespace. `Retrocore.Debug` keeps the debug adapter (`DebugSession`), the langu
 builds. Three of `DebugSession`'s statics moved beside what they are about: `BbcPound` is `BbcDebugTarget.Pound`,
 `MediaHistoryRequest` is `MediaActions.HistoryRequest`, and `WithAnswer` is `MediaActions.WithAnswer`.
 
+Note (2026-12-13): a follow-up moved the library's code into the `Retrocore.Hosting` namespace (and
+`Retrocore.Hosting.Project`); what stayed in the debug host keeps `Retrocore.Debug`. The profile, whose entries name
+the namespace, was retrained on it
+([the ledger](CoreOptimization.md#the-desktops-profile-retrained-after-the-shared-host-librarys-namespace-2026-12-13)).
+
 Retrocore Desktop references the library rather than the debug host's executable, and its output no longer has
 `Retrocore.Debug.dll`. The library's types are internal, visible to both hosts, the tests and the performance tests.
 The debug host's tests pass on it with no test changed. The profile was stale, since its entries named the moved

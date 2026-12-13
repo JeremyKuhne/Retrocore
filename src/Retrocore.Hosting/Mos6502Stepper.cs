@@ -4,7 +4,7 @@
 
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Steps a 6502 machine, following its calls with a <see cref="DebugCallStack"/> from each cycle's bus activity and

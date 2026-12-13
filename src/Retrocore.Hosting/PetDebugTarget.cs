@@ -8,7 +8,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Commodore PET 2001 as the debugger sees it: a 6502, BASIC, the screen editor and the kernal, its 40x25 screen,

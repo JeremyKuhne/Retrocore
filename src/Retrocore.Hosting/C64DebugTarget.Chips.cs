@@ -5,7 +5,7 @@
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.C64;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // The VIC-II's, SID's and CIAs' registers for the Variables view's Chips scope, read without side effects. Each
 // register is named by its address and what it holds, with the name Mapping the Commodore 64 gives it after it, and

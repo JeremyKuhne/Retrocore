@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+
 namespace Retrocore.Debug.Language;
 
 internal static partial class LanguageHost

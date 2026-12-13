@@ -4,7 +4,7 @@
 
 using Retrocore.Media;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Where a mounted disk came from, as the host keeps it: its medium id, its image, the codec that writes the image

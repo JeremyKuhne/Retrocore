@@ -5,7 +5,7 @@
 using Retrocore.Machines.Apple2;
 using Retrocore.Media;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Builds a IIe from its ROMs, dumped or assembled from the SDK, and its disk images.

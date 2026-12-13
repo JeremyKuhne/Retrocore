@@ -5,7 +5,7 @@
 using Retrocore.Documentation;
 using Retrocore.Isa;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Debug information for one body of code, such as a program or a ROM built from SDK sources.

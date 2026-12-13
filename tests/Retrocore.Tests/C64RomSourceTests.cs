@@ -4,8 +4,8 @@
 
 using System.Security.Cryptography;
 using Retrocore.Assembler;
-using Retrocore.Debug;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore.C64;
 
 namespace Retrocore.Tests;

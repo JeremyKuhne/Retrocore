@@ -8,7 +8,7 @@ using Retrocore.Media.Altair;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // What a disk changed since its image: the sectors or blocks it differs from the file in, worked out on a drive's own
 // request, as it encodes the disk and reads the file.

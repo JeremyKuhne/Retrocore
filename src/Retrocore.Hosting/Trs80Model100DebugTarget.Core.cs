@@ -6,7 +6,7 @@ using Retrocore.Cpu.I8080;
 using Retrocore.Machines.Trs80Model100;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class Trs80Model100DebugTarget
 {

@@ -4,7 +4,7 @@
 
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  One row of a machine's installed hardware, as the Retro Devices view lists it: a slot, a card or a built-in part.

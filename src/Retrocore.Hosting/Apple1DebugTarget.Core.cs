@@ -5,7 +5,7 @@
 using Retrocore.Machines.Apple1;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class Apple1DebugTarget
 {

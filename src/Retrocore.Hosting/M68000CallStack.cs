@@ -4,7 +4,7 @@
 
 using Retrocore.Cpu.M68000;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Tracks a 68000's calls on its two stacks: <c>JSR</c>, <c>BSR</c>, <c>TRAP</c>, the exceptions instructions take,

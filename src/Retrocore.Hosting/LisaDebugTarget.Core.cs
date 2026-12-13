@@ -6,7 +6,7 @@ using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Lisa;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class LisaDebugTarget
 {

@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Controls host pacing and records the requested policy for each kind of media.

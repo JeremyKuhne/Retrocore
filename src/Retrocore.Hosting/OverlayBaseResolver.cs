@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using System.Diagnostics.CodeAnalysis;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Resolves sources and binaries as files, with fallbacks for the shared Microsoft BASIC sources when repository

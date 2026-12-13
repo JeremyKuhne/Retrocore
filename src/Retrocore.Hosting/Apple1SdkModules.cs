@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the Apple-1's firmware: the Monitor, the Apple Cassette Interface's PROM and the

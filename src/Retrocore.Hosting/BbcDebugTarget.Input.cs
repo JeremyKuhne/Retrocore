@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class BbcDebugTarget
 {

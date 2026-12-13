@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Machines.Acorn;
 using System.Security.Cryptography;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Assembles the SDK's BBC Micro ROM sources: MOS 1.20 (<c>Mos.asm</c>), BASIC II (<c>BbcBasic.asm</c>), DNFS 1.20

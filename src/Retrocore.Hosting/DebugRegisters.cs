@@ -4,7 +4,7 @@
 
 using Retrocore.Isa;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Reads a frame's registers and flags by their instruction-set names.

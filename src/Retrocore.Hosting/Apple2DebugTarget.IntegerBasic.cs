@@ -4,7 +4,7 @@
 
 using Retrocore.Basic;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // Integer BASIC on the Apple II: which BASIC is in memory, and where Integer BASIC starts statements, keeps its
 // GOSUBs and reports errors, for the BASIC thread.

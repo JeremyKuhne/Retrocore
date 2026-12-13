@@ -10,7 +10,7 @@ using Retrocore.Basic;
 using Retrocore.Machines.Trs80Model100;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A TRS-80 Model 100 or Tandy 102 under the debugger: the 80C85, its ROM and RAM, the LCD and the keyboard.

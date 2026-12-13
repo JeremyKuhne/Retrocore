@@ -6,7 +6,7 @@ using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The ProFile's images and the launch option that installs ProFile cards, which the Apple II and the Apple III

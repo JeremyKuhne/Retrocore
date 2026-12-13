@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 

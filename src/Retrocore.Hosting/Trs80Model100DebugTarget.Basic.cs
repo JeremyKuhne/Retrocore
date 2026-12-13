@@ -7,7 +7,7 @@ using Retrocore.Basic;
 using Retrocore.Cpu.I8080;
 using Retrocore.Machines.Trs80Model100;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // Model 100 BASIC: the BASIC thread, from the SDK's source of the ROM that is running.
 internal sealed partial class Trs80Model100DebugTarget

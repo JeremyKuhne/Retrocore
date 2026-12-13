@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using System.Security.Cryptography;
 
 namespace Retrocore.Tests;

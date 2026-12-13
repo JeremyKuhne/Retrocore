@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Where NEWSTT leaves SAVTXT for a statement in Microsoft's 8080 family BASICs (Level II, MBASIC and the Model

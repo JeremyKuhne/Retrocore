@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Documentation;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Reads the documentation comments of a debug module's sources.

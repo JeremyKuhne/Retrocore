@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting;
 using System.Collections.Concurrent;
 
 namespace Retrocore.Debug.Language;

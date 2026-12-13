@@ -7,7 +7,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Media.Acorn;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class BbcDebugTarget
 {

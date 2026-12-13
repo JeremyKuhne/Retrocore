@@ -10,7 +10,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The TRS-80 Model III, 4 or 4P as the debugger sees it: a Z80, the memory map the machine has selected, its 64x16

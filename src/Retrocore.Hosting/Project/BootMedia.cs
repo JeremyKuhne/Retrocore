@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug.Project;
+namespace Retrocore.Hosting.Project;
 
 /// <summary>
 ///  The boot media and device dumps the SDK's environments use that are not SDK sources, as

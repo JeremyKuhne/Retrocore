@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the TRS-80 ROMs, each byte-identical to the chips: the Model I's Level II BASIC

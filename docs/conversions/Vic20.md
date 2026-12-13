@@ -190,6 +190,9 @@ with PAL = 0 or -07 with PAL = 1, and every PET build and AppleSoft still assemb
 three ROMs from the sources, the kernal chip from both BASIC's and the kernal's, and the machine starts from them to
 `READY.` on both standards with no dumps (`Vic20RomSourceTests`).
 
+Note (2026-12-13): `Vic20SdkModules` is now in the hosts' shared library, `Retrocore.Hosting`, in its own namespace
+of that name, and both hosts use it.
+
 Switches, each named for what it changes and defaulting to the PET's code, so the 64's BASIC can use them too (in
 `Commodore.Switches.asm`): `CONVERSION_VECTORS` (ADRAY1 and ADRAY2 after the `USR` jump), `CURSOR_COLUMN_FROM_PLOT`
 (the column read through PLOT, with `TAB`'s copy in BASIC's own byte at `$09`), `OUTPUT_SUPPRESSION_FLAG` (0 drops

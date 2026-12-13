@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M6800;
 using Retrocore.Machines.Osi;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Model 400's PROMs as SDK sources: OSI's 65A serial monitor and H/D/M boot PROM for the 6502, and the 68A serial

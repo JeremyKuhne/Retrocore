@@ -4,7 +4,7 @@
 
 using Retrocore.Basic;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // Atari BASIC, for the BASIC thread and the program document. Every statement starts at EXECUTE_STATEMENT, which the
 // execution loop calls with the statement's token in A: STMCUR holds the line, TOKEN_OFFSET the place after the token,

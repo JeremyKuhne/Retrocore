@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.Z80;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;

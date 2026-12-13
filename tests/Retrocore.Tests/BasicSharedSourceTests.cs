@@ -5,8 +5,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Retrocore.Assembler;
-using Retrocore.Debug;
 using Retrocore.Debug.Language;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Commodore;
 

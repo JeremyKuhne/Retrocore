@@ -4,7 +4,7 @@
 
 using System.Globalization;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Reads an address given on the command line or in a hints file.

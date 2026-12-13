@@ -8,7 +8,7 @@ using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Atari 400 or 800 as the debugger sees it: a 6502 at 1.79 MHz sharing its bus with ANTIC, the OS and floating

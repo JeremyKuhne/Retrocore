@@ -5,7 +5,7 @@
 using Retrocore.Machines.Atari;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class AtariDebugTarget
 {

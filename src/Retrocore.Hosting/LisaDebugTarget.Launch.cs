@@ -8,7 +8,7 @@ using Retrocore.Machines.Lisa;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class LisaDebugTarget
 {

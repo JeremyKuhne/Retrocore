@@ -5,7 +5,7 @@
 using Retrocore.Media;
 using Retrocore.Pascal;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Apple Pascal on a machine: finds the p-machine's interpreter in memory, notes its registers at each fetch, and

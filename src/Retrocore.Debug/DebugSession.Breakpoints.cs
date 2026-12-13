@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M6800;
+using Retrocore.Hosting;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;

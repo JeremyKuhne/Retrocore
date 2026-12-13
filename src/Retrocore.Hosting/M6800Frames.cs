@@ -4,7 +4,7 @@
 
 using Retrocore.Cpu.M6800;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Copies 6800 registers into debug frames.

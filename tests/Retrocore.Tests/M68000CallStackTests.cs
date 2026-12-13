@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M68000;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
 

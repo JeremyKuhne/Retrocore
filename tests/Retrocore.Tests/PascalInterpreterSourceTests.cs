@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Debug;
 using Retrocore.Debug.Language;
+using Retrocore.Hosting;
 using Retrocore.Media;
 using System.Security.Cryptography;
 

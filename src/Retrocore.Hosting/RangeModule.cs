@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Documentation;
 using Retrocore.Isa;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The part of a module's code in one range of addresses, tied to the memory area that range runs from: for a source

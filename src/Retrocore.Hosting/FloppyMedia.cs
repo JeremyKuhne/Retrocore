@@ -6,7 +6,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Puts TRS-80, Color Computer and Kaypro disk images in their drives, recording where each came from so it saves

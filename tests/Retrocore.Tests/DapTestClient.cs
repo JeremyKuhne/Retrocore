@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Text;

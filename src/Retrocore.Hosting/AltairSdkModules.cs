@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Machines.Altair;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Altair's boot PROMs as SDK sources: MITS's disk boot loader (DBL) and multi-boot loader (MBL).

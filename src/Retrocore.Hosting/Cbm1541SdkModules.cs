@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Commodore.Serial;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Assembles the SDK's source for the 1541's and 1540's DOS, <c>Serial/Dos1541.asm</c>, in any of its builds.

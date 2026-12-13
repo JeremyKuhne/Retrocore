@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Commodore;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Assembles the SDK's Commodore PET ROM sources: BASIC 1, 2 and 4, their screen editors and kernals, and the two

@@ -8,7 +8,7 @@ using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The TRS-80 Color Computer 1, 2 or 3 as the debugger sees it: a 6809, the SAM's or GIME's memory map, the

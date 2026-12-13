@@ -580,7 +580,7 @@ internal sealed class ScreenView : Control
             else if (character == '£' && _host.KeyMapName == "bbc")
             {
                 // The BBC Micro's £ is its own key, SHIFT with _, whose code its character set shows as £.
-                Type(Retrocore.Debug.BbcDebugTarget.Pound);
+                Type(Retrocore.Hosting.BbcDebugTarget.Pound);
             }
         }
 

@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Trs80Model100;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native source for the Model 100's ROM, byte-identical to the US Model 100's and Tandy 102's.

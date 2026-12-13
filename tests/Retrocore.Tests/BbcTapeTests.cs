@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Devices;

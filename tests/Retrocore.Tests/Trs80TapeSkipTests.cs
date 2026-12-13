@@ -5,15 +5,16 @@
 using System.Text.Json.Nodes;
 using Retrocore.Cpu.Z80;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Trs80;
 using Machine = (
-    Retrocore.Debug.IDebugTarget Target,
+    Retrocore.Hosting.IDebugTarget Target,
     Retrocore.Machines.Trs80.Trs80CassetteDrive Deck,
     System.Func<Retrocore.Cpu.Z80.Z80Registers> Registers,
     System.Func<Retrocore.Cpu.Z80.Z80Latches> Latches,
     System.Action Step,
-    System.Func<string, int, byte[], Retrocore.Debug.ITapeSkip?> Prepare);
+    System.Func<string, int, byte[], Retrocore.Hosting.ITapeSkip?> Prepare);
 using Loaded = (
     ulong Cycles,
     long Position,

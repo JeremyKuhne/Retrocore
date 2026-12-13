@@ -19,7 +19,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Retrocore.Media.Tpdd;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // The changed disks a machine keeps in its recovery journal, and putting them back when it starts again.
 internal static partial class MediaActions

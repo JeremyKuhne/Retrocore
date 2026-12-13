@@ -5,7 +5,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Vic20;

@@ -5,7 +5,7 @@
 using Retrocore.Machines.Commodore.Vic20;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class Vic20DebugTarget
 {

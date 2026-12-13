@@ -4,8 +4,8 @@
 
 using System.Reflection;
 using System.Text.Json.Nodes;
-using Retrocore.Debug;
 using Retrocore.Desktop;
+using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
 

@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class Apple2DebugTarget
 {

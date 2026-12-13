@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Apple2;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Verified packaged assemblies that compatible Apple II launches can reuse on the same connection.

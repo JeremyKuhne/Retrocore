@@ -4,7 +4,7 @@
 
 using System.Globalization;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Apple III's SOS calls: a program makes one with <c>BRK</c>, the call's number and its parameter list's

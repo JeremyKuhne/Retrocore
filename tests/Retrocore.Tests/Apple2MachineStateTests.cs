@@ -4,7 +4,7 @@
 
 using AwesomeAssertions.Equivalency;
 using Retrocore.Assembler;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Chips;

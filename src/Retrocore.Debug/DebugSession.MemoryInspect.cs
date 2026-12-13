@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Isa;
 using System.Numerics;
 using System.Text.Json.Nodes;

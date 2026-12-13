@@ -5,7 +5,7 @@
 using Retrocore.Input;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // Game controllers on the game port: SDL reads them on a thread of its own, whatever window has focus, and each
 // change sets the paddles and buttons.

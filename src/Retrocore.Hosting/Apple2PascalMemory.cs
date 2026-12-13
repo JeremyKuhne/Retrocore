@@ -5,7 +5,7 @@
 using Retrocore.Machines.Apple2;
 using Retrocore.Pascal;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The memory Apple Pascal's interpreter sees on the Apple II: main memory below <c>$C000</c> (bank 0) or the IIe's

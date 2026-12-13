@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // The journals of sessions that did not end cleanly, which a host finds as it starts, and what a person decides for
 // one: recover its disks, which stay for the machine's next launch, or discard them.

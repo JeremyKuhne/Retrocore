@@ -4,7 +4,7 @@
 
 using Retrocore.Cpu.M6809;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  One machine's 6809, as an <see cref="M6809Stepper{TCore}"/> reaches it: a readonly struct holding only a reference

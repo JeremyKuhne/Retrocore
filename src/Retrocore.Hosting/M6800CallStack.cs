@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Tracks a 6800's calls on its stack: <c>JSR</c>, <c>BSR</c>, <c>SWI</c> and interrupts.

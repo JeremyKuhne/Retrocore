@@ -5,7 +5,7 @@
 using Retrocore.Machines.Apple3;
 using Retrocore.Pascal;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The memory Apple III Pascal's interpreter sees: the CPU's view, and through an X-byte, a bank pair.

@@ -10,7 +10,7 @@ using Retrocore.Machines.Commodore.Vic20;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Commodore VIC-20 as the debugger sees it: a 6502, BASIC and the kernal, the VIC's screen and sound, the

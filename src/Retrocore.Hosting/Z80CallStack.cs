@@ -4,7 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Follows a Z80's calls and interrupts from the registers on either side of each instruction.

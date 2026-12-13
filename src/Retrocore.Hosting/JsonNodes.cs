@@ -4,7 +4,7 @@
 
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Builds JSON arrays from sequences without reflection, so the hosts can be compiled ahead of time: each

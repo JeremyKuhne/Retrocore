@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Commodore.C64;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Assembles the SDK's sources for the 64's ROMs: BASIC, with its part of the kernal chip, the kernal, and the

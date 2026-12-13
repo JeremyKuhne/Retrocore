@@ -20,6 +20,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | IIETRM85 | Apple IIe Technical Reference Manual | 1985 | Addison-Wesley | <https://archive.org/details/a2etrm> |
 | LDOS51 | LDOS Version 5.1 Operating System Reference Manual | 1981 | Logical Systems | |
 | M100TR | TRS-80 Model 100 Technical Reference Manual | 1984 | Tandy Corporation | <https://archive.org/details/trs-80-model-100-technical-reference-manual> |
+| LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
+| LHRM83 | Lisa Hardware Reference Manual | May 1983 | Apple Computer | <https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple> |
 | RS232PAK83 | Deluxe RS-232 Program Pak Operation Manual (26-2226) | 1983 | Tandy Corporation | <https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf> |
 | OSIPM | PROM monitor instructions for the 65V and 65A, with checkout with the 65A (manual pages B-11 to B-16) | | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI_PROM_Monitor.pdf> |
 | OSI68A | OSI 68A 8K PROM Monitor, with the 68A2 note and the PROM's listing | 1976 | Ohio Scientific Instruments | <https://osi.marks-lab.com/reference/files/OSI%2068A%208K%20PROM%20Monitor.pdf> |

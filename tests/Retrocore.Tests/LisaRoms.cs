@@ -34,9 +34,33 @@ internal static class LisaRoms
             Assert.Inconclusive("Set RETROCORE_LISA_ROMS to a folder with MAME's lisa2, lisa2fdc and lisavideo sets unzipped.");
         }
 
-        // The boot ROM's two chips hold the high and the low bytes.
-        byte[] high = File.ReadAllBytes(files[0]);
-        byte[] low = File.ReadAllBytes(files[1]);
+        byte[] boot = Interleave(File.ReadAllBytes(files[0]), File.ReadAllBytes(files[1]));
+        byte[] video = File.ReadAllBytes(files[2]);
+        byte[] cop = File.ReadAllBytes(files[3]);
+        byte[] floppy = File.ReadAllBytes(files[4]);
+        byte[] state = File.ReadAllBytes(files[5]);
+        return new LisaMachine(boot, video, cop, floppy, state, ramSize);
+    }
+
+    /// <summary>
+    ///  Reads the Rev H boot ROM from MAME's <c>lisa2</c> set, or ends the test inconclusive without it.
+    /// </summary>
+    /// <returns>The ROM's 16K, as the 68000 reads it.</returns>
+    public static byte[] BootRomOrSkip()
+    {
+        string high = Path.Join(LisaVideoProms.Directory, "lisa2", "341-0175-h");
+        string low = Path.Join(LisaVideoProms.Directory, "lisa2", "341-0176-h");
+        if (!File.Exists(high) || !File.Exists(low))
+        {
+            Assert.Inconclusive("Set RETROCORE_LISA_ROMS to a folder with MAME's lisa2 set unzipped.");
+        }
+
+        return Interleave(File.ReadAllBytes(high), File.ReadAllBytes(low));
+    }
+
+    // The boot ROM's two chips hold the high and the low bytes.
+    private static byte[] Interleave(byte[] high, byte[] low)
+    {
         byte[] boot = new byte[LisaBus.BootRomSize];
         for (int i = 0; i < boot.Length / 2; i++)
         {
@@ -44,11 +68,7 @@ internal static class LisaRoms
             boot[(2 * i) + 1] = low[i];
         }
 
-        byte[] video = File.ReadAllBytes(files[2]);
-        byte[] cop = File.ReadAllBytes(files[3]);
-        byte[] floppy = File.ReadAllBytes(files[4]);
-        byte[] state = File.ReadAllBytes(files[5]);
-        return new LisaMachine(boot, video, cop, floppy, state, ramSize);
+        return boot;
     }
 
     /// <summary>

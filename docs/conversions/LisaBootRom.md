@@ -1,0 +1,82 @@
+# The Lisa boot ROM: naming log
+
+`src/Retrocore.Machines.Lisa/Roms/`: the Lisa 2's 16K boot ROM, revision H (341-0175-H and 341-0176-H), as
+`BootRom.asm`, which includes `BootRom.Equates.asm` and `BootRom.Code.asm` and assembles byte for byte to the ROM
+(`LisaBootRomSourceTests`). `BootRom.cfg` places it at `$FE0000` for the editor, which otherwise assembles a root
+into the first 64K. The source is **traced and named in part**: what the manual documents is named, and most labels
+are still the addresses the disassembler gave them, so `BootRom.Code.asm` does not opt in to the style checks yet;
+the root and the equates do.
+
+## Sources and citations
+
+- **LBRM84**: Apple's [Lisa Boot ROM Manual](https://archive.org/details/bitsavers_applelisaL3Feb84_1653564),
+  version 1.3 (February 1984), which describes revision H (341-0175-H): the tests in the order they run (section 2),
+  the jump table at `$FE0084` (section 5.0), the low memory the ROM saves its results in (appendix B), each jump
+  table routine's registers (appendix C), power cycling's parameter memory (appendix D), and Apple's six source files
+  (appendix E). It gives no labels: it is not a listing. Only names and facts come into the source.
+- **LHRM83**: the [Lisa Hardware Reference Manual](https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple)
+  (May 1983), for special I/O space and the MMU's registers (section 2.4) and the processor board's latches (section
+  4.7.2), as `LisaBus` and `LisaMmu` already follow it.
+
+No listing of the ROM is at hand, so no name here is historical: every name is this source's own, and none has an
+`Also:`. Apple's source for this ROM (its files RM248.E.TEXT and so on, LBRM84 appendix E) is not public.
+
+## How it was done
+
+1. **Tracing the code.** `--disassemble lisa-boot-h.rom boot.asm --origin $FE0000 --cpu M68000 --hints hints.json`
+   follows the code from the reset entry and the hints' entries. The ROM's own conventions give most of them, found
+   by script and added until no more turn up:
+   - a call that returns through a register, `LEA [ret,PC],A4` (or A2, A6) and then `BRA routine` or `JMP`, which the
+     routine ends with `JMP [A4]`: the return address is where the code goes on, and is the line after the jump;
+   - a handler the code installs in an exception vector, `LEA [handler,PC],A3` and then `MOVE.L A3,[$0008].W`;
+   - the jump table's entries at `$FE0080` to `$FE00C4` (the manual's table starts at `$FE0084`; the entry before
+     it, which restarts the tests, it doesn't list), the vectors' targets (`$FE0030` and `$FE00CA`), and the
+     targets of the table of word offsets at `$FE29DC` (`LoopTests`), which a `JMP [A0]` after
+     `ADDA.W [$00,A0,D2.W],A0` reaches;
+   - routines whose address is passed in a register for a routine to call (`$FE06EC`, the handler every vector gets
+     at first, and the drawing routines' inner loops), and five short runs no code reaches (`$FE0A60`, `$FE0A66`,
+     `$FE15DC`, `$FE26F0` and `$FE3106`), which decode as code and are written as code.
+
+   The rest is data: the vectors and the jump table, the font, the key table, the mouse pointer, the compressed
+   icons, the text and the ROM's ID and checksum (`$FE37BA` to the end), and small data in the code: the string
+   `KAS`, the serial controller's register settings, a table of key codes, and `LoopTests`, the word offsets of the tests the
+   monitor's loop-on-test option runs.
+2. **One fix to the tools first.** An instruction whose brief extension word has bits 8 to 10 set, which the 68000
+   ignores and the syntax cannot show, is written as bytes (`ExtensionWordCodec.IsExact`), so the source assembles
+   back to the same bytes. Only data decoded as code had such a word.
+3. **Writing the source.** A script wrote `BootRom.Code.asm` from the disassembly: memory operands' equates replaced
+   by the names in `BootRom.Equates.asm` (an address inside a named area as the area plus an offset), mnemonics and
+   registers in lower case, and the data written by hand from the ROM: the font and glyphs in binary, the text as
+   strings. Immediates that are these addresses were named by hand where the code shows the use
+   (`movea.l #ParameterLastClock,a1`); those that are sizes, such as the MMU segment's $20000 or the screen's $8000,
+   and a few whose use isn't settled yet, are still numbers. From here the source is
+   maintained by hand.
+
+## Decisions
+
+The drafter's, recorded for the owner's review.
+
+- LB-D1 (2026-12-13). The names are this source's own, in the maintained style, since no listing gives historical
+  names: routines PascalCase after what they do, the jump table's after the manual's description of each
+  (`ReadHardDiskBlock` for "Read hard disk block"), and the low-memory areas after appendix B's contents
+  (`PowerUpStatus`, `SavedRegisters`). Two words the manual lists as reserved are named for how the code uses them:
+  `ExceptionD0` (`$28E`), where the exception handlers save D0's low word, and `RomFlags` (`$2A2`), whose first byte
+  holds the ROM's flags. Appendix D's power cycling indicator in parameter memory, "$CX" in the scan, is a high
+  nibble of $F in the code (`ParameterBootDevice`, boot device 15).
+- LB-D2 (2026-12-13). The source is one code module for now. Apple's six files (equates, the kernel tests, the
+  secondary tests, booting, the monitor and graphics) are where it splits, as each part is converted; their bounds
+  in the ROM are not settled yet.
+- LB-D3 (2026-12-13). The processor board's latches are switch pairs, the feature with `On` and `Off`
+  (`SetupOn` at `$FCE010`, `SetupOff` at `$FCE012`), as ConvertingSources.md has soft switches. The MMU's registers
+  the ROM writes by address are named for their segment's use: `IoSegmentLimit` (segment 126, I/O space) and
+  `SpecialSegmentLimit` (segment 127, special I/O).
+- LB-D4 (2026-12-13). A long word is written with the `Long` macro (two `.dbyt` words), as the native dialect has no
+  big-endian 32-bit directive.
+
+## What is left
+
+- Naming and documenting the code, module by module, each to `style=strict`: the tests (section 2), the
+  boot routines, the monitor and the graphics; the routines' contracts worked out from the code, not copied from
+  appendix C.
+- The icons: their compressed form, and which icon each is (appendix A lists them).
+- The variables above `$0480` and at `$0300`, still `D_` names.

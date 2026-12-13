@@ -462,8 +462,9 @@ public class LisaBusTests
     }
 
     /// <summary>
-    ///  TryPoke writes main memory and the floppy disk controller's shared RAM where the 68000 can write them, and
-    ///  nothing else: not the boot ROM, nor a read-only segment.
+    ///  TryPoke writes main memory and the floppy disk controller's shared RAM where the 68000 reads them, a read-only
+    ///  segment's too, with good parity even while DIAG2 is set, and nothing else: not the boot ROM, nor the shared RAM
+    ///  while DIS is set.
     /// </summary>
     [TestMethod]
     public void TryPokeWritesOnlyRam()
@@ -475,16 +476,26 @@ public class LisaBusTests
         Map(bus, segment: 127, origin: 0, limit: 0xF00);
         bus.Mmu.IsSetup = false;
 
+        bus.Read(0xFC_E006, s_supervisorWord, out _);
+        bus.DiagnosticTwo.Should().BeTrue();
         bus.TryPoke(0x00_0042, supervisor: true, 0x99).Should().BeTrue();
         bus.Ram[0x42].Should().Be(0x99);
+        bus.Read(0xFC_E01E, s_supervisorWord, out _);
+        bus.Read(0x00_0042, s_supervisorWord, out _);
+        bus.HardError.Should().BeFalse("the poke stored good parity");
+
         bus.TryPoke(0xFC_C003, supervisor: true, 0x11).Should().BeTrue();
         bus.Floppy.Ram[1].Should().Be(0x11);
-        bus.TryPoke(0x02_0042, supervisor: true, 0).Should().BeFalse("segment 1 is read-only");
-        bus.Area(0x02_0042, supervisor: true, write: true).Should().Be(LisaMemoryArea.None);
-        bus.Area(0x02_0042, supervisor: true, write: false).Should().Be(LisaMemoryArea.Ram);
+        bus.TryPoke(0x02_0043, supervisor: true, 0x22).Should().BeTrue("segment 1 is read-only, but the 68000 reads it");
+        bus.Ram[0x43].Should().Be(0x22);
+        bus.Area(0x02_0043, supervisor: true, write: true).Should().Be(LisaMemoryArea.None);
         bus.TryPoke(0xFE_0000, supervisor: true, 0).Should().BeFalse();
         bus.TryPoke(0xFC_C002, supervisor: true, 0).Should().BeFalse("the shared RAM is on the odd bytes");
-        bus.Ram[0x42].Should().Be(0x99);
+
+        bus.Floppy.SetLatch(LisaFloppyController.DisableLatch, value: true);
+        bus.Area(0xFC_C003, supervisor: true, write: false).Should().Be(LisaMemoryArea.None);
+        bus.TryPoke(0xFC_C003, supervisor: true, 0x33).Should().BeFalse("the controller doesn't answer while DIS is set");
+        bus.Floppy.Ram[1].Should().Be(0x11);
     }
 
     /// <summary>
@@ -494,9 +505,16 @@ public class LisaBusTests
     [TestMethod]
     public void RecordsTheLastAccess()
     {
-        LisaBus bus = MappedIo();
+        byte[] rom = new byte[LisaBus.BootRomSize];
+        rom[0x0100] = 0x4E;
+        rom[0x0101] = 0x75;
+        LisaBus bus = new(rom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
+        Map(bus, segment: 126, origin: 0, limit: 0x900);
+        Map(bus, segment: 127, origin: 0, limit: 0xF00);
+        bus.Mmu.IsSetup = false;
         M68000BusAccess program = new(M68000FunctionCode.SupervisorProgram, M68000DataStrobes.Word);
         bus.Read(0xFE_0100, program, out ushort value);
+        value.Should().Be(0x4E75);
         bus.LastOperation.Should().Be(Retrocore.Cpu.BusOperation.Read);
         bus.LastAddress.Should().Be(0xFE_0100u);
         bus.LastValue.Should().Be(value);

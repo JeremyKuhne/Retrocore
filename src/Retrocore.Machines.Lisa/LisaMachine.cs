@@ -32,7 +32,8 @@ namespace Retrocore.Machines.Lisa;
 ///  <para>
 ///   As a machine (<see cref="IMachine"/>), its clock and its cycles are the 68000's clocks: <see cref="Run"/> and
 ///   <see cref="StepInstruction"/> count them, and a step (<see cref="Step"/>) takes several. Addresses are the
-///   68000's logical addresses, translated by the MMU as the 68000's mode now does: supervisor mode in context 0.
+///   68000's logical addresses, translated by the MMU as the 68000's mode now does: supervisor mode's in context 0,
+///   user mode's in the current context.
 ///  </para>
 /// </remarks>
 public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
@@ -248,9 +249,16 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IK
     }
 
     /// <summary>
-    ///  Gets the 68000's bus cycle in the last step, if it had one: its logical address, the word, and for a read in
-    ///  program space, <see cref="ProcessorCycle.IsOpcodeFetch"/>. <see cref="ProcessorCycle.Number"/> counts steps.
+    ///  Gets the 68000's bus cycle in the last step, if it had one: its logical address and the word.
+    ///  <see cref="ProcessorCycle.Number"/> counts steps.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   <see cref="ProcessorCycle.IsOpcodeFetch"/> marks every read of program space. The 68000 fetches instruction
+    ///   words ahead, and the bus can't tell an opcode from an extension word, so it also marks those, a PC-relative
+    ///   operand's read and the reset vectors'.
+    ///  </para>
+    /// </remarks>
     public ProcessorCycle LastCycle => new()
     {
         Number = _steps,
@@ -358,15 +366,14 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IK
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(uint address) =>
-        Bus.Area(address, Supervisor, write: true) is LisaMemoryArea.Ram or LisaMemoryArea.FloppyRam;
+    bool IMemoryInspection.CanPoke(uint address) => Area(address) is LisaMemoryArea.Ram or LisaMemoryArea.FloppyRam;
 
     /// <inheritdoc/>
     void IMemoryInspection.Poke(uint address, byte value)
     {
         if (!Bus.TryPoke(address, Supervisor, value))
         {
-            throw new ArgumentException($"${address & 0xFF_FFFF:X6} is not RAM the 68000 writes now.", nameof(address));
+            throw new ArgumentException($"${address & 0xFF_FFFF:X6} is not RAM the 68000 reads now.", nameof(address));
         }
     }
 

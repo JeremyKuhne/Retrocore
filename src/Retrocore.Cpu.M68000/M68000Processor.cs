@@ -102,9 +102,10 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     public bool IsInstructionBoundary => _index == _count;
 
     /// <summary>
-    ///  Gets what the 68000 is running, or last ran to the boundary it is at: an instruction, which includes the
-    ///  exception a <c>TRAP</c>, <c>CHK</c> or an illegal opcode takes, or a sequence of its own, such as a reset's or
-    ///  an interrupt's. It starts as <see cref="M68000Sequence.Instruction"/>.
+    ///  Gets what the 68000 is running, or last ran to the boundary <see cref="Step"/> reached: an instruction, which
+    ///  includes the exception a <c>TRAP</c>, <c>CHK</c> or an illegal opcode takes, or a sequence of its own, such as
+    ///  a reset's or an interrupt's. It starts as <see cref="M68000Sequence.Instruction"/>; <see cref="Reset"/> and
+    ///  setting the registers leave it until the next step starts what they set up.
     /// </summary>
     public M68000Sequence Sequence => _sequence;
 

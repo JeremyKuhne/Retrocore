@@ -390,7 +390,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public ushort LastValue { get; private set; }
 
     /// <summary>
-    ///  Gets whether the last bus cycle was in program space: a prefetch, a PC-relative operand or a reset vector.
+    ///  Gets whether the last bus cycle read program space: a prefetch of an instruction word, a PC-relative operand
+    ///  or a reset vector.
     /// </summary>
     public bool LastWasProgram { get; private set; }
 
@@ -452,31 +453,31 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case LisaSpace.SpecialIo:
                 return SpecialArea(physical);
             case LisaSpace.Io:
-                return IoArea(physical);
+                return IoArea(physical, Floppy.IsDisabled);
             default:
                 return LisaMemoryArea.None;
         }
     }
 
     /// <summary>
-    ///  Writes a byte of main memory or of the floppy disk controller's shared RAM where the 68000 would write it,
-    ///  for a debugger: parity is stored good, and nothing else sees the write.
+    ///  Writes a byte of main memory or of the floppy disk controller's shared RAM where the 68000 reads it, for a
+    ///  debugger: a read-only segment is written too, parity is stored good, and nothing else sees the write.
     /// </summary>
     /// <param name="address">The logical address; the low 24 bits are used.</param>
     /// <param name="supervisor">Whether to translate as supervisor mode does, in context 0.</param>
     /// <param name="value">The byte.</param>
-    /// <returns>Whether the address is RAM a write reaches (see <see cref="Area"/>).</returns>
+    /// <returns>Whether the 68000 reads RAM at the address (see <see cref="Area"/>).</returns>
     public bool TryPoke(uint address, bool supervisor, byte value)
     {
-        switch (Area(address, supervisor, write: true))
+        switch (Area(address, supervisor, write: false))
         {
             case LisaMemoryArea.Ram:
-                Mmu.Translate(address, supervisor, write: true, out uint physical);
+                Mmu.Translate(address, supervisor, write: false, out uint physical);
                 _ram[physical] = value;
-                SetParity((int)physical);
+                _badParity[physical >> 6] &= ~(1UL << (int)(physical & 63));
                 return true;
             case LisaMemoryArea.FloppyRam:
-                Mmu.Translate(address, supervisor, write: true, out uint shared);
+                Mmu.Translate(address, supervisor, write: false, out uint shared);
                 Floppy.Ram[SharedIndex(shared)] = value;
                 return true;
             default:
@@ -828,14 +829,15 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _ => LisaMemoryArea.None
     };
 
-    // A device on the low byte of the bus answers only at odd addresses.
-    private static LisaMemoryArea IoArea(uint address)
+    // A device on the low byte of the bus answers only at odd addresses, and the floppy disk controller's shared RAM
+    // not at all while DIS is set.
+    private static LisaMemoryArea IoArea(uint address, bool floppyDisabled)
     {
         bool odd = (address & 1) != 0;
         return IoBlock(address) switch
         {
             IoDecode.Slot => LisaMemoryArea.Slots,
-            IoDecode.FloppyRam when odd => LisaMemoryArea.FloppyRam,
+            IoDecode.FloppyRam when odd && !floppyDisabled => LisaMemoryArea.FloppyRam,
             IoDecode.KeyboardVia or IoDecode.ParallelVia or IoDecode.Scc when odd => LisaMemoryArea.Devices,
             IoDecode.Latches or IoDecode.VideoLatch or IoDecode.ErrorLatch or IoDecode.Status => LisaMemoryArea.Board,
             _ => LisaMemoryArea.None
@@ -853,7 +855,12 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case IoDecode.KeyboardVia:
                 return odd ? KeyboardVia.Peek((byte)((address >> 1) & 0xF)) : (byte)0xFF;
             case IoDecode.ParallelVia:
-                return odd ? ParallelVia.Peek((byte)((address >> 3) & 0xF)) : (byte)0xFF;
+                if (!odd) { return 0xFF; }
+
+                // A read puts the drive's levels on the VIA's port inputs first (see AccessParallelVia); a BSY/ edge
+                // it would pass to CA1 is not seen here.
+                ProFile.PeekInputs(out byte portA, out byte portB);
+                return ParallelVia.Peek((byte)((address >> 3) & 0xF), portA, portB);
             case IoDecode.Latches:
                 return 0;
             case IoDecode.VideoLatch:

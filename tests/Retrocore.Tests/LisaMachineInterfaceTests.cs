@@ -134,8 +134,8 @@ public class LisaMachineInterfaceTests
     }
 
     /// <summary>
-    ///  Memory is read and written as the 68000 sees it now: in setup mode, the boot ROM below <c>$4000</c>; with the
-    ///  MMU set up, main memory, which the debugger can write, and read-only segments, which it can't.
+    ///  Memory is read and written as the 68000 sees it now: in setup mode, the boot ROM at addresses with bits 14-16
+    ///  clear; with the MMU set up, main memory, which the debugger can write, a read-only segment's too.
     /// </summary>
     [TestMethod]
     public void MemoryIsAsThe68000SeesIt()
@@ -167,21 +167,24 @@ public class LisaMachineInterfaceTests
 
         memory.ReadArea(0x2_0010).Should().Be(LisaMemoryArea.Ram);
         memory.WriteArea(0x2_0010).Should().Be(LisaMemoryArea.None);
-        memory.CanPoke(0x2_0010).Should().BeFalse();
+        memory.CanPoke(0x2_0010).Should().BeTrue("the 68000 reads memory there");
+        memory.Poke(0x2_0010, 0x5A);
+        machine.Bus.Ram[0x10].Should().Be(0x5A);
         memory.KindOf(LisaMemoryArea.FloppyRam).Should().Be(MemoryKind.Ram);
         memory.KindOf(LisaMemoryArea.Devices).Should().Be(MemoryKind.Io);
         memory.KindOf(ResetKind.Warm).Should().Be(MemoryKind.None);
     }
 
     /// <summary>
-    ///  Typing holds each key down for <see cref="LisaKeyboard.HoldClocks"/>, with Shift for a capital, then leaves it
-    ///  up as long before the next.
+    ///  Typing holds each key down for <see cref="LisaKeyboard.HoldClocks"/>, then leaves it up as long before the
+    ///  next; a capital holds Shift down from that long before its key.
     /// </summary>
     [TestMethod]
     public void TypingPressesKeysInTime()
     {
         LisaMachine machine = Create("Done: BRA Done");
         IKeyboard keyboard = machine;
+        const ulong Hold = LisaKeyboard.HoldClocks;
         keyboard.MaximumCode.Should().Be(0x7F);
         keyboard.Type('A').Should().BeTrue();
         keyboard.Type('b').Should().BeTrue();
@@ -189,24 +192,42 @@ public class LisaMachineInterfaceTests
         keyboard.Pending.Should().Be(2);
 
         machine.Step();
-        machine.Keyboard.IsDown(LisaKey.A).Should().BeTrue();
         machine.Keyboard.IsDown(LisaKey.Shift).Should().BeTrue();
-        machine.Bus.Cops.Keys[0x10].Should().Be(0x7, "A is line $10's bit 3, low while down");
+        machine.Keyboard.IsDown(LisaKey.A).Should().BeFalse("Shift goes down first");
         keyboard.Pending.Should().Be(2);
 
-        machine.RunTo(LisaKeyboard.HoldClocks + 100);
+        machine.RunTo(Hold + 100);
+        machine.Keyboard.IsDown(LisaKey.A).Should().BeTrue();
+        machine.Bus.Cops.Keys[0x10].Should().Be(0x7, "A is line $10's bit 3, low while down");
+
+        machine.RunTo((2 * Hold) + 200);
         machine.Keyboard.IsDown(LisaKey.A).Should().BeFalse();
         machine.Keyboard.IsDown(LisaKey.Shift).Should().BeFalse();
         keyboard.Pending.Should().Be(1);
 
-        machine.RunTo((2 * LisaKeyboard.HoldClocks) + 100);
+        machine.RunTo((3 * Hold) + 300);
         machine.Keyboard.IsDown(LisaKey.B).Should().BeTrue();
         machine.Keyboard.IsDown(LisaKey.Shift).Should().BeFalse();
 
-        machine.RunTo((4 * LisaKeyboard.HoldClocks) + 100);
+        machine.RunTo((5 * Hold) + 500);
         keyboard.Pending.Should().Be(0);
         machine.Keyboard.NextEvent.Should().Be(ulong.MaxValue);
         machine.Bus.Cops.Keys.ToArray().Should().AllBeEquivalentTo((byte)0xF);
+    }
+
+    /// <summary>
+    ///  Typing releases only the keys it pressed: a Shift already held stays down after a capital.
+    /// </summary>
+    [TestMethod]
+    public void TypingLeavesHeldKeysDown()
+    {
+        LisaMachine machine = Create("Done: BRA Done");
+        machine.Keyboard.Press(LisaKey.Shift);
+        machine.Keyboard.Type('A');
+        machine.RunTo((3 * LisaKeyboard.HoldClocks) + 300);
+        machine.Keyboard.Pending.Should().Be(0);
+        machine.Keyboard.IsDown(LisaKey.A).Should().BeFalse();
+        machine.Keyboard.IsDown(LisaKey.Shift).Should().BeTrue();
     }
 
     /// <summary>

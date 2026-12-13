@@ -12,7 +12,10 @@ namespace Retrocore.Machines.Lisa;
 ///  <para>
 ///   The keyboard's COP sends a code when a key goes down and when it goes up (see <see cref="LisaKey"/>), so a typed
 ///   key is held for <see cref="HoldClocks"/> and then left up for as long before the next. Typing covers the US
-///   keyboard's characters: a capital or a shifted symbol holds Shift too.
+///   keyboard's characters: for a capital or a shifted symbol, Shift goes down <see cref="HoldClocks"/> before the key
+///   and comes up with it, so its down code comes first. Typing releases only the keys it pressed, so a key
+///   already held through <see cref="Press"/> stays down. Each press and release happens at the first step at or
+///   after its time.
 ///  </para>
 /// </remarks>
 public sealed class LisaKeyboard
@@ -43,7 +46,9 @@ public sealed class LisaKeyboard
 
     private readonly LisaCops _cops;
     private readonly Queue<byte> _typed = new();
-    private (LisaKey Key, bool Shift)? _holding;
+    private (LisaKey Key, bool Shift, bool KeyDown)? _holding;
+    private bool _pressedKey;
+    private bool _pressedShift;
     private ulong _next = ulong.MaxValue;
 
     /// <summary>
@@ -58,7 +63,8 @@ public sealed class LisaKeyboard
     public int Pending => _typed.Count + (_holding is not null ? 1 : 0);
 
     /// <summary>
-    ///  Gets the 68000 clock of typing's next press or release, or <see cref="ulong.MaxValue"/> with nothing typed.
+    ///  Gets the 68000 clock of typing's next press or release, or <see cref="ulong.MaxValue"/> once nothing is
+    ///  queued or held and the last key's time up has passed.
     /// </summary>
     public ulong NextEvent => _next;
 
@@ -89,6 +95,8 @@ public sealed class LisaKeyboard
         _cops.Keys.Fill(0xF);
         _typed.Clear();
         _holding = null;
+        _pressedKey = false;
+        _pressedShift = false;
         _next = ulong.MaxValue;
     }
 
@@ -96,7 +104,8 @@ public sealed class LisaKeyboard
     ///  Queues a character to type.
     /// </summary>
     /// <param name="code">
-    ///  An ASCII character the US keyboard has, carriage return for Return, 8 or 127 for Backspace, or 9 for Tab.
+    ///  An ASCII character the US keyboard has, carriage return for Return, 8 or 127 for Backspace, or 9 for Tab. A line
+    ///  feed has no key: a host typing text passes its line ends as carriage returns.
     /// </param>
     /// <returns>Whether the keyboard has a key for it; one it has none for is left out.</returns>
     public bool Type(int code)
@@ -161,10 +170,21 @@ public sealed class LisaKeyboard
     internal void Advance(ulong clock)
     {
         if (clock < _next) { return; }
+        if (_holding is { KeyDown: false } shifted)
+        {
+            // Shift is down; now the key.
+            Down(shifted.Key, ref _pressedKey);
+            _holding = shifted with { KeyDown = true };
+            _next = clock + HoldClocks;
+            return;
+        }
+
         if (_holding is { } held)
         {
-            Release(held.Key);
-            if (held.Shift) { Release(LisaKey.Shift); }
+            if (_pressedKey) { Release(held.Key); }
+            if (_pressedShift) { Release(LisaKey.Shift); }
+            _pressedKey = false;
+            _pressedShift = false;
             _holding = null;
             _next = clock + HoldClocks;
             return;
@@ -177,10 +197,25 @@ public sealed class LisaKeyboard
         }
 
         TryMap(code, out LisaKey key, out bool shift);
-        if (shift) { Press(LisaKey.Shift); }
-        Press(key);
-        _holding = (key, shift);
+        if (shift)
+        {
+            Down(LisaKey.Shift, ref _pressedShift);
+            _holding = (key, true, false);
+        }
+        else
+        {
+            Down(key, ref _pressedKey);
+            _holding = (key, false, true);
+        }
+
         _next = clock + HoldClocks;
+    }
+
+    // Presses a key for typing, noting whether typing pressed it, so it releases only that.
+    private void Down(LisaKey key, ref bool pressed)
+    {
+        pressed = !IsDown(key);
+        Press(key);
     }
 
     private static int Line(LisaKey key) => (int)key & 0x1F;

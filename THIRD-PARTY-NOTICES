@@ -3,9 +3,9 @@ THIRD-PARTY NOTICES
 Retrocore incorporates, derives from, or distributes material from the projects and works below.
 Individual packaged outputs and assets in the repository also retain their adjacent license files
 (extension/ThirdPartyNotices.txt, extension/media/codicons/LICENSE, extension/media/codicons/LICENSE-CODE,
-src/Retrocore.Desktop/Assets/codicon-LICENSE.txt, src/AppleSharp/ThirdPartyNotices.txt, and
-src/Retrocore.Basic/Roms/Microsoft6502Basic/LICENSE). External ROM dumps and disk or tape images belong to
-their respective copyright holders and are not distributed in this repository.
+src/Retrocore.Desktop/Assets/codicon-LICENSE.txt, and src/Retrocore.Basic/Roms/Microsoft6502Basic/LICENSE).
+External ROM dumps and disk or tape images belong to their respective copyright holders and are not distributed
+in this repository.
 
 -------------------------------------------------------------------------------
 
@@ -183,8 +183,8 @@ their respective copyright holders and are not distributed in this repository.
 
 6. SDL3-CS (https://github.com/edwardgushchin/SDL3-CS)
 
-   Used by Retrocore.Input, Retrocore.Debug, Retrocore.Desktop, and AppleSharp for SDL3 audio and game
-   controller support.
+   Used by Retrocore.Input, Retrocore.Debug, and Retrocore.Desktop for SDL3 audio and game controller
+   support.
 
    Copyright (C) 2024-2026 Eduard Gushchin <eduardgushchin@yandex.ru>
 
@@ -208,8 +208,8 @@ their respective copyright holders and are not distributed in this repository.
 
 7. SDL / Simple DirectMedia Layer 3 (https://github.com/libsdl-org/SDL)
 
-   Native SDL3 library used by Retrocore.Debug (and the VS Code extension), Retrocore.Desktop, and AppleSharp for
-   audio output and game controller input.
+   Native SDL3 library used by Retrocore.Debug (and the VS Code extension) and Retrocore.Desktop for audio output
+   and game controller input.
 
    Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 
@@ -444,7 +444,7 @@ their respective copyright holders and are not distributed in this repository.
 
 13. ConsoleAppFramework (https://github.com/Cysharp/ConsoleAppFramework)
 
-   Build-time command-line source generator used by AppleSharp and tools/DosDisk.
+   Build-time command-line source generator used by tools/DosDisk.
 
    MIT License
 

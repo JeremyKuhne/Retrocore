@@ -10,7 +10,8 @@ and Retrocore Desktop became the standalone emulator. No machine file, data fold
 local data, roaming `settings.json`, and a machine in use recorded in local data are, as the media plan and Retrocore
 Desktop needed them ([what there is](#what-there-is)). The media plan's sixth phase is this plan's
 [fourth](#phases). The review's [questions were decided](#decided-2026-12-11) on 2026-12-11: phase 1 now follows
-Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp is to be retired.
+Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retired, which was done on
+2026-12-13.
 
 ## What there is
 
@@ -24,12 +25,10 @@ Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp is to be retired
 | The media history's settings | VS Code's `retrocore.media.history.enabled` and `size`, which the extension sends to the hosts with its requests; Retrocore Desktop has none of its own (on, 1 GB) |
 | Retrocore Desktop's settings, its one machine (launch configuration, cards and media), that machine's recovery id, and the machines set aside | Retrocore's roaming `settings.json`, under `desktop`: `machine`, `machineState`, `recoveryId` (`desktop-` and a GUID) and `setAside` ([DesktopSettings.cs](../../src/Retrocore.Desktop/DesktopSettings.cs)) |
 | Local data: the recovery journal (`Recovery\`), the media history (`History\`), each image's one backup (`Backups\`) and the image locks (`Locks\`) | `%LOCALAPPDATA%\Retrocore\`, or `RETROCORE_LOCAL_DATA` ([LocalData.cs](../../src/Retrocore.Debug/LocalData.cs)) |
-| AppleSharp's settings, until it is retired ([decided 2026-12-11](#decided-2026-12-11)) | `%LOCALAPPDATA%\AppleSharp\settings.json` |
 | Fetched ROM dumps, test images and the SDK's boot media | `RETROCORE_CACHE`, by default `%USERPROFILE%\Retrocore` ([BootMedia.cs](../../src/Retrocore.Debug/Project/BootMedia.cs), [ExternalTestData.cs](../../tests/Retrocore.Tests/ExternalTestData.cs), [MachineLoopCase.cs](../../tests/Retrocore.Perf/MachineLoopCase.cs) and the `tools\` scripts each work it out) |
 
 The debug host and the language server are one executable, `Retrocore.Debug`, and Retrocore Desktop references it,
-so the three hosts already share `LocalData`, `RecoveryJournal` and `MediaHistory`. AppleSharp, which is to be
-retired, references none of it.
+so the three hosts already share `LocalData`, `RecoveryJournal` and `MediaHistory`.
 
 A machine's state is still VS Code's, per workspace and invisible, or Retrocore Desktop's, one machine at a time:
 neither host can open the other's, another workspace cannot see it, and a user cannot back it up or copy it to
@@ -324,7 +323,8 @@ and the clock show and change them. The extension keeps the two in step at the u
   ([decided 2026-12-11](#decided-2026-12-11)), each with its recovery id, so `desktop.machine`, `machineState`,
   `recoveryId` and `setAside` leave `settings.json`, and a machine shown again is one of them rather than a `--machine`
   start's match.
-- **AppleSharp** does not move onto machine files: it is to be retired ([decided 2026-12-11](#decided-2026-12-11)).
+- **AppleSharp** did not move onto machine files: it was retired on 2026-12-13
+  ([decided 2026-12-11](#decided-2026-12-11)).
 
 ## Moving to it
 
@@ -457,7 +457,7 @@ The review of 2026-12-10 raised five questions, which the user decided on 2026-1
    as agreed on 2026-11-14.
 2. **AppleSharp is to be retired**, rather than moved onto machine files or kept: Retrocore Desktop runs the Apple IIe
    and every other machine, and is the standalone host machine files are for. Its Disk II write-back and its slot 7
-   write-through go with it.
+   write-through go with it. (Done 2026-12-13: AppleSharp, its tests and its acceptance script were removed.)
 3. **A disk's own choice of history stays with its history** in local data, as built, so it follows the image; the
    machine file has no `history`.
 4. **`Retrocore.Hosting` comes first**: Retrocore Desktop's library split is made before phase 1, which puts the places

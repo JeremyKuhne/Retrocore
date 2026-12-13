@@ -38,8 +38,6 @@ dirty tracking and save on eject; then the Model I's disk write-back"), and foll
 | Apple-1 | Cassette (`Apple1CassetteDrive`) | `.wav` | `Apple1Tape` half-cycle lengths | a recording is written on eject, as `ToWave()` at 44.1 kHz, which is not cycle-exact (before phase 4) |
 | Altair | Cassette (`AltairCassette`, the 88-ACR on an 88-SIO) | `.tap`, the bytes in order | the tape's bytes, grown as the 88-ACR records, and a `_changed` flag | a recording is written on eject, and when the session ends or relaunches, with `File.WriteAllBytes` (before phase 4) |
 | Altair | 8-inch floppy drives | SIMH `.dsk` when the 88-DCDD comes ([Altair8800.md](Altair8800.md)) | | |
-| AppleSharp | Disk II (`FloppyMount`) | `.woz` writable when asked; sector images read only | `WozDisk` | writes a changed WOZ back whenever the drive's motor stops, atomically, refusing when the file's hash changed |
-| AppleSharp | Slot 7 `FileBlockDevice` | `.po` | none: writes go straight to the file when opened writable | write-through |
 
 What the hosts and views already do:
 
@@ -364,8 +362,8 @@ They live in Retrocore's roaming `settings.json` and show in VS Code as `retroco
 
 ## Write-through
 
-Writing each block straight to its image, as AppleSharp's `FileBlockDevice` does, is a separate, later opt-in for
-raw block images, after the rest is in use. Before it is offered, it needs:
+Writing each block straight to its image, as the retired AppleSharp's `FileBlockDevice` did, is a separate, later
+opt-in for raw block images, after the rest is in use. Before it is offered, it needs:
 - what happens to changes already in memory when it is turned on (saved first, or it is refused), and the new
   baseline when it is turned off;
 - the file held for the drive alone, so the same image cannot be mounted elsewhere, and no stale warnings from the
@@ -374,8 +372,9 @@ raw block images, after the rest is in use. Before it is offered, it needs:
   after a write succeeds;
 - what a checkpoint, a backup and a history version mean when the image is the medium.
 
-AppleSharp's Disk II write-back on motor-off and its slot 7 write-through stay behind its explicit writable option
-until AppleSharp is retired ([decided 2026-12-11](MachineFiles.md#decided-2026-12-11)); neither moves onto this plan.
+AppleSharp's Disk II write-back on motor-off and its slot 7 write-through, behind its explicit writable option, went
+with it when it was retired on 2026-12-13 ([decided 2026-12-11](MachineFiles.md#decided-2026-12-11)); neither moved onto
+this plan.
 
 ## The debug protocol
 

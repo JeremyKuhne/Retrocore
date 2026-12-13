@@ -298,7 +298,7 @@ The last profile: the inlined `Apple2Machine.Run` (device ticks, IRQ wiring) 57%
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
 | Lazy catch-up for the AYs: advance them in bulk when read or written | Yes, if each catch-up reproduces the per-cycle counters | Done (P-H5, #375): +19.3% host and +25.3% `RunCycles` with a Mockingboard, in the lazy-chip changes below | Medium: each AY's tone, noise and envelope counters need a closed form, though an AY raises no interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below). |
-| Cache the AY output, recomputing it only when a tone, noise or envelope state or a register changes | Yes | Only with a sink attached (AppleSharp) | Small. |
+| Cache the AY output, recomputing it only when a tone, noise or envelope state or a register changes | Yes | Done (2026-11-15, kept in the [overnight results](#overnight-results-2026-11-15)); it pays only with a sink attached | Small. |
 | Video scan: skip the per-cycle capture in blanking, or batch a scanline | Yes, if the floating bus stays per cycle | Part of 13% | Medium. |
 
 ## Debug session at max speed
@@ -895,6 +895,10 @@ measured for this decision.
 | Native AOT `IlcInstructionSet` above the x64 baseline (for example `x86-x64-v3`), for AppleSharp and the native debug host | Yes | Small; flags and video are bit twiddling that BMI and LZCNT can shorten | One property; the binaries then refuse to start on older CPUs, so it needs a decision on supported hardware. |
 | Video: write whole 32-bit pixels and look up the 16-colour palette with `Vector128.Shuffle` | Yes | Several times faster rendering, but rendering is once per displayed frame (about 107K pixels at 60 Hz), a rounding error today | Small. Worth it only if a frame is rendered per emulated frame (recording, fast-forward previews). |
 | Disk: find sync marks and address fields in nibble tracks with `SearchValues` and `IndexOf` (already vectorized) | Yes | Unknown | Profile the Disk II path first (see "Not measured yet"). |
+
+(2026-12-13: AppleSharp was retired. The AOT and JIT comparison was settled for Retrocore Desktop's publish
+instead, which uses a bundled PGO profile, as the [overnight results](#overnight-results-2026-11-15) record; and
+`Directory.Build.targets` sets x86-64-v3 for every Release build for an x64 runtime, the native debug host's included.)
 
 ### Ruled out
 

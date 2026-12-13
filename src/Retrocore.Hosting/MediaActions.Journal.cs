@@ -322,6 +322,8 @@ internal static partial class MediaActions
             (nameof(Apple1Tape), Apple1Tape.SnapshotKind) => Apple1Tape.FromSnapshot(image),
             (nameof(Trs80Model100Tape), Trs80Model100Tape.SnapshotKind) => Trs80Model100Tape.FromSnapshot(image),
             (nameof(WaveTape), WaveTape.SnapshotKind) => new WaveTape(image),
+            (nameof(DiskCopyImage), DiskCopyImage.SnapshotKind) => DiskCopyImage.Load(image),
+            (nameof(TaggedBlockDevice), TaggedBlockDevice.SnapshotKind) => TaggedBlockDevice.FromSnapshot(image, writeProtected),
             _ => throw new InvalidDataException($"A {type} kept as {kind} cannot be read back."),
         };
 
@@ -374,6 +376,14 @@ internal static partial class MediaActions
         Trs80Model100FileTapeCodec file => new() { ["kind"] = "model100TapeFile", ["format"] = file.Format },
         WaveTapeCodec => new() { ["kind"] = "waveTape" },
         CocoTapeCodec coco => new() { ["kind"] = "cocoTape", ["format"] = coco.Format },
+        DiskCopyCodec diskCopy => new() { ["kind"] = "diskCopy", ["format"] = diskCopy.Format },
+        ProFileImageCodec profile => new()
+        {
+            ["kind"] = "profile",
+            ["format"] = profile.Format,
+            ["diskCopy"] = profile.IsDiskCopy,
+            ["name"] = profile.Name,
+        },
         _ => null,
     };
 
@@ -403,6 +413,8 @@ internal static partial class MediaActions
             "model100TapeFile" when Trs80Model100FileTapeCodec.IsFileFormat(format) => new Trs80Model100FileTapeCodec(format),
             "waveTape" => new WaveTapeCodec(),
             "cocoTape" => new CocoTapeCodec(format),
+            "diskCopy" => new DiskCopyCodec(format),
+            "profile" => new ProFileImageCodec(format, codec.Bool("diskCopy") == true, codec.String("name") ?? ProFileImageCodec.DefaultName),
             _ => null,
         };
     }

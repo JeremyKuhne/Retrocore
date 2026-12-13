@@ -25,6 +25,13 @@ address-bits 24
 registers D0:32 D1:32 D2:32 D3:32 D4:32 D5:32 D6:32 D7:32 A0:32 A1:32 A2:32 A3:32 A4:32 A5:32 A6:32 A7:32 USP:32 SSP:32 PC:32 SR:16 CCR:8
 alias DBRA=DBF BHS=BCC BLO=BCS BHS.W=BCC.W BLO.W=BCS.W
 flags CCR X=4 N=3 Z=2 V=1 C=0
+# The exception vectors that hold code addresses, long words analysis follows in this order: reset's PC, then bus
+# and address errors, illegal instruction, zero divide, CHK, TRAPV, privilege violation, trace, line A, line F,
+# uninitialized interrupt, spurious interrupt, the seven autovectors and the sixteen TRAPs. Reset's first long word,
+# the supervisor stack pointer, and the reserved vectors hold none.
+vectors 000004 000008 00000C 000010 000014 000018 00001C 000020 000024 000028 00002C 00003C 000060
+vectors 000064 000068 00006C 000070 000074 000078 00007C
+vectors 000080 000084 000088 00008C 000090 000094 000098 00009C 0000A0 0000A4 0000A8 0000AC 0000B0 0000B4 0000B8 0000BC
 flag X extend "Set like C by arithmetic and shifts, and added in by the multiple-precision ADDX, SUBX, NEGX, ABCD, SBCD and NBCD and the ROXL and ROXR rotates."
 flag N negative "Set when a result's most significant bit is 1, a negative number in two's complement."
 flag Z zero "Set when a result is zero; the multiple-precision instructions only clear it, so it stays set across a whole number that is zero."

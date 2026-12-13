@@ -143,7 +143,7 @@ internal sealed partial class DebugSession
                         continue;
                     }
 
-                    int target = reference.Target;
+                    int target = (int)reference.Target;
                     int other = RunOf(runs, target);
                     if (other >= 0 && other != index && !Inside(dataRegions, target) && found[other].Add(target))
                     {
@@ -210,7 +210,7 @@ internal sealed partial class DebugSession
         foreach (AnalysisRegion region in result.Regions)
         {
             if (region.Kind != AnalysisRegionKind.Data) { continue; }
-            kinds.AsSpan(region.Address, Math.Min(region.Length, end - region.Address)).Fill(GuessKind.Data);
+            kinds.AsSpan((int)region.Address, Math.Min(region.Length, end - (int)region.Address)).Fill(GuessKind.Data);
         }
 
         foreach (DisassembledInstruction instruction in result.Instructions)
@@ -312,13 +312,14 @@ internal sealed partial class DebugSession
         DisassemblyReference reference,
         int run)
     {
-        ReadOnlySpan<byte> bytes = image.AsSpan(reference.Source, Math.Min(LongestInstruction, 0x10000 - reference.Source));
+        int source = (int)reference.Source;
+        ReadOnlySpan<byte> bytes = image.AsSpan(source, Math.Min(LongestInstruction, 0x10000 - source));
         bool decoded = Disassembler.TryDecode(bytes, reference.Source, set, out DisassembledInstruction jump);
         OperandForm form = jump.Form;
         bool plain = decoded && jump.Flow == DisassemblyFlow.IndirectJump && !form.IsIndexed && !form.HasPostbyte;
         if (!plain) { return null; }
 
-        int first = reference.Target;
+        int first = (int)reference.Target;
         int second = (first + 1) & 0xFFFF;
         if (set.IndirectPageWrap && (first & 0xFF) == 0xFF) { second = first & 0xFF00; }
         int lowRun = RunOf(runs, first), highRun = RunOf(runs, second);

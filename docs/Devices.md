@@ -313,7 +313,8 @@ and `$F8`; JVC keeps the header it was read with, and holds tracks of that geome
 TRS-80 `.dsk` saves as JV1, and on the Color Computer as JVC. A disk saved as another format then comes from that
 image. A drive's `saveFormats` lists what it saves as. A recorder's `recordFormats`, when it records to fewer formats
 than it saves (the Model 100's records only to WAV), lists what Record offers; without it, Record offers what the
-drive saves as, or, for one that saves nothing, what it takes. Other drives don't save yet.
+drive saves as, or, for one that saves nothing, what it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2
+images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)). Other drives don't save yet.
 
 A save is safe ([the media persistence plan](backlog/MediaPersistence.md#saving)): it writes a temporary file beside
 the image and replaces the image with it, follows a link to its target, retries a file another program holds for a
@@ -352,9 +353,10 @@ A disk can also leave its drive and come back. `revert` reads the disk's image a
 the image would (a bad image leaves the disk), and answers `reverted`; a changed disk it replaced, or one an `eject` or
 `insert` let go of through `discards`, is kept, and the drive's `undo` (`{ id, label, format, why, when, changed }`)
 names it until `undo` with `medium` set to that id puts it back (answering `changed` first for a changed disk in the
-drive, as an eject does) and answers `undone`. A drive the machine ejects disks from by itself, the 3.5 drive, lists
-the changed ones it ejected as `ejected`, each kept until a `save`, `insertAgain` or `discard` names it with
-`ejected` (a discard is kept for `undo` too); a save of one works as a save of the disk in the drive does.
+drive, as an eject does) and answers `undone`. A drive the machine ejects disks from by itself, the 3.5 drive or the
+Lisa's floppy drive, lists the changed ones it ejected as `ejected`, each kept until a `save`, `insertAgain` or
+`discard` names it with `ejected` (a discard is kept for `undo` too); a save of one works as a save of the disk in
+the drive does.
 `differences` answers what the disk changed against its image as the file is now, as `{ unit, count, summary }` in
 the image's unit (`sector` for a `.dsk`, JV1 or JVC, with the tracks they are on; `block` for a block image or 2MG),
 or null for WOZ, DMK and JV3.

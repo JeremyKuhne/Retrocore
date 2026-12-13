@@ -133,7 +133,8 @@ internal static partial class DisassembleCommand
         // The analysis takes only plain names, so a name in a scope, such as LowRes::Plot, goes in as a stand-in
         // that the written source turns back into the qualified name.
         ScopedNames scoped = new(hinted.Concat(machine.Values.Select(symbol => symbol.Name)));
-        foreach (ushort target in found.References.Select(reference => reference.Target).Distinct())
+        // Project refuses a CPU with addresses wider than 16 bits.
+        foreach (ushort target in found.References.Select(reference => (ushort)reference.Target).Distinct())
         {
             if (program.Contains(target) || program.Hints.Names.ContainsKey(target)) { continue; }
             if (!machine.TryGetValue(target, out var symbol) || hinted.Contains(symbol.Name)) { continue; }
@@ -177,7 +178,7 @@ internal static partial class DisassembleCommand
     private static ushort[] Refused(DisassemblyResult result, Dictionary<ushort, string> names) =>
         [.. result.Diagnostics
             .Where(diagnostic => diagnostic.Code == "RCDIS002")
-            .Select(diagnostic => diagnostic.Address)
+            .Select(diagnostic => (ushort)diagnostic.Address)
             .Where(names.ContainsKey)];
 
     /// <summary>

@@ -35,8 +35,15 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
     /// </summary>
     /// <param name="machine">The machine's names; the hints' names win over them.</param>
     /// <returns>The project.</returns>
+    /// <exception cref="ArgumentException">The CPU's addresses are wider than 16 bits.</exception>
     internal AnalysisProject Project(IReadOnlyDictionary<ushort, string> machine)
     {
+        if (Set.AddressBits > 16)
+        {
+            // The hints, names and command's output model a 64K space; a wider CPU's would alias.
+            throw new ArgumentException($"Disassembling covers 16-bit address spaces, not the {Set.Name}'s yet.");
+        }
+
         AnalysisProject project = new(Image, Origin, Set) { CpuVectors = Hints.CpuVectors };
 
         // Marks made while debugging can be anywhere in memory, such as on a ROM routine the program calls; only

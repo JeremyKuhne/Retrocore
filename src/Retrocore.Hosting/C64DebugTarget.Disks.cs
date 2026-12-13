@@ -23,7 +23,7 @@ internal sealed partial class C64DebugTarget
 
     /// <summary>
     ///  Gets or sets the directory of the 1541's DOS source the drives run from when MAME's set is missing, or null
-    ///  for the copy beside the debug host.
+    ///  for the copy beside the host.
     /// </summary>
     internal string? SdkDosDirectory { get; set; }
 

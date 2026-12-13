@@ -30,7 +30,7 @@ internal sealed partial class Trs80Model2DebugTarget
     ///   the boot ROM, the newest of <c>u54.u11</c>, <c>cpu_fc86.u11</c>, <c>cpu_2119.u11</c>, <c>cpu_11be.u11</c>,
     ///   <c>8047316.u11</c> and <c>8043216.u11</c> found (or the one <c>bootRom</c> names, which only the dumps
     ///   have), and the character generator, <c>8043316.u9</c>. The SDK's build is from its sources
-    ///   (<c>sdkRoms</c>, or the copy beside the debug host), byte-identical to <c>u54.u11</c> and the character
+    ///   (<c>sdkRoms</c>, or the copy beside the host), byte-identical to <c>u54.u11</c> and the character
     ///   generator. A cache folder without a boot ROM, or with a boot ROM or character generator of the wrong size,
     ///   gives it under <c>auto</c>; a character generator missing from the dumps' folder is built from its source.
     ///  </para>

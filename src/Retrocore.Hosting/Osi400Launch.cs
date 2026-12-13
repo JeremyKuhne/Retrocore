@@ -21,7 +21,7 @@ namespace Retrocore.Debug;
 ///  <para>
 ///   Each PROM is its image in <c>romDirectory</c> (or <c>RETROCORE_OSI_ROMS</c>), <c>65A_FE00.bin</c>,
 ///   <c>68A2.bin</c> or <c>65A_boot_FF00.bin</c>, where it is there, and is otherwise built from the SDK's sources, in
-///   <c>sdkRoms</c> or beside the debug host. The 68A 8K has no image; it is always built.
+///   <c>sdkRoms</c> or beside the host. The 68A 8K has no image; it is always built.
 ///  </para>
 /// </remarks>
 internal static class Osi400Launch

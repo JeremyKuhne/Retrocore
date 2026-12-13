@@ -62,7 +62,7 @@ internal static class Cbm4040SdkModules
     internal static readonly int[] Revisions = [1, 2];
 
     /// <summary>
-    ///  Gets the drives' sources' directory beside the debug host.
+    ///  Gets the drives' sources' directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "Ieee488");
 
@@ -142,7 +142,7 @@ internal static class Cbm4040SdkModules
     ///  Builds a 4040's ROMs from the sources, byte-identical to the chips.
     /// </summary>
     /// <param name="revision">DOS 2.0's revision: 2, MAME's default, or 1.</param>
-    /// <param name="directory">The drives' sources' directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The drives' sources' directory, or null for the copy beside the host.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The source has no such revision.</exception>
     /// <exception cref="IOException">A source cannot be read.</exception>
@@ -161,7 +161,7 @@ internal static class Cbm4040SdkModules
     ///  Builds a 2040's ROMs from the sources, byte-identical to the chips: DOS 1.2 in the DOS image's upper 8K, the
     ///  empty socket's 4K as zeros.
     /// </summary>
-    /// <param name="directory">The drives' sources' directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The drives' sources' directory, or null for the copy beside the host.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="IOException">A source cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">A source cannot be opened.</exception>

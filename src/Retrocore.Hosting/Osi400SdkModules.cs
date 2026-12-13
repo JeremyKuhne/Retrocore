@@ -68,7 +68,7 @@ internal static class Osi400SdkModules
     /// <summary>
     ///  Gets the folder of the Model 400's sources: a folder that holds them, or its <c>Osi</c> folder.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The folder.</returns>
     internal static string SdkDirectory(string? directory)
     {

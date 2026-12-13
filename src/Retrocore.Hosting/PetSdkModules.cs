@@ -59,7 +59,7 @@ internal static class PetSdkModules
     internal const int CharacterRomSize = 0x800;
 
     /// <summary>
-    ///  Gets the directory the debug host's copy of the sources is in.
+    ///  Gets the directory the host's copy of the sources is in.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet");
 
@@ -205,7 +205,7 @@ internal static class PetSdkModules
     ///  Builds a model's ROMs from the sources, byte-identical to its chips.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="directory">The PET sources' directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The PET sources' directory, or null for the copy beside the host.</param>
     /// <param name="original">
     ///  The original BASIC chip rather than its revision: BASIC 1's 901447-01 or BASIC 4's 901465-19.
     /// </param>

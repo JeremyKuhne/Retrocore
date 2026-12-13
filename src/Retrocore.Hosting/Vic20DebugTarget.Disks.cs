@@ -39,7 +39,7 @@ internal sealed partial class Vic20DebugTarget
 
     /// <summary>
     ///  Gets or sets the directory of the drives' DOS source the drives run from when MAME's sets are missing, or null
-    ///  for the copy beside the debug host.
+    ///  for the copy beside the host.
     /// </summary>
     internal string? SdkDosDirectory { get; set; }
 

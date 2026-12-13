@@ -45,7 +45,7 @@ internal static class Vic20SdkModules
     internal const int CharacterRomSize = 0x1000;
 
     /// <summary>
-    ///  Gets the VIC-20 sources' directory beside the debug host.
+    ///  Gets the VIC-20 sources' directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "Vic20");
 
@@ -89,7 +89,7 @@ internal static class Vic20SdkModules
     ///  and the characters 901460-03.
     /// </summary>
     /// <param name="standard">The video standard, which picks the kernal.</param>
-    /// <param name="directory">The VIC-20 sources' directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The VIC-20 sources' directory, or null for the copy beside the host.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
     internal static Vic20Roms BuildRoms(VicVideoStandard standard, string? directory = null)
@@ -107,7 +107,7 @@ internal static class Vic20SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            // The shared Microsoft modules, from the SDK's copy beside the debug host or from the repository's layout.
+            // The shared Microsoft modules, from the SDK's copy beside the host or from the repository's layout.
             SourceResolver = new OverlayBaseResolver(Path.Join(Path.GetDirectoryName(full) ?? full, "..", "..", "Microsoft6502Basic")),
             PredefinedSymbols = standard is { } given
                 ? new Dictionary<string, long> { ["PAL"] = given == VicVideoStandard.Pal ? 1 : 0 }

@@ -48,14 +48,14 @@ internal static class KayproSdkModules
     internal const int MbasicSize = 0x5F00;
 
     /// <summary>
-    ///  Gets the SDK's Kaypro ROM source directory beside the debug host.
+    ///  Gets the SDK's Kaypro ROM source directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Kaypro");
 
     /// <summary>
     ///  Gets the directory that holds the Kaypro sources: the one given if it holds them, else its <c>Kaypro</c> folder.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the one beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string SourceDirectory(string? directory)
     {

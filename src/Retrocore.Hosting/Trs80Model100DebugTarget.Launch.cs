@@ -36,7 +36,7 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   <c>RETROCORE_TRS80M100_ROMS</c> or the cache's <c>trs80m100-roms</c>, or that folder's <c>trs80m100</c>,
     ///   <c>tandy102</c> or <c>trs80m100-roms</c> folder, by MAME's name (<c>m100rom.m12</c>, <c>m102rom.m12</c>) or the
     ///   fixtures' (<c>m100.bin</c>, <c>t102.bin</c>); <c>sdk</c> builds it from the SDK's <c>Model100.asm</c> (in
-    ///   <c>sdkRoms</c>, or beside the debug host), byte-identical to the US model's; and <c>auto</c>, the default,
+    ///   <c>sdkRoms</c>, or beside the host), byte-identical to the US model's; and <c>auto</c>, the default,
     ///   takes a named folder's dump, else the cache's when it loads, else the SDK's build. <c>model</c> is
     ///   <c>100</c> or <c>102</c>, which picks the ROM to look for (the Model 100's when it is not given); with no
     ///   <c>model</c>, a ROM named by <c>rom</c> tells its model by its digest. <c>ramKilobytes</c> is 8, 16, 24 or 32 (the default), <c>optionRom</c> names an option ROM's file,

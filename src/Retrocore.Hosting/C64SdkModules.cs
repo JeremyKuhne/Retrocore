@@ -41,7 +41,7 @@ internal static class C64SdkModules
     internal const int CharacterRomSize = 0x1000;
 
     /// <summary>
-    ///  Gets the 64's sources' directory beside the debug host.
+    ///  Gets the 64's sources' directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "C64");
 
@@ -122,7 +122,7 @@ internal static class C64SdkModules
     ///  -03, and the characters 901225-01.
     /// </summary>
     /// <param name="revision">The kernal chip's revision, 1-3.</param>
-    /// <param name="directory">The 64's sources' directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The 64's sources' directory, or null for the copy beside the host.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The revision is not 1-3.</exception>
@@ -150,7 +150,7 @@ internal static class C64SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            // The shared Microsoft modules, from the SDK's copy beside the debug host or from the repository's layout.
+            // The shared Microsoft modules, from the SDK's copy beside the host or from the repository's layout.
             SourceResolver = new OverlayBaseResolver(Path.Join(Path.GetDirectoryName(full) ?? full, "..", "..", "Microsoft6502Basic")),
             PredefinedSymbols = symbols
         };

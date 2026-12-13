@@ -18,7 +18,7 @@ internal static class Trs80Model100SdkModules
     internal const string Source = "Model100.asm";
 
     /// <summary>
-    ///  Gets the SDK's Model 100 ROM source directory beside the debug host.
+    ///  Gets the SDK's Model 100 ROM source directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Trs80Model100");
 
@@ -26,7 +26,7 @@ internal static class Trs80Model100SdkModules
     ///  Gets the directory that holds the Model 100's source: the one given if it holds it, else its
     ///  <c>Trs80Model100</c> folder.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the one beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string SourceDirectory(string? directory)
     {

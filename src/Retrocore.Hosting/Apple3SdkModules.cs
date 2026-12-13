@@ -36,7 +36,7 @@ internal static class Apple3SdkModules
     /// <summary>
     ///  Gets the directory of the Apple III's ROM sources: a directory that holds them, or its <c>Apple3</c> folder.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string Directory(string? directory)
     {
@@ -81,7 +81,7 @@ internal static class Apple3SdkModules
     /// <summary>
     ///  Builds SOS 1.3's SOS.KERNEL file from the SDK's source, for a disk.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The file's 22,016 bytes, which start with its label, <c>SOS KRNL</c>.</returns>
     /// <exception cref="FileNotFoundException">
     ///  The Apple III sources (the directory, or its <c>Apple3</c> folder when it has no <c>BootRom.asm</c>) have no
@@ -94,7 +94,7 @@ internal static class Apple3SdkModules
     /// <summary>
     ///  Builds SOS's bootstrap loader from the SDK's source, Apple's SOS BOOT 1.1, for block 0 of a disk.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The block's 512 bytes.</returns>
     /// <exception cref="FileNotFoundException">
     ///  The Apple III sources (the directory, or its <c>Apple3</c> folder when it has no <c>BootRom.asm</c>) have no
@@ -108,7 +108,7 @@ internal static class Apple3SdkModules
     ///  Builds SOS.DRIVER's header from the SDK's source, <c>Sos/SosDriverHeader.asm</c>: the built-in drives,
     ///  Apple's STANDARD character set and its SHOLES keyboard layout.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <param name="drives">The number of built-in floppy drives SOS is to configure, 1-4.</param>
     /// <returns>The header's <see cref="SosDriverFile.HeaderSize"/> bytes, after its count.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The drive count is not 1-4.</exception>
@@ -141,7 +141,7 @@ internal static class Apple3SdkModules
     ///   word with the byte before it.
     ///  </para>
     /// </remarks>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <param name="folder">The driver's folder, which holds its root of the same name, such as <c>Console</c>.</param>
     /// <param name="define">
     ///  A symbol to set to 1 for a build other than the default, such as <c>RELEASE_130</c> for the console's 1.30,
@@ -179,7 +179,7 @@ internal static class Apple3SdkModules
     /// <summary>
     ///  Builds a SOS.DRIVER file from the SDK's sources: the header, then each driver.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <param name="drives">The number of built-in floppy drives SOS is to configure, 1-4.</param>
     /// <param name="folders">
     ///  The drivers' folders in <c>Sos/Drivers</c>, in the file's order, such as <c>Console</c>; SOS
@@ -202,7 +202,7 @@ internal static class Apple3SdkModules
     ///  1.3's SOS.KERNEL, a SOS.DRIVER with the drivers asked for, and the program as SOS.INTERP. Add the program's
     ///  other files to the builder, then build the image.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <param name="name">The volume's name: 1-15 letters, digits and periods, starting with a letter.</param>
     /// <param name="loadAddress">
     ///  Where the program runs, in the system bank, and its entry point: <c>$2000</c> or above, with the program

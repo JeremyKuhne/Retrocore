@@ -53,7 +53,7 @@ internal static class Trs80SdkModules
     private const int MemorySizeMessage = 0x0105;
 
     /// <summary>
-    ///  Gets the SDK's Model I ROM source directory beside the debug host.
+    ///  Gets the SDK's Model I ROM source directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Trs80");
 

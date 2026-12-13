@@ -149,7 +149,7 @@ internal sealed partial class Apple1DebugTarget
     /// <summary>
     ///  Gets the directory of the Apple-1 ROM sources: a directory that holds them, or its <c>Apple1</c> folder.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string SdkDirectory(string? directory)
     {

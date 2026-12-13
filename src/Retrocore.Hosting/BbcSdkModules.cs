@@ -30,14 +30,14 @@ internal static class BbcSdkModules
     private static readonly byte[] s_dnfs = Convert.FromHexString("E745E34895225A6650B712C1DD0656CB0B0B15F072A8AE6D9EA8D1AC257EB3D6");
 
     /// <summary>
-    ///  Gets the directory the debug host's copy of the sources is in.
+    ///  Gets the directory the host's copy of the sources is in.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Acorn");
 
     /// <summary>
     ///  Gets the directory of the BBC Micro's ROM sources: a directory that holds them, or its <c>Acorn</c> folder.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string SdkDirectory(string? directory)
     {

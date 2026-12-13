@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Builds JSON arrays from sequences without reflection, so the debug host can be compiled ahead of time: each
+///  Builds JSON arrays from sequences without reflection, so the hosts can be compiled ahead of time: each
 ///  overload converts its element type the way <see cref="JsonNode"/>'s implicit conversions do.
 /// </summary>
 internal static class JsonNodes

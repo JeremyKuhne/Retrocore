@@ -392,7 +392,7 @@ internal sealed partial class Trs80DebugTarget
     /// <summary>
     ///  Gets the directory of the Model I ROM sources: a directory that holds them, or its <c>Trs80</c> folder.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string SdkDirectory(string? directory)
     {

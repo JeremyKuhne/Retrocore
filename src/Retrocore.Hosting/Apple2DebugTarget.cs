@@ -146,7 +146,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     /// <remarks>
     ///  <para>
     ///   The ROMs are the dumps or the SDK's build of the same chips from its sources in <c>sdkRoms</c>, or beside
-    ///   the debug host, by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, the model's
+    ///   the host, by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, the model's
     ///   variable (<see cref="RomVariable"/>) or the cache's folder for the model (<see cref="RomFolder"/>).
     ///   <c>basicSource</c> chooses the native source by default or the MACRO-10 overlay for the SDK's build.
     ///  </para>

@@ -23,7 +23,7 @@ internal static class Apple1SdkModules
     internal const int CassetteOrigin = 0xC100;
 
     /// <summary>
-    ///  Gets the SDK's Apple-1 ROM source directory beside the debug host.
+    ///  Gets the SDK's Apple-1 ROM source directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Apple1");
 

@@ -52,7 +52,7 @@ internal static class CocoSdkModules
     private const int DiskSignOn11 = 0x139;
 
     /// <summary>
-    ///  Gets the directory the debug host's copy of the sources is in.
+    ///  Gets the directory the host's copy of the sources is in.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Coco");
 
@@ -60,7 +60,7 @@ internal static class CocoSdkModules
     ///  Gets the directory of the Color Computer ROM sources: a directory that holds them, or its <c>Coco</c>
     ///  folder.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string SdkDirectory(string? directory)
     {

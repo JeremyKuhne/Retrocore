@@ -22,7 +22,7 @@ internal sealed partial class C64DebugTarget
     ///   <c>video</c> is <c>ntsc</c> (the 6567R8, the default) or <c>pal</c> (the 6569); <c>vicModel</c>
     ///   <c>6567r56a</c> is the first NTSC VIC-II, with 64 cycles a line. The ROMs are MAME's dumps or the SDK's build
     ///   of the same chips (from <c>C64/Basic.asm</c>, <c>C64/Kernal.asm</c> and <c>C64/CharacterGenerator.asm</c>,
-    ///   beside the debug host or in <c>sdkRoms</c>), by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then
+    ///   beside the host or in <c>sdkRoms</c>), by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then
     ///   <c>romDirectory</c>, <c>RETROCORE_C64_ROMS</c> or the cache's <c>c64-roms/extract</c>, each holding the dumps
     ///   under MAME's names in the folder or its <c>c64</c> folder. <c>kernal</c> is the kernal's revision, 1, 2 or 3
     ///   (the default). <c>sid</c> is <c>6581</c> (the default) or <c>8580</c>; <c>cia</c> is <c>6526</c> (the
@@ -42,7 +42,7 @@ internal sealed partial class C64DebugTarget
     ///  </para>
     ///  <para>
     ///   BASIC's thread takes its addresses from the SDK's source of the 64's BASIC, <c>C64/Basic.asm</c>, beside the
-    ///   debug host or in <c>sdkRoms</c>, when it builds the machine's BASIC.
+    ///   host or in <c>sdkRoms</c>, when it builds the machine's BASIC.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>

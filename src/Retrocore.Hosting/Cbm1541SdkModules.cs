@@ -40,7 +40,7 @@ internal static class Cbm1541SdkModules
     internal static readonly int[] Revisions1541 = [1, 2, 3, 5, 6];
 
     /// <summary>
-    ///  Gets the drives' sources' directory beside the debug host.
+    ///  Gets the drives' sources' directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "Serial");
 
@@ -83,7 +83,7 @@ internal static class Cbm1541SdkModules
     /// <param name="revision">
     ///  For a 1541, 901229's revision: 1, 2, 3, 5 or 6, 6 being the last, as in MAME's default set.
     /// </param>
-    /// <param name="directory">The drives' sources' directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The drives' sources' directory, or null for the copy beside the host.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="ArgumentException">The model is neither.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The source has no such revision.</exception>

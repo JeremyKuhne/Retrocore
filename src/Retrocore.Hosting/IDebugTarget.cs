@@ -584,7 +584,7 @@ internal interface IDebugTarget : IDebugMemory
     ///  Adds the modules for the SDK's sources of the machine's ROMs.
     /// </summary>
     /// <param name="debug">The session's modules.</param>
-    /// <param name="directory">The SDK ROM source directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM source directory, or null for the copy beside the host.</param>
     void AddSdkModules(DebugInfo debug, string? directory);
 
     /// <summary>

@@ -343,7 +343,7 @@ internal sealed partial class C64DebugTarget
     ///  Gets the directory of the 64's ROM sources: a directory that holds them, its <c>C64</c> folder, or its
     ///  <c>Pet/C64</c> folder.
     /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string SdkDirectory(string? directory)
     {

@@ -9,7 +9,7 @@ using System.Globalization;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Builds debug modules from the SDK's ROM sources, shipped beside the debug host.
+///  Builds debug modules from the SDK's ROM sources, shipped beside the host.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -119,17 +119,17 @@ internal static class SdkModules
     private const int SystemRomSize = 0x4000;
 
     /// <summary>
-    ///  Gets or sets the SDK's ROM source directory when it is not the one beside the debug host.
+    ///  Gets or sets the SDK's ROM source directory when it is not the one beside the host.
     /// </summary>
     internal static string? DefaultDirectory { get; set; }
 
     /// <summary>
-    ///  Gets the SDK's ROM source directory: <see cref="DefaultDirectory"/>, or the one beside the debug host.
+    ///  Gets the SDK's ROM source directory: <see cref="DefaultDirectory"/>, or the one beside the host.
     /// </summary>
     internal static string RomDirectory => DefaultDirectory ?? Path.Join(AppContext.BaseDirectory, "Sdk", "Roms");
 
     /// <summary>
-    ///  Gets the SDK directory beside the debug host, which <c>.include &lt;file&gt;</c> searches: its
+    ///  Gets the SDK directory beside the host, which <c>.include &lt;file&gt;</c> searches: its
     ///  <c>Pascal/Pcode.asm</c> holds p-code's macros.
     /// </summary>
     internal static string SdkDirectory => Path.Join(AppContext.BaseDirectory, "Sdk");
@@ -139,7 +139,7 @@ internal static class SdkModules
     /// </summary>
     /// <param name="debug">The session's modules.</param>
     /// <param name="model">The emulated model, which selects each ROM's faithful variant.</param>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <param name="autostart">For the II, whether its Monitor is the Autostart ROM.</param>
     /// <param name="basicSource">The AppleSoft listing used for debugger source maps.</param>
     /// <returns>The AppleSoft assembly, for BASIC's addresses; null when its source is missing.</returns>
@@ -158,7 +158,7 @@ internal static class SdkModules
     /// </summary>
     /// <param name="debug">The session's modules.</param>
     /// <param name="model">The emulated model, which selects each ROM's faithful variant.</param>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <param name="integer">Integer BASIC's assembly, for its addresses; null when its source is missing.</param>
     /// <param name="monitorImage">The assembly of the II/Plus Monitor, when available.</param>
     /// <param name="firmwareImage">The assembly of the IIe firmware, when available.</param>
@@ -297,7 +297,7 @@ internal static class SdkModules
     ///  </para>
     /// </remarks>
     /// <param name="model">The model.</param>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <param name="autostart">For the II, whether its Monitor is the Autostart ROM.</param>
     /// <param name="basicSource">The AppleSoft listing used to build the ROM.</param>
     /// <param name="launchSources">The launch's system ROM assembly handoffs.</param>
@@ -340,7 +340,7 @@ internal static class SdkModules
     /// </summary>
     /// <param name="model">The II or II Plus.</param>
     /// <param name="autostart">For the II, whether its Monitor is the Autostart ROM.</param>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <param name="programmersAid">For the II, whether its D0 socket holds Programmer's Aid #1.</param>
     /// <param name="basicSource">The AppleSoft listing used to build the ROM.</param>
     /// <param name="launchSources">The launch's system ROM assembly handoffs.</param>
@@ -385,7 +385,7 @@ internal static class SdkModules
     /// <summary>
     ///  Gets the root of the Apple II's Integer BASIC ROM source.
     /// </summary>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>IntegerBasic.asm</c>.</returns>
     internal static string IntegerBasicPath(string? directory = null) =>
         Path.Join(directory ?? RomDirectory, "IntegerBasic", "IntegerBasic.asm");
@@ -393,7 +393,7 @@ internal static class SdkModules
     /// <summary>
     ///  Gets the native AppleSoft source or the selectable MACRO-10 overlay.
     /// </summary>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <param name="source">Which AppleSoft source to use.</param>
     /// <returns>The source path.</returns>
     internal static string AppleSoftPath(string? directory = null, BasicSourceKind source = BasicSourceKind.Native)
@@ -434,7 +434,7 @@ internal static class SdkModules
     /// <summary>
     ///  Gets the root of Programmer's Aid #1's source.
     /// </summary>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path of <c>ProgrammersAid.asm</c>.</returns>
     internal static string ProgrammersAidPath(string? directory = null) =>
         Path.Join(directory ?? RomDirectory, "ProgrammersAid", "ProgrammersAid.asm");
@@ -459,7 +459,7 @@ internal static class SdkModules
     ///  Builds the Disk II controller's ROMs from the SDK's sources, byte-identical to its chips.
     /// </summary>
     /// <param name="sectors">16 for the 341-0027 and 341-0028 chips, 13 for 341-0009 and 341-0010.</param>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The firmware.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="sectors"/> is not 13 or 16.</exception>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
@@ -475,7 +475,7 @@ internal static class SdkModules
     ///  Gets a Disk II ROM source.
     /// </summary>
     /// <param name="file">The file, such as <c>Boot16.asm</c>.</param>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path.</returns>
     internal static string DiskIIPath(string file, string? directory = null) =>
         Path.Join(directory ?? RomDirectory, "DiskII", file);
@@ -484,7 +484,7 @@ internal static class SdkModules
     ///  Gets a DOS 3.3 source.
     /// </summary>
     /// <param name="file">The file, such as <c>Dos33.asm</c> or <c>Dos32.asm</c>.</param>
-    /// <param name="directory">The SDK source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The SDK source directory; by default the copy beside the host.</param>
     /// <returns>The path, in the <c>Dos</c> folder, which holds both versions' sources.</returns>
     internal static string DosPath(string file, string? directory = null) =>
         Path.Join(directory ?? RomDirectory, "Dos", file);
@@ -543,7 +543,7 @@ internal static class SdkModules
     /// <summary>
     ///  Gets the video ROM's source, which builds either model's chip.
     /// </summary>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path.</returns>
     internal static string CharacterGeneratorPath(string? directory = null) =>
         Path.Join(directory ?? RomDirectory, "System", "CharacterGenerator.asm");
@@ -563,7 +563,7 @@ internal static class SdkModules
     ///  Gets the internal firmware source for a model; the Enhanced IIe rewrote nearly all of it.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The path.</returns>
     internal static string FirmwarePath(Apple2Model model, string? directory = null) =>
         Path.Join(directory ?? RomDirectory, "System", model.IsEnhanced() ? "Firmware.Enhanced.asm" : "Firmware.Original.asm");

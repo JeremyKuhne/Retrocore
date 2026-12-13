@@ -29,7 +29,7 @@ internal sealed partial class Trs80Model3DebugTarget
     ///   ROM, <c>8040032.u104</c>; the Model 4's <c>trs80m4.rom</c>, or the Model III's parts in a folder
     ///   <c>romDirectory</c> or <c>RETROCORE_TRS80_ROMS</c> names (the cache's folder needs <c>trs80m4.rom</c>); the
     ///   4P's <c>8075332.u69</c>; and the character generator, <c>8044316a.u36</c> (the 4P's <c>8049007.u103</c>).
-    ///   The SDK's build is from its sources (<c>sdkRoms</c>, or the copy beside the debug host), byte-identical to
+    ///   The SDK's build is from its sources (<c>sdkRoms</c>, or the copy beside the host), byte-identical to
     ///   the Model III's revision C ROM, the Model 4's and the 4P's. A cache folder without the model's ROM, or with
     ///   a part or character generator that cannot be read, gives the SDK's build under <c>auto</c>; a character
     ///   generator missing from the dumps' folder is built from its source.

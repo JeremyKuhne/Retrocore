@@ -13,6 +13,7 @@
     <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <InternalsVisibleTo Include="Retrocore.Debug" />
+    <InternalsVisibleTo Include="Retrocore.Hosting" />
   </ItemGroup>
 
 </Project>

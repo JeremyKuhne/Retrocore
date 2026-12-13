@@ -8,7 +8,8 @@ by a second host before it is built into both.
 to check on a local display, and [phase 2](#phase-2-the-views-as-the-extension-has-them)'s views are built, ahead of
 phase 1's library. "Retrocore Desktop" is a working name. The [decisions](#decisions-agreed-2026-11-14) were agreed on
 2026-11-14. On 2026-12-11, [phase 1](#phase-1-the-shared-host-library)'s library was made the next step, before machine
-files' first phase, and AppleSharp was to be retired ([decided](#decided-2026-12-11)), which was done on 2026-12-13.
+files' first phase, and AppleSharp was to be retired ([decided](#decided-2026-12-11)), which was done on 2026-12-13;
+the library, `Retrocore.Hosting`, was built on 2026-12-13.
 
 ## Why
 
@@ -23,15 +24,15 @@ Code's dialogs.
 
 | Piece | What the desktop app can use |
 | --- | --- |
-| `IDebugTarget` ([IDebugTarget.cs](../../src/Retrocore.Debug/IDebugTarget.cs)) | Every machine behind one interface: `StepCycle`, `ClockHertz`, `RenderVideo` (RGBA pixels), `TakeAudio` (16-bit PCM), `Key`, `Reset`, `Screens` and `Screen`, `Hardware`, `Devices` and `DeviceAction`, and each machine's own requests (such as `apple2/sound`) |
+| `IDebugTarget` ([IDebugTarget.cs](../../src/Retrocore.Hosting/IDebugTarget.cs)) | Every machine behind one interface: `StepCycle`, `ClockHertz`, `RenderVideo` (RGBA pixels), `TakeAudio` (16-bit PCM), `Key`, `Reset`, `Screens` and `Screen`, `Hardware`, `Devices` and `DeviceAction`, and each machine's own requests (such as `apple2/sound`) |
 | `OffMachine.Build` | Builds any machine from a launch configuration, as a launch does |
 | `MachineConfiguration` | Captures and restores cards and media |
 | The display panel ([display.ts](../../extension/src/display.ts)) | What the panel offers: speed, sound and volume, fast disk, scale, screen (monitor), beam overlay, each machine's keys (Ctrl, Reset, Esc, Open Apple and so on), paste, the BASIC program, and the key map per machine |
 | The Machine and Drives views ([devices.ts](../../extension/src/devices.ts)) | The machine's row, its settings, its hardware slot by slot, and its drives with their media, head and activity |
 
-`Retrocore.Debug` is an executable whose types are internal. The spike references it and sees its internals; the library
-phase, [phase 1](#phase-1-the-shared-host-library), moves what both hosts need into a library, `Retrocore.Hosting`, so
-neither depends on the other's internals.
+What both hosts need is in a library, `Retrocore.Hosting` ([phase 1](#phase-1-the-shared-host-library)), which the
+debug host's executable, `Retrocore.Debug`, and Retrocore Desktop both reference, so neither depends on the other's
+internals. Its types are internal, visible to the two hosts, the tests and the performance tests.
 
 ## The technology
 
@@ -164,7 +165,8 @@ What the spike turned up:
   used `JsonArray`'s generic `Add<T>` through a collection expression, which Native AOT cannot compile; it is fixed,
   which also matters for the debug host's own AOT build.
 - An AOT app cannot reference the debug host's executable unless the SDK's self-contained check is turned off,
-  which the spike does until phase 1's library.
+  which the spike does until phase 1's library. (Phase 1's library replaced that reference, and the check is on again,
+  2026-12-13.)
 - Linking needs `vswhere.exe` on the PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`), which a plain
   Git Bash does not have.
 - The display panel's per-machine aspect (280 by 192 for the Apples, 4 by 3 for the others) is what the screen needs,
@@ -186,6 +188,22 @@ which puts Retrocore's places (`RetrocorePlaces` and `Locations`) in it. It move
 Retrocore Desktop's `MachineHost` loop calls, a hot path, into another assembly, and the profile names methods by their
 assembly, so it needs the PGO assessment [AGENTS.md](../../AGENTS.md#native-aot-pgo-maintenance) asks for, and likely a
 refreshed profile.
+
+#### Results, 2026-12-13
+
+`src/Retrocore.Hosting` holds the machines behind `IDebugTarget` with their steppers, call stacks and SDK modules,
+`OffMachine`, `MachineConfiguration`, the media actions, `LocalData`, the recovery journal and the media history, and
+the SDK's sources, which ship beside both hosts from it. The files moved unchanged and keep the `Retrocore.Debug`
+namespace. `Retrocore.Debug` keeps the debug adapter (`DebugSession`), the language server, the commands and project
+builds. Three of `DebugSession`'s statics moved beside what they are about: `BbcPound` is `BbcDebugTarget.Pound`,
+`MediaHistoryRequest` is `MediaActions.HistoryRequest`, and `WithAnswer` is `MediaActions.WithAnswer`.
+
+Retrocore Desktop references the library rather than the debug host's executable, and its output no longer has
+`Retrocore.Debug.dll`. The library's types are internal, visible to both hosts, the tests and the performance tests.
+The debug host's tests pass on it with no test changed. The profile was stale, since its entries named the moved
+methods in `Retrocore.Debug`, and was retrained: the IIe's `StepCycle` is 30% faster than with the shipped profile, the
+Model I 49% and the CoCo 15%, the PET 2% slower, and the rest within noise
+([the ledger](CoreOptimization.md#the-desktops-profile-retrained-after-the-shared-host-library-2026-12-13)).
 
 ### Phase 2: the views as the extension has them
 

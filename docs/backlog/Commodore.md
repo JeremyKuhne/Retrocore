@@ -1187,7 +1187,7 @@ messages. Still to come: C4f, one ROM rule for the Commodores; C4g, the kernal a
 CI; and C4h, `.tap` and `.crt` with C2's Datasette and cartridges, now on `main`.
 
 **C4f built 2026-12-02.** One ROM rule for the PET, the VIC-20 and the 64,
-[`LaunchRoms`](../../src/Retrocore.Debug/LaunchRoms.cs): the launch's `roms` (`auto`, the default, `sdk` or `dumps`);
+[`LaunchRoms`](../../src/Retrocore.Hosting/LaunchRoms.cs): the launch's `roms` (`auto`, the default, `sdk` or `dumps`);
 then `romDirectory`, else the machine's variable, which must hold MAME's dumps; else the cache's `pet-roms`,
 `vic20-roms` or `c64-roms` `extract` folder, used when the dumps load from it; else the SDK's build, which `dumps`
 refuses. The 64 now runs from the SDK's build of BASIC, the kernal and the characters (`C64SdkModules.BuildRoms`)

@@ -473,7 +473,7 @@ Commodore's BASIC 4 disk, monitor and record files, BASIC 1's patches, and the s
 
 ### X9. C# and tests that look up the old names
 
-- `Retrocore.Debug/BasicRom.cs`, `PetDebugTarget.Basic.cs` and `Apple2DebugTarget.cs` look up CURLIN, TXTPTR,
+- `Retrocore.Hosting/BasicRom.cs`, `PetDebugTarget.Basic.cs` and `Apple2DebugTarget.cs` look up CURLIN, TXTPTR,
   CHRGET, CHRRTS, ERRTAB, TEMPPT, TEMPST, SUBFLG, OLDTXT, STKEND, NEWSTT, GONE, ERROR, MAIN and others by name.
 - About 40 test files read the BASIC builds' symbol tables, mostly by Microsoft's names.
 - **Recommendation:** B4's helper resolves either name through `Also:`, and the debug hosts use the same lookup.
@@ -2252,7 +2252,7 @@ one old name gets two new names are listed under "Same old name, different job".
 
 #### Cross-cutting
 
-**C-Q1. The debug hosts look up old names.** `Retrocore.Debug/BasicRom.cs`, `PetDebugTarget.Basic.cs` and
+**C-Q1. The debug hosts look up old names.** `Retrocore.Hosting/BasicRom.cs`, `PetDebugTarget.Basic.cs` and
 `Apple2DebugTarget.cs` call `symbols.TryGetValue("NEWSTT" / "GONE" / "ERROR" / "MAIN")`.
 - Recommend: before the conversion, check that the symbol table resolves `Also:` names. If it does not, change
   the C# to the new names (NextStatement, ExecuteStatement, ReportError, CommandLoop) in the same change.
@@ -2521,7 +2521,7 @@ Monitor's Equates.asm would take the name. Alternative: `CursorRow`.
 
 ##### D-Q8. C# looks up workspace names
 
-`Retrocore.Debug/PetDebugTarget.Basic.cs` reads Symbol("CURLIN"), ("TXTPTR"), ("TEMPST"), ("TEMPPT"),
+`Retrocore.Hosting/PetDebugTarget.Basic.cs` reads Symbol("CURLIN"), ("TXTPTR"), ("TEMPST"), ("TEMPPT"),
 ("SUBFLG"), ("OLDTXT") and ("STKEND"). After the rename, either the C# moves to the new names or the symbol lookup
 resolves `Also:` names. **Recommendation:** update the C# when converting, and keep the old names in `Also:`
 either way. REVISD, ENHNCD, APLPLS, TIME, EXTIO, DISKO and REALIO stay (KEEP): C# and the tests predefine them.

@@ -320,7 +320,7 @@ internal sealed partial class DebugSession
 
     private InputBatch NewInput(string text, bool guest, out int skipped)
     {
-        List<int> codes = TypedText.Codes(text, out skipped, Target is BbcDebugTarget ? BbcPound : null);
+        List<int> codes = TypedText.Codes(text, out skipped, Target is BbcDebugTarget ? BbcDebugTarget.Pound : null);
         return _lastInput = new InputBatch(++_nextBatch, codes, skipped, guest);
     }
 

@@ -21,7 +21,7 @@ the next round:
 Status: **done.**
 
 Every machine whose ROMs the SDK can build is to choose between MAME's dumps and that build by one rule,
-[`LaunchRoms`](../../src/Retrocore.Debug/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
+[`LaunchRoms`](../../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
 never decide for themselves: the launch's `roms` option, `auto` (the default), `sdk` or `dumps`; then `romDirectory`,
 else the machine's `RETROCORE_*_ROMS` variable, which must hold the dumps; else the machine's folder in the cache, the
 one its tests use (such as `c64-roms/extract`), used when the dumps load from it; else the SDK's build, which `dumps`
@@ -111,7 +111,7 @@ it runs (a source, a program, a disk, a tape or nothing), and its cards and medi
 
 Each step is usable on its own:
 
-1. **Done.** The language server's `describe` and `change` requests ([OffMachine.cs](../../src/Retrocore.Debug/OffMachine.cs),
+1. **Done.** The language server's `describe` and `change` requests ([OffMachine.cs](../../src/Retrocore.Hosting/OffMachine.cs),
    described in [Devices.md](../Devices.md#a-machine-that-is-off)), tested against the debug host's own rows by
    `tools/Test-OffMachine.mjs`. Building the machine for each request takes about 40 to 200 ms (the first, cold,
    about 500), so the fallback is not needed.

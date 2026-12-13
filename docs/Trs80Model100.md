@@ -3,7 +3,7 @@
 Retrocore's Model 100 is [`Trs80Model100Machine`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100Machine.cs):
 an OKI 80C85, the 32 KB ROM with Microsoft BASIC and the built-in TEXT, TELCOM, ADDRSS and SCHEDL, 8 to 32 KB of
 RAM, an option ROM socket, the 240x64 LCD, the keyboard, the uPD1990AC clock, and the 81C55 that ties them
-together. It runs the ROM you supply, boots to its menu and runs BASIC, keeps its RAM between sessions as the
+together. It runs the ROM you supply, or the SDK's build of it, boots to its menu and runs BASIC, keeps its RAM between sessions as the
 battery does, saves and loads tapes, sounds its buzzer, and prints and talks on its RS-232 port to files on the host.
 This guide covers what it emulates and how to debug on it. [The backlog](backlog/Trs80Model100.md) lists the
 reference documents behind the emulation and what comes next: the disk drive.
@@ -13,8 +13,8 @@ reference documents behind the emulation and what comes next: the disk drive.
 The ROM is Microsoft's and Tandy's, so its dumps are not part of Retrocore, but the SDK's source
 ([`Model100.asm`](../src/Retrocore.Machines.Trs80Model100/Roms/Model100.asm)) builds either model's, byte-identical to
 the US dumps. The launch's `roms` chooses, as for the other machines: `sdk` builds it from the source (in `sdkRoms`, or
-beside the debug host); `dumps` takes the user's dump; `auto`, the default, takes the dump when there is one and the
-SDK's build otherwise. A launch finds the dump as:
+beside the debug host); `dumps` takes the user's dump; `auto`, the default, takes the dump `rom` or a named folder gives,
+else the cache's when it loads, else the SDK's build. A launch finds the dump as:
 
 - `rom`: the ROM's file, as a path or a name in the ROM's folder (with `roms` `auto` or `dumps`, not `sdk`);
 - otherwise in the ROM's folder, `romDirectory`, else the folder named by `RETROCORE_TRS80M100_ROMS`, else the
@@ -23,7 +23,10 @@ SDK's build otherwise. A launch finds the dump as:
   or as `m100.bin` (`m100rom.bin`) and `t102.bin` (`t102_rom.bin`, `m102rom.bin`).
 
 A `romDirectory` or `RETROCORE_TRS80M100_ROMS` that names a folder must hold the dump; only the cache's folder falls
-back to the SDK's build when the dump is not there or cannot be read (not 32 KB, say). The Hardware view's ROM row says when the ROM was built.
+back to the SDK's build when the dump is not there or cannot be read (not 32 KB, say). The model's dump is the one
+looked for, so a cache holding only the Tandy 102's gives a launch without `model` the SDK's Model 100. The Hardware
+view's ROM row says when the ROM was built. An edited copy of the source, in `sdkRoms`, builds and runs with its
+edits, and the debugger maps it.
 
 `model` picks which: `100` (the default) or `102`. The dumps known here are the US Model 100's (CRC32 `730a3611`)
 and the US Tandy 102's (`08e9f89c`), as MAME has them; other 32 KB ROMs, such as the regional and Y2K-patched ones,

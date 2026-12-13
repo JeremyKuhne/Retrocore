@@ -88,6 +88,81 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
+    ///  With no <c>roms</c>, the launch takes the cache's dump when it loads, and otherwise the SDK's build: with no
+    ///  folder, or a dump of the wrong size, which <c>dumps</c> refuses.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void AutoFallsBackFromTheCache()
+    {
+        string cache = Folder();
+        string folder = Path.Join(cache, Trs80Model100DebugTarget.RomFolder);
+        string? savedCache = Environment.GetEnvironmentVariable("RETROCORE_CACHE");
+        string? savedRoms = Environment.GetEnvironmentVariable(Trs80Model100DebugTarget.RomDirectoryVariable);
+        Environment.SetEnvironmentVariable("RETROCORE_CACHE", cache);
+        Environment.SetEnvironmentVariable(Trs80Model100DebugTarget.RomDirectoryVariable, value: null);
+        try
+        {
+            JsonObject quiet = new() { ["sound"] = "off" };
+            Trs80Model100DebugTarget.Launch(quiet).SdkRoms.Should().BeTrue("the cache has no folder");
+
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Join(folder, "m100rom.m12"), new byte[3]);
+            Trs80Model100DebugTarget.Launch(quiet).SdkRoms.Should().BeTrue("the dump is the wrong size");
+            JsonObject dumps = new() { ["roms"] = "dumps", ["sound"] = "off" };
+            Action refused = () => Trs80Model100DebugTarget.Launch(dumps);
+            refused.Should().Throw<ArgumentException>().WithMessage("*must be 32768 bytes.");
+
+            File.WriteAllBytes(Path.Join(folder, "m100rom.m12"), new byte[Trs80Model100Roms.RomSize]);
+            Trs80Model100DebugTarget.Launch(quiet).SdkRoms.Should().BeFalse("the cache holds a dump");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RETROCORE_CACHE", savedCache);
+            Environment.SetEnvironmentVariable(Trs80Model100DebugTarget.RomDirectoryVariable, savedRoms);
+            Directory.Delete(cache, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A ROM built from an edited copy of the source, in <c>sdkRoms</c>, runs the edit and is still mapped to that
+    ///  copy, though it is no dump known here.
+    /// </summary>
+    [TestMethod]
+    public void AnEditedSourceStillMaps()
+    {
+        string folder = Folder();
+        try
+        {
+            string original = Path.Join(AppContext.BaseDirectory, "Inputs", "Trs80Model100");
+            foreach (string file in Directory.GetFiles(original, "*.asm"))
+            {
+                File.Copy(file, Path.Join(folder, Path.GetFileName(file)));
+            }
+
+            string menu = Path.Join(folder, "Menu.asm");
+            string text = File.ReadAllText(menu);
+            text.Should().Contain("\"Select: _       \"");
+            File.WriteAllText(menu, text.Replace("\"Select: _       \"", "\"Choose: _       \"", StringComparison.Ordinal));
+
+            JsonObject args = new() { ["roms"] = "sdk", ["sdkRoms"] = folder, ["sound"] = "off" };
+            Trs80Model100DebugTarget target = Trs80Model100DebugTarget.Launch(args);
+            target.Machine.RunSeconds(1);
+            target.Machine.ScreenText()[7].Should().StartWith("Choose: _");
+            Trs80Model100Roms.Identify(target.Machine.Roms.Main.Span).Should().BeNull();
+            target.Hardware().Single(row => row.Id == "rom").Value.Should().Be("32 KB, the Model 100's, built from the SDK's source");
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, folder);
+            debug.Modules.Should().ContainSingle();
+            debug.Position(target, (ushort)debug.Resolve("NEWSTT"))?.Chain[0].Path.Should().StartWith(folder);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The target takes the Model 100's key codes up to 143, NUM, and no further.
     /// </summary>
     [TestMethod]

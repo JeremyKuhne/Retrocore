@@ -195,7 +195,7 @@ internal sealed partial class Trs80Model100DebugTarget
 
             if (roms == "sdk")
             {
-                throw new ArgumentException("rom names a dump, and roms is sdk, which builds the ROM from its source: give rom, or roms sdk, not both.");
+                throw new ArgumentException("rom names a dump, and roms is sdk, which builds the ROM from its source: drop rom, or set roms to auto or dumps.");
             }
 
             // A path, or a name in the ROM folder or its MAME and fixture folders.
@@ -210,7 +210,7 @@ internal sealed partial class Trs80Model100DebugTarget
             args,
             RomDirectoryVariable,
             RomFolder,
-            dumps => DumpRom(dumps, names, machineName),
+            dumps => LaunchRoms.Load(() => DumpRom(dumps, names, machineName), $"the {machineName}'s ROM"),
             () => SdkRom(args, model));
 
         return (rom, folder is null);

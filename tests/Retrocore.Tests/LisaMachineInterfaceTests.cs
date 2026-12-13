@@ -256,8 +256,8 @@ public class LisaMachineInterfaceTests
     ///  Each key is at its code's place in the matrix: the line in bits 0-4, the bit in bits 5-6.
     /// </summary>
     /// <param name="key">The key.</param>
-    /// <param name="line">The matrix line, as MAME's <c>kNN</c> port numbers it.</param>
-    /// <param name="bit">The line's bit, as MAME's port bit.</param>
+    /// <param name="line">The matrix line, as MAME's <c>kNN</c> ports number them.</param>
+    /// <param name="bit">The line's bit, as MAME's port bits; <c>\ |</c> is where LisaKey puts it, not MAME.</param>
     [TestMethod]
     [DataRow(LisaKey.E, 0x00, 8)]
     [DataRow(LisaKey.Clear, 0x00, 2)]

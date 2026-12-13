@@ -45,30 +45,30 @@ internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enu
         inner.AddressConstants;
 
     /// <inheritdoc/>
-    public IEnumerable<ushort> DataStatements => inner.DataStatements.Where(address => InRange(address));
+    public IEnumerable<uint> DataStatements => inner.DataStatements.Where(address => InRange(address));
 
     /// <inheritdoc/>
-    public bool Covers(ushort address) => InRange(address) && inner.Covers(address);
+    public bool Covers(uint address) => InRange(address) && inner.Covers(address);
 
     /// <inheritdoc/>
-    public bool DocumentsAt(ushort address) => InRange(address);
+    public bool DocumentsAt(uint address) => InRange(address);
 
     /// <inheritdoc/>
-    public DebugPosition? Position(IDebugMemory memory, ushort address) =>
+    public DebugPosition? Position(IDebugMemory memory, uint address) =>
         InRange(address) ? inner.Position(memory, address) : null;
 
     /// <inheritdoc/>
-    public IEnumerable<ushort> Entries(string path, int line) =>
+    public IEnumerable<uint> Entries(string path, int line) =>
         inner.Entries(path, line).Where(address => InRange(address));
 
     /// <inheritdoc/>
     public bool TryResolve(string name, out long value) => inner.TryResolve(name, out value);
 
     /// <inheritdoc/>
-    public string? Label(ushort address) => InRange(address) ? inner.Label(address) : null;
+    public string? Label(uint address) => InRange(address) ? inner.Label(address) : null;
 
     /// <inheritdoc/>
-    public bool LabelApplies(IDebugMemory memory, ushort address) =>
+    public bool LabelApplies(IDebugMemory memory, uint address) =>
         InRange(address) && inner.LabelApplies(memory, address);
 
     /// <inheritdoc/>
@@ -87,7 +87,7 @@ internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enu
             {
                 int address = section.Origin + offset;
                 if (!InRange(address)) { continue; }
-                if (memory.Peek((ushort)address) == bytes[offset]) { held++; } else { missed++; }
+                if (memory.Peek((uint)address) == bytes[offset]) { held++; } else { missed++; }
             }
         }
 

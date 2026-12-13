@@ -12,11 +12,11 @@ namespace Retrocore.Debug;
 /// </summary>
 internal sealed partial class SymbolTable
 {
-    private readonly Dictionary<ushort, (string Path, int Line)> _locations = [];
+    private readonly Dictionary<uint, (string Path, int Line)> _locations = [];
 
     // The smallest span covering each address: a statement's bytes, rather than a macro invocation's.
-    private readonly Dictionary<ushort, (ushort Start, int Size)> _spans = [];
-    private readonly Dictionary<(string Path, int Line), List<ushort>> _addresses = [with(LineComparer.Instance)];
+    private readonly Dictionary<uint, (uint Start, int Size)> _spans = [];
+    private readonly Dictionary<(string Path, int Line), List<uint>> _addresses = [with(LineComparer.Instance)];
     private readonly Dictionary<string, long> _labels = [with(StringComparer.OrdinalIgnoreCase)];
 
     // The names in _labels that a debug file marks as constants (type=equ) rather than addresses.
@@ -124,7 +124,7 @@ internal sealed partial class SymbolTable
         foreach ((int file, int line, bool macro, string ids) in sourceLines)
         {
             (string Path, int Line) location = (files[file], line);
-            if (!_addresses.TryGetValue(location, out List<ushort>? addresses))
+            if (!_addresses.TryGetValue(location, out List<uint>? addresses))
             {
                 addresses = [];
                 _addresses.Add(location, addresses);
@@ -140,7 +140,7 @@ internal sealed partial class SymbolTable
 
                     // A macro body line never replaces the invocation line an address already has.
                     if (!macro || !_locations.ContainsKey(address)) { _locations[address] = location; }
-                    if (!_spans.TryGetValue(address, out (ushort Start, int Size) known) || size < known.Size)
+                    if (!_spans.TryGetValue(address, out (uint Start, int Size) known) || size < known.Size)
                     {
                         _spans[address] = (checked((ushort)(segments[segment] + offset)), size);
                     }
@@ -188,14 +188,14 @@ internal sealed partial class SymbolTable
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns>The location, or null when no debug span covers it.</returns>
-    internal (string Path, int Line)? Location(ushort address) => _locations.TryGetValue(address, out var location) ? location : null;
+    internal (string Path, int Line)? Location(uint address) => _locations.TryGetValue(address, out var location) ? location : null;
 
     /// <summary>
     ///  Gets the bytes of the statement covering an address: the smallest debug span that does.
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns>The span's start and size, or null when no debug span covers it.</returns>
-    internal (ushort Start, int Size)? Span(ushort address) => _spans.TryGetValue(address, out var span) ? span : null;
+    internal (uint Start, int Size)? Span(uint address) => _spans.TryGetValue(address, out var span) ? span : null;
 
     /// <summary>
     ///  Gets addresses corresponding to a source breakpoint.
@@ -203,8 +203,8 @@ internal sealed partial class SymbolTable
     /// <param name="path">The source path.</param>
     /// <param name="line">The one-based source line.</param>
     /// <returns>Every address belonging to the source line, including each expansion of a macro body line.</returns>
-    internal ushort[] Addresses(string path, int line) =>
-        _addresses.TryGetValue((Path.GetFullPath(path), line), out List<ushort>? addresses)
+    internal uint[] Addresses(string path, int line) =>
+        _addresses.TryGetValue((Path.GetFullPath(path), line), out List<uint>? addresses)
             ? [.. addresses.Distinct().Order()]
             : [];
 
@@ -229,7 +229,7 @@ internal sealed partial class SymbolTable
     /// </summary>
     /// <param name="address">The frame's instruction address.</param>
     /// <returns>The label, or null if no label precedes this address.</returns>
-    internal string? Label(ushort address) => _labels.Where(pair => pair.Value <= address)
+    internal string? Label(uint address) => _labels.Where(pair => pair.Value <= address)
         .OrderByDescending(pair => pair.Value).Select(pair => pair.Key).FirstOrDefault();
     private void Clear()
     {

@@ -23,7 +23,7 @@ internal interface IDebugModule
     /// <param name="memory">The machine's memory, for reading the bytes at the address.</param>
     /// <param name="address">The CPU address.</param>
     /// <returns>The position, or null.</returns>
-    DebugPosition? Position(IDebugMemory memory, ushort address);
+    DebugPosition? Position(IDebugMemory memory, uint address);
 
     /// <summary>
     ///  Gets whether the module may have a position at an address: when false, <see cref="Position"/> is null there
@@ -31,7 +31,7 @@ internal interface IDebugModule
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns>False when the module never describes the address.</returns>
-    bool Covers(ushort address) => true;
+    bool Covers(uint address) => true;
 
     /// <summary>
     ///  Gets whether the module's routines can be the one a frame at an address is in: every module's can, but a part
@@ -40,7 +40,7 @@ internal interface IDebugModule
     /// </summary>
     /// <param name="address">The frame's address.</param>
     /// <returns>Whether the module's routines can hold the address.</returns>
-    bool DocumentsAt(ushort address) => true;
+    bool DocumentsAt(uint address) => true;
 
     /// <summary>
     ///  Gets the addresses where a breakpoint on a source line stops: each start of that line's code.
@@ -48,7 +48,7 @@ internal interface IDebugModule
     /// <param name="path">The full source path.</param>
     /// <param name="line">The one-based line.</param>
     /// <returns>The addresses.</returns>
-    IEnumerable<ushort> Entries(string path, int line);
+    IEnumerable<uint> Entries(string path, int line);
 
     /// <summary>
     ///  Resolves a symbol.
@@ -63,7 +63,7 @@ internal interface IDebugModule
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The label, or null.</returns>
-    string? Label(ushort address);
+    string? Label(uint address);
 
     /// <summary>
     ///  Gets the module's labels: the names it gives addresses, not its constants.
@@ -88,7 +88,7 @@ internal interface IDebugModule
     /// <summary>
     ///  Gets where the statements the module makes data, such as <c>.byte</c>, start, which positions describe.
     /// </summary>
-    IEnumerable<ushort> DataStatements => [];
+    IEnumerable<uint> DataStatements => [];
 
     /// <summary>
     ///  Gets whether the module's label for an address applies to memory now, where the module itself does.
@@ -102,7 +102,7 @@ internal interface IDebugModule
     /// <param name="memory">The machine's memory, for reading the bytes at the address.</param>
     /// <param name="address">The CPU address.</param>
     /// <returns>True when the label names what is at the address now.</returns>
-    bool LabelApplies(IDebugMemory memory, ushort address) => Position(memory, address) is not null;
+    bool LabelApplies(IDebugMemory memory, uint address) => Position(memory, address) is not null;
 
     /// <summary>
     ///  Gets the documentation comments of the module's sources, with its symbol values.

@@ -14,5 +14,12 @@ internal sealed partial class SourceMapModule
     /// <param name="Chain">Its source levels, innermost first.</param>
     /// <param name="EntryDepth">How many innermost levels' invocations begin with it.</param>
     /// <param name="Data">Whether it is data, such as <c>.byte</c>, rather than an instruction.</param>
-    private sealed record Statement(ushort Address, byte[] Bytes, SourceLine[] Chain, int EntryDepth, bool Data);
+    /// <param name="Mask">Its CPU's address mask, which its bytes wrap within.</param>
+    private sealed record Statement(
+        uint Address,
+        byte[] Bytes,
+        SourceLine[] Chain,
+        int EntryDepth,
+        bool Data,
+        uint Mask);
 }

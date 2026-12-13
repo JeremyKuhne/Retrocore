@@ -277,7 +277,7 @@ internal sealed partial class DebugSession
             DebugPosition? position = _debug.Position(memory, (ushort)at);
             if (position is { Data: true, Start: { } start, Size: > 0 } && start + position.Size > at)
             {
-                at = start + position.Size;
+                at = (int)start + position.Size;
             }
             else if (marked(at))
             {

@@ -23,6 +23,6 @@ namespace Retrocore.Debug;
 internal sealed record DebugPosition(
     IReadOnlyList<SourceLine> Chain,
     int EntryDepth,
-    ushort? Start = null,
+    uint? Start = null,
     int Size = 0,
     bool Data = false);

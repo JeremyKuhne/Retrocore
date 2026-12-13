@@ -95,7 +95,6 @@ view and breakpoints as the other machines:
     "request": "launch",
     "name": "Model 100",
     "machine": "trs80-model100",
-    "romDirectory": "${userHome}/Retrocore/trs80m100-roms",
     "ramImage": "${workspaceFolder}/m100.ram"
 }
 ```
@@ -326,7 +325,6 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
     "request": "launch",
     "name": "Model 100 BASIC",
     "machine": "trs80-model100",
-    "romDirectory": "${userHome}/Retrocore/trs80m100-roms",
     "basic": "${workspaceFolder}/game.model100.bas",
     "stopOnEntry": true
 }
@@ -386,7 +384,7 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
   - tapes through WAV files, the motor, SID's polarity, and the buzzer's two sources, without the ROM;
   - with the ROM, `CSAVE` decoded into MAME's blocks and loaded back with `CLOAD`, and `BEEP`'s sound.
 - [`tools/Test-Trs80Model100Dap.mjs`](../tools/Test-Trs80Model100Dap.mjs): a source's breakpoint, call stack, registers
-  and output, a breakpoint in the ROM's source, the menu, BASIC, POWER OFF and Reset, a RAM image resumed in a new session, a launch's files on the menu,
-  BASIC's program read and written, a tape `CSAVE`d through the cassette's actions and `CLOAD`ed in a new launch, and
-  the Tandy 102, through the debug adapter. Without the ROM it checks the
-  missing-ROM messages and reports the rest skipped.
+  and output, a breakpoint in the ROM's source, the menu, BASIC, POWER OFF and Reset, a RAM image resumed in a new
+  session, a launch's files on the menu, BASIC's program read and written, a tape `CSAVE`d through the cassette's
+  actions and `CLOAD`ed in a new launch, and the Tandy 102, through the debug adapter, and the SDK's build booting to
+  the menu. Without the dumps it checks the missing-ROM messages and the SDK's build, and reports the rest skipped.

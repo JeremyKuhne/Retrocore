@@ -1159,9 +1159,10 @@ an eject asks about one not saved.
 
 `"machine": "trs80-model100"` debugs a TRS-80 Model 100, or with `"model": "102"` a Tandy 102. `roms` chooses its ROM, as
 for the other machines: `sdk` builds it from the SDK's source, byte-identical to the US dump; `dumps` takes yours, which
-`rom` names, or which is found in `romDirectory` (or `RETROCORE_TRS80M100_ROMS`, or the cache's `trs80m100-roms`) as
-`m100rom.m12` or `m102rom.m12`; and `auto`, the default, takes your dump when there is one and the SDK's build
-otherwise. Its options:
+is found in `romDirectory` (or `RETROCORE_TRS80M100_ROMS`, or the cache's `trs80m100-roms`) as `m100rom.m12` or
+`m102rom.m12`; and `auto`, the default, takes it the same way, except that with no folder named it builds from the SDK's
+source when the cache has no dump that loads. A named folder must hold the dump. `rom` names a dump's file, with `auto` or
+`dumps`. Its options:
 
 - `ramKilobytes`: 8, 16, 24 or 32 (the default);
 - `optionRom`: an option ROM's file;

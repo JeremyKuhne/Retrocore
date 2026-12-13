@@ -88,7 +88,7 @@ internal interface IDebugCallStack
     ///  Gets where the innermost call returns: the address and the stack pointer it returns with.
     /// </summary>
     /// <returns>The target, or null when no call is tracked.</returns>
-    (ushort Address, int StackPointer)? ReturnTarget();
+    (uint Address, int StackPointer)? ReturnTarget();
 
     /// <summary>
     ///  Gets whether any frame begun since an identity is still in progress.

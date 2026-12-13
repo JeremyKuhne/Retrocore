@@ -99,7 +99,7 @@ internal sealed class CallFrames
     ///  Whether an interrupt pushed it, or the 6502's <c>BRK</c>, which stacks as one; other software interrupts count
     ///  as calls.
     /// </param>
-    internal void Push(in DebugFrame caller, ushort returnAddress, int stack, int slot, bool interrupt)
+    internal void Push(in DebugFrame caller, uint returnAddress, int stack, int slot, bool interrupt)
     {
         for (int i = _frames.Count - 1; i >= 0; i--)
         {

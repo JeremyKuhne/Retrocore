@@ -12,5 +12,5 @@ namespace Retrocore.Debug;
 [InlineArray(DebugFrame.Capacity)]
 internal struct DebugFrameValues
 {
-    private ushort _element;
+    private uint _element;
 }

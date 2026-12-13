@@ -28,7 +28,7 @@ public class Z80CallStackTests
         memory.Set(0x7000, 0xCD, 0x00, 0x71);
         Step(stack, memory, Frame(0x7000, 0x8000), Frame(0x7100, 0x7FFE), push: 0x7003);
         stack.Depth().Should().Be(1);
-        stack.ReturnTarget().Should().Be(((ushort)0x7003, 0x8000));
+        stack.ReturnTarget().Should().Be(((uint)0x7003, 0x8000));
 
         // $7100: PUSH HL, then RST $08.
         memory.Set(0x7100, 0xE5, 0xCF);
@@ -99,7 +99,7 @@ public class Z80CallStackTests
         Step(stack, memory, Frame(0x0110, 0x01FE), Frame(0x0113, 0x8200), push: null);
         Step(stack, memory, Frame(0x0113, 0x8200), Frame(0x0114, 0x81FE), push: 0x1234);
         stack.Depth().Should().Be(1);
-        stack.ReturnTarget().Should().Be(((ushort)0x0103, 0x0200));
+        stack.ReturnTarget().Should().Be(((uint)0x0103, 0x0200));
     }
 
     /// <summary>
@@ -163,7 +163,7 @@ public class Z80CallStackTests
 
         stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), Z80Instruction.Response);
         stack.Depth().Should().Be(1);
-        stack.ReturnTarget().Should().Be(((ushort)0x7000, 0x8000));
+        stack.ReturnTarget().Should().Be(((uint)0x7000, 0x8000));
     }
 
     /// <summary>

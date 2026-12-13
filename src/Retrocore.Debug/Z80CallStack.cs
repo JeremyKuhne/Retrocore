@@ -38,7 +38,7 @@ internal sealed class Z80CallStack : FrameTracker
     /// <param name="before">The registers before it.</param>
     /// <param name="after">The registers after it.</param>
     internal void Complete(in DebugFrame before, in DebugFrame after) =>
-        Complete(before, after, Z80Instruction.At(_memory, before.ProgramCounter));
+        Complete(before, after, Z80Instruction.At(_memory, (ushort)before.ProgramCounter));
 
     /// <summary>
     ///  Observes a completed instruction, or an interrupt's response.
@@ -50,7 +50,7 @@ internal sealed class Z80CallStack : FrameTracker
     {
         Calls.Moved(before.StackPointer, after.StackPointer, stack: 0, instruction.LoadsStackPointer);
         StackPointer = after.StackPointer;
-        if (Pushed(before.ProgramCounter, before.StackPointer, after.StackPointer, instruction) is { } pushed)
+        if (Pushed((ushort)before.ProgramCounter, before.StackPointer, after.StackPointer, instruction) is { } pushed)
         {
             Calls.Push(before, pushed.Return, stack: 0, after.StackPointer, pushed.Interrupt);
         }

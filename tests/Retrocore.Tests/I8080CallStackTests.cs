@@ -29,7 +29,7 @@ public class I8080CallStackTests
         memory.Set(0x1000, 0xCD, 0x00, 0x11);
         Step(stack, memory, Frame(0x1000, 0x8000), Frame(0x1100, 0x7FFE), push: 0x1003);
         stack.Depth().Should().Be(1);
-        stack.ReturnTarget().Should().Be(((ushort)0x1003, 0x8000));
+        stack.ReturnTarget().Should().Be(((uint)0x1003, 0x8000));
 
         // $1100: PUSH B, then CNZ $1200 taken, then RST 1.
         memory.Set(0x1100, 0xC5, 0xC4, 0x00, 0x12);
@@ -149,7 +149,7 @@ public class I8080CallStackTests
         Advance(machine, target, interrupt: true);
         target.ProgramCounter.Should().Be(0x8010);
         target.CallStack.Depth().Should().Be(1);
-        target.CallStack.ReturnTarget().Should().Be(((ushort)0x800A, 0x9000));
+        target.CallStack.ReturnTarget().Should().Be(((uint)0x800A, 0x9000));
 
         for (int step = 0; step < 3; step++) { Advance(machine, target); }
         target.ProgramCounter.Should().Be(0x800C);

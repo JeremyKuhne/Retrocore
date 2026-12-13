@@ -62,11 +62,14 @@ internal sealed class DebugContracts
     /// <param name="call">The call the instruction makes, or null.</param>
     /// <param name="peek">Reads memory without side effects.</param>
     /// <returns>The broken promises of a call that returned here, or none.</returns>
-    internal IReadOnlyList<string> Observe(in DebugFrame registers, (ushort Target, int Length)? call, Func<uint, byte> peek)
+    internal IReadOnlyList<string> Observe(
+        in DebugFrame registers,
+        (uint Target, int Length)? call,
+        Func<uint, byte> peek)
     {
         // Most instructions return no call, so they share the empty list rather than each allocating one.
         IReadOnlyList<string> broken = [];
-        ushort pc = registers.ProgramCounter;
+        ushort pc = (ushort)registers.ProgramCounter;
         int stack = registers.StackPointer;
         while (_pending.Count != 0 && stack >= _pending[^1].Stack)
         {
@@ -81,7 +84,8 @@ internal sealed class DebugContracts
 
         if (call is ({ } target, int callLength) && _pending.Count < MaximumPending)
         {
-            if (_lookup(target) is { } contract)
+            // Contracts are keyed by 16-bit addresses; they widen with the session's symbols for a wider target.
+            if (_lookup((ushort)target) is { } contract)
             {
                 List<byte> memory = [];
                 foreach ((_, ushort address, int length) in contract.Memory)

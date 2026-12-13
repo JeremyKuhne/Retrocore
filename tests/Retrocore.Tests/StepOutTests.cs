@@ -692,7 +692,7 @@ public class StepOutTests
         Advance();
         target.CallStack.Depth().Should().Be(1);
         for (int step = 0; step < (allocate ? 6 : 3); step++) { Advance(); }
-        target.CallStack.ReturnTarget().Should().Be(((ushort)0xE006, 0xF000));
+        target.CallStack.ReturnTarget().Should().Be(((uint)0xE006, 0xF000));
         Advance();
         target.ProgramCounter.Should().Be(0xE006);
         target.CallStack.Depth().Should().Be(0);

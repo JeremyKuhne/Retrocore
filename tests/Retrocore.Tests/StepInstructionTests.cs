@@ -47,7 +47,7 @@ public class StepInstructionTests
 
         cpu.Registers.PC.Should().Be(0x0066);
         stepper.CallStack.Depth().Should().Be(1);
-        stepper.CallStack.ReturnTarget().Should().Be(((ushort)0x0200, 0x8000));
+        stepper.CallStack.ReturnTarget().Should().Be(((uint)0x0200, 0x8000));
     }
 
     /// <summary>
@@ -81,7 +81,7 @@ public class StepInstructionTests
         cpu.Signals = Z80Signals.InterruptRequest;
         do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
         stepper.CallStack.Depth().Should().Be(2);
-        stepper.CallStack.ReturnTarget().Should().Be(((ushort)0x0100, 0x7FFE));
+        stepper.CallStack.ReturnTarget().Should().Be(((uint)0x0100, 0x7FFE));
     }
 
     /// <summary>
@@ -114,7 +114,7 @@ public class StepInstructionTests
         stepper.CallStack.Depth().Should().Be(frames);
         if (frames != 0)
         {
-            stepper.CallStack.ReturnTarget().Should().Be(((ushort)(opcode == 0xCD ? 0x0003 : 0x0001), 0x8000));
+            stepper.CallStack.ReturnTarget().Should().Be(((uint)(opcode == 0xCD ? 0x0003 : 0x0001), 0x8000));
         }
     }
 
@@ -154,7 +154,7 @@ public class StepInstructionTests
         if (frames != 0)
         {
             ushort returned = (ushort)(1 + (repeated ? 2 : 0) + (opcode == 0xCD ? 3 : 1));
-            stepper.CallStack.ReturnTarget().Should().Be((returned, 0x8000));
+            stepper.CallStack.ReturnTarget().Should().Be(((uint)returned, 0x8000));
         }
     }
 
@@ -181,7 +181,7 @@ public class StepInstructionTests
         if (frames != 0)
         {
             ushort returned = (ushort)(0x0202 + (opcode == 0xCD ? 3 : 1));
-            stepper.CallStack.ReturnTarget().Should().Be((returned, 0x8000));
+            stepper.CallStack.ReturnTarget().Should().Be(((uint)returned, 0x8000));
         }
     }
 
@@ -258,7 +258,7 @@ public class StepInstructionTests
         }
 
         target.CallStack.Depth().Should().Be(1);
-        target.CallStack.ReturnTarget().Should().Be(((ushort)0xFE00, 0xFD00));
+        target.CallStack.ReturnTarget().Should().Be(((uint)0xFE00, 0xFD00));
         card.Processor.Signals = Z80Signals.None;
         for (int step = 0; step < 100 && target.CallStack.Depth() != 0; step++)
         {
@@ -310,7 +310,7 @@ public class StepInstructionTests
         target.Peek(0xFCFE).Should().Be(0x00);
         target.Peek(0xFCFF).Should().Be(0xFE);
         target.CallStack.Depth().Should().Be(frames);
-        if (frames != 0) { target.CallStack.ReturnTarget().Should().Be(((ushort)0xFE00, 0xFD00)); }
+        if (frames != 0) { target.CallStack.ReturnTarget().Should().Be(((uint)0xFE00, 0xFD00)); }
     }
 
     /// <summary>
@@ -541,7 +541,7 @@ public class StepInstructionTests
 
         bus.Memory[0x017B].Should().Be(0xED);
         stepper.CallStack.Depth().Should().Be(1);
-        stepper.CallStack.ReturnTarget().Should().Be(((ushort)0x0003, 0x8000));
+        stepper.CallStack.ReturnTarget().Should().Be(((uint)0x0003, 0x8000));
     }
 
     /// <summary>
@@ -622,7 +622,7 @@ public class StepInstructionTests
         card.Processor.IsWaiting.Should().BeTrue();
         target.Peek(0xFE7B).Should().Be(0xED);
         target.CallStack.Depth().Should().Be(1);
-        target.CallStack.ReturnTarget().Should().Be(((ushort)0xFE03, 0xFD00));
+        target.CallStack.ReturnTarget().Should().Be(((uint)0xFE03, 0xFD00));
     }
 
     /// <summary>

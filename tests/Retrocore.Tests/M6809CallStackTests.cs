@@ -26,7 +26,7 @@ public class M6809CallStackTests
         memory.Set(0x7EFE, 0x10, 0x03);
         calls.Complete(Frame(0x1000, 0x7F00), Frame(0x2000, 0x7EFE));
         calls.Depth().Should().Be(1);
-        calls.ReturnTarget().Should().Be(((ushort)0x1003, 0x7F00));
+        calls.ReturnTarget().Should().Be(((uint)0x1003, 0x7F00));
 
         calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x1003, 0x7F00));
         calls.Depth().Should().Be(0);
@@ -46,7 +46,7 @@ public class M6809CallStackTests
         memory.Set(0x7EF4 + 10, 0x12, 0x34);
         calls.Complete(Frame(0x1234, 0x7F00), Frame(0x3000, 0x7EF4), interrupt: true);
         calls.Depth().Should().Be(1);
-        calls.ReturnTarget().Should().Be(((ushort)0x1234, 0x7F00));
+        calls.ReturnTarget().Should().Be(((uint)0x1234, 0x7F00));
 
         // RTI pulls the frame.
         memory.Set(0x3000, 0x3B);
@@ -158,7 +158,7 @@ public class M6809CallStackTests
         memory.Set(0x7EF2 + 10, 0x20, 0x00);
         calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x3000, 0x7EF2), interrupt: true);
         calls.Depth().Should().Be(2);
-        calls.ReturnTarget().Should().Be(((ushort)0x2000, 0x7EFE));
+        calls.ReturnTarget().Should().Be(((uint)0x2000, 0x7EFE));
 
         calls.Complete(Frame(0x3000, 0x7EF2), Frame(0x2000, 0x7EFE), opcode: 0x3B);
         calls.Depth().Should().Be(1);
@@ -186,7 +186,7 @@ public class M6809CallStackTests
 
         calls.Complete(Frame(0x2002, 0x7EF4), Frame(0xA000, 0x7EF4), interrupt: true);
         calls.Depth().Should().Be(1);
-        calls.ReturnTarget().Should().Be(((ushort)0x2002, 0x7F00));
+        calls.ReturnTarget().Should().Be(((uint)0x2002, 0x7F00));
     }
 
     private static DebugFrame Frame(ushort pc, int stack) => new() { ProgramCounter = pc, StackPointer = stack };

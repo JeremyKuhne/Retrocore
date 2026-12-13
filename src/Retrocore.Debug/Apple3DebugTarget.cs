@@ -387,7 +387,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(uint address) =>
+    public (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>

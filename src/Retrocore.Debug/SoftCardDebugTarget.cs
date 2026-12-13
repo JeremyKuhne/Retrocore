@@ -364,7 +364,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     internal ProcessorCycle? HostCycle => _host.Stepped ? _host.LastCycle : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(uint address)
+    public (uint Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return Z80CallStack.CallLength(opcode) switch

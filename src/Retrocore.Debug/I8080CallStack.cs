@@ -52,7 +52,7 @@ internal sealed class I8080CallStack : FrameTracker
     /// </param>
     internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt, byte? opcode = null)
     {
-        ushort pc = before.ProgramCounter;
+        ushort pc = (ushort)before.ProgramCounter;
         byte? ran = interrupt && opcode is null ? null : opcode ?? _memory.Peek(pc);
 
         // LXI SP,nn and SPHL load SP, whether the program or a device ran them.

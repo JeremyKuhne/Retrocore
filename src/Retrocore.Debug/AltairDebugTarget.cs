@@ -253,7 +253,7 @@ internal sealed partial class AltairDebugTarget
         register.Bits >= 16 && register.Name != "PSW" ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(uint address)
+    public (uint Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return I8080CallStack.CallLength(opcode, is8085: false) switch

@@ -45,7 +45,13 @@ A launch's program (`source` or `program`) loads into main memory at its physica
 past the MMU, and the PC is set to that address. It runs from there only once a segment maps that memory. In setup mode,
 as the 68000 leaves reset, an address with bits 14-16 clear, as `$020000` is, bypasses the MMU and reads the boot ROM.
 
-Neither drive saves yet: the host has no codec that writes a DiskCopy image, so changes to a disk stay in the session.
+Both drives save to their images. The floppy disk saves as a DiskCopy 4.2 image, to its own file or with Save As to a
+`.image` or `.dc42`. The ProFile saves to its own file as the kind of image it held, whatever the file is named: raw
+blocks stay raw, and a DiskCopy image (as LisaEm writes them) stays DiskCopy with its name. Save As picks the kind by
+the new file's name instead: raw blocks to a `.image`, and a DiskCopy image to a `.dc42`, with the name of the DiskCopy
+image the disk came from, or `-not a Macintosh disk-` for one that came from raw blocks. A changed disk is kept across a
+crash as other machines' disks are. When a program ejects the floppy disk with the controller's eject command, a changed
+disk is kept, as `ejected`, until a `save`, `insertAgain` or `discard` names it (see [Devices](Devices.md)).
 
 ## Debugging
 

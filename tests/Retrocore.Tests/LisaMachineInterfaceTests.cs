@@ -58,8 +58,8 @@ public class LisaMachineInterfaceTests
     }
 
     /// <summary>
-    ///  The machine's devices are its floppy drive and the ProFile on its parallel port, neither offering to save
-    ///  until the host has codecs for their images; the ProFile's slot shows its blocks' changes.
+    ///  The machine's devices are its floppy drive and the ProFile on its parallel port, both offering to save their
+    ///  DiskCopy or raw images; the ProFile's slot shows its blocks' changes.
     /// </summary>
     [TestMethod]
     public void DevicesAreTheFloppyAndTheProFile()
@@ -70,8 +70,9 @@ public class LisaMachineInterfaceTests
         devices.Select(device => device.Id).Should().Equal("floppy", "profile");
         devices[0].Kind.Should().Be(DeviceKind.FloppyDrive);
         devices[1].Kind.Should().Be(DeviceKind.BlockStorage);
-        devices[1].Info.Formats.Should().Equal("dc42");
-        devices.Should().AllSatisfy(device => device.Info.Operations.HasFlag(MediaOperations.Save).Should().BeFalse());
+        devices.Should().AllSatisfy(device => device.Info.Formats.Should().Equal("image", "dc42"));
+        devices.Should().AllSatisfy(device => device.Info.SaveFormats.Should().Equal("image", "dc42"));
+        devices.Should().AllSatisfy(device => device.Info.Operations.HasFlag(MediaOperations.Save).Should().BeTrue());
 
         TaggedBlockDevice profile = new(blockCount: 16, tagSize: ProFileImage.TagSize);
         machine.Bus.ProFile.Drive.Insert(profile, "profile.dc42", "DC42");

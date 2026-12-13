@@ -41,7 +41,7 @@ namespace Retrocore.Machines.Lisa;
 ///   so a host saves what the disk holds.
 ///  </para>
 /// </remarks>
-public sealed class LisaSonyDrive : IDiskDrive, IMediumSlot
+public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot
 {
     private const int ClocksPerBit = 8;
 
@@ -69,6 +69,7 @@ public sealed class LisaSonyDrive : IDiskDrive, IMediumSlot
     private string _label = "";
     private string _format = "";
     private readonly Dictionary<int, byte[]> _writtenTracks = [];
+    private readonly List<EjectedMedium> _ejected = [];
 
     /// <inheritdoc/>
     public string Id => "floppy";
@@ -82,11 +83,10 @@ public sealed class LisaSonyDrive : IDiskDrive, IMediumSlot
         Name = "Floppy drive",
         Description = "3½-inch Sony 400K floppy drive, one side, 80 tracks",
         Controller = "6504 floppy disk controller on the I/O board",
+        // DiskCopy 4.2 images, named .image in the TOSEC Lisa set.
         Formats = ["image", "dc42"],
-
-        // DiskCopy 4.2 images, named .image in the TOSEC Lisa set. The host has no codec that loads or saves one yet,
-        // so the drive offers no save, and so no warning of unsaved changes.
-        Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect,
+        SaveFormats = ["image", "dc42"],
+        Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = DiskCopyImage.Tracks,
         Sides = 1
     };
@@ -227,6 +227,27 @@ public sealed class LisaSonyDrive : IDiskDrive, IMediumSlot
     /// <inheritdoc/>
     public IMedium? Unmount() => Eject();
 
+    /// <inheritdoc/>
+    public bool HasEjected => _ejected.Count != 0;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<EjectedMedium> TakeEjected()
+    {
+        if (_ejected.Count == 0) { return []; }
+        EjectedMedium[] ejected = [.. _ejected];
+        _ejected.Clear();
+        return ejected;
+    }
+
+    // The controller's eject command: the disk comes out, and the drive keeps it, with what it was called, until the
+    // host takes it, so a changed disk is not lost.
+    private void EjectByController()
+    {
+        string label = _label;
+        string format = _format;
+        if (Eject() is { } disk) { _ejected.Add(new(disk, label, format)); }
+    }
+
     /// <summary>
     ///  Gets the sense line: the selected register's bit.
     /// </summary>
@@ -282,7 +303,7 @@ public sealed class LisaSonyDrive : IDiskDrive, IMediumSlot
                 ReadBackTrack();
                 break;
             case 0x7:
-                Eject();
+                EjectByController();
                 break;
             case 0xC:
                 DiskChanged = false;

@@ -193,11 +193,38 @@ internal static class DisassemblyExporter
             return false;
         }
 
+        if (codes.HasOpcodePatterns && !IsExact(in instruction, codes))
+        {
+            return false;
+        }
+
         for (int index = 1; index < instruction.Size; index++)
         {
             // Native instruction text cannot place a label or comment in the middle of its own encoding.
             uint address = instruction.Address + (uint)index;
             if (symbols.ContainsKey(address) || comments.ContainsKey(address)) { return false; }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///  Checks whether an opcode-pattern instruction's text keeps every bit of its extension words, which it does not
+    ///  where they hold bits the CPU ignores and the syntax cannot show, as a 68000 index word's bits 8-10.
+    /// </summary>
+    /// <param name="instruction">The decoded instruction.</param>
+    /// <param name="codes">The instruction's set.</param>
+    /// <returns>Whether every ext field formats exactly.</returns>
+    private static bool IsExact(in DisassembledInstruction instruction, InstructionSet codes)
+    {
+        if (codes.Extensions is not { } codec) { return true; }
+        OperandForm form = instruction.Form;
+        Span<byte> buffer = stackalloc byte[DisassembledInstruction.MaximumSize];
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            if (form.Field(index) != OperandFieldKind.Extended) { continue; }
+            ReadOnlySpan<byte> extension = instruction.ExtensionBytes(index, buffer, out _, out byte fieldClass, out uint bits);
+            if (!codec.IsExact(fieldClass, bits, extension)) { return false; }
         }
 
         return true;

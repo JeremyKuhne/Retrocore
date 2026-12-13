@@ -94,6 +94,16 @@ public abstract class ExtensionWordCodec
         ref int length);
 
     /// <summary>
+    ///  Gets whether <see cref="Format"/>'s text assembles back to a field's extension words, which it does not where
+    ///  the text has no way to show bits the CPU ignores.
+    /// </summary>
+    /// <param name="fieldClass">The class.</param>
+    /// <param name="bits">The field's bits.</param>
+    /// <param name="extension">The field's extension words, as many as <see cref="TryGetSize"/> gives.</param>
+    /// <returns>Whether the text keeps every bit of the extension words; true unless a codec says otherwise.</returns>
+    public virtual bool IsExact(byte fieldClass, uint bits, ReadOnlySpan<byte> extension) => true;
+
+    /// <summary>
     ///  Gets whether a word in operand text is a register, and so no symbol.
     /// </summary>
     /// <param name="text">The operand text.</param>

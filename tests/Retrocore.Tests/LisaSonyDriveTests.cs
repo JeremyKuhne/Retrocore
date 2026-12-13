@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Lisa;
 using Retrocore.Media;
 
@@ -31,11 +32,12 @@ public class LisaSonyDriveTests
         Sense(drive, 0x1).Should().BeTrue("no step is under way");
         Sense(drive, 0x3).Should().BeTrue("the change flag starts set");
 
-        drive.Insert(Blank());
+        DiskCopyImage disk = Blank();
+        drive.Insert(disk);
         Sense(drive, 0x8).Should().BeFalse();
         Sense(drive, 0x3).Should().BeFalse("inserting a disk clears the change flag");
         Sense(drive, 0x9).Should().BeTrue("it isn't write-protected");
-        drive.IsWriteProtected = true;
+        disk.IsWriteProtected = true;
         Sense(drive, 0x9).Should().BeFalse();
         Run(drive, 0x2);
         Sense(drive, 0x2).Should().BeFalse();
@@ -169,11 +171,13 @@ public class LisaSonyDriveTests
         disk.IsDirty.Should().BeTrue();
         disk.SectorData(0, 0, 0).ToArray().Should().Equal(data);
 
-        LisaSonyDrive locked = new() { IsWriteProtected = true };
+        LisaSonyDrive locked = new();
         DiskCopyImage kept = Blank();
+        kept.IsWriteProtected = true;
         locked.Insert(kept);
         Run(locked, 0x2);
         Write(locked, track, bits);
+        locked.Activity.Should().Be(DeviceActivity.Reading, "a write-protected disk records nothing");
         Run(locked, 0x6);
         kept.IsDirty.Should().BeFalse("the disk is write-protected");
     }
@@ -219,6 +223,64 @@ public class LisaSonyDriveTests
         }
 
         fourth.IsDirty.Should().BeFalse("no write reached the new disk");
+    }
+
+    /// <summary>
+    ///  The drive is a media slot: each mount is a new generation, it shows the disk's label, format, lock and unsaved
+    ///  changes, and reading its medium reads back a track still being written.
+    /// </summary>
+    [TestMethod]
+    public void IsAMediaSlot()
+    {
+        LisaSonyDrive drive = new();
+        drive.Media.Should().BeNull();
+        drive.Activity.Should().Be(DeviceActivity.Idle);
+        int empty = drive.MountGeneration;
+
+        DiskCopyImage disk = Blank();
+        drive.Insert(disk, "boot.image", "IMAGE");
+        int mounted = drive.MountGeneration;
+        mounted.Should().NotBe(empty);
+        drive.Media.Should().Be(new MediaState("boot.image", "IMAGE", WriteProtected: false, Changed: false));
+
+        drive.SetWriteProtected(writeProtected: true);
+        disk.IsWriteProtected.Should().BeTrue();
+        drive.Media.Should().Be(new MediaState("boot.image", "IMAGE", WriteProtected: true, Changed: false));
+        drive.SetWriteProtected(writeProtected: false);
+
+        Run(drive, 0x2);
+        drive.Head.Should().Be(new DiskHead(Motor: true, Selected: true, Track: 0, Side: 0, Sector: null));
+        drive.Activity.Should().Be(DeviceActivity.Reading);
+        int bits = LisaSonyDrive.BitCount(0);
+        byte[] data = new byte[512];
+        data[0] = 0x5A;
+        DiskCopyImage changed = Blank();
+        changed.WriteSector(0, 0, 0, new byte[12], data);
+        Write(drive, SonyGcrTrack.Build(changed, 0, 0, bits), bits);
+        drive.Activity.Should().Be(DeviceActivity.Writing);
+        disk.IsDirty.Should().BeFalse("the write hasn't ended");
+        drive.Media.Should().Be(
+            new MediaState("boot.image", "IMAGE", WriteProtected: false, Changed: true),
+            "the track holds written bits");
+
+        long version = disk.Version;
+        drive.Medium.Should().BeSameAs(disk);
+        disk.SectorData(0, 0, 0).ToArray().Should().Equal(data, "reading the medium read the track back");
+        disk.Version.Should().BeGreaterThan(version);
+
+        drive.Saved("copy.dc42", "DC42", whole: true);
+        drive.Media.Should().Be(new MediaState("copy.dc42", "DC42", WriteProtected: false, Changed: false));
+        drive.MountGeneration.Should().Be(mounted, "saving doesn't change the mount");
+
+        Action wrong = () => drive.Mount(new TaggedBlockDevice(1, 20), "x", "y");
+        wrong.Should().Throw<ArgumentException>();
+        drive.Unmount().Should().BeSameAs(disk);
+        drive.MountGeneration.Should().NotBe(mounted);
+        drive.Media.Should().BeNull();
+        drive.Mount(disk, "boot.image", "IMAGE");
+        drive.Medium.Should().BeSameAs(disk);
+        Action saveEmpty = () => new LisaSonyDrive().Saved("x", "y", whole: true);
+        saveEmpty.Should().Throw<InvalidOperationException>();
     }
 
     // Writes a revolution: the write data line changes once in each cell that holds a 1, at its fourth clock. The

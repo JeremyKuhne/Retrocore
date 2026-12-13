@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Lisa;
@@ -36,10 +37,11 @@ namespace Retrocore.Machines.Lisa;
 ///   write-protected. A cell the head steps away from, or the motor stops in, isn't recorded. It keeps the track's
 ///   written bits, which it reads from then on, and when the write ends (or the motor stops, the head moves or the disk
 ///   is ejected) it reads the track's sectors back into the disk (<see cref="SonyGcrTrack.ReadSectors"/>), so a sector
-///   the controller wrote is in the image.
+///   the controller wrote is in the image. Reading <see cref="Medium"/> reads a track still being written back first,
+///   so a host saves what the disk holds.
 ///  </para>
 /// </remarks>
-public sealed class LisaSonyDrive
+public sealed class LisaSonyDrive : IDiskDrive, IMediumSlot
 {
     private const int ClocksPerBit = 8;
 
@@ -63,17 +65,71 @@ public sealed class LisaSonyDrive
     private bool _writing;
     private bool _writeFlux;
     private bool _trackWritten;
+    private bool _recording;
+    private string _label = "";
+    private string _format = "";
     private readonly Dictionary<int, byte[]> _writtenTracks = [];
+
+    /// <inheritdoc/>
+    public string Id => "floppy";
+
+    /// <inheritdoc/>
+    public DeviceKind Kind => DeviceKind.FloppyDrive;
+
+    /// <inheritdoc/>
+    public DeviceInfo Info { get; } = new()
+    {
+        Name = "Floppy drive",
+        Description = "3½-inch Sony 400K floppy drive, one side, 80 tracks",
+        Controller = "6504 floppy disk controller on the I/O board",
+        Formats = ["image", "dc42"],
+
+        // DiskCopy 4.2 images, named .image in the TOSEC Lisa set. The host has no codec that loads or saves one yet,
+        // so the drive offers no save, and so no warning of unsaved changes.
+        Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect,
+        Tracks = DiskCopyImage.Tracks,
+        Sides = 1
+    };
 
     /// <summary>
     ///  Gets the disk in the drive, if any.
     /// </summary>
     public DiskCopyImage? Disk { get; private set; }
 
-    /// <summary>
-    ///  Gets or sets whether the disk in the drive is write-protected.
-    /// </summary>
-    public bool IsWriteProtected { get; set; }
+    /// <inheritdoc/>
+    public MediaState? Media =>
+        Disk is { } disk ? new(_label, _format, disk.IsWriteProtected, disk.IsDirty || _trackWritten) : null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Reading it reads a track the controller has written back into the disk first.
+    ///  </para>
+    /// </remarks>
+    public IMedium? Medium
+    {
+        get
+        {
+            ReadBackTrack();
+            return Disk;
+        }
+    }
+
+    /// <inheritdoc/>
+    public int MountGeneration { get; private set; } = MountGenerations.Next();
+
+    /// <inheritdoc/>
+    public DeviceActivity Activity => !IsMotorOn || Disk is null
+        ? DeviceActivity.Idle
+        : _recording ? DeviceActivity.Writing : DeviceActivity.Reading;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The Lisa 2 has the one drive, so it always shows as selected.
+    ///  </para>
+    /// </remarks>
+    public DiskHead Head => new(IsMotorOn, Selected: true, Track, Side: 0, Sector: null);
 
     /// <summary>
     ///  Gets the track the head is on, 0-79.
@@ -103,10 +159,13 @@ public sealed class LisaSonyDrive
     private int Register => (_select ? 8 : 0) | (_phases & 7);
 
     /// <summary>
-    ///  Inserts a disk.
+    ///  Inserts a disk, in place of any disk in the drive.
     /// </summary>
     /// <param name="disk">The disk, which must have one side.</param>
-    public void Insert(DiskCopyImage disk)
+    /// <param name="label">What the host calls it, such as its image's path.</param>
+    /// <param name="format">Its image format, such as <c>IMAGE</c>.</param>
+    /// <exception cref="ArgumentException">The disk has two sides.</exception>
+    public void Insert(DiskCopyImage disk, string label = "", string format = "")
     {
         ArgumentNullException.ThrowIfNull(disk);
         if (disk.Sides != 1)
@@ -117,22 +176,56 @@ public sealed class LisaSonyDrive
         ReadBackTrack();
         Disk = disk;
         DiskChanged = false;
+        MountGeneration = MountGenerations.Next();
+        _label = label ?? "";
+        _format = format ?? "";
         ForgetTracks();
     }
 
     /// <summary>
-    ///  Ejects the disk, if any.
+    ///  Ejects the disk, if any, as the host or the controller's eject command does, leaving any unsaved changes to
+    ///  the caller.
     /// </summary>
     /// <returns>The disk that was in the drive.</returns>
     public DiskCopyImage? Eject()
     {
         ReadBackTrack();
         DiskCopyImage? disk = Disk;
+        if (disk is not null) { MountGeneration = MountGenerations.Next(); }
         Disk = null;
         DiskChanged = true;
+        _label = _format = "";
         ForgetTracks();
         return disk;
     }
+
+    /// <summary>
+    ///  Covers or uncovers the disk's write-protect hole.
+    /// </summary>
+    /// <param name="writeProtected">Whether the disk is protected.</param>
+    /// <exception cref="InvalidOperationException">The drive is empty.</exception>
+    public void SetWriteProtected(bool writeProtected) =>
+        (Disk ?? throw new InvalidOperationException($"{Info.Name} is empty.")).IsWriteProtected = writeProtected;
+
+    /// <inheritdoc/>
+    public void Saved(string label, string format, bool whole)
+    {
+        DiskCopyImage disk = Disk ?? throw new InvalidOperationException($"{Info.Name} is empty.");
+        if (whole) { disk.MarkSaved(); }
+        else { disk.MarkChanged(); }
+        _label = label;
+        _format = format;
+    }
+
+    /// <inheritdoc/>
+    public void Mount(IMedium medium, string label, string format) => Insert(
+        medium as DiskCopyImage
+            ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)),
+        label,
+        format);
+
+    /// <inheritdoc/>
+    public IMedium? Unmount() => Eject();
 
     /// <summary>
     ///  Gets the sense line: the selected register's bit.
@@ -144,7 +237,7 @@ public sealed class LisaSonyDrive
         0x2 => !IsMotorOn,
         0x3 => DiskChanged,
         0x8 => Disk is null,
-        0x9 => !IsWriteProtected,
+        0x9 => Disk is not { IsWriteProtected: true },
         0xA => Track != 0,
         0xB => Tachometer,
         0xE => !(IsMotorOn && Disk is not null),
@@ -208,6 +301,7 @@ public sealed class LisaSonyDrive
     /// </returns>
     internal bool Tick(bool writing, bool flux)
     {
+        _recording = writing && Disk is { IsWriteProtected: false };
         if (!IsMotorOn || Disk is null)
         {
             return false;
@@ -243,7 +337,7 @@ public sealed class LisaSonyDrive
         }
 
         int position = BitPosition;
-        if (_writing && !IsWriteProtected)
+        if (_writing && !Disk.IsWriteProtected)
         {
             // The cell just ended, the one before this, takes a 1 if the write data line changed during it.
             int previous = position == 0 ? _bitCount - 1 : position - 1;

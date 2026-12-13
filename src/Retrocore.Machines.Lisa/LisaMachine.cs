@@ -55,6 +55,7 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IK
 
     private ulong _clock;
     private ulong _steps;
+    private IDevice[]? _devices;
     private ulong _start;
     private bool _running;
     private bool _resetSystem;
@@ -299,7 +300,12 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IK
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    IReadOnlyList<IDevice> IMachine.Devices => [];
+    /// <remarks>
+    ///  <para>
+    ///   The floppy drive and the ProFile on the parallel port.
+    ///  </para>
+    /// </remarks>
+    IReadOnlyList<IDevice> IMachine.Devices => _devices ??= [Bus.Floppy.Drive, Bus.ProFile.Drive];
 
     /// <inheritdoc/>
     void IMachine.StepCycle() => Step();

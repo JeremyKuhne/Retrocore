@@ -15,6 +15,17 @@ namespace Retrocore.Machines.Lisa;
 ///   its reset exception then, and waits in reset again while the power is off. The boards run from power-up, in
 ///   step with the 68000: before each of its bus cycles or internal slots, they run to the clock it starts at.
 ///  </para>
+///  <para>
+///   A double bus fault, which halts the 68000, resets the system (the Lisa Boot ROM Manual V1.3, section 2.1, names
+///   it with the reset button as a way the system is reset): the boards reset (see <see cref="LisaBus.Reset"/>), and
+///   so does the floppy disk controller's 6504, whose GO AWAY command only a reset ends (see
+///   <see cref="LisaFloppyController.Reset"/>), and the 68000 takes its reset exception. Memory, the MMU's registers
+///   and parameter memory keep their contents, so the boot ROM can tell a warm start from a cold one. The Lisa
+///   Office System restarts the Lisa this way: it sets the address error vector to <c>$FFFFFFFF</c> and clears the
+///   long word at that odd address. The reset pulse's length is not documented; here the 68000 restarts at the next
+///   memory cycle, and a 68000 that faults again in its reset exception is reset again. When the COP turns the power
+///   on, the 6504 is not reset, as in MAME, where it runs from power-up.
+///  </para>
 /// </remarks>
 public sealed class LisaMachine
 {
@@ -26,6 +37,7 @@ public sealed class LisaMachine
     private ulong _clock;
     private ulong _start;
     private bool _running;
+    private bool _faulted;
 
     /// <summary>
     ///  Creates the machine, at power-up.
@@ -69,13 +81,15 @@ public sealed class LisaMachine
     public ulong Clock => _clock;
 
     /// <summary>
-    ///  Gets whether the 68000 is running: the power is on, and it has left reset.
+    ///  Gets whether the 68000 is running: the power is on, and it has left reset. A double bus fault puts it back in
+    ///  reset until the next step.
     /// </summary>
     public bool IsRunning => _running;
 
     /// <summary>
     ///  Runs the boards to <see cref="Clock"/>, then the 68000 one bus cycle or internal slot, or, while the power is
-    ///  off, moves the clock on to the end of the COPs' next cycle.
+    ///  off, moves the clock on to the end of the COPs' next cycle. After a double bus fault the next step resets the
+    ///  system first.
     /// </summary>
     public void Step()
     {
@@ -84,6 +98,7 @@ public sealed class LisaMachine
         {
             // The boards have run to the clock, so the COP's next cycle ends after it.
             _running = false;
+            _faulted = false;
             _clock = Bus.Cops.NextCycleClock;
             return;
         }
@@ -94,6 +109,12 @@ public sealed class LisaMachine
             _clock += (LisaBus.MemoryCycleClocks - (_clock % LisaBus.MemoryCycleClocks)) % LisaBus.MemoryCycleClocks;
             Bus.RunTo(_clock);
             Bus.Reset();
+            if (_faulted)
+            {
+                Bus.Floppy.Reset();
+                _faulted = false;
+            }
+
             Processor.Reset();
             _start = _clock - Processor.Clocks;
             _running = true;
@@ -102,6 +123,12 @@ public sealed class LisaMachine
         Processor.InterruptLevel = Bus.InterruptLevel;
         Processor.Step();
         _clock = _start + Processor.Clocks;
+        if (Processor.IsHalted)
+        {
+            // The halted 68000 resets the system, so the next step restarts it.
+            _running = false;
+            _faulted = true;
+        }
     }
 
     /// <summary>

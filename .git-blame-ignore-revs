@@ -1,0 +1,4 @@
+# Commits git blame skips: run `git config blame.ignoreRevsFile .git-blame-ignore-revs` to use it locally.
+
+# Moved the shared host library's code into the Retrocore.Hosting namespace (#629)
+24c6cb81c1ee9586b0c4bf6d9f224f09bff3dbfb

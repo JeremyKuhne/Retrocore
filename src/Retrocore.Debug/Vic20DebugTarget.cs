@@ -109,13 +109,13 @@ internal sealed partial class Vic20DebugTarget
     public int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
         {
             ProcessorRegisters registers = _machine.Processor.Registers;
-            registers.ProgramCounter = value;
+            registers.ProgramCounter = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -179,7 +179,7 @@ internal sealed partial class Vic20DebugTarget
     ///   <see cref="ProgramArea"/>: on an expanded VIC-20 machine code usually lives in block 1, from <c>$2000</c>.
     ///  </para>
     /// </remarks>
-    public override Enum ReadArea(ushort address) => _machine.Bus.Area(address) switch
+    public override Enum ReadArea(uint address) => _machine.Bus.Area((ushort)address) switch
     {
         Vic20MemoryArea.ExpansionRam => Vic20MemoryArea.Ram,
         Vic20MemoryArea area => area
@@ -196,7 +196,7 @@ internal sealed partial class Vic20DebugTarget
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address) =>
+    public (ushort Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
@@ -206,7 +206,7 @@ internal sealed partial class Vic20DebugTarget
     ///   RESTORE take.
     ///  </para>
     /// </remarks>
-    public string? Trap(ushort address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -216,8 +216,8 @@ internal sealed partial class Vic20DebugTarget
     ///   debugged, not ROM to step over.
     ///  </para>
     /// </remarks>
-    public bool InRom(ushort address) =>
-        _machine.Bus.Area(address) is Vic20MemoryArea.Basic or Vic20MemoryArea.Kernal || InChrget(address);
+    public bool InRom(uint address) =>
+        _machine.Bus.Area((ushort)address) is Vic20MemoryArea.Basic or Vic20MemoryArea.Kernal || InChrget((ushort)address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)

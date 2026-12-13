@@ -78,7 +78,7 @@ internal sealed partial class Apple2DebugTarget
     public GuestInputPath? WaitingForInput()
     {
         if (_machine.Bus.KeysWaiting != 0) { return null; }
-        ushort pc = ProgramCounter;
+        ushort pc = (ushort)ProgramCounter;
         if (pc is >= 0xD000 and < 0xE000 && _machine.Bus.LanguageCardRead && _machine.Bus.LanguageCardBank2)
         {
             if (!_triedPascalKeyboard)

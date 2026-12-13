@@ -40,10 +40,10 @@ internal sealed class Z80TestBus : IBus<ushort, byte>, IPortBus<ushort, byte>, I
     public byte Read(ushort address) => Memory[address];
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => Memory[address];
+    public byte Peek(uint address) => Memory[address];
 
     /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => DayOfWeek.Monday;
+    public Enum ReadArea(uint address) => DayOfWeek.Monday;
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value) => Memory[address] = value;

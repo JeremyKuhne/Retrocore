@@ -18,7 +18,7 @@ internal sealed partial class DebugSession
         private readonly short[] _bytes = new short[0x10000];
 
         /// <inheritdoc/>
-        public byte Peek(ushort address) => (byte)Math.Max(0, Read(address));
+        public byte Peek(uint address) => (byte)Math.Max(0, Read((ushort)address));
 
         /// <summary>
         ///  Gets whether a byte can be read.
@@ -28,10 +28,10 @@ internal sealed partial class DebugSession
         public bool Readable(int address) => address is >= 0 and <= 0xFFFF && Read((ushort)address) >= 0;
 
         /// <inheritdoc/>
-        public Enum ReadArea(ushort address) => memory.ReadArea(address);
+        public Enum ReadArea(uint address) => memory.ReadArea(address);
 
         /// <inheritdoc/>
-        public Enum WriteArea(ushort address) => memory.WriteArea(address);
+        public Enum WriteArea(uint address) => memory.WriteArea(address);
 
         /// <inheritdoc/>
         /// <remarks>

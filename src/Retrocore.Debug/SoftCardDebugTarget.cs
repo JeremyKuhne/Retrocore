@@ -198,13 +198,13 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     public int StackPointer => Card.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => Card.Processor.Registers.PC;
         set
         {
             Z80Registers registers = Card.Processor.Registers;
-            registers.PC = value;
+            registers.PC = (ushort)value;
             Card.Processor.Registers = registers;
         }
     }
@@ -328,10 +328,10 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => Card.Peek(address);
+    public byte Peek(uint address) => Card.Peek((ushort)address);
 
     /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => SoftCardMemoryArea.Z80;
+    public Enum ReadArea(uint address) => SoftCardMemoryArea.Z80;
 
     /// <inheritdoc/>
     public int? PointsTo(IsaRegister register, long value) =>
@@ -364,7 +364,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     internal ProcessorCycle? HostCycle => _host.Stepped ? _host.LastCycle : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address)
+    public (ushort Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return Z80CallStack.CallLength(opcode) switch
@@ -376,16 +376,16 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public string? Trap(ushort address) => null;
+    public string? Trap(uint address) => null;
 
     /// <inheritdoc/>
-    public void Poke(ushort address, byte value) => _host.Poke(Card.Translate(address), value);
+    public void Poke(uint address, byte value) => _host.Poke(Card.Translate((ushort)address), value);
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _host.CanPoke(Card.Translate(address));
+    public bool CanPoke(uint address) => _host.CanPoke(Card.Translate((ushort)address));
 
     /// <inheritdoc/>
-    public string KindAt(ushort address) => _host.KindAt(Card.Translate(address));
+    public string KindAt(uint address) => _host.KindAt(Card.Translate((ushort)address));
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _host.CharacterSet;

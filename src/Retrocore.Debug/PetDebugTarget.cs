@@ -111,13 +111,13 @@ internal sealed partial class PetDebugTarget
     public int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
         {
             ProcessorRegisters registers = _machine.Processor.Registers;
-            registers.ProgramCounter = value;
+            registers.ProgramCounter = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -237,7 +237,7 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address) =>
+    public (ushort Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
@@ -246,7 +246,7 @@ internal sealed partial class PetDebugTarget
     ///   On BASIC 2 and 4 a BRK enters the machine-language monitor, which saves the registers and shows them.
     ///  </para>
     /// </remarks>
-    public string? Trap(ushort address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -255,9 +255,9 @@ internal sealed partial class PetDebugTarget
     ///   the machine code SYS calls, not in the CHRGET that fetches its address.
     ///  </para>
     /// </remarks>
-    public bool InRom(ushort address) =>
-        _machine.Bus.Area(address) is PetMemoryArea.Basic or PetMemoryArea.Editor or PetMemoryArea.Kernal or PetMemoryArea.OptionRom
-            || InChrget(address);
+    public bool InRom(uint address) =>
+        _machine.Bus.Area((ushort)address) is PetMemoryArea.Basic or PetMemoryArea.Editor or PetMemoryArea.Kernal or PetMemoryArea.OptionRom
+            || InChrget((ushort)address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)

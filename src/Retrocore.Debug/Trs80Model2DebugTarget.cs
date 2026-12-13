@@ -114,13 +114,13 @@ internal sealed partial class Trs80Model2DebugTarget
     public int StackPointer => _machine.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
         set
         {
             Z80Registers registers = _machine.Processor.Registers;
-            registers.PC = value;
+            registers.PC = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -162,7 +162,7 @@ internal sealed partial class Trs80Model2DebugTarget
         register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address)
+    public (ushort Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return Z80CallStack.CallLength(opcode) switch
@@ -174,7 +174,7 @@ internal sealed partial class Trs80Model2DebugTarget
     }
 
     /// <inheritdoc/>
-    public string? Trap(ushort address) => null;
+    public string? Trap(uint address) => null;
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
@@ -233,7 +233,7 @@ internal sealed partial class Trs80Model2DebugTarget
     internal bool SdkRoms { get; init; }
 
     /// <inheritdoc/>
-    public bool InRom(ushort address) => _machine.Bus.Area(address) == Trs80Model2MemoryArea.Rom;
+    public bool InRom(uint address) => _machine.Bus.Area((ushort)address) == Trs80Model2MemoryArea.Rom;
 
     /// <inheritdoc/>
     public IEnumerable<(string Event, JsonObject Body)> StatusEvents()

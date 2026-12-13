@@ -197,14 +197,14 @@ internal sealed partial class CocoDebugTarget
     ///   own map puts at <c>$8000</c>: those are its interpreter, as long as that map is in place.
     ///  </para>
     /// </remarks>
-    public bool InRom(ushort address)
+    public bool InRom(uint address)
     {
-        if (_machine.Bus.Area(address) is CocoMemoryArea.ColorBasic or CocoMemoryArea.ExtendedBasic or CocoMemoryArea.Cartridge)
+        if (_machine.Bus.Area((ushort)address) is CocoMemoryArea.ColorBasic or CocoMemoryArea.ExtendedBasic or CocoMemoryArea.Cartridge)
         {
             return true;
         }
 
-        int page = address >> 13;
+        int page = (int)(address >> 13);
         return Coco3 && address is >= 0x8000 and < 0xFE00 && _machine.Bus.Gime?.Block(page) == 0x38 + page;
     }
 

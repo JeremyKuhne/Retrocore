@@ -176,10 +176,10 @@ internal sealed partial class AltairDebugTarget
     public int StackPointer => _machine.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
-        set => _machine.Processor.Registers = _machine.Processor.Registers with { PC = value };
+        set => _machine.Processor.Registers = _machine.Processor.Registers with { PC = (ushort)value };
     }
 
     /// <inheritdoc/>
@@ -253,7 +253,7 @@ internal sealed partial class AltairDebugTarget
         register.Bits >= 16 && register.Name != "PSW" ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address)
+    public (ushort Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return I8080CallStack.CallLength(opcode, is8085: false) switch
@@ -265,7 +265,7 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <inheritdoc/>
-    public string? Trap(ushort address) => null;
+    public string? Trap(uint address) => null;
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)

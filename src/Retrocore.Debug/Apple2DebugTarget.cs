@@ -687,13 +687,13 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     public int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
         {
             ProcessorRegisters registers = _machine.Processor.Registers;
-            registers.ProgramCounter = value;
+            registers.ProgramCounter = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -827,10 +827,10 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
+    public byte Peek(uint address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => _machine.Bus.ReadArea(address);
+    public Enum ReadArea(uint address) => _machine.Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -913,7 +913,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     public Z80Card? InstalledZ80Card => _machine.Bus.SoftCard;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address) =>
+    public (ushort Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
@@ -923,7 +923,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     public InstructionSet InstructionSet => M6502Isa.Get(_model.Processor());
 
     /// <inheritdoc/>
-    public string? Trap(ushort address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
     public bool HasBeam => true;
@@ -966,24 +966,24 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///  </para>
     /// </remarks>
     /// <exception cref="ArgumentException">The address reads ROM, I/O or nothing.</exception>
-    public void Poke(ushort address, byte value)
+    public void Poke(uint address, byte value)
     {
         if (!MemoryInspection.CanPoke(address))
         {
-            throw new ArgumentException($"${address:X4} reads {Label(_machine.Bus.ReadArea(address))} now, not RAM.");
+            throw new ArgumentException($"${address:X4} reads {Label(_machine.Bus.ReadArea((ushort)address))} now, not RAM.");
         }
 
         MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
+    public bool CanPoke(uint address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
     /// <inheritdoc/>
-    public Enum WriteArea(ushort address) => _machine.Bus.WriteArea(address);
+    public Enum WriteArea(uint address) => _machine.Bus.WriteArea((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -1212,8 +1212,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     public BasicRom? BasicRom => IntegerActive ? _integerRom : _basicRom;
 
     /// <inheritdoc/>
-    public bool InRom(ushort address) =>
-        _machine.Bus.ReadArea(address) == Apple2MemoryArea.SystemRom || (IntegerActive && address is >= 0xE000 and < 0xF800);
+    public bool InRom(uint address) =>
+        _machine.Bus.ReadArea((ushort)address) == Apple2MemoryArea.SystemRom || (IntegerActive && address is >= 0xE000 and < 0xF800);
 
     // AppleSoft's GONE is JSR CHRGET, then JSR GONE3 to run the statement CHRGET fetched. ProDOS's BASIC.SYSTEM turns
     // TRACE on and takes the "#" TRACE prints before GONE, so it sees every statement start: it fetches the statement's

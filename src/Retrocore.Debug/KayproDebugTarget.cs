@@ -74,13 +74,13 @@ internal sealed partial class KayproDebugTarget
     public int StackPointer => _machine.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
         set
         {
             Z80Registers registers = _machine.Processor.Registers;
-            registers.PC = value;
+            registers.PC = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -131,7 +131,7 @@ internal sealed partial class KayproDebugTarget
         register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address)
+    public (ushort Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return Z80CallStack.CallLength(opcode) switch
@@ -143,7 +143,7 @@ internal sealed partial class KayproDebugTarget
     }
 
     /// <inheritdoc/>
-    public string? Trap(ushort address) => null;
+    public string? Trap(uint address) => null;
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;

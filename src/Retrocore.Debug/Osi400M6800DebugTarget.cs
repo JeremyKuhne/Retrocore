@@ -58,13 +58,13 @@ internal sealed partial class Osi400M6800DebugTarget : Osi400DebugTarget<M6800St
     public override DebugFrame Frame => M6800Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public override ushort ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
         set
         {
             M6800Registers registers = _machine.Processor.Registers;
-            registers.PC = value;
+            registers.PC = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -76,7 +76,7 @@ internal sealed partial class Osi400M6800DebugTarget : Osi400DebugTarget<M6800St
     public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "X"];
 
     /// <inheritdoc/>
-    public override (ushort Target, int Length)? CallAt(ushort address) => M6800CallStack.CallAt(this, address);
+    public override (ushort Target, int Length)? CallAt(uint address) => M6800CallStack.CallAt(this, (ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -84,7 +84,7 @@ internal sealed partial class Osi400M6800DebugTarget : Osi400DebugTarget<M6800St
     ///   The 68A's SWI vector starts the monitor again, OSI's breakpoint, so an SWI stops as the 6502's BRK does.
     ///  </para>
     /// </remarks>
-    public override string? Trap(ushort address) => Peek(address) == M6800CallStack.SwiOpcode ? $"SWI at ${address:X4}." : null;
+    public override string? Trap(uint address) => Peek(address) == M6800CallStack.SwiOpcode ? $"SWI at ${address:X4}." : null;
 
     /// <inheritdoc/>
     private protected override string Model => Osi400Launch.M6800;

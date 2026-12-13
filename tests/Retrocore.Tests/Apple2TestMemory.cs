@@ -14,8 +14,8 @@ namespace Retrocore.Tests;
 internal sealed class Apple2TestMemory(Apple2Bus bus) : IDebugMemory
 {
     /// <inheritdoc/>
-    public byte Peek(ushort address) => bus.Peek(address);
+    public byte Peek(uint address) => bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => bus.ReadArea(address);
+    public Enum ReadArea(uint address) => bus.ReadArea((ushort)address);
 }

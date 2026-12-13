@@ -132,13 +132,13 @@ internal sealed partial class AtariDebugTarget
     public int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
         {
             ProcessorRegisters registers = _machine.Processor.Registers;
-            registers.ProgramCounter = value;
+            registers.ProgramCounter = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -259,14 +259,14 @@ internal sealed partial class AtariDebugTarget
     }
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address) =>
+    public (ushort Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
-    public string? Trap(ushort address) => null;
+    public string? Trap(uint address) => null;
 
     /// <inheritdoc/>
-    public bool InRom(ushort address) => _machine.Bus.Area(address) is AtariMemoryArea.OperatingSystem
+    public bool InRom(uint address) => _machine.Bus.Area((ushort)address) is AtariMemoryArea.OperatingSystem
         or AtariMemoryArea.FloatingPoint
         or AtariMemoryArea.LeftCartridge
         or AtariMemoryArea.RightCartridge;

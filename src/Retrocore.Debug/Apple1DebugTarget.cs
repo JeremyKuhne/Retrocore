@@ -192,13 +192,13 @@ internal sealed partial class Apple1DebugTarget
     public int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
         {
             ProcessorRegisters registers = _machine.Processor.Registers;
-            registers.ProgramCounter = value;
+            registers.ProgramCounter = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -247,9 +247,9 @@ internal sealed partial class Apple1DebugTarget
     ///   The $E000 bank is <see cref="Apple1BasicArea.Basic"/> while Apple-1 BASIC is in it.
     ///  </para>
     /// </remarks>
-    public override Enum ReadArea(ushort address) => address is >= Apple1SdkModules.BasicOrigin and < 0xF000 && BasicActive
+    public override Enum ReadArea(uint address) => address is >= Apple1SdkModules.BasicOrigin and < 0xF000 && BasicActive
         ? Apple1BasicArea.Basic
-        : _machine.Bus.Area(address);
+        : _machine.Bus.Area((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -262,11 +262,11 @@ internal sealed partial class Apple1DebugTarget
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address) =>
+    public (ushort Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
-    public string? Trap(ushort address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -274,8 +274,8 @@ internal sealed partial class Apple1DebugTarget
     ///   Apple-1 BASIC counts as ROM while it is in memory, as it does on a machine whose tape loaded it.
     ///  </para>
     /// </remarks>
-    public bool InRom(ushort address) =>
-        _machine.Bus.Area(address) is Apple1MemoryArea.Monitor or Apple1MemoryArea.CassetteRom
+    public bool InRom(uint address) =>
+        _machine.Bus.Area((ushort)address) is Apple1MemoryArea.Monitor or Apple1MemoryArea.CassetteRom
             || (address is >= Apple1SdkModules.BasicOrigin and < 0xF000 && BasicActive);
 
     /// <inheritdoc/>
@@ -326,7 +326,7 @@ internal sealed partial class Apple1DebugTarget
     /// <inheritdoc/>
     public GuestInputPath? WaitingForInput()
     {
-        ushort pc = ProgramCounter;
+        ushort pc = (ushort)ProgramCounter;
         if (pc is not (0xFF29 or 0xE003) || PendingKeys != 0 || (_machine.Bus.Pia.ControlA & 6) != 6) { return null; }
         if (!InputFirmware.Matches(this, pc, [0xAD, 0x11, 0xD0, 0x10, 0xFB, 0xAD, 0x10, 0xD0])) { return null; }
         return pc == 0xFF29 ? _monitorInput : BasicActive ? _basicInput : null;

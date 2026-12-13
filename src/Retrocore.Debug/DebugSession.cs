@@ -154,7 +154,7 @@ internal sealed partial class DebugSession
     private DebugContracts? _contracts;
 
     // Target.Peek, made once rather than at every instruction the contracts observe.
-    private Func<ushort, byte>? _peek;
+    private Func<uint, byte>? _peek;
 
     // The machine's recovery journal, when its launch gave a recoveryId, and the checkpoints that keep it.
     private RecoveryJournal? _journal;
@@ -1684,7 +1684,7 @@ internal sealed partial class DebugSession
 
         // Continue skips the breakpoints where it starts, unless the stop left them unchecked, so that continuing
         // from a breakpoint moves on.
-        ushort pc = Cpu.ProgramCounter;
+        ushort pc = (ushort)Cpu.ProgramCounter;
         if (_stopOnEntry)
         {
             Stopped("entry");
@@ -2071,12 +2071,12 @@ internal sealed partial class DebugSession
         // after its HALT, so its breakpoints are neither checked nor passed until it goes on.
         bool waits = cpu.IsWaiting;
         bool boundary = cpu.IsInstructionBoundary && !waits;
-        ushort start = boundary || waits || !running ? cpu.ProgramCounter : _instructionStart;
+        ushort start = boundary || waits || !running ? (ushort)cpu.ProgramCounter : _instructionStart;
 
         // After a data or beam stop the breakpoints at the PC of the CPU with the bus are still to be checked,
         // whichever CPU steps.
         bool check = Resume(Cpu.IsInstructionBoundary && !Cpu.IsWaiting);
-        if (check && Hit(Cpu.ProgramCounter) is { } waiting)
+        if (check && Hit((ushort)Cpu.ProgramCounter) is { } waiting)
         {
             Stopped(waiting);
             return;
@@ -2181,7 +2181,7 @@ internal sealed partial class DebugSession
             // there.
             if (!(own || beside) || !cpu.IsInstructionBoundary || cpu.IsWaiting || held)
             {
-                if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } other)
+                if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit((ushort)Cpu.ProgramCounter) is { } other)
                 {
                     Stopped(other);
                     return;
@@ -2210,7 +2210,7 @@ internal sealed partial class DebugSession
             // A breakpoint inside what the step runs over stops it, as it would stop running; so does one where the
             // step ends, which counts the hit, applies its condition and writes its log message. The other CPU may
             // have the bus now, after an instruction that handed it over.
-            if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } hit)
+            if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit((ushort)Cpu.ProgramCounter) is { } hit)
             {
                 Stopped(hit);
                 return;
@@ -2219,7 +2219,7 @@ internal sealed partial class DebugSession
             // A stepped CPU that finished its instruction beside the one with the bus meets its own breakpoints there,
             // as at the end of a step on its own. Each is met once at that boundary, so it does not count again when
             // the CPU goes on from there with the bus.
-            if (beside && !ReferenceEquals(Cpu, cpu) && Hit(cpu.ProgramCounter, cpu) is { } mine)
+            if (beside && !ReferenceEquals(Cpu, cpu) && Hit((ushort)cpu.ProgramCounter, cpu) is { } mine)
             {
                 Stopped(mine, ThreadOf(cpu));
                 return;
@@ -2312,7 +2312,7 @@ internal sealed partial class DebugSession
         // response, or stays while it idles. An interrupt keeps what was checked there for its return; the
         // instruction forgets it. On the SoftCard, the 6502 may leave its boundary beside the Z80.
         bool atBoundary = !instruction && cpu.IsInstructionBoundary;
-        bool met = atBoundary && _metBoundaries.Count != 0 && FindMet(cpu, cpu.ProgramCounter) >= 0;
+        bool met = atBoundary && _metBoundaries.Count != 0 && FindMet(cpu, (ushort)cpu.ProgramCounter) >= 0;
         bool left = false;
         if (!atBoundary && !cpu.IsIdle) { LeftBoundary(cpu); }
         IDebugTarget? host = cpu is SoftCardDebugTarget && !IsMachineCpu(cpu) ? Target : null;
@@ -2373,7 +2373,7 @@ internal sealed partial class DebugSession
                     _z80TailMark = z80.TStates;
                 }
 
-                if (Hit(Cpu.ProgramCounter) is { } resumed)
+                if (Hit((ushort)Cpu.ProgramCounter) is { } resumed)
                 {
                     Stopped(resumed);
                     return false;
@@ -2394,7 +2394,7 @@ internal sealed partial class DebugSession
                 hostLine = true;
             }
 
-            ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
+            ushort? hostBoundary = host is { IsInstructionBoundary: true } ? (ushort)host.ProgramCounter : null;
             bool wasWaiting = cpu.IsWaiting;
             bool wasHeld = Held(cpu);
             instruction |= cpu.StepCycle();
@@ -2515,7 +2515,7 @@ internal sealed partial class DebugSession
         // The reset abandons the interrupts it cut short, and the boundaries they would return to.
         ForgetBoundaries();
         if (!BreaksOn(MachineResetFilter)) { return false; }
-        if (Hit(Cpu.ProgramCounter) is { } hit)
+        if (Hit((ushort)Cpu.ProgramCounter) is { } hit)
         {
             Stopped(hit);
         }
@@ -2532,7 +2532,7 @@ internal sealed partial class DebugSession
     private bool Observe(IDebugTarget cpu)
     {
         // Only a contract needs every register, so the rest of the frame is read only for one.
-        ushort pc = cpu.ProgramCounter;
+        ushort pc = (ushort)cpu.ProgramCounter;
         int stack = cpu.StackPointer;
         _instructionStart = pc;
         _instructionStack = stack;
@@ -2662,7 +2662,7 @@ internal sealed partial class DebugSession
                             // returns, or while the CPU idles there. Continuing passes the boundary it starts at. A
                             // CPU waiting for an interrupt has not reached the instruction at its PC.
                             IDebugTarget cpu = Cpu;
-                            ushort pc = cpu.ProgramCounter;
+                            ushort pc = (ushort)cpu.ProgramCounter;
                             bool boundary = cpu.IsInstructionBoundary && !cpu.IsWaiting;
                             interaction?.Input?.Observe();
                             long here = boundary ? BoundaryToken(cpu, pc) : 0;
@@ -2976,7 +2976,7 @@ internal sealed partial class DebugSession
         _exception = reason == "exception" ? (exception ?? "error", description ?? "The machine stopped.") : null;
         IDebugTarget? stopped = _target is null ? null : ThreadTarget(thread);
         _hidden = hidden ?? (stopped is { IsInstructionBoundary: true }
-            ? _debug.Position(stopped, stopped.ProgramCounter)?.EntryDepth ?? 0
+            ? _debug.Position(stopped, (ushort)stopped.ProgramCounter)?.EntryDepth ?? 0
             : 0);
 
         Notify("stopped", new JsonObject

@@ -108,16 +108,16 @@ internal abstract class MachineDebugTarget<TStepper> : DisposableBase where TSte
     protected virtual ResetKind ResetKind => ResetKind.Warm;
 
     /// <inheritdoc cref="IDebugMemory.Peek"/>
-    public byte Peek(ushort address) => _machine.Peek(address);
+    public byte Peek(uint address) => _machine.Peek(address);
 
     /// <inheritdoc cref="IDebugMemory.ReadArea"/>
-    public virtual Enum ReadArea(ushort address) => _memory.ReadArea(address);
+    public virtual Enum ReadArea(uint address) => _memory.ReadArea(address);
 
     /// <inheritdoc cref="IDebugTarget.CanPoke"/>
-    public bool CanPoke(ushort address) => _memory.CanPoke(address);
+    public bool CanPoke(uint address) => _memory.CanPoke(address);
 
     /// <inheritdoc cref="IDebugTarget.Poke"/>
-    public void Poke(ushort address, byte value) => _memory.Poke(address, value);
+    public void Poke(uint address, byte value) => _memory.Poke(address, value);
 
     /// <inheritdoc cref="IDebugTarget.StepCycle"/>
     public bool StepCycle() => _stepper.Step();

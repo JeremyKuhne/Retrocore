@@ -15,13 +15,13 @@ namespace Retrocore.Debug;
 ///   may lie above other bytes the push stacked, as a 6502 interrupt's P. It ends in one of four ways, each observed
 ///   rather than inferred, which <see cref="FrameEnding"/> reports as returned or lost. It returned when an instruction
 ///   that does not load the stack pointer moves it up from at or below the top to above it, popping the return
-///   address's last byte, as a return, a pull or an adjustment does (a 16-bit pointer moves up by less than half its
-///   range, so a push never seems to); a pull of the bytes stacked below the return address, as a handler's pull of P
-///   that pushes it back, ends nothing. The calls made within it that are still tracked on its stack, suspended by a
-///   load that left them, were abandoned, as a longjmp out of them does, and are lost with it. It was overwritten when,
-///   while suspended, its return address is no longer where the push put it; replaced when another call or interrupt
-///   pushes its return address over the same place; forgotten by a reset, a run that follows no calls, a 6502 stack
-///   page that wraps, or more frames than the tracker keeps. All but returning lose the frame.
+///   address's last byte, as a return, a pull or an adjustment does (a wider pointer than the 6502's moves up by less
+///   than half its range, so a push never seems to); a pull of the bytes stacked below the return address, as a
+///   handler's pull of P that pushes it back, ends nothing. The calls made within it that are still tracked on its
+///   stack, suspended by a load that left them, were abandoned, as a longjmp out of them does, and are lost with it. It
+///   was overwritten when, while suspended, its return address is no longer where the push put it; replaced when
+///   another call or interrupt pushes its return address over the same place; forgotten by a reset, a run that follows
+///   no calls, a 6502 stack page that wraps, or more frames than the tracker keeps. All but returning lose the frame.
 ///  </para>
 ///  <para>
 ///   Loading the stack pointer ends nothing: it may switch stacks, allocate or free locals, or restore a saved pointer,
@@ -46,6 +46,8 @@ internal sealed class CallFrames
     private readonly List<CallFrame> _frames = [];
     private readonly bool _pageStack;
     private readonly bool _pointsAtLastByte;
+    private readonly int _returnBytes;
+    private readonly int _stackMask;
     private readonly Func<CallFrame, bool> _intact;
     private ulong _next = 1;
     private ulong _watched;
@@ -55,19 +57,30 @@ internal sealed class CallFrames
     ///  Creates the frames of a CPU.
     /// </summary>
     /// <param name="pageStack">
-    ///  Whether the stack pointer is the 6502's eight bits within a page, compared as is, rather than a 16-bit pointer
-    ///  that wraps, compared within half its range.
+    ///  Whether the stack pointer is the 6502's eight bits within a page, compared as is, rather than a wider pointer
+    ///  that wraps, 16 bits or the 68000's 24, compared within half its range.
     /// </param>
     /// <param name="pointsAtLastByte">
     ///  Whether the stack pointer points at the last byte pushed, the lowest on the stack, as the Z80's, 8080's and
     ///  6809's do, rather than the free byte below it, as the 6502's and 6800's do.
     /// </param>
     /// <param name="intact">Whether a frame's return address is still where its push put it.</param>
-    internal CallFrames(bool pageStack, bool pointsAtLastByte, Func<CallFrame, bool> intact)
+    /// <param name="returnBytes">The bytes of a return address: two, or the 68000's four.</param>
+    /// <param name="stackMask">
+    ///  The mask of a stack pointer that is not the 6502's: $FFFF for a 16-bit CPU's, or the 68000's 24 address bits.
+    /// </param>
+    internal CallFrames(
+        bool pageStack,
+        bool pointsAtLastByte,
+        Func<CallFrame, bool> intact,
+        int returnBytes = 2,
+        int stackMask = 0xFFFF)
     {
         _pageStack = pageStack;
         _pointsAtLastByte = pointsAtLastByte;
         _intact = intact;
+        _returnBytes = returnBytes;
+        _stackMask = stackMask;
     }
 
     /// <summary>
@@ -108,11 +121,12 @@ internal sealed class CallFrames
 
         if (_frames.Count == MaximumFrames) { End(0, FrameEnding.Lost); }
 
-        // The address's higher-addressed byte, the last to be pulled, is one past the slot. A pointer at the lowest
-        // byte on the stack holds it up to that byte's own address, slot + 1; one at the free byte below, up to the
-        // slot.
-        int top = _pointsAtLastByte ? slot + 1 : slot;
-        if (!_pageStack) { top &= 0xFFFF; }
+        // The address's highest-addressed byte, the last to be pulled, is the slot's plus the return address's bytes
+        // less one. A pointer at the lowest byte on the stack holds it up to that byte's own address; one at the free
+        // byte below, up to the address below it.
+        int last = slot + _returnBytes - 1;
+        int top = _pointsAtLastByte ? last : last - 1;
+        if (!_pageStack) { top &= _stackMask; }
         _frames.Add(new(_next++, caller, returnAddress, top, stack, slot, interrupt));
     }
 
@@ -227,22 +241,22 @@ internal sealed class CallFrames
     internal FrameEnding? Ending(ulong identity) =>
         identity == _watched ? _ending : _frames.Exists(frame => frame.Identity == identity) ? null : FrameEnding.Lost;
 
-    // Whether a stack pointer went up, popping: a 16-bit one that moved up less than half its range, so that a push
+    // Whether a stack pointer went up, popping: a wider one that moved up less than half its range, so that a push
     // more than half the range from a frame cannot seem to pass it.
     private bool Rose(int before, int after) =>
-        _pageStack ? after > before : after != before && ((after - before) & 0xFFFF) < 0x8000;
+        _pageStack ? after > before : after != before && ((after - before) & _stackMask) <= _stackMask >> 1;
 
-    // Whether a stack pointer still holds the frame whose top is given: at or below it. A 16-bit pointer wraps, so one
+    // Whether a stack pointer still holds the frame whose top is given: at or below it. A wider pointer wraps, so one
     // more than half the range below is above.
     private bool Holds(int stackPointer, int top) =>
-        _pageStack ? stackPointer <= top : ((top - stackPointer) & 0xFFFF) < 0x8000;
+        _pageStack ? stackPointer <= top : ((top - stackPointer) & _stackMask) <= _stackMask >> 1;
 
     // Whether two return addresses, by their first bytes, share a byte, so that pushing one overwrote the other.
     private bool Overlaps(int slot, int other)
     {
-        int mask = _pageStack ? 0xFF : 0xFFFF;
+        int mask = _pageStack ? 0xFF : _stackMask;
         int apart = (slot - other) & mask;
-        return apart <= 1 || apart == mask;
+        return apart < _returnBytes || apart > mask - _returnBytes + 1;
     }
 
     private void End(int index, FrameEnding ending)

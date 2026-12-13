@@ -45,6 +45,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Trs80Model100\Retrocore.Machines.Trs80Model100.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Trs80\Retrocore.Machines.Trs80.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Kaypro\Retrocore.Machines.Kaypro.csproj" />
+    <ProjectReference Include="..\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
     <ProjectReference Include="..\Retrocore.Input\Retrocore.Input.csproj" />
     <!-- Retrocore Desktop's spike runs the machines through the debug host's targets (docs/backlog/Desktop.md). -->
     <InternalsVisibleTo Include="retrocore-desktop" />

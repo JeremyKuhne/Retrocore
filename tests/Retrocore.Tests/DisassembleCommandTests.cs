@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
 using Retrocore.Cpu.Z80;
 using Retrocore.Debug;
 using Retrocore.Media;
@@ -201,7 +202,7 @@ public sealed class DisassembleCommandTests
     /// <summary>
     ///  A Z80 program disassembles with <c>--cpu Z80</c>, with no Apple II names, and its text at the restart addresses
     ///  stays data when the hints turn the CPU's vectors off; the source assembles back to the same bytes. An Apple II
-    ///  machine with the Z80 is an error.
+    ///  machine with the Z80 is an error, and so is a hint past its 16 bits.
     /// </summary>
     [TestMethod]
     public void Z80ProgramDisassemblesAndReassembles()
@@ -240,6 +241,69 @@ public sealed class DisassembleCommandTests
             // An Apple II's names are for 6502 code, so asking for one with the Z80 is an error.
             string[] apple = [input, output, "--origin", "$0000", "--cpu", "Z80", "--machine", "iiplus", "--sdk-roms", s_inputs];
             DisassembleCommand.Run(apple).Should().NotBe(0);
+
+            // A hint past the Z80's 16 bits is an error, not a hint left out.
+            File.WriteAllText(hints, """{ "entries": ["$10000"] }""");
+            DisassembleCommand.Run([input, output, "--origin", "$0000", "--cpu", "Z80", "--hints", hints]).Should().NotBe(0);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A 68000 program in ROM at <c>$FE0000</c> disassembles with <c>--cpu M68000</c>: its hints name addresses past
+    ///  16 bits and pin its vectors as data; a return address it loads before a jump is an entry the hints give; an
+    ///  instruction whose index word has bits the 68000 ignores stays bytes; and the source assembles back to the
+    ///  same bytes.
+    /// </summary>
+    [TestMethod]
+    public void M68000ProgramDisassemblesAndReassembles()
+    {
+        byte[] program = new Retrocore.Assembler.Assembler().Assemble(
+            new AssemblySource("""
+                .cpu M68000
+                .org $FE0000
+                Vectors: .byte $00, $00, $04, $80, $00, $FE, $00, $08
+                Start:  LEA [Back,PC],A4
+                        BRA Routine
+                Back:   MOVE.B #$01,[$FCDD81]
+                Done:   BRA Done
+                Routine:
+                        JMP [A4]
+                Odd:    .byte $30, $30, $01, $00
+                """),
+            new AssemblyOptions(M68000Isa.Name, 0xFE0000, 0x30)).Sections[0].Bytes.ToArray();
+
+        string directory = Directory.CreateTempSubdirectory("retrocore-disassemble-").FullName;
+        try
+        {
+            string input = Path.Join(directory, "rom.bin");
+            string hints = Path.Join(directory, "hints.json");
+            string output = Path.Join(directory, "rom.asm");
+            File.WriteAllBytes(input, program);
+
+            // Odd is MOVE.W [$00,A0,D0.W],D0 with bit 8 of its index word set, reached from no code but an entry.
+            File.WriteAllText(hints, """
+                {
+                  "entries": ["$FE0008", "$FE000E", "$FE001A"],
+                  "data": [{ "start": "$FE0000", "length": 8 }],
+                  "names": { "$FE0008": "Start", "$FCDD81": "KeyboardVia" }
+                }
+                """);
+
+            string[] arguments = [input, output, "--origin", "$FE0000", "--cpu", "M68000", "--hints", hints];
+            DisassembleCommand.Run(arguments).Should().Be(0);
+            string source = File.ReadAllText(output);
+            source.Should().Contain("KeyboardVia = $FCDD81").And.Contain(".org $FE0000").And.Contain("Start:");
+            source.Should().Contain("MOVE.B #$01,[KeyboardVia]").And.Contain("JMP [A4]");
+            source.Should().Contain("$30, $30, $01, $00", "the index word's bit 8 has no syntax");
+
+            AssemblyOptions options = new(M68000Isa.Name, 0xFE0000, program.Length);
+            AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(new AssemblySource(source, output), options);
+            result.Diagnostics.Should().BeEmpty();
+            result.Sections[0].Bytes.ToArray().Should().Equal(program);
         }
         finally
         {

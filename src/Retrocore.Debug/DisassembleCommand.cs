@@ -22,7 +22,8 @@ namespace Retrocore.Debug;
 ///   <c>iiplus</c>, <c>iie</c> or <c>iie-enhanced</c>, by default <c>iiplus</c>) picks whose Monitor, firmware and
 ///   BASIC name addresses; <c>--dos</c> (<c>3.3</c>, <c>3.3-1980</c>, <c>3.2</c> or <c>none</c>, by default
 ///   <c>3.3</c>) whose DOS does, where it runs in 48K; <c>--cpu</c> the instruction set, by default <c>Mos6502</c>
-///   (another CPU's program, such as a Z80's with <c>--cpu Z80</c>, gets no machine's names, as with <c>--machine none</c>);
+///   (another CPU's program, such as a Z80's with <c>--cpu Z80</c>, gets no machine's names, as with
+///   <c>--machine none</c>, and a 68000's with <c>--cpu M68000</c> may sit anywhere below $1000000);
 ///   and <c>--hints</c> a <see cref="DisassemblyHints"/> file.
 ///  </para>
 ///  <para>
@@ -124,8 +125,8 @@ internal static partial class DisassembleCommand
         Dictionary<ushort, (string Name, string File)> machine)
     {
         // The first pass finds what the code refers to; only those of the machine's names go in the source.
-        DisassemblyResult found = Disassembler.Analyze(program.Project(new Dictionary<ushort, string>()));
-        Dictionary<ushort, string> names = [];
+        DisassemblyResult found = Disassembler.Analyze(program.Project(new Dictionary<uint, string>()));
+        Dictionary<uint, string> names = [];
 
         Dictionary<string, string> files = [with(StringComparer.Ordinal)];
         HashSet<string> hinted = new(program.Hints.Names.Values, StringComparer.Ordinal);
@@ -133,11 +134,18 @@ internal static partial class DisassembleCommand
         // The analysis takes only plain names, so a name in a scope, such as LowRes::Plot, goes in as a stand-in
         // that the written source turns back into the qualified name.
         ScopedNames scoped = new(hinted.Concat(machine.Values.Select(symbol => symbol.Name)));
-        // Project refuses a CPU with addresses wider than 16 bits.
-        foreach (ushort target in found.References.Select(reference => (ushort)reference.Target).Distinct())
+        foreach (uint target in found.References.Select(reference => reference.Target).Distinct())
         {
             if (program.Contains(target) || program.Hints.Names.ContainsKey(target)) { continue; }
-            if (!machine.TryGetValue(target, out var symbol) || hinted.Contains(symbol.Name)) { continue; }
+
+            // Only the Apple II's sources name addresses, all of them 16-bit.
+            if (target > ushort.MaxValue
+                || !machine.TryGetValue((ushort)target, out var symbol)
+                || hinted.Contains(symbol.Name))
+            {
+                continue;
+            }
+
             string name = ScopedNames.IsScoped(symbol.Name) ? scoped.StandInFor(symbol.Name) : symbol.Name;
 
             names[target] = name;
@@ -146,20 +154,24 @@ internal static partial class DisassembleCommand
 
         // A name the analysis refuses as a symbol, one that is not a plain identifier or is another's, is left out.
         DisassemblyResult result = Disassembler.Analyze(program.Project(names));
-        ushort[] refused = Refused(result, names);
+        uint[] refused = Refused(result, names);
         while (refused.Length > 0)
         {
-            foreach (ushort address in refused) { names.Remove(address); }
+            foreach (uint address in refused) { names.Remove(address); }
             result = Disassembler.Analyze(program.Project(names));
             refused = Refused(result, names);
         }
 
         if (!result.Success)
         {
+            string Describe(DisassemblyDiagnostic diagnostic) =>
+                $"{Hex(program, diagnostic.Address)}: {diagnostic.Code} {diagnostic.Message}";
+
             return Fail(string.Join('\n', result.Diagnostics.Where(diagnostic => diagnostic.IsError).Select(Describe)));
         }
 
-        string heading = $"{program.What}: {program.Image.Length} bytes (${program.Image.Length:X4}) at ${program.Origin:X4}."
+        string at = Hex(program, (uint)program.Origin);
+        string heading = $"{program.What}: {program.Image.Length} bytes (${program.Image.Length:X4}) at {at}."
             + (model is not { } named
                 ? ""
                 : $"\nNames outside the program are the SDK sources' for the {named.DisplayName()}"
@@ -168,17 +180,18 @@ internal static partial class DisassembleCommand
         string source = Arrange(result.ExportSource(), heading, files, hinted, scoped);
         File.WriteAllText(output, source);
         string? difference = Difference(source, output, program);
-        Report(result, output, names.Count, difference);
+        Report(program, result, output, names.Count, difference);
         return difference is null ? 0 : 1;
     }
 
-    private static string Describe(DisassemblyDiagnostic diagnostic) =>
-        $"${diagnostic.Address:X4}: {diagnostic.Code} {diagnostic.Message}";
+    // An address as the program's CPU writes it: four hex digits for a 16-bit CPU, six for the 68000.
+    private static string Hex(DisassemblyProgram program, uint address) =>
+        "$" + address.ToString($"X{program.Set.Description.AddressDigits}", CultureInfo.InvariantCulture);
 
-    private static ushort[] Refused(DisassemblyResult result, Dictionary<ushort, string> names) =>
+    private static uint[] Refused(DisassemblyResult result, Dictionary<uint, string> names) =>
         [.. result.Diagnostics
             .Where(diagnostic => diagnostic.Code == "RCDIS002")
-            .Select(diagnostic => (ushort)diagnostic.Address)
+            .Select(diagnostic => diagnostic.Address)
             .Where(names.ContainsKey)];
 
     /// <summary>
@@ -266,10 +279,15 @@ internal static partial class DisassembleCommand
         int same = bytes.CommonPrefixLength(program.Image);
         return same == program.Image.Length && bytes.Length == program.Image.Length
             ? null
-            : $"the first difference is at ${program.Origin + same:X4}";
+            : $"the first difference is at {Hex(program, (uint)(program.Origin + same))}";
     }
 
-    private static void Report(DisassemblyResult result, string output, int machineNames, string? difference)
+    private static void Report(
+        DisassemblyProgram program,
+        DisassemblyResult result,
+        string output,
+        int machineNames,
+        string? difference)
     {
         int instructions = result.Instructions.Count;
         int codeBytes = result.Instructions.Sum(instruction => instruction.Size);
@@ -286,12 +304,13 @@ internal static partial class DisassembleCommand
         foreach (AnalysisRegion region in left)
         {
             string kind = region.Kind == AnalysisRegionKind.Data ? "data by hint" : "not reached";
-            Console.WriteLine($"  ${region.Address:X4}-${region.Address + region.Length - 1:X4} ({region.Length} bytes, {kind})");
+            uint last = region.Address + (uint)region.Length - 1;
+            Console.WriteLine($"  {Hex(program, region.Address)}-{Hex(program, last)} ({region.Length} bytes, {kind})");
         }
 
         foreach (DisassemblyDiagnostic diagnostic in result.Diagnostics.Where(diagnostic => !diagnostic.IsError))
         {
-            Console.WriteLine($"  ${diagnostic.Address:X4}: {diagnostic.Message}");
+            Console.WriteLine($"  {Hex(program, diagnostic.Address)}: {diagnostic.Message}");
         }
     }
 

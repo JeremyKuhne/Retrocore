@@ -29,6 +29,9 @@ public sealed partial class M68000ExtensionCodec : ExtensionWordCodec
     // The category index is the class's low four bits, so there can be at most 16 categories.
     private const byte CategoryMask = 0x0F;
 
+    // An index word's bits 8-10, in its high byte, which the 68000 ignores.
+    private const byte IgnoredIndexBits = 0x07;
+
     // Modes 0-6, then mode 7's registers 0-4, as bits of a mask.
     private const ushort DataRegister = 1 << 0;
     private const ushort AddressRegister = 1 << 1;
@@ -311,6 +314,21 @@ public sealed partial class M68000ExtensionCodec : ExtensionWordCodec
                 AppendImmediate(buffer, ref length, operandSize, value, extension);
                 break;
         }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   An index word's bits 8-10, which the 68000 ignores, have no syntax, so a word with any of them set is not
+    ///   exact.
+    ///  </para>
+    /// </remarks>
+    public override bool IsExact(byte fieldClass, uint bits, ReadOnlySpan<byte> extension)
+    {
+        (_, M68000ExtensionCategory kind, _) = s_categories[fieldClass & CategoryMask];
+        return kind != M68000ExtensionCategory.Address
+            || ModeBit(bits) is not (Indexed or ProgramIndexed)
+            || (extension[0] & IgnoredIndexBits) == 0;
     }
 
     // A big-endian word, and two.

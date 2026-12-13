@@ -851,11 +851,14 @@ for(const id of ['restart','startMachine','close']){
     document.getElementById(id).addEventListener('click',()=>api.postMessage({command:id}));
 }
 document.getElementById('basic').addEventListener('click',()=>api.postMessage({command:'basic'}));
-// The mouse card: a click on the screen locks the pointer to it, so the mouse moves the card's mouse and its left
-// button is the card's; Escape lets go. Movement goes at most once a frame, in the picture's 280 by 192 dots.
+// The mouse card, or the Lisa's mouse: a click on the screen locks the pointer to it, so the mouse moves the
+// machine's mouse and its left button is the machine's; Escape lets go. Movement goes at most once a frame, in the
+// card's picture's 280 by 192 dots, or in the Lisa's mouse's steps, each about one and a half of its 720 dots
+// across and one of its 364 lines down, as the Office System moves its pointer.
 let mouseX=0,mouseY=0,mouseQueued=false;
-// A machine that has ended keeps its last frame, but no longer its mouse card.
-const mouseCard=()=>off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
+// A machine that has ended keeps its last frame, but no longer its mouse.
+const lisaMouse=()=>off.hidden&&lastFrame?.machine==='lisa';
+const mouseCard=()=>lisaMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
 const mouseLocked=()=>document.pointerLockElement===screen;
 function sendMouse(){
     mouseQueued=false;
@@ -871,8 +874,9 @@ screen.addEventListener('mousedown',event=>{
 screen.addEventListener('mouseup',event=>{if(mouseLocked()&&event.button===0)api.postMessage({mouse:{pressed:false}});});
 screen.addEventListener('mousemove',event=>{
     if(!mouseLocked()||!mouseCard()||!screen.clientWidth||!screen.clientHeight)return;
-    mouseX+=event.movementX*280/screen.clientWidth;
-    mouseY+=event.movementY*192/screen.clientHeight;
+    const lisa=lisaMouse();
+    mouseX+=event.movementX*(lisa?480:280)/screen.clientWidth;
+    mouseY+=event.movementY*(lisa?364:192)/screen.clientHeight;
     if(!mouseQueued){mouseQueued=true;requestAnimationFrame(sendMouse);}
 });
 document.addEventListener('pointerlockchange',()=>{
@@ -895,9 +899,10 @@ function showMouse(){
     state.classList.toggle('captured',captured);
     document.getElementById('bezel').classList.toggle('captured',captured);
     if(!card)return;
+    const owner=lisaMouse()?'the Lisa':'the mouse card in slot '+lastFrame.mouse;
     const text=captured
-        ?'Mouse captured by the mouse card in slot '+lastFrame.mouse+' · press Esc to release it'
-        :'Mouse card in slot '+lastFrame.mouse+' · click the screen to capture the mouse';
+        ?'Mouse captured by '+owner+' · press Esc to release it'
+        :(lisaMouse()?'Lisa mouse':'Mouse card in slot '+lastFrame.mouse)+' · click the screen to capture the mouse';
     if(state.textContent!==text)state.textContent=text;
 }
 showKeys();

@@ -842,6 +842,10 @@ internal sealed class MainWindow : Window
             {
                 parts.Add($"mouse card in slot {slot} · the pointer over the screen is its mouse");
             }
+            else if (host.HasSteppingMouse)
+            {
+                parts.Add("the pointer over the screen moves the Lisa's mouse");
+            }
         }
 
         _status.Text = string.Join(" · ", parts);

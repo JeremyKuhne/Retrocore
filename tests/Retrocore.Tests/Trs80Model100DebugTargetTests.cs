@@ -126,7 +126,7 @@ public sealed class Trs80Model100DebugTargetTests
 
     /// <summary>
     ///  A ROM built from an edited copy of the source, in <c>sdkRoms</c>, runs the edit and is still mapped to that
-    ///  copy, though it is no dump known here.
+    ///  copy, though it is no dump known here; once broken, it maps nothing.
     /// </summary>
     [TestMethod]
     public void AnEditedSourceStillMaps()
@@ -157,6 +157,12 @@ public sealed class Trs80Model100DebugTargetTests
             DebugPosition? newstt = debug.Position(target, (ushort)debug.Resolve("NEWSTT"));
             newstt.Should().NotBeNull();
             newstt?.Chain[0].Path.Should().StartWith(folder);
+
+            // A source broken after the launch built the ROM, as one being edited, maps nothing and throws nothing.
+            File.AppendAllText(menu, "\n    NOT_AN_INSTRUCTION\n");
+            DebugInfo broken = new();
+            target.AddSdkModules(broken, folder);
+            broken.Modules.Should().BeEmpty();
         }
         finally
         {

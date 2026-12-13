@@ -246,9 +246,9 @@ internal sealed partial class Trs80Model100DebugTarget
         {
             result = Trs80Model100SdkModules.Assemble(source, model.Value);
         }
-        catch (InvalidDataException) when (!SdkRoms)
+        catch (InvalidDataException)
         {
-            // A source with errors, as one being edited, maps no dump; a build from it failed the launch already.
+            // A source with errors, as one being edited since the launch built the ROM, maps nothing.
             return;
         }
 

@@ -29,6 +29,12 @@ internal static class LisaVideoProms
     public static byte[] IdleCop { get; } = new byte[Retrocore.Machines.Lisa.LisaCops.RomSize];
 
     /// <summary>
+    ///  Gets COP firmware that turns the power on at once and then loops: <c>LBI 0,1</c>, <c>OBD</c> (D at 1, the
+    ///  power), and a <c>JP</c> to itself.
+    /// </summary>
+    public static byte[] PowerOnCop { get; } = BuildPowerOnCop();
+
+    /// <summary>
     ///  Gets a floppy disk controller ROM whose reset vector points at a <c>JMP</c> to itself at <c>$1000</c>, which
     ///  leaves the shared RAM and the latches alone.
     /// </summary>
@@ -61,6 +67,14 @@ internal static class LisaVideoProms
         }
 
         return File.ReadAllBytes(path);
+    }
+
+    private static byte[] BuildPowerOnCop()
+    {
+        byte[] rom = new byte[Retrocore.Machines.Lisa.LisaCops.RomSize];
+        ReadOnlySpan<byte> program = [0x33, 0x81, 0x33, 0x3E, 0xC4];
+        program.CopyTo(rom);
+        return rom;
     }
 
     private static byte[] BuildIdleFloppy()

@@ -551,6 +551,7 @@ public sealed partial class M68000Processor<TBus>
         }
 
         _exceptionInProgress = true;
+        _sequence = M68000Sequence.Fault;
         _faultAddress = address;
         // The status word's high bits are IR's, as MAME's microcoded 68000 leaves them; and SingleStepTests, made
         // from it, clear I/N for every access, which this follows.

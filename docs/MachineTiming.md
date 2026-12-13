@@ -29,6 +29,7 @@ that runs *after* sees that access.
 | [Kaypro II](Kaypro.md) | Z80, 2.5 MHz | One T-state. | INT (from the daisy chain) and NMI set, then the CPU, then the interrupt acknowledge and RETI, then `Bus.Tick`: video, keyboard, the FD1793 and both PIOs. | None. WAIT isn't used: the FD1793 raises NMI while the Z80 is halted and the controller wants a byte or has finished, so HALT then INI moves each byte. |
 | [TRS-80 Model 100](Trs80Model100.md) | 80C85, 2.4576 MHz | One 8085 state. While the machine is off, the devices still advance. | The CPU, then `Bus.Tick` (the 81C55, the clock chip, keyboard, audio), then the cassette, then RST 7.5 and SID, which the CPU sees next state. | None. READY isn't used. |
 | [Altair 8800](Altair8800.md) | 8080, 2 MHz | One 8080 state. | The CPU, then `Bus.Tick` (the serial boards, terminal, cassette, disk), then INT, which the CPU sees next state. | None. READY isn't used. |
+| [Apple Lisa](backlog/M68000-Lisa.md) | 68000, 5.09376 MHz | One 68000 bus cycle or internal slot, of several clocks; while the power is off, one COP cycle. `Run(ulong)` counts 68000 clocks. | Typing and the mouse, then `LisaBus.RunTo` the step's clock: the video, then the VIAs, both COPs and the floppy disk controller's 6504, each cycle in the order it ends; then the interrupt level, then the 68000. | Memory cycles start on a 4-clock boundary, in step with the video's, and a cycle waits for the next. A double bus fault halts the 68000 and the next step resets the system. |
 
 ## Held 6502 cycles
 
@@ -71,6 +72,7 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
 | Atari 400 and 800 | `PowerOn()` resets the CPU. SYSTEM RESET (`AtariKeyboard.SystemReset`) is an NMI through ANTIC, not the CPU's RESET. |
 | BBC Micro | `PressBreak()`: BREAK resets the CPU and the user VIA. |
 | TRS-80 Model 100 | `Reset()` is `PowerOn()`, as its RESET button is. |
+| Apple Lisa | `PressReset()`: the reset switch, which resets the system as a double bus fault does: the boards, the floppy disk controller's 6504 and the 68000, keeping memory. |
 
 `StepInstruction(maximumCycles)` runs to an instruction boundary and returns a `StepStop` saying why it returned:
 
@@ -81,7 +83,7 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
   mode 0 shows the response only in its acknowledge, and the 8080 loops look only at the first state after a
   boundary, as an RST instruction's internal cycle looks like a response too. A RESET edge that abandons a Z80's or
   8080's response partway still leaves the step reporting `InterruptEntered`.
-- `ResetCompleted`: a reset sequence reached the boundary. Only the 6800 and the 6809 report it.
+- `ResetCompleted`: a reset sequence reached the boundary. Only the 6800, the 6809 and the Lisa report it.
 - `Waiting` or `Stopped`: the processor waits or is stopped, and nothing in its inputs resumes it.
 - `BudgetExhausted`: the budget ran out first.
 
@@ -94,6 +96,10 @@ The loops differ in a few ways, which the stop kinds don't hide:
   II and III, the Kaypro and the Altair report `InstructionRetired` for the HALT that made the processor wait, and
   `Waiting` from the next step. The Model 100, the 6809 core, the CoCo and the 6800 Model 400 report `Waiting` for
   the instruction that made it wait.
+- **The Lisa** stops at the 68000's first boundary, as these do, and reports `InterruptEntered` for an interrupt's,
+  trace's or address or bus error's sequence and `ResetCompleted` for a reset's. It reports `Waiting` for the `STOP`
+  that made the 68000 wait. A prefetch refill after new registers runs on into the next instruction, and a double
+  bus fault on into the reset it causes.
 - **A waiting processor that nothing wakes**: the cores, the Models I, II and III, the Kaypro and the Altair return
   `Waiting` at once, without a cycle. The 6502 machines, the 6800 Model 400 and the Model 100 run one cycle, so their
   devices advance, and then return `Waiting` (or `Stopped`). The CoCo runs its cycles to the budget and returns
@@ -101,7 +107,7 @@ The loops differ in a few ways, which the stop kinds don't hide:
 - **Default budgets**: the 6502 core takes 16 cycles and the other cores 64. Among the machines, the Apple-1, Apple II,
   Apple III, PET, VIC-20, BBC, Altair, Model 100 and 6502 Model 400 take 32, the C64 96, the CoCo, Kaypro, TRS-80
   Models I, II and III and 6800 Model 400 64, and the Atari 512 CPU cycles, as `WSYNC` can hold an instruction for
-  more than a line.
+  more than a line. The Lisa takes 1,024 68000 clocks.
 
 Each loop is the machine's own, as its order of chips and lines is. They share only the stop policy:
 `ProcessorExecutionResult.StopFor` names a waiting or stopped status, and `ProcessorExecutionResult.SequenceStop`
@@ -136,4 +142,6 @@ Each row comes from the machine's `StepCycle` and the bus's `Tick`, `Read` and `
   [`Osi400M6502Machine`](../src/Retrocore.Machines.Osi/Osi400M6502Machine.cs),
   [`Osi400M6800Machine`](../src/Retrocore.Machines.Osi/Osi400M6800Machine.cs) and
   [`Osi400Bus`](../src/Retrocore.Machines.Osi/Osi400Bus.cs).
+- [`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine.cs) and
+  [`LisaBus`](../src/Retrocore.Machines.Lisa/LisaBus.cs).
 - The 6502's held cycles: [`Processor`](../src/Retrocore.Cpu.M6502/Processor.cs).

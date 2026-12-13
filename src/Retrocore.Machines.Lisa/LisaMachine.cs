@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu;
 using Retrocore.Cpu.M68000;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Lisa;
 
@@ -24,20 +26,37 @@ namespace Retrocore.Machines.Lisa;
 ///   Office System restarts the Lisa this way: it sets the address error vector to <c>$FFFFFFFF</c> and clears the
 ///   long word at that odd address. The reset pulse's length is not documented; here the 68000 restarts at the next
 ///   memory cycle, and a 68000 that faults again in its reset exception is reset again. When the COP turns the power
-///   on, the 6504 is not reset, as in MAME, where it runs from power-up.
+///   on, the 6504 is not reset, as in MAME, where it runs from power-up. The reset switch on the back
+///   (<see cref="PressReset"/>) resets the system the same way.
+///  </para>
+///  <para>
+///   As a machine (<see cref="IMachine"/>), its clock and its cycles are the 68000's clocks: <see cref="Run"/> and
+///   <see cref="StepInstruction"/> count them, and a step (<see cref="Step"/>) takes several. Addresses are the
+///   68000's logical addresses, translated by the MMU as the 68000's mode now does: supervisor mode in context 0.
 ///  </para>
 /// </remarks>
-public sealed class LisaMachine
+public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
 {
     /// <summary>
     ///  The 68000's clocks a second: the 20.37504 MHz crystal over 4.
     /// </summary>
     public const ulong ClocksPerSecond = 5_093_760;
 
+    /// <summary>
+    ///  The 68000 clocks <see cref="StepInstruction"/> runs by default: enough for the longest instruction, a
+    ///  <c>DIVS</c>, with its memory cycles' waits, and an exception's sequence.
+    /// </summary>
+    public const int DefaultInstructionClocks = 1024;
+
+    private const ushort SupervisorBit = 0x2000;
+
+    private static readonly string[] s_memoryAreas = Enum.GetNames<LisaMemoryArea>();
+
     private ulong _clock;
+    private ulong _steps;
     private ulong _start;
     private bool _running;
-    private bool _faulted;
+    private bool _resetSystem;
 
     /// <summary>
     ///  Creates the machine, at power-up.
@@ -62,6 +81,8 @@ public sealed class LisaMachine
     {
         Bus = new LisaBus(bootRom, videoProm, copRom, floppyRom, floppyStateProm, ramSize);
         Processor = new M68000Processor<LisaBus>(Bus);
+        Keyboard = new LisaKeyboard(Bus.Cops);
+        Mouse = new LisaMouse(Bus.Cops);
     }
 
     /// <summary>
@@ -73,6 +94,16 @@ public sealed class LisaMachine
     ///  Gets the 68000.
     /// </summary>
     public M68000Processor<LisaBus> Processor { get; }
+
+    /// <summary>
+    ///  Gets the keyboard.
+    /// </summary>
+    public LisaKeyboard Keyboard { get; }
+
+    /// <summary>
+    ///  Gets the mouse.
+    /// </summary>
+    public LisaMouse Mouse { get; }
 
     /// <summary>
     ///  Gets the clock, in 68000 clocks since power-up, the next step starts at. The boards run to it at the start of
@@ -93,12 +124,16 @@ public sealed class LisaMachine
     /// </summary>
     public void Step()
     {
+        _steps++;
+        Bus.ClearLastAccess();
+        if (_clock >= Keyboard.NextEvent) { Keyboard.Advance(_clock); }
+        if (_clock >= Mouse.NextEvent) { Mouse.Advance(_clock); }
         Bus.RunTo(_clock);
         if (!Bus.Cops.PowerOn)
         {
             // The boards have run to the clock, so the COP's next cycle ends after it.
             _running = false;
-            _faulted = false;
+            _resetSystem = false;
             _clock = Bus.Cops.NextCycleClock;
             return;
         }
@@ -109,10 +144,10 @@ public sealed class LisaMachine
             _clock += (LisaBus.MemoryCycleClocks - (_clock % LisaBus.MemoryCycleClocks)) % LisaBus.MemoryCycleClocks;
             Bus.RunTo(_clock);
             Bus.Reset();
-            if (_faulted)
+            if (_resetSystem)
             {
                 Bus.Floppy.Reset();
-                _faulted = false;
+                _resetSystem = false;
             }
 
             Processor.Reset();
@@ -127,7 +162,7 @@ public sealed class LisaMachine
         {
             // The halted 68000 resets the system, so the next step restarts it.
             _running = false;
-            _faulted = true;
+            _resetSystem = true;
         }
     }
 
@@ -144,4 +179,210 @@ public sealed class LisaMachine
 
         Bus.RunTo(_clock);
     }
+
+    /// <summary>
+    ///  Presses the reset switch: while the power is on, the next step resets the system, as a double bus fault does.
+    /// </summary>
+    public void PressReset()
+    {
+        if (_running)
+        {
+            _running = false;
+            _resetSystem = true;
+        }
+    }
+
+    /// <summary>
+    ///  Runs a number of 68000 clocks: steps until the clock has moved on by at least that many.
+    /// </summary>
+    /// <param name="cycles">The clocks.</param>
+    public void Run(ulong cycles)
+    {
+        ulong end = _clock + cycles;
+        while (_clock < end)
+        {
+            Step();
+        }
+    }
+
+    /// <summary>
+    ///  Runs to the 68000's next boundary: the end of an instruction, or of a reset's, interrupt's, trace's or address
+    ///  or bus error's sequence, within a budget of 68000 clocks.
+    /// </summary>
+    /// <param name="maximumCycles">The most clocks to run; it can run over by the last step's.</param>
+    /// <returns>
+    ///  Why it returned and the clocks run: <see cref="StepStop.InstructionRetired"/>,
+    ///  <see cref="StepStop.InterruptEntered"/> for an interrupt's, trace's or error's sequence,
+    ///  <see cref="StepStop.ResetCompleted"/> for a reset's, <see cref="StepStop.Waiting"/> once a <c>STOP</c> has
+    ///  stopped the 68000 and a step has not ended it, or <see cref="StepStop.BudgetExhausted"/>, as it is while the
+    ///  power is off. A refill of the prefetch after new registers runs on into the instruction, and a double bus
+    ///  fault on into the reset it causes.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maximumCycles"/> is not positive.</exception>
+    public ProcessorExecutionResult StepInstruction(int maximumCycles = DefaultInstructionClocks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
+        ulong start = _clock;
+        ulong end = start + (ulong)maximumCycles;
+        do
+        {
+            Step();
+            if (!_running)
+            {
+                continue;
+            }
+
+            if (Processor.IsStopped)
+            {
+                return new() { Stop = StepStop.Waiting, Cycles = _clock - start };
+            }
+
+            if (Processor.IsInstructionBoundary && Processor.Sequence != M68000Sequence.Refill)
+            {
+                return new() { Stop = SequenceStop(Processor.Sequence), Cycles = _clock - start };
+            }
+        }
+        while (_clock < end);
+
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = _clock - start };
+    }
+
+    /// <summary>
+    ///  Gets the 68000's bus cycle in the last step, if it had one: its logical address, the word, and for a read in
+    ///  program space, <see cref="ProcessorCycle.IsOpcodeFetch"/>. <see cref="ProcessorCycle.Number"/> counts steps.
+    /// </summary>
+    public ProcessorCycle LastCycle => new()
+    {
+        Number = _steps,
+        Address = Bus.LastAddress & 0xFF_FFFF,
+        Value = Bus.LastValue,
+        Operation = Bus.LastOperation,
+        IsOpcodeFetch = Bus.LastOperation == BusOperation.Read && Bus.LastWasProgram
+    };
+
+    /// <summary>
+    ///  Reads the byte the 68000 would read at an address in its mode now, without side effects (see
+    ///  <see cref="LisaBus.Peek"/>).
+    /// </summary>
+    /// <param name="address">The logical address; the low 24 bits are used.</param>
+    /// <returns>The byte.</returns>
+    public byte Peek(uint address) => Bus.Peek(address, Supervisor);
+
+    /// <summary>
+    ///  Gets what backs an address for the 68000's reads in its mode now.
+    /// </summary>
+    /// <param name="address">The logical address; the low 24 bits are used.</param>
+    /// <returns>The area.</returns>
+    public LisaMemoryArea Area(uint address) => Bus.Area(address, Supervisor, write: false);
+
+    // Whether the 68000 is in supervisor mode, whose accesses the MMU translates in context 0.
+    private bool Supervisor => (Processor.Registers.StatusRegister & SupervisorBit) != 0;
+
+    /// <inheritdoc/>
+    string IMachine.Id => "lisa";
+
+    /// <inheritdoc/>
+    ICpuDebugView IMachine.Cpu => Processor;
+
+    /// <inheritdoc/>
+    IVideoSource IMachine.Video => Bus.Video;
+
+    /// <inheritdoc/>
+    IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
+
+    /// <inheritdoc/>
+    IReadOnlyList<IDevice> IMachine.Devices => [];
+
+    /// <inheritdoc/>
+    void IMachine.StepCycle() => Step();
+
+    /// <inheritdoc/>
+    int IMachine.MemoryArea(uint address) => (int)Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMachine.AreaKind(int area) => Kind((LisaMemoryArea)area);
+
+    /// <inheritdoc/>
+    void IMachine.QueueKey(byte code) => Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => _clock;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz((int)ClocksPerSecond);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => (int)ClocksPerSecond;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Keyboard.ReleaseAll();
+        Mouse.Stop();
+        PressReset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry =>
+        _running && IMachineLifecycle.AtEntry(Processor, (int)Bus.ResetProgramCounter);
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0x7F;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => Keyboard.Pending;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(uint address) => Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area(address, Supervisor, write: true);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is LisaMemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(uint address) =>
+        Bus.Area(address, Supervisor, write: true) is LisaMemoryArea.Ram or LisaMemoryArea.FloppyRam;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(uint address, byte value)
+    {
+        if (!Bus.TryPoke(address, Supervisor, value))
+        {
+            throw new ArgumentException($"${address & 0xFF_FFFF:X6} is not RAM the 68000 writes now.", nameof(address));
+        }
+    }
+
+    // The stop a sequence reaching a boundary reports: an exception's own sequence is reported as an interrupt's.
+    private static StepStop SequenceStop(M68000Sequence sequence) => sequence switch
+    {
+        M68000Sequence.Reset => StepStop.ResetCompleted,
+        M68000Sequence.Interrupt or M68000Sequence.Trace or M68000Sequence.Fault => StepStop.InterruptEntered,
+        _ => StepStop.InstructionRetired
+    };
+
+    private static MemoryKind Kind(LisaMemoryArea area) => area switch
+    {
+        LisaMemoryArea.Ram or LisaMemoryArea.FloppyRam => MemoryKind.Ram,
+        LisaMemoryArea.Rom => MemoryKind.Rom,
+        LisaMemoryArea.None => MemoryKind.None,
+        _ => MemoryKind.Io
+    };
 }

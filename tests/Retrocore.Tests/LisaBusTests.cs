@@ -406,6 +406,111 @@ public class LisaBusTests
         bus.HardError.Should().BeFalse();
     }
 
+    /// <summary>
+    ///  Peek reads what the 68000 would, byte by byte, without side effects: memory, the boot ROM and the MMU's
+    ///  registers, the floppy disk controller's shared RAM and a VIA's registers on the odd bytes, the status register
+    ///  and the error latch; a latch is not set by it, and the serial controller, the empty slots and what ends in a bus
+    ///  error read <c>$FF</c>.
+    /// </summary>
+    [TestMethod]
+    public void PeekReadsWithoutSideEffects()
+    {
+        byte[] rom = new byte[LisaBus.BootRomSize];
+        rom[0x0102] = 0x4E;
+        rom[0x0103] = 0x71;
+        LisaBus bus = new(rom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
+        Map(bus, segment: 0, origin: 0, limit: 0x700);
+        Map(bus, segment: 1, origin: 0x800, limit: 0x700);
+        Map(bus, segment: 126, origin: 0, limit: 0x900);
+        Map(bus, segment: 127, origin: 0, limit: 0xF00);
+        bus.Mmu.IsSetup = false;
+        bus.Ram[0x0123] = 0x5A;
+        bus.Floppy.Ram[3] = 0x77;
+        bus.KeyboardVia.Write(3, 0x3C);
+
+        bus.Peek(0x00_0123, supervisor: true).Should().Be(0x5A);
+        bus.Area(0x00_0123, supervisor: true, write: false).Should().Be(LisaMemoryArea.Ram);
+        bus.Peek(0x02_0000, supervisor: true).Should().Be(0, "segment 1 is above the 1 MB of memory");
+        bus.Area(0x02_0000, supervisor: true, write: false).Should().Be(LisaMemoryArea.None);
+        bus.Peek(0xFE_0102, supervisor: true).Should().Be(0x4E);
+        bus.Peek(0xFE_0103, supervisor: true).Should().Be(0x71);
+        bus.Area(0xFE_0103, supervisor: true, write: false).Should().Be(LisaMemoryArea.Rom);
+        bus.Peek(0xFC_8000, supervisor: true).Should().Be(0xFF, "an empty slot");
+        bus.Peek(0xFE_8000, supervisor: true).Should().Be(0x0F, "segment 127's limit's high byte");
+        bus.Peek(0xFE_8001, supervisor: true).Should().Be(0x00);
+        bus.Area(0xFC_E001, supervisor: true, write: false).Should().Be(LisaMemoryArea.Board);
+        bus.Area(0xFE_8001, supervisor: true, write: false).Should().Be(LisaMemoryArea.MmuRegisters);
+
+        bus.Peek(0xFC_C007, supervisor: true).Should().Be(0x77);
+        bus.Area(0xFC_C007, supervisor: true, write: false).Should().Be(LisaMemoryArea.FloppyRam);
+        bus.Peek(0xFC_C006, supervisor: true).Should().Be(0xFF);
+        bus.Area(0xFC_C006, supervisor: true, write: false).Should().Be(LisaMemoryArea.None);
+        bus.Peek(0xFC_DD87, supervisor: true).Should().Be(0x3C, "the keyboard VIA's DDRA");
+        bus.Area(0xFC_DD87, supervisor: true, write: false).Should().Be(LisaMemoryArea.Devices);
+        bus.Peek(0xFC_D241, supervisor: true).Should().Be(0xFF);
+        bus.Peek(0xFC_0001, supervisor: true).Should().Be(0xFF);
+        bus.Area(0xFC_0001, supervisor: true, write: false).Should().Be(LisaMemoryArea.Slots);
+        bus.Peek(0x04_0000, supervisor: true).Should().Be(0xFF, "segment 2 is invalid");
+        bus.Area(0x04_0000, supervisor: true, write: false).Should().Be(LisaMemoryArea.None);
+
+        bus.Read(0xFC_F800, s_supervisorWord, out ushort status);
+        bus.Peek(0xFC_F800, supervisor: true).Should().Be((byte)(status >> 8));
+        bus.Peek(0xFC_F801, supervisor: true).Should().Be((byte)status);
+        bus.Peek(0xFC_F001, supervisor: true).Should().Be(0xFF, "the error latch holds $FFFF");
+        bus.Peek(0xFC_E002, supervisor: true).Should().Be(0);
+        bus.DiagnosticOne.Should().BeFalse("a peek sets no latch");
+    }
+
+    /// <summary>
+    ///  TryPoke writes main memory and the floppy disk controller's shared RAM where the 68000 can write them, and
+    ///  nothing else: not the boot ROM, nor a read-only segment.
+    /// </summary>
+    [TestMethod]
+    public void TryPokeWritesOnlyRam()
+    {
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
+        Map(bus, segment: 0, origin: 0, limit: 0x700);
+        Map(bus, segment: 1, origin: 0, limit: 0x500);
+        Map(bus, segment: 126, origin: 0, limit: 0x900);
+        Map(bus, segment: 127, origin: 0, limit: 0xF00);
+        bus.Mmu.IsSetup = false;
+
+        bus.TryPoke(0x00_0042, supervisor: true, 0x99).Should().BeTrue();
+        bus.Ram[0x42].Should().Be(0x99);
+        bus.TryPoke(0xFC_C003, supervisor: true, 0x11).Should().BeTrue();
+        bus.Floppy.Ram[1].Should().Be(0x11);
+        bus.TryPoke(0x02_0042, supervisor: true, 0).Should().BeFalse("segment 1 is read-only");
+        bus.Area(0x02_0042, supervisor: true, write: true).Should().Be(LisaMemoryArea.None);
+        bus.Area(0x02_0042, supervisor: true, write: false).Should().Be(LisaMemoryArea.Ram);
+        bus.TryPoke(0xFE_0000, supervisor: true, 0).Should().BeFalse();
+        bus.TryPoke(0xFC_C002, supervisor: true, 0).Should().BeFalse("the shared RAM is on the odd bytes");
+        bus.Ram[0x42].Should().Be(0x99);
+    }
+
+    /// <summary>
+    ///  The bus records its last cycle for the machine's <see cref="LisaMachine.LastCycle"/>: the address, the word,
+    ///  and whether it read program space, until cleared.
+    /// </summary>
+    [TestMethod]
+    public void RecordsTheLastAccess()
+    {
+        LisaBus bus = MappedIo();
+        M68000BusAccess program = new(M68000FunctionCode.SupervisorProgram, M68000DataStrobes.Word);
+        bus.Read(0xFE_0100, program, out ushort value);
+        bus.LastOperation.Should().Be(Retrocore.Cpu.BusOperation.Read);
+        bus.LastAddress.Should().Be(0xFE_0100u);
+        bus.LastValue.Should().Be(value);
+        bus.LastWasProgram.Should().BeTrue();
+
+        bus.Write(0xFC_C001, s_lowerByte, 0x1234);
+        bus.LastOperation.Should().Be(Retrocore.Cpu.BusOperation.Write);
+        bus.LastValue.Should().Be(0x1234);
+        bus.LastWasProgram.Should().BeFalse();
+
+        bus.ClearLastAccess();
+        bus.LastOperation.Should().Be(Retrocore.Cpu.BusOperation.None);
+    }
+
     private static LisaBus MappedIo()
     {
         LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
@@ -420,7 +525,12 @@ public class LisaBusTests
         bus.Mmu.WriteLimit(segment, limit);
     }
 
-    private static byte[] Rom(string source)
+    /// <summary>
+    ///  Assembles a 68000 program into a 16K boot ROM image, at offset 0.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <returns>The ROM image.</returns>
+    internal static byte[] Rom(string source)
     {
         AssemblyResult result = new NativeAssembler().Assemble(
             new AssemblySource(source),

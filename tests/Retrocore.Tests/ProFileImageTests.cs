@@ -166,4 +166,48 @@ public class ProFileImageTests
             tags.Should().Equal(Tags((int)block));
         }
     }
+
+    /// <summary>
+    ///  Tagged blocks are a medium: a write or lock change moves the version, a locked device refuses writes, and the
+    ///  snapshot reads back as the same blocks and tags, with its lock.
+    /// </summary>
+    [TestMethod]
+    public void TaggedBlocksAreAMedium()
+    {
+        TaggedBlockDevice device = new(blockCount: 3, tagSize: 20);
+        device.WriteBlock(1, Enumerable.Repeat((byte)0x11, 512).ToArray());
+        device.WriteTags(2, Enumerable.Repeat((byte)0x22, 20).ToArray());
+        device.Version.Should().Be(2);
+        device.IsWriteProtected = true;
+        device.Version.Should().Be(3);
+        device.IsReadOnly.Should().BeTrue();
+        Action write = () => device.WriteBlock(0, new byte[512]);
+        write.Should().Throw<InvalidOperationException>();
+
+        MediumSnapshot snapshot = device.Snapshot();
+        snapshot.Kind.Should().Be(TaggedBlockDevice.SnapshotKind);
+        snapshot.Version.Should().Be(3);
+        snapshot.WriteProtected.Should().BeTrue();
+        TaggedBlockDevice read = TaggedBlockDevice.FromSnapshot(snapshot.Image.Span, snapshot.WriteProtected);
+        read.BlockCount.Should().Be(3);
+        read.TagSize.Should().Be(20);
+        read.IsWriteProtected.Should().BeTrue();
+        read.IsDirty.Should().BeFalse();
+        byte[] block = new byte[512];
+        read.ReadBlock(1, block);
+        block.Should().AllBeEquivalentTo((byte)0x11);
+        byte[] tags = new byte[20];
+        read.ReadTags(2, tags);
+        tags.Should().AllBeEquivalentTo((byte)0x22);
+
+        device.MarkSaved();
+        device.IsDirty.Should().BeFalse();
+        device.MarkChanged();
+        device.IsDirty.Should().BeTrue();
+
+        Action bad = () => TaggedBlockDevice.FromSnapshot(new byte[3], writeProtected: false);
+        bad.Should().Throw<InvalidDataException>();
+        Action ragged = () => TaggedBlockDevice.FromSnapshot(snapshot.Image.Span[..^1], writeProtected: false);
+        ragged.Should().Throw<InvalidDataException>();
+    }
 }

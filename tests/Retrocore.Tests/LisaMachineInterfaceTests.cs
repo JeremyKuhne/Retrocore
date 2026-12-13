@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Lisa;
+using Retrocore.Media;
 
 namespace Retrocore.Tests;
 
@@ -53,6 +55,32 @@ public class LisaMachineInterfaceTests
         cycle.IsOpcodeFetch.Should().BeTrue();
         cycle.Address.Should().BeInRange(Entry, Entry + 8);
         ((IMachineClock)machine).Ticks.Should().Be(machine.Clock);
+    }
+
+    /// <summary>
+    ///  The machine's devices are its floppy drive and the ProFile on its parallel port, neither offering to save
+    ///  until the host has codecs for their images; the ProFile's slot shows its blocks' changes.
+    /// </summary>
+    [TestMethod]
+    public void DevicesAreTheFloppyAndTheProFile()
+    {
+        LisaMachine machine = Create("Done: BRA Done");
+        IReadOnlyList<IDevice> devices = ((IMachine)machine).Devices;
+        devices.Should().Equal(machine.Bus.Floppy.Drive, machine.Bus.ProFile.Drive);
+        devices.Select(device => device.Id).Should().Equal("floppy", "profile");
+        devices[0].Kind.Should().Be(DeviceKind.FloppyDrive);
+        devices[1].Kind.Should().Be(DeviceKind.BlockStorage);
+        devices[1].Info.Formats.Should().Equal("dc42");
+        devices.Should().AllSatisfy(device => device.Info.Operations.HasFlag(MediaOperations.Save).Should().BeFalse());
+
+        TaggedBlockDevice profile = new(blockCount: 16, tagSize: ProFileImage.TagSize);
+        machine.Bus.ProFile.Drive.Insert(profile, "profile.dc42", "DC42");
+        ((IMediumSlot)devices[1]).Medium.Should().BeSameAs(profile);
+        devices[1].Media.Should().Be(new MediaState("profile.dc42", "DC42", WriteProtected: false, Changed: false));
+        profile.WriteTags(0, new byte[ProFileImage.TagSize]);
+        devices[1].Media.Should().Be(new MediaState("profile.dc42", "DC42", WriteProtected: false, Changed: true));
+        ((IMediumSlot)devices[1]).Saved("profile.dc42", "DC42", whole: true);
+        profile.IsDirty.Should().BeFalse();
     }
 
     /// <summary>

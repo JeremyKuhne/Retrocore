@@ -119,27 +119,41 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     /// <param name="tagsFirst">
     ///  Whether the host takes a block's tags before its data, as the Lisa does, rather than after.
     /// </param>
+    /// <param name="formats">
+    ///  The image formats the drive takes, or null for the Apple II's and Apple III's: <c>po</c>, <c>hdv</c> and
+    ///  <c>2mg</c>.
+    /// </param>
+    /// <param name="saveFormats">
+    ///  The image formats the host saves the drive's image to, or null for the same as <paramref name="formats"/>; with
+    ///  none, the drive doesn't offer to save.
+    /// </param>
     public ProFileDrive(
         string id,
         string name,
         string controller,
         Func<long> clock,
         long activityTime,
-        bool tagsFirst = false)
+        bool tagsFirst = false,
+        IReadOnlyList<string>? formats = null,
+        IReadOnlyList<string>? saveFormats = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         Id = id;
         _clock = clock;
         _activityTime = activityTime;
         _tagsFirst = tagsFirst;
+        IReadOnlyList<string> saves = saveFormats ?? formats ?? ["po", "hdv", "2mg"];
         Info = new()
         {
             Name = name,
             Description = "ProFile 5 MB hard disk",
             Controller = controller,
-            Formats = ["po", "hdv", "2mg"],
-            SaveFormats = ["po", "hdv", "2mg"],
-            Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save
+            Formats = formats ?? ["po", "hdv", "2mg"],
+            SaveFormats = saves,
+            Operations = MediaOperations.Insert
+                | MediaOperations.Eject
+                | MediaOperations.WriteProtect
+                | (saves.Count > 0 ? MediaOperations.Save : 0)
         };
     }
 
@@ -155,22 +169,17 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     /// <inheritdoc/>
     public MediaState? Media => _image is null
         ? null
-        : new(_label, _format, _image.IsReadOnly, _image switch
-        {
-            MemoryBlockDevice memory => memory.IsDirty,
-            Disk35Disk disk => disk.IsDirty,
-            TaggedBlockDevice tagged => tagged.IsDirty,
-            _ => _changed,
-        });
+        : new(_label, _format, _image.IsReadOnly, _image is IMedium medium ? medium.IsDirty : _changed);
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The image is a medium a host saves when it is one of the block media, a <see cref="MemoryBlockDevice"/> or a
-    ///   <see cref="Disk35Disk"/>; any other block device is not.
+    ///   The image is a medium a host saves when it is one of the block media, such as a
+    ///   <see cref="MemoryBlockDevice"/>, a <see cref="Disk35Disk"/> or a <see cref="TaggedBlockDevice"/>; any other
+    ///   block device is not.
     ///  </para>
     /// </remarks>
-    public IMedium? Medium => _image is MemoryBlockDevice or Disk35Disk ? (IMedium)_image : null;
+    public IMedium? Medium => _image as IMedium;
 
     /// <inheritdoc/>
     public int MountGeneration { get; private set; } = MountGenerations.Next();
@@ -274,23 +283,14 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     /// <inheritdoc/>
     public void Saved(string label, string format, bool whole = true)
     {
-        switch (_image)
+        if (_image is not IMedium medium)
         {
-            case MemoryBlockDevice memory when whole:
-                memory.MarkSaved();
-                break;
-            case MemoryBlockDevice memory:
-                memory.MarkChanged();
-                break;
-            case Disk35Disk disk when whole:
-                disk.MarkSaved();
-                break;
-            case Disk35Disk disk:
-                disk.MarkChanged();
-                break;
-            default:
-                throw new InvalidOperationException(_image is null ? $"{Info.Name} is empty." : $"{Info.Name}'s image cannot be saved.");
+            throw new InvalidOperationException(
+                _image is null ? $"{Info.Name} is empty." : $"{Info.Name}'s image cannot be saved.");
         }
+
+        if (whole) { medium.MarkSaved(); }
+        else { medium.MarkChanged(); }
 
         _label = label;
         _format = format;

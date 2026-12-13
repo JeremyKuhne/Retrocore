@@ -24,8 +24,14 @@ namespace Retrocore.Media;
 ///   track. Tracks 0-15 hold 12 sectors, and each group of 16 after holds one fewer, down to 8.
 ///  </para>
 /// </remarks>
-public sealed class DiskCopyImage
+public sealed class DiskCopyImage : IMedium
 {
+    /// <summary>
+    ///  The <see cref="MediumSnapshot.Kind"/> of a disk's snapshot: a DiskCopy 4.2 image with its tags, which
+    ///  <see cref="Load"/> reads back.
+    /// </summary>
+    public const string SnapshotKind = "dc42";
+
     /// <summary>
     ///  The header's size.
     /// </summary>
@@ -55,6 +61,7 @@ public sealed class DiskCopyImage
 
     private readonly byte[] _data;
     private readonly byte[] _tags;
+    private bool _writeProtected;
 
     private DiskCopyImage(string name, int sides, byte formatByte, byte[] data, byte[] tags)
     {
@@ -198,9 +205,48 @@ public sealed class DiskCopyImage
         _tags.AsSpan(IndexOf(track, side, sector) * TagSize, TagSize);
 
     /// <summary>
-    ///  Gets whether a sector has changed since the disk was read or made.
+    ///  Gets whether a sector has changed since the disk was read, made or saved.
     /// </summary>
     public bool IsDirty { get; private set; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A DiskCopy 4.2 image doesn't hold the write-protect tab, so a change doesn't make the disk
+    ///   <see cref="IsDirty"/>.
+    ///  </para>
+    /// </remarks>
+    public bool IsWriteProtected
+    {
+        get => _writeProtected;
+        set
+        {
+            if (value == _writeProtected)
+            {
+                return;
+            }
+
+            _writeProtected = value;
+            Version++;
+        }
+    }
+
+    /// <inheritdoc/>
+    public long Version { get; private set; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The snapshot is the disk's DiskCopy 4.2 image (<see cref="SnapshotKind"/>), which holds all of it.
+    ///  </para>
+    /// </remarks>
+    public MediumSnapshot Snapshot() => new(SnapshotKind, Version, _writeProtected, ToImage());
+
+    /// <inheritdoc/>
+    public void MarkSaved() => IsDirty = false;
+
+    /// <inheritdoc/>
+    public void MarkChanged() => IsDirty = true;
 
     /// <summary>
     ///  Writes a sector's tag and data bytes.
@@ -225,6 +271,7 @@ public sealed class DiskCopyImage
         tags.CopyTo(sectorTags);
         data.CopyTo(sectorData);
         IsDirty = true;
+        Version++;
     }
 
     /// <summary>

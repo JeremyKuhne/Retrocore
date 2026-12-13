@@ -79,9 +79,14 @@ public sealed class LisaProFilePort
         ArgumentNullException.ThrowIfNull(keyboardVia);
         _parallelVia = parallelVia;
         _keyboardVia = keyboardVia;
-        Drive = new("profile", "ProFile", "Lisa parallel port", clock, activityTime, tagsFirst: true);
+        const string Controller = "Lisa parallel port";
+        Drive = new("profile", "ProFile", Controller, clock, activityTime, tagsFirst: true, s_formats, saveFormats: []);
         Update();
     }
+
+    // The ProFile's image format: LisaEm's DiskCopy 4.2 images of the drive (ProFileImage). The host has no codec that
+    // loads or saves one yet, so the drive offers no save, and so no warning of unsaved changes.
+    private static readonly string[] s_formats = ["dc42"];
 
     /// <summary>
     ///  Gets the drive.

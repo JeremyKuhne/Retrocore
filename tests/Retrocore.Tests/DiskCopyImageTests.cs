@@ -221,6 +221,38 @@ public class DiskCopyImageTests
         wrongSize.Should().Throw<ArgumentOutOfRangeException>();
     }
 
+    /// <summary>
+    ///  A disk is a medium: a changed sector or lock moves its version, its snapshot is its DiskCopy 4.2 image, and
+    ///  saving clears its changes.
+    /// </summary>
+    [TestMethod]
+    public void IsAMedium()
+    {
+        DiskCopyImage disk = Numbered();
+        disk.Version.Should().Be(0);
+        disk.WriteSector(0, 0, 0, disk.SectorTags(0, 0, 0), disk.SectorData(0, 0, 0));
+        disk.Version.Should().Be(0, "writing the same bytes changes nothing");
+        disk.IsWriteProtected = true;
+        disk.Version.Should().Be(1);
+        disk.IsDirty.Should().BeFalse("the image doesn't hold the lock");
+        disk.IsWriteProtected = true;
+        disk.Version.Should().Be(1);
+        disk.WriteSector(3, 0, 5, new byte[12], new byte[512]);
+        disk.Version.Should().Be(2);
+
+        MediumSnapshot snapshot = disk.Snapshot();
+        snapshot.Kind.Should().Be(DiskCopyImage.SnapshotKind);
+        snapshot.Version.Should().Be(2);
+        snapshot.WriteProtected.Should().BeTrue();
+        snapshot.Image.ToArray().Should().Equal(disk.ToImage());
+        DiskCopyImage.Load(snapshot.Image.Span).SectorData(3, 0, 5).ToArray().Should().Equal(new byte[512]);
+
+        disk.MarkSaved();
+        disk.IsDirty.Should().BeFalse();
+        disk.MarkChanged();
+        disk.IsDirty.Should().BeTrue();
+    }
+
     // A disk whose every sector's data and tags start with its index.
     private static DiskCopyImage Numbered()
     {

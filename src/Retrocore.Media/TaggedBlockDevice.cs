@@ -2,15 +2,25 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
+
 namespace Retrocore.Media;
 
 /// <summary>
 ///  Blocks with tags held in memory, such as a ProFile's: each block's 512 data bytes and its tag bytes, all zero to
 ///  start or read from an image.
 /// </summary>
-public sealed class TaggedBlockDevice : ITaggedBlockDevice
+public sealed class TaggedBlockDevice : ITaggedBlockDevice, IMedium
 {
+    /// <summary>
+    ///  The <see cref="MediumSnapshot.Kind"/> of the blocks' snapshot, which <see cref="FromSnapshot"/> reads back: the
+    ///  tag size as a big-endian 32-bit number, then every block's data bytes, then every block's tag bytes.
+    /// </summary>
+    public const string SnapshotKind = "tagged-blocks";
+
     private const int BlockSize = 512;
+    private const int SnapshotHeaderSize = 4;
+    private bool _writeProtected;
 
     private readonly byte[] _data;
     private readonly byte[] _tags;
@@ -70,12 +80,79 @@ public sealed class TaggedBlockDevice : ITaggedBlockDevice
     public int TagSize { get; }
 
     /// <inheritdoc/>
-    public bool IsReadOnly { get; set; }
+    public bool IsReadOnly => _writeProtected;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The images the blocks are saved to don't hold the lock, so a change doesn't make them <see cref="IsDirty"/>.
+    ///  </para>
+    /// </remarks>
+    public bool IsWriteProtected
+    {
+        get => _writeProtected;
+        set
+        {
+            if (value == _writeProtected)
+            {
+                return;
+            }
+
+            _writeProtected = value;
+            Version++;
+        }
+    }
+
+    /// <inheritdoc/>
+    public long Version { get; private set; }
 
     /// <summary>
-    ///  Gets whether a block or its tags were written since the blocks were made.
+    ///  Gets whether a block or its tags were written since the blocks were made or saved.
     /// </summary>
     public bool IsDirty { get; private set; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The snapshot (<see cref="SnapshotKind"/>) holds every block's data and tags.
+    ///  </para>
+    /// </remarks>
+    public MediumSnapshot Snapshot()
+    {
+        byte[] image = new byte[SnapshotHeaderSize + _data.Length + _tags.Length];
+        BinaryPrimitives.WriteInt32BigEndian(image, TagSize);
+        _data.CopyTo(image, SnapshotHeaderSize);
+        _tags.CopyTo(image, SnapshotHeaderSize + _data.Length);
+        return new(SnapshotKind, Version, _writeProtected, image);
+    }
+
+    /// <summary>
+    ///  Reads blocks back from their snapshot.
+    /// </summary>
+    /// <param name="image">The snapshot's image (<see cref="SnapshotKind"/>).</param>
+    /// <param name="writeProtected">Whether the blocks are locked.</param>
+    /// <returns>The blocks, not yet written.</returns>
+    /// <exception cref="InvalidDataException">The image is not a snapshot of tagged blocks.</exception>
+    public static TaggedBlockDevice FromSnapshot(ReadOnlySpan<byte> image, bool writeProtected)
+    {
+        int tagSize = image.Length < SnapshotHeaderSize ? -1 : BinaryPrimitives.ReadInt32BigEndian(image);
+        int blockBytes = BlockSize + tagSize;
+        int body = image.Length - SnapshotHeaderSize;
+        if (tagSize < 0 || tagSize > body || body <= 0 || body % blockBytes != 0)
+        {
+            throw new InvalidDataException("This is not a snapshot of tagged blocks.");
+        }
+
+        int dataLength = body / blockBytes * BlockSize;
+        ReadOnlySpan<byte> blocks = image[SnapshotHeaderSize..];
+        return new(blocks[..dataLength], blocks[dataLength..], tagSize) { _writeProtected = writeProtected };
+    }
+
+    /// <inheritdoc/>
+    public void MarkSaved() => IsDirty = false;
+
+    /// <inheritdoc/>
+    public void MarkChanged() => IsDirty = true;
 
     /// <inheritdoc/>
     public void ReadBlock(uint block, Span<byte> destination)
@@ -91,6 +168,7 @@ public sealed class TaggedBlockDevice : ITaggedBlockDevice
         CheckWritable();
         source.CopyTo(_data.AsSpan((int)block * BlockSize, BlockSize));
         IsDirty = true;
+        Version++;
     }
 
     /// <inheritdoc/>
@@ -107,6 +185,7 @@ public sealed class TaggedBlockDevice : ITaggedBlockDevice
         CheckWritable();
         source.CopyTo(_tags.AsSpan((int)block * TagSize, TagSize));
         IsDirty = true;
+        Version++;
     }
 
     private void Check(uint block, int length, int expected)

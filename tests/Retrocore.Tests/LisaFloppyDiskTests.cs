@@ -81,7 +81,7 @@ public class LisaFloppyDiskTests
         controller.Disk.SectorData(40, side: 0, 1).ToArray().Should().Equal(original.SectorData(40, 0, 1).ToArray());
         controller.Disk.SectorData(0, side: 0, 4).ToArray().Should().Equal(original.SectorData(0, 0, 4).ToArray());
 
-        controller.Bus.Floppy.Drive.IsWriteProtected = true;
+        controller.Disk.IsWriteProtected = true;
         controller.Command(0x85, 0xFF);
         controller.Command(0x81, 0x01, 0x80, 0x00, 0x02, 0x00, 0x00, 0xFF);
         controller.WaitForInterrupt();

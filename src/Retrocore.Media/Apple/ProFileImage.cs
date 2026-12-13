@@ -201,7 +201,14 @@ public static class ProFileImage
     /// <returns>The image's sector.</returns>
     public static int SectorOf(int block) => (block & ~15) | DiskCopySectors[block & 15];
 
-    private static bool IsDiskCopy(ReadOnlySpan<byte> image)
+    /// <summary>
+    ///  Gets whether an image is a DiskCopy 4.2 image of a ProFile: whole groups of 16 blocks, with 20 tag bytes each.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <returns>
+    ///  True for a DiskCopy image that <see cref="LoadDiskCopy"/> reads; false for any other, a raw one too.
+    /// </returns>
+    public static bool IsDiskCopy(ReadOnlySpan<byte> image)
     {
         if (image.Length < DiskCopyImage.HeaderSize || image[0] > 63 || image[0x52] != 1 || image[0x53] != 0)
         {

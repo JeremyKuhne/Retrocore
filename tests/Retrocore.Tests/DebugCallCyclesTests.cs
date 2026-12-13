@@ -68,6 +68,24 @@ public class DebugCallCyclesTests
         calls.Last[caller].Should().Be(12UL);
     }
 
+    /// <summary>
+    ///  A call past 64K returns to its own address after it, within the CPU's addresses, not to the same address below
+    ///  64K.
+    /// </summary>
+    [TestMethod]
+    public void CallsPast64KReturnWithinTheCpusAddresses()
+    {
+        DebugCallCycles calls = new();
+        (string Path, int Line) caller = ("test", 1);
+        const uint Mask = 0xFF_FFFF;
+
+        calls.Observe(0xFE_0080, 6, 0x7FFC, 100, caller, Mask).Should().BeFalse();
+        calls.Observe(0x00_0086, callLength: null, 0x7FFC, 140, line: null, Mask).Should().BeFalse("not the call's return");
+        calls.Observe(0xFE_0080, 6, 0x7FFC, 200, caller, Mask).Should().BeFalse();
+        calls.Observe(0xFE_0086, callLength: null, 0x7FFC, 260, line: null, Mask).Should().BeTrue();
+        calls.Last[caller].Should().Be(60UL);
+    }
+
     private static (string Path, int Line) Line(ushort address) => ("test", address);
 
     private static DebugCallCycles Run(Apple2Machine machine, int instructions)

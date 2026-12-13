@@ -1,0 +1,296 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.M68000;
+using Retrocore.Isa;
+using Retrocore.Machines.Lisa;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Debug;
+
+/// <summary>
+///  Debugs a Lisa 2: its 68000 through the MMU as the 68000's mode reads memory, the screen, the keyboard, the mouse,
+///  the 400K floppy drive and the ProFile on the parallel port.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Addresses are the 68000's 24-bit logical addresses, translated by the MMU as the 68000's mode now does, so a
+///   breakpoint at an address meets whatever that mode's context maps there. The machine starts with the power off;
+///   the I/O board's COP turns it on, and the 68000 then takes its reset exception, which the launch runs to.
+///  </para>
+/// </remarks>
+internal sealed partial class LisaDebugTarget
+    : MachineDebugTarget<M68000Stepper<LisaDebugTarget.Core>>, IDebugTarget
+{
+    /// <summary>
+    ///  The most 68000 steps an instruction takes, with an exception it takes: a <c>MOVEM.L</c> of every register and
+    ///  an exception's sequence together take fewer.
+    /// </summary>
+    internal const int StepsPerInstruction = 256;
+
+    private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
+
+    private readonly LisaMachine _machine;
+    private readonly byte[] _pixels;
+    private string _screen = DebugScreens.White;
+
+    /// <summary>
+    ///  Creates the target.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    internal LisaDebugTarget(LisaMachine machine)
+        : base(machine)
+    {
+        _machine = machine;
+        Stepper = new(new Core(machine), machine.Bus.Peek);
+        _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
+        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        {
+            ["retro/media"] = Media,
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["lisa/mouse"] = Mouse
+        };
+    }
+
+    /// <summary>
+    ///  Gets the machine.
+    /// </summary>
+    internal LisaMachine Machine => _machine;
+
+    /// <inheritdoc/>
+    public string ThreadName => "Lisa 68000";
+
+    /// <inheritdoc/>
+    public string Cpu => M68000Isa.Name;
+
+    /// <inheritdoc/>
+    public InstructionSet InstructionSet => M68000Isa.InstructionSet;
+
+    /// <inheritdoc/>
+    public DebugRegisters Registers => s_registers;
+
+    /// <inheritdoc/>
+    public ProcessorCycle LastCycle => _machine.LastCycle;
+
+    /// <inheritdoc/>
+    public DebugFrame Frame => M68000Frames.Of(_machine.Processor.Registers);
+
+    /// <inheritdoc/>
+    public uint ProgramCounter
+    {
+        get => _machine.Processor.Registers.ProgramCounter & M68000Frames.AddressMask;
+        set
+        {
+            M68000Registers registers = _machine.Processor.Registers;
+            registers.ProgramCounter = value & M68000Frames.AddressMask;
+            _machine.Processor.Registers = registers;
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Between boundaries, the 68000 runs an interrupt's or a trace's sequence rather than an instruction. An
+    ///   address or bus error's is not one: it cuts short the instruction it faults in.
+    ///  </para>
+    /// </remarks>
+    public bool IsTakingInterrupt =>
+        !_machine.Processor.IsInstructionBoundary
+            && _machine.Processor.Sequence is M68000Sequence.Interrupt or M68000Sequence.Trace;
+
+    /// <inheritdoc/>
+    public int StackMask => (int)M68000Frames.AddressMask;
+
+    /// <inheritdoc/>
+    public int InstructionSteps => StepsPerInstruction;
+
+    /// <inheritdoc/>
+    public bool Accelerated => false;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The LisaTest disk's program starts there, in main memory.
+    ///  </para>
+    /// </remarks>
+    public int DefaultLoadAddress => 0x02_0000;
+
+    /// <inheritdoc/>
+    public Enum ProgramArea => LisaMemoryArea.Ram;
+
+    /// <inheritdoc/>
+    public string ContractModel => "Lisa";
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> UsedRegisters { get; } =
+        ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "A0", "A1", "A2", "A3", "A4", "A5", "A6"];
+
+    /// <inheritdoc/>
+    public (string Name, ushort Start, int Length) MemoryScope => ("Exception vectors", 0x0000, 0x400);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<DebugRegion> Regions { get; } = [new("Exception vectors", 0x0000, 0x400, "ram")];
+
+    /// <inheritdoc/>
+    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The address registers and the stack pointers point at 24-bit addresses; a data register may hold one too.
+    ///  </para>
+    /// </remarks>
+    public int? PointsTo(IsaRegister register, long value) =>
+        register.Bits >= 32 ? (int)(value & M68000Frames.AddressMask) : null;
+
+    /// <inheritdoc/>
+    public (uint Target, int Length)? CallAt(uint address) => M68000CallStack.CallAt(this, address);
+
+    /// <inheritdoc/>
+    public string? Trap(uint address) => null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A program loads into main memory at its physical address, past the MMU, whatever the MMU maps there now; it
+    ///   runs where a segment maps that memory. In setup mode, as the 68000 leaves reset, an address with bits 14-16
+    ///   clear bypasses the MMU and reads the boot ROM.
+    ///  </para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">The program does not fit in main memory.</exception>
+    public void Load(int address, ReadOnlySpan<byte> bytes)
+    {
+        Span<byte> ram = _machine.Bus.Ram;
+        if (address < 0 || address + bytes.Length > ram.Length)
+        {
+            throw new ArgumentException(
+                $"Program must fit in the Lisa's {ram.Length / 1024} KB of main memory; it ends at "
+                    + $"${address + bytes.Length - 1:X6}.");
+        }
+
+        bytes.CopyTo(ram[address..]);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The SDK has no sources for the Lisa's ROMs.
+    ///  </para>
+    /// </remarks>
+    public void AddSdkModules(DebugInfo debug, string? directory)
+    {
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    {
+        yield return ("retro/media", MediaState());
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The Lisa's screen is all graphics, so it has no rows of text.
+    ///  </para>
+    /// </remarks>
+    public JsonObject DisplayState(bool running) => new JsonObject
+    {
+        ["machine"] = DebugMachines.Lisa,
+        ["model"] = "Lisa 2",
+        ["columns"] = 0,
+        ["rows"] = new JsonArray(),
+        ["cycles"] = CycleCount,
+        ["video"] = VideoState(),
+        ["media"] = MediaState(),
+        ["screen"] = _screen,
+        ["screens"] = Screens.ToJsonArray(),
+        ["running"] = running
+    };
+
+    /// <inheritdoc/>
+    public IReadOnlyList<HardwareRow> Hardware() =>
+    [
+        new("model", "Lisa 2", "68000 at 5 MHz", "Apple's Lisa 2 (1984), with boot ROM revision H."),
+        new(
+            "rom",
+            "ROMs",
+            "Boot ROM 341-0175-H and 341-0176-H",
+            "MAME's lisa2, lisa2fdc and lisavideo sets, from romDirectory, RETROCORE_LISA_ROMS or the cache's "
+                + "lisa-roms/extract folder."),
+        new(
+            "memory",
+            "Memory",
+            $"{_machine.Bus.RamSize / 1024} KB",
+            "Main memory, which the MMU maps into each context's segments."),
+        new(
+            "chips",
+            "Peripherals",
+            "Two 6522 VIAs, a Z8530 SCC and two COP421s",
+            "The I/O board's COP reads the mouse, keeps the clock and switches the power; the keyboard's scans the "
+                + "keys. The SCC runs the serial ports, and a VIA the parallel port."),
+        new(
+            "disk",
+            "Disk controller",
+            "6504 and a 400K Sony drive",
+            "The floppy drive takes a DiskCopy 4.2 image, with the disks option.",
+            [_machine.Bus.Floppy.Drive.Id]),
+        new(
+            "profile",
+            "ProFile",
+            "On the parallel port",
+            "A hard disk image, raw 532-byte blocks or DiskCopy 4.2, with the profile option.",
+            [_machine.Bus.ProFile.Drive.Id])
+    ];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+
+    /// <inheritdoc/>
+    public string Screen
+    {
+        get => _screen;
+        set => _screen = DebugScreens.Require(value, Screens);
+    }
+
+    /// <inheritdoc/>
+    public ReadOnlySpan<byte> RenderVideo()
+    {
+        _machine.Bus.Video.Render(_pixels, scanned: true);
+        DebugScreens.Show(_pixels, _screen);
+        return _pixels;
+    }
+
+    /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+
+    // lisa/mouse: moves the mouse by dx steps right and dy steps down, and sets its button when pressed is given.
+    private JsonObject Mouse(JsonObject args)
+    {
+        _machine.Mouse.Move(args.Int("dx") ?? 0, args.Int("dy") ?? 0);
+        if (args.Bool("pressed") is { } pressed) { _machine.Mouse.ButtonPressed = pressed; }
+        return [];
+    }
+
+    private JsonObject VideoState() => new JsonObject
+    {
+        ["width"] = _machine.Bus.Video.Width,
+        ["height"] = _machine.Bus.Video.Height,
+        ["pixelFormat"] = "rgba",
+        ["cycles"] = CycleCount
+    };
+
+    private JsonObject VideoFrame(bool scanned)
+    {
+        _machine.Bus.Video.Render(_pixels, scanned);
+        DebugScreens.Show(_pixels, _screen);
+        return new JsonObject
+        {
+            ["width"] = _machine.Bus.Video.Width,
+            ["height"] = _machine.Bus.Video.Height,
+            ["pixelFormat"] = "rgba",
+            ["pixels"] = Convert.ToBase64String(_pixels),
+            ["cycles"] = CycleCount
+        };
+    }
+}

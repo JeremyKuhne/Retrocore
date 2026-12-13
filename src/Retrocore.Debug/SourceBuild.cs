@@ -35,7 +35,9 @@ internal static class SourceBuild
         IReadOnlyList<string>? supportedCpus = null)
     {
         string path = Path.GetFullPath(source);
-        AssemblyOptions options = new(cpu, origin, 0x10000 - origin)
+        // The image reaches to the top of the starting CPU's addresses: 64K, or the 68000's 16 MB.
+        long top = CpuCatalog.InstructionSets.TryGetValue(cpu, out InstructionSet? set) ? set.AddressMask + 1L : 0x10000;
+        AssemblyOptions options = new(cpu, origin, (int)(top - origin))
         {
             Dialect = dialect ?? AssemblyDialect.Native,
             SourceResolver = new OverlayBaseResolver(OverlayBaseResolver.SdkFallback),

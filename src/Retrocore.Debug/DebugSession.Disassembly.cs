@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
 using System.Text.Json.Nodes;
 
@@ -19,6 +20,9 @@ internal sealed partial class DebugSession
     // instruction can be.
     private static int LongestOf(InstructionSet set) =>
         set.AddressBits > 16 ? DisassembledInstruction.MaximumSize : LongestInstruction;
+
+    // The bytes a CPU's instructions are aligned to: the 68000's start on even addresses, as words.
+    private static int AlignmentOf(InstructionSet set) => set.Name == M68000Isa.Name ? 2 : 1;
 
     private JsonObject Disassemble(JsonObject args)
     {
@@ -117,7 +121,10 @@ internal sealed partial class DebugSession
     /// <returns>The address of the first instruction.</returns>
     private long Before(IDebugMemory memory, long address, long end, int count, out int missing)
     {
-        for (long from = Math.Max(0, address - count * LongestOf(SetOf(memory))); from < address; from++)
+        InstructionSet set = SetOf(memory);
+        int alignment = AlignmentOf(set);
+        long earliest = Math.Max(0, address - count * LongestOf(set));
+        for (long from = earliest + ((address - earliest) % alignment); from < address; from += alignment)
         {
             List<long> starts = [];
             long at = from;
@@ -140,15 +147,21 @@ internal sealed partial class DebugSession
     private InstructionSet SetOf(IDebugMemory memory) =>
         memory is BankMemory { Bank.InstructionSet: { } own } ? own : Target.InstructionSet;
 
-    // Decodes the instruction at an address, or a byte that does not start one; it reads no further than the end.
+    // Decodes the instruction at an address, or a byte that does not start one, or a word on a CPU whose instructions
+    // are words; it reads no further than the end.
     private (int Size, string Text) Decode(IDebugMemory memory, long address, long end)
     {
         InstructionSet set = SetOf(memory);
         Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
         int available = (int)Math.Min(LongestOf(set), end - address);
         for (int index = 0; index < available; index++) { bytes[index] = memory.Peek((uint)(address + index)); }
-        return Disassembler.TryDecode(bytes[..available], (uint)address, set, out DisassembledInstruction instruction)
-            ? (instruction.Size, instruction.ToString())
+        if (Disassembler.TryDecode(bytes[..available], (uint)address, set, out DisassembledInstruction instruction))
+        {
+            return (instruction.Size, instruction.ToString());
+        }
+
+        return AlignmentOf(set) == 2 && available >= 2
+            ? (2, $".dbyt ${bytes[0]:X2}{bytes[1]:X2}")
             : (1, $".byte ${bytes[0]:X2}");
     }
 

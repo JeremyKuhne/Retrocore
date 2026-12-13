@@ -50,7 +50,8 @@ internal sealed partial class DebugSession
         "apple1/clearScreen",
         "altair/clearScreen",
         "osi400/clearScreen",
-        "trs80m2/key"
+        "trs80m2/key",
+        "lisa/mouse"
     ];
 
     private readonly object _gate = new();
@@ -1239,6 +1240,7 @@ internal sealed partial class DebugSession
             DebugMachines.Kaypro2 => LaunchKaypro(args),
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
             DebugMachines.Atari => LaunchAtari(args, loads),
+            DebugMachines.Lisa => LaunchLisa(args),
             _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
         };
 
@@ -1353,7 +1355,7 @@ internal sealed partial class DebugSession
                 }
 
                 z80?.Card.TakeBus();
-                loader.ProgramCounter = checked((ushort)(built?.Entry ?? args.Int("entryAddress") ?? first ?? loader.DefaultLoadAddress));
+                loader.ProgramCounter = CheckedAddress(built?.Entry ?? args.Int("entryAddress") ?? first ?? loader.DefaultLoadAddress);
                 z80?.Begin();
             }
 
@@ -1392,7 +1394,7 @@ internal sealed partial class DebugSession
             else
             {
                 Target.Load(address, File.ReadAllBytes(program));
-                Target.ProgramCounter = checked((ushort)(args.Int("entryAddress") ?? address));
+                Target.ProgramCounter = CheckedAddress(args.Int("entryAddress") ?? address);
             }
         }
 
@@ -1460,7 +1462,12 @@ internal sealed partial class DebugSession
         Target.AddSdkModules(_debug, sdkRoms);
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
-        _contracts = contracts == "off" ? null : Contracts(Target.ContractModel, args.Bool("checkUses") ?? false);
+
+        // Contracts are kept by 16-bit address (DebugContracts), so a wider CPU's, the Lisa's 68000's, are not checked
+        // yet rather than checked at the wrong routine.
+        _contracts = contracts == "off" || Target.InstructionSet.AddressBits > 16
+            ? null
+            : Contracts(Target.ContractModel, args.Bool("checkUses") ?? false);
 
         _hidden = 0;
         _exception = null;
@@ -1575,6 +1582,14 @@ internal sealed partial class DebugSession
     {
         Trs80Model2DebugTarget target = Trs80Model2DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? 0);
+        return target;
+    }
+
+    // The Lisa stops where its 68000 takes the reset exception, unless bootSeconds runs it on.
+    private static LisaDebugTarget LaunchLisa(JsonObject args)
+    {
+        LisaDebugTarget target = LisaDebugTarget.Launch(args);
+        if (args.Double("bootSeconds") is > 0 and var seconds) { target.Boot(seconds); }
         return target;
     }
 
@@ -2288,10 +2303,9 @@ internal sealed partial class DebugSession
         return true;
     }
 
-    // Runs the rest of the current instruction, or the next one, or an interrupt's response. A Z80 interrupt
-    // response, which counts as an instruction, and an indexed bit instruction together stay under 64.
-    private const int InstructionCycleBudget = 64;
-
+    // Runs the rest of the current instruction, or the next one, or an interrupt's response, within the CPU's
+    // InstructionSteps. A Z80 interrupt response, which counts as an instruction, and an indexed bit instruction
+    // together stay under the 64 most CPUs take.
     private bool Execute(bool allowMediaSkip = false, IDebugTarget? stepped = null)
     {
         Invalidate();
@@ -2329,7 +2343,8 @@ internal sealed partial class DebugSession
         ulong steppedFrom = steppedZ80?.Instructions ?? 0;
         bool steppedLeft = stepped is { IsInstructionBoundary: false, IsIdle: false };
 
-        for (int count = 0; count < InstructionCycleBudget; count++)
+        int budget = cpu.InstructionSteps;
+        for (int count = 0; count < budget; count++)
         {
             if (cpu.CycleBreak() is { } beam && BeamStop(beam) is { } stop)
             {
@@ -2481,7 +2496,7 @@ internal sealed partial class DebugSession
             if (cpu.IsHeld) { return true; }
         }
 
-        throw new InvalidOperationException($"Instruction execution exceeded its {InstructionCycleBudget}-cycle budget.");
+        throw new InvalidOperationException($"Instruction execution exceeded its {budget}-step budget.");
     }
 
     // Counts the T-states the Z80 runs finishing its instruction beside the 6502 on that instruction's line, in
@@ -2568,15 +2583,21 @@ internal sealed partial class DebugSession
 
                 _pendingLineCycles += held;
                 _sourceCyclesDirty |= _coprocessorCallCycles.Observe(
-                    (ushort)pc, z80.CallAt(pc)?.Length, stack, z80.TStates - held, _cycleSource);
+                    pc, z80.CallAt(pc)?.Length, stack, z80.TStates - held, _cycleSource);
             }
 
             return true;
         }
 
         (uint Target, int Length)? call = Target.CallAt(pc);
-        // Calls' cycles are kept by 16-bit return address, as the call stacks are, until they widen for a wider CPU.
-        _sourceCyclesDirty |= _callCycles.Observe((ushort)pc, call?.Length, stack, Target.CycleCount, _cycleSource);
+        _sourceCyclesDirty |= _callCycles.Observe(
+            pc,
+            call?.Length,
+            stack,
+            Target.CycleCount,
+            _cycleSource,
+            Target.InstructionSet.AddressMask);
+
         if (_contracts is not { } contracts || !contracts.Observes(stack, call is not null)) { return true; }
         if (_peek?.Target != _target) { _peek = Target.Peek; }
         if (_peek is { } peek && contracts.Observe(cpu.Frame, call, peek) is { Count: > 0 } broken)

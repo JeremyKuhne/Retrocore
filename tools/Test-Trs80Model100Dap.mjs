@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// TRS-80 Model 100 DAP integration. A launch with no ROM says which ROM it needs, and roms sdk is refused, as the ROM
-// has no SDK source. The launches with the ROM pass roms dumps, and the host finds it. With the US Model 100's ROM in
+// TRS-80 Model 100 DAP integration. A launch with an empty romDirectory says which ROM it needs, and roms sdk
+// boots the ROM built from the SDK's source to its menu. The launches with the dump pass roms dumps, and the host finds it. With the US Model 100's ROM in
 // the external test data (RETROCORE_TRS80M100_ROMS, or the cache's trs80m100-roms folder), the ROM boots to its menu,
 // and an 8085 source loaded at $E000 prints through the ROM's RST 4 onto the LCD; it stops at a breakpoint in its Print
 // routine with the 80C85's call stack and registers, stops in the ROM's LCD routine in the SDK's source for the ROM,

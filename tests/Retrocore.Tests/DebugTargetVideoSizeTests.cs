@@ -86,18 +86,7 @@ public class DebugTargetVideoSizeTests
     private static C64DebugTarget C64() =>
         C64DebugTarget.Launch(new() { ["controllers"] = false, ["sound"] = "off" });
 
-    // The Model 100 needs its ROM, which isn't part of Retrocore; without it the test is inconclusive.
-    private static Trs80Model100DebugTarget Model100()
-    {
-        string rom = Path.Join(Path.GetTempPath(), $"retrocore-m100-{Guid.NewGuid():N}.bin");
-        File.WriteAllBytes(rom, Trs80Model100RomTests.Rom("m100.bin"));
-        try
-        {
-            return Trs80Model100DebugTarget.Launch(new() { ["rom"] = rom, ["sound"] = "off" });
-        }
-        finally
-        {
-            File.Delete(rom);
-        }
-    }
+    // The Model 100 on the ROM built from the SDK's source, so the test needs no dump.
+    private static Trs80Model100DebugTarget Model100() =>
+        Trs80Model100DebugTarget.Launch(new() { ["roms"] = "sdk", ["sound"] = "off" });
 }

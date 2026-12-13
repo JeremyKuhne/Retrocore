@@ -23,7 +23,7 @@ SDK's build otherwise. A launch finds the dump as:
   or as `m100.bin` (`m100rom.bin`) and `t102.bin` (`t102_rom.bin`, `m102rom.bin`).
 
 A `romDirectory` or `RETROCORE_TRS80M100_ROMS` that names a folder must hold the dump; only the cache's folder falls
-back to the SDK's build when the dump is not there. The Hardware view's ROM row says when the ROM was built.
+back to the SDK's build when the dump is not there or cannot be read (not 32 KB, say). The Hardware view's ROM row says when the ROM was built.
 
 `model` picks which: `100` (the default) or `102`. The dumps known here are the US Model 100's (CRC32 `730a3611`)
 and the US Tandy 102's (`08e9f89c`), as MAME has them; other 32 KB ROMs, such as the regional and Y2K-patched ones,
@@ -98,7 +98,7 @@ view and breakpoints as the other machines:
 ```
 
 - `model`: `100` or `102`;
-- `rom`, `romDirectory`: the ROM, as above; `roms`, if given, is `dumps`;
+- `rom`, `romDirectory`, `roms`, `sdkRoms`: the ROM, as above;
 - `ramKilobytes`: 8, 16, 24 or 32;
 - `optionRom`: an option ROM's file;
 - `ramImage`: a file that keeps the RAM between sessions, as the battery does. When it exists, it is loaded before the
@@ -287,8 +287,8 @@ to a TPDD-2, are untested.
 ## The ROM's source
 
 The SDK has the ROM as source, [`Model100.asm`](../src/Retrocore.Machines.Trs80Model100/Roms/Model100.asm) and its
-modules, which assemble byte for byte to the US Model 100's ROM and, with `MODEL = 102`, to the Tandy 102's. A
-session running either ROM debugs in it: breakpoints, stepping and the call stack go through the ROM by its names,
+modules, which assemble byte for byte to the US Model 100's ROM and, with `MODEL = 102`, to the Tandy 102's. A launch
+without a dump boots from that build. A session running either ROM, the build or the dump, debugs in it: breakpoints, stepping and the call stack go through the ROM by its names,
 such as `LCD` (Tandy's documented entry that `RST 4` reaches), `NEWSTT` and `CRUNCH`. Another dump of the ROM, such
 as a regional or patched one, runs without it.
 

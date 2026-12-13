@@ -78,7 +78,7 @@ public sealed class Trs80Model100DebugTargetTests
             {
                 JsonObject dumps = new() { ["roms"] = roms, ["rom"] = rom, ["sound"] = "off" };
                 Trs80Model100DebugTarget target = Trs80Model100DebugTarget.Launch(dumps);
-                target.Hardware().Single(row => row.Id == "rom").Value.Should().NotContain("SDK");
+                target.Hardware().Single(row => row.Id == "rom").Value.Should().Contain("not a dump known here").And.NotContain("SDK");
             }
         }
         finally

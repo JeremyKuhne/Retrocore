@@ -195,7 +195,7 @@ internal sealed partial class Trs80Model100DebugTarget
 
             if (roms == "sdk")
             {
-                throw new ArgumentException("rom names a dump, and roms is sdk, which builds the ROM from its source: give one.");
+                throw new ArgumentException("rom names a dump, and roms is sdk, which builds the ROM from its source: give rom, or roms sdk, not both.");
             }
 
             // A path, or a name in the ROM folder or its MAME and fixture folders.

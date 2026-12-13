@@ -104,13 +104,13 @@ internal sealed partial class Trs80Model100DebugTarget
     public DebugFrame Frame => AltairDebugTarget.FrameOf(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
         set
         {
             I8080Registers registers = _machine.Processor.Registers;
-            registers.PC = value;
+            registers.PC = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -190,7 +190,7 @@ internal sealed partial class Trs80Model100DebugTarget
         register.Bits >= 16 && register.Name != "PSW" ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address)
+    public (ushort Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return I8080CallStack.CallLength(opcode, is8085: true) switch
@@ -202,7 +202,7 @@ internal sealed partial class Trs80Model100DebugTarget
     }
 
     /// <inheritdoc/>
-    public string? Trap(ushort address) => null;
+    public string? Trap(uint address) => null;
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -271,7 +271,7 @@ internal sealed partial class Trs80Model100DebugTarget
     }
 
     /// <inheritdoc/>
-    public bool InRom(ushort address) => _machine.Bus.Area(address) is Trs80Model100MemoryArea.Rom or Trs80Model100MemoryArea.OptionRom;
+    public bool InRom(uint address) => _machine.Bus.Area((ushort)address) is Trs80Model100MemoryArea.Rom or Trs80Model100MemoryArea.OptionRom;
 
     /// <inheritdoc/>
     /// <remarks>

@@ -67,7 +67,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     public abstract DebugFrame Frame { get; }
 
     /// <inheritdoc/>
-    public abstract ushort ProgramCounter { get; set; }
+    public abstract uint ProgramCounter { get; set; }
 
     /// <inheritdoc/>
     public abstract bool IsTakingInterrupt { get; }
@@ -122,13 +122,13 @@ internal abstract class Osi400DebugTarget<TStepper>
     public virtual int? PointsTo(Isa.IsaRegister register, long value) => register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public bool InRom(ushort address) => _machine.Bus.Area(address) is Osi400MemoryArea.Prom or Osi400MemoryArea.SecondProm;
+    public bool InRom(uint address) => _machine.Bus.Area((ushort)address) is Osi400MemoryArea.Prom or Osi400MemoryArea.SecondProm;
 
     /// <inheritdoc/>
-    public abstract (ushort Target, int Length)? CallAt(ushort address);
+    public abstract (ushort Target, int Length)? CallAt(uint address);
 
     /// <inheritdoc/>
-    public abstract string? Trap(ushort address);
+    public abstract string? Trap(uint address);
 
     /// <inheritdoc/>
     public void Boot(double seconds)

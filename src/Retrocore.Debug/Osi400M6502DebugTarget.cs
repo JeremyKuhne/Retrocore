@@ -47,13 +47,13 @@ internal sealed partial class Osi400M6502DebugTarget : Osi400DebugTarget<Mos6502
     public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public override ushort ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
         {
             ProcessorRegisters registers = _machine.Processor.Registers;
-            registers.ProgramCounter = value;
+            registers.ProgramCounter = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -83,12 +83,12 @@ internal sealed partial class Osi400M6502DebugTarget : Osi400DebugTarget<Mos6502
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public override (ushort Target, int Length)? CallAt(ushort address) => Peek(address) == JsrOpcode
+    public override (ushort Target, int Length)? CallAt(uint address) => Peek(address) == JsrOpcode
         ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3)
         : null;
 
     /// <inheritdoc/>
-    public override string? Trap(ushort address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public override string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
     private protected override string Model => Osi400Launch.M6502;

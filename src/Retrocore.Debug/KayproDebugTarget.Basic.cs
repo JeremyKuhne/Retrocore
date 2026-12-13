@@ -205,9 +205,9 @@ internal sealed partial class KayproDebugTarget
     ///   machine code steps over.
     ///  </para>
     /// </remarks>
-    public bool InRom(ushort address)
+    public bool InRom(uint address)
     {
-        if (_machine.Bus.Area(address) == KayproMemoryArea.Rom) { return true; }
+        if (_machine.Bus.Area((ushort)address) == KayproMemoryArea.Rom) { return true; }
         if (!MbasicActive) { return false; }
         int bdos = Word(6);
         return address is >= KayproSdkModules.MbasicOrigin and < KayproSdkModules.MbasicOrigin + KayproSdkModules.MbasicSize

@@ -14,9 +14,9 @@ internal sealed partial class DebugSession
     private sealed record BankMemory(DebugMemoryBank Bank) : IDebugMemory
     {
         /// <inheritdoc/>
-        public byte Peek(ushort address) => Bank.Peek(address) ?? 0xFF;
+        public byte Peek(uint address) => Bank.Peek((ushort)address) ?? 0xFF;
 
         /// <inheritdoc/>
-        public Enum ReadArea(ushort address) => Bank.AreaOf(address) ?? Unmapped.None;
+        public Enum ReadArea(uint address) => Bank.AreaOf((ushort)address) ?? Unmapped.None;
     }
 }

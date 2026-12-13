@@ -94,13 +94,13 @@ internal sealed partial class CocoDebugTarget
     public int StackPointer => _machine.Processor.Registers.S;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
         set
         {
             M6809Registers registers = _machine.Processor.Registers;
-            registers.PC = value;
+            registers.PC = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -228,11 +228,11 @@ internal sealed partial class CocoDebugTarget
         register.Bits >= 16 && register.Name != "D" ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address) =>
-        M6809CallStack.CallAt(this, address, _machine.Processor.Registers.DP);
+    public (ushort Target, int Length)? CallAt(uint address) =>
+        M6809CallStack.CallAt(this, (ushort)address, _machine.Processor.Registers.DP);
 
     /// <inheritdoc/>
-    public string? Trap(ushort address) => null;
+    public string? Trap(uint address) => null;
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.VideoOutput as Machines.ICharacterSet;

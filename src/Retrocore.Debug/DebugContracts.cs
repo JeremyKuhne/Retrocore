@@ -62,7 +62,7 @@ internal sealed class DebugContracts
     /// <param name="call">The call the instruction makes, or null.</param>
     /// <param name="peek">Reads memory without side effects.</param>
     /// <returns>The broken promises of a call that returned here, or none.</returns>
-    internal IReadOnlyList<string> Observe(in DebugFrame registers, (ushort Target, int Length)? call, Func<ushort, byte> peek)
+    internal IReadOnlyList<string> Observe(in DebugFrame registers, (ushort Target, int Length)? call, Func<uint, byte> peek)
     {
         // Most instructions return no call, so they share the empty list rather than each allocating one.
         IReadOnlyList<string> broken = [];
@@ -102,7 +102,7 @@ internal sealed class DebugContracts
         in DebugFrame entry,
         in DebugFrame exit,
         byte[] memory,
-        Func<ushort, byte> peek)
+        Func<uint, byte> peek)
     {
         List<string>? broken = null;
         void Report(string item, long before, long after) =>

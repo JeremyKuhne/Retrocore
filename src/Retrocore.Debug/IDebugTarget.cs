@@ -78,7 +78,7 @@ internal interface IDebugTarget : IDebugMemory
     /// <summary>
     ///  Gets or sets the program counter.
     /// </summary>
-    ushort ProgramCounter { get; set; }
+    uint ProgramCounter { get; set; }
 
     /// <summary>
     ///  Gets the stack pointer, as <see cref="Frame"/> has it, without reading the other registers.
@@ -234,7 +234,7 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
-    string KindAt(ushort address)
+    string KindAt(uint address)
     {
         IMemoryInspection memory = MemoryInspection;
         return KindName(memory.KindAt(address), memory.IsVideo(memory.ReadArea(address)));
@@ -439,7 +439,7 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>Whether it is ROM, or what the target counts with it.</returns>
-    bool InRom(ushort address) => false;
+    bool InRom(uint address) => false;
 
     /// <summary>
     ///  Puts BASIC at its prompt, as after an error or a typed line: resets its stack and flags, marks direct
@@ -485,21 +485,21 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="address">The instruction's address.</param>
     /// <returns>The routine it calls and the instruction's length, or null when it is not a call.</returns>
-    (ushort Target, int Length)? CallAt(ushort address);
+    (ushort Target, int Length)? CallAt(uint address);
 
     /// <summary>
     ///  Describes the trap an instruction would take, such as the 6502's BRK, for the BRK filter to stop at.
     /// </summary>
     /// <param name="address">The instruction's address.</param>
     /// <returns>The stop's description, or null when it does not trap.</returns>
-    string? Trap(ushort address);
+    string? Trap(uint address);
 
     /// <summary>
     ///  Names the operating system call an instruction makes, such as an Apple III program's BRK into SOS.
     /// </summary>
     /// <param name="address">The instruction's address.</param>
     /// <returns>The call's name and number, or null when it makes none.</returns>
-    (string Name, byte Number)? SystemCall(ushort address) => null;
+    (string Name, byte Number)? SystemCall(uint address) => null;
 
     /// <summary>
     ///  Describes the operating system call an instruction makes with its main parameters, for a log message's
@@ -507,7 +507,7 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="address">The instruction's address.</param>
     /// <returns>The description, or null when it makes none.</returns>
-    string? DescribeSystemCall(ushort address) => null;
+    string? DescribeSystemCall(uint address) => null;
 
     /// <summary>
     ///  Gets whether the machine has a video beam that scanline breakpoints can stop on.
@@ -533,7 +533,7 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="value">The value.</param>
-    void Poke(ushort address, byte value);
+    void Poke(uint address, byte value);
 
     /// <summary>
     ///  Gets whether <see cref="Poke"/> can write an address now: whether it reads RAM rather than ROM, I/O or
@@ -541,7 +541,7 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>Whether a write would succeed.</returns>
-    bool CanPoke(ushort address);
+    bool CanPoke(uint address);
 
     /// <summary>
     ///  Gets the characters the machine's text screen shows for its bytes, for memory views; null when the
@@ -556,7 +556,7 @@ internal interface IDebugTarget : IDebugMemory
     /// <param name="xByte">The X-byte; without bit 7, the address as mapped now.</param>
     /// <param name="address">The address.</param>
     /// <returns>The value.</returns>
-    byte PeekFar(byte xByte, ushort address) => Peek(address);
+    byte PeekFar(byte xByte, uint address) => Peek(address);
 
     /// <summary>
     ///  Writes memory through an Apple III extended address.
@@ -564,7 +564,7 @@ internal interface IDebugTarget : IDebugMemory
     /// <param name="xByte">The X-byte; without bit 7, the address as mapped now.</param>
     /// <param name="address">The address.</param>
     /// <param name="value">The value.</param>
-    void PokeFar(byte xByte, ushort address, byte value) => Poke(address, value);
+    void PokeFar(byte xByte, uint address, byte value) => Poke(address, value);
 
     /// <summary>
     ///  Copies a program into RAM.

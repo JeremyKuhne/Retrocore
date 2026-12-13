@@ -829,7 +829,7 @@ internal sealed partial class DebugSession
     {
         if (ActiveBasic is null
             || !Target.IsInstructionBoundary
-            || Target.BasicStatementStart(Target.ProgramCounter) is null
+            || Target.BasicStatementStart((ushort)Target.ProgramCounter) is null
             || BasicDirect)
         {
             throw new InvalidOperationException(NotAtStatement);

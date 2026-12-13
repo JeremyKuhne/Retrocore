@@ -442,7 +442,7 @@ internal sealed partial class DebugSession
                 bool between = BasicDirect
                     || (ActiveBasic is not null
                         && Target.IsInstructionBoundary
-                        && Target.BasicStatementStart(Target.ProgramCounter) is not null);
+                        && Target.BasicStatementStart((ushort)Target.ProgramCounter) is not null);
 
                 if (!between) { throw new InvalidOperationException(NewVariableBetween); }
                 variable = variables.Create(name);

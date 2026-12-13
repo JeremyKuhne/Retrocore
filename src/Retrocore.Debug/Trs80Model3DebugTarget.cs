@@ -93,13 +93,13 @@ internal sealed partial class Trs80Model3DebugTarget
     public int StackPointer => _machine.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
         set
         {
             Z80Registers registers = _machine.Processor.Registers;
-            registers.PC = value;
+            registers.PC = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -172,7 +172,7 @@ internal sealed partial class Trs80Model3DebugTarget
     internal void RunTapeBootCycles(int cycles) => Stepper.RunTapeBoot(cycles);
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address)
+    public (ushort Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return Z80CallStack.CallLength(opcode) switch
@@ -184,7 +184,7 @@ internal sealed partial class Trs80Model3DebugTarget
     }
 
     /// <inheritdoc/>
-    public string? Trap(ushort address) => null;
+    public string? Trap(uint address) => null;
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
@@ -358,7 +358,7 @@ internal sealed partial class Trs80Model3DebugTarget
     }
 
     /// <inheritdoc/>
-    public bool InRom(ushort address) => _machine.Bus.Area(address) == Trs80Model3MemoryArea.Rom;
+    public bool InRom(uint address) => _machine.Bus.Area((ushort)address) == Trs80Model3MemoryArea.Rom;
 
     /// <inheritdoc/>
     public IEnumerable<(string Event, JsonObject Body)> StatusEvents()

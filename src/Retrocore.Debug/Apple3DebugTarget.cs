@@ -153,13 +153,13 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     public int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
         {
             ProcessorRegisters registers = _machine.Processor.Registers;
-            registers.ProgramCounter = value;
+            registers.ProgramCounter = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -312,10 +312,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     public IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
+    public byte Peek(uint address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => _machine.Bus.ReadArea(address);
+    public Enum ReadArea(uint address) => _machine.Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -387,7 +387,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address) =>
+    public (ushort Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
@@ -397,7 +397,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   too, since a program makes it to be stopped.
     ///  </para>
     /// </remarks>
-    public string? Trap(ushort address)
+    public string? Trap(uint address)
     {
         if (Peek(address) != BrkOpcode) { return null; }
         byte zeroPage = _machine.Bus.ZeroPage;
@@ -410,7 +410,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public (string Name, byte Number)? SystemCall(ushort address)
+    public (string Name, byte Number)? SystemCall(uint address)
     {
         if (Peek(address) != BrkOpcode || _machine.Bus.ZeroPage != SosCalls.CallerZeroPage) { return null; }
         byte number = Peek((ushort)(address + 1));
@@ -418,8 +418,8 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public string? DescribeSystemCall(ushort address) =>
-        SystemCall(address) is { } call ? SosCalls.Describe(call.Number, address, ReadFar) : null;
+    public string? DescribeSystemCall(uint address) =>
+        SystemCall(address) is { } call ? SosCalls.Describe(call.Number, (ushort)address, ReadFar) : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -427,14 +427,14 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   Extended addressing applies above the zero page; with X-byte 0, or below $0100, the address is as mapped now.
     ///  </para>
     /// </remarks>
-    public byte PeekFar(byte xByte, ushort address) => ReadFar(xByte, address);
+    public byte PeekFar(byte xByte, uint address) => ReadFar(xByte, (ushort)address);
 
     /// <inheritdoc/>
-    public void PokeFar(byte xByte, ushort address, byte value)
+    public void PokeFar(byte xByte, uint address, byte value)
     {
         if ((xByte & 0x80) != 0 && address >= 0x100)
         {
-            _machine.Bus.Ram[_machine.Bus.ExtendedOffset(xByte, address)] = value;
+            _machine.Bus.Ram[_machine.Bus.ExtendedOffset(xByte, (ushort)address)] = value;
         }
         else
         {
@@ -455,7 +455,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   EXFN switched in.
     ///  </para>
     /// </remarks>
-    public bool InRom(ushort address) => ReadArea(address) is Apple3MemoryArea.Rom
+    public bool InRom(uint address) => ReadArea(address) is Apple3MemoryArea.Rom
         || address >= SosKernelStart
         || (address is >= Apple3SdkModules.BusinessBasicOrigin and < BusinessBasicEnd
             && BusinessBasicActive
@@ -463,19 +463,19 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
 
     /// <inheritdoc/>
     /// <exception cref="ArgumentException">The address reads ROM, I/O or nothing.</exception>
-    public void Poke(ushort address, byte value)
+    public void Poke(uint address, byte value)
     {
         Apple3Bus bus = _machine.Bus;
         if (!CanPoke(address))
         {
-            throw new ArgumentException($"${address:X4} reads {bus.ReadArea(address)} now, not RAM.");
+            throw new ArgumentException($"${address:X4} reads {bus.ReadArea((ushort)address)} now, not RAM.");
         }
 
         MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
+    public bool CanPoke(uint address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -564,7 +564,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
         get
         {
             // This branch shape only requests a scan; it does not establish keyboard demand.
-            ushort pc = ProgramCounter;
+            ushort pc = (ushort)ProgramCounter;
             return _sosDrivers is { Console: null }
                 && pc is >= 0x2000 and <= 0x9FFB
                 && Peek(pc) == 0xAD

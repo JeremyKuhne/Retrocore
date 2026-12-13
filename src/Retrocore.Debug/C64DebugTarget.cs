@@ -132,13 +132,13 @@ internal sealed partial class C64DebugTarget
     public int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
         {
             ProcessorRegisters registers = _machine.Processor.Registers;
-            registers.ProgramCounter = value;
+            registers.ProgramCounter = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -206,7 +206,7 @@ internal sealed partial class C64DebugTarget
     public IReadOnlyList<DebugChip> Chips { get; }
 
     /// <inheritdoc/>
-    public Enum WriteArea(ushort address) => _machine.Bus.WriteArea(address);
+    public Enum WriteArea(uint address) => _machine.Bus.WriteArea((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -239,7 +239,7 @@ internal sealed partial class C64DebugTarget
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address) =>
+    public (ushort Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode
             ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3)
             : null;
@@ -251,7 +251,7 @@ internal sealed partial class C64DebugTarget
     ///   RESTORE take.
     ///  </para>
     /// </remarks>
-    public string? Trap(ushort address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -261,8 +261,8 @@ internal sealed partial class C64DebugTarget
     ///   cartridge is the program being debugged, not ROM to step over.
     ///  </para>
     /// </remarks>
-    public bool InRom(ushort address) =>
-        _machine.Bus.Area(address) is C64MemoryArea.Basic or C64MemoryArea.Kernal || InChrget(address);
+    public bool InRom(uint address) =>
+        _machine.Bus.Area((ushort)address) is C64MemoryArea.Basic or C64MemoryArea.Kernal || InChrget((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>

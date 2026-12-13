@@ -93,13 +93,13 @@ internal sealed partial class BbcDebugTarget
     public int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public ushort ProgramCounter
+    public uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
         {
             ProcessorRegisters registers = _machine.Processor.Registers;
-            registers.ProgramCounter = value;
+            registers.ProgramCounter = (ushort)value;
             _machine.Processor.Registers = registers;
         }
     }
@@ -161,7 +161,7 @@ internal sealed partial class BbcDebugTarget
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(ushort address) =>
+    public (ushort Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
@@ -170,14 +170,14 @@ internal sealed partial class BbcDebugTarget
     ///   The MOS and the languages raise errors with BRK: an error number and a message, ending in a zero, follow it.
     ///  </para>
     /// </remarks>
-    public string? Trap(ushort address)
+    public string? Trap(uint address)
     {
         if (Peek(address) != BrkOpcode) { return null; }
 
         // BASIC's own messages hold its keywords as tokens, such as "No " then FN's; the MOS's and the DFS's are text.
         bool basic = address is >= 0x8000 and < 0xC000 && BasicPagedIn;
         System.Text.StringBuilder message = new();
-        for (int at = address + 2; at < address + 2 + 255 && Peek((ushort)at) is byte value and not 0; at++)
+        for (int at = (int)address + 2; at < (int)address + 2 + 255 && Peek((ushort)at) is byte value and not 0; at++)
         {
             if (basic && BasicDialect.BbcBasic.Keyword(value) is { Length: > 0 } word) { message.Append(word); }
             else { message.Append(value is >= 0x20 and < 0x7F ? (char)value : '?'); }
@@ -187,7 +187,7 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool InRom(ushort address) => _machine.Bus.Area(address) is not BbcMemoryArea.Ram and not BbcMemoryArea.None;
+    public bool InRom(uint address) => _machine.Bus.Area((ushort)address) is not BbcMemoryArea.Ram and not BbcMemoryArea.None;
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -240,7 +240,7 @@ internal sealed partial class BbcDebugTarget
     public bool SupportsGuestInput => true;
 
     /// <inheritdoc/>
-    public GuestInputPath? WaitingForInput() => _mosInput?.Waiting(ProgramCounter);
+    public GuestInputPath? WaitingForInput() => _mosInput?.Waiting((ushort)ProgramCounter);
 
     /// <inheritdoc/>
     public bool SetFastIo(bool enabled)

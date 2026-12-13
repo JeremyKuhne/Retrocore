@@ -229,11 +229,11 @@ public class DebugCallStackTests
         reference.Machine.Processor.Signals = ProcessorSignals.NonMaskableInterrupt;
         batched.Machine.Processor.Signals = ProcessorSignals.NonMaskableInterrupt;
         Compare(1, frames: 2);
-        batched.BasicStatementStart(batched.ProgramCounter).Should().NotBeNull();
+        batched.BasicStatementStart((ushort)batched.ProgramCounter).Should().NotBeNull();
         Compare(4, frames: 2); // The NMI is still stacking its return state.
         Compare(3, frames: 3);
         Compare(8, frames: 2); // NOP, then RTI back to GONE: no new BASIC statement began.
-        batched.BasicStatementStart(batched.ProgramCounter).Should().BeNull();
+        batched.BasicStatementStart((ushort)batched.ProgramCounter).Should().BeNull();
         Compare(8, frames: 1); // NOP, then RTS to the JAM.
 
         Action step = () =>

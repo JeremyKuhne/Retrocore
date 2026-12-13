@@ -97,7 +97,7 @@ internal abstract class FrameTracker : IDebugCallStack
     }
 
     /// <inheritdoc/>
-    public (ushort Address, int StackPointer)? ReturnTarget()
+    public (uint Address, int StackPointer)? ReturnTarget()
     {
         Prune();
         return Calls.All.Count == 0 ? null : (Calls.All[^1].Return, Calls.All[^1].Caller.StackPointer);

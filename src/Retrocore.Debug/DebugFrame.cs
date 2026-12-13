@@ -10,7 +10,8 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   Values are held by their index in the instruction set's register list, so one fixed-size value serves
-///   every CPU without allocating as the debugger observes each instruction.
+///   every CPU without allocating as the debugger observes each instruction. Each holds up to 32 bits, as a 68000's
+///   registers do.
 ///  </para>
 /// </remarks>
 internal struct DebugFrame
@@ -25,7 +26,7 @@ internal struct DebugFrame
     /// <summary>
     ///  Gets or sets the program counter.
     /// </summary>
-    internal ushort ProgramCounter { readonly get; set; }
+    internal uint ProgramCounter { readonly get; set; }
 
     /// <summary>
     ///  Gets or sets the stack pointer, which grows down.
@@ -36,7 +37,7 @@ internal struct DebugFrame
     ///  Gets or sets the register at an index of the instruction set's register list.
     /// </summary>
     /// <param name="index">The index.</param>
-    internal ushort this[int index]
+    internal uint this[int index]
     {
         readonly get => _values[index];
         set => _values[index] = value;

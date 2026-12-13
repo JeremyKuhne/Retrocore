@@ -61,7 +61,7 @@ internal sealed class M6800CallStack : FrameTracker
         bool interrupt = false,
         byte? opcode = null)
     {
-        ushort pc = before.ProgramCounter;
+        ushort pc = (ushort)before.ProgramCounter;
         int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
         int slot = (after.StackPointer + StackedProgramCounter) & 0xFFFF;
         byte ran = fromWait || interrupt ? (byte)0 : opcode ?? _memory.Peek(pc);

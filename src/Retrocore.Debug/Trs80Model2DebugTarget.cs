@@ -162,7 +162,7 @@ internal sealed partial class Trs80Model2DebugTarget
         register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(uint address)
+    public (uint Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return Z80CallStack.CallLength(opcode) switch

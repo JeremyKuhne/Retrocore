@@ -125,7 +125,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     public bool InRom(uint address) => _machine.Bus.Area((ushort)address) is Osi400MemoryArea.Prom or Osi400MemoryArea.SecondProm;
 
     /// <inheritdoc/>
-    public abstract (ushort Target, int Length)? CallAt(uint address);
+    public abstract (uint Target, int Length)? CallAt(uint address);
 
     /// <inheritdoc/>
     public abstract string? Trap(uint address);

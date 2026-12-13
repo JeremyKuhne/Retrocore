@@ -485,7 +485,7 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="address">The instruction's address.</param>
     /// <returns>The routine it calls and the instruction's length, or null when it is not a call.</returns>
-    (ushort Target, int Length)? CallAt(uint address);
+    (uint Target, int Length)? CallAt(uint address);
 
     /// <summary>
     ///  Describes the trap an instruction would take, such as the 6502's BRK, for the BRK filter to stop at.

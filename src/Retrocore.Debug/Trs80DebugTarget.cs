@@ -193,7 +193,7 @@ internal sealed partial class Trs80DebugTarget
     internal void RunTapeBootCycles(int cycles) => Stepper.RunTapeBoot(cycles);
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(uint address)
+    public (uint Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return Z80CallStack.CallLength(opcode) switch

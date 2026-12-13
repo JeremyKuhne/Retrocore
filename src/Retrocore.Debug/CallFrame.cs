@@ -23,7 +23,7 @@ namespace Retrocore.Debug;
 internal readonly record struct CallFrame(
     ulong Identity,
     DebugFrame Caller,
-    ushort Return,
+    uint Return,
     int Top,
     int Stack,
     int Slot,

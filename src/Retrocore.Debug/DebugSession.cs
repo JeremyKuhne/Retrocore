@@ -1727,7 +1727,7 @@ internal sealed partial class DebugSession
         DebugFrame[] cpuFrames = FramesOf(thread);
         for (int cpu = 0; cpu < cpuFrames.Length; cpu++)
         {
-            ushort pc = cpuFrames[cpu].ProgramCounter;
+            ushort pc = (ushort)cpuFrames[cpu].ProgramCounter;
             if (_debug.Position(view, pc) is not { } position)
             {
                 frames.Add(new(cpu, pc, Line: null));
@@ -2191,7 +2191,7 @@ internal sealed partial class DebugSession
             }
 
             DebugFrame r = cpu.Frame;
-            DebugPosition? now = _debug.Position(cpu, r.ProgramCounter);
+            DebugPosition? now = _debug.Position(cpu, (ushort)r.ProgramCounter);
 
             // Step over and out never stop inside a call or interrupt entered during the step while it is tracked,
             // even suspended while its routine runs on another stack; one lost no longer holds them. Step out ends
@@ -2575,7 +2575,7 @@ internal sealed partial class DebugSession
             return true;
         }
 
-        (ushort Target, int Length)? call = Target.CallAt(pc);
+        (uint Target, int Length)? call = Target.CallAt(pc);
         _sourceCyclesDirty |= _callCycles.Observe(pc, call?.Length, stack, Target.CycleCount, _cycleSource);
         if (_contracts is not { } contracts || !contracts.Observes(stack, call is not null)) { return true; }
         if (_peek?.Target != _target) { _peek = Target.Peek; }

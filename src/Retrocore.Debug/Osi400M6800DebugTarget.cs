@@ -76,7 +76,7 @@ internal sealed partial class Osi400M6800DebugTarget : Osi400DebugTarget<M6800St
     public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "X"];
 
     /// <inheritdoc/>
-    public override (ushort Target, int Length)? CallAt(uint address) => M6800CallStack.CallAt(this, (ushort)address);
+    public override (uint Target, int Length)? CallAt(uint address) => M6800CallStack.CallAt(this, (ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>

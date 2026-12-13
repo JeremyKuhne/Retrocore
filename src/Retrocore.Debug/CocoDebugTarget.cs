@@ -228,7 +228,7 @@ internal sealed partial class CocoDebugTarget
         register.Bits >= 16 && register.Name != "D" ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(uint address) =>
+    public (uint Target, int Length)? CallAt(uint address) =>
         M6809CallStack.CallAt(this, (ushort)address, _machine.Processor.Registers.DP);
 
     /// <inheritdoc/>

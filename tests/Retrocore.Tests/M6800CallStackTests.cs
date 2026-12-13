@@ -38,7 +38,7 @@ public class M6800CallStackTests
         M6800CallStack calls = new(memory);
 
         calls.Complete(Frame(0x1000, Top), Frame(0x2000, CallStack));
-        calls.ReturnTarget().Should().Be((back, Top));
+        calls.ReturnTarget().Should().Be(((uint)back, Top));
 
         calls.Complete(Frame(0x2000, CallStack), Frame(back, Top));
         calls.Depth().Should().Be(0);
@@ -56,7 +56,7 @@ public class M6800CallStackTests
         M6800CallStack calls = new(memory);
 
         calls.Complete(Frame(0x1000, Top), Frame(0x3000, InterruptStack));
-        calls.ReturnTarget().Should().Be(((ushort)0x1001, Top));
+        calls.ReturnTarget().Should().Be(((uint)0x1001, Top));
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public class M6800CallStackTests
         M6800CallStack calls = new(memory);
 
         calls.Complete(Frame(0x1000, Top), Frame(0x3000, InterruptStack), interrupt: true);
-        calls.ReturnTarget().Should().Be(((ushort)0x1000, Top));
+        calls.ReturnTarget().Should().Be(((uint)0x1000, Top));
 
         calls.Complete(Frame(0x3000, InterruptStack), Frame(0x1000, Top));
         calls.Depth().Should().Be(0);
@@ -93,7 +93,7 @@ public class M6800CallStackTests
         M6800CallStack calls = new(memory);
 
         calls.Complete(Frame(0x1001, InterruptStack), Frame(0x3000, InterruptStack), fromWait: true);
-        calls.ReturnTarget().Should().Be(((ushort)0x1001, Top));
+        calls.ReturnTarget().Should().Be(((uint)0x1001, Top));
 
         // The caller's frame shows S as the debugger shows its registers: its S entry, fourth in A B X S CC PC.
         DebugFrame caller = calls.Frames(Frame(0x3000, InterruptStack))[1];
@@ -212,7 +212,7 @@ public class M6800CallStackTests
 
         calls.Depth().Should().Be(CallFrames.MaximumFrames);
         int innermost = Count - 1;
-        calls.ReturnTarget().Should().Be(((ushort)(0x1000 + (3 * innermost) + 3), Top - (2 * innermost)));
+        calls.ReturnTarget().Should().Be(((uint)(0x1000 + (3 * innermost) + 3), Top - (2 * innermost)));
 
         // The outermost kept is the 45th call; the 44 before it went.
         DebugFrame[] frames = calls.Frames(Frame(0x2000, Top - (2 * Count)));

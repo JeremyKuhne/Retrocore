@@ -913,7 +913,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     public Z80Card? InstalledZ80Card => _machine.Bus.SoftCard;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(uint address) =>
+    public (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>

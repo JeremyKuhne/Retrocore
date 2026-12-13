@@ -83,7 +83,7 @@ internal sealed partial class Osi400M6502DebugTarget : Osi400DebugTarget<Mos6502
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public override (ushort Target, int Length)? CallAt(uint address) => Peek(address) == JsrOpcode
+    public override (uint Target, int Length)? CallAt(uint address) => Peek(address) == JsrOpcode
         ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3)
         : null;
 

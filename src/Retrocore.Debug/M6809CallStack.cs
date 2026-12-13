@@ -58,7 +58,7 @@ internal sealed class M6809CallStack : FrameTracker
         byte? opcode = null,
         byte page = 0)
     {
-        ushort pc = before.ProgramCounter;
+        ushort pc = (ushort)before.ProgramCounter;
         int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
         byte ran = interrupt ? (byte)0 : opcode ?? _memory.Peek(pc);
         byte next = interrupt ? (byte)0 : opcode is null ? _memory.Peek((ushort)(pc + 1)) : page;

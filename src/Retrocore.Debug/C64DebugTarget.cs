@@ -239,7 +239,7 @@ internal sealed partial class C64DebugTarget
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (ushort Target, int Length)? CallAt(uint address) =>
+    public (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode
             ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3)
             : null;

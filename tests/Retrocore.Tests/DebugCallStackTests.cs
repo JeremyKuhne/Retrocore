@@ -39,7 +39,7 @@ public class DebugCallStackTests
         DebugRegisters registers = new(M6502Isa.Description);
         registers.Value(frames[0], "X").Should().Be(1);
         registers.Value(frames[1], "X").Should().Be(0);
-        stack.ReturnTarget().Should().Be(((ushort)0x2104, 0xFA));
+        stack.ReturnTarget().Should().Be(((uint)0x2104, 0xFA));
         Advance(machine, stack);
         stack.Frames(M6502Frames.Of(machine.Processor.Registers)).Should().HaveCount(2);
         Advance(machine, stack);
@@ -275,7 +275,7 @@ public class DebugCallStackTests
             batched.IsInstructionBoundary.Should().Be(reference.IsInstructionBoundary);
             batched.Machine.Processor.Registers.Should().Be(reference.Machine.Processor.Registers);
             batched.Machine.Bus.FrameCycle.Should().Be(reference.Machine.Bus.FrameCycle);
-            ushort[] expected = reference.CallStack.Frames(reference.Frame).Select(frame => frame.ProgramCounter).ToArray();
+            uint[] expected = [.. reference.CallStack.Frames(reference.Frame).Select(frame => frame.ProgramCounter)];
             expected.Should().HaveCount(frames);
             batched.CallStack.Frames(batched.Frame).Select(frame => frame.ProgramCounter).Should().Equal(expected);
             batched.CallStack.ReturnTarget().Should().Be(reference.CallStack.ReturnTarget());
@@ -325,11 +325,11 @@ public class DebugCallStackTests
             return (modelI, modelI.RunTapeBootCycles);
         }
 
-        static ushort[] Registers(DebugFrame frame)
+        static uint[] Registers(DebugFrame frame)
         {
-            ushort[] values = new ushort[22];
+            uint[] values = new uint[22];
             for (int index = 0; index < values.Length; index++) { values[index] = frame[index]; }
-            return [frame.ProgramCounter, (ushort)frame.StackPointer, .. values];
+            return [frame.ProgramCounter, (uint)frame.StackPointer, .. values];
         }
     }
 

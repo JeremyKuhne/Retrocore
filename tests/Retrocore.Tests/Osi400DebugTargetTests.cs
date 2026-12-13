@@ -150,7 +150,7 @@ public sealed class Osi400DebugTargetTests
         StepUntil(target, () => target.IsInstructionBoundary);
         target.ProgramCounter.Should().Be(0x1FE0);
         target.CallStack.Depth().Should().Be(1);
-        (target.CallStack.ReturnTarget()?.Address).Should().Be((ushort)0x0201);
+        (target.CallStack.ReturnTarget()?.Address).Should().Be((uint)0x0201);
         (target.CallStack.ReturnTarget()?.StackPointer).Should().Be(0x01FF, "the caller's S is as it was before the WAI");
 
         machine.Processor.Signals &= ~M6800Signals.NonMaskableInterrupt;
@@ -177,7 +177,7 @@ public sealed class Osi400DebugTargetTests
         for (int cycle = 0; cycle < 64 && target.ProgramCounter != 0x1FE0; cycle++) { target.StepCycle(); }
         target.IsInstructionBoundary.Should().BeTrue();
         target.ProgramCounter.Should().Be(0x1FE0);
-        target.CallStack.ReturnTarget().Should().Be(((ushort)0x0200, 0x01FF));
+        target.CallStack.ReturnTarget().Should().Be(((uint)0x0200, 0x01FF));
     }
 
     /// <summary>
@@ -204,7 +204,7 @@ public sealed class Osi400DebugTargetTests
         for (int cycle = 0; cycle < 64 && target.ProgramCounter != 0x1FE0; cycle++) { target.StepCycle(); }
         target.IsInstructionBoundary.Should().BeTrue();
         target.ProgramCounter.Should().Be(0x1FE0);
-        target.CallStack.ReturnTarget().Should().Be(((ushort)0x0200, 0x01FF));
+        target.CallStack.ReturnTarget().Should().Be(((uint)0x0200, 0x01FF));
         target.CallStack.Depth().Should().Be(1, "the HALT hold moves no stack, so the NMI is the only call");
     }
 
@@ -219,13 +219,13 @@ public sealed class Osi400DebugTargetTests
         // JSR $0210, NOP; at $0210, RTS.
         Start(target, [0xBD, 0x02, 0x10, 0x01]);
         target.Load(0x0210, [0x39]);
-        target.CallAt(0x0200).Should().Be(((ushort)0x0210, 3));
+        target.CallAt(0x0200).Should().Be(((uint)0x0210, 3));
         target.CallAt(0x0203).Should().BeNull();
 
         StepInstruction(target);
         target.ProgramCounter.Should().Be(0x0210);
         target.CallStack.Depth().Should().Be(1);
-        (target.CallStack.ReturnTarget()?.Address).Should().Be((ushort)0x0203);
+        (target.CallStack.ReturnTarget()?.Address).Should().Be((uint)0x0203);
 
         StepInstruction(target);
         target.ProgramCounter.Should().Be(0x0203);

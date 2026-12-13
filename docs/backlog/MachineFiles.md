@@ -27,9 +27,9 @@ Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp is to be retired
 | AppleSharp's settings, until it is retired ([decided 2026-12-11](#decided-2026-12-11)) | `%LOCALAPPDATA%\AppleSharp\settings.json` |
 | Fetched ROM dumps, test images and the SDK's boot media | `RETROCORE_CACHE`, by default `%USERPROFILE%\Retrocore` ([BootMedia.cs](../../src/Retrocore.Hosting/Project/BootMedia.cs), [ExternalTestData.cs](../../tests/Retrocore.Tests/ExternalTestData.cs), [MachineLoopCase.cs](../../tests/Retrocore.Perf/MachineLoopCase.cs) and the `tools\` scripts each work it out) |
 
-The debug host and the language server are one executable, `Retrocore.Debug`, and Retrocore Desktop references it,
-so the three hosts already share `LocalData`, `RecoveryJournal` and `MediaHistory`. AppleSharp, which is to be
-retired, references none of it.
+The debug host and the language server are one executable, `Retrocore.Debug`; it and Retrocore Desktop reference
+`Retrocore.Hosting`, so the three hosts already share `LocalData`, `RecoveryJournal` and `MediaHistory`. AppleSharp,
+which is to be retired, references none of it.
 
 A machine's state is still VS Code's, per workspace and invisible, or Retrocore Desktop's, one machine at a time:
 neither host can open the other's, another workspace cannot see it, and a user cannot back it up or copy it to
@@ -409,9 +409,9 @@ machine the app was showing, as local data is not backed up.
 
 ## Phases
 
-1. **The places, in `Retrocore.Hosting`.** Needs Retrocore Desktop's
-   [phase 1](Desktop.md#phase-1-the-shared-host-library) first: `Retrocore.Hosting`, the library of what the debug host
-   and Retrocore Desktop both need, with `LocalData`, the journal and the history in it
+1. **The places, in `Retrocore.Hosting`.** Builds on Retrocore Desktop's
+   [phase 1](Desktop.md#phase-1-the-shared-host-library), built 2026-12-13: `Retrocore.Hosting`, the library of what
+   the debug host and Retrocore Desktop both need, with `LocalData`, the journal and the history in it
    ([decided 2026-12-11](#decided-2026-12-11)). One class there, `RetrocorePlaces`, gives the roaming settings file,
    local data, the default data folder and the cache, from the special folders and each place's variable, through a
    small `PlaceFolders` record of the folders and variables it reads, so a test gives it Windows', macOS's or Linux's.

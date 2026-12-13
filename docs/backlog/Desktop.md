@@ -8,7 +8,8 @@ by a second host before it is built into both.
 to check on a local display, and [phase 2](#phase-2-the-views-as-the-extension-has-them)'s views are built, ahead of
 phase 1's library. "Retrocore Desktop" is a working name. The [decisions](#decisions-agreed-2026-11-14) were agreed on
 2026-11-14. On 2026-12-11, [phase 1](#phase-1-the-shared-host-library)'s library was made the next step, before machine
-files' first phase, and AppleSharp is to be retired ([decided](#decided-2026-12-11)).
+files' first phase, and AppleSharp is to be retired ([decided](#decided-2026-12-11)); the library, `Retrocore.Hosting`,
+was built on 2026-12-13.
 
 ## Why
 
@@ -29,9 +30,9 @@ machines opened outside VS Code, settings kept in step, and the UI's prompts wit
 | The Machine and Drives views ([devices.ts](../../extension/src/devices.ts)) | The machine's row, its settings, its hardware slot by slot, and its drives with their media, head and activity |
 | AppleSharp ([src/AppleSharp](../../src/AppleSharp)) | SDL3 audio, game controllers, frame clock and Native AOT publishing, for the Apple II |
 
-`Retrocore.Debug` is an executable whose types are internal. The spike references it and sees its internals; the library
-phase, [phase 1](#phase-1-the-shared-host-library), moves what both hosts need into a library, `Retrocore.Hosting`, so
-neither depends on the other's internals.
+What both hosts need is in a library, `Retrocore.Hosting` ([phase 1](#phase-1-the-shared-host-library)), which the
+debug host's executable, `Retrocore.Debug`, and Retrocore Desktop both reference, so neither depends on the other's
+internals. Its types are internal, visible to the two hosts, the tests and the performance tests.
 
 ## The technology
 
@@ -164,7 +165,8 @@ What the spike turned up:
   used `JsonArray`'s generic `Add<T>` through a collection expression, which Native AOT cannot compile; it is fixed,
   which also matters for the debug host's own AOT build.
 - An AOT app cannot reference the debug host's executable unless the SDK's self-contained check is turned off,
-  which the spike does until phase 1's library.
+  which the spike does until phase 1's library. (Phase 1's library replaced that reference, and the check is on again,
+  2026-12-13.)
 - Linking needs `vswhere.exe` on the PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`), which a plain
   Git Bash does not have.
 - The display panel's per-machine aspect (280 by 192 for the Apples, 4 by 3 for the others) is what the screen needs,

@@ -30,6 +30,10 @@ ROM sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROM
 The SDK has no sources for these chips, so `roms` cannot be `sdk`, and the launch fails, saying what it needs, without
 the dumps.
 
+Retrocore has a source of the boot ROM,
+[`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), which assembles byte for byte to revision H; it is
+named in part so far ([its log](conversions/LisaBootRom.md)), and the debugger doesn't use it yet.
+
 | Option | What it does |
 | --- | --- |
 | `disks` | The floppy disk: a DiskCopy 4.2 image of a 400K disk (TOSEC's `.image` files). |

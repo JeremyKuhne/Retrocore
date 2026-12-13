@@ -116,7 +116,7 @@ character ROM, the Atari 400 and 800 their OS, floating point package, Atari BAS
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
-Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102 (from your ROM), Apple-1, the TRS-80 Color Computer,
+Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
 Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
@@ -1157,10 +1157,12 @@ an eject asks about one not saved.
 
 ## Debugging on the Model 100
 
-`"machine": "trs80-model100"` debugs a TRS-80 Model 100, or with `"model": "102"` a Tandy 102, from the ROM you
-supply: `rom` names its file, or it is found in `romDirectory` (or `RETROCORE_TRS80M100_ROMS`, or the cache's
-`trs80m100-roms`) as `m100rom.m12` or `m102rom.m12`. The ROM has no SDK source, so `roms`, if given, is `dumps`. Its
-options:
+`"machine": "trs80-model100"` debugs a TRS-80 Model 100, or with `"model": "102"` a Tandy 102. `roms` chooses its ROM, as
+for the other machines: `sdk` builds it from the SDK's source, byte-identical to the US dump; `dumps` takes yours, which
+is found in `romDirectory` (or `RETROCORE_TRS80M100_ROMS`, or the cache's `trs80m100-roms`) as `m100rom.m12` or
+`m102rom.m12`; and `auto`, the default, takes it the same way, except that with no folder named it builds from the SDK's
+source when the cache has no dump that loads. A named folder must hold the dump. `rom` names a dump's file, with `auto` or
+`dumps`. Its options:
 
 - `ramKilobytes`: 8, 16, 24 or 32 (the default);
 - `optionRom`: an option ROM's file;

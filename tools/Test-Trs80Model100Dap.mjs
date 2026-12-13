@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// TRS-80 Model 100 DAP integration. A launch with no ROM says which ROM it needs, and roms sdk is refused, as the ROM
-// has no SDK source. The launches with the ROM pass roms dumps, and the host finds it. With the US Model 100's ROM in
+// TRS-80 Model 100 DAP integration. A launch with an empty romDirectory says which ROM it needs, and roms sdk
+// boots the ROM built from the SDK's source to its menu. The launches with the dump pass roms dumps, and the host finds it. With the US Model 100's ROM in
 // the external test data (RETROCORE_TRS80M100_ROMS, or the cache's trs80m100-roms folder), the ROM boots to its menu,
 // and an 8085 source loaded at $E000 prints through the ROM's RST 4 onto the LCD; it stops at a breakpoint in its Print
 // routine with the 80C85's call stack and registers, stops in the ROM's LCD routine in the SDK's source for the ROM,
@@ -118,10 +118,15 @@ try {
         request("launch", { machine: "trs80-model100", model: "102", romDirectory: empty }),
         error => /Tandy 102's ROM is missing/.test(error.message) && /m102rom\.m12/.test(error.message));
 
-    // The ROM has no source in the SDK to build it from, so roms is only dumps.
-    await assert.rejects(
-        request("launch", { machine: "trs80-model100", roms: "sdk" }),
-        error => /roms is dumps for the Model 100/.test(error.message));
+    // Without dumps, roms sdk builds the ROM from the SDK's source, and it boots to the menu.
+    phase("launching the SDK's ROM");
+    events.length = 0;
+    await request("launch", { machine: "trs80-model100", roms: "sdk", sdkRoms, stopOnEntry: false, speed: "max" });
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("configurationDone");
+    await screen(screenText => /Select: _ +\d+ Bytes free/.test(screenText), "the SDK ROM's menu");
+    const sdkHardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
+    assert.match(sdkHardware.rom.value, /built from the SDK's source$/);
 
     if (!existsSync(model100)) {
         skipped.push(`everything that needs the Model 100's ROM (${model100} is missing)`);
@@ -411,7 +416,7 @@ try {
     clearTimeout(timeout);
     if (failure()) throw failure();
     console.log(skipped.length === 0
-        ? "Model 100 DAP integration passed: the missing-ROM messages, a source's breakpoint, call stack, registers, a breakpoint in the ROM's SDK source, "
+        ? "Model 100 DAP integration passed: the missing-ROM messages, the SDK's ROM booting to the menu, a source's breakpoint, call stack, registers, a breakpoint in the ROM's SDK source, "
             + "step out and LCD output, a logpoint met once a run through RST 7.5, the menu, BASIC, POWER OFF and Reset, a RAM image resumed in a new session, "
             + "a launch's files on the menu, BASIC's program read and written, LPRINT to the printer's file, a line from the host through the RS-232 port and back, a folder and a disk image in the disk drive, a tape CSAVEd and CLOADed, and the "
             + "Tandy 102's menu."

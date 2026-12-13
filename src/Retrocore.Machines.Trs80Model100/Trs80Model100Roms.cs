@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 namespace Retrocore.Machines.Trs80Model100;
 
 /// <summary>
-///  The ROMs a Model 100 runs: its 32 KB main ROM, which the user supplies, and an option ROM, if one is fitted.
+///  The ROMs a Model 100 runs: its 32 KB main ROM, the user's dump or the SDK's build of it, and an option ROM, if one is fitted.
 /// </summary>
 /// <remarks>
 ///  <para>

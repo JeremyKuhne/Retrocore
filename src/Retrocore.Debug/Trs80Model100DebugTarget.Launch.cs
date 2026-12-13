@@ -31,14 +31,15 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROM is the user's, as it has no SDK source, so <c>roms</c> is only <c>dumps</c>: <c>rom</c> names its
-    ///   file (a path, or a name in the ROM folder), or it is found in the folder <see cref="LaunchRoms.Folder"/>
-    ///   gives, <c>romDirectory</c>, <c>RETROCORE_TRS80M100_ROMS</c> or the cache's <c>trs80m100-roms</c>, or that
-    ///   folder's <c>trs80m100</c>, <c>tandy102</c> or <c>trs80m100-roms</c> folder, by MAME's name
-    ///   (<c>m100rom.m12</c>, <c>m102rom.m12</c>) or the fixtures'
-    ///   (<c>m100.bin</c>, <c>t102.bin</c>). <c>model</c> is <c>100</c> or <c>102</c>, which picks the ROM to look
-    ///   for (the Model 100's when it is not given); with no <c>model</c>, a ROM named by <c>rom</c> tells its model by
-    ///   its digest. <c>ramKilobytes</c> is 8, 16, 24 or 32 (the default), <c>optionRom</c> names an option ROM's file,
+    ///   <c>rom</c> names a ROM's file (a path, or a name in the ROM folder). Without it, <c>roms</c> chooses
+    ///   (<see cref="LaunchRoms.Choose"/>): <c>dumps</c> finds the user's in <c>romDirectory</c>,
+    ///   <c>RETROCORE_TRS80M100_ROMS</c> or the cache's <c>trs80m100-roms</c>, or that folder's <c>trs80m100</c>,
+    ///   <c>tandy102</c> or <c>trs80m100-roms</c> folder, by MAME's name (<c>m100rom.m12</c>, <c>m102rom.m12</c>) or the
+    ///   fixtures' (<c>m100.bin</c>, <c>t102.bin</c>); <c>sdk</c> builds it from the SDK's <c>Model100.asm</c> (in
+    ///   <c>sdkRoms</c>, or beside the debug host), byte-identical to the US model's; and <c>auto</c>, the default,
+    ///   takes a named folder's dump, else the cache's when it loads, else the SDK's build. <c>model</c> is
+    ///   <c>100</c> or <c>102</c>, which picks the ROM to look for (the Model 100's when it is not given); with no
+    ///   <c>model</c>, a ROM named by <c>rom</c> tells its model by its digest. <c>ramKilobytes</c> is 8, 16, 24 or 32 (the default), <c>optionRom</c> names an option ROM's file,
     ///   and <c>time</c> sets the clock (an ISO 8601 date and time; the host's local time by default).
     ///  </para>
     ///  <para>
@@ -76,7 +77,7 @@ internal sealed partial class Trs80Model100DebugTarget
             _ => throw new ArgumentException("model must be 100 or 102.")
         };
 
-        byte[] rom = Rom(args, model ?? Trs80Model100Variant.Model100);
+        (byte[] rom, bool sdk) = Rom(args, model ?? Trs80Model100Variant.Model100);
         byte[]? option = args.String("optionRom") is { } optionPath ? ReadRom(optionPath, "option ROM") : null;
 
         Trs80Model100Configuration configuration = new()
@@ -91,7 +92,7 @@ internal sealed partial class Trs80Model100DebugTarget
         }
 
         Trs80Model100Machine machine = new(configuration, new(rom, option), model);
-        Trs80Model100DebugTarget target = new(machine);
+        Trs80Model100DebugTarget target = new(machine) { SdkRoms = sdk };
         if (args.String("ramImage") is { } image)
         {
             string path = Path.GetFullPath(image);
@@ -181,35 +182,59 @@ internal sealed partial class Trs80Model100DebugTarget
         _machine.PowerOn();
     }
 
-    private static byte[] Rom(JsonObject args, Trs80Model100Variant model)
+    // The main ROM, and whether the SDK built it: rom's file, else the dumps or the SDK's build as roms chooses.
+    private static (byte[] Rom, bool Sdk) Rom(JsonObject args, Trs80Model100Variant model)
     {
-        if ((args.String("roms") ?? "dumps") != "dumps")
-        {
-            throw new ArgumentException(
-                "roms is dumps for the Model 100 and Tandy 102: their ROM has no source in the SDK to build it from.");
-        }
-
-        string? directory = LaunchRoms.Folder(args, RomDirectoryVariable, RomFolder);
         if (args.String("rom") is { } named)
         {
+            string? roms = args.String("roms");
+            if (roms is not (null or "auto" or "sdk" or "dumps"))
+            {
+                throw new ArgumentException("roms must be auto, sdk or dumps.");
+            }
+
+            if (roms == "sdk")
+            {
+                throw new ArgumentException("rom names a dump, and roms is sdk, which builds the ROM from its source: drop rom, or set roms to auto or dumps.");
+            }
+
             // A path, or a name in the ROM folder or its MAME and fixture folders.
+            string? directory = LaunchRoms.Folder(args, RomDirectoryVariable, RomFolder);
             string? found = File.Exists(named) || directory is null ? named : FindRom(directory, [named]);
-            return ReadRom(found ?? named, "ROM");
+            return (ReadRom(found ?? named, "ROM"), false);
         }
 
         string[] names = model == Trs80Model100Variant.Tandy102 ? s_tandy102Roms : s_model100Roms;
         string machineName = model == Trs80Model100Variant.Tandy102 ? "Tandy 102" : "Model 100";
-        if (directory is null)
-        {
-            throw new ArgumentException(
-                $"The {machineName} needs its ROM, which is not part of Retrocore: give its file as rom, or a folder "
-                    + $"holding {names[0]} as romDirectory (or {RomDirectoryVariable}), or put it in the cache's {RomFolder}.");
-        }
+        (byte[] rom, string? folder) = LaunchRoms.Choose(
+            args,
+            RomDirectoryVariable,
+            RomFolder,
+            dumps => LaunchRoms.Load(() => DumpRom(dumps, names, machineName), $"the {machineName}'s ROM"),
+            () => SdkRom(args, model));
 
-        string path = FindRom(directory, names) ?? throw new ArgumentException(
-            $"The {machineName}'s ROM is missing from {directory}; it needs one of {string.Join(", ", names)}.");
+        return (rom, folder is null);
+    }
+
+    // The model's dump in a folder or its MAME and fixture folders.
+    private static byte[] DumpRom(string folder, string[] names, string machineName)
+    {
+        string path = FindRom(folder, names)
+            ?? throw new ArgumentException($"The {machineName}'s ROM is missing from {folder}; it needs one of {string.Join(", ", names)}.");
 
         return ReadRom(path, "ROM");
+    }
+
+    // The ROM the SDK's source builds for a model, byte-identical to the US Model 100's or Tandy 102's.
+    private static byte[] SdkRom(JsonObject args, Trs80Model100Variant model)
+    {
+        string source = Path.Join(Trs80Model100SdkModules.SourceDirectory(args.FullPath("sdkRoms")), Trs80Model100SdkModules.Source);
+        if (!File.Exists(source))
+        {
+            throw new ArgumentException($"The SDK's Model 100 ROM source {source} is missing.");
+        }
+
+        return Trs80Model100SdkModules.Assemble(source, model).Sections[0].Bytes.ToArray();
     }
 
     private static byte[] ReadRom(string path, string what)

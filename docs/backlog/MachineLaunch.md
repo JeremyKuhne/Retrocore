@@ -33,8 +33,9 @@ so a folder holding some of a machine's sets and not others serves the ones it h
   `coco-roms/extract`, with its disk controller's and RS-232 Pak's ROMs found beside the machine's whatever `roms` says,
   as the Commodores' drives are; the Kaypro II, from the `kaypro` folder its tests use; the Altair 8800's PROMs, with
   `RETROCORE_ALTAIR_ROMS` and the cache's `altair-disk`; the Apple III and the Apple-1; the TRS-80 Model I, III, 4 and
-  II families, on `RETROCORE_TRS80_ROMS` and the cache's `trs80-roms/extract`; the Model 100, whose ROM has no SDK
-  source, which takes `roms` only as `dumps` and finds its ROM in the cache's `trs80m100-roms` too; and the BBC Micro
+  II families, on `RETROCORE_TRS80_ROMS` and the cache's `trs80-roms/extract`; the Model 100 and Tandy 102, on
+  `RETROCORE_TRS80M100_ROMS` and the cache's `trs80m100-roms` (it took `roms` only as `dumps` until its ROM's source
+  built it, 2026-12-13); and the BBC Micro
   and the Atari 400 and 800.
 
 Each machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind; each

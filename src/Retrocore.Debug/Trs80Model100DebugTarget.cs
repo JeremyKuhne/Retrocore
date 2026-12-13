@@ -43,6 +43,11 @@ internal sealed partial class Trs80Model100DebugTarget
     private readonly byte[] _pixels = new byte[Trs80Model100Lcd.Width * Trs80Model100Lcd.Height * 4];
     private string? _ramImagePath;
 
+    /// <summary>
+    ///  Gets whether the main ROM was built from the SDK's source rather than read from a dump.
+    /// </summary>
+    internal bool SdkRoms { get; init; }
+
     // The RAM as it was last written to the RAM image, or as the launch started it.
     private byte[]? _savedRam;
 
@@ -219,8 +224,9 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The SDK's <c>Model100.asm</c> is added for the main ROM when the machine runs the US Model 100's or Tandy
-    ///   102's ROM and the source builds that model's bytes; another dump, such as a regional or patched ROM, gets no
+    ///   The SDK's <c>Model100.asm</c> is added for the main ROM when the source builds the ROM's bytes: for the
+    ///   launch's model when the ROM was built from it (<see cref="SdkRoms"/>), so an edited source still maps, and
+    ///   otherwise for the US Model 100's or Tandy 102's dump; another dump, such as a regional or patched ROM, gets no
     ///   source, and so no BASIC thread. The option ROM has none.
     ///  </para>
     /// </remarks>
@@ -228,11 +234,40 @@ internal sealed partial class Trs80Model100DebugTarget
     {
         string source = Path.Join(Trs80Model100SdkModules.SourceDirectory(directory), Trs80Model100SdkModules.Source);
         ReadOnlySpan<byte> rom = _machine.Roms.Main.Span;
-        if (Trs80Model100Roms.Identify(rom) is not { } model || !File.Exists(source)) { return; }
-        AssemblyResult result = Trs80Model100SdkModules.Assemble(source, model);
+        // A build's model is the launch's, so an edited source still maps; a dump's is the one its digest names.
+        Trs80Model100Variant? model = SdkRoms ? _machine.Variant : Trs80Model100Roms.Identify(rom);
+        if (model is null || !File.Exists(source))
+        {
+            return;
+        }
+
+        AssemblyResult result;
+        try
+        {
+            result = Trs80Model100SdkModules.Assemble(source, model.Value);
+        }
+        catch (InvalidDataException)
+        {
+            // A source with errors, as one being edited since the launch built the ROM, maps nothing.
+            return;
+        }
+
         if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { return; }
         debug.Add(new SourceMapModule(result, Trs80Model100MemoryArea.Rom));
         AddBasic(result);
+    }
+
+    // The ROM row's value: the model a build is for, or the dump its digest names.
+    private string RomValue()
+    {
+        Trs80Model100Variant? model = SdkRoms ? _machine.Variant : Trs80Model100Roms.Identify(_machine.Roms.Main.Span);
+        string which = model == Trs80Model100Variant.Tandy102 ? "Tandy 102's" : "Model 100's";
+        if (model is null)
+        {
+            return "32 KB, not a dump known here";
+        }
+
+        return SdkRoms ? $"32 KB, the {which}, built from the SDK's source" : $"32 KB, the US {which}";
     }
 
     /// <inheritdoc/>
@@ -339,10 +374,10 @@ internal sealed partial class Trs80Model100DebugTarget
             new(
                 "rom",
                 "ROM",
-                Trs80Model100Roms.Identify(_machine.Roms.Main.Span) is { } known
-                    ? $"32 KB, {(known == Trs80Model100Variant.Tandy102 ? "the US Tandy 102's" : "the US Model 100's")}"
-                    : "32 KB, not a dump known here",
-                "BASIC, TEXT, TELCOM, ADDRSS and SCHEDL; the user's, from rom, romDirectory, RETROCORE_TRS80M100_ROMS or the cache's trs80m100-roms folder."),
+                RomValue(),
+                SdkRoms
+                    ? "BASIC, TEXT, TELCOM, ADDRSS and SCHEDL, from the SDK's sources (roms is sdk, or no dumps were found)."
+                    : "BASIC, TEXT, TELCOM, ADDRSS and SCHEDL; the user's, from rom, romDirectory, RETROCORE_TRS80M100_ROMS or the cache's trs80m100-roms folder."),
             new(
                 "optionRom",
                 "Option ROM",

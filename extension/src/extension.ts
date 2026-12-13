@@ -374,7 +374,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     }
                 } else if (typeof input === "object" && input !== null && "mouse" in input
                     && typeof input.mouse === "object" && input.mouse !== null) {
-                    // The mouse card's movement and button, from the display's locked pointer.
+                    // The mouse card's movement and button, or the Lisa's mouse's steps, from the display's locked
+                    // pointer.
                     const mouse = input.mouse as Record<string, unknown>;
                     const args: Record<string, unknown> = {};
                     for (const axis of ["dx", "dy"]) {
@@ -383,7 +384,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     }
                     if (typeof mouse.pressed === "boolean") args.pressed = mouse.pressed;
                     if (displaySession !== undefined && Object.keys(args).length !== 0) {
-                        void displaySession.customRequest("apple2/mouse", args).then(undefined, showError);
+                        const request = displayMachine === "lisa" ? "lisa/mouse" : "apple2/mouse";
+                        void displaySession.customRequest(request, args).then(undefined, showError);
                     }
                 } else if (typeof input === "object" && input !== null && "command" in input && input.command === "screen"
                     && "screen" in input && (input.screen === "color" || input.screen === "rgb" || input.screen === "white" || input.screen === "green" || input.screen === "amber")) {

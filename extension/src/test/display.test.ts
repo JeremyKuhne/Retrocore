@@ -195,6 +195,30 @@ test("with a mouse card, a click locks the pointer and the mouse moves the card'
     assert.equal(byId.get("bezel")?.classList.contains("captured"), false);
 });
 
+test("on the Lisa, a click locks the pointer and the mouse moves the Lisa's mouse by steps", () => {
+    const { posted, screen, window, document, frames, byId } = loadPanel();
+    screen.clientWidth = 960;
+    screen.clientHeight = 728;
+    window.dispatch("message", { data: {
+        machine: "lisa", rows: [], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    const state = byId.get("mouseState") as Element;
+    assert.equal(state.hidden, false, "the Lisa always has its mouse");
+    assert.match(state.textContent, /^Lisa mouse · click the screen to capture/);
+    screen.dispatch("mousedown", { button: 0 });
+    assert.equal(document.pointerLockElement, screen);
+    assert.match(state.textContent, /captured by the Lisa/);
+    posted.splice(0);
+
+    // 960 by 728 pixels show the Lisa's 720 dots, 480 steps, across and its 364 lines down: two pixels a step.
+    screen.dispatch("mousemove", { movementX: 7, movementY: -4 });
+    frames.splice(0).forEach(callback => callback());
+    assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }]);
+    screen.dispatch("mousedown", { button: 0 });
+    assert.deepEqual(posted.splice(0), [{ mouse: { pressed: true } }]);
+});
+
 test("taking the mouse card out, or the session ending, gives the pointer back", () => {
     const { screen, window, document, byId } = loadPanel();
     screen.clientWidth = 560;

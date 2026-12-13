@@ -69,9 +69,10 @@ offer **Edit Condition** and **Edit Hit Count** there.
   lifts it.
 
 Expressions read registers, labels (with `scope::name` for scoped labels), numbers (`$1F`, `0x1F`, `31`),
-memory (`[address]` for a byte, `[address].w` for a word in the CPU's byte order: low byte first, but high byte
-first on the 6809), and C's arithmetic, comparison and
-logical operators. Reading memory has no side effects, so a condition never triggers a soft switch.
+memory (`[address]` for a byte, `[address].w` for a word and `[address].l` for a long, four bytes, in the CPU's
+byte order: low byte first, but high byte first on the 6800, the 6809 and the 68000), and C's arithmetic, comparison and
+logical operators. An address must be one the CPU has, such as $0-$FFFF on a 16-bit CPU, as a breakpoint's must.
+Reading memory has no side effects, so a condition never triggers a soft switch.
 
 ## Hit counts
 
@@ -92,7 +93,7 @@ What a data breakpoint watches depends on where it is set:
 | From | Watches |
 | --- | --- |
 | A byte in the Variables view's memory scope (zero page on 6502 machines, direct page on the 6809, or the `$4000-$40FF` communication region on the Model I) | that byte |
-| A watch expression `[address]` or `[address].w` | the byte, or both bytes of the word |
+| A watch expression `[address]`, `[address].w` or `[address].l` | the byte, or each byte of the word or long |
 | A watch expression that is a label, such as `COUNT` | the byte at the label |
 | A watch expression `port N` (Z80 and 8080/8085 machines) | I/O port N |
 | A watch expression `[bank:$0400]`, or `bank:$0400` at an address (machines with banked memory) | the byte in that memory bank, only when the memory map reaches it ([Memory.md](Memory.md)) |

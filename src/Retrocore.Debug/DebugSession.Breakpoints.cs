@@ -21,7 +21,7 @@ internal sealed partial class DebugSession
 
     // Every breakpoint by its group and key, so setting a group again keeps the ids and hits of those that stay.
     private readonly Dictionary<string, BreakpointState> _states = [];
-    private readonly Dictionary<ushort, List<BreakpointSite>> _breakpoints = [];
+    private readonly Dictionary<uint, List<BreakpointSite>> _breakpoints = [];
 
     // Scanline breakpoints, each at a beam position as a cycle within the video frame.
     private readonly List<(int Position, BreakpointState State)> _beamBreakpoints = [];
@@ -338,24 +338,31 @@ internal sealed partial class DebugSession
             state.Line = new(path, line);
             state.Location = $"{Path.GetFileName(path)}:{line}";
             int count = 0;
-            bool wide = false;
+            bool outside = false;
 
-            // A breakpoint belongs to each module that has code on the line, and stops only where that module applies.
+            // A breakpoint belongs to each module that has code on the line, and stops only where that module applies;
+            // code assembled for addresses the CPU doesn't have can never run.
             foreach (IDebugModule module in _debug.Modules)
             {
                 foreach (uint address in module.Entries(path, line))
                 {
-                    // Breakpoints are kept by 16-bit address until they widen for a wider CPU's target.
-                    if (address > 0xFFFF) { wide = true; continue; }
-                    AddSite((ushort)address, new(module, state.Line, state));
+                    if (_target is not null && address > AddressMask(bank: null))
+                    {
+                        outside = true;
+                        continue;
+                    }
+
+                    AddSite(address, new(module, state.Line, state));
                     count++;
                 }
             }
 
             if (count == 0)
             {
-                string problem = wide ? "Breakpoints above $FFFF are not supported yet." : "No executable debug span on this line.";
-                state.Problem ??= problem;
+                // Only a launched machine's CPU skips code outside its addresses.
+                state.Problem ??= outside
+                    ? $"The line's code is outside the CPU's addresses, $0-${AddressMask(bank: null):X}."
+                    : "No executable debug span on this line.";
             }
 
             state.Response = new JsonObject
@@ -411,7 +418,7 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            ushort? address = null;
+            uint? address = null;
             DebugMemoryBank? bank = null;
             if (_target is null)
             {
@@ -423,8 +430,8 @@ internal sealed partial class DebugSession
                 try
                 {
                     string rest = ExpressionEvaluator.SplitBank(Target, name.Trim(), out bank);
-                    address = checked((ushort)new ExpressionEvaluator(Target, _debug, rest, bank: bank).Evaluate());
-                    if (bank is not null && bank.Peek(address.Value) is null)
+                    address = CheckedAddress(new ExpressionEvaluator(Target, _debug, rest, bank: bank).Evaluate(), bank);
+                    if (bank is not null && bank.Peek((ushort)address.Value) is null)
                     {
                         state.Problem = $"{bank.Label} has no byte at ${address:X4}.";
                         address = null;
@@ -439,15 +446,15 @@ internal sealed partial class DebugSession
             if (address is { } value)
             {
                 AddSite(value, new(Module: null, Line: null, state, bank));
-                state.Location = $"{name} ({(bank is null ? "" : $"{bank.Name}:")}${value:X4})";
-                state.Address = value;
+                state.Location = $"{name} ({(bank is null ? "" : $"{bank.Name}:")}${Hex(value)})";
+                state.Address = (int)value;
             }
 
             state.Response = new JsonObject
             {
                 ["id"] = state.Id,
                 ["verified"] = state.Problem is null,
-                ["instructionReference"] = address is { } bound ? $"{SpaceOf(bank)}0x{bound:X4}" : null
+                ["instructionReference"] = address is { } bound ? $"{SpaceOf(bank)}0x{Hex(bound)}" : null
             };
 
             responses.Add(Describe(state, changed: false));
@@ -583,12 +590,16 @@ internal sealed partial class DebugSession
                 kept);
 
             state.Kind = "instruction breakpoint";
-            state.Location = $"{prefix}${address:X4}";
+            state.Location = $"{prefix}${Hex(address)}";
             if (problem is not null)
             {
                 state.Problem ??= problem;
             }
-            else if (address is < 0 or > 0xFFFF)
+            else if (_target is not null && (address < 0 || address > AddressMask(bank)))
+            {
+                state.Problem ??= $"The address is outside the CPU's addresses, $0-${AddressMask(bank):X}.";
+            }
+            else if (_target is null && address is < 0 or > 0xFFFF)
             {
                 state.Problem ??= "The address is outside the CPU's 64K.";
             }
@@ -598,7 +609,7 @@ internal sealed partial class DebugSession
             }
             else
             {
-                AddSite((ushort)address, new(Module: null, Line: null, state, bank));
+                AddSite((uint)address, new(Module: null, Line: null, state, bank));
                 state.Address = (int)address;
             }
 
@@ -606,7 +617,7 @@ internal sealed partial class DebugSession
             {
                 ["id"] = state.Id,
                 ["verified"] = state.Problem is null,
-                ["instructionReference"] = $"{SpaceOf(bank)}0x{address:X4}"
+                ["instructionReference"] = $"{SpaceOf(bank)}0x{Hex(address)}"
             };
 
             responses.Add(Describe(state, changed: false));
@@ -722,8 +733,8 @@ internal sealed partial class DebugSession
     /// <remarks>
     ///  <para>
     ///   A memory variable watches its byte, and registers cannot be watched. An expression watches the bytes
-    ///   <c>[address]</c> or <c>[address].w</c> read, the byte at a label, or <c>port N</c>'s I/O port; an address
-    ///   from Add Data Breakpoint at Address watches the bytes it asks for.
+    ///   <c>[address]</c>, <c>[address].w</c> or <c>[address].l</c> read, the byte at a label, or <c>port N</c>'s I/O
+    ///   port; an address from Add Data Breakpoint at Address watches the bytes it asks for.
     ///  </para>
     /// </remarks>
     private JsonObject DataBreakpointInfo(JsonObject args)
@@ -810,7 +821,7 @@ internal sealed partial class DebugSession
     private (bool, DebugMemoryBank?, int, int) AddressWatch(string name, int bytes)
     {
         long address = MemoryReference(name, out DebugMemoryBank? bank);
-        return (false, bank, checked((ushort)address), bytes);
+        return (false, bank, (int)CheckedAddress(address, bank), bytes);
     }
 
     // The first address of a range a bank has no byte for, or null when it has them all.
@@ -842,7 +853,7 @@ internal sealed partial class DebugSession
         if (MemoryExpression().Match(name) is { Success: true } memory)
         {
             long address = MemoryReference(memory.Groups[1].Value, out DebugMemoryBank? bank);
-            return (false, bank, checked((ushort)address), memory.Groups[2].Success ? 2 : 1);
+            return (false, bank, (int)CheckedAddress(address, bank), ReadLength(memory));
         }
 
         if (Target.Registers.Value(Target.Frame, name) is not null)
@@ -851,7 +862,7 @@ internal sealed partial class DebugSession
             return null;
         }
 
-        return (false, null, checked((ushort)Evaluate(name)), 1);
+        return (false, null, (int)CheckedAddress(Evaluate(name)), 1);
     }
 
     /// <summary>
@@ -874,7 +885,7 @@ internal sealed partial class DebugSession
                 ["location"] = state.Location,
                 ["path"] = state.Line?.Path,
                 ["line"] = state.Line?.Line,
-                ["address"] = state.Address is { } address ? $"0x{address:X4}" : null,
+                ["address"] = state.Address is { } address ? $"0x{Hex(address)}" : null,
                 ["verified"] = state.Problem is null,
                 ["hits"] = state.Hits,
                 ["condition"] = state.Condition,
@@ -936,7 +947,7 @@ internal sealed partial class DebugSession
         }
     }
 
-    private void AddSite(ushort address, BreakpointSite site)
+    private void AddSite(uint address, BreakpointSite site)
     {
         if (!_breakpoints.TryGetValue(address, out List<BreakpointSite>? sites))
         {
@@ -986,16 +997,16 @@ internal sealed partial class DebugSession
     /// </summary>
     /// <param name="pc">The instruction address.</param>
     /// <returns>The stop, or null.</returns>
-    private BreakpointStop? Hit(ushort pc) => Hit(pc, Cpu);
+    private BreakpointStop? Hit(uint pc) => Hit(pc, Cpu);
 
     /// <summary>
-    ///  Finds the breakpoints that stop a CPU at an address, as <see cref="Hit(ushort)"/> does for the CPU with the
+    ///  Finds the breakpoints that stop a CPU at an address, as <see cref="Hit(uint)"/> does for the CPU with the
     ///  bus: on the SoftCard, the other CPU can finish an instruction beside it.
     /// </summary>
     /// <param name="pc">The instruction address.</param>
     /// <param name="cpu">The CPU at that address, between instructions.</param>
     /// <returns>The stop, or null.</returns>
-    private BreakpointStop? Hit(ushort pc, IDebugTarget cpu)
+    private BreakpointStop? Hit(uint pc, IDebugTarget cpu)
     {
         List<BreakpointSite> sites = _breakpoints.GetValueOrDefault(pc) ?? s_noSites;
         if (sites.Count == 0 && _systemCallBreakpoints.Count == 0) { return null; }
@@ -1014,7 +1025,7 @@ internal sealed partial class DebugSession
     }
 
     // Finds the breakpoints at an address's sites that stop a CPU there.
-    private BreakpointStop? Hit(ushort pc, IDebugTarget cpu, List<BreakpointSite> sites)
+    private BreakpointStop? Hit(uint pc, IDebugTarget cpu, List<BreakpointSite> sites)
     {
         // Breakpoints apply to the CPU running: an address with no bank or module is the machine CPU's, and a
         // coprocessor's are in its bank, such as z80:0x0100, or in its modules. Each is met once at a boundary, so
@@ -1096,7 +1107,7 @@ internal sealed partial class DebugSession
             // only accesses to soft switches change it.
             if (!own
                 && watch.Bank is { } bank
-                && !bank.Areas.Contains(write ? Target.WriteArea((ushort)cycle.Address) : Target.ReadArea((ushort)cycle.Address)))
+                && !bank.Areas.Contains(write ? Target.WriteArea(cycle.Address) : Target.ReadArea(cycle.Address)))
             {
                 continue;
             }
@@ -1375,6 +1386,9 @@ internal sealed partial class DebugSession
     [GeneratedRegex(@"^sos(?:\s+(?<call>.+))?$", RegexOptions.IgnoreCase)]
     private static partial Regex SystemCallBreakpoint();
 
-    [GeneratedRegex(@"^\[(.+)\](\.w)?$")]
+    // How many bytes a memory expression reads: a byte, a word for .w or a long for .l.
+    private static int ReadLength(Match read) => read.Groups[2].Value switch { ".w" => 2, ".l" => 4, _ => 1 };
+
+    [GeneratedRegex(@"^\[(.+)\](\.[wl])?$")]
     private static partial Regex MemoryExpression();
 }

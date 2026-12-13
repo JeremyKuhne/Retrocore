@@ -174,9 +174,9 @@ internal sealed partial class ExpressionEvaluator
                 ? $"This machine has no memory banks; '{name}:' names none."
                 : $"Unknown memory bank '{name}'; this machine has {string.Join(", ", target.Banks.Select(bank => bank.Name))}.");
 
-    private byte Peek(DebugMemoryBank? bank, bool cpu, ushort address) => bank is null
+    private byte Peek(DebugMemoryBank? bank, bool cpu, uint address) => bank is null
         ? (cpu ? _target.Machine : _target).Peek(address)
-        : bank.Peek(address) ?? throw new FormatException($"{bank.Label} has no byte at ${address:X4}.");
+        : bank.Peek((ushort)address) ?? throw new FormatException($"{bank.Label} has no byte at ${address:X4}.");
 
     private long Parse(int minimum)
     {
@@ -222,17 +222,27 @@ internal sealed partial class ExpressionEvaluator
             DebugMemoryBank? bank = BankPrefix(out bool cpu);
             string outer = _space;
             _space = Space(bank, cpu, outer);
-            ushort address = checked((ushort)Parse(minimum: 0));
+            // A bank's addresses are 16-bit; memory as a CPU maps it has as many as that CPU's.
+            InstructionSet isa = bank?.InstructionSet ?? (cpu ? _target.Machine : _target).InstructionSet;
+            uint mask = bank is null ? isa.AddressMask : 0xFFFF;
+            long at = Parse(minimum: 0);
+            if (at < 0 || at > mask)
+            {
+                throw new OverflowException($"${at:X} is outside the addresses, $0-${mask:X}.");
+            }
+
+            uint address = (uint)at;
             _space = outer;
             Expect("]");
-            long value = Peek(bank, cpu, address);
-            if (_position < _tokens.Length && _tokens[_position] == ".w")
+            int size = _position < _tokens.Length ? _tokens[_position] switch { ".w" => 2, ".l" => 4, _ => 1 } : 1;
+            if (size > 1) { _position++; }
+
+            // A word or long in its CPU's byte order: low byte first but on the 6800, the 6809 and the 68000.
+            long value = 0;
+            for (int index = 0; index < size; index++)
             {
-                // A word in its CPU's byte order: low byte first but on the 6809.
-                _position++;
-                long next = Peek(bank, cpu, (ushort)(address + 1));
-                InstructionSet isa = bank?.InstructionSet ?? (cpu ? _target.Machine : _target).InstructionSet;
-                value = isa.Endianness == Endianness.Big ? (value << 8) | next : value | (next << 8);
+                long next = Peek(bank, cpu, (address + (uint)index) & mask);
+                value = isa.Endianness == Endianness.Big ? (value << 8) | next : value | (next << (8 * index));
             }
 
             return value;
@@ -276,6 +286,6 @@ internal sealed partial class ExpressionEvaluator
     [GeneratedRegex(@"^\s*([a-zA-Z][a-zA-Z0-9]*):(?!:)(.*)$", RegexOptions.Singleline)]
     private static partial Regex BankReference();
 
-    [GeneratedRegex("""\s*(\$[0-9a-fA-F]+|0x[0-9a-fA-F]+|\d+|[a-zA-Z][a-zA-Z0-9]*:(?!:)|[a-zA-Z_@][\w@]*(?:::[a-zA-Z_@][\w@]*)*|\.w|==|!=|<=|>=|&&|\|\||<<|>>|[+\-*/%&|^!~()<>\[\]])""")]
+    [GeneratedRegex("""\s*(\$[0-9a-fA-F]+|0x[0-9a-fA-F]+|\d+|[a-zA-Z][a-zA-Z0-9]*:(?!:)|[a-zA-Z_@][\w@]*(?:::[a-zA-Z_@][\w@]*)*|\.[wl]|==|!=|<=|>=|&&|\|\||<<|>>|[+\-*/%&|^!~()<>\[\]])""")]
     private static partial Regex ExpressionTokens();
 }

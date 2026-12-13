@@ -389,7 +389,7 @@ internal sealed partial class DebugSession
     // code the machine's CPU runs, not a coprocessor's.
     private JsonArray? BreakpointsAt(DebugMemoryBank? bank, IDebugMemory memory, InstructionSet set, int address)
     {
-        if (!_breakpoints.TryGetValue((ushort)address, out List<BreakpointSite>? sites)) { return null; }
+        if (!_breakpoints.TryGetValue((uint)address, out List<BreakpointSite>? sites)) { return null; }
         bool machineCode = ReferenceEquals(set.Description, Target.InstructionSet.Description);
         bool Stops(BreakpointSite site) => site switch
         {

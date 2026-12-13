@@ -42,26 +42,44 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
-    ///  The ROM has no source in the SDK to build it from, so <c>roms</c> is only <c>dumps</c>: <c>sdk</c> and
-    ///  <c>auto</c> are refused, even with the ROM given.
+    ///  Without dumps, <c>roms</c> <c>sdk</c> builds each model's ROM from the SDK's source, byte-identical to the
+    ///  dump, and it boots to the menu; <c>rom</c> names a dump, so it goes with <c>auto</c> or <c>dumps</c>, not
+    ///  <c>sdk</c>, and <c>roms</c> takes no other value.
     /// </summary>
     [TestMethod]
-    public void RomsIsOnlyDumps()
+    public void RomsBuildsFromTheSdk()
     {
+        foreach (string model in new[] { "100", "102" })
+        {
+            JsonObject args = new() { ["roms"] = "sdk", ["model"] = model, ["sound"] = "off" };
+            Trs80Model100DebugTarget target = Trs80Model100DebugTarget.Launch(args);
+            target.Machine.RunSeconds(1);
+            target.Machine.ScreenText()[7].Should().StartWith("Select: _", $"the {model} boots to the menu");
+            HardwareRow rom = target.Hardware().Single(row => row.Id == "rom");
+            rom.Value.Should().EndWith(", built from the SDK's source");
+        }
+
         string folder = Folder();
         try
         {
             string rom = Path.Join(folder, "zeros.bin");
             File.WriteAllBytes(rom, new byte[Trs80Model100Roms.RomSize]);
-            foreach (string roms in new[] { "sdk", "auto", "mame" })
-            {
-                JsonObject args = new() { ["roms"] = roms, ["rom"] = rom };
-                Action launch = () => Trs80Model100DebugTarget.Launch(args);
-                launch.Should().Throw<ArgumentException>().WithMessage("roms is dumps for the Model 100 and Tandy 102*");
-            }
+            JsonObject sdk = new() { ["roms"] = "sdk", ["rom"] = rom };
+            Action both = () => Trs80Model100DebugTarget.Launch(sdk);
+            both.Should().Throw<ArgumentException>().WithMessage("rom names a dump, and roms is sdk*");
+            JsonObject mame = new() { ["roms"] = "mame", ["rom"] = rom };
+            Action other = () => Trs80Model100DebugTarget.Launch(mame);
+            other.Should().Throw<ArgumentException>().WithMessage("roms must be auto, sdk or dumps.");
+            JsonObject noRom = new() { ["roms"] = "mame" };
+            Action otherWithout = () => Trs80Model100DebugTarget.Launch(noRom);
+            otherWithout.Should().Throw<ArgumentException>().WithMessage("roms must be auto, sdk or dumps.");
 
-            JsonObject dumps = new() { ["roms"] = "dumps", ["rom"] = rom, ["sound"] = "off" };
-            Trs80Model100DebugTarget.Launch(dumps).Should().NotBeNull();
+            foreach (string roms in new[] { "dumps", "auto" })
+            {
+                JsonObject dumps = new() { ["roms"] = roms, ["rom"] = rom, ["sound"] = "off" };
+                Trs80Model100DebugTarget target = Trs80Model100DebugTarget.Launch(dumps);
+                target.Hardware().Single(row => row.Id == "rom").Value.Should().NotContain("SDK");
+            }
         }
         finally
         {

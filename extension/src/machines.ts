@@ -587,11 +587,11 @@ export const machines: readonly Machine[] = [
         choices: [model2Ram]
     },
     // The Model 100 and Tandy 102 run your ROM, from romDirectory (or RETROCORE_TRS80M100_ROMS, or the cache's
-    // trs80m100-roms); Retrocore has none to build. A launch's ramImage keeps the RAM between sessions, as the battery does.
+    // trs80m100-roms), or the SDK's build of it when there is none. A launch's ramImage keeps the RAM between sessions, as the battery does.
     {
         id: "trs80-model100",
         label: "TRS-80 Model 100",
-        detail: "80C85 at 2.4 MHz, a 240x64 LCD and 32 KB, from your ROM",
+        detail: "80C85 at 2.4 MHz, a 240x64 LCD and 32 KB",
         configuration: { machine: "trs80-model100", model: "100" },
         diskFormats: [],
         tapeFormats: ["wav", "ba", "do", "co"],
@@ -602,7 +602,7 @@ export const machines: readonly Machine[] = [
     {
         id: "tandy102",
         label: "Tandy 102",
-        detail: "The Model 100 with its revised ROM: 80C85, a 240x64 LCD and 32 KB, from your ROM",
+        detail: "The Model 100 with its revised ROM: 80C85, a 240x64 LCD and 32 KB",
         configuration: { machine: "trs80-model100", model: "102" },
         diskFormats: [],
         tapeFormats: ["wav", "ba", "do", "co"],

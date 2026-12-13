@@ -43,6 +43,11 @@ internal sealed partial class Trs80Model100DebugTarget
     private readonly byte[] _pixels = new byte[Trs80Model100Lcd.Width * Trs80Model100Lcd.Height * 4];
     private string? _ramImagePath;
 
+    /// <summary>
+    ///  Gets whether the main ROM was built from the SDK's source rather than read from a dump.
+    /// </summary>
+    internal bool SdkRoms { get; init; }
+
     // The RAM as it was last written to the RAM image, or as the launch started it.
     private byte[]? _savedRam;
 
@@ -340,9 +345,11 @@ internal sealed partial class Trs80Model100DebugTarget
                 "rom",
                 "ROM",
                 Trs80Model100Roms.Identify(_machine.Roms.Main.Span) is { } known
-                    ? $"32 KB, {(known == Trs80Model100Variant.Tandy102 ? "the US Tandy 102's" : "the US Model 100's")}"
+                    ? $"32 KB, {(known == Trs80Model100Variant.Tandy102 ? "the US Tandy 102's" : "the US Model 100's")}{(SdkRoms ? ", built from the SDK's source" : "")}"
                     : "32 KB, not a dump known here",
-                "BASIC, TEXT, TELCOM, ADDRSS and SCHEDL; the user's, from rom, romDirectory, RETROCORE_TRS80M100_ROMS or the cache's trs80m100-roms folder."),
+                SdkRoms
+                    ? "BASIC, TEXT, TELCOM, ADDRSS and SCHEDL, from the SDK's sources (roms is sdk, or no dumps were found)."
+                    : "BASIC, TEXT, TELCOM, ADDRSS and SCHEDL; the user's, from rom, romDirectory, RETROCORE_TRS80M100_ROMS or the cache's trs80m100-roms folder."),
             new(
                 "optionRom",
                 "Option ROM",

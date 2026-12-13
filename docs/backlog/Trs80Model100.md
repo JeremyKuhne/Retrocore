@@ -5,7 +5,7 @@ Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes, and `.BA`, `.D
 mapped by the debugger, its names started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part,
 BASIC's debugging, is built too (2026-11-28), and every module is named and documented (2026-12-08). Phase 4's first
 part, the RS-232 port and the printer, is built (2026-12-10), and the TPDD and TPDD-2 on the RS-232 port, for TS-DOS
-(2026-12-11).
+(2026-12-11). Without a dump, the machine boots the ROM built from the source (2026-12-13).
 
 ## Why the Model 100
 
@@ -459,6 +459,9 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 - **The debugger.** The source ships in the SDK, and a session running either ROM steps through it by name: a
   breakpoint in `Output.asm`'s `LCD` stops there, with the program that called it below on the call stack. Another
   dump of the ROM gets no source.
+- **Booting from it (2026-12-13).** A launch without a dump builds the model's ROM from the source, as the other
+  machines' `roms` `auto` and `sdk` do, so the machine runs with no ROM supplied; `rom` and `dumps` still take the
+  user's dump.
 - **Not yet.** BASIC's debugging (part 2): stepping by BASIC's lines, BASIC's BCD variables, the `basic` launch and
   BASIC's errors and call stack. Then the modules' naming and documentation (part 3 on), and the style conversion.
 

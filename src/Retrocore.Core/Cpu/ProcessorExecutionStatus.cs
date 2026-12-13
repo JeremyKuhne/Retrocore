@@ -23,14 +23,15 @@ public enum ProcessorExecutionStatus : byte
 
     /// <summary>
     ///  Waiting for an interrupt or reset, with no instruction in progress: the 6502's WAI (65C02 and later), the
-    ///  Z80's HALT, the 8080's HLT, the 6800's WAI, and the 6809's SYNC and CWAI. An interrupt the instruction
-    ///  waits for, or reset, ends it.
+    ///  Z80's HALT, the 8080's HLT, the 6800's WAI, the 6809's SYNC and CWAI, and the 68000's STOP. An interrupt the
+    ///  instruction waits for, or reset, ends it, and the 68000's STOP also a trace.
     /// </summary>
     Waiting,
 
     /// <summary>
     ///  Stopped until reset: the 6502's STP (65C02 and later), or an NMOS 6502's JAM (also <c>KIL</c>,
-    ///  <c>HLT</c>), which the 6502 core's <c>IsJammed</c> tells apart. The Z80, 8080 and 6809 never stop.
+    ///  <c>HLT</c>), which the 6502 core's <c>IsJammed</c> tells apart, or the 68000 halted by a double bus fault.
+    ///  The Z80, 8080 and 6809 never stop.
     /// </summary>
     Stopped
 }

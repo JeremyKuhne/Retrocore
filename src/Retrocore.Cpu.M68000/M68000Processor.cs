@@ -307,6 +307,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             // checks yet).
             _refill = false;
             _faultPc = _pc;
+            _irdAddress = _pc;
             Emit(M68000MicroKind.Prefetch);
             Emit(M68000MicroKind.PrefetchLast);
             return;

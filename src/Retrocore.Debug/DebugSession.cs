@@ -327,7 +327,7 @@ internal sealed partial class DebugSession
             }
 
 
-            // A value in the CPU's 64K can open a memory view there; a bank-qualified one, in that bank. While
+            // A value among the CPU's addresses can open a memory view there; a bank-qualified one, in that bank. While
             // debugging, the editor shows this hover in place of the language server's, so a documented name
             // brings its ;; summary along.
             string result = bank is null ? $"${value:X} ({value})" : $"{bank.Name}:${value:X4}";
@@ -343,9 +343,7 @@ internal sealed partial class DebugSession
                 ["variablesReference"] = 0,
                 // A value in a coprocessor's frame, such as the Z80's PC, opens memory in that CPU's address space,
                 // unless cpu: names the machine's own.
-                ["memoryReference"] = value is >= 0 and <= 0xFFFF
-                    ? Reference(bank ?? (cpu ? null : ThreadBank(FrameIndex(frameId).Thread)), (int)value)
-                    : null
+                ["memoryReference"] = MemoryReferenceTo(value, bank ?? (cpu ? null : ThreadBank(FrameIndex(frameId).Thread)))
             });
         }));
 

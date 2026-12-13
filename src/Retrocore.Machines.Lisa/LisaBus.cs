@@ -336,24 +336,153 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public BusResponse Read(uint address, M68000BusAccess access, out ushort value)
     {
         value = 0;
+        LastAddress = address;
+        LastWasProgram = access.IsProgram;
         if (access.IsInterruptAcknowledge)
         {
             // Every level is autovectored.
+            LastOperation = BusOperation.InterruptAcknowledge;
+            LastValue = 0;
             return BusResponse.Peripheral;
         }
 
-        return ReadDecoded(address, access, out value).Delayed(PhaseWait);
+        BusResponse response = ReadDecoded(address, access, out value).Delayed(PhaseWait);
+        LastOperation = BusOperation.Read;
+        LastValue = value;
+        return response;
     }
 
     /// <inheritdoc/>
     public BusResponse Write(uint address, M68000BusAccess access, ushort value)
     {
+        LastOperation = BusOperation.Write;
+        LastAddress = address;
+        LastValue = value;
+        LastWasProgram = false;
         if (access.IsInterruptAcknowledge)
         {
             return BusResponse.BusError;
         }
 
         return WriteDecoded(address, access, value).Delayed(PhaseWait);
+    }
+
+    /// <summary>
+    ///  Gets the program counter the boot ROM's reset vector gives: its long word at offset 4, which the 68000 reads in
+    ///  setup mode.
+    /// </summary>
+    public uint ResetProgramCounter => BinaryPrimitives.ReadUInt32BigEndian(_rom.AsSpan(4));
+
+    /// <summary>
+    ///  Gets the last bus cycle's operation since <see cref="ClearLastAccess"/>: a read, a write, an interrupt
+    ///  acknowledge, or none.
+    /// </summary>
+    public BusOperation LastOperation { get; private set; }
+
+    /// <summary>
+    ///  Gets the last bus cycle's address, as the 68000 drove it.
+    /// </summary>
+    public uint LastAddress { get; private set; }
+
+    /// <summary>
+    ///  Gets the word the last bus cycle read or wrote.
+    /// </summary>
+    public ushort LastValue { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the last bus cycle read program space: a prefetch of an instruction word, a PC-relative operand
+    ///  or a reset vector.
+    /// </summary>
+    public bool LastWasProgram { get; private set; }
+
+    /// <summary>
+    ///  Forgets the last bus cycle, so <see cref="LastOperation"/> tells whether the next step had one.
+    /// </summary>
+    public void ClearLastAccess() => LastOperation = BusOperation.None;
+
+    /// <summary>
+    ///  Reads the byte the 68000 would read at an address, without side effects: no device sees the read, no latch
+    ///  changes and parity isn't checked.
+    /// </summary>
+    /// <param name="address">The logical address; the low 24 bits are used.</param>
+    /// <param name="supervisor">Whether to translate as supervisor mode does, in context 0.</param>
+    /// <returns>
+    ///  The byte; <c>$FF</c> where the read would end in a bus error, for the serial controller, whose reads change
+    ///  its register pointer, and for the high byte of a device on the low byte of the bus.
+    /// </returns>
+    public byte Peek(uint address, bool supervisor)
+    {
+        switch (Mmu.Translate(address, supervisor, write: false, out uint physical))
+        {
+            case LisaSpace.Memory:
+                return physical < (uint)_ram.Length ? _ram[physical] : (byte)0;
+            case LisaSpace.SpecialIo:
+                switch (physical & SpecialSelectMask)
+                {
+                    case 0:
+                        return _rom[(int)(physical & (BootRomSize - 1))];
+                    case SpecialRegisters:
+                        int segment = Segment(physical);
+                        ushort value = (physical & OriginSelect) != 0 ? Mmu.ReadOrigin(segment) : Mmu.ReadLimit(segment);
+                        if (Video.SerialNumberBit) { value |= 0x8000; }
+                        return ByteOf(value, physical);
+                    default:
+                        return 0xFF;
+                }
+
+            case LisaSpace.Io:
+                return PeekIo(physical);
+            default:
+                return 0xFF;
+        }
+    }
+
+    /// <summary>
+    ///  Gets what backs an address for the 68000 now.
+    /// </summary>
+    /// <param name="address">The logical address; the low 24 bits are used.</param>
+    /// <param name="supervisor">Whether to translate as supervisor mode does, in context 0.</param>
+    /// <param name="write">Whether for a write, which a read-only segment refuses.</param>
+    /// <returns>The area.</returns>
+    public LisaMemoryArea Area(uint address, bool supervisor, bool write)
+    {
+        switch (Mmu.Translate(address, supervisor, write, out uint physical))
+        {
+            case LisaSpace.Memory:
+                return physical < (uint)_ram.Length ? LisaMemoryArea.Ram : LisaMemoryArea.None;
+            case LisaSpace.SpecialIo:
+                return SpecialArea(physical);
+            case LisaSpace.Io:
+                return IoArea(physical, Floppy.IsDisabled);
+            default:
+                return LisaMemoryArea.None;
+        }
+    }
+
+    /// <summary>
+    ///  Writes a byte of main memory or of the floppy disk controller's shared RAM where the 68000 reads it, for a
+    ///  debugger: a read-only segment is written too, parity is stored good, and nothing else sees the write.
+    /// </summary>
+    /// <param name="address">The logical address; the low 24 bits are used.</param>
+    /// <param name="supervisor">Whether to translate as supervisor mode does, in context 0.</param>
+    /// <param name="value">The byte.</param>
+    /// <returns>Whether the 68000 reads RAM at the address (see <see cref="Area"/>).</returns>
+    public bool TryPoke(uint address, bool supervisor, byte value)
+    {
+        switch (Area(address, supervisor, write: false))
+        {
+            case LisaMemoryArea.Ram:
+                Mmu.Translate(address, supervisor, write: false, out uint physical);
+                _ram[physical] = value;
+                _badParity[physical >> 6] &= ~(1UL << (int)(physical & 63));
+                return true;
+            case LisaMemoryArea.FloppyRam:
+                Mmu.Translate(address, supervisor, write: false, out uint shared);
+                Floppy.Ram[SharedIndex(shared)] = value;
+                return true;
+            default:
+                return false;
+        }
     }
 
     // The clocks to the next memory cycle's start.
@@ -672,7 +801,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             return Floppy.IsDisabled ? BusResponse.BusError : BusResponse.Acknowledged;
         }
 
-        if (!Floppy.TryRead((int)((address >> 1) & 0x3FF), out byte data))
+        if (!Floppy.TryRead(SharedIndex(address), out byte data))
         {
             return BusResponse.BusError;
         }
@@ -688,10 +817,68 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             return Floppy.IsDisabled ? BusResponse.BusError : BusResponse.Acknowledged;
         }
 
-        return Floppy.TryWrite((int)((address >> 1) & 0x3FF), (byte)value)
+        return Floppy.TryWrite(SharedIndex(address), (byte)value)
             ? BusResponse.Acknowledged
             : BusResponse.BusError;
     }
+
+    private static LisaMemoryArea SpecialArea(uint address) => (address & SpecialSelectMask) switch
+    {
+        0 => LisaMemoryArea.Rom,
+        SpecialRegisters => LisaMemoryArea.MmuRegisters,
+        _ => LisaMemoryArea.None
+    };
+
+    // A device on the low byte of the bus answers only at odd addresses, and the floppy disk controller's shared RAM
+    // not at all while DIS is set.
+    private static LisaMemoryArea IoArea(uint address, bool floppyDisabled)
+    {
+        bool odd = (address & 1) != 0;
+        return IoBlock(address) switch
+        {
+            IoDecode.Slot => LisaMemoryArea.Slots,
+            IoDecode.FloppyRam when odd && !floppyDisabled => LisaMemoryArea.FloppyRam,
+            IoDecode.KeyboardVia or IoDecode.ParallelVia or IoDecode.Scc when odd => LisaMemoryArea.Devices,
+            IoDecode.Latches or IoDecode.VideoLatch or IoDecode.ErrorLatch or IoDecode.Status => LisaMemoryArea.Board,
+            _ => LisaMemoryArea.None
+        };
+    }
+
+    // What a read of the I/O space gives, without its side effects.
+    private byte PeekIo(uint address)
+    {
+        bool odd = (address & 1) != 0;
+        switch (IoBlock(address))
+        {
+            case IoDecode.FloppyRam:
+                return odd && !Floppy.IsDisabled ? Floppy.Ram[SharedIndex(address)] : (byte)0xFF;
+            case IoDecode.KeyboardVia:
+                return odd ? KeyboardVia.Peek((byte)((address >> 1) & 0xF)) : (byte)0xFF;
+            case IoDecode.ParallelVia:
+                if (!odd) { return 0xFF; }
+
+                // A read puts the drive's levels on the VIA's port inputs first (see AccessParallelVia); a BSY/ edge
+                // it would pass to CA1 is not seen here.
+                ProFile.PeekInputs(out byte portA, out byte portB);
+                return ParallelVia.Peek((byte)((address >> 3) & 0xF), portA, portB);
+            case IoDecode.Latches:
+                return 0;
+            case IoDecode.VideoLatch:
+                return odd ? (byte)0 : Video.Page;
+            case IoDecode.ErrorLatch:
+                return ByteOf(_errorLatch, address);
+            case IoDecode.Status:
+                return ByteOf((ushort)(StatusFixed | Video.StatusBits | (HardError ? 0 : StatusNoHardError)), address);
+            default:
+                // The slots, the serial controller and addresses nothing answers.
+                return 0xFF;
+        }
+    }
+
+    // The floppy disk controller's shared RAM byte an odd address reaches.
+    private static int SharedIndex(uint address) => (int)((address >> 1) & (LisaFloppyController.RamSize - 1));
+
+    private static byte ByteOf(ushort word, uint address) => (address & 1) != 0 ? (byte)word : (byte)(word >> 8);
 
     private static int Segment(uint address) => (int)((address >> 17) & 0x7F);
 

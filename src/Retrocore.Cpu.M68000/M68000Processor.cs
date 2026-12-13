@@ -66,6 +66,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     // address or bus error then halts the 68000, as a double bus fault does.
     private bool _exceptionInProgress;
     private ulong _clocks;
+    private M68000Sequence _sequence;
 
     // A group 0 exception's frame.
     private uint _faultAddress;
@@ -99,6 +100,14 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     ///  has not started, so does not count), or the 68000 has halted.
     /// </summary>
     public bool IsInstructionBoundary => _index == _count;
+
+    /// <summary>
+    ///  Gets what the 68000 is running, or last ran to the boundary <see cref="Step"/> reached: an instruction, which
+    ///  includes the exception a <c>TRAP</c>, <c>CHK</c> or an illegal opcode takes, or a sequence of its own, such as
+    ///  a reset's or an interrupt's. It starts as <see cref="M68000Sequence.Instruction"/>; <see cref="Reset"/> and
+    ///  setting the registers leave it until the next step starts what they set up.
+    /// </summary>
+    public M68000Sequence Sequence => _sequence;
 
     /// <summary>
     ///  Gets whether the 68000 has halted on an address or bus error during another's processing, as a double bus
@@ -306,6 +315,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             // An odd program counter faults here; the frame stacks the program counter that was set (a choice no fixture
             // checks yet).
             _refill = false;
+            _sequence = M68000Sequence.Refill;
             _faultPc = _pc;
             _irdAddress = _pc;
             Emit(M68000MicroKind.Prefetch);
@@ -319,6 +329,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         }
 
         _exceptionInProgress = false;
+        _sequence = M68000Sequence.Instruction;
         _tracePending = (_status & M68000StatusBits.Trace) != 0;
         _ird = _ir;
         _irdAddress = _pc - 4;

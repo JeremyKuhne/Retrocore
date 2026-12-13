@@ -159,16 +159,27 @@ public sealed class LisaProFilePort
         Update();
     }
 
-    // The drive's lines to the Lisa: OCD, BSY/ on PB1 and CA1, and its byte on port A while it drives it.
-    private void Update()
+    /// <summary>
+    ///  Gets the levels the drive puts on the parallel port VIA's ports now, without passing them to it.
+    /// </summary>
+    /// <param name="portA">Receives port A's inputs: the drive's data while it drives them, else <c>$FF</c>.</param>
+    /// <param name="portB">Receives port B's inputs, with OCD and BSY/ as the drive has them.</param>
+    public void PeekInputs(out byte portA, out byte portB)
     {
         bool connected = Drive.Connected;
         byte lines = (byte)((connected ? 0 : OpenCableDetect) | (connected && Drive.Busy ? 0 : BusyLine));
-        byte portB = (byte)((_parallelVia.PortBInput & ~(OpenCableDetect | BusyLine)) | lines);
-        if (_parallelVia.PortBInput != portB) { _parallelVia.PortBInput = portB; }
+        portB = (byte)((_parallelVia.PortBInput & ~(OpenCableDetect | BusyLine)) | lines);
         bool driven = connected && (_parallelVia.PortBOutput & DriveWrites) != 0;
-        _parallelVia.PortAInput = driven ? Drive.PeekData() : (byte)0xFF;
-        bool busy = (lines & BusyLine) != 0;
+        portA = driven ? Drive.PeekData() : (byte)0xFF;
+    }
+
+    // The drive's lines to the Lisa: OCD, BSY/ on PB1 and CA1, and its byte on port A while it drives it.
+    private void Update()
+    {
+        PeekInputs(out byte portA, out byte portB);
+        if (_parallelVia.PortBInput != portB) { _parallelVia.PortBInput = portB; }
+        _parallelVia.PortAInput = portA;
+        bool busy = (portB & BusyLine) != 0;
         if (_parallelVia.CA1 != busy) { _parallelVia.CA1 = busy; }
     }
 }

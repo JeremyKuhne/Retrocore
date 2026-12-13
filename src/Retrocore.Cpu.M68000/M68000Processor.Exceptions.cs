@@ -85,6 +85,7 @@ public sealed partial class M68000Processor<TBus>
         if (_tracePending)
         {
             _tracePending = false;
+            _sequence = M68000Sequence.Trace;
             Idle(4);
             Act(M68000Action.BeginTrap, 2);
             FrameWord(4, 0);
@@ -101,6 +102,7 @@ public sealed partial class M68000Processor<TBus>
             // not a double fault.
             _exceptionInProgress = false;
             _nonMaskablePending = false;
+            _sequence = M68000Sequence.Interrupt;
             Interrupt(_interruptLevel);
             return true;
         }
@@ -126,6 +128,7 @@ public sealed partial class M68000Processor<TBus>
         }
 
         _exceptionInProgress = true;
+        _sequence = M68000Sequence.Reset;
         _status = (ushort)((_status & ~M68000StatusBits.Trace) | Supervisor | InterruptMask);
         Idle(16);
         // Unlike every other vector, reset's are read from supervisor program space.

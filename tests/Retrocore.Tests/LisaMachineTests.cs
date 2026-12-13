@@ -132,6 +132,39 @@ public class LisaMachineTests
         machine.Bus.Floppy.Ram[0xC0..0x100].ToArray().Should().Equal(parameters);
     }
 
+    /// <summary>
+    ///  Once the self tests have passed and the boot ROM reads the keyboard VIA, the I/O board's COP passes it a mouse
+    ///  move (<c>$00</c>, then the steps right and down) and a key going down (its code with bit 7 set). The COPs then
+    ///  also report the keyboard unplugged (<c>$80 $FD</c>), as MAME's do at power-up: the link between them is not
+    ///  right yet.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void KeysAndMouseReachTheKeyboardVia()
+    {
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue();
+        machine.RunTo(machine.Clock + LisaMachine.ClocksPerSecond);
+        machine.Mouse.Move(right: 3, down: -2);
+        machine.Keyboard.Press(LisaKey.A);
+
+        List<byte> sent = [];
+        bool strobe = machine.Bus.KeyboardVia.CA1;
+        ulong end = machine.Clock + (2 * LisaMachine.ClocksPerSecond);
+        while (machine.Clock < end)
+        {
+            machine.Step();
+            if (machine.Bus.KeyboardVia.CA1 != strobe)
+            {
+                strobe = !strobe;
+                if (strobe) { sent.Add(machine.Bus.KeyboardVia.PortAInput); }
+            }
+        }
+
+        sent.Should().ContainInConsecutiveOrder(0x00, 0x03, 0xFE);
+        sent.Should().Contain(0xF0);
+    }
+
     private static double Seconds(LisaMachine machine) => machine.Clock / (double)LisaMachine.ClocksPerSecond;
 
     /// <summary>

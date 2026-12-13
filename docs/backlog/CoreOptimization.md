@@ -1439,3 +1439,38 @@ few percent lower in a candidate trained on e93a571e alone, within its range bot
 the corpus helped the pak 6% but cost the idle CoCo 12%, so the corpus is unchanged. Kept. Stepping and batching end
 alike on each workload with the new build. `--smoke-seconds 4` runs the CoCo 3, the CoCo 2 with the pak, the CoCo 2
 with a Multi-Pak, the IIe with a Mockingboard and the 64 at full speed.
+
+### The Desktop's profile retrained after the shared host library (2026-12-13)
+
+[Retrocore Desktop's phase 1](Desktop.md#phase-1-the-shared-host-library) moved the machines behind `IDebugTarget`,
+their steppers and the code Desktop's `MachineHost` loop calls from `Retrocore.Debug.dll` into `Retrocore.Hosting.dll`.
+The profile names methods by their assembly: the shipped one names `Retrocore.Debug` and never `Retrocore.Hosting`, so
+its entries for the moved methods no longer matched. It was retrained on the change with the unchanged corpus
+(`tools/Update-DesktopPgoCorpus.ps1`). Same source, Release Native AOT, `--Ot`, `x86-64-v3` (each build's `--mibc`
+checked in its `.ilc.rsp`), the shipped profile against the new one and a build without one, three alternating rounds
+at affinity `0x50`, medians in MHz:
+
+| Workload | Shipped | New | None |
+| --- | ---: | ---: | ---: |
+| IIe, `--benchmark 10`, host at max speed | 60.47 (59.48-60.61) | 61.06 (60.24-61.75) | 47.16 (39.95-48.35) |
+| IIe, its `StepCycle` | 35.20 (34.81-35.56) | 45.68 (45.52-46.31) | 31.58 (30.01-32.00) |
+| IIe, its `RunCycles` | 60.54 (60.32-61.00) | 61.36 (61.16-61.70) | 48.34 (47.95-48.51) |
+| IIe, graphics disk, in the window | 59.88 (59.12-60.20) | 60.50 (60.29-60.54) | 46.52 (46.41-46.69) |
+
+Two more alternating rounds in the window, shipped against new: the IIe with an active stereo Mockingboard 33.70
+(33.66-33.74) against 35.01 (34.75-35.26), and with the Disk II's motor on 36.55 (36.47-36.62) against 36.31
+(36.30-36.32). The other cores idle, `--benchmark 3`, three alternating rounds:
+
+| Workload | Shipped | New | Change |
+| --- | ---: | ---: | ---: |
+| PET | 56.62 (56.39-56.70) | 55.60 (55.09-55.90) | -1.8% |
+| VIC-20 | 39.74 (38.18-39.79) | 40.36 (39.05-40.44) | +1.6% |
+| Atari 800 | 13.58 (13.54-13.66) | 13.69 (13.61-13.76) | +0.8% |
+| BBC Micro | 26.77 (26.56-26.79) | 26.67 (26.49-26.81) | -0.4% |
+| Model I | 107.30 (106.14-107.53) | 159.68 (159.24-159.99) | +48.8% |
+| CoCo 2 | 43.65 (43.52-43.68) | 50.16 (50.13-51.00) | +14.9% |
+| 64 | 17.20 (16.79-17.28) | 17.22 (17.20-17.22) | +0.1% |
+
+`StepCycle`, the Model I and the CoCo lost most of what the profile gave them when their code moved; the new profile
+gives it back. The PET's ranges do not overlap, a loss under 2%; the rest overlap. Kept. Stepping and batching end
+alike on every IIe workload with the new build. The Lisa was not measured: its ROM dumps are not on this machine.

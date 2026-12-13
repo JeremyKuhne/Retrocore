@@ -189,6 +189,22 @@ Retrocore Desktop's `MachineHost` loop calls, a hot path, into another assembly,
 assembly, so it needs the PGO assessment [AGENTS.md](../../AGENTS.md#native-aot-pgo-maintenance) asks for, and likely a
 refreshed profile.
 
+#### Results, 2026-12-13
+
+`src/Retrocore.Hosting` holds the machines behind `IDebugTarget` with their steppers, call stacks and SDK modules,
+`OffMachine`, `MachineConfiguration`, the media actions, `LocalData`, the recovery journal and the media history, and
+the SDK's sources, which ship beside both hosts from it. The files moved unchanged and keep the `Retrocore.Debug`
+namespace. `Retrocore.Debug` keeps the debug adapter (`DebugSession`), the language server, the commands and project
+builds. Three of `DebugSession`'s statics moved beside what they are about: `BbcPound` is `BbcDebugTarget.Pound`,
+`MediaHistoryRequest` is `MediaActions.HistoryRequest`, and `WithAnswer` is `MediaActions.WithAnswer`.
+
+Retrocore Desktop references the library rather than the debug host's executable, and its output no longer has
+`Retrocore.Debug.dll`. The library's types are internal, visible to both hosts, the tests and the performance tests.
+The debug host's tests pass on it with no test changed. The profile was stale, since its entries named the moved
+methods in `Retrocore.Debug`, and was retrained: the IIe's `StepCycle` is 30% faster than with the shipped profile, the
+Model I 49% and the CoCo 15%, the PET 2% slower, and the rest within noise
+([the ledger](CoreOptimization.md#the-desktops-profile-retrained-after-the-shared-host-library-2026-12-13)).
+
 ### Phase 2: the views as the extension has them
 
 The Machine, Drives and Display and Sound sections with their actions: switching machines, cards, inserting and

@@ -28,20 +28,21 @@ internal static class DisassemblyExporter
         InstructionSet codes = result.InstructionSet;
         OperandFormMatcher matcher = OperandFormMatcher.Get(codes.Description);
         using ValueStringBuilder source = new(result.Image.Length * EstimatedCharactersPerByte, CultureInfo.InvariantCulture);
-        Dictionary<ushort, string> symbols = result.SymbolMap;
-        Dictionary<ushort, string> comments = result.CommentMap;
+        Dictionary<uint, string> symbols = result.SymbolMap;
+        Dictionary<uint, string> comments = result.CommentMap;
         ReadOnlySpan<DisassembledInstruction> instructions = result.InstructionSpan;
         source.Append($".cpu {codes.Name}\n");
-        int endAddress = result.Origin + result.Image.Length;
+        long endAddress = result.Origin + (long)result.Image.Length;
+        string digits = $"X{codes.Description.AddressDigits}";
 
         // Outside-image symbols need equates; labels are emitted only when their actual image bytes are visited.
-        foreach (KeyValuePair<ushort, string> pair in symbols.OrderBy(pair => pair.Key))
+        foreach (KeyValuePair<uint, string> pair in symbols.OrderBy(pair => pair.Key))
         {
             if (pair.Key >= result.Origin && pair.Key < endAddress) { continue; }
-            source.Append($"{pair.Value} = ${pair.Key:X4}\n");
+            source.Append($"{pair.Value} = ${pair.Key.ToString(digits, CultureInfo.InvariantCulture)}\n");
         }
 
-        source.Append($".org ${result.Origin:X4}\n");
+        source.Append($".org ${result.Origin.ToString(digits, CultureInfo.InvariantCulture)}\n");
         Span<char> formatted = stackalloc char[Disassembler.InstructionTextBufferSize];
         int offset = 0;
 
@@ -49,7 +50,7 @@ internal static class DisassemblyExporter
         int next = 0;
         while (offset < result.Image.Length)
         {
-            ushort address = (ushort)(result.Origin + offset);
+            uint address = result.Origin + (uint)offset;
             while (next < instructions.Length && instructions[next].Address < address) { next++; }
             if (comments.TryGetValue(address, out string? comment))
             {
@@ -89,7 +90,7 @@ internal static class DisassemblyExporter
                     }
 
                     // A numeric immediate or register offset is not evidence of an address reference.
-                    if (text[position] != '$' || IsValue(in instruction))
+                    if (text[position] != '$' || IsValue(in instruction, codes))
                     {
                         source.Append(text[position++]);
                         continue;
@@ -97,17 +98,22 @@ internal static class DisassemblyExporter
 
                     int end = position + 1;
                     while (end < text.Length && char.IsAsciiHexDigit(text[end])) { end++; }
-                    if (!ushort.TryParse(
+                    if (!uint.TryParse(
                         text[
                             (position + 1)..end],
                         NumberStyles.HexNumber,
                         CultureInfo.InvariantCulture,
-                        out ushort target))
+                        out uint target))
                     {
                         throw new InvalidOperationException("The instruction formatter produced invalid address text.");
                     }
 
-                    if (symbols.TryGetValue(target, out string? name))
+                    if (codes.HasOpcodePatterns && !IsPatternReference(in instruction, text, position, target))
+                    {
+                        // An opcode-pattern instruction's immediates and displacements stay numbers.
+                        source.Append(text[position..end]);
+                    }
+                    else if (symbols.TryGetValue(target, out string? name))
                     {
                         if (matcher.IsLiteral(codes, instruction.Encoding.Mnemonic, name) || matcher.IsPatternName(name))
                         {
@@ -136,13 +142,13 @@ internal static class DisassemblyExporter
                 int count = 1;
 
                 // An unrepresentable instruction at this address is emitted as bytes; the run stops at the next start.
-                int nextStart = next + (decoded ? 1 : 0) < instructions.Length
-                    ? (int)instructions[next + (decoded ? 1 : 0)].Address : int.MaxValue;
+                long nextStart = next + (decoded ? 1 : 0) < instructions.Length
+                    ? instructions[next + (decoded ? 1 : 0)].Address : long.MaxValue;
 
                 // Raw runs must not swallow a label, comment or another decoded instruction's start.
                 while (count < BytesPerDataLine && offset + count < result.Image.Length)
                 {
-                    ushort following = (ushort)(address + count);
+                    uint following = address + (uint)count;
                     if (symbols.ContainsKey(following) || comments.ContainsKey(following) || following == nextStart)
                     {
                         break;
@@ -177,8 +183,8 @@ internal static class DisassemblyExporter
     private static bool CanRepresent(
         in DisassembledInstruction instruction,
         InstructionSet codes,
-        Dictionary<ushort, string> symbols,
-        Dictionary<ushort, string> comments)
+        Dictionary<uint, string> symbols,
+        Dictionary<uint, string> comments)
     {
         // Mnemonic/form aliases can assemble to a different opcode, such as an alternate NMOS NOP.
         IsaEncoding decoded = instruction.Encoding;
@@ -190,7 +196,7 @@ internal static class DisassemblyExporter
         for (int index = 1; index < instruction.Size; index++)
         {
             // Native instruction text cannot place a label or comment in the middle of its own encoding.
-            ushort address = (ushort)((ushort)instruction.Address + index);
+            uint address = instruction.Address + (uint)index;
             if (symbols.ContainsKey(address) || comments.ContainsKey(address)) { return false; }
         }
 
@@ -207,18 +213,55 @@ internal static class DisassemblyExporter
     {
         OperandForm form = instruction.Form;
         return form.Narrow >= 0
-            && (ushort)instruction.Operand <= (1 << (codes.Forms[form.Narrow].Size * InstructionEncoding.BitsPerByte)) - 1
+            && instruction.Operand <= (1u << (codes.Forms[form.Narrow].Size * InstructionEncoding.BitsPerByte)) - 1
             && codes.Has(instruction.Encoding.Mnemonic, form.Narrow);
+    }
+
+    /// <summary>
+    ///  Gets whether a number in an opcode-pattern instruction's text, such as a 68000's, is an address it refers to:
+    ///  its branch or jump target, or an effective address's absolute or PC-relative address, rather than an
+    ///  immediate (after <c>#</c>) or a displacement from an address register (before <c>,A</c>, or negative).
+    /// </summary>
+    /// <param name="instruction">The decoded instruction.</param>
+    /// <param name="text">The instruction's text.</param>
+    /// <param name="position">The position of the number's <c>$</c>.</param>
+    /// <param name="value">The number's value.</param>
+    /// <returns>Whether a symbol for the value can stand for it.</returns>
+    private static bool IsPatternReference(in DisassembledInstruction instruction, ReadOnlySpan<char> text, int position, uint value)
+    {
+        if (position > 0 && text[position - 1] is '#' or '-') { return false; }
+        int end = position + 1;
+        while (end < text.Length && char.IsAsciiHexDigit(text[end])) { end++; }
+        if (text[end..].StartsWith(",A", StringComparison.Ordinal)) { return false; }
+        if (instruction.DirectTarget == value) { return true; }
+        OperandForm form = instruction.Form;
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            if (instruction.GetExtensionReference(index) != ExtensionReference.None
+                && (instruction.Field(index) & instruction.InstructionSet.AddressMask) == value)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
     ///  Gets whether an instruction's formatted hex literal is a value/offset rather than a symbol target.
     /// </summary>
     /// <param name="instruction">The decoded instruction.</param>
+    /// <param name="codes">The instruction's set.</param>
     /// <returns>Whether no field is a static memory address or branch target.</returns>
-    private static bool IsValue(in DisassembledInstruction instruction)
+    private static bool IsValue(in DisassembledInstruction instruction, InstructionSet codes)
     {
         OperandForm form = instruction.Form;
+        if (codes.HasOpcodePatterns)
+        {
+            // Each effective address says what it names; IsPatternReference checks each number.
+            return false;
+        }
+
         return form.HasPostbyte
             ? instruction.PostbyteReference == PostbyteReference.None
             : form.IsRegisterRelative || (form.Role == OperandRole.None && form.RelativeField < 0);

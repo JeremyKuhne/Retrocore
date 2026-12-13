@@ -240,6 +240,15 @@ internal sealed partial class DebugSession
     // Reads a space and analyzes it, from the request's Decode from here starts (starts) and the hints file's marks.
     private SpaceAnalysis AnalyzeSpace(DebugMemoryBank? bank, JsonObject args)
     {
+        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        if (set.AddressBits > 16)
+        {
+            // The listing's guesses, labels and positions model a 64K space; a wider CPU's would alias.
+            throw new ArgumentException(
+                $"The memory listing, analysis and export cover 16-bit address spaces, not the {set.Name}'s yet.",
+                nameof(args));
+        }
+
         HashSet<int> forced = [];
         if (args["starts"] is JsonArray starts)
         {
@@ -281,7 +290,6 @@ internal sealed partial class DebugSession
             return position;
         }
 
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
         (SortedDictionary<int, string> labels, SortedDictionary<int, string> names) = LabelsAndNames(bank, memory);
         // Analysis guesses at the bytes no source describes, from the PC, the starts and the sources' code.
         MemoryGuesses guesses = Guess(

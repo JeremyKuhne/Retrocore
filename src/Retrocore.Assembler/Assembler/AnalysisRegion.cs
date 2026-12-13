@@ -10,7 +10,7 @@ namespace Retrocore.Assembler;
 public sealed class AnalysisRegion
 {
     /// <summary>
-    ///  Creates a region in the 16-bit address space.
+    ///  Creates a region in an address space of up to 24 bits; analysis checks it against the image.
     /// </summary>
     /// <param name="address">The first address.</param>
     /// <param name="length">The number of bytes.</param>
@@ -18,11 +18,11 @@ public sealed class AnalysisRegion
     public AnalysisRegion(int address, int length, AnalysisRegionKind kind)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(address);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(address, ushort.MaxValue);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(address, InstructionEncoding.MaximumAddressSpaceSize);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, InstructionEncoding.AddressSpaceSize - address);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, InstructionEncoding.MaximumAddressSpaceSize - address);
         if (!Enum.IsDefined(kind)) { throw new ArgumentOutOfRangeException(nameof(kind)); }
-        Address = (ushort)address;
+        Address = (uint)address;
         Length = length;
         Kind = kind;
     }
@@ -30,7 +30,7 @@ public sealed class AnalysisRegion
     /// <summary>
     ///  Gets the first address.
     /// </summary>
-    public ushort Address { get; }
+    public uint Address { get; }
 
     /// <summary>
     ///  Gets the byte count.

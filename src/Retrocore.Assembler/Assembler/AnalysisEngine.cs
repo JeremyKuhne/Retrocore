@@ -35,12 +35,16 @@ internal sealed class AnalysisEngine
 
     private const int InitialReferenceCapacity = 256;
 
-    private const int TargetKeyShift = 24;
+    // A 24-bit source and the kind's byte fit below the target.
+    private const int TargetKeyShift = 32;
 
     private const int SourceKeyShift = 8;
 
-    // A prefix letter, an underscore and four hexadecimal digits, such as L_C000.
-    private const int GeneratedNameLength = 6;
+    // A prefix letter and an underscore, before the address's digits, such as L_C000 or L_FE00F6.
+    private const int GeneratedNamePrefixLength = 2;
+
+    // The bytes of a pointer a CPU with addresses wider than 16 bits keeps, such as a 68000 vector's long word.
+    private const int WidePointerSize = 4;
 
     private readonly AnalysisProject _project;
     private readonly InstructionSet _set;
@@ -98,7 +102,7 @@ internal sealed class AnalysisEngine
                         // A caller's code range remains code even after an otherwise terminal instruction.
                         if (region.Kind == AnalysisRegionKind.Code)
                         {
-                            int start = region.Address - _project.Origin;
+                            int start = (int)(region.Address - _project.Origin);
                             Trace(start, start + region.Length, linear: true);
                         }
                     }
@@ -108,20 +112,11 @@ internal sealed class AnalysisEngine
                     // as the Z80's restarts.
                     if (_project.FollowVectors && _project.CpuVectors)
                     {
-                        bool littleEndian = _set.Endianness == Endianness.Little;
-                        // The analysis engine models 16-bit address spaces.
-                        foreach (uint wide in _set.Description.Vectors)
-                        {
-                            ushort vector = (ushort)wide;
-                            ushort low = littleEndian ? vector : (ushort)(vector + 1);
-                            ushort high = littleEndian ? (ushort)(vector + 1) : vector;
-                            FollowVector(vector, low, high);
-                        }
-
-                        foreach (uint entry in _set.EntryPoints) { Enqueue((ushort)entry, entryPoint: false); }
+                        foreach (uint vector in _set.Description.Vectors) { FollowPointer(vector, vector); }
+                        foreach (uint entry in _set.EntryPoints) { Enqueue(entry, entryPoint: false); }
                     }
 
-                    foreach (ushort entry in _project.EntryPoints) { Enqueue(entry, entryPoint: true); }
+                    foreach (uint entry in _project.EntryPoints) { Enqueue(entry, entryPoint: true); }
                     while (_work.TryPop(out int start)) { Trace(start, _length, linear: false); }
                 }
             }
@@ -175,7 +170,7 @@ internal sealed class AnalysisEngine
     /// <param name="source">The referring address.</param>
     /// <param name="target">The referenced address.</param>
     /// <param name="kind">The reference's meaning.</param>
-    private void AddReference(ushort source, ushort target, DisassemblyReferenceKind kind)
+    private void AddReference(uint source, uint target, DisassemblyReferenceKind kind)
     {
         if (_referenceCount == _references.Length)
         {
@@ -232,15 +227,19 @@ internal sealed class AnalysisEngine
         }
 
         HashSet<string> names = [with(StringComparer.Ordinal)];
-        foreach (KeyValuePair<ushort, string> pair in _project.Symbols)
+        foreach (KeyValuePair<uint, string> pair in _project.Symbols)
         {
             if (pair.Value is null || !AssemblySyntax.IsPlainIdentifier(pair.Value) || !names.Add(pair.Value))
             {
                 Error("RCDIS002", pair.Key, "Symbol names must be valid, unique native identifiers.");
             }
+            else if (pair.Key > _set.AddressMask)
+            {
+                Error("RCDIS002", pair.Key, "A symbol's address must be one the CPU has.");
+            }
         }
 
-        foreach (KeyValuePair<ushort, string> pair in _project.Comments)
+        foreach (KeyValuePair<uint, string> pair in _project.Comments)
         {
             if (!Contains(pair.Key) || pair.Value is null)
             {
@@ -259,7 +258,7 @@ internal sealed class AnalysisEngine
                 continue;
             }
 
-            int start = region.Address - _project.Origin;
+            long start = (long)region.Address - _project.Origin;
             if (start < 0 || region.Length > _pins.Length - start)
             {
                 Error("RCDIS004", region.Address, "A pinned region must fit inside the image.");
@@ -267,7 +266,7 @@ internal sealed class AnalysisEngine
             }
 
             occupied ??= new(_pins.Length);
-            for (int offset = start; offset < start + region.Length; offset++)
+            for (int offset = (int)start; offset < start + region.Length; offset++)
             {
                 if (occupied[offset])
                 {
@@ -280,17 +279,21 @@ internal sealed class AnalysisEngine
             }
         }
 
-        foreach (KeyValuePair<ushort, AnalysisCall> pair in _project.Calls)
+        foreach (KeyValuePair<uint, AnalysisCall> pair in _project.Calls)
         {
             if (pair.Value is null)
             {
                 Error("RCDIS010", pair.Key, "A subroutine hint cannot be null.");
             }
+            else if (pair.Key > _set.AddressMask)
+            {
+                Error("RCDIS010", pair.Key, "A subroutine hint's address must be one the CPU has.");
+            }
         }
 
         if (_project.Mode == DisassemblyMode.Flow)
         {
-            foreach (ushort entry in _project.EntryPoints)
+            foreach (uint entry in _project.EntryPoints)
             {
                 if (!Contains(entry) || _pins[entry - _project.Origin] == AnalysisRegionKind.Data)
                 {
@@ -337,7 +340,7 @@ internal sealed class AnalysisEngine
                 continue;
             }
 
-            ushort address = (ushort)(_project.Origin + offset);
+            uint address = _project.Origin + (uint)offset;
             if (!Disassembler.TryDecode(
                 _project.Image.Span[
                     offset..end],
@@ -373,7 +376,7 @@ internal sealed class AnalysisEngine
             _decoded[offset] = instruction;
             _instructionCount++;
             AddReferences(in instruction);
-            if (_project.Mode == DisassemblyMode.Flow && (ushort?)instruction.DirectTarget is { } target)
+            if (_project.Mode == DisassemblyMode.Flow && instruction.DirectTarget is { } target)
             {
                 Enqueue(target, entryPoint: false);
             }
@@ -389,7 +392,7 @@ internal sealed class AnalysisEngine
             offset += instruction.Size;
 
             if (instruction.Flow == DisassemblyFlow.Call
-                && (ushort?)instruction.DirectTarget is { } callee
+                && instruction.DirectTarget is { } callee
                 && _project.Calls.TryGetValue(callee, out AnalysisCall? call))
             {
                 if (instruction.Encoding.IsConditional)
@@ -400,7 +403,7 @@ internal sealed class AnalysisEngine
                     // path may run them.
                     if (call.Kind != AnalysisCallKind.NoReturn && InlineLength(call, offset) is > 0 and var skip)
                     {
-                        Enqueue((ushort)(_project.Origin + offset + skip), entryPoint: false);
+                        Enqueue((_project.Origin + (uint)(offset + skip)) & _set.AddressMask, entryPoint: false);
                     }
                 }
                 else if (call.Kind == AnalysisCallKind.NoReturn)
@@ -485,56 +488,71 @@ internal sealed class AnalysisEngine
     /// <param name="instruction">The indirect jump.</param>
     private void FollowIndirectJump(in DisassembledInstruction instruction)
     {
-        ushort pointer = (ushort)instruction.Operand;
-        if (instruction.InstructionSet.Endianness == Endianness.Big)
-        {
-            FollowVector(pointer, (ushort)(pointer + 1), pointer);
-            return;
-        }
-
-        ushort high = (ushort)(pointer + 1);
+        uint pointer = instruction.Operand;
         if (instruction.InstructionSet.IndirectPageWrap && (pointer & byte.MaxValue) == byte.MaxValue)
         {
             // NMOS parts do not carry into the pointer's high byte, so JMP ($xxFF) reads it from $xx00.
-            high = (ushort)(pointer & ~byte.MaxValue);
-            _diagnostics.Add(new(
-                "RCDIS008",
-                (ushort)instruction.Address,
-                $"{instruction} reads its high byte from ${high:X4} on NMOS processors."));
+            uint high = pointer & ~(uint)byte.MaxValue;
+            string message = $"{instruction} reads its high byte from ${high:X4} on NMOS processors.";
+            _diagnostics.Add(new("RCDIS008", instruction.Address, message));
+            FollowVector(pointer, [pointer, high]);
+            return;
         }
 
-        FollowVector(pointer, pointer, high);
+        FollowPointer(pointer, pointer);
+    }
+
+    /// <summary>
+    ///  Follows a pointer stored whole at an address, in the CPU's byte order: two bytes for a 16-bit CPU, and a
+    ///  long word, masked to its address width, for a wider one, such as a 68000 vector. Its bytes wrap at the top of
+    ///  the address space, as the CPU reads them.
+    /// </summary>
+    /// <param name="source">The address recorded as the reference source.</param>
+    /// <param name="pointer">The address of the pointer's first byte.</param>
+    private void FollowPointer(uint source, uint pointer)
+    {
+        int size = _set.AddressBits > 16 ? WidePointerSize : sizeof(ushort);
+        Span<uint> bytes = stackalloc uint[size];
+        for (int index = 0; index < size; index++)
+        {
+            // Least significant first.
+            int place = _set.Endianness == Endianness.Little ? index : size - 1 - index;
+            bytes[index] = (pointer + (uint)place) & _set.AddressMask;
+        }
+
+        FollowVector(source, bytes);
     }
 
     /// <summary>
     ///  Reads a code address stored in the image, pins its bytes as data and queues the target.
     /// </summary>
     /// <param name="source">The address recorded as the reference source.</param>
-    /// <param name="low">The address of the target's low byte.</param>
-    /// <param name="high">The address of the target's high byte.</param>
+    /// <param name="bytes">The addresses of the target's bytes, least significant first.</param>
     /// <remarks>
     ///  <para>
     ///   A pointer byte that is already part of an instruction or a caller's code region makes the pointer
-    ///   ambiguous, so it is not followed.
+    ///   ambiguous, so it is not followed. A target is masked to the CPU's address width.
     ///  </para>
     /// </remarks>
-    private void FollowVector(ushort source, ushort low, ushort high)
+    private void FollowVector(uint source, ReadOnlySpan<uint> bytes)
     {
-        if (!Contains(low) || !Contains(high)) { return; }
-        int lowOffset = low - _project.Origin;
-        int highOffset = high - _project.Origin;
-        if (_owners[lowOffset] != UnownedOffset
-            || _owners[highOffset] != UnownedOffset
-            || _pins[lowOffset] == AnalysisRegionKind.Code
-            || _pins[highOffset] == AnalysisRegionKind.Code)
+        foreach (uint address in bytes)
         {
-            return;
+            if (!Contains(address)) { return; }
+            uint offset = address - _project.Origin;
+            if (_owners[offset] != UnownedOffset || _pins[offset] == AnalysisRegionKind.Code) { return; }
         }
 
-        _pins[lowOffset] = AnalysisRegionKind.Data;
-        _pins[highOffset] = AnalysisRegionKind.Data;
         ReadOnlySpan<byte> image = _project.Image.Span;
-        ushort target = (ushort)(image[lowOffset] | (image[highOffset] << InstructionEncoding.BitsPerByte));
+        uint target = 0;
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            uint offset = bytes[index] - _project.Origin;
+            _pins[offset] = AnalysisRegionKind.Data;
+            target |= (uint)image[(int)offset] << (index * InstructionEncoding.BitsPerByte);
+        }
+
+        target &= _set.AddressMask;
         AddReference(source, target, DisassemblyReferenceKind.Vector);
         Enqueue(target, entryPoint: false);
     }
@@ -545,7 +563,7 @@ internal sealed class AnalysisEngine
     /// <param name="instruction">The newly accepted instruction.</param>
     private void AddReferences(in DisassembledInstruction instruction)
     {
-        if ((ushort?)instruction.DirectTarget is { } target)
+        if (instruction.DirectTarget is { } target)
         {
             DisassemblyReferenceKind kind = instruction.Flow switch
             {
@@ -554,10 +572,16 @@ internal sealed class AnalysisEngine
                 _ => DisassemblyReferenceKind.Branch
             };
 
-            AddReference((ushort)instruction.Address, target, kind);
+            AddReference(instruction.Address, target, kind);
         }
 
         OperandForm form = instruction.Form;
+        if (_set.HasOpcodePatterns)
+        {
+            AddExtensionReferences(in instruction, form);
+            return;
+        }
+
         if (form.HasPostbyte)
         {
             // Only a postbyte that names a static address refers to one; registers and offsets do not.
@@ -569,13 +593,13 @@ internal sealed class AnalysisEngine
 
             if (instruction.Flow == DisassemblyFlow.IndirectJump)
             {
-                AddReference((ushort)instruction.Address, (ushort)instruction.Operand, DisassemblyReferenceKind.IndirectJump);
+                AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.IndirectJump);
             }
             else if (reference == PostbyteReference.Pointer)
             {
-                AddReference((ushort)instruction.Address, (ushort)instruction.Operand, DisassemblyReferenceKind.Read);
+                AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);
             }
-            else if ((ushort?)instruction.DirectTarget is null)
+            else if (instruction.DirectTarget is null)
             {
                 DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
                 {
@@ -584,7 +608,7 @@ internal sealed class AnalysisEngine
                     _ => DisassemblyReferenceKind.Read
                 };
 
-                AddReference((ushort)instruction.Address, (ushort)instruction.Operand, kind);
+                AddReference(instruction.Address, instruction.Operand & _set.AddressMask, kind);
             }
 
             return;
@@ -596,15 +620,15 @@ internal sealed class AnalysisEngine
             // A jump through a register, such as the Z80's JP [HL], encodes no address.
             if (form.FieldCount != 0)
             {
-                AddReference((ushort)instruction.Address, (ushort)instruction.Operand, DisassemblyReferenceKind.IndirectJump);
+                AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.IndirectJump);
             }
         }
         else if (form.Role == OperandRole.Pointer)
         {
             // Indirect stores read their pointer; their eventual write address requires register/RAM state.
-            AddReference((ushort)instruction.Address, (ushort)instruction.Operand, DisassemblyReferenceKind.Read);
+            AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);
         }
-        else if (form.Role == OperandRole.Memory && ((ushort?)instruction.RelativeTarget is not null || (ushort?)instruction.DirectTarget is null))
+        else if (form.Role == OperandRole.Memory && (instruction.RelativeTarget is not null || instruction.DirectTarget is null))
         {
             // A direct jump, call or absolute branch's address is its target, recorded above.
             DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
@@ -614,7 +638,33 @@ internal sealed class AnalysisEngine
                 _ => DisassemblyReferenceKind.Read
             };
 
-            AddReference((ushort)instruction.Address, (ushort)instruction.Operand, kind);
+            AddReference(instruction.Address, instruction.Operand & _set.AddressMask, kind);
+        }
+    }
+
+    /// <summary>
+    ///  Records the memory addresses an opcode-pattern instruction's effective addresses name, absolute or relative to
+    ///  the program counter, such as the 68000's <c>[$FCDD81]</c> or <c>LEA [Table,PC],A0</c>; its branch, jump or
+    ///  call target is recorded as its direct target.
+    /// </summary>
+    /// <param name="instruction">The newly accepted instruction.</param>
+    /// <param name="form">The instruction's operand form.</param>
+    private void AddExtensionReferences(in DisassembledInstruction instruction, OperandForm form)
+    {
+        uint? target = instruction.DirectTarget;
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            if (instruction.GetExtensionReference(index) == ExtensionReference.None) { continue; }
+            uint address = instruction.Field(index) & _set.AddressMask;
+            if (address == target) { continue; }
+            DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
+            {
+                MemoryAccess.Write => DisassemblyReferenceKind.Write,
+                MemoryAccess.ReadWrite => DisassemblyReferenceKind.ReadWrite,
+                _ => DisassemblyReferenceKind.Read
+            };
+
+            AddReference(instruction.Address, address, kind);
         }
     }
 
@@ -623,11 +673,11 @@ internal sealed class AnalysisEngine
     /// </summary>
     /// <param name="address">The absolute target address.</param>
     /// <param name="entryPoint">Whether validation already checked this caller-supplied root.</param>
-    private void Enqueue(ushort address, bool entryPoint)
+    private void Enqueue(uint address, bool entryPoint)
     {
         // External targets remain references, but this image has no bytes with which to trace them.
         if (!Contains(address)) { return; }
-        int offset = address - _project.Origin;
+        int offset = (int)(address - _project.Origin);
         if (_queued[offset]) { return; }
         _queued[offset] = true;
         if (_pins[offset] == AnalysisRegionKind.Data)
@@ -644,7 +694,7 @@ internal sealed class AnalysisEngine
     /// </summary>
     /// <param name="address">The candidate CPU address.</param>
     /// <returns>Whether the image owns that address.</returns>
-    private bool Contains(ushort address) => address >= _project.Origin && address - _project.Origin < _length;
+    private bool Contains(uint address) => address >= _project.Origin && address - _project.Origin < (uint)_length;
 
     /// <summary>
     ///  Determines whether inferred tracing should continue at the next sequential instruction.
@@ -661,7 +711,7 @@ internal sealed class AnalysisEngine
     /// <param name="code">The stable diagnostic family.</param>
     /// <param name="address">The affected absolute address.</param>
     /// <param name="message">The actionable explanation.</param>
-    private void Error(string code, ushort address, string message) => _diagnostics.Add(new(code, address, message, isError: true));
+    private void Error(string code, uint address, string message) => _diagnostics.Add(new(code, address, message, isError: true));
 
     /// <summary>
     ///  Records a discovery conflict without discarding the underlying bytes.
@@ -669,7 +719,7 @@ internal sealed class AnalysisEngine
     /// <param name="offset">The affected image-relative offset.</param>
     /// <param name="message">The reason the proposed decoding could not be accepted.</param>
     private void Conflict(int offset, string message) =>
-        _diagnostics.Add(new("RCDIS007", (ushort)(_project.Origin + offset), message));
+        _diagnostics.Add(new("RCDIS007", _project.Origin + (uint)offset, message));
 
     /// <summary>
     ///  Coalesces equal adjacent classifications into a gap-free partition of the complete image.
@@ -684,7 +734,7 @@ internal sealed class AnalysisEngine
             AnalysisRegionKind kind = Kind(start);
             int end = start + 1;
             while (end < _length && Kind(end) == kind) { end++; }
-            regions.Add(new(_project.Origin + start, end - start, kind));
+            regions.Add(new((int)_project.Origin + start, end - start, kind));
             start = end;
         }
 
@@ -704,15 +754,16 @@ internal sealed class AnalysisEngine
     /// </summary>
     /// <param name="references">The target-sorted references.</param>
     /// <returns>The independent symbol snapshot; generated names are never written back to the project.</returns>
-    private Dictionary<ushort, string> Symbols(DisassemblyReference[] references)
+    private Dictionary<uint, string> Symbols(DisassemblyReference[] references)
     {
-        Dictionary<ushort, string> symbols = [with(_project.Symbols.Count + references.Length)];
-        foreach (KeyValuePair<ushort, string> pair in _project.Symbols) { symbols.Add(pair.Key, pair.Value); }
+        Dictionary<uint, string> symbols = [with(_project.Symbols.Count + references.Length)];
+        foreach (KeyValuePair<uint, string> pair in _project.Symbols) { symbols.Add(pair.Key, pair.Value); }
         if (!_project.GenerateLabels || _diagnostics.Any(diagnostic => diagnostic.IsError)) { return symbols; }
 
         // Each target gets one generated base name, and a numbered suffix never matches another base name,
         // so generated names can collide only with caller names.
         HashSet<string> names = new(_project.Symbols.Values, StringComparer.Ordinal);
+        string digits = $"X{_set.Description.AddressDigits}";
         foreach (DisassemblyReference reference in references)
         {
             if (symbols.ContainsKey(reference.Target)) { continue; }
@@ -721,12 +772,15 @@ internal sealed class AnalysisEngine
                 or DisassemblyReferenceKind.Branch
                 or DisassemblyReferenceKind.Vector ? 'L' : reference.Kind == DisassemblyReferenceKind.IndirectJump ? 'V' : 'D';
 
-            string name = string.Create(GeneratedNameLength, (prefix, reference.Target), static (span, state) =>
-            {
-                span[0] = state.prefix;
-                span[1] = '_';
-                state.Target.TryFormat(span[2..], out _, "X4", CultureInfo.InvariantCulture);
-            });
+            string name = string.Create(
+                GeneratedNamePrefixLength + _set.Description.AddressDigits,
+                (prefix, reference.Target, digits),
+                static (span, state) =>
+                {
+                    span[0] = state.prefix;
+                    span[1] = '_';
+                    state.Target.TryFormat(span[2..], out _, state.digits, CultureInfo.InvariantCulture);
+                });
 
             string candidate = name;
             int suffix = 0;

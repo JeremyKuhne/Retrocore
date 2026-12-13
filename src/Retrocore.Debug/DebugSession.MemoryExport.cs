@@ -188,7 +188,8 @@ internal sealed partial class DebugSession
             bool changed = false;
             foreach (DisassemblyReference reference in result.References)
             {
-                ushort target = reference.Target;
+                // AnalyzeSpace refuses a CPU with addresses wider than 16 bits.
+                ushort target = (ushort)reference.Target;
                 if (!symbols.ContainsKey(target) && names.TryGetValue(target, out string? name))
                 {
                     symbols[target] = name;
@@ -198,7 +199,7 @@ internal sealed partial class DebugSession
 
             foreach (DisassemblyDiagnostic diagnostic in result.Diagnostics.Where(diagnostic => diagnostic.Code == "RCDIS002"))
             {
-                changed |= symbols.Remove(diagnostic.Address);
+                changed |= symbols.Remove((ushort)diagnostic.Address);
             }
 
             if (changed) { continue; }
@@ -206,7 +207,7 @@ internal sealed partial class DebugSession
             int before = starts.Count;
             foreach (DisassemblyDiagnostic diagnostic in result.Diagnostics.Where(diagnostic => diagnostic.IsError))
             {
-                starts.Remove(diagnostic.Address);
+                starts.Remove((ushort)diagnostic.Address);
             }
 
             if (starts.Count == before) { return null; }

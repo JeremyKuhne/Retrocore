@@ -572,9 +572,11 @@ internal sealed partial class AnalysisContracts
         bool[] executable = (bool[])_localCode.Clone();
         HashSet<ushort> reached = [];
         Queue<ushort> work = new(_instructions);
-        foreach (uint wide in _set.Description.Vectors)
+        // The contracts model 16-bit address spaces, whose vectors hold two-byte addresses; a wider CPU's, such as
+        // the 68000's long words, are not read.
+        IReadOnlyList<uint> vectors = _set.AddressBits > 16 ? [] : _set.Description.Vectors;
+        foreach (uint wide in vectors)
         {
-            // The analysis engine models 16-bit address spaces.
             ushort vector = (ushort)wide;
             ushort next = (ushort)(vector + 1);
             executable[vector] = executable[next] = true;

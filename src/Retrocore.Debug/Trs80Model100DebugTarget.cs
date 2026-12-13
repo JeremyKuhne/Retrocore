@@ -252,9 +252,12 @@ internal sealed partial class Trs80Model100DebugTarget
     {
         Trs80Model100Variant? model = SdkRoms ? _machine.Variant : Trs80Model100Roms.Identify(_machine.Roms.Main.Span);
         string which = model == Trs80Model100Variant.Tandy102 ? "Tandy 102's" : "Model 100's";
-        return model is null ? "32 KB, not a dump known here"
-            : SdkRoms ? $"32 KB, the {which}, built from the SDK's source"
-            : $"32 KB, the US {which}";
+        if (model is null)
+        {
+            return "32 KB, not a dump known here";
+        }
+
+        return SdkRoms ? $"32 KB, the {which}, built from the SDK's source" : $"32 KB, the US {which}";
     }
 
     /// <inheritdoc/>

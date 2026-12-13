@@ -4,6 +4,8 @@
 
 using Retrocore.Assembler;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using Retrocore.Isa;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;

@@ -4,7 +4,7 @@
 
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The fixed storage of a <see cref="DebugFrame"/>'s registers.

@@ -4,7 +4,7 @@
 
 using System.Diagnostics;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  One image's watch: a watcher on the folder of the path a disk was read from, one on the file that path leads to

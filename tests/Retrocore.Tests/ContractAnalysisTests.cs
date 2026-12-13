@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Debug;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Isa;
 using Retrocore.Machines;
 

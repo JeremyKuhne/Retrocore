@@ -8,7 +8,7 @@ using Retrocore.Isa;
 using Retrocore.Machines.Kaypro;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Debugs a Kaypro II: its Z80, with the SDK's monitor ROM source, the screen, the drives and the RAM under the ROM.

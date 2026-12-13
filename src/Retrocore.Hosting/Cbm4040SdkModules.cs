@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Commodore;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Assembles the SDK's sources for the Commodore 4040's and 2040's ROMs, in <c>Ieee488</c>: the DOS processor's

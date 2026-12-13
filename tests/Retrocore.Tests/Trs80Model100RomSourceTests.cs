@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Trs80Model100;
 using System.Security.Cryptography;
 

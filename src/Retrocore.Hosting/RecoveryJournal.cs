@@ -9,7 +9,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A machine's recovery journal in local data: the changed disks it has not saved, kept past its session so that a

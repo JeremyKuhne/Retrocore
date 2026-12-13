@@ -5,7 +5,7 @@
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media.Tpdd;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class Trs80Model100DebugTarget
 {

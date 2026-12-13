@@ -5,6 +5,8 @@
 using Retrocore.Assembler;
 using Retrocore.Debug.Project;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using Retrocore.Isa;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;

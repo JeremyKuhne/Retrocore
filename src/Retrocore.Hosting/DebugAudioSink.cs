@@ -4,7 +4,7 @@
 
 using Retrocore.Machines;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Collects a machine's audio between display frames as 16-bit PCM, for the display panel to play.

@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Basic;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
 

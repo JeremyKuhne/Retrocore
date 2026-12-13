@@ -5,7 +5,7 @@
 using Retrocore.Cpu.Z80;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Steps a Z80 machine, following its calls with a <see cref="Z80CallStack"/> from each instruction's registers before

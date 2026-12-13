@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The CoCo 3's ROM, built from the SDK's sources.

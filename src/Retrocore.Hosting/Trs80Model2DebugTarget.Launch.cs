@@ -7,7 +7,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class Trs80Model2DebugTarget
 {

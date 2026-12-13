@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.Z80;
+using Retrocore.Hosting;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Trs80;
 

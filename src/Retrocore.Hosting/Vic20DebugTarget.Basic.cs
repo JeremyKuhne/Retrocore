@@ -4,7 +4,7 @@
 
 using Retrocore.Basic;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // The VIC-20's BASIC, for the BASIC thread and the program document. It is Microsoft's 6502 BASIC 2, as the PET's
 // BASIC 2 is: NEWSTT fetches each statement and GONE starts it, the text pointer before the statement. Its page zero

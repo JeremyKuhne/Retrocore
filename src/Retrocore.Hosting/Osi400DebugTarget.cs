@@ -8,7 +8,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Machines.Osi;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  An Ohio Scientific Model 400 under the debugger: the CPU, the 1 KB of RAM and its mirrors, the PROMs, the ACIA's

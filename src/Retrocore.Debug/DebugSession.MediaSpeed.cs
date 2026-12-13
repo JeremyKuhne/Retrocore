@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Debug;

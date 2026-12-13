@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 using System.Text.Json.Nodes;

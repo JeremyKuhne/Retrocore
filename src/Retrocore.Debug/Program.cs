@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 
 // "--sdk-roms <directory>" uses SDK sources other than the copy beside this host, which may itself be a copy made so

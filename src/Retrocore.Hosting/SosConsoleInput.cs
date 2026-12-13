@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Apple3;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Observes the keyboard route of a verified, relocated SOS console driver.

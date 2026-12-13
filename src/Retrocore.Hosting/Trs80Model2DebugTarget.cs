@@ -8,7 +8,7 @@ using Retrocore.Isa;
 using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The TRS-80 Model II, 12 or 16 as the debugger sees it: a Z80, its banked memory, its 80x24 display, keyboard and

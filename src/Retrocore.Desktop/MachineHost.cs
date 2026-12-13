@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Basic;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;

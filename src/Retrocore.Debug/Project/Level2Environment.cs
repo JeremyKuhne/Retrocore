@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Project;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 

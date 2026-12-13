@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Vic20;
 using Retrocore.Machines.Devices;

@@ -5,7 +5,7 @@
 using Retrocore.Cpu.M6809;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Steps a 6809 machine, following its calls with an <see cref="M6809CallStack"/> from each instruction's registers

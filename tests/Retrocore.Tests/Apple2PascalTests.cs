@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Media;
 using Retrocore.Pascal;
@@ -113,7 +114,7 @@ public class Apple2PascalTests
         RunUntil(machine, Welcome(version), seconds: 30);
         EditHello(machine, version);
         Run(machine, version);
-        IPascalMemory memory = new Retrocore.Debug.Apple2PascalMemory(machine.Bus);
+        IPascalMemory memory = new Retrocore.Hosting.Apple2PascalMemory(machine.Bus);
         ushort? fetch = null;
         PascalFrame? top = null;
         for (long step = 0; step < 50_000_000 && top is not { SegmentNumber: 1, Procedure: 2 }; step++)

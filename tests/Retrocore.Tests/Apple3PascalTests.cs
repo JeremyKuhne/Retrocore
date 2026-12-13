@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
@@ -152,7 +152,7 @@ public class Apple3PascalTests
         Type(machine, "X");
         RunUntil(machine, "Execute what file?", seconds: 30);
         Type(machine, "/PASCAL2/HELLO\r");
-        IPascalMemory memory = new Retrocore.Debug.Apple3PascalMemory(machine.Bus);
+        IPascalMemory memory = new Retrocore.Hosting.Apple3PascalMemory(machine.Bus);
         ushort? fetch = null;
         PascalFrame? top = null;
         for (long step = 0; step < 50_000_000 && top is not { SegmentNumber: 1, Procedure: 2 }; step++)

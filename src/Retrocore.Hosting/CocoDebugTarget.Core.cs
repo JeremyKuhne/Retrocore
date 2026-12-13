@@ -6,7 +6,7 @@ using Retrocore.Cpu.M6809;
 using Retrocore.Machines.Coco;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class CocoDebugTarget
 {

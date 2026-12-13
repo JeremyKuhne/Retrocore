@@ -8,7 +8,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  What changed between two snapshots of one medium, by the snapshot's own unit: the tracks of a WOZ2 or DMK, the

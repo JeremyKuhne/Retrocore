@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Machines.Apple2;
 using System.Globalization;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Builds debug modules from the SDK's ROM sources, shipped beside the host.

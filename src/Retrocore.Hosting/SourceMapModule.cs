@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Documentation;
 using Retrocore.Isa;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Debug information read directly from an assembly's source map, for any dialect.

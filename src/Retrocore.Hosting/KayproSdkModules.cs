@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the Kaypro II's ROMs, each byte-identical to the chips: the 81-149C monitor ROM and

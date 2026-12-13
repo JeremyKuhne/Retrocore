@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using Retrocore.Media;
 using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;

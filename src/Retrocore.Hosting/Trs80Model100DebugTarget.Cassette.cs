@@ -8,7 +8,7 @@ using Retrocore.Media;
 using Retrocore.Media.Tpdd;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class Trs80Model100DebugTarget
 {

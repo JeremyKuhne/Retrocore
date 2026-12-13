@@ -7,7 +7,7 @@ using Retrocore.Media;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // The disks the host keeps out of their drives: the last one a person discarded or reverted in each drive, for Undo,
 // and the changed ones the machine ejected, each until it is saved, put back or let go. They live as long as the

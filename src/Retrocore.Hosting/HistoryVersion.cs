@@ -5,7 +5,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  One version in a medium's history: its manifest, which names the chunks its snapshot is made of.

@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.Vic20;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Assembles the SDK's VIC-20 ROM sources: BASIC, the kernal for NTSC or PAL, and the character ROM.

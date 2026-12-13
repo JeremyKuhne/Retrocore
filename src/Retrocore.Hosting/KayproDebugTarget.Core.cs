@@ -6,7 +6,7 @@ using Retrocore.Cpu.Z80;
 using System.Runtime.CompilerServices;
 using Retrocore.Machines.Kaypro;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class KayproDebugTarget
 {

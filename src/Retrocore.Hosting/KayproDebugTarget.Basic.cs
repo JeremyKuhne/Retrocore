@@ -7,7 +7,7 @@ using Retrocore.Basic;
 using Retrocore.Cpu.Z80;
 using Retrocore.Machines.Kaypro;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // MBASIC on the Kaypro II: the BASIC thread, while MBASIC.COM is in memory as the SDK's source assembles it.
 internal sealed partial class KayproDebugTarget

@@ -11,7 +11,7 @@ using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Apple III as the debugger sees it: a 6502, banked memory, the screen, the keyboard and four drives.

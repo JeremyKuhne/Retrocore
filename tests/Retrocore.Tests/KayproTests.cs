@@ -4,7 +4,7 @@
 
 using System.Security.Cryptography;
 using Retrocore.Assembler;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;

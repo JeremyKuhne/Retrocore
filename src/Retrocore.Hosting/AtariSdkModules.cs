@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using System.Security.Cryptography;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's sources of the Atari 400's and 800's ROMs: the OS (<c>Os.asm</c>), the floating point package

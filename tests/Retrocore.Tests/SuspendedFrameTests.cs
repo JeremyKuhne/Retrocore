@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using System.Reflection;
 using System.Text.Json.Nodes;
 

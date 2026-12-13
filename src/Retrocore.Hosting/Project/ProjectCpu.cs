@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Isa;
 
-namespace Retrocore.Debug.Project;
+namespace Retrocore.Hosting.Project;
 
 /// <summary>
 ///  A CPU a project or target can name, with the instruction set <c>.cpu</c> selects for it and the CPUs whose code

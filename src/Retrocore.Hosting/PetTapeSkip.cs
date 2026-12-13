@@ -9,7 +9,7 @@ using System.Text;
 using Retrocore.Machines.Commodore;
 using Retrocore.Media.Commodore;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Completes the data transfer of a verified canonical PET tape.

@@ -4,7 +4,7 @@
 
 using Retrocore.Machines.Devices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Runs a checkpoint's look at a machine under the machine's lock, as <see cref="JournalCheckpoints"/> asks its host.

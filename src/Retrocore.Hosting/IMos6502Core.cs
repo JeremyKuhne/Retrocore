@@ -5,7 +5,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  One machine's 6502, as a <see cref="Mos6502Stepper{TCore}"/> reaches it: a struct that holds the machine and reads

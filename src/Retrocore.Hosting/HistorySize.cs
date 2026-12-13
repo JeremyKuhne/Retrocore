@@ -4,7 +4,7 @@
 
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  How large the media history is against the size it aims to stay within.

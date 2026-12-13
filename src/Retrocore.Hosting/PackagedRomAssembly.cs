@@ -5,7 +5,7 @@
 using Retrocore.Assembler;
 using System.Diagnostics.CodeAnalysis;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Keeps one verified packaged native assembly for compatible launches on the same connection.

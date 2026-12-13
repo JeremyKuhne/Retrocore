@@ -6,7 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Platform.Storage;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using System.Globalization;
 using System.Runtime.CompilerServices;

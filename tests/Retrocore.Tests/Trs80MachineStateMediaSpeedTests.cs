@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Cpu.Z80;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;

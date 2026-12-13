@@ -6,7 +6,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A machine the editor sets up while it is off: built as a launch builds it, with the cards and media saved for it,

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+
 namespace Retrocore.Debug;
 
 // A second CPU on the machine's bus, such as the Z80 SoftCard's: its own thread beside the machine's CPU.

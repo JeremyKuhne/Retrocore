@@ -11,7 +11,7 @@ using Retrocore.Media;
 using System.Text.Json.Nodes;
 using Touki;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Apple IIe as the debugger sees it: a 6502 or 65C02, the IIe's memory areas, and its text, video, beam

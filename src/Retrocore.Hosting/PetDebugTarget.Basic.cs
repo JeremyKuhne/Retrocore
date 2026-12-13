@@ -5,7 +5,7 @@
 using Retrocore.Basic;
 using Retrocore.Machines.Commodore;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // The PET's BASIC, for the BASIC thread and the program document. It is Microsoft's 6502 BASIC, as AppleSoft is:
 // NEWSTT fetches each statement and GONE starts it with JSR CHRGET, the text pointer before the statement. BASIC 1,

@@ -5,7 +5,7 @@
 using Retrocore.Basic;
 using Touki.Text;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // BBC BASIC II, for the BASIC thread and the program document, from the SDK's BbcBasic.asm.
 //

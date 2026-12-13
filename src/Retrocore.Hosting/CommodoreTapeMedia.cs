@@ -6,7 +6,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Media;
 using Retrocore.Media.Commodore;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Mounts Commodore cassette images for debugger launches and device actions.

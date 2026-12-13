@@ -3,10 +3,10 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Debug.Project;
+using Retrocore.Hosting.Project;
 using Retrocore.Isa;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Assembles a native, ca65 or Merlin source with the retrocore assembler for debugging.

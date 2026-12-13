@@ -18,7 +18,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Retrocore.Media.Tpdd;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The host's part in media: where each disk came from, saving one safely, and the one way a changed disk leaves its

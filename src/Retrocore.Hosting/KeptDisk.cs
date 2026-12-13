@@ -6,7 +6,7 @@ using Retrocore.Media;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A disk the host holds out of its drive: one a person discarded or reverted, kept so Undo can put it back, or one

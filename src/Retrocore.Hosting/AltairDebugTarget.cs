@@ -9,7 +9,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Media.Altair;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  An MITS Altair 8800 under the debugger: the 8080, RAM, and the terminal on the 88-2SIO.

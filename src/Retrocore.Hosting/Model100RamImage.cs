@@ -4,7 +4,7 @@
 
 using Retrocore.Basic;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A Model 100's RAM image as the memory it fills, the top of the 64K space; below it reads $FF and takes no writes,

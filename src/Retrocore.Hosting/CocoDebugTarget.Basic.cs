@@ -6,7 +6,7 @@ using Retrocore.Basic;
 using Retrocore.Cpu.M6809;
 using Retrocore.Machines.Coco;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // The Color Computer's BASIC, for the BASIC thread and the program document: Color BASIC, with Extended and Disk
 // Extended Color BASIC's words when their ROMs are fitted, and on the CoCo 3 Super Extended Color BASIC's. The CoCo 3

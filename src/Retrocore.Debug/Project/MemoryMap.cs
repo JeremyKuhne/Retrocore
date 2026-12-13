@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Hosting.Project;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;

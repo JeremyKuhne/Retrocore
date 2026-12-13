@@ -4,7 +4,7 @@
 
 using System.Diagnostics;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Watches the image files disks were read from, so a drive shows when its image changes on disk.

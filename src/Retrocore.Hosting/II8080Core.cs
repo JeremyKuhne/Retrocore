@@ -4,7 +4,7 @@
 
 using Retrocore.Cpu.I8080;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  One machine's 8080 or 8085, as an <see cref="I8080Stepper{TCore}"/> reaches it: a readonly struct holding only

@@ -6,7 +6,7 @@ using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.Vic20;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The VIC-20's characters as the debugger draws and reads them.

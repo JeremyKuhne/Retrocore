@@ -7,7 +7,7 @@ using Retrocore.Cpu.M6800;
 using Retrocore.Isa;
 using Retrocore.Machines.Osi;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A Model 400 with a 6800 under the debugger, running OSI's 68A serial monitor: the 68A 8K at <c>$FE00</c>, or the

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Trs80;

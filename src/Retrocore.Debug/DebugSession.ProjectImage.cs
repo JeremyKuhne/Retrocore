@@ -4,6 +4,8 @@
 
 using System.Diagnostics;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using Retrocore.Media;
 using Retrocore.Machines.Commodore;
 using Retrocore.Media.Acorn;

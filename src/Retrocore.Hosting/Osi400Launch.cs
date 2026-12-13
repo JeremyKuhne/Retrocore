@@ -6,7 +6,7 @@ using Retrocore.Machines;
 using Retrocore.Machines.Osi;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Launches an Ohio Scientific Model 400 under the debugger, with a 6502 or a 6800.

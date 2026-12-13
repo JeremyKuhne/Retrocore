@@ -4,7 +4,7 @@
 
 using Retrocore.Machines.Apple2;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Tracks observed subroutine and interrupt entry on a 6502, rather than guessing callers from arbitrary stack bytes.

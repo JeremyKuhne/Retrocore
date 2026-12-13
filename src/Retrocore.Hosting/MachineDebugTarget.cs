@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 
 using Touki;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The members of a debug target that are the same on every machine, read through the machine's capabilities, and

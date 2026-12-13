@@ -5,6 +5,7 @@
 using System.Text.RegularExpressions;
 
 using Retrocore.Assembler;
+using Retrocore.Hosting;
 
 namespace Retrocore.Debug.Language;
 

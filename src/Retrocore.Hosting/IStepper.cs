@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Runs a machine's CPU cycle by cycle for a <see cref="MachineDebugTarget{TStepper}"/>, following the calls

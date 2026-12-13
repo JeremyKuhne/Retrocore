@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Machines.Commodore.C64;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // The 64's BASIC, for the BASIC thread and the program document. It is the VIC-20's BASIC 2 moved to $A000: NEWSTT
 // fetches each statement and GONE starts it, the text pointer before the statement. Every address comes from the SDK's

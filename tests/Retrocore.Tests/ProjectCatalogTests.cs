@@ -4,8 +4,9 @@
 
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Retrocore.Debug;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 
 namespace Retrocore.Tests;
 

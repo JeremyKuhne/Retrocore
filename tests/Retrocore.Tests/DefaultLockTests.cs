@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
-using Retrocore.Debug.Project;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;

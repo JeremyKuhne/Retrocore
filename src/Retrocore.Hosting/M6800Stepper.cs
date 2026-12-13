@@ -5,7 +5,7 @@
 using Retrocore.Cpu.M6800;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Steps a 6800 machine, following its calls with an <see cref="M6800CallStack"/> from each instruction's registers

@@ -5,7 +5,7 @@
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Trs80;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class Trs80Model3DebugTarget
 {

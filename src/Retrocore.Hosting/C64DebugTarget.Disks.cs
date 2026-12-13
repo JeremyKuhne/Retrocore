@@ -7,7 +7,7 @@ using Retrocore.Machines.Devices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class C64DebugTarget
 {

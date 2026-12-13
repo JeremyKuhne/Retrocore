@@ -9,7 +9,7 @@ using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A launched machine as the debugger sees it: memory, the CPU, the calls in progress, and the machine's own
@@ -337,8 +337,8 @@ internal interface IDebugTarget : IDebugMemory
 
     /// <summary>
     ///  Gets whether <see cref="BasicRom"/> is given only while the interpreter's code is in memory, as a target
-    ///  whose BASIC is a program checks, so that the debugger need not find <see cref="Debug.BasicRom.Gone"/>'s
-    ///  statement, or <see cref="Debug.BasicRom.StatementStart"/>'s when it brings BASIC back to its prompt, through
+    ///  whose BASIC is a program checks, so that the debugger need not find <see cref="Hosting.BasicRom.Gone"/>'s
+    ///  statement, or <see cref="Hosting.BasicRom.StatementStart"/>'s when it brings BASIC back to its prompt, through
     ///  the CPU's view of memory, which may have a ROM banked over it, or where no loaded source covers it.
     /// </summary>
     bool BasicRomInMemory => false;
@@ -373,7 +373,7 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The Microsoft BASICs start every statement at <see cref="Debug.BasicRom.Gone"/>. A BASIC that starts them in
+    ///   The Microsoft BASICs start every statement at <see cref="Hosting.BasicRom.Gone"/>. A BASIC that starts them in
     ///   more than one place, or only sometimes at one, says so here, as AppleSoft does under ProDOS's BASIC.SYSTEM,
     ///   which enters each statement past <c>GONE</c>.
     ///  </para>
@@ -397,7 +397,7 @@ internal interface IDebugTarget : IDebugMemory
     IReadOnlyList<(int Line, int TextPointer, string Kind)>? BasicCalls => null;
 
     /// <summary>
-    ///  Gets the text pointer at the start of a statement, at <see cref="Debug.BasicRom.Gone"/>: the colon or line
+    ///  Gets the text pointer at the start of a statement, at <see cref="Hosting.BasicRom.Gone"/>: the colon or line
     ///  start before the statement.
     /// </summary>
     int BasicTextPointer => 0;
@@ -409,7 +409,7 @@ internal interface IDebugTarget : IDebugMemory
 
     /// <summary>
     ///  Gets the address of BASIC's most recent stack entry from the stack pointer, which is right at
-    ///  <see cref="Debug.BasicRom.Gone"/> even where the saved one is stale, as AppleSoft's is after a GOSUB.
+    ///  <see cref="Hosting.BasicRom.Gone"/> even where the saved one is stale, as AppleSoft's is after a GOSUB.
     /// </summary>
     int BasicLiveStack => 0;
 
@@ -424,13 +424,13 @@ internal interface IDebugTarget : IDebugMemory
     int BasicGosubSize => 5;
 
     /// <summary>
-    ///  Describes the error being reported, at <see cref="Debug.BasicRom.Error"/>.
+    ///  Describes the error being reported, at <see cref="Hosting.BasicRom.Error"/>.
     /// </summary>
     /// <returns>The error's code as BASIC gives it, its message, and whether an error handler will take it.</returns>
     (int Code, string Message, bool Handled) BasicError() => (0, "error", false);
 
     /// <summary>
-    ///  Moves BASIC to another statement, at <see cref="Debug.BasicRom.Gone"/>: sets the current line and the text
+    ///  Moves BASIC to another statement, at <see cref="Hosting.BasicRom.Gone"/>: sets the current line and the text
     ///  pointer the statement fetch continues from. A statement start past <c>GONE</c> moves back to it.
     /// </summary>
     /// <param name="line">The line number.</param>

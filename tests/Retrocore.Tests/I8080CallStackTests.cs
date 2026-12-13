@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.I8080;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Altair;
 
 namespace Retrocore.Tests;

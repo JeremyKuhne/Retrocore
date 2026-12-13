@@ -4,8 +4,8 @@
 
 using System.Text;
 using Retrocore.Assembler;
-using Retrocore.Debug;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
 
 namespace Retrocore.Tests;

@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Chips;
 using Retrocore.Media.Altair;

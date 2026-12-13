@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 
 using Retrocore.Assembler;
+using Retrocore.Hosting;
 
 namespace Retrocore.Debug.Language;
 

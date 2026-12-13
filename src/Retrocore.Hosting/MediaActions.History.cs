@@ -10,7 +10,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // A drive's disk's history: listing and comparing its versions, restoring one to the drive or to the image, saving one
 // as another image, and pinning, labelling and deleting them.

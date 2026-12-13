@@ -5,7 +5,7 @@
 using Retrocore.Machines;
 using Retrocore.Machines.Commodore.C64;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The 64's characters as the debugger draws and reads them.

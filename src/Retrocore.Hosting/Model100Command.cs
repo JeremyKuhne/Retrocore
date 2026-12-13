@@ -6,7 +6,7 @@ using Retrocore.Basic;
 using System.Text;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Lists, copies out, adds and removes the files in a Model 100's or Tandy 102's RAM image.

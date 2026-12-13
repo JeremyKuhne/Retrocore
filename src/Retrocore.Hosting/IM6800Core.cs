@@ -4,7 +4,7 @@
 
 using Retrocore.Cpu.M6800;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  One machine's 6800, as an <see cref="M6800Stepper{TCore}"/> reaches it: a readonly struct holding only a reference

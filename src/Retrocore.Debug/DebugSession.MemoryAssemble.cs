@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
+using Retrocore.Hosting;
 using Retrocore.Isa;
 using System.Text;
 using System.Text.Json.Nodes;

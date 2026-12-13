@@ -4,7 +4,7 @@
 
 using Retrocore.Machines.Apple2;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A machine that takes a Z80 card, such as the Apple II with the Z80 SoftCard or the Apple III with the SoftCard ///,

@@ -4,7 +4,7 @@
 
 using Retrocore.Machines.Osi;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  What every Model 400 target has, whichever its CPU.

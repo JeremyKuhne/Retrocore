@@ -5,7 +5,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 // Thinning the history as Time Machine thins its backups, toward a size it aims to stay within, and removing the
 // chunks no version names once the grace window has passed.

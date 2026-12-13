@@ -4,6 +4,7 @@
 
 using System.Security.Cryptography;
 using Retrocore.Assembler;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 

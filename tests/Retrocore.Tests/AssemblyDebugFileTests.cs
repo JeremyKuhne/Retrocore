@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Tests;

@@ -6,7 +6,7 @@ using Retrocore.Cpu.M6800;
 using Retrocore.Machines.Osi;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 internal sealed partial class Osi400M6800DebugTarget
 {

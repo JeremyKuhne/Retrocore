@@ -5,7 +5,7 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A revision of an image file: its length, when it was last written, and its SHA-256. Two revisions are the same

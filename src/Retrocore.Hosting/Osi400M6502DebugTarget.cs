@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Isa;
 using Retrocore.Machines.Osi;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A Model 400 with a 6502 under the debugger, running OSI's 65A serial monitor, and the H/D/M boot PROM if fitted.

@@ -5,7 +5,7 @@
 using Retrocore.Cpu.I8080;
 using System.Runtime.CompilerServices;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Steps an 8080 or 8085 machine, following its calls with an <see cref="I8080CallStack"/> from each instruction's

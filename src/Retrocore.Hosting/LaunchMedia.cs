@@ -4,7 +4,7 @@
 
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The media a launch itself gives: the Apple II's Retrocore Block Controller, whose card the launch installs, with

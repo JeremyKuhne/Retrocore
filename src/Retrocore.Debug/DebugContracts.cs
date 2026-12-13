@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using System.Globalization;
 
 namespace Retrocore.Debug;

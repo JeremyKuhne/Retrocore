@@ -5,7 +5,7 @@
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Writes a machine's devices for the <c>retro/devices</c> request and event.

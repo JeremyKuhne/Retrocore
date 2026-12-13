@@ -6,7 +6,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TargetFrameworks />
     <TargetFramework>net11.0</TargetFramework>
-    <RootNamespace>Retrocore.Debug</RootNamespace>
+    <RootNamespace>Retrocore.Hosting</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>

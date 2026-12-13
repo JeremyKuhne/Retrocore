@@ -5,9 +5,9 @@
 using System.Text;
 using Retrocore.Assembler;
 using Retrocore.Basic;
-using Retrocore.Debug;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Commodore;
 

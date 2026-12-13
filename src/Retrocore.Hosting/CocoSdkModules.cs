@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M6809;
 using Retrocore.Machines.Coco;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Assembles the SDK's Color Computer ROM sources: Color BASIC 1.0 to 1.3, Extended Color BASIC 1.0 and 1.1, Disk

@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Basic;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Trs80;

@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Media;
 using System.Text;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Builds the Apple III's ROM from the SDK's source, as the debugger's symbols for it and as its image.

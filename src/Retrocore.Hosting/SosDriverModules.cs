@@ -6,7 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Machines.Apple3;
 using System.Text;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Maps SOS's drivers to the SDK's sources as SOS loads them: each driver's source assembled for the address and

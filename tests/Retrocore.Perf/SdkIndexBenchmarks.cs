@@ -5,8 +5,8 @@
 using System.Security.Cryptography;
 using BenchmarkDotNet.Attributes;
 using Retrocore.Assembler;
-using Retrocore.Debug;
 using Retrocore.Debug.Language;
+using Retrocore.Hosting;
 
 namespace Retrocore.Perf;
 

@@ -4,6 +4,7 @@
 
 using System.Security.Cryptography;
 using Retrocore.Cpu.Z80;
+using Retrocore.Hosting;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Trs80;
 

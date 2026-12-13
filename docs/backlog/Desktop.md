@@ -8,16 +8,17 @@ by a second host before it is built into both.
 to check on a local display, and [phase 2](#phase-2-the-views-as-the-extension-has-them)'s views are built, ahead of
 phase 1's library. "Retrocore Desktop" is a working name. The [decisions](#decisions-agreed-2026-11-14) were agreed on
 2026-11-14. On 2026-12-11, [phase 1](#phase-1-the-shared-host-library)'s library was made the next step, before machine
-files' first phase, and AppleSharp is to be retired ([decided](#decided-2026-12-11)); the library, `Retrocore.Hosting`,
-was built on 2026-12-13.
+files' first phase, and AppleSharp was to be retired ([decided](#decided-2026-12-11)), which was done on 2026-12-13;
+the library, `Retrocore.Hosting`, was built on 2026-12-13.
 
 ## Why
 
 The plans for machine files and media assume two hosts, VS Code and a standalone emulator, sharing machines, settings,
-the recovery journal and the history. When this was proposed, the standalone emulator was AppleSharp: an SDL window for
-the Apple II alone, with its own settings and its own way of writing disks back. A second host that runs every machine,
-and looks and works like the extension's views, tests those plans where they are weakest: two processes on one history,
-machines opened outside VS Code, settings kept in step, and the UI's prompts without VS Code's dialogs.
+the recovery journal and the history. When this was proposed, the standalone emulator was AppleSharp, since retired:
+an SDL window for the Apple II alone, with its own settings and its own way of writing disks back. A second host that
+runs every machine, and looks and works like the extension's views, tests those plans where they are weakest: two
+processes on one history, machines opened outside VS Code, settings kept in step, and the UI's prompts without VS
+Code's dialogs.
 
 ## What there is
 
@@ -28,7 +29,6 @@ machines opened outside VS Code, settings kept in step, and the UI's prompts wit
 | `MachineConfiguration` | Captures and restores cards and media |
 | The display panel ([display.ts](../../extension/src/display.ts)) | What the panel offers: speed, sound and volume, fast disk, scale, screen (monitor), beam overlay, each machine's keys (Ctrl, Reset, Esc, Open Apple and so on), paste, the BASIC program, and the key map per machine |
 | The Machine and Drives views ([devices.ts](../../extension/src/devices.ts)) | The machine's row, its settings, its hardware slot by slot, and its drives with their media, head and activity |
-| AppleSharp ([src/AppleSharp](../../src/AppleSharp)) | SDL3 audio, game controllers, frame clock and Native AOT publishing, for the Apple II |
 
 What both hosts need is in a library, `Retrocore.Hosting` ([phase 1](#phase-1-the-shared-host-library)), which the
 debug host's executable, `Retrocore.Debug`, and Retrocore Desktop both reference, so neither depends on the other's
@@ -43,11 +43,11 @@ internals. Its types are internal, visible to the two hosts, the tests and the p
   copied into a bitmap the control owns, and drawn scaled, sharp (whole pixels) or fitted. Shaders for CRT and NTSC
   effects can come later as Skia runtime effects. If pacing or latency falls short, the fallback is Avalonia's
   `OpenGlControlBase`, which uses ANGLE over Direct3D on Windows.
-- **SDL3** for audio and game controllers, as AppleSharp and the debug host already use it; Avalonia owns the window.
+- **SDL3** for audio and game controllers, as the debug host already uses it; Avalonia owns the window.
 - **Native AOT** on win-x64, linux-x64 and osx-arm64. Windows is built and tested first; the others follow once the
   spike passes there.
 - **AppleSharp stayed**, as the minimal SDL emulator for the Apple II, until it was decided on 2026-12-11 to retire it
-  ([decided](#decided-2026-12-11)).
+  ([decided](#decided-2026-12-11)); it was removed on 2026-12-13.
 
 ## The window
 
@@ -317,7 +317,7 @@ Publishing and testing on linux-x64 and osx-arm64, with Wayland and the macOS me
 
 Decided by the user with [machine files](MachineFiles.md#decided-2026-12-11)' open questions:
 - **AppleSharp is to be retired**, as Retrocore Desktop runs the Apple IIe and every other machine and is the
-  standalone host machine files are for.
+  standalone host machine files are for. (Done 2026-12-13: AppleSharp was removed.)
 - **`Retrocore.Hosting` comes next**, before machine files' first phase, which builds on it.
 - **Its machines become recent quick starts** when it moves onto machine files, with **Save as Machine...** offered for
   the one it was showing.

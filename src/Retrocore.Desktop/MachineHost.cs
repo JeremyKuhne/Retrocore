@@ -592,6 +592,37 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's does, rather than a mouse card's.
+    /// </summary>
+    internal bool HasSteppingMouse
+    {
+        get
+        {
+            using (Gate())
+            {
+                return _target.Requests.ContainsKey(LisaMouseRequest);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Moves the Lisa's mouse by steps, and sets its button when given.
+    /// </summary>
+    /// <param name="right">The steps to the right; negative to the left.</param>
+    /// <param name="down">The steps down; negative up.</param>
+    /// <param name="pressed">The button, or null to leave it.</param>
+    internal void StepMouse(int right, int down, bool? pressed = null)
+    {
+        using (Gate())
+        {
+            if (!_target.Requests.TryGetValue(LisaMouseRequest, out Func<JsonObject, JsonObject>? mouse)) { return; }
+            JsonObject args = new() { ["dx"] = right, ["dy"] = down };
+            if (pressed is { } button) { args["pressed"] = button; }
+            mouse(args);
+        }
+    }
+
+    /// <summary>
     ///  Gets whether the machine's terminal has a clear screen key, as the Apple-1's and the Altair's do.
     /// </summary>
     internal bool CanClearScreen => ClearRequest() is not null;
@@ -1107,6 +1138,9 @@ internal sealed class MachineHost : DisposableBase
     ///  Waits for the run thread to reach the cycle <see cref="HoldAt"/> set.
     /// </summary>
     internal void WaitHeld() => _held.Wait();
+
+    // The Lisa's mouse, which moves by steps (LisaDebugTarget's lisa/mouse).
+    private const string LisaMouseRequest = "lisa/mouse";
 
     // The machine's own request that changes its sound, such as apple2/sound, or null.
     private string? SoundRequest() => _target.Requests.Keys.FirstOrDefault(key => key.EndsWith("/sound", StringComparison.Ordinal));

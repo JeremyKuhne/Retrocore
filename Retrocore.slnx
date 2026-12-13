@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/AppleSharp/AppleSharp.csproj" />
     <Project Path="src/Retrocore.Debug/Retrocore.Debug.csproj" />
     <Project Path="src/Retrocore.Desktop/Retrocore.Desktop.csproj" />
     <Project Path="src/Retrocore.Hosting/Retrocore.Hosting.csproj" />
@@ -11,7 +10,6 @@
     <Project Path="tools/DosDisk/DosDisk.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/AppleSharp.tests/AppleSharp.tests.csproj" />
     <Project Path="tests/Retrocore.Aot.Tests/Retrocore.Aot.Tests.csproj" />
     <Project Path="tests/Retrocore.Perf/Retrocore.Perf.csproj" />
   </Folder>

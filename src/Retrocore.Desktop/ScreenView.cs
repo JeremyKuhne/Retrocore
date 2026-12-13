@@ -16,7 +16,8 @@ namespace Retrocore.Desktop;
 /// <summary>
 ///  The machine's screen: draws its latest frame on each of the display's frames, scaled sharp or to fit, and types
 ///  the keys pressed while it has the focus, with the display panel's special keys: Ctrl+F12 or Ctrl+Break for reset,
-///  the Alt keys for the Apple keys, Shift+Insert to paste, and a click to give the mouse to a mouse card.
+///  the Alt keys for the Apple keys, Shift+Insert to paste, a click to give the mouse to a mouse card, and the pointer
+///  over the picture as the Lisa's mouse.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -44,6 +45,12 @@ internal sealed class ScreenView : Control
     private bool _pointerHidden;
     private static readonly Cursor s_hidden = new(StandardCursorType.None);
 
+    // The Lisa's mouse: where the pointer last was over the picture, or anywhere while its button is down, and the
+    // steps not yet sent, as fractions of one.
+    private Point? _lastPointer;
+    private double _stepsRight;
+    private double _stepsDown;
+
     /// <summary>
     ///  Creates the screen for a machine.
     /// </summary>
@@ -69,6 +76,7 @@ internal sealed class ScreenView : Control
             // Keypad keys held as another machine came in are not sent again: their keyup may not be a 64's.
             _stickKeys.Clear();
             _mouseDown = false;
+            ForgetSteps();
             HidePointer(hide: false);
             KeysChanged?.Invoke(this, EventArgs.Empty);
             InvalidateVisual();
@@ -297,8 +305,8 @@ internal sealed class ScreenView : Control
         Focus();
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || !OverPicture(e)) { return; }
 
-        // The left button over the picture is the card's. Avalonia captures the pointer while it is down, so its
-        // release comes here wherever the pointer is.
+        // The left button over the picture is the mouse card's, or the Lisa's mouse's. Avalonia captures the pointer
+        // while it is down, so its release comes here wherever the pointer is.
         if (PlaceMouse(e, pressed: true))
         {
             _mouseDown = true;
@@ -326,6 +334,7 @@ internal sealed class ScreenView : Control
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
+        if (!_mouseDown) { ForgetSteps(); }
         HidePointer(hide: false);
     }
 
@@ -334,6 +343,11 @@ internal sealed class ScreenView : Control
     // over the space around it or in a drag that leaves the window, the mouse stays at the picture's nearest edge.
     private bool PlaceMouse(PointerEventArgs e, bool? pressed = null)
     {
+        if (_host.Running && _bitmap is not null && _host.HasSteppingMouse)
+        {
+            return StepMouse(e, _bitmap, pressed);
+        }
+
         if (_host.MouseSlot == 0 || !_host.Running || _bitmap is null)
         {
             HidePointer(hide: false);
@@ -350,6 +364,41 @@ internal sealed class ScreenView : Control
         // The program draws its own pointer once it turns the mouse on, so the window's is hidden over the picture.
         HidePointer(on && picture.Contains(at));
         return true;
+    }
+
+    // The Lisa's mouse moves by steps, not to a place: the pointer's movement over the picture, or anywhere while its
+    // button is down, becomes steps, each about one and a half of the screen's dots across and one down, as the Office
+    // System moves its pointer (see LisaMouse). The Lisa draws its own pointer, so the window's is hidden over the
+    // picture; the two can drift apart where the Lisa's stops at the screen's edge.
+    private bool StepMouse(PointerEventArgs e, WriteableBitmap bitmap, bool? pressed)
+    {
+        Rect picture = PictureBounds;
+        Point at = e.GetPosition(this);
+        bool over = picture.Contains(at);
+        if (_lastPointer is { } last)
+        {
+            _stepsRight += (at.X - last.X) / Math.Max(1, picture.Width) * bitmap.PixelSize.Width / DotsPerStepAcross;
+            _stepsDown += (at.Y - last.Y) / Math.Max(1, picture.Height) * bitmap.PixelSize.Height;
+        }
+
+        _lastPointer = over || _mouseDown || pressed == true ? at : null;
+        int right = (int)Math.Truncate(_stepsRight);
+        int down = (int)Math.Truncate(_stepsDown);
+        _stepsRight -= right;
+        _stepsDown -= down;
+        if (right != 0 || down != 0 || pressed is not null) { _host.StepMouse(right, down, pressed); }
+        HidePointer(over);
+        return true;
+    }
+
+    // The Lisa's dots one of its mouse's steps moves the Office System's pointer across.
+    private const double DotsPerStepAcross = 1.5;
+
+    private void ForgetSteps()
+    {
+        _lastPointer = null;
+        _stepsRight = 0;
+        _stepsDown = 0;
     }
 
     private bool OverPicture(PointerEventArgs e) => _bitmap is not null && PictureBounds.Contains(e.GetPosition(this));
@@ -370,7 +419,15 @@ internal sealed class ScreenView : Control
         if (_mouseDown)
         {
             _mouseDown = false;
-            _host.PlaceMouse(across: null, down: null, pressed: false);
+            ForgetSteps();
+            if (_host.HasSteppingMouse)
+            {
+                _host.StepMouse(0, 0, pressed: false);
+            }
+            else
+            {
+                _host.PlaceMouse(across: null, down: null, pressed: false);
+            }
         }
 
         // A key let go while the screen lacks the keyboard never says so, so a held Apple key or the keypad's joystick

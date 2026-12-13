@@ -105,9 +105,7 @@ so it runs in any slot. Position starts clamped to 0-1023. Interrupts come as ve
 with mode bit 3, and when the mouse moved or its button changed with bits 1 and 2. After `IN#n`, BASIC's `INPUT X,Y,B`
 reads the position and the button (B 1 held, 2 pressed, 3 released, 4 up; negative when a key is waiting); after
 `PR#n`, `PRINT CHR$(1)` turns it on and `CHR$(0)` off. In the debugger, a click on the display locks the pointer to it
-until Escape, and a strip under the screen says which; in AppleSharp, where the card is in slot 2, a click on the screen
-does, until a right-click, and the status line says which. AppleSharp's **Shift+F11** steps the monitor through color,
-black and white, green and amber, and keeps the choice.
+until Escape, and a strip under the screen says which.
 
 **Apple's mouse firmware** (341-0270-C) is an SDK source too, `Roms/Mouse/MouseInterface.asm`, which assembles
 byte-identically to the EPROM (`MouseInterfaceSourceTests`). The emulator doesn't run it: it is eight 256-byte banks
@@ -317,7 +315,7 @@ rest, in the [extension README](../extension/README.md)):
 | `controllers` | all | Game controllers on the game port (`true` by default), or `false` for none |
 | `softCard` | all | The Z80 SoftCard in a free slot, 1 to 7 (the manual uses 4); none by default |
 
-**Game controllers** drive the game port on every model, in the debugger and in AppleSharp. SDL reads Xbox,
+**Game controllers** drive the game port on every model. SDL reads Xbox,
 PlayStation, Switch Pro and most other controllers, and the first one connected is the Apple joystick:
 
 | Controller | Game port |
@@ -333,7 +331,7 @@ The paddles are the game port's 558 timers: accessing $C070-$C07F starts all fou
 until each times out, so the Monitor's PREAD and BASIC's `PDL` count the stick's position. A paddle with no controller
 reads 255, as an unconnected one does. The debugger reads controllers whenever the machine runs, even with VS Code in
 the background, and lists them in the Machine view's **Game port** row; the launch option `controllers: false`
-turns them off. AppleSharp reads them while its window has focus.
+turns them off.
 
 The debugger maps the SDK's sources onto whatever ROM is running, so stepping into the Monitor, AppleSoft or Integer
 BASIC shows their source wherever the bytes match. The display panel follows the model: its title, and the key bar's

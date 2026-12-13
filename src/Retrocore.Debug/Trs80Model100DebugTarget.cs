@@ -241,7 +241,17 @@ internal sealed partial class Trs80Model100DebugTarget
             return;
         }
 
-        AssemblyResult result = Trs80Model100SdkModules.Assemble(source, model.Value);
+        AssemblyResult result;
+        try
+        {
+            result = Trs80Model100SdkModules.Assemble(source, model.Value);
+        }
+        catch (InvalidDataException) when (!SdkRoms)
+        {
+            // A source with errors, as one being edited, maps no dump; a build from it failed the launch already.
+            return;
+        }
+
         if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { return; }
         debug.Add(new SourceMapModule(result, Trs80Model100MemoryArea.Rom));
         AddBasic(result);

@@ -154,7 +154,9 @@ public sealed class Trs80Model100DebugTargetTests
             DebugInfo debug = new();
             target.AddSdkModules(debug, folder);
             debug.Modules.Should().ContainSingle();
-            debug.Position(target, (ushort)debug.Resolve("NEWSTT"))?.Chain[0].Path.Should().StartWith(folder);
+            DebugPosition? newstt = debug.Position(target, (ushort)debug.Resolve("NEWSTT"));
+            newstt.Should().NotBeNull();
+            newstt?.Chain[0].Path.Should().StartWith(folder);
         }
         finally
         {

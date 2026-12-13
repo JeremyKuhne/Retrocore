@@ -5,7 +5,7 @@ Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes, and `.BA`, `.D
 mapped by the debugger, its names started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part,
 BASIC's debugging, is built too (2026-11-28), and every module is named and documented (2026-12-08). Phase 4's first
 part, the RS-232 port and the printer, is built (2026-12-10), and the TPDD and TPDD-2 on the RS-232 port, for TS-DOS
-(2026-12-11). Without a dump in the cache, or with `roms` `sdk`, the machine boots the ROM built from the source (2026-12-13).
+(2026-12-11). With `roms` `sdk`, or with no `rom`, no named folder and no dump in the cache, the machine boots the ROM built from the source (2026-12-13).
 
 ## Why the Model 100
 

@@ -308,12 +308,13 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         : machine === "bbc" ? `BBC Micro ${model ?? "Model B"}`
                             : machine === "atari800" ? model ?? "Atari 800"
                                 : machine === "altair" ? "Altair 8800"
+                                : machine === "lisa" ? "Apple Lisa 2"
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
         // The Model III and 4 have white phosphor like the Model I, as the Altair's ADM-3A terminal and the
         // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
-        // its title.
+        // its title. The Lisa's black on white borrows the Model I's white screen.
         const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "osi400"
-            || machine === "pet" ? "trs80-model1"
+            || machine === "pet" || machine === "lisa" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64" ? "coco" : "apple2";
         // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
@@ -581,7 +582,7 @@ function soundRequest(session: vscode.DebugSession): string {
 
 /**
  * The display panel's tab icon: a CRT monitor framed in the theme's tab text color, whose screen glows in the
- * machine's phosphor while it runs (green for the IIe, white for the Model I, the PET and the Apple-1, the Color Computer's
+ * machine's phosphor while it runs (green for the IIe, white for the Model I, the PET, the Lisa and the Apple-1, the Color Computer's
  * green text screen, which the colour machines such as the VIC-20 share) and is dark (off) when it stops.
  */
 function machineIcon(extension: vscode.Uri, screen: "apple2" | "trs80-model1" | "apple1" | "coco" | "off"): { light: vscode.Uri; dark: vscode.Uri } {

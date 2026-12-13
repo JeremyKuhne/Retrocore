@@ -43,6 +43,9 @@ internal static class MachineIcon
 
         // The Model 100's LCD: dark dots on a gray-green panel.
         ["trs80-model100"] = ("#A8B498", "#283028", false),
+
+        // The Lisa's black on white borrows the Model I's white screen, as the extension's icon does.
+        ["lisa"] = ("#2C2C2A", "#E6F1FB", false),
     };
 
     /// <summary>

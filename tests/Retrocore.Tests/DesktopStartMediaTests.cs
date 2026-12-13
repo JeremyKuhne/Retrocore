@@ -240,6 +240,11 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
+            // The Lisa is built from MAME's dumps, which CI has none of; the debugger tests' synthetic chips stand
+            // in.
+            string? lisaRoms = family == "lisa" ? LisaDebugTargetTests.RomFolder() : null;
+            if (lisaRoms is not null) { configuration["romDirectory"] = lisaRoms; }
+
             IReadOnlyList<DeviceState> devices;
             try
             {
@@ -250,6 +255,10 @@ public sealed partial class DesktopStartMediaTests
                 // The Model 100 and Tandy 102 are built only from the user's ROM, which a test machine may not have.
                 unbuilt.Add($"{machine.Id}: {exception.Message}");
                 continue;
+            }
+            finally
+            {
+                if (lisaRoms is not null) { Directory.Delete(lisaRoms, recursive: true); }
             }
 
             HashSet<string> disks = Taken(devices, DeviceKind.FloppyDrive, DeviceKind.BlockStorage);

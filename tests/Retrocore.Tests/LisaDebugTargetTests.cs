@@ -233,9 +233,12 @@ public sealed class LisaDebugTargetTests
         return Convert.ToUInt32(result.TrimStart('$').Split(' ')[0], 16);
     }
 
-    // A folder of chips named as MAME's are, all in one folder: the synthetic boot ROM split into its high and low
-    // bytes, a synthetic video PROM, COP firmware that turns the power on at once, and an idle floppy controller.
-    private static string RomFolder()
+    /// <summary>
+    ///  Writes a folder of chips named as MAME's are, all in one folder: the synthetic boot ROM split into its high and
+    ///  low bytes, a synthetic video PROM, COP firmware that turns the power on at once, and an idle floppy controller.
+    /// </summary>
+    /// <returns>The folder, which the caller deletes.</returns>
+    internal static string RomFolder()
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-lisa-").FullName;
         byte[] boot = LisaBusTests.Rom(Program);

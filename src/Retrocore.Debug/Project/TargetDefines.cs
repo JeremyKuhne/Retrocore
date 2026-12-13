@@ -77,12 +77,14 @@ internal static class TargetDefines
         ["altair"] = 64,
         ["osi400-6502"] = 1,
         ["osi400-6800"] = 1,
-        ["kaypro2"] = 64
+        ["kaypro2"] = 64,
+        ["lisa"] = 1024
     };
 
     // Each family's text screen as its ROM starts it, columns by rows: the Model 4 and 4P start in the Model III's
     // 64 by 16, the Model II, 12 and 16 in 80 by 24, the Altair's, Model 400's and Kaypro's terminals are 80 by 24,
-    // and the Model 100's LCD is 40 by 8.
+    // and the Model 100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30
+    // rows of 12 of its 720 by 364 bitmap's lines.
     private static readonly Dictionary<string, (int Columns, int Rows)> s_screens = new()
     {
         ["apple1"] = (40, 24),
@@ -98,7 +100,8 @@ internal static class TargetDefines
         ["altair"] = (80, 24),
         ["osi"] = (80, 24),
         ["kaypro"] = (80, 24),
-        ["trs80-model100"] = (40, 8)
+        ["trs80-model100"] = (40, 8),
+        ["lisa"] = (90, 30)
     };
 
     private static readonly HashSet<string> s_eightyColumns = ["trs80-model2", "trs80-model12", "trs80-model16"];

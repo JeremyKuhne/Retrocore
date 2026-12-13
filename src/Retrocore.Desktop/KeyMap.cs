@@ -251,6 +251,15 @@ internal static class KeyMap
             [Key.Left] = 0xF3,
             [Key.Right] = 0xF4
         },
+
+        // The Lisa's keyboard types through its keys (LisaKeyboard): Return, Backspace and Tab; it has no Escape or
+        // arrow keys.
+        ["lisa"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9
+        },
     };
 
     /// <summary>

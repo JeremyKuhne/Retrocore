@@ -9,6 +9,12 @@ next.
 
 ## Launching
 
+**Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the Lisa as Apple Lisa 2, which
+starts as it is or with a floppy disk image in its drive, and a project's target can name `lisa` as its machine, with
+`68000` as its CPU: a `bare` program loads at `$020000`, as a launch's does, and runs only once a segment maps that
+memory (below). The screen keeps its shape, its dots two wide by three tall; the key bar's Reset presses the reset
+switch on the back, and Return, Backspace and Tab type the Lisa's keys, as letters, digits and symbols do.
+
 A launch configuration with `"machine": "lisa"` starts a Lisa 2. It needs MAME's `lisa2`, `lisa2fdc` and `lisavideo`
 ROM sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROMS`, else the cache's
 `lisa-roms/extract` folder; each chip may be in that folder or in its set's folder there:
@@ -60,5 +66,5 @@ The keyboard types ASCII through the Lisa's keys, holding Shift for capitals; th
 presses the reset switch on the back, which resets the boards, the floppy disk controller and the 68000, keeping
 memory, as a double bus fault does.
 
-Still to come: the desktop app's Lisa window, the editor's display of its screen and mouse, the memory view past 64K,
+Still to come: the mouse in the desktop app and the editor's display, the memory view past 64K,
 data breakpoints past `$FFFF`, and the `;; Keeps:` contracts, which the Lisa does not check yet.

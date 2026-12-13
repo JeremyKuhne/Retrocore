@@ -12,8 +12,11 @@ internal sealed class DebugInfo
     private readonly List<IDebugModule> _modules = [];
 
     // The modules that may describe each address, in order, found when an address is first looked up: a lookup
-    // follows every instruction, and most modules cover few addresses.
-    private IDebugModule[]?[]? _covering;
+    // follows every instruction, and most modules cover few addresses. A page for each 64K, the one last used kept
+    // apart.
+    private readonly Dictionary<uint, IDebugModule[]?[]> _covering = [];
+    private IDebugModule[]?[]? _lastPage;
+    private uint _lastPageNumber;
 
     /// <summary>
     ///  Gets the modules, searched in the order they were added.
@@ -27,21 +30,35 @@ internal sealed class DebugInfo
     internal void Add(IDebugModule module)
     {
         _modules.Add(module);
-        _covering = null;
+        _covering.Clear();
+        _lastPage = null;
     }
 
     // The modules that cover an address, in the order they were added.
-    private IDebugModule[] Covering(ushort address)
+    private IDebugModule[] Covering(uint address)
     {
-        IDebugModule[]?[] covering = _covering ??= new IDebugModule[]?[ushort.MaxValue + 1];
-        if (covering[address] is { } found) { return found; }
+        uint number = address >> 16;
+        IDebugModule[]?[]? covering = _lastPage;
+        if (covering is null || number != _lastPageNumber)
+        {
+            if (!_covering.TryGetValue(number, out covering))
+            {
+                covering = new IDebugModule[]?[0x10000];
+                _covering.Add(number, covering);
+            }
+
+            _lastPage = covering;
+            _lastPageNumber = number;
+        }
+
+        if (covering[address & 0xFFFF] is { } found) { return found; }
         List<IDebugModule>? modules = null;
         foreach (IDebugModule module in _modules)
         {
             if (module.Covers(address)) { (modules ??= []).Add(module); }
         }
 
-        return covering[address] = modules is null ? [] : [.. modules];
+        return covering[address & 0xFFFF] = modules is null ? [] : [.. modules];
     }
 
     /// <summary>
@@ -51,18 +68,24 @@ internal sealed class DebugInfo
     internal MemoryHints Hints { get; set; } = MemoryHints.Empty;
 
     /// <summary>
+    ///  Gets or sets the highest address the CPU has, so a symbol beyond it is not looked up in memory: $FFFF, a
+    ///  16-bit CPU's, unless it is set for a wider CPU.
+    /// </summary>
+    internal uint AddressMask { get; set; } = 0xFFFF;
+
+    /// <summary>
     ///  Tests whether a module describes the memory an address reads under the current memory map.
     /// </summary>
     /// <param name="module">The module.</param>
     /// <param name="memory">The machine's memory.</param>
     /// <param name="address">The address.</param>
     /// <returns>Whether the module applies.</returns>
-    internal static bool Active(IDebugModule module, IDebugMemory memory, ushort address) =>
+    internal static bool Active(IDebugModule module, IDebugMemory memory, uint address) =>
         module.Area is not { } area || area.Equals(memory.ReadArea(address));
 
     // Whether a module applies, reading the address's area only for the first module that names one: a lookup
     // searches many modules, and reading the area boxes it.
-    private static bool Active(IDebugModule module, IDebugMemory memory, ushort address, ref Enum? read) =>
+    private static bool Active(IDebugModule module, IDebugMemory memory, uint address, ref Enum? read) =>
         module.Area is not { } area || area.Equals(read ??= memory.ReadArea(address));
 
     /// <summary>
@@ -71,7 +94,7 @@ internal sealed class DebugInfo
     /// <param name="memory">The machine's memory.</param>
     /// <param name="address">The address.</param>
     /// <returns>The position, or null when no module describes the code there.</returns>
-    internal DebugPosition? Position(IDebugMemory memory, ushort address)
+    internal DebugPosition? Position(IDebugMemory memory, uint address)
     {
         Enum? read = null;
         foreach (IDebugModule module in Covering(address))
@@ -118,9 +141,10 @@ internal sealed class DebugInfo
             if (!module.TryResolve(name, out long value)) { continue; }
             if (memory is null) { return value; }
             first ??= value;
-            if (value is >= 0 and <= ushort.MaxValue
-                && Active(module, memory, (ushort)value)
-                && module.Position(memory, (ushort)value) is not null)
+            if (value >= 0
+                && value <= AddressMask
+                && Active(module, memory, (uint)value)
+                && module.Position(memory, (uint)value) is not null)
             {
                 return value;
             }
@@ -135,7 +159,7 @@ internal sealed class DebugInfo
     /// <param name="memory">The machine's memory.</param>
     /// <param name="address">The address.</param>
     /// <returns>The label, or null.</returns>
-    internal string? Label(IDebugMemory memory, ushort address)
+    internal string? Label(IDebugMemory memory, uint address)
     {
         Enum? read = null;
         foreach (IDebugModule module in Covering(address))

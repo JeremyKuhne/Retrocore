@@ -338,18 +338,26 @@ internal sealed partial class DebugSession
             state.Line = new(path, line);
             state.Location = $"{Path.GetFileName(path)}:{line}";
             int count = 0;
+            bool wide = false;
 
             // A breakpoint belongs to each module that has code on the line, and stops only where that module applies.
             foreach (IDebugModule module in _debug.Modules)
             {
-                foreach (ushort address in module.Entries(path, line))
+                foreach (uint address in module.Entries(path, line))
                 {
-                    AddSite(address, new(module, state.Line, state));
+                    // Breakpoints are kept by 16-bit address until they widen for a wider CPU's target.
+                    if (address > 0xFFFF) { wide = true; continue; }
+                    AddSite((ushort)address, new(module, state.Line, state));
                     count++;
                 }
             }
 
-            if (count == 0) { state.Problem ??= "No executable debug span on this line."; }
+            if (count == 0)
+            {
+                string problem = wide ? "Breakpoints above $FFFF are not supported yet." : "No executable debug span on this line.";
+                state.Problem ??= problem;
+            }
+
             state.Response = new JsonObject
             {
                 ["id"] = state.Id,

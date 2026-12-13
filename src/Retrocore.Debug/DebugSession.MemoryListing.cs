@@ -79,7 +79,7 @@ internal sealed partial class DebugSession
         int first = -1;
         if (Position(from) is { Start: { } covering } && covering <= from)
         {
-            first = covering;
+            first = (int)covering;
         }
 
         for (int back = from; back >= Math.Max(0, from - ListingLookBack); back--)
@@ -129,7 +129,7 @@ internal sealed partial class DebugSession
             int size;
             string text;
             int? target = null;
-            int start = position?.Data == true ? position.Start ?? -1 : -1;
+            int start = position?.Data == true && position.Start is { } begins ? (int)begins : -1;
             int length = position?.Size ?? 0;
             if (Marked(address) && !forced.Contains(address))
             {

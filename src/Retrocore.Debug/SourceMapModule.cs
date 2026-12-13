@@ -29,10 +29,16 @@ internal sealed partial class SourceMapModule : IDebugModule
     // are the latest statement's index plus one. Whether the statement applies is always checked against memory.
     private readonly int[]?[] _byAddress = new int[]?[256];
 
+    // The same, for the pages above the first 64K: a wide CPU's.
+    private readonly Dictionary<uint, int[]> _highPages = [];
+
+    // The widest address mask of the assembled CPUs, at least $FFFF, for a statement whose CPU isn't named.
+    private readonly uint _addressMask;
+
     // The earlier statements at an address that a later one also covers, as code assembled for where it is copied
     // overlaps code assembled where it is stored; the one whose bytes memory holds applies.
-    private readonly Dictionary<ushort, List<int>> _overlapped = [];
-    private readonly Dictionary<string, Dictionary<int, List<ushort>>> _entries = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<uint, List<int>> _overlapped = [];
+    private readonly Dictionary<string, Dictionary<int, List<uint>>> _entries = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, long> _symbols = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly (string Name, long Value)[] _labels;
     private readonly (string Name, long Value, IsaDescription Cpu, string? Path)[] _addressConstants;
@@ -73,7 +79,13 @@ internal sealed partial class SourceMapModule : IDebugModule
         _wholeImage = wholeImage;
 
         // Statements emit in source order, so each invocation's statements are contiguous.
-        List<(ushort Address, byte[] Bytes, List<AssemblyLocation> Levels, bool Data)> emitted = [];
+        _addressMask = 0xFFFF;
+        foreach (AssemblySourceMapEntry entry in result.SourceMap)
+        {
+            if (entry.InstructionSet is { } set) { _addressMask = Math.Max(_addressMask, set.AddressMask); }
+        }
+
+        List<(uint Address, byte[] Bytes, List<AssemblyLocation> Levels, bool Data, uint Mask)> emitted = [];
         Dictionary<AssemblyLocation, int> invocationSizes = [with(ReferenceEqualityComparer.Instance)];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
@@ -87,7 +99,11 @@ internal sealed partial class SourceMapModule : IDebugModule
 
             byte[] bytes = result.Sections[entry.Section].Bytes.Slice(entry.Offset, entry.Size).ToArray();
             // A statement with no operand form, such as .byte, is data.
-            emitted.Add((checked((ushort)(entry.Address + relocation)), bytes, levels, string.IsNullOrEmpty(entry.AddressMode)));
+            // Each statement's addresses wrap as its CPU's do; one with no CPU takes the widest.
+            uint mask = entry.InstructionSet?.AddressMask ?? _addressMask;
+            long at = entry.Address + relocation;
+            if (at < 0 || at > mask) { throw new OverflowException($"${at:X} is beyond the CPU's addresses."); }
+            emitted.Add(((uint)at, bytes, levels, string.IsNullOrEmpty(entry.AddressMode), mask));
         }
 
         HashSet<AssemblyLocation> started = [with(ReferenceEqualityComparer.Instance)];
@@ -98,7 +114,7 @@ internal sealed partial class SourceMapModule : IDebugModule
         _statements = new Statement[emitted.Count];
         for (int index = 0; index < emitted.Count; index++)
         {
-            (ushort address, byte[] bytes, List<AssemblyLocation> levels, bool data) = emitted[index];
+            (uint address, byte[] bytes, List<AssemblyLocation> levels, bool data, uint mask) = emitted[index];
 
             // A single-statement invocation debugs as its call line when collapsing is requested.
             List<AssemblyLocation> kept = [];
@@ -133,11 +149,11 @@ internal sealed partial class SourceMapModule : IDebugModule
 
             previous.Clear();
             previous.UnionWith(kept);
-            _statements[index] = new(address, bytes, chain, entryDepth, data);
+            _statements[index] = new(address, bytes, chain, entryDepth, data, mask);
             for (int offset = 0; offset < bytes.Length; offset++)
             {
-                ushort at = (ushort)(address + offset);
-                int[] page = _byAddress[at >> 8] ??= new int[256];
+                uint at = (address + (uint)offset) & mask;
+                int[] page = Page(at);
                 ref int entry = ref page[at & 0xFF];
                 if (entry != 0)
                 {
@@ -186,7 +202,7 @@ internal sealed partial class SourceMapModule : IDebugModule
     public IEnumerable<(string Name, long Value, IsaDescription Cpu, string? Path)> AddressConstants => _addressConstants;
 
     /// <inheritdoc/>
-    public IEnumerable<ushort> DataStatements =>
+    public IEnumerable<uint> DataStatements =>
         _statements.Where(statement => statement.Data).Select(statement => statement.Address);
 
     /// <inheritdoc/>
@@ -234,7 +250,7 @@ internal sealed partial class SourceMapModule : IDebugModule
             string shown = sourceNames.TryGetValue(symbol.Name, out string? source) ? source : symbol.Name;
             display = shown;
             return symbol.IsConstant
-                && symbol.Value is >= 0 and <= 0xFFFF
+                && symbol.Value is >= 0 and <= uint.MaxValue
                 && !s_internalMarkers.Any(marker => shown.Contains(marker, StringComparison.Ordinal));
         }
 
@@ -269,7 +285,8 @@ internal sealed partial class SourceMapModule : IDebugModule
             }
 
             ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size);
-            if (EncodedAddress(bytes, (ushort)(entry.Address + relocation), isa) is not { } address) { continue; }
+            uint at = (uint)(entry.Address + relocation) & isa.AddressMask;
+            if (EncodedAddress(bytes, at, isa) is not { } address) { continue; }
             foreach (AssemblySymbol symbol in OperandConstants(entry.Operand, byName))
             {
                 if (symbol.Value == address) { found.Add((symbol, isa.Description)); }
@@ -287,17 +304,17 @@ internal sealed partial class SourceMapModule : IDebugModule
 
     // The address an instruction's bytes give it to access: a memory or pointer operand, or a postbyte's pointer or
     // PC-relative target; null for immediate values, registers, offsets from a register and branches.
-    private static ushort? EncodedAddress(ReadOnlySpan<byte> bytes, ushort address, InstructionSet isa)
+    private static uint? EncodedAddress(ReadOnlySpan<byte> bytes, uint address, InstructionSet isa)
     {
         if (!Disassembler.TryDecode(bytes, address, isa, out DisassembledInstruction instruction)) { return null; }
         OperandForm form = instruction.Form;
         if (form.FieldCount == 0) { return null; }
         if (form.HasPostbyte)
         {
-            return instruction.PostbyteReference == PostbyteReference.None ? null : (ushort)instruction.Field(0);
+            return instruction.PostbyteReference == PostbyteReference.None ? null : (uint)instruction.Field(0) & isa.AddressMask;
         }
 
-        return form.Role == OperandRole.None || form.IsRegisterRelative ? null : (ushort)instruction.Operand;
+        return form.Role == OperandRole.None || form.IsRegisterRelative ? null : (uint)instruction.Operand & isa.AddressMask;
     }
 
     // The constants an operand's names can mean.
@@ -361,10 +378,10 @@ internal sealed partial class SourceMapModule : IDebugModule
         relocation: _relocation);
 
     /// <inheritdoc/>
-    public bool Covers(ushort address) => IndexAt(address) >= 0;
+    public bool Covers(uint address) => IndexAt(address) >= 0;
 
     /// <inheritdoc/>
-    public DebugPosition? Position(IDebugMemory memory, ushort address)
+    public DebugPosition? Position(IDebugMemory memory, uint address)
     {
         int index = IndexAt(address);
         if (index < 0) { return null; }
@@ -378,8 +395,19 @@ internal sealed partial class SourceMapModule : IDebugModule
         return null;
     }
 
-    private int IndexAt(ushort address) =>
-        _byAddress[address >> 8] is { } page ? page[address & 0xFF] - 1 : -1;
+    private int IndexAt(uint address)
+    {
+        int[]? page = address < 0x10000 ? _byAddress[address >> 8] : _highPages.GetValueOrDefault(address >> 8);
+        return page is null ? -1 : page[address & 0xFF] - 1;
+    }
+
+    // The page of statement indexes an address is in, made when first needed.
+    private int[] Page(uint address)
+    {
+        if (address < 0x10000) { return _byAddress[address >> 8] ??= new int[256]; }
+        if (!_highPages.TryGetValue(address >> 8, out int[]? page)) { _highPages[address >> 8] = page = new int[256]; }
+        return page;
+    }
 
     // Whether a statement applies: memory holds its bytes, and for a whole image, every statement's.
     private bool Applies(IDebugMemory memory, int index)
@@ -396,7 +424,7 @@ internal sealed partial class SourceMapModule : IDebugModule
     }
 
     // A statement's position, entering its macro levels only at its first byte.
-    private DebugPosition At(int index, ushort address)
+    private DebugPosition At(int index, uint address)
     {
         Statement statement = _statements[index];
         return new(
@@ -427,17 +455,18 @@ internal sealed partial class SourceMapModule : IDebugModule
     {
         for (int offset = 0; offset < statement.Bytes.Length; offset++)
         {
-            if (memory.Peek((ushort)(statement.Address + offset)) != statement.Bytes[offset]) { return false; }
+            uint at = (statement.Address + (uint)offset) & statement.Mask;
+            if (memory.Peek(at) != statement.Bytes[offset]) { return false; }
         }
 
         return true;
     }
 
     /// <inheritdoc/>
-    public IEnumerable<ushort> Entries(string path, int line)
+    public IEnumerable<uint> Entries(string path, int line)
     {
-        bool found = _entries.TryGetValue(Path.GetFullPath(path), out Dictionary<int, List<ushort>>? lines);
-        return found && lines is not null && lines.TryGetValue(line, out List<ushort>? addresses) ? addresses : [];
+        bool found = _entries.TryGetValue(Path.GetFullPath(path), out Dictionary<int, List<uint>>? lines);
+        return found && lines is not null && lines.TryGetValue(line, out List<uint>? addresses) ? addresses : [];
     }
 
     /// <inheritdoc/>
@@ -456,7 +485,7 @@ internal sealed partial class SourceMapModule : IDebugModule
     }
 
     /// <inheritdoc/>
-    public string? Label(ushort address)
+    public string? Label(uint address)
     {
         string? label = null;
         foreach ((string name, long value) in _labels)
@@ -471,15 +500,15 @@ internal sealed partial class SourceMapModule : IDebugModule
     private static AssemblyLocation Invocation(AssemblyLocation body) =>
         body.ExpandedFrom ?? throw new InvalidOperationException("A macro body line has an invocation.");
 
-    private void Entry(SourceLine line, ushort address)
+    private void Entry(SourceLine line, uint address)
     {
-        if (!_entries.TryGetValue(line.Path, out Dictionary<int, List<ushort>>? lines))
+        if (!_entries.TryGetValue(line.Path, out Dictionary<int, List<uint>>? lines))
         {
             lines = [];
             _entries.Add(line.Path, lines);
         }
 
-        if (!lines.TryGetValue(line.Line, out List<ushort>? addresses))
+        if (!lines.TryGetValue(line.Line, out List<uint>? addresses))
         {
             addresses = [];
             lines.Add(line.Line, addresses);

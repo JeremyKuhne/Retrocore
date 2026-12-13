@@ -66,7 +66,8 @@ internal sealed record CatalogMachine(string Id, string Machine, string? Model, 
         Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100),
         Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502"),
         Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800"),
-        Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100)
+        Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100),
+        Of("lisa", "lisa", "lisa", ProjectCpu.M68000, 0x2_0000)
     ];
 
     /// <summary>

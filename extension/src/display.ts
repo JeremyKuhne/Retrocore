@@ -134,6 +134,9 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="27" title="ESC (or Esc)">Esc</button>
 <button id="kaypro-reset" title="The reset button (or Ctrl+F12 or Ctrl+Break): the monitor ROM boots CP/M from drive A again">Reset</button>
 </span>
+<span class="keys" data-machine="lisa">
+<button id="lisa-reset" title="The reset switch on the back (or Ctrl+F12 or Ctrl+Break): the boot ROM starts again, keeping memory">Reset</button>
+</span>
 <span class="keys" data-machine="apple1">
 <button data-code="27" title="ESC (or Esc): drops the line being typed">Esc</button>
 <button id="apple1-reset" title="RESET (or Ctrl+F12 or Ctrl+Break): restarts the Monitor, keeping memory and the screen">Reset</button>
@@ -238,8 +241,8 @@ let lastFrame;
 // border, fill a 4:3 screen. The PET's 320x200 dots are square, and the Atari's 376 dots by 240
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
-// are; NTSC's are narrower on a TV.
-const aspect={'vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3'};
+// are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092.
+const aspect={'lisa':'1440/1092','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -586,6 +589,8 @@ const keys={
     'trs80-model100':{Enter:13,Backspace:8,Tab:9,Escape:27,ArrowRight:28,ArrowLeft:29,ArrowUp:30,ArrowDown:31,Pause:139},
     // The Kaypro II's keyboard sends ASCII, with its arrows as $F1-$F4; it has no BREAK.
     'kaypro2':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowUp:0xF1,ArrowDown:0xF2,ArrowLeft:0xF3,ArrowRight:0xF4},
+    // The Lisa's keyboard has Return, Backspace and Tab, and no Escape or arrow keys.
+    'lisa':{Enter:13,Backspace:8,Tab:9},
     // The Apple-1's back arrow is the underscore, which the Monitor takes as a backspace.
     'apple1':{Enter:13,Backspace:95,ArrowLeft:95,Escape:27},
     'coco':{Enter:13,Backspace:8,ArrowLeft:8,ArrowRight:9,ArrowUp:11,ArrowDown:10,Home:31,Escape:1},
@@ -613,6 +618,7 @@ const hints={
     'trs80-model3':'Esc: BREAK · Home: CLEAR · arrows: the arrow keys · Ctrl+F12: reset',
     'trs80-model2':'Keys are held as on the Model II, by their place on the keyboard · Esc: BREAK · Caps Lock: CAPS · Alt or the Repeat button: REPEAT, which sends a held key again · arrows: the arrow keys · Ctrl+F12: reset',
     'kaypro2':'Ctrl+letter: control character · Esc: ESC · arrows: the arrow keys · Ctrl+F12: reset',
+    'lisa':'Letters, digits, symbols, Return, Backspace and Tab type on its keyboard · Ctrl+F12: reset',
     'trs80-model100':'Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · Pause: PAUSE · the buttons: F1-F8, LABEL, PRINT, PASTE, PAUSE, BREAK, and GRPH, CODE and NUM, held with the next key · Ctrl+F12: RESET',
     'apple3':'Ctrl+letter: control character · arrows and Esc: the arrow and ESCAPE keys · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Solid Apple',
     'apple1':'Backspace: the back arrow (_) · Esc: ESC · Ctrl+F12: RESET · letters arrive as capitals',
@@ -637,9 +643,10 @@ const ctrl=document.getElementById('ctrl');
 // show its lines twice over, about 4:3; the PET's 320x200 doubles to 640x400, and the
 // Atari's 376 dots by 240 lines to 752x480, a little wider than 4:3. The VIC-20's dots are three wide by two tall,
 // 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square: 768x470 on
-// NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. Sizes are in CSS pixels for
+// NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. The Lisa's dots are 2 wide by
+// 3 tall, 1440x1092; a panel smaller than that fits the picture instead. Sizes are in CSS pixels for
 // the display's scaling, ratio physical pixels to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
@@ -822,7 +829,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','altair-reset','osi400-reset','bbc-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','lisa-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','altair-reset','osi400-reset','bbc-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','osi400-clear']){

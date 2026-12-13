@@ -164,7 +164,7 @@ public sealed class ProjectFileTests
     [DataRow("""{ "cpu": "6502", "targets": { "t": { "machine": "apple1", "environment": "bare" } } }""", "must give 'sdk'")]
     [DataRow("""{ "sdk": "2", "cpu": "6502", "targets": { "t": { "machine": "apple1", "environment": "bare" } } }""", "written for SDK 2; this tool builds SDK 1")]
     [DataRow("""{ "sdk": "1", "targets": { "t": { "machine": "apple1", "environment": "bare" } } }""", "must give 'cpu'")]
-    [DataRow("""{ "sdk": "1", "cpu": "68000", "targets": { "t": { "machine": "apple1", "environment": "bare" } } }""", "there is no CPU '68000'")]
+    [DataRow("""{ "sdk": "1", "cpu": "68020", "targets": { "t": { "machine": "apple1", "environment": "bare" } } }""", "there is no CPU '68020'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502" }""", "must give 'targets'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": {} }""", "must give 'targets'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "target": {} }""", "has no field 'target'")]

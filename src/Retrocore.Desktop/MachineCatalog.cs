@@ -360,6 +360,8 @@ internal static class MachineCatalog
             ]),
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
             Options(("machine", "kaypro2")), []),
+        new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
+            Options(("machine", "lisa")), []),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
@@ -405,6 +407,7 @@ internal static class MachineCatalog
         ["atari400"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
         ["altair"] = new(["dsk"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
+        ["lisa"] = new(["image", "dc42"], [], [], []),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.

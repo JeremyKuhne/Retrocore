@@ -86,8 +86,9 @@ public sealed class ProjectBuildTests
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="cpu">The project's CPU.</param>
-    /// <param name="source">A source that emits one byte.</param>
+    /// <param name="source">A source that emits one instruction.</param>
     /// <param name="address">Where it loads.</param>
+    /// <param name="length">The instruction's bytes.</param>
     [TestMethod]
     [DataRow("pet4032", "6502", "rts", 0x0800)]
     [DataRow("apple1", "6502", "rts", 0x0300)]
@@ -98,7 +99,8 @@ public sealed class ProjectBuildTests
     [DataRow("osi400-6800", "6800", "rts", 0x0200)]
     [DataRow("trs80-model3", "z80", "ret", 0x7000)]
     [DataRow("coco2", "6809", "rts", 0x3000)]
-    public void BareProgramsLoadAtTheMachinesAddress(string machine, string cpu, string source, int address)
+    [DataRow("lisa", "68000", "nop", 0x2_0000, 2)]
+    public void BareProgramsLoadAtTheMachinesAddress(string machine, string cpu, string source, int address, int length = 1)
     {
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "one", "cpu": "{{cpu}}", "sources": ["main.s"],
@@ -109,7 +111,7 @@ public sealed class ProjectBuildTests
         TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
         ProjectBuild.Image(build).Address.Should().Be(address);
         build.Entry.Should().Be(address);
-        File.ReadAllBytes(build.Binary).Should().HaveCount(1);
+        File.ReadAllBytes(build.Binary).Should().HaveCount(length);
     }
 
     /// <summary>

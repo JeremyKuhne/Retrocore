@@ -524,7 +524,8 @@
                   "altair",
                   "osi400-6502",
                   "osi400-6800",
-                  "kaypro2"
+                  "kaypro2",
+                  "lisa"
                 ],
                 "description": "The machine, as Start Machine lists it."
               },

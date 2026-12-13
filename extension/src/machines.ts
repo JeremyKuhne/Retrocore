@@ -1010,6 +1010,19 @@ export const machines: readonly Machine[] = [
         basicDisk: "A CP/M system disk with MBASIC.COM",
         dos: false,
         choices: []
+    },
+    // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms),
+    // and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
+    {
+        id: "lisa",
+        label: "Apple Lisa 2",
+        detail: "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
+        configuration: { machine: "lisa" },
+        diskFormats: ["image", "dc42"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: []
     }
 ];
 

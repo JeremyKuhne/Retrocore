@@ -76,7 +76,7 @@ Every target's build defines these, as the build, the `project` launch and the l
 | `RC_MODEL_<machine>` | 1 for the machine, by its catalog id | `RC_MODEL_APPLE2_IIE_ENHANCED`, `RC_MODEL_PET4032` |
 | `RC_ENV_<environment>` | 1 for the environment | `RC_ENV_BARE` |
 | `RC_RAM_KB` | the RAM: the target's `ramKilobytes`, or the launch's default | `RC_RAM_KB = 32` |
-| `RC_SCREEN_COLUMNS`, `RC_SCREEN_ROWS` | the text screen the ROM starts in | 40 and 24 on the Apple II |
+| `RC_SCREEN_COLUMNS`, `RC_SCREEN_ROWS` | the text screen the ROM starts in; the Lisa has none, so by convention it is 90 columns of 8 dots by 30 rows of 12 of its 720 by 364 bitmap's lines | 40 and 24 on the Apple II |
 | `RC_TARGET` | the target's name, a textual definition of a quoted string | `.byte RC_TARGET` |
 
 A name's letters are capitals, and a `-` or `.` in it is `_`. A project's `defines` and its sources may not define a

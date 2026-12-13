@@ -10,7 +10,7 @@ namespace Retrocore.Cpu;
 public enum BusOperation : byte
 {
     /// <summary>
-    ///  The CPU did not access the bus.
+    ///  No bus access was recorded. The CPU may still have driven an address or control signals.
     /// </summary>
     None,
 

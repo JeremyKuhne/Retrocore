@@ -58,8 +58,41 @@ public sealed partial class InstructionSet
             Postbytes = postbytes,
             Extensions = extensions,
             EntryPoints = entryPoints,
+            AddressBitsOverride = AddressBitsOf(rules, scopes),
             HasEffects = rules.Effects.Count != 0
         };
+
+        if (set.PcWrapBits > set.AddressBits)
+        {
+            throw new FormatException($"Instruction set '{name}': PC wrap width exceeds its address width.");
+        }
+
+        foreach ((uint address, int line) in rules.AddressLines)
+        {
+            if (address > set.AddressMask)
+            {
+                throw new FormatException(
+                    $"Line {line}: Address {address:X} is wider than address-bits {set.AddressBits} of instruction set '{name}'.");
+            }
+        }
+
+        foreach (uint address in entryPoints)
+        {
+            if (address > set.AddressMask)
+            {
+                throw new FormatException(
+                    $"Entry point {address:X} is wider than address-bits {set.AddressBits} of instruction set '{name}'.");
+            }
+        }
+
+        foreach ((uint address, int line) in rules.ModeVectorLines)
+        {
+            if (address > set.AddressMask)
+            {
+                throw new FormatException(
+                    $"Line {line}: Vector {address:X} is wider than address-bits {set.AddressBits} of instruction set '{name}'.");
+            }
+        }
 
         if (set.HasEffects && set._effects is { } list) { list.Capacity = entries.Count; }
         if (rules.EffectRegisters is { FlagsRegister: >= 0 } map)
@@ -133,7 +166,24 @@ public sealed partial class InstructionSet
         if (set._patterns is { } wordPatterns) { set.BuildWordDecode(wordPatterns); }
         foreach (KeyValuePair<string, string> alias in rules.Aliases)
         {
-            set.AddAlias(alias.Key, alias.Value);
+            int colon = alias.Key.IndexOf(':');
+            if (colon < 0)
+            {
+                set.AddAlias(alias.Key, alias.Value);
+                continue;
+            }
+
+            int mnemonic = set.GetMnemonic(alias.Key[..colon]);
+            OperandForm? form = description.Form(alias.Key[(colon + 1)..]);
+            if (mnemonic < 0
+                || form is null
+                || set.Has(mnemonic, form.Id)
+                || !set.TryGet(set.GetMnemonic(alias.Value), form.Id, out int encoding))
+            {
+                throw new FormatException($"Instruction set '{name}': invalid form alias '{alias.Key}={alias.Value}'.");
+            }
+
+            set._table[mnemonic * set.Forms.Count + form.Id] = encoding;
         }
 
         if (excluded is not null && message is not null)
@@ -146,6 +196,16 @@ public sealed partial class InstructionSet
 
         set.Freeze();
         return set;
+    }
+
+    private static int? AddressBitsOf(IsaRules rules, IReadOnlyList<string> scopes)
+    {
+        foreach (string scope in scopes)
+        {
+            if (rules.SetAddressBits.TryGetValue(scope, out int bits)) { return bits; }
+        }
+
+        return null;
     }
 
     // The nearest scope's Instruction:Form or Instruction line, which a form's own line in its nearest scope
@@ -279,6 +339,8 @@ public sealed partial class InstructionSet
             OperandBits = effects.OperandBits | other.OperandBits,
             Pushed = (byte)(effects.Pushed + other.Pushed),
             Pulled = (byte)(effects.Pulled + other.Pulled),
+            PushWidth = CombineWidth(effects.PushWidth, other.PushWidth),
+            PullWidth = CombineWidth(effects.PullWidth, other.PullWidth),
             MayPush = (byte)(effects.MayPush + other.MayPush),
             MayPull = (byte)(effects.MayPull + other.MayPull),
             StackRegisterPlusOne = effects.StackRegisterPlusOne != 0 ? effects.StackRegisterPlusOne : other.StackRegisterPlusOne,
@@ -288,4 +350,9 @@ public sealed partial class InstructionSet
 
         return combined.WithCopies(other);
     }
+
+    private static IsaStateWidth CombineWidth(IsaStateWidth first, IsaStateWidth second) =>
+        first == IsaStateWidth.Fixed ? second : second == IsaStateWidth.Fixed
+            ? first
+            : throw new FormatException("An instruction's effects cannot combine two mode-dependent counts in one direction.");
 }

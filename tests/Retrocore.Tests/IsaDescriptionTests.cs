@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
+using Retrocore.Cpu.M6809;
 using Retrocore.Isa;
 
 namespace Retrocore.Tests;
@@ -74,6 +76,111 @@ public class IsaDescriptionTests
         set.Exclusion(set.GetMnemonic("BBR3")).Should().NotBeNull();
         set.Exclusion(set.GetMnemonic("LDA")).Should().BeNull();
         set.GetMnemonic("smb7").Should().NotBe(InstructionSet.UnknownMnemonic);
+    }
+
+    /// <summary>
+    ///  Exclusions on a canonical encoding also apply when the assembler resolves an alias for that encoding.
+    /// </summary>
+    [TestMethod]
+    public void SubsetExcludesAliasToCanonicalInstruction()
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            alias JSR:Pointer=JSL
+            subset Lite of Base exclude JSL message "Instruction '{0}' is not in the Lite subset."
+            [forms]
+            Near "{}" fields=word memory
+            Pointer "PTR"
+            [Base]
+            20 JSR Near
+            22 JSL Pointer
+            """);
+
+        InstructionSet lite = description.InstructionSets["Lite"];
+        int aliasMnemonic = lite.GetMnemonic("JSR");
+        int pointer = description.Form("Pointer")?.Id ?? throw new AssertFailedException("No pointer form.");
+        lite.TryGet(aliasMnemonic, pointer, out int aliased).Should().BeTrue();
+        lite.GetEncoding(aliased).Mnemonic.Should().Be((ushort)lite.GetMnemonic("JSL"));
+        lite.Exclusion(lite.GetMnemonic("JSL")).Should().NotBeNull();
+
+        AssemblyResult result = new Retrocore.Assembler.Assembler(description.InstructionSets).Assemble(
+            new AssemblySource("jsr PTR", "subset.asm"),
+            new AssemblyOptions("Lite", 0, 3));
+
+        result.Diagnostics.Should().ContainSingle();
+        result.Diagnostics[0].Message.Should().Be("Instruction 'jsr' is not in the Lite subset.");
+    }
+
+    /// <summary>
+    ///  Decode state does not change legacy stateless decoding or the first-byte map.
+    /// </summary>
+    [TestMethod]
+    public void ModeStateDoesNotAffectLegacyEncodings()
+    {
+        InstructionSet mos = M6502Isa.Get(ProcessorVariant.Mos6502);
+        InstructionSet z80 = Retrocore.Cpu.Z80.Z80Isa.InstructionSet;
+        IsaDecodeState nativeWide = new(E: false, M: false, X: false);
+        Legacy(mos, [0xA9], "LDA", 2);
+        Legacy(z80, [0xDD, 0xCB, 0x7E, 0x46], "BIT", 4);
+
+        mos.TryDecode([0xA9], out int lda).Should().BeTrue();
+        mos.FirstByteMap[0xA9].Should().Be((uint)(lda | (2 << 16)));
+        z80.FirstByteMap[0xDD].Should().Be(InstructionSet.NoSingleByteOpcode);
+
+        void Legacy(InstructionSet set, byte[] bytes, string mnemonic, int length)
+        {
+            set.TryDecode(bytes, out int legacy, out int size).Should().BeTrue();
+            set.TryDecode(bytes, nativeWide, out int explicitMode, out int explicitSize).Should().BeTrue();
+            set.MnemonicName(set.GetEncoding(legacy).Mnemonic).Should().Be(mnemonic);
+            explicitMode.Should().Be(legacy);
+            explicitSize.Should().Be(length);
+            size.Should().Be(length);
+        }
+    }
+
+    /// <summary>
+    ///  A state-only size query does not omit encoded extension words or guess a postbyte's selected bytes.
+    /// </summary>
+    [TestMethod]
+    public void StatefulSizeDoesNotGuessEncodedBytes()
+    {
+        byte[] moveLong = [0x23, 0xFC, 0x12, 0x34, 0x56, 0x78, 0x00, 0xFF, 0x00, 0x00];
+        M68000Isa.InstructionSet.TryDecode(moveLong, state: default, out int move, out int moveSize).Should().BeTrue();
+        moveSize.Should().Be(10);
+        M68000Isa.InstructionSet.Size(move, state: default).Should().BeNull();
+
+        M6809Isa.InstructionSet.TryDecode([0xA6, 0x84], state: default, out int indexed, out int indexedSize)
+            .Should().BeTrue();
+
+        indexedSize.Should().Be(2);
+        M6809Isa.InstructionSet.Size(indexed, state: default).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  Each instruction set applies its own address width to formatting metadata and global vector validation.
+    /// </summary>
+    [TestMethod]
+    public void PerSetWidthsControlAddressDigitsAndVectorValidation()
+    {
+        const string Header = """
+            [isa]
+            address-bits 24
+            address-bits in Narrow 16
+            [Wide]
+            [Narrow]
+            """;
+
+        IsaDescription description = IsaParser.Parse(Header);
+        description.InstructionSets["Wide"].AddressDigits.Should().Be(6);
+        description.InstructionSets["Narrow"].AddressDigits.Should().Be(4);
+
+        string invalid = Header.Replace(
+            "[Wide]",
+            "native-vectors TEST=123456\n[Wide]",
+            StringComparison.Ordinal);
+
+        Action narrowVector = () => IsaParser.Parse(invalid);
+        narrowVector.Should().Throw<FormatException>().WithMessage("*wider than address-bits 16*");
     }
 
     /// <summary>

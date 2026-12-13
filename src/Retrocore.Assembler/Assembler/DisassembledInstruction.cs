@@ -152,8 +152,8 @@ public readonly struct DisassembledInstruction
     }
 
     /// <summary>
-    ///  Gets a relative branch or PC-relative target, wrapping at the instruction set's address width
-    ///  (an MC6809 postbyte target wraps at 16 bits).
+    ///  Gets a relative branch or PC-relative target, wrapping at the instruction set's PC width and retaining
+    ///  the instruction's bank when the address bus is wider.
     /// </summary>
     public uint? RelativeTarget
     {
@@ -233,9 +233,9 @@ public readonly struct DisassembledInstruction
     /// </summary>
     /// <param name="index">The field index in <see cref="Form"/>.</param>
     /// <returns>
-    ///  The value; a <see cref="OperandFieldKind.Displacement8"/> field's is sign-extended to 16 bits, and a target
-    ///  wraps at the set's address width (an MC6809 postbyte target at 16 bits). An ext field's is its codec's
-    ///  value, with an address wrapped.
+    ///  The value; a <see cref="OperandFieldKind.Displacement8"/> field's is sign-extended to 16 bits, and a relative
+    ///  target wraps at the set's PC width. An ext field's is its codec's value, with an address wrapped at the
+    ///  set's address width.
     /// </returns>
     public uint Field(int index)
     {
@@ -244,12 +244,14 @@ public readonly struct DisassembledInstruction
         OperandForm form = set.GetForm(encoding.Form);
         if (set.HasOpcodePatterns) { return PatternField(set, index, form.Field(index)); }
         int offset = encoding.OpcodeBytesBeforeOperands + form.FieldOffset(index);
-        uint next = Address + (uint)Size;
+        uint pcMask = uint.MaxValue >> (32 - set.PcWrapBits);
+        uint next = (Address & ~pcMask) | ((Address + (uint)Size) & pcMask);
         return form.Field(index) switch
         {
-            OperandFieldKind.Byte => GetByte(offset),
-            OperandFieldKind.Relative8 => unchecked((uint)(next + (sbyte)GetByte(offset))) & set.AddressMask,
-            OperandFieldKind.Relative16 => unchecked(next + (uint)(short)Word(set, offset)) & set.AddressMask,
+            OperandFieldKind.Byte or OperandFieldKind.Signature => GetByte(offset),
+            OperandFieldKind.Long => Long(set, offset),
+            OperandFieldKind.Relative8 => (next & ~pcMask) | unchecked((uint)(next + (sbyte)GetByte(offset)) & pcMask),
+            OperandFieldKind.Relative16 => (next & ~pcMask) | unchecked((uint)(next + (short)Word(set, offset)) & pcMask),
             OperandFieldKind.Displacement8 => unchecked((ushort)(sbyte)GetByte(offset)),
             OperandFieldKind.BitNumber => (uint)((LastOpcodeByte(encoding, form) >> 3) & 7),
             OperandFieldKind.Restart or OperandFieldKind.RestartNumber => (uint)(LastOpcodeByte(encoding, form) & 0x38),
@@ -335,7 +337,12 @@ public readonly struct DisassembledInstruction
 
         Span<byte> copy = stackalloc byte[MaximumSize];
         set.TryGetFieldBytes(_encoding, index, CopyBytes(copy), out int offset, out _);
-        return kind == OperandFieldKind.Byte ? GetByte(offset) : Word(set, offset);
+        return kind switch
+        {
+            OperandFieldKind.Byte or OperandFieldKind.Signature => GetByte(offset),
+            OperandFieldKind.Long => Long(set, offset),
+            _ => Word(set, offset)
+        };
     }
 
     // An ext field's bits of the opcode word.
@@ -400,8 +407,21 @@ public readonly struct DisassembledInstruction
 
         if (form.FieldCount != 1) { return null; }
         OperandFieldKind field = form.Field(0);
-        bool address = form is { Role: OperandRole.Memory, IsIndexed: false } && field == OperandFieldKind.Word;
-        return address || field is OperandFieldKind.Restart or OperandFieldKind.RestartNumber ? Operand : null;
+        if (field is OperandFieldKind.Restart or OperandFieldKind.RestartNumber)
+        {
+            return Operand;
+        }
+
+        if (form.IsIndexed) { return null; }
+        if (form.AddressBank == IsaBankSource.Program && field == OperandFieldKind.Word)
+        {
+            uint pcMask = uint.MaxValue >> (32 - InstructionSet.PcWrapBits);
+            return (Address & ~pcMask) | (Operand & pcMask);
+        }
+
+        bool absoluteMemory = form is { Role: OperandRole.Memory, IsIndexed: false } && field == OperandFieldKind.Word;
+        bool encodedAddress = form.AddressBank == IsaBankSource.Encoded && field == OperandFieldKind.Long;
+        return absoluteMemory || encodedAddress ? Operand : null;
     }
 
     /// <summary>
@@ -425,4 +445,8 @@ public readonly struct DisassembledInstruction
     private ushort Word(InstructionSet set, int offset) => set.Endianness == Endianness.Little
         ? (ushort)(GetByte(offset) | (GetByte(offset + 1) << InstructionEncoding.BitsPerByte))
         : (ushort)((GetByte(offset) << InstructionEncoding.BitsPerByte) | GetByte(offset + 1));
+
+    private uint Long(InstructionSet set, int offset) => set.Endianness == Endianness.Little
+        ? (uint)(GetByte(offset) | (GetByte(offset + 1) << InstructionEncoding.BitsPerByte) | (GetByte(offset + 2) << 16))
+        : (uint)((GetByte(offset) << 16) | (GetByte(offset + 1) << InstructionEncoding.BitsPerByte) | GetByte(offset + 2));
 }

@@ -40,6 +40,31 @@ public sealed class IsaDescription
     public int AddressDigits => (AddressBits + 3) / 4;
 
     /// <summary>
+    ///  Gets the explicit PC-wrap width, or null to use the instruction set's address width.
+    /// </summary>
+    public int? PcWrapBits { get; init; }
+
+    /// <summary>
+    ///  Gets the named views of architectural registers.
+    /// </summary>
+    public IReadOnlyList<IsaRegisterAlias> RegisterAliases { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the standalone register holding the emulation bit, if any.
+    /// </summary>
+    public string? EmulationRegister { get; init; }
+
+    /// <summary>
+    ///  Gets native-mode vector locations, keyed by their source.
+    /// </summary>
+    public IReadOnlyDictionary<string, uint> NativeVectors { get; init; } = new Dictionary<string, uint>();
+
+    /// <summary>
+    ///  Gets emulation-mode vector locations, keyed by their source.
+    /// </summary>
+    public IReadOnlyDictionary<string, uint> EmulationVectors { get; init; } = new Dictionary<string, uint>();
+
+    /// <summary>
     ///  Gets the registers.
     /// </summary>
     public IReadOnlyList<IsaRegister> Registers { get; init; } = [];

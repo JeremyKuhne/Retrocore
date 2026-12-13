@@ -1,0 +1,23 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Isa;
+
+namespace Retrocore.Cpu.W65C816;
+
+/// <summary>
+///  Provides the WDC 65C816 instruction set.
+/// </summary>
+public static partial class W65C816Isa
+{
+    /// <summary>
+    ///  The instruction set's name.
+    /// </summary>
+    public const string Name = "W65C816";
+
+    /// <summary>
+    ///  Gets the instruction set.
+    /// </summary>
+    public static InstructionSet Set { get; } = IsaParser.Parse(DescriptionText).InstructionSets[Name];
+}

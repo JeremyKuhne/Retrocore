@@ -10,6 +10,41 @@ namespace Retrocore.Isa;
 internal sealed class IsaRules
 {
     /// <summary>
+    ///  Gets or sets the explicit PC-wrap width.
+    /// </summary>
+    internal int? PcWrapBits { get; set; }
+
+    /// <summary>
+    ///  Gets the address width overrides, by set name.
+    /// </summary>
+    internal Dictionary<string, int> SetAddressBits { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    ///  Gets the debugger-visible register views.
+    /// </summary>
+    internal List<IsaRegisterAlias> RegisterAliases { get; } = [];
+
+    /// <summary>
+    ///  Gets or sets the name of the emulation bit's register.
+    /// </summary>
+    internal string? EmulationRegister { get; set; }
+
+    /// <summary>
+    ///  Gets the native-mode vectors by name.
+    /// </summary>
+    internal Dictionary<string, uint> NativeVectors { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    ///  Gets the emulation-mode vectors by name.
+    /// </summary>
+    internal Dictionary<string, uint> EmulationVectors { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    ///  Gets the locations and source lines of mode-specific vectors.
+    /// </summary>
+    internal List<(uint Address, int Line)> ModeVectorLines { get; } = [];
+
+    /// <summary>
     ///  Gets the instructions whose mnemonic ends in the bit number held in opcode bits 4-6.
     /// </summary>
     internal HashSet<string> BitSuffix { get; } = [with(StringComparer.OrdinalIgnoreCase)];

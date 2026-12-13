@@ -1316,7 +1316,7 @@ internal static partial class AssemblyCompiler
             bool known = TryLayoutValue(ref statement, expression, symbols, address, out long value);
             if (statement.SourceOrder && statement.Encoding is { } fixedEncoding)
             {
-                return fixedEncoding;
+                return CheckExclusion(codes, mnemonic, fixedEncoding, project, line);
             }
 
             bool keepWide = !allowShrink && statement.Encoding is { } previous && codes.Encodings[previous].Form == form;
@@ -1336,7 +1336,14 @@ internal static partial class AssemblyCompiler
                 $"Unknown instruction or unsupported addressing mode: {operation} {statement.EncodingOperand}.");
         }
 
-        return codes.Exclusion(mnemonic) is { } reason
+        return CheckExclusion(codes, mnemonic, encoding, project, line);
+    }
+
+    private static int CheckExclusion(
+        InstructionSet codes, int mnemonic, int encoding, AssemblyProject project, int line)
+    {
+        string? exclusion = codes.Exclusion(mnemonic) ?? codes.Exclusion(codes.Encodings[encoding].Mnemonic);
+        return exclusion is { } reason
             ? throw new AssemblyError(
                 line,
                 string.Format(CultureInfo.InvariantCulture, reason, project.Statements[line].Operation))

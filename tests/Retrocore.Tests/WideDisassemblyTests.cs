@@ -5,6 +5,7 @@
 using System.Buffers;
 using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
+using Retrocore.Cpu.W65C816;
 using Retrocore.Isa;
 
 namespace Retrocore.Tests;
@@ -54,6 +55,75 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  A 65C816 stream wraps within the program bank, including between a branch opcode and its operand.
+    /// </summary>
+    [TestMethod]
+    public void StreamAddressesWrapWithinTheProgramBank()
+    {
+        DisassembledInstruction[] instructions = new DisassembledInstruction[3];
+        Disassembler.Decode([0xEA, 0x80, 0xFE, 0xEA], 0x12FFFE, W65C816Isa.Set, instructions, out int read, out int written)
+            .Should().Be(OperationStatus.Done);
+
+        read.Should().Be(4);
+        written.Should().Be(3);
+        instructions[1].Address.Should().Be(0x12FFFFu);
+        instructions[1].DirectTarget.Should().Be(0x12FFFFu);
+        instructions[2].Address.Should().Be(0x120001u);
+    }
+
+    /// <summary>
+    ///  The signature field occupies one byte in the encoding and two hex digits in the disassembly.
+    /// </summary>
+    /// <param name="opcode">The opcode with a signature byte.</param>
+    /// <param name="expected">The expected disassembly.</param>
+    [TestMethod]
+    [DataRow(0x00, "BRK $A5")]
+    [DataRow(0x02, "COP $A5")]
+    [DataRow(0x42, "WDM $A5")]
+    public void W65C816SignaturesFormatAsBytes(int opcode, string expected)
+    {
+        Disassembler.TryDecode([(byte)opcode, 0xA5], 0, W65C816Isa.Set, out DisassembledInstruction instruction)
+            .Should().BeTrue();
+
+        instruction.ToString().Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  Long and signature fields are decoded at their encoded widths after a patterned opcode.
+    /// </summary>
+    [TestMethod]
+    public void PatternOpcodesKeepLongAndSignatureOperands()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            endian big
+            address-bits 24
+            [forms]
+            Mixed "{} {}" fields=long,signature
+            [Cpu]
+            0100_1110_0111_0001 TEST Mixed
+            """).InstructionSets["Cpu"];
+
+        Disassembler.TryDecode([0x4E, 0x71, 0x12, 0x34, 0x56, 0xA5], 0, set, out DisassembledInstruction instruction)
+            .Should().BeTrue();
+
+        instruction.ToString().Should().Be("TEST $123456 $A5");
+    }
+
+    /// <summary>
+    ///  Block moves can repeat before continuing and are not direct branches.
+    /// </summary>
+    [TestMethod]
+    public void BlockMovesHaveRepeatingFlow()
+    {
+        Disassembler.TryDecode([0x54, 0x12, 0x34], 0, W65C816Isa.Set, out DisassembledInstruction instruction)
+            .Should().BeTrue();
+
+        instruction.Flow.Should().Be(DisassemblyFlow.Repeat);
+        instruction.DirectTarget.Should().BeNull();
+    }
+
+    /// <summary>
     ///  A relative target wraps at the set's address width, and is formatted with as many digits as an address.
     /// </summary>
     [TestMethod]
@@ -93,6 +163,37 @@ public class WideDisassemblyTests
 
         branch.RelativeTarget.Should().Be(0xFFFEu);
         branch.ToString().Should().Be("BNE $FFFE");
+    }
+
+    /// <summary>
+    ///  65C816 absolute-program targets retain the bank, long targets retain all bytes, and relative targets wrap
+    ///  within the program bank.
+    /// </summary>
+    [TestMethod]
+    public void W65C816TargetsRespectProgramBanks()
+    {
+        InstructionSet set = W65C816Isa.Set;
+
+        Disassembler.TryDecode([0x4C, 0x34, 0x12], 0x12FFFE, set, out DisassembledInstruction jump).Should().BeTrue();
+        jump.DirectTarget.Should().Be(0x121234u);
+        jump.ToString().Should().Be("JMP $1234");
+
+        Disassembler.TryDecode([0x5C, 0x56, 0x34, 0x12], 0x12FFFE, set, out DisassembledInstruction longJump)
+            .Should().BeTrue();
+
+        longJump.Operand.Should().Be(0x123456u);
+        longJump.DirectTarget.Should().Be(0x123456u);
+        longJump.ToString().Should().Be("JML $123456");
+
+        Disassembler.TryDecode([0x22, 0x56, 0x34, 0x12], 0x12FFFE, set, out DisassembledInstruction call)
+            .Should().BeTrue();
+
+        call.DirectTarget.Should().Be(0x123456u);
+
+        Disassembler.TryDecode([0x80, 0xFE], 0x12FFFF, set, out DisassembledInstruction branch).Should().BeTrue();
+        branch.RelativeTarget.Should().Be(0x12FFFFu);
+        branch.DirectTarget.Should().Be(0x12FFFFu);
+        branch.ToString().Should().Be("BRA $12FFFF");
     }
 
     /// <summary>

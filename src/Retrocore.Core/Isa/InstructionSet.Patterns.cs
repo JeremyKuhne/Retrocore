@@ -171,7 +171,10 @@ public sealed partial class InstructionSet
         IReadOnlyList<int> order = form.ExtensionOrder;
         for (int index = 0; index < form.FieldCount; index++)
         {
-            int field = order.Count == 0 ? index : order[index];
+            int field = order.Count != 0
+                ? order[index]
+                : form.ReverseFields ? form.FieldCount - 1 - index : index;
+
             OperandFieldKind kind = form.Field(field);
             int fieldSize = OperandForm.FieldSize(kind);
             if (kind == OperandFieldKind.Extended && codec is not null && classes is not null)

@@ -156,7 +156,7 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 - Should the hardware mode support UniDisk 3.5s on the bus (`Bus::PassCommand`, $F812)? That is a second processor
   per drive.
 - A IIgs is not a Retrocore machine yet, so its paths ($C036 speed, `[dp],Y` transfers) would be tested only once one
-  is.
+  is ([W65C816-IIgs.md](W65C816-IIgs.md)).
 
 ## Not part of this
 

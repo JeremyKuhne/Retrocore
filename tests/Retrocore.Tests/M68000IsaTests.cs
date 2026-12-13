@@ -102,7 +102,12 @@ public class M68000IsaTests
     public void WordsDecodeAsTheManualEncodesThem(string hex, string mnemonic, string form, int size)
     {
         InstructionSet set = M68000Isa.InstructionSet;
-        set.TryDecode(Convert.FromHexString(hex), out int encoding, out int length).Should().BeTrue();
+        byte[] bytes = Convert.FromHexString(hex);
+        set.TryDecode(bytes, out int encoding, out int length).Should().BeTrue();
+        IsaDecodeState state = new(E: false, M: false, X: false);
+        set.TryDecode(bytes, state, out int explicitEncoding, out int explicitLength).Should().BeTrue();
+        explicitEncoding.Should().Be(encoding);
+        explicitLength.Should().Be(length);
         IsaEncoding decoded = set.GetEncoding(encoding);
         set.MnemonicName(decoded.Mnemonic).Should().Be(mnemonic);
         set.Forms[decoded.Form].Name.Should().Be(form);

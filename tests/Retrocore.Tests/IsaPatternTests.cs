@@ -269,6 +269,30 @@ public class IsaPatternTests
     }
 
     /// <summary>
+    ///  A form's reversed field order applies to operand bytes as well as opcode bits.
+    /// </summary>
+    [TestMethod]
+    public void ReversedByteFieldsKeepTheirEncodedOffsets()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            endian big
+            [forms]
+            Reversed "{},{}" fields=byte,byte reverse-fields
+            [Cpu]
+            0000_0000_0000_0001  MOVE  Reversed
+            """).InstructionSets["Cpu"];
+
+        byte[] bytes = [0x00, 0x01, 0x12, 0x34];
+        set.TryDecode(bytes, out int encoding, out int size).Should().BeTrue();
+        size.Should().Be(4);
+        set.TryGetFieldBytes(encoding, 0, bytes, out int firstOffset, out int firstSize).Should().BeTrue();
+        set.TryGetFieldBytes(encoding, 1, bytes, out int secondOffset, out int secondSize).Should().BeTrue();
+        (firstOffset, firstSize).Should().Be((3, 1));
+        (secondOffset, secondSize).Should().Be((2, 1));
+    }
+
+    /// <summary>
     ///  The byte order is the description's, even where <c>endian</c> follows the pattern lines.
     /// </summary>
     [TestMethod]

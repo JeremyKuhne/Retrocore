@@ -23,7 +23,7 @@ public static partial class Disassembler
     /// </summary>
     /// <param name="bytes">Bytes starting at the instruction.</param>
     /// <param name="address">
-    ///  The instruction address, masked to the set's address width; relative targets wrap at that width.
+    ///  The instruction address, masked to the set's address width; relative targets wrap at the set's PC width.
     /// </param>
     /// <param name="variant">The CPU encoding set.</param>
     /// <param name="instruction">The decoded value, or default when more bytes are required.</param>
@@ -40,7 +40,7 @@ public static partial class Disassembler
     /// </summary>
     /// <param name="bytes">Bytes starting at the instruction.</param>
     /// <param name="address">
-    ///  The instruction address, masked to the set's address width; relative targets wrap at that width.
+    ///  The instruction address, masked to the set's address width; relative targets wrap at the set's PC width.
     /// </param>
     /// <param name="set">The instruction set.</param>
     /// <param name="instruction">The decoded value, or default when more bytes are required.</param>
@@ -88,7 +88,9 @@ public static partial class Disassembler
     ///  Decodes consecutive instructions of any CPU until the input or destination ends.
     /// </summary>
     /// <param name="bytes">The input bytes.</param>
-    /// <param name="address">The address of the first byte.</param>
+    /// <param name="address">
+    ///  The first address, masked to the set's address width; subsequent addresses wrap at the PC width.
+    /// </param>
     /// <param name="set">The CPU's instruction set.</param>
     /// <param name="destination">Receives the instructions.</param>
     /// <param name="bytesRead">The bytes consumed.</param>
@@ -112,7 +114,8 @@ public static partial class Disassembler
 
         // The handle and first-byte map are fixed for the whole stream, so they are read once.
         ushort handle = set.Handle;
-        uint mask = set.AddressMask;
+        uint pcMask = uint.MaxValue >> (32 - set.PcWrapBits);
+        uint bank = address & set.AddressMask & ~pcMask;
         ReadOnlySpan<uint> map = set.FirstByteMap;
         bytesRead = 0;
         instructionsWritten = 0;
@@ -136,7 +139,7 @@ public static partial class Disassembler
             if (rest.Length < size) { return OperationStatus.NeedMoreData; }
             if (size > DisassembledInstruction.MaximumSize) { ThrowTooLong(set, size); }
             destination[instructionsWritten++] = new(
-                unchecked(address + (uint)bytesRead) & mask,
+                bank | (unchecked(address + (uint)bytesRead) & pcMask),
                 handle,
                 (ushort)encoding,
                 rest,
@@ -254,8 +257,11 @@ public static partial class Disassembler
                 if (number < 0) { buffer[length++] = '-'; }
                 AppendHex(buffer, ref length, (uint)Math.Abs(number), 2);
                 break;
-            case OperandFieldKind.Byte or OperandFieldKind.Restart:
+            case OperandFieldKind.Byte or OperandFieldKind.Signature or OperandFieldKind.Restart:
                 AppendHex(buffer, ref length, value, 2);
+                break;
+            case OperandFieldKind.Long:
+                AppendHex(buffer, ref length, value, 6);
                 break;
             case OperandFieldKind.Displacement8:
                 int signed = (short)value;
@@ -271,7 +277,7 @@ public static partial class Disassembler
                 break;
             case OperandFieldKind.Relative8 or OperandFieldKind.Relative16:
                 // A target is an address, as wide as the set's.
-                AppendHex(buffer, ref length, value, instruction.InstructionSet.Description.AddressDigits);
+                AppendHex(buffer, ref length, value, instruction.InstructionSet.AddressDigits);
                 break;
             default:
                 AppendHex(buffer, ref length, value, 4);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Lisa;
 using Retrocore.Media;
 
@@ -70,6 +71,68 @@ public class LisaMachineTests
         LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue("the self tests finish without an error");
         (machine.Processor.Registers.D7 & 0x0E7F_FFFF).Should().Be(0);
     }
+
+    /// <summary>
+    ///  A double bus fault resets the system, as the Office System's restart relies on: the 68000 takes its reset
+    ///  exception and starts the boot ROM again, in setup mode, with memory, the MMU's registers and parameter memory
+    ///  kept, and the floppy disk controller, sent away (command <c>$89</c>, which loops until a reset), answers the
+    ///  boot ROM's self tests again.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void DoubleBusFaultRestartsTheBootRom()
+    {
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue("the self tests finish without an error");
+        machine.Bus.Mmu.IsSetup.Should().BeFalse();
+        machine.Bus.Mmu.Context.Should().Be(0);
+
+        // The boot ROM maps segment 126, context 0, to the I/O space with a limit of $900 (the manual's section 2.1).
+        machine.Bus.Mmu.ReadLimit(126).Should().Be(0x900);
+        machine.Bus.Ram[0x1000] = 0x5A;
+
+        // Once the boot ROM has given up on the empty drive, send the controller away.
+        machine.RunTo(machine.Clock + (5 * LisaMachine.ClocksPerSecond));
+        machine.Bus.Floppy.Ram[0].Should().Be(0, "the controller is idle");
+        machine.Bus.Floppy.Ram[0] = 0x89;
+        machine.RunTo(machine.Clock + (LisaMachine.ClocksPerSecond / 10));
+        machine.Bus.Floppy.Ram[0].Should().Be(0, "the controller took the command");
+        while (!machine.Processor.IsInstructionBoundary)
+        {
+            machine.Step();
+        }
+
+        // Parameter memory is the controller's RAM from $C0, which its reset leaves alone.
+        byte[] parameters = machine.Bus.Floppy.Ram[0xC0..0x100].ToArray();
+
+        // An odd program counter takes an address error, and the odd stack pointer faults the error's stacking.
+        M68000Registers registers = machine.Processor.Registers;
+        registers.ProgramCounter = 0x02_0001;
+        registers.SupervisorStackPointer = 0x00_0801;
+        machine.Processor.Registers = registers;
+        ulong faultEnd = machine.Clock + 1000;
+        while (!machine.Processor.IsHalted && machine.Clock < faultEnd)
+        {
+            machine.Step();
+        }
+
+        machine.Processor.IsHalted.Should().BeTrue("the stacking faults");
+        ulong halted = machine.Clock;
+        machine.IsRunning.Should().BeFalse();
+        bool restarted = LisaRoms.RunUntil(machine, ResetEntry, seconds: Seconds(machine) + 0.001);
+        restarted.Should().BeTrue("the reset starts the boot ROM");
+        (machine.Clock - halted).Should().BeLessThan(100);
+        machine.Bus.Mmu.IsSetup.Should().BeTrue();
+        machine.Bus.Mmu.Context.Should().Be(0);
+        machine.Bus.Mmu.ReadLimit(126).Should().Be(0x900);
+        machine.Bus.Ram[0x1000].Should().Be(0x5A);
+        machine.Bus.Floppy.Ram[0xC0..0x100].ToArray().Should().Equal(parameters);
+        bool passed = LisaRoms.RunUntil(machine, TestsPassed, seconds: Seconds(machine) + 30);
+        passed.Should().BeTrue("the self tests pass again");
+        machine.Bus.Floppy.Ram[0xC0..0x100].ToArray().Should().Equal(parameters);
+    }
+
+    private static double Seconds(LisaMachine machine) => machine.Clock / (double)LisaMachine.ClocksPerSecond;
 
     /// <summary>
     ///  The boot ROM reads LisaTest's boot sectors from the floppy drive and starts them, and LisaTest runs.

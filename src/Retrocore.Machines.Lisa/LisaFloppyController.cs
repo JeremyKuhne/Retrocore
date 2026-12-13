@@ -229,6 +229,13 @@ public sealed class LisaFloppyController
     }
 
     /// <summary>
+    ///  Starts the 6504's reset sequence, as a reset of the Lisa does: the manual's GO AWAY command, which leaves the
+    ///  6504 looping until then, "cannot be stopped without resetting the Lisa" (section 6.3.2). The shared RAM, which
+    ///  holds parameter memory, the latches and the drive keep their state.
+    /// </summary>
+    public void Reset() => Processor.Reset();
+
+    /// <summary>
     ///  Reads the shared RAM for the 68000.
     /// </summary>
     /// <param name="index">The byte, 0-1023.</param>

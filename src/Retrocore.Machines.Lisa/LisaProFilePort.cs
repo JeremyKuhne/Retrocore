@@ -80,13 +80,14 @@ public sealed class LisaProFilePort
         _parallelVia = parallelVia;
         _keyboardVia = keyboardVia;
         const string Controller = "Lisa parallel port";
-        Drive = new("profile", "ProFile", Controller, clock, activityTime, tagsFirst: true, s_formats, saveFormats: []);
+        Drive = new("profile", "ProFile", Controller, clock, activityTime, tagsFirst: true, s_formats, s_formats);
         Update();
     }
 
-    // The ProFile's image format: LisaEm's DiskCopy 4.2 images of the drive (ProFileImage). The host has no codec that
-    // loads or saves one yet, so the drive offers no save, and so no warning of unsaved changes.
-    private static readonly string[] s_formats = ["dc42"];
+    // The ProFile's image formats (ProFileImage): raw, as the hardware emulators keep theirs, named .image, and
+    // LisaEm's DiskCopy 4.2 images, .dc42. The drive loads either kind whatever its name and saves it back as it
+    // was; Save As goes by the new file's name.
+    private static readonly string[] s_formats = ["image", "dc42"];
 
     /// <summary>
     ///  Gets the drive.

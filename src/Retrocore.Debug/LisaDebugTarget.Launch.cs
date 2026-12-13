@@ -153,15 +153,23 @@ internal sealed partial class LisaDebugTarget
         return File.ReadAllBytes(path);
     }
 
-    private static void InsertFloppy(LisaSonyDrive drive, string path) =>
-        drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(path)), path, "dc42");
+    // Puts a DiskCopy image in the floppy drive, which saves back to its file. The image is read before the disk in the
+    // drive comes out, so a file that cannot be read leaves it in.
+    private static void InsertFloppy(LisaSonyDrive drive, string path)
+    {
+        byte[] bytes = File.ReadAllBytes(path);
+        (DiskCopyImage disk, DiskCopyCodec codec) = DiskCopyCodec.Load(bytes, Path.GetExtension(path));
+        drive.Insert(disk, path, codec.Format);
+        MediaActions.Register(disk, path, codec, bytes);
+    }
 
+    // Puts a ProFile image, raw or DiskCopy by what it holds, on the parallel port; it saves back as it was.
     private static void InsertProFile(ProFileDrive drive, string path)
     {
-        // The format names what the image was; the drive saves none yet.
         byte[] bytes = File.ReadAllBytes(path);
-        TaggedBlockDevice image = ProFileImage.Load(bytes);
-        drive.Insert(image, path, ProFileImage.IsDiskCopy(bytes) ? "dc42" : "raw");
+        (TaggedBlockDevice blocks, ProFileImageCodec codec) = ProFileImageCodec.Load(bytes);
+        drive.Insert(blocks, path, codec.Format);
+        MediaActions.Register(blocks, path, codec, bytes);
     }
 
     private static bool WriteProtected(JsonObject args) =>

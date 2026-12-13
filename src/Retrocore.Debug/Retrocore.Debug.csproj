@@ -30,7 +30,6 @@
     <Using Include="Retrocore.Cpu" />
     <Using Include="Retrocore.Cpu.M6502" />
     <ProjectReference Include="..\Retrocore.Hosting\Retrocore.Hosting.csproj" />
-    <ProjectReference Include="..\Retrocore.Hosting\Retrocore.Hosting.csproj" />
     <ProjectReference Include="..\Retrocore.Assembler\Retrocore.Assembler.csproj" />
     <ProjectReference Include="..\Retrocore.Basic\Retrocore.Basic.csproj" />
     <ProjectReference Include="..\Retrocore.Media\Retrocore.Media.csproj" />

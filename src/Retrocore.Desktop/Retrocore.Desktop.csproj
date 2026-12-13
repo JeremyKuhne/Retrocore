@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Retrocore Desktop: the standalone emulator, with the extension's views in an Avalonia window
-       (docs/backlog/Desktop.md). This is its phase 0 spike: dotnet publish -r win-x64 builds it native. -->
+       (docs/backlog/Desktop.md), running the machines of the shared Retrocore.Hosting library. dotnet publish -r win-x64
+       builds it native. -->
   <PropertyGroup>
     <TargetFrameworks />
     <TargetFramework>net11.0</TargetFramework>

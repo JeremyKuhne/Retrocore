@@ -546,6 +546,9 @@ try {
     // A word is the 6809's, high byte first, as the reset vector at $FFFE is.
     const word = (await request("evaluate", { expression: "[$FFFE].w", context: "watch" })).result;
     assert.equal(word, (await request("evaluate", { expression: "[$FFFE]*256+[$FFFF]", context: "watch" })).result);
+    // A long is four bytes, high first too, and wraps past $FFFF to $0000 as the 6809's addresses do.
+    const long = (await request("evaluate", { expression: "[$FFFE].l", context: "watch" })).result;
+    assert.equal(long, (await request("evaluate", { expression: "[$FFFE].w*65536+[$0000].w", context: "watch" })).result);
     assert.equal((await request("retro/memoryBanks")).banks[0].bigEndian, true, "the CPU's memory is big-endian");
     // The listing decodes the 6809's five-byte instructions, as CMPD [$1234] is.
     // The bytes it borrows are put back after.

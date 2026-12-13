@@ -182,7 +182,7 @@ internal sealed partial class DebugSession
     // breakpoint or an exception, ends it without cancelling the run.
     private CancellationToken _running;
     private bool _stopOnContracts;
-    private ushort _instructionStart;
+    private uint _instructionStart;
 
     // Whether the last Execute returned where a device's hold on the CPU ended, before the held instruction.
     private bool _holdReleased;
@@ -1304,7 +1304,7 @@ internal sealed partial class DebugSession
         Target.CallStack.Reset();
         Invalidate();
 
-        _debug = new();
+        _debug = new() { AddressMask = Target.InstructionSet.AddressMask };
         _firstSdkModule = int.MaxValue;
         LoadHints(args, sourceFile, program);
         if (built is not null || sourceFile is not null)
@@ -1684,7 +1684,7 @@ internal sealed partial class DebugSession
 
         // Continue skips the breakpoints where it starts, unless the stop left them unchecked, so that continuing
         // from a breakpoint moves on.
-        ushort pc = (ushort)Cpu.ProgramCounter;
+        uint pc = Cpu.ProgramCounter;
         if (_stopOnEntry)
         {
             Stopped("entry");
@@ -1727,7 +1727,7 @@ internal sealed partial class DebugSession
         DebugFrame[] cpuFrames = FramesOf(thread);
         for (int cpu = 0; cpu < cpuFrames.Length; cpu++)
         {
-            ushort pc = (ushort)cpuFrames[cpu].ProgramCounter;
+            uint pc = cpuFrames[cpu].ProgramCounter;
             if (_debug.Position(view, pc) is not { } position)
             {
                 frames.Add(new(cpu, pc, Line: null));
@@ -1780,11 +1780,11 @@ internal sealed partial class DebugSession
         IDebugCallStack calls = view.CallStack;
         for (int index = start; index < end; index++)
         {
-            (int cpu, ushort pc, SourceLine? line) = display[index];
+            (int cpu, uint pc, SourceLine? line) = display[index];
 
             // A macro body frame is named by its invocation; other frames by the closest label. A caller on a stack the
             // CPU has moved away from is suspended, and comes back once the stack does.
-            string name = line?.Name ?? _debug.Label(view, pc) ?? $"${pc:X4}";
+            string name = line?.Name ?? _debug.Label(view, pc) ?? $"${Hex(pc)}";
             bool suspended = cpu != 0 && (stackPointer is { } shown ? calls.IsSuspended(cpu, shown) : calls.IsSuspended(cpu));
             if (suspended) { name += " (suspended)"; }
             frames.Add(new JsonObject
@@ -1796,7 +1796,7 @@ internal sealed partial class DebugSession
                     ["name"] = Path.GetFileName(value.Path), ["path"] = value.Path
 } : null,
                 ["line"] = line?.Line ?? 1, ["column"] = 1,
-                ["instructionPointerReference"] = Reference(ThreadBank(thread), pc)
+                ["instructionPointerReference"] = Reference(ThreadBank(thread), (int)pc)
             });
         }
 
@@ -1908,7 +1908,7 @@ internal sealed partial class DebugSession
         (int thread, int index) = FrameIndex(frameId);
         DisplayFrame[] display = DisplayOf(thread);
         if (index < 0 || index >= display.Length) { return null; }
-        ushort pc = display[index].Pc;
+        uint pc = display[index].Pc;
         IDebugTarget view = ThreadTarget(thread);
         DocumentationSet[] sets = [.. _debug.Modules.Select(module => module.Documentation)];
         (DocumentationTopic Topic, IDebugModule Module)? best = null;
@@ -2071,12 +2071,12 @@ internal sealed partial class DebugSession
         // after its HALT, so its breakpoints are neither checked nor passed until it goes on.
         bool waits = cpu.IsWaiting;
         bool boundary = cpu.IsInstructionBoundary && !waits;
-        ushort start = boundary || waits || !running ? (ushort)cpu.ProgramCounter : _instructionStart;
+        uint start = boundary || waits || !running ? cpu.ProgramCounter : _instructionStart;
 
         // After a data or beam stop the breakpoints at the PC of the CPU with the bus are still to be checked,
         // whichever CPU steps.
         bool check = Resume(Cpu.IsInstructionBoundary && !Cpu.IsWaiting);
-        if (check && Hit((ushort)Cpu.ProgramCounter) is { } waiting)
+        if (check && Hit(Cpu.ProgramCounter) is { } waiting)
         {
             Stopped(waiting);
             return;
@@ -2181,7 +2181,7 @@ internal sealed partial class DebugSession
             // there.
             if (!(own || beside) || !cpu.IsInstructionBoundary || cpu.IsWaiting || held)
             {
-                if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit((ushort)Cpu.ProgramCounter) is { } other)
+                if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } other)
                 {
                     Stopped(other);
                     return;
@@ -2191,7 +2191,7 @@ internal sealed partial class DebugSession
             }
 
             DebugFrame r = cpu.Frame;
-            DebugPosition? now = _debug.Position(cpu, (ushort)r.ProgramCounter);
+            DebugPosition? now = _debug.Position(cpu, r.ProgramCounter);
 
             // Step over and out never stop inside a call or interrupt entered during the step while it is tracked,
             // even suspended while its routine runs on another stack; one lost no longer holds them. Step out ends
@@ -2210,7 +2210,7 @@ internal sealed partial class DebugSession
             // A breakpoint inside what the step runs over stops it, as it would stop running; so does one where the
             // step ends, which counts the hit, applies its condition and writes its log message. The other CPU may
             // have the bus now, after an instruction that handed it over.
-            if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit((ushort)Cpu.ProgramCounter) is { } hit)
+            if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } hit)
             {
                 Stopped(hit);
                 return;
@@ -2219,7 +2219,7 @@ internal sealed partial class DebugSession
             // A stepped CPU that finished its instruction beside the one with the bus meets its own breakpoints there,
             // as at the end of a step on its own. Each is met once at that boundary, so it does not count again when
             // the CPU goes on from there with the bus.
-            if (beside && !ReferenceEquals(Cpu, cpu) && Hit((ushort)cpu.ProgramCounter, cpu) is { } mine)
+            if (beside && !ReferenceEquals(Cpu, cpu) && Hit(cpu.ProgramCounter, cpu) is { } mine)
             {
                 Stopped(mine, ThreadOf(cpu));
                 return;
@@ -2312,7 +2312,7 @@ internal sealed partial class DebugSession
         // response, or stays while it idles. An interrupt keeps what was checked there for its return; the
         // instruction forgets it. On the SoftCard, the 6502 may leave its boundary beside the Z80.
         bool atBoundary = !instruction && cpu.IsInstructionBoundary;
-        bool met = atBoundary && _metBoundaries.Count != 0 && FindMet(cpu, (ushort)cpu.ProgramCounter) >= 0;
+        bool met = atBoundary && _metBoundaries.Count != 0 && FindMet(cpu, cpu.ProgramCounter) >= 0;
         bool left = false;
         if (!atBoundary && !cpu.IsIdle) { LeftBoundary(cpu); }
         IDebugTarget? host = cpu is SoftCardDebugTarget && !IsMachineCpu(cpu) ? Target : null;
@@ -2373,7 +2373,7 @@ internal sealed partial class DebugSession
                     _z80TailMark = z80.TStates;
                 }
 
-                if (Hit((ushort)Cpu.ProgramCounter) is { } resumed)
+                if (Hit(Cpu.ProgramCounter) is { } resumed)
                 {
                     Stopped(resumed);
                     return false;
@@ -2515,7 +2515,7 @@ internal sealed partial class DebugSession
         // The reset abandons the interrupts it cut short, and the boundaries they would return to.
         ForgetBoundaries();
         if (!BreaksOn(MachineResetFilter)) { return false; }
-        if (Hit((ushort)Cpu.ProgramCounter) is { } hit)
+        if (Hit(Cpu.ProgramCounter) is { } hit)
         {
             Stopped(hit);
         }
@@ -2532,15 +2532,16 @@ internal sealed partial class DebugSession
     private bool Observe(IDebugTarget cpu)
     {
         // Only a contract needs every register, so the rest of the frame is read only for one.
-        ushort pc = (ushort)cpu.ProgramCounter;
+        uint pc = cpu.ProgramCounter;
         int stack = cpu.StackPointer;
         _instructionStart = pc;
         _instructionStack = stack;
         bool machineCpu = IsMachineCpu(cpu);
         if (machineCpu)
         {
-            ObserveBasic(pc);
-            ObservePascal(pc);
+            // BASIC and the p-machine run only on 16-bit CPUs.
+            ObserveBasic((ushort)pc);
+            ObservePascal((ushort)pc);
         }
 
         (string Path, int Line)? next = _debug.Position(cpu, pc)?.Chain[0] is { } line
@@ -2569,14 +2570,15 @@ internal sealed partial class DebugSession
 
                 _pendingLineCycles += held;
                 _sourceCyclesDirty |= _coprocessorCallCycles.Observe(
-                    pc, z80.CallAt(pc)?.Length, stack, z80.TStates - held, _cycleSource);
+                    (ushort)pc, z80.CallAt(pc)?.Length, stack, z80.TStates - held, _cycleSource);
             }
 
             return true;
         }
 
         (uint Target, int Length)? call = Target.CallAt(pc);
-        _sourceCyclesDirty |= _callCycles.Observe(pc, call?.Length, stack, Target.CycleCount, _cycleSource);
+        // Calls' cycles are kept by 16-bit return address, as the call stacks are, until they widen for a wider CPU.
+        _sourceCyclesDirty |= _callCycles.Observe((ushort)pc, call?.Length, stack, Target.CycleCount, _cycleSource);
         if (_contracts is not { } contracts || !contracts.Observes(stack, call is not null)) { return true; }
         if (_peek?.Target != _target) { _peek = Target.Peek; }
         if (_peek is { } peek && contracts.Observe(cpu.Frame, call, peek) is { Count: > 0 } broken)
@@ -2662,7 +2664,7 @@ internal sealed partial class DebugSession
                             // returns, or while the CPU idles there. Continuing passes the boundary it starts at. A
                             // CPU waiting for an interrupt has not reached the instruction at its PC.
                             IDebugTarget cpu = Cpu;
-                            ushort pc = (ushort)cpu.ProgramCounter;
+                            uint pc = cpu.ProgramCounter;
                             bool boundary = cpu.IsInstructionBoundary && !cpu.IsWaiting;
                             interaction?.Input?.Observe();
                             long here = boundary ? BoundaryToken(cpu, pc) : 0;
@@ -2677,13 +2679,13 @@ internal sealed partial class DebugSession
                             if (basic && _basicToken != here)
                             {
                                 _basicToken = here;
-                                if (BasicStops(pc)) { return; }
+                                if (BasicStops((ushort)pc)) { return; }
                             }
 
                             if (basic && _pascalToken != here)
                             {
                                 _pascalToken = here;
-                                if (PascalStops(pc)) { return; }
+                                if (PascalStops((ushort)pc)) { return; }
                             }
 
                             // Continuing from a BRK stop runs the BRK.
@@ -2976,7 +2978,7 @@ internal sealed partial class DebugSession
         _exception = reason == "exception" ? (exception ?? "error", description ?? "The machine stopped.") : null;
         IDebugTarget? stopped = _target is null ? null : ThreadTarget(thread);
         _hidden = hidden ?? (stopped is { IsInstructionBoundary: true }
-            ? _debug.Position(stopped, (ushort)stopped.ProgramCounter)?.EntryDepth ?? 0
+            ? _debug.Position(stopped, stopped.ProgramCounter)?.EntryDepth ?? 0
             : 0);
 
         Notify("stopped", new JsonObject

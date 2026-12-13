@@ -212,9 +212,10 @@ internal sealed partial class DebugSession
         if (gone is not null) { _frozen.TrimExcess(); }
     }
 
-    // Whether an expression reads a frozen byte, as [$4100], [aux:$0400] or [$4100].w do, so a watch expression can
-    // say so. The address inside the brackets is read as the expression evaluator reads it, in the frame's CPU, so
-    // [16] is $0010, and a word's second byte wraps from $FFFF to $0000 as the evaluator's does.
+    // Whether an expression reads a frozen byte, as [$4100], [aux:$0400], [$4100].w or [$4100].l do, so a watch
+    // expression can say so. The address inside the brackets is read as the expression evaluator reads it, in the
+    // frame's CPU, so [16] is $0010, and a word's or long's later bytes wrap as the evaluator's do: at $FFFF in a bank
+    // or on a 16-bit CPU. Frozen bytes are kept by 16-bit address, so none is above $FFFF.
     private bool FrozenIn(string expression, int frameId)
     {
         if (_frozen.Count == 0 || MemoryExpression().Match(expression.Trim()) is not { Success: true } read)
@@ -224,14 +225,18 @@ internal sealed partial class DebugSession
 
         try
         {
-            ExpressionEvaluator evaluator = new(FrameTarget(frameId), _debug, read.Groups[1].Value, FrameRegisters(frameId));
+            IDebugTarget target = FrameTarget(frameId);
+            ExpressionEvaluator evaluator = new(target, _debug, read.Groups[1].Value, FrameRegisters(frameId));
             long address = evaluator.EvaluateReference(out DebugMemoryBank? bank, out bool cpu);
+            uint mask = bank is null ? (cpu ? target.Machine : target).InstructionSet.AddressMask : 0xFFFF;
             if (!cpu) { bank ??= ThreadBank(FrameIndex(frameId).Thread); }
-            if (address is < 0 or > 0xFFFF) { return false; }
-            int length = read.Groups[2].Success ? 2 : 1;
+            if (address < 0 || address > mask) { return false; }
+            int length = ReadLength(read);
             for (int index = 0; index < length; index++)
             {
-                ushort at = (ushort)(address + index);
+                uint wrapped = (uint)(address + index) & mask;
+                if (wrapped > 0xFFFF) { continue; }
+                ushort at = (ushort)wrapped;
                 if (_frozen.TryGetValue((bank?.Name, at), out (byte Value, Enum? Area) frozen) && Holds(frozen.Area, at))
                 {
                     return true;

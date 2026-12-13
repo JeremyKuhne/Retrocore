@@ -68,8 +68,8 @@ internal sealed class DebugInfo
     internal MemoryHints Hints { get; set; } = MemoryHints.Empty;
 
     /// <summary>
-    ///  Gets or sets the highest address the CPU has, so a symbol beyond it is not looked up in memory: $FFFF, a
-    ///  16-bit CPU's, unless it is set for a wider CPU.
+    ///  Gets or sets the highest address the CPU has, so a symbol beyond it is not looked up in memory; the session
+    ///  sets it for its target's CPU, and it is $FFFF, a 16-bit CPU's, until then.
     /// </summary>
     internal uint AddressMask { get; set; } = 0xFFFF;
 

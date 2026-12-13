@@ -15,7 +15,7 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The file is <see cref="DisassemblyHints"/>'s: <c>entries</c> are code marks, <c>data</c> ranges data marks,
+///   The file is the debug host's <c>DisassemblyHints</c>: <c>entries</c> are code marks, <c>data</c> ranges data marks,
 ///   and <c>names</c> and <c>comments</c> what they say. An address in a bank keeps its bank's name as a prefix, as
 ///   memory references do, such as <c>"aux:$0400"</c>; the disassembler, which reads one image, ignores those.
 ///   Anything else in the file, such as <c>noReturn</c> and <c>inline</c>, is kept as it was.

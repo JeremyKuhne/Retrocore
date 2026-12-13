@@ -22,7 +22,7 @@ machines opened outside VS Code, settings kept in step, and the UI's prompts wit
 
 | Piece | What the desktop app can use |
 | --- | --- |
-| `IDebugTarget` ([IDebugTarget.cs](../../src/Retrocore.Debug/IDebugTarget.cs)) | Every machine behind one interface: `StepCycle`, `ClockHertz`, `RenderVideo` (RGBA pixels), `TakeAudio` (16-bit PCM), `Key`, `Reset`, `Screens` and `Screen`, `Hardware`, `Devices` and `DeviceAction`, and each machine's own requests (such as `apple2/sound`) |
+| `IDebugTarget` ([IDebugTarget.cs](../../src/Retrocore.Hosting/IDebugTarget.cs)) | Every machine behind one interface: `StepCycle`, `ClockHertz`, `RenderVideo` (RGBA pixels), `TakeAudio` (16-bit PCM), `Key`, `Reset`, `Screens` and `Screen`, `Hardware`, `Devices` and `DeviceAction`, and each machine's own requests (such as `apple2/sound`) |
 | `OffMachine.Build` | Builds any machine from a launch configuration, as a launch does |
 | `MachineConfiguration` | Captures and restores cards and media |
 | The display panel ([display.ts](../../extension/src/display.ts)) | What the panel offers: speed, sound and volume, fast disk, scale, screen (monitor), beam overlay, each machine's keys (Ctrl, Reset, Esc, Open Apple and so on), paste, the BASIC program, and the key map per machine |

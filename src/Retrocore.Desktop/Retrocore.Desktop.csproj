@@ -12,9 +12,6 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RetrocorePgoProfile Condition="'$(RetrocorePgoProfile)' == '' and '$(RuntimeIdentifier)' == 'win-x64'">$(MSBuildThisFileDirectory)Profiles\Apple2-win-x64-net11.mibc</RetrocorePgoProfile>
-    <!-- The spike references the debug host's executable for its machines; phase 1's Retrocore.Hosting library
-         replaces that reference, and this with it. -->
-    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
   <ItemGroup>
     <!-- VS Code's icon font, for the views' icons as the extension shows them (Assets/codicon-LICENSE.txt). -->
@@ -29,8 +26,8 @@
     <PackageReference Include="SDL3-CS.Windows" Version="3.4.20" />
     <PackageReference Include="SDL3-CS.Linux" Version="3.4.20" />
     <PackageReference Include="SDL3-CS.MacOS" Version="3.4.20" />
-    <!-- The spike reaches the debug host's machines through its internals; phase 1 moves them to a library. -->
-    <ProjectReference Include="..\Retrocore.Debug\Retrocore.Debug.csproj" />
+    <!-- The machines, their media and the recovery journal, as the debug host has them (docs/backlog/Desktop.md). -->
+    <ProjectReference Include="..\Retrocore.Hosting\Retrocore.Hosting.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- The recovery journal's tests drive the app's machine without its window. -->

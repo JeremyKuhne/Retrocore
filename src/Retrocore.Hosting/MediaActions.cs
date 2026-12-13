@@ -589,4 +589,22 @@ internal static partial class MediaActions
         string.Equals(path, Path.GetFullPath(own), OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal);
+
+    /// <summary>
+    ///  Puts media's answer, if there is one, beside the devices: <c>{ "outcome": "changed", "device": ..., "devices": ... }</c>.
+    /// </summary>
+    /// <param name="body">The devices' body.</param>
+    /// <param name="answer">Media's answer, or null; its fields move into the body.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject WithAnswer(JsonObject body, JsonObject? answer)
+    {
+        if (answer is null) { return body; }
+        foreach ((string key, JsonNode? value) in answer.ToList())
+        {
+            answer.Remove(key);
+            body[key] = value;
+        }
+
+        return body;
+    }
 }

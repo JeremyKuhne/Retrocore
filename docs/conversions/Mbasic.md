@@ -68,7 +68,7 @@ The IDs are MN.
 - MN6. `STPEND` is at `$4416`, where Microsoft (and L2) have it: Control-C's entry from INPUT, LINE INPUT and
   RANDOMIZE's prompt for a seed. The first naming had put it on `$440C`, which is Microsoft's `CONSTP`.
 - MN7. The debugger looks up `NEWSTT`, `GONE`, `READY`, `ERROR`, `ST_RUN`, `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`
-  ([KayproDebugTarget.Basic.cs](../../src/Retrocore.Debug/KayproDebugTarget.Basic.cs)), including a name kept only in
+  ([KayproDebugTarget.Basic.cs](../../src/Retrocore.Hosting/KayproDebugTarget.Basic.cs)), including a name kept only in
   `Also:`. A conversion that drops one of those names loses the BASIC thread.
 - MN8. Code nothing reaches keeps its label when Microsoft named it or when the label carries documentation: `DATAH`
   (Statements.asm), `CONSOL` (Evaluator.asm), and the unused constants `IN2PI` (GW's `$IN2PI`) and `FR4` (Math3.asm).

@@ -57,7 +57,7 @@ there when the 68000 gets to it. The Variables view shows `D0`-`D7`, `A0`-`A7` (
 
 The call stack follows `JSR`, `BSR` and `TRAP` on the user and supervisor stacks, and the interrupts, traces, bus and
 address errors and the exceptions an instruction takes (`CHK`, a division by zero, an illegal opcode) as frames on the
-supervisor stack ([`M68000CallStack`](../src/Retrocore.Debug/M68000CallStack.cs)). Scrolling back in the
+supervisor stack ([`M68000CallStack`](../src/Retrocore.Hosting/M68000CallStack.cs)). Scrolling back in the
 Disassembly view finds the instructions before an address on even addresses, as the 68000's are, and lists words that
 are no instruction as `.dbyt`.
 

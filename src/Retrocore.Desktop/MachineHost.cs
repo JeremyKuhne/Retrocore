@@ -481,7 +481,7 @@ internal sealed class MachineHost : DisposableBase
     /// <returns>The keys typed and the characters left out.</returns>
     internal (int Typed, int Skipped) Type(string text)
     {
-        List<int> codes = TypedText.Codes(text, out int skipped, _target is BbcDebugTarget ? DebugSession.BbcPound : null);
+        List<int> codes = TypedText.Codes(text, out int skipped, _target is BbcDebugTarget ? BbcDebugTarget.Pound : null);
         using (Gate())
         {
             foreach (int code in codes) { _typing.Enqueue(code); }
@@ -860,7 +860,7 @@ internal sealed class MachineHost : DisposableBase
     /// <exception cref="ArgumentException">There is no such device.</exception>
     internal JsonObject History(JsonObject args)
     {
-        using (Gate()) { return DebugSession.MediaHistoryRequest(_target.Devices, args); }
+        using (Gate()) { return MediaActions.HistoryRequest(_target.Devices, args); }
     }
 
     /// <summary>

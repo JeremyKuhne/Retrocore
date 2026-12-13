@@ -117,8 +117,8 @@ The IDs are M100.
   `D_FAD8` became `DIRSTP` and `LODOFS` in M100-27.)
 - M100-14. The debugger looks up `NEWSTT`, `GONE`, `READY`, `MAIN`, `ERROR`, `ERRTAB`, `MENU`, `MNUERR`, `ST_RUN`,
   `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`
-  ([the Model 100's BASIC thread](../../src/Retrocore.Debug/Trs80Model100DebugTarget.Basic.cs) and
-  [BasicRom](../../src/Retrocore.Debug/BasicRom.cs), which it calls), and the ROM source's tests pin most of these and
+  ([the Model 100's BASIC thread](../../src/Retrocore.Hosting/Trs80Model100DebugTarget.Basic.cs) and
+  [BasicRom](../../src/Retrocore.Hosting/BasicRom.cs), which it calls), and the ROM source's tests pin most of these and
   more names, `LCD` among them. A naming that renames one changes the debugger or the tests too.
 - M100-15. Variables.asm is MBASIC's PTRGET with names of two characters, as Level II's are: in MBASIC's registers,
   the first in C and the second in B, and an entry the type, then the first and the second. It takes MBASIC's names,

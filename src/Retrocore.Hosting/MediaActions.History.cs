@@ -103,6 +103,38 @@ internal static partial class MediaActions
     }
 
     /// <summary>
+    ///  Answers <c>retro/mediaHistory</c>, as the debug adapter, the off machine and Retrocore Desktop take it: the
+    ///  history's <c>settings</c>, <c>{ enabled, size }</c>, applied at once; <c>clearAll</c>, which empties every
+    ///  medium's history; and with a drive's <c>id</c>, its disk's versions, or a comparison of two
+    ///  (<see cref="History"/>). Without an id it answers how large the whole history is.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <param name="args">The request's arguments.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="ArgumentException">There is no such device.</exception>
+    internal static JsonObject HistoryRequest(IReadOnlyList<IDevice> devices, JsonObject args)
+    {
+        MediaHistory.Configure(args.Object("settings"));
+        MediaHistory store = new();
+        JsonObject answer = [];
+        if (args.Bool("clearAll") == true)
+        {
+            answer["cleared"] = store.Clear(medium: null);
+            ForgetHistory(devices);
+        }
+
+        if (args.String("id") is not { } id)
+        {
+            answer["enabled"] = MediaHistory.Enabled;
+            answer["total"] = store.Size(MediaHistory.TargetBytes).ToJson();
+            return answer;
+        }
+
+        IDevice device = devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
+        return WithAnswer(answer, History(device, args));
+    }
+
+    /// <summary>
     ///  Lists a drive's disk's versions, or compares two, as <c>retro/mediaHistory</c> asks.
     /// </summary>
     /// <param name="device">The drive.</param>

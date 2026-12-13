@@ -3,6 +3,7 @@
     <Project Path="src/AppleSharp/AppleSharp.csproj" />
     <Project Path="src/Retrocore.Debug/Retrocore.Debug.csproj" />
     <Project Path="src/Retrocore.Desktop/Retrocore.Desktop.csproj" />
+    <Project Path="src/Retrocore.Hosting/Retrocore.Hosting.csproj" />
     <Project Path="src/Retrocore.Generators/Retrocore.Generators.csproj" />
     <Project Path="src/Retrocore.Input/Retrocore.Input.csproj" />
   </Folder>

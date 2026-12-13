@@ -115,13 +115,13 @@ internal static class OffMachine
         JsonObject arguments = parameters["arguments"] as JsonObject ?? [];
         if (parameters["configuration"] is null || arguments.String("id") is null)
         {
-            return DebugSession.MediaHistoryRequest([], arguments);
+            return MediaActions.HistoryRequest([], arguments);
         }
 
         JsonObject? listed = null;
         With(parameters, target =>
         {
-            listed = DebugSession.MediaHistoryRequest(target.Devices, arguments);
+            listed = MediaActions.HistoryRequest(target.Devices, arguments);
             return null;
         }, changes: false);
 
@@ -175,7 +175,7 @@ internal static class OffMachine
                 body["hardware"] = HardwareRow.Json(Off(target.Hardware(), configuration));
                 body["configuration"] = MachineConfiguration.Capture(target);
                 body["problems"] = problems.ToJsonArray();
-                return DebugSession.WithAnswer(body, answer);
+                return MediaActions.WithAnswer(body, answer);
             }
             finally
             {

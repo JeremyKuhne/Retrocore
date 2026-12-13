@@ -229,7 +229,7 @@ describes the view and its requests. Each launch configuration remembers the car
 ## ROMs
 
 Each model's ROMs are its chip dumps or the SDK's build of the same chips, byte-identical to them, by the rule every
-machine shares (see [`LaunchRoms`](../src/Retrocore.Debug/LaunchRoms.cs)). The launch's `roms` option is `auto`
+machine shares (see [`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs)). The launch's `roms` option is `auto`
 (the default), `sdk` or `dumps`:
 
 - `sdk` builds the ROMs from the SDK's sources, whatever dumps there are.

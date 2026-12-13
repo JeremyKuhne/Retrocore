@@ -25,11 +25,6 @@ internal sealed partial class DebugSession
     // Machine requests the session forwards to the launched target, which may not support them.
     private const string OnlyBasic = "Only BASIC variables can be set here; change registers and memory in a memory view.";
 
-    /// <summary>
-    ///  The BBC Micro's code for £, which its character set shows in place of the backquote: SHIFT with the _ key.
-    /// </summary>
-    internal const int BbcPound = 0x60;
-
     private static readonly string[] s_machineRequests =
     [
         "apple2/text",
@@ -483,12 +478,12 @@ internal sealed partial class DebugSession
             // A disk or tape that went in is kept in the history as it went in.
             _checkpoints?.History.Look(Target.Devices);
             NotifyDevices();
-            return WithAnswer(DevicesBody(), answer);
+            return MediaActions.WithAnswer(DevicesBody(), answer);
         }));
 
         // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; the history's settings,
         // { enabled, size }, which apply at once; and clearAll, which empties every medium's history.
-        transport.On("retro/mediaHistory", args => Reply(() => MediaHistoryRequest(Target.Devices, args)));
+        transport.On("retro/mediaHistory", args => Reply(() => MediaActions.HistoryRequest(Target.Devices, args)));
 
         // retro/speed: the speed running keeps to, from now on: 1, 2, 4 or 8 times the machine's clock, or "max".
         transport.On("retro/speed", args => Reply(() =>
@@ -511,7 +506,7 @@ internal sealed partial class DebugSession
             string[]? ids = Target.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
             if (MediaActions.Hardware(ids, Target.Devices, action, args) is { } held)
             {
-                return WithAnswer(DevicesBody(), held);
+                return MediaActions.WithAnswer(DevicesBody(), held);
             }
 
             Action? removed = MediaActions.Removed(ids, Target.Devices, action);
@@ -618,56 +613,6 @@ internal sealed partial class DebugSession
 
             return [];
         }));
-    }
-
-    /// <summary>
-    ///  Puts media's answer, if there is one, beside the devices: <c>{ "outcome": "changed", "device": ..., "devices": ... }</c>.
-    /// </summary>
-    /// <param name="body">The devices' body.</param>
-    /// <param name="answer">Media's answer, or null; its fields move into the body.</param>
-    /// <returns>The body.</returns>
-    internal static JsonObject WithAnswer(JsonObject body, JsonObject? answer)
-    {
-        if (answer is null) { return body; }
-        foreach ((string key, JsonNode? value) in answer.ToList())
-        {
-            answer.Remove(key);
-            body[key] = value;
-        }
-
-        return body;
-    }
-
-    /// <summary>
-    ///  Answers <c>retro/mediaHistory</c>, as the debug adapter, the off machine and Retrocore Desktop take it: the
-    ///  history's <c>settings</c>, <c>{ enabled, size }</c>, applied at once; <c>clearAll</c>, which empties every
-    ///  medium's history; and with a drive's <c>id</c>, its disk's versions, or a comparison of two
-    ///  (<see cref="MediaActions.History"/>). Without an id it answers how large the whole history is.
-    /// </summary>
-    /// <param name="devices">The machine's devices.</param>
-    /// <param name="args">The request's arguments.</param>
-    /// <returns>The answer.</returns>
-    /// <exception cref="ArgumentException">There is no such device.</exception>
-    internal static JsonObject MediaHistoryRequest(IReadOnlyList<IDevice> devices, JsonObject args)
-    {
-        MediaHistory.Configure(args.Object("settings"));
-        MediaHistory store = new();
-        JsonObject answer = [];
-        if (args.Bool("clearAll") == true)
-        {
-            answer["cleared"] = store.Clear(medium: null);
-            MediaActions.ForgetHistory(devices);
-        }
-
-        if (args.String("id") is not { } id)
-        {
-            answer["enabled"] = MediaHistory.Enabled;
-            answer["total"] = store.Size(MediaHistory.TargetBytes).ToJson();
-            return answer;
-        }
-
-        IDevice device = devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
-        return WithAnswer(answer, MediaActions.History(device, args));
     }
 
     // The display as the panel draws it, while running or stopped.

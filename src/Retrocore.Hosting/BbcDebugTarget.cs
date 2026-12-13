@@ -24,6 +24,11 @@ namespace Retrocore.Debug;
 internal sealed partial class BbcDebugTarget
     : MachineDebugTarget<Mos6502Stepper<BbcDebugTarget.Core>>, IDebugTarget
 {
+    /// <summary>
+    ///  The BBC Micro's code for £, which its character set shows in place of the backquote: SHIFT with the _ key.
+    /// </summary>
+    internal const int Pound = 0x60;
+
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
 

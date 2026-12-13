@@ -16,7 +16,7 @@ public sealed class DisassemblyDiagnostic
     /// <param name="address">The affected address.</param>
     /// <param name="message">The actionable explanation.</param>
     /// <param name="isError">Whether invalid project input prevents successful analysis/export.</param>
-    internal DisassemblyDiagnostic(string code, ushort address, string message, bool isError = false)
+    internal DisassemblyDiagnostic(string code, uint address, string message, bool isError = false)
     {
         Code = code;
         Address = address;
@@ -32,7 +32,7 @@ public sealed class DisassemblyDiagnostic
     /// <summary>
     ///  Gets the affected image address.
     /// </summary>
-    public ushort Address { get; }
+    public uint Address { get; }
 
     /// <summary>
     ///  Gets the actionable explanation.

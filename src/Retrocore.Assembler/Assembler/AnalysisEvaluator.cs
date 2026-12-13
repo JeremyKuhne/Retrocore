@@ -215,7 +215,7 @@ internal sealed class AnalysisEvaluator
         }
 
         if (_flagsRegister.Length != 0 && _view.TryGetRegister(_flagsRegister, out uint after)) { flags = (int)after; }
-        // The analysis engine models 16-bit address spaces.
+        // The contracts' evaluator models 16-bit address spaces.
         next = (ushort)_view.ProgramCounter;
         return true;
     }

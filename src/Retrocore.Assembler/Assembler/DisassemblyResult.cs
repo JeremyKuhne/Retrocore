@@ -29,7 +29,7 @@ public sealed class DisassemblyResult
         DisassembledInstruction[] instructions,
         AnalysisRegion[] regions,
         DisassemblyReference[] references,
-        Dictionary<ushort, string> symbols,
+        Dictionary<uint, string> symbols,
         DisassemblyDiagnostic[] diagnostics)
     {
         Image = project.Image;
@@ -42,11 +42,11 @@ public sealed class DisassemblyResult
         References = Array.AsReadOnly(references);
         SymbolMap = symbols;
         CommentMap = [with(project.Comments)];
-        Symbols = new ReadOnlyDictionary<ushort, string>(SymbolMap);
-        Comments = new ReadOnlyDictionary<ushort, string>(CommentMap);
+        Symbols = new ReadOnlyDictionary<uint, string>(SymbolMap);
+        Comments = new ReadOnlyDictionary<uint, string>(CommentMap);
         Diagnostics = Array.AsReadOnly(diagnostics);
         Success = !diagnostics.Any(diagnostic => diagnostic.IsError);
-        Options = new(InstructionSet.Name, Origin, Image.Length);
+        Options = new(InstructionSet.Name, (int)Origin, Image.Length);
     }
 
     /// <summary>
@@ -62,12 +62,12 @@ public sealed class DisassemblyResult
     /// <summary>
     ///  Gets the symbol map behind <see cref="Symbols"/>, avoiding interface dispatch on hot internal lookups.
     /// </summary>
-    internal Dictionary<ushort, string> SymbolMap { get; }
+    internal Dictionary<uint, string> SymbolMap { get; }
 
     /// <summary>
     ///  Gets the comment map behind <see cref="Comments"/>.
     /// </summary>
-    internal Dictionary<ushort, string> CommentMap { get; }
+    internal Dictionary<uint, string> CommentMap { get; }
 
     /// <summary>
     ///  Gets the owned image.
@@ -77,7 +77,7 @@ public sealed class DisassemblyResult
     /// <summary>
     ///  Gets the load address.
     /// </summary>
-    public ushort Origin { get; }
+    public uint Origin { get; }
 
     /// <summary>
     ///  Gets the CPU encoding set.
@@ -107,12 +107,12 @@ public sealed class DisassemblyResult
     /// <summary>
     ///  Gets user and generated symbols, including external equates.
     /// </summary>
-    public IReadOnlyDictionary<ushort, string> Symbols { get; }
+    public IReadOnlyDictionary<uint, string> Symbols { get; }
 
     /// <summary>
     ///  Gets the immutable annotation snapshot.
     /// </summary>
-    public IReadOnlyDictionary<ushort, string> Comments { get; }
+    public IReadOnlyDictionary<uint, string> Comments { get; }
 
     /// <summary>
     ///  Gets warnings and invalid-model errors.
@@ -130,7 +130,7 @@ public sealed class DisassemblyResult
     /// <param name="address">The instruction start.</param>
     /// <param name="instruction">The decoded value, or default.</param>
     /// <returns>Whether an instruction starts there.</returns>
-    public bool TryGetInstruction(ushort address, out DisassembledInstruction instruction)
+    public bool TryGetInstruction(uint address, out DisassembledInstruction instruction)
     {
         // Lower-bound search distinguishes an exact start from an address inside another instruction.
         int low = 0;
@@ -151,7 +151,7 @@ public sealed class DisassemblyResult
     /// </summary>
     /// <param name="address">The referenced address.</param>
     /// <returns>A slice of the immutable reference index.</returns>
-    public ReadOnlySpan<DisassemblyReference> GetReferencesTo(ushort address)
+    public ReadOnlySpan<DisassemblyReference> GetReferencesTo(uint address)
     {
         // Target-first sorting puts every incoming edge in one contiguous slice.
         int low = 0;

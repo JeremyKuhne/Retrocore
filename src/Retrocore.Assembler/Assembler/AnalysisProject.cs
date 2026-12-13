@@ -28,28 +28,31 @@ public sealed class AnalysisProject
     /// <param name="image">The bytes to analyze, copied.</param>
     /// <param name="origin">The address of the first byte.</param>
     /// <param name="set">
-    ///  The CPU's instruction set, such as one from <see cref="CpuCatalog"/>, with 16 address bits.
+    ///  The CPU's instruction set, such as one from <see cref="CpuCatalog"/>, with at most 24 address bits.
     /// </param>
-    /// <exception cref="ArgumentException">The set's addresses are wider than 16 bits.</exception>
+    /// <exception cref="ArgumentException">The set's addresses are wider than 24 bits.</exception>
     public AnalysisProject(ReadOnlySpan<byte> image, int origin, Retrocore.Isa.InstructionSet set)
     {
         ArgumentNullException.ThrowIfNull(set);
-        if (set.AddressBits > 16)
+        if (set.AddressBits > InstructionEncoding.MaximumAddressBits)
         {
-            // Analysis models 16-bit address spaces; a wider set's targets would alias.
-            throw new ArgumentException($"Analysis supports 16-bit address spaces, not {set.Name}'s.", nameof(set));
+            // Analysis models address spaces up to the 68000's 24 bits.
+            throw new ArgumentException(
+                $"Analysis supports address spaces of up to {InstructionEncoding.MaximumAddressBits} bits, not {set.Name}'s.",
+                nameof(set));
         }
 
         if (image.IsEmpty) { throw new ArgumentException("An analysis image cannot be empty.", nameof(image)); }
+        int space = 1 << set.AddressBits;
         ArgumentOutOfRangeException.ThrowIfNegative(origin);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(origin, ushort.MaxValue);
-        if (image.Length > InstructionEncoding.AddressSpaceSize - origin)
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(origin, space);
+        if (image.Length > space - origin)
         {
             throw new ArgumentOutOfRangeException(nameof(image));
         }
 
         Image = image.ToArray();
-        Origin = (ushort)origin;
+        Origin = (uint)origin;
         InstructionSet = set;
         EntryPoints.Add(Origin);
     }
@@ -62,7 +65,7 @@ public sealed class AnalysisProject
     /// <summary>
     ///  Gets the first address.
     /// </summary>
-    public ushort Origin { get; }
+    public uint Origin { get; }
 
     /// <summary>
     ///  Gets the CPU encoding set.
@@ -118,12 +121,12 @@ public sealed class AnalysisProject
     /// <summary>
     ///  Gets subroutine hints by entry address, including subroutines outside the image.
     /// </summary>
-    public IDictionary<ushort, AnalysisCall> Calls { get; } = new Dictionary<ushort, AnalysisCall>();
+    public IDictionary<uint, AnalysisCall> Calls { get; } = new Dictionary<uint, AnalysisCall>();
 
     /// <summary>
     ///  Gets editable flow entry points; clear the initial entry when the image starts with data.
     /// </summary>
-    public IList<ushort> EntryPoints { get; } = [];
+    public IList<uint> EntryPoints { get; } = [];
 
     /// <summary>
     ///  Gets explicit code/data ranges. Explicit code is decoded linearly within its range.
@@ -133,10 +136,10 @@ public sealed class AnalysisProject
     /// <summary>
     ///  Gets user symbols by address, including external addresses outside the image.
     /// </summary>
-    public IDictionary<ushort, string> Symbols { get; } = new Dictionary<ushort, string>();
+    public IDictionary<uint, string> Symbols { get; } = new Dictionary<uint, string>();
 
     /// <summary>
     ///  Gets address-attached comments, which may contain multiple physical lines.
     /// </summary>
-    public IDictionary<ushort, string> Comments { get; } = new Dictionary<ushort, string>();
+    public IDictionary<uint, string> Comments { get; } = new Dictionary<uint, string>();
 }

@@ -259,9 +259,9 @@ internal sealed partial class DebugSession
         {
             // Not from an instruction the listing would not list; a vector's source is a pointer, not an instruction.
             bool vector = reference.Kind == DisassemblyReferenceKind.Vector;
-            if (vector || Accepted(analysis, reference.Source, out _))
+            if (vector || Accepted(analysis, (int)reference.Source, out _))
             {
-                found.Add((reference.Source, reference.Kind));
+                found.Add(((int)reference.Source, reference.Kind));
             }
         }
 

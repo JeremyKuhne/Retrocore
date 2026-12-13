@@ -125,18 +125,4 @@ public class WideDisassemblyTests
 
         stream.Should().Throw<InvalidOperationException>().WithMessage("*11-byte*");
     }
-
-    /// <summary>
-    ///  Analysis models 16-bit address spaces, so it refuses a wider set rather than aliasing its targets.
-    /// </summary>
-    [TestMethod]
-    public void AnalysisRefusesWideSets()
-    {
-        Action create = () =>
-        {
-            _ = new AnalysisProject([0x4E, 0x71], 0, M68000Isa.InstructionSet);
-        };
-
-        create.Should().Throw<ArgumentException>().WithParameterName("set");
-    }
 }

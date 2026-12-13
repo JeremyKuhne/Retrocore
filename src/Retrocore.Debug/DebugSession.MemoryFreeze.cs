@@ -159,9 +159,9 @@ internal sealed partial class DebugSession
         : throw new ArgumentException("The bytes must be within the CPU's 64K.");
 
     // Whether a write can reach a byte now.
-    private bool Writable(DebugMemoryBank? bank, ushort address) => bank is null
+    private bool Writable(DebugMemoryBank? bank, uint address) => bank is null
         ? Target.CanPoke(address)
-        : bank.Writable(address);
+        : bank.Writable((ushort)address);
 
     // Writes a byte, reporting whether the write reached it.
     private bool Write(DebugMemoryBank? bank, ushort address, byte value)

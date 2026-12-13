@@ -101,7 +101,7 @@ internal sealed partial class DebugSession
     /// </remarks>
     /// <param name="reference">The reference.</param>
     /// <param name="bank">The bank it names, or null for memory as the CPU maps it now.</param>
-    /// <returns>The address, which may be outside the CPU's 64K.</returns>
+    /// <returns>The address, which may be outside the CPU's addresses.</returns>
     private long MemoryReference(string reference, out DebugMemoryBank? bank)
     {
         string address = ExpressionEvaluator.SplitBank(Target, reference.Trim(), out bank).Trim();
@@ -118,19 +118,27 @@ internal sealed partial class DebugSession
     // instruction set, such as z80:; none for the machine CPU's, whose banks are views of its own addresses.
     private static string SpaceOf(DebugMemoryBank? bank) => bank?.InstructionSet is null ? "" : $"{bank.Name}:";
 
-    private static string Reference(DebugMemoryBank? bank, int address) =>
-        bank is null ? $"0x{address:X4}" : $"{bank.Name}:0x{address:X4}";
+    private string Reference(DebugMemoryBank? bank, long address) =>
+        bank is null ? $"0x{Hex(address)}" : $"{bank.Name}:0x{HexIn(bank, address)}";
 
-    // A byte of a bank, or of memory as the CPU maps it; null where there is none.
+    // An address in hex with as many digits as its space's: a bank's four, or the CPU's.
+    private string HexIn(DebugMemoryBank? bank, long address) =>
+        bank is null ? Hex(address) : address.ToString("X4", CultureInfo.InvariantCulture);
+
+    // The reference to a value as an address in a bank or the CPU's memory, or null where it is none.
+    private string? MemoryReferenceTo(long value, DebugMemoryBank? bank) =>
+        value >= 0 && value <= AddressMask(bank) ? Reference(bank, value) : null;
+
+    // A byte of a bank, or of memory as the CPU maps it; null where there is none, such as past the CPU's addresses.
     private byte? MemoryByte(DebugMemoryBank? bank, long address)
     {
-        if (address is < 0 or > 0xFFFF) { return null; }
-        return bank is null ? Target.Peek((ushort)address) : bank.Peek((ushort)address);
+        if (address < 0 || address > AddressMask(bank)) { return null; }
+        return bank is null ? Target.Peek((uint)address) : bank.Peek((ushort)address);
     }
 
     /// <summary>
     ///  Answers readMemory: the bytes from a reference without side effects, up to the first that cannot be read,
-    ///  such as one outside a bank or the CPU's 64K, with the rest of the request as unreadable bytes.
+    ///  such as one outside a bank or past the CPU's addresses, with the rest of the request as unreadable bytes.
     /// </summary>
     private JsonObject ReadMemory(JsonObject args)
     {
@@ -153,7 +161,7 @@ internal sealed partial class DebugSession
 
         JsonObject response = new JsonObject
         {
-            ["address"] = $"0x{Math.Clamp(start, 0, 0xFFFF):X4}",
+            ["address"] = $"0x{HexIn(bank, Math.Clamp(start, 0, AddressMask(bank)))}",
             ["data"] = Convert.ToBase64String([.. data])
         };
 
@@ -191,13 +199,13 @@ internal sealed partial class DebugSession
             byte? value = MemoryByte(bank, at);
             data[index] = value ?? 0;
             unreadable.Add(index, value is null);
-            readOnly.Add(index, value is not null && !Writable(bank, (ushort)at));
+            readOnly.Add(index, value is not null && !Writable(bank, (uint)at));
         }
 
         Track(reference, bank, address, offset, count, args.String("subscriber"));
         return new JsonObject
         {
-            ["address"] = $"0x{address + offset:X4}",
+            ["address"] = $"0x{HexIn(bank, address + offset)}",
             ["data"] = Convert.ToBase64String(data),
             ["unreadable"] = unreadable.End(count),
             ["readOnly"] = readOnly.End(count)
@@ -468,7 +476,7 @@ internal sealed partial class DebugSession
         long start = MemoryReference(reference, out DebugMemoryBank? bank) + (args.Long("offset") ?? 0);
         byte[] bytes = Convert.FromBase64String(Required(args, "data"));
         bool partial = args.Bool("allowPartial") ?? false;
-        List<(ushort Address, byte Old)> written = [];
+        List<(uint Address, byte Old)> written = [];
         string? failure = null;
         for (int index = 0; index < bytes.Length && failure is null; index++)
         {
@@ -476,15 +484,15 @@ internal sealed partial class DebugSession
             if (MemoryByte(bank, address) is not { } old)
             {
                 failure = bank is null
-                    ? "The bytes must be within the CPU's 64K."
+                    ? $"The bytes must be within the CPU's addresses, $0-${AddressMask(bank: null):X}."
                     : $"{bank.Label} has no byte at ${address:X4}.";
             }
             else if (bank is null)
             {
                 try
                 {
-                    Target.Poke((ushort)address, bytes[index]);
-                    written.Add(((ushort)address, old));
+                    Target.Poke((uint)address, bytes[index]);
+                    written.Add(((uint)address, old));
                 }
                 catch (ArgumentException exception)
                 {
@@ -497,7 +505,7 @@ internal sealed partial class DebugSession
             }
             else if (bank.Poke((ushort)address, bytes[index]))
             {
-                written.Add(((ushort)address, old));
+                written.Add(((uint)address, old));
             }
             else
             {
@@ -508,10 +516,10 @@ internal sealed partial class DebugSession
         if (failure is not null && (!partial || written.Count == 0))
         {
             // Put back what was written, so the write changes nothing.
-            foreach ((ushort address, byte old) in written)
+            foreach ((uint address, byte old) in written)
             {
                 if (bank is null) { Target.Poke(address, old); }
-                else { bank.Poke?.Invoke(address, old); }
+                else { bank.Poke?.Invoke((ushort)address, old); }
             }
 
             throw new ArgumentException(failure);
@@ -618,7 +626,8 @@ internal sealed partial class DebugSession
     private IEnumerable<(string? Name, string Label, string Reference, bool ReadOnly, string Reads, string Writes, bool Coprocessor, bool BigEndian)> MemoryBanks()
     {
         bool big = Target.InstructionSet.Endianness == Endianness.Big;
-        yield return (null, "Memory as the CPU maps it now", Reference(bank: null, 0), false, "$0000-$FFFF", "$0000-$FFFF", false, big);
+        string all = $"${Hex(0)}-${Hex(Target.InstructionSet.AddressMask)}";
+        yield return (null, "Memory as the CPU maps it now", Reference(bank: null, 0), false, all, all, false, big);
         foreach (DebugMemoryBank bank in Target.Banks)
         {
             yield return (

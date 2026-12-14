@@ -1,6 +1,6 @@
-;; LISA BOOT ROM: THE SECONDARY TESTS, BOOTING, THE MONITOR AND GRAPHICS
+;; LISA BOOT ROM: THE MEMORY TESTS ON, BOOTING, THE MONITOR AND GRAPHICS
 ;;
-;; The ROM from the secondary tests on, after BootRom.Kernel.asm. Most of its labels are still the addresses the
+;; The ROM from the memory tests on, after BootRom.SecondaryTests.asm. Most of its labels are still the addresses the
 ;; disassembler gave them; the routines the jump table reaches are named after the manual's descriptions of them
 ;; (LBRM84, section 5.0 and appendix C).
 
@@ -32,671 +32,8 @@ D_000532 = $000532
 D_000535 = $000535
 D_00053A = $00053A
 
-;; The secondary tests (LBRM84, sections 2.6 to 2.12), from <TestLowMemory>: the I/O board, the screen memory,
-;; the keyboard, the rest of the processor board and all of memory, then the rest of the I/O board and the I/O
-;; slots.
-SecondaryTests:
-    lea [D_FE0B5A,pc],a3
-    move.l a3,[BusErrorVector].w
-    bsr.w L_FE10D0
-L_FE0780:
-    lea [D_FE07AE,pc],a3
-    move.l a3,[BusErrorVector].w
-    movea.l #$00FCD931,a0
-    moveq #$08,d0
-    lea [D_FE0796,pc],a6
-    bra L_FE07B8
-D_FE0796:
-    beq L_FE07A2
-    bset #$0B,d7
-    tst.l d7
-    bmi L_FE0780
-    bra L_FE07AC
-L_FE07A2:
-    tst.l d7
-    bmi L_FE0780
-    lea [L_FE07AC,pc],a4
-    bra SetContrastOff
-L_FE07AC:
-    bra L_FE0822
-D_FE07AE:
-    moveq #$33,d0
-    bset #$0B,d7
-    bra.w L_FE0918
-L_FE07B8:
-    movea.l a0,a1
-    adda.l d0,a1
-    moveq #$00,d0
-    clr.b d2
-    clr.b [a0]
-    clr.b [a1]
-    move.w #$00FF,d3
-    lea [D_FE07CE,pc],a4
-    bra L_FE07D0
-D_FE07CE:
-    jmp [a6]
-L_FE07D0:
-    cmp.b [a0],d2
-    bne L_FE07F4
-    cmp.b [a1],d2
-    bne L_FE07F4
-    move.b d3,[a0]
-    cmp.b [a1],d2
-    bne L_FE07F4
-    cmp.b [a0],d3
-    bne L_FE07F4
-    move.b d3,[a1]
-    cmp.b [a0],d3
-    bne L_FE07F4
-    cmp.b [a1],d3
-    bne L_FE07F4
-    move.b d3,d2
-    dbf d3,L_FE07D0
-    bra L_FE07F6
-L_FE07F4:
-    addq.w #1,d0
-L_FE07F6:
-    tst.w d0
-    jmp [a4]
-;; Sets the contrast to its default, $80.
-;; In: a4 = where to return
-SetDefaultContrast:
-    move.b #$80,d0
-    bra SetContrast
-;; Turns the contrast off, $FF, which hides the screen.
-;; In: a4 = where to return
-SetContrastOff:
-    moveq #-$01,d0
-SetContrast:
-    movea.l #ParallelVia,a0
-    move.b #$84,[$0010,a0]
-    move.b #$04,[a0]
-    move.b #$FF,[$0018,a0]
-    move.b d0,[$0008,a0]
-    bset #$07,[a0]
-    jmp [a4]
-L_FE0822:
-    movea.l [ScreenBase].w,a0
-    movea.l [MemorySize].w,a1
-    lea [D_FE0832,pc],a4
-    bra.w TestMemory
-D_FE0832:
-    beq L_FE08A2
-    bset #$15,d7
-    bsr.w L_FE0E84
-    bsr L_FE0874
-    movea.l [ScreenBase].w,a1
-    movea.l a1,a0
-    movea.l #$00008000,a2
-    suba.l a2,a0
-L_FE084C:
-    movem.l a0-a2,-[a7]
-    lea [D_FE0858,pc],a4
-    bra.w TestMemory
-D_FE0858:
-    movem.l [a7]+,a0-a2
-    beq L_FE086C
-    move.l a0,d4
-    bsr L_FE0874
-    movea.l a0,a1
-    suba.l a2,a0
-    move.l a0,d0
-    bgt L_FE084C
-    bra L_FE08A2
-L_FE086C:
-    move.l a0,[ScreenBase].w
-    bsr L_FE0886
-    bra L_FE08A2
-L_FE0874:
-    moveq #$11,d1
-    lsr.l d1,d4
-    add.w d4,d4
-    move.l d3,d1
-    swap d3
-    or.w d1,d3
-    or.w d3,[$00,a3,d4.w]
-    rts
-L_FE0886:
-    move.l [ScreenBase].w,d2
-    move.l [MemorySize].w,d1
-    sub.l d2,d1
-    move.l [MemoryTop].w,d0
-    sub.l d1,d0
-    lsr.l #8,d0
-    lsr.l #7,d0
-    move.b d0,[VideoLatch]
-    rts
-L_FE08A2:
-    bsr.w L_FE30D6
-    bsr L_FE08DC
-    lea [D_FE08B0,pc],a4
-    bra.w SetDefaultContrast
-D_FE08B0:
-    lea [D_FE0DF8,pc],a3
-    move.l a3,[BusErrorVector].w
-    movea.l #$00FCDD8D,a0
-    moveq #$02,d0
-    lea [D_FE08C8,pc],a6
-    bra.w L_FE07B8
-D_FE08C8:
-    beq L_FE08D6
-    bset #$0A,d7
-    tst.l d7
-    bmi D_FE08B0
-    bra.w ReportResults
-L_FE08D6:
-    tst.l d7
-    bmi D_FE08B0
-    bra L_FE08EA
-L_FE08DC:
-    move.b [RomRevision,pc],d0
-    moveq #$03,d5
-    moveq #$50,d6
-    bsr.w L_FE373A
-    rts
-L_FE08EA:
-    lea [D_FE0916,pc],a3
-    move.l a3,[BusErrorVector].w
-    bsr L_FE0920
-    bcs L_FE090A
-    tst.l d7
-    bmi L_FE08EA
-    move.l d7,d0
-    andi.l #$001FFFFF,d0
-    beq.w L_FE09C2
-    bra.w ReportResults
-L_FE090A:
-    bset #$0C,d7
-    tst.l d7
-    bmi L_FE08EA
-    bra.w ReportResults
-D_FE0916:
-    moveq #$34,d0
-L_FE0918:
-    bset #$12,d7
-    bra.w Exceptions::SaveLongFrame
-L_FE0920:
-    movea.l #KeyboardVia,a0
-    move.b #$01,[$0016,a0]
-    ori.b #$09,[$0018,a0]
-    move.b #$7F,[$001C,a0]
-    move.b #$7F,[$001A,a0]
-    clr.w d0
-    bsr SendCopsCommand
-    bcs L_FE0954
-    moveq #$70,d0
-    bsr SendCopsCommand
-    bcs L_FE0954
-    moveq #$50,d0
-    bsr SendCopsCommand
-    bcs L_FE0954
-    moveq #$60,d0
-    bsr SendCopsCommand
-L_FE0954:
-    rts
-SendCopsCommand:
-    movem.l d0-d4/a0-a2,-[a7]
-    move sr,-[a7]
-    ori #$0700,sr
-    movea.l #KeyboardVia,a0
-    movea.l a0,a1
-    movea.l a0,a2
-    adda.w #$0006,a2
-    moveq #$40,d2
-    moveq #-$01,d3
-    moveq #$06,d4
-    move.b d0,[$001E,a0]
-    move.w #$061A,d1
-L_FE097C:
-    subq.w #1,d1
-    beq L_FE09B2
-    btst d4,[a1]
-    bne L_FE097C
-    mulu #$0001,d0
-    move.w #$061A,d1
-L_FE098C:
-    subq.w #1,d1
-    beq L_FE09B2
-    btst d4,[a1]
-    bne L_FE098C
-    move.b d3,[a2]
-    move.w #$061A,d1
-L_FE099A:
-    subq.w #1,d1
-    beq L_FE09B2
-    btst d4,[a1]
-    beq L_FE099A
-    moveq #$0A,d0
-L_FE09A4:
-    subq.w #1,d0
-    bgt L_FE09A4
-    clr.b [a2]
-    move.b #$82,[$001C,a0]
-    bra L_FE09BA
-L_FE09B2:
-    move [a7]+,sr
-    ori #$01,ccr
-    bra L_FE09BC
-L_FE09BA:
-    move [a7]+,sr
-L_FE09BC:
-    movem.l [a7]+,d0-d4/a0-a2
-    rts
-L_FE09C2:
-    movea.l [CopsCodeNext].w,a1
-    movea.w #$02C0,a2
-L_FE09CA:
-    bsr L_FE0A38
-    bcc L_FE09CA
-    bsr.w L_FE0AAA
-    clr.l d1
-    clr.l d3
-    clr.l d4
-    bsr L_FE0A38
-    bcs L_FE0A3C
-L_FE09DC:
-    cmpi.b #$80,d0
-    beq L_FE0A06
-    cmpi.b #$87,d0
-    beq L_FE09F6
-    cmpi.b #$07,d0
-    bne L_FE09F0
-    moveq #$02,d4
-L_FE09F0:
-    bsr L_FE0A38
-    bcs L_FE0A3C
-    bra L_FE09DC
-L_FE09F6:
-    moveq #$01,d4
-    bsr L_FE0A38
-    bcs L_FE0A3C
-    cmpi.b #$07,d0
-    bne L_FE09DC
-    moveq #$02,d4
-    bra L_FE09F0
-L_FE0A06:
-    bsr L_FE0A38
-    bcs L_FE0A3C
-    cmpi.b #$FD,d0
-    bne L_FE0A14
-    moveq #$01,d3
-    bra L_FE09F0
-L_FE0A14:
-    cmpi.b #$DF,d0
-    bhi L_FE0A22
-    move.b d0,[KeyboardId].w
-    moveq #$02,d3
-    bra L_FE09F0
-L_FE0A22:
-    cmpi.b #$FF,d0
-    bne L_FE0A2C
-    bset #$0D,d7
-L_FE0A2C:
-    cmpi.b #$FE,d0
-    bne L_FE0A36
-    bset #$0C,d7
-L_FE0A36:
-    bra L_FE09F0
-L_FE0A38:
-    bsr L_FE0A7E
-    rts
-L_FE0A3C:
-    tst.b d1
-    bne L_FE0A4A
-    bsr.w L_FE0AC4
-    moveq #$01,d1
-    bsr L_FE0A7E
-    bcc L_FE09DC
-L_FE0A4A:
-    tst.b d3
-    bne L_FE0A52
-    bset #$17,d7
-L_FE0A52:
-    tst.b d4
-    beq L_FE0A6A
-    subq.w #1,d4
-    beq L_FE0A6A
-    bset #$18,d7
-    bra L_FE0A6A
-    bset #$14,d7
-    bra L_FE0A6A
-    bset #$0C,d7
-L_FE0A6A:
-    move.l a1,[CopsCodeNext].w
-    move.l d7,d0
-    andi.l #$00183000,d0
-    tst.l d0
-    bne.w ReportResults
-    bra L_FE0AE8
-L_FE0A7E:
-    cmpa.l a1,a2
-    beq L_FE0A9C
-    move.l #$000001FF,d2
-    movea.l #KeyboardVia,a0
-L_FE0A8E:
-    move.b [$001A,a0],d0
-    btst #$01,d0
-    bne L_FE0AA2
-    subq.w #1,d2
-    bne L_FE0A8E
-L_FE0A9C:
-    ori #$01,ccr
-    rts
-L_FE0AA2:
-    move.b [$0002,a0],d0
-    move.b d0,[a1]+
-    rts
-L_FE0AAA:
-    movea.l #KeyboardVia,a0
-    bclr #$00,[a0]
-    ori.b #$01,[$0004,a0]
-    move.l #$00000BB8,d0
-    bsr L_FE0AE2
-    rts
-L_FE0AC4:
-    bset #$00,[a0]
-    bsr L_FE0ADC
-    rts
-L_FE0ACC:
-    move.l #$000061A8,d0
-    bra L_FE0AE2
-L_FE0AD4:
-    move.l #$001312D0,d0
-    bra L_FE0AE2
-L_FE0ADC:
-    move.l #$00067C28,d0
-L_FE0AE2:
-    subq.l #1,d0
-    bne L_FE0AE2
-    rts
-L_FE0AE8:
-    bsr L_FE0AEE
-    bra.w L_FE0B96
-L_FE0AEE:
-    move.b #$a0,d0
-    moveq #$00,d1
-    moveq #$08,d2
-Beep:
-    movem.l d3/a0/a4,-[a7]
-    lea [D_FE0B00,pc],a4
-    bra SoundTone
-D_FE0B00:
-    movem.l [a7]+,d3/a0/a4
-    rts
-;; Sounds a tone on the speaker, as <Beep> does.
-;; In: d0 = the tone's period; d1 = how long; d2 = the volume, in bits 1 to 3; a4 = where to return
-SoundTone:
-    movea.l #KeyboardVia,a0
-    ori.b #$0E,[$0004,a0]
-    andi.b #$F1,[a0]
-    or.b d2,[a0]
-    andi.b #$E3,[$0016,a0]
-    ori.b #$10,[$0016,a0]
-    tst.b [FloppyRomId]
-    bpl L_FE0B3C
-    btst #$05,[FloppyRomId]
-    bne L_FE0B3C
-    move.b d0,d3
-    lsr.b #2,d3
-    add.b d3,d0
-L_FE0B3C:
-    move.b d0,[$0010,a0]
-    move.b #$0F,[$0014,a0]
-L_FE0B46:
-    move.w #$00D0,d3
-L_FE0B4A:
-    dbf d3,L_FE0B4A
-    dbf d1,L_FE0B46
-    andi.b #$E3,[$0016,a0]
-    jmp [a4]
-D_FE0B5A:
-    bset #$10,d7
-    movea.w #InitialStack,a7
-    lea [D_FE0B76,pc],a3
-    move.l a3,[BusErrorVector].w
-    movea.l #ParallelVia,a0
-    tst.b [a0]
-    bra.w L_FE0780
-D_FE0B76:
-    bset #$0B,d7
-    lea [D_FE0B8E,pc],a3
-    move.l a3,[BusErrorVector].w
-    movea.l #KeyboardVia,a0
-    tst.b [a0]
-    bra.w L_FE0822
-D_FE0B8E:
-    bset #$01,d7
-    bra.w ReportResults
-L_FE0B96:
-    bsr.w L_FE3180
-    movea.w #$1DF6,a1
-    bsr.w L_FE3574
-L_FE0BA2:
-    movea.l #RetraceInterruptOff,a3
-    movea.l #RetraceInterruptOn,a4
-    movea.l #Status + 1,a5
-    move.w #$0DF4,d0
-    moveq #$02,d2
-    tst.w [a3]
-    tst.w [a4]
-L_FE0BBE:
-    btst d2,[a5]
-    beq L_FE0BC8
-    dbf d0,L_FE0BBE
-    bra L_FE0BD4
-L_FE0BC8:
-    tst.w [a3]
-    tst.w [a4]
-    btst d2,[a5]
-    beq L_FE0BD4
-    tst.w [a3]
-    bra L_FE0BE0
-L_FE0BD4:
-    bset #$02,d7
-    tst.l d7
-    bmi L_FE0BA2
-    bra.w ReportResults
-L_FE0BE0:
-    movea.w #SerialNumber,a0
-    bsr ReadSerialNumber
-    bcc L_FE0BD4
-    tst.w [RetraceInterruptOff]
-    tst.l d7
-    bmi L_FE0BA2
-    bra.w L_FE0D5C
-ReadSerialNumber:
-    movem.l d7/a0,-[a7]
-    move sr,-[a7]
-    ori #$0700,sr
-    movea.l #$00FE8000,a1
-    movea.l #Status + 1,a2
-    link a6,#-$00E8
-    lea [-$00E8,a6],a3
-    lea [D_FE0D58,pc],a4
-    move.l a0,[-$0008,a6]
-    moveq #$02,d1
-    move.l #$00000007,[-$0004,a6]
-    clr.w [RetraceInterruptOff]
-    clr.w [RetraceInterruptOn]
-L_FE0C32:
-    btst d1,[a2]
-    bne L_FE0C32
-L_FE0C36:
-    movem.w [a1],d0-d7
-    movem.w d0-d7,[a3]
-    addq.l #8,a3
-    addq.l #8,a3
-    nop
-    moveq #$08,d0
-    subq.l #1,[-$0004,a6]
-L_FE0C4A:
-    dble d0,L_FE0C4A
-    bgt L_FE0C36
-    move.l #$00000007,[-$0004,a6]
-    move.w #$00AB,d0
-L_FE0C5C:
-    dbf d0,L_FE0C5C
-L_FE0C60:
-    movem.w [a1],d0-d7
-    movem.w d0-d7,[a3]
-    addq.l #8,a3
-    addq.l #8,a3
-    nop
-    moveq #$08,d0
-    subq.l #1,[-$0004,a6]
-L_FE0C74:
-    dble d0,L_FE0C74
-    bgt L_FE0C60
-    clr.w [RetraceInterruptOff]
-    moveq #$01,d4
-    lea [-$00E8,a6],a3
-    movea.l a3,a4
-    adda.w #$0070,a4
-    bsr.w L_FE0D0A
-    tst.w d4
-    beq L_FE0CF8
-    bsr.w L_FE0D34
-    lea [-$00E8,a6],a3
-    adda.w #$0070,a3
-    movea.l a3,a4
-    adda.w #$0070,a4
-    bsr.w L_FE0D0A
-    tst.w d4
-    beq L_FE0CF8
-    bsr.w L_FE0D34
-    movea.l [-$0008,a6],a0
-    clr.w d0
-    move.b [$0018,a0],d0
-    move.w #$0064,d2
-    mulu d2,d0
-    move.b [$0019,a0],d1
-    move.w #$000A,d2
-    mulu d2,d1
-    add.w d1,d0
-    move.b [$001A,a0],d1
-    add.w d1,d0
-    clr.w d1
-    clr.w d2
-    clr.w d3
-L_FE0CDA:
-    move.b [$00,a0,d1.w],d3
-    add.w d3,d2
-    addq.w #1,d1
-    cmpi.w #$0018,d1
-    bne L_FE0CDA
-    move.b [$001B,a0],d3
-    add.w d3,d2
-    subi.w #$003C,d2
-    cmp.w d0,d2
-    beq L_FE0CF8
-    clr.w d4
-L_FE0CF8:
-    unlk a6
-    move [a7]+,sr
-    movem.l [a7]+,d7/a0
-    clr.w [RetraceInterruptOn]
-    lsr.w #1,d4
-    rts
-L_FE0D0A:
-    clr.l d0
-    moveq #$02,d1
-L_FE0D0E:
-    move.w [a3]+,d2
-    lsl.w #1,d2
-    roxl.b #1,d0
-    cmpa.l a3,a4
-    bne L_FE0D22
-    adda.l #$FFFFFF90,a3
-    subq.w #1,d1
-    beq L_FE0D30
-L_FE0D22:
-    cmpi.b #$FF,d0
-    bne L_FE0D0E
-    lsl.w #4,d0
-    lsr.b #4,d0
-    move.w d0,[a0]+
-    rts
-L_FE0D30:
-    clr.w d4
-    rts
-L_FE0D34:
-    moveq #$06,d2
-L_FE0D36:
-    moveq #$08,d1
-    clr.l d0
-L_FE0D3A:
-    lsl [a3]+
-    roxl.b #1,d0
-    cmpa.l a3,a4
-    bne L_FE0D48
-    adda.l #$FFFFFF90,a3
-L_FE0D48:
-    subq.w #1,d1
-    bne L_FE0D3A
-    lsl.w #4,d0
-    lsr.b #4,d0
-    move.w d0,[a0]+
-    subq.w #1,d2
-    bne L_FE0D36
-    rts
-D_FE0D58:
-    .byte $4B, $41, $53, $00
-L_FE0D5C:
-    movea.l [NmiVector].w,a2
-    lea [D_FE0DF4,pc],a3
-    move.l a3,[NmiVector].w
-    movea.l #Status + 1,a5
-    tst.b [HardErrorDetectOff]
-    clr.l d2
-    clr.l d4
-    move.w #$01FF,d0
-    movea.w #$0300,a0
-    move.w [a0],d3
-    movea.l a0,a1
-    adda.l [MemoryBottom].w,a1
-    tst.b [DiagnosticTwoOn]
-    move.w d0,[a0]
-    tst.b [DiagnosticTwoOff]
-    tst.b [HardErrorDetectOn]
-    tst.w d2
-    bne L_FE0DD2
-    move.w [a0],d1
-    nop
-    tst.w d2
-    beq L_FE0DD2
-    btst #$01,[a5]
-    bne L_FE0DD2
-    move.w [ErrorLatch],d4
-    tst.b [HardErrorDetectOff]
-    lsl.l #5,d4
-    cmpa.l d4,a1
-    bne L_FE0DD2
-    move.l a2,[NmiVector].w
-    clr.w d0
-    not.w d0
-    move.w d0,[a0]
-    tst.b [HardErrorDetectOn]
-    bra L_FE0DE8
-L_FE0DD2:
-    bset #$03,d7
-    tst.l d7
-    bmi L_FE0D5C
-    tst.b [HardErrorDetectOff]
-    move.l a2,[NmiVector].w
-    bra.w ReportResults
-L_FE0DE8:
-    tst.l d7
-    bmi.w L_FE0D5C
-    bsr.w L_FE35B6
-    bra L_FE0E02
-D_FE0DF4:
-    moveq #$01,d2
-    rte
-D_FE0DF8:
-    moveq #$32,d0
-    bset #$0A,d7
-    bra.w L_FE0918
-L_FE0E02:
+;; The memory tests (LBRM84, section 2.10), after <TestParityLogic>.
+MemoryTests:
     movea.w #$1E04,a1
     bsr.w L_FE3574
     bsr.w SetBusErrorHandler
@@ -736,7 +73,7 @@ L_FE0E4E:
     move.l a3,[NmiVector].w
     bra.w L_FE1000
 L_FE0E6A:
-    bsr L_FE0E84
+    bsr PrepareMemoryTest
 L_FE0E6C:
     lea [D_FE0E74,pc],a4
     bra.w TestMemory
@@ -748,7 +85,9 @@ L_FE0E7A:
     bne L_FE0E6C
     btst #$15,d7
     rts
-L_FE0E84:
+;; Sets the registers a memory test's results are noted with.
+;; Out: d4 = <ScreenBase>; a3 = <MemoryTestResults>; d2 = a1 = 128K; a0 = $800
+PrepareMemoryTest:
     moveq #$02,d2
     swap d2
     move.l [ScreenBase].w,d4
@@ -882,7 +221,7 @@ L_FE0FBA:
     movea.w #MemoryTestResults,a3
     move.l a1,d4
     move.l d0,d3
-    bsr.w L_FE0874
+    bsr.w NoteMemoryErrors
 L_FE0FC6:
     tst.b [HardErrorDetectOff]
     bra.w Exceptions::SaveFrame
@@ -913,7 +252,7 @@ L_FE1000:
 L_FE1008:
     lea [D_FE10EE,pc],a3
     move.l a3,[BusErrorVector].w
-    bsr.w L_FE10D0
+    bsr.w ResetScc
     addq.l #2,a0
     moveq #$00,d1
     moveq #$00,d0
@@ -980,12 +319,12 @@ L_FE109E:
     beq L_FE10A8
     bset #$10,d7
 L_FE10A8:
-    bsr L_FE10D0
+    bsr ResetScc
     tst.l d7
     bmi.w L_FE1008
     bra.w ReportResults
 L_FE10B4:
-    bsr L_FE10D0
+    bsr ResetScc
     tst.l d7
     bmi.w L_FE1008
     bra L_FE110C
@@ -1001,13 +340,14 @@ D_FE10CA:
     .byte $02, $00, $09, $C0
 D_FE10CE:
     .byte $05, $82
-L_FE10D0:
+;; Resets the serial controller, by its channel B's registers: WR2 and WR9's hardware reset, then WR5.
+ResetScc:
     movea.l #$00FCD241,a0
     lea [D_FE10CA,pc],a2
     moveq #$04,d1
     bsr L_FE10BE
     moveq #$0C,d0
-    bsr.w L_FE0AE2
+    bsr.w Delay
     lea [D_FE10CE,pc],a2
     moveq #$02,d1
     bsr L_FE10BE
@@ -1025,7 +365,7 @@ L_FE10FC:
     movea.w #InitialStack,a7
     bra.w L_FE1008
 L_FE1108:
-    bra.w L_FE0918
+    bra.w IoBoardBusError
 L_FE110C:
     lea [D_FE1186,pc],a3
     move.l a3,[BusErrorVector].w
@@ -1076,7 +416,7 @@ D_FE1186:
     movea.w #InitialStack,a7
     bra.w L_FE110C
 L_FE1194:
-    bra.w L_FE0918
+    bra.w IoBoardBusError
 L_FE1198:
     clr.l d0
     move.b [FloppyRomId],d1
@@ -1097,10 +437,10 @@ L_FE11BA:
     move.b d0,[SystemType].w
     rts
 L_FE11C0:
-    lea [D_FE0916,pc],a3
+    lea [CopsBusError,pc],a3
     move.l a3,[BusErrorVector].w
-    bsr.w L_FE0AEE
-    bsr.w L_FE0ACC
+    bsr.w Click
+    bsr.w DelayShort
     movea.l #KeyboardVia,a0
     move.b #$C9,[$0018,a0]
     bsr L_FE11E2
@@ -1109,15 +449,15 @@ L_FE11E2:
     movea.l [CopsCodeNext].w,a1
     movea.w #$02C0,a2
 L_FE11EA:
-    bsr.w L_FE0A7E
+    bsr.w ReadCopsCode
     bcs L_FE1258
     cmpi.b #$FF,d0
     bne L_FE121A
-    bsr.w L_FE0A7E
+    bsr.w ReadCopsCode
     bcs L_FE1258
     cmpi.b #$FE,d0
     bne L_FE1238
-    bsr.w L_FE0A7E
+    bsr.w ReadCopsCode
     bcs L_FE1258
     cmpi.b #$C4,d0
     bne L_FE121A
@@ -1189,18 +529,18 @@ ReadClock:
     movea.w #ClockSetting + 6,a2
 L_FE12B2:
     movea.w #ClockSetting - 1,a1
-    bsr.w L_FE0A7E
+    bsr.w ReadCopsCode
     bcs L_FE12E2
     cmpi.b #$80,d0
     bne L_FE12B2
-    bsr.w L_FE0A7E
+    bsr.w ReadCopsCode
     bcs L_FE12E2
     andi.b #$F0,d0
     cmpi.b #$E0,d0
     bne L_FE12B2
     moveq #$05,d1
 L_FE12D4:
-    bsr.w L_FE0A7E
+    bsr.w ReadCopsCode
     bcs L_FE12E2
     subq.w #1,d1
     bne L_FE12D4
@@ -1289,7 +629,7 @@ ReportResults:
 D_FE13AA:
     bsr.w SetBusErrorHandler
     movea.w #InitialStack,a7
-    bsr.w L_FE0886
+    bsr.w ShowScreen
     bsr.w L_FE30DA
     move.l d7,d0
     andi.l #$0E7FFFFF,d0
@@ -1304,7 +644,7 @@ D_FE13AA:
     beq L_FE13E8
     moveq #$29,d0
     bsr.w L_FE14EA
-    bra.w L_FE0780
+    bra.w TestParallelVia
 L_FE13E8:
     bsr.w L_FE16CC
     bsr.w L_FE16CC
@@ -1368,7 +708,7 @@ L_FE145E:
     beq L_FE147E
     moveq #$32,d0
     bsr L_FE14EA
-    bra.w D_FE08B0
+    bra.w TestKeyboardVia
 L_FE147E:
     bsr.w L_FE16CC
     bsr.w L_FE16C8
@@ -1382,7 +722,7 @@ L_FE1494:
     beq L_FE14A2
     moveq #$34,d0
     bsr L_FE14EA
-    bra.w L_FE08EA
+    bra.w StartCops
 L_FE14A2:
     btst #$0E,d7
     beq L_FE14AC
@@ -1513,7 +853,7 @@ L_FE15C4:
     bsr.w L_FE1622
 L_FE15CC:
     bsr.w L_FE11E2
-    bsr.w L_FE0920
+    bsr.w SendFirstCommands
     bsr.w L_FE2FCC
     bra.w L_FE259C
     movea.w #InitialStack,a7
@@ -1616,7 +956,7 @@ L_FE16B8:
     bsr L_FE16C8
     bsr L_FE16C8
     bsr L_FE16CC
-    bsr.w L_FE0AD4
+    bsr.w DelayLong
     bsr.w L_FE30DA
     bra L_FE16E2
 L_FE16C8:
@@ -1628,7 +968,7 @@ L_FE16CE:
     move.w #$00FA,d1
     moveq #$04,d2
     bsr.w Beep
-    bsr.w L_FE0ACC
+    bsr.w DelayShort
     rts
 L_FE16DE:
     clr.l [PowerUpStatus].w
@@ -2152,8 +1492,8 @@ L_FE1C6C:
     movea.l #BootLoad,a2
 L_FE1C82:
     movem.l d0/a0,-[a7]
-    bsr.w L_FE0AAA
-    bsr.w L_FE0AC4
+    bsr.w HoldCopsReset
+    bsr.w ReleaseCopsReset
     clr.b [CopsResetCodes].w
     movem.l [a7]+,d0/a0
     jmp [a2]
@@ -2616,9 +1956,9 @@ L_FE2144:
 L_FE2146:
     movea.l #KeyboardVia,a3
     andi.b #$7F,[a3]
-    bsr.w L_FE0ACC
+    bsr.w DelayShort
     ori.b #$80,[a3]
-    bsr.w L_FE0ACC
+    bsr.w DelayShort
     rts
 L_FE215E:
     move.b d0,d4
@@ -2826,7 +2166,7 @@ L_FE2398:
     addq.b #1,[ParameterCycleMinutes]
     move.b d0,[ParameterLastMinute]
 L_FE23BE:
-    bsr.w L_FE0AD4
+    bsr.w DelayLong
     move.b [ParameterCycleMinutes],d0
     move.b [ParameterCycleInterval],d1
     cmp.b d1,d0
@@ -2965,14 +2305,14 @@ Monitor:
 EnterMonitor:
     movem.l d0/a2-a3,-[a7]
     bsr.w L_FE1D46
-    bsr.w L_FE0AAA
-    bsr.w L_FE0AC4
+    bsr.w HoldCopsReset
+    bsr.w ReleaseCopsReset
     bsr.w L_FE2FCC
     movem.l [a7]+,d0/a2-a3
 L_FE255C:
     movea.w #InitialStack,a7
     movem.l d0/a2-a3,-[a7]
-    bsr.w L_FE0886
+    bsr.w ShowScreen
     bsr.w L_FE30D6
     bsr.w L_FE3168
     movem.l [a7]+,d0/a2
@@ -3061,7 +2401,7 @@ L_FE265E:
     andi.l #$70000000,d7
     move.l [PowerUpStatus].w,d0
     btst #$00,d0
-    bne.w L_FE0780
+    bne.w TestParallelVia
     andi.l #$008FFFFF,d0
     beq.w L_FE16E6
     move.l d0,-[a7]
@@ -3071,9 +2411,9 @@ L_FE265E:
     move.l [a7]+,d0
     btst #$02,d0
     beq L_FE26AE
-    movea.w #$1DF6,a1
+    movea.w #PROCESSOR_ICON,a1
     bsr.w L_FE3574
-    bra.w L_FE0D5C
+    bra.w TestParityLogic
 L_FE26AE:
     lsr.l #7,d0
     tst.b d0
@@ -3333,7 +2673,7 @@ L_FE295E:
     move.l [a7]+,d2
     cmpi.b #$04,d2
     bge L_FE2990
-    movea.w #$1DF6,a1
+    movea.w #PROCESSOR_ICON,a1
     bra L_FE29AC
 L_FE2990:
     cmpi.b #$0A,d2
@@ -3379,11 +2719,11 @@ LoopMemoryTest:
 LoopTests:
     LoopTest Reset::TestChecksum
     LoopTest LoopMmuTest
-    LoopTest L_FE0BA2
-    LoopTest L_FE0D5C
-    LoopTest L_FE0780
-    LoopTest D_FE08B0
-    LoopTest L_FE08EA
+    LoopTest TestRetrace
+    LoopTest TestParityLogic
+    LoopTest TestParallelVia
+    LoopTest TestKeyboardVia
+    LoopTest StartCops
     LoopTest L_FE1008
     LoopTest L_FE110C
     LoopTest L_FE128C
@@ -3784,7 +3124,7 @@ L_FE2D9E:
     lea [D_000486].w,a2
     moveq #$05,d1
 L_FE2DAC:
-    bsr.w L_FE0A7E
+    bsr.w ReadCopsCode
     bcs L_FE2DB6
     subq.w #1,d1
     bne L_FE2DAC
@@ -3817,10 +3157,10 @@ L_FE2E00:
     bra.w SetContrastOff
 D_FE2E08:
     move.l #$0003D090,d0
-    bsr.w L_FE0AE2
+    bsr.w Delay
     moveq #$21,d0
     bsr.w SendCopsCommand
-    bsr.w L_FE0ADC
+    bsr.w DelayForCops
     bsr.w L_FE270C
     lea [D_FE394B,pc],a2
     moveq #$34,d0
@@ -4604,7 +3944,7 @@ L_FE3574:
     rts
 L_FE3588:
     lea [D_FE398B,pc],a2
-    movea.w #$1DF6,a6
+    movea.w #PROCESSOR_ICON,a6
     bra L_FE35AE
 L_FE3592:
     lea [D_FE39CE,pc],a2
@@ -4623,7 +3963,7 @@ L_FE35AE:
     rts
 L_FE35B6:
     bsr L_FE3588
-    movea.w #$1DF6,a5
+    movea.w #PROCESSOR_ICON,a5
     bra L_FE35D4
 L_FE35BE:
     bsr L_FE3592

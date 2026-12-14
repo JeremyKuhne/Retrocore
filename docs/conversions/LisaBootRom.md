@@ -1,12 +1,13 @@
 # The Lisa boot ROM: naming log
 
 `src/Retrocore.Machines.Lisa/Roms/`: the Lisa 2's 16K boot ROM, revision H (341-0175-H and 341-0176-H), as
-`BootRom.asm`, which includes `BootRom.Equates.asm`, `BootRom.Kernel.asm` and `BootRom.Code.asm` and assembles byte
-for byte to the ROM (`LisaBootRomSourceTests`). `BootRom.cfg` places it at `$FE0000` for the editor, which otherwise
-assembles a root into the first 64K. The source is **converted in part**: `BootRom.Kernel.asm`, the vectors, the
-jump table and the kernel tests, is named and documented throughout and opts in to the style checks, as the root and
-the equates do; in `BootRom.Code.asm`, the rest, what the manual documents is named and most labels are still the
-addresses the disassembler gave them, so it does not opt in yet.
+`BootRom.asm`, which includes `BootRom.Equates.asm`, `BootRom.Kernel.asm`, `BootRom.SecondaryTests.asm` and
+`BootRom.Code.asm` and assembles byte for byte to the ROM (`LisaBootRomSourceTests`). `BootRom.cfg` places it at
+`$FE0000` for the editor, which otherwise assembles a root into the first 64K. The source is **converted in part**:
+`BootRom.Kernel.asm` (the vectors, the jump table and the kernel tests) and `BootRom.SecondaryTests.asm` (the
+secondary tests so far, to the parity logic test) are named and documented throughout and opt in to the style
+checks, as the root and the equates do; in `BootRom.Code.asm`, the rest, what the manual documents is named and most
+labels are still the addresses the disassembler gave them, so it does not opt in yet.
 
 ## Sources and citations
 
@@ -83,11 +84,19 @@ The drafter's, recorded for the owner's review.
   writes them, and their contracts say which register. The power-up status's bits are the `StatusBit` enumeration,
   from appendix B, with the ROM's own two at the top (`WARM_START`, `LOOPING`); the scratch area's first long word,
   which the ROM uses as where the next COPS code goes, is `CopsCodeNext`.
+  Note (2026-12-14): `SetContrastOff` and `SoundTone` are now in `BootRom.SecondaryTests.asm` (LB-D6).
+- LB-D6 (2026-12-14). The secondary tests' module, `BootRom.SecondaryTests.asm`, starts at `$FE0774` and grows a
+  PR at a time: the first holds sections 2.6 to 2.9, to `$FE0E01`; the memory tests (`MemoryTests`) start at
+  `$FE0E02`. The
+  VIAs' registers are the `Via` enumeration, by number, with each VIA's stride (`KEYBOARD_VIA_STRIDE`,
+  `PARALLEL_VIA_STRIDE`), so an operand reads as `[KEYBOARD_VIA_STRIDE * Via::INTERRUPT_FLAGS,a0]`. The error codes
+  the ROM saves for a device that bus-errors are written as `STATUS_ERROR_CODE` plus the device's status bit, as
+  appendix A numbers them (40 for bit 0, the MMU, to 60 for bit 20).
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: the secondary tests (sections 2.6
-  on), the boot routines, the monitor and the graphics; the routines' contracts worked out from the code, not
-  copied from appendix C.
+- Naming and documenting the code, module by module, each to `style=strict`: the rest of the secondary tests
+  (sections 2.10 to 2.12), the boot routines, the monitor and the graphics; the routines' contracts worked out from
+  the code, not copied from appendix C.
 - The icons: their compressed form, and which icon each is (appendix A lists them).
 - The variables above `$0480` and at `$0300`, still `D_` names.

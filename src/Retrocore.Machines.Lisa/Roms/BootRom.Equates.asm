@@ -87,6 +87,15 @@ RETURN = $0D
     LOOPING
 .endenum
 
+;; The error code the ROM shows for bit 0 of the power-up status: bits 0 to 20 show as this plus the bit (LBRM84,
+;; appendix A), as the processor board's MMU error shows as 40.
+STATUS_ERROR_CODE = 40
+
+; The test screen.
+
+;; Where the test screen draws the processor board's icon: its offset from <ScreenBase>.
+PROCESSOR_ICON = $1DF6
+
 ; The 68000's exception vectors in low memory, which the ROM points at its own handlers.
 
 ;; The bus error vector, which the ROM points at a handler before touching an address that may not answer.
@@ -316,6 +325,51 @@ KeyboardVia = $FCDD81
 ;; The parallel port's VIA, which also sets the contrast: its registers are at every eighth byte from here.
 ParallelVia = $FCD901
 
+;; The distance between the keyboard VIA's registers.
+KEYBOARD_VIA_STRIDE = 2
+
+;; The distance between the parallel port VIA's registers.
+PARALLEL_VIA_STRIDE = 8
+
+;; A 6522 VIA's registers, by number: each is at its VIA's base plus its number times the VIA's stride.
+.enum Via
+    ;; Port B's output and input.
+    PORT_B
+    ;; Port A's output and input, with the handshake.
+    PORT_A
+    ;; Port B's data direction: a bit set for an output.
+    DIRECTION_B
+    ;; Port A's data direction.
+    DIRECTION_A
+    ;; Timer 1's counter, low byte.
+    TIMER_1_LOW
+    ;; Timer 1's counter, high byte.
+    TIMER_1_HIGH
+    ;; Timer 1's latch, low byte.
+    TIMER_1_LATCH_LOW
+    ;; Timer 1's latch, high byte.
+    TIMER_1_LATCH_HIGH
+    ;; Timer 2's counter, low byte; writing sets its latch.
+    TIMER_2_LOW
+    ;; Timer 2's counter, high byte.
+    TIMER_2_HIGH
+    ;; The shift register.
+    SHIFT
+    ;; The auxiliary control register: the timers', the shift register's and the ports' latching modes.
+    AUXILIARY_CONTROL
+    ;; The peripheral control register: the CA and CB lines' modes.
+    PERIPHERAL_CONTROL
+    ;; The interrupt flags.
+    INTERRUPT_FLAGS
+    ;; The interrupt enables.
+    INTERRUPT_ENABLE
+    ;; Port A's output and input, without the handshake.
+    PORT_A_NO_HANDSHAKE
+.endenum
+
+;; The contrast the ROM sets once the screen can be shown: mid-range (LBRM84, section 2.8).
+DEFAULT_CONTRAST = $80
+
 ; The floppy controller's shared memory: its RAM, which the 68000 sees at the odd bytes of $FCC001-$FCC7FF.
 
 ;; The floppy controller's ROM ID, which its ROM leaves in byte $18 of the shared memory.
@@ -437,3 +491,6 @@ Status = $FCF800
 
 ;; The bit of the <Status> register's low byte that is clear while a hard memory error is latched.
 STATUS_HARD_ERROR = 1
+
+;; The bit of the <Status> register's low byte that is clear while the vertical retrace interrupt is latched.
+STATUS_RETRACE = 2

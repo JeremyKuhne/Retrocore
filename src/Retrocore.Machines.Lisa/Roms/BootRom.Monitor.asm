@@ -35,12 +35,12 @@
     movea.w #InitialStack,a7
     movem.l d0/a2-a3,-[a7]
     bsr.w ShowScreen
-    bsr.w L_FE30D6
-    bsr.w L_FE3168
+    bsr.w ShowDesktop
+    bsr.w DrawAlertBox
     movem.l [a7]+,d0/a2
     move.l a2,d1
     beq Code
-    bsr.w L_FE352C
+    bsr.w ShowAlertIcon
 
     ; The error code: below the icon, or at the icon's place without one.
     Code:
@@ -58,7 +58,7 @@
     movea.l [a7]+,a3
     move.l a3,d0
     beq CustomerMode
-    bsr.w L_FE36DA
+    bsr.w ShowMessage
     ; Falls into CustomerMode.
 .endproc
 
@@ -85,7 +85,7 @@
     lea [ContinueText,pc],a3
     movea.w #$2CE8,a2
     clr.l d1
-    bsr.w L_FE327A
+    bsr.w AddButton
     bra RestartButton
     Fatal:
     bset #$01,[RomFlags].w
@@ -97,14 +97,14 @@
     lea [RestartText,pc],a3
     movea.w #$1C08,a2
     clr.l d1
-    bsr.w L_FE327A
+    bsr.w AddButton
     StartupButton:
     movea.w #$3A36,a1
     move.w #$00F2,d0
     lea [StartupFromText,pc],a3
     movea.w #$3DC8,a2
     moveq #-$01,d1
-    bsr.w L_FE327A
+    bsr.w AddButton
     bsr.w ShowPointer
     bset #$05,[RomFlags].w
     Choose:
@@ -113,7 +113,7 @@
     bsr.w HidePointer
     cmpi.b #$F2,d0
     bne NotStartup
-    bsr.w L_FE30DA
+    bsr.w DrawDesktop
     bra.w BootMenu
     NotStartup:
     btst #$00,[RomFlags].w
@@ -144,7 +144,7 @@
     bne NotContinue
     cmpi.b #$F1,d0
     bne NotContinue
-    bsr.w L_FE30DA
+    bsr.w DrawDesktop
     andi.l #$70000000,d7
     move.l [PowerUpStatus].w,d0
     btst #$00,d0
@@ -152,14 +152,14 @@
     andi.l #$008FFFFF,d0
     beq.w StartBoot::Choose
     move.l d0,-[a7]
-    bsr.w L_FE3180
+    bsr.w ShowTestingAlert
     move.b #$70,d0
     bsr.w SendCopsCommand
     move.l [a7]+,d0
     btst #$02,d0
     beq NotVideo
     movea.w #PROCESSOR_ICON,a1
-    bsr.w L_FE3574
+    bsr.w InvertIcon
     bra.w TestParityLogic
     NotVideo:
     lsr.l #7,d0
@@ -169,7 +169,7 @@
     tst.b d0
     beq IoBoard
     movea.w #IO_BOARD_ICON,a1
-    bsr.w L_FE3574
+    bsr.w InvertIcon
     bra.w TestFloppyController
     IoBoard:
     tst.b [HardErrorDetectOn]
@@ -245,7 +245,7 @@
 ;; The monitor's service mode (LBRM84, section 4.2), from the customer mode's Apple-S: the service mode's window and
 ;; the options menu, then each choice by its key or the mouse.
 .proc ServiceMode
-    bsr.w L_FE30DA
+    bsr.w DrawDesktop
     bsr.w ShowServiceWindow
     bsr.w ShowOptions
     bsr.w ShowPointer
@@ -293,7 +293,7 @@
     movea.w #$0658,a2
     lea [OptionTexts,pc],a3
     lea [OptionKeys,pc],a4
-    bsr.w L_FE336A
+    bsr.w AddMenuItems
     rts
 .endproc
 
@@ -304,14 +304,14 @@
 .proc PullDownMenu
     movem.l d0-d1,-[a7]
     bset #$07,[RomFlags].w
-    bsr.w L_FE3114
+    bsr.w ClearMenuBar
     addq.w #2,d1
     movea.w #$05A2,a1
-    bsr.w L_FE31E6
+    bsr.w DrawShadowBox
     movea.w #$0111,a1
-    bsr.w L_FE3406
+    bsr.w PlaceOf
     clr.l d1
-    bsr.w L_FE3634
+    bsr.w ShowLocalized
     suba.l a2,a3
     move.l a3,d2
     addq.w #2,d2
@@ -320,7 +320,7 @@
     moveq #$0E,d1
     moveq #-$01,d2
     suba.w #$005B,a1
-    bsr.w L_FE312E
+    bsr.w InvertBox
     movem.l [a7]+,d0-d1
     rts
 .endproc
@@ -331,7 +331,7 @@
     moveq #$42,d0
     move.l #$00000140,d1
     lea [ServiceModeText,pc],a3
-    bsr.w L_FE31C6
+    bsr.w DrawWindow
     move.w #$003E,[OutputLine].w
     move.w #$0018,[OutputColumn].w
     rts
@@ -459,7 +459,7 @@
     bsr.w NewLine
     lea [TestMenuText,pc],a3
     moveq #$18,d4
-    bsr.w L_FE3700
+    bsr.w ShowText
     lea [TestPrompt,pc],a3
     bsr.w Prompt
     bcs.w What
@@ -477,8 +477,8 @@
     subq.w #1,d2
     bmi.w What
     move.l d2,-[a7]
-    bsr.w L_FE30DA
-    bsr.w L_FE3180
+    bsr.w DrawDesktop
+    bsr.w ShowTestingAlert
     move.l [a7]+,d2
     cmpi.b #$04,d2
     bge NotProcessor
@@ -497,7 +497,7 @@
     Slots:
     movea.w #SLOTS_ICON,a1
     Run:
-    bsr.w L_FE3574
+    bsr.w InvertIcon
     add.w d2,d2
     bset #StatusBit::LOOPING,d7
     lea [LoopTests,pc],a0
@@ -614,7 +614,7 @@ LoopTests:
 ;; The service mode's Power Cycle option (LBRM84, section 4.2.6): redraws the desktop and starts power cycling at
 ;; its first pass.
 .proc ServicePowerCycle
-    bsr.w L_FE30DA
+    bsr.w DrawDesktop
     bra.w PowerCycle::FirstPass
 .endproc
 
@@ -644,13 +644,13 @@ LoopTests:
 ;; Keeps: d5, d6, a2
 .proc Prompt
     movem.l d5-d6/a2,-[a7]
-    bsr.w L_FE31B2
+    bsr.w DrawDialogBox
     move.w #$0018,d5
     move.w #$0018,d6
-    bsr.w L_FE3418
+    bsr.w TextLength
     addq.w #2,d2
     move.w d2,[InputColumn].w
-    bsr.w L_FE3700
+    bsr.w ShowText
     bsr.w ReadLine
     movem.l [a7]+,d5-d6/a2
     rts
@@ -688,7 +688,7 @@ LoopTests:
     Store:
     addq.w #1,d3
     bsr.w StoreCharacter
-    bsr.w L_FE373A
+    bsr.w ShowCharacter
     bra Key
     Done:
     rts
@@ -702,7 +702,7 @@ LoopTests:
     movem.l d0-d2/a0,-[a7]
     moveq #$48,d5
     moveq #$18,d6
-    bsr.w L_FE371A
+    bsr.w ScreenAddress
     movea.l a6,a0
     adda.w #$0384,a0
     move.w #$001B,d2
@@ -716,7 +716,7 @@ LoopTests:
     bgt Copy
     addq.w #1,d5
     moveq #$18,d6
-    bsr.w L_FE371A
+    bsr.w ScreenAddress
     movea.l a6,a0
     adda.w #$0384,a0
     subq.w #1,d1
@@ -761,7 +761,7 @@ LoopTests:
 ;; Out: d0 = a space
 .proc EraseCharacter
     move.w #$0020,d0
-    bsr.w L_FE373A
+    bsr.w ShowCharacter
     subq.w #1,d6
     rts
 .endproc
@@ -864,11 +864,11 @@ LoopTests:
 ;; Keeps: d0, d5, d6
 .proc ShowDialogMessage
     movem.l d0/d5-d6,-[a7]
-    bsr.w L_FE31B2
+    bsr.w DrawDialogBox
     move.w #$0018,d5
     move.w #$0018,d6
-    bsr.w L_FE371A
-    bsr.w L_FE3700
+    bsr.w ScreenAddress
+    bsr.w ShowText
     movem.l [a7]+,d0/d5-d6
     rts
 .endproc
@@ -882,7 +882,7 @@ LoopTests:
     move.l #$00000708,d1
     addi.l #$00000168,d1
     adda.l d1,a5
-    bsr.w L_FE30EE
+    bsr.w FillGray
     rts
 .endproc
 
@@ -1220,16 +1220,16 @@ LoopTests:
     Box:
     moveq #-$01,d2
     movem.l d0-d2/a1,-[a7]
-    bsr.w L_FE312E
+    bsr.w InvertBox
     movem.l [a7]+,d0-d2/a1
     btst #$06,[RomFlags].w
     beq NotButton
-    bsr.w L_FE32F8
+    bsr.w DrawButton
     bra Done
     NotButton:
     btst #$07,[RomFlags].w
     beq Done
-    bsr.w L_FE3342
+    bsr.w DrawMenuSides
     Done:
     bsr.w ShowPointer
     movem.l [a7]+,d0-d4/a1

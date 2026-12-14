@@ -189,7 +189,7 @@ SetContrast:
 ;; The screen memory is tested: redraws the screen, shows the revision, sets the default contrast, and goes on to the
 ;; keyboard VIA (LBRM84, section 2.8).
 ScreenTested:
-    bsr.w L_FE30D6
+    bsr.w ShowDesktop
     bsr ShowRevision
     lea [TestKeyboardVia,pc],a4
     bra.w SetDefaultContrast
@@ -226,7 +226,7 @@ ScreenTested:
     move.b [RomRevision,pc],d0
     moveq #ROW,d5
     moveq #COLUMN,d6
-    bsr.w L_FE373A
+    bsr.w ShowCharacter
     rts
 .endproc
 
@@ -649,11 +649,11 @@ Click:
     bra.w ReportResults
 .endproc
 
-;; Draws the test screen, marks the processor board's icon, then tests the video.
+;; Shows the testing alert, marks the processor board's icon, then tests the video.
 TestVideo:
-    bsr.w L_FE3180
+    bsr.w ShowTestingAlert
     movea.w #PROCESSOR_ICON,a1
-    bsr.w L_FE3574
+    bsr.w InvertIcon
     ; Falls into TestRetrace.
 
 ;; Tests the video (LBRM84, section 2.9): the vertical retrace interrupt latches, in time, and clears; then the serial
@@ -933,7 +933,7 @@ KasText:
     Passed:
     tst.l d7
     bmi.w TestParityLogic
-    bsr.w L_FE35B6
+    bsr.w CheckProcessorIcon
     bra MemoryTests
 
     ; The nonmaskable interrupt's handler meanwhile.
@@ -955,7 +955,7 @@ KeyboardViaBusError:
 ;; one, reports the results.
 .proc MemoryTests
     movea.w #MEMORY_ICON,a1
-    bsr.w L_FE3574
+    bsr.w InvertIcon
     bsr.w SetBusErrorHandler
 
     ; The passes; D5 counts them.
@@ -990,7 +990,7 @@ KeyboardViaBusError:
     bmi Start
     btst #StatusBit::MEMORY_ERROR,d7
     bne.w ReportResults
-    bsr.w L_FE35BE
+    bsr.w CheckMemoryIcon
     lea [Exceptions::NonMaskable,pc],a3
     move.l a3,[NmiVector].w
     bra.w TestIoBoard
@@ -1231,7 +1231,7 @@ ReadErrorLatch:
 ;; Marks the I/O board's icon, then tests the serial controller.
 TestIoBoard:
     movea.w #IO_BOARD_ICON,a1
-    bsr.w L_FE3574
+    bsr.w InvertIcon
     ; Falls into TestSerial.
 
 ;; Tests the serial controller (LBRM84, section 2.11): channel A's interrupt vector register holds every value; then,
@@ -1424,7 +1424,7 @@ ResetScc:
     moveq #ROW,d5
     move.w #COLUMN,d6
     moveq #'/',d0
-    bsr.w L_FE373A
+    bsr.w ShowCharacter
     move.b [FloppyRomId - FloppyShared,a0],d0
     move.b d0,[DiskRomId].w
     moveq #$02,d1
@@ -1647,7 +1647,7 @@ BootKeysEnd:
     bmi TestClock
     btst #StatusBit::CLOCK_ERROR,d7
     bne.w ReportResults
-    bsr.w L_FE35C6
+    bsr.w CheckIoBoardIcon
     bra TestSlots
 .endproc
 
@@ -1693,7 +1693,7 @@ BootKeysEnd:
 ;; Marks the I/O slots' icon, then checks the slots.
 TestSlots:
     movea.w #SLOTS_ICON,a1
-    bsr.w L_FE3574
+    bsr.w InvertIcon
     ; Falls into TestSlotCards.
 
 ;; Checks the I/O slots (LBRM84, section 2.12): reads each card's ID, checks its ROM and runs its status routine;
@@ -1703,7 +1703,7 @@ TestSlots:
     bsr ReadSlotCards
     tst.l d7
     bmi TestSlotCards
-    bsr.w L_FE35CE
+    bsr.w CheckSlotsIcon
     bra.w ReportResults
 .endproc
 
@@ -1832,7 +1832,7 @@ TestSlots:
     bsr.w SetBusErrorHandler
     movea.w #InitialStack,a7
     bsr.w ShowScreen
-    bsr.w L_FE30DA
+    bsr.w DrawDesktop
     move.l d7,d0
     andi.l #ERRORS,d0
     tst.l d0
@@ -1971,7 +1971,7 @@ TestSlots:
 
     ; Shows the error and sets the tests looping, for the caller to repeat the test.
     ShowAndLoop:
-    bsr.w L_FE34DA
+    bsr.w ShowCrossedIcon
     bsr.w ShowErrorCode
     bset #StatusBit::LOOPING,d7
     rts
@@ -2041,7 +2041,7 @@ TestSlots:
     MemoryShown:
     move.l d7,[PowerUpStatus].w
     lea [MemoryBoardImage,pc],a2
-    bsr.w L_FE3450
+    bsr.w ShowNumberedIcon
     bra Shown
 
     ; An I/O slot: high, low, low, with the slot numbered on the icon and the error the slot check left.
@@ -2063,12 +2063,12 @@ TestSlots:
     moveq #$01,d1
     SlotCode:
     move.b [DeviceError].w,d0
-    bsr.w L_FE3450
+    bsr.w ShowNumberedIcon
     bra Shown
 
     ; Shows the icon at A2 and the error code in D0, then enters the monitor's customer mode.
     ShowError:
-    bsr.w L_FE34DA
+    bsr.w ShowCrossedIcon
     Shown:
     move.l d7,[PowerUpStatus].w
     bsr.w ShowErrorCode
@@ -2101,7 +2101,7 @@ TestSlots:
     beq MouseNotAsked
     lea [MouseImage,pc],a2
     Warn:
-    bsr.w L_FE3556
+    bsr.w ShowQuestionedIcon
     bra.w WarnDisconnected
     MouseNotAsked:
     bclr #StatusBit::MOUSE_DISCONNECTED,d7
@@ -2208,7 +2208,7 @@ ShowHexLine:
     subi.b #$09,d0
     ori.b #'@',d0
     Show:
-    bsr.w L_FE373A
+    bsr.w ShowCharacter
     move.l [a7]+,d0
     rts
 .endproc
@@ -2220,7 +2220,7 @@ WarnDisconnected:
     bsr HighTone
     bsr LowTone
     bsr.w DelayLong
-    bsr.w L_FE30DA
+    bsr.w DrawDesktop
     bra StartBoot::KeepStatus
 
 ;; Sounds the error tones' high tone, then waits.

@@ -12,9 +12,9 @@
 ;;
 ;; Apple's Lisa Boot ROM Manual (LBRM84) describes this revision: its tests in the order they run, the jump table's
 ;; routines and the memory the ROM saves its results in. The names are this source's own, as no listing of the ROM
-;; is at hand; the manual's descriptions name the routines it documents, and most other labels are still the
-;; addresses the disassembler gave them. Apple's own source was six files: equates, the kernel tests, the secondary
-;; tests, booting, the monitor and graphics (LBRM84, appendix E).
+;; is at hand, the manual's descriptions naming the routines it documents. Apple's own source was six files: equates,
+;; the kernel tests, the secondary tests, booting, the monitor and graphics (LBRM84, appendix E), as this one is,
+;; with the data in its own file.
 ;;
 ;; Maintained by hand. LisaBootRomSourceTests check that it assembles byte-identically to the boot ROM.
 
@@ -28,4 +28,5 @@
 .include "BootRom.SecondaryTests.asm"
 .include "BootRom.Boot.asm"
 .include "BootRom.Monitor.asm"
+.include "BootRom.Graphics.asm"
 .include "BootRom.Code.asm"

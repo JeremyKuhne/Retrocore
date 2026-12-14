@@ -121,8 +121,8 @@
     ; The monitor; with power cycling on, turns it off and shows its passes, the time and its floppy errors.
     bclr #$00,[RomFlags].w
     bset #$01,[RomFlags].w
-    bsr.w L_FE3114
-    bsr.w L_FE3164
+    bsr.w ClearMenuBar
+    bsr.w StartAlert
     lea [ParameterMemoryBusError,pc],a3
     move.l a3,[BusErrorVector].w
     bsr.w CheckParameterMemory
@@ -134,7 +134,7 @@
     clr.b [ParameterBootDevice]
     bclr #$06,[ParameterOptions]
     lea [LoopCountText,pc],a3
-    bsr.w L_FE3700
+    bsr.w ShowText
     movea.l #ParameterLoopCount,a0
     movep.w [$0000,a0],d0
     moveq #$04,d1
@@ -407,7 +407,7 @@ WriteChecksum:
     bcs.w ContinueTests::CopsError
     bsr.w ChooseBootDevice
     bsr.w HidePointer
-    bsr.w L_FE30DA
+    bsr.w DrawDesktop
     bra.w StartBoot::Choose
 .endproc
 
@@ -430,7 +430,7 @@ WriteChecksum:
     bsr.w ShowWait
     bsr.w WaitHardDiskWarmUp
     movem.l d0/a0,-[a7]
-    bsr.w L_FE30DA
+    bsr.w DrawDesktop
     movem.l [a7]+,d0/a0
     tst.b d0
     bne Restore
@@ -485,7 +485,7 @@ WriteChecksum:
     move.w d0,[$00,a0,d2.w]
     bsr.w KeyCharacter
     move.w d0,d4
-    bsr.w L_FE3406
+    bsr.w PlaceOf
     mulu #$0008,d6
     move.w d6,[$02,a0,d2.w]
     move.w d5,[$04,a0,d2.w]
@@ -500,22 +500,22 @@ WriteChecksum:
     adda.l [ScreenBase].w,a6
     tst.b d3
     bpl Uncompressed
-    bsr.w L_FE35E2
+    bsr.w DecompressIcon
     lea [FloppyImage,pc],a0
     cmpa.l a0,a2
     bne Key
     movea.l a1,a5
-    bsr.w L_FE3464
+    bsr.w ShowIconNumber
     bra Key
     Uncompressed:
-    bsr.w L_FE3424
+    bsr.w DrawIcon
     Key:
     adda.w #$0445,a1
-    bsr.w L_FE3406
+    bsr.w PlaceOf
     clr.w d0
-    bsr.w L_FE373A
+    bsr.w ShowCharacter
     move.w d4,d0
-    bsr.w L_FE373A
+    bsr.w ShowCharacter
     movea.w [MenuItemBox].w,a1
     adda.w #$0BF4,a1
     move.w a1,[MenuItemBox].w
@@ -542,7 +542,7 @@ WriteChecksum:
     bsr.w AddBootMenuItem
     lea [SlotCardImage,pc],a2
     movea.l a1,a5
-    bsr.w L_FE3464
+    bsr.w ShowIconNumber
     bra Done
     Icons:
     bsr CountSlotIcons
@@ -709,9 +709,9 @@ WriteChecksum:
     cmpi.b #$07,d0
     bne NotInserted
     lea [InsertDisketteImage,pc],a2
-    bsr.w L_FE352C
+    bsr.w ShowAlertIcon
     movea.w #$287E,a5
-    bsr.w L_FE3464
+    bsr.w ShowIconNumber
     bra.w ShowBootError::Tones
     NotInserted:
     cmpi.b #$17,d0
@@ -721,11 +721,11 @@ WriteChecksum:
     cmpi.b #$4B,d0
     bne IoBoard
     Diskette:
-    bsr.w L_FE3450
+    bsr.w ShowNumberedIcon
     bra Code
     IoBoard:
     lea [IoBoardImage,pc],a2
-    bsr.w L_FE34DA
+    bsr.w ShowCrossedIcon
     Code:
     bra.w ShowBootError
 .endproc
@@ -960,7 +960,7 @@ FloppyBootFailed:
 ;; Out: a2 = <WaitImage>
 .proc ShowWait
     lea [WaitImage,pc],a2
-    bsr.w L_FE352C
+    bsr.w ShowAlertIcon
     rts
 .endproc
 
@@ -1030,10 +1030,10 @@ FloppyBootFailed:
     bne Show
     btst #StatusBit::BOOT_KEY,d7
     bne Show
-    bsr.w L_FE30DA
+    bsr.w DrawDesktop
     bra.w StartBoot::NotMonitor
     Show:
-    bsr.w L_FE34DA
+    bsr.w ShowCrossedIcon
     ; Falls into ShowBootError.
 .endproc
 
@@ -1048,7 +1048,7 @@ FloppyBootFailed:
     bsr.w HighTone
     bsr.w HighTone
     bsr.w HighTone
-    bsr.w L_FE3114
+    bsr.w ClearMenuBar
     andi.b #$FC,[RomFlags].w
     bset #$00,[RomFlags].w
     bra.w CustomerMode
@@ -1387,7 +1387,7 @@ HardDiskBootFailed:
     Slot3:
     moveq #$03,d1
     Show:
-    bsr.w L_FE3450
+    bsr.w ShowNumberedIcon
     bra.w ShowBootError
 .endproc
 
@@ -1493,7 +1493,7 @@ HardDiskBootFailed:
 
     ; Each pass: draws the alert box, and the interval toggled by the mouse button.
     Pass:
-    bsr.w L_FE3164
+    bsr.w StartAlert
     btst #$02,[RomFlags].w
     beq Count
     move.b [ParameterCycleInterval],d0
@@ -1525,7 +1525,7 @@ HardDiskBootFailed:
     bne.w Report
     clr.b [ParameterFloppyMinutes]
     lea [DriveTestText,pc],a3
-    bsr.w L_FE36F6
+    bsr.w ShowTextLine
     moveq #$0C,d6
     lea [FloppyBusError,pc],a3
     move.l a3,[BusErrorVector].w
@@ -1551,7 +1551,7 @@ HardDiskBootFailed:
     bcc Done
     Failed:
     lea [FloppyTestFailedText,pc],a3
-    bsr.w L_FE36F6
+    bsr.w ShowTextLine
     moveq #$0C,d6
     cmpi.b #$27,d0
     beq.w FloppyTimeout
@@ -1567,7 +1567,7 @@ HardDiskBootFailed:
     ; The interval, the pass counted, the run time, and the minutes counted.
     Report:
     lea [PowerCyclingText,pc],a3
-    bsr.w L_FE3700
+    bsr.w ShowText
     move.b [ParameterCycleInterval],d0
     bsr.w DisplayErrorCode
     moveq #$0C,d6
@@ -1639,7 +1639,7 @@ HardDiskBootFailed:
     moveq #$3E,d0
     ShowError:
     lea [IoBoardImage,pc],a2
-    bsr.w L_FE34DA
+    bsr.w ShowCrossedIcon
     bsr.w ShowErrorCode
     bra.w CustomerMode
     FloppyTimeout:
@@ -1705,7 +1705,7 @@ HardDiskBootFailed:
 ;; Out: d5 = 10 lines lower; d6 = 12
 .proc ShowRunTime
     lea [TimeText,pc],a3
-    bsr.w L_FE3700
+    bsr.w ShowText
     addq.w #1,d6
     bsr.w ReadClock
     move.l [ClockSetting + 2].w,d0
@@ -1737,7 +1737,7 @@ HardDiskBootFailed:
 .proc ShowFloppyErrorCount
     movem.l d0-d1/a3,-[a7]
     lea [FloppyErrorCountText,pc],a3
-    bsr.w L_FE3700
+    bsr.w ShowText
     movea.l #ParameterFloppyErrors,a3
     movep.w [$0000,a3],d0
     moveq #$04,d1

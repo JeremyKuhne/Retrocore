@@ -340,6 +340,9 @@ PointerSaveLines = $000526
 ;; The screen address of its first long word, a long word.
 PointerSaveAddress = $000528
 
+;; The offset from <ScreenBase> of the byte to the right of the last button's bottom line, which <DrawButton> sets.
+ButtonCorner = $00052C
+
 ;; The lowest column <BackColumn> goes back to: <Prompt> sets it to the prompt's length plus 3, though the prompt
 ;; starts at column 24; the count of characters read keeps a backspace from going past the input anyway.
 InputColumn = $00052E

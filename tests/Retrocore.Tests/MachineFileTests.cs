@@ -127,6 +127,11 @@ public sealed partial class MachineFileTests
         ((string?)written["media"]?["disk0"]?["sha256"]).Should().Be("00");
         ((string?)written["run"]?["shift"]).Should().Be("held");
 
+        // The same kind of run from another file keeps nothing said of the old file.
+        machine.Run = new MachineRun("disk", "Games/Revs.ssd");
+        machine.Save(path).Should().BeTrue();
+        Object(File.ReadAllText(path))["run"]?.AsObject().Select(pair => pair.Key).Should().Equal("kind", "path");
+
         // A run of another kind is the user's new choice, which keeps nothing of the old one.
         machine.Run = new MachineRun("tape", "Games/Elite.uef");
         machine.Save(path).Should().BeTrue();
@@ -183,6 +188,18 @@ public sealed partial class MachineFileTests
         File.WriteAllText(path, text);
         Action read = () => MachineFile.Read(path);
         read.Should().Throw<InvalidDataException>().WithMessage(message).WithMessage($"*{Path.GetFileName(path)}*");
+    }
+
+    /// <summary>
+    ///  A machine's name cannot be changed to one a machine file cannot have.
+    /// </summary>
+    [TestMethod]
+    public void NameMustBeOne()
+    {
+        MachineFile machine = MachineFile.Create("Pat's", "c64");
+        Action blank = () => machine.Name = "  ";
+        blank.Should().Throw<ArgumentException>();
+        machine.Name.Should().Be("Pat's");
     }
 
     /// <summary>

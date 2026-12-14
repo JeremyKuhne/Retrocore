@@ -37,8 +37,10 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   The id is the machine's recovery id, so its journal and its built disks' histories carry on under it. A file
 ///   whose <c>format</c> is newer than this version's is read, and refused for writing (<see cref="IsReadOnly"/>).
-///   What a later version writes and this one does not know is kept as it was when the file is written again. The
-///   file is written atomically, and only when what it holds changes.
+///   What a later version writes and this one does not know is kept as it was when the file is written again: at the
+///   top, inside <c>cards</c>, <c>settings</c> and <c>media</c>, which are kept whole, and inside <c>run</c> while it
+///   runs the same kind of thing from the same file; a run changed or taken out keeps none of it. The file is written
+///   atomically, and only when what it holds changes.
 ///  </para>
 /// </remarks>
 internal sealed partial class MachineFile
@@ -69,12 +71,14 @@ internal sealed partial class MachineFile
     // The file as it was read, for the keys this version does not know.
     private readonly JsonObject _read;
 
+    private string _name;
+
     private MachineFile(JsonObject read, int format, string id, string name, string machine)
     {
         _read = read;
+        _name = name;
         Format = format;
         Id = id;
-        Name = name;
         Machine = machine;
     }
 
@@ -96,7 +100,16 @@ internal sealed partial class MachineFile
     /// <summary>
     ///  Gets or sets the machine's name.
     /// </summary>
-    internal string Name { get; set; }
+    /// <exception cref="ArgumentException">The name is empty or only spaces.</exception>
+    internal string Name
+    {
+        get => _name;
+        set
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(value);
+            _name = value;
+        }
+    }
 
     /// <summary>
     ///  Gets or sets what the machine is for, or null.
@@ -131,7 +144,9 @@ internal sealed partial class MachineFile
     /// <param name="name">Its name.</param>
     /// <param name="machine">Its catalog machine.</param>
     /// <returns>The machine, not yet written.</returns>
-    /// <exception cref="ArgumentException">The name is empty, or the catalog has no such machine.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The name is empty or only spaces, or the catalog has no such machine.
+    /// </exception>
     internal static MachineFile Create(string name, string machine) => Create(name, machine, Guid.NewGuid().ToString("D"));
 
     /// <summary>
@@ -143,7 +158,7 @@ internal sealed partial class MachineFile
     /// <param name="id">Its id.</param>
     /// <returns>The machine, not yet written.</returns>
     /// <exception cref="ArgumentException">
-    ///  The name is empty, the catalog has no such machine, or the id is not one a journal takes.
+    ///  The name is empty or only spaces, the catalog has no such machine, or the id is not one a journal takes.
     /// </exception>
     internal static MachineFile Create(string name, string machine, string id)
     {
@@ -275,11 +290,12 @@ internal sealed partial class MachineFile
         return root.ToJsonString(s_indented);
     }
 
-    // The run as it is written, keeping what a later version wrote in the run it was read with, while it is that kind.
+    // The run as it is written, keeping what a later version wrote in the run it was read with while it runs the same
+    // kind of thing from the same file, so nothing said of an old file, such as its hash, follows a new one.
     private JsonObject RunToJson(MachineRun run)
     {
         JsonObject written = run.ToJson();
-        if (_read["run"] is JsonObject read && (string?)read["kind"] == run.Kind)
+        if (_read["run"] is JsonObject read && (string?)read["kind"] == run.Kind && (string?)read["path"] == run.Path)
         {
             foreach ((string key, JsonNode? value) in read)
             {
@@ -322,13 +338,14 @@ internal sealed partial class MachineFile
     ///  settings and media as the <c>machineState</c>. The variables a favorite's paths can hold are put in, as VS Code
     ///  puts them in a launch: <c>${workspaceFolder}</c>, <c>${workspaceFolderBasename}</c>, <c>${userHome}</c> and
     ///  <c>${env:NAME}</c>; any other is left as it is. The launch's <c>type</c> and <c>request</c>, which VS Code reads
-    ///  and the debug host does not, are left out.
+    ///  and the debug host does not, are not added.
     /// </summary>
     /// <param name="folders">The user's folders and variables, for <c>${userHome}</c> and <c>${env:NAME}</c>.</param>
     /// <param name="workspaceFolder">The workspace's folder, or null when there is none.</param>
     /// <returns>The launch options.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The catalog has no such machine, or the run is not one this version knows, as a newer version's may be.
+    ///  The catalog has no such machine, or the run is not one this version can make: of a kind it does not know, as a
+    ///  newer version's may be, without a file, or with a DOS other than 3.2.
     /// </exception>
     internal JsonObject Launch(PlaceFolders folders, string? workspaceFolder)
     {
@@ -389,7 +406,8 @@ internal sealed partial class MachineFile
         if (name == "workspaceFolder" && workspaceFolder is not null) { return workspaceFolder; }
         if (name == "workspaceFolderBasename" && workspaceFolder is not null)
         {
-            // As VS Code's: the text after the last separator, either one, on any system.
+            // As the extension's favorites have it (favorite.ts, resolveVariables): the text after the last separator,
+            // either one, on any system, so a folder given with a separator at its end has none.
             return workspaceFolder.Split('/', '\\')[^1];
         }
 

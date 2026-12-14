@@ -18,7 +18,7 @@
 
     ; Boots keeping the power-up status, after a warning that the keyboard or the mouse is disconnected.
     KeepStatus:
-    bsr.w L_FE2FCC
+    bsr.w ResetPointer
 
     ; The boot device, into D0: the one a key sequence chose, saving power cycling's in parameter memory; the boot
     ; menu for another key; otherwise the one parameter memory gives when its checksum is good.
@@ -401,12 +401,12 @@ WriteChecksum:
 
     ; The choice: the item's boot key gives the device.
     Choose:
-    bsr.w L_FE300E
+    bsr.w ShowPointer
     bset #$05,[RomFlags].w
-    bsr.w L_FE2C46
+    bsr.w WaitForChoice
     bcs.w ContinueTests::CopsError
     bsr.w ChooseBootDevice
-    bsr.w L_FE2FEA
+    bsr.w HidePointer
     bsr.w L_FE30DA
     bra.w StartBoot::Choose
 .endproc

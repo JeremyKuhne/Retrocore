@@ -6,10 +6,9 @@
 (`LisaBootRomSourceTests`). `BootRom.cfg` places it at `$FE0000` for the editor, which otherwise assembles a root into
 the first 64K. The source is **converted in part**: `BootRom.Kernel.asm` (the vectors, the jump table and the kernel
 tests), `BootRom.SecondaryTests.asm` (the secondary tests and the results they end with), `BootRom.Boot.asm` (booting
-and power cycling) and `BootRom.Monitor.asm` (the monitor, so far its customer and service modes and the line input they
-read) are named and documented throughout and opt in to the style checks, as the root and the equates do; in
-`BootRom.Code.asm`, the rest, what the manual documents is named and most labels are still the addresses the
-disassembler gave them, so it does not opt in yet.
+and power cycling) and `BootRom.Monitor.asm` (the monitor) are named and documented throughout and opt in to the style
+checks, as the root and the equates do; in `BootRom.Code.asm`, the rest, what the manual documents is named and most
+labels are still the addresses the disassembler gave them, so it does not opt in yet.
 
 ## Sources and citations
 
@@ -178,10 +177,23 @@ The drafter's, recorded for the owner's review.
   `ReportResults`' local `CustomerMode` and `StartBoot`'s local `EnterMonitor`, both of which go to the customer mode,
   became `ToCustomerMode`, so that neither hides a proc. Call Program loads D0-D7 and A0-A5 from the save area, where
   the manual says A0-A3.
+  Note (2026-12-14): the monitor's input has joined `BootRom.Monitor.asm` too; `BootRom.Code.asm` now starts at the
+  graphics (LB-D15).
+- LB-D15 (2026-12-14). The monitor's input, `$FE2C46`-`$FE30D5`, ends `BootRom.Monitor.asm`: `WaitForChoice`, which the
+  customer and service modes and the boot menu wait on, `ReadInputCode` and `ReadCopsByte` (the COPS's codes, with the
+  clock's reading in `ClockData` and the power switch's `SwitchPowerOff`), `ItemAtPointer`, `HighlightKey` and
+  `ToggleItem` (the menu's items), and the mouse pointer (`MovePointer`, `CenterMouse`, `ResetPointer`, `HidePointer`,
+  `ShowPointer`, with the `Mouse` and `Pointer` variables at `$0486` to `$052B`); `BootRom.Code.asm` now starts at the
+  graphics (`$FE30D6`). A COPS failure's code (`$80` `$FE` or `$FF`) comes back from `ReadInputCode` as error 52 or 53
+  with carry set, as a key up's code does too; `WaitForChoice` skips both, and returns with carry clear on every path,
+  so `ContinueTests::CopsError`, its callers' branch on carry, is never reached. A slow mouse move (X and Y together at
+  most 8) moves the pointer X across and 5/8 of Y down, a faster one 3/2 of X across and Y down. The power switch (`$80`
+  `$FB`) ejects both disks and has the COPS turn the power off (`$21`); if the power stays on, it reports error 52.
+  `SwitchPowerOff` is not `PowerOff`, which `PowerCycle` has as a local.
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: the rest of the monitor (its input, from
-  `$FE2C46`) and the graphics; the routines' contracts worked out from the code, not copied from appendix C.
+- Naming and documenting the code, module by module, each to `style=strict`: the graphics and the data; the routines'
+  contracts worked out from the code, not copied from appendix C.
 - The icons: which icon each of the unnamed ones is (appendix A lists them), decoding them as LB-D10 describes.
-- The variables above `$0480`, still `D_` names.
+- `D_00052C`, which the alert's buttons' drawing keeps, still a `D_` name.

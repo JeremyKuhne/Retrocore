@@ -288,6 +288,58 @@ InitialStack = $000480
 
 ; The ROM's variables above its stack.
 
+;; The clock's reading, as the monitor's input last read it from the COPS: the reset code's $Ex and the five bytes
+;; after it.
+ClockData = $000480
+
+;; The clock's reading's size.
+CLOCK_DATA_SIZE = 6
+
+;; The mouse's place across, in pixels, which <MovePointer> moves.
+MouseX = $000486
+
+;; The mouse's place down, in pixels.
+MouseY = $000488
+
+;; The mouse's last move across, a signed byte from the COPS.
+MouseDeltaX = $00048A
+
+;; The mouse's last move down, a signed byte.
+MouseDeltaY = $00048B
+
+;; The most a move across and down together can be and still be slow, for <MovePointer>.
+MouseFastMove = $00048E
+
+;; The pointer's hot spot across from its left, in pixels.
+PointerHotX = $000490
+
+;; The pointer's hot spot down from its top, in lines.
+PointerHotY = $000492
+
+;; The pointer's height, in lines.
+PointerHeight = $000494
+
+;; The pointer's place across, in pixels: where its hot spot is.
+PointerX = $000496
+
+;; The pointer's place down, in lines.
+PointerY = $000498
+
+;; The screen under the pointer, a long word a line, which <ShowPointer> saves and <HidePointer> puts back.
+PointerSave = $0004A2
+
+;; Where <ShowPointer> saved the screen under the pointer: the pixel across its 32 pixels start at, a multiple of 16.
+PointerSaveX = $000522
+
+;; The line it starts at.
+PointerSaveY = $000524
+
+;; The lines saved.
+PointerSaveLines = $000526
+
+;; The screen address of its first long word, a long word.
+PointerSaveAddress = $000528
+
 ;; The lowest column <BackColumn> goes back to: <Prompt> sets it to the prompt's length plus 3, though the prompt
 ;; starts at column 24; the count of characters read keeps a backspace from going past the input anyway.
 InputColumn = $00052E

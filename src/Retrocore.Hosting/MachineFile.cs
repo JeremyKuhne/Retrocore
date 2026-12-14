@@ -261,8 +261,8 @@ internal sealed partial class MachineFile
     }
 
     /// <summary>
-    ///  Gets the file's text as this version writes it: the keys it knows in their order, then what it was read with and
-    ///  does not know.
+    ///  Gets the file's text as this version writes it: the keys it knows in their order, then what the file had when it
+    ///  was last read or written and this version does not know.
     /// </summary>
     /// <returns>The text.</returns>
     internal string ToText()
@@ -291,7 +291,7 @@ internal sealed partial class MachineFile
         return root.ToJsonString(s_indented);
     }
 
-    // The run as it is written, keeping what a later version wrote in the run it was read with while it runs the same
+    // The run as it is written, keeping what a later version wrote in the run the file last had while it runs the same
     // kind of thing from the same file, so nothing said of an old file, such as its hash, follows a new one.
     private JsonObject RunToJson(MachineRun run)
     {
@@ -330,11 +330,16 @@ internal sealed partial class MachineFile
         string text = ToText();
         JsonObject written = JsonNode.Parse(text) as JsonObject ?? [];
 
-        // What the file no longer has is gone, whether this save drops it or the file already lacks it, so a run put
-        // back later does not bring it back.
-        _read = written;
-        if (Holds(path, written)) { return false; }
+        // Once the file is as written, whether this save wrote it or found it so, what it no longer has is gone, so a run
+        // put back later does not bring it back; a save that fails changes nothing.
+        if (Holds(path, written))
+        {
+            _read = written;
+            return false;
+        }
+
         AtomicFile.WriteAllText(path, text);
+        _read = written;
         return true;
     }
 

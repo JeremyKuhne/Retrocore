@@ -25,6 +25,7 @@ public sealed partial class MachineFileTests
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
+
     private string _folder = "";
 
     /// <summary>
@@ -41,7 +42,15 @@ public sealed partial class MachineFileTests
     ///  Removes the test's folder.
     /// </summary>
     [TestCleanup]
-    public void Cleanup() => Directory.Delete(_folder, recursive: true);
+    public void Cleanup()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        Directory.Delete(_folder, recursive: true);
+    }
 
     /// <summary>
     ///  A machine written and read back is the same machine, and the same text; writing it again unchanged writes
@@ -180,6 +189,45 @@ public sealed partial class MachineFileTests
         machine.Run = new MachineRun("tape", "Games/Elite.uef");
         machine.Save(path).Should().BeTrue();
         Object(File.ReadAllText(path))["run"]?.AsObject().Select(pair => pair.Key).Should().Equal("kind", "path");
+    }
+
+    /// <summary>
+    ///  A save that fails leaves the file as it was, and forgets nothing of it: a run put back afterwards keeps what a
+    ///  later version wrote in it.
+    /// </summary>
+    [TestMethod]
+    public void FailedSaveChangesNothing()
+    {
+        string path = Path.Join(_folder, "Held" + MachineFile.Extension);
+        const string Text = """
+            { "format": 1, "id": "abc", "name": "Held", "machine": "bbcb",
+              "run": { "kind": "disk", "path": "Games/Elite.ssd", "shift": "held" } }
+            """;
+
+        File.WriteAllText(path, Text);
+        MachineFile machine = MachineFile.Read(path);
+        machine.Run = new MachineRun("disk", "Games/Revs.ssd");
+
+        if (OperatingSystem.IsWindows())
+        {
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Action save = () => machine.Save(path);
+                save.Should().Throw<IOException>("the file is held open");
+            }
+        }
+        else
+        {
+            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            Action save = () => machine.Save(path);
+            save.Should().Throw<UnauthorizedAccessException>("the folder cannot be written");
+            File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        File.ReadAllText(path).Should().Be(Text);
+        machine.Run = new MachineRun("disk", "Games/Elite.ssd");
+        machine.Save(path);
+        ((string?)Object(File.ReadAllText(path))["run"]?["shift"]).Should().Be("held");
     }
 
     /// <summary>

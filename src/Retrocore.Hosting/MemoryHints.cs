@@ -143,7 +143,7 @@ internal sealed class MemoryHints
         }
 
         MemoryHintSpace marks = In(space);
-        int end = kind == "code" ? Math.Min(0x10000, start + Math.Max(1, size(start))) : start + length;
+        int end = kind == "code" ? start + Math.Max(1, size(start)) : start + length;
 
         // A mark replaces what the range had: its data, and the code whose instruction is in it.
         marks.Code.RemoveWhere(address => address < end && address + Math.Max(1, size(address)) > start);
@@ -323,14 +323,15 @@ internal sealed class MemoryHints
         return found;
     }
 
-    // An address as the file writes it, such as "$0400" or "aux:$0400".
+    // An address as the file writes it, such as "$0400", "aux:$0400" or the 68000's "$FE0084".
     private static string Text(string space, int address) =>
         (space.Length == 0 ? "" : space + ":") + "$" + address.ToString("X4", CultureInfo.InvariantCulture);
 
-    // An address as the file gives it: a number, "$0400", or "aux:$0400" for a bank's.
+    // An address as the file gives it: a number, "$0400", or "aux:$0400" for a bank's; up to 24 bits, as the
+    // disassembler's hints are.
     private static (string Space, int Address) Key(JsonNode? node)
     {
-        if (node is JsonValue value && value.TryGetValue(out int number)) { return ("", checked((ushort)number)); }
+        if (node is JsonValue value && value.TryGetValue(out int number)) { return ("", Checked(number)); }
         return Key(node?.GetValue<string>() ?? throw new InvalidDataException("An address is missing."));
     }
 
@@ -338,6 +339,12 @@ internal sealed class MemoryHints
     {
         int colon = text.IndexOf(':', StringComparison.Ordinal);
         string space = colon < 0 ? "" : text[..colon];
-        return (space, checked((ushort)CommandAddress.Parse(colon < 0 ? text : text[(colon + 1)..])));
+        int address = Checked(CommandAddress.Parse(colon < 0 ? text : text[(colon + 1)..]));
+        if (space.Length > 0 && address > 0xFFFF) { throw new OverflowException($"{text} is past its bank's $FFFF."); }
+        return (space, address);
     }
+
+    private static int Checked(int address) => address is >= 0 and <= 0xFF_FFFF
+        ? address
+        : throw new OverflowException($"${address:X} is not an address of up to 24 bits.");
 }

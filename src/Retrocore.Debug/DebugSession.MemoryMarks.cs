@@ -87,13 +87,17 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryMark(JsonObject args)
     {
-        MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
-        int address = args.Int("address") ?? throw new ArgumentException("address is required.");
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
+        int offset = args.Int("address") ?? throw new ArgumentException("address is required.");
         int count = args.Int("count") ?? 1;
-        if (address is < 0 or > 0xFFFF || count < 1 || address + count > 0x10000)
+        if (offset is < 0 or >= ViewSize || count < 1 || offset + count > ViewSize)
         {
-            throw new ArgumentOutOfRangeException(nameof(args), "A mark covers 1 or more bytes in $0000-$FFFF.");
+            throw new ArgumentOutOfRangeException(
+                nameof(args),
+                "A mark covers 1 or more bytes in $0000-$FFFF of its window.");
         }
+
+        int address = (int)origin + offset;
 
         string? path = _hintsPath ?? (args.String("hints") is { Length: > 0 } chosen ? Path.GetFullPath(chosen) : null);
         if (path is null) { return new JsonObject { ["needsFile"] = true }; }
@@ -128,7 +132,7 @@ internal sealed partial class DebugSession
         bool renamed = !MarkHints.SameNames(hints);
         MarkHints = hints;
         if (renamed) { RebindFunctionBreakpoints(); }
-        return new JsonObject { ["path"] = path, ["address"] = address, ["count"] = count };
+        return new JsonObject { ["path"] = path, ["address"] = offset, ["count"] = count };
     }
 
     // Refuses a name any source's label or the machine's constant gives another address in the space, shown or not,
@@ -141,7 +145,7 @@ internal sealed partial class DebugSession
         {
             if (other != address && string.Equals(taken, name, StringComparison.Ordinal))
             {
-                throw new ArgumentException($"${other:X4} is already named {name}.", nameof(name));
+                throw new ArgumentException($"${HexIn(bank, other)} is already named {name}.", nameof(name));
             }
         }
     }
@@ -151,8 +155,8 @@ internal sealed partial class DebugSession
     /// </summary>
     private JsonObject MemoryNote(JsonObject args)
     {
-        MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
-        int address = args.Int("address") ?? throw new ArgumentException("address is required.");
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
+        int address = (int)origin + (args.Int("address") ?? throw new ArgumentException("address is required."));
         string space = HintSpace(bank);
         MemoryHints hints = _hintsPath is null ? MarkHints : ReadHints(_hintsPath);
         return new JsonObject
@@ -165,19 +169,19 @@ internal sealed partial class DebugSession
     /// <summary>
     ///  Answers retro/memory/starts: which of an editor's Decode from here <c>starts</c> a mark of <c>count</c>
     ///  bytes at <c>address</c> leaves, taking out each whose instruction is in those bytes or runs into them, except
-    ///  a code mark's own (<c>keep</c>).
+    ///  a code mark's own (<c>keep</c>). All are offsets in the window.
     /// </summary>
     private JsonObject MemoryStarts(JsonObject args)
     {
-        MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
         int address = args.Int("address") ?? throw new ArgumentException("address is required.");
         int end = address + (args.Int("count") ?? 1);
         int? keep = args.Int("keep");
         JsonArray kept = [];
         foreach (JsonNode? node in args["starts"] as JsonArray ?? [])
         {
-            if (node?.GetValue<int>() is not int start || start is < 0 or > 0xFFFF) { continue; }
-            bool covered = start < end && start + InstructionSize(bank, start) > address;
+            if (node?.GetValue<int>() is not int start || start is < 0 or >= ViewSize) { continue; }
+            bool covered = start < end && start + InstructionSize(bank, (int)origin + start) > address;
             if (start == keep || !covered) { kept.Add((JsonNode)start); }
         }
 
@@ -188,14 +192,15 @@ internal sealed partial class DebugSession
     private int InstructionSize(DebugMemoryBank? bank, int address)
     {
         InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
-        Span<byte> bytes = stackalloc byte[LongestInstruction];
+        Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
+        int longest = LongestOf(set);
         int available = 0;
-        while (available < Math.Min(LongestInstruction, 0x10000 - address) && MemoryByte(bank, address + available) is { } value)
+        while (available < longest && MemoryByte(bank, address + available) is { } value)
         {
             bytes[available++] = value;
         }
 
-        return Disassembler.TryDecode(bytes[..available], (ushort)address, set, out DisassembledInstruction instruction)
+        return Disassembler.TryDecode(bytes[..available], (uint)address, set, out DisassembledInstruction instruction)
             ? instruction.Size
             : 1;
     }

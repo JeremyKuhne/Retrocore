@@ -373,6 +373,19 @@ launch configuration a `recoveryId` of its own, and `retro/devices` says `recove
 one. A disk a launch built, such as a `dos` launch's, is not kept: the next launch builds it again. A disk put back
 from the journal says `kept: true` in its `media` while it is still changed.
 
+A launch's `machineFile` names a [machine file](backlog/MachineFiles.md#the-machine-file) (`.machine.retrocore`),
+relative to `workspaceFolder` when it is not a full path. The file gives the machine, its options, what it runs, its
+cards, settings and media (as `machineState` would), and its `id`, which is the `recoveryId`; `${workspaceFolder}`,
+`${userHome}` and `${env:NAME}` in it are put in as VS Code puts them in a launch. The launch adds the debugger's
+options, such as `stopOnEntry` or a `source`. A `machine` other than the file's, a `recoveryId` other than its id, or
+a `machineState` is refused. An option that shapes the machine other than the file does, such as a `sound` or
+`disks` the file does not give, wins for that launch only. Otherwise, once the machine's cards or media change,
+running or off, the host reads the file again and writes them into it, keeping its own words where they are the same,
+such as a path written with a variable, and a drive's entry whose image cannot be found now, as on another computer;
+running the machine changes nothing in it, and a file of a newer format is never written. The journal's
+`session.json` names the file. A project target's `machineFile` does the same for the target's launches, without the
+file's run: the target's build gives what runs, and where it puts an image in a drive, the file is left as it is.
+
 A checkpoint waits for a drive that is writing (the Disk II in its write mode, a floppy controller in a write command,
 a recorder recording, a block device just after it wrote a block), letting the machine run, for up to five seconds;
 then, or at once when the machine is stopped, it takes the disk as it is and marks it `midWrite` in the journal. The
@@ -385,9 +398,10 @@ marks such a disk with a warning and says in its tooltip what is kept. A journal
 commit standing, and the Debug Console says when it cannot be written and when it can again.
 
 A session that did not stop cleanly, as when its host was killed, leaves its journal marked so, and its process's
-lock on it gone. The language server's `retrocore/recovery/list` answers `{ journals: [{ id, name, started, kept,
-disks }] }` for each such journal with disks: its recovery id, the machine's name (the launch's `name`), when the
-session started, when its disks were last kept, and their labels. `retrocore/recovery/resolve` takes `{ id, action }`:
+lock on it gone. The language server's `retrocore/recovery/list` answers `{ journals: [{ id, name, machineFile,
+started, kept, disks }] }` for each such journal with disks: its recovery id, the machine's name (the launch's
+`name`), the machine file it was launched from or null, when the session started, when its disks were last kept, and
+their labels. `retrocore/recovery/resolve` takes `{ id, action }`:
 `recover` keeps the disks for the next launch and the machine while off and stops offering them; `discard` removes the
 journal and the snapshots it names. Either is refused while a session has the journal. Each journal listed also has a
 `revision`, and `retrocore/recovery/list` given `{ id }` answers for that journal alone, however its session ended; a
@@ -484,7 +498,9 @@ session, built as a launch builds it and never run:
 Both answer as `retro/devices` does, with the new saved machine as `configuration`, and add `problems`: what of the
 saved machine could not be restored, such as a disk image that no longer exists. Nothing is kept between requests, so
 the saved machine the editor holds is all of an off machine's state, and launching with it as `machineState` boots
-the machine as it was described. A configuration with a `recoveryId` also has the disks its journal kept, put back as
+the machine as it was described. A configuration with a `machineFile` takes the machine, its cards and media from the
+file instead, with no `machineState`, and a change is written into the file, or `problems` says why it is not. A
+configuration with a `recoveryId` also has the disks its journal kept, put back as
 a launch puts them (unless a running session has the journal); a change goes through media's steps and answers as
 `retro/device` and `retro/hardware` do, so a kept disk saves there, and is asked about before an eject or insert takes
 it out, and the journal then drops a disk saved or let go. A launch image that is gone, of a disk the journal kept,

@@ -368,12 +368,16 @@ internal sealed partial class MachineFile
     /// </summary>
     /// <param name="folders">The user's folders and variables, for <c>${userHome}</c> and <c>${env:NAME}</c>.</param>
     /// <param name="workspaceFolder">The workspace's folder, or null when there is none.</param>
+    /// <param name="withRun">
+    ///  Whether to give the file's <see cref="Run"/>: a project launch leaves it out, its target's build giving what
+    ///  runs.
+    /// </param>
     /// <returns>The launch options.</returns>
     /// <exception cref="InvalidDataException">
     ///  The catalog has no such machine, or the run is not one this version can make: of a kind it does not know, as a
     ///  newer version's may be, without a file, or with a DOS other than 3.2.
     /// </exception>
-    internal JsonObject Launch(PlaceFolders folders, string? workspaceFolder)
+    internal JsonObject Launch(PlaceFolders folders, string? workspaceFolder, bool withRun = true)
     {
         CatalogMachine machine = CatalogMachine.Find(Machine)
             ?? throw new InvalidDataException($"There is no machine '{Machine}': it may be one a newer version of Retrocore has.");
@@ -387,10 +391,115 @@ internal sealed partial class MachineFile
             launch[key] = value?.DeepClone();
         }
 
-        Run?.Apply(machine, launch);
+        if (withRun) { Run?.Apply(machine, launch); }
         launch["recoveryId"] = Id;
         if (State is not null) { launch["machineState"] = State.DeepClone(); }
         return (JsonObject)Substitute(launch, folders, workspaceFolder);
+    }
+
+    /// <summary>
+    ///  Takes the machine's cards, hardware settings and media as a running or off machine captures them
+    ///  (<see cref="MachineConfiguration.Capture"/>), keeping what the file says of each where it is the same: a
+    ///  drive's entry whose path, with its variables put in, is the captured one stays as written, with its variables
+    ///  and what a later version wrote in it, taking the captured lock; and so do cards and settings that are the same.
+    ///  A drive's entry whose image cannot be found now also stays, though the machine has the drive empty or did not
+    ///  capture it, as the machine could not have put it in: the image may be on a drive not plugged in, or on another
+    ///  computer.
+    /// </summary>
+    /// <param name="captured">The captured configuration.</param>
+    /// <param name="folders">The user's folders and variables, as <see cref="Launch"/> takes them.</param>
+    /// <param name="workspaceFolder">The workspace's folder, as <see cref="Launch"/> takes it.</param>
+    internal void TakeState(JsonObject captured, PlaceFolders folders, string? workspaceFolder)
+    {
+        JsonObject state = [];
+        foreach ((string part, JsonNode? value) in captured)
+        {
+            JsonNode? was = State?[part];
+            if (part == "media" && value is JsonObject media && was is JsonObject wasMedia)
+            {
+                JsonObject drives = [];
+                foreach ((string drive, JsonNode? entry) in media)
+                {
+                    JsonNode? wasEntry = wasMedia[drive];
+                    drives[drive] = entry is null && Unfound(wasEntry, folders, workspaceFolder)
+                        ? wasEntry?.DeepClone()
+                        : Medium(wasEntry, entry, folders, workspaceFolder);
+                }
+
+                // A drive the machine did not capture holds a medium it cannot put back, or is gone with its card.
+                foreach ((string drive, JsonNode? wasEntry) in wasMedia)
+                {
+                    if (!drives.ContainsKey(drive) && Unfound(wasEntry, folders, workspaceFolder))
+                    {
+                        drives[drive] = wasEntry?.DeepClone();
+                    }
+                }
+
+                state[part] = drives;
+            }
+            else
+            {
+                bool same = was is not null && JsonNode.DeepEquals(Substitute(was.DeepClone(), folders, workspaceFolder), value);
+                state[part] = same ? was?.DeepClone() : value?.DeepClone();
+            }
+        }
+
+        State = state;
+    }
+
+    // A drive's entry as it goes in the file: the file's own, with the captured lock, when it names the captured
+    // medium (its path, with its variables put in, the captured one); otherwise the captured entry.
+    private static JsonNode? Medium(JsonNode? was, JsonNode? captured, PlaceFolders folders, string? workspaceFolder)
+    {
+        if (was is not JsonObject wasEntry || captured is not JsonObject entry) { return captured?.DeepClone(); }
+        JsonNode? path = wasEntry["path"] is { } given ? Substitute(given.DeepClone(), folders, workspaceFolder) : null;
+        if (!SamePath(path, entry["path"])) { return entry.DeepClone(); }
+
+        // The captured lock is given only where it is not the medium's own.
+        JsonObject kept = (JsonObject)wasEntry.DeepClone();
+        if (entry["lock"] is { } locked)
+        {
+            kept["lock"] = locked.DeepClone();
+        }
+        else
+        {
+            kept.Remove("lock");
+        }
+
+        return kept;
+    }
+
+    // Whether two paths name one file as the system compares file names, so that a path written with / in a file
+    // shared with Windows is the path the machine captured there.
+    private static bool SamePath(JsonNode? was, JsonNode? captured)
+    {
+        string? wasPath = was is JsonValue wasValue && wasValue.TryGetValue(out string? wasText) ? wasText : null;
+        string? capturedPath = captured is JsonValue capturedValue && capturedValue.TryGetValue(out string? capturedText)
+            ? capturedText
+            : null;
+
+        if (wasPath is null || capturedPath is null) { return JsonNode.DeepEquals(was, captured); }
+        if (!Path.IsPathFullyQualified(wasPath) || !Path.IsPathFullyQualified(capturedPath))
+        {
+            return wasPath == capturedPath;
+        }
+
+        return string.Equals(Path.GetFullPath(wasPath), Path.GetFullPath(capturedPath), LaunchMedia.PathComparison);
+    }
+
+    // Whether a drive's entry as the file has it names an image that cannot be found now: one whose path, with its
+    // variables put in, is not a full path, or not a file or folder that is there.
+    private static bool Unfound(JsonNode? was, PlaceFolders folders, string? workspaceFolder)
+    {
+        if (was is not JsonObject { } entry || entry["path"] is not { } given) { return false; }
+        string? path = Substitute(given.DeepClone(), folders, workspaceFolder) is JsonValue value
+            && value.TryGetValue(out string? text)
+                ? text
+                : null;
+
+        return path is null
+            || !Path.IsPathFullyQualified(path)
+            || !(File.Exists(path) || Directory.Exists(path));
     }
 
     // Puts the variables in every text in a value, in place: a text is a value of its own, so it is replaced.

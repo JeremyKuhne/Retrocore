@@ -10,7 +10,7 @@
 import * as vscode from "vscode";
 import { randomUUID } from "node:crypto";
 import { fingerprint, restorable, type SavedMachine } from "./hardware";
-import { savedLabel, savedName, splitSavedName, withProjectMachine } from "./project";
+import { launchesMachineFile, savedLabel, savedName, splitSavedName, withProjectMachine } from "./project";
 
 // Each launch configuration's saved machine is under this prefix and its name (a project launch's, with its target's:
 // project.ts savedName).
@@ -53,10 +53,13 @@ export function registerSavedMachines(context: vscode.ExtensionContext): SavedMa
     const last = new Map<string, string>();
     const saved: SavedMachines = {
         get(configuration) {
+            // A machine file keeps its own cards and media.
+            if (launchesMachineFile(configuration)) return undefined;
             const name = savedName(configuration);
             return typeof name === "string" ? restorable(state.get<SavedMachine>(key(name)), configuration) : undefined;
         },
         async set(configuration, machine) {
+            if (launchesMachineFile(configuration)) return;
             const name = savedName(configuration);
             if (typeof name !== "string") return;
             // The same cards and media under other settings are saved again, under those settings' fingerprint.
@@ -68,6 +71,8 @@ export function registerSavedMachines(context: vscode.ExtensionContext): SavedMa
         onDidReset: reset.event,
         // Configurations of one name in the folders of a multi-root workspace are each their own.
         recoveryId(configuration, folder) {
+            // A machine file's id is its recovery id, which the host reads from it.
+            if (launchesMachineFile(configuration)) return undefined;
             const name = savedName(configuration);
             if (typeof configuration.recoveryId === "string") {
                 // Kept apart from the one made for the name, which still finds that id's journal.
@@ -99,6 +104,14 @@ export function registerSavedMachines(context: vscode.ExtensionContext): SavedMa
             // A project launch's target decides its machine, which is filled in first: its session's views read it,
             // and the saved machine and recovery journal are the target's. The off machine resolves it the same way.
             configuration = withProjectMachine(configuration) as vscode.DebugConfiguration;
+
+            // A machine file gives the machine its cards, media and recovery id, and the host writes it as they change;
+            // the workspace's folder is what ${workspaceFolder} in it stands for.
+            if (launchesMachineFile(configuration)) {
+                const workspaceFolder = configuration.workspaceFolder ?? folder?.uri.fsPath;
+                return workspaceFolder === undefined ? configuration : { ...configuration, workspaceFolder };
+            }
+
             const name = savedName(configuration);
             if (name === undefined) return configuration;
 

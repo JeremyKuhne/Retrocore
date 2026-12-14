@@ -234,6 +234,11 @@
             }
           ]
         },
+        "machineFile": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A machine file (.machine.retrocore), relative to the project's folder, that the target's launches run on: it gives the cards and media, over the target's, and the recovery id, and is written as they change, while the target gives the machine, its options and what runs. The target's machine must be the file's kind of machine (an Apple II for an Apple II's file). Where the target or its build shape the machine other than the file does, as with another model, an option the file does not give, or a built image put in a drive, the launch runs that way and leaves the file as it is."
+        },
         "bootImage": {
           "type": "string",
           "minLength": 1,

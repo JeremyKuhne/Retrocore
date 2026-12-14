@@ -96,6 +96,13 @@ internal sealed class ProjectTarget
     internal JsonObject? Cards { get; init; }
 
     /// <summary>
+    ///  Gets the machine file the target's launches run on, a full path, or null to run on the launch's own machine:
+    ///  the file gives its cards and media, over the target's, and its recovery id, while the target still gives the
+    ///  machine, its options and what runs (<see cref="ProjectLaunch"/>).
+    /// </summary>
+    internal string? MachineFile { get; init; }
+
+    /// <summary>
     ///  Gets the symbols the target defines, over the project's.
     /// </summary>
     internal IReadOnlyDictionary<string, long> Defines { get; init; } = new Dictionary<string, long>();

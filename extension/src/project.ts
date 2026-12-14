@@ -196,11 +196,29 @@ export function withProjectMachine(configuration: Record<string, unknown>): Reco
     if (target === undefined) return configuration;
     const machine = machineById(target.machine);
     const { machine: _machine, model: _model, rom: _rom, ...rest } = configuration;
+    // The target's machine file, relative to its project's folder, unless the launch gives its own, so the off
+    // machine describes it, as the host does for the launch.
+    const machineFile = typeof target.definition.machineFile === "string" && rest.machineFile === undefined
+        ? { machineFile: path.resolve(path.dirname(target.file), target.definition.machineFile) }
+        : {};
     return {
         ...rest,
         ...(machine?.configuration ?? {}),
+        ...machineFile,
         [projectTargetKey]: { file: target.file, target: qualifiedName(target), definition: target.definition }
     };
+}
+
+/**
+ * Whether a launch runs on a machine file, its own machineFile or its project target's: the file keeps the machine's
+ * cards, media and recovery id, so the launch gets no saved machine or recovery id of its own.
+ */
+export function launchesMachineFile(configuration: Record<string, unknown>): boolean {
+    if (typeof configuration.machineFile === "string") return true;
+    const resolved = configuration[projectTargetKey];
+    const definition = typeof resolved === "object" && resolved !== null && "definition" in resolved ? resolved.definition : undefined;
+    if (typeof definition === "object" && definition !== null && "machineFile" in definition) return typeof definition.machineFile === "string";
+    return typeof configuration.project === "string" && typeof launchTarget(configuration)?.definition.machineFile === "string";
 }
 
 /** What separates a project launch's name from its target's in the name its saved machine is kept under. */

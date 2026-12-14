@@ -1,10 +1,11 @@
 ; retrocore: style=strict
 ;; LISA BOOT ROM: THE SECONDARY TESTS
 ;;
-;; The secondary tests, $FE0774 to $FE1399 (LBRM84, sections 2.6 to 2.12): the I/O board's parallel port VIA, the
+;; The secondary tests, $FE0774 to $FE16DD (LBRM84, sections 2.6 to 2.12): the I/O board's parallel port VIA, the
 ;; screen memory, the keyboard VIA and the COPS's reset codes, the rest of the processor board, its video and its
 ;; parity logic, all of memory, the rest of the I/O board (the serial controller, the floppy controller, the keyboard
-;; and the clock), and the I/O slots. They end at <ReportResults>. Memory's first 2K works by now, so routines here
+;; and the clock), and the I/O slots. They end at <ReportResults>, which shows an error with its icon, code and tone
+;; (section 4.0 and appendix A). Memory's first 2K works by now, so routines here
 ;; may use the stack; the tests still pass from one to the next by branches. Most tests repeat while the tests loop
 ;; (<StatusBit::LOOPING>), which the monitor's loop-on-test option enters at a test through <LoopTests>.
 
@@ -1427,7 +1428,7 @@ ResetScc:
     move.b [FloppyRomId - FloppyShared,a0],d0
     move.b d0,[DiskRomId].w
     moveq #$02,d1
-    bsr.w L_FE1678
+    bsr.w ShowHex
     bsr SetSystemType
 
     ; DSKDIAG, an input; D2 is nonzero if it times out.
@@ -1781,3 +1782,463 @@ TestSlots:
     clr.w [a1]+
     rts
 .endproc
+
+;; Where the tests end, when they finish or on an exception (LBRM84, section 4.0 and appendix A): saves the registers,
+;; notes the system type, shows the screen and redraws its background. With an error, shows the icon of the part
+;; that failed, with its error code, sounds its error tone, and enters the monitor's customer mode (memory's and
+;; the slots' icons are numbered; the others go through <ReportResults::ShowError>). With none but a disconnected
+;; keyboard, or a disconnected mouse that parameter memory asks for, warns of it through <WarnDisconnected> and
+;; boots; with none at all, boots. A selection error of the processor board or an error of the keyboard VIA instead
+;; shows the error, with no tone, sets the tests looping, and repeats the test that failed; so does an error of the
+;; I/O board's COPS, after the I/O board's tone, when the parallel port VIA has none.
+.proc ReportResults
+    ;; The status bits that are errors: all but the keyboard's and the mouse's being disconnected and the ROM's own.
+    ERRORS = $0E7FFFFF
+
+    ;; The processor board's errors: the MMU, the selection logic, the video and the parity logic.
+    PROCESSOR_ERRORS = $0000000F
+
+    ;; The unexpected exceptions, bits 4 to 9.
+    EXCEPTIONS = $000003F0
+
+    ;; The I/O board's errors: bits 10 to 20, but the keyboard COPS's.
+    IO_BOARD_ERRORS = $001FDC00
+
+    ;; Memory's errors: read/write and parity.
+    MEMORY_ERRORS = $00600000
+
+    ;; The keyboard and the mouse disconnected.
+    DISCONNECTED = $01800000
+
+    ;; The error code for a memory read/write error.
+    READ_WRITE_CODE = 70
+
+    ;; The error code for a memory parity error.
+    PARITY_CODE = 71
+
+    ;; The amount of memory on one board, 512K.
+    BOARD_SIZE = $080000
+
+    ;; The physical address that a board's memory starts below for the second board, 1M.
+    SECOND_BOARD = $100000
+
+    bsr.w SaveRegisters
+    lea [Continue,pc],a3
+    move.l a3,[BusErrorVector].w
+    bsr.w SetSystemType
+
+    ; A bus error reading the floppy controller's ROM ID comes here too; the stack is reset.
+    Continue:
+    bsr.w SetBusErrorHandler
+    movea.w #InitialStack,a7
+    bsr.w ShowScreen
+    bsr.w L_FE30DA
+    move.l d7,d0
+    andi.l #ERRORS,d0
+    tst.l d0
+    beq.w NoErrors
+
+    ; The processor board: a selection error loops on the parallel port VIA's test; the others sound low, low, high.
+    move.l d7,d0
+    andi.l #PROCESSOR_ERRORS,d0
+    tst.l d0
+    beq Exception
+    lea [ProcessorBoardImage,pc],a2
+    btst #StatusBit::CPU_SELECT_ERROR,d7
+    beq ProcessorTone
+    moveq #STATUS_ERROR_CODE + StatusBit::CPU_SELECT_ERROR,d0
+    bsr.w ShowAndLoop
+    bra.w TestParallelVia
+    ProcessorTone:
+    bsr.w LowTone
+    bsr.w LowTone
+    bsr.w HighTone
+    btst #StatusBit::MMU_ERROR,d7
+    beq NotMmu
+    moveq #STATUS_ERROR_CODE + StatusBit::MMU_ERROR,d0
+    bra ProcessorCode
+    NotMmu:
+    btst #StatusBit::VIDEO_ERROR,d7
+    beq NotVideo
+    moveq #STATUS_ERROR_CODE + StatusBit::VIDEO_ERROR,d0
+    bra ProcessorCode
+    NotVideo:
+    moveq #STATUS_ERROR_CODE + StatusBit::PARITY_LOGIC_ERROR,d0
+    ProcessorCode:
+    bra.w ShowError
+
+    ; An exception: low, high.
+    Exception:
+    move.l d7,d0
+    andi.l #EXCEPTIONS,d0
+    tst.l d0
+    beq IoBoard
+    bsr.w LowTone
+    bsr.w HighTone
+    lea [SystemImage,pc],a2
+    btst #StatusBit::UNEXPECTED_NMI,d7
+    beq NotNmi
+    moveq #STATUS_ERROR_CODE + StatusBit::UNEXPECTED_NMI,d0
+    bra ExceptionCode
+    NotNmi:
+    btst #StatusBit::BUS_ERROR,d7
+    beq NotBusError
+    moveq #STATUS_ERROR_CODE + StatusBit::BUS_ERROR,d0
+    bra ExceptionCode
+    NotBusError:
+    btst #StatusBit::ADDRESS_ERROR,d7
+    beq NotAddressError
+    moveq #STATUS_ERROR_CODE + StatusBit::ADDRESS_ERROR,d0
+    bra ExceptionCode
+    NotAddressError:
+    btst #StatusBit::OTHER_EXCEPTION,d7
+    beq NotOther
+    moveq #STATUS_ERROR_CODE + StatusBit::OTHER_EXCEPTION,d0
+    bra ExceptionCode
+    NotOther:
+    btst #StatusBit::ILLEGAL_INSTRUCTION,d7
+    beq NotIllegal
+    moveq #STATUS_ERROR_CODE + StatusBit::ILLEGAL_INSTRUCTION,d0
+    bra ExceptionCode
+    NotIllegal:
+    moveq #STATUS_ERROR_CODE + StatusBit::LINE_A_OR_F,d0
+    ExceptionCode:
+    bra.w ShowError
+
+    ; The I/O board: a keyboard VIA error loops on its test; the others sound low, high, low, and an error of the
+    ; I/O board's COPS then loops on its test.
+    IoBoard:
+    move.l d7,d0
+    andi.l #IO_BOARD_ERRORS,d0
+    tst.l d0
+    beq.w KeyboardCops
+    lea [IoBoardImage,pc],a2
+    btst #StatusBit::KEYBOARD_VIA_ERROR,d7
+    beq IoBoardTone
+    moveq #STATUS_ERROR_CODE + StatusBit::KEYBOARD_VIA_ERROR,d0
+    bsr ShowAndLoop
+    bra.w TestKeyboardVia
+    IoBoardTone:
+    bsr.w LowTone
+    bsr.w HighTone
+    bsr.w LowTone
+    btst #StatusBit::PARALLEL_VIA_ERROR,d7
+    beq NotParallelVia
+    moveq #STATUS_ERROR_CODE + StatusBit::PARALLEL_VIA_ERROR,d0
+    bra IoBoardCode
+    NotParallelVia:
+    btst #StatusBit::IO_COPS_ERROR,d7
+    beq NotIoCops
+    moveq #STATUS_ERROR_CODE + StatusBit::IO_COPS_ERROR,d0
+    bsr ShowAndLoop
+    bra.w StartCops
+    NotIoCops:
+    btst #StatusBit::CLOCK_ERROR,d7
+    beq NotClock
+    moveq #STATUS_ERROR_CODE + StatusBit::CLOCK_ERROR,d0
+    bra IoBoardCode
+    NotClock:
+    btst #StatusBit::SERIAL_A_ERROR,d7
+    beq NotSerialA
+    moveq #STATUS_ERROR_CODE + StatusBit::SERIAL_A_ERROR,d0
+    bra IoBoardCode
+    NotSerialA:
+    btst #StatusBit::SERIAL_B_ERROR,d7
+    beq NotSerialB
+    moveq #STATUS_ERROR_CODE + StatusBit::SERIAL_B_ERROR,d0
+    bra IoBoardCode
+    NotSerialB:
+    btst #StatusBit::FLOPPY_ERROR,d7
+    beq NotFloppy
+    moveq #STATUS_ERROR_CODE + StatusBit::FLOPPY_ERROR,d0
+    bra IoBoardCode
+    NotFloppy:
+    btst #StatusBit::IO_CARD_ERROR,d7
+    beq NotIoCard
+    moveq #STATUS_ERROR_CODE + StatusBit::IO_CARD_ERROR,d0
+    bra IoBoardCode
+    NotIoCard:
+    btst #StatusBit::COPS_RESET_ERROR,d7
+    beq NotResetCode
+    moveq #STATUS_ERROR_CODE + StatusBit::COPS_RESET_ERROR,d0
+    bra IoBoardCode
+    NotResetCode:
+    btst #StatusBit::IO_OR_KEYBOARD_ERROR,d7
+    beq IoBoardCode
+    moveq #STATUS_ERROR_CODE + StatusBit::IO_OR_KEYBOARD_ERROR,d0
+    IoBoardCode:
+    bra.w ShowError
+
+    ; Shows the error and sets the tests looping, for the caller to repeat the test.
+    ShowAndLoop:
+    bsr.w L_FE34DA
+    bsr.w ShowErrorCode
+    bset #StatusBit::LOOPING,d7
+    rts
+
+    ; The keyboard's COPS: high, low, high.
+    KeyboardCops:
+    btst #StatusBit::KEYBOARD_COPS_ERROR,d7
+    beq Memory
+    bsr.w HighTone
+    bsr.w LowTone
+    bsr.w HighTone
+    lea [KeyboardImage,pc],a2
+    moveq #STATUS_ERROR_CODE + StatusBit::KEYBOARD_COPS_ERROR,d0
+    bra.w ShowError
+
+    ; Memory: low, high, high, with the board in error numbered on the icon: with one board, the second if its
+    ; memory starts below 1M; with two, the board of the parity error's address, or of the first 128K whose test
+    ; failed (the first four are the second board's).
+    Memory:
+    move.l d7,d0
+    andi.l #MEMORY_ERRORS,d0
+    tst.l d0
+    beq.w Slots
+    bsr.w LowTone
+    bsr.w HighTone
+    bsr.w HighTone
+    cmpi.l #BOARD_SIZE,[MemorySize].w
+    bgt TwoBoards
+    move.l [MemoryBottom].w,d0
+    WhichBoard:
+    cmpi.l #SECOND_BOARD,d0
+    blt SecondBoard
+    moveq #$01,d1
+    bra BoardFound
+    SecondBoard:
+    moveq #$02,d1
+    BoardFound:
+    bra MemoryCode
+    TwoBoards:
+    btst #StatusBit::PARITY_ERROR,d7
+    beq FirstFailure
+    move.l [ParityErrorAddress].w,d0
+    bra WhichBoard
+    FirstFailure:
+    movea.w #MemoryTestResults,a0
+    moveq #$08,d0
+    Block:
+    tst.w [a0]+
+    bne Failed
+    subq.w #1,d0
+    bne Block
+    Failed:
+    cmpi.b #$04,d0
+    bgt TwoFirst
+    moveq #$01,d1
+    bra MemoryCode
+    TwoFirst:
+    moveq #$02,d1
+    MemoryCode:
+    btst #StatusBit::MEMORY_ERROR,d7
+    beq Parity
+    moveq #READ_WRITE_CODE,d0
+    move.b d1,[MemoryBoardInError].w
+    bra MemoryShown
+    Parity:
+    moveq #PARITY_CODE,d0
+    MemoryShown:
+    move.l d7,[PowerUpStatus].w
+    lea [MemoryBoardImage,pc],a2
+    bsr.w L_FE3450
+    bra Shown
+
+    ; An I/O slot: high, low, low, with the slot numbered on the icon and the error the slot check left.
+    Slots:
+    bsr.w HighTone
+    bsr.w LowTone
+    bsr.w LowTone
+    lea [SlotCardImage,pc],a2
+    btst #StatusBit::SLOT_3_ERROR,d7
+    beq NotSlot3
+    moveq #$03,d1
+    bra SlotCode
+    NotSlot3:
+    btst #StatusBit::SLOT_2_ERROR,d7
+    beq NotSlot2
+    moveq #$02,d1
+    bra SlotCode
+    NotSlot2:
+    moveq #$01,d1
+    SlotCode:
+    move.b [DeviceError].w,d0
+    bsr.w L_FE3450
+    bra Shown
+
+    ; Shows the icon at A2 and the error code in D0, then enters the monitor's customer mode.
+    ShowError:
+    bsr.w L_FE34DA
+    Shown:
+    move.l d7,[PowerUpStatus].w
+    bsr.w ShowErrorCode
+    CustomerMode:
+    bsr.w ReadKeyboard
+    bsr.w SendFirstCommands
+    bsr.w L_FE2FCC
+    bra.w L_FE259C
+
+    ; Unreachable.
+    movea.w #InitialStack,a7
+    bsr.w SetBusErrorHandler
+    bra CustomerMode
+
+    ; No errors: a disconnected keyboard warns of it, and so does a disconnected mouse when parameter memory is good
+    ; and asks for one. Then boots.
+    NoErrors:
+    move.l d7,d0
+    andi.l #DISCONNECTED,d0
+    tst.l d0
+    beq Boot
+    btst #StatusBit::KEYBOARD_DISCONNECTED,d7
+    beq MouseDisconnected
+    lea [KeyboardImage,pc],a2
+    bra Warn
+    MouseDisconnected:
+    bsr.w L_FE1836
+    bcs MouseNotAsked
+    btst #$07,[ParameterOptions]
+    beq MouseNotAsked
+    lea [MouseImage,pc],a2
+    Warn:
+    bsr.w L_FE3556
+    bra.w WarnDisconnected
+    MouseNotAsked:
+    bclr #StatusBit::MOUSE_DISCONNECTED,d7
+    Boot:
+    bra.w L_FE16DE
+.endproc
+
+;; Shows an error code below the icon the results show, in decimal.
+;; In: d0 = the code, its low word
+;; Out: d5 = the line below the code; d6 = 1
+;; Keeps: d0-d3
+ShowErrorCode:
+    movem.l d0-d3,-[a7]
+    move.w #$0097,d5
+    move.w #$0012,d6
+    bra DisplayErrorCode::Show
+
+;; Shows an error code in decimal (LBRM84, appendix C), at a place on the screen, then moves to the next line.
+;; In: d0 = the code, its low word; d5 = the scan line above the characters' cells; d6 = the byte column
+;; Out: d5 = 10 lines lower; d6 = 1
+;; Keeps: d0-d3
+.proc DisplayErrorCode
+    movem.l d0-d3,-[a7]
+    Show:
+    andi.l #$0000FFFF,d0
+    moveq #$01,d1
+    tst.w d0
+    beq Last
+
+    ; The decimal digits, last first, into D2's high nibbles; D3 counts them.
+    clr.l d2
+    clr.l d3
+    Divide:
+    divu #10,d0
+    swap d0
+    move.b d0,d2
+    ror.l #4,d2
+    addq.w #1,d3
+    clr.w d0
+    swap d0
+    tst.w d0
+    beq Digit
+    bra Divide
+
+    ; Then each, first first.
+    Digit:
+    rol.l #4,d2
+    move.b d2,d0
+    subq.w #1,d3
+    beq Last
+    bsr ShowHex
+    bra Digit
+    Last:
+    bsr ShowHexLine
+    movem.l [a7]+,d0-d3
+    rts
+.endproc
+
+;; Shows a number's last hex digits, as <ShowHex> does, then moves to the next line.
+;; In: d0 = the number; d1 = how many digits; d5 = the scan line above the characters' cells; d6 = the byte column
+;; Out: d5 = 10 lines lower; d6 = 1
+;; Keeps: d0-d2
+ShowHexLine:
+    bsr ShowHex
+    addi.w #10,d5
+    moveq #$01,d6
+    rts
+
+;; Shows a number's last hex digits, the first first, a byte column each.
+;; In: d0 = the number; d1 = how many digits, 1 to 8; d5 = the scan line above the characters' cells; d6 = the byte
+;;     column
+;; Out: d6 = after the digits
+;; Keeps: d0-d2
+.proc ShowHex
+    movem.l d0-d2,-[a7]
+    moveq #$08,d2
+    Skip:
+    cmp.b d1,d2
+    beq Digit
+    rol.l #4,d0
+    subq.w #1,d2
+    bra Skip
+    Digit:
+    rol.l #4,d0
+    bsr ShowHexDigit
+    subq.w #1,d1
+    bne Digit
+    movem.l [a7]+,d0-d2
+    rts
+.endproc
+
+;; Shows a hex digit.
+;; In: d0 = the digit, in the low nibble; d5 = the scan line above the character's cell; d6 = the byte column
+;; Out: d6 = the next column
+;; Keeps: d0
+.proc ShowHexDigit
+    move.l d0,-[a7]
+    andi.w #$000F,d0
+    cmpi.b #$09,d0
+    bhi Letter
+    ori.b #'0',d0
+    bra Show
+    Letter:
+    subi.b #$09,d0
+    ori.b #'@',d0
+    Show:
+    bsr.w L_FE373A
+    move.l [a7]+,d0
+    rts
+.endproc
+
+;; Warns of a disconnected keyboard or mouse (LBRM84, appendix A): sounds high, high, low, waits, redraws the
+;; screen's background, and boots, keeping the power-up status.
+WarnDisconnected:
+    bsr HighTone
+    bsr HighTone
+    bsr LowTone
+    bsr.w DelayLong
+    bsr.w L_FE30DA
+    bra L_FE16E2
+
+;; Sounds the error tones' high tone, then waits.
+HighTone:
+    moveq #$20,d0
+    bra Tone
+
+;; Sounds the error tones' low tone, then waits.
+LowTone:
+    moveq #$60,d0
+    ; Falls into Tone.
+
+;; Sounds an error tone, an eighth of a second, with 4 for <Beep>'s volume (2 on the keyboard VIA's PB1 to PB3),
+;; then waits.
+;; In: d0 = the tone's period, as <Beep> takes it
+Tone:
+    move.w #$00FA,d1
+    moveq #$04,d2
+    bsr.w Beep
+    bsr.w DelayShort
+    rts

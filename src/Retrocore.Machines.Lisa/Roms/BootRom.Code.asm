@@ -1,8 +1,8 @@
-;; LISA BOOT ROM: THE RESULTS, BOOTING, THE MONITOR AND GRAPHICS
+;; LISA BOOT ROM: BOOTING, THE MONITOR AND GRAPHICS
 ;;
-;; The ROM from where the tests report their results on, after BootRom.SecondaryTests.asm. Most of its labels are
-;; still the addresses the disassembler gave them; the routines the jump table reaches are named after the manual's
-;; descriptions of them (LBRM84, section 5.0 and appendix C).
+;; The ROM from booting on, after BootRom.SecondaryTests.asm. Most of its labels are still the addresses the
+;; disassembler gave them; the routines the jump table reaches are named after the manual's descriptions of them
+;; (LBRM84, section 5.0 and appendix C).
 
 ; The ROM's variables above its save areas and its stack at $0480, which are not named yet.
 
@@ -32,357 +32,6 @@ D_000532 = $000532
 D_000535 = $000535
 D_00053A = $00053A
 
-;; Where the tests end, when they finish or on an exception: with errors, shows them and asks what to do; with
-;; none but a disconnected keyboard or mouse, goes on toward booting.
-ReportResults:
-    bsr.w SaveRegisters
-    lea [D_FE13AA,pc],a3
-    move.l a3,[BusErrorVector].w
-    bsr.w SetSystemType
-D_FE13AA:
-    bsr.w SetBusErrorHandler
-    movea.w #InitialStack,a7
-    bsr.w ShowScreen
-    bsr.w L_FE30DA
-    move.l d7,d0
-    andi.l #$0E7FFFFF,d0
-    tst.l d0
-    beq.w L_FE15E6
-    move.l d7,d0
-    andi.l #$0000000F,d0
-    tst.l d0
-    beq L_FE140E
-    lea [D_FE398B,pc],a2
-    btst #$01,d7
-    beq L_FE13E8
-    moveq #$29,d0
-    bsr.w L_FE14EA
-    bra.w TestParallelVia
-L_FE13E8:
-    bsr.w L_FE16CC
-    bsr.w L_FE16CC
-    bsr.w L_FE16C8
-    btst #$00,d7
-    beq L_FE13FE
-    moveq #$28,d0
-    bra L_FE140A
-L_FE13FE:
-    btst #$02,d7
-    beq L_FE1408
-    moveq #$2A,d0
-    bra L_FE140A
-L_FE1408:
-    moveq #$2B,d0
-L_FE140A:
-    bra.w L_FE15C0
-L_FE140E:
-    move.l d7,d0
-    andi.l #$000003F0,d0
-    tst.l d0
-    beq L_FE145E
-    bsr.w L_FE16CC
-    bsr.w L_FE16C8
-    lea [D_FE3D54,pc],a2
-    btst #$04,d7
-    beq L_FE1430
-    moveq #$2C,d0
-    bra L_FE145A
-L_FE1430:
-    btst #$05,d7
-    beq L_FE143A
-    moveq #$2D,d0
-    bra L_FE145A
-L_FE143A:
-    btst #$06,d7
-    beq L_FE1444
-    moveq #$2E,d0
-    bra L_FE145A
-L_FE1444:
-    btst #$07,d7
-    beq L_FE144E
-    moveq #$2F,d0
-    bra L_FE145A
-L_FE144E:
-    btst #$08,d7
-    beq L_FE1458
-    moveq #$30,d0
-    bra L_FE145A
-L_FE1458:
-    moveq #$31,d0
-L_FE145A:
-    bra.w L_FE15C0
-L_FE145E:
-    move.l d7,d0
-    andi.l #$001FDC00,d0
-    tst.l d0
-    beq.w L_FE14F8
-    lea [D_FE394B,pc],a2
-    btst #$0A,d7
-    beq L_FE147E
-    moveq #$32,d0
-    bsr L_FE14EA
-    bra.w TestKeyboardVia
-L_FE147E:
-    bsr.w L_FE16CC
-    bsr.w L_FE16C8
-    bsr.w L_FE16CC
-    btst #$0B,d7
-    beq L_FE1494
-    moveq #$33,d0
-    bra L_FE14E6
-L_FE1494:
-    btst #$0C,d7
-    beq L_FE14A2
-    moveq #$34,d0
-    bsr L_FE14EA
-    bra.w StartCops
-L_FE14A2:
-    btst #$0E,d7
-    beq L_FE14AC
-    moveq #$36,d0
-    bra L_FE14E6
-L_FE14AC:
-    btst #$0F,d7
-    beq L_FE14B6
-    moveq #$37,d0
-    bra L_FE14E6
-L_FE14B6:
-    btst #$10,d7
-    beq L_FE14C0
-    moveq #$38,d0
-    bra L_FE14E6
-L_FE14C0:
-    btst #$11,d7
-    beq L_FE14CA
-    moveq #$39,d0
-    bra L_FE14E6
-L_FE14CA:
-    btst #$12,d7
-    beq L_FE14D4
-    moveq #$3A,d0
-    bra L_FE14E6
-L_FE14D4:
-    btst #$13,d7
-    beq L_FE14DE
-    moveq #$3B,d0
-    bra L_FE14E6
-L_FE14DE:
-    btst #$14,d7
-    beq L_FE14E6
-    moveq #$3C,d0
-L_FE14E6:
-    bra.w L_FE15C0
-L_FE14EA:
-    bsr.w L_FE34DA
-    bsr.w L_FE1622
-    bset #$1F,d7
-    rts
-L_FE14F8:
-    btst #$0D,d7
-    beq L_FE1514
-    bsr.w L_FE16C8
-    bsr.w L_FE16CC
-    bsr.w L_FE16C8
-    lea [D_FE3BA5,pc],a2
-    moveq #$35,d0
-    bra.w L_FE15C0
-L_FE1514:
-    move.l d7,d0
-    andi.l #$00600000,d0
-    tst.l d0
-    beq.w L_FE1590
-    bsr.w L_FE16CC
-    bsr.w L_FE16C8
-    bsr.w L_FE16C8
-    cmpi.l #$00080000,[MemorySize].w
-    bgt L_FE154C
-    move.l [MemoryBottom].w,d0
-L_FE153C:
-    cmpi.l #$00100000,d0
-    blt L_FE1548
-    moveq #$01,d1
-    bra L_FE154A
-L_FE1548:
-    moveq #$02,d1
-L_FE154A:
-    bra L_FE1572
-L_FE154C:
-    btst #$16,d7
-    beq L_FE1558
-    move.l [ParityErrorAddress].w,d0
-    bra L_FE153C
-L_FE1558:
-    movea.w #MemoryTestResults,a0
-    moveq #$08,d0
-L_FE155E:
-    tst.w [a0]+
-    bne L_FE1566
-    subq.w #1,d0
-    bne L_FE155E
-L_FE1566:
-    cmpi.b #$04,d0
-    bgt L_FE1570
-    moveq #$01,d1
-    bra L_FE1572
-L_FE1570:
-    moveq #$02,d1
-L_FE1572:
-    btst #$15,d7
-    beq L_FE1580
-    moveq #$46,d0
-    move.b d1,[MemoryBoardInError].w
-    bra L_FE1582
-L_FE1580:
-    moveq #$47,d0
-L_FE1582:
-    move.l d7,[PowerUpStatus].w
-    lea [D_FE39CE,pc],a2
-    bsr.w L_FE3450
-    bra L_FE15C4
-L_FE1590:
-    bsr.w L_FE16C8
-    bsr.w L_FE16CC
-    bsr.w L_FE16CC
-    lea [D_FE3A14,pc],a2
-    btst #$1B,d7
-    beq L_FE15AA
-    moveq #$03,d1
-    bra L_FE15B6
-L_FE15AA:
-    btst #$1A,d7
-    beq L_FE15B4
-    moveq #$02,d1
-    bra L_FE15B6
-L_FE15B4:
-    moveq #$01,d1
-L_FE15B6:
-    move.b [DeviceError].w,d0
-    bsr.w L_FE3450
-    bra L_FE15C4
-L_FE15C0:
-    bsr.w L_FE34DA
-L_FE15C4:
-    move.l d7,[PowerUpStatus].w
-    bsr.w L_FE1622
-L_FE15CC:
-    bsr.w ReadKeyboard
-    bsr.w SendFirstCommands
-    bsr.w L_FE2FCC
-    bra.w L_FE259C
-    movea.w #InitialStack,a7
-    bsr.w SetBusErrorHandler
-    bra L_FE15CC
-L_FE15E6:
-    move.l d7,d0
-    andi.l #$01800000,d0
-    tst.l d0
-    beq L_FE161E
-    btst #$17,d7
-    beq L_FE15FE
-    lea [D_FE3BA5,pc],a2
-    bra L_FE1612
-L_FE15FE:
-    bsr.w L_FE1836
-    bcs L_FE161A
-    btst #$07,[ParameterOptions]
-    beq L_FE161A
-    lea [D_FE3C2B,pc],a2
-L_FE1612:
-    bsr.w L_FE3556
-    bra.w L_FE16B8
-L_FE161A:
-    bclr #$18,d7
-L_FE161E:
-    bra.w L_FE16DE
-L_FE1622:
-    movem.l d0-d3,-[a7]
-    move.w #$0097,d5
-    move.w #$0012,d6
-    bra L_FE1634
-DisplayErrorCode:
-    movem.l d0-d3,-[a7]
-L_FE1634:
-    andi.l #$0000FFFF,d0
-    moveq #$01,d1
-    tst.w d0
-    beq L_FE1666
-    clr.l d2
-    clr.l d3
-L_FE1644:
-    divu #$000A,d0
-    swap d0
-    move.b d0,d2
-    ror.l #4,d2
-    addq.w #1,d3
-    clr.w d0
-    swap d0
-    tst.w d0
-    beq L_FE165A
-    bra L_FE1644
-L_FE165A:
-    rol.l #4,d2
-    move.b d2,d0
-    subq.w #1,d3
-    beq L_FE1666
-    bsr L_FE1678
-    bra L_FE165A
-L_FE1666:
-    bsr L_FE166E
-    movem.l [a7]+,d0-d3
-    rts
-L_FE166E:
-    bsr L_FE1678
-    addi.w #$000A,d5
-    moveq #$01,d6
-    rts
-L_FE1678:
-    movem.l d0-d2,-[a7]
-    moveq #$08,d2
-L_FE167E:
-    cmp.b d1,d2
-    beq L_FE1688
-    rol.l #4,d0
-    subq.w #1,d2
-    bra L_FE167E
-L_FE1688:
-    rol.l #4,d0
-    bsr L_FE1696
-    subq.w #1,d1
-    bne L_FE1688
-    movem.l [a7]+,d0-d2
-    rts
-L_FE1696:
-    move.l d0,-[a7]
-    andi.w #$000F,d0
-    cmpi.b #$09,d0
-    bhi L_FE16A8
-    ori.b #$30,d0
-    bra L_FE16B0
-L_FE16A8:
-    subi.b #$09,d0
-    ori.b #$40,d0
-L_FE16B0:
-    bsr.w L_FE373A
-    move.l [a7]+,d0
-    rts
-L_FE16B8:
-    bsr L_FE16C8
-    bsr L_FE16C8
-    bsr L_FE16CC
-    bsr.w DelayLong
-    bsr.w L_FE30DA
-    bra L_FE16E2
-L_FE16C8:
-    moveq #$20,d0
-    bra L_FE16CE
-L_FE16CC:
-    moveq #$60,d0
-L_FE16CE:
-    move.w #$00FA,d1
-    moveq #$04,d2
-    bsr.w Beep
-    bsr.w DelayShort
-    rts
 L_FE16DE:
     clr.l [PowerUpStatus].w
 L_FE16E2:
@@ -489,7 +138,7 @@ L_FE17AA:
     movea.l #ParameterLoopCount,a0
     movep.w [$0000,a0],d0
     moveq #$04,d1
-    bsr.w L_FE166E
+    bsr.w ShowHexLine
     moveq #$0C,d6
     bsr.w L_FE24CA
     bsr.w L_FE2510
@@ -498,7 +147,7 @@ L_FE1818:
     bra.w L_FE259C
 D_FE1820:
     lea [ParameterMemoryErrorText,pc],a3
-    lea [D_FE394B,pc],a2
+    lea [IoBoardImage,pc],a2
     clr.l d0
     bra.w Monitor
 L_FE182E:
@@ -799,11 +448,11 @@ L_FE1B44:
     movem.l d0-d4/a0-a2,-[a7]
     btst #$0D,d0
     bne L_FE1B68
-    lea [D_FE3A14,pc],a2
+    lea [SlotCardImage,pc],a2
     moveq #-$01,d3
     movea.w [D_000532].w,a1
     bsr.w L_FE1A94
-    lea [D_FE3A14,pc],a2
+    lea [SlotCardImage,pc],a2
     movea.l a1,a5
     bsr.w L_FE3464
     bra L_FE1B94
@@ -946,7 +595,7 @@ L_FE1CFC:
     bsr.w L_FE3450
     bra L_FE1D0A
 L_FE1D02:
-    lea [D_FE394B,pc],a2
+    lea [IoBoardImage,pc],a2
     bsr.w L_FE34DA
 L_FE1D0A:
     bra.w L_FE1F3A
@@ -1166,11 +815,11 @@ L_FE1F22:
 L_FE1F36:
     bsr.w L_FE34DA
 L_FE1F3A:
-    bsr.w L_FE1622
+    bsr.w ShowErrorCode
 L_FE1F3E:
-    bsr.w L_FE16C8
-    bsr.w L_FE16C8
-    bsr.w L_FE16C8
+    bsr.w HighTone
+    bsr.w HighTone
+    bsr.w HighTone
     bsr.w L_FE3114
     andi.b #$FC,[RomFlags].w
     bset #$00,[RomFlags].w
@@ -1403,7 +1052,7 @@ L_FE21A2:
     move.b [BootDevice].w,d4
 L_FE21A6:
     move.b d0,[DeviceError].w
-    lea [D_FE3A14,pc],a2
+    lea [SlotCardImage,pc],a2
     cmpi.b #$04,d4
     bgt L_FE21B8
     moveq #$01,d1
@@ -1628,9 +1277,9 @@ L_FE2448:
 L_FE244C:
     moveq #$3E,d0
 L_FE244E:
-    lea [D_FE394B,pc],a2
+    lea [IoBoardImage,pc],a2
     bsr.w L_FE34DA
-    bsr.w L_FE1622
+    bsr.w ShowErrorCode
     bra.w L_FE259C
 L_FE245E:
     bset #$11,d7
@@ -1683,19 +1332,19 @@ L_FE24CA:
     movep.l d0,[$0000,a1]
     rol.l #4,d0
     moveq #$01,d1
-    bsr.w L_FE1678
+    bsr.w ShowHex
     addq.w #1,d6
     rol.l #8,d0
     moveq #$02,d1
-    bsr.w L_FE1678
+    bsr.w ShowHex
     addq.w #1,d6
     rol.l #8,d0
     moveq #$02,d1
-    bsr.w L_FE1678
+    bsr.w ShowHex
     addq.w #1,d6
     rol.l #8,d0
     moveq #$02,d1
-    bsr.w L_FE166E
+    bsr.w ShowHexLine
     moveq #$0C,d6
     rts
 L_FE2510:
@@ -1705,7 +1354,7 @@ L_FE2510:
     movea.l #ParameterFloppyErrors,a3
     movep.w [$0000,a3],d0
     moveq #$04,d1
-    bsr.w L_FE166E
+    bsr.w ShowHexLine
     moveq #$0C,d6
     movem.l [a7]+,d0-d1/a3
     rts
@@ -1742,7 +1391,7 @@ L_FE257C:
     bsr.w DisplayErrorCode
     bra L_FE2592
 L_FE258E:
-    bsr.w L_FE1622
+    bsr.w ShowErrorCode
 L_FE2592:
     movea.l [a7]+,a3
     move.l a3,d0
@@ -1847,7 +1496,7 @@ L_FE26D2:
     bsr.w L_FE300E
     bra.w L_FE262A
 L_FE26E6:
-    lea [D_FE394B,pc],a2
+    lea [IoBoardImage,pc],a2
     suba.l a3,a3
     bra.w L_FE255C
     clr.l d0
@@ -1986,13 +1635,13 @@ L_FE2872:
 L_FE2874:
     move.l a2,d0
     moveq #$08,d1
-    bsr.w L_FE1678
+    bsr.w ShowHex
     addq.w #4,d6
     moveq #$08,d4
 L_FE2880:
     move.w [a2]+,d0
     moveq #$04,d1
-    bsr.w L_FE1678
+    bsr.w ShowHex
     addq.w #1,d6
     subq.w #1,d4
     bne L_FE2880
@@ -2575,9 +2224,9 @@ D_FE2E08:
     bsr.w SendCopsCommand
     bsr.w DelayForCops
     bsr.w L_FE270C
-    lea [D_FE394B,pc],a2
+    lea [IoBoardImage,pc],a2
     moveq #$34,d0
-    bra.w L_FE15C0
+    bra.w ReportResults::ShowError
 L_FE2E2A:
     move.b #$88,[$0002,a0]
     move.b #$86,[a0]
@@ -3232,14 +2881,14 @@ L_FE3464:
     move.l d0,-[a7]
     movea.l a5,a1
     bsr L_FE3406
-    lea [D_FE3A14,pc],a3
+    lea [SlotCardImage,pc],a3
     cmpa.l a2,a3
     bne L_FE347A
     addi.w #$0016,d5
     addq.w #3,d6
     bra L_FE34B2
 L_FE347A:
-    lea [D_FE39CE,pc],a3
+    lea [MemoryBoardImage,pc],a3
     cmpa.l a2,a3
     bne L_FE348A
     addi.w #$0010,d5
@@ -3356,19 +3005,19 @@ L_FE3574:
     movem.l [a7]+,d0-d2
     rts
 L_FE3588:
-    lea [D_FE398B,pc],a2
+    lea [ProcessorBoardImage,pc],a2
     movea.w #PROCESSOR_ICON,a6
     bra L_FE35AE
 L_FE3592:
-    lea [D_FE39CE,pc],a2
+    lea [MemoryBoardImage,pc],a2
     movea.w #MEMORY_ICON,a6
     bra L_FE35AE
 L_FE359C:
-    lea [D_FE394B,pc],a2
+    lea [IoBoardImage,pc],a2
     movea.w #IO_BOARD_ICON,a6
     bra L_FE35AE
 L_FE35A6:
-    lea [D_FE3A14,pc],a2
+    lea [SlotCardImage,pc],a2
     movea.w #SLOTS_ICON,a6
 L_FE35AE:
     adda.l [ScreenBase].w,a6
@@ -3967,25 +3616,31 @@ SmallThree:
     .byte %00110000
     .byte %11100000
 
-;; The icons, in the ROM's compressed form; each label is where an icon starts. They are not named yet.
-D_FE394B:
+; The icons, in the ROM's compressed form; each label is where an icon starts. Those named are named for the errors
+; and tests the ROM shows them for (LBRM84, appendix A); the rest keep their addresses.
+
+;; The I/O board's icon.
+IoBoardImage:
     .byte $FF, $FF, $FF, $3F, $03, $FF, $00, $FF, $FF, $FF, $E0, $01, $FF, $FF, $FF, $E4
     .byte $FF, $C0, $70, $2F, $F9, $50, $66, $9E, $C0, $01, $80, $F7, $03, $79, $56, $06
     .byte $74, $FE, $0F, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $3F, $01, $AA, $60, $AA, $AF
     .byte $FF, $C0, $03, $07, $C4, $FF, $E0, $55, $55, $50, $F1, $FF, $FF, $F8, $FF, $FF
-D_FE398B:
+;; The processor board's icon.
+ProcessorBoardImage:
     .byte $FF, $FF, $FF, $3F, $03, $FF, $00, $FF, $FF, $FF, $E0, $01, $FF, $FF, $FF, $C4
     .byte $FF, $C0, $79, $F2, $40, $F9, $38, $E0, $BF, $E0, $EF, $F0, $71, $38, $01, $80
     .byte $79, $FC, $03, $C0, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $3F, $01, $FE, $C0, $AA
     .byte $AA, $BF, $C0, $03, $FC, $84, $1F, $E0, $01, $55, $55, $40, $E1, $03, $FF, $FF
     .byte $E0, $FF, $FF
-D_FE39CE:
+;; A memory board's icon, which the results number with the board.
+MemoryBoardImage:
     .byte $FF, $FF, $FF, $FF, $FF, $FF, $C3, $1F, $FF, $FF, $C0, $80, $0F, $FF, $FF, $80
     .byte $07, $FF, $E0, $E3, $03, $FF, $F0, $FF, $FF, $FF, $71, $04, $5E, $88, $02, $1C
     .byte $8E, $50, $03, $8C, $70, $C7, $01, $0C, $20, $7B, $0E, $04, $0C, $5E, $88, $03
     .byte $FF, $D5, $57, $00, $FF, $80, $07, $FF, $80, $03, $FF, $C0, $F3, $2A, $A8, $FC
     .byte $7F, $FC, $FF, $FF, $FF, $FF
-D_FE3A14:
+;; An I/O slot card's icon, which the results number with the slot.
+SlotCardImage:
     .byte $FF, $FF, $FF, $FF, $FF, $FF, $E1, $01, $FF, $FF, $80, $FC, $FF, $FF, $FF, $FF
     .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $DF, $03, $63, $EA, $AD, $80
     .byte $01, $3C, $C0, $06, $15, $50, $CF, $3F, $F8
@@ -4019,7 +3674,8 @@ D_FE3B56:
     .byte $06, $08, $10, $FF, $F3, $08, $10, $3C, $04, $20, $03, $C0, $FF, $FF, $FF, $FF
     .byte $61, $1F, $FF, $FF, $F8, $0F, $38, $FF, $FF, $F0, $01, $80, $CF, $02, $40, $F3
     .byte $04, $20, $3C, $08, $10, $10, $08, $CF, $1C, $38, $FF, $FF, $CF, $03, $C0
-D_FE3BA5:
+;; The keyboard's icon.
+KeyboardImage:
     .byte $CF, $01, $C0, $FF, $3F, $0E, $38, $CF, $08, $08, $F3, $04, $10, $3C, $02, $20
     .byte $01, $40, $DF, $80, $F3, $01, $C0, $3F, $01, $40, $20, $1B, $6D, $B6, $DB, $60
     .byte $16, $DB, $08, $6D, $B6, $DF, $3B, $6D, $B6, $DB, $80, $67, $80, $06, $DB, $6D
@@ -4029,7 +3685,8 @@ D_FE3BA5:
     .byte $D8, $36, $C0, $1B, $6D, $00, $B6, $D8, $36, $C0, $1B, $FF, $FF, $D8, $00, $36
     .byte $C0, $1B, $FF, $FF, $D8, $36, $C0, $00, $FF, $FF, $FF, $FF, $FF, $F8, $7F, $FF
     .byte $F0, $FF, $FF, $FF, $F0, $FF
-D_FE3C2B:
+;; The mouse's icon.
+MouseImage:
     .byte $FD, $E0, $FF, $F3, $07, $1C, $3C, $04, $04, $02, $08, $CF, $01, $10, $F7, $A0
     .byte $3D, $40, $01, $E0, $FF, $F3, $01, $20, $7F, $3F, $9C, $FF, $80, $FF, $FE, $FF
     .byte $FF, $3C, $7E, $7C, $FF, $FE, $CF, $1F, $F0, $F3, $0F, $E0, $3C, $0F, $E0, $1F
@@ -4055,7 +3712,8 @@ D_FE3D1E:
     .byte $FB, $05, $BC, $02, $80, $01, $FF, $7D, $78, $84, $CF, $01, $02, $FF, $7C, $01
     .byte $02, $84, $DF, $78, $FF, $FF, $FF, $7F, $07, $10, $FF, $FF, $FF, $80, $03, $FF
     .byte $FF, $FE, $FF, $FF, $FF, $FF
-D_FE3D54:
+;; The icon the results show for an unexpected exception: likely the whole Lisa, by appendix A's list.
+SystemImage:
     .byte $FF, $0F, $03, $FF, $FF, $FF, $00, $FF, $C0, $07, $FF, $FF, $FF, $FF, $E0, $10
     .byte $0C, $FF, $FF, $F0, $30, $01, $FF, $70, $FF, $F8, $07, $80, $01, $9E, $FF, $01
     .byte $FF, $CF, $07, $80, $FF, $3F, $07, $80, $E7, $01, $FF, $09, $01, $FF, $01, $FF

@@ -78,8 +78,9 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
     internal string LocalData => Variable(LocalDataVariable) ?? Path.Join(folders.LocalApplicationData, "Retrocore");
 
     /// <summary>
-    ///  Gets the default data folder, where machines and the default library go unless <c>locations.json</c> names
-    ///  another; <c>RETROCORE_DATA_FOLDER</c> names it even then.
+    ///  Gets the built-in default data folder: <c>RETROCORE_DATA_FOLDER</c>, else <c>Retrocore</c> in Documents or the
+    ///  profile folder. <see cref="Describe"/> gives the default data folder, which <c>locations.json</c> can name
+    ///  when the variable does not.
     /// </summary>
     internal string DataFolder => Variable(DataFolderVariable)
         ?? Path.Join(
@@ -105,7 +106,8 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
     /// <returns>
     ///  <c>settings</c>, <c>localData</c>, <c>cache</c> and <c>locations</c> (the file); <c>dataFolder</c>, the
     ///  default data folder, which is <c>RETROCORE_DATA_FOLDER</c>, else the one <c>locations.json</c> marks as the
-    ///  default, else <see cref="DataFolder"/>; and <c>dataFolders</c> and <c>libraries</c> as <c>locations.json</c> gives them.
+    ///  default, else <see cref="DataFolder"/>; and <c>dataFolders</c> and <c>libraries</c> as <c>locations.json</c>
+    ///  gives them.
     ///  A <c>locations.json</c> that cannot be read gives none, and <c>locationsError</c> says why.
     /// </returns>
     internal JsonObject Describe()
@@ -123,7 +125,8 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
         {
             locations = Locations.Load(LocationsFile);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             locations = new Locations();
             answer["locationsError"] = exception.Message;

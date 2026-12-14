@@ -76,7 +76,7 @@ public sealed class LocationsTests
             @"E:\Games False");
 
         JsonObject? file = JsonNode.Parse(File.ReadAllText(path))?.AsObject();
-        (file?["dataFolders"]?[1]?.AsObject().ContainsKey("default")).Should().BeFalse("a flag that is false is left out");
+        (file?["dataFolders"]?[1]?.AsObject().ContainsKey("default")).Should().BeFalse("a false flag is left out");
         Directory.EnumerateFiles(Path.Join(_folder, "Retrocore")).Should().ContainSingle("no temporary file is left");
     }
 
@@ -162,6 +162,7 @@ public sealed class LocationsTests
             """{ "dataFolders": [ { "path": "/a", "default": "yes" } ] }""",
             """{ "dataFolders": [], "dataFolders": [] }""",
             """{ "dataFolders": [ { "path": "/a", "path": "/b" } ] }""",
+            """{ "romLibraries": [ { "path": "/a", "path": "/b" } ] }""",
         })
         {
             File.WriteAllText(path, text);

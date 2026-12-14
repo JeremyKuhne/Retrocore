@@ -57,7 +57,7 @@ public sealed class RetrocorePlacesTests
     [TestMethod]
     public void LinuxPlaces()
     {
-        RetrocorePlaces places = Places("/home/pat/.config", "/home/pat/.local/share", "/home/pat/Documents", "/home/pat");
+        RetrocorePlaces places = Linux();
 
         places.Settings.Should().Be(Path.Join("/home/pat/.config", "Retrocore", "settings.json"));
         places.LocalData.Should().Be(Path.Join("/home/pat/.local/share", "Retrocore"));
@@ -99,7 +99,7 @@ public sealed class RetrocorePlacesTests
             [RetrocorePlaces.CacheVariable] = "/test/cache",
         };
 
-        RetrocorePlaces moved = Places("/home/pat/.config", "/home/pat/.local/share", "/home/pat/Documents", "/home/pat", variables);
+        RetrocorePlaces moved = Linux(variables);
         moved.Settings.Should().Be("/test/settings.json");
         moved.LocalData.Should().Be("/test/local");
         moved.DataFolder.Should().Be("/test/data");
@@ -107,7 +107,7 @@ public sealed class RetrocorePlacesTests
         moved.LocationsFile.Should().Be(Path.Join("/test/local", "locations.json"));
 
         foreach (string name in variables.Keys) { variables[name] = ""; }
-        RetrocorePlaces empty = Places("/home/pat/.config", "/home/pat/.local/share", "/home/pat/Documents", "/home/pat", variables);
+        RetrocorePlaces empty = Linux(variables);
         empty.Settings.Should().Be(Path.Join("/home/pat/.config", "Retrocore", "settings.json"));
         empty.LocalData.Should().Be(Path.Join("/home/pat/.local/share", "Retrocore"));
         empty.DataFolder.Should().Be(Path.Join("/home/pat/Documents", "Retrocore"));
@@ -158,7 +158,7 @@ public sealed class RetrocorePlacesTests
         Dictionary<string, string> variables = new() { [RetrocorePlaces.LocalDataVariable] = root };
         try
         {
-            RetrocorePlaces places = Places("/home/pat/.config", "/home/pat/.local/share", "/home/pat/Documents", "/home/pat", variables);
+            RetrocorePlaces places = Linux(variables);
 
             JsonObject none = places.Describe();
             (none["settings"]?.GetValue<string>()).Should().Be(places.Settings);
@@ -195,6 +195,10 @@ public sealed class RetrocorePlacesTests
             if (Directory.Exists(root)) { Directory.Delete(root, recursive: true); }
         }
     }
+
+    // Linux's places, with the given variables.
+    private static RetrocorePlaces Linux(Dictionary<string, string>? variables = null) =>
+        Places("/home/pat/.config", "/home/pat/.local/share", "/home/pat/Documents", "/home/pat", variables);
 
     // Places from the given folders, with the given variables and every folder there unless said otherwise.
     private static RetrocorePlaces Places(

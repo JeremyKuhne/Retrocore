@@ -10,7 +10,9 @@ namespace Retrocore.Hosting;
 ///  A data folder <c>locations.json</c> lists.
 /// </summary>
 /// <param name="Path">The folder.</param>
-/// <param name="IsDefault">Whether new machines go in it.</param>
+/// <param name="IsDefault">
+///  Whether it is the default data folder, where new machines go unless <c>RETROCORE_DATA_FOLDER</c> names another.
+/// </param>
 /// <param name="Read">The entry as it was read, for the keys this version does not know, or null for a new one.</param>
 internal sealed record DataFolderLocation(string Path, bool IsDefault = false, JsonObject? Read = null)
 {

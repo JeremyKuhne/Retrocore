@@ -17,7 +17,10 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <code>
 ///   {
-///     "dataFolders": [ { "path": "C:\\Users\\pat\\Documents\\Retrocore", "default": true }, { "path": "\\\\nas\\retro" } ],
+///     "dataFolders": [
+///       { "path": "C:\\Users\\pat\\Documents\\Retrocore", "default": true },
+///       { "path": "\\\\nas\\retro" }
+///     ],
 ///     "libraries": [ { "path": "D:\\Mirrors\\asimov", "readOnly": true } ]
 ///   }
 ///  </code>
@@ -25,6 +28,9 @@ namespace Retrocore.Hosting;
 internal sealed class Locations
 {
     private static readonly JsonSerializerOptions s_indented = new() { WriteIndented = true };
+
+    // Refuses an object that names a key twice, anywhere in the file, as JsonObject would throw for it later.
+    private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
 
     // The file as it was read, for the keys this version does not know.
     private readonly JsonObject _read;
@@ -57,7 +63,7 @@ internal sealed class Locations
     /// <param name="path">The file, <see cref="RetrocorePlaces.LocationsFile"/>.</param>
     /// <returns>The locations.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The file is not JSON, names a key twice in one object, or is not of the shape above.
+    ///  The file is not JSON, names a key twice in an object, or is not of the shape above.
     /// </exception>
     /// <exception cref="IOException">The file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be read.</exception>
@@ -66,7 +72,7 @@ internal sealed class Locations
         if (!File.Exists(path)) { return new Locations(); }
         try
         {
-            JsonObject read = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+            JsonObject read = JsonNode.Parse(File.ReadAllText(path), documentOptions: s_strict) as JsonObject
                 ?? throw new InvalidDataException($"{path} is not a JSON object.");
 
             return new Locations(
@@ -84,11 +90,7 @@ internal sealed class Locations
         {
             throw new InvalidDataException($"{path} is not JSON: {exception.Message}", exception);
         }
-        catch (ArgumentException exception)
-        {
-            // An object names a key twice, which JsonObject reports as its keys are first read.
-            throw new InvalidDataException($"{path} is not valid: {exception.Message}", exception);
-        }
+
     }
 
     /// <summary>

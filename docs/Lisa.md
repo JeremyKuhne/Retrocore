@@ -73,14 +73,14 @@ supervisor stack ([`M68000CallStack`](../src/Retrocore.Hosting/M68000CallStack.c
 Disassembly view finds the instructions before an address on even addresses, as the 68000's are, and lists words that
 are no instruction as `.dbyt`.
 
-The keyboard types ASCII through the Lisa's keys, holding Shift for capitals; the Lisa has no control key. The
-`lisa/mouse` request moves the mouse `dx` steps right and `dy` steps down and sets its button with `pressed`. Each step
-moves the Office System's pointer about one and a half dots across, or one line down. In the editor's display, click the
-screen to capture your mouse as the Lisa's mouse, and press Esc to let it go; in the desktop app, moving the pointer
-over the screen moves the Lisa's mouse, and its left button is the Lisa's. The window's pointer is hidden over the
-screen, and the Lisa's own pointer can drift from it once the Lisa's stops at the screen's edge. A reset presses the
-reset switch on the back, which resets the boards, the floppy disk controller and the 68000, keeping memory, as a
-double bus fault does.
+The keyboard types ASCII through the Lisa's keys, holding Shift for capitals; the Lisa has no control key. It is a US
+keyboard: its COP reports the US layout (`$BF`). The `lisa/mouse` request moves the mouse `dx` steps right and `dy`
+steps down and sets its button with `pressed`. Each step moves the Office System's pointer about one and a half dots
+across, or one line down. In the editor's display, click the screen to capture your mouse as the Lisa's mouse, and press
+Esc to let it go; in the desktop app, moving the pointer over the screen moves the Lisa's mouse, and its left button is
+the Lisa's. The window's pointer is hidden over the screen, and the Lisa's own pointer can drift from it once the Lisa's
+stops at the screen's edge. A reset presses the reset switch on the back, which resets the boards, the floppy disk
+controller and the 68000, keeping memory, as a double bus fault does.
 
 Still to come: the memory view past 64K,
 data breakpoints past `$FFFF`, and the `;; Keeps:` contracts, which the Lisa does not check yet.

@@ -20,7 +20,7 @@ public sealed class LisaKeyboardCopPins : ICop421Pins
     internal LisaKeyboardCopPins(LisaCops cops) => _cops = cops;
 
     /// <inheritdoc/>
-    public byte ReadL() => 1;
+    public byte ReadL() => _cops.ReadKeyboardL();
 
     /// <inheritdoc/>
     public void WriteL(byte value, bool driven)

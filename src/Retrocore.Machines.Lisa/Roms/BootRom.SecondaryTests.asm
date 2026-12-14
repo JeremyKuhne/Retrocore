@@ -2075,7 +2075,7 @@ TestSlots:
     ToCustomerMode:
     bsr.w ReadKeyboard
     bsr.w SendFirstCommands
-    bsr.w L_FE2FCC
+    bsr.w ResetPointer
     bra.w CustomerMode
 
     ; Unreachable.

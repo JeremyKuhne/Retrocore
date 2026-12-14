@@ -1,9 +1,10 @@
 ; retrocore: style=strict
 ;; LISA BOOT ROM: THE MONITOR
 ;;
-;; The monitor (LBRM84, section 4.0), from $FE2544: the jump table's entry to it, the customer mode's alert and its
-;; buttons, the service mode's options (display and set memory, call a program, loop on a test, adjust the video and
-;; power cycle) and the line input they read their hex numbers from.
+;; The monitor (LBRM84, section 4.0), $FE2544-$FE30D5: the jump table's entry to it, the customer mode's alert and
+;; its buttons, the service mode's options (display and set memory, call a program, loop on a test, adjust the video
+;; and power cycle) and the line input they read their hex numbers from; then its input: waiting for a choice from the
+;; keyboard or the mouse, the COPS's codes, the power switch, the menu's items and the mouse pointer.
 
 
 ;; The monitor's entry for other software (LBRM84, section 5.0 and appendix C): saves the registers, clears the
@@ -26,7 +27,7 @@
     bsr.w DisableFloppyInterrupts
     bsr.w HoldCopsReset
     bsr.w ReleaseCopsReset
-    bsr.w L_FE2FCC
+    bsr.w ResetPointer
     movem.l [a7]+,d0/a2-a3
 
     ; Entered here with the COPS set up: a new stack, the screen, the desktop's gray and the alert box.
@@ -104,12 +105,12 @@
     movea.w #$3DC8,a2
     moveq #-$01,d1
     bsr.w L_FE327A
-    bsr.w L_FE300E
+    bsr.w ShowPointer
     bset #$05,[RomFlags].w
     Choose:
-    bsr.w L_FE2C46
+    bsr.w WaitForChoice
     bcs.w ContinueTests::CopsError
-    bsr.w L_FE2FEA
+    bsr.w HidePointer
     cmpi.b #$F2,d0
     bne NotStartup
     bsr.w L_FE30DA
@@ -177,10 +178,11 @@
     cmpi.b #$F6,d0
     beq.w ServiceMode
     bsr.w ErrorBeep
-    bsr.w L_FE300E
+    bsr.w ShowPointer
     bra.w CustomerMode::Choose
 
-    ; The COPS reported a failure (D0 = 52, the I/O board's, or 53, the keyboard's): shows it with the I/O board's icon.
+    ; Meant for the COPS reporting a failure (D0 = 52, the I/O board's, or 53, the keyboard's), to show it with the I/O
+    ; board's icon; not reached, as <WaitForChoice> always returns with carry clear.
     CopsError:
     lea [IoBoardImage,pc],a2
     suba.l a3,a3
@@ -205,7 +207,7 @@
 ;; Waits for a key, or the mouse button, to go down.
 ;; Out: d0 = the key's code
 .proc WaitKeyDown
-    bsr.w L_FE2D38
+    bsr.w ReadInputCode
     tst.b d0
     bpl WaitKeyDown
     rts
@@ -246,13 +248,13 @@
     bsr.w L_FE30DA
     bsr.w ShowServiceWindow
     bsr.w ShowOptions
-    bsr.w L_FE300E
+    bsr.w ShowPointer
 
     ; Waits for an option; Quit goes back to the customer mode with Restart offered.
     Choose:
-    bsr.w L_FE2C46
+    bsr.w WaitForChoice
     bcs ContinueTests::CopsError
-    bsr.w L_FE2FEA
+    bsr.w HidePointer
     cmpi.b #$F4,d0
     beq.w DisplayMemory
     cmpi.b #$F1,d0
@@ -631,7 +633,7 @@ LoopTests:
     ; Entered here to keep the dialog box.
     Menu:
     bsr.w ShowOptions
-    bsr.w L_FE300E
+    bsr.w ShowPointer
     bra.w ServiceMode::Choose
 .endproc
 
@@ -881,5 +883,555 @@ LoopTests:
     addi.l #$00000168,d1
     adda.l d1,a5
     bsr.w L_FE30EE
+    rts
+.endproc
+
+
+;; Waits for a choice from the keyboard or the mouse, following the mouse with the pointer: a key down, with Apple
+;; held if <RomFlags> bit 5 says so, toggles the highlight of the menu's item with the key's code as its ID, if any,
+;; and is the choice; the mouse button down on an item highlights it, and up on it chooses it, the highlight
+;; following the pointer while the button is held. <RomFlags> bit 3 notes Apple held and bit 4 the mouse button.
+;; Out: d0 = the item's ID (bit 15 as <ItemAtPointer> gives it) or the key's code, the low byte the code; carry =
+;;      clear: a COPS failure's error, 52 or 53, is skipped like a key up's code
+.proc WaitForChoice
+    btst #$03,[RomFlags].w
+    bne AppleCode
+
+    ; Apple up.
+    Code:
+    bsr.w ReadInputCode
+    cmpi.b #$06,d0
+    bne NotMouseUp
+    bclr #$04,[RomFlags].w
+    bra Code
+    NotMouseUp:
+    cmpi.b #$86,d0
+    bne NotMouseDown
+    bset #$04,[RomFlags].w
+    bra Pressed
+    NotMouseDown:
+    tst.b d0
+    bne NotMove
+    bsr.w HidePointer
+    bsr.w ShowPointer
+    btst #$04,[RomFlags].w
+    beq Code
+    Pressed:
+    bsr.w ItemAtPointer
+    beq Code
+    bra.w Held
+    NotMove:
+    cmpi.b #$FF,d0
+    bne NotApple
+    bset #$03,[RomFlags].w
+    bra AppleCode
+    NotApple:
+    cmpi.b #$7F,d0
+    bne Key
+    bclr #$03,[RomFlags].w
+    bra Code
+    Key:
+    btst #$05,[RomFlags].w
+    bne Code
+    tst.b d0
+    bpl WaitForChoice
+    bsr.w HighlightKey
+    rts
+
+    ; Apple down: a key needs no more.
+    AppleCode:
+    bsr.w ReadInputCode
+    cmpi.b #$7F,d0
+    bne AppleNotUp
+    bclr #$03,[RomFlags].w
+    bra Code
+    AppleNotUp:
+    cmpi.b #$06,d0
+    bne AppleNotMouseUp
+    bclr #$04,[RomFlags].w
+    bra AppleCode
+    AppleNotMouseUp:
+    cmpi.b #$86,d0
+    bne AppleNotMouseDown
+    bset #$04,[RomFlags].w
+    bra ApplePressed
+    AppleNotMouseDown:
+    tst.b d0
+    bne AppleKey
+    bsr.w HidePointer
+    bsr.w ShowPointer
+    btst #$04,[RomFlags].w
+    beq AppleCode
+    ApplePressed:
+    bsr.w ItemAtPointer
+    beq AppleCode
+    bra Held
+    AppleKey:
+    bpl AppleCode
+    bsr.w HighlightKey
+    rts
+
+    ; The mouse button held on an item (D0): up chooses it; moving off every item drops it.
+    Held:
+    move.w d0,d1
+    HeldCode:
+    bsr.w ReadInputCode
+    cmpi.b #$06,d0
+    bne HeldNotUp
+    bclr #$04,[RomFlags].w
+    move.w d1,d0
+    rts
+    HeldNotUp:
+    tst.b d0
+    bne HeldCode
+    bsr.w HidePointer
+    bsr.w ShowPointer
+    bsr.w ItemAtPointer
+    bne Held
+    bra.w WaitForChoice
+.endproc
+
+;; Reads the next key's code from the COPS, or stops after a mouse move or a COPS failure: a mouse move ($00, then X
+;; and Y) moves the pointer's place; after a reset code ($80), a keyboard ID ($00-$DF) goes in <KeyboardId>, the
+;; clock's reading ($E0-$EF and five bytes) in <ClockData>, the power switch ($FB) turns the power off, and the COPS
+;; failing ($FE the I/O board's, $FF the keyboard's) is an error; other reset codes are skipped.
+;; Out: d0 = the key's code, up or down, or 0 after a mouse move, or the error, 52 or 53; carry = set for the error,
+;;      and for a key up's code too ($01 to $7F)
+.proc ReadInputCode
+    bsr.w ReadCopsByte
+    tst.b d0
+    beq Mouse
+    cmpi.b #$80,d0
+    beq Reset
+    rts
+    Mouse:
+    bsr ReadCopsByte
+    move.b d0,[MouseDeltaX].w
+    bsr ReadCopsByte
+    move.b d0,[MouseDeltaY].w
+    bsr.w MovePointer
+    clr.w d0
+    rts
+    Reset:
+    bsr ReadCopsByte
+    cmpi.b #$DF,d0
+    bls Keyboard
+    cmpi.b #$EF,d0
+    bls Clock
+    cmpi.b #$FB,d0
+    bcs.w Skip
+    beq PowerSwitch
+    cmpi.b #$FD,d0
+    bls Skip
+    bra Failure
+    Keyboard:
+    move.b d0,[KeyboardId].w
+    bra ReadInputCode
+    Clock:
+    move.b d0,[ClockData].w
+    bra ClockBytes
+    Skip:
+    bra ReadInputCode
+    PowerSwitch:
+    bra SwitchPowerOff
+    Failure:
+    cmpi.b #$FE,d0
+    bne KeyboardCops
+    moveq #$34,d0
+    bra Failed
+    KeyboardCops:
+    moveq #$35,d0
+    Failed:
+    ori #$01,ccr
+    rts
+
+    ; The clock's five bytes, after its code.
+    ClockBytes:
+    movem.l d1-d2/a0-a2,-[a7]
+    lea [ClockData + 1].w,a1
+    lea [ClockData + CLOCK_DATA_SIZE].w,a2
+    moveq #$05,d1
+    ClockByte:
+    bsr.w ReadCopsCode
+    bcs ClockDone
+    subq.w #1,d1
+    bne ClockByte
+    ClockDone:
+    movem.l [a7]+,d1-d2/a0-a2
+    bra.w ReadInputCode
+.endproc
+
+;; Waits for a byte from the COPS, the keyboard VIA's CA1 flag, and reads it from port A.
+;; Out: d0 = the byte
+;; Keeps: a0
+.proc ReadCopsByte
+    move.l a0,-[a7]
+    movea.l #KeyboardVia,a0
+    Wait:
+    move.b [KEYBOARD_VIA_STRIDE * Via::INTERRUPT_FLAGS,a0],d0
+    btst #$01,d0
+    beq Wait
+    move.b [KEYBOARD_VIA_STRIDE * Via::PORT_A,a0],d0
+    movea.l [a7]+,a0
+    rts
+.endproc
+
+;; The power switch was pressed: unless the floppy controller failed (<StatusBit::FLOPPY_ERROR>), turns both drives'
+;; interrupts on, ejects the upper and the lower drive's disks and sets the controller looping in its ROM (command
+;; $89); then turns the contrast off, waits 250,000 loops of <Delay> and has the COPS turn the power off ($21). If the
+;; power stays on, beeps and reports error 52, the I/O board's COPS, with the I/O board's icon.
+.proc SwitchPowerOff
+    btst #StatusBit::FLOPPY_ERROR,d7
+    bne Dim
+    movea.l #FloppyShared,a0
+    bsr EnableFloppyInterrupts
+    clr.b [$0004,a0]
+    bsr.w EjectFloppy
+    move.b #$80,[$0004,a0]
+    bsr.w EjectFloppy
+    move.b #$89,[a0]
+    bsr.w WaitFloppyCommand
+    Dim:
+    lea [Dark,pc],a4
+    bra.w SetContrastOff
+    Dark:
+    move.l #$0003D090,d0
+    bsr.w Delay
+    moveq #$21,d0
+    bsr.w SendCopsCommand
+    bsr.w DelayForCops
+    bsr.w ErrorBeep
+    lea [IoBoardImage,pc],a2
+    moveq #$34,d0
+    bra.w ReportResults::ShowError
+.endproc
+
+;; Turns both floppy drives' interrupts on, setting interrupt mask bits $88 (command $86), and makes the keyboard
+;; VIA's PB4, the controller's interrupt, an input.
+;; In: a0 = <FloppyShared>
+;; Out: carry = set if the controller didn't take the command; a3 = <KeyboardVia>
+.proc EnableFloppyInterrupts
+    move.b #$88,[$0002,a0]
+    move.b #$86,[a0]
+    bsr.w WaitFloppyCommand
+    movea.l #KeyboardVia,a3
+    bclr #$04,[KEYBOARD_VIA_STRIDE * Via::DIRECTION_B,a3]
+    rts
+.endproc
+
+;; Finds the menu's item under the pointer, highlighting it if it isn't; a highlighted item the pointer is outside of
+;; is toggled off as it is passed, and after an item it highlights, the next highlighted one is.
+;; Out: d0 = the item's ID as it was before, bit 15 set if it was already highlighted, 0 with the zero flag set for
+;;      none
+;; Keeps: d1-d7, a0
+.proc ItemAtPointer
+    movem.l d1-d7/a0,-[a7]
+    move.w [PointerX].w,d6
+    move.w [PointerY].w,d7
+    lea [MenuItems].w,a0
+    move.w [a0]+,d0
+    beq Done
+    Item:
+    movem.w [a0]+,d1-d5
+    cmp.w d2,d6
+    blt Outside
+    cmp.w d4,d6
+    bgt Outside
+    cmp.w d3,d7
+    blt Outside
+    cmp.w d5,d7
+    bgt Outside
+    bra Inside
+    Outside:
+    tst.w d1
+    bpl Next
+    bsr.w ToggleItem
+    Next:
+    subq.w #1,d0
+    bne Item
+    bra Done
+    Inside:
+    tst.w d1
+    bmi Found
+    bsr.w ToggleItem
+    Rest:
+    subq.w #1,d0
+    beq Found
+    tst.w [a0]+
+    bmi Highlighted
+    addq.w #8,a0
+    bra Rest
+    Highlighted:
+    movem.w [a0]+,d2-d5
+    bsr.w ToggleItem
+    Found:
+    move.w d1,d0
+    Done:
+    movem.l [a7]+,d1-d7/a0
+    rts
+.endproc
+
+;; Toggles the highlight of the menu's item whose ID's low byte is a key's code, if there is one.
+;; In: d0 = the key's code
+;; Keeps: d0-d6, a0
+.proc HighlightKey
+    movem.l d1-d6/a0,-[a7]
+    lea [MenuItems].w,a0
+    move.w [a0]+,d6
+    Item:
+    movem.w [a0]+,d1-d5
+    cmp.b d0,d1
+    beq Found
+    subq.w #1,d6
+    bne Item
+    bra Done
+    Found:
+    bsr ToggleItem
+    Done:
+    movem.l [a7]+,d1-d6/a0
+    rts
+.endproc
+
+;; Toggles a menu item's highlight, bit 15 of its ID, and inverts its box, a line lower and shorter in a menu
+;; (<RomFlags> bit 7); then redraws a button's outline (bit 6) or a menu's sides, which the inverting crossed, with the
+;; pointer hidden meanwhile.
+;; In: d2 = the box's left, d3 its top, d4 its right and d5 its bottom, in pixels; a0 = after the item's entry
+;; Keeps: d0-d4, a1
+.proc ToggleItem
+    movem.l d0-d4/a1,-[a7]
+    bsr.w HidePointer
+    bchg #$07,[-$000A,a0]
+    move.w d4,d0
+    sub.w d2,d0
+    divu #$0008,d0
+    move.w d5,d1
+    sub.w d3,d1
+    addq.w #1,d1
+    suba.l a1,a1
+    lsr.w #3,d2
+    adda.w d2,a1
+    moveq #$5A,d4
+    mulu d4,d3
+    adda.w d3,a1
+    btst #$07,[RomFlags].w
+    beq Box
+    adda.w #$005A,a1
+    subq.w #1,d1
+    Box:
+    moveq #-$01,d2
+    movem.l d0-d2/a1,-[a7]
+    bsr.w L_FE312E
+    movem.l [a7]+,d0-d2/a1
+    btst #$06,[RomFlags].w
+    beq NotButton
+    bsr.w L_FE32F8
+    bra Done
+    NotButton:
+    btst #$07,[RomFlags].w
+    beq Done
+    bsr.w L_FE3342
+    Done:
+    bsr.w ShowPointer
+    movem.l [a7]+,d0-d4/a1
+    rts
+.endproc
+
+;; Moves the pointer's place by the mouse's last move: a slow move, X and Y together no more than <MouseFastMove>,
+;; moves it X across and 5/8 of Y down; a faster one 3/2 of X across and Y down; kept on the screen, 0 to 720 across
+;; and 0 to 364 down.
+;; Out: d0 = the new <PointerX>, also in <MouseX>; <PointerY> and <MouseY> the new Y
+;; Keeps: d1-d5
+.proc MovePointer
+    movem.l d1-d5,-[a7]
+    move.w [MouseX].w,d0
+    move.w [MouseY].w,d1
+    move.b [MouseDeltaX].w,d2
+    ext.w d2
+    move.b [MouseDeltaY].w,d3
+    ext.w d3
+    move.w d2,d4
+    bge DeltaY
+    neg.w d4
+    DeltaY:
+    move.w d3,d5
+    bge Sum
+    neg.w d5
+    Sum:
+    add.w d5,d4
+    sub.w [MouseFastMove].w,d4
+    bgt Fast
+    add.w d2,d0
+    move.w d3,d2
+    add.w d3,d3
+    add.w d3,d3
+    add.w d2,d3
+    addq.w #2,d3
+    blt SlowY
+    addq.w #3,d3
+    SlowY:
+    asr.w #3,d3
+    add.w d3,d1
+    bra Clamp
+    Fast:
+    add.w d3,d1
+    move.w d2,d3
+    add.w d3,d2
+    add.w d3,d2
+    blt FastX
+    addq.w #1,d2
+    FastX:
+    asr.w #1,d2
+    add.w d2,d0
+    Clamp:
+    tst.w d0
+    bge Right
+    clr.w d0
+    Right:
+    cmpi.w #$02D0,d0
+    ble Top
+    move.w #$02D0,d0
+    Top:
+    tst.w d1
+    bge Bottom
+    clr.w d1
+    Bottom:
+    cmpi.w #$016C,d1
+    ble Save
+    move.w #$016C,d1
+    Save:
+    move.w d0,[MouseX].w
+    move.w d1,[MouseY].w
+    move.w d0,[PointerX].w
+    move.w d1,[PointerY].w
+    movem.l [a7]+,d1-d5
+    rts
+.endproc
+
+;; Puts the mouse's place at the screen's middle, 360 across and 182 down, sets <MouseFastMove> to 8, and turns the
+;; mouse on, a move each 16 milliseconds at most (COPS command $7C).
+.proc CenterMouse
+    move.w #$0168,[MouseX].w
+    move.w #$00B6,[MouseY].w
+    move.w #$0008,[MouseFastMove].w
+    moveq #$7C,d0
+    bsr.w SendCopsCommand
+    rts
+.endproc
+
+;; Sets up the pointer: its hot spot at its top left, 16 lines high, at the screen's middle; then centers the mouse.
+.proc ResetPointer
+    clr.w [PointerHotX].w
+    clr.w [PointerHotY].w
+    move.w #$0010,[PointerHeight].w
+    move.w #$0168,[PointerX].w
+    move.w #$00B6,[PointerY].w
+    bsr CenterMouse
+    rts
+.endproc
+
+;; Hides the pointer: puts back the screen under it from <PointerSave>.
+;; Keeps: d0, d1, a0, a1
+.proc HidePointer
+    movem.l d0-d1/a0-a1,-[a7]
+    lea [PointerSave].w,a0
+    movea.l [PointerSaveAddress].w,a1
+    move.w [PointerSaveLines].w,d0
+    move.w #$005A,d1
+    bra Count
+    Line:
+    move.l [a0]+,[a1]
+    adda.w d1,a1
+    Count:
+    dbf d0,Line
+    movem.l [a7]+,d0-d1/a0-a1
+    rts
+.endproc
+
+;; Draws the pointer, <Pointer> as its own mask, its hot spot at <PointerX> and <PointerY>, clipped at the screen's
+;; edges: first saves the screen under it, a long word a line, in <PointerSave>, and where in <PointerSaveX>,
+;; <PointerSaveY>, <PointerSaveLines> and <PointerSaveAddress>, for <HidePointer>.
+;; Keeps: d0-d5, a0-a3
+.proc ShowPointer
+    movem.l d0-d5/a0-a3,-[a7]
+    lea [PointerSave].w,a0
+    movea.l [ScreenBase].w,a1
+    lea [Pointer,pc],a2
+    lea [Pointer,pc],a3
+    move.w [PointerHotX].w,d0
+    move.w [PointerHotY].w,d1
+    move.w [PointerHeight].w,d4
+    sub.w [PointerX].w,d0
+    neg.w d0
+    move.w d0,d2
+    andi.w #$000F,d2
+    neg.w d2
+    addi.w #$0010,d2
+    clr.l d3
+    not.w d3
+    lsl.l d2,d3
+    andi.w #$FFF0,d0
+    bge NotLeft
+    clr.w d0
+    lsl.l #8,d3
+    lsl.l #8,d3
+    addi.w #$0010,d2
+    NotLeft:
+    cmpi.w #$02B0,d0
+    ble Vertical
+    cmpi.w #$02D0,d0
+    bne Right
+    moveq #$00,d3
+    Right:
+    move.w #$02B0,d0
+    lsr.l #8,d3
+    lsr.l #8,d3
+    addi.w #$0010,d2
+    Vertical:
+    sub.w [PointerY].w,d1
+    neg.w d1
+    bge NotTop
+    add.w d1,d4
+    add.w d1,d1
+    suba.w d1,a2
+    suba.w d1,a3
+    clr.w d1
+    bra Lines
+    NotTop:
+    move.w #$016C,d5
+    sub.w d4,d5
+    cmp.w d5,d1
+    ble Place
+    move.w #$016C,d4
+    sub.w d1,d4
+    Lines:
+    tst.w d4
+    bge Place
+    clr.w d4
+    Place:
+    move.w d0,[PointerSaveX].w
+    move.w d1,[PointerSaveY].w
+    move.w d4,[PointerSaveLines].w
+    lsr.w #3,d0
+    adda.w d0,a1
+    moveq #$5A,d5
+    mulu d5,d1
+    adda.l d1,a1
+    move.l a1,[PointerSaveAddress].w
+    bra Count
+    Line:
+    move.w [a2]+,d0
+    rol.l d2,d0
+    and.l d3,d0
+    move.w [a3]+,d1
+    rol.l d2,d1
+    and.l d3,d1
+    not.l d1
+    move.l [a1],[a0]+
+    and.l d1,[a1]
+    eor.l d0,[a1]
+    adda.w d5,a1
+    Count:
+    dbf d4,Line
+    movem.l [a7]+,d0-d5/a0-a3
     rts
 .endproc

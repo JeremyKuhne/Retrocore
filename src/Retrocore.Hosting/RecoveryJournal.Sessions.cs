@@ -27,8 +27,8 @@ internal sealed partial class RecoveryJournal
     /// </summary>
     /// <param name="args">Nothing, or <c>{ id }</c>: one journal's recovery id.</param>
     /// <returns>
-    ///  Each one's <c>{ id, name, started, kept, disks, tapes, revision }</c>: its recovery id, the machine's name, when
-    ///  the session started, when its media were last kept, the labels of its disks and tapes, how many of them are
+    ///  Each one's <c>{ id, name, machineFile, started, kept, disks, tapes, revision }</c>: its recovery id, the
+    ///  machine's name, the machine file it was launched from (null for a launch configuration), when the session started, when its media were last kept, the labels of its disks and tapes, how many of them are
     ///  tapes, and the journal's revision, which a discard can name so that media kept since are asked about again.
     /// </returns>
     internal static JsonArray Unclean(JsonObject? args = null)
@@ -136,6 +136,7 @@ internal sealed partial class RecoveryJournal
         {
             ["id"] = id,
             ["name"] = Text(session, "name"),
+            ["machineFile"] = Text(session, "machineFile"),
             ["started"] = Text(session, "started"),
             ["kept"] = entries.Select(entry => Text(entry, "kept")).Where(kept => kept is not null).Max(StringComparer.Ordinal),
             ["disks"] = new JsonArray([.. entries.Select(entry => (JsonNode?)(Text(entry, "label") ?? "a disk"))]),

@@ -11,8 +11,9 @@ local data, roaming `settings.json`, and a machine in use recorded in local data
 Desktop needed them ([what there is](#what-there-is)). The media plan's sixth phase is this plan's
 [fourth](#phases). The review's [questions were decided](#decided-2026-12-11) on 2026-12-11: phase 1 now follows
 Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retired, which was done on
-2026-12-13. [Phase 1](#phases), the places, was built on 2026-12-14, and phase 2 was begun the same day: the machine
-file is read and written, but no host launches one yet.
+2026-12-13. [Phases 1 and 2](#phases), the places and the machine file, were built on 2026-12-14: a launch,
+the off machine and a project target run a machine file and write it as its cards and media change, but the
+extension has no Machines view yet.
 
 ## What there is
 
@@ -395,8 +396,8 @@ machine the app was showing, as local data is not backed up.
   recent quick starts with nothing lost, each journal found again under its id, and running it twice does nothing the
   second time.
 - **In use.** Built: of two hosts launching one machine only the first keeps its journal, and a crashed session is
-  offered for recovery (`Test-RecoveryDap.mjs`, `RecoveryJournalTests`). With machine files, a crashed session names
-  its machine file.
+  offered for recovery by its launch configuration's name (`Test-RecoveryDap.mjs`, `RecoveryJournalTests`). With
+  machine files, a crashed session names its machine file.
 - **Settings in step.** A change on either side reaches the other once; both changed keeps the newer, and VS Code's
   when its time is unknown; Settings Sync applying a value at start is not overwritten; a workspace value stays out of
   the shared file; Retrocore Desktop's `desktop` settings are kept.
@@ -444,18 +445,26 @@ machine the app was showing, as local data is not backed up.
    `session.json` naming the file; a project target's `machineFile`. Done when a machine file launches as its launch
    configuration did, off and running, keeping its journal under its id, and a project target launches one.
 
-   **Begun 2026-12-14.** [`MachineFile`](../../src/Retrocore.Hosting/MachineFile.cs) reads and writes the file:
+   **Built 2026-12-14.** [`MachineFile`](../../src/Retrocore.Hosting/MachineFile.cs) reads and writes the file:
    atomically, only when what it holds changed, keeping keys it does not know, and refusing to write a newer `format`.
    A new machine's id is a GUID; a given one, such as a launch configuration's or Retrocore Desktop's recovery id, is
    kept. Its `Launch` gives the launch options Start Machine gives a favorite of it, from the catalog machine, its
    `options` and its [`MachineRun`](../../src/Retrocore.Hosting/MachineRun.cs), with its id as the `recoveryId` and its
    cards, settings and media as the `machineState`. `MachineFileTests` checks those, and that the runs and each
-   machine's tape option are the extension's. Still to come: the hosts launching, describing, changing and writing
-   machine files, `session.json` naming the file, and a project target's `machineFile`.
+   machine's tape option are the extension's. [`MachineFileStart`](../../src/Retrocore.Hosting/MachineFileStart.cs)
+   launches it for the debug host and the off machine: the launch's own options go over the file's; a `machine` or
+   `recoveryId` that disagrees, and any `machineState`, are refused; and once the cards or media change the host reads
+   the file again and writes them into it, keeping its words where they are the same, unless the launch shapes the
+   machine other than the file does. The journal's `session.json` names the file, and a project target's
+   `machineFile` is its launches', without the file's run. The extension passes `machineFile` through, with the
+   workspace folder its variables need and the file's id as the recovery id, and keeps no saved machine for it.
+   `MachineFileLaunchTests` and `tools/Test-OffMachine.mjs` check them ([Devices](../Devices.md)). Offering a
+   machine file's journal after a crash, which the extension does by a configuration's name, is left to phase 3.
 3. **VS Code moves over.** The Machines view in place of Favorites, New Machine..., Recent quick starts and Save as
    Machine..., keeping the settings in step, linking launch configurations, and moving existing favorites, saved
-   machines and recovery ids. Done when an existing user's favorites and saved machines open as machine files with
-   nothing lost, and each configuration's journal comes back under its machine.
+   machines and recovery ids, and offering a machine file's journal after a crash by its `session.json`'s
+   `machineFile`. Done when an existing user's favorites and saved machines open as machine files with nothing lost,
+   and each configuration's journal comes back under its machine.
 4. **References and the machine's own media.** Library, relative and absolute references, finding by hash, `Disks\`,
    `Tapes\`, and the [`Unsaved\` mirror](#the-unsaved-mirror) of the recovery journal. This is [the media
    plan's](MediaPersistence.md#phases) sixth phase. Done when a machine's folder copied to a PC with no journal for it

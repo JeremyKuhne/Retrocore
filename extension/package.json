@@ -1920,9 +1920,18 @@
                   "project",
                   "target"
                 ]
+              },
+              {
+                "required": [
+                  "machineFile"
+                ]
               }
             ],
             "properties": {
+              "machineFile": {
+                "type": "string",
+                "description": "A machine file (.machine.retrocore) to launch: it gives the machine, its cards, media and recovery id, and is written as they change. The launch adds the debugger's options, such as stopOnEntry or a source; a machine setting it also gives wins for that launch only, which then leaves the file as it is. machine, when given too, must be the file's."
+              },
               "project": {
                 "type": "string",
                 "description": "A Retrocore project to build and debug: its retrocore.json, or the folder that holds it. The target supplies machine, model, rom, its options and its cards; project replaces source, program, debugFile, basic, executable and basicSource, and decides dialect, linkerConfiguration, loadAddress, entryAddress and dos."

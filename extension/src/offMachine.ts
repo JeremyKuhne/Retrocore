@@ -13,7 +13,7 @@ import type { Device } from "./drives";
 import { languageRequest } from "./languageClient";
 import { catalogMachine, launchConfiguration, machineById, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
 import { activeTargetRead, withActiveTarget } from "./activeTarget";
-import { withProjectMachine } from "./project";
+import { launchesMachineFile, withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
 import { basicRomRefusal, crowdsCartridge, describeSetup, driveOptions, isUsable, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
 
@@ -191,11 +191,17 @@ export class OffMachine {
 
     /**
      * Its configuration with the recovery id its launches use, so the language server shows and saves the disks its
-     * last run kept.
+     * last run kept; a machine file's also with the workspace folder its path and variables are relative to, as its
+     * launches have, its recovery id being the file's id.
      */
     private withRecovery(target: OffTarget): Record<string, unknown> {
-        const recoveryId = this.saved.recoveryId(target.configuration, folderOf("folder" in target.source ? target.source.folder : undefined)?.uri.toString());
-        return recoveryId === undefined ? target.configuration : { ...target.configuration, recoveryId };
+        const folder = folderOf("folder" in target.source ? target.source.folder : undefined);
+        const configuration = launchesMachineFile(target.configuration) && target.configuration.workspaceFolder === undefined
+            && folder !== undefined
+            ? { ...target.configuration, workspaceFolder: folder.uri.fsPath }
+            : target.configuration;
+        const recoveryId = this.saved.recoveryId(configuration, folder?.uri.toString());
+        return recoveryId === undefined ? configuration : { ...configuration, recoveryId };
     }
 
     /** The off machine's devices, as the language server last described them. */

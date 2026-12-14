@@ -188,7 +188,7 @@ and validation in VS Code.
 | `sources` | Files or globs. An entry can be an object with `path`, `dialect` and, later, `kind` ([languages](#languages)). |
 | `steps` | Host-side build steps that run before assembly ([building](#building)). |
 | `defines` | Project-wide symbols, added to the SDK's own. |
-| `targets` | Named targets: `machine` (as Start Machine lists it), `environment`, and optionally `cpu`, `options` (the machine's launch options), `cards`, `defines`, `sources` added for this target only, `linkerConfiguration`, `memoryMap` overrides, `files` (data files put beside the program on its disk), `bootImage`, `image`, and `machineFile` once [machine files](MachineFiles.md) exist. |
+| `targets` | Named targets: `machine` (as Start Machine lists it), `environment`, and optionally `cpu`, `options` (the machine's launch options), `cards`, `defines`, `sources` added for this target only, `linkerConfiguration`, `memoryMap` overrides, `files` (data files put beside the program on its disk), `bootImage`, `image`, and `machineFile`, a [machine file](MachineFiles.md) the target's launches run on. |
 | `entry` | The entry point's label; defaults to the first byte the project's own sources emit, after the platform folders' code. |
 
 A target's `machine` is a machine as the extension's catalog names it ([`machines.ts`](../../extension/src/machines.ts)),

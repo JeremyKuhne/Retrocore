@@ -84,16 +84,16 @@ internal sealed class MachineSession : DisposableBase
 
     /// <summary>
     ///  Gets the machine's last session, when it did not end cleanly, as the app found it starting:
-    ///  <see cref="RecoveryJournal.Unclean"/>'s <c>{ id, name, started, kept, disks, tapes, revision }</c>. Null once the
-    ///  person decided (<see cref="ResolveCrash"/>) or the machine started, taking the journal for its own session.
+    ///  <see cref="RecoveryJournal.Unclean"/>'s <c>{ id, name, machineFile, started, kept, disks, tapes, revision }</c>.
+    ///  Null once the person decided (<see cref="ResolveCrash"/>) or the machine started, taking the journal for its own session.
     /// </summary>
     internal JsonObject? Crashed { get; private set; }
 
     /// <summary>
     ///  Gets what the journals of the machines set aside keep, as the app offers them as it starts: for each,
-    ///  <see cref="RecoveryJournal.Unclean"/>'s <c>{ id, name, started, kept, disks, tapes, revision }</c> for its
-    ///  journal, cleanly ended or not. A journal another process has, or that cannot be read now, is offered when it
-    ///  can.
+    ///  <see cref="RecoveryJournal.Unclean"/>'s <c>{ id, name, machineFile, started, kept, disks, tapes, revision }</c>
+    ///  for its journal, cleanly ended or not. A journal another process has, or that cannot be read now, is offered
+    ///  when it can.
     /// </summary>
     internal IReadOnlyList<JsonObject> SetAside =>
         [.. _settings.SetAside.SelectMany(entry => RecoveryJournal.Unclean(Id(entry.RecoveryId)).OfType<JsonObject>())];

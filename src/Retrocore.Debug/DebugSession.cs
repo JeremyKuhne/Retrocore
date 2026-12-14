@@ -167,6 +167,13 @@ internal sealed partial class DebugSession
     // The launch's recovery id, which names the history of a disk it built.
     private string? _recoveryId;
 
+    // The machine file the machine was launched from, which it writes as its cards and media change; the configuration
+    // the machine had as its launch completed, which running it does not write, null once the machine has changed; and
+    // whether writing it has failed, said once.
+    private MachineFileStart? _machineFile;
+    private string? _machineFileLaunched;
+    private bool _machineFileFailing;
+
     // The file the launch built its disk from, such as hello.s, which the notice of a rebuilt disk names; or null.
     private string? _builtFrom;
 
@@ -710,7 +717,11 @@ internal sealed partial class DebugSession
         List<string> problems = [];
         try
         {
-            _journal = looked is not null ? looked.Claim(args.String("name")) : RecoveryJournal.Open(id, problems, args.String("name"));
+            string? machineFile = _machineFile?.Path;
+            _journal = looked is not null
+                ? looked.Claim(args.String("name"), machineFile)
+                : RecoveryJournal.Open(id, problems, args.String("name"), machineFile: machineFile);
+
             if (_journal is null)
             {
                 problems.Add("Another running session keeps this machine's recovery journal, so this one keeps none: "
@@ -736,6 +747,7 @@ internal sealed partial class DebugSession
             problems.Add($"The recovery journal cannot be kept, so changed disks are not kept when the machine stops: {exception.Message}");
         }
 
+        if (_machineFile?.NotWritten() is { } notWritten) { problems.Add(notWritten); }
         foreach (string problem in problems) { Say(problem); }
     }
 
@@ -1119,6 +1131,18 @@ internal sealed partial class DebugSession
         // target's options, which the saved media then goes over as over any launch's.
         TargetBuild? built = null;
         if (args.ContainsKey("project")) { (args, built) = ProjectLaunch.Prepare(args); }
+
+        // A machine file gives the machine, its cards and media, and its recovery id; the launch's own options go over
+        // it for this launch only.
+        _machineFile = null;
+        _machineFileLaunched = null;
+        _machineFileFailing = false;
+        if (args.ContainsKey("machineFile"))
+        {
+            _machineFile = MachineFileStart.From(args, PlaceFolders.System, project: built is not null);
+            args = _machineFile.Arguments;
+        }
+
         bool textOnly = args.Bool("textOnly") ?? false;
         bool fastIo = args.String("ioMode") switch
         {
@@ -1467,6 +1491,7 @@ internal sealed partial class DebugSession
         Notify("initialized", []);
 
         _launchReady = true;
+        if (_machineFile is not null) { _machineFileLaunched = MachineConfiguration.Capture(Target).ToJsonString(); }
 
         // A project launch says which machine it started, which only the target said, for the editor to follow.
         JsonObject launched = new() { ["mediaSpeed"] = MediaSpeedSettings.ToJson() };
@@ -3016,7 +3041,41 @@ internal sealed partial class DebugSession
         if (text == _devices) { return; }
         _devices = text;
         SayMediaWarnings();
+        KeepMachineFile(devices["configuration"]);
         Notify("retro/devices", devices);
+    }
+
+    // Writes the machine's cards and media into the machine file it was launched from, once they differ from what the
+    // machine was launched with, so a file is written when the machine's configuration changes and never by running it;
+    // a file that cannot be written is said once, and the machine runs on.
+    private void KeepMachineFile(JsonNode? configuration)
+    {
+        if (!_launchReady || _machineFile is not { Writes: true } file || configuration is not JsonObject captured)
+        {
+            return;
+        }
+
+        // Once changed, every change is written, a change back included.
+        if (_machineFileLaunched is not null)
+        {
+            if (captured.ToJsonString() == _machineFileLaunched) { return; }
+            _machineFileLaunched = null;
+        }
+
+        try
+        {
+            file.Keep((JsonObject)captured.DeepClone(), PlaceFolders.System);
+            _machineFileFailing = false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (!_machineFileFailing)
+            {
+                Say($"Changes to the machine are not kept in {Path.GetFileName(file.Path)}: {exception.Message}");
+            }
+
+            _machineFileFailing = true;
+        }
     }
 
     // Says in the console why the machine cannot read media just put in, once for each insertion.

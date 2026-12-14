@@ -5,13 +5,15 @@
 // The language server's off machine (retrocore/machine/describe and retrocore/machine/change): each machine,
 // built without running it, lists the same hardware and devices as the debug host's retro/devices once the same
 // configuration launches; a card added and a disk inserted while off are in the saved machine, and a launch with
-// that saved machine has them. Needs nothing external: without ROM dumps every machine's ROMs are built from the
-// SDK's sources. It also checks that the language server says where Retrocore keeps its files (retrocore/places).
+// that saved machine has them. A machine file describes off and launches as the launch configuration it stands for,
+// and a card added to it, off or running, is written into the file. Needs nothing external: without ROM dumps every
+// machine's ROMs are built from the SDK's sources. It also checks that the language server says where Retrocore keeps
+// its files (retrocore/places).
 
 import { startDap } from "./DapClient.mjs";
 import { spawn } from "node:child_process";
 import { join, resolve } from "node:path";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import assert from "node:assert/strict";
 
@@ -75,10 +77,12 @@ const machines = [
     { name: "Kaypro II", configuration: { machine: "kaypro2" } }
 ];
 
+// The machine file's launch keeps a recovery journal: it goes in the test's own local data.
+const scratch = mkdtempSync(join(tmpdir(), "retrocore-off-"));
+process.env.RETROCORE_LOCAL_DATA = join(scratch, "local");
 const lsp = startLanguageServer();
 const dap = startDap(root);
 const timeout = setTimeout(() => { lsp.close(); dap.fail(new Error("Off machine test timed out.")); }, 180000);
-const scratch = mkdtempSync(join(tmpdir(), "retrocore-off-"));
 const launched = async (configuration, machineState) => {
     await dap.request("launch", { ...configuration, stopOnEntry: true, ...machineState ? { machineState } : {} });
     return await dap.request("retro/devices");
@@ -143,6 +147,34 @@ try {
     assert.equal(missing.problems.length, 1, "the missing disk is one problem");
     assert.match(missing.problems[0], /no longer exists/);
 
+    // A machine file describes off as its launch configuration does, and launches with the same machine; a card added
+    // off, and one added running, are written into the file.
+    const machineFile = join(scratch, "Work.machine.retrocore");
+    writeFileSync(machineFile, JSON.stringify({ format: 1, id: "off-machine-test", name: "Work", machine: "apple2-iiplus" }));
+    const plus = { machine: "apple2", model: "iiplus" };
+    let filed = await lsp.request("retrocore/machine/describe", { configuration: { machineFile } });
+    const plain = await lsp.request("retrocore/machine/describe", { configuration: plus });
+    assert.deepEqual(rows(filed), rows(plain), "the machine file's hardware is its catalog machine's");
+    assert.deepEqual(devices(filed), devices(plain), "and so are its devices");
+    filed = await lsp.request("retrocore/machine/change", {
+        configuration: { machineFile }, request: "hardware", arguments: { id: "slot5", action: "addDiskII", sectors: 16 }
+    });
+    assert.deepEqual(filed.problems, [], "the change is kept");
+    assert.equal(JSON.parse(readFileSync(machineFile, "utf8")).cards["5"], "diskII16", "the card added off is in the file");
+    const running = await launched({ machineFile });
+    assert.deepEqual(rows(running), rows(filed), "the machine file launches with the card");
+    assert.deepEqual(devices(running), devices(filed), "and its drives");
+    await dap.request("retro/hardware", { id: "slot4", action: "addMockingboard" });
+    const until = Date.now() + 10000;
+    while (JSON.parse(readFileSync(machineFile, "utf8")).cards["4"] !== "mockingboard" && Date.now() < until) {
+        await new Promise(done => setTimeout(done, 100));
+    }
+    assert.equal(JSON.parse(readFileSync(machineFile, "utf8")).cards["4"], "mockingboard", "the card added running is in the file");
+    await assert.rejects(lsp.request("retrocore/machine/describe", { configuration: { machineFile, machine: "coco" } }), /leave machine out/);
+    await dap.request("disconnect", {});
+    const journal = JSON.parse(readFileSync(join(scratch, "local", "Recovery", "off-machine-test", "session.json"), "utf8"));
+    assert.equal(journal.machineFile, machineFile, "the journal, under the file's id, names the file");
+
     // Bad requests fail with a message rather than an empty answer.
     await assert.rejects(lsp.request("retrocore/machine/describe", { configuration: { machine: "pdp10" } }), /Unknown machine/);
     await assert.rejects(lsp.request("retrocore/machine/describe", {}), /configuration is required/);
@@ -153,10 +185,11 @@ try {
         configuration: iie, request: "device", arguments: { id: "nowhere", action: "eject" }
     }), /no device 'nowhere'/);
 
-    console.log("Off machine passed: every machine describes off as it launches, and a card and disk added off are in the saved machine and the next launch.");
+    console.log("Off machine passed: every machine describes off as it launches, a card and disk added off are in the saved machine and the next launch, and a machine file keeps the cards added to it off and running.");
 } finally {
     clearTimeout(timeout);
     lsp.close();
     dap.close();
-    rmSync(scratch, { recursive: true, force: true });
+    // The hosts let go of the journal as they exit.
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }

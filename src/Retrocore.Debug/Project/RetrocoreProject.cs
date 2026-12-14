@@ -50,7 +50,7 @@ internal sealed class RetrocoreProject
     internal static readonly string[] TargetFields =
     [
         "machine", "environment", "cpu", "options", "cards", "defines", "sources", "linkerConfiguration",
-        "memoryMap", "files", "image", "bootImage"
+        "memoryMap", "files", "image", "bootImage", "machineFile"
     ];
 
     /// <summary>
@@ -419,7 +419,10 @@ internal sealed class RetrocoreProject
             ImageBoot = json["image"] is JsonObject { } imageObject && imageObject["boot"] is { } imageBoot
                 ? Text(file, $"{where}'s image 'boot'", imageBoot)
                 : null,
-            BootImage = json["bootImage"] is { } boot ? MediaPath(project, where, Text(file, $"{where}'s 'bootImage'", boot)) : null
+            BootImage = json["bootImage"] is { } boot ? MediaPath(project, where, Text(file, $"{where}'s 'bootImage'", boot)) : null,
+            MachineFile = json["machineFile"] is { } machineFile
+                ? MediaPath(project, where, Text(file, $"{where}'s 'machineFile'", machineFile))
+                : null,
         };
     }
 

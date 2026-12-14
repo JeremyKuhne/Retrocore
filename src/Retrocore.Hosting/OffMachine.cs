@@ -23,8 +23,13 @@ namespace Retrocore.Hosting;
 ///   machine as <c>configuration</c>), with <c>problems</c>: what of the saved machine could not be restored.
 ///  </para>
 ///  <para>
+///   A configuration that gives <c>machineFile</c> launches a machine file (<see cref="MachineFileStart"/>): the file
+///   gives the machine, its cards and its media, so the request gives no <c>machineState</c>, and a change is written
+///   back into the file, or <c>problems</c> says why it is not.
+///  </para>
+///  <para>
 ///   Nothing is kept between requests: each builds the machine afresh and disposes it, so the saved machine the
-///   editor holds is the whole of an off machine's state. A drive's <c>generation</c> names what it holds, the same
+///   editor holds, or the machine file, is the whole of an off machine's state. A drive's <c>generation</c> names what it holds, the same
 ///   for each request while it holds the same image, and an answer about another is refused as a running machine's is. ROM dumps are used when the launch names them; without
 ///   them each machine's ROMs are assembled from the SDK's sources, as a launch does.
 ///  </para>
@@ -135,6 +140,22 @@ internal static class OffMachine
     {
         JsonObject configuration = parameters["configuration"] as JsonObject ?? throw new ArgumentException("configuration is required: the machine's launch arguments.");
 
+        // A launch from a machine file takes its cards and media from the file, and a change is kept in it.
+        MachineFileStart? start = null;
+        JsonNode? savedState = parameters["machineState"];
+        if (configuration.ContainsKey("machineFile"))
+        {
+            if (savedState is not null)
+            {
+                throw new ArgumentException("A machine file keeps its own cards and media, so give no machineState with it.");
+            }
+
+            start = MachineFileStart.From(configuration, PlaceFolders.System, project: configuration.ContainsKey("project"));
+            configuration = (JsonObject)start.Arguments.DeepClone();
+            savedState = configuration["machineState"]?.DeepClone();
+            configuration.Remove("machineState");
+        }
+
         lock (s_gate)
         {
             List<string> problems = [];
@@ -147,9 +168,9 @@ internal static class OffMachine
                 // Slot 7's card comes from the launch, with its image or empty: an image the saved machine moved
                 // builds it, while the launch stays its own. A launch image that is gone, of a disk the journal kept,
                 // leaves its drive for the kept disk; for slot 7's, the card goes in empty.
-                JsonObject launch = LaunchMedia.WithSaved(configuration, parameters["machineState"]);
+                JsonObject launch = LaunchMedia.WithSaved(configuration, savedState);
                 target = Build(journal is null ? launch : WithoutGoneImages(launch, journal, problems));
-                if (parameters["machineState"] is JsonObject saved)
+                if (savedState is JsonObject saved)
                 {
                     problems.AddRange(MachineConfiguration.Restore(target, saved));
                 }
@@ -173,7 +194,13 @@ internal static class OffMachine
                 JsonObject body = DeviceJson.Write(target.Devices);
                 ToTokens(body, answer, target.Devices);
                 body["hardware"] = HardwareRow.Json(Off(target.Hardware(), configuration));
-                body["configuration"] = MachineConfiguration.Capture(target);
+                JsonObject captured = MachineConfiguration.Capture(target);
+                body["configuration"] = captured;
+                if (changes && start is not null)
+                {
+                    KeepInFile(start, (JsonObject)captured.DeepClone(), problems);
+                }
+
                 body["problems"] = problems.ToJsonArray();
                 return MediaActions.WithAnswer(body, answer);
             }
@@ -183,6 +210,25 @@ internal static class OffMachine
                 journal?.Release();
                 (target as IDisposable)?.Dispose();
             }
+        }
+    }
+
+    // Keeps a change in the machine's file, or says why it is not kept.
+    private static void KeepInFile(MachineFileStart start, JsonObject captured, List<string> problems)
+    {
+        if (start.NotWritten() is { } why)
+        {
+            problems.Add(why);
+            return;
+        }
+
+        try
+        {
+            start.Keep(captured, PlaceFolders.System);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"The change is not kept in {Path.GetFileName(start.Path)}: {exception.Message}");
         }
     }
 

@@ -18,7 +18,7 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   It is <c>Recovery\&lt;id&gt;\</c> under <see cref="LocalData.Root"/>: <c>session.json</c> says which process
-///   has it and whether that session ended cleanly; <c>Media\</c> holds each disk's snapshots, lossless images (WOZ2,
+///   has it, whether that session ended cleanly, and the machine's name and machine file; <c>Media\</c> holds each disk's snapshots, lossless images (WOZ2,
 ///   2MG or DMK) numbered and never rewritten; and <c>journal.json</c> names the latest snapshot of each disk with
 ///   its drive, its image and the image's baseline. A commit writes the snapshots first and <c>journal.json</c>
 ///   after them, replacing it in one step, so a crash at any point leaves the previous commit whole.
@@ -72,6 +72,7 @@ internal sealed partial class RecoveryJournal
     // Whether a session has the journal, which says so in session.json; the off machine only looks and saves.
     private bool _claimed;
     private string? _name;
+    private string? _machineFile;
 
     private RecoveryJournal(string id, string folder, FileStream held, IReadOnlyList<JsonObject> kept, int next)
     {
@@ -134,6 +135,9 @@ internal sealed partial class RecoveryJournal
     /// <param name="name">
     ///  The machine's name, as its launch configuration calls it, for a notice about it later.
     /// </param>
+    /// <param name="machineFile">
+    ///  The machine file the machine was launched from, for a notice about it later; or null.
+    /// </param>
     /// <param name="claim">
     ///  Whether a session takes it, marking it not yet ended cleanly until its last commit; the off machine opens it
     ///  only to show and save its disks, and a launch only to look at it before it builds its machine
@@ -145,7 +149,7 @@ internal sealed partial class RecoveryJournal
     /// <exception cref="ArgumentException">The id is not one.</exception>
     /// <exception cref="IOException">Local data cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Local data cannot be written.</exception>
-    internal static RecoveryJournal? Open(string id, List<string> problems, string? name = null, bool claim = true)
+    internal static RecoveryJournal? Open(string id, List<string> problems, string? name = null, bool claim = true, string? machineFile = null)
     {
         string folder = FolderOf(id);
         Directory.CreateDirectory(Path.Join(folder, MediaFolder));
@@ -155,6 +159,7 @@ internal sealed partial class RecoveryJournal
             RecoveryJournal opened = Read(folder, held, id, problems);
             opened._claimed = claim;
             opened._name = name;
+            opened._machineFile = machineFile;
             if (claim) { opened.WriteSession(clean: false); }
             return opened;
         }
@@ -397,12 +402,14 @@ internal sealed partial class RecoveryJournal
     ///  looks at it before it builds its machine, and holds it, so no other session takes it meanwhile.
     /// </summary>
     /// <param name="name">The machine's name, as its launch configuration calls it.</param>
+    /// <param name="machineFile">The machine file the machine was launched from; or null.</param>
     /// <returns>The journal.</returns>
     /// <exception cref="IOException">Local data cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Local data cannot be written.</exception>
-    internal RecoveryJournal Claim(string? name)
+    internal RecoveryJournal Claim(string? name, string? machineFile = null)
     {
         _name = name;
+        _machineFile = machineFile;
         WriteSession(clean: false);
         _claimed = true;
         return this;
@@ -432,6 +439,8 @@ internal sealed partial class RecoveryJournal
             ["name"] = _name,
             ["clean"] = clean,
         };
+
+        if (_machineFile is not null) { session["machineFile"] = _machineFile; }
 
         if (clean) { session["ended"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture); }
         string temporary = Path.Join(_folder, SessionFile + ".tmp");

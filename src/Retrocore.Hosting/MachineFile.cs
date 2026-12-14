@@ -39,9 +39,9 @@ namespace Retrocore.Hosting;
 ///   whose <c>format</c> is newer than this version's is read, and refused for writing (<see cref="IsReadOnly"/>).
 ///   What a later version writes and this one does not know is kept as it was when the file is written again: at the
 ///   top, inside <c>cards</c>, <c>settings</c> and <c>media</c> as long as <see cref="State"/> is the one read, and
-///   inside <c>run</c> as long as it runs the same kind of thing from the same file; a run whose kind or file changes,
-///   or that is taken out, keeps none of it once the file is written without it, even when it is put back. The file is written atomically, and only when
-///   what it holds changes.
+///   inside <c>run</c> as long as it runs the same kind of thing from the same file. A run whose kind or file changes,
+///   or that is taken out, keeps none of it once a save finds the file without it, even when it is put back. The file
+///   is written atomically, and only when what it holds changes, however its text is laid out.
 ///  </para>
 /// </remarks>
 internal sealed partial class MachineFile
@@ -328,12 +328,13 @@ internal sealed partial class MachineFile
         }
 
         string text = ToText();
-        JsonNode written = JsonNode.Parse(text) ?? new JsonObject();
+        JsonObject written = JsonNode.Parse(text) as JsonObject ?? [];
+
+        // What the file no longer has is gone, whether this save drops it or the file already lacks it, so a run put
+        // back later does not bring it back.
+        _read = written;
         if (Holds(path, written)) { return false; }
         AtomicFile.WriteAllText(path, text);
-
-        // What was dropped from the file is gone, so a run put back later does not bring it back.
-        _read = written as JsonObject ?? [];
         return true;
     }
 
@@ -344,7 +345,7 @@ internal sealed partial class MachineFile
         if (!File.Exists(path)) { return false; }
         try
         {
-            return JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(path)), written);
+            return JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(path), documentOptions: s_strict), written);
         }
         catch (JsonException)
         {

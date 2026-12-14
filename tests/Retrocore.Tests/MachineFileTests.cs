@@ -4,6 +4,8 @@
 
 using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -17,6 +19,12 @@ namespace Retrocore.Tests;
 public sealed partial class MachineFileTests
 {
     private static readonly string s_repository = RepositoryRoot();
+
+    // As machine files are written: an apostrophe or an ampersand as it is.
+    private static readonly JsonSerializerOptions s_relaxed = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
     private string _folder = "";
 
     /// <summary>
@@ -85,8 +93,15 @@ public sealed partial class MachineFileTests
         File.ReadAllText(path).Should().Be(other);
         JsonObject reordered = [];
         foreach ((string key, JsonNode? value) in Object(text).Reverse()) { reordered[key] = value?.DeepClone(); }
-        File.WriteAllText(path, reordered.ToJsonString());
+        File.WriteAllText(path, reordered.ToJsonString(s_relaxed));
         read.Save(path).Should().BeFalse("only the order differs");
+
+        // A file broken since it was read, or naming a key twice, is written again.
+        File.WriteAllText(path, text.Replace("\"format\": 1,", "\"format\": 1, \"format\": 1,", StringComparison.Ordinal));
+        read.Save(path).Should().BeTrue("a key named twice is no machine file");
+        File.WriteAllText(path, "{");
+        read.Save(path).Should().BeTrue("a broken file is no machine file");
+        File.ReadAllText(path).Should().Be(text);
 
         read.State = new JsonObject { ["media"] = new JsonObject { ["disk1"] = null } };
         read.Save(path).Should().BeTrue();
@@ -146,6 +161,19 @@ public sealed partial class MachineFileTests
         // Nor does the old file, put back, bring back what was said of it.
         machine.Run = new MachineRun("disk", "Games/Elite.ssd");
         machine.Save(path).Should().BeTrue();
+        Object(File.ReadAllText(path))["run"]?.AsObject().Select(pair => pair.Key).Should().Equal("kind", "path");
+
+        // A file another host changed already, to what this one saves, is not written, and forgets the same.
+        JsonObject shared = Object(File.ReadAllText(path));
+        shared["run"] = new JsonObject { ["kind"] = "disk", ["path"] = "Games/Elite.ssd", ["shift"] = "held" };
+        File.WriteAllText(path, shared.ToJsonString(s_relaxed));
+        MachineFile other = MachineFile.Read(path);
+        shared["run"] = new JsonObject { ["kind"] = "disk", ["path"] = "Games/Revs.ssd" };
+        File.WriteAllText(path, shared.ToJsonString(s_relaxed));
+        other.Run = new MachineRun("disk", "Games/Revs.ssd");
+        other.Save(path).Should().BeFalse("the file already holds it");
+        other.Run = new MachineRun("disk", "Games/Elite.ssd");
+        other.Save(path).Should().BeTrue();
         Object(File.ReadAllText(path))["run"]?.AsObject().Select(pair => pair.Key).Should().Equal("kind", "path");
 
         // A run of another kind is the user's new choice, which keeps nothing of the old one.

@@ -1,8 +1,8 @@
-;; LISA BOOT ROM: THE MEMORY TESTS ON, BOOTING, THE MONITOR AND GRAPHICS
+;; LISA BOOT ROM: THE RESULTS, BOOTING, THE MONITOR AND GRAPHICS
 ;;
-;; The ROM from the memory tests on, after BootRom.SecondaryTests.asm. Most of its labels are still the addresses the
-;; disassembler gave them; the routines the jump table reaches are named after the manual's descriptions of them
-;; (LBRM84, section 5.0 and appendix C).
+;; The ROM from where the tests report their results on, after BootRom.SecondaryTests.asm. Most of its labels are
+;; still the addresses the disassembler gave them; the routines the jump table reaches are named after the manual's
+;; descriptions of them (LBRM84, section 5.0 and appendix C).
 
 ; The ROM's variables above its save areas and its stack at $0480, which are not named yet.
 
@@ -32,600 +32,13 @@ D_000532 = $000532
 D_000535 = $000535
 D_00053A = $00053A
 
-;; The memory tests (LBRM84, section 2.10), after <TestParityLogic>.
-MemoryTests:
-    movea.w #$1E04,a1
-    bsr.w L_FE3574
-    bsr.w SetBusErrorHandler
-L_FE0E0E:
-    lea [D_FE0F14,pc],a1
-    move.l a1,[NmiVector].w
-    btst #$1E,d7
-    beq L_FE0E20
-    moveq #$01,d5
-    bra L_FE0E40
-L_FE0E20:
-    bsr.w L_FE1836
-    bcs L_FE0E34
-    btst #$06,[ParameterOptions]
-    beq L_FE0E34
-    moveq #$02,d5
-    bra L_FE0E36
-L_FE0E34:
-    moveq #$01,d5
-L_FE0E36:
-    tst.b [HardErrorDetectOff]
-    bsr L_FE0E6A
-    bne L_FE0E4E
-L_FE0E40:
-    tst.b [HardErrorDetectOn]
-    bsr L_FE0E6A
-    bne L_FE0E4E
-    subq.w #1,d5
-    bne L_FE0E36
-L_FE0E4E:
-    tst.l d7
-    bmi L_FE0E0E
-    btst #$15,d7
-    bne.w ReportResults
-    bsr.w L_FE35BE
-    lea [Exceptions::NonMaskable,pc],a3
-    move.l a3,[NmiVector].w
-    bra.w L_FE1000
-L_FE0E6A:
-    bsr PrepareMemoryTest
-L_FE0E6C:
-    lea [D_FE0E74,pc],a4
-    bra.w TestMemory
-D_FE0E74:
-    beq L_FE0E7A
-    bset #$15,d7
-L_FE0E7A:
-    bsr L_FE0E98
-    bne L_FE0E6C
-    btst #$15,d7
-    rts
-;; Sets the registers a memory test's results are noted with.
-;; Out: d4 = <ScreenBase>; a3 = <MemoryTestResults>; d2 = a1 = 128K; a0 = $800
-PrepareMemoryTest:
-    moveq #$02,d2
-    swap d2
-    move.l [ScreenBase].w,d4
-    movea.w #$0800,a0
-    movea.l d2,a1
-    movea.w #MemoryTestResults,a3
-    rts
-L_FE0E98:
-    move.w d3,d0
-    swap d3
-    or.w d0,d3
-    or.w d3,[a3]+
-    cmp.l a1,d4
-    beq L_FE0EAE
-    movea.l a1,a0
-    adda.l d2,a1
-    cmp.l a1,d4
-    bge L_FE0EAE
-    movea.l d4,a1
-L_FE0EAE:
-    rts
-TestMemory:
-    movea.l a0,a5
-    move.l #$AA55A55A,d0
-    not.l d0
-    moveq #$00,d3
-    ori #$0010,sr
-L_FE0EC0:
-    move.l d0,[a0]
-    cmp.l [a0],d0
-    beq L_FE0ECC
-    lea [L_FE0ECC,pc],a6
-    bra L_FE0F0C
-L_FE0ECC:
-    not.l d0
-    move.l d0,[a0]
-    cmp.l [a0]+,d0
-    beq L_FE0EDE
-    subq.l #4,a0
-    lea [D_FE0EDC,pc],a6
-    bra L_FE0F0C
-D_FE0EDC:
-    addq.l #4,a0
-L_FE0EDE:
-    roxl.l #1,d0
-    not.l d0
-    cmpa.l a0,a1
-    bne L_FE0EC0
-    move.l #$AA55A55A,d0
-    movea.l a5,a0
-    moveq #$00,d1
-    not.l d1
-    ori #$0010,sr
-L_FE0EF6:
-    cmp.l [a0],d0
-    beq L_FE0F00
-    lea [L_FE0F00,pc],a6
-    bra L_FE0F0C
-L_FE0F00:
-    move.l d1,[a0]+
-    roxl.l #1,d0
-    cmpa.l a0,a1
-    bne L_FE0EF6
-    tst.l d3
-    jmp [a4]
-L_FE0F0C:
-    move.l [a0],d1
-    eor.l d0,d1
-    or.l d1,d3
-    jmp [a6]
-D_FE0F14:
-    bsr CheckHardError
-    bne.w Exceptions::NonMaskable
-    bset #$16,d7
-    move.l d0,[ParityWrittenData].w
-    move.l a0,[ParitySuspectAddress].w
-    move.l [MemoryBottom].w,d3
-    bsr.w ReadErrorLatch
-    btst #$05,d1
-    bne L_FE0F38
-    moveq #$3F,d2
-    bra L_FE0F42
-L_FE0F38:
-    move.w #$7FFF,d2
-    andi.l #$FFFF8000,d1
-L_FE0F42:
-    move.l d1,[ParityErrorAddress].w
-    lea [D_FE0F72,pc],a1
-    move.l a1,[NmiVector].w
-    sub.l d3,d1
-    movea.l d1,a1
-    tst.b [HardErrorDetectOff]
-    tst.b [HardErrorDetectOn]
-    clr.l d4
-L_FE0F60:
-    move.b [a1]+,d4
-    dbf d2,L_FE0F60
-    bra L_FE0FC6
-;; Tells whether a hard memory error is latched.
-;; Out: zero = set if one is
-CheckHardError:
-    btst #STATUS_HARD_ERROR,[Status + 1]
-    rts
-D_FE0F72:
-    bsr CheckHardError
-    bne.w Exceptions::NonMaskable
-    bsr.w ReadErrorLatch
-    move.l d1,[ParityLatchAddress].w
-    suba.l #$00000001,a1
-    move.l a1,[ParityFoundAddress].w
-    move.l d4,[ParityReadData].w
-    btst #$05,d1
-    bne L_FE0FC6
-    move.l a1,d1
-    andi.l #$00000003,d1
-    move.l d1,d2
-    beq L_FE0FA6
-L_FE0FA0:
-    lsl.l #8,d0
-    subq.w #1,d1
-    bne L_FE0FA0
-L_FE0FA6:
-    rol.l #8,d0
-    andi.l #$000000FF,d0
-    eor.b d4,d0
-    beq L_FE0FD0
-    btst #$00,d2
-    bne L_FE0FBA
-    lsl.w #8,d0
-L_FE0FBA:
-    movea.w #MemoryTestResults,a3
-    move.l a1,d4
-    move.l d0,d3
-    bsr.w NoteMemoryErrors
-L_FE0FC6:
-    tst.b [HardErrorDetectOff]
-    bra.w Exceptions::SaveFrame
-L_FE0FD0:
-    move.l a1,d1
-    btst #$00,d1
-    beq L_FE0FE0
-    move.b #$14,[ParityErrorColumn].w
-    bra L_FE0FE6
-L_FE0FE0:
-    move.b #$09,[ParityErrorColumn].w
-L_FE0FE6:
-    moveq #$11,d2
-    lsr.l d2,d1
-    move.b d1,[ParityErrorRow].w
-    bra L_FE0FC6
-;; Reads the memory error latch, saves it at <MemoryErrorLatch>, and shifts it to the physical address it gives.
-;; Out: d1 = the latch, shifted left five bits
-ReadErrorLatch:
-    clr.l d1
-    move.w [ErrorLatch],d1
-    move.w d1,[MemoryErrorLatch].w
-    lsl.l #5,d1
-    rts
-L_FE1000:
-    movea.w #$1E12,a1
-    bsr.w L_FE3574
-L_FE1008:
-    lea [D_FE10EE,pc],a3
-    move.l a3,[BusErrorVector].w
-    bsr.w ResetScc
-    addq.l #2,a0
-    moveq #$00,d1
-    moveq #$00,d0
-L_FE101A:
-    move.b #$02,[a0]
-    move.w [a7],[a7]
-    move.b [a0],d2
-    cmp.b d1,d2
-    beq L_FE102A
-    moveq #$01,d0
-    bra L_FE108E
-L_FE102A:
-    move.w [a7],[a7]
-    move.b #$02,[a0]
-    addq.l #1,d1
-    move.b d1,[a0]
-    bne L_FE101A
-    bra L_FE1048
-D_FE1038:
-    .byte $09, $00, $04, $4D, $0B, $50, $0C, $00, $0D, $00, $0E, $13, $03, $C1, $05, $EA
-L_FE1048:
-    lea [D_FE1038,pc],a2
-    move.w #$0010,d1
-    subq.l #2,a0
-    bsr L_FE10BE
-    moveq #$00,d1
-    moveq #-$01,d3
-L_FE1058:
-    btst #$02,[a0]
-    bne L_FE1066
-    dbf d3,L_FE1058
-    addq.w #2,d0
-    bra L_FE108A
-L_FE1066:
-    move.w [a7],[a7]
-    move.b d1,[$0004,a0]
-L_FE106C:
-    btst #$00,[a0]
-    bne L_FE107A
-    dbf d3,L_FE106C
-    addq.w #4,d0
-    bra L_FE108A
-L_FE107A:
-    move.w [a7],[a7]
-    move.b [$0004,a0],d2
-    cmp.b d1,d2
-    bne L_FE108C
-    moveq #-$01,d3
-    addq.b #1,d1
-    bne L_FE1058
-L_FE108A:
-    bra L_FE108E
-L_FE108C:
-    addq.w #8,d0
-L_FE108E:
-    move.b d0,[SccTestResult].w
-    beq L_FE10B4
-    btst #$00,d0
-    beq L_FE109E
-    bset #$0F,d7
-L_FE109E:
-    lsr.w #1,d0
-    tst.b d0
-    beq L_FE10A8
-    bset #$10,d7
-L_FE10A8:
-    bsr ResetScc
-    tst.l d7
-    bmi.w L_FE1008
-    bra.w ReportResults
-L_FE10B4:
-    bsr ResetScc
-    tst.l d7
-    bmi.w L_FE1008
-    bra L_FE110C
-L_FE10BE:
-    move.b [a0],d2
-    bra L_FE10C4
-L_FE10C2:
-    move.b [a2]+,[a0]
-L_FE10C4:
-    dbf d1,L_FE10C2
-    rts
-D_FE10CA:
-    .byte $02, $00, $09, $C0
-D_FE10CE:
-    .byte $05, $82
-;; Resets the serial controller, by its channel B's registers: WR2 and WR9's hardware reset, then WR5.
-ResetScc:
-    movea.l #$00FCD241,a0
-    lea [D_FE10CA,pc],a2
-    moveq #$04,d1
-    bsr L_FE10BE
-    moveq #$0C,d0
-    bsr.w Delay
-    lea [D_FE10CE,pc],a2
-    moveq #$02,d1
-    bsr L_FE10BE
-    rts
-D_FE10EE:
-    cmpa.l #$00FCD241,a0
-    bne L_FE10FA
-    moveq #$38,d0
-    bra L_FE10FC
-L_FE10FA:
-    moveq #$37,d0
-L_FE10FC:
-    tst.l d7
-    bpl L_FE1108
-    movea.w #InitialStack,a7
-    bra.w L_FE1008
-L_FE1108:
-    bra.w IoBoardBusError
-L_FE110C:
-    lea [D_FE1186,pc],a3
-    move.l a3,[BusErrorVector].w
-    movea.l #$00FCC001,a0
-    moveq #$03,d5
-    move.w #$0051,d6
-    moveq #$2F,d0
-    bsr.w L_FE373A
-    move.b [$0030,a0],d0
-    move.b d0,[DiskRomId].w
-    moveq #$02,d1
-    bsr.w L_FE1678
-    bsr L_FE1198
-    clr.l d2
-    movea.l #ParallelVia,a1
-    andi.b #$BF,[$0010,a1]
-    move.l #$001C8000,d0
-L_FE114A:
-    btst #$06,[a1]
-    bne L_FE1156
-    subq.l #1,d0
-    bne L_FE114A
-    moveq #$39,d2
-L_FE1156:
-    move.b [$0016,a0],[DiskSelfTestResult].w
-    bne L_FE1174
-    tst.b d2
-    bne L_FE1174
-    moveq #$55,d0
-    move.b d0,[$0002,a0]
-    cmp.b [$0002,a0],d0
-    bne L_FE1174
-    bsr.w L_FE1D46
-    bcc L_FE1180
-L_FE1174:
-    bset #$11,d7
-    tst.l d7
-    bmi L_FE110C
-    bra.w ReportResults
-L_FE1180:
-    tst.l d7
-    bmi L_FE110C
-    bra L_FE11C0
-D_FE1186:
-    moveq #$39,d0
-    tst.l d7
-    bpl L_FE1194
-    movea.w #InitialStack,a7
-    bra.w L_FE110C
-L_FE1194:
-    bra.w IoBoardBusError
-L_FE1198:
-    clr.l d0
-    move.b [FloppyRomId],d1
-    tst.b d1
-    bpl L_FE11BA
-    btst #$05,d1
-    beq L_FE11AE
-    moveq #$01,d0
-    bra L_FE11BA
-L_FE11AE:
-    btst #$06,d1
-    beq L_FE11B8
-    moveq #$02,d0
-    bra L_FE11BA
-L_FE11B8:
-    moveq #$03,d0
-L_FE11BA:
-    move.b d0,[SystemType].w
-    rts
-L_FE11C0:
-    lea [CopsBusError,pc],a3
-    move.l a3,[BusErrorVector].w
-    bsr.w Click
-    bsr.w DelayShort
-    movea.l #KeyboardVia,a0
-    move.b #$C9,[$0018,a0]
-    bsr L_FE11E2
-    bra.w L_FE128C
-L_FE11E2:
-    movea.l [CopsCodeNext].w,a1
-    movea.w #$02C0,a2
-L_FE11EA:
-    bsr.w ReadCopsCode
-    bcs L_FE1258
-    cmpi.b #$FF,d0
-    bne L_FE121A
-    bsr.w ReadCopsCode
-    bcs L_FE1258
-    cmpi.b #$FE,d0
-    bne L_FE1238
-    bsr.w ReadCopsCode
-    bcs L_FE1258
-    cmpi.b #$C4,d0
-    bne L_FE121A
-    move.b #$0F,[BootDevice].w
-    bset #$1C,d7
-    bra L_FE11EA
-L_FE121A:
-    tst.b d0
-    bpl L_FE123C
-    cmpi.b #$FD,d0
-    beq L_FE11EA
-    cmpi.b #$86,d0
-    bne L_FE1232
-    bset #$02,[RomFlags].w
-    bra L_FE11EA
-L_FE1232:
-    bset #$1D,d7
-    bra L_FE11EA
-L_FE1238:
-    bsr L_FE125E
-    bra L_FE11EA
-L_FE123C:
-    cmpi.b #$06,d0
-    bne L_FE124A
-    bclr #$04,[RomFlags].w
-    bra L_FE11EA
-L_FE124A:
-    cmpi.b #$7F,d0
-    bne L_FE1256
-    bclr #$03,[RomFlags].w
-L_FE1256:
-    bra L_FE11EA
-L_FE1258:
-    move.l a1,[CopsCodeNext].w
-    rts
-L_FE125E:
-    lea [D_FE127A,pc],a3
-    clr.l d2
-L_FE1264:
-    cmp.b [a3]+,d0
-    beq L_FE1270
-    addq.w #1,d2
-    tst.b [a3]
-    bne L_FE1264
-    moveq #$7F,d2
-L_FE1270:
-    move.b d2,[BootDevice].w
-    bset #$1C,d7
-    rts
-D_FE127A:
-    .byte $F4, $F1, $F2, $F3, $E4, $01, $E1, $E2, $01, $E3, $D0, $01, $01, $01, $01, $01
-    .byte $AF
-D_FE128B:
-    .byte $00
-L_FE128C:
-    bsr ReadClock
-    tst.l d7
-    bmi L_FE128C
-    btst #$0E,d7
-    bne.w ReportResults
-    bsr.w L_FE35C6
-    bra L_FE12EE
-ReadClock:
-    move sr,-[a7]
-    ori #$0700,sr
-    moveq #$02,d0
-    bsr.w SendCopsCommand
-    bcs L_FE12E2
-    movea.w #ClockSetting + 6,a2
-L_FE12B2:
-    movea.w #ClockSetting - 1,a1
-    bsr.w ReadCopsCode
-    bcs L_FE12E2
-    cmpi.b #$80,d0
-    bne L_FE12B2
-    bsr.w ReadCopsCode
-    bcs L_FE12E2
-    andi.b #$F0,d0
-    cmpi.b #$E0,d0
-    bne L_FE12B2
-    moveq #$05,d1
-L_FE12D4:
-    bsr.w ReadCopsCode
-    bcs L_FE12E2
-    subq.w #1,d1
-    bne L_FE12D4
-    move [a7]+,sr
-    rts
-L_FE12E2:
-    bset #$0E,d7
-    move [a7]+,sr
-    ori #$01,ccr
-    rts
-L_FE12EE:
-    movea.w #$1E20,a1
-    bsr.w L_FE3574
-L_FE12F6:
-    moveq #$01,d4
-    bsr L_FE1306
-    tst.l d7
-    bmi L_FE12F6
-    bsr.w L_FE35CE
-    bra.w ReportResults
-L_FE1306:
-    movem.l d1/a1-a3,-[a7]
-    movea.l a7,a6
-    clr.l d1
-    movea.w #SlotCardIds,a1
-    movea.l #$00FC0001,a2
-    movea.l [BusErrorVector].w,a5
-    lea [D_FE1332,pc],a3
-    move.l a3,[BusErrorVector].w
-    movep.w [$0000,a2],d1
-    bsr L_FE1380
-    bcc L_FE1334
-    bset #$19,d7
-    bra L_FE1334
-D_FE1332:
-    clr.w [a1]+
-L_FE1334:
-    movea.l #$00FC4001,a2
-    lea [D_FE1350,pc],a3
-    move.l a3,[BusErrorVector].w
-    movep.w [$0000,a2],d1
-    bsr L_FE1380
-    bcc L_FE1352
-    bset #$1A,d7
-    bra L_FE1352
-D_FE1350:
-    clr.w [a1]+
-L_FE1352:
-    movea.l #$00FC8001,a2
-    lea [D_FE136E,pc],a3
-    move.l a3,[BusErrorVector].w
-    movep.w [$0000,a2],d1
-    bsr L_FE1380
-    bcc L_FE1370
-    bset #$1B,d7
-    bra L_FE1370
-D_FE136E:
-    clr.w [a1]+
-L_FE1370:
-    ori #$0700,sr
-    move.l a5,[BusErrorVector].w
-    movea.l a6,a7
-    movem.l [a7]+,d1/a1-a3
-    rts
-L_FE1380:
-    cmpi.w #$FFFF,d1
-    beq L_FE1396
-    move.w d1,[a1]+
-    bmi L_FE1390
-    btst #$0E,d1
-    beq L_FE1394
-L_FE1390:
-    bsr.w L_FE21CC
-L_FE1394:
-    rts
-L_FE1396:
-    clr.w [a1]+
-    rts
 ;; Where the tests end, when they finish or on an exception: with errors, shows them and asks what to do; with
 ;; none but a disconnected keyboard or mouse, goes on toward booting.
 ReportResults:
     bsr.w SaveRegisters
     lea [D_FE13AA,pc],a3
     move.l a3,[BusErrorVector].w
-    bsr.w L_FE1198
+    bsr.w SetSystemType
 D_FE13AA:
     bsr.w SetBusErrorHandler
     movea.w #InitialStack,a7
@@ -852,7 +265,7 @@ L_FE15C4:
     move.l d7,[PowerUpStatus].w
     bsr.w L_FE1622
 L_FE15CC:
-    bsr.w L_FE11E2
+    bsr.w ReadKeyboard
     bsr.w SendFirstCommands
     bsr.w L_FE2FCC
     bra.w L_FE259C
@@ -976,7 +389,7 @@ L_FE16E2:
     bsr.w L_FE2FCC
 L_FE16E6:
     clr.l d0
-    btst #$1C,d7
+    btst #StatusBit::BOOT_KEY,d7
     beq L_FE16FE
     move.b [BootDevice].w,d0
     cmpi.b #$0F,d0
@@ -984,7 +397,7 @@ L_FE16E6:
     bsr.w L_FE184E
     bra L_FE1754
 L_FE16FE:
-    btst #$1D,d7
+    btst #StatusBit::MENU_KEY,d7
     bne.w L_FE18F8
     bsr.w L_FE1836
     bcc L_FE1722
@@ -1141,8 +554,8 @@ L_FE18AE:
     rts
 L_FE18B0:
     movem.l d2/a2-a3,-[a7]
-    lea [D_FE127A,pc],a2
-    lea [D_FE128B,pc],a3
+    lea [BootKeys,pc],a2
+    lea [BootKeysEnd,pc],a3
     clr.l d2
 L_FE18BE:
     cmp.b d2,d0
@@ -1188,7 +601,7 @@ L_FE190C:
     addq.w #1,d6
 L_FE1916:
     clr.l d4
-    bsr.w L_FE1306
+    bsr.w ReadSlotCards
     lea [SlotCardIds].w,a0
     move.w [a0]+,d0
     bpl L_FE1936
@@ -1284,7 +697,7 @@ L_FE1A14:
     bset #$05,[RomFlags].w
     bsr.w L_FE2C46
     bcs.w L_FE26E6
-    bsr.w L_FE125E
+    bsr.w ChooseBootDevice
     bsr.w L_FE2FEA
     bsr.w L_FE30DA
     bra.w L_FE16E6
@@ -1435,7 +848,7 @@ L_FE1BC6:
     movem.l [a7]+,d0/d2
     rts
 L_FE1BCC:
-    lea [D_FE1186,pc],a3
+    lea [FloppyBusError,pc],a3
     move.l a3,[BusErrorVector].w
     move.b d0,[D_000535].w
     bsr.w L_FE1EA6
@@ -1746,7 +1159,7 @@ L_FE1F1E:
 L_FE1F22:
     cmpi.b #$50,d0
     bne L_FE1F36
-    btst #$1C,d7
+    btst #StatusBit::BOOT_KEY,d7
     bne L_FE1F36
     bsr.w L_FE30DA
     bra.w L_FE182E
@@ -2110,7 +1523,7 @@ L_FE22EA:
     lea [DriveTestText,pc],a3
     bsr.w L_FE36F6
     moveq #$0C,d6
-    lea [D_FE1186,pc],a3
+    lea [FloppyBusError,pc],a3
     move.l a3,[BusErrorVector].w
     movea.l #$00FCC001,a0
     movea.l #KeyboardVia,a3
@@ -2417,16 +1830,16 @@ L_FE265E:
 L_FE26AE:
     lsr.l #7,d0
     tst.b d0
-    bne.w L_FE12EE
+    bne.w TestSlots
     lsr.l #2,d0
     tst.b d0
     beq L_FE26C8
-    movea.w #$1E12,a1
+    movea.w #IO_BOARD_ICON,a1
     bsr.w L_FE3574
-    bra.w L_FE110C
+    bra.w TestFloppyController
 L_FE26C8:
     tst.b [HardErrorDetectOn]
-    bra.w L_FE1000
+    bra.w TestIoBoard
 L_FE26D2:
     cmpi.b #$F6,d0
     beq.w L_FE273C
@@ -2678,15 +2091,15 @@ L_FE295E:
 L_FE2990:
     cmpi.b #$0A,d2
     bge L_FE299C
-    movea.w #$1E12,a1
+    movea.w #IO_BOARD_ICON,a1
     bra L_FE29AC
 L_FE299C:
     cmpi.b #$0B,d2
     bge L_FE29A8
-    movea.w #$1E04,a1
+    movea.w #MEMORY_ICON,a1
     bra L_FE29AC
 L_FE29A8:
-    movea.w #$1E20,a1
+    movea.w #SLOTS_ICON,a1
 L_FE29AC:
     bsr.w L_FE3574
     add.w d2,d2
@@ -2700,13 +2113,13 @@ LoopMmuTest:
     tst.b [SetupOn]
     bra.w Reset::TestMmu
 
-;; Loops on the memory test, from the service mode's loop-on-test option: sets parameter memory's option to test all of
-;; memory first.
+;; Loops on the memory test, from the service mode's loop-on-test option: first sets parameter memory's option for
+;; the extended memory test and its boot device to 2, the ProFile, with a new checksum.
 LoopMemoryTest:
     bset #$06,[ParameterOptions]
     moveq #$02,d0
     bsr.w L_FE184E
-    bra.w L_FE0E0E
+    bra.w MemoryTests::Start
 
 ;; One entry of <LoopTests>: where a test starts, as a signed word offset from the table.
 ;; Parameters:
@@ -2724,11 +2137,11 @@ LoopTests:
     LoopTest TestParallelVia
     LoopTest TestKeyboardVia
     LoopTest StartCops
-    LoopTest L_FE1008
-    LoopTest L_FE110C
-    LoopTest L_FE128C
+    LoopTest TestSerial
+    LoopTest TestFloppyController
+    LoopTest TestClock
     LoopTest LoopMemoryTest
-    LoopTest L_FE12F6
+    LoopTest TestSlotCards
 .assert * - LoopTests = 12 * 2, "Twelve tests, a word each."
 L_FE29F4:
     moveq #-$01,d0
@@ -3948,15 +3361,15 @@ L_FE3588:
     bra L_FE35AE
 L_FE3592:
     lea [D_FE39CE,pc],a2
-    movea.w #$1E04,a6
+    movea.w #MEMORY_ICON,a6
     bra L_FE35AE
 L_FE359C:
     lea [D_FE394B,pc],a2
-    movea.w #$1E12,a6
+    movea.w #IO_BOARD_ICON,a6
     bra L_FE35AE
 L_FE35A6:
     lea [D_FE3A14,pc],a2
-    movea.w #$1E20,a6
+    movea.w #SLOTS_ICON,a6
 L_FE35AE:
     adda.l [ScreenBase].w,a6
     bsr L_FE35E2
@@ -3967,15 +3380,15 @@ L_FE35B6:
     bra L_FE35D4
 L_FE35BE:
     bsr L_FE3592
-    movea.w #$1E04,a5
+    movea.w #MEMORY_ICON,a5
     bra L_FE35D4
 L_FE35C6:
     bsr L_FE359C
-    movea.w #$1E12,a5
+    movea.w #IO_BOARD_ICON,a5
     bra L_FE35D4
 L_FE35CE:
     bsr L_FE35A6
-    movea.w #$1E20,a5
+    movea.w #SLOTS_ICON,a5
 L_FE35D4:
     lea [D_FE3C88,pc],a2
     adda.l [ScreenBase].w,a5

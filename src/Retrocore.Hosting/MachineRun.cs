@@ -34,24 +34,22 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
     ///  Reads a run as a machine file has it.
     /// </summary>
     /// <param name="run">The run's object.</param>
+    /// <param name="strict">
+    ///  Whether it must be a run this version knows: false for a file of a newer format, whose run may be of a kind
+    ///  this version does not know, so the file is still read; <see cref="Apply"/> then refuses it.
+    /// </param>
     /// <returns>The run.</returns>
     /// <exception cref="InvalidDataException">It is not a run this version knows.</exception>
-    internal static MachineRun Read(JsonObject run)
+    internal static MachineRun Read(JsonObject run, bool strict = true)
     {
         string kind = Text(run, "kind") ?? throw new InvalidDataException("run has no kind.");
-        if (!s_kinds.Contains(kind))
+        MachineRun read = new(kind, Text(run, "path"), Text(run, "basicDisk"), Text(run, "dos"));
+        if (strict && Refusal(read) is { } refusal)
         {
-            throw new InvalidDataException($"run's kind '{kind}' is not one of {string.Join(", ", s_kinds)}.");
+            throw new InvalidDataException(refusal);
         }
 
-        string? dos = Text(run, "dos");
-        if (dos is not (null or "3.2"))
-        {
-            throw new InvalidDataException("run's dos must be \"3.2\" or left out.");
-        }
-
-        MachineRun read = new(kind, Text(run, "path"), Text(run, "basicDisk"), dos);
-        return read.Path is null ? throw new InvalidDataException($"A {kind} run has no path.") : read;
+        return read;
     }
 
     /// <summary>
@@ -76,8 +74,14 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="launch">The launch options, changed in place.</param>
+    /// <exception cref="InvalidDataException">It is not a run this version knows.</exception>
     internal void Apply(CatalogMachine machine, JsonObject launch)
     {
+        if (Refusal(this) is { } refusal)
+        {
+            throw new InvalidDataException(refusal);
+        }
+
         switch (Kind)
         {
             case "source":
@@ -120,6 +124,22 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
                 launch["stopOnEntry"] = false;
                 break;
         }
+    }
+
+    // Why a run is not one this version knows, or null when it is.
+    private static string? Refusal(MachineRun run)
+    {
+        if (!s_kinds.Contains(run.Kind))
+        {
+            return $"run's kind '{run.Kind}' is not one of {string.Join(", ", s_kinds)}.";
+        }
+
+        if (run.Dos is not (null or "3.2"))
+        {
+            return "run's dos must be \"3.2\" or left out.";
+        }
+
+        return run.Path is null ? $"A {run.Kind} run has no path." : null;
     }
 
     // A key's text, or null when it has none.

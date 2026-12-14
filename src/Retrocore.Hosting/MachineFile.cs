@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting.Project;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -52,7 +53,12 @@ internal sealed partial class MachineFile
     /// </summary>
     internal const string Extension = ".machine.retrocore";
 
-    private static readonly JsonSerializerOptions s_indented = new() { WriteIndented = true };
+    // Written for people to read: a name's apostrophe, or an ampersand in a path, is written as it is, not escaped.
+    private static readonly JsonSerializerOptions s_indented = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     // Refuses an object that names a key twice, anywhere in the file, as JsonObject would throw for it later.
     private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
@@ -209,7 +215,7 @@ internal sealed partial class MachineFile
         }
 
         string name = Text(read, "name") ?? "";
-        if (name.Length == 0)
+        if (string.IsNullOrWhiteSpace(name))
         {
             throw new InvalidDataException("It has no name.");
         }
@@ -219,7 +225,7 @@ internal sealed partial class MachineFile
         {
             Description = Text(read, "description"),
             Options = Object(read, "options"),
-            Run = Object(read, "run") is { } run ? MachineRun.Read(run) : null,
+            Run = Object(read, "run") is { } run ? MachineRun.Read(run, strict: format <= CurrentFormat) : null,
         };
 
         JsonObject? cards = Object(read, "cards");
@@ -255,7 +261,7 @@ internal sealed partial class MachineFile
         if (Description is not null) { root["description"] = Description; }
         root["machine"] = Machine;
         if (Options is { Count: > 0 }) { root["options"] = Options.DeepClone(); }
-        if (Run is not null) { root["run"] = Run.ToJson(); }
+        if (Run is not null) { root["run"] = RunToJson(Run); }
         foreach (string part in (string[])["cards", "settings", "media"])
         {
             if (State?[part] is { } value) { root[part] = value.DeepClone(); }
@@ -267,6 +273,24 @@ internal sealed partial class MachineFile
         }
 
         return root.ToJsonString(s_indented);
+    }
+
+    // The run as it is written, keeping what a later version wrote in the run it was read with, while it is that kind.
+    private JsonObject RunToJson(MachineRun run)
+    {
+        JsonObject written = run.ToJson();
+        if (_read["run"] is JsonObject read && (string?)read["kind"] == run.Kind)
+        {
+            foreach ((string key, JsonNode? value) in read)
+            {
+                if (!written.ContainsKey(key) && key is not ("path" or "basicDisk" or "dos"))
+                {
+                    written[key] = value?.DeepClone();
+                }
+            }
+        }
+
+        return written;
     }
 
     /// <summary>
@@ -297,12 +321,15 @@ internal sealed partial class MachineFile
     ///  catalog machine's, then its options, then its run; with its name, its id as the <c>recoveryId</c>, and its cards,
     ///  settings and media as the <c>machineState</c>. The variables a favorite's paths can hold are put in, as VS Code
     ///  puts them in a launch: <c>${workspaceFolder}</c>, <c>${workspaceFolderBasename}</c>, <c>${userHome}</c> and
-    ///  <c>${env:NAME}</c>; any other is left as it is.
+    ///  <c>${env:NAME}</c>; any other is left as it is. The launch's <c>type</c> and <c>request</c>, which VS Code reads
+    ///  and the debug host does not, are left out.
     /// </summary>
     /// <param name="folders">The user's folders and variables, for <c>${userHome}</c> and <c>${env:NAME}</c>.</param>
     /// <param name="workspaceFolder">The workspace's folder, or null when there is none.</param>
     /// <returns>The launch options.</returns>
-    /// <exception cref="InvalidDataException">The catalog has no such machine.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The catalog has no such machine, or the run is not one this version knows, as a newer version's may be.
+    /// </exception>
     internal JsonObject Launch(PlaceFolders folders, string? workspaceFolder)
     {
         CatalogMachine machine = CatalogMachine.Find(Machine)
@@ -362,7 +389,8 @@ internal sealed partial class MachineFile
         if (name == "workspaceFolder" && workspaceFolder is not null) { return workspaceFolder; }
         if (name == "workspaceFolderBasename" && workspaceFolder is not null)
         {
-            return Path.GetFileName(Path.TrimEndingDirectorySeparator(workspaceFolder));
+            // As VS Code's: the text after the last separator, either one, on any system.
+            return workspaceFolder.Split('/', '\\')[^1];
         }
 
         if (name == "userHome") { return folders.UserProfile; }

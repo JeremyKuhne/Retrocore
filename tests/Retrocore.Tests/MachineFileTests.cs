@@ -43,7 +43,7 @@ public sealed partial class MachineFileTests
     public void RoundTrip()
     {
         string path = Path.Join(_folder, "Work" + MachineFile.Extension);
-        MachineFile machine = MachineFile.Create("Apple IIe for Work", "apple2-iie-enhanced");
+        MachineFile machine = MachineFile.Create("Pat's Apple IIe & more", "apple2-iie-enhanced");
         machine.Description = "ProDOS with a Mockingboard";
         machine.Options = new JsonObject { ["sound"] = "mockingboard" };
         machine.Run = new MachineRun("disk", @"C:\Disks\ProDOS.po");
@@ -64,7 +64,7 @@ public sealed partial class MachineFileTests
         MachineFile read = MachineFile.Read(path);
         read.Id.Should().Be(machine.Id);
         Guid.TryParse(read.Id, out _).Should().BeTrue("a new machine's id is a GUID");
-        read.Name.Should().Be("Apple IIe for Work");
+        read.Name.Should().Be("Pat's Apple IIe & more");
         read.Description.Should().Be("ProDOS with a Mockingboard");
         read.Machine.Should().Be("apple2-iie-enhanced");
         read.Run.Should().Be(new MachineRun("disk", @"C:\Disks\ProDOS.po"));
@@ -72,6 +72,7 @@ public sealed partial class MachineFileTests
         JsonNode.DeepEquals(read.Options, machine.Options).Should().BeTrue();
         JsonNode.DeepEquals(read.State, machine.State).Should().BeTrue();
         read.ToText().Should().Be(File.ReadAllText(path));
+        File.ReadAllText(path).Should().Contain(@"C:\\Disks\\Work.po").And.NotContain(@"\u");
 
         read.Save(path).Should().BeFalse("nothing changed");
         File.GetLastWriteTimeUtc(path).Should().Be(written);
@@ -110,6 +111,7 @@ public sealed partial class MachineFileTests
               "name": "Later",
               "machine": "bbcb",
               "starred": true,
+              "run": { "kind": "disk", "path": "Games/Elite.ssd", "shift": "held" },
               "media": { "disk0": { "library": "Software", "path": "Games/Elite.ssd", "sha256": "00" } }
             }
             """);
@@ -123,6 +125,12 @@ public sealed partial class MachineFileTests
         ((string?)written["name"]).Should().Be("Renamed");
         ((string?)written["media"]?["disk0"]?["library"]).Should().Be("Software");
         ((string?)written["media"]?["disk0"]?["sha256"]).Should().Be("00");
+        ((string?)written["run"]?["shift"]).Should().Be("held");
+
+        // A run of another kind is the user's new choice, which keeps nothing of the old one.
+        machine.Run = new MachineRun("tape", "Games/Elite.uef");
+        machine.Save(path).Should().BeTrue();
+        Object(File.ReadAllText(path))["run"]?.AsObject().Select(pair => pair.Key).Should().Equal("kind", "path");
     }
 
     /// <summary>
@@ -132,13 +140,16 @@ public sealed partial class MachineFileTests
     public void NewerFormatIsReadOnly()
     {
         string path = Path.Join(_folder, "Newer" + MachineFile.Extension);
-        const string Text = """{ "format": 2, "id": "abc", "name": "Newer", "machine": "c64", "grown": [1, 2] }""";
+        const string Text = """{ "format": 2, "id": "abc", "name": "Newer's", "machine": "c64", "grown": [1, 2], "run": { "kind": "snapshot" } }""";
         File.WriteAllText(path, Text);
 
         MachineFile machine = MachineFile.Read(path);
         machine.IsReadOnly.Should().BeTrue();
         machine.Format.Should().Be(2);
-        machine.Name.Should().Be("Newer");
+        machine.Name.Should().Be("Newer's");
+        machine.Run.Should().Be(new MachineRun("snapshot", Path: null), "a newer version's run is read");
+        Action launch = () => machine.Launch(Folders(), workspaceFolder: null);
+        launch.Should().Throw<InvalidDataException>().WithMessage("*kind 'snapshot'*");
 
         Action save = () => machine.Save(path);
         save.Should().Throw<InvalidOperationException>().WithMessage("*newer format (2)*");
@@ -159,6 +170,7 @@ public sealed partial class MachineFileTests
     [DataRow("""{ "format": 1, "id": "a/b", "name": "n", "machine": "c64" }""", "*letters, digits*")]
     [DataRow("""{ "format": 1, "id": "a", "machine": "c64" }""", "*no name*")]
     [DataRow("""{ "format": 1, "id": "a", "name": "", "machine": "c64" }""", "*no name*")]
+    [DataRow("""{ "format": 1, "id": "a", "name": "  ", "machine": "c64" }""", "*no name*")]
     [DataRow("""{ "format": 1, "id": "a", "name": "n" }""", "*no machine*")]
     [DataRow("""{ "format": 1, "id": "a", "name": "n", "machine": "c64", "options": [] }""", "*options must be an object*")]
     [DataRow("""{ "format": 1, "id": "a", "name": "n", "machine": "c64", "run": { "kind": "game", "path": "x" } }""", "*kind 'game'*")]
@@ -232,8 +244,15 @@ public sealed partial class MachineFileTests
     [TestMethod]
     public void OptionsAndStateGoInTheLaunch()
     {
-        MachineFile file = MachineFile.Create("Model I", "trs80-model1-level2");
-        file.Options = new JsonObject { ["rom"] = "level2", ["revision"] = "1.2", ["ramKilobytes"] = 16 };
+        MachineFile file = MachineFile.Create("Model I", "trs80-model1-level1");
+        file.Options = new JsonObject
+        {
+            ["rom"] = "level2",
+            ["revision"] = "1.2",
+            ["ramKilobytes"] = 16,
+            ["cassette"] = "options.cas",
+        };
+
         file.Run = new MachineRun("tape", "game.cas");
         file.State = new JsonObject
         {
@@ -241,10 +260,10 @@ public sealed partial class MachineFileTests
         };
 
         JsonObject launch = file.Launch(Folders(), workspaceFolder: null);
-        ((string?)launch["rom"]).Should().Be("level2");
+        ((string?)launch["rom"]).Should().Be("level2", "the options go over the catalog machine's level1");
         ((string?)launch["revision"]).Should().Be("1.2");
         ((int?)launch["ramKilobytes"]).Should().Be(16);
-        ((string?)launch["cassette"]).Should().Be("game.cas");
+        ((string?)launch["cassette"]).Should().Be("game.cas", "the run goes over the options");
         JsonNode.DeepEquals(launch["machineState"], file.State).Should().BeTrue();
 
         // The launch is a copy: changing it changes nothing in the machine.

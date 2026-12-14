@@ -2,13 +2,13 @@
 
 `src/Retrocore.Machines.Lisa/Roms/`: the Lisa 2's 16K boot ROM, revision H (341-0175-H and 341-0176-H), as
 `BootRom.asm`, which includes `BootRom.Equates.asm`, `BootRom.Kernel.asm`, `BootRom.SecondaryTests.asm`,
-`BootRom.Boot.asm`, `BootRom.Monitor.asm` and `BootRom.Code.asm` and assembles byte for byte to the ROM
-(`LisaBootRomSourceTests`). `BootRom.cfg` places it at `$FE0000` for the editor, which otherwise assembles a root into
-the first 64K. The source is **converted in part**: `BootRom.Kernel.asm` (the vectors, the jump table and the kernel
-tests), `BootRom.SecondaryTests.asm` (the secondary tests and the results they end with), `BootRom.Boot.asm` (booting
-and power cycling) and `BootRom.Monitor.asm` (the monitor) are named and documented throughout and opt in to the style
-checks, as the root and the equates do; in `BootRom.Code.asm`, the rest, what the manual documents is named and most
-labels are still the addresses the disassembler gave them, so it does not opt in yet.
+`BootRom.Boot.asm`, `BootRom.Monitor.asm`, `BootRom.Graphics.asm` and `BootRom.Code.asm` and assembles byte for byte to
+the ROM (`LisaBootRomSourceTests`). `BootRom.cfg` places it at `$FE0000` for the editor, which otherwise assembles a
+root into the first 64K. The source is **converted in part**: `BootRom.Kernel.asm` (the vectors, the jump table and the
+kernel tests), `BootRom.SecondaryTests.asm` (the secondary tests and the results they end with), `BootRom.Boot.asm`
+(booting and power cycling), `BootRom.Monitor.asm` (the monitor) and `BootRom.Graphics.asm` (the drawing) are named and
+documented throughout and opt in to the style checks, as the root and the equates do; `BootRom.Code.asm`, the data (the
+font, the icons, the texts and the ROM's ID), has every label named but does not opt in yet.
 
 ## Sources and citations
 
@@ -190,10 +190,24 @@ The drafter's, recorded for the owner's review.
   most 8) moves the pointer X across and 5/8 of Y down, a faster one 3/2 of X across and Y down. The power switch (`$80`
   `$FB`) ejects both disks and has the COPS turn the power off (`$21`); if the power stays on, it reports error 52.
   `SwitchPowerOff` is not `PowerOff`, which `PowerCycle` has as a local.
+  Note (2026-12-14): the graphics have moved to `BootRom.Graphics.asm`; `BootRom.Code.asm` now holds only the data
+  (LB-D16).
+- LB-D16 (2026-12-14). The graphics, `$FE30D6`-`$FE37B9`, are their own module, `BootRom.Graphics.asm`, as Apple's
+  RM248.G.TEXT is: the desktop and boxes (`ShowDesktop`, `FillBox`, `InvertBox`, `DrawBox`, `DrawShadowBox`), the
+  alerts, dialog and windows (`DrawAlertBox`, `ShowTestingAlert`, `DrawDialogBox`, `DrawWindow`, `ShowTitle`), buttons
+  and menus (`AddButton`, `DrawButton`, `AddMenuItems`, `DrawMenuSides`), icons (`DecompressIcon`, `DrawIcon`,
+  `ShowAlertIcon`, `ShowCrossedIcon`, `ShowNumberedIcon`, the test screen's `Show...Icon` and `Check...Icon`) and text
+  (`ShowLocalized`, `ShowText`, `ShowCharacter`, the jump table's `DisplayMessage`). `BootRom.Code.asm` now starts at
+  the font (`$FE37BA`), and has no address labels left: the variable `$052C` is `ButtonCorner`, where `DrawButton`
+  leaves the offset of the byte right of a button's bottom line, and the three icons the ROM draws over or beside
+  others are `QuestionMarkImage`, `CheckMarkImage` and `CrossImage` (a check mark and the other diagonal, which
+  together cross an icon out). A text is drawn in the keyboard's language (`KeyboardId`): English, French or German,
+  the three texts one after another, or all three. `ShowMessage` sets the column a carriage return goes to from D5,
+  the line, not D6, so a message the monitor is given (LBRM84, section 5.0) starts its second line at column 126. A
+  character's glyph is drawn from two lines below the line given (`ScreenAddress` adds one), and `ShowAlertIcon` draws
+  at line 116 while `ShowNumberedIcon` crosses the icon out from line 115.
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: the graphics and the data; the routines'
-  contracts worked out from the code, not copied from appendix C.
-- The icons: which icon each of the unnamed ones is (appendix A lists them), decoding them as LB-D10 describes.
-- `D_00052C`, which the alert's buttons' drawing keeps, still a `D_` name.
+- The data's module, to `style=strict`: the font, the icons, the texts and the ROM's ID and checksum, retiring
+  `BootRom.Code.asm`.

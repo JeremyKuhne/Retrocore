@@ -123,7 +123,8 @@ public class LisaCopsTests
     }
 
     /// <summary>
-    ///  The keyboard's COP reads a key line on G, chosen by D and SK; with SO high it reads the keyboard line.
+    ///  The keyboard's COP reads a key line on G, chosen by D and SK; with SO high it reads the keyboard line, which
+    ///  its SK then pulls low. L reads the layout's ID.
     /// </summary>
     [TestMethod]
     public void KeyboardCopReadsTheKeys()
@@ -136,14 +137,18 @@ public class LisaCopsTests
         pins.ReadG().Should().Be(0xD, "SK low reads lines $10-$1F");
         pins.WriteSK(level: true);
         pins.ReadG().Should().Be(0x7);
-        bus.Cops.KeyboardLine.Should().BeFalse("the keyboard's SK pulls the line low");
+        bus.Cops.KeyboardLine.Should().BeTrue("with SO low, the keyboard's SK only selects keys");
 
         pins.WriteSO(level: true);
+        bus.Cops.KeyboardLine.Should().BeFalse("with SO high, the keyboard's SK pulls the line low");
         pins.ReadG().Should().Be(0xF, "bit 0 is the keyboard line, inverted");
         pins.WriteSK(level: false);
         pins.ReadG().Should().Be(0xE);
-        pins.ReadL().Should().Be(1);
         pins.ReadSI().Should().BeFalse();
+
+        pins.ReadL().Should().Be(LisaCops.UsLayout);
+        bus.Cops.KeyboardLayout = 0xAF;
+        pins.ReadL().Should().Be(0xAF);
     }
 
     /// <summary>

@@ -133,36 +133,63 @@ public class LisaMachineTests
     }
 
     /// <summary>
-    ///  Once the self tests have passed and the boot ROM reads the keyboard VIA, the I/O board's COP passes it a mouse
-    ///  move (<c>$00</c>, then the steps right and down) and a key going down (its code with bit 7 set). The COPs then
-    ///  also report the keyboard unplugged (<c>$80 $FD</c>), as MAME's do at power-up: the link between them is not
-    ///  right yet.
+    ///  At power-up the COPs pass the keyboard VIA the keyboard's reset code and US layout ID (<c>$80 $BF</c>, as the
+    ///  LisaKeys project describes), and never report the keyboard unplugged (<c>$80 $FD</c>). Once the self tests
+    ///  have passed and the boot ROM reads the keyboard VIA, the I/O board's COP passes it a mouse move (<c>$00</c>,
+    ///  then the steps right and down) and a key going down (its code with bit 7 set) within a few milliseconds, then
+    ///  the key going up.
     /// </summary>
     [TestMethod]
     [TestCategory("Conformance")]
     public void KeysAndMouseReachTheKeyboardVia()
     {
         LisaMachine machine = LisaRoms.CreateMachineOrSkip();
-        LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue();
-        machine.RunTo(machine.Clock + LisaMachine.ClocksPerSecond);
-        machine.Mouse.Move(right: 3, down: -2);
-        machine.Keyboard.Press(LisaKey.A);
-
         List<byte> sent = [];
         bool strobe = machine.Bus.KeyboardVia.CA1;
-        ulong end = machine.Clock + (2 * LisaMachine.ClocksPerSecond);
-        while (machine.Clock < end)
+        ulong passed = 0;
+        ulong pressed = 0;
+        ulong down = 0;
+        ulong released = 0;
+        ulong up = 0;
+        while (up == 0 && machine.Clock < 40 * LisaMachine.ClocksPerSecond)
         {
             machine.Step();
+            M68000Processor<LisaBus> cpu = machine.Processor;
+            if (passed == 0 && cpu.IsInstructionBoundary && cpu.Registers.ProgramCounter == TestsPassed)
+            {
+                passed = machine.Clock;
+            }
+            else if (passed != 0 && pressed == 0 && machine.Clock >= passed + LisaMachine.ClocksPerSecond)
+            {
+                machine.Mouse.Move(right: 3, down: -2);
+                machine.Keyboard.Press(LisaKey.A);
+                pressed = machine.Clock;
+            }
+            else if (down != 0 && released == 0 && machine.Clock >= down + (LisaMachine.ClocksPerSecond / 10))
+            {
+                machine.Keyboard.Release(LisaKey.A);
+                released = machine.Clock;
+            }
+
             if (machine.Bus.KeyboardVia.CA1 != strobe)
             {
                 strobe = !strobe;
-                if (strobe) { sent.Add(machine.Bus.KeyboardVia.PortAInput); }
+                if (!strobe) { continue; }
+                byte code = machine.Bus.KeyboardVia.PortAInput;
+                sent.Add(code);
+                if (code == 0xF0) { down = machine.Clock; }
+                if (code == 0x70 && released != 0) { up = machine.Clock; }
             }
         }
 
+        passed.Should().NotBe(0, "the self tests pass");
+        sent.Should().StartWith([0x80, 0xBF], "the keyboard's reset code and layout come first");
         sent.Should().ContainInConsecutiveOrder(0x00, 0x03, 0xFE);
-        sent.Should().Contain(0xF0);
+        sent.Should().NotContainInConsecutiveOrder(0x80, 0xFD);
+        down.Should().NotBe(0, "the key's down code arrives");
+        (down - pressed).Should().BeLessThan(LisaMachine.ClocksPerSecond / 100);
+        up.Should().NotBe(0, "the key's up code arrives");
+        (up - released).Should().BeLessThan(LisaMachine.ClocksPerSecond / 100);
     }
 
     private static double Seconds(LisaMachine machine) => machine.Clock / (double)LisaMachine.ClocksPerSecond;

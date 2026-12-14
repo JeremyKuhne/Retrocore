@@ -14,16 +14,27 @@ namespace Retrocore.Machines.Lisa;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The wiring is MAME's (<c>lisa.cpp</c>). The I/O board's COP reads and drives the keyboard VIA's port A on its L
-///   port, reads the VIA's CA2 on SI and drives its CA1 from SO, and drives the keyboard line, low while it or the
-///   keyboard's COP has SK high. Its D port switches the power (bit 0), selects what G bits 0-1 read (bits 1-2: the
-///   mouse's horizontal lines, its vertical lines, its button, or the keyboard line with bit 1 high) and drives the
-///   VIA's PB6 (bit 3). G3 reads the power button, 0 while it is pressed and for 5 ms after the COP turns the power
-///   on; G2 reads 1. While the COP drives no L port, the VIA's port A inputs read 0, as in MAME.
+///   The wiring is MAME's (<c>lisa.cpp</c>) but for the keyboard line and the keyboard's L port (below). The I/O
+///   board's COP reads and drives the keyboard VIA's port A on its L port, reads the VIA's CA2 on SI and drives its
+///   CA1 from SO, and drives the keyboard line, low while it has SK high. Its D port switches the power (bit 0),
+///   selects what G bits 0-1 read (bits 1-2: the mouse's horizontal lines, its vertical lines, its button, or the
+///   keyboard line with bit 1 high) and drives the VIA's PB6 (bit 3). G3 reads the power button, 0 while it is
+///   pressed and for 5 ms after the COP turns the power on; G2 reads 1. While the COP drives no L port, the VIA's
+///   port A inputs read 0, as in MAME.
 ///  </para>
 ///  <para>
-///   The keyboard's COP selects a line of the key matrix with D and SK, and reads it on G; while its SO is high, G
-///   reads <c>$E</c> with bit 0 the inverse of the keyboard line. Its L port reads 1 and its SI 0.
+///   The keyboard's COP selects a line of the key matrix with D and SK, and reads it on G. While its SO is high, G
+///   reads <c>$E</c> with bit 0 the inverse of the keyboard line, and its SK high pulls the line low. Its L port reads
+///   the layout's ID (<see cref="KeyboardLayout"/>), which it sends after its reset code, and its SI reads 0.
+///  </para>
+///  <para>
+///   Unlike MAME, which pulls the line low whenever the keyboard's SK is high and reads 1 on its L port, the keyboard
+///   only drives the line while SO is high: with MAME's wiring, the keyboard's scan of the half of the matrix SK high
+///   selects holds the line low for about 600 µs every 1.2 ms, which the I/O board's COP takes for the keyboard being
+///   unplugged (<c>$80 $FD</c>). This way the line carries what the LisaKeys project describes for a real keyboard:
+///   the I/O board's COP pulls it low for about 20 µs every millisecond, a keyboard with a code answers about 10 µs
+///   later with a start bit and the code's bits, and after its reset it sends <c>$80</c> and the layout's ID
+///   (<c>$BF</c> for the US layout).
 ///  </para>
 ///  <para>
 ///   As in MAME, the power button is held for the first 100 ms after power-up, so the Lisa turns itself on.
@@ -31,6 +42,12 @@ namespace Retrocore.Machines.Lisa;
 /// </remarks>
 public sealed class LisaCops
 {
+    /// <summary>
+    ///  The US keyboard layout's ID (the LisaKeys project's; its UK layout is <c>$AF</c>, German <c>$AE</c> and French
+    ///  <c>$AD</c>).
+    /// </summary>
+    public const byte UsLayout = 0xBF;
+
     /// <summary>
     ///  The firmware's size.
     /// </summary>
@@ -138,9 +155,16 @@ public sealed class LisaCops
     public Span<byte> Keys => _keys;
 
     /// <summary>
-    ///  Gets whether the keyboard line is high: neither COP has SK high.
+    ///  Gets or sets the keyboard layout's ID, which the keyboard's COP reads on its L port and sends after its reset
+    ///  code: <see cref="UsLayout"/> by default.
     /// </summary>
-    public bool KeyboardLine => !(_ioSerialClock || _keyboardSerialClock);
+    public byte KeyboardLayout { get; set; } = UsLayout;
+
+    /// <summary>
+    ///  Gets whether the keyboard line is high: the I/O board's COP doesn't have SK high, and the keyboard's doesn't
+    ///  have both SO and SK high.
+    /// </summary>
+    public bool KeyboardLine => !(_ioSerialClock || (_keyboardSerialOutput && _keyboardSerialClock));
 
     /// <summary>
     ///  Gets the instruction cycles run since power-up.
@@ -259,14 +283,21 @@ public sealed class LisaCops
     internal void WriteKeyboardD(byte value) => _keyboardD = (byte)(value & 0xF);
 
     /// <summary>
-    ///  Takes the keyboard's COP's SO, which switches what G reads.
+    ///  Takes the keyboard's COP's SO, which switches what G reads and lets SK drive the keyboard line.
     /// </summary>
     /// <param name="level">The level.</param>
     internal void WriteKeyboardSO(bool level) => _keyboardSerialOutput = level;
 
     /// <summary>
-    ///  Takes the keyboard's COP's SK, which pulls the keyboard line low and selects a half of the key matrix.
+    ///  Takes the keyboard's COP's SK, which selects a half of the key matrix and, while SO is high, pulls the keyboard
+    ///  line low.
     /// </summary>
     /// <param name="level">The level.</param>
     internal void WriteKeyboardSK(bool level) => _keyboardSerialClock = level;
+
+    /// <summary>
+    ///  Reads the keyboard's COP's L port.
+    /// </summary>
+    /// <returns>The layout's ID.</returns>
+    internal byte ReadKeyboardL() => KeyboardLayout;
 }

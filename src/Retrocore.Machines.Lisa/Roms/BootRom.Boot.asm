@@ -126,11 +126,11 @@
     lea [ParameterMemoryBusError,pc],a3
     move.l a3,[BusErrorVector].w
     bsr.w CheckParameterMemory
-    bcs EnterMonitor
+    bcs ToCustomerMode
     move.b [ParameterBootDevice],d0
     lsr.b #4,d0
     cmpi.b #POWER_CYCLING,d0
-    bne EnterMonitor
+    bne ToCustomerMode
     clr.b [ParameterBootDevice]
     bclr #$06,[ParameterOptions]
     lea [LoopCountText,pc],a3
@@ -142,9 +142,9 @@
     moveq #$0C,d6
     bsr.w ShowRunTime
     bsr.w ShowFloppyErrorCount
-    EnterMonitor:
+    ToCustomerMode:
     bsr.w SetBusErrorHandler
-    bra.w L_FE259C
+    bra.w CustomerMode
 
     ; A bus error reading parameter memory: enters the monitor with a message.
     ParameterMemoryBusError:
@@ -153,7 +153,7 @@
     clr.l d0
     bra.w Monitor
     NotMonitor:
-    bsr.w L_FE270C
+    bsr.w ErrorBeep
     bra.w BootMenu
 .endproc
 
@@ -333,7 +333,7 @@ WriteChecksum:
     move.l d6,d1
     mulu #$0022,d1
     lea [StartupFromText,pc],a3
-    bsr.w L_FE27D0
+    bsr.w PullDownMenu
     move.w #$05A2,[MenuItemBox].w
     move.w #$0658,[MenuItemIcon].w
 
@@ -404,7 +404,7 @@ WriteChecksum:
     bsr.w L_FE300E
     bset #$05,[RomFlags].w
     bsr.w L_FE2C46
-    bcs.w L_FE26E6
+    bcs.w ContinueTests::CopsError
     bsr.w ChooseBootDevice
     bsr.w L_FE2FEA
     bsr.w L_FE30DA
@@ -483,7 +483,7 @@ WriteChecksum:
     add.w d2,d2
     addq.w #1,[a0]+
     move.w d0,[$00,a0,d2.w]
-    bsr.w L_FE271A
+    bsr.w KeyCharacter
     move.w d0,d4
     bsr.w L_FE3406
     mulu #$0008,d6
@@ -1051,7 +1051,7 @@ FloppyBootFailed:
     bsr.w L_FE3114
     andi.b #$FC,[RomFlags].w
     bset #$00,[RomFlags].w
-    bra.w L_FE259C
+    bra.w CustomerMode
 .endproc
 
 ;; While hard disk boot code starts, a bus or address error: saves its extra words, then as <HardDiskBootException>.
@@ -1641,7 +1641,7 @@ HardDiskBootFailed:
     lea [IoBoardImage,pc],a2
     bsr.w L_FE34DA
     bsr.w ShowErrorCode
-    bra.w L_FE259C
+    bra.w CustomerMode
     FloppyTimeout:
     bset #StatusBit::FLOPPY_ERROR,d7
     bra.w ReportResults

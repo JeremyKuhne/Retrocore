@@ -271,10 +271,26 @@ SystemType = $0002AF
 ;; The COPS's reset codes and keyboard input.
 CopsResetCodes = $0002B0
 
+;; The service mode's input line, the characters <ReadLine> reads.
+InputLine = $0002C0
+
+;; The input line's size.
+INPUT_LINE_SIZE = 64
+
+;; The scan line of the service mode's output, which <NewLine> moves on.
+OutputLine = $000300
+
+;; The byte column of the service mode's output.
+OutputColumn = $000302
+
 ;; The top of the supervisor stack at reset; the ROM's variables start here and go up.
 InitialStack = $000480
 
 ; The ROM's variables above its stack.
+
+;; The lowest column <BackColumn> goes back to: <Prompt> sets it to the prompt's length plus 3, though the prompt
+;; starts at column 24; the count of characters read keeps a backspace from going past the input anyway.
+InputColumn = $00052E
 
 ;; The screen offset of the next boot menu item's box.
 MenuItemBox = $000530

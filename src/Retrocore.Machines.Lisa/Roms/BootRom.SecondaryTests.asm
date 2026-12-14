@@ -2072,16 +2072,16 @@ TestSlots:
     Shown:
     move.l d7,[PowerUpStatus].w
     bsr.w ShowErrorCode
-    CustomerMode:
+    ToCustomerMode:
     bsr.w ReadKeyboard
     bsr.w SendFirstCommands
     bsr.w L_FE2FCC
-    bra.w L_FE259C
+    bra.w CustomerMode
 
     ; Unreachable.
     movea.w #InitialStack,a7
     bsr.w SetBusErrorHandler
-    bra CustomerMode
+    bra ToCustomerMode
 
     ; No errors: a disconnected keyboard warns of it, and so does a disconnected mouse when parameter memory is good
     ; and asks for one. Then boots.

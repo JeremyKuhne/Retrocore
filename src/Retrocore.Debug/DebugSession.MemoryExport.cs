@@ -21,7 +21,7 @@ internal sealed partial class DebugSession
     private static partial Regex ExportName();
 
     /// <summary>
-    ///  Answers retro/memory/export: a range of a memory view's space as native assembly that assembles back to the
+    ///  Answers retro/memory/export: a range of a memory view's window as native assembly that assembles back to the
     ///  same bytes.
     /// </summary>
     /// <remarks>
@@ -36,15 +36,16 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryExport(JsonObject args)
     {
-        MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
-        int from = args.Int("address") ?? throw new ArgumentException("address is required.");
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
+        int offset = args.Int("address") ?? throw new ArgumentException("address is required.");
         int count = args.Int("count") ?? throw new ArgumentException("count is required.");
-        if (from is < 0 or > 0xFFFF || count is < 1 or > 0x10000 || from + count > 0x10000)
+        if (offset is < 0 or >= ViewSize || count is < 1 or > ViewSize || offset + count > ViewSize)
         {
-            throw new ArgumentOutOfRangeException(nameof(args), "A range to save is in $0000-$FFFF.");
+            throw new ArgumentOutOfRangeException(nameof(args), "A range to save is in $0000-$FFFF of its window.");
         }
 
-        SpaceAnalysis analysis = AnalyzeSpace(bank, args);
+        SpaceAnalysis analysis = AnalyzeSpace(bank, args, origin);
+        int from = (int)origin + offset;
         ListingMemory memory = analysis.Memory;
         byte[] image = new byte[count];
         for (int index = 0; index < count; index++)
@@ -52,10 +53,10 @@ internal sealed partial class DebugSession
             int address = from + index;
             if (!memory.Readable(address))
             {
-                throw new InvalidOperationException($"There is no byte at ${address:X4} to save.");
+                throw new InvalidOperationException($"There is no byte at ${HexIn(bank, address)} to save.");
             }
 
-            image[index] = memory.Peek((ushort)address);
+            image[index] = memory.Peek((uint)address);
         }
 
         // Every byte of a Decode from here start's instruction, which the listing decodes even in data.
@@ -63,7 +64,10 @@ internal sealed partial class DebugSession
         foreach (int start in analysis.Forced)
         {
             int size = analysis.MarkedCode.TryGetValue(start, out int marked) ? marked : InstructionSize(bank, start);
-            for (int index = 0; index < size && start + index <= 0xFFFF; index++) { forcedBytes.Add(start + index); }
+            for (int index = 0; index < size && memory.InWindow(start + index); index++)
+            {
+                forcedBytes.Add(start + index);
+            }
         }
 
         // What the listing shows as data, and where it shows instructions start.
@@ -72,7 +76,7 @@ internal sealed partial class DebugSession
             if (forcedBytes.Contains(address)) { return false; }
             if (analysis.Marked(address)) { return true; }
             DebugPosition? position = analysis.Position(address);
-            return position is null ? analysis.Guesses.Kinds[address] == GuessKind.Data : position.Data;
+            return position is null ? analysis.Guesses.Kind(address) == GuessKind.Data : position.Data;
         }
 
         List<AnalysisRegion> regions = [];
@@ -88,16 +92,16 @@ internal sealed partial class DebugSession
             }
         }
 
-        HashSet<ushort> entries = [];
+        HashSet<uint> entries = [];
         for (int address = from; address < from + count; address++)
         {
             if (Data(address)) { continue; }
             DebugPosition? position = analysis.Position(address);
             bool start = analysis.Forced.Contains(address)
                 || (position is { Data: false, Start: { } statement } && statement == address)
-                || (position is null && analysis.Guesses.Kinds[address] == GuessKind.Start);
+                || (position is null && analysis.Guesses.Kind(address) == GuessKind.Start);
 
-            if (start) { entries.Add((ushort)address); }
+            if (start) { entries.Add((uint)address); }
         }
 
         // The session's names that the native assembler takes, each once, the first address's winning; names are
@@ -106,7 +110,7 @@ internal sealed partial class DebugSession
         // a stand-in, which the source then calls by the qualified name. Inside the range, where a name is a label,
         // only a plain name names an address. Page zero, too, is left to plain names: a scoped name there is one
         // routine family's for a byte the others share (the disassembler's FormatBits for MASK's $2E).
-        Dictionary<ushort, string> names = [];
+        Dictionary<uint, string> names = [];
         HashSet<string> used = [with(StringComparer.Ordinal)];
         ScopedNames scoped = new(analysis.Labels.Concat(analysis.Names).Select(pair => pair.Value));
         foreach ((int address, string name) in analysis.Labels.Concat(analysis.Names))
@@ -114,18 +118,18 @@ internal sealed partial class DebugSession
             bool outside = address < from || address >= from + count;
             bool scopable = outside && address >= 0x100 && ScopedNames.IsScoped(name);
             bool plain = ExportName().IsMatch(name);
-            if (names.ContainsKey((ushort)address) || !(plain || scopable) || !used.Add(name))
+            if (names.ContainsKey((uint)address) || !(plain || scopable) || !used.Add(name))
             {
                 continue;
             }
 
-            names[(ushort)address] = plain ? name : scoped.StandInFor(name);
+            names[(uint)address] = plain ? name : scoped.StandInFor(name);
         }
 
-        Dictionary<ushort, string> comments = [];
+        Dictionary<uint, string> comments = [];
         foreach ((int address, string comment) in MarkHints.Comments(HintSpace(bank)))
         {
-            if (address >= from && address < from + count) { comments[(ushort)address] = comment; }
+            if (address >= from && address < from + count) { comments[(uint)address] = comment; }
         }
 
         bool vectors = bank is null || bank.InstructionSet is not null;
@@ -146,13 +150,15 @@ internal sealed partial class DebugSession
                 vectors);
 
             source = (result?.ExportSource() is { } bytes ? scoped.Rewrite(bytes) : null)
-                ?? throw new InvalidOperationException($"${from:X4}-${from + count - 1:X4} could not be saved as assembly.");
+                ?? throw new InvalidOperationException(
+                    $"${HexIn(bank, from)}-${HexIn(bank, from + count - 1)} could not be saved as assembly.");
         }
 
         string what = bank?.Label ?? "Memory";
+        string range = $"${HexIn(bank, from)}-${HexIn(bank, from + count - 1)}";
         string heading = string.Create(
             CultureInfo.InvariantCulture,
-            $"; {what}: ${from:X4}-${from + count - 1:X4}, {count} bytes, saved from Retrocore Memory.\n");
+            $"; {what}: {range}, {count} bytes, saved from Retrocore Memory.\n");
 
         if (!exact)
         {
@@ -169,14 +175,14 @@ internal sealed partial class DebugSession
         int from,
         SpaceAnalysis analysis,
         List<AnalysisRegion> regions,
-        HashSet<ushort> entries,
-        Dictionary<ushort, string> names,
-        Dictionary<ushort, string> comments,
+        HashSet<uint> entries,
+        Dictionary<uint, string> names,
+        Dictionary<uint, string> comments,
         bool vectors)
     {
-        HashSet<ushort> starts = [.. entries];
-        Dictionary<ushort, string> symbols = [];
-        foreach ((ushort address, string name) in names)
+        HashSet<uint> starts = [.. entries];
+        Dictionary<uint, string> symbols = [];
+        foreach ((uint address, string name) in names)
         {
             if (address >= from && address < from + image.Length) { symbols[address] = name; }
         }
@@ -189,8 +195,7 @@ internal sealed partial class DebugSession
             bool changed = false;
             foreach (DisassemblyReference reference in result.References)
             {
-                // AnalyzeSpace refuses a CPU with addresses wider than 16 bits.
-                ushort target = (ushort)reference.Target;
+                uint target = reference.Target;
                 if (!symbols.ContainsKey(target) && names.TryGetValue(target, out string? name))
                 {
                     symbols[target] = name;
@@ -200,7 +205,7 @@ internal sealed partial class DebugSession
 
             foreach (DisassemblyDiagnostic diagnostic in result.Diagnostics.Where(diagnostic => diagnostic.Code == "RCDIS002"))
             {
-                changed |= symbols.Remove((ushort)diagnostic.Address);
+                changed |= symbols.Remove((uint)diagnostic.Address);
             }
 
             if (changed) { continue; }
@@ -208,7 +213,7 @@ internal sealed partial class DebugSession
             int before = starts.Count;
             foreach (DisassemblyDiagnostic diagnostic in result.Diagnostics.Where(diagnostic => diagnostic.IsError))
             {
-                starts.Remove((ushort)diagnostic.Address);
+                starts.Remove((uint)diagnostic.Address);
             }
 
             if (starts.Count == before) { return null; }
@@ -222,17 +227,17 @@ internal sealed partial class DebugSession
         int from,
         SpaceAnalysis analysis,
         List<AnalysisRegion> regions,
-        HashSet<ushort> starts,
-        Dictionary<ushort, string> symbols,
-        Dictionary<ushort, string> comments,
+        HashSet<uint> starts,
+        Dictionary<uint, string> symbols,
+        Dictionary<uint, string> comments,
         bool vectors)
     {
         AnalysisProject project = new(image, from, analysis.Set) { CpuVectors = vectors };
         project.EntryPoints.Clear();
-        foreach (ushort start in starts.Order()) { project.EntryPoints.Add(start); }
+        foreach (uint start in starts.Order()) { project.EntryPoints.Add(start); }
         foreach (AnalysisRegion region in regions) { project.Regions.Add(region); }
-        foreach ((ushort address, string name) in symbols) { project.Symbols[address] = name; }
-        foreach ((ushort address, string comment) in comments) { project.Comments[address] = comment; }
+        foreach ((uint address, string name) in symbols) { project.Symbols[address] = name; }
+        foreach ((uint address, string comment) in comments) { project.Comments[address] = comment; }
         return project;
     }
 

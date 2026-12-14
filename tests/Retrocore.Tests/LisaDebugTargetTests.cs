@@ -296,6 +296,69 @@ public sealed class LisaDebugTargetTests
     }
 
     /// <summary>
+    ///  Retrocore Memory's requests show a 64K window of the 68000's space: the one its reference is in, such as the
+    ///  boot ROM's at $FE0000, with every address an offset in it, so its labels, listing and inspector give the ROM's
+    ///  source names at their offsets, find searches from an offset and the map covers the window.
+    /// </summary>
+    [TestMethod]
+    public void MemoryRequestsShowAWindowOfTheSpace()
+    {
+        string sources = Path.Join(AppContext.BaseDirectory, "Sdk", "Roms", "Lisa");
+        byte[] boot = LisaDebugTarget.AssembleBootRom(Path.Join(sources, "BootRom.asm")).Sections[0].Bytes.ToArray();
+        string folder = RomFolder(boot);
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new JsonObject
+            {
+                ["machine"] = "lisa",
+                ["romDirectory"] = folder,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            JsonObject Ask(string command, JsonObject arguments)
+            {
+                arguments["memoryReference"] = "0xFE0000";
+                return client.Request(command, arguments);
+            }
+
+            JsonArray labels = Ask("retro/memory/labels", []).Array("labels") ?? [];
+            labels.Should().Contain(label => label.String("name") == "Reset" && label.Int("address") == 0x00F6);
+            labels.Should().Contain(label => label.String("name") == "JumpTable" && label.Int("address") == 0x0080);
+            labels.Should().OnlyContain(label => label.Int("address") >= 0 && label.Int("address") < 0x10000);
+
+            JsonObject listing = Ask("retro/memory/listing", new JsonObject { ["address"] = 0x00F6, ["count"] = 2 });
+            JsonNode? line = listing.Array("lines")?[0];
+            line.Int("address").Should().Be(0x00F6);
+            line.String("label").Should().Be("Reset");
+            line.String("kind").Should().Be("code");
+            line.String("text").Should().StartWith("MOVE.W", "the reset entry starts with a move.w");
+            line.String("path").Should().EndWith("BootRom.Kernel.asm");
+
+            JsonObject inspected = Ask("retro/memory/inspect", new JsonObject { ["address"] = 0x0080 });
+            inspected.Int("address").Should().Be(0x0080);
+            inspected.String("label").Should().Be("JumpTable");
+
+            JsonObject found = Ask("retro/memory/find", new JsonObject { ["pattern"] = "MOVE.W *", ["from"] = 0x00F8 });
+            found.Int("address").Should().BeInRange(0x00F8, 0xFFFF, "the search starts at its offset in the window");
+
+            JsonArray areas = Ask("retro/memory/map", []).Array("areas") ?? [];
+            areas[0].Int("start").Should().Be(0);
+            areas.Sum(area => area.Int("length") ?? 0).Should().Be(0x10000);
+
+            client.Fails("retro/memory/listing", new JsonObject { ["memoryReference"] = "0x1000000", ["address"] = 0 })
+                .Should().Contain("outside the CPU's addresses");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Writes a folder of chips named as MAME's are, all in one folder: the boot ROM split into its high and low
     ///  bytes, a synthetic video PROM, COP firmware that turns the power on at once, and an idle floppy controller.
     /// </summary>

@@ -14,7 +14,7 @@ namespace Retrocore.Debug;
 internal sealed partial class DebugSession
 {
     /// <summary>
-    ///  Answers retro/memory/find: the nearest instruction in a memory view's space whose text matches a pattern.
+    ///  Answers retro/memory/find: the nearest instruction in a memory view's window whose text matches a pattern.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -31,28 +31,31 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryFind(JsonObject args)
     {
-        MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
         Regex matcher = InstructionPattern(args.String("pattern") ?? "");
         int from = args.Int("from") ?? 0;
         bool backward = args.Bool("backward") ?? false;
 
         InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
-        ListingMemory memory = new(bank is null ? Target : new BankMemory(bank), address => MemoryByte(bank, address));
+        IDebugMemory modules = bank is null ? Target : new BankMemory(bank);
+        ListingMemory memory = new(modules, address => MemoryByte(bank, address), origin);
         (_, SortedDictionary<int, string> names) = LabelsAndNames(bank, memory);
         int? directPage = DirectPage(set);
-        Span<byte> bytes = stackalloc byte[LongestInstruction];
-        for (int step = 0; step < 0x10000; step++)
+        int longest = LongestOf(set);
+        Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
+        for (int step = 0; step < ViewSize; step++)
         {
-            int address = ((backward ? from - step : from + step) % 0x10000 + 0x10000) % 0x10000;
+            int offset = ((backward ? from - step : from + step) % ViewSize + ViewSize) % ViewSize;
+            int address = (int)origin + offset;
             int available = 0;
-            while (available < Math.Min(LongestInstruction, 0x10000 - address) && memory.Readable(address + available))
+            while (available < longest && memory.Readable(address + available))
             {
-                bytes[available] = memory.Peek((ushort)(address + available));
+                bytes[available] = memory.Peek((uint)(address + available));
                 available++;
             }
 
             if (available == 0
-                || !Disassembler.TryDecode(bytes[..available], (ushort)address, set, out DisassembledInstruction instruction))
+                || !Disassembler.TryDecode(bytes[..available], (uint)address, set, out DisassembledInstruction instruction))
             {
                 continue;
             }
@@ -62,7 +65,7 @@ internal sealed partial class DebugSession
             string named = ListingOperands.Named(text, target, shown, names);
             if (matcher.IsMatch(Normalized(text)) || matcher.IsMatch(Normalized(named)))
             {
-                return new JsonObject { ["address"] = address, ["size"] = instruction.Size, ["text"] = named };
+                return new JsonObject { ["address"] = offset, ["size"] = instruction.Size, ["text"] = named };
             }
         }
 

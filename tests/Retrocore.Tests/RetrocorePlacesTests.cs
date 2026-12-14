@@ -128,8 +128,24 @@ public sealed class RetrocorePlacesTests
         string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
         // .NET gives an empty path for a folder that is not there, where the hosts made relative paths before.
-        if (roaming.Length > 0) { places.Settings.Should().Be(Path.Join(roaming, "Retrocore", "settings.json")); }
-        if (local.Length > 0) { places.LocalData.Should().Be(Path.Join(local, "Retrocore")); }
+        if (roaming.Length > 0)
+        {
+            places.Settings.Should().Be(Path.Join(roaming, "Retrocore", "settings.json"));
+        }
+        else
+        {
+            Path.IsPathFullyQualified(places.Settings).Should().BeTrue("the settings are where .NET names them, not relative");
+        }
+
+        if (local.Length > 0)
+        {
+            places.LocalData.Should().Be(Path.Join(local, "Retrocore"));
+        }
+        else
+        {
+            Path.IsPathFullyQualified(places.LocalData).Should().BeTrue("local data is where .NET names it, not relative");
+        }
+
         places.Cache.Should().Be(Path.Join(profile, "Retrocore"));
     }
 

@@ -90,7 +90,6 @@ internal sealed class Locations
         {
             throw new InvalidDataException($"{path} is not JSON: {exception.Message}", exception);
         }
-
     }
 
     /// <summary>

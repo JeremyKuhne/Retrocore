@@ -78,8 +78,8 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
     internal string LocalData => Variable(LocalDataVariable) ?? Path.Join(folders.LocalApplicationData, "Retrocore");
 
     /// <summary>
-    ///  Gets the built-in default data folder: <c>RETROCORE_DATA_FOLDER</c>, else <c>Retrocore</c> in Documents or the
-    ///  profile folder. <see cref="Describe"/> gives the default data folder, which <c>locations.json</c> can name
+    ///  Gets the default data folder: <c>RETROCORE_DATA_FOLDER</c> if it is set, else <c>Retrocore</c> in Documents or
+    ///  the profile folder. <see cref="Describe"/> gives the default data folder, which <c>locations.json</c> can name
     ///  when the variable does not.
     /// </summary>
     internal string DataFolder => Variable(DataFolderVariable)

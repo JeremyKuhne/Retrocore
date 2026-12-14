@@ -2,13 +2,14 @@
 
 `src/Retrocore.Machines.Lisa/Roms/`: the Lisa 2's 16K boot ROM, revision H (341-0175-H and 341-0176-H), as
 `BootRom.asm`, which includes `BootRom.Equates.asm`, `BootRom.Kernel.asm`, `BootRom.SecondaryTests.asm`,
-`BootRom.Boot.asm` and `BootRom.Code.asm` and assembles byte for byte to the ROM (`LisaBootRomSourceTests`).
-`BootRom.cfg` places it at `$FE0000` for the editor, which otherwise assembles a root into the first 64K. The source is
-**converted in part**: `BootRom.Kernel.asm` (the vectors, the jump table and the kernel tests),
-`BootRom.SecondaryTests.asm` (the secondary tests and the results they end with) and `BootRom.Boot.asm` (booting, so far
-its choice of device, parameter memory's checksum and the boot menu) are named and documented throughout and opt in to
-the style checks, as the root and the equates do; in `BootRom.Code.asm`, the rest, what the manual documents is named
-and most labels are still the addresses the disassembler gave them, so it does not opt in yet.
+`BootRom.Boot.asm`, `BootRom.Monitor.asm` and `BootRom.Code.asm` and assembles byte for byte to the ROM
+(`LisaBootRomSourceTests`). `BootRom.cfg` places it at `$FE0000` for the editor, which otherwise assembles a root into
+the first 64K. The source is **converted in part**: `BootRom.Kernel.asm` (the vectors, the jump table and the kernel
+tests), `BootRom.SecondaryTests.asm` (the secondary tests and the results they end with), `BootRom.Boot.asm` (booting
+and power cycling) and `BootRom.Monitor.asm` (the monitor, so far its customer and service modes and the line input they
+read) are named and documented throughout and opt in to the style checks, as the root and the equates do; in
+`BootRom.Code.asm`, the rest, what the manual documents is named and most labels are still the addresses the
+disassembler gave them, so it does not opt in yet.
 
 ## Sources and citations
 
@@ -162,10 +163,25 @@ The drafter's, recorded for the owner's review.
   figure 2-14): `$2C` and `$2D` enter clock set mode, `$25` leaves it with the clock running, and `$23` leaves it and
   powers off with the alarm set to power on again. Error codes are decimal as in LB-D11: 61 ($3D) the clock couldn't be
   set, 62 ($3E) the alarm couldn't.
+  Note (2026-12-14): the monitor has moved to `BootRom.Monitor.asm` in part; `BootRom.Code.asm` now starts at the
+  monitor's input (LB-D14).
+- LB-D14 (2026-12-14). The monitor (LBRM84, section 4.0) is its own module, `BootRom.Monitor.asm`, from `$FE2544`, as
+  Apple's RM248.M.TEXT is; its first part, to `$FE2C45`, holds the jump table's `Monitor`, `EnterMonitor` and the
+  customer mode's alert (`CustomerMode`, `Restart`, `ContinueTests`), the service mode and its options (`ServiceMode`,
+  `DisplayMemory`, `SetMemory`, `CallProgram`, `LoopOnTest`, `AdjustVideo`, `ServicePowerCycle`) and the line input they
+  read hex numbers from (`Prompt`, `ReadLine`, `ParseHex`, with `InputLine`, `InputColumn`, `OutputLine` and
+  `OutputColumn`); `BootRom.Code.asm` now starts at the monitor's input (`$FE2C46`). The buttons' and options' IDs are
+  key codes (`$F4` is 1, `$F1` 2, `$F2` 3, `$F6` S, by `KeyCharacters`), so Restart is Apple-1, Continue Apple-2 and
+  Startup From... Apple-3. Continue is offered unless the ROM's flags hide it (`RomFlags` bit 1), the power-up status
+  has one of bits 1, 3 to 13 or 17 to 20 set (`$001E3FFA`: the errors section 4.1.2 doesn't list as non-fatal, though
+  video, parity and a disconnected keyboard or mouse are left out too), or memory failed in the boot area.
+  `ReportResults`' local `CustomerMode` and `StartBoot`'s local `EnterMonitor`, both of which go to the customer mode,
+  became `ToCustomerMode`, so that neither hides a proc. Call Program loads D0-D7 and A0-A5 from the save area, where
+  the manual says A0-A3.
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: the monitor and the graphics; the
-  routines' contracts worked out from the code, not copied from appendix C.
+- Naming and documenting the code, module by module, each to `style=strict`: the rest of the monitor (its input, from
+  `$FE2C46`) and the graphics; the routines' contracts worked out from the code, not copied from appendix C.
 - The icons: which icon each of the unnamed ones is (appendix A lists them), decoding them as LB-D10 describes.
-- The variables above `$0480` and at `$0300`, still `D_` names.
+- The variables above `$0480`, still `D_` names.

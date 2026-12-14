@@ -32,8 +32,8 @@ the dumps.
 
 Retrocore has a source of the boot ROM,
 [`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), which assembles byte for byte to revision H; its
-vectors, kernel tests, secondary tests and booting are converted and the rest is named in part so far
-([its log](conversions/LisaBootRom.md)), and the debugger doesn't use it yet.
+vectors, kernel tests, secondary tests, booting and part of the monitor are converted and the rest is named in part so
+far ([its log](conversions/LisaBootRom.md)), and the debugger doesn't use it yet.
 
 | Option | What it does |
 | --- | --- |

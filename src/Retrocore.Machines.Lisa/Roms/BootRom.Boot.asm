@@ -1,10 +1,10 @@
 ; retrocore: style=strict
 ;; LISA BOOT ROM: BOOTING
 ;;
-;; Booting (LBRM84, section 3.0), from $FE16DE, so far to $FE1ECD: choosing the boot device, from a key sequence,
+;; Booting (LBRM84, section 3.0), from $FE16DE, so far to $FE2239: choosing the boot device, from a key sequence,
 ;; parameter memory, the I/O slots or the drives attached, and going to the code that boots from it; parameter
-;; memory's checksum; the boot menu; and booting from a floppy disk, with the floppy controller's commands. From
-;; booting from a hard disk on, booting is still in BootRom.Code.asm.
+;; memory's checksum; the boot menu; and booting from a floppy disk, a hard disk or an I/O slot card, with the floppy
+;; controller's commands and the hard disk's parallel port protocol. Power cycling is still in BootRom.Code.asm.
 
 ;; Boots (LBRM84, section 3.0): clears the power-up status, then chooses the boot device and boots from it.
 .proc StartBoot
@@ -84,7 +84,7 @@
     tst.b [SystemType].w
     beq UpperTwiggy
     HardDisk:
-    bra.w L_FE1ECE
+    bra.w BootFromHardDisk
     UpperTwiggy:
     clr.b d0
     bra Floppy
@@ -111,7 +111,7 @@
     bgt NotSlot3
     movea.l #ReadSlotCards::SLOT_1 + $8000,a1
     Slot:
-    bra.w L_FE215E
+    bra.w BootFromSlot
     NotSlot3:
     cmpi.b #POWER_CYCLING,d0
     beq.w L_FE223A
@@ -419,16 +419,16 @@ WriteChecksum:
 ;; Keeps: d0, d2, d4, d6, a0
 .proc FindHardDisk
     movem.l d0/d2/d4/d6/a0,-[a7]
-    bsr.w L_FE1FF0
+    bsr.w SetUpParallelPort
     bne Done
-    bsr.w L_FE2132
+    bsr.w CheckHardDiskReady
     tst.b d0
     beq Handshake
     tst.b d2
     beq Result
     clr.l d0
     bsr.w ShowWait
-    bsr.w L_FE212A
+    bsr.w WaitHardDiskWarmUp
     movem.l d0/a0,-[a7]
     bsr.w L_FE30DA
     movem.l [a7]+,d0/a0
@@ -436,15 +436,15 @@ WriteChecksum:
     bne Restore
     Handshake:
     andi.b #$EF,[a0]
-    bsr.w L_FE20FC
+    bsr.w WaitHardDiskBusy
     bne Answer
     cmpi.b #$01,[$0078,a0]
     beq Answer
     moveq #$52,d0
     Answer:
     moveq #$00,d3
-    bsr.w L_FE210E
-    bsr.w L_FE2122
+    bsr.w AnswerHardDisk
+    bsr.w WaitHardDiskReady
     Restore:
     clr.b [$0018,a0]
     ori.b #$18,[a0]
@@ -579,7 +579,7 @@ WriteChecksum:
     btst #$0D,d0
     beq NoIcons
     clr.l d4
-    bsr.w L_FE21CC
+    bsr.w CheckSlotRom
     bcs Done
     clr.l d3
     move.w [BootLoad + 4],d3
@@ -712,7 +712,7 @@ WriteChecksum:
     bsr.w L_FE352C
     movea.w #$287E,a5
     bsr.w L_FE3464
-    bra.w L_FE1F3E
+    bra.w ShowBootError::Tones
     NotInserted:
     cmpi.b #$17,d0
     beq Diskette
@@ -727,7 +727,7 @@ WriteChecksum:
     lea [IoBoardImage,pc],a2
     bsr.w L_FE34DA
     Code:
-    bra.w L_FE1F3A
+    bra.w ShowBootError
 .endproc
 
 ;; While floppy boot code starts, a bus or address error: saves its extra words, then as <FloppyBootException>.
@@ -982,5 +982,465 @@ FloppyBootFailed:
     move.l a4,[a0]+
     subq.w #1,d1
     bne High
+    rts
+.endproc
+
+
+;; Boots from the hard disk (LBRM84, section 3.0), a ProFile on the parallel port or a Lisa 2/10's built-in one:
+;; shows <WaitImage> and reads block 0's 20-byte header and data to <BootLoad> (waiting up to $1200000 polls for the
+;; drive to be ready, 10 retries, sparing threshold 3); then, if the header holds the boot file ID $AAAA, runs it, an
+;; exception while it starts going to <HardDiskBootFault> or <HardDiskBootException>. A failed read, or a header
+;; without the ID (error 84), goes to <HardDiskBootError>.
+.proc BootFromHardDisk
+    bsr ShowWait
+    movea.l #BootLoad - 20,a1
+    movea.l #BootLoad,a2
+    clr.l d1
+    move.l #$01200000,d2
+    moveq #$0A,d3
+    moveq #$03,d4
+    bsr.w ReadHardDiskBlock
+    bcs HardDiskBootError
+    move.w [$0004,a1],d0
+    cmpi.w #$AAAA,d0
+    beq Found
+    moveq #$54,d0
+    bra HardDiskBootError
+    Found:
+    lea [HardDiskBootFault,pc],a3
+    lea [HardDiskBootException,pc],a4
+    bsr SetBootVectors
+    movea.l #BootLoad,a2
+    bra.w RunBootCode
+.endproc
+
+;; A hard disk boot's error: with no drive attached (error 80) and no boot key, restores the gray background, beeps and
+;; shows the boot menu (<StartBoot>); otherwise shows <ProFileImage>, or <BuiltInDiskImage> on a Lisa 2/10, and the
+;; error.
+;; In: d0 = the error
+.proc HardDiskBootError
+    cmpi.b #$03,[SystemType].w
+    beq BuiltIn
+    lea [ProFileImage,pc],a2
+    bra Check
+    BuiltIn:
+    lea [BuiltInDiskImage,pc],a2
+    Check:
+    cmpi.b #$50,d0
+    bne Show
+    btst #StatusBit::BOOT_KEY,d7
+    bne Show
+    bsr.w L_FE30DA
+    bra.w StartBoot::NotMonitor
+    Show:
+    bsr.w L_FE34DA
+    ; Falls into ShowBootError.
+.endproc
+
+;; Shows a boot error's code, then sounds three high tones, clears the top of the screen and goes to the monitor in
+;; customer mode (<RomFlags> bit 0 set, bit 1 clear).
+;; In: d0 = the error
+.proc ShowBootError
+    bsr.w ShowErrorCode
+
+    ; Entered here: the tones, without the code.
+    Tones:
+    bsr.w HighTone
+    bsr.w HighTone
+    bsr.w HighTone
+    bsr.w L_FE3114
+    andi.b #$FC,[RomFlags].w
+    bset #$00,[RomFlags].w
+    bra.w L_FE259C
+.endproc
+
+;; While hard disk boot code starts, a bus or address error: saves its extra words, then as <HardDiskBootException>.
+HardDiskBootFault:
+    lea [HardDiskBootException,pc],a4
+    bra.w SaveFaultWords
+
+;; While hard disk boot code starts, another exception: saves it and notes error 75 (the boot failed), then
+;; <HardDiskBootFailed>.
+HardDiskBootException:
+    lea [HardDiskBootFailed,pc],a4
+    bra.w BootCodeFailed
+
+;; Hard disk boot code failed: shows the error.
+HardDiskBootFailed:
+    bra HardDiskBootError
+
+;; Reads a hard disk block from a ProFile on the parallel port (LBRM84, appendix C), interrupts masked: checks one is
+;; attached (error 80) and waits for it to be ready (error 81); sends the read command, then again after waiting for the
+;; drive, then again after resetting it, failing after the third (the waits change D4, so the tries after a wait send
+;; what is left of a wait's count as the sparing threshold); sends it once more if the status says the drive was reset
+;; (status byte 3, bit 7); fails with error 83 if the status has an error bit ($C140C000); then reads the block's
+;; 20-byte header and 512 bytes of data.
+;; In: d1 = the block; d2 = the polls to wait for the drive to be ready; d3 = the retry count; d4 = the sparing
+;;     threshold; a1 = where the header goes; a2 = where the data goes
+;; Out: carry = set if it failed; d0 = 0 or the error (80 to 83, or 85); d1 = the 4 status bytes, if any is nonzero;
+;;      a0 = <ParallelVia>; the status in <DeviceError> and <DeviceErrorData>
+;; Keeps: d2-d7, a1-a6
+.proc ReadHardDiskBlock
+    movem.l d2-d7/a1-a6,-[a7]
+    move sr,-[a7]
+    ori #$0700,sr
+    bsr SetUpParallelPort
+    beq Ready
+    moveq #$50,d0
+    bra Failed
+    Ready:
+    btst #$01,[a0]
+    bne Send
+    subq.l #1,d2
+    bne Ready
+    moveq #$51,d0
+    bra Failed
+    Send:
+    bsr.w SendHardDiskCommand
+    bcc CheckReset
+    bsr.w WaitHardDiskReady
+    bsr.w SendHardDiskCommand
+    bcc CheckReset
+    bsr.w ResetHardDisk
+    bsr.w WaitHardDiskReady
+    bsr.w SendHardDiskCommand
+    bcs Failed
+    CheckReset:
+    tst.w [DeviceErrorData + 1].w
+    bpl CheckStatus
+    bsr.w SendHardDiskCommand
+    bcs Failed
+    CheckStatus:
+    tst.l [DeviceError].w
+    beq Read
+    move.l [DeviceError].w,d1
+    move.l d1,d0
+    andi.l #$C140C000,d0
+    beq Read
+    moveq #$53,d0
+    bra Failed
+    Read:
+    moveq #$04,d0
+    bsr ReadParallelBytes
+    moveq #$7F,d0
+    movea.l a2,a1
+    bsr ReadParallelBytes
+    bra Done
+    Failed:
+    move [a7]+,sr
+    ori #$01,ccr
+    bra Return
+    Done:
+    move [a7]+,sr
+    clr.l d0
+    Return:
+    movem.l [a7]+,d2-d7/a1-a6
+    rts
+.endproc
+
+;; Sets the parallel port up for a hard disk: the keyboard VIA's PB5 and PB7 (CRES/, the drive's reset) high outputs;
+;; on the parallel port VIA, the handshake modes, port A an input, PB2 (DEN/) low and PB3 (DR/W) and PB4 (CMD/)
+;; high, outputs, and PB0 (OCD) and PB1 (BSY/) inputs.
+;; Out: zero = set if a drive is attached (OCD low); d0 = 0; a0 = <ParallelVia>; a3 = <KeyboardVia>
+.proc SetUpParallelPort
+    clr.l d0
+    movea.l #KeyboardVia,a3
+    ori.b #$a0,[a3]
+    ori.b #$a0,[$0004,a3]
+    movea.l #ParallelVia,a0
+    andi.b #$7B,[$0060,a0]
+    ori.b #$6B,[$0060,a0]
+    clr.b [$0018,a0]
+    ori.b #$18,[a0]
+    andi.b #$FB,[a0]
+    andi.b #$FC,[$0010,a0]
+    ori.b #$1C,[$0010,a0]
+    btst #$00,[a0]
+    rts
+.endproc
+
+;; Reads bytes from the parallel port, port A with its handshake, four at a time.
+;; In: d0 = the groups of four, less 1; a0 = <ParallelVia>; a1 = where they go
+;; Out: a1 = after them
+.proc ReadParallelBytes
+    move.b [$0008,a0],[a1]+
+    move.b [$0008,a0],[a1]+
+    move.b [$0008,a0],[a1]+
+    move.b [$0008,a0],[a1]+
+    dbf d0,ReadParallelBytes
+    rts
+.endproc
+
+;; Sends a hard disk a command, the 6 bytes at $0304 (the command and block, the retry count, the sparing threshold),
+;; through <SendHardDiskCommandBytes>; then a second handshake, expecting $02, and reads the 4 status bytes into
+;; <DeviceError> and <DeviceErrorData>.
+;; In: d1 = the command in the high byte and the block; d3 = the retry count; d4 = the sparing threshold;
+;;     a0 = <ParallelVia>
+;; Out: carry = set if it failed; d0 = the error; a3 = after the status, after the command bytes, or at them if the
+;;      first handshake failed
+.proc SendHardDiskCommand
+    movea.w #$0304,a3
+    move.l d1,[a3]
+    move.b d3,[$0004,a3]
+    move.b d4,[$0005,a3]
+    bsr SendHardDiskCommandBytes
+    bcs Done
+    moveq #$02,d2
+    bsr HardDiskHandshake
+    bcs Done
+    movea.w #DeviceError,a3
+    move.b [$0008,a0],[a3]+
+    move.b [$0008,a0],[a3]+
+    move.b [$0008,a0],[a3]+
+    move.b [$0008,a0],[a3]+
+    Done:
+    rts
+.endproc
+
+;; The command handshake, expecting $01; then writes the 6 command bytes to port A, with its handshake. A failed
+;; handshake fails it: the second try after a short wait is never reached, as D0 still holds the first one's error.
+;; In: a0 = <ParallelVia>; a3 = the bytes
+;; Out: carry = set if it failed; d0 = the error
+;; Keeps: d2, d4
+.proc SendHardDiskCommandBytes
+    movem.l d2/d4,-[a7]
+    moveq #$01,d2
+    bsr HardDiskHandshake
+    bcc Write
+    cmpi.b #$55,d0
+    beq Failed
+    bsr.w CheckHardDiskReady
+    tst.b d0
+    bne Failed
+    bsr HardDiskHandshake
+    bcs Done
+    Write:
+    andi.b #$F7,[a0]
+    move.b #$FF,[$0018,a0]
+    move.w #$0005,d0
+    Byte:
+    move.b [a3]+,[$0008,a0]
+    dbf d0,Byte
+    ori.b #$08,[a0]
+    clr.b [$0018,a0]
+    bra Done
+    Failed:
+    ori #$01,ccr
+    Done:
+    movem.l [a7]+,d2/d4
+    rts
+.endproc
+
+;; A handshake with the hard disk: lowers CMD/, waits for BSY/ to go low, reads the drive's response and answers $55
+;; if it is the one expected, otherwise $00 (error 82), raising CMD/; then, if it was, waits for the drive to be ready.
+;; In: d2 = the response expected; a0 = <ParallelVia>
+;; Out: carry = set if it failed; d0 = 0, 82, or 85 for a timeout
+;; Keeps: d1-d4
+.proc HardDiskHandshake
+    movem.l d1-d4,-[a7]
+    andi.b #$EF,[a0]
+    clr.b [$0018,a0]
+    clr.l d0
+    bsr WaitHardDiskBusy
+    bne Restore
+    move.b [$0078,a0],d1
+    clr.b d3
+    cmp.b d2,d1
+    beq Expected
+    moveq #$52,d0
+    bra Answer
+    Expected:
+    moveq #$55,d3
+    Answer:
+    bsr AnswerHardDisk
+    tst.b d0
+    bne Restore
+    bsr WaitHardDiskReady
+    Restore:
+    clr.b [$0018,a0]
+    ori.b #$18,[a0]
+    tst.b d0
+    beq Done
+    ori #$01,ccr
+    Done:
+    movem.l [a7]+,d1-d4
+    rts
+.endproc
+
+;; Waits, $FFFF polls, for the hard disk's BSY/ (the parallel port VIA's PB1) to go low.
+;; In: a0 = <ParallelVia>
+;; Out: zero = set if it did; d0 = 85 if it timed out
+.proc WaitHardDiskBusy
+    move.w #$FFFF,d4
+    Poll:
+    btst #$01,[a0]
+    beq Done
+    subq.w #1,d4
+    bne Poll
+    moveq #$55,d0
+    Done:
+    rts
+.endproc
+
+;; Answers the hard disk: lowers DR/W (PB3) and CMD/ (PB4), makes port A an output with the answer on it, and raises
+;; CMD/.
+;; In: d3 = the answer; a0 = <ParallelVia>
+.proc AnswerHardDisk
+    andi.b #$E7,[a0]
+    move.b #$FF,[$0018,a0]
+    move.b d3,[$0078,a0]
+    ori.b #$10,[a0]
+    rts
+.endproc
+
+;; Waits, $180000 polls, for the hard disk to be ready, as <PollHardDiskReady>.
+.proc WaitHardDiskReady
+    move.l #$00180000,d4
+    bra PollHardDiskReady
+.endproc
+
+;; Waits, $1200000 polls, for a hard disk warming up to be ready, as <PollHardDiskReady>.
+.proc WaitHardDiskWarmUp
+    move.l #$01200000,d4
+    bra PollHardDiskReady
+.endproc
+
+;; Waits briefly, $500 polls, for the hard disk to be ready, as <PollHardDiskReady>.
+.proc CheckHardDiskReady
+    move.l #$00000500,d4
+    ; Falls into PollHardDiskReady.
+.endproc
+
+;; Waits for the hard disk's BSY/ (the parallel port VIA's PB1) to go high.
+;; In: d4 = the polls; a0 = <ParallelVia>
+;; Out: d0 = 85 if it timed out, otherwise as it was
+.proc PollHardDiskReady
+    btst #$01,[a0]
+    bne Done
+    subq.l #1,d4
+    bne PollHardDiskReady
+    moveq #$55,d0
+    Done:
+    rts
+.endproc
+
+;; Resets the hard disk, pulsing CRES/ (the keyboard VIA's PB7) low.
+;; Out: a3 = <KeyboardVia>
+.proc ResetHardDisk
+    movea.l #KeyboardVia,a3
+    andi.b #$7F,[a3]
+    bsr.w DelayShort
+    ori.b #$80,[a3]
+    bsr.w DelayShort
+    rts
+.endproc
+
+;; Boots from an I/O slot card (LBRM84, section 3.0): a bus error reading it is error 90, an ID that isn't bootable or
+;; no card error 91; otherwise shows <WaitImage>, checks its ROM, running its status routine if its ID has one (bit 14),
+;; and runs its boot code, the ROM's word 3 at <BootLoad> + 2, with D0 the boot device. An error shows <SlotCardImage>
+;; with the slot's number and the error.
+;; In: d0 = the boot device, 3 to 10; a1 = the slot's card
+.proc BootFromSlot
+    move.b d0,d4
+    movea.l [BusErrorVector].w,a5
+    movea.l a7,a6
+    lea [BusError,pc],a3
+    move.l a3,[BusErrorVector].w
+    movep.w [$0000,a1],d1
+    tst.w d1
+    bpl NotBootable
+    cmpi.w #$FFFF,d1
+    beq NotBootable
+    bsr.w ShowWait
+    movea.l a1,a2
+    bsr CheckSlotRom
+    bcs RomError
+    move.b [BootDevice].w,d0
+    movea.l #BootLoad + 2,a2
+    bra.w RunBootCode
+
+    ; A bus error reaching the card: error 90, the vector and the stack restored.
+    BusError:
+    moveq #$5A,d0
+    move.l a5,[BusErrorVector].w
+    movea.l a6,a7
+    bra Error
+    NotBootable:
+    moveq #$5B,d0
+    bra Error
+    RomError:
+    move.b [BootDevice].w,d4
+
+    ; Entered here: D0 = the error; D4 = the boot device.
+    Error:
+    move.b d0,[DeviceError].w
+    lea [SlotCardImage,pc],a2
+    cmpi.b #$04,d4
+    bgt NotSlot1
+    moveq #$01,d1
+    bra Show
+    NotSlot1:
+    cmpi.b #$07,d4
+    bgt Slot3
+    moveq #$02,d1
+    bra Show
+    Slot3:
+    moveq #$03,d1
+    Show:
+    bsr.w L_FE3450
+    bra.w ShowBootError
+.endproc
+
+;; Checks a slot card's ROM (LBRM84, section 2.12): copies its words, as many as its word 1 gives plus 2 (a sum past
+;; $FFF, as a word, is error 92), to $1FFFC on, so that word 2 is at <BootLoad>, where the ROM runs a status routine,
+;; summing them add-then-rotate, then adds the next word, which must give 0 (error 92); then, with D4 nonzero and ID bit
+;; 14 set, runs its status routine at <BootLoad>, which returns 0 or an error that goes in <DeviceErrorData> (error 93).
+;; An error goes in <DeviceError>.
+;; In: d1 = the card's ID; d4 = nonzero to run its status routine; a2 = the slot's card
+;; Out: carry = set if it failed; d0 = the error
+;; Keeps: d1-d3, a0, a1
+.proc CheckSlotRom
+    movem.l d1-d3/a0-a1,-[a7]
+    movea.l #BootLoad - 4,a0
+    movea.l a2,a1
+    clr.l d0
+    movep.w [$0004,a2],d0
+    addq.w #2,d0
+    cmpi.w #$0FFF,d0
+    bhi Bad
+    clr.l d2
+    clr.l d3
+    Word:
+    movep.w [$0000,a2],d2
+    move.w d2,[a0]
+    move.w [a0]+,d2
+    add.w d2,d3
+    rol.w #1,d3
+    addq.l #4,a2
+    subq.w #1,d0
+    bne Word
+    movep.w [$0000,a2],d2
+    add.w d2,d3
+    tst.w d3
+    bne Bad
+    tst.w d4
+    beq Done
+    btst #$0E,d1
+    beq Done
+    movem.l d4-d7/a2-a6,-[a7]
+    jsr [BootLoad]
+    movem.l [a7]+,d4-d7/a2-a6
+    tst.w d0
+    beq Done
+    move.b d0,[DeviceErrorData].w
+    moveq #$5D,d0
+    bra Failed
+    Bad:
+    moveq #$5C,d0
+    Failed:
+    move.b d0,[DeviceError].w
+    ori #$01,ccr
+    Done:
+    movem.l [a7]+,d1-d3/a0-a1
     rts
 .endproc

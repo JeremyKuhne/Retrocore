@@ -1775,7 +1775,7 @@ TestSlots:
     btst #$0E,d1
     beq Done
     Check:
-    bsr.w L_FE21CC
+    bsr.w CheckSlotRom
     Done:
     rts
     NoCard:

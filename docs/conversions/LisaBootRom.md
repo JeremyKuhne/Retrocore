@@ -5,7 +5,7 @@
 `BootRom.Code.asm` and assembles byte for byte to the ROM (`LisaBootRomSourceTests`). `BootRom.cfg` places it at
 `$FE0000` for the editor, which otherwise assembles a root into the first 64K. The source is **converted in part**:
 `BootRom.Kernel.asm` (the vectors, the jump table and the kernel tests) and `BootRom.SecondaryTests.asm` (the
-secondary tests so far, to the parity logic test) are named and documented throughout and opt in to the style
+secondary tests, to the I/O slots' check) are named and documented throughout and opt in to the style
 checks, as the root and the equates do; in `BootRom.Code.asm`, the rest, what the manual documents is named and most
 labels are still the addresses the disassembler gave them, so it does not opt in yet.
 
@@ -84,6 +84,7 @@ The drafter's, recorded for the owner's review.
   writes them, and their contracts say which register. The power-up status's bits are the `StatusBit` enumeration,
   from appendix B, with the ROM's own two at the top (`WARM_START`, `LOOPING`); the scratch area's first long word,
   which the ROM uses as where the next COPS code goes, is `CopsCodeNext`.
+  Note (2026-12-14): bits 28 and 29 are the ROM's own too, `BOOT_KEY` and `MENU_KEY` (LB-D7).
   Note (2026-12-14): `SetContrastOff` and `SoundTone` are now in `BootRom.SecondaryTests.asm` (LB-D6).
 - LB-D6 (2026-12-14). The secondary tests' module, `BootRom.SecondaryTests.asm`, starts at `$FE0774` and grows a
   PR at a time: the first holds sections 2.6 to 2.9, to `$FE0E01`; the memory tests (`MemoryTests`) start at
@@ -92,11 +93,20 @@ The drafter's, recorded for the owner's review.
   `PARALLEL_VIA_STRIDE`), so an operand reads as `[KEYBOARD_VIA_STRIDE * Via::INTERRUPT_FLAGS,a0]`. The error codes
   the ROM saves for a device that bus-errors are written as `STATUS_ERROR_CODE` plus the device's status bit, as
   appendix A numbers them (40 for bit 0, the MMU, to 60 for bit 20).
+  Note (2026-12-14): the module now runs to `$FE1399` (LB-D7).
+- LB-D7 (2026-12-14). The secondary tests' module ends at `$FE1399`, after the I/O slots' check (section 2.12):
+  `ReportResults` (`$FE139A`), where every test goes when it ends, starts `BootRom.Code.asm`. The power-up status's
+  bits 28 and 29, which the manual doesn't list, are the ROM's own like 30 and 31: `StatusBit::BOOT_KEY`, set when a
+  key sequence chose the boot device, and `StatusBit::MENU_KEY`, set when another key asks for the boot menu (section
+  3.0). The test screen's other three icons are named for the tests that mark them (`MEMORY_ICON`, `IO_BOARD_ICON`,
+  `SLOTS_ICON`), as which picture each is isn't settled. The serial controller's register settings are written with
+  the `SccWrite` macro, a register's number and its value, and the code reaches its registers from `SccControlB` by
+  `SCC_CHANNEL_A` and `SCC_DATA`, as the bus decodes them (address bit 1 for channel A, bit 2 for data).
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: the rest of the secondary tests
-  (sections 2.10 to 2.12), the boot routines, the monitor and the graphics; the routines' contracts worked out from
+- Naming and documenting the code, module by module, each to `style=strict`: the results and the error display,
+  the boot routines, the monitor and the graphics; the routines' contracts worked out from
   the code, not copied from appendix C.
 - The icons: their compressed form, and which icon each is (appendix A lists them).
 - The variables above `$0480` and at `$0300`, still `D_` names.

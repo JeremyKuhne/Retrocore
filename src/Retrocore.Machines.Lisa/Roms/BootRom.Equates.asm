@@ -23,7 +23,8 @@ RETURN = $0D
 ; The power-up status.
 
 ;; The bits of the power-up status, which the tests build in D7 and the ROM saves at <PowerUpStatus> (LBRM84,
-;; appendix B): a bit set for each error found. The top two bits are the ROM's own, for the tests' state.
+;; appendix B): a bit set for each error found. The top four bits are the ROM's own, for the tests' state and the
+;; keys typed.
 .enum StatusBit
     ;; An MMU register test failed.
     MMU_ERROR
@@ -81,6 +82,10 @@ RETURN = $0D
     SLOT_2_ERROR
     ;; I/O slot 3's card failed.
     SLOT_3_ERROR
+    ;; A key sequence chose the boot device, at <BootDevice>.
+    BOOT_KEY
+    ;; A key other than Alpha Lock and the mouse button was pressed, which asks for the boot menu.
+    MENU_KEY
     ;; A warm start: special I/O's segment still had the ROM's settings at reset, so memory needs only a short test.
     WARM_START = 30
     ;; The tests are looping: each repeats until the machine is reset.
@@ -95,6 +100,15 @@ STATUS_ERROR_CODE = 40
 
 ;; Where the test screen draws the processor board's icon: its offset from <ScreenBase>.
 PROCESSOR_ICON = $1DF6
+
+;; Where the test screen draws the memory's icon, which the memory tests mark.
+MEMORY_ICON = $1E04
+
+;; Where the test screen draws the I/O board's icon, which the serial, floppy, keyboard and clock tests mark.
+IO_BOARD_ICON = $1E12
+
+;; Where the test screen draws the I/O slots' icon, which the slot check marks.
+SLOTS_ICON = $1E20
 
 ; The 68000's exception vectors in low memory, which the ROM points at its own handlers.
 
@@ -370,7 +384,31 @@ PARALLEL_VIA_STRIDE = 8
 ;; The contrast the ROM sets once the screen can be shown: mid-range (LBRM84, section 2.8).
 DEFAULT_CONTRAST = $80
 
+; The I/O board's serial controller (a Z8530), on the low byte: address bit 1 selects channel A, and bit 2 the data
+; register.
+
+;; Channel B's control register.
+SccControlB = $FCD241
+
+;; The distance from a channel B register to its channel A one.
+SCC_CHANNEL_A = 2
+
+;; The distance from a channel's control register to its data register.
+SCC_DATA = 4
+
+;; A serial controller register's setting, as a channel's control register takes it: the register's number, then the
+;; value.
+;; Parameters:
+;;   register = the write register's number
+;;   value = what it gets
+.macro SccWrite register, value
+    .byte register, value
+.endmacro
+
 ; The floppy controller's shared memory: its RAM, which the 68000 sees at the odd bytes of $FCC001-$FCC7FF.
+
+;; The shared memory's first byte, byte 0.
+FloppyShared = $FCC001
 
 ;; The floppy controller's ROM ID, which its ROM leaves in byte $18 of the shared memory.
 FloppyRomId = $FCC031
@@ -381,7 +419,8 @@ FloppyRomId = $FCC031
 ;; The boot device, in the high four bits: 15 while power cycling.
 ParameterBootDevice = $FCC189
 
-;; The options: bit 7 set if a mouse should be connected, bit 6 to test all of memory.
+;; The options: bit 7 set if a mouse should be connected, bit 6 for the extended memory test, which runs each pass
+;; twice (LBRM84, section 2.10).
 ParameterOptions = $FCC18D
 
 ;; Power cycling's first-pass flag: 1 after the first pass.

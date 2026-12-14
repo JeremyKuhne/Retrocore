@@ -1,11 +1,12 @@
 ; retrocore: style=strict
 ;; LISA BOOT ROM: THE SECONDARY TESTS
 ;;
-;; The secondary tests from $FE0774, so far to $FE0E01 (LBRM84, sections 2.6 to 2.9): the I/O board's parallel port VIA,
-;; the screen memory, the keyboard VIA and the COPS's reset codes, then the rest of the processor board, its video and
-;; its parity logic. From the memory tests on, the tests are still in BootRom.Code.asm. Memory's first 2K works by now,
-;; so routines here may use the stack; the tests still pass from one to the next by branches. Most tests repeat while
-;; the tests loop (<StatusBit::LOOPING>), which the monitor's loop-on-test option enters at a test through <LoopTests>.
+;; The secondary tests, $FE0774 to $FE1399 (LBRM84, sections 2.6 to 2.12): the I/O board's parallel port VIA, the
+;; screen memory, the keyboard VIA and the COPS's reset codes, the rest of the processor board, its video and its
+;; parity logic, all of memory, the rest of the I/O board (the serial controller, the floppy controller, the keyboard
+;; and the clock), and the I/O slots. They end at <ReportResults>. Memory's first 2K works by now, so routines here
+;; may use the stack; the tests still pass from one to the next by branches. Most tests repeat while the tests loop
+;; (<StatusBit::LOOPING>), which the monitor's loop-on-test option enters at a test through <LoopTests>.
 
 ;; The secondary tests (LBRM84, sections 2.6 to 2.12), from <TestLowMemory>: the I/O board, the screen memory,
 ;; the keyboard, the rest of the processor board and all of memory, then the rest of the I/O board and the I/O
@@ -945,3 +946,838 @@ KeyboardViaBusError:
     moveq #STATUS_ERROR_CODE + StatusBit::KEYBOARD_VIA_ERROR,d0
     bset #StatusBit::KEYBOARD_VIA_ERROR,d7
     bra.w IoBoardBusError
+
+;; The memory tests (LBRM84, section 2.10): marks the memory's icon, then tests all of memory below the screen, in
+;; passes with parity checking off and then on: one pass with it on for a warm start; otherwise one of each, or two of
+;; each with parameter memory's option for the extended memory test, when its checksum is good. A parity error meanwhile
+;; goes to <FindParityError>. With no error, checks off the memory's icon and goes on to the I/O board's tests; with
+;; one, reports the results.
+.proc MemoryTests
+    movea.w #MEMORY_ICON,a1
+    bsr.w L_FE3574
+    bsr.w SetBusErrorHandler
+
+    ; The passes; D5 counts them.
+    Start:
+    lea [FindParityError,pc],a1
+    move.l a1,[NmiVector].w
+    btst #StatusBit::WARM_START,d7
+    beq ColdStart
+    moveq #$01,d5
+    bra ParityOn
+    ColdStart:
+    bsr.w L_FE1836
+    bcs OnePass
+    btst #$06,[ParameterOptions]
+    beq OnePass
+    moveq #$02,d5
+    bra ParityOff
+    OnePass:
+    moveq #$01,d5
+    ParityOff:
+    tst.b [HardErrorDetectOff]
+    bsr TestAllMemory
+    bne Tested
+    ParityOn:
+    tst.b [HardErrorDetectOn]
+    bsr TestAllMemory
+    bne Tested
+    subq.w #1,d5
+    bne ParityOff
+    Tested:
+    tst.l d7
+    bmi Start
+    btst #StatusBit::MEMORY_ERROR,d7
+    bne.w ReportResults
+    bsr.w L_FE35BE
+    lea [Exceptions::NonMaskable,pc],a3
+    move.l a3,[NmiVector].w
+    bra.w TestIoBoard
+.endproc
+
+;; Tests memory from $800 to the screen, 128K at a time with <TestMemory>, and adds each block's failing bits to its
+;; word of <MemoryTestResults>. A failure notes a memory error.
+;; Out: zero = clear if a memory error is noted, from this pass or an earlier one
+.proc TestAllMemory
+    bsr PrepareMemoryTest
+    Block:
+    lea [Tested,pc],a4
+    bra.w TestMemory
+    Tested:
+    beq Noted
+    bset #StatusBit::MEMORY_ERROR,d7
+    Noted:
+    bsr NextMemoryBlock
+    bne Block
+    btst #StatusBit::MEMORY_ERROR,d7
+    rts
+.endproc
+
+;; Sets the registers a memory test's results are noted with.
+;; Out: d4 = <ScreenBase>; a3 = <MemoryTestResults>; d2 = a1 = 128K; a0 = $800
+PrepareMemoryTest:
+    moveq #$02,d2
+    swap d2
+    move.l [ScreenBase].w,d4
+    movea.w #$0800,a0
+    movea.l d2,a1
+    movea.w #MemoryTestResults,a3
+    rts
+
+;; Adds a block's failing bits to its word of the results, both halves of the mask in one word, and moves on to the
+;; next block: the next 128K, or what is left of it below the screen.
+;; In: d3 = the bits that failed; a3 = the block's word; a1 = the block's end; d2 = 128K; d4 = the screen's start
+;; Out: a3 = the next block's word; a0 = the next block's start; a1 = its end; zero = set if the block ended at the
+;;      screen, or if the next one would end exactly at it, which leaves that one untested; when the block ended at
+;;      the screen, a0 and a1 are left as they were
+.proc NextMemoryBlock
+    move.w d3,d0
+    swap d3
+    or.w d0,d3
+    or.w d3,[a3]+
+    cmp.l a1,d4
+    beq Done
+    movea.l a1,a0
+    adda.l d2,a1
+    cmp.l a1,d4
+    bge Done
+    movea.l d4,a1
+    Done:
+    rts
+.endproc
+
+;; Tests memory (LBRM84, appendix C): writes each long word with a pseudo-random value and then its complement,
+;; checking each, then reads all of it back from the start, checking the complements, and fills it with ones as it
+;; goes (after a failure, with the failing bits instead).
+;; In: a0 = the start; a1 = the end, a multiple of 4 bytes after the start; a4 = where to return
+;; Out: d3 = the bits that failed, ORed together; zero = set if none failed; a0 = the end; a5 = the start
+.proc TestMemory
+    ;; The first long word's complement, as the read back checks it: each next one is the last rotated left through
+    ;; the extend bit, which starts set.
+    PATTERN = $AA55A55A
+
+    movea.l a0,a5
+    move.l #PATTERN,d0
+    not.l d0
+    moveq #$00,d3
+    ori #$0010,sr
+
+    ; Each long word gets the pattern, then its complement.
+    Write:
+    move.l d0,[a0]
+    cmp.l [a0],d0
+    beq WroteFirst
+    lea [WroteFirst,pc],a6
+    bra Mismatch
+    WroteFirst:
+    not.l d0
+    move.l d0,[a0]
+    cmp.l [a0]+,d0
+    beq WroteSecond
+    subq.l #4,a0
+    lea [Restore,pc],a6
+    bra Mismatch
+    Restore:
+    addq.l #4,a0
+    WroteSecond:
+    roxl.l #1,d0
+    not.l d0
+    cmpa.l a0,a1
+    bne Write
+
+    ; Then the read back.
+    move.l #PATTERN,d0
+    movea.l a5,a0
+    moveq #$00,d1
+    not.l d1
+    ori #$0010,sr
+    Read:
+    cmp.l [a0],d0
+    beq Checked
+    lea [Checked,pc],a6
+    bra Mismatch
+    Checked:
+    move.l d1,[a0]+
+    roxl.l #1,d0
+    cmpa.l a0,a1
+    bne Read
+    tst.l d3
+    jmp [a4]
+
+    ; Adds a long word's wrong bits to D3, then returns through A6.
+    Mismatch:
+    move.l [a0],d1
+    eor.l d0,d1
+    or.l d1,d3
+    jmp [a6]
+.endproc
+
+;; The nonmaskable interrupt while memory is tested: with a hard memory error, notes a parity error and its address
+;; (LBRM84, section 2.10), then reads each byte near the address the error latch gives, with detection on again, to
+;; find the byte in error: the 64 bytes from the latch's address, or for the video's access, its whole 32K. The read
+;; that interrupts goes to <ParityErrorFound>; if none does, saves the frame. Without a hard error, the interrupt is
+;; unexpected.
+;; In: d0 = the value being tested; a0 = its address
+.proc FindParityError
+    bsr CheckHardError
+    bne.w Exceptions::NonMaskable
+    bset #StatusBit::PARITY_ERROR,d7
+    move.l d0,[ParityWrittenData].w
+    move.l a0,[ParitySuspectAddress].w
+    move.l [MemoryBottom].w,d3
+    bsr.w ReadErrorLatch
+
+    ; The latch's bit 0, now bit 5, is set for the video's access.
+    btst #$05,d1
+    bne Video
+    moveq #$3F,d2
+    bra Search
+    Video:
+    move.w #$7FFF,d2
+    andi.l #$FFFF8000,d1
+
+    ; The search, from the latch's address as a logical one.
+    Search:
+    move.l d1,[ParityErrorAddress].w
+    lea [ParityErrorFound,pc],a1
+    move.l a1,[NmiVector].w
+    sub.l d3,d1
+    movea.l d1,a1
+    tst.b [HardErrorDetectOff]
+    tst.b [HardErrorDetectOn]
+    clr.l d4
+    Byte:
+    move.b [a1]+,d4
+    dbf d2,Byte
+    bra ParityErrorFound::Done
+.endproc
+
+;; Tells whether a hard memory error is latched.
+;; Out: zero = set if one is
+CheckHardError:
+    btst #STATUS_HARD_ERROR,[Status + 1]
+    rts
+
+;; The nonmaskable interrupt from <FindParityError>'s search, at the byte in error: saves the latch, the byte's
+;; address and what it read. If the byte's data bits differ from what was written there, adds them to the memory
+;; test's results; if they match, the parity chip failed, and saves its row and column. For the video's access, saves
+;; only the latch, the address and the data. Then turns detection off and saves the frame. What was written is taken
+;; to be the byte at the address's place in the long word being tested when the parity error came.
+;; In: a1 = after the byte; d4 = what it read; d0 = the long word being tested when the parity error came (at
+;;     <ParitySuspectAddress>)
+.proc ParityErrorFound
+    bsr CheckHardError
+    bne.w Exceptions::NonMaskable
+    bsr.w ReadErrorLatch
+    move.l d1,[ParityLatchAddress].w
+    suba.l #$00000001,a1
+    move.l a1,[ParityFoundAddress].w
+    move.l d4,[ParityReadData].w
+    btst #$05,d1
+    bne Done
+
+    ; The byte of the pattern at the address's place in its long word.
+    move.l a1,d1
+    andi.l #$00000003,d1
+    move.l d1,d2
+    beq Place
+    Shift:
+    lsl.l #8,d0
+    subq.w #1,d1
+    bne Shift
+    Place:
+    rol.l #8,d0
+    andi.l #$000000FF,d0
+    eor.b d4,d0
+    beq ParityChip
+    btst #$00,d2
+    bne Noted
+    lsl.w #8,d0
+    Noted:
+    movea.w #MemoryTestResults,a3
+    move.l a1,d4
+    move.l d0,d3
+    bsr.w NoteMemoryErrors
+    Done:
+    tst.b [HardErrorDetectOff]
+    bra.w Exceptions::SaveFrame
+
+    ; The parity chip: column 14 for an odd byte, 9 for an even one, and the address's 128K row.
+    ParityChip:
+    move.l a1,d1
+    btst #$00,d1
+    beq Even
+    move.b #$14,[ParityErrorColumn].w
+    bra Row
+    Even:
+    move.b #$09,[ParityErrorColumn].w
+    Row:
+    moveq #NoteMemoryErrors::BLOCK_SHIFT,d2
+    lsr.l d2,d1
+    move.b d1,[ParityErrorRow].w
+    bra Done
+.endproc
+
+;; Reads the memory error latch, saves it at <MemoryErrorLatch>, and shifts it to the physical address it gives.
+;; Out: d1 = the latch, shifted left five bits
+ReadErrorLatch:
+    clr.l d1
+    move.w [ErrorLatch],d1
+    move.w d1,[MemoryErrorLatch].w
+    lsl.l #5,d1
+    rts
+
+;; Marks the I/O board's icon, then tests the serial controller.
+TestIoBoard:
+    movea.w #IO_BOARD_ICON,a1
+    bsr.w L_FE3574
+    ; Falls into TestSerial.
+
+;; Tests the serial controller (LBRM84, section 2.11): channel A's interrupt vector register holds every value; then,
+;; set up for asynchronous data at its top rate in local loopback, channel B sends and receives every value. Saves
+;; the result at <SccTestResult>: 1 for the vector register, or 2 for a send timeout, 4 for a receive timeout or 8
+;; for a wrong byte. Bit 0 notes serial port A's error and the others port B's. A bus error goes to
+;; <SerialBusError>. Then resets the controller and goes on to the floppy controller's test, or with an error,
+;; reports the results.
+.proc TestSerial
+    lea [SerialBusError,pc],a3
+    move.l a3,[BusErrorVector].w
+    bsr.w ResetScc
+    addq.l #SCC_CHANNEL_A,a0
+    moveq #$00,d1
+    moveq #$00,d0
+
+    ; Channel A's register 2, the vector, which reads back unchanged.
+    Vector:
+    move.b #$02,[a0]
+    move.w [a7],[a7]
+    move.b [a0],d2
+    cmp.b d1,d2
+    beq VectorRead
+    moveq #$01,d0
+    bra Result
+    VectorRead:
+    move.w [a7],[a7]
+    move.b #$02,[a0]
+    addq.l #1,d1
+    move.b d1,[a0]
+    bne Vector
+    bra Loopback
+
+    ; Channel B's settings for the loopback: no interrupts; 16 clocks a bit, two stop bits and odd parity; both
+    ; clocks from the baud rate generator, at its top rate, in local loopback; 8-bit characters, the receiver and
+    ; the transmitter on, with DTR and RTS.
+    Settings:
+    SccWrite 9, $00
+    SccWrite 4, $4D
+    SccWrite 11, $50
+    SccWrite 12, $00
+    SccWrite 13, $00
+    SccWrite 14, $13
+    SccWrite 3, $C1
+    SccWrite 5, $EA
+
+    ; Each value sent and received; D3 counts down while waiting.
+    Loopback:
+    lea [Settings,pc],a2
+    move.w #Loopback - Settings,d1
+    subq.l #SCC_CHANNEL_A,a0
+    bsr WriteSccRegisters
+    moveq #$00,d1
+    moveq #-$01,d3
+    WaitSend:
+    btst #$02,[a0]
+    bne Send
+    dbf d3,WaitSend
+    addq.w #2,d0
+    bra Ended
+    Send:
+    move.w [a7],[a7]
+    move.b d1,[SCC_DATA,a0]
+    WaitReceive:
+    btst #$00,[a0]
+    bne Receive
+    dbf d3,WaitReceive
+    addq.w #4,d0
+    bra Ended
+    Receive:
+    move.w [a7],[a7]
+    move.b [SCC_DATA,a0],d2
+    cmp.b d1,d2
+    bne Wrong
+    moveq #-$01,d3
+    addq.b #1,d1
+    bne WaitSend
+    Ended:
+    bra Result
+    Wrong:
+    addq.w #8,d0
+
+    ; The result.
+    Result:
+    move.b d0,[SccTestResult].w
+    beq Passed
+    btst #$00,d0
+    beq PortB
+    bset #StatusBit::SERIAL_A_ERROR,d7
+    PortB:
+    lsr.w #1,d0
+    tst.b d0
+    beq Reported
+    bset #StatusBit::SERIAL_B_ERROR,d7
+    Reported:
+    bsr ResetScc
+    tst.l d7
+    bmi.w TestSerial
+    bra.w ReportResults
+    Passed:
+    bsr ResetScc
+    tst.l d7
+    bmi.w TestSerial
+    bra TestFloppyController
+.endproc
+
+;; Writes settings to a serial controller channel's registers: reads its control register first, which points it at
+;; register 0, then writes the bytes, each register's number and then its value.
+;; In: a0 = the channel's control register; a2 = the bytes; d1 = how many
+;; Out: a2 = after them; d1 = -1, in the low word
+.proc WriteSccRegisters
+    move.b [a0],d2
+    bra Next
+    Byte:
+    move.b [a2]+,[a0]
+    Next:
+    dbf d1,Byte
+    rts
+.endproc
+
+;; The settings that reset the serial controller: register 2, the interrupt vector, to 0, then register 9's
+;; hardware reset.
+SccReset:
+    SccWrite 2, $00
+    SccWrite 9, $C0
+
+;; The setting after the reset: register 5 with DTR and RTS on.
+SccStarted:
+    SccWrite 5, $82
+
+;; Resets the serial controller, through its channel B's control register.
+;; Out: a0 = channel B's control register
+ResetScc:
+    movea.l #SccControlB,a0
+    lea [SccReset,pc],a2
+    moveq #SccStarted - SccReset,d1
+    bsr WriteSccRegisters
+    moveq #$0C,d0
+    bsr.w Delay
+    lea [SccStarted,pc],a2
+    moveq #ResetScc - SccStarted,d1
+    bsr WriteSccRegisters
+    rts
+
+;; A bus error while the serial controller is tested: notes port B's error code if A0 held channel B's control register,
+;; through which the test also reaches its data register, otherwise port A's; while the tests loop, tests the controller
+;; again.
+.proc SerialBusError
+    cmpa.l #SccControlB,a0
+    bne PortA
+    moveq #STATUS_ERROR_CODE + StatusBit::SERIAL_B_ERROR,d0
+    bra Noted
+    PortA:
+    moveq #STATUS_ERROR_CODE + StatusBit::SERIAL_A_ERROR,d0
+    Noted:
+    tst.l d7
+    bpl NotLooping
+    movea.w #InitialStack,a7
+    bra.w TestSerial
+    NotLooping:
+    bra.w IoBoardBusError
+.endproc
+
+;; Tests the floppy controller (LBRM84, section 2.11): shows its ROM's ID after the boot ROM's revision letter, saves
+;; it at <DiskRomId> and the system type it gives; waits for the controller to finish its self-test, with DSKDIAG
+;; (the parallel port VIA's PB6) high; then checks that the self-test found no error, that the shared memory holds
+;; a byte written to it, and that the controller takes the command that turns both drives' interrupts off. A failure
+;; notes the floppy controller's error and reports the results; a bus error goes to <FloppyBusError>. Then scans
+;; the keyboard.
+.proc TestFloppyController
+    ;; The scan line above the ID's cells, as <ShowRevision> draws on.
+    ROW = 3
+
+    ;; The byte column of the slash before the ID, after the revision letter.
+    COLUMN = 81
+
+    ;; How long to wait for DSKDIAG, in loops.
+    TIMEOUT = $1C8000
+
+    ;; Where the controller leaves its self-test's result: byte $0B of the shared memory, as an offset from
+    ;; <FloppyShared>.
+    SELF_TEST = $16
+
+    ;; The byte the test writes and reads back: byte 1 of the shared memory, as an offset from <FloppyShared>.
+    TEST_BYTE = $02
+
+    lea [FloppyBusError,pc],a3
+    move.l a3,[BusErrorVector].w
+    movea.l #FloppyShared,a0
+    moveq #ROW,d5
+    move.w #COLUMN,d6
+    moveq #'/',d0
+    bsr.w L_FE373A
+    move.b [FloppyRomId - FloppyShared,a0],d0
+    move.b d0,[DiskRomId].w
+    moveq #$02,d1
+    bsr.w L_FE1678
+    bsr SetSystemType
+
+    ; DSKDIAG, an input; D2 is nonzero if it times out.
+    clr.l d2
+    movea.l #ParallelVia,a1
+    andi.b #$BF,[PARALLEL_VIA_STRIDE * Via::DIRECTION_B,a1]
+    move.l #TIMEOUT,d0
+    WaitReady:
+    btst #$06,[a1]
+    bne Ready
+    subq.l #1,d0
+    bne WaitReady
+    moveq #STATUS_ERROR_CODE + StatusBit::FLOPPY_ERROR,d2
+    Ready:
+    move.b [SELF_TEST,a0],[DiskSelfTestResult].w
+    bne Failed
+    tst.b d2
+    bne Failed
+    moveq #$55,d0
+    move.b d0,[TEST_BYTE,a0]
+    cmp.b [TEST_BYTE,a0],d0
+    bne Failed
+    bsr.w L_FE1D46
+    bcc Passed
+    Failed:
+    bset #StatusBit::FLOPPY_ERROR,d7
+    tst.l d7
+    bmi TestFloppyController
+    bra.w ReportResults
+    Passed:
+    tst.l d7
+    bmi TestFloppyController
+    bra ScanKeyboard
+.endproc
+
+;; A bus error reaching the floppy controller, while it is tested or the ROM boots from it: notes its error code;
+;; while the tests loop, tests the controller again.
+.proc FloppyBusError
+    moveq #STATUS_ERROR_CODE + StatusBit::FLOPPY_ERROR,d0
+    tst.l d7
+    bpl NotLooping
+    movea.w #InitialStack,a7
+    bra.w TestFloppyController
+    NotLooping:
+    bra.w IoBoardBusError
+.endproc
+
+;; Saves the system type at <SystemType>, from the floppy controller's ROM ID: 0, a Lisa 1, if its bit 7 is clear;
+;; otherwise 1 if its bit 5 is set, 2 if its bit 6 is, and 3 if neither is.
+;; Out: d0 = the type; d1 = the ID
+.proc SetSystemType
+    clr.l d0
+    move.b [FloppyRomId],d1
+    tst.b d1
+    bpl Done
+    btst #$05,d1
+    beq NotOldIoBoard
+    moveq #$01,d0
+    bra Done
+    NotOldIoBoard:
+    btst #$06,d1
+    beq Lisa210
+    moveq #$02,d0
+    bra Done
+    Lisa210:
+    moveq #$03,d0
+    Done:
+    move.b d0,[SystemType].w
+    rts
+.endproc
+
+;; Clicks the speaker to say the keyboard is about to be scanned (LBRM84, section 2.11), sets the keyboard VIA's
+;; control lines (CA1's interrupt on a rising edge, CA2 the handshake, CB2 held low), reads what was typed, and
+;; tests the clock. A bus error goes to <CopsBusError>.
+ScanKeyboard:
+    lea [CopsBusError,pc],a3
+    move.l a3,[BusErrorVector].w
+    bsr.w Click
+    bsr.w DelayShort
+    movea.l #KeyboardVia,a0
+    move.b #$C9,[KEYBOARD_VIA_STRIDE * Via::PERIPHERAL_CONTROL,a0]
+    bsr ReadKeyboard
+    bra.w TestClock
+
+;; Reads the codes the COPS has waiting into <CopsResetCodes>, after those already there, looking for a key sequence
+;; (LBRM84, section 3.0): Apple and the code after it, other than Shift, choose a boot device through
+;; <ChooseBootDevice>, even a code no boot key sends; Apple, Shift and P choose power cycling, boot device 15, noting a
+;; boot key; another key down, other than Alpha Lock and the mouse button, notes a key for the boot menu. The mouse
+;; button down sets bit 2 of <RomFlags>; the mouse button up clears bit 4, and Apple up bit 3.
+;; Out: a1 = after the codes
+.proc ReadKeyboard
+    ;; Apple down.
+    APPLE = $FF
+
+    ;; Shift down.
+    SHIFT = $FE
+
+    ;; P down.
+    P = $C4
+
+    ;; Alpha Lock down.
+    ALPHA_LOCK = $FD
+
+    ;; The mouse button down.
+    MOUSE_DOWN = $86
+
+    ;; The mouse button up.
+    MOUSE_UP = $06
+
+    ;; Apple up.
+    APPLE_UP = $7F
+
+    ;; The boot device for power cycling.
+    POWER_CYCLING = $0F
+
+    movea.l [CopsCodeNext].w,a1
+    movea.w #ReadResetCodes::CODES_END,a2
+    Code:
+    bsr.w ReadCopsCode
+    bcs Done
+    cmpi.b #APPLE,d0
+    bne Key
+    bsr.w ReadCopsCode
+    bcs Done
+    cmpi.b #SHIFT,d0
+    bne AppleKey
+    bsr.w ReadCopsCode
+    bcs Done
+    cmpi.b #P,d0
+    bne Key
+    move.b #POWER_CYCLING,[BootDevice].w
+    bset #StatusBit::BOOT_KEY,d7
+    bra Code
+
+    ; A key down, other than after Apple, or a key up.
+    Key:
+    tst.b d0
+    bpl Up
+    cmpi.b #ALPHA_LOCK,d0
+    beq Code
+    cmpi.b #MOUSE_DOWN,d0
+    bne MenuKey
+    bset #$02,[RomFlags].w
+    bra Code
+    MenuKey:
+    bset #StatusBit::MENU_KEY,d7
+    bra Code
+
+    ; The key after Apple.
+    AppleKey:
+    bsr ChooseBootDevice
+    bra Code
+    Up:
+    cmpi.b #MOUSE_UP,d0
+    bne NotMouse
+    bclr #$04,[RomFlags].w
+    bra Code
+    NotMouse:
+    cmpi.b #APPLE_UP,d0
+    bne Next
+    bclr #$03,[RomFlags].w
+    Next:
+    bra Code
+    Done:
+    move.l a1,[CopsCodeNext].w
+    rts
+.endproc
+
+;; Chooses the boot device a key typed with Apple gives, by its place in <BootKeys>, and notes a boot key; a key not
+;; in the table gives $7F, which no device has.
+;; In: d0 = the key's code
+;; Out: d2 = the device
+.proc ChooseBootDevice
+    lea [BootKeys,pc],a3
+    clr.l d2
+    Find:
+    cmp.b [a3]+,d0
+    beq Found
+    addq.w #1,d2
+    tst.b [a3]
+    bne Find
+    moveq #$7F,d2
+    Found:
+    move.b d2,[BootDevice].w
+    bset #StatusBit::BOOT_KEY,d7
+    rts
+.endproc
+
+;; The key down code that chooses each boot device with Apple (LBRM84, section 3.0), by device number; $01, not a
+;; down code, for a device no key chooses.
+BootKeys:
+    .byte $F4                   ; 0: 1, the upper built-in drive.
+    .byte $F1                   ; 1: 2, the lower built-in drive.
+    .byte $F2                   ; 2: 3, the ProFile.
+    .byte $F3                   ; 3: 4, slot 1's lower port.
+    .byte $E4                   ; 4: 5, slot 1's upper port.
+    .byte $01
+    .byte $E1                   ; 6: 6, slot 2's lower port.
+    .byte $E2                   ; 7: 7, slot 2's upper port.
+    .byte $01
+    .byte $E3                   ; 9: 8, slot 3's lower port.
+    .byte $D0                   ; 10: 9, slot 3's upper port.
+    .byte $01, $01, $01, $01, $01
+    .byte $AF                   ; 16: Enter on the keypad, the monitor.
+
+;; The end of <BootKeys>: a 0, where <ChooseBootDevice> stops.
+BootKeysEnd:
+    .byte $00
+.assert BootKeysEnd - BootKeys = 17, "A key for each boot device, 0 to 16."
+
+;; Reads the clock (LBRM84, section 2.11), noting a clock error if it can't; with none, checks off the I/O board's
+;; icon and tests the I/O slots. With an error, reports the results.
+.proc TestClock
+    bsr ReadClock
+    tst.l d7
+    bmi TestClock
+    btst #StatusBit::CLOCK_ERROR,d7
+    bne.w ReportResults
+    bsr.w L_FE35C6
+    bra TestSlots
+.endproc
+
+;; Reads the clock (LBRM84, appendix C): asks the COPS for it, then reads codes until $80 and a code of $Ex, then
+;; five more, into <ClockSetting>, with interrupts masked. Notes a clock error if the COPS doesn't answer.
+;; Out: carry = set on an error, otherwise as it was
+.proc ReadClock
+    ;; The COPS's command to send the clock's setting.
+    READ_CLOCK = $02
+
+    move sr,-[a7]
+    ori #$0700,sr
+    moveq #READ_CLOCK,d0
+    bsr.w SendCopsCommand
+    bcs Failed
+    movea.w #ClockSetting + 6,a2
+    Start:
+    movea.w #ClockSetting - 1,a1
+    bsr.w ReadCopsCode
+    bcs Failed
+    cmpi.b #ReadResetCodes::RESET,d0
+    bne Start
+    bsr.w ReadCopsCode
+    bcs Failed
+    andi.b #$F0,d0
+    cmpi.b #$E0,d0
+    bne Start
+    moveq #$05,d1
+    Code:
+    bsr.w ReadCopsCode
+    bcs Failed
+    subq.w #1,d1
+    bne Code
+    move [a7]+,sr
+    rts
+    Failed:
+    bset #StatusBit::CLOCK_ERROR,d7
+    move [a7]+,sr
+    ori #$01,ccr
+    rts
+.endproc
+
+;; Marks the I/O slots' icon, then checks the slots.
+TestSlots:
+    movea.w #SLOTS_ICON,a1
+    bsr.w L_FE3574
+    ; Falls into TestSlotCards.
+
+;; Checks the I/O slots (LBRM84, section 2.12): reads each card's ID, checks its ROM and runs its status routine;
+;; then checks off the slots' icon and reports the results.
+.proc TestSlotCards
+    moveq #$01,d4
+    bsr ReadSlotCards
+    tst.l d7
+    bmi TestSlotCards
+    bsr.w L_FE35CE
+    bra.w ReportResults
+.endproc
+
+;; Reads the ID of each I/O slot's card into <SlotCardIds> (LBRM84, section 2.12), 0 for none, and checks each that
+;; is bootable or has a status routine, through <NoteSlotCard>, noting a slot's error if it fails. A bus error
+;; reading an ID means no card. Leaves interrupts masked.
+;; In: d4 = nonzero to run the cards' status routines
+;; Keeps: d1, a1-a3
+.proc ReadSlotCards
+    ;; Slot 1's card's first byte; each next slot's is $4000 above.
+    SLOT_1 = $FC0001
+
+    movem.l d1/a1-a3,-[a7]
+    movea.l a7,a6
+    clr.l d1
+    movea.w #SlotCardIds,a1
+    movea.l #SLOT_1,a2
+    movea.l [BusErrorVector].w,a5
+    lea [NoCard1,pc],a3
+    move.l a3,[BusErrorVector].w
+    movep.w [$0000,a2],d1
+    bsr NoteSlotCard
+    bcc Slot2
+    bset #StatusBit::SLOT_1_ERROR,d7
+    bra Slot2
+    NoCard1:
+    clr.w [a1]+
+    Slot2:
+    movea.l #SLOT_1 + $4000,a2
+    lea [NoCard2,pc],a3
+    move.l a3,[BusErrorVector].w
+    movep.w [$0000,a2],d1
+    bsr NoteSlotCard
+    bcc Slot3
+    bset #StatusBit::SLOT_2_ERROR,d7
+    bra Slot3
+    NoCard2:
+    clr.w [a1]+
+    Slot3:
+    movea.l #SLOT_1 + $8000,a2
+    lea [NoCard3,pc],a3
+    move.l a3,[BusErrorVector].w
+    movep.w [$0000,a2],d1
+    bsr NoteSlotCard
+    bcc Done
+    bset #StatusBit::SLOT_3_ERROR,d7
+    bra Done
+    NoCard3:
+    clr.w [a1]+
+
+    ; A bus error's frame is left on the stack: A6 restores it.
+    Done:
+    ori #$0700,sr
+    move.l a5,[BusErrorVector].w
+    movea.l a6,a7
+    movem.l [a7]+,d1/a1-a3
+    rts
+.endproc
+
+;; Saves a slot card's ID, 0 for $FFFF (no card), and if the card is bootable (bit 15) or has a status routine (bit
+;; 14), checks its ROM's checksum and, if asked, runs the routine.
+;; In: d1 = the ID; a1 = where it goes; a2 = the card's first byte; d4 = nonzero to run the status routine
+;; Out: a1 = after the ID; carry = set if the card failed
+.proc NoteSlotCard
+    cmpi.w #$FFFF,d1
+    beq NoCard
+    move.w d1,[a1]+
+    bmi Check
+    btst #$0E,d1
+    beq Done
+    Check:
+    bsr.w L_FE21CC
+    Done:
+    rts
+    NoCard:
+    clr.w [a1]+
+    rts
+.endproc

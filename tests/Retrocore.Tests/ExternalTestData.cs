@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -32,7 +33,7 @@ internal static class ExternalTestData
 
     /// <summary>
     ///  Gets the folder that holds every external file the tests read, such as fixtures, ROM dumps and disk images:
-    ///  <c>RETROCORE_CACHE</c>, or <c>%USERPROFILE%\Retrocore</c>.
+    ///  <c>RETROCORE_CACHE</c>, or <c>%USERPROFILE%\Retrocore</c> (<see cref="RetrocorePlaces.Cache"/>).
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -40,8 +41,7 @@ internal static class ExternalTestData
     ///   AppData: what it or the shells it starts write there is invisible to Explorer, VS Code and other terminals.
     ///  </para>
     /// </remarks>
-    internal static string Root => Environment.GetEnvironmentVariable("RETROCORE_CACHE")
-        ?? Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Retrocore");
+    internal static string Root => RetrocorePlaces.Current.Cache;
 
     /// <summary>
     ///  Gets MAME's release, such as 289 for 0.289, from the first line of its <c>-version</c>: <c>0.289 (mame0289)</c>.

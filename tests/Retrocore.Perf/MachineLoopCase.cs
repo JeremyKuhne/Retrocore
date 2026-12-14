@@ -53,8 +53,7 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
     internal bool Active => Name.EndsWith("-active", StringComparison.Ordinal);
 
     // The folder of external files the tests read: RETROCORE_CACHE, or %USERPROFILE%\Retrocore.
-    private static string ExternalRoot => Environment.GetEnvironmentVariable("RETROCORE_CACHE")
-        ?? Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Retrocore");
+    private static string ExternalRoot => RetrocorePlaces.Current.Cache;
 
     // The Altair's CP/M 2.2b disk, where AltairDiskTests reads it.
     private static string AltairDisk => Path.Join(

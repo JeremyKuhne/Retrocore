@@ -154,10 +154,10 @@ internal sealed class DesktopSettings
     }
 
     /// <summary>
-    ///  Gets the roaming settings file: <c>%APPDATA%\Retrocore\settings.json</c> on Windows.
+    ///  Gets the roaming settings file: <c>%APPDATA%\Retrocore\settings.json</c> on Windows, or the file
+    ///  <c>RETROCORE_SETTINGS</c> names (<see cref="RetrocorePlaces.Settings"/>).
     /// </summary>
-    internal static string DefaultPath =>
-        Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Retrocore", "settings.json");
+    internal static string DefaultPath => RetrocorePlaces.Current.Settings;
 
     /// <summary>
     ///  Reads the settings, or the defaults when there are none.

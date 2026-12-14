@@ -183,11 +183,11 @@ devices and hardware actions, the machine configuration, and local data, the rec
 Done when the debug host's tests pass on it unchanged, the desktop app no longer sees `Retrocore.Debug`'s internals,
 and the PGO profile has been assessed, and refreshed and validated if it no longer matches.
 
-It comes next ([decided 2026-12-11](#decided-2026-12-11)), before [machine files](MachineFiles.md#phases)' first phase,
-which puts Retrocore's places (`RetrocorePlaces` and `Locations`) in it. It moves the machine-running code that
-Retrocore Desktop's `MachineHost` loop calls, a hot path, into another assembly, and the profile names methods by their
-assembly, so it needs the PGO assessment [AGENTS.md](../../AGENTS.md#native-aot-pgo-maintenance) asks for, and likely a
-refreshed profile.
+It came first ([decided 2026-12-11](#decided-2026-12-11)), before [machine files](MachineFiles.md#phases)' first phase,
+which put Retrocore's places (`RetrocorePlaces` and `Locations`) in it (built 2026-12-14). It moves the
+machine-running code that Retrocore Desktop's `MachineHost` loop calls, a hot path, into another assembly, and the
+profile names methods by their assembly, so it needs the PGO assessment
+[AGENTS.md](../../AGENTS.md#native-aot-pgo-maintenance) asks for, and likely a refreshed profile.
 
 #### Results, 2026-12-13
 

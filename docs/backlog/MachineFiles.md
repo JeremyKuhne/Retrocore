@@ -11,7 +11,7 @@ local data, roaming `settings.json`, and a machine in use recorded in local data
 Desktop needed them ([what there is](#what-there-is)). The media plan's sixth phase is this plan's
 [fourth](#phases). The review's [questions were decided](#decided-2026-12-11) on 2026-12-11: phase 1 now follows
 Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retired, which was done on
-2026-12-13.
+2026-12-13. [Phase 1](#phases), the places, was built on 2026-12-14.
 
 ## What there is
 
@@ -24,8 +24,8 @@ Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retire
 | Which launch configuration is which favorite | workspace state, `retrocore.favoriteLinks` |
 | The media history's settings | VS Code's `retrocore.media.history.enabled` and `size`, which the extension sends to the hosts with its requests; Retrocore Desktop has none of its own (on, 1 GB) |
 | Retrocore Desktop's settings, its one machine (launch configuration, cards and media), that machine's recovery id, and the machines set aside | Retrocore's roaming `settings.json`, under `desktop`: `machine`, `machineState`, `recoveryId` (`desktop-` and a GUID) and `setAside` ([DesktopSettings.cs](../../src/Retrocore.Desktop/DesktopSettings.cs)) |
-| Local data: the recovery journal (`Recovery\`), the media history (`History\`), each image's one backup (`Backups\`) and the image locks (`Locks\`) | `%LOCALAPPDATA%\Retrocore\`, or `RETROCORE_LOCAL_DATA` ([LocalData.cs](../../src/Retrocore.Hosting/LocalData.cs)) |
-| Fetched ROM dumps, test images and the SDK's boot media | `RETROCORE_CACHE`, by default `%USERPROFILE%\Retrocore` ([BootMedia.cs](../../src/Retrocore.Hosting/Project/BootMedia.cs), [ExternalTestData.cs](../../tests/Retrocore.Tests/ExternalTestData.cs), [MachineLoopCase.cs](../../tests/Retrocore.Perf/MachineLoopCase.cs) and the `tools\` scripts each work it out) |
+| Local data: the recovery journal (`Recovery\`), the media history (`History\`), each image's one backup (`Backups\`) and the image locks (`Locks\`) | `%LOCALAPPDATA%\Retrocore\`, or `RETROCORE_LOCAL_DATA` ([RetrocorePlaces.cs](../../src/Retrocore.Hosting/RetrocorePlaces.cs), which [LocalData.cs](../../src/Retrocore.Hosting/LocalData.cs) uses) |
+| Fetched ROM dumps, test images and the SDK's boot media | `RETROCORE_CACHE`, by default `%USERPROFILE%\Retrocore` ([BootMedia.cs](../../src/Retrocore.Hosting/Project/BootMedia.cs), [ExternalTestData.cs](../../tests/Retrocore.Tests/ExternalTestData.cs), [MachineLoopCase.cs](../../tests/Retrocore.Perf/MachineLoopCase.cs) take it from [RetrocorePlaces.cs](../../src/Retrocore.Hosting/RetrocorePlaces.cs); the `tools\` scripts each work it out) |
 
 The debug host and the language server are one executable, `Retrocore.Debug`; it and Retrocore Desktop reference
 `Retrocore.Hosting`, so the three hosts already share `LocalData`, `RecoveryJournal` and `MediaHistory`.
@@ -47,13 +47,15 @@ The .NET special folders give the first three on every system (`ApplicationData`
 `MyDocuments`), which is where the code already puts the roaming settings and local data. On macOS both of the first two
 are `Application Support`, so the settings sit beside local data: macOS has no roaming profile to keep apart from. On
 Linux `MyDocuments` is `XDG_DOCUMENTS_DIR`, else `~/Documents`. Unless asked not to verify, .NET gives an empty path for
-a folder it cannot read, as a missing one, so `RetrocorePlaces` is to ask with `SpecialFolderOption.DoNotVerify` and
-check for itself: the data folder falls back to `~/Retrocore/` without a Documents folder, and local data and the
-settings are made where .NET names them. Today `LocalData.Root` and `DesktopSettings.DefaultPath` use the default
-option, so on a Linux account with no `~/.local/share` or `~/.config` they become relative paths. Each place has a
-variable that moves it, as `RETROCORE_LOCAL_DATA` moves local data, so tests never touch a user's. The debug host, the
-language server and Retrocore Desktop find them alike, through one class; the extension asks the language server rather
-than working them out itself.
+a folder it cannot read, as a missing one, so `RetrocorePlaces` asks with `SpecialFolderOption.DoNotVerify` and
+checks for itself: the data folder falls back to `~/Retrocore/` without a Documents folder, and local data and the
+settings are made where .NET names them. Before it, `LocalData.Root` and `DesktopSettings.DefaultPath` used the default
+option, so on a Linux account with no `~/.local/share` or `~/.config` they became relative paths. Each place has a
+variable that moves it, so tests never touch a user's: `RETROCORE_SETTINGS` names the settings file,
+`RETROCORE_LOCAL_DATA` local data, `RETROCORE_DATA_FOLDER` the default data folder and `RETROCORE_CACHE` the cache, and
+one that is set but empty means the place's default. The debug host, the language server and Retrocore Desktop find them
+alike, through one class; the extension is to ask the language server (`retrocore/places`) rather than working them out
+itself.
 
 **Why Documents.** On Windows, OneDrive's folder backup (Known Folder Move), on by default for most new installs,
 backs up Documents, Desktop and Pictures, and nothing under AppData or the user's profile folder itself. Documents is
@@ -424,6 +426,15 @@ machine the app was showing, as local data is not backed up.
    places unchanged, and the cache's default; `LocationsTests`, for the round trip, an atomic write that fails and keys
    kept. Done when the debug host, the language server and Retrocore Desktop resolve every place through
    `RetrocorePlaces`, with those tests, and no existing journal, history, backup or Desktop setting moves on Windows.
+
+   **Built 2026-12-14.** `RetrocorePlaces` and its `PlaceFolders`, and `Locations` with its `DataFolderLocation` and
+   `LibraryLocation` entries, are in `src/Retrocore.Hosting`; the places above come from `RetrocorePlaces.Current`.
+   The settings and the default data folder gained variables of their own, `RETROCORE_SETTINGS` and
+   `RETROCORE_DATA_FOLDER`. `retrocore/places` answers with `settings`, `localData`, `cache`, `locations` (the file),
+   `dataFolder` (the one `locations.json` marks as the default, else the built-in one), `dataFolders` and
+   `libraries`, and with `locationsError` for a `locations.json` it cannot read; `tools/Test-OffMachine.mjs` checks the
+   answer. Nothing writes `locations.json` yet, and the extension does not ask yet: later phases do. The `tools\`
+   scripts still work out the cache themselves.
 2. **The machine file.** Its schema, ids, reading and writing; the launch's `machineFile` option, the file's id used as
    the recovery id; `retrocore/machine/describe` and `change` on files; the host writing it as the machine changes;
    `session.json` naming the file; a project target's `machineFile`. Done when a machine file launches as its launch

@@ -193,6 +193,9 @@ internal static partial class LanguageHost
 
         server.OnRequest("retrocore/recovery/resolve", parameters => RecoveryJournal.Resolve(parameters ?? []));
 
+        // Where Retrocore keeps its files on this PC, which the extension asks for rather than working them out.
+        server.OnRequest("retrocore/places", (JsonObject? _) => (JsonNode?)RetrocorePlaces.Current.Describe());
+
         await server.Run().ConfigureAwait(continueOnCapturedContext: false);
     }
 

@@ -84,12 +84,10 @@ internal static class BootMedia
             ?? throw new ProjectException($"The SDK's catalog of boot media has no set '{id}'.");
 
     /// <summary>
-    ///  Gets the folder <c>RETROCORE_CACHE</c> names, or its default, <c>%USERPROFILE%\Retrocore</c>.
+    ///  Gets the folder <c>RETROCORE_CACHE</c> names, or its default, <c>%USERPROFILE%\Retrocore</c>
+    ///  (<see cref="RetrocorePlaces.Cache"/>).
     /// </summary>
-    internal static string CacheDirectory =>
-        Environment.GetEnvironmentVariable("RETROCORE_CACHE") is { Length: > 0 } cache
-            ? cache
-            : Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Retrocore");
+    internal static string CacheDirectory => RetrocorePlaces.Current.Cache;
 
     /// <summary>
     ///  Gets the folders a set's files are looked for in, in order: a target's <c>bootImage</c>, the launch's ROM

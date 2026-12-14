@@ -14,11 +14,10 @@ namespace Retrocore.Hosting;
 internal static class LocalData
 {
     /// <summary>
-    ///  Gets the folder: <c>RETROCORE_LOCAL_DATA</c>, or <c>Retrocore</c> in the user's local application data.
+    ///  Gets the folder: <c>RETROCORE_LOCAL_DATA</c>, or <c>Retrocore</c> in the user's local application data
+    ///  (<see cref="RetrocorePlaces.LocalData"/>).
     /// </summary>
-    internal static string Root => Environment.GetEnvironmentVariable("RETROCORE_LOCAL_DATA") is { Length: > 0 } root
-        ? root
-        : Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Retrocore");
+    internal static string Root => RetrocorePlaces.Current.LocalData;
 
     /// <summary>
     ///  Gets where the one backup of an image is kept: a folder named for the image's full path, holding a file of the

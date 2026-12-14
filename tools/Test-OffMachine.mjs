@@ -6,13 +6,13 @@
 // built without running it, lists the same hardware and devices as the debug host's retro/devices once the same
 // configuration launches; a card added and a disk inserted while off are in the saved machine, and a launch with
 // that saved machine has them. Needs nothing external: without ROM dumps every machine's ROMs are built from the
-// SDK's sources.
+// SDK's sources. It also checks that the language server says where Retrocore keeps its files (retrocore/places).
 
 import { startDap } from "./DapClient.mjs";
 import { spawn } from "node:child_process";
 import { join, resolve } from "node:path";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import assert from "node:assert/strict";
 
 const root = resolve(import.meta.dirname, "..");
@@ -87,6 +87,12 @@ const launched = async (configuration, machineState) => {
 try {
     await lsp.request("initialize", { processId: null, rootUri: null, capabilities: {} });
     await dap.request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
+
+    // Where Retrocore keeps its files: the cache as RETROCORE_CACHE, or its default, gives it.
+    const places = await lsp.request("retrocore/places", {});
+    assert.equal(places.cache, process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"));
+    for (const place of ["settings", "localData", "dataFolder", "locations"]) assert.equal(typeof places[place], "string", place);
+    assert.ok(Array.isArray(places.dataFolders) && Array.isArray(places.libraries));
 
     // Each machine off lists what it lists once launched.
     for (const { name, configuration } of machines) {

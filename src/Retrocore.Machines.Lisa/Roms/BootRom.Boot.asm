@@ -1,10 +1,10 @@
 ; retrocore: style=strict
 ;; LISA BOOT ROM: BOOTING
 ;;
-;; Booting (LBRM84, section 3.0), from $FE16DE, so far to $FE2239: choosing the boot device, from a key sequence,
-;; parameter memory, the I/O slots or the drives attached, and going to the code that boots from it; parameter
-;; memory's checksum; the boot menu; and booting from a floppy disk, a hard disk or an I/O slot card, with the floppy
-;; controller's commands and the hard disk's parallel port protocol. Power cycling is still in BootRom.Code.asm.
+;; Booting (LBRM84, section 3.0), $FE16DE-$FE2543: choosing the boot device, from a key sequence, parameter memory,
+;; the I/O slots or the drives attached, and going to the code that boots from it; parameter memory's checksum; the
+;; boot menu; booting from a floppy disk, a hard disk or an I/O slot card, with the floppy controller's commands and
+;; the hard disk's parallel port protocol; and power cycling (appendix D).
 
 ;; Boots (LBRM84, section 3.0): clears the power-up status, then chooses the boot device and boots from it.
 .proc StartBoot
@@ -114,7 +114,7 @@
     bra.w BootFromSlot
     NotSlot3:
     cmpi.b #POWER_CYCLING,d0
-    beq.w L_FE223A
+    beq.w PowerCycle
     cmpi.b #MONITOR,d0
     bne NotMonitor
 
@@ -140,8 +140,8 @@
     moveq #$04,d1
     bsr.w ShowHexLine
     moveq #$0C,d6
-    bsr.w L_FE24CA
-    bsr.w L_FE2510
+    bsr.w ShowRunTime
+    bsr.w ShowFloppyErrorCount
     EnterMonitor:
     bsr.w SetBusErrorHandler
     bra.w L_FE259C
@@ -1442,5 +1442,307 @@ HardDiskBootFailed:
     ori #$01,ccr
     Done:
     movem.l [a7]+,d1-d3/a0-a1
+    rts
+.endproc
+
+
+;; Power cycling (LBRM84, appendix D), boot device 15, a pass at a time: each pass runs the power-up tests, then comes
+;; here. The first pass clears power cycling's parameter memory, sets the interval to 60 minutes and sets the clock to
+;; day 1, 00:00:00. Each pass then toggles the interval between 60 and 3 minutes if the mouse button was down
+;; (<RomFlags> bit 2), every 2 minutes tests the floppy drive, shows the interval, counts the pass and shows the run
+;; time, and waits about 5 seconds. Before the interval is up, it restarts for the next pass, keeping power cycling as
+;; the boot device and waiting first for a hard disk attached to warm up; then it powers the Lisa off, the COPS's alarm
+;; set to power it on again after the interval. The clock failing is error 61 (setting it) or 62 (the alarm), shown with
+;; <IoBoardImage>; the floppy controller timing out notes a floppy error in the power-up status and reports the results.
+.proc PowerCycle
+    cmpi.b #$01,[ParameterFirstPass]
+    beq Pass
+
+    ; The first pass: clears parameter memory from <ParameterFirstPass> up to its last byte ($FCC1FF), not including it,
+    ; then sets the clock, in set mode with it stopped ($2C), to 16 nibbles: the alarm 0, the year 0 and day 001,
+    ; 00:00:00.0; then ends set mode with the timer off ($25). The service mode's power cycle option enters here
+    ; (LBRM84, section 4.2.6).
+    FirstPass:
+    movea.l #ParameterFirstPass,a0
+    movea.l #$00FCC1FF,a1
+    Clear:
+    clr.b [a0]
+    addq.l #2,a0
+    cmpa.l a0,a1
+    bne Clear
+    moveq #$01,d0
+    move.b d0,[ParameterFirstPass]
+    move.b #$3C,[ParameterCycleInterval]
+    clr.l [ClockSetting].w
+    clr.w [ClockSetting + 4].w
+    moveq #$2C,d0
+    bsr.w SendCopsCommand
+    bcs ClockSet
+    clr.l d1
+    moveq #$08,d2
+    bsr.w SendClockNibbles
+    bcs ClockSet
+    move.l #$10000000,d1
+    moveq #$08,d2
+    bsr.w SendClockNibbles
+    bcs ClockSet
+    moveq #$25,d0
+    bsr.w SendCopsCommand
+    ClockSet:
+    bcs.w ClockError
+
+    ; Each pass: draws the alert box, and the interval toggled by the mouse button.
+    Pass:
+    bsr.w L_FE3164
+    btst #$02,[RomFlags].w
+    beq Count
+    move.b [ParameterCycleInterval],d0
+    cmpi.b #$3C,d0
+    bne Hour
+    moveq #$03,d0
+    bra Toggle
+    Hour:
+    moveq #$3C,d0
+    Toggle:
+    move.b d0,[ParameterCycleInterval]
+
+    ; After power comes on, the minute counters start from the clock's minutes.
+    Count:
+    cmpi.b #$01,[ParameterHourSaveNeeded]
+    beq FloppyTest
+    move.l [ClockSetting + 2].w,d0
+    rol.l #4,d0
+    swap d0
+    move.b d0,[ParameterLastMinute]
+    clr.b [ParameterFloppyMinutes]
+    clr.b [ParameterCycleMinutes]
+    move.b #$01,[ParameterHourSaveNeeded]
+
+    ; Every 2 minutes, the floppy test: every track of a Lisa 1's upper drive, then of the lower drive (45 tracks a
+    ; Twiggy, 80 the Sony drive), side 0, sector 0.
+    FloppyTest:
+    cmpi.b #$02,[ParameterFloppyMinutes]
+    bne.w Report
+    clr.b [ParameterFloppyMinutes]
+    lea [DriveTestText,pc],a3
+    bsr.w L_FE36F6
+    moveq #$0C,d6
+    lea [FloppyBusError,pc],a3
+    move.l a3,[BusErrorVector].w
+    movea.l #FloppyShared,a0
+    movea.l #KeyboardVia,a3
+    tst.b [SystemType].w
+    beq Lisa1
+    moveq #$50,d4
+    bra Lower
+    Lisa1:
+    clr.l d1
+    moveq #$2D,d4
+    bsr.w ClearFloppyInterrupts
+    bcs Failed
+    bsr.w TestFloppyTracks
+    bcs Failed
+    moveq #$2D,d4
+    Lower:
+    clr.l d1
+    move.b #$08,d1
+    ror.l #4,d1
+    bsr.w TestFloppyTracks
+    bcc Done
+    Failed:
+    lea [FloppyTestFailedText,pc],a3
+    bsr.w L_FE36F6
+    moveq #$0C,d6
+    cmpi.b #$27,d0
+    beq.w FloppyTimeout
+    addq.b #1,[ParameterFloppyErrorsLow]
+    bcc Done
+    addq.b #1,[ParameterFloppyErrors]
+    Done:
+    bsr.w ShowFloppyErrorCount
+    move.b #$88,[$0002,a0]
+    move.b #$87,[a0]
+    bsr.w WaitFloppyCommand
+
+    ; The interval, the pass counted, the run time, and the minutes counted.
+    Report:
+    lea [PowerCyclingText,pc],a3
+    bsr.w L_FE3700
+    move.b [ParameterCycleInterval],d0
+    bsr.w DisplayErrorCode
+    moveq #$0C,d6
+    addq.b #1,[ParameterLoopCountLow]
+    bcc RunTime
+    addq.b #1,[ParameterLoopCount]
+    RunTime:
+    bsr.w ShowRunTime
+    move.l [ClockSetting + 2].w,d0
+    rol.l #4,d0
+    swap d0
+    cmp.b [ParameterLastMinute],d0
+    beq Wait
+    addq.b #1,[ParameterFloppyMinutes]
+    addq.b #1,[ParameterCycleMinutes]
+    move.b d0,[ParameterLastMinute]
+    Wait:
+    bsr.w DelayLong
+    move.b [ParameterCycleMinutes],d0
+    move.b [ParameterCycleInterval],d1
+    cmp.b d1,d0
+    bge PowerOff
+    move.b #$0F,d0
+    bsr.w SetParameterBootDevice
+    bsr.w SetUpParallelPort
+    bne Next
+    bsr.w WaitHardDiskWarmUp
+    Next:
+    bra.w Restart
+
+    ; The interval is up: saves the clock, sets the floppy controller looping in its ROM (command $89), sets the
+    ; alarm, in set mode ($2D), to the interval in seconds, keeps power cycling as the boot device, and powers off
+    ; with the alarm to power on ($23), looping until the power goes.
+    PowerOff:
+    clr.b [ParameterHourSaveNeeded]
+    move.l [ClockSetting + 2].w,d0
+    movea.l #ParameterLastClock,a1
+    movep.l d0,[$0000,a1]
+    movea.l #FloppyShared,a0
+    move.b #$89,[a0]
+    bsr.w WaitFloppyCommand
+    bcs FloppyTimeout
+    moveq #$2D,d0
+    bsr.w SendCopsCommand
+    bcs AlarmError
+    clr.l d1
+    move.b [ParameterCycleInterval],d1
+    moveq #$3C,d0
+    mulu d0,d1
+    moveq #$0C,d0
+    rol.l d0,d1
+    movea.l #ParameterLastAlarm,a1
+    movep.l d1,[$0000,a1]
+    moveq #$05,d2
+    bsr SendClockNibbles
+    bcs AlarmError
+    move.b #$0F,d0
+    bsr.w SetParameterBootDevice
+    moveq #$23,d0
+    bsr.w SendCopsCommand
+    bcs AlarmError
+    Off:
+    nop
+    bra Off
+    ClockError:
+    moveq #$3D,d0
+    bra ShowError
+    AlarmError:
+    moveq #$3E,d0
+    ShowError:
+    lea [IoBoardImage,pc],a2
+    bsr.w L_FE34DA
+    bsr.w ShowErrorCode
+    bra.w L_FE259C
+    FloppyTimeout:
+    bset #StatusBit::FLOPPY_ERROR,d7
+    bra.w ReportResults
+.endproc
+
+;; Sends nibbles to the clock, in set mode, each as a COPS command $1n, from D1's high nibble down.
+;; In: d1 = the nibbles; d2 = how many
+;; Out: carry = set if the COPS didn't take one; d1 = rotated past them
+.proc SendClockNibbles
+    rol.l #4,d1
+    move.b d1,d0
+    andi.b #$0F,d0
+    ori.b #$10,d0
+    bsr.w SendCopsCommand
+    bcs Done
+    subq.w #1,d2
+    bne SendClockNibbles
+    Done:
+    rts
+.endproc
+
+;; Reads tracks of a floppy disk, a sector each, one track after another: enables both drives' interrupts (command
+;; $86, $88), then for each has the controller read (RWTS command $81, read $00), waits $C00000 polls for its
+;; interrupt, takes its error status and clears its interrupts.
+;; In: d1 = the drive, side, sector and first track, a byte each from the high one; d4 = the tracks;
+;;     a0 = <FloppyShared>; a3 = <KeyboardVia>
+;; Out: carry = set if it failed; d0 = the controller's error, 39 if it timed out, or as it was if the controller
+;;      didn't take the interrupt command; d1 = the track that failed, or past the last track
+.proc TestFloppyTracks
+    move.b #$88,[$0002,a0]
+    move.b #$86,[a0]
+    bsr.w WaitFloppyCommand
+    bcs Failed
+    bclr #$04,[$0004,a3]
+    move.l #$00C00000,d2
+    Track:
+    movep.l d1,[$0004,a0]
+    clr.b [$0002,a0]
+    move.b #$81,[a0]
+    bsr.w WaitFloppyInterrupt
+    bcs Timeout
+    move.b [$0010,a0],d0
+    bsr.w ClearFloppyInterrupts
+    bcs Timeout
+    tst.b d0
+    bne Failed
+    addq.w #1,d1
+    subq.w #1,d4
+    bne Track
+    rts
+    Timeout:
+    moveq #$27,d0
+    Failed:
+    ori #$01,ccr
+    rts
+.endproc
+
+;; Shows <TimeText> and the run time from the clock: the day's last digit, then hours, minutes and seconds; saving the
+;; clock in <ParameterLastClock>.
+;; In: d5 = the scan line above the characters' cells
+;; Out: d5 = 10 lines lower; d6 = 12
+.proc ShowRunTime
+    lea [TimeText,pc],a3
+    bsr.w L_FE3700
+    addq.w #1,d6
+    bsr.w ReadClock
+    move.l [ClockSetting + 2].w,d0
+    movea.l #ParameterLastClock,a1
+    movep.l d0,[$0000,a1]
+    rol.l #4,d0
+    moveq #$01,d1
+    bsr.w ShowHex
+    addq.w #1,d6
+    rol.l #8,d0
+    moveq #$02,d1
+    bsr.w ShowHex
+    addq.w #1,d6
+    rol.l #8,d0
+    moveq #$02,d1
+    bsr.w ShowHex
+    addq.w #1,d6
+    rol.l #8,d0
+    moveq #$02,d1
+    bsr.w ShowHexLine
+    moveq #$0C,d6
+    rts
+.endproc
+
+;; Shows <FloppyErrorCountText> and power cycling's count of floppy errors, in hexadecimal.
+;; In: d5 = the scan line above the characters' cells
+;; Out: d5 = 10 lines lower; d6 = 12
+;; Keeps: d0, d1, a3
+.proc ShowFloppyErrorCount
+    movem.l d0-d1/a3,-[a7]
+    lea [FloppyErrorCountText,pc],a3
+    bsr.w L_FE3700
+    movea.l #ParameterFloppyErrors,a3
+    movep.w [$0000,a3],d0
+    moveq #$04,d1
+    bsr.w ShowHexLine
+    moveq #$0C,d6
+    movem.l [a7]+,d0-d1/a3
     rts
 .endproc

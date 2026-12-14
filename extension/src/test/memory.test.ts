@@ -5,7 +5,7 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import { Script, createContext } from "node:vm";
-import { addressAt, copyAs, intelHex, parseIntelHex, parseData, breakpointAt, breakpointName, copyText, cpuWatches, findPattern, hex, inspect, labelOf, narrowSearch, parseByte, parsePattern, parseValue, parseReference, referenceIn, resolveIn, searchStart, textOf, typedText, valueAt, valueForms, withBookmark, bookmarkStore, type PatternByte } from "../memoryModel";
+import { addressAt, copyAs, inSpace, intelHex, parseIntelHex, parseData, breakpointAt, breakpointName, copyText, cpuWatches, findPattern, hex, inspect, labelOf, narrowSearch, parseByte, parsePattern, parseValue, parseReference, referenceIn, resolveIn, searchStart, textOf, typedText, valueAt, valueForms, withBookmark, bookmarkStore, type PatternByte } from "../memoryModel";
 import { memoryEditorHtml } from "../memoryView";
 
 test("memory references split into a bank and an address; expressions do not", () => {
@@ -17,7 +17,14 @@ test("memory references split into a bank and an address; expressions do not", (
     assert.deepEqual(parseReference("bank1:0xD000"), { bank: "bank1", address: 0xD000 });
     assert.equal(parseReference("HL"), undefined);
     assert.equal(parseReference("TEXT_PAGE"), undefined);
-    assert.equal(parseReference("0x10000"), undefined, "past the CPU's 64K");
+    assert.deepEqual(parseReference("0xFE00F6"), { bank: null, address: 0xFE00F6 }, "a 68000's addresses reach 24 bits");
+    assert.equal(parseReference("0x1000000"), undefined, "past 24 bits");
+    assert.equal(parseReference("aux:0x10000"), undefined, "past a bank's 64K");
+    // The editor refuses an address past its CPU's own, such as $12345 on a 16-bit CPU.
+    assert.equal(inSpace(0xFFFF, 4), true);
+    assert.equal(inSpace(0x12345, 4), false);
+    assert.equal(inSpace(0xFE00F6, 6), true);
+    assert.equal(inSpace(0x1000000, 6), false);
 });
 
 test("find patterns are hex bytes with wildcards, or text in quotes", () => {
@@ -478,6 +485,8 @@ const findsSent: Record<string, unknown>[] = [];
 
 // Where the fake debugger says PC is.
 let pcNow = 0x0300;
+// The windows of a wider CPU's space the page asked to open, by address.
+const windowsSent: number[] = [];
 
 // The starts each listing request the page sent asked for.
 const listingStarts: number[][] = [];
@@ -580,9 +589,12 @@ function answer(
             startsSent.push(sent);
             page.send({ type: "reply", id: sent.id, result: { starts: (sent.starts as number[]).filter(start => start < address || start >= end) } });
         } else if (sent.type === "goto") {
-            // PC is wherever the test says the CPU stopped; anything else is hex.
+            // PC is wherever the test says the CPU stopped; FAR is in another window of the space; anything else is hex.
             const text = String(sent.text);
-            page.send({ type: "reply", id: sent.id, result: { address: text === "PC" ? pcNow : parseInt(text.replace(/^\$/, ""), 16) } });
+            page.send({ type: "reply", id: sent.id, result: text === "FAR" ? { elsewhere: 0x000400 } : { address: text === "PC" ? pcNow : parseInt(text.replace(/^\$/, ""), 16) } });
+        } else if (sent.type === "window") {
+            windowsSent.push(Number(sent.address));
+            page.send({ type: "reply", id: sent.id, result: null });
         } else if (sent.type === "numbers") {
             // AppleSoft's five bytes: 1000 is $8A $7A $00 $00 $00.
             page.send({ type: "reply", id: sent.id, result: { formats: sent.value === "1000" ? [{ label: "Float, 5 bytes", bytes: [0x8A, 0x7A, 0, 0, 0] }] : [] } });
@@ -702,6 +714,32 @@ test("labels show in the gutter and the inspector", async () => {
     });
     await page.settle();
     assert.match(page.elements.get("inspector")!.innerHTML, /class="where">\$0400  TEXT_PAGE</);
+});
+
+test("a window of a wide CPU's space shows its addresses from the window's origin, in six digits", async () => {
+    const page = runPage();
+    page.send({ type: "init", address: 0x00F6, info: { bank: null, label: "Memory", readOnly: false, origin: 0xFE0000, digits: 6 } });
+    for (let round = 0; round < 3; round++) {
+        answer(page, () => 0xA0, () => false, [{ address: 0x00F6, name: "Reset" }]);
+        await page.settle();
+    }
+    // Reads and labels stay offsets in the window; what the page shows is the address.
+    assert.match(page.elements.get("rows")!.innerHTML, /<span class="addr">FE00F0<\/span>/);
+    assert.match(page.elements.get("inspector")!.innerHTML, /class="where">\$FE00F6  Reset</);
+    const lists = { frozen: new Map<number, number>(), watched: new Set<string>() };
+    // Going to an address in another window asks for that window, and the cursor stays.
+    let state = await drive(page, [{ gotoText: "FAR" }], () => 0xA0, lists);
+    assert.deepEqual(windowsSent.splice(0), [0x000400]);
+    assert.equal(state.cursor, 0x00F6);
+    // Following one there says so, and neither moves nor opens the window.
+    state = await drive(page, [{ gotoText: "FAR" }, { follow: true }], () => 0xA0, lists);
+    windowsSent.splice(0);
+    page.send({ type: "stopped" });
+    await drive(page, [], () => 0xA0, lists);
+    state = await drive(page, [], () => 0xA0, lists);
+    assert.deepEqual(windowsSent, []);
+    assert.equal(state.cursor, 0x00F6);
+    assert.match(page.elements.get("status")!.textContent ?? "", /Following FAR: \$000400 is outside this window\./);
 });
 
 test("rows aligned to labels start where each label does, and moving keeps the column", async () => {
@@ -1475,6 +1513,8 @@ test("Copy as writes hex, the Monitor's lines, .byte lines, BASIC DATA, a C arra
     assert.equal(copyAs(values.slice(0, 2), 0x0300, "byte"), "    .byte $A9, $C1");
     assert.equal(copyAs(values, 0x0300, "data"), "1000 DATA 169,193,32,237,253,96,0,1\n1010 DATA 255");
     assert.equal(copyAs(values.slice(0, 2), 0x0300, "c"), "unsigned char memory_0300[2] = {\n    0xA9, 0xC1\n};");
+    assert.equal(copyAs(values.slice(0, 2), 0xFE00F6, "monitor", 6), "FE00F6: A9 C1", "a wide CPU's address in its digits");
+    assert.equal(copyAs(values.slice(0, 2), 0x0400, "c", 6), "unsigned char memory_000400[2] = {\n    0xA9, 0xC1\n};");
     assert.equal(copyAs([0xA9, 0xC1, 0x20], 0, "base64"), Buffer.from([0xA9, 0xC1, 0x20]).toString("base64"));
     assert.equal(copyAs([0xA9, 0xC1], 0, "base64"), Buffer.from([0xA9, 0xC1]).toString("base64"));
     assert.equal(copyAs([0xA9], 0, "base64"), Buffer.from([0xA9]).toString("base64"));
@@ -1499,6 +1539,12 @@ test("Intel HEX is written in 16-byte records and read back into runs", () => {
     assert.equal(parseIntelHex(":0103000001FB"), "The file has no end of file record, so it may be cut short.");
     // An extended linear address of $8000 or more stays positive, so its bytes are refused as past $FFFF.
     assert.equal(parseIntelHex(":0200000480007A\n:0100000001FE"), "Line 2 puts bytes past $FFFF.");
+    // A window past $FFFF, such as the Lisa boot ROM's, writes an extended linear address and reads it back as offsets.
+    const far = intelHex([1, 2], 0xFE00F6);
+    assert.equal(far.split("\r\n")[0], ":0200000400FEFC");
+    assert.deepEqual(parseIntelHex(far, 0xFE0000), [{ address: 0x00F6, data: [1, 2] }]);
+    assert.equal(parseIntelHex(far), "Line 2 puts bytes past $FFFF.");
+    assert.equal(parseIntelHex(":0103000001FB\n:00000001FF", 0xFE0000), "Line 1 puts bytes outside $FE0000-$FEFFFF.");
 });
 
 test("bytes to fill or paste are hex, the Monitor's lines, or text in quotes", () => {

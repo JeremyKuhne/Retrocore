@@ -10,7 +10,7 @@ Memory opens in **Retrocore Memory**, the extension's memory editor:
 
 - **Memory** in the Retrocore sidebar's Machine view, while the machine runs. On a machine with banks it lists the
   CPU's 64K and each bank, with where the memory map reads and writes it now; a click opens one. On the Model I,
-  which has none, a click on **Memory** opens the 64K.
+  which has none, a click on **Memory** opens the 64K, and on the Lisa, the first 64K window of the CPU's 16M.
 - **Open in Retrocore Memory** on an assembly editor's context menu while debugging opens the label or address
   under the cursor, such as `TEXT_PAGE` or `$0400`, or the expression selected.
 - **Retrocore: Open Memory...** is on the debug toolbar, in the Machine, Variables and Watch views' title bars and in the
@@ -34,9 +34,11 @@ close; restarting it keeps them open, and they read the restarted machine.
 
 ## Retrocore Memory
 
-Retrocore Memory shows the whole 64K of memory as the CPU maps it, or of one bank, in hex and as text, opened at
-the address asked for. A bank's gaps show as `··`. The design for what comes next is in
-[MemoryViewer.md](backlog/MemoryViewer.md).
+Retrocore Memory shows the whole 64K of memory as the CPU maps it, or of one bank, in hex and as text, opened at the
+address asked for. On a CPU with wider addresses, as the Lisa's 68000 has, it shows the 64K window the address is in,
+such as `$FE0000-$FEFFFF`, with six-digit addresses; **Go to** an address in another window opens that window in its
+place, and a followed expression that points outside the window says so and stays. A bank's gaps show as `··`. The
+design for what comes next is in [MemoryViewer.md](backlog/MemoryViewer.md).
 
 - **Labels** from the program and the SDK's ROM sources name the bytes: the first label in each row shows in a
   gutter beside the address (dimmed when it starts partway along the row, with **+N** where more start in the row,
@@ -264,10 +266,12 @@ A tab is titled by where it opened, such as **Memory $3C00** or **Memory aux:$04
 `retrocore-memory://<session>/<reference>/<title>`, names the debug session and memory reference; there is no file
 behind it, and the bytes come from the debugger.
 
-The Machine view's **Memory** rows and **Open Memory** list the CPU's memory and each bank with where the memory
-map reads and writes it now, such as `Auxiliary RAM: at $0000-$01FF` with ALTZP on, and read again at each stop.
-`retro/memoryBanks` returns the same list, with `coprocessor` true for a coprocessor's address space, such as
-`z80`, and `bigEndian` true where its CPU keeps a word's high byte first, as the 6809 does. The Model I maps each address to one place, so it has no banks.
+The Machine view's **Memory** rows and **Open Memory** list the CPU's memory and each bank with where the memory map
+reads and writes it now, such as `Auxiliary RAM: at $0000-$01FF` with ALTZP on, and read again at each stop.
+`retro/memoryBanks` returns the same list, with `coprocessor` true for a coprocessor's address space, such as `z80`,
+`bigEndian` true where its CPU keeps a word's high byte first, as the 6809 does, and `addressDigits`, the hex digits of
+its addresses: 6 for the Lisa's 68000, 4 for a bank or a 16-bit CPU. The Model I maps each address to one place, so it
+has no banks.
 
 Banks work anywhere an address does:
 

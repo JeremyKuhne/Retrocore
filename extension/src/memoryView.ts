@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Retrocore Memory's page: a hex and text grid over a whole 64K space, with labels, rows aligned to them, the
+// Retrocore Memory's page: a hex and text grid over a whole 64K space, or a 64K window of a wider one, with labels, rows aligned to them, the
 // machine's own characters, read-only shading, changes since the last stop or differences from a snapshot or another
 // bank, go to, following an expression, back and forward, bookmarks, find, copy, editing with undo, an inspector, RAM search of bytes or words, watching in VS Code's Watch
 // view and frozen bytes. The page asks the extension for bytes, labels,
@@ -66,7 +66,7 @@ button.action:focus-visible{outline-offset:-1px}
 #spacer{position:absolute;top:0;left:0;width:1px}
 #rows{position:absolute;top:0;left:0;right:0}
 .row{height:20px;line-height:20px;padding:0 10px;width:max-content}
-.addr{display:inline-block;width:6ch;color:var(--vscode-editorLineNumber-foreground)}
+.addr{display:inline-block;width:calc(var(--digits,4) * 1ch + 2ch);color:var(--vscode-editorLineNumber-foreground)}
 .lab{display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:top;margin-right:1ch;color:var(--vscode-symbolIcon-functionForeground,var(--vscode-editor-foreground))}
 .lab.in{opacity:.6}
 .lab[data-a]{cursor:pointer}
@@ -396,7 +396,9 @@ for (const strip of listingPane.querySelectorAll ? listingPane.querySelectorAll(
 const side = document.getElementById("side"), searchPanel = document.getElementById("search"), frozenPanel = document.getElementById("frozen");
 const compareSelect = document.getElementById("compareWith");
 let tab = "inspector";
-let info = { bank: null, label: "", readOnly: false, bigEndian: false };
+// origin is the first address of the 64K window the page shows, whose offsets every other address is; digits are
+// the hex digits an address has, 6 for the Lisa's 68000.
+let info = { bank: null, label: "", readOnly: false, bigEndian: false, origin: 0, digits: 4 };
 let cursor = 0, anchor = 0, pane = visiblePane("hex"), nibble = null, ended = false, dragging = false, generation = 0;
 
 // The column the cursor edits: the one asked for, unless it is collapsed and the other shows.
@@ -800,7 +802,7 @@ function rowHtml(row) {
                 + tip + '">' + shown + "</span>";
         }
     }
-    return '<div class="row"><span class="addr">' + hex(start, 4) + "</span>"
+    return '<div class="row"><span class="addr">' + addressText(start) + "</span>"
         + (labelWidth > 0 && folded.label ? '<span class="fold"></span>' : gutter)
         + (folded.bytes ? '<span class="fold"></span>' : '<span class="hex">' + hexPart + "</span>")
         + (folded.text ? '<span class="fold"></span>' : '<span class="txt' + (charset !== null ? " g" : "") + '">' + textPart
@@ -973,7 +975,7 @@ function showListingLines() {
             : '<a class="src" role="link" tabindex="-1" data-src="' + escapeText(line.path) + '" data-line="' + line.line + '" title="Open ' + escapeText(line.path) + ", line " + line.line + '">'
                 + escapeText(fileName(line.path)) + ":" + line.line + "</a>";
         const label = line.label === null || line.label === undefined ? "" : line.label;
-        html += '<div class="' + classes + '" role="listitem" aria-keyshortcuts="F9 F2"' + (line.guess ? ' title="A guess: no source describes these bytes, and analysis takes them for ' + line.kind + '"' : "") + ' tabindex="' + (index === stop ? 0 : -1) + '" data-a="' + line.address + '" data-s="' + line.size + '">' + breakpointHtml(line) + '<span class="a">' + hex(line.address, 4) + "</span>"
+        html += '<div class="' + classes + '" role="listitem" aria-keyshortcuts="F9 F2"' + (line.guess ? ' title="A guess: no source describes these bytes, and analysis takes them for ' + line.kind + '"' : "") + ' tabindex="' + (index === stop ? 0 : -1) + '" data-a="' + line.address + '" data-s="' + line.size + '">' + breakpointHtml(line) + '<span class="a">' + addressText(line.address) + "</span>"
             + '<span class="l"' + (label === "" ? "" : ' title="' + escapeText(label) + '"') + ">" + escapeText(label) + '</span><span class="t">' + text + "</span>"
             + (line.comment ? '<span class="cm">; ' + escapeText(line.comment) + "</span>" : "") + source + "</div>";
     }
@@ -1327,8 +1329,13 @@ async function compareWith(value) {
     if (comparison === value) status("The bytes that differ from " + comparedName() + " are highlighted.");
 }
 
+// The address at an offset in the window, in hex, such as 0400 or FE00F6.
+function addressText(offset) {
+    return hex(info.origin + offset, info.digits);
+}
+
 function where(offset) {
-    return (info.bank === null ? "" : info.bank + ":") + "$" + hex(offset, 4);
+    return (info.bank === null ? "" : info.bank + ":") + "$" + addressText(offset);
 }
 
 // What freezing and thawing do, for their buttons' hover text.
@@ -1427,7 +1434,7 @@ function whereHtml(low, high) {
     if (name !== undefined) html += "  " + escapeText(name);
     const kind = kindText(labels.find(entry => entry.address === cursor));
     if (kind !== "") html += ' <span class="meta">' + escapeText(kind) + "</span>";
-    if (high > low) html += ' <span class="meta">· selected ' + (high - low + 1) + " bytes, " + where(low) + "-$" + hex(high, 4) + "</span>";
+    if (high > low) html += ' <span class="meta">· selected ' + (high - low + 1) + " bytes, " + where(low) + "-$" + addressText(high) + "</span>";
     html += "</div>";
     if (known === null) return html;
     if (known.label && known.offset > 0) html += line('<span class="meta">Inside</span> ' + escapeText(known.label + "+" + known.offset));
@@ -2054,6 +2061,11 @@ async function goTo(text) {
     if (text.trim().length === 0) return;
     try {
         const result = await request({ type: "goto", text });
+        if (result.elsewhere !== undefined) {
+            // An address in another window of the CPU's space opens that window in this editor's place.
+            await request({ type: "window", address: result.elsewhere });
+            return;
+        }
         // A view that follows follows what was gone to last.
         if (following !== "") setFollowing(text.trim());
         jump(result.address);
@@ -2127,7 +2139,10 @@ async function follow() {
     if (text === "") return;
     try {
         const result = await request({ type: "goto", text });
-        if (asked === followAsked && following === text && moves === started) jump(result.address);
+        if (asked !== followAsked || following !== text) return;
+        // One outside this window stays where it is, as opening another window at each stop would take the tab away.
+        if (result.elsewhere !== undefined) status("Following " + text + ": $" + hex(result.elsewhere, info.digits) + " is outside this window.", true);
+        else if (moves === started) jump(result.address);
     } catch (error) {
         if (asked === followAsked && following === text) status("Following " + text + ": " + String(error.message || error), true);
     }
@@ -2398,7 +2413,7 @@ async function copySelectionAs() {
     const selection = await selectionBytes("copy");
     if (selection === null) return;
     const format = copyFormats[picked.index];
-    await request({ type: "copy", text: copyAs(selection.values, selection.low, format.format) });
+    await request({ type: "copy", text: copyAs(selection.values, info.origin + selection.low, format.format, info.digits) });
     status("Copied " + bytesCount(selection.values.length) + " from " + where(selection.low) + " as " + format.label + ".");
 }
 
@@ -2861,7 +2876,7 @@ async function test(actions) {
         inspector: inspect(bytes, readable, cursor, charset === null ? undefined : charset.text),
         hex: Array.from(rows.querySelectorAll(".hex span")).map(span => span.textContent).slice(0, 64),
         row: { start: rowStart(rowOf(cursor)), end: rowEnd(rowOf(cursor)), count: rowCount() },
-        listing: listingLines.map(line => hex(line.address, 4) + " " + line.text),
+        listing: listingLines.map(line => addressText(line.address) + " " + line.text),
         breakpoints: listingLines.filter(line => Array.isArray(line.breakpoints) && line.breakpoints.length > 0).map(line => line.address),
         following,
         back: backStack.slice(),
@@ -2879,7 +2894,9 @@ window.addEventListener("message", event => {
         if (message.error !== undefined) waiting.reject(new Error(message.error));
         else waiting.resolve(message.result);
     } else if (message.type === "init") {
-        info = message.info;
+        info = { origin: 0, digits: 4, ...message.info };
+        // The address column fits the digits, as six do on the Lisa's 68000.
+        document.documentElement?.style.setProperty("--digits", String(info.digits));
         cursor = anchor = message.address;
         useBookmarks(message.bookmarks);
         if (following !== "") gotoBox.value = following;

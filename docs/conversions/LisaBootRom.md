@@ -1,11 +1,12 @@
 # The Lisa boot ROM: naming log
 
 `src/Retrocore.Machines.Lisa/Roms/`: the Lisa 2's 16K boot ROM, revision H (341-0175-H and 341-0176-H), as
-`BootRom.asm`, which includes `BootRom.Equates.asm` and `BootRom.Code.asm` and assembles byte for byte to the ROM
-(`LisaBootRomSourceTests`). `BootRom.cfg` places it at `$FE0000` for the editor, which otherwise assembles a root
-into the first 64K. The source is **traced and named in part**: what the manual documents is named, and most labels
-are still the addresses the disassembler gave them, so `BootRom.Code.asm` does not opt in to the style checks yet;
-the root and the equates do.
+`BootRom.asm`, which includes `BootRom.Equates.asm`, `BootRom.Kernel.asm` and `BootRom.Code.asm` and assembles byte
+for byte to the ROM (`LisaBootRomSourceTests`). `BootRom.cfg` places it at `$FE0000` for the editor, which otherwise
+assembles a root into the first 64K. The source is **converted in part**: `BootRom.Kernel.asm`, the vectors, the
+jump table and the kernel tests, is named and documented throughout and opts in to the style checks, as the root and
+the equates do; in `BootRom.Code.asm`, the rest, what the manual documents is named and most labels are still the
+addresses the disassembler gave them, so it does not opt in yet.
 
 ## Sources and citations
 
@@ -66,17 +67,27 @@ The drafter's, recorded for the owner's review.
 - LB-D2 (2026-12-13). The source is one code module for now. Apple's six files (equates, the kernel tests, the
   secondary tests, booting, the monitor and graphics) are where it splits, as each part is converted; their bounds
   in the ROM are not settled yet.
+  Note (2026-12-14): LB-D5 settles the kernel's bounds.
 - LB-D3 (2026-12-13). The processor board's latches are switch pairs, the feature with `On` and `Off`
   (`SetupOn` at `$FCE010`, `SetupOff` at `$FCE012`), as ConvertingSources.md has soft switches. The MMU's registers
   the ROM writes by address are named for their segment's use: `IoSegmentLimit` (segment 126, I/O space) and
   `SpecialSegmentLimit` (segment 127, special I/O).
 - LB-D4 (2026-12-13). A long word is written with the `Long` macro (two `.dbyt` words), as the native dialect has no
   big-endian 32-bit directive.
+- LB-D5 (2026-12-14). The kernel module, `BootRom.Kernel.asm`, runs from the vectors to the exception handlers'
+  end (`$FE0000` to `$FE0773`): the code the manual's sections 2.1 to 2.5 describe (the reset check, the checksum,
+  the MMU registers, memory sizing and the first 2K), which needs nothing but the processor board, and what it uses
+  of its own. The secondary tests start at `$FE0774` (`SecondaryTests`), with the I/O board (section 2.6). Routines
+  the kernel calls that lie in later parts, such as `SetContrastOff` and `SoundTone`, stay there and are named
+  where they are. The kernel's routines take where to return in a register and return with a jump, as the ROM
+  writes them, and their contracts say which register. The power-up status's bits are the `StatusBit` enumeration,
+  from appendix B, with the ROM's own two at the top (`WARM_START`, `LOOPING`); the scratch area's first long word,
+  which the ROM uses as where the next COPS code goes, is `CopsCodeNext`.
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: the tests (section 2), the
-  boot routines, the monitor and the graphics; the routines' contracts worked out from the code, not copied from
-  appendix C.
+- Naming and documenting the code, module by module, each to `style=strict`: the secondary tests (sections 2.6
+  on), the boot routines, the monitor and the graphics; the routines' contracts worked out from the code, not
+  copied from appendix C.
 - The icons: their compressed form, and which icon each is (appendix A lists them).
 - The variables above `$0480` and at `$0300`, still `D_` names.

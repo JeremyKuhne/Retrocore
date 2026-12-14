@@ -24,4 +24,5 @@
 
 .org $FE0000
 
+.include "BootRom.Kernel.asm"
 .include "BootRom.Code.asm"

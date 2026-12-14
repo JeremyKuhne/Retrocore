@@ -11,6 +11,82 @@
 ;; A carriage return, which ends a line of text for <DisplayMessage>.
 RETURN = $0D
 
+; Data.
+
+;; A long word in the 68000's big-endian order.
+;; Parameters:
+;;   value = the long word
+.macro Long value
+    .dbyt (value) >> 16, (value) & $FFFF
+.endmacro
+
+; The power-up status.
+
+;; The bits of the power-up status, which the tests build in D7 and the ROM saves at <PowerUpStatus> (LBRM84,
+;; appendix B): a bit set for each error found. The top two bits are the ROM's own, for the tests' state.
+.enum StatusBit
+    ;; An MMU register test failed.
+    MMU_ERROR
+    ;; The processor board's selection logic failed.
+    CPU_SELECT_ERROR
+    ;; The video logic failed.
+    VIDEO_ERROR
+    ;; Wrong parity couldn't be forced and found.
+    PARITY_LOGIC_ERROR
+    ;; A nonmaskable interrupt with no hard memory error.
+    UNEXPECTED_NMI
+    ;; A bus error.
+    BUS_ERROR
+    ;; An address error.
+    ADDRESS_ERROR
+    ;; Another exception, such as a divide by zero.
+    OTHER_EXCEPTION
+    ;; An illegal instruction.
+    ILLEGAL_INSTRUCTION
+    ;; An opcode starting with %1010 or %1111 (line A or line F).
+    LINE_A_OR_F
+    ;; The keyboard VIA failed.
+    KEYBOARD_VIA_ERROR
+    ;; The parallel port's VIA failed.
+    PARALLEL_VIA_ERROR
+    ;; The I/O board's COPS failed.
+    IO_COPS_ERROR
+    ;; The keyboard's COPS failed.
+    KEYBOARD_COPS_ERROR
+    ;; The clock couldn't be read.
+    CLOCK_ERROR
+    ;; Serial port A failed.
+    SERIAL_A_ERROR
+    ;; Serial port B failed.
+    SERIAL_B_ERROR
+    ;; The floppy controller failed.
+    FLOPPY_ERROR
+    ;; An I/O card access bus-errored.
+    IO_CARD_ERROR
+    ;; A COPS reset code was wrong.
+    COPS_RESET_ERROR
+    ;; The I/O board or the keyboard failed, but which isn't known.
+    IO_OR_KEYBOARD_ERROR
+    ;; A memory read/write error.
+    MEMORY_ERROR
+    ;; A memory parity error.
+    PARITY_ERROR
+    ;; The keyboard isn't connected.
+    KEYBOARD_DISCONNECTED
+    ;; The mouse isn't connected.
+    MOUSE_DISCONNECTED
+    ;; I/O slot 1's card failed.
+    SLOT_1_ERROR
+    ;; I/O slot 2's card failed.
+    SLOT_2_ERROR
+    ;; I/O slot 3's card failed.
+    SLOT_3_ERROR
+    ;; A warm start: special I/O's segment still had the ROM's settings at reset, so memory needs only a short test.
+    WARM_START = 30
+    ;; The tests are looping: each repeats until the machine is reset.
+    LOOPING
+.endenum
+
 ; The 68000's exception vectors in low memory, which the ROM points at its own handlers.
 
 ;; The bus error vector, which the ROM points at a handler before touching an address that may not answer.
@@ -94,6 +170,9 @@ SerialNumber = $000240
 ;; Scratch bytes.
 Scratch = $000260
 
+;; Where the next code from the COPS goes in <CopsResetCodes>: the ROM's use of the scratch area's first long word.
+CopsCodeNext = Scratch
+
 ;; Where the parity test suspects an error.
 ParitySuspectAddress = $000268
 
@@ -169,10 +248,43 @@ SystemType = $0002AF
 ;; The COPS's reset codes and keyboard input.
 CopsResetCodes = $0002B0
 
+;; The top of the supervisor stack at reset; the ROM's variables start here and go up.
+InitialStack = $000480
+
 ; Memory the ROM loads code into.
 
 ;; Where the ROM loads boot code to run it: a boot block, its header just below, or an I/O slot card's boot code.
 BootLoad = $020000
+
+; The MMU's registers' values.
+
+;; The bits an MMU register holds: the twelve low bits of its word.
+MMU_REGISTER_BITS = $0FFF
+
+;; A limit register's value for a segment of read-write memory, all 128K of it: control bits 7, limit 0.
+MMU_MEMORY = $0700
+
+;; A limit register's value for a segment that maps the I/O space.
+MMU_IO = $0900
+
+;; The I/O segment's limit that asks a reset to keep memory and enter the monitor: <MMU_IO> with its limit's low bit
+;; set (LBRM84, section 2.1).
+MMU_KEEP_MEMORY = $0901
+
+;; A limit register's value for a segment with no access.
+MMU_INVALID = $0C00
+
+;; A limit register's value for a segment that maps special I/O space.
+MMU_SPECIAL_IO = $0F00
+
+;; The distance between one segment's registers and the next's, which is also a segment's size: 128K.
+MMU_SEGMENT_SIZE = $020000
+
+;; A segment's size in an origin register's units, the 512-byte page.
+MMU_SEGMENT_PAGES = $0100
+
+;; The shift from an address to its 512-byte page, an origin register's unit.
+MMU_PAGE_SHIFT = 9
 
 ; The MMU's segment registers, as special I/O space reaches them in setup mode (LHRM83, section 2.4): each segment's
 ; limit register is at its segment's base plus $8000, and its origin register at plus $8008.
@@ -194,6 +306,15 @@ SpecialSegmentLimit = $FE8000
 
 ;; Segment 127's origin register.
 SpecialSegmentOrigin = $FE8008
+
+; The I/O board's VIAs (6522s).
+
+;; The keyboard VIA, which talks to the keyboard COPS and drives the speaker: its registers are at every second
+;; byte from here.
+KeyboardVia = $FCDD81
+
+;; The parallel port's VIA, which also sets the contrast: its registers are at every eighth byte from here.
+ParallelVia = $FCD901
 
 ; The floppy controller's shared memory: its RAM, which the 68000 sees at the odd bytes of $FCC001-$FCC7FF.
 
@@ -299,11 +420,20 @@ HardErrorDetectOff = $FCE01C
 ;; Enables hard memory error detection.
 HardErrorDetectOn = $FCE01E
 
-;; The video address latch: which 32K of memory the screen shows.
+;; The video address latch: which 32K of memory the screen shows, as the 32K page's number in its low six bits.
 VideoLatch = $FCE800
+
+;; The shift from an address to its 32K page, as the <VideoLatch> takes it.
+VIDEO_PAGE_SHIFT = 15
+
+;; The screen's memory: 32K, a page of the <VideoLatch>.
+SCREEN_SIZE = $8000
 
 ;; The memory error address latch.
 ErrorLatch = $FCF000
 
 ;; The status register, whose low byte has the memory error, retrace and video bits.
 Status = $FCF800
+
+;; The bit of the <Status> register's low byte that is clear while a hard memory error is latched.
+STATUS_HARD_ERROR = 1

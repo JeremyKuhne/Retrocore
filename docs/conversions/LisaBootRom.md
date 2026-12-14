@@ -6,9 +6,9 @@
 `BootRom.cfg` places it at `$FE0000` for the editor, which otherwise assembles a root into the first 64K. The source is
 **converted in part**: `BootRom.Kernel.asm` (the vectors, the jump table and the kernel tests),
 `BootRom.SecondaryTests.asm` (the secondary tests and the results they end with) and `BootRom.Boot.asm` (booting, so far
-its choice of device and parameter memory's checksum) are named and documented throughout and opt in to the style
-checks, as the root and the equates do; in `BootRom.Code.asm`, the rest, what the manual documents is named and most
-labels are still the addresses the disassembler gave them, so it does not opt in yet.
+its choice of device, parameter memory's checksum and the boot menu) are named and documented throughout and opt in to
+the style checks, as the root and the equates do; in `BootRom.Code.asm`, the rest, what the manual documents is named
+and most labels are still the addresses the disassembler gave them, so it does not opt in yet.
 
 ## Sources and citations
 
@@ -117,11 +117,21 @@ The drafter's, recorded for the owner's review.
   parameter memory's checksum routines, to `$FE18F7`; the boot menu (`$FE18F8`) starts `BootRom.Code.asm`. The
   routine is `StartBoot`, not `Boot`, since the editor's lint takes the word in "Lisa Boot ROM Manual" for a name.
   Parameter memory's first byte is `ParameterMemory`.
+  Note (2026-12-14): the module now runs to `$FE1BCB`, with the boot menu (LB-D10).
+- LB-D10 (2026-12-14). The boot menu (`BootMenu`, `$FE18F8`-`$FE1BCB`) joins `BootRom.Boot.asm`, with the routines that
+  add its items (`AddBootMenuItem`, `AddMenuItem`, `AddSlotMenuItems`, `CountSlotIcons`) and `FindHardDisk`, the
+  parallel port handshake that section 3.0 describes; `BootRom.Code.asm` now starts at booting from a floppy disk
+  (`$FE1BCC`). The menu's variables are `MenuItemBox`, `MenuItemIcon` and `MenuItems`. A slot card's icon count, its low
+  two bits, sizes the menu's box, but the menu adds one item for a count of 1 and two for any other. A compressed icon
+  is 48 by 32 pixels, 6 bytes a line, as 24 groups of 8 bytes: a flag byte, then the group's bytes whose flag bits, low
+  bit first, are clear (a set bit is a zero byte); then each line after the first is exclusive-ored with the line above
+  as decoded. Decoded that way, four icons are named for what they show: `WaitImage` (an hourglass), `ProFileImage`,
+  `BuiltInDiskImage` (a Lisa 2/10's hard disk) and `FloppyImage`, which the menu uses for every floppy drive.
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: the rest of booting (the boot menu, the
-  floppy and hard disk reads, slot cards and power cycling), the monitor and the graphics; the routines' contracts
-  worked out from the code, not copied from appendix C.
-- The icons: their compressed form, and which icon each of the unnamed ones is (appendix A lists them).
+- Naming and documenting the code, module by module, each to `style=strict`: the rest of booting (the floppy and hard
+  disk reads, slot cards and power cycling), the monitor and the graphics; the routines' contracts worked out from
+  the code, not copied from appendix C.
+- The icons: which icon each of the unnamed ones is (appendix A lists them), decoding them as LB-D10 describes.
 - The variables above `$0480` and at `$0300`, still `D_` names.

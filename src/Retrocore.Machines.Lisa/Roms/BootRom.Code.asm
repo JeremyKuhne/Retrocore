@@ -1,8 +1,8 @@
-;; LISA BOOT ROM: THE BOOT MENU ON, THE MONITOR AND GRAPHICS
+;; LISA BOOT ROM: BOOTING FROM A DEVICE, THE MONITOR AND GRAPHICS
 ;;
-;; The ROM from the boot menu on, after BootRom.Boot.asm. Most of its labels are still the addresses the disassembler
-;; gave them; the routines the jump table reaches are named after the manual's descriptions of them (LBRM84, section
-;; 5.0 and appendix C).
+;; The ROM from booting from a floppy disk on, after BootRom.Boot.asm. Most of its labels are still the addresses the
+;; disassembler gave them; the routines the jump table reaches are named after the manual's descriptions of them
+;; (LBRM84, section 5.0 and appendix C).
 
 ; The ROM's variables above its save areas and its stack at $0480, which are not named yet.
 
@@ -27,271 +27,8 @@ D_000526 = $000526
 D_000528 = $000528
 D_00052C = $00052C
 D_00052E = $00052E
-D_000530 = $000530
-D_000532 = $000532
 D_000535 = $000535
-D_00053A = $00053A
 
-L_FE18F8:
-    andi.b #$0F,[RomFlags].w
-    clr.w [D_00053A].w
-    moveq #$01,d6
-    tst.b [SystemType].w
-    bne L_FE190C
-    addq.w #1,d6
-L_FE190C:
-    moveq #$01,d2
-    bsr.w L_FE1A36
-    bne L_FE1916
-    addq.w #1,d6
-L_FE1916:
-    clr.l d4
-    bsr.w ReadSlotCards
-    lea [SlotCardIds].w,a0
-    move.w [a0]+,d0
-    bpl L_FE1936
-    movea.l #$00FC0001,a2
-    bsr.w L_FE1B9A
-    bcs L_FE1936
-    andi.w #$0003,d3
-    add.w d3,d6
-L_FE1936:
-    move.w [a0]+,d0
-    bpl L_FE194C
-    movea.l #$00FC4001,a2
-    bsr.w L_FE1B9A
-    bcs L_FE194C
-    andi.w #$0003,d3
-    add.w d3,d6
-L_FE194C:
-    move.w [a0]+,d0
-    bpl L_FE1962
-    movea.l #$00FC8001,a2
-    bsr.w L_FE1B9A
-    bcs L_FE1962
-    andi.w #$0003,d3
-    add.w d3,d6
-L_FE1962:
-    cmpi.b #$0A,d6
-    ble L_FE196A
-    moveq #$0A,d6
-L_FE196A:
-    moveq #$12,d0
-    move.l d6,d1
-    mulu #$0022,d1
-    lea [StartupFromText,pc],a3
-    bsr.w L_FE27D0
-    move.w #$05A2,[D_000530].w
-    move.w #$0658,[D_000532].w
-    move.b [SystemType].w,d0
-    beq L_FE19A0
-    cmpi.b #$03,d0
-    bne L_FE19AE
-    clr.l d2
-    bsr.w L_FE1A36
-    bne L_FE19AE
-    lea [D_FE3ADA,pc],a2
-    bra L_FE19A6
-L_FE19A0:
-    lea [D_FE3B1E,pc],a2
-    moveq #$01,d1
-L_FE19A6:
-    moveq #$00,d2
-    moveq #-$01,d3
-    bsr.w L_FE1A94
-L_FE19AE:
-    lea [D_FE3B1E,pc],a2
-    moveq #$02,d1
-    moveq #$01,d2
-    moveq #-$01,d3
-    bsr.w L_FE1A94
-    clr.l d2
-    cmpi.b #$03,d0
-    beq L_FE19D6
-    bsr.w L_FE1A36
-    bne L_FE19D6
-    lea [D_FE3A9F,pc],a2
-    moveq #$02,d2
-    moveq #-$01,d3
-    bsr.w L_FE1A94
-L_FE19D6:
-    clr.l d0
-    lea [SlotCardIds].w,a0
-    move.w [a0]+,d0
-    bpl L_FE19EE
-    movea.l #$00FC0001,a2
-    moveq #$01,d1
-    moveq #$03,d2
-    bsr.w L_FE1B44
-L_FE19EE:
-    move.w [a0]+,d0
-    bpl L_FE1A00
-    movea.l #$00FC4001,a2
-    moveq #$02,d1
-    moveq #$06,d2
-    bsr.w L_FE1B44
-L_FE1A00:
-    move.w [a0]+,d0
-    bpl L_FE1A14
-    movea.l #$00FC8001,a2
-    moveq #$03,d1
-    move.w #$0009,d2
-    bsr.w L_FE1B44
-L_FE1A14:
-    bsr.w L_FE300E
-    bset #$05,[RomFlags].w
-    bsr.w L_FE2C46
-    bcs.w L_FE26E6
-    bsr.w ChooseBootDevice
-    bsr.w L_FE2FEA
-    bsr.w L_FE30DA
-    bra.w StartBoot::Choose
-L_FE1A36:
-    movem.l d0/d2/d4/d6/a0,-[a7]
-    bsr.w L_FE1FF0
-    bne L_FE1A8E
-    bsr.w L_FE2132
-    tst.b d0
-    beq L_FE1A66
-    tst.b d2
-    beq L_FE1A8C
-    clr.l d0
-    bsr.w L_FE1EA6
-    bsr.w L_FE212A
-    movem.l d0/a0,-[a7]
-    bsr.w L_FE30DA
-    movem.l [a7]+,d0/a0
-    tst.b d0
-    bne L_FE1A84
-L_FE1A66:
-    andi.b #$EF,[a0]
-    bsr.w L_FE20FC
-    bne L_FE1A7A
-    cmpi.b #$01,[$0078,a0]
-    beq L_FE1A7A
-    moveq #$52,d0
-L_FE1A7A:
-    moveq #$00,d3
-    bsr.w L_FE210E
-    bsr.w L_FE2122
-L_FE1A84:
-    clr.b [$0018,a0]
-    ori.b #$18,[a0]
-L_FE1A8C:
-    tst.w d0
-L_FE1A8E:
-    movem.l [a7]+,d0/d2/d4/d6/a0
-    rts
-L_FE1A94:
-    movem.l d0/a1,-[a7]
-    move.w d2,d0
-    bsr.w BootKeyFor
-    movea.w [D_000530].w,a1
-    bsr L_FE1AAA
-    movem.l [a7]+,d0/a1
-    rts
-L_FE1AAA:
-    movem.l d0-d4/a0/a2/a5,-[a7]
-    lea [D_00053A].w,a0
-    move.w [a0],d2
-    mulu #$0005,d2
-    add.w d2,d2
-    addq.w #1,[a0]+
-    move.w d0,[$00,a0,d2.w]
-    bsr.w L_FE271A
-    move.w d0,d4
-    bsr.w L_FE3406
-    mulu #$0008,d6
-    move.w d6,[$02,a0,d2.w]
-    move.w d5,[$04,a0,d2.w]
-    move.w #$0090,d0
-    add.w d0,d6
-    move.w d6,[$06,a0,d2.w]
-    addi.w #$0022,d5
-    move.w d5,[$08,a0,d2.w]
-    suba.l a6,a6
-    movea.w [D_000532].w,a6
-    movea.l a6,a1
-    adda.l [ScreenBase].w,a6
-    tst.b d3
-    bpl L_FE1B0C
-    bsr.w L_FE35E2
-    lea [D_FE3B1E,pc],a0
-    cmpa.l a0,a2
-    bne L_FE1B10
-    movea.l a1,a5
-    bsr.w L_FE3464
-    bra L_FE1B10
-L_FE1B0C:
-    bsr.w L_FE3424
-L_FE1B10:
-    adda.w #$0445,a1
-    bsr.w L_FE3406
-    clr.w d0
-    bsr.w L_FE373A
-    move.w d4,d0
-    bsr.w L_FE373A
-    movea.w [D_000530].w,a1
-    adda.w #$0BF4,a1
-    move.w a1,[D_000530].w
-    movea.w [D_000532].w,a1
-    adda.w #$0BF4,a1
-    move.w a1,[D_000532].w
-    nop
-    movem.l [a7]+,d0-d4/a0/a2/a5
-    rts
-L_FE1B44:
-    movem.l d0-d4/a0-a2,-[a7]
-    btst #$0D,d0
-    bne L_FE1B68
-    lea [SlotCardImage,pc],a2
-    moveq #-$01,d3
-    movea.w [D_000532].w,a1
-    bsr.w L_FE1A94
-    lea [SlotCardImage,pc],a2
-    movea.l a1,a5
-    bsr.w L_FE3464
-    bra L_FE1B94
-L_FE1B68:
-    bsr L_FE1B9A
-    bcs L_FE1B94
-    movea.l #$0001FFFC,a1
-    move.l d3,d4
-    andi.w #$0003,d4
-    movea.l a2,a0
-    move.w [a0]+,d1
-    movea.l a1,a2
-    adda.w d1,a2
-    bsr.w L_FE1A94
-    subq.w #1,d4
-    beq L_FE1B94
-    move.w [a0]+,d1
-    addq.w #1,d2
-    movea.l a1,a2
-    adda.w d1,a2
-    bsr.w L_FE1A94
-L_FE1B94:
-    movem.l [a7]+,d0-d4/a0-a2
-    rts
-L_FE1B9A:
-    movem.l d0/d2,-[a7]
-    btst #$0D,d0
-    beq L_FE1BC4
-    clr.l d4
-    bsr.w L_FE21CC
-    bcs L_FE1BC6
-    clr.l d3
-    move.w [BootLoad + 4],d3
-    bset #$00,d3
-    movea.l #BootLoad - 4,a2
-    adda.l d3,a2
-    move.b [a2]+,d3
-    bra L_FE1BC6
-L_FE1BC4:
-    moveq #$01,d3
-L_FE1BC6:
-    movem.l [a7]+,d0/d2
-    rts
 L_FE1BCC:
     lea [FloppyBusError,pc],a3
     move.l a3,[BusErrorVector].w
@@ -554,7 +291,7 @@ L_FE1E96:
 L_FE1EA4:
     rts
 L_FE1EA6:
-    lea [D_FE3A3D,pc],a2
+    lea [WaitImage,pc],a2
     bsr.w L_FE352C
     rts
 L_FE1EB0:
@@ -597,10 +334,10 @@ L_FE1EFC:
 L_FE1F10:
     cmpi.b #$03,[SystemType].w
     beq L_FE1F1E
-    lea [D_FE3A9F,pc],a2
+    lea [ProFileImage,pc],a2
     bra L_FE1F22
 L_FE1F1E:
-    lea [D_FE3ADA,pc],a2
+    lea [BuiltInDiskImage,pc],a2
 L_FE1F22:
     cmpi.b #$50,d0
     bne L_FE1F36
@@ -1196,7 +933,7 @@ L_FE2592:
 L_FE259C:
     ori #$0700,sr
     bsr.w SetVectors
-    clr.w [D_00053A].w
+    clr.w [MenuItems].w
     andi.b #$0F,[RomFlags].w
     bset #$06,[RomFlags].w
     btst #$01,[RomFlags].w
@@ -1240,7 +977,7 @@ L_FE262A:
     cmpi.b #$F2,d0
     bne L_FE2644
     bsr.w L_FE30DA
-    bra.w L_FE18F8
+    bra.w BootMenu
 L_FE2644:
     btst #$00,[RomFlags].w
     bne L_FE265E
@@ -1359,7 +1096,7 @@ L_FE274C:
 L_FE279C:
     bra.w L_FE2A74
 L_FE27A0:
-    clr.w [D_00053A].w
+    clr.w [MenuItems].w
     andi.b #$0F,[RomFlags].w
     moveq #$12,d0
     moveq #$07,d1
@@ -2034,7 +1771,7 @@ L_FE2E46:
     movem.l d1-d7/a0,-[a7]
     move.w [D_000496].w,d6
     move.w [D_000498].w,d7
-    lea [D_00053A].w,a0
+    lea [MenuItems].w,a0
     move.w [a0]+,d0
     beq L_FE2E9C
 L_FE2E5A:
@@ -2077,7 +1814,7 @@ L_FE2E9C:
     rts
 L_FE2EA2:
     movem.l d1-d6/a0,-[a7]
-    lea [D_00053A].w,a0
+    lea [MenuItems].w,a0
     move.w [a0]+,d6
 L_FE2EAC:
     movem.w [a0]+,d1-d5
@@ -2486,7 +2223,7 @@ L_FE3278:
     rts
 L_FE327A:
     movem.l d1/a2,-[a7]
-    lea [D_00053A].w,a2
+    lea [MenuItems].w,a2
     move.w [a2],d2
     mulu #$0005,d2
     add.w d2,d2
@@ -2570,7 +2307,7 @@ L_FE3342:
 L_FE336A:
     movem.l d0-d3/a0,-[a7]
     mulu #$0008,d0
-    lea [D_00053A].w,a0
+    lea [MenuItems].w,a0
     move.w [a0]+,d1
     clr.l d2
     move.l #$000003DE,d3
@@ -2595,7 +2332,7 @@ L_FE3380:
     adda.l d3,a2
     subq.w #1,d4
     bne L_FE3380
-    move.w d1,[D_00053A].w
+    move.w d1,[MenuItems].w
     movem.l [a7]+,d0-d3/a0
     rts
 L_FE33B8:
@@ -2700,7 +2437,7 @@ L_FE348A:
     addq.w #4,d6
     bra L_FE34B2
 L_FE34A0:
-    lea [D_FE3B1E,pc],a3
+    lea [FloppyImage,pc],a3
     cmpa.l a2,a3
     bne L_FE34AE
     addq.w #6,d5
@@ -3440,7 +3177,8 @@ SlotCardImage:
     .byte $FF, $FF, $FF, $FF, $FF, $FF, $E1, $01, $FF, $FF, $80, $FC, $FF, $FF, $FF, $FF
     .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $DF, $03, $63, $EA, $AD, $80
     .byte $01, $3C, $C0, $06, $15, $50, $CF, $3F, $F8
-D_FE3A3D:
+;; The wait icon, an hourglass, shown while the ROM boots or waits for a hard disk.
+WaitImage:
     .byte $FF, $FF, $FF, $61, $1F, $FF, $FF, $F8, $0F, $18, $FF, $FF, $F0, $0F, $FF, $FF
     .byte $86, $F0, $11, $FF, $FF, $88, $6D, $05, $A0, $02, $18, $80, $01, $40, $01, $4F
     .byte $F2, $CE, $80, $A8, $15, $F3, $54, $2A, $3C, $2A, $54, $14, $28, $CF, $08, $10
@@ -3448,18 +3186,21 @@ D_FE3A3D:
     .byte $46, $62, $86, $80, $02, $88, $11, $40, $61, $05, $10, $08, $A0, $11, $18, $E0
     .byte $07, $88, $0F, $FF, $FF, $86, $F0, $0F, $FF, $FF, $F0, $E1, $1F, $FF, $FF, $F8
     .byte $FF, $FF
-D_FE3A9F:
+;; A ProFile's icon, for the boot menu and its boot errors.
+ProFileImage:
     .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $00, $1F, $FF, $FF, $FF, $FF, $F8
     .byte $3F, $FF, $F0, $FF, $FF, $FF, $FC, $FF, $CC, $03, $7F, $01, $80, $CF, $03, $7F
     .byte $FC, $01, $80, $00, $3F, $FF, $FF, $FF, $FF, $FC, $1C, $FF, $60, $FF, $F3, $FF
     .byte $38, $03, $0C, $FD, $C0, $FF, $FF, $FF, $FF, $FF, $FF
-D_FE3ADA:
+;; A Lisa 2/10's built-in hard disk's icon, for the boot menu and its boot errors.
+BuiltInDiskImage:
     .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $2F, $08, $1F, $FF, $08, $FF, $FC
     .byte $10, $1F, $FF, $FF, $FC, $02, $20, $1F, $FF, $FF, $FC, $47, $F8, $20, $1F, $FF
     .byte $FF, $FC, $80, $1F, $FF, $08, $FF, $FC, $80, $1F, $FF, $FF, $FC, $80, $47, $F8
     .byte $1F, $FF, $FF, $FC, $20, $E0, $1F, $FF, $FF, $FC, $10, $FB, $08, $FF, $FF, $FF
     .byte $FF, $FF, $FF, $FF
-D_FE3B1E:
+;; A floppy drive's icon, for the boot menu.
+FloppyImage:
     .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $EF, $02, $38, $03, $FF, $04, $07
     .byte $FF, $22, $88, $3F, $FF, $F8, $11, $FE, $E8, $7F, $FF, $FC, $20, $8B, $20, $7F
     .byte $FF, $FC, $A0, $11, $FE, $3F, $FF, $F8, $08, $E3, $07, $FF, $84, $F8, $03, $FF

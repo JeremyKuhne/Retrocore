@@ -31,9 +31,9 @@ The SDK has no sources for these chips, so `roms` cannot be `sdk`, and the launc
 the dumps.
 
 Retrocore has a source of the boot ROM,
-[`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), which assembles byte for byte to revision H; its
-code is converted (the vectors, kernel tests, secondary tests, booting, the monitor and the graphics) and its data
-is named ([its log](conversions/LisaBootRom.md)), and the debugger doesn't use it yet.
+[`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), which assembles byte for byte to revision H and is
+converted throughout, from the vectors to the data ([its log](conversions/LisaBootRom.md)); the debugger doesn't use
+it yet.
 
 | Option | What it does |
 | --- | --- |

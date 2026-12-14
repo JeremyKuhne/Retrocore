@@ -1,7 +1,8 @@
+; retrocore: style=strict
 ;; LISA BOOT ROM: THE DATA
 ;;
-;; The ROM's data, from $FE37BA, after BootRom.Graphics.asm: the font, the icons, the texts and the ROM's ID and
-;; checksum.
+;; The ROM's data, $FE37BA-$FE3FFF, after BootRom.Graphics.asm: the font and the other glyphs, the key characters,
+;; the mouse pointer, the icons, the texts, and the ROM's ID and checksum at its end.
 
 ;; The font the ROM draws text with: space, minus, period, slash, the digits and the capital letters, each six
 ;; rows of eight pixels, the leftmost pixel in bit 7.
@@ -475,7 +476,7 @@ DisketteImage:
     .byte $FB, $05, $BC, $02, $80, $01, $FF, $7D, $78, $84, $CF, $01, $02, $FF, $7C, $01
     .byte $02, $84, $DF, $78, $FF, $FF, $FF, $7F, $07, $10, $FF, $FF, $FF, $80, $03, $FF
     .byte $FF, $FE, $FF, $FF, $FF, $FF
-;; The icon the results show for an unexpected exception: likely the whole Lisa, by appendix A's list.
+;; The whole Lisa, its screen, disk drives and keyboard: the icon the results show for an unexpected exception.
 SystemImage:
     .byte $FF, $0F, $03, $FF, $FF, $FF, $00, $FF, $C0, $07, $FF, $FF, $FF, $FF, $E0, $10
     .byte $0C, $FF, $FF, $F0, $30, $01, $FF, $70, $FF, $F8, $07, $80, $01, $9E, $FF, $01
@@ -486,7 +487,7 @@ SystemImage:
     .byte $FF, $FD, $86, $1F, $0A, $AA, $A8, $15, $3F, $07, $FF, $00, $FF, $FF, $FF, $F0
     .byte $03, $FF, $FF, $FF, $FC, $FF, $E0, $FF, $FF, $FF
 
-;; The power cycling alert's first line, before the interval.
+;; Before the interval, in power cycling.
 PowerCyclingText:
     .byte "POWER CYCLING AT ", 0
 
@@ -532,7 +533,7 @@ ContinueText:
     .byte "CONTINUER", 0
     .byte "WEITERMACHEN", 0
 
-;; The startup menu's title in English, French and German.
+;; The startup menu's title and its button's label in English, French and German.
 StartupFromText:
     .byte "STARTUP FROM", 0
     .byte "DEMARRER DE", 0
@@ -591,11 +592,11 @@ CountPrompt:
 TestPrompt:
     .byte "TEST ?", 0
 
-;; The monitor's prompt for what.
+;; The service mode's answer to input it doesn't take, from <What>.
 WhatPrompt:
     .byte "WHAT ?", 0
 
-; Unused.
+    ; Unused: zeros up to the ROM's ID at the end.
     .res $12
 
 ;; The ROM's ID: the copyright year and owner, the version and the revision.

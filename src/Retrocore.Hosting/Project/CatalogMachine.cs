@@ -77,6 +77,12 @@ internal sealed record CatalogMachine(string Id, string Machine, string? Model, 
     /// <returns>The machine, or null when the catalog has no such id.</returns>
     internal static CatalogMachine? Find(string id) => All.FirstOrDefault(machine => machine.Id == id);
 
+    /// <summary>
+    ///  Gets the launch option a tape the machine starts with goes in: a PET's built-in Datasette is cassette #1
+    ///  (<c>cassette1</c>), and every other machine's player is <c>cassette</c>.
+    /// </summary>
+    internal string TapeOption => Machine == "pet" ? "cassette1" : "cassette";
+
     private static CatalogMachine Of(
         string id,
         string machine,

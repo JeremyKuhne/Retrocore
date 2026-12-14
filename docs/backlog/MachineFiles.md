@@ -11,7 +11,8 @@ local data, roaming `settings.json`, and a machine in use recorded in local data
 Desktop needed them ([what there is](#what-there-is)). The media plan's sixth phase is this plan's
 [fourth](#phases). The review's [questions were decided](#decided-2026-12-11) on 2026-12-11: phase 1 now follows
 Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retired, which was done on
-2026-12-13. [Phase 1](#phases), the places, was built on 2026-12-14.
+2026-12-13. [Phase 1](#phases), the places, was built on 2026-12-14, and phase 2 was begun the same day: the machine
+file is read and written, but no host launches one yet.
 
 ## What there is
 
@@ -167,7 +168,9 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
 - `machine`, `options` and `run` are a favorite's setup: the catalog machine, its settings that differ from their
   defaults, and what it runs (a program, a source file, BASIC); `options` is left out when empty, and `run` for a
   machine that runs nothing. The host translates the catalog machine to its own machine and model options, as Start
-  Machine does now.
+  Machine does now, with the hosts' copy of the catalog, `CatalogMachine`, which a test keeps the same as the
+  extension's ([decided 2026-12-14](#decided-2026-12-14)). The variables a favorite's paths hold
+  (`${workspaceFolder}`, `${userHome}`, `${env:NAME}`) are put in by the host, as VS Code puts them in a launch.
 - `cards`, `settings` and `media` are today's saved machine, as `MachineConfiguration.Capture` writes it: the cards by
   slot, the hardware's switches by row, and each drive's medium by device id, null for an empty drive. `lock` is there
   only where the drive's choice differs from the lock the disk loads with
@@ -440,6 +443,15 @@ machine the app was showing, as local data is not backed up.
    the recovery id; `retrocore/machine/describe` and `change` on files; the host writing it as the machine changes;
    `session.json` naming the file; a project target's `machineFile`. Done when a machine file launches as its launch
    configuration did, off and running, keeping its journal under its id, and a project target launches one.
+
+   **Begun 2026-12-14.** [`MachineFile`](../../src/Retrocore.Hosting/MachineFile.cs) reads and writes the file:
+   atomically, only when what it holds changed, keeping keys it does not know, and refusing to write a newer `format`.
+   A new machine's id is a GUID; a given one, such as a launch configuration's or Retrocore Desktop's recovery id, is
+   kept. Its `Launch` gives the launch options Start Machine gives a favorite of it, from the catalog machine, its
+   `options` and its [`MachineRun`](../../src/Retrocore.Hosting/MachineRun.cs), with its id as the `recoveryId` and its
+   cards, settings and media as the `machineState`. `MachineFileTests` checks those, and that the runs and each
+   machine's tape option are the extension's. Still to come: the hosts launching, describing, changing and writing
+   machine files, `session.json` naming the file, and a project target's `machineFile`.
 3. **VS Code moves over.** The Machines view in place of Favorites, New Machine..., Recent quick starts and Save as
    Machine..., keeping the settings in step, linking launch configurations, and moving existing favorites, saved
    machines and recovery ids. Done when an existing user's favorites and saved machines open as machine files with
@@ -477,6 +489,19 @@ The review of 2026-12-10 raised five questions, which the user decided on 2026-1
 5. **Retrocore Desktop's machines become recent quick starts**, as other unsaved starts do, with **Save as Machine...**
    offered for the one it was showing, rather than machine files in the default data folder, which would be backed up
    at once but would fill it with machines the user never chose to keep.
+
+## Decided 2026-12-14
+
+Building phase 2 raised one question, which the user decided on 2026-12-14:
+
+1. **The hosts keep their own copy of the catalog**, checked against the extension's, to turn a machine file's catalog
+   machine and run into launch options. `Retrocore.Hosting`'s `CatalogMachine` already held each catalog machine's
+   launch options for projects, with a test that compares them with `machines.ts`; it gained the tape option, and
+   `MachineRun` makes the runs as `startFlow.ts` does. The other choices were a JSON file of the catalog that the
+   extension and the hosts both read, which would change the extension's build and packaging and still leave the
+   runs written twice, and machine files that keep their launch options, which would tie the file's format to the
+   debug host's launch arguments and say one thing twice in it. Retrocore Desktop's own `MachineCatalog` stays until
+   [phase 6](#phases) moves it onto machine files.
 
 ## Decisions (agreed 2026-11-14)
 

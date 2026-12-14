@@ -282,6 +282,9 @@ MenuItemBox = $000530
 ;; The screen offset of the next boot menu item's icon.
 MenuItemIcon = $000532
 
+;; The floppy drive the ROM is booting from, $00 the upper Twiggy, $80 the lower drive.
+FloppyBootDrive = $000535
+
 ;; The menu's items: a count word, then five words for each, its ID (bit 15 set while it is highlighted) and its box's
 ;; left, top, right and bottom in pixels.
 MenuItems = $00053A

@@ -117,7 +117,7 @@ The drafter's, recorded for the owner's review.
   parameter memory's checksum routines, to `$FE18F7`; the boot menu (`$FE18F8`) starts `BootRom.Code.asm`. The
   routine is `StartBoot`, not `Boot`, since the editor's lint takes the word in "Lisa Boot ROM Manual" for a name.
   Parameter memory's first byte is `ParameterMemory`.
-  Note (2026-12-14): the module now runs to `$FE1BCB`, with the boot menu (LB-D10).
+  Note (2026-12-14): the module now runs to `$FE1BCB`, with the boot menu (LB-D10), then to `$FE1ECD` (LB-D11).
 - LB-D10 (2026-12-14). The boot menu (`BootMenu`, `$FE18F8`-`$FE1BCB`) joins `BootRom.Boot.asm`, with the routines that
   add its items (`AddBootMenuItem`, `AddMenuItem`, `AddSlotMenuItems`, `CountSlotIcons`) and `FindHardDisk`, the
   parallel port handshake that section 3.0 describes; `BootRom.Code.asm` now starts at booting from a floppy disk
@@ -127,11 +127,24 @@ The drafter's, recorded for the owner's review.
   bit first, are clear (a set bit is a zero byte); then each line after the first is exclusive-ored with the line above
   as decoded. Decoded that way, four icons are named for what they show: `WaitImage` (an hourglass), `ProFileImage`,
   `BuiltInDiskImage` (a Lisa 2/10's hard disk) and `FloppyImage`, which the menu uses for every floppy drive.
+  Note (2026-12-14): booting from a floppy disk has moved to `BootRom.Boot.asm` too; `BootRom.Code.asm` now starts at
+  booting from a hard disk (LB-D11).
+- LB-D11 (2026-12-14). Booting from a floppy disk (`BootFromFloppy`, `$FE1BCC`-`$FE1ECD`) joins `BootRom.Boot.asm`, with
+  its error display (`FloppyBootError`), the handlers that catch boot code failing as it starts (`FloppyBootFault`,
+  `FloppyBootException`, which `SetBootVectors` installs), `RunBootCode`, which the hard disk and slot boots also use,
+  and the floppy controller's commands (`ReadFloppySector`, `WaitFloppyCommand`, `WaitFloppyInterrupt`,
+  `ClearFloppyInterrupts`, `EjectFloppy`, `DisableFloppyInterrupts`); `BootRom.Code.asm` now starts at booting from a
+  hard disk (`$FE1ECE`). Error codes in the code are hexadecimal and the manual's decimal: $07 is 7 (disk not clamped,
+  no disk), $17 is 23 (a read error), $26 is 38 (a bad header), $27 is 39 (a timeout) and $4B is 75 (the boot failed).
+  The commands' codes are the hardware manual's (LHRM83, figures 2-6 and 2-7), but its drive select byte is the other
+  way round from the ROM's, which uses $00 for the upper drive and $80 for the lower. Two more icons are named, decoded
+  as LB-D10 describes: `InsertDisketteImage`, a diskette going into a drive, and `DisketteImage`, appendix A's diskette.
+  The drive being booted is `FloppyBootDrive`.
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: the rest of booting (the floppy and hard
-  disk reads, slot cards and power cycling), the monitor and the graphics; the routines' contracts worked out from
+- Naming and documenting the code, module by module, each to `style=strict`: the rest of booting (the hard disk reads,
+  slot cards and power cycling), the monitor and the graphics; the routines' contracts worked out from
   the code, not copied from appendix C.
 - The icons: which icon each of the unnamed ones is (appendix A lists them), decoding them as LB-D10 describes.
 - The variables above `$0480` and at `$0300`, still `D_` names.

@@ -1,10 +1,10 @@
 ; retrocore: style=strict
 ;; LISA BOOT ROM: BOOTING
 ;;
-;; Booting (LBRM84, section 3.0), from $FE16DE, so far to $FE1BCB: choosing the boot device, from a key sequence,
+;; Booting (LBRM84, section 3.0), from $FE16DE, so far to $FE1ECD: choosing the boot device, from a key sequence,
 ;; parameter memory, the I/O slots or the drives attached, and going to the code that boots from it; parameter
-;; memory's checksum; and the boot menu. From reading a floppy disk's boot block on, booting is still in
-;; BootRom.Code.asm.
+;; memory's checksum; the boot menu; and booting from a floppy disk, with the floppy controller's commands. From
+;; booting from a hard disk on, booting is still in BootRom.Code.asm.
 
 ;; Boots (LBRM84, section 3.0): clears the power-up status, then chooses the boot device and boots from it.
 .proc StartBoot
@@ -93,7 +93,7 @@
     bne NotDevice1
     move.b #$80,d0
     Floppy:
-    bra.w L_FE1BCC
+    bra.w BootFromFloppy
     NotDevice1:
     cmpi.b #$02,d0
     beq HardDisk
@@ -427,7 +427,7 @@ WriteChecksum:
     tst.b d2
     beq Result
     clr.l d0
-    bsr.w L_FE1EA6
+    bsr.w ShowWait
     bsr.w L_FE212A
     movem.l d0/a0,-[a7]
     bsr.w L_FE30DA
@@ -592,5 +592,395 @@ WriteChecksum:
     moveq #$01,d3
     Done:
     movem.l [a7]+,d0/d2
+    rts
+.endproc
+
+
+;; Boots from a floppy drive (LBRM84, section 3.0): shows <WaitImage>, enables the drive's interrupts, clears any
+;; pending, and reads track 0, sector 0's header and data to <BootLoad>; then, if the header holds the boot file ID
+;; $AAAA, runs it, an exception while it starts going to <FloppyBootFault> or <FloppyBootException>. After a read that
+;; fails other than by timing out, or a header without the ID, it reads track 1 and then track 0 again; a failure there,
+;; or still no ID (error 38, a bad header), goes to <FloppyBootError>, as does the first read timing out, the controller
+;; not taking the interrupt mask command or its interrupt staying pending, as error 39. A bus error reaching the
+;; controller goes to <FloppyBusError>.
+;; In: d0 = the drive, $00 the upper Twiggy, $80 the lower drive (a Twiggy or the Sony drive)
+.proc BootFromFloppy
+    lea [FloppyBusError,pc],a3
+    move.l a3,[BusErrorVector].w
+    move.b d0,[FloppyBootDrive].w
+    bsr.w ShowWait
+    movea.l #FloppyShared,a0
+    movea.l #BootLoad - 12,a1
+    movea.l #BootLoad,a2
+    clr.l d1
+    andi.l #$000000FF,d0
+    tst.w d0
+    bne Lower
+    move.b #$08,[$0002,a0]
+    bra Command
+    Lower:
+    move.b #$80,[$0002,a0]
+
+    ; The drive into D1's high byte, with side, sector and track 0; then its interrupts on.
+    Command:
+    ror.l #8,d0
+    or.l d0,d1
+    move.b #$86,[a0]
+    bsr.w WaitFloppyCommand
+    bcs.w FloppyBootError
+    movea.l #KeyboardVia,a3
+    bclr #$04,[$0004,a3]
+    bsr.w ClearFloppyInterrupts
+    bcs.w FloppyBootError
+    clr.w d0
+    bsr.w ReadBootSector
+    bcc CheckId
+    cmpi.b #$27,d0
+    beq.w FloppyBootError::Error
+    bra Retry
+    CheckId:
+    move.w [$0004,a1],d0
+    cmpi.w #$AAAA,d0
+    beq Found
+    Retry:
+    move.b #$01,d1
+    clr.w d0
+    bsr.w ReadBootSector
+    bcs FloppyBootError::Error
+    clr.b d1
+    clr.w d0
+    bsr.w ReadBootSector
+    bcs FloppyBootError::Error
+    move.w [$0004,a1],d0
+    cmpi.w #$AAAA,d0
+    beq Found
+    moveq #$26,d0
+    bra FloppyBootError::Error
+    Found:
+    clr.l [DeviceError].w
+    lea [FloppyBootFault,pc],a3
+    lea [FloppyBootException,pc],a4
+    bsr.w SetBootVectors
+    movea.l #BootLoad,a2
+    ; Falls into RunBootCode.
+.endproc
+
+;; Runs loaded boot code: resets the COPS, clearing <CopsResetCodes>' first byte, and jumps to it, D0 and A0 as they
+;; were.
+;; In: a2 = the code
+.proc RunBootCode
+    movem.l d0/a0,-[a7]
+    bsr.w HoldCopsReset
+    bsr.w ReleaseCopsReset
+    clr.b [CopsResetCodes].w
+    movem.l [a7]+,d0/a0
+    jmp [a2]
+.endproc
+
+;; A floppy boot's error: notes it in <DeviceError>; then, unless the error is 39 (a timeout), clears the controller's
+;; interrupts, notes three of its bytes (shared memory bytes $5D, $62 and $2C) in <DeviceErrorData> if that worked, and
+;; either way ejects the disk and turns the drives' interrupts off. Then, for error 7 (no disk), shows
+;; <InsertDisketteImage>; otherwise shows <DisketteImage> for errors 23 (a read error), 38 (a bad header) and 75 (the
+;; boot code failed), or <IoBoardImage>, and the error code; on a Lisa 1 a diskette's icon has the drive's number.
+;; Either way it sounds three high tones and goes on to the monitor. Entered here, the error is 39, the controller
+;; timing out.
+.proc FloppyBootError
+    moveq #$27,d0
+
+    ; Entered here: D0 = the error.
+    Error:
+    move.b d0,[DeviceError].w
+    cmpi.b #$27,d0
+    beq Show
+    bsr.w ClearFloppyInterrupts
+    bcs Eject
+    move.b [$00BA,a0],[DeviceErrorData + 1].w
+    move.b [$00C4,a0],[DeviceErrorData].w
+    move.b [$0058,a0],[DeviceErrorData + 2].w
+
+    ; Entered here after the boot code failed, its error noted.
+    Eject:
+    bsr.w EjectFloppy
+    bsr.w DisableFloppyInterrupts
+    Show:
+    bsr.w SetBusErrorHandler
+    bsr.w FloppyErrorIcon
+    move.b [DeviceError].w,d0
+    cmpi.b #$07,d0
+    bne NotInserted
+    lea [InsertDisketteImage,pc],a2
+    bsr.w L_FE352C
+    movea.w #$287E,a5
+    bsr.w L_FE3464
+    bra.w L_FE1F3E
+    NotInserted:
+    cmpi.b #$17,d0
+    beq Diskette
+    cmpi.b #$26,d0
+    beq Diskette
+    cmpi.b #$4B,d0
+    bne IoBoard
+    Diskette:
+    bsr.w L_FE3450
+    bra Code
+    IoBoard:
+    lea [IoBoardImage,pc],a2
+    bsr.w L_FE34DA
+    Code:
+    bra.w L_FE1F3A
+.endproc
+
+;; While floppy boot code starts, a bus or address error: saves its extra words, then as <FloppyBootException>.
+FloppyBootFault:
+    lea [FloppyBootException,pc],a4
+    bra SaveFaultWords
+
+;; While floppy boot code starts, another exception: saves it and notes error 75 (the boot failed), then
+;; <FloppyBootFailed>.
+FloppyBootException:
+    lea [FloppyBootFailed,pc],a4
+    bra BootCodeFailed
+
+;; Floppy boot code failed: ejects the disk and shows the error. A0 still holds what <SetVectors> left
+;; (<Exceptions::LineAOrF>), not <FloppyShared>, so the command clearing the controller's interrupts goes there, not to
+;; the controller; the wait that follows sets A0 for the rest.
+FloppyBootFailed:
+    bra FloppyBootError::Eject
+
+;; Saves a bus or address error's extra words, its function code, address and instruction, from the stack, then goes
+;; on.
+;; In: a4 = where to go on
+.proc SaveFaultWords
+    move.w [a7]+,[ExceptionFunctionCode].w
+    move.l [a7]+,[ExceptionAddress].w
+    move.w [a7]+,[ExceptionInstruction].w
+    jmp [a4]
+.endproc
+
+;; Saves an exception from the stack, its status and PC, and the registers; resets the stack and the vectors; and notes
+;; error 75 (the boot failed) in <DeviceError>; then goes on.
+;; In: a4 = where to go on
+.proc BootCodeFailed
+    move.w [a7]+,[ExceptionStatus].w
+    move.l [a7]+,[ExceptionPc].w
+    bsr.w SaveRegisters
+    movea.w #InitialStack,a7
+    bsr.w SetVectors
+    moveq #$4B,d0
+    move.b d0,[DeviceError].w
+    jmp [a4]
+.endproc
+
+;; Turns both floppy drives' interrupts off, clearing interrupt mask bits $88 (command $87).
+;; Out: carry = set if the controller didn't take the command; a0 = <FloppyShared>
+.proc DisableFloppyInterrupts
+    movea.l #FloppyShared,a0
+    move.b #$88,[$0002,a0]
+    move.b #$87,[a0]
+    bsr.w WaitFloppyCommand
+    rts
+.endproc
+
+;; The icon for a floppy boot's error and the drive's number, 1 for the upper drive, 2 for the lower.
+;; Out: d1 = the number; a2 = <DisketteImage>
+.proc FloppyErrorIcon
+    lea [DisketteImage,pc],a2
+    move.b [FloppyBootDrive].w,d1
+    tst.b d1
+    bne Lower
+    moveq #$01,d1
+    bra Done
+    Lower:
+    moveq #$02,d1
+    Done:
+    rts
+.endproc
+
+;; Reads a floppy sector as <ReadFloppySector> does, with the boot's timeout, $C00000 polls.
+.proc ReadBootSector
+    move.l #$00C00000,d2
+    ; Falls into ReadFloppySector.
+.endproc
+
+;; Reads a floppy sector (LBRM84, appendix C), interrupts masked: clears a pending interrupt, has the controller read
+;; (RWTS command $81, read $00), waits for its interrupt, takes its error status and clears its interrupts ($CC);
+;; then, without an error, copies the sector's 12-byte header (shared memory bytes $1F4 on) and 512 bytes of data
+;; (bytes $200 on).
+;; In: d0 = the speed; d1 = the drive, side, sector and track, a byte each from the high one; d2 = the timeout, in
+;;     polls; a0 = <FloppyShared>; a1 = where the header goes; a2 = where the data goes
+;; Out: carry = set if it failed; d0 = 0, the controller's error, or 39 if it timed out
+;; Keeps: d1-d3, a1-a4
+.proc ReadFloppySector
+    movem.l d3/a1-a4,-[a7]
+    move sr,-[a7]
+    ori #$0700,sr
+    bsr.w ClearPendingFloppyInterrupts
+    movep.l d1,[$0004,a0]
+    move.b d0,[$000C,a0]
+    clr.b [$0002,a0]
+    move.b #$81,[a0]
+    bsr.w WaitFloppyInterrupt
+    bcs Timeout
+    move.b [$0010,a0],d0
+    move.b #$CC,[$0002,a0]
+    move.b #$85,[a0]
+    bsr WaitFloppyCommand
+    bcs Timeout
+    tst.b d0
+    bne Failed
+    lea [$03E8,a0],a4
+    movep.l [$0000,a4],d3
+    move.l d3,[a1]+
+    movep.l [$0008,a4],d3
+    move.l d3,[a1]+
+    movep.l [$0010,a4],d3
+    move.l d3,[a1]+
+    lea [$0400,a0],a4
+    move.w #$001F,d0
+    Copy:
+    movep.l [$0000,a4],d3
+    move.l d3,[a2]+
+    movep.l [$0008,a4],d3
+    move.l d3,[a2]+
+    movep.l [$0010,a4],d3
+    move.l d3,[a2]+
+    movep.l [$0018,a4],d3
+    move.l d3,[a2]+
+    adda.w #$0020,a4
+    dbf d0,Copy
+    bra Read
+    Timeout:
+    moveq #$27,d0
+    Failed:
+    move [a7]+,sr
+    ori #$01,ccr
+    bra Done
+    Read:
+    move [a7]+,sr
+    clr.l d0
+    Done:
+    movem.l [a7]+,d3/a1-a4
+    rts
+.endproc
+
+;; Waits for the floppy controller to take a command, its byte 0 back to 0, at most $120000 polls, polling byte 0 only
+;; while DSKDIAG (the parallel port VIA's PB6, made an input) is high.
+;; Out: carry = set if it timed out; a0 = <FloppyShared>
+;; Keeps: d3, a3
+.proc WaitFloppyCommand
+    movem.l d3/a3,-[a7]
+    move.l #$00120000,d3
+    movea.l #FloppyShared,a0
+    movea.l #ParallelVia,a3
+    andi.b #$BF,[$0010,a3]
+    Poll:
+    tst.b [a0]
+    beq Done
+    Diagnostic:
+    btst #$06,[a3]
+    bne Next
+    subq.l #1,d3
+    bne Diagnostic
+    bra TimedOut
+    Next:
+    subq.l #1,d3
+    bne Poll
+    TimedOut:
+    ori #$01,ccr
+    Done:
+    movem.l [a7]+,d3/a3
+    rts
+.endproc
+
+;; Waits for the floppy controller's interrupt, the keyboard VIA's PB4 high.
+;; In: d2 = the timeout, in polls
+;; Out: carry = set if it timed out (left as it was if PB4 is already high); a3 = <KeyboardVia>
+.proc WaitFloppyInterrupt
+    move.l d2,d3
+    movea.l #KeyboardVia,a3
+    Poll:
+    btst #$04,[a3]
+    bne Done
+    subq.l #1,d3
+    bne Poll
+    ori #$01,ccr
+    Done:
+    rts
+.endproc
+
+;; Ejects the disk: clears the controller's interrupts, has it unclamp the disk (RWTS command $81, unclamp $02), waits
+;; for its interrupt, $180000 polls, and clears its interrupts again.
+;; In: a0 = <FloppyShared>
+;; Out: carry = set if it failed
+.proc EjectFloppy
+    bsr ClearFloppyInterrupts
+    bcs Done
+    move.l #$00180000,d2
+    move.b #$02,[$0002,a0]
+    move.b #$81,[a0]
+    bsr WaitFloppyInterrupt
+    bcs Done
+    bsr ClearFloppyInterrupts
+    Done:
+    rts
+.endproc
+
+;; Clears all the floppy controller's interrupts (command $85, $FF), then waits, 25 polls, for the keyboard VIA's PB4
+;; to go low; whether the controller took the command isn't checked.
+;; In: a0 = <FloppyShared>
+;; Out: carry = set if PB4 stayed high; a3 = <KeyboardVia>
+.proc ClearFloppyInterrupts
+    move.b #$FF,[$0002,a0]
+    move.b #$85,[a0]
+    bsr WaitFloppyCommand
+    movea.l #KeyboardVia,a3
+    moveq #$19,d3
+    Poll:
+    btst #$04,[a3]
+    beq Done
+    subq.w #1,d3
+    bne Poll
+    ori #$01,ccr
+    Done:
+    rts
+.endproc
+
+;; Clears the floppy controller's interrupts if one is pending (the keyboard VIA's PB4 high).
+;; In: a0 = <FloppyShared>
+.proc ClearPendingFloppyInterrupts
+    movea.l #KeyboardVia,a3
+    btst #$04,[a3]
+    beq Done
+    bsr ClearFloppyInterrupts
+    Done:
+    rts
+.endproc
+
+;; Shows <WaitImage>.
+;; Out: a2 = <WaitImage>
+.proc ShowWait
+    lea [WaitImage,pc],a2
+    bsr.w L_FE352C
+    rts
+.endproc
+
+;; Points the exception vectors at boot handlers while boot code starts: bus and address errors (vectors 2 and 3) at
+;; one, vectors 4 to 23 and 32 to 63 (the traps and those after) at another.
+;; In: a3 = the bus and address error handler; a4 = the other handler
+.proc SetBootVectors
+    movea.w #$0008,a0
+    move.l a3,[a0]+
+    move.l a3,[a0]+
+    moveq #$14,d1
+    Low:
+    move.l a4,[a0]+
+    subq.w #1,d1
+    bne Low
+    movea.w #$0080,a0
+    moveq #$20,d1
+    High:
+    move.l a4,[a0]+
+    subq.w #1,d1
+    bne High
     rts
 .endproc

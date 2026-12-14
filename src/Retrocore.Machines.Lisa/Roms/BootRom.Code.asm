@@ -1,6 +1,6 @@
 ;; LISA BOOT ROM: BOOTING FROM A DEVICE, THE MONITOR AND GRAPHICS
 ;;
-;; The ROM from booting from a floppy disk on, after BootRom.Boot.asm. Most of its labels are still the addresses the
+;; The ROM from booting from a hard disk on, after BootRom.Boot.asm. Most of its labels are still the addresses the
 ;; disassembler gave them; the routines the jump table reaches are named after the manual's descriptions of them
 ;; (LBRM84, section 5.0 and appendix C).
 
@@ -27,291 +27,9 @@ D_000526 = $000526
 D_000528 = $000528
 D_00052C = $00052C
 D_00052E = $00052E
-D_000535 = $000535
 
-L_FE1BCC:
-    lea [FloppyBusError,pc],a3
-    move.l a3,[BusErrorVector].w
-    move.b d0,[D_000535].w
-    bsr.w L_FE1EA6
-    movea.l #$00FCC001,a0
-    movea.l #BootLoad - 12,a1
-    movea.l #BootLoad,a2
-    clr.l d1
-    andi.l #$000000FF,d0
-    tst.w d0
-    bne L_FE1C02
-    move.b #$08,[$0002,a0]
-    bra L_FE1C08
-L_FE1C02:
-    move.b #$80,[$0002,a0]
-L_FE1C08:
-    ror.l #8,d0
-    or.l d0,d1
-    move.b #$86,[a0]
-    bsr.w L_FE1E04
-    bcs.w L_FE1C98
-    movea.l #KeyboardVia,a3
-    bclr #$04,[$0004,a3]
-    bsr.w L_FE1E72
-    bcs.w L_FE1C98
-    clr.w d0
-    bsr.w L_FE1D70
-    bcc L_FE1C3E
-    cmpi.b #$27,d0
-    beq.w L_FE1C9A
-    bra L_FE1C48
-L_FE1C3E:
-    move.w [$0004,a1],d0
-    cmpi.w #$AAAA,d0
-    beq L_FE1C6C
-L_FE1C48:
-    move.b #$01,d1
-    clr.w d0
-    bsr.w L_FE1D70
-    bcs L_FE1C9A
-    clr.b d1
-    clr.w d0
-    bsr.w L_FE1D70
-    bcs L_FE1C9A
-    move.w [$0004,a1],d0
-    cmpi.w #$AAAA,d0
-    beq L_FE1C6C
-    moveq #$26,d0
-    bra L_FE1C9A
-L_FE1C6C:
-    clr.l [DeviceError].w
-    lea [D_FE1D0E,pc],a3
-    lea [D_FE1D14,pc],a4
-    bsr.w L_FE1EB0
-    movea.l #BootLoad,a2
-L_FE1C82:
-    movem.l d0/a0,-[a7]
-    bsr.w HoldCopsReset
-    bsr.w ReleaseCopsReset
-    clr.b [CopsResetCodes].w
-    movem.l [a7]+,d0/a0
-    jmp [a2]
-L_FE1C98:
-    moveq #$27,d0
-L_FE1C9A:
-    move.b d0,[DeviceError].w
-    cmpi.b #$27,d0
-    beq L_FE1CC4
-    bsr.w L_FE1E72
-    bcs L_FE1CBC
-    move.b [$00BA,a0],[DeviceErrorData + 1].w
-    move.b [$00C4,a0],[DeviceErrorData].w
-    move.b [$0058,a0],[DeviceErrorData + 2].w
-L_FE1CBC:
-    bsr.w L_FE1E56
-    bsr.w L_FE1D46
-L_FE1CC4:
-    bsr.w SetBusErrorHandler
-    bsr.w L_FE1D5C
-    move.b [DeviceError].w,d0
-    cmpi.b #$07,d0
-    bne L_FE1CEA
-    lea [D_FE3B56,pc],a2
-    bsr.w L_FE352C
-    movea.w #$287E,a5
-    bsr.w L_FE3464
-    bra.w L_FE1F3E
-L_FE1CEA:
-    cmpi.b #$17,d0
-    beq L_FE1CFC
-    cmpi.b #$26,d0
-    beq L_FE1CFC
-    cmpi.b #$4B,d0
-    bne L_FE1D02
-L_FE1CFC:
-    bsr.w L_FE3450
-    bra L_FE1D0A
-L_FE1D02:
-    lea [IoBoardImage,pc],a2
-    bsr.w L_FE34DA
-L_FE1D0A:
-    bra.w L_FE1F3A
-D_FE1D0E:
-    lea [D_FE1D14,pc],a4
-    bra L_FE1D1C
-D_FE1D14:
-    lea [D_FE1D1A,pc],a4
-    bra L_FE1D2A
-D_FE1D1A:
-    bra L_FE1CBC
-L_FE1D1C:
-    move.w [a7]+,[ExceptionFunctionCode].w
-    move.l [a7]+,[ExceptionAddress].w
-    move.w [a7]+,[ExceptionInstruction].w
-    jmp [a4]
-L_FE1D2A:
-    move.w [a7]+,[ExceptionStatus].w
-    move.l [a7]+,[ExceptionPc].w
-    bsr.w SaveRegisters
-    movea.w #InitialStack,a7
-    bsr.w SetVectors
-    moveq #$4B,d0
-    move.b d0,[DeviceError].w
-    jmp [a4]
-L_FE1D46:
-    movea.l #$00FCC001,a0
-    move.b #$88,[$0002,a0]
-    move.b #$87,[a0]
-    bsr.w L_FE1E04
-    rts
-L_FE1D5C:
-    lea [D_FE3D1E,pc],a2
-    move.b [D_000535].w,d1
-    tst.b d1
-    bne L_FE1D6C
-    moveq #$01,d1
-    bra L_FE1D6E
-L_FE1D6C:
-    moveq #$02,d1
-L_FE1D6E:
-    rts
-L_FE1D70:
-    move.l #$00C00000,d2
-ReadFloppySector:
-    movem.l d3/a1-a4,-[a7]
-    move sr,-[a7]
-    ori #$0700,sr
-    bsr.w L_FE1E96
-    movep.l d1,[$0004,a0]
-    move.b d0,[$000C,a0]
-    clr.b [$0002,a0]
-    move.b #$81,[a0]
-    bsr.w L_FE1E3E
-    bcs L_FE1DF0
-    move.b [$0010,a0],d0
-    move.b #$CC,[$0002,a0]
-    move.b #$85,[a0]
-    bsr L_FE1E04
-    bcs L_FE1DF0
-    tst.b d0
-    bne L_FE1DF2
-    lea [$03E8,a0],a4
-    movep.l [$0000,a4],d3
-    move.l d3,[a1]+
-    movep.l [$0008,a4],d3
-    move.l d3,[a1]+
-    movep.l [$0010,a4],d3
-    move.l d3,[a1]+
-    lea [$0400,a0],a4
-    move.w #$001F,d0
-L_FE1DCE:
-    movep.l [$0000,a4],d3
-    move.l d3,[a2]+
-    movep.l [$0008,a4],d3
-    move.l d3,[a2]+
-    movep.l [$0010,a4],d3
-    move.l d3,[a2]+
-    movep.l [$0018,a4],d3
-    move.l d3,[a2]+
-    adda.w #$0020,a4
-    dbf d0,L_FE1DCE
-    bra L_FE1DFA
-L_FE1DF0:
-    moveq #$27,d0
-L_FE1DF2:
-    move [a7]+,sr
-    ori #$01,ccr
-    bra L_FE1DFE
-L_FE1DFA:
-    move [a7]+,sr
-    clr.l d0
-L_FE1DFE:
-    movem.l [a7]+,d3/a1-a4
-    rts
-L_FE1E04:
-    movem.l d3/a3,-[a7]
-    move.l #$00120000,d3
-    movea.l #$00FCC001,a0
-    movea.l #ParallelVia,a3
-    andi.b #$BF,[$0010,a3]
-L_FE1E20:
-    tst.b [a0]
-    beq L_FE1E38
-L_FE1E24:
-    btst #$06,[a3]
-    bne L_FE1E30
-    subq.l #1,d3
-    bne L_FE1E24
-    bra L_FE1E34
-L_FE1E30:
-    subq.l #1,d3
-    bne L_FE1E20
-L_FE1E34:
-    ori #$01,ccr
-L_FE1E38:
-    movem.l [a7]+,d3/a3
-    rts
-L_FE1E3E:
-    move.l d2,d3
-    movea.l #KeyboardVia,a3
-L_FE1E46:
-    btst #$04,[a3]
-    bne L_FE1E54
-    subq.l #1,d3
-    bne L_FE1E46
-    ori #$01,ccr
-L_FE1E54:
-    rts
-L_FE1E56:
-    bsr L_FE1E72
-    bcs L_FE1E70
-    move.l #$00180000,d2
-    move.b #$02,[$0002,a0]
-    move.b #$81,[a0]
-    bsr L_FE1E3E
-    bcs L_FE1E70
-    bsr L_FE1E72
-L_FE1E70:
-    rts
-L_FE1E72:
-    move.b #$FF,[$0002,a0]
-    move.b #$85,[a0]
-    bsr L_FE1E04
-    movea.l #KeyboardVia,a3
-    moveq #$19,d3
-L_FE1E86:
-    btst #$04,[a3]
-    beq L_FE1E94
-    subq.w #1,d3
-    bne L_FE1E86
-    ori #$01,ccr
-L_FE1E94:
-    rts
-L_FE1E96:
-    movea.l #KeyboardVia,a3
-    btst #$04,[a3]
-    beq L_FE1EA4
-    bsr L_FE1E72
-L_FE1EA4:
-    rts
-L_FE1EA6:
-    lea [WaitImage,pc],a2
-    bsr.w L_FE352C
-    rts
-L_FE1EB0:
-    movea.w #$0008,a0
-    move.l a3,[a0]+
-    move.l a3,[a0]+
-    moveq #$14,d1
-L_FE1EBA:
-    move.l a4,[a0]+
-    subq.w #1,d1
-    bne L_FE1EBA
-    movea.w #$0080,a0
-    moveq #$20,d1
-L_FE1EC6:
-    move.l a4,[a0]+
-    subq.w #1,d1
-    bne L_FE1EC6
-    rts
 L_FE1ECE:
-    bsr L_FE1EA6
+    bsr ShowWait
     movea.l #BootLoad - 20,a1
     movea.l #BootLoad,a2
     clr.l d1
@@ -328,9 +46,9 @@ L_FE1ECE:
 L_FE1EFC:
     lea [D_FE1F5E,pc],a3
     lea [D_FE1F66,pc],a4
-    bsr L_FE1EB0
+    bsr SetBootVectors
     movea.l #BootLoad,a2
-    bra.w L_FE1C82
+    bra.w RunBootCode
 L_FE1F10:
     cmpi.b #$03,[SystemType].w
     beq L_FE1F1E
@@ -359,10 +77,10 @@ L_FE1F3E:
     bra.w L_FE259C
 D_FE1F5E:
     lea [D_FE1F66,pc],a4
-    bra.w L_FE1D1C
+    bra.w SaveFaultWords
 D_FE1F66:
     lea [D_FE1F6E,pc],a4
-    bra.w L_FE1D2A
+    bra.w BootCodeFailed
 D_FE1F6E:
     bra L_FE1F10
 ReadHardDiskBlock:
@@ -566,13 +284,13 @@ L_FE215E:
     bpl L_FE219E
     cmpi.w #$FFFF,d1
     beq L_FE219E
-    bsr.w L_FE1EA6
+    bsr.w ShowWait
     movea.l a1,a2
     bsr L_FE21CC
     bcs L_FE21A2
     move.b [BootDevice].w,d0
     movea.l #$00020002,a2
-    bra.w L_FE1C82
+    bra.w RunBootCode
 D_FE2194:
     moveq #$5A,d0
     move.l a5,[BusErrorVector].w
@@ -716,7 +434,7 @@ L_FE22EA:
 L_FE2324:
     clr.l d1
     moveq #$2D,d4
-    bsr.w L_FE1E72
+    bsr.w ClearFloppyInterrupts
     bcs L_FE2344
     bsr.w L_FE247E
     bcs L_FE2344
@@ -740,7 +458,7 @@ L_FE2364:
     bsr.w L_FE2510
     move.b #$88,[$0002,a0]
     move.b #$87,[a0]
-    bsr.w L_FE1E04
+    bsr.w WaitFloppyCommand
 L_FE2376:
     lea [PowerCyclingText,pc],a3
     bsr.w L_FE3700
@@ -780,7 +498,7 @@ L_FE23E8:
     movep.l d0,[$0000,a1]
     movea.l #$00FCC001,a0
     move.b #$89,[a0]
-    bsr.w L_FE1E04
+    bsr.w WaitFloppyCommand
     bcs L_FE245E
     moveq #$2D,d0
     bsr.w SendCopsCommand
@@ -831,7 +549,7 @@ L_FE247C:
 L_FE247E:
     move.b #$88,[$0002,a0]
     move.b #$86,[a0]
-    bsr.w L_FE1E04
+    bsr.w WaitFloppyCommand
     bcs L_FE24C4
     bclr #$04,[$0004,a3]
     move.l #$00C00000,d2
@@ -839,10 +557,10 @@ L_FE249A:
     movep.l d1,[$0004,a0]
     clr.b [$0002,a0]
     move.b #$81,[a0]
-    bsr.w L_FE1E3E
+    bsr.w WaitFloppyInterrupt
     bcs L_FE24C2
     move.b [$0010,a0],d0
-    bsr.w L_FE1E72
+    bsr.w ClearFloppyInterrupts
     bcs L_FE24C2
     tst.b d0
     bne L_FE24C4
@@ -899,7 +617,7 @@ Monitor:
 ;; The monitor, with the registers already saved.
 EnterMonitor:
     movem.l d0/a2-a3,-[a7]
-    bsr.w L_FE1D46
+    bsr.w DisableFloppyInterrupts
     bsr.w HoldCopsReset
     bsr.w ReleaseCopsReset
     bsr.w L_FE2FCC
@@ -1742,11 +1460,11 @@ L_FE2DD8:
     movea.l #$00FCC001,a0
     bsr L_FE2E2A
     clr.b [$0004,a0]
-    bsr.w L_FE1E56
+    bsr.w EjectFloppy
     move.b #$80,[$0004,a0]
-    bsr.w L_FE1E56
+    bsr.w EjectFloppy
     move.b #$89,[a0]
-    bsr.w L_FE1E04
+    bsr.w WaitFloppyCommand
 L_FE2E00:
     lea [D_FE2E08,pc],a4
     bra.w SetContrastOff
@@ -1763,7 +1481,7 @@ D_FE2E08:
 L_FE2E2A:
     move.b #$88,[$0002,a0]
     move.b #$86,[a0]
-    bsr.w L_FE1E04
+    bsr.w WaitFloppyCommand
     movea.l #KeyboardVia,a3
     bclr #$04,[$0004,a3]
     rts
@@ -2430,7 +2148,7 @@ L_FE347A:
 L_FE348A:
     tst.b [SystemType].w
     bne L_FE34D6
-    lea [D_FE3D1E,pc],a3
+    lea [DisketteImage,pc],a3
     cmpa.l a2,a3
     bne L_FE34A0
     addi.w #$0012,d5
@@ -3205,7 +2923,8 @@ FloppyImage:
     .byte $FF, $22, $88, $3F, $FF, $F8, $11, $FE, $E8, $7F, $FF, $FC, $20, $8B, $20, $7F
     .byte $FF, $FC, $A0, $11, $FE, $3F, $FF, $F8, $08, $E3, $07, $FF, $84, $F8, $03, $FF
     .byte $02, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-D_FE3B56:
+;; The icon asking for a diskette: one going into a drive.
+InsertDisketteImage:
     .byte $FF, $79, $07, $FE, $0F, $C6, $FF, $7F, $FF, $F0, $71, $FF, $FF, $F8, $0A, $18
     .byte $AA, $AA, $A8, $FA, $AA, $AA, $F6, $A0, $60, $E3, $03, $C0, $07, $38, $04, $20
     .byte $06, $08, $10, $FF, $F3, $08, $10, $3C, $04, $20, $03, $C0, $FF, $FF, $FF, $FF
@@ -3244,7 +2963,8 @@ D_FE3CD6:
     .byte $1B, $CF, $0D, $80, $F3, $06, $C0, $3C, $03, $60, $01, $B0, $DF, $D8, $F7, $6C
     .byte $7D, $36, $1B, $9F, $0D, $80, $E7, $06, $C0, $79, $03, $60, $01, $BE, $B0, $D8
     .byte $EF, $6C, $FB, $36, $3E, $1B, $0E, $80
-D_FE3D1E:
+;; A diskette's icon, for floppy boot errors (LBRM84, appendix A).
+DisketteImage:
     .byte $FF, $FF, $FF, $FF, $1F, $03, $FF, $FF, $86, $F8, $07, $FF, $FF, $F4, $EF, $0A
     .byte $FB, $05, $BC, $02, $80, $01, $FF, $7D, $78, $84, $CF, $01, $02, $FF, $7C, $01
     .byte $02, $84, $DF, $78, $FF, $FF, $FF, $7F, $07, $10, $FF, $FF, $FF, $80, $03, $FF

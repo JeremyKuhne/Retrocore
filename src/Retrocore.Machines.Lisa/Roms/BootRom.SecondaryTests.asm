@@ -1451,7 +1451,7 @@ ResetScc:
     move.b d0,[TEST_BYTE,a0]
     cmp.b [TEST_BYTE,a0],d0
     bne Failed
-    bsr.w L_FE1D46
+    bsr.w DisableFloppyInterrupts
     bcc Passed
     Failed:
     bset #StatusBit::FLOPPY_ERROR,d7

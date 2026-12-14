@@ -76,10 +76,16 @@ public class StepHoldTests
                     ["breakpoints"] = new JsonArray(new JsonObject
                     {
                         ["dataId"] = "mem:FF40:1", ["accessType"] = "write", ["hitCondition"] = "2"
+                    }, new JsonObject
+                    {
+                        ["dataId"] = "mem:10000:1", ["accessType"] = "write"
                     })
                 });
 
                 (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
+                // An id past a 16-bit CPU's addresses names nothing.
+                (set["breakpoints"]?[1]?["verified"]?.GetValue<bool>()).Should().BeFalse();
+                (set["breakpoints"]?[1]?["message"]?.GetValue<string>()).Should().Contain("'mem:10000:1' is not a Retrocore data breakpoint.");
             }
 
             if (breakAfterHold)

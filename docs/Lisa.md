@@ -86,4 +86,6 @@ Retrocore Memory shows the 68000's 16M a 64K window at a time, with six-digit ad
 opens at is in, such as the boot ROM's at `$FE0000`. Going to an address in another window opens that window in its
 place.
 
-Still to come: data breakpoints past `$FFFF`, and the `;; Keeps:` contracts, which the Lisa does not check yet.
+Data breakpoints watch any of the 68000's addresses, a word read or write matching either of its bytes.
+
+Still to come: the `;; Keeps:` contracts, which the Lisa does not check yet.

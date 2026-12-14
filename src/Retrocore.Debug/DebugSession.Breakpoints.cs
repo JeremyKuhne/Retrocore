@@ -703,6 +703,16 @@ internal sealed partial class DebugSession
                     // Before launch there is no machine to name the bank; launch sets the breakpoints again.
                     if (_target is not null) { state.Problem ??= $"This machine has no memory bank '{name}'."; }
                 }
+                else if ((port && start > 0xFFFF) || (!port && _target is not null && start > AddressMask(bank)))
+                {
+                    // A start past the ports' or the space's addresses names nothing, as before ids took six digits.
+                    state.Problem ??= $"'{id}' is not a Retrocore data breakpoint.";
+                }
+                else if (!port && _target is not null && AddressMask(bank) > 0xFFFF && start + (long)length > AddressMask(bank) + 1L)
+                {
+                    // A CPU wider than 16 bits, as the Lisa's 68000, refuses bytes past its addresses.
+                    state.Problem ??= $"The bytes watched must be within the CPU's addresses, $0-${AddressMask(bank):X}.";
+                }
                 else if (state.Problem is null)
                 {
                     _watches.Add(new(start, length, port, access != "write", access != "read", state, bank));
@@ -721,10 +731,12 @@ internal sealed partial class DebugSession
         _ => "write"
     };
 
-    private static string Describe(bool port, int start, int length, string? bank = null)
+    private string Describe(bool port, int start, int length, string? bank = null)
     {
         string prefix = port ? "port " : bank is null ? "" : $"{bank}:";
-        string digits = port && start + length <= 0x100 ? "X2" : "X4";
+        // The CPU's own memory takes as many digits as its addresses do, six on the Lisa's 68000.
+        bool wide = !port && bank is null && (_target?.InstructionSet.AddressMask ?? 0xFFFF) > 0xFFFF;
+        string digits = port && start + length <= 0x100 ? "X2" : wide ? "X6" : "X4";
         string first = start.ToString(digits, CultureInfo.InvariantCulture);
         if (length == 1) { return $"{prefix}${first}"; }
         string last = (start + length - 1).ToString(digits, CultureInfo.InvariantCulture);
@@ -772,9 +784,10 @@ internal sealed partial class DebugSession
             reason = exception.Message;
         }
 
-        if (watch is { } value && (value.Length < 1 || value.Start + value.Length > 0x10000))
+        if (watch is { } value && (value.Length < 1 || value.Start + value.Length > (value.Port ? 0x10000 : AddressMask(value.Bank) + 1L)))
         {
-            reason = "The bytes watched must be within the CPU's 64K.";
+            string within = value.Port || AddressMask(value.Bank) == 0xFFFF ? "the CPU's 64K" : $"the CPU's addresses, $0-${AddressMask(value.Bank):X}";
+            reason = $"The bytes watched must be within {within}.";
             watch = null;
         }
         else if (watch is { Bank: { } bank } banked && Missing(bank, banked.Start, banked.Length) is { } missing)
@@ -1117,8 +1130,10 @@ internal sealed partial class DebugSession
             }
 
             int address = (int)(watch.Port && watch.Start + watch.Length <= 0x100 ? cycle.Address & 0xFF : cycle.Address);
-            string place = Describe(watch.Port, address, length: 1, watch.Bank?.Name);
-            string description = write ? $"Wrote ${cycle.Value:X2} to {place}." : $"Read ${cycle.Value:X2} from {place}.";
+            // A word cycle, as a 68000's, names both its bytes and the word.
+            string place = Describe(watch.Port, address, length: cycle.IsWord ? 2 : 1, watch.Bank?.Name);
+            string value = cycle.IsWord ? $"${cycle.Value:X4}" : $"${cycle.Value:X2}";
+            string description = write ? $"Wrote {value} to {place}." : $"Read {value} from {place}.";
             hits.Add((watch.Breakpoint, description));
         }
     }
@@ -1377,7 +1392,7 @@ internal sealed partial class DebugSession
     private static bool IsEvaluationError(Exception exception) =>
         exception is FormatException or OverflowException or DivideByZeroException or ArgumentException;
 
-    [GeneratedRegex(@"^(?:(?<kind>mem|port)|bank:(?<bank>[a-zA-Z][a-zA-Z0-9]*)):(?<start>[0-9A-F]{1,4}):(?<length>\d{1,5})$")]
+    [GeneratedRegex(@"^(?:(?<kind>mem|port)|bank:(?<bank>[a-zA-Z][a-zA-Z0-9]*)):(?<start>[0-9A-F]{1,6}):(?<length>\d{1,8})$")]
     private static partial Regex DataId();
 
     [GeneratedRegex(@"^port\s+(.+)$", RegexOptions.IgnoreCase)]

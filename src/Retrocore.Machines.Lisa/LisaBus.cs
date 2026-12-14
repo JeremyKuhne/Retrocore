@@ -342,6 +342,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         value = 0;
         LastAddress = address;
+        LastStrobes = access.Strobes;
         LastWasProgram = access.IsProgram;
         if (access.IsInterruptAcknowledge)
         {
@@ -362,6 +363,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         LastOperation = BusOperation.Write;
         LastAddress = address;
+        LastStrobes = access.Strobes;
         LastValue = value;
         LastWasProgram = false;
         if (access.IsInterruptAcknowledge)
@@ -390,6 +392,11 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public uint LastAddress { get; private set; }
 
     /// <summary>
+    ///  Gets the last bus cycle's data strobes: which bytes of the word at <see cref="LastAddress"/> it moved.
+    /// </summary>
+    public M68000DataStrobes LastStrobes { get; private set; }
+
+    /// <summary>
     ///  Gets the word the last bus cycle read or wrote.
     /// </summary>
     public ushort LastValue { get; private set; }
@@ -403,7 +410,11 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <summary>
     ///  Forgets the last bus cycle, so <see cref="LastOperation"/> tells whether the next step had one.
     /// </summary>
-    public void ClearLastAccess() => LastOperation = BusOperation.None;
+    public void ClearLastAccess()
+    {
+        LastOperation = BusOperation.None;
+        LastStrobes = M68000DataStrobes.None;
+    }
 
     /// <summary>
     ///  Reads the byte the 68000 would read at an address, without side effects: no device sees the read, no latch

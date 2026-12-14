@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.M68000;
 using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Lisa;
@@ -55,6 +56,29 @@ public class LisaMachineInterfaceTests
         cycle.IsOpcodeFetch.Should().BeTrue();
         cycle.Address.Should().BeInRange(Entry, Entry + 8);
         ((IMachineClock)machine).Ticks.Should().Be(machine.Clock);
+    }
+
+    /// <summary>
+    ///  The last cycle names what the 68000's cycle moved: a word at its even address, or the byte its data strobe
+    ///  selects at that byte's own address, as data breakpoints match them.
+    /// </summary>
+    [TestMethod]
+    public void LastCycleNamesTheBytesMoved()
+    {
+        LisaMachine machine = Create("Done: BRA Done");
+        ProcessorCycle Write(M68000DataStrobes strobes)
+        {
+            machine.Bus.Write(0xFC_C000, new M68000BusAccess(M68000FunctionCode.SupervisorData, strobes), 0x1234);
+            return ((IMachine)machine).LastCycle;
+        }
+
+        ProcessorCycle word = Write(M68000DataStrobes.Word);
+        (word.Address, word.Value, word.IsWord).Should().Be((0xFC_C000u, (ushort)0x1234, true));
+        ProcessorCycle upper = Write(M68000DataStrobes.Upper);
+        (upper.Address, upper.Value, upper.IsWord).Should().Be((0xFC_C000u, (ushort)0x12, false));
+        ProcessorCycle lower = Write(M68000DataStrobes.Lower);
+        (lower.Address, lower.Value, lower.IsWord).Should().Be((0xFC_C001u, (ushort)0x34, false));
+        lower.Operation.Should().Be(BusOperation.Write);
     }
 
     /// <summary>

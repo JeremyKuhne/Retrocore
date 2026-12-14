@@ -250,8 +250,9 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IK
     }
 
     /// <summary>
-    ///  Gets the 68000's bus cycle in the last step, if it had one: its logical address and the word.
-    ///  <see cref="ProcessorCycle.Number"/> counts steps.
+    ///  Gets the 68000's bus cycle in the last step, if it had one: its logical address and what it moved, a word
+    ///  (<see cref="ProcessorCycle.IsWord"/>) at the even address, or the byte its data strobe selects at that byte's
+    ///  own address. <see cref="ProcessorCycle.Number"/> counts steps.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -260,14 +261,31 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IK
     ///   operand's read and the reset vectors'.
     ///  </para>
     /// </remarks>
-    public ProcessorCycle LastCycle => new()
+    public ProcessorCycle LastCycle
     {
-        Number = _steps,
-        Address = Bus.LastAddress & 0xFF_FFFF,
-        Value = Bus.LastValue,
-        Operation = Bus.LastOperation,
-        IsOpcodeFetch = Bus.LastOperation == BusOperation.Read && Bus.LastWasProgram
-    };
+        get
+        {
+            // LDS alone is the odd byte, on the low half of the bus; UDS alone the even byte, on the high half.
+            M68000DataStrobes strobes = Bus.LastStrobes;
+            bool lower = strobes == M68000DataStrobes.Lower;
+            ushort value = strobes switch
+            {
+                M68000DataStrobes.Lower => (ushort)(Bus.LastValue & 0xFF),
+                M68000DataStrobes.Upper => (ushort)(Bus.LastValue >> 8),
+                _ => Bus.LastValue
+            };
+
+            return new()
+            {
+                Number = _steps,
+                Address = (Bus.LastAddress & 0xFF_FFFE) | (lower ? 1u : 0u),
+                Value = value,
+                Operation = Bus.LastOperation,
+                IsOpcodeFetch = Bus.LastOperation == BusOperation.Read && Bus.LastWasProgram,
+                IsWord = strobes == M68000DataStrobes.Word
+            };
+        }
+    }
 
     /// <summary>
     ///  Reads the byte the 68000 would read at an address in its mode now, without side effects (see

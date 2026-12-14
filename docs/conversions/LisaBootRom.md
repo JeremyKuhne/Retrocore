@@ -118,7 +118,7 @@ The drafter's, recorded for the owner's review.
   routine is `StartBoot`, not `Boot`, since the editor's lint takes the word in "Lisa Boot ROM Manual" for a name.
   Parameter memory's first byte is `ParameterMemory`.
   Note (2026-12-14): the module now runs to `$FE1BCB`, with the boot menu (LB-D10), then to `$FE1ECD` (LB-D11), then
-  to `$FE2239` (LB-D12).
+  to `$FE2239` (LB-D12), then to `$FE2543` (LB-D13).
 - LB-D10 (2026-12-14). The boot menu (`BootMenu`, `$FE18F8`-`$FE1BCB`) joins `BootRom.Boot.asm`, with the routines that
   add its items (`AddBootMenuItem`, `AddMenuItem`, `AddSlotMenuItems`, `CountSlotIcons`) and `FindHardDisk`, the
   parallel port handshake that section 3.0 describes; `BootRom.Code.asm` now starts at booting from a floppy disk
@@ -154,10 +154,18 @@ The drafter's, recorded for the owner's review.
   at `BootLoad`, where the ROM runs a card's status routine, and its word 3 at `BootLoad + 2`, where it runs the boot
   code. `ReadHardDiskBlock`'s waits between tries change D4, its sparing threshold, so a command tried after a wait
   sends what is left of a wait's count instead.
+  Note (2026-12-14): power cycling has moved to `BootRom.Boot.asm` too; `BootRom.Code.asm` now starts at the monitor
+  (LB-D13).
+- LB-D13 (2026-12-14). Power cycling (`PowerCycle`, `$FE223A`-`$FE2543`, appendix D) ends `BootRom.Boot.asm`, as the
+  boot device that reaches it, with `SendClockNibbles`, `TestFloppyTracks`, `ShowRunTime` and `ShowFloppyErrorCount`;
+  `BootRom.Code.asm` now starts at the monitor (`$FE2544`). The COPS's clock commands are the hardware manual's (LHRM83,
+  figure 2-14): `$2C` and `$2D` enter clock set mode, `$25` leaves it with the clock running, and `$23` leaves it and
+  powers off with the alarm set to power on again. Error codes are decimal as in LB-D11: 61 ($3D) the clock couldn't be
+  set, 62 ($3E) the alarm couldn't.
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: power cycling, the monitor and the
-  graphics; the routines' contracts worked out from the code, not copied from appendix C.
+- Naming and documenting the code, module by module, each to `style=strict`: the monitor and the graphics; the
+  routines' contracts worked out from the code, not copied from appendix C.
 - The icons: which icon each of the unnamed ones is (appendix A lists them), decoding them as LB-D10 describes.
 - The variables above `$0480` and at `$0300`, still `D_` names.

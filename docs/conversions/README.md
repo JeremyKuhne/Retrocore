@@ -30,7 +30,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The 4040's DOS 2.0, the drives' controller ROMs and GCR PROM (`src/Retrocore.Machines.Commodore/Roms/Ieee488/`) | Converted | [Dos4040.md](Dos4040.md), [renames](Dos4040Renames.md) |
 | The 2040's DOS 1.2 (`src/Retrocore.Machines.Commodore/Roms/Ieee488/Dos2040*.asm`) | Converted | [Dos2040.md](Dos2040.md) |
 | The Color Computer's Deluxe RS-232 Program Pak's terminal ROM (`src/Retrocore.Machines.Coco/Roms/Rs232Pak*.asm`) | Converted | [Rs232Pak.md](Rs232Pak.md) |
-| The Lisa 2's boot ROM, revision H (`src/Retrocore.Machines.Lisa/Roms/BootRom*.asm`) | Traced; the kernel, the secondary tests and part of booting converted, the rest named in part | [LisaBootRom.md](LisaBootRom.md) |
+| The Lisa 2's boot ROM, revision H (`src/Retrocore.Machines.Lisa/Roms/BootRom*.asm`) | Traced; the kernel, the secondary tests and booting converted, the rest named in part | [LisaBootRom.md](LisaBootRom.md) |
 
 Each decision has an ID, which commit messages and comments may cite.
 

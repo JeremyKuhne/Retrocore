@@ -30,6 +30,9 @@ internal sealed record MachineFileStart(
     // The launch's options of its own, which say where the file is rather than what the machine is.
     private static readonly string[] s_own = ["machineFile", "workspaceFolder"];
 
+    // The launch's options that give a program to debug.
+    private static readonly string[] s_programs = ["source", "program", "basic", "basicSource", "executable"];
+
     // The launch's options that do not shape the machine's cards and media: the debugger's, the extension's own (its
     // media speeds and history settings), VS Code's, how fast and how the machine runs, and what it runs. Any other the
     // launch gives another value for than its file's launch does is an override, whether or not the file gives it: a
@@ -91,7 +94,7 @@ internal sealed record MachineFileStart(
         if (args.String("machine") is { } machine && machine != launch.String("machine"))
         {
             throw new ArgumentException(
-                $"The launch gives machine '{machine}', but its machine file is a '{launch.String("machine")}' ({file.Machine}); leave machine out, or give the same.");
+                $"The launch gives machine '{machine}', but its machine file is a '{launch.String("machine")}' ({file.Machine}); leave machine out, or give the same, or for a project target, change the target's machine to the file's.");
         }
 
         if (args.String("recoveryId") is { } recoveryId && recoveryId != file.Id)
@@ -112,6 +115,12 @@ internal sealed record MachineFileStart(
             bool shapes = !s_debugger.Contains(key) && !key.StartsWith("__", StringComparison.Ordinal);
             if (shapes && !JsonNode.DeepEquals(launch[key], value)) { overrides.Add(key); }
             launch[key] = value?.DeepClone();
+        }
+
+        // A launch that gives a program to debug stops at its entry, unless it says otherwise, as any launch does.
+        if (!args.ContainsKey("stopOnEntry") && s_programs.Any(key => args[key] is not null))
+        {
+            launch.Remove("stopOnEntry");
         }
 
         launch["machineFile"] = path;

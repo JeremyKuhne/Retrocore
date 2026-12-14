@@ -385,7 +385,9 @@ internal sealed partial class MachineFile
         JsonObject launch = new() { ["name"] = Name, ["machine"] = machine.Machine };
         if (machine.Model is { } model) { launch["model"] = model; }
         if (machine.Rom is { } rom) { launch["rom"] = rom; }
-        launch["stopOnEntry"] = false;
+        // A machine is started, not debugged, unless its run is a program to debug; a project launch, without the run,
+        // stops at the entry as the launch says, or by default.
+        if (withRun) { launch["stopOnEntry"] = false; }
         foreach ((string key, JsonNode? value) in Options ?? [])
         {
             launch[key] = value?.DeepClone();
@@ -401,7 +403,8 @@ internal sealed partial class MachineFile
     ///  Takes the machine's cards, hardware settings and media as a running or off machine captures them
     ///  (<see cref="MachineConfiguration.Capture"/>), keeping what the file says of each where it is the same: a
     ///  drive's entry whose path, with its variables put in, is the captured one stays as written, with its variables
-    ///  and what a later version wrote in it, taking the captured lock; and so do cards and settings that are the same.
+    ///  and what a later version wrote in it, taking the captured lock in place of its lock or an older file's
+    ///  <c>writeProtected</c>; and so do cards and settings that are the same.
     ///  A drive's entry whose image cannot be found now also stays, though the machine has the drive empty or did not
     ///  capture it, as the machine could not have put it in: the image may be on a drive not plugged in, or on another
     ///  computer.
@@ -447,8 +450,9 @@ internal sealed partial class MachineFile
         State = state;
     }
 
-    // A drive's entry as it goes in the file: the file's own, with the captured lock, when it names the captured
-    // medium (its path, with its variables put in, the captured one); otherwise the captured entry.
+    // A drive's entry as it goes in the file: the file's own, with the captured lock and no older writeProtected, when
+    // it names the captured medium (its path, with its variables put in, the captured one); otherwise the captured
+    // entry.
     private static JsonNode? Medium(JsonNode? was, JsonNode? captured, PlaceFolders folders, string? workspaceFolder)
     {
         if (was is not JsonObject wasEntry || captured is not JsonObject entry) { return captured?.DeepClone(); }
@@ -457,6 +461,8 @@ internal sealed partial class MachineFile
 
         // The captured lock is given only where it is not the medium's own.
         JsonObject kept = (JsonObject)wasEntry.DeepClone();
+        // An older file's writeProtected, which a missing lock falls back to, goes with the lock it stood for.
+        kept.Remove("writeProtected");
         if (entry["lock"] is { } locked)
         {
             kept["lock"] = locked.DeepClone();

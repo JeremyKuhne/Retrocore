@@ -71,6 +71,9 @@ public sealed class MachineFileLaunchTests
         ((string?)launch["recoveryId"]).Should().Be("work-id");
         ((string?)launch["name"]).Should().Be("Work (launch)");
         ((bool?)launch["stopOnEntry"]).Should().BeTrue();
+        JsonObject withSource = new() { ["machineFile"] = path, ["source"] = "main.s" };
+        JsonObject debugged = MachineFileStart.From(withSource, Folders()).Arguments;
+        debugged.ContainsKey("stopOnEntry").Should().BeFalse("a program to debug stops at its entry, as in any launch");
         ((string?)launch["source"]).Should().Be("main.s");
         ((string?)launch["machineFile"]).Should().Be(path);
         ((string?)launch["machineState"]?["cards"]?["4"]).Should().Be("mockingboard");
@@ -117,11 +120,13 @@ public sealed class MachineFileLaunchTests
 
         JsonObject alone = MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders()).Arguments;
         ((string?)alone["diskImage"]).Should().Be("/home/pat/Disks/game.dsk");
+        ((bool?)alone["stopOnEntry"]).Should().BeFalse("a machine is started, not debugged");
 
         JsonObject projectLaunch = new() { ["machineFile"] = path, ["project"] = _folder, ["target"] = "apple2" };
         MachineFileStart project = MachineFileStart.From(projectLaunch, Folders(), project: true);
 
         project.Arguments.ContainsKey("diskImage").Should().BeFalse();
+        project.Arguments.ContainsKey("stopOnEntry").Should().BeFalse("the project launch stops at the entry as it says");
         project.Overrides.Should().BeEmpty("project and target say what to build, not what the machine is");
     }
 
@@ -221,6 +226,7 @@ public sealed class MachineFileLaunchTests
                     ["lock"] = false,
                     ["note"] = "mine"
                 },
+                ["disk5"] = new JsonObject { ["path"] = here, ["writeProtected"] = true },
             },
         };
 
@@ -234,6 +240,7 @@ public sealed class MachineFileLaunchTests
                 ["disk1"] = null,
                 ["disk3"] = null,
                 ["disk4"] = new JsonObject { ["path"] = here, ["lock"] = true },
+                ["disk5"] = new JsonObject { ["path"] = here },
             },
         }, Folders()).Should().BeTrue();
 
@@ -244,6 +251,9 @@ public sealed class MachineFileLaunchTests
         media["disk3"].Should().BeNull("the machine emptied the drive");
         JsonNode.DeepEquals(media["disk4"], JsonNode.Parse("""{ "path": "${workspaceFolder}/here.dsk", "lock": true, "note": "mine" }"""))
             .Should().BeTrue();
+
+        JsonObject unlocked = new() { ["path"] = here };
+        JsonNode.DeepEquals(media["disk5"], unlocked).Should().BeTrue("unlocked, its old writeProtected goes");
     }
 
     /// <summary>

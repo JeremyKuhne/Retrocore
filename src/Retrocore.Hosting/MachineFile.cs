@@ -1,0 +1,390 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Hosting.Project;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  A machine file, <c>*.machine.retrocore</c>: a machine described as JSON, which VS Code and Retrocore Desktop open
+///  alike.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The file gives the machine's id, name and description; its catalog machine, the settings that differ from their
+///   defaults (<c>options</c>, by launch option) and what it runs (<c>run</c>), as a favorite has them; and its cards,
+///   hardware settings and media, as <see cref="MachineConfiguration"/> captures them:
+///  </para>
+///  <code>
+///   {
+///     "format": 1,
+///     "id": "0b7f…",
+///     "name": "Apple IIe for Work",
+///     "description": "ProDOS 2.4 with the 3.5 drive and a Mockingboard",
+///     "machine": "apple2-iie-enhanced",
+///     "options": { "sound": "mockingboard" },
+///     "run": { "kind": "disk", "path": "C:\\Disks\\ProDOS.po" },
+///     "cards": { "4": "mockingboard", "6": "diskII16" },
+///     "settings": { "slot4": { "…": true } },
+///     "media": { "disk1": { "path": "C:\\Disks\\Work.po" }, "disk2": null }
+///   }
+///  </code>
+///  <para>
+///   The id is the machine's recovery id, so its journal and its built disks' histories carry on under it. A file
+///   whose <c>format</c> is newer than this version's is read, and refused for writing (<see cref="IsReadOnly"/>).
+///   What a later version writes and this one does not know is kept as it was when the file is written again. The
+///   file is written atomically, and only when what it holds changes.
+///  </para>
+/// </remarks>
+internal sealed partial class MachineFile
+{
+    /// <summary>
+    ///  The format this version writes.
+    /// </summary>
+    internal const int CurrentFormat = 1;
+
+    /// <summary>
+    ///  The extension of a machine file's name.
+    /// </summary>
+    internal const string Extension = ".machine.retrocore";
+
+    private static readonly JsonSerializerOptions s_indented = new() { WriteIndented = true };
+
+    // Refuses an object that names a key twice, anywhere in the file, as JsonObject would throw for it later.
+    private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
+
+    // The keys this version reads; any other is kept as it was read.
+    private static readonly string[] s_keys = ["format", "id", "name", "description", "machine", "options", "run", "cards", "settings", "media"];
+
+    // The file as it was read, for the keys this version does not know.
+    private readonly JsonObject _read;
+
+    private MachineFile(JsonObject read, int format, string id, string name, string machine)
+    {
+        _read = read;
+        Format = format;
+        Id = id;
+        Name = name;
+        Machine = machine;
+    }
+
+    /// <summary>
+    ///  Gets the format the file was read in, or this version's for a new one.
+    /// </summary>
+    internal int Format { get; }
+
+    /// <summary>
+    ///  Gets whether the file is of a newer format than this version writes, so it is read but not written.
+    /// </summary>
+    internal bool IsReadOnly => Format > CurrentFormat;
+
+    /// <summary>
+    ///  Gets the machine's id, which is its recovery id: ASCII letters, digits, <c>-</c> and <c>_</c>, at most 64.
+    /// </summary>
+    internal string Id { get; }
+
+    /// <summary>
+    ///  Gets or sets the machine's name.
+    /// </summary>
+    internal string Name { get; set; }
+
+    /// <summary>
+    ///  Gets or sets what the machine is for, or null.
+    /// </summary>
+    internal string? Description { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the catalog machine (<see cref="CatalogMachine"/>), such as <c>apple2-iie-enhanced</c>.
+    /// </summary>
+    internal string Machine { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the machine's settings that differ from their defaults, by launch option, or null for none.
+    /// </summary>
+    internal JsonObject? Options { get; set; }
+
+    /// <summary>
+    ///  Gets or sets what the machine runs, or null for a machine that runs nothing.
+    /// </summary>
+    internal MachineRun? Run { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the machine's cards, hardware settings and media, as <see cref="MachineConfiguration.Capture"/>
+    ///  gives them and a launch's <c>machineState</c> takes them, or null when the file records none, so the machine is
+    ///  as its launch builds it.
+    /// </summary>
+    internal JsonObject? State { get; set; }
+
+    /// <summary>
+    ///  Makes a new machine, with an id of its own.
+    /// </summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="machine">Its catalog machine.</param>
+    /// <returns>The machine, not yet written.</returns>
+    /// <exception cref="ArgumentException">The name is empty, or the catalog has no such machine.</exception>
+    internal static MachineFile Create(string name, string machine) => Create(name, machine, Guid.NewGuid().ToString("D"));
+
+    /// <summary>
+    ///  Makes a new machine with a given id, as a machine moved from a launch configuration or from Retrocore Desktop
+    ///  keeps the recovery id it had.
+    /// </summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="machine">Its catalog machine.</param>
+    /// <param name="id">Its id.</param>
+    /// <returns>The machine, not yet written.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The name is empty, the catalog has no such machine, or the id is not one a journal takes.
+    /// </exception>
+    internal static MachineFile Create(string name, string machine, string id)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (CatalogMachine.Find(machine) is null)
+        {
+            throw new ArgumentException($"There is no machine '{machine}'.", nameof(machine));
+        }
+
+        if (!RecoveryJournal.IsId(id))
+        {
+            throw new ArgumentException("A machine's id is letters, digits, - and _, at most 64.", nameof(id));
+        }
+
+        return new MachineFile([], CurrentFormat, id, name, machine);
+    }
+
+    /// <summary>
+    ///  Reads a machine file.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The machine.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  The file is not JSON, names a key twice in an object, or is not a machine file this version can read.
+    /// </exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read.</exception>
+    internal static MachineFile Read(string path)
+    {
+        try
+        {
+            return Parse(File.ReadAllText(path));
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new InvalidDataException($"{path}: {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>
+    ///  Reads a machine file's text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The machine.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  The text is not JSON, names a key twice in an object, or is not a machine file this version can read.
+    /// </exception>
+    internal static MachineFile Parse(string text)
+    {
+        JsonObject read;
+        try
+        {
+            read = JsonNode.Parse(text, documentOptions: s_strict) as JsonObject
+                ?? throw new InvalidDataException("A machine file is a JSON object.");
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"It is not JSON: {exception.Message}", exception);
+        }
+
+        int format = read["format"] is JsonValue formatValue && formatValue.TryGetValue(out int number) && number >= 1
+            ? number
+            : throw new InvalidDataException("format must be a whole number, 1 or more.");
+
+        string id = Text(read, "id") ?? throw new InvalidDataException("It has no id.");
+        if (!RecoveryJournal.IsId(id))
+        {
+            throw new InvalidDataException("id must be letters, digits, - and _, at most 64.");
+        }
+
+        string name = Text(read, "name") ?? "";
+        if (name.Length == 0)
+        {
+            throw new InvalidDataException("It has no name.");
+        }
+
+        string machine = Text(read, "machine") ?? throw new InvalidDataException("It has no machine.");
+        MachineFile file = new(read, format, id, name, machine)
+        {
+            Description = Text(read, "description"),
+            Options = Object(read, "options"),
+            Run = Object(read, "run") is { } run ? MachineRun.Read(run) : null,
+        };
+
+        JsonObject? cards = Object(read, "cards");
+        JsonObject? settings = Object(read, "settings");
+        JsonObject? media = Object(read, "media");
+        if (cards is not null || settings is not null || media is not null)
+        {
+            JsonObject state = [];
+            if (cards is not null) { state["cards"] = cards.DeepClone(); }
+            if (settings is not null) { state["settings"] = settings.DeepClone(); }
+            if (media is not null) { state["media"] = media.DeepClone(); }
+            file.State = state;
+        }
+
+        if (file.Options is not null) { file.Options = (JsonObject)file.Options.DeepClone(); }
+        return file;
+    }
+
+    /// <summary>
+    ///  Gets the file's text as this version writes it: the keys it knows in their order, then what it was read with and
+    ///  does not know.
+    /// </summary>
+    /// <returns>The text.</returns>
+    internal string ToText()
+    {
+        JsonObject root = new()
+        {
+            ["format"] = CurrentFormat,
+            ["id"] = Id,
+            ["name"] = Name,
+        };
+
+        if (Description is not null) { root["description"] = Description; }
+        root["machine"] = Machine;
+        if (Options is { Count: > 0 }) { root["options"] = Options.DeepClone(); }
+        if (Run is not null) { root["run"] = Run.ToJson(); }
+        foreach (string part in (string[])["cards", "settings", "media"])
+        {
+            if (State?[part] is { } value) { root[part] = value.DeepClone(); }
+        }
+
+        foreach ((string key, JsonNode? value) in _read)
+        {
+            if (!s_keys.Contains(key)) { root[key] = value?.DeepClone(); }
+        }
+
+        return root.ToJsonString(s_indented);
+    }
+
+    /// <summary>
+    ///  Writes the machine file atomically, when what it holds differs from what the file has: a machine's file is
+    ///  rewritten only when its configuration changes, never by running it.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>Whether it was written.</returns>
+    /// <exception cref="InvalidOperationException">The file is of a newer format than this version writes.</exception>
+    /// <exception cref="IOException">The file cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
+    internal bool Save(string path)
+    {
+        if (IsReadOnly)
+        {
+            throw new InvalidOperationException(
+                $"{Path.GetFileName(path)} is of a newer format ({Format}) than this version of Retrocore writes ({CurrentFormat}), so it is only read.");
+        }
+
+        string text = ToText();
+        if (File.Exists(path) && File.ReadAllText(path) == text) { return false; }
+        AtomicFile.WriteAllText(path, text);
+        return true;
+    }
+
+    /// <summary>
+    ///  Gets the launch options that start the machine, as the extension's Start Machine makes them for a favorite: its
+    ///  catalog machine's, then its options, then its run; with its name, its id as the <c>recoveryId</c>, and its cards,
+    ///  settings and media as the <c>machineState</c>. The variables a favorite's paths can hold are put in, as VS Code
+    ///  puts them in a launch: <c>${workspaceFolder}</c>, <c>${workspaceFolderBasename}</c>, <c>${userHome}</c> and
+    ///  <c>${env:NAME}</c>; any other is left as it is.
+    /// </summary>
+    /// <param name="folders">The user's folders and variables, for <c>${userHome}</c> and <c>${env:NAME}</c>.</param>
+    /// <param name="workspaceFolder">The workspace's folder, or null when there is none.</param>
+    /// <returns>The launch options.</returns>
+    /// <exception cref="InvalidDataException">The catalog has no such machine.</exception>
+    internal JsonObject Launch(PlaceFolders folders, string? workspaceFolder)
+    {
+        CatalogMachine machine = CatalogMachine.Find(Machine)
+            ?? throw new InvalidDataException($"There is no machine '{Machine}': it may be one a newer version of Retrocore has.");
+
+        JsonObject launch = new() { ["name"] = Name, ["machine"] = machine.Machine };
+        if (machine.Model is { } model) { launch["model"] = model; }
+        if (machine.Rom is { } rom) { launch["rom"] = rom; }
+        launch["stopOnEntry"] = false;
+        foreach ((string key, JsonNode? value) in Options ?? [])
+        {
+            launch[key] = value?.DeepClone();
+        }
+
+        Run?.Apply(machine, launch);
+        launch["recoveryId"] = Id;
+        if (State is not null) { launch["machineState"] = State.DeepClone(); }
+        return (JsonObject)Substitute(launch, folders, workspaceFolder);
+    }
+
+    // Puts the variables in every text in a value, in place: a text is a value of its own, so it is replaced.
+    private static JsonNode Substitute(JsonNode node, PlaceFolders folders, string? workspaceFolder)
+    {
+        switch (node)
+        {
+            case JsonObject value:
+                foreach (string key in value.Select(pair => pair.Key).ToList())
+                {
+                    if (value[key] is { } item)
+                    {
+                        value[key] = Substitute(item, folders, workspaceFolder);
+                    }
+                }
+
+                return value;
+            case JsonArray list:
+                for (int index = 0; index < list.Count; index++)
+                {
+                    if (list[index] is { } item)
+                    {
+                        list[index] = Substitute(item, folders, workspaceFolder);
+                    }
+                }
+
+                return list;
+            case JsonValue text when text.TryGetValue(out string? value):
+                return JsonValue.Create(Variable().Replace(value, match => Resolve(match, folders, workspaceFolder)));
+            default:
+                return node;
+        }
+    }
+
+    // A variable's value, or the variable as it is when it is not one this puts in.
+    private static string Resolve(Match match, PlaceFolders folders, string? workspaceFolder)
+    {
+        string name = match.Groups["name"].Value;
+        if (name == "workspaceFolder" && workspaceFolder is not null) { return workspaceFolder; }
+        if (name == "workspaceFolderBasename" && workspaceFolder is not null)
+        {
+            return Path.GetFileName(Path.TrimEndingDirectorySeparator(workspaceFolder));
+        }
+
+        if (name == "userHome") { return folders.UserProfile; }
+        return name.StartsWith("env:", StringComparison.Ordinal) ? folders.Variable(name[4..]) ?? "" : match.Value;
+    }
+
+    // A key's text, or null when it has none.
+    private static string? Text(JsonObject read, string name) => read[name] switch
+    {
+        null => null,
+        JsonValue value when value.TryGetValue(out string? text) => text,
+        _ => throw new InvalidDataException($"{name} must be text."),
+    };
+
+    // A key's object, or null when it has none.
+    private static JsonObject? Object(JsonObject read, string name) => read[name] switch
+    {
+        null => null,
+        JsonObject value => value,
+        _ => throw new InvalidDataException($"{name} must be an object."),
+    };
+
+    [GeneratedRegex(@"\$\{(?<name>[^}]+)\}")]
+    private static partial Regex Variable();
+}

@@ -104,22 +104,7 @@ internal sealed class Locations
         JsonObject root = (JsonObject)_read.DeepClone();
         root["dataFolders"] = new JsonArray([.. DataFolders.Select(folder => (JsonNode)folder.ToJson())]);
         root["libraries"] = new JsonArray([.. Libraries.Select(library => (JsonNode)library.ToJson())]);
-
-        if (Path.GetDirectoryName(Path.GetFullPath(path)) is { Length: > 0 } directory)
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        string temporary = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.saving";
-        try
-        {
-            File.WriteAllText(temporary, root.ToJsonString(s_indented));
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temporary);
-        }
+        AtomicFile.WriteAllText(path, root.ToJsonString(s_indented));
     }
 
     /// <summary>

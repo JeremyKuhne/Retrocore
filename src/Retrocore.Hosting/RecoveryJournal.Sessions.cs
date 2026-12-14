@@ -222,7 +222,13 @@ internal sealed partial class RecoveryJournal
         ? Path.Join(Root, id)
         : throw new ArgumentException("recoveryId is letters, digits, - and _, at most 64.");
 
-    private static bool IsId(string id) =>
+    /// <summary>
+    ///  Gets whether a text can be a recovery id, which names a journal's folder: ASCII letters, digits, <c>-</c> and
+    ///  <c>_</c>, at most 64.
+    /// </summary>
+    /// <param name="id">The text.</param>
+    /// <returns>Whether it can.</returns>
+    internal static bool IsId(string id) =>
         id.Length is > 0 and <= 64 && id.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
 
     // Takes a journal's lock, which another process or session may hold; null when it does, after waiting a moment

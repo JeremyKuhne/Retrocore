@@ -385,24 +385,26 @@ function switchItem(setting: HardwareSetting, row: HardwareRow): vscode.TreeItem
 
 /**
  * The Memory row: with banks, they are listed under it, each opened with a click; without, a click on it opens the
- * CPU's 64K.
+ * CPU's memory, 64K or, for the Lisa's 68000, 16M.
  */
 function memoryItem(banks: MemoryBank[]): vscode.TreeItem {
     const single = banks.length === 1;
+    const cpu = banks.find(bank => bank.name === null) ?? banks[0];
+    const space = (cpu.addressDigits ?? 4) > 4 ? "the CPU's 16M" : "the CPU's 64K";
     const item = new vscode.TreeItem("Memory", single ? vscode.TreeItemCollapsibleState.None : vscode.TreeItemCollapsibleState.Collapsed);
     item.id = "memory";
     item.iconPath = new vscode.ThemeIcon("file-binary");
-    item.description = single ? "$0000-$FFFF" : `the CPU's 64K and ${banks.length - 1} bank${banks.length === 2 ? "" : "s"}`;
+    item.description = single ? cpu.reads : `${space} and ${banks.length - 1} bank${banks.length === 2 ? "" : "s"}`;
     item.tooltip = new vscode.MarkdownString(single
-        ? "**Memory**: the CPU's 64K. Open it in Retrocore Memory to read, edit, search and freeze bytes."
-        : "**Memory**: the CPU's 64K as it maps it now, and each bank of RAM and ROM, mapped or not. Open one in "
+        ? `**Memory**: ${space}. Open it in Retrocore Memory to read, edit, search and freeze bytes.`
+        : `**Memory**: ${space} as it maps it now, and each bank of RAM and ROM, mapped or not. Open one in `
             + "Retrocore Memory to read, edit, search and freeze bytes.");
     item.contextValue = "memory";
     if (single) item.command = { command: "retrocore.memory.openReference", title: "Open in Retrocore Memory", arguments: [banks[0].memoryReference] };
     return item;
 }
 
-/** A bank under the Memory row, or the CPU's 64K: where the memory map reads and writes it now. */
+/** A bank under the Memory row, or the CPU's memory: where the memory map reads and writes it now. */
 function bankItem(bank: MemoryBank): vscode.TreeItem {
     const item = new vscode.TreeItem(bank.name === null ? "CPU" : bank.label, vscode.TreeItemCollapsibleState.None);
     item.id = `memory/${bank.name ?? "cpu"}`;

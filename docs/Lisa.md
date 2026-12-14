@@ -82,5 +82,8 @@ the Lisa's. The window's pointer is hidden over the screen, and the Lisa's own p
 stops at the screen's edge. A reset presses the reset switch on the back, which resets the boards, the floppy disk
 controller and the 68000, keeping memory, as a double bus fault does.
 
-Still to come: the memory view past 64K,
-data breakpoints past `$FFFF`, and the `;; Keeps:` contracts, which the Lisa does not check yet.
+Retrocore Memory shows the 68000's 16M a 64K window at a time, with six-digit addresses: the window the address it
+opens at is in, such as the boot ROM's at `$FE0000`. Going to an address in another window opens that window in its
+place.
+
+Still to come: data breakpoints past `$FFFF`, and the `;; Keeps:` contracts, which the Lisa does not check yet.

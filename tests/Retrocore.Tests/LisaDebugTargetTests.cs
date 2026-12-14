@@ -325,6 +325,10 @@ public sealed class LisaDebugTargetTests
                 return client.Request(command, arguments);
             }
 
+            JsonNode? cpu = client.Request("retro/memoryBanks", []).Array("banks")?[0];
+            cpu.Int("addressDigits").Should().Be(6, "the editor shows the 68000's addresses in six digits");
+            cpu.String("reads").Should().Be("$000000-$FFFFFF");
+
             JsonArray labels = Ask("retro/memory/labels", []).Array("labels") ?? [];
             labels.Should().Contain(label => label.String("name") == "Reset" && label.Int("address") == 0x00F6);
             labels.Should().Contain(label => label.String("name") == "JumpTable" && label.Int("address") == 0x0080);

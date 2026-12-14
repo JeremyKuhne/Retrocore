@@ -714,7 +714,8 @@ internal sealed partial class DebugSession
             ["reads"] = bank.Reads,
             ["writes"] = bank.ReadOnly ? null : bank.Writes,
             ["coprocessor"] = bank.Coprocessor,
-            ["bigEndian"] = bank.BigEndian
+            ["bigEndian"] = bank.BigEndian,
+            ["addressDigits"] = bank.Name is null ? Target.InstructionSet.Description.AddressDigits : 4
 }).ToJsonArray()
     };
 

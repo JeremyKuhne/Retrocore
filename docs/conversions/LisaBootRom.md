@@ -117,7 +117,8 @@ The drafter's, recorded for the owner's review.
   parameter memory's checksum routines, to `$FE18F7`; the boot menu (`$FE18F8`) starts `BootRom.Code.asm`. The
   routine is `StartBoot`, not `Boot`, since the editor's lint takes the word in "Lisa Boot ROM Manual" for a name.
   Parameter memory's first byte is `ParameterMemory`.
-  Note (2026-12-14): the module now runs to `$FE1BCB`, with the boot menu (LB-D10), then to `$FE1ECD` (LB-D11).
+  Note (2026-12-14): the module now runs to `$FE1BCB`, with the boot menu (LB-D10), then to `$FE1ECD` (LB-D11), then
+  to `$FE2239` (LB-D12).
 - LB-D10 (2026-12-14). The boot menu (`BootMenu`, `$FE18F8`-`$FE1BCB`) joins `BootRom.Boot.asm`, with the routines that
   add its items (`AddBootMenuItem`, `AddMenuItem`, `AddSlotMenuItems`, `CountSlotIcons`) and `FindHardDisk`, the
   parallel port handshake that section 3.0 describes; `BootRom.Code.asm` now starts at booting from a floppy disk
@@ -140,11 +141,23 @@ The drafter's, recorded for the owner's review.
   way round from the ROM's, which uses $00 for the upper drive and $80 for the lower. Two more icons are named, decoded
   as LB-D10 describes: `InsertDisketteImage`, a diskette going into a drive, and `DisketteImage`, appendix A's diskette.
   The drive being booted is `FloppyBootDrive`.
+  Note (2026-12-14): the hard disk and slot boots have moved to `BootRom.Boot.asm` too; `BootRom.Code.asm` now starts
+  at power cycling (LB-D12).
+- LB-D12 (2026-12-14). Booting from a hard disk (`BootFromHardDisk`) and from an I/O slot card (`BootFromSlot`,
+  `CheckSlotRom`), `$FE1ECE`-`$FE2239`, join `BootRom.Boot.asm`, with `ShowBootError`, which the floppy and slot boot
+  errors and the hard disk's, but for 80 without a boot key, end in, and the hard disk's parallel port protocol:
+  `ReadHardDiskBlock` (the jump table entry), `SendHardDiskCommand`, `HardDiskHandshake`, `AnswerHardDisk`,
+  `ReadParallelBytes`, the waits on BSY/ and `ResetHardDisk`; `BootRom.Code.asm` now starts at power cycling
+  (`$FE223A`). Error codes are decimal as in LB-D11: 80 to 85 the hard disk's ($50 to $55), 90 to 93 a slot card's ($5A
+  to $5D). `SendHardDiskCommandBytes` has a second handshake that is never reached, as D0 still holds the first one's
+  error; the source keeps it, as it does every byte. A slot card's ROM is copied to `$1FFFC` on, so that its word 2 is
+  at `BootLoad`, where the ROM runs a card's status routine, and its word 3 at `BootLoad + 2`, where it runs the boot
+  code. `ReadHardDiskBlock`'s waits between tries change D4, its sparing threshold, so a command tried after a wait
+  sends what is left of a wait's count instead.
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: the rest of booting (the hard disk reads,
-  slot cards and power cycling), the monitor and the graphics; the routines' contracts worked out from
-  the code, not copied from appendix C.
+- Naming and documenting the code, module by module, each to `style=strict`: power cycling, the monitor and the
+  graphics; the routines' contracts worked out from the code, not copied from appendix C.
 - The icons: which icon each of the unnamed ones is (appendix A lists them), decoding them as LB-D10 describes.
 - The variables above `$0480` and at `$0300`, still `D_` names.

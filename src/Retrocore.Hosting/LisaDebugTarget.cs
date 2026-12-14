@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
 using Retrocore.Machines.Lisa;
@@ -28,6 +29,9 @@ internal sealed partial class LisaDebugTarget
     ///  an exception's sequence together take fewer.
     /// </summary>
     internal const int StepsPerInstruction = 256;
+
+    // Where the boot ROM runs once the MMU maps segment 127 to special I/O space.
+    private const int BootRomOrigin = 0xFE_0000;
 
     private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
 
@@ -175,11 +179,39 @@ internal sealed partial class LisaDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has no sources for the Lisa's ROMs.
+    ///   The SDK's source of the boot ROM, <c>BootRom.asm</c> in the <c>Lisa</c> folder (or in
+    ///   <paramref name="directory"/> itself, when that is the source's folder), maps the running boot ROM when it
+    ///   assembles to the same bytes: revision H. Another revision, or a source that no longer assembles, gets none.
     ///  </para>
     /// </remarks>
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
+        string root = directory ?? SdkModules.RomDirectory;
+        string folder = File.Exists(Path.Join(root, "BootRom.Kernel.asm")) ? root : Path.Join(root, "Lisa");
+        string source = Path.Join(folder, "BootRom.asm");
+        if (!File.Exists(source)) { return; }
+
+        AssemblyResult result = AssembleBootRom(source);
+        if (result.Success && result.Sections[0].Bytes.Span.SequenceEqual(_machine.Bus.BootRom))
+        {
+            debug.Add(new SourceMapModule(result, LisaMemoryArea.Rom));
+        }
+    }
+
+    /// <summary>
+    ///  Assembles the boot ROM's source where the ROM runs, at <c>$FE0000</c>.
+    /// </summary>
+    /// <param name="path">The <c>BootRom.asm</c> source.</param>
+    /// <returns>The assembly, successful or not.</returns>
+    internal static AssemblyResult AssembleBootRom(string path)
+    {
+        string full = Path.GetFullPath(path);
+        return new Assembler.Assembler().Assemble(
+            new AssemblySource(File.ReadAllText(full), full),
+            new AssemblyOptions(M68000Isa.Name, BootRomOrigin, LisaBus.BootRomSize)
+            {
+                SourceResolver = new FileAssemblySourceResolver()
+            });
     }
 
     /// <inheritdoc/>

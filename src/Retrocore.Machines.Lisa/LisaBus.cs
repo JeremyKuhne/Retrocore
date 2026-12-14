@@ -181,6 +181,11 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public LisaMmu Mmu { get; } = new();
 
     /// <summary>
+    ///  Gets the 16K boot ROM, high byte first, as the bus was given it.
+    /// </summary>
+    public ReadOnlySpan<byte> BootRom => _rom;
+
+    /// <summary>
     ///  Gets the size of main memory.
     /// </summary>
     public int RamSize => _ram.Length;

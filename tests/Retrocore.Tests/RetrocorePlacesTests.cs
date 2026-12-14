@@ -181,6 +181,10 @@ public sealed class RetrocorePlacesTests
             (listed["dataFolders"]?.AsArray()).Should().HaveCount(2);
             (listed["libraries"]?[0]?["readOnly"]?.GetValue<bool>()).Should().BeTrue();
 
+            variables[RetrocorePlaces.DataFolderVariable] = "/test/data";
+            (places.Describe()["dataFolder"]?.GetValue<string>()).Should().Be("/test/data", "the variable wins");
+            variables.Remove(RetrocorePlaces.DataFolderVariable);
+
             File.WriteAllText(places.LocationsFile, "not json");
             JsonObject broken = places.Describe();
             (broken["locationsError"]?.GetValue<string>()).Should().Contain("not JSON");

@@ -79,7 +79,7 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
 
     /// <summary>
     ///  Gets the default data folder, where machines and the default library go unless <c>locations.json</c> names
-    ///  another.
+    ///  another; <c>RETROCORE_DATA_FOLDER</c> names it even then.
     /// </summary>
     internal string DataFolder => Variable(DataFolderVariable)
         ?? Path.Join(
@@ -104,8 +104,8 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
     /// </summary>
     /// <returns>
     ///  <c>settings</c>, <c>localData</c>, <c>cache</c> and <c>locations</c> (the file); <c>dataFolder</c>, the
-    ///  default data folder, which is the one <c>locations.json</c> marks as the default or else
-    ///  <see cref="DataFolder"/>; and <c>dataFolders</c> and <c>libraries</c> as <c>locations.json</c> gives them.
+    ///  default data folder, which is <c>RETROCORE_DATA_FOLDER</c>, else the one <c>locations.json</c> marks as the
+    ///  default, else <see cref="DataFolder"/>; and <c>dataFolders</c> and <c>libraries</c> as <c>locations.json</c> gives them.
     ///  A <c>locations.json</c> that cannot be read gives none, and <c>locationsError</c> says why.
     /// </returns>
     internal JsonObject Describe()
@@ -129,7 +129,10 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
             answer["locationsError"] = exception.Message;
         }
 
-        answer["dataFolder"] = locations.DataFolders.FirstOrDefault(folder => folder.IsDefault)?.Path ?? DataFolder;
+        answer["dataFolder"] = Variable(DataFolderVariable)
+            ?? locations.DataFolders.FirstOrDefault(folder => folder.IsDefault)?.Path
+            ?? DataFolder;
+
         answer["dataFolders"] = new JsonArray([.. locations.DataFolders.Select(folder => (JsonNode)folder.ToJson())]);
         answer["libraries"] = new JsonArray([.. locations.Libraries.Select(library => (JsonNode)library.ToJson())]);
         return answer;

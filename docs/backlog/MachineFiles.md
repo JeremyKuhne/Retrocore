@@ -431,7 +431,8 @@ machine the app was showing, as local data is not backed up.
    `LibraryLocation` entries, are in `src/Retrocore.Hosting`; the places above come from `RetrocorePlaces.Current`.
    The settings and the default data folder gained variables of their own, `RETROCORE_SETTINGS` and
    `RETROCORE_DATA_FOLDER`. `retrocore/places` answers with `settings`, `localData`, `cache`, `locations` (the file),
-   `dataFolder` (the one `locations.json` marks as the default, else the built-in one), `dataFolders` and
+   `dataFolder` (`RETROCORE_DATA_FOLDER`, else the one `locations.json` marks as the default, else the built-in one),
+   `dataFolders` and
    `libraries`, and with `locationsError` for a `locations.json` it cannot read; `tools/Test-OffMachine.mjs` checks the
    answer. Nothing writes `locations.json` yet, and the extension does not ask yet: later phases do. The `tools\`
    scripts still work out the cache themselves.

@@ -160,11 +160,13 @@ public sealed class LocationsTests
             """{ "dataFolders": [ 1 ] }""",
             """{ "libraries": [ { "readOnly": true } ] }""",
             """{ "dataFolders": [ { "path": "/a", "default": "yes" } ] }""",
+            """{ "dataFolders": [], "dataFolders": [] }""",
+            """{ "dataFolders": [ { "path": "/a", "path": "/b" } ] }""",
         })
         {
             File.WriteAllText(path, text);
             Action load = () => Locations.Load(path);
-            load.Should().Throw<InvalidDataException>(text);
+            load.Should().Throw<InvalidDataException>("the file is {0}", text);
         }
     }
 }

@@ -56,33 +56,39 @@ internal sealed class Locations
     /// </summary>
     /// <param name="path">The file, <see cref="RetrocorePlaces.LocationsFile"/>.</param>
     /// <returns>The locations.</returns>
-    /// <exception cref="InvalidDataException">The file is not JSON, or not of the shape above.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The file is not JSON, names a key twice in one object, or is not of the shape above.
+    /// </exception>
     /// <exception cref="IOException">The file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be read.</exception>
     internal static Locations Load(string path)
     {
         if (!File.Exists(path)) { return new Locations(); }
-        JsonObject read;
         try
         {
-            read = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+            JsonObject read = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
                 ?? throw new InvalidDataException($"{path} is not a JSON object.");
+
+            return new Locations(
+                read,
+                [.. Entries(read, "dataFolders", path).Select(entry => new DataFolderLocation(
+                    Text(entry, "path", path),
+                    Flag(entry, "default", path),
+                    entry))],
+                [.. Entries(read, "libraries", path).Select(entry => new LibraryLocation(
+                    Text(entry, "path", path),
+                    Flag(entry, "readOnly", path),
+                    entry))]);
         }
         catch (JsonException exception)
         {
             throw new InvalidDataException($"{path} is not JSON: {exception.Message}", exception);
         }
-
-        return new Locations(
-            read,
-            [.. Entries(read, "dataFolders", path).Select(entry => new DataFolderLocation(
-                Text(entry, "path", path),
-                Flag(entry, "default", path),
-                entry))],
-            [.. Entries(read, "libraries", path).Select(entry => new LibraryLocation(
-                Text(entry, "path", path),
-                Flag(entry, "readOnly", path),
-                entry))]);
+        catch (ArgumentException exception)
+        {
+            // An object names a key twice, which JsonObject reports as its keys are first read.
+            throw new InvalidDataException($"{path} is not valid: {exception.Message}", exception);
+        }
     }
 
     /// <summary>

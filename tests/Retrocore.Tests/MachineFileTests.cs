@@ -132,6 +132,11 @@ public sealed partial class MachineFileTests
         machine.Save(path).Should().BeTrue();
         Object(File.ReadAllText(path))["run"]?.AsObject().Select(pair => pair.Key).Should().Equal("kind", "path");
 
+        // Nor does the old file, put back, bring back what was said of it.
+        machine.Run = new MachineRun("disk", "Games/Elite.ssd");
+        machine.Save(path).Should().BeTrue();
+        Object(File.ReadAllText(path))["run"]?.AsObject().Select(pair => pair.Key).Should().Equal("kind", "path");
+
         // A run of another kind is the user's new choice, which keeps nothing of the old one.
         machine.Run = new MachineRun("tape", "Games/Elite.uef");
         machine.Save(path).Should().BeTrue();
@@ -194,7 +199,7 @@ public sealed partial class MachineFileTests
     ///  A machine's name cannot be changed to one a machine file cannot have.
     /// </summary>
     [TestMethod]
-    public void NameMustBeOne()
+    public void NameCannotBeBlank()
     {
         MachineFile machine = MachineFile.Create("Pat's", "c64");
         Action blank = () => machine.Name = "  ";

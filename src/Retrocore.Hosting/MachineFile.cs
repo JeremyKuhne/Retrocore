@@ -38,9 +38,10 @@ namespace Retrocore.Hosting;
 ///   The id is the machine's recovery id, so its journal and its built disks' histories carry on under it. A file
 ///   whose <c>format</c> is newer than this version's is read, and refused for writing (<see cref="IsReadOnly"/>).
 ///   What a later version writes and this one does not know is kept as it was when the file is written again: at the
-///   top, inside <c>cards</c>, <c>settings</c> and <c>media</c>, which are kept whole, and inside <c>run</c> while it
-///   runs the same kind of thing from the same file; a run changed or taken out keeps none of it. The file is written
-///   atomically, and only when what it holds changes.
+///   top, inside <c>cards</c>, <c>settings</c> and <c>media</c> as long as <see cref="State"/> is the one read, and
+///   inside <c>run</c> as long as it runs the same kind of thing from the same file; a run whose kind or file changes,
+///   or that is taken out, keeps none of it, even when it is put back. The file is written atomically, and only when
+///   what it holds changes.
 ///  </para>
 /// </remarks>
 internal sealed partial class MachineFile
@@ -68,8 +69,8 @@ internal sealed partial class MachineFile
     // The keys this version reads; any other is kept as it was read.
     private static readonly string[] s_keys = ["format", "id", "name", "description", "machine", "options", "run", "cards", "settings", "media"];
 
-    // The file as it was read, for the keys this version does not know.
-    private readonly JsonObject _read;
+    // The file as it was last read or written, for the keys this version does not know.
+    private JsonObject _read;
 
     private string _name;
 
@@ -329,6 +330,9 @@ internal sealed partial class MachineFile
         string text = ToText();
         if (File.Exists(path) && File.ReadAllText(path) == text) { return false; }
         AtomicFile.WriteAllText(path, text);
+
+        // What was dropped from the file is gone, so a run put back later does not bring it back.
+        _read = JsonNode.Parse(text) as JsonObject ?? [];
         return true;
     }
 

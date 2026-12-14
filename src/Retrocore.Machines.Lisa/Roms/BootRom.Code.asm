@@ -1,8 +1,8 @@
-;; LISA BOOT ROM: BOOTING, THE MONITOR AND GRAPHICS
+;; LISA BOOT ROM: THE BOOT MENU ON, THE MONITOR AND GRAPHICS
 ;;
-;; The ROM from booting on, after BootRom.SecondaryTests.asm. Most of its labels are still the addresses the
-;; disassembler gave them; the routines the jump table reaches are named after the manual's descriptions of them
-;; (LBRM84, section 5.0 and appendix C).
+;; The ROM from the boot menu on, after BootRom.Boot.asm. Most of its labels are still the addresses the disassembler
+;; gave them; the routines the jump table reaches are named after the manual's descriptions of them (LBRM84, section
+;; 5.0 and appendix C).
 
 ; The ROM's variables above its save areas and its stack at $0480, which are not named yet.
 
@@ -32,210 +32,6 @@ D_000532 = $000532
 D_000535 = $000535
 D_00053A = $00053A
 
-L_FE16DE:
-    clr.l [PowerUpStatus].w
-L_FE16E2:
-    bsr.w L_FE2FCC
-L_FE16E6:
-    clr.l d0
-    btst #StatusBit::BOOT_KEY,d7
-    beq L_FE16FE
-    move.b [BootDevice].w,d0
-    cmpi.b #$0F,d0
-    bne L_FE1754
-    bsr.w L_FE184E
-    bra L_FE1754
-L_FE16FE:
-    btst #StatusBit::MENU_KEY,d7
-    bne.w L_FE18F8
-    bsr.w L_FE1836
-    bcc L_FE1722
-    tst.b [SystemType].w
-    beq L_FE171E
-    moveq #$01,d2
-    bsr.w L_FE1A36
-    beq L_FE171E
-    moveq #$01,d0
-    bra L_FE172C
-L_FE171E:
-    moveq #$02,d0
-    bra L_FE172C
-L_FE1722:
-    move.b [ParameterBootDevice],d0
-    lsr.b #4,d0
-    bra L_FE1754
-L_FE172C:
-    move.w #$1000,d1
-    move.w #$1800,d4
-    bsr.w L_FE18D6
-    bne L_FE1754
-    move.w d2,d3
-    move.w #$8001,d1
-    move.w #$9FFF,d4
-    bsr.w L_FE18D6
-    beq L_FE174E
-    move.w d3,d2
-    bpl L_FE1754
-L_FE174E:
-    mulu #$0003,d2
-    move.w d2,d0
-L_FE1754:
-    move.b d0,[BootDevice].w
-    tst.b d0
-    bne L_FE176A
-    tst.b [SystemType].w
-    beq L_FE1766
-L_FE1762:
-    bra.w L_FE1ECE
-L_FE1766:
-    clr.b d0
-    bra L_FE1774
-L_FE176A:
-    cmpi.b #$01,d0
-    bne L_FE1778
-    move.b #$80,d0
-L_FE1774:
-    bra.w L_FE1BCC
-L_FE1778:
-    cmpi.b #$02,d0
-    beq L_FE1762
-    cmpi.b #$04,d0
-    bgt L_FE178C
-    movea.l #$00FC0001,a1
-    bra L_FE17A6
-L_FE178C:
-    cmpi.b #$07,d0
-    bgt L_FE179A
-    movea.l #$00FC4001,a1
-    bra L_FE17A6
-L_FE179A:
-    cmpi.b #$0A,d0
-    bgt L_FE17AA
-    movea.l #$00FC8001,a1
-L_FE17A6:
-    bra.w L_FE215E
-L_FE17AA:
-    cmpi.b #$0F,d0
-    beq.w L_FE223A
-    cmpi.b #$10,d0
-    bne L_FE182E
-    bclr #$00,[RomFlags].w
-    bset #$01,[RomFlags].w
-    bsr.w L_FE3114
-    bsr.w L_FE3164
-    lea [D_FE1820,pc],a3
-    move.l a3,[BusErrorVector].w
-    bsr.w L_FE1836
-    bcs L_FE1818
-    move.b [ParameterBootDevice],d0
-    lsr.b #4,d0
-    cmpi.b #$0F,d0
-    bne L_FE1818
-    clr.b [ParameterBootDevice]
-    bclr #$06,[ParameterOptions]
-    lea [LoopCountText,pc],a3
-    bsr.w L_FE3700
-    movea.l #ParameterLoopCount,a0
-    movep.w [$0000,a0],d0
-    moveq #$04,d1
-    bsr.w ShowHexLine
-    moveq #$0C,d6
-    bsr.w L_FE24CA
-    bsr.w L_FE2510
-L_FE1818:
-    bsr.w SetBusErrorHandler
-    bra.w L_FE259C
-D_FE1820:
-    lea [ParameterMemoryErrorText,pc],a3
-    lea [IoBoardImage,pc],a2
-    clr.l d0
-    bra.w Monitor
-L_FE182E:
-    bsr.w L_FE270C
-    bra.w L_FE18F8
-L_FE1836:
-    movem.l d0-d1/a0,-[a7]
-    movea.l #$00FCC181,a0
-    move.w #$001F,d0
-    move.w d0,d1
-    bsr VerifyChecksum
-    movem.l [a7]+,d0-d1/a0
-    rts
-L_FE184E:
-    movem.l d0-d1/a0,-[a7]
-    lsl.b #4,d0
-    move.b [ParameterBootDevice],d1
-    andi.b #$0F,d1
-    or.b d1,d0
-    move.b d0,[ParameterBootDevice]
-    bset #$06,[ParameterOptions]
-    movea.l #$00FCC181,a0
-    moveq #$1E,d0
-    bsr WriteChecksum
-    movem.l [a7]+,d0-d1/a0
-    rts
-WriteChecksum:
-    move.w d0,d1
-    bsr VerifyChecksum
-    not.w d3
-    addq.w #1,d3
-    movep.w d3,[$0000,a0]
-    rts
-VerifyChecksum:
-    clr.l d2
-    clr.l d3
-L_FE1890:
-    tst.w d1
-    beq L_FE189C
-    movep.w [$0000,a0],d2
-    addq.l #4,a0
-    bra L_FE189E
-L_FE189C:
-    move.w [a0]+,d2
-L_FE189E:
-    add.w d2,d3
-    rol.w #1,d3
-    dbf d0,L_FE1890
-    tst.w d3
-    beq L_FE18AE
-    ori #$01,ccr
-L_FE18AE:
-    rts
-L_FE18B0:
-    movem.l d2/a2-a3,-[a7]
-    lea [BootKeys,pc],a2
-    lea [BootKeysEnd,pc],a3
-    clr.l d2
-L_FE18BE:
-    cmp.b d2,d0
-    beq L_FE18CE
-    addq.w #1,d2
-    addq.l #1,a2
-    cmpa.l a2,a3
-    bne L_FE18BE
-    moveq #$02,d0
-    bra L_FE18D0
-L_FE18CE:
-    move.b [a2],d0
-L_FE18D0:
-    movem.l [a7]+,d2/a2-a3
-    rts
-L_FE18D6:
-    movem.l d0/d3,-[a7]
-    moveq #$00,d2
-    moveq #$02,d3
-    lea [SlotCardIds].w,a0
-L_FE18E2:
-    addq.w #1,d2
-    move.w [a0]+,d0
-    and.w d4,d0
-    cmp.w d1,d0
-    beq L_FE18F2
-    dbf d3,L_FE18E2
-    tst.w d2
-L_FE18F2:
-    movem.l [a7]+,d0/d3
-    rts
 L_FE18F8:
     andi.b #$0F,[RomFlags].w
     clr.w [D_00053A].w
@@ -349,7 +145,7 @@ L_FE1A14:
     bsr.w ChooseBootDevice
     bsr.w L_FE2FEA
     bsr.w L_FE30DA
-    bra.w L_FE16E6
+    bra.w StartBoot::Choose
 L_FE1A36:
     movem.l d0/d2/d4/d6/a0,-[a7]
     bsr.w L_FE1FF0
@@ -389,7 +185,7 @@ L_FE1A8E:
 L_FE1A94:
     movem.l d0/a1,-[a7]
     move.w d2,d0
-    bsr.w L_FE18B0
+    bsr.w BootKeyFor
     movea.w [D_000530].w,a1
     bsr L_FE1AAA
     movem.l [a7]+,d0/a1
@@ -811,7 +607,7 @@ L_FE1F22:
     btst #StatusBit::BOOT_KEY,d7
     bne L_FE1F36
     bsr.w L_FE30DA
-    bra.w L_FE182E
+    bra.w StartBoot::NotMonitor
 L_FE1F36:
     bsr.w L_FE34DA
 L_FE1F3A:
@@ -1234,7 +1030,7 @@ L_FE23BE:
     cmp.b d1,d0
     bge L_FE23E8
     move.b #$0F,d0
-    bsr.w L_FE184E
+    bsr.w SetParameterBootDevice
     bsr.w L_FE1FF0
     bne L_FE23E4
     bsr.w L_FE212A
@@ -1264,7 +1060,7 @@ L_FE23E8:
     bsr L_FE2466
     bcs L_FE244C
     move.b #$0F,d0
-    bsr.w L_FE184E
+    bsr.w SetParameterBootDevice
     moveq #$23,d0
     bsr.w SendCopsCommand
     bcs L_FE244C
@@ -1465,7 +1261,7 @@ L_FE265E:
     btst #$00,d0
     bne.w TestParallelVia
     andi.l #$008FFFFF,d0
-    beq.w L_FE16E6
+    beq.w StartBoot::Choose
     move.l d0,-[a7]
     bsr.w L_FE3180
     move.b #$70,d0
@@ -1767,7 +1563,7 @@ LoopMmuTest:
 LoopMemoryTest:
     bset #$06,[ParameterOptions]
     moveq #$02,d0
-    bsr.w L_FE184E
+    bsr.w SetParameterBootDevice
     bra.w MemoryTests::Start
 
 ;; One entry of <LoopTests>: where a test starts, as a signed word offset from the table.

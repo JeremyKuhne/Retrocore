@@ -967,7 +967,7 @@ KeyboardViaBusError:
     moveq #$01,d5
     bra ParityOn
     ColdStart:
-    bsr.w L_FE1836
+    bsr.w CheckParameterMemory
     bcs OnePass
     btst #$06,[ParameterOptions]
     beq OnePass
@@ -2089,13 +2089,13 @@ TestSlots:
     move.l d7,d0
     andi.l #DISCONNECTED,d0
     tst.l d0
-    beq Boot
+    beq Booting
     btst #StatusBit::KEYBOARD_DISCONNECTED,d7
     beq MouseDisconnected
     lea [KeyboardImage,pc],a2
     bra Warn
     MouseDisconnected:
-    bsr.w L_FE1836
+    bsr.w CheckParameterMemory
     bcs MouseNotAsked
     btst #$07,[ParameterOptions]
     beq MouseNotAsked
@@ -2105,8 +2105,8 @@ TestSlots:
     bra.w WarnDisconnected
     MouseNotAsked:
     bclr #StatusBit::MOUSE_DISCONNECTED,d7
-    Boot:
-    bra.w L_FE16DE
+    Booting:
+    bra.w StartBoot
 .endproc
 
 ;; Shows an error code below the icon the results show, in decimal.
@@ -2221,7 +2221,7 @@ WarnDisconnected:
     bsr LowTone
     bsr.w DelayLong
     bsr.w L_FE30DA
-    bra L_FE16E2
+    bra StartBoot::KeepStatus
 
 ;; Sounds the error tones' high tone, then waits.
 HighTone:

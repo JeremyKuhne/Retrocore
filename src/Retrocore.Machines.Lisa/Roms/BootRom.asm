@@ -26,4 +26,5 @@
 
 .include "BootRom.Kernel.asm"
 .include "BootRom.SecondaryTests.asm"
+.include "BootRom.Boot.asm"
 .include "BootRom.Code.asm"

@@ -15,5 +15,5 @@ namespace Retrocore.Debug;
 internal sealed record DebugContract(
     string Routine,
     IReadOnlyList<string> Registers,
-    IReadOnlyList<(string Name, ushort Address, int Length)> Memory,
+    IReadOnlyList<(string Name, uint Address, int Length)> Memory,
     IReadOnlySet<string>? Changes);

@@ -533,7 +533,7 @@ public class SdkDocumentationTests
         plot.Summary.Should().StartWith("Plots one lo-res block");
         plot.Value.Should().Be(0xF800);
 
-        Dictionary<ushort, DebugContract> contracts = DebugContracts.Build(
+        Dictionary<uint, DebugContract> contracts = DebugContracts.Build(
             new DocumentationResolver(monitor, sets),
             "Enhanced",
             new DebugRegisters(M6502Isa.Description));
@@ -550,7 +550,7 @@ public class SdkDocumentationTests
     {
         List<DocumentationSet> sets = Sets();
         DocumentationSet firmware = sets.Single(set => set.Find("Screen::FlipCursor") is not null);
-        Dictionary<ushort, DebugContract> contracts = DebugContracts.Build(
+        Dictionary<uint, DebugContract> contracts = DebugContracts.Build(
             new DocumentationResolver(firmware, sets),
             "Enhanced",
             new DebugRegisters(M6502Isa.Description));
@@ -570,7 +570,7 @@ public class SdkDocumentationTests
         AssemblyResult dnfs = BbcSdkModules.AssembleDnfs(Path.Join(s_inputs, "Acorn"));
         SourceMapModule module = new(dnfs, area: null);
         long? Symbol(string name) => module.TryResolve(name, out long value) ? value : null;
-        Dictionary<ushort, DebugContract> contracts = DebugContracts.Build(
+        Dictionary<uint, DebugContract> contracts = DebugContracts.Build(
             new DocumentationResolver(module.Documentation), model: "", new DebugRegisters(M6502Isa.Description), Symbol);
 
         contracts[(ushort)dnfs.Symbols["DFS_OSBPUT"]].Registers.Should().BeEquivalentTo(["A", "X", "Y"]);
@@ -581,7 +581,7 @@ public class SdkDocumentationTests
         // An entry with a comment of its own but no Keeps: of its own, as the IIe's Fill80::Aux, has its clause too.
         List<DocumentationSet> sets = Sets();
         DocumentationSet firmware = sets.Single(set => set.Symbols.ContainsKey("Fill80::Aux"));
-        Dictionary<ushort, DebugContract> iie = DebugContracts.Build(
+        Dictionary<uint, DebugContract> iie = DebugContracts.Build(
             new DocumentationResolver(firmware, sets),
             "Enhanced",
             new DebugRegisters(M6502Isa.Description));
@@ -600,7 +600,7 @@ public class SdkDocumentationTests
         AssemblyResult mos = BbcSdkModules.AssembleMos(Path.Join(s_inputs, "Acorn"));
         SourceMapModule module = new(mos, area: null);
         long? Symbol(string name) => module.TryResolve(name, out long value) ? value : null;
-        Dictionary<ushort, DebugContract> contracts = DebugContracts.Build(
+        Dictionary<uint, DebugContract> contracts = DebugContracts.Build(
             new DocumentationResolver(module.Documentation), model: "", new DebugRegisters(M6502Isa.Description), Symbol);
 
         // FLUSH_BUFFER: "Uses: Y (for a sound channel)".
@@ -617,7 +617,7 @@ public class SdkDocumentationTests
     {
         string roms = Path.Join(s_inputs, "Trs80");
         DebugRegisters registers = new(Z80Isa.Description);
-        Dictionary<ushort, DebugContract> Contracts(AssemblyResult result, string model)
+        Dictionary<uint, DebugContract> Contracts(AssemblyResult result, string model)
         {
             SourceMapModule module = new(result, area: null);
             long? Symbol(string name) => module.TryResolve(name, out long value) ? value : null;

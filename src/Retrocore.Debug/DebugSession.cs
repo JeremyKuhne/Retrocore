@@ -1410,11 +1410,7 @@ internal sealed partial class DebugSession
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
 
-        // Contracts are kept by 16-bit address (DebugContracts), so a wider CPU's, the Lisa's 68000's, are not checked
-        // yet rather than checked at the wrong routine.
-        _contracts = contracts == "off" || Target.InstructionSet.AddressBits > 16
-            ? null
-            : Contracts(Target.ContractModel, args.Bool("checkUses") ?? false);
+        _contracts = contracts == "off" ? null : Contracts(Target.ContractModel, args.Bool("checkUses") ?? false);
 
         _hidden = 0;
         _exception = null;
@@ -2873,19 +2869,20 @@ internal sealed partial class DebugSession
     private DebugContracts? Contracts(string model, bool checkUses)
     {
         DocumentationSet[] sets = [.. _debug.Modules.Select(module => module.Documentation)];
-        List<(IDebugModule Module, Dictionary<ushort, DebugContract> Contracts)> modules = [];
+        List<(IDebugModule Module, Dictionary<uint, DebugContract> Contracts)> modules = [];
         foreach (IDebugModule module in _debug.Modules)
         {
             DocumentationResolver resolver = new(module.Documentation, sets);
             long? Symbol(string name) => module.TryResolve(name, out long value) ? value : null;
-            modules.Add((module, DebugContracts.Build(resolver, model, Target.Registers, Symbol)));
+            uint mask = Target.InstructionSet.AddressMask;
+            modules.Add((module, DebugContracts.Build(resolver, model, Target.Registers, Symbol, mask)));
         }
 
         if (modules.All(module => module.Contracts.Count == 0)) { return null; }
         return new DebugContracts(
             address =>
             {
-                foreach ((IDebugModule module, Dictionary<ushort, DebugContract> contracts) in modules)
+                foreach ((IDebugModule module, Dictionary<uint, DebugContract> contracts) in modules)
                 {
                     // A routine's contract holds only where its module is mapped and places the routine, as it places
                     // its source lines: a source map module only where memory holds the routine's first instruction
@@ -2903,7 +2900,8 @@ internal sealed partial class DebugSession
             },
             checkUses,
             Target.Registers,
-            Target.UsedRegisters);
+            Target.UsedRegisters,
+            Target.InstructionSet.AddressMask);
     }
 
     /// <summary>

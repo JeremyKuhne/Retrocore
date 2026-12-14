@@ -77,6 +77,17 @@ public sealed partial class MachineFileTests
         read.Save(path).Should().BeFalse("nothing changed");
         File.GetLastWriteTimeUtc(path).Should().Be(written);
 
+        // Another system's line endings, or the keys in another order, are no change.
+        string text = File.ReadAllText(path);
+        string other = text.Contains("\r\n", StringComparison.Ordinal) ? text.Replace("\r\n", "\n", StringComparison.Ordinal) : text.Replace("\n", "\r\n", StringComparison.Ordinal);
+        File.WriteAllText(path, other);
+        read.Save(path).Should().BeFalse("only the line endings differ");
+        File.ReadAllText(path).Should().Be(other);
+        JsonObject reordered = [];
+        foreach ((string key, JsonNode? value) in Object(text).Reverse()) { reordered[key] = value?.DeepClone(); }
+        File.WriteAllText(path, reordered.ToJsonString());
+        read.Save(path).Should().BeFalse("only the order differs");
+
         read.State = new JsonObject { ["media"] = new JsonObject { ["disk1"] = null } };
         read.Save(path).Should().BeTrue();
         JsonNode.DeepEquals(MachineFile.Read(path).State, read.State).Should().BeTrue();

@@ -40,7 +40,7 @@ namespace Retrocore.Hosting;
 ///   What a later version writes and this one does not know is kept as it was when the file is written again: at the
 ///   top, inside <c>cards</c>, <c>settings</c> and <c>media</c> as long as <see cref="State"/> is the one read, and
 ///   inside <c>run</c> as long as it runs the same kind of thing from the same file; a run whose kind or file changes,
-///   or that is taken out, keeps none of it, even when it is put back. The file is written atomically, and only when
+///   or that is taken out, keeps none of it once the file is written without it, even when it is put back. The file is written atomically, and only when
 ///   what it holds changes.
 ///  </para>
 /// </remarks>
@@ -328,12 +328,28 @@ internal sealed partial class MachineFile
         }
 
         string text = ToText();
-        if (File.Exists(path) && File.ReadAllText(path) == text) { return false; }
+        JsonNode written = JsonNode.Parse(text) ?? new JsonObject();
+        if (Holds(path, written)) { return false; }
         AtomicFile.WriteAllText(path, text);
 
         // What was dropped from the file is gone, so a run put back later does not bring it back.
-        _read = JsonNode.Parse(text) as JsonObject ?? [];
+        _read = written as JsonObject ?? [];
         return true;
+    }
+
+    // Whether a file already holds what would be written, however its text is laid out: another system's line endings,
+    // or a hand's own spacing and order, is no change, so a file shared between systems is not written back and forth.
+    private static bool Holds(string path, JsonNode written)
+    {
+        if (!File.Exists(path)) { return false; }
+        try
+        {
+            return JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(path)), written);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

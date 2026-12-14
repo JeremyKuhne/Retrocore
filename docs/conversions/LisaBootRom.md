@@ -2,13 +2,13 @@
 
 `src/Retrocore.Machines.Lisa/Roms/`: the Lisa 2's 16K boot ROM, revision H (341-0175-H and 341-0176-H), as
 `BootRom.asm`, which includes `BootRom.Equates.asm`, `BootRom.Kernel.asm`, `BootRom.SecondaryTests.asm`,
-`BootRom.Boot.asm`, `BootRom.Monitor.asm`, `BootRom.Graphics.asm` and `BootRom.Code.asm` and assembles byte for byte to
+`BootRom.Boot.asm`, `BootRom.Monitor.asm`, `BootRom.Graphics.asm` and `BootRom.Data.asm` and assembles byte for byte to
 the ROM (`LisaBootRomSourceTests`). `BootRom.cfg` places it at `$FE0000` for the editor, which otherwise assembles a
-root into the first 64K. The source is **converted in part**: `BootRom.Kernel.asm` (the vectors, the jump table and the
-kernel tests), `BootRom.SecondaryTests.asm` (the secondary tests and the results they end with), `BootRom.Boot.asm`
-(booting and power cycling), `BootRom.Monitor.asm` (the monitor) and `BootRom.Graphics.asm` (the drawing) are named and
-documented throughout and opt in to the style checks, as the root and the equates do; `BootRom.Code.asm`, the data (the
-font, the icons, the texts and the ROM's ID), has every label named but does not opt in yet.
+root into the first 64K. The source is **converted**: `BootRom.Kernel.asm` (the vectors, the jump table and the kernel
+tests), `BootRom.SecondaryTests.asm` (the secondary tests and the results they end with), `BootRom.Boot.asm` (booting
+and power cycling), `BootRom.Monitor.asm` (the monitor), `BootRom.Graphics.asm` (the drawing) and `BootRom.Data.asm`
+(the font, the icons, the texts and the ROM's ID) are named and documented throughout and opt in to the style checks, as
+the root and the equates do.
 
 ## Sources and citations
 
@@ -206,8 +206,13 @@ The drafter's, recorded for the owner's review.
   the line, not D6, so a message the monitor is given (LBRM84, section 5.0) starts its second line at column 126. A
   character's glyph is drawn from two lines below the line given (`ScreenAddress` adds one), and `ShowAlertIcon` draws
   at line 116 while `ShowNumberedIcon` crosses the icon out from line 115.
+  Note (2026-12-14): `BootRom.Code.asm` is now `BootRom.Data.asm` (LB-D17).
+- LB-D17 (2026-12-14). The data, `$FE37BA` to the end, is its own module, `BootRom.Data.asm`, in place of
+  `BootRom.Code.asm`, and opts in to the style checks. Appendix E's six files name no data file; the data is apart
+  here so that the graphics module holds only code. Every icon decodes (LB-D10's format) to what it is named for:
+  `SystemImage`, which appendix A lists for an unexpected exception, is the whole Lisa, its screen, disk drives and
+  keyboard. The $12 bytes before `RomId` are zeros that nothing in the source refers to.
 
 ## What is left
 
-- The data's module, to `style=strict`: the font, the icons, the texts and the ROM's ID and checksum, retiring
-  `BootRom.Code.asm`.
+- Using the source in the debugger, for the ROM's names and line numbers.

@@ -2,7 +2,7 @@
 ;; LISA BOOT ROM: THE GRAPHICS
 ;;
 ;; The ROM's drawing, $FE30D6-$FE37B9, after BootRom.Monitor.asm: the desktop, boxes, alerts, windows, buttons and
-;; menus, icons and text, from the font and the icons in BootRom.Code.asm.
+;; menus, icons and text, from the font and the icons in BootRom.Data.asm.
 
 ;; Clears the screen's first 363 lines and draws the desktop.
 .proc ShowDesktop

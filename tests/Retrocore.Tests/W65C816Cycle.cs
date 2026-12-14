@@ -18,10 +18,10 @@ internal sealed record W65C816Cycle(
     W65C816Rwb Rwb)
 {
     /// <summary>
-    ///  Gets whether VDA, VPA or VPB qualifies the address.
+    ///  Gets whether VDA or VPA qualifies the address.
     /// </summary>
     internal bool IsAddressValid =>
-        (Pins & (W65C816BusPins.Vda | W65C816BusPins.Vpa | W65C816BusPins.Vpb)) != 0;
+        (Pins & (W65C816BusPins.Vda | W65C816BusPins.Vpa)) != 0;
 
     /// <summary>
     ///  Gets whether this cycle performs a qualified memory read.

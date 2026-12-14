@@ -20,7 +20,7 @@ public sealed class W65C816SingleStepFileTests
     public void ReadsFixtureStateAndQualifiedAndUnqualifiedCycles()
     {
         const string fixture =
-            """[{"name":"sample","initial":{"pc":4660,"s":511,"p":171,"a":4660,"x":2,"y":3,"dbr":4,"d":5,"pbr":6,"e":1,"ram":[[1193046,90]]},"final":{"pc":4661,"s":511,"p":43,"a":4660,"x":2,"y":3,"dbr":4,"d":5,"pbr":6,"e":1,"ram":[]},"cycles":[[1193046,90,"d--remx-"],[1193046,90,"---wemxl"],[null,null,"--------"],[65534,18,"--vremx-"]]}]""";
+            """[{"name":"sample","initial":{"pc":4660,"s":511,"p":171,"a":4660,"x":2,"y":3,"dbr":4,"d":5,"pbr":6,"e":1,"ram":[[1193046,90]]},"final":{"pc":4661,"s":511,"p":43,"a":4660,"x":2,"y":3,"dbr":4,"d":5,"pbr":6,"e":1,"ram":[]},"cycles":[[1193046,90,"d--remx-"],[1193046,90,"---wemxl"],[null,null,"---w----"],[65534,18,"d-vremx-"],[65534,18,"--vremx-"]]}]""";
 
         W65C816SingleStepTest test = W65C816SingleStepFile.Read(Encoding.UTF8.GetBytes(fixture))[0];
 
@@ -35,22 +35,29 @@ public sealed class W65C816SingleStepFileTests
         test.Cycles[1].IsAddressValid.Should().BeFalse();
         test.Cycles[1].IsMemoryWrite.Should().BeFalse();
         test.Cycles[1].Rwb.Should().Be(W65C816Rwb.Write);
-        test.Cycles[2].Rwb.Should().Be(W65C816Rwb.NotDriven);
+        test.Cycles[2].Rwb.Should().Be(W65C816Rwb.Write);
         test.Cycles[2].Address.Should().BeNull();
         test.Cycles[2].Value.Should().BeNull();
         test.Cycles[3].IsAddressValid.Should().BeTrue();
         test.Cycles[3].IsMemoryRead.Should().BeTrue();
         test.Cycles[3].Pins.Should().HaveFlag(W65C816BusPins.Vpb);
+        test.Cycles[4].IsAddressValid.Should().BeFalse();
+        test.Cycles[4].IsMemoryRead.Should().BeFalse();
+        test.Cycles[4].IsMemoryWrite.Should().BeFalse();
+        test.Cycles[4].Pins.Should().HaveFlag(W65C816BusPins.Vpb);
     }
 
     /// <summary>
-    ///  Rejects output strings that do not use the documented fixture pin alphabet.
+    ///  Rejects output strings that do not use the documented fixture pin and RWB alphabets.
     /// </summary>
+    /// <param name="outputs">The invalid cycle output string.</param>
     [TestMethod]
-    public void RejectsMalformedCycleOutput()
+    [DataRow("d--q----")]
+    [DataRow("d---e---")]
+    public void RejectsMalformedCycleOutput(string outputs)
     {
-        const string fixture =
-            """[{"name":"sample","initial":{"pc":0,"s":0,"p":0,"a":0,"x":0,"y":0,"dbr":0,"d":0,"pbr":0,"e":0,"ram":[]},"final":{"pc":0,"s":0,"p":0,"a":0,"x":0,"y":0,"dbr":0,"d":0,"pbr":0,"e":0,"ram":[]},"cycles":[[0,0,"d--q----"]]}]""";
+        string fixture =
+            $$"""[{"name":"sample","initial":{"pc":0,"s":0,"p":0,"a":0,"x":0,"y":0,"dbr":0,"d":0,"pbr":0,"e":0,"ram":[]},"final":{"pc":0,"s":0,"p":0,"a":0,"x":0,"y":0,"dbr":0,"d":0,"pbr":0,"e":0,"ram":[]},"cycles":[[0,0,"{{outputs}}"]]}]""";
 
         Action read = () => W65C816SingleStepFile.Read(Encoding.UTF8.GetBytes(fixture));
 

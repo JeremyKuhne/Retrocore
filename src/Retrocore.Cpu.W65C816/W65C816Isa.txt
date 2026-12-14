@@ -141,13 +141,16 @@ effects :StackRelativeIndirectIndexedY reads S DBR Y
 
 [forms]
 Implied                       ""
+BlockMove                     "{},{}" fields=byte,byte reverse-fields
 Stack                         ""
 Accumulator                   "A" ""
 ImmediateM                    "#{}" fields=m
 ImmediateX                    "#{}" fields=x
 Immediate                     "#{}" fields=byte
 # Use an explicit byte, even though these instructions don't address memory with it.
-Signature                     "{}" fields=signature
+Signature                     "{}" fields=signature exclusive
+Relative                      "{}" fields=rel8 exclusive bank=pbr
+RelativeLong                  "{}" fields=rel16 exclusive bank=pbr
 Absolute                      "{}" fields=word memory bank=dbr
 AbsoluteIndexedX              "{},X" fields=word memory indexed bank=dbr
 AbsoluteIndexedY              "{},Y" fields=word memory indexed bank=dbr
@@ -168,9 +171,6 @@ DirectPageIndirectLong        "[{}]" fields=byte pointer register-relative point
 DirectPageIndirectLongIndexedY "[{}],Y" fields=byte pointer indexed register-relative pointer-bank=zero bank=pointer
 StackRelative                 "{},S" fields=byte memory indexed register-relative bank=zero
 StackRelativeIndirectIndexedY "({},S),Y" fields=byte pointer indexed register-relative pointer-bank=zero bank=dbr
-Relative                      "{}" fields=rel8 exclusive bank=pbr
-RelativeLong                  "{}" fields=rel16 exclusive bank=pbr
-BlockMove                     "{},{}" fields=byte,byte reverse-fields
 StackAbsolute                 "{}" fields=word
 StackDirectIndirect           "({})" fields=byte pointer register-relative pointer-bank=zero
 StackRelativeLong             "{}" fields=rel16 bank=pbr

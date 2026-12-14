@@ -249,6 +249,8 @@ public readonly struct DisassembledInstruction
         return form.Field(index) switch
         {
             OperandFieldKind.Byte or OperandFieldKind.Signature => GetByte(offset),
+            OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX =>
+                Size - offset == 1 ? GetByte(offset) : Word(set, offset),
             OperandFieldKind.Long => Long(set, offset),
             OperandFieldKind.Relative8 => (next & ~pcMask) | unchecked((uint)(next + (sbyte)GetByte(offset)) & pcMask),
             OperandFieldKind.Relative16 => (next & ~pcMask) | unchecked((uint)(next + (short)Word(set, offset)) & pcMask),
@@ -413,7 +415,8 @@ public readonly struct DisassembledInstruction
         }
 
         if (form.IsIndexed) { return null; }
-        if (form.AddressBank == IsaBankSource.Program && field == OperandFieldKind.Word)
+        if (form is { AddressBank: IsaBankSource.Program, Role: not OperandRole.Pointer }
+            && field == OperandFieldKind.Word)
         {
             uint pcMask = uint.MaxValue >> (32 - InstructionSet.PcWrapBits);
             return (Address & ~pcMask) | (Operand & pcMask);

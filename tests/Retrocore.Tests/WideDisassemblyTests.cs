@@ -89,6 +89,61 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  Stateful disassembly resolves accumulator and index immediates to the known register width.
+    /// </summary>
+    /// <param name="opcode">The immediate instruction opcode.</param>
+    /// <param name="eightBit">Whether the selected register is eight bits wide.</param>
+    /// <param name="size">The expected instruction size.</param>
+    /// <param name="expected">The expected disassembly.</param>
+    [TestMethod]
+    [DataRow(0xA9, true, 2, "LDA #$34")]
+    [DataRow(0xA9, false, 3, "LDA #$1234")]
+    [DataRow(0xA2, true, 2, "LDX #$34")]
+    [DataRow(0xA2, false, 3, "LDX #$1234")]
+    public void W65C816ImmediateDecodingUsesKnownRegisterWidth(int opcode, bool eightBit, int size, string expected)
+    {
+        byte[] bytes = [(byte)opcode, 0x34, 0x12];
+        bool accumulator = opcode == 0xA9;
+        IsaDecodeState state = new(
+            E: false,
+            M: accumulator ? eightBit : false,
+            X: accumulator ? false : eightBit);
+
+        Disassembler.TryDecode(bytes, 0, W65C816Isa.Set, out _).Should().BeFalse();
+        Disassembler.TryDecode(bytes, 0, W65C816Isa.Set, state, out DisassembledInstruction instruction)
+            .Should().BeTrue();
+
+        instruction.Size.Should().Be(size);
+        instruction.ToString().Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  Stream decoding passes the known mode bits to state-dependent instruction lengths.
+    /// </summary>
+    [TestMethod]
+    public void W65C816StreamDecodingUsesKnownModeState()
+    {
+        DisassembledInstruction[] instructions = new DisassembledInstruction[2];
+        IsaDecodeState state = new(E: false, M: false, X: false);
+
+        Disassembler.Decode(
+            [0xA9, 0x34, 0x12, 0xEA],
+            0,
+            W65C816Isa.Set,
+            state,
+            instructions,
+            out int bytesRead,
+            out int instructionsWritten).Should().Be(OperationStatus.Done);
+
+        bytesRead.Should().Be(4);
+        instructionsWritten.Should().Be(2);
+        instructions[0].Size.Should().Be(3);
+        instructions[0].ToString().Should().Be("LDA #$1234");
+        instructions[1].Address.Should().Be(3u);
+        instructions[1].Mnemonic.Should().Be("NOP");
+    }
+
+    /// <summary>
     ///  Long and signature fields are decoded at their encoded widths after a patterned opcode.
     /// </summary>
     [TestMethod]
@@ -177,6 +232,13 @@ public class WideDisassemblyTests
         Disassembler.TryDecode([0x4C, 0x34, 0x12], 0x12FFFE, set, out DisassembledInstruction jump).Should().BeTrue();
         jump.DirectTarget.Should().Be(0x121234u);
         jump.ToString().Should().Be("JMP $1234");
+
+        Disassembler.TryDecode([0x6C, 0x34, 0x12], 0x12FFFE, set, out DisassembledInstruction indirectJump)
+            .Should().BeTrue();
+
+        indirectJump.Operand.Should().Be(0x1234u);
+        indirectJump.DirectTarget.Should().BeNull();
+        indirectJump.ToString().Should().Be("JMP ($1234)");
 
         Disassembler.TryDecode([0x5C, 0x56, 0x34, 0x12], 0x12FFFE, set, out DisassembledInstruction longJump)
             .Should().BeTrue();

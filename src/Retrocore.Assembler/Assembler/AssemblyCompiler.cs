@@ -815,7 +815,15 @@ internal static partial class AssemblyCompiler
 
                 int selected = SelectEncoding(codes, matcher, ref statement, symbols, project, address, allowShrink);
                 encoding = selected;
-                length = codes.Postbytes is { } postbytes && codes.Forms[codes.Encodings[selected].Form].HasPostbyte
+                OperandForm form = codes.Forms[codes.Encodings[selected].Form];
+                if (form.StateWidth != IsaStateWidth.Fixed)
+                {
+                    throw new AssemblyError(
+                        statement.Line,
+                        "The operand width depends on the M/X CPU mode, which the assembler cannot determine.");
+                }
+
+                length = codes.Postbytes is { } postbytes && form.HasPostbyte
                     ? LayoutPostbyteLength(postbytes, codes, selected, ref statement, symbols, address, allowShrink)
                     : codes.Size(selected);
 
@@ -1005,7 +1013,11 @@ internal static partial class AssemblyCompiler
             first + encoding.OpcodeBytePosition(encoding.OpcodeLength - 1, form.Size),
             statement.Address + statement.Size,
             codes.Endianness,
-            statement.Line);
+            statement.Line,
+            form.AddressBank,
+            unchecked((uint)statement.Address),
+            codes.AddressMask,
+            codes.PcWrapBits);
 
         if (matcher.HasHoles(form.Id))
         {
@@ -1017,8 +1029,9 @@ internal static partial class AssemblyCompiler
                 throw new AssemblyError(statement.Line, form.FieldMessage ?? $"Expected {form.FieldCount} operands.");
             }
 
-            for (int field = 0; field < form.FieldCount; field++)
+            for (int output = 0; output < form.FieldCount; output++)
             {
+                int field = form.ReverseFields ? form.FieldCount - 1 - output : output;
                 long value = Value(expressions[field], symbols, statement.Address, statement.Line);
                 offset = EmitField(image, offset, form.Field(field), value, in fields);
             }
@@ -1061,12 +1074,18 @@ internal static partial class AssemblyCompiler
             throw new AssemblyError(statement.Line, form.FieldMessage ?? $"Expected {form.FieldCount} operands.");
         }
 
+        long[] values = new long[form.FieldCount];
         AssemblyOperands parts = new(operand, statement.Line);
         for (int field = 0; field < form.FieldCount; field++)
         {
             parts.MoveNext();
-            long value = Value(parts.Current, symbols, statement.Address, statement.Line);
-            offset = EmitField(image, offset, form.Field(field), value, in fields);
+            values[field] = Value(parts.Current, symbols, statement.Address, statement.Line);
+        }
+
+        for (int output = 0; output < form.FieldCount; output++)
+        {
+            int field = form.ReverseFields ? form.FieldCount - 1 - output : output;
+            offset = EmitField(image, offset, form.Field(field), values[field], in fields);
         }
     }
 
@@ -1083,6 +1102,12 @@ internal static partial class AssemblyCompiler
     private static int EmitField(byte[] image, int offset, OperandFieldKind field, long value, in FieldContext fields)
     {
         int line = fields.Line;
+        if (fields.AddressBank == IsaBankSource.Program
+            && field is (OperandFieldKind.Word or OperandFieldKind.Relative8 or OperandFieldKind.Relative16))
+        {
+            value = ProgramBankAddress(value, in fields);
+        }
+
         switch (field)
         {
             case OperandFieldKind.Byte:
@@ -1115,8 +1140,38 @@ internal static partial class AssemblyCompiler
                     : throw new AssemblyError(line, "Restart number must be 0-7.");
 
                 return offset;
+            case OperandFieldKind.Long:
+                int longValue = Long(value, line);
+                if (fields.Endianness == Endianness.Little)
+                {
+                    image[offset] = (byte)longValue;
+                    image[offset + 1] = (byte)(longValue >> InstructionEncoding.BitsPerByte);
+                    image[offset + 2] = (byte)(longValue >> (2 * InstructionEncoding.BitsPerByte));
+                }
+                else
+                {
+                    image[offset] = (byte)(longValue >> (2 * InstructionEncoding.BitsPerByte));
+                    image[offset + 1] = (byte)(longValue >> InstructionEncoding.BitsPerByte);
+                    image[offset + 2] = (byte)longValue;
+                }
+
+                return offset + 3;
+            case OperandFieldKind.Signature:
+                image[offset] = Byte(value, line);
+                return offset + 1;
+            case OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX:
+                throw new AssemblyError(
+                    line,
+                    "The operand width depends on the M/X CPU mode, which the assembler cannot determine.");
+
             default:
-                int word = field == OperandFieldKind.Word ? Word(value, line) : Relative16(value, fields.Next, line);
+                int word = field switch
+                {
+                    OperandFieldKind.Word => Word(value, line),
+                    OperandFieldKind.Relative16 => Relative16(value, fields.Next, line),
+                    _ => throw new AssemblyError(line, $"Unsupported operand field '{field}'.")
+                };
+
                 byte low = (byte)word;
                 byte high = (byte)(word >> InstructionEncoding.BitsPerByte);
                 image[offset] = fields.Endianness == Endianness.Little ? low : high;
@@ -1381,6 +1436,21 @@ internal static partial class AssemblyCompiler
         return (int)((target - (next & ushort.MaxValue)) & ushort.MaxValue);
     }
 
+    private static long ProgramBankAddress(long target, in FieldContext fields)
+    {
+        uint targetAddress = target is >= 0 && (ulong)target <= fields.AddressMask
+            ? (uint)target
+            : throw new AssemblyError(fields.Line, "Program-bank target is outside the CPU address range.");
+
+        uint pcMask = uint.MaxValue >> (32 - fields.PcWrapBits);
+        uint bankMask = fields.AddressMask & ~pcMask;
+        uint targetBank = targetAddress & bankMask;
+
+        return (targetAddress & ~pcMask) == 0 || targetBank == (fields.Address & bankMask)
+            ? targetAddress & pcMask
+            : throw new AssemblyError(fields.Line, "Program-bank target is outside the current PBR bank.");
+    }
+
     /// <summary>
     ///  Requires a byte-sized value instead of silently truncating an expression.
     /// </summary>
@@ -1398,6 +1468,15 @@ internal static partial class AssemblyCompiler
     /// <returns>The validated word value.</returns>
     private static int Word(long value, int line) => value is >= 0 and <= ushort.MaxValue
         ? (int)value : throw new AssemblyError(line, "Operand is outside the 16-bit address range.");
+
+    /// <summary>
+    ///  Requires a value in the CPU's unsigned 24-bit address space.
+    /// </summary>
+    /// <param name="value">The resolved value.</param>
+    /// <param name="line">The input-model statement index for diagnostics.</param>
+    /// <returns>The validated long value.</returns>
+    private static int Long(long value, int line) => value is >= 0 and <= 0xFFFFFF
+        ? (int)value : throw new AssemblyError(line, "Operand is outside the 24-bit address range.");
 
     /// <summary>
     ///  Checks that a value is an address within the assembly's address space.

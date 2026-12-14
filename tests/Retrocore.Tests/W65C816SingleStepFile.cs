@@ -253,7 +253,6 @@ internal static class W65C816SingleStepFile
         {
             'r' => W65C816Rwb.Read,
             'w' => W65C816Rwb.Write,
-            '-' => W65C816Rwb.NotDriven,
             _ => throw new InvalidDataException($"Invalid RWB output '{outputs[3]}'.")
         };
 

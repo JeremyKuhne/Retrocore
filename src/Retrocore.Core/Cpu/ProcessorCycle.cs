@@ -9,13 +9,14 @@ namespace Retrocore.Cpu;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   It stays 16 bytes, so traces that keep one per cycle stay dense: the two flags share a byte.
+///   It stays 16 bytes, so traces that keep one per cycle stay dense: the flags share a byte.
 ///  </para>
 /// </remarks>
 public readonly struct ProcessorCycle
 {
     private const byte OpcodeFetchFlag = 1;
     private const byte StalledFlag = 2;
+    private const byte WordFlag = 4;
 
     /// <summary>
     ///  Gets the one-based cycle number since construction or state restoration.
@@ -56,5 +57,15 @@ public readonly struct ProcessorCycle
     {
         get => (_flags & StalledFlag) != 0;
         init => _flags = value ? (byte)(_flags | StalledFlag) : (byte)(_flags & ~StalledFlag);
+    }
+
+    /// <summary>
+    ///  Gets whether the cycle moved a word, the bytes at <see cref="Address"/> and the one after it, high byte first,
+    ///  as a 68000's word cycle does; otherwise it moved the one byte at <see cref="Address"/>.
+    /// </summary>
+    public bool IsWord
+    {
+        get => (_flags & WordFlag) != 0;
+        init => _flags = value ? (byte)(_flags | WordFlag) : (byte)(_flags & ~WordFlag);
     }
 }

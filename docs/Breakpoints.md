@@ -108,7 +108,9 @@ since a write to a soft switch or video memory matters either way. Every bus acc
 dummy reads and the second write of a read-modify-write instruction, but not opcode fetches. The stop's
 description says what was read or written and where, such as `Wrote $41 to $3C05.`, and the exception peek in
 the editor shows it. A port below `$100` matches whatever the CPU drives on the address bus's high byte, as
-8-bit port decoders inspect only the low byte.
+8-bit port decoders inspect only the low byte. On the Lisa's 68000 a data breakpoint can watch any of its 16M, such as
+`$FC8001`, and a word cycle matches a watch on either of its bytes, naming both and the word: `Wrote $0900 to
+$FC8000-$FC8001.`
 
 A data breakpoint hit by an instruction that never finishes does not stop. A reset that resets the CPU, as on most
 machines, cuts the instruction short and drops its hits, though the reset sequence's own reads, such as its

@@ -227,6 +227,73 @@ public sealed class LisaDebugTargetTests
         target.ProgramCounter.Should().BeInRange(0xFE_0000, 0xFE_3FFF);
     }
 
+    /// <summary>
+    ///  A data breakpoint past 64K stops at the word write that covers its byte, the odd one of the word, with the
+    ///  word and both its bytes in the stop's description; one that runs past the 68000's addresses is refused.
+    /// </summary>
+    [TestMethod]
+    public void DataBreakpointPast64K()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new JsonObject
+            {
+                ["machine"] = "lisa",
+                ["romDirectory"] = folder,
+                ["stopOnEntry"] = true
+            });
+
+            // The program's MOVE.W #$0900,[$FC8000].L writes segment 126's limit, a word whose odd byte is $FC8001.
+            JsonObject Info(string name, int bytes)
+            {
+                return client.Request("dataBreakpointInfo", new()
+                {
+                    ["name"] = name,
+                    ["asAddress"] = true,
+                    ["bytes"] = bytes
+                });
+            }
+
+            JsonObject info = Info("$FC8001", 1);
+            info.String("dataId").Should().Be("mem:FC8001:1");
+            info.String("description").Should().Be("$FC8001");
+            JsonObject far = Info("$FFFFFF", 2);
+            far.String("dataId").Should().BeNull();
+            far.String("description").Should().Be("The bytes watched must be within the CPU's addresses, $0-$FFFFFF.");
+
+            // The byte below the word is not written; the word's odd byte is; TST.W [$FCE012].L reads $FCE013 too; and
+            // bytes past the 68000's addresses are refused.
+            static JsonObject Watch(string id, string access) => new() { ["dataId"] = id, ["accessType"] = access };
+            JsonArray watches = [Watch("mem:FC7FFF:1", "write"), Watch("mem:FC8001:1", "write"), Watch("mem:FCE013:1", "read"), Watch("mem:FFFFFF:2", "write")];
+            JsonObject answer = client.Request("setDataBreakpoints", new() { ["breakpoints"] = watches });
+            JsonArray set = answer.Array("breakpoints") ?? [];
+            set.Select(item => item?["verified"]?.GetValue<bool>()).Should().Equal(true, true, true, false);
+            int? Id(int index) => set[index].Int("id");
+            static IEnumerable<int?> Hits(JsonObject stop) => (stop.Array("hitBreakpointIds") ?? []).Select(item => (int?)item?.GetValue<int>());
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("data breakpoint");
+            stop.String("description").Should().Be("Wrote $0900 to $FC8000-$FC8001.");
+            Hits(stop).Should().Equal(Id(1));
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            stop = client.Event("stopped");
+            stop.String("reason").Should().Be("data breakpoint");
+            stop.String("description").Should().StartWith("Read $").And.EndWith(" from $FCE012-$FCE013.");
+            Hits(stop).Should().Equal(Id(2));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     // The top frame's source file and line.
     private static (string? Path, int? Line) Top(DapTestClient client)
     {

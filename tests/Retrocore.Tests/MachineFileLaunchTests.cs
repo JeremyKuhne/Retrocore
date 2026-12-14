@@ -57,6 +57,8 @@ public sealed class MachineFileLaunchTests
             ["sound"] = "mockingboard",
             ["mediaSpeedDefaults"] = new JsonObject { ["disk"] = "fast" },
             ["mediaHistory"] = new JsonObject { ["enabled"] = true },
+            ["speed"] = "max",
+            ["ioMode"] = "fast",
         }, Folders());
 
         start.Path.Should().Be(path, "a relative path is the workspace's");

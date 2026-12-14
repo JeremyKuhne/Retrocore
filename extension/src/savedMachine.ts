@@ -10,7 +10,7 @@
 import * as vscode from "vscode";
 import { randomUUID } from "node:crypto";
 import { fingerprint, restorable, type SavedMachine } from "./hardware";
-import { launchesMachineFile, savedLabel, savedName, splitSavedName, withProjectMachine } from "./project";
+import { launchesMachineFile, machineFileId, savedLabel, savedName, splitSavedName, withProjectMachine } from "./project";
 
 // Each launch configuration's saved machine is under this prefix and its name (a project launch's, with its target's:
 // project.ts savedName).
@@ -71,8 +71,10 @@ export function registerSavedMachines(context: vscode.ExtensionContext): SavedMa
         onDidReset: reset.event,
         // Configurations of one name in the folders of a multi-root workspace are each their own.
         recoveryId(configuration, folder) {
-            // A machine file's id is its recovery id, which the host reads from it.
-            if (launchesMachineFile(configuration)) return undefined;
+            // A machine file's id is its recovery id.
+            if (launchesMachineFile(configuration)) {
+                return machineFileId(configuration, folder === undefined ? undefined : vscode.Uri.parse(folder).fsPath);
+            }
             const name = savedName(configuration);
             if (typeof configuration.recoveryId === "string") {
                 // Kept apart from the one made for the name, which still finds that id's journal.
@@ -107,9 +109,15 @@ export function registerSavedMachines(context: vscode.ExtensionContext): SavedMa
 
             // A machine file gives the machine its cards, media and recovery id, and the host writes it as they change;
             // the workspace's folder is what ${workspaceFolder} in it stands for.
+            // Its recovery id goes in the session's configuration, for the kept disks to be asked about as it ends.
             if (launchesMachineFile(configuration)) {
                 const workspaceFolder = configuration.workspaceFolder ?? folder?.uri.fsPath;
-                return workspaceFolder === undefined ? configuration : { ...configuration, workspaceFolder };
+                const recoveryId = configuration.recoveryId ?? machineFileId(configuration, workspaceFolder);
+                return {
+                    ...configuration,
+                    ...workspaceFolder === undefined ? {} : { workspaceFolder },
+                    ...recoveryId === undefined ? {} : { recoveryId }
+                };
             }
 
             const name = savedName(configuration);

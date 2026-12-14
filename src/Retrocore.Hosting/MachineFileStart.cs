@@ -30,16 +30,19 @@ internal sealed record MachineFileStart(
     // The launch's options of its own, which say where the file is rather than what the machine is.
     private static readonly string[] s_own = ["machineFile", "workspaceFolder"];
 
-    // The launch's options that do not shape the machine: the debugger's, the extension's own (its media speeds and
-    // history settings), VS Code's, and what the machine runs, which its cards and media do not keep. Any other the launch gives another value for than its file's launch does is an
-    // override, whether or not the file gives it: a launch's sound, say, can add a card the file would then keep.
+    // The launch's options that do not shape the machine's cards and media: the debugger's, the extension's own (its
+    // media speeds and history settings), VS Code's, how fast and how the machine runs, and what it runs. Any other the
+    // launch gives another value for than its file's launch does is an override, whether or not the file gives it: a
+    // launch's sound, say, can add a card the file would then keep.
     private static readonly HashSet<string> s_debugger =
     [
         "type", "request", "name", "stopOnEntry", "noDebug", "logpointLimit", "debugHost", "hints", "checkContracts",
         "checkUses", "breakpoints", "sdkRoms", "project", "target", "recoveryId", "source", "program", "debugFile",
         "basic", "basicSource", "executable", "run", "dialect", "linkerConfiguration", "loadAddress", "entryAddress",
         "preLaunchTask", "postDebugTask", "presentation", "internalConsoleOptions", "debugServer",
-        "suppressMultipleSessionWarning", "retrocoreTarget", "mediaSpeedDefaults", "mediaHistory"
+        "suppressMultipleSessionWarning", "retrocoreTarget", "mediaSpeedDefaults", "mediaHistory",
+        "speed", "ioMode", "textOnly", "bootSeconds", "screen", "tapeSpeed", "diskSpeed", "fastCassette", "fastDisk",
+        "command"
     ];
 
     /// <summary>

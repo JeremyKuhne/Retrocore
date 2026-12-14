@@ -484,7 +484,15 @@ internal sealed partial class MachineFile
             return wasPath == capturedPath;
         }
 
-        return string.Equals(Path.GetFullPath(wasPath), Path.GetFullPath(capturedPath), LaunchMedia.PathComparison);
+        try
+        {
+            return string.Equals(Path.GetFullPath(wasPath), Path.GetFullPath(capturedPath), LaunchMedia.PathComparison);
+        }
+        catch (ArgumentException)
+        {
+            // A path no file can have, written into the file by hand.
+            return false;
+        }
     }
 
     // Whether a drive's entry as the file has it names an image that cannot be found now: one whose path, with its

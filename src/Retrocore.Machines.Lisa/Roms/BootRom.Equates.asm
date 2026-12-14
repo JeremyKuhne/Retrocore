@@ -274,6 +274,18 @@ CopsResetCodes = $0002B0
 ;; The top of the supervisor stack at reset; the ROM's variables start here and go up.
 InitialStack = $000480
 
+; The ROM's variables above its stack.
+
+;; The screen offset of the next boot menu item's box.
+MenuItemBox = $000530
+
+;; The screen offset of the next boot menu item's icon.
+MenuItemIcon = $000532
+
+;; The menu's items: a count word, then five words for each, its ID (bit 15 set while it is highlighted) and its box's
+;; left, top, right and bottom in pixels.
+MenuItems = $00053A
+
 ; Memory the ROM loads code into.
 
 ;; Where the ROM loads boot code to run it: a boot block, its header just below, or an I/O slot card's boot code.

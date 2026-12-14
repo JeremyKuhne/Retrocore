@@ -1,11 +1,12 @@
 # The Lisa boot ROM: naming log
 
 `src/Retrocore.Machines.Lisa/Roms/`: the Lisa 2's 16K boot ROM, revision H (341-0175-H and 341-0176-H), as
-`BootRom.asm`, which includes `BootRom.Equates.asm`, `BootRom.Kernel.asm`, `BootRom.SecondaryTests.asm` and
-`BootRom.Code.asm` and assembles byte for byte to the ROM (`LisaBootRomSourceTests`). `BootRom.cfg` places it at
-`$FE0000` for the editor, which otherwise assembles a root into the first 64K. The source is **converted in part**:
-`BootRom.Kernel.asm` (the vectors, the jump table and the kernel tests) and `BootRom.SecondaryTests.asm` (the
-secondary tests and the results they end with) are named and documented throughout and opt in to the style
+`BootRom.asm`, which includes `BootRom.Equates.asm`, `BootRom.Kernel.asm`, `BootRom.SecondaryTests.asm`,
+`BootRom.Boot.asm` and `BootRom.Code.asm` and assembles byte for byte to the ROM (`LisaBootRomSourceTests`).
+`BootRom.cfg` places it at `$FE0000` for the editor, which otherwise assembles a root into the first 64K. The source is
+**converted in part**: `BootRom.Kernel.asm` (the vectors, the jump table and the kernel tests),
+`BootRom.SecondaryTests.asm` (the secondary tests and the results they end with) and `BootRom.Boot.asm` (booting, so far
+its choice of device and parameter memory's checksum) are named and documented throughout and opt in to the style
 checks, as the root and the equates do; in `BootRom.Code.asm`, the rest, what the manual documents is named and most
 labels are still the addresses the disassembler gave them, so it does not opt in yet.
 
@@ -68,7 +69,7 @@ The drafter's, recorded for the owner's review.
 - LB-D2 (2026-12-13). The source is one code module for now. Apple's six files (equates, the kernel tests, the
   secondary tests, booting, the monitor and graphics) are where it splits, as each part is converted; their bounds
   in the ROM are not settled yet.
-  Note (2026-12-14): LB-D5 settles the kernel's bounds.
+  Note (2026-12-14): LB-D5 settles the kernel's bounds, and LB-D9 where booting starts.
 - LB-D3 (2026-12-13). The processor board's latches are switch pairs, the feature with `On` and `Off`
   (`SetupOn` at `$FCE010`, `SetupOff` at `$FCE012`), as ConvertingSources.md has soft switches. The MMU's registers
   the ROM writes by address are named for their segment's use: `IoSegmentLimit` (segment 126, I/O space) and
@@ -110,11 +111,17 @@ The drafter's, recorded for the owner's review.
   `ProcessorBoardImage`, `MemoryBoardImage`, `IoBoardImage` and `SlotCardImage`, which the test screen also shows, in
   that order by position, `KeyboardImage`, `MouseImage`, and `SystemImage` for an unexpected exception (likely
   appendix A's "entire Lisa system"; the image isn't decoded yet). The others keep their addresses.
+  Note (2026-12-14): booting has moved to `BootRom.Boot.asm`; `BootRom.Code.asm` now starts at the boot menu (LB-D9).
+- LB-D9 (2026-12-14). Booting is its own module, `BootRom.Boot.asm`, from `$FE16DE` (`StartBoot`), as Apple's
+  sources had one; it grows a PR at a time like the secondary tests. The first holds the choice of boot device and
+  parameter memory's checksum routines, to `$FE18F7`; the boot menu (`$FE18F8`) starts `BootRom.Code.asm`. The
+  routine is `StartBoot`, not `Boot`, since the editor's lint takes the word in "Lisa Boot ROM Manual" for a name.
+  Parameter memory's first byte is `ParameterMemory`.
 
 ## What is left
 
-- Naming and documenting the code, module by module, each to `style=strict`: the boot routines, the monitor and
-  the graphics; the routines' contracts worked out from
-  the code, not copied from appendix C.
+- Naming and documenting the code, module by module, each to `style=strict`: the rest of booting (the boot menu, the
+  floppy and hard disk reads, slot cards and power cycling), the monitor and the graphics; the routines' contracts
+  worked out from the code, not copied from appendix C.
 - The icons: their compressed form, and which icon each of the unnamed ones is (appendix A lists them).
 - The variables above `$0480` and at `$0300`, still `D_` names.

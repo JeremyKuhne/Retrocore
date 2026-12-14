@@ -416,6 +416,9 @@ FloppyRomId = $FCC031
 ; Parameter memory: the floppy controller's shared memory at $FCC181-$FCC1FF, odd bytes, which the battery keeps
 ; (LBRM84, appendices B and D).
 
+;; Parameter memory's first byte.
+ParameterMemory = $FCC181
+
 ;; The boot device, in the high four bits: 15 while power cycling.
 ParameterBootDevice = $FCC189
 

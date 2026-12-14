@@ -78,7 +78,7 @@ public sealed class LisaDebugTargetTests
     }
 
     /// <summary>
-    ///  The SDK has no Lisa ROMs, so a launch without the dumps fails, saying what it needs.
+    ///  The SDK has a source of the boot ROM only, so a launch without the dumps fails, saying what it needs.
     /// </summary>
     /// <param name="roms">The launch's roms option.</param>
     [TestMethod]
@@ -227,6 +227,13 @@ public sealed class LisaDebugTargetTests
         target.ProgramCounter.Should().BeInRange(0xFE_0000, 0xFE_3FFF);
     }
 
+    // The top frame's source file and line.
+    private static (string? Path, int? Line) Top(DapTestClient client)
+    {
+        JsonNode? top = client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })["stackFrames"]?[0];
+        return ((string?)top?["source"]?["path"], (int?)top?["line"]);
+    }
+
     // The value of PC, from the start of the result the debugger evaluates it to, such as $FE0100.
     private static uint Pc(DapTestClient client)
     {
@@ -235,14 +242,69 @@ public sealed class LisaDebugTargetTests
     }
 
     /// <summary>
-    ///  Writes a folder of chips named as MAME's are, all in one folder: the synthetic boot ROM split into its high and
-    ///  low bytes, a synthetic video PROM, COP firmware that turns the power on at once, and an idle floppy controller.
+    ///  The boot ROM's source beside the host maps the running ROM when it builds the same bytes: the launch stops at
+    ///  the reset entry in <c>BootRom.Kernel.asm</c>, the source's names evaluate, and its lines take breakpoints. The
+    ///  ROM is the source's own build, which its digest pins to revision H, so CI needs no dump.
     /// </summary>
+    [TestMethod]
+    public void BootRomSourceMapsTheRom()
+    {
+        string sources = Path.Join(AppContext.BaseDirectory, "Sdk", "Roms", "Lisa");
+        string kernel = Path.Join(sources, "BootRom.Kernel.asm");
+        byte[] boot = LisaDebugTarget.AssembleBootRom(Path.Join(sources, "BootRom.asm")).Sections[0].Bytes.ToArray();
+        string folder = RomFolder(boot);
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new JsonObject
+            {
+                ["machine"] = "lisa",
+                ["romDirectory"] = folder,
+                ["stopOnEntry"] = true
+            });
+
+            // The reset entry's first instruction, and the line after it.
+            string[] lines = File.ReadAllLines(kernel);
+            int reset = Array.IndexOf(lines, ".proc Reset") + 1;
+            int first = reset;
+            while (!lines[first].StartsWith("    move.w", StringComparison.Ordinal)) { first++; }
+
+            first++;
+            JsonObject set = client.Request("setBreakpoints", new JsonObject
+            {
+                ["source"] = new JsonObject { ["path"] = kernel },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = first + 1 })
+            });
+
+            (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            Pc(client).Should().Be(0xFE_00F6);
+            Top(client).Should().Be((Path.GetFullPath(kernel), first));
+            client.Request("evaluate", new JsonObject { ["expression"] = "JumpTable" })
+                .String("result").Should().StartWith("$FE0080");
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("breakpoint");
+            Top(client).Should().Be((Path.GetFullPath(kernel), first + 1));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Writes a folder of chips named as MAME's are, all in one folder: the boot ROM split into its high and low
+    ///  bytes, a synthetic video PROM, COP firmware that turns the power on at once, and an idle floppy controller.
+    /// </summary>
+    /// <param name="boot">The boot ROM, or null for the synthetic one.</param>
     /// <returns>The folder, which the caller deletes.</returns>
-    internal static string RomFolder()
+    internal static string RomFolder(byte[]? boot = null)
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-lisa-").FullName;
-        byte[] boot = LisaBusTests.Rom(Program);
+        boot ??= LisaBusTests.Rom(Program);
         byte[] high = new byte[boot.Length / 2], low = new byte[boot.Length / 2];
         for (int index = 0; index < high.Length; index++)
         {

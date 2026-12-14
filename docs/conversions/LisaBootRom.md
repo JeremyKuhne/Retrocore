@@ -215,4 +215,4 @@ The drafter's, recorded for the owner's review.
 
 ## What is left
 
-- Using the source in the debugger, for the ROM's names and line numbers.
+Nothing: the debugger maps a revision H dump to the source (`LisaDebugTarget.AddSdkModules`).

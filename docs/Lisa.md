@@ -27,13 +27,14 @@ ROM sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROM
 | Floppy disk controller program ROM | `341-0290-b` | `lisa2fdc` |
 | Floppy disk state machine PROM | `341-0172-a` | `lisa2` |
 
-The SDK has no sources for these chips, so `roms` cannot be `sdk`, and the launch fails, saying what it needs, without
-the dumps.
+The SDK has no sources for the chips other than the boot ROM, so `roms` cannot be `sdk`, and the launch fails, saying
+what it needs, without the dumps.
 
-Retrocore has a source of the boot ROM,
-[`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), which assembles byte for byte to revision H and is
-converted throughout, from the vectors to the data ([its log](conversions/LisaBootRom.md)); the debugger doesn't use
-it yet.
+The SDK has a source of the boot ROM, [`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), which
+assembles byte for byte to revision H and is converted throughout, from the vectors to the data
+([its log](conversions/LisaBootRom.md)). When the dump is revision H, the debugger maps it to that source: the call
+stack shows the ROM's routines and lines, their names evaluate, and breakpoints set in its files bind. The copy beside
+the debug host is used, or the folder `sdkRoms` names, such as the repository's `src/Retrocore.Machines.Lisa/Roms`.
 
 | Option | What it does |
 | --- | --- |

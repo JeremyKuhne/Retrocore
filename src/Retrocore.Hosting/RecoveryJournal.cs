@@ -41,6 +41,12 @@ internal sealed partial class RecoveryJournal
     // A journal being set aside, until all of it is in; one the next open finds was interrupted, and it finishes.
     private const string PendingAside = "Unreadable-pending";
     private const string JournalFile = "journal.json";
+
+    // The Unsaved copy this PC last wrote or took for the machine (UnsavedMirror).
+    private const string SharedFile = "shared.json";
+
+    // What a journal taken from an Unsaved copy names it by, until the next session commits.
+    private const string TakenKey = "taken";
     private const string MediaFolder = "Media";
 
     private readonly string _folder;
@@ -157,6 +163,10 @@ internal sealed partial class RecoveryJournal
         try
         {
             RecoveryJournal opened = Read(folder, held, id, problems);
+
+            // A journal taken from an Unsaved copy whose take ended before it kept so is kept so now, before a commit
+            // writes the journal without the copy it names.
+            KeepTaken(folder, id);
             opened._claimed = claim;
             opened._name = name;
             opened._machineFile = machineFile;
@@ -224,7 +234,8 @@ internal sealed partial class RecoveryJournal
 
         string journal = Path.Join(folder, JournalFile);
         if (File.Exists(journal)) { File.Move(journal, Path.Join(pending, JournalFile)); }
-        string aside = Path.Join(folder, $"Unreadable-{DateTime.UtcNow:yyyyMMddHHmmssfff}");
+        string time = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+        string aside = Path.Join(folder, $"Unreadable-{time}");
         Directory.Move(pending, aside);
         Directory.CreateDirectory(media);
         return $"The recovery journal could not be read ({why}); it is kept, with its disks, in {aside}.";

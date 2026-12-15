@@ -201,7 +201,7 @@ internal sealed partial class RecoveryJournal
             foreach (JsonObject entry in (journal["disks"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 string file = FileOf(entry);
-                if (file.Length != 0 && Path.GetFileName(file) == file)
+                if (IsLeaf(file))
                 {
                     TryDelete(Path.Join(folder, MediaFolder, file));
                 }

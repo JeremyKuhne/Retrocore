@@ -24,6 +24,9 @@ internal static partial class LanguageHost
         server.OnRequest("retrocore/machines/used", parameters => MachineLibrary.Current.Used(parameters ?? []));
         server.OnRequest("retrocore/machines/star", parameters => MachineLibrary.Current.Star(parameters ?? []));
 
+        // A machine's unsaved media copied beside its file, as its debug session ends.
+        server.OnRequest("retrocore/machines/mirror", parameters => UnsavedMirror.Request(parameters ?? []));
+
         // The roaming settings the extension keeps in step with VS Code's own.
         string settings = RetrocorePlaces.Current.Settings;
         server.OnRequest("retrocore/settings/get", (JsonObject? _) => (JsonNode?)SharedSettings.Describe(settings));

@@ -136,7 +136,8 @@ internal static class OffMachine
     // Builds the machine with its saved cards and media, and the disks its recovery journal kept from its last run,
     // acts on it, and describes it, with media's answer. A change commits the journal, so a disk saved or let go
     // leaves it; describing only looks, except that a machine file's library image found by its hash is written into
-    // the file (MachineFileStart.From).
+    // the file, and a machine copied from another PC takes its Unsaved folder's media into its journal
+    // (MachineFileStart.From).
     private static JsonObject With(JsonObject parameters, Func<IDebugTarget, JsonObject?> act, bool changes)
     {
         JsonObject configuration = parameters["configuration"] as JsonObject ?? throw new ArgumentException("configuration is required: the machine's launch arguments.");
@@ -167,6 +168,7 @@ internal static class OffMachine
             // A journal a running session has is its own; the off machine shows the disks only once it stops.
             RecoveryJournal? journal = configuration.String("recoveryId") is { } id ? RecoveryJournal.Open(id, problems, claim: false) : null;
             IDebugTarget? target = null;
+            JsonObject result;
             try
             {
                 // Slot 7's card comes from the launch, with its image or empty: an image the saved machine moved
@@ -206,7 +208,7 @@ internal static class OffMachine
                 }
 
                 body["problems"] = problems.ToJsonArray();
-                return MediaActions.WithAnswer(body, answer);
+                result = MediaActions.WithAnswer(body, answer);
             }
             finally
             {
@@ -214,6 +216,14 @@ internal static class OffMachine
                 journal?.Release();
                 (target as IDisposable)?.Dispose();
             }
+
+            // What a change left in the journal is copied beside the machine file, once the journal is let go.
+            if (changes && journal is not null && start is not null && UnsavedMirror.TryMirror(start.Path, RetrocorePlaces.Current, out _) is { } failed)
+            {
+                (result["problems"] as JsonArray)?.Add((JsonNode)failed);
+            }
+
+            return result;
         }
     }
 

@@ -162,6 +162,10 @@ internal sealed record MachineFileStart(
             }
         }
 
+        // A machine whose folder was copied from another PC brings its unsaved media in its Unsaved folder: this PC's
+        // journal is made from them before the launch, or the off machine, opens it.
+        UnsavedMirror.Adopt(path, file.Id, references, new RetrocorePlaces(folders).LocalData, problems);
+
         start.SeeLibraryImages();
         return start;
     }

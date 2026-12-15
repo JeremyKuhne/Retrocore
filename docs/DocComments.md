@@ -161,7 +161,8 @@ GETLN:
     `BAS2L (scroll)`.
   - **Names** in entries and lists are the routine's own CPU's registers and flags (section 2.2), symbols,
     numbers, and combinations of them such as `A1L/A1H`, `IN,X`, `SOFTEV+1` and `IN..IN+$FF`. Apple's convention of a
-    pair name such as `A1` for `A1L`/`A1H` is accepted when both halves exist. `none`, `nothing` and `all`
+    pair name such as `A1` for `A1L`/`A1H` is accepted when both halves exist. A 68000 range of registers such as
+    `d0-d2` or `a1-a4` names each register in it. `none`, `nothing` and `all`
     are accepted in `Uses:` and `Keeps:`.
   - **Other headings:** any other line ending in a colon, after an empty `;;` line, is a plain heading, as
     in Natural Docs.

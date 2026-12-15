@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
 using Retrocore.Debug;
+using Retrocore.Documentation;
 using Retrocore.Hosting;
+using Retrocore.Machines.Lisa;
 using System.Reflection;
 using System.Text.Json.Nodes;
 
@@ -287,6 +291,61 @@ public sealed class LisaDebugTargetTests
             stop.String("reason").Should().Be("data breakpoint");
             stop.String("description").Should().StartWith("Read $").And.EndWith(" from $FCE012-$FCE013.");
             Hits(stop).Should().Equal(Id(2));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  With contracts checked, the boot ROM's source documents what its routines keep, such as SendCopsCommand's
+    ///  <c>Keeps: d0-d4, a0-a2</c>, which the debugger builds a contract for at its $FExxxx address, and the launch
+    ///  checks contracts (it offers their filter). With contracts set to stop, the boot reaches the routine that shows
+    ///  an error code without a contract stopping it. (That the checks catch a
+    ///  68000 routine that breaks its promise is <c>ContractAnalysisTests</c>' to show.)
+    /// </summary>
+    [TestMethod]
+    public void BootRomKeepsWhatItsSourceSays()
+    {
+        string sources = Path.Join(AppContext.BaseDirectory, "Sdk", "Roms", "Lisa");
+        AssemblyResult assembled = LisaDebugTarget.AssembleBootRom(Path.Join(sources, "BootRom.asm"));
+        long showErrorCode = assembled.Symbols["ShowErrorCode"];
+        SourceMapModule module = new(assembled, LisaMemoryArea.Rom);
+        long? Symbol(string name) => module.TryResolve(name, out long value) ? value : null;
+        DebugRegisters registers = new(M68000Isa.Description);
+        DocumentationResolver resolver = new(module.Documentation);
+        Dictionary<uint, DebugContract> contracts = DebugContracts.Build(resolver, "Lisa", registers, Symbol, 0xFFFFFF);
+
+        contracts[(uint)assembled.Symbols["SendCopsCommand"]].Registers.Should().Equal(
+            "D0", "D1", "D2", "D3", "D4", "A0", "A1", "A2");
+
+        string folder = RomFolder(assembled.Sections[0].Bytes.ToArray());
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = new() { ["machine"] = "lisa", ["romDirectory"] = folder };
+            launch["stopOnEntry"] = true;
+            launch["checkContracts"] = "stop";
+            client.Request("launch", launch);
+
+            // The session offers the contracts filter only when it checks contracts.
+            JsonObject capabilities = client.Event("capabilities");
+            JsonArray filters = capabilities["capabilities"]?["exceptionBreakpointFilters"] as JsonArray ?? [];
+            filters.Select(filter => filter?["filter"]?.GetValue<string>()).Should().Contain("contracts");
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = $"0x{showErrorCode:X6}" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stop = client.Event("stopped", TimeSpan.FromSeconds(60));
+            stop.String("reason").Should().Be("instruction breakpoint", stop.ToJsonString());
+            Pc(client).Should().Be((uint)showErrorCode);
         }
         finally
         {

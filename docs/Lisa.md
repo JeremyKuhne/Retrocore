@@ -88,4 +88,5 @@ place.
 
 Data breakpoints watch any of the 68000's addresses, a word read or write matching either of its bytes.
 
-Still to come: the `;; Keeps:` contracts, which the Lisa does not check yet.
+Unless `checkContracts` is `off`, the debugger checks the boot ROM's `;; Keeps:` comments, such as `SendCopsCommand`'s
+`Keeps: d0-d4, a0-a2`, each time a call to the routine returns.

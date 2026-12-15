@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
 using Retrocore.Debug;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
@@ -300,7 +301,7 @@ public class ContractAnalysisTests
 
         (findings, _, _) = Check(Shared, "Mos6502");
         findings.Should().BeEmpty();
-        Dictionary<ushort, DebugContract> contracts = DebugContracts(Shared);
+        Dictionary<uint, DebugContract> contracts = DebugContracts(Shared);
         contracts.Should().NotContainKey(0x1001, "the debugger checks nothing at the shared address either");
         contracts[0x1000].Registers.Should().Equal("X");
     }
@@ -968,8 +969,84 @@ public class ContractAnalysisTests
             "Saver ($1000) documents Keeps: B, but B is changed by the instruction at $1004.");
     }
 
+    /// <summary>
+    ///  A 68000 routine's contract is keyed by its 24-bit address, and a range of registers such as <c>d0-d2</c>
+    ///  keeps each register in it, as the Lisa boot ROM's sources write them; in <c>Uses:</c> it lists each as changed.
+    ///  A kept memory item past $FFFF keeps its whole address, and a range whose registers the CPU lacks, or that runs
+    ///  backward, keeps nothing. A call there is checked when it returns past $FFFF.
+    /// </summary>
+    [TestMethod]
+    public void M68000ContractsKeepTheirRangesAndWideAddresses()
+    {
+        const string Source = """
+            Buffer = $FC0010
+
+            ;; Returns.
+            ;; Keeps: d0-d2, a1, Buffer
+            Keeper:
+                rts
+
+            ;; Returns.
+            ;; Keeps: d2-d0, x0-x2
+            Backward:
+                rts
+
+            ;; Returns.
+            ;; Uses: d3-d4
+            ;; Keeps: d0
+            User:
+                rts
+            """;
+
+        string path = Path.Join(AppContext.BaseDirectory, "ContractAnalysis.M68000.asm");
+        AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
+            new AssemblySource(Source, path),
+            new AssemblyOptions("M68000", 0xFE0000, 0x100));
+
+        result.Diagnostics.Should().BeEmpty();
+        DocumentationSet documentation = DocumentationSet.Create([DocumentationParser.Parse(Source, path)], result);
+        long? Symbol(string name) => result.Symbols.TryGetValue(name, out long value) ? value : null;
+        DebugRegisters registers = new(M68000Isa.Description);
+        Dictionary<uint, DebugContract> contracts = Retrocore.Debug.DebugContracts.Build(
+            new DocumentationResolver(documentation), model: "", registers, Symbol, addressMask: 0xFFFFFF);
+
+        contracts[0xFE0000].Registers.Should().Equal("D0", "D1", "D2", "A1");
+        contracts[0xFE0000].Memory.Should().Equal(("Buffer", 0xFC0010u, 1));
+        contracts.Should().NotContainKey(0xFE0002, "a backward range and registers the 68000 lacks keep nothing");
+        contracts[0xFE0004].Changes.Should().BeEquivalentTo(["D3", "D4"]);
+
+        // A call from $FE0100 to Keeper that returns with D1 changed breaks its promise; the return is found at
+        // $FE0102, past $FFFF, with the stack back where the call left it.
+        DebugContracts checker = new(
+            address => contracts.GetValueOrDefault(address),
+            checkChanges: true,
+            registers,
+            ["D0", "D1", "D2", "D3", "D4", "A1"],
+            addressMask: 0xFFFFFF);
+
+        M68000Registers caller = new()
+        {
+            ProgramCounter = 0xFE0100,
+            StatusRegister = M68000StatusBits.Supervisor,
+            SupervisorStackPointer = 0x480,
+            D1 = 1
+        };
+
+        byte Peek(uint address) => 0;
+        checker.Observe(M68000Frames.Of(caller), (0xFE0000, 2), Peek).Should().BeEmpty();
+        M68000Registers back = caller with { ProgramCounter = 0xFE0102, D1 = 2 };
+        checker.Observe(M68000Frames.Of(back), call: null, Peek).Should().Equal(
+            "Keeper returned with D1 changed: $01 at entry, $02 at return. Its documentation says it keeps D1.");
+
+        // User may change D3 and D4, which its Uses: range lists, but not D2.
+        checker.Observe(M68000Frames.Of(caller), (0xFE0004, 2), Peek).Should().BeEmpty();
+        back = caller with { ProgramCounter = 0xFE0102, D2 = 5, D3 = 6, D4 = 7 };
+        checker.Observe(M68000Frames.Of(back), call: null, Peek).Should().Equal(
+            "User changed D2 ($00 to $05), which its documentation does not list.");
+    }
+
     // The debugger's contracts for a 6502 source, by address.
-    private static Dictionary<ushort, DebugContract> DebugContracts(string source)
+    private static Dictionary<uint, DebugContract> DebugContracts(string source)
     {
         string path = Path.Join(AppContext.BaseDirectory, "ContractAnalysis.Debugger.asm");
         AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(

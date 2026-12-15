@@ -20,6 +20,7 @@ import type { OffMachine, OffTarget } from "./offMachine";
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
 import { languageRequest } from "./languageClient";
+import { inMediaFolder, mediaFolder, mirrorAfterStop, saveTarget } from "./machineMedia";
 import {
     historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, totalWords, versionContext,
     versionDescription, versionLabel, versionTooltip, damagedContext, damagedDescription, damagedTooltip, historyRows,
@@ -66,6 +67,8 @@ interface Target {
     undoes: boolean;
     /** Asks retro/mediaHistory: a drive's disk's versions or a comparison, the settings, or clearing it all. */
     history(args: Record<string, unknown>): Promise<Record<string, unknown>>;
+    /** The machine file it runs or describes, if any. */
+    machineFile?: string;
 }
 
 /** The retro/devices body. */
@@ -860,6 +863,12 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const recoveryId = typeof ended.configuration.recoveryId === "string" ? ended.configuration.recoveryId : undefined;
         const machineFile = typeof ended.configuration.machineFile === "string" ? ended.configuration.machineFile : undefined;
         const saveAs = "Save as Machine…";
+        // A machine file's unsaved media are copied beside it, once its session lets go of its journal; why they
+        // could not be is said.
+        if (machineFile !== undefined) {
+            void mirrorAfterStop(machineFile, languageRequest)
+                .then(problem => problem === undefined ? undefined : vscode.window.showWarningMessage(`Retrocore: ${problem}`));
+        }
         if (kept.length + lost.length > 0) {
             const message = stoppedMessage(machine, kept, lost, unsavedTapes(devices));
             // The kept disks are the off machine's now: saved there, shown in its Drives view, or let go. A recent quick
@@ -879,6 +888,19 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         void refresh(active?.id === ended.id ? undefined : active);
     }));
 
+    // A recovery decision's answer, its problem said: why the machine's unsaved media were not copied beside it.
+    const said = <T extends { problem?: string }>(answer: T): T => {
+        if (answer.problem !== undefined) void vscode.window.showWarningMessage(`Retrocore: ${answer.problem}`);
+        return answer;
+    };
+    // The folder a machine's own media of a kind go in by default: its Disks or Tapes, for a machine file that is not
+    // a recent quick start, whose folder is in local data, out of the person's sight.
+    const ownFolder = async (machineFile: string | undefined, medium: "disk" | "tape"): Promise<string | undefined> => {
+        if (machineFile === undefined) return undefined;
+        const quick = await listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)), () => true);
+        return quick ? undefined : mediaFolder(machineFile, medium);
+    };
+
     // What a person chose for a machine's kept disks, from its stop notice or its crash notice. Save All saves each
     // through the off machine, asking only as Save does; Review shows them in the Drives view; Discard asks once, as
     // nothing can put them back. It asks about the disks the journal keeps now, as the machine may have run again
@@ -892,8 +914,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     async () => (await languageRequest<{ journals: { disks: string[]; tapes?: number; revision: string }[] }>(
                         "retrocore/recovery/list", { id: recoveryId })).journals[0],
                     async (disks, tapes) => await ask(discardKeptQuestion(machine, disks, tapes)) === "Discard",
-                    async revision => await languageRequest<{ outcome?: string }>("retrocore/recovery/resolve",
-                        { id: recoveryId, action: "discard", revision }));
+                    async revision => said(await languageRequest<{ outcome?: string; problem?: string }>("retrocore/recovery/resolve",
+                        { id: recoveryId, action: "discard", revision })));
                 if (outcome === "kept") return;
                 if (outcome === "none") void vscode.window.showInformationMessage(`Retrocore: ${machine} keeps no ${what} to discard now, or is running.`);
             } catch (error) {
@@ -969,7 +991,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     }
                     if (choice !== "Discard") {
                         try {
-                            await languageRequest("retrocore/recovery/resolve", { id: journal.id, action: "recover" });
+                            said(await languageRequest<{ problem?: string }>("retrocore/recovery/resolve", { id: journal.id, action: "recover" }));
                         } catch (error) {
                             void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
                             return;
@@ -999,7 +1021,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         show,
         devices: () => sessionDevices.get(session.id)?.devices ?? (tree.session?.id === session.id ? tree.devices : []),
         undoes: true,
-        history: async args => await session.customRequest("retro/mediaHistory", { settings: historySettings(), ...args }) as Record<string, unknown>
+        history: async args => await session.customRequest("retro/mediaHistory", { settings: historySettings(), ...args }) as Record<string, unknown>,
+        machineFile: typeof session.configuration.machineFile === "string" ? session.configuration.machineFile : undefined
     });
     // The off machine as a target: a question about it stands while no session runs and it is still the one shown,
     // or, for a stopped machine's kept disks saved from its notice, while it is still the one shown. Its views follow
@@ -1012,7 +1035,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             show: () => undefined,
             devices: () => off.devices,
             undoes: false,
-            history: async args => await off.history({ settings: historySettings(), ...args })
+            history: async args => await off.history({ settings: historySettings(), ...args }),
+            machineFile: off.target?.source.kind === "file" ? off.target.source.path : undefined
         };
     };
     // The machine the views show: the active session's, or the off one.
@@ -1235,7 +1259,11 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const output = isOutput(node.device);
         const title = output ? `Send what ${node.device.name} gets to` : `Record from ${node.device.name} to`;
         const filters = output ? { [`${node.device.name} output`]: node.device.saveFormats ?? [] } : recordFilters(node.device);
-        const file = await vscode.window.showSaveDialog({ title, filters });
+        // A recording starts in the machine's Tapes folder.
+        const folder = output || mediumOf(node.device) !== "tape" ? undefined : await ownFolder(targetNow()?.machineFile, "tape");
+        const file = await inMediaFolder(folder,
+            async () => await vscode.window.showSaveDialog({ title, filters, defaultUri: folder === undefined ? undefined : vscode.Uri.file(folder) }),
+            answer => answer?.fsPath);
         if (file) await act(node, "record", { path: file.fsPath });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.eject", (node?: Node) => act(node, "eject")));
@@ -1291,11 +1319,13 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         kept?: KeptDisk): Promise<boolean> => {
         if (!device.media && kept === undefined) return false;
         const own = kept?.label ?? device.media?.source?.path ?? device.media?.label ?? "";
-        const file = await vscode.window.showSaveDialog({
+        // A machine file's Save As starts in its Disks or Tapes folder.
+        const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
+        const file = await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
             title: kept === undefined ? `Save the ${mediumOf(device)} in ${device.name} as` : `Save the disk ejected from ${device.name} as`,
-            defaultUri: vscode.Uri.file(format === undefined ? own : path.join(path.dirname(own), `${path.parse(own).name}.${format}`)),
+            defaultUri: vscode.Uri.file(saveTarget(own, format, folder)),
             filters: { [mediumOf(device) === "tape" ? "Tape images" : "Disk images"]: device.saveFormats ?? [] }
-        });
+        }), answer => answer?.fsPath);
         if (file === undefined || (on !== undefined && !on.still())) return false;
         const chosen = await readFile(file.fsPath).then(bytes => createHash("sha256").update(bytes).digest("hex"), () => undefined);
         const args: Record<string, unknown> = kept !== undefined
@@ -1344,11 +1374,12 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const device = on?.devices().find(candidate => candidate.id === id) ?? tree.devices.find(candidate => candidate.id === id);
         if (device === undefined) return false;
         const own = suggested ?? device.media?.source?.path ?? device.media?.label ?? "";
-        const file = await vscode.window.showSaveDialog({
+        const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
+        const file = await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
             title: `Save this version of the ${mediumOf(device)} in ${device.name} as`,
-            defaultUri: vscode.Uri.file(format === undefined ? own : path.join(path.dirname(own), `${path.parse(own).name}.${format}`)),
+            defaultUri: vscode.Uri.file(saveTarget(own, format, folder)),
             filters: { [mediumOf(device) === "tape" ? "Tape images" : "Disk images"]: device.saveFormats ?? [] }
-        });
+        }), answer => answer?.fsPath);
         if (file === undefined || (on !== undefined && !on.still())) return false;
         const chosen = await readFile(file.fsPath).then(bytes => createHash("sha256").update(bytes).digest("hex"), () => undefined);
         const args: Record<string, unknown> = { id, action: "saveVersion", version, path: file.fsPath };

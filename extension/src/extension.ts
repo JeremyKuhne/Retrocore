@@ -10,7 +10,8 @@ import { defaultHost, isBundled } from "./host";
 import { registerLaunchBreakpoints } from "./launchBreakpoints";
 import { registerDevices } from "./devices";
 import { registerSerialTerminals } from "./serialTerminal";
-import { registerMachineFiles } from "./machineFiles";
+import { listMachines, registerMachineFiles, samePath } from "./machineFiles";
+import { inMediaFolder, mediaFolder } from "./machineMedia";
 import { registerSharedSettings } from "./sharedSettings";
 import { OffMachine } from "./offMachine";
 import { registerSavedMachines } from "./savedMachine";
@@ -236,7 +237,16 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         if (path !== undefined) await media({ device: "cassette", action: "insert", path });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.recordCassette", async () => {
-        const path = (await vscode.window.showSaveDialog({ title: "Record cassette to", filters: { "Cassette images": ["cas", "wav"] } }))?.fsPath;
+        // A recording starts in the machine's Tapes folder, for a machine file that is not a recent quick start.
+        const machineFile = vscode.debug.activeDebugSession?.configuration.machineFile;
+        const folder = typeof machineFile !== "string" ? undefined
+            : await listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)), () => true)
+                ? undefined : mediaFolder(machineFile, "tape");
+        const path = (await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
+            title: "Record cassette to",
+            filters: { "Cassette images": ["cas", "wav"] },
+            defaultUri: folder === undefined ? undefined : vscode.Uri.file(folder)
+        }), answer => answer?.fsPath))?.fsPath;
         if (path !== undefined) await media({ device: "cassette", action: "record", path });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectCassette", () => media({ device: "cassette", action: "eject" })));

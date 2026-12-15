@@ -413,17 +413,18 @@ the snapshots its journal names, each named for its drive and image with its ima
 image file (`disk1 game.woz`), and `unsaved.json`, the journal's entries, each with its copy's SHA-256, the machine's
 id, the PC that wrote it, the journal's revision, the copy the journal came from, and each image's reference as the
 machine file would give it. The language server copies them when a host says a machine file's session ended
-(`retrocore/machines/mirror`), after the off machine changes the machine, and after a crashed session is recovered or
-discarded; only once the session ended cleanly, and never for a machine in a git repository, one whose folder holds
-another machine file, a quick start, or when `settings.json`'s `media.mirrorUnsaved` is false or the file cannot be
-read. A journal that keeps nothing leaves no `Unsaved` folder, or a copy that names nothing where there was one. On
-another PC that keeps no unsaved media of its own for the machine, or only those the copy came from, the launch, or the
-off machine, makes the journal from the copy once all its files have arrived as their hashes say, each image found by
-its reference, and the machine starts with its media changed; a copy of nothing lets that PC's go. Until a PC takes
-another PC's copy, it never replaces it, and one whose journal keeps unsaved media the copy did not come from says so; a
-copy taken is not copied back until the journal changes. A copy this PC wrote or took before it set the machine's
-journal aside as unreadable is kept, and said, until the set-aside journal is removed; so is an `Unsaved` folder that is
-not the machine's copy or whose `unsaved.json` cannot be read.
+(`retrocore/machines/mirror`, which the extension sends as the session ends, showing why when the copy was left), after
+the off machine changes the machine, and after a crashed session is recovered or discarded; only once the session ended
+cleanly, and never for a machine in a git repository, one whose folder holds another machine file, a quick start, or
+when `settings.json`'s `media.mirrorUnsaved` is false or the file cannot be read. A journal that keeps nothing leaves no
+`Unsaved` folder, or a copy that names nothing where there was one. On another PC that keeps no unsaved media of its own
+for the machine, or only those the copy came from, the launch, or the off machine, makes the journal from the copy once
+all its files have arrived as their hashes say, each image found by its reference, and the machine starts with its media
+changed; a copy of nothing lets that PC's go. Until a PC takes another PC's copy, it never replaces it, and one whose
+journal keeps unsaved media the copy did not come from says so; a copy taken is not copied back until the journal
+changes. A copy this PC wrote or took before it set the machine's journal aside as unreadable is kept, and said, until
+the set-aside journal is removed; so is an `Unsaved` folder that is not the machine's copy or whose `unsaved.json`
+cannot be read.
 
 A checkpoint waits for a drive that is writing (the Disk II in its write mode, a floppy controller in a write command,
 a recorder recording, a block device just after it wrote a block), letting the machine run, for up to five seconds;
@@ -611,25 +612,30 @@ drive lists its state and metadata; hovering it says the image, whether it chang
 it was read, the lock and where the head is. The view's badge counts the disks changed and not yet saved to their
 images.
 
-A drive's inline buttons, icons with tooltips, insert media (an open dialog filtered to its formats) or record to a
-new tape in an empty drive; in a full one, the lock toggle, which shows the lock as it is ("Locked: click to let the
-machine write it"), **Save** for a changed disk, and eject. Its menu has **Save**, **Save As...**, **Insert...**,
-**Eject**, and **Lock** or **Unlock**. Save writes the disk's own image at once and says so in the status bar for five
-seconds, and asks only when something is off: a format that cannot hold all of the disk lists what it would lose and
-offers **Save as WOZ...** (DMK, 2MG) or **Save Anyway**; an image changed on disk since the disk was read says when, and
-offers **Overwrite**, keeping the file's changes as a backup, or **Save As...** (the row's button says it will ask); a
+A drive's inline buttons, icons with tooltips, insert media (an open dialog filtered to its formats) or record to a new
+tape in an empty drive; in a full one, the lock toggle, which shows the lock as it is ("Locked: click to let the machine
+write it"), **Save** for a changed disk, and eject. Its menu has **Save**, **Save As...**, **Insert...**, **Eject**, and
+**Lock** or **Unlock**. Save writes the disk's own image at once and says so in the status bar for five seconds, and
+asks only when something is off: a format that cannot hold all of the disk lists what it would lose and offers **Save as
+WOZ...** (DMK, 2MG) or **Save Anyway**; an image changed on disk since the disk was read says when, and offers
+**Overwrite**, keeping the file's changes as a backup, or **Save As...** (the row's button says it will ask); a
 read-only file offers **Save As...** or **Make Writable and Save**; an image in the cache, an image that can only be
-read, or a disk a launch built, offers **Save As...**, which is then the row's button. **Revert to Image** in the drive's menu, and in the
-prompt for an image changed on disk, reads the image again without asking, and a notification offers **Undo**,
-saying how many sectors or blocks were dropped; ejecting a changed disk, inserting over it or undoing over it asks
-**Save**, **Save As...** or **Discard**, saying what the machine changed, and a discard offers **Undo**. A changed
-disk's tooltip says what changed once the pointer is on it. A disk the machine ejected with changes stays under its
-drive as an **Ejected** row, with **Save**, **Insert Again** and **Discard**, until it is saved or let go. A session
-that ends with disks not saved says which, and that they are kept for the launch configuration's next launch, which puts them back in their drives still changed; its notice offers **Save All**, **Review** (the machine while off, whose drives show them as kept from the last run, to save there) and **Discard**. As the extension starts, a session of the workspace's that did not stop cleanly is offered with **Recover**, **Review** and **Discard**. A slot's inline buttons in the
-Machine view add or
-remove cards. The Machine view's title bar opens memory (**Retrocore: Open Memory...**) and refreshes both views,
-and its **...** menu resets a launch configuration's saved cards and media (**Retrocore: Reset Saved
-Machine...**) and keeps the machine shown as a machine file (**Save as Machine...**). The views redraw at most ten times a second.
+read, or a disk a launch built, offers **Save As...**, which is then the row's button. For a machine file, but for a
+recent quick start, **Save As...** starts in the machine's `Disks` folder, or `Tapes` for a tape, and recording a tape
+in its `Tapes` folder; the folder is made for the dialog, and removed after when it is still empty and the file chosen
+is not in it. **Revert to Image** in the drive's menu, and in the prompt for an image changed on disk, reads the image
+again without asking, and a notification offers **Undo**, saying how many sectors or blocks were dropped; ejecting a
+changed disk, inserting over it or undoing over it asks **Save**, **Save As...** or **Discard**, saying what the machine
+changed, and a discard offers **Undo**. A changed disk's tooltip says what changed once the pointer is on it. A disk the
+machine ejected with changes stays under its drive as an **Ejected** row, with **Save**, **Insert Again** and
+**Discard**, until it is saved or let go. A session that ends with disks not saved says which, and that they are kept
+for the launch configuration's next launch, which puts them back in their drives still changed; its notice offers **Save
+All**, **Review** (the machine while off, whose drives show them as kept from the last run, to save there) and
+**Discard**. As the extension starts, a session of the workspace's that did not stop cleanly is offered with
+**Recover**, **Review** and **Discard**. A slot's inline buttons in the Machine view add or remove cards. The Machine
+view's title bar opens memory (**Retrocore: Open Memory...**) and refreshes both views, and its **...** menu resets a
+launch configuration's saved cards and media (**Retrocore: Reset Saved Machine...**) and keeps the machine shown as a
+machine file (**Save as Machine...**). The views redraw at most ten times a second.
 
 The **Machines** view ([machineFiles.ts](../extension/src/machineFiles.ts), the entry in
 [machineEntry.ts](../extension/src/machineEntry.ts)) lists the machine files the language server's machine library

@@ -554,7 +554,7 @@ configuration's recovery id only then, as the configuration no longer launches w
    plan's](MediaPersistence.md#phases) sixth phase. Done when a machine's folder copied to a PC with no journal for it
    starts with its unsaved media, changed, and a machine in a git repository is never mirrored.
 
-   **Started 2026-12-15.** The references are built: [`MediaReferences`](../../src/Retrocore.Hosting/MediaReferences.cs)
+   **Built 2026-12-15.** The references are built: [`MediaReferences`](../../src/Retrocore.Hosting/MediaReferences.cs)
    finds a drive's image as its entry refers to it, in a library, relative or absolute, and says how the machine refers
    to an image it puts in a drive: as its own in its folder, in a library when it is a file in one, relative within its
    git repository, else by its full path. [`MediaLibrary`](../../src/Retrocore.Hosting/MediaLibrary.cs) finds the
@@ -578,7 +578,11 @@ configuration's recovery id only then, as the configuration no longer launches w
    when that journal is still as the copy the new one came from, as when two PCs take turns; one this PC cannot take, as
    its journal keeps unsaved media the copy did not come from, is left and said. A machine whose folder holds another
    machine file is not mirrored, as the folder is not its own, nor are quick starts, in local data. `UnsavedMirrorTests`
-   checks them.
+   checks them. The extension asks for the copy as a machine file's session ends and shows why when it was left, shows a
+   recovery decision's `problem`, and starts Save As... in the machine's `Disks\` or `Tapes\` and a recording in its
+   `Tapes\`, making the folder for the dialog and removing it after when it is still empty
+   ([`machineMedia.ts`](../../extension/src/machineMedia.ts)); a recent quick start's Save As starts beside its image,
+   as its folder is in local data. Retrocore Desktop asks for the copy after a clean stop with [phase 6](#phases).
 5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only and locked libraries in the
    default lock, and inserting from a library. Done when a library of a few hundred images browses without reading
    them, inserting a disk finds it by title, and a locked library's disk loads locked.

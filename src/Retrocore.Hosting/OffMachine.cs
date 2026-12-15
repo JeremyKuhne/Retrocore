@@ -161,6 +161,9 @@ internal static class OffMachine
         {
             List<string> problems = [.. start?.Problems ?? []];
 
+            // Why the file is not written, said once: with a change, as it is not kept; else here.
+            if (!changes && start?.NotWritten() is { } notWritten) { problems.Add(notWritten); }
+
             // A journal a running session has is its own; the off machine shows the disks only once it stops.
             RecoveryJournal? journal = configuration.String("recoveryId") is { } id ? RecoveryJournal.Open(id, problems, claim: false) : null;
             IDebugTarget? target = null;

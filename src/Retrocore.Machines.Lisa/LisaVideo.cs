@@ -104,6 +104,7 @@ public sealed class LisaVideo : IVideoSource
 
     private ulong _clock;
     private bool _interruptEnabled;
+    private ulong _scans;
 
     /// <summary>
     ///  Creates the video over <paramref name="ram"/>, running the PROM through a frame.
@@ -258,6 +259,13 @@ public sealed class LisaVideo : IVideoSource
     public ulong Frames => _clock / ClocksPerState / (ulong)_signals.Length;
 
     /// <summary>
+    ///  Gets a count that goes up each time a call to <see cref="RunTo"/> passes the end of the picture, where the
+    ///  video has read the words it shows (once however many frames the call passes; never with a PROM that requests
+    ///  no vertical retrace interrupt).
+    /// </summary>
+    internal ulong Scans => _scans;
+
+    /// <summary>
     ///  Gets the video address latch: bits 15-20 of the physical address of the 32K page shown.
     /// </summary>
     public byte Page { get; internal set; }
@@ -344,6 +352,7 @@ public sealed class LisaVideo : IVideoSource
             _scanned[i] = Word(_shown[i]);
         }
 
+        _scans++;
         if (_interruptEnabled) { InterruptRequest = true; }
     }
 
@@ -364,6 +373,29 @@ public sealed class LisaVideo : IVideoSource
                 run[bit] = (word & (0x8000 >> bit)) != 0 ? s_black : white;
             }
         }
+    }
+
+    /// <summary>
+    ///  Finds the first word on screen, in the current page, that holds a byte with bad parity.
+    /// </summary>
+    /// <param name="badParity">A bit per byte of memory, set where the byte's parity is bad.</param>
+    /// <param name="address">The physical address of the word found.</param>
+    /// <returns>Whether a word on screen holds a byte with bad parity.</returns>
+    internal bool TryFindBadParity(ReadOnlySpan<ulong> badParity, out int address)
+    {
+        foreach (ushort shown in _shown)
+        {
+            int index = ((Page & 0x3F) << 14 | shown) & _wordMask;
+            int even = index * 2;
+            if (even < _ram.Length && ((badParity[even >> 6] >> (even & 63)) & 3) != 0)
+            {
+                address = even;
+                return true;
+            }
+        }
+
+        address = 0;
+        return false;
     }
 
     // The word the video reads at a video address in the current page; above memory, nothing.

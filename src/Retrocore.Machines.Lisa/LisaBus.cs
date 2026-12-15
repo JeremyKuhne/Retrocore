@@ -110,6 +110,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly byte[] _rom;
     private readonly byte[] _ram;
     private readonly ulong[] _badParity;
+    private int _badBytes;
     private ulong _clock;
 
     // PB7's level as the contrast latch last saw it; as an input at power-up it reads high.
@@ -273,7 +274,10 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// </exception>
     public void RunTo(ulong clocks)
     {
+        ulong scans = Video.Scans;
         Video.RunTo(clocks);
+        if (Video.Scans != scans) { CheckShownParity(); }
+
         Scc.RunTo(clocks);
 
         // When the drive finishes a block, BSY/ rises on the VIA cycle that reaches it.
@@ -332,7 +336,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public bool HardErrorDetect { get; private set; }
 
     /// <summary>
-    ///  Gets whether a hard memory error is latched: the 68000 read a byte written with bad parity while
+    ///  Gets whether a hard memory error is latched: the 68000 or the video read a byte written with bad parity while
     ///  <see cref="HardErrorDetect"/> was set. It requests the level 7 interrupt, clears the status register's bit 1,
     ///  and holds the error address latch (<c>$F000</c>), until the latch at <c>$E01C</c> masks detection.
     /// </summary>
@@ -340,7 +344,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  <para>
     ///   Parity is odd and byte-wide (manual section 5.3.2): a write while <see cref="DiagnosticTwo"/> is set stores
     ///   bad parity with the bytes it writes, any other write good parity, and a read checks only the bytes it reads.
-    ///   The video's reads, which on the Lisa report a bad word 60 times a second, are not checked here.
+    ///   The video checks the words it shows too, once a frame when it ends the picture, and latches the first bad
+    ///   one it finds with bit 0 of the error address latch set.
     ///  </para>
     /// </remarks>
     public bool HardError { get; private set; }
@@ -522,7 +527,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case LisaMemoryArea.Ram:
                 Mmu.Translate(address, supervisor, write: false, out uint physical);
                 _ram[physical] = value;
-                _badParity[physical >> 6] &= ~(1UL << (int)(physical & 63));
+                ClearParity((int)physical);
                 return true;
             case LisaMemoryArea.FloppyRam:
                 Mmu.Translate(address, supervisor, write: false, out uint shared);
@@ -803,14 +808,28 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // A byte's parity bit records only whether it is bad.
     private void SetParity(int address)
     {
-        ulong bit = 1UL << (address & 63);
         if (DiagnosticTwo)
         {
-            _badParity[address >> 6] |= bit;
+            ulong bit = 1UL << (address & 63);
+            if ((_badParity[address >> 6] & bit) == 0)
+            {
+                _badParity[address >> 6] |= bit;
+                _badBytes++;
+            }
         }
         else
         {
+            ClearParity(address);
+        }
+    }
+
+    private void ClearParity(int address)
+    {
+        ulong bit = 1UL << (address & 63);
+        if ((_badParity[address >> 6] & bit) != 0)
+        {
             _badParity[address >> 6] &= ~bit;
+            _badBytes--;
         }
     }
 
@@ -825,6 +844,20 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             // 2.7), where MAME's gives A5 in bit 0. Until the first error it reads $FFFF, as MAME's does.
             HardError = true;
             _errorLatch = (ushort)((word >> 5) & 0xFFFE);
+        }
+    }
+
+    // The video checks the parity of each word it shows, reporting a bad one once a frame, 60 times a second,
+    // until detection is masked or the word is written again (manual section 5.3.2).
+    private void CheckShownParity()
+    {
+        if (_badBytes == 0 || !HardErrorDetect || HardError) { return; }
+        if (Video.TryFindBadParity(_badParity, out int word))
+        {
+            // For a video access the latch sets bit 0, and the manual (section 2.7) gives only bits 10-15, A15-A20,
+            // as valid; bits 1-9 hold A6-A14 here, as for a CPU access.
+            HardError = true;
+            _errorLatch = (ushort)(((word >> 5) & 0xFFFE) | 1);
         }
     }
 

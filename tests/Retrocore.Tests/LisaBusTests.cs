@@ -440,6 +440,54 @@ public class LisaBusTests
     }
 
     /// <summary>
+    ///  The video checks the parity of the words it shows once a frame, as it ends the picture: a bad byte on screen
+    ///  latches a hard error with bit 0 of the error latch set for a video access, again each frame after detection is
+    ///  masked and unmasked, until the word is written again. A bad byte off screen latches nothing.
+    /// </summary>
+    [TestMethod]
+    public void VideoLatchesBadParityOnScreen()
+    {
+        // Page $2B of 2 MB ($158000) mixes ones and zeros in A15-A20; segment 1 maps it at $020000.
+        const int Screen = 0x15_8000;
+        LisaBus bus = MappedIo(ramSize: 0x20_0000);
+        Map(bus, segment: 0, origin: 0, limit: 0x700);
+        Map(bus, segment: 1, origin: Screen >> 9, limit: 0x700);
+        bus.Write(0xFC_E800, s_upperByte, 0x2B00);
+        ulong picture = (ulong)(bus.Video.InterruptState * LisaVideo.ClocksPerState);
+        ulong frame = (ulong)bus.Video.CyclesPerFrame;
+
+        bus.Read(0xFC_E006, s_supervisorWord, out _);
+        bus.Write(0x00_8000, s_lowerByte, 0x0012);
+        bus.Read(0xFC_E004, s_supervisorWord, out _);
+        bus.Read(0xFC_E01E, s_supervisorWord, out _);
+        bus.RunTo(picture);
+        bus.HardError.Should().BeFalse("the bad byte is off the screen's page");
+
+        bus.Read(0xFC_E006, s_supervisorWord, out _);
+        bus.Write(0x02_0400, s_upperByte, 0x3400);
+        bus.Read(0xFC_E004, s_supervisorWord, out _);
+        bus.RunTo(picture + frame - 1);
+        bus.HardError.Should().BeFalse("the video hasn't ended the picture since");
+        bus.RunTo(picture + frame);
+        bus.HardError.Should().BeTrue();
+        bus.InterruptLevel.Should().Be(7);
+        bus.Read(0xFC_F000, s_supervisorWord, out ushort value);
+        value.Should().Be(0xAC21, "A15-A20 ($2B) in bits 10-15, A6-A14 in bits 1-9 here, and bit 0 set for video");
+
+        bus.Read(0xFC_E01C, s_supervisorWord, out _);
+        bus.Read(0xFC_E01E, s_supervisorWord, out _);
+        bus.HardError.Should().BeFalse();
+        bus.RunTo(picture + (2 * frame));
+        bus.HardError.Should().BeTrue("the word is still bad");
+
+        bus.Read(0xFC_E01C, s_supervisorWord, out _);
+        bus.Read(0xFC_E01E, s_supervisorWord, out _);
+        bus.Write(0x02_0400, s_supervisorWord, 0x3400);
+        bus.RunTo(picture + (3 * frame));
+        bus.HardError.Should().BeFalse("writing the word again cleared its parity");
+    }
+
+    /// <summary>
     ///  Peek reads what the 68000 would, byte by byte, without side effects: memory, the boot ROM and the MMU's
     ///  registers, the floppy disk controller's shared RAM and a VIA's registers on the odd bytes, the status register
     ///  and the error latch; a latch is not set by it, and the serial controller, the empty slots and what ends in a bus
@@ -562,9 +610,9 @@ public class LisaBusTests
         bus.LastOperation.Should().Be(Retrocore.Cpu.BusOperation.None);
     }
 
-    private static LisaBus MappedIo()
+    private static LisaBus MappedIo(int ramSize = 0x10_0000)
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState, ramSize);
         Map(bus, segment: 126, origin: 0, limit: 0x900);
         bus.Mmu.IsSetup = false;
         return bus;

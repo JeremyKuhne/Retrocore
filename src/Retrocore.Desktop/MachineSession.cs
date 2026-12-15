@@ -352,6 +352,7 @@ internal sealed class MachineSession : DisposableBase
     /// <exception cref="ArgumentException">It is not a recent quick start, or the name is empty.</exception>
     /// <exception cref="IOException">It cannot be moved, or another process runs it.</exception>
     /// <exception cref="UnauthorizedAccessException">It cannot be moved.</exception>
+    /// <exception cref="InvalidDataException">It cannot be set up again, as its file cannot be read.</exception>
     internal string SaveAsMachine(string path, string name)
     {
         DesktopMachines machines = _machines ?? throw new InvalidOperationException("No machines are kept.");
@@ -392,8 +393,7 @@ internal sealed class MachineSession : DisposableBase
             {
                 Replace(file, Configuration, saved, between: () => kept = Move());
             }
-            catch (Exception exception)
-                when (exception is ArgumentException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (Expected(exception))
             {
                 // Not moved: the machine is set up again where it is, with its journal, so the note that it was let go is
                 // untrue; when that fails too, as when a move that could not be put back left the folder elsewhere, both
@@ -423,7 +423,7 @@ internal sealed class MachineSession : DisposableBase
                 }
                 catch (Exception again)
                 {
-                    // Shown from its new folder next time, whatever failed; an unexpected failure is thrown as it is.
+                    // Recorded as shown from its new folder, whatever failed; an unexpected failure is thrown as it is.
                     Shown(kept, before: null);
                     if (!Expected(again)) { throw; }
                     throw new IOException(
@@ -431,6 +431,12 @@ internal sealed class MachineSession : DisposableBase
                             + "Start Retrocore Desktop again to show it from there.",
                         again);
                 }
+            }
+            catch when (kept is not null)
+            {
+                // An unexpected failure after the move: the app still shows the machine from its new folder next time.
+                Shown(kept, before: null);
+                throw;
             }
 
             moved = kept ?? throw new IOException($"{name} was not saved.");

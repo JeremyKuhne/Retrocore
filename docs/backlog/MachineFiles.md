@@ -267,7 +267,7 @@ A library is a folder of images, organized however its owner likes, with one `li
 ```
 
 Retrocore Desktop already writes this file, keeping the keys outside `desktop` as they were, and keeps its own settings
-under `desktop`, which it writes whole. No host reads the shared `media` settings from it yet: VS Code keeps its
+under `desktop`, which it writes whole. No host uses the shared `media` settings from it yet: VS Code keeps its
 `retrocore.media.history.*` in step with `media.history` ([below](#settings-and-locations)) and sends them to the
 hosts with the extension's requests, and the checkpoint's interval is the hosts' own (30 seconds, or
 `RETROCORE_CHECKPOINT_SECONDS` for tests).
@@ -304,7 +304,9 @@ Built in phase 3 for the two shared settings VS Code has, `retrocore.media.histo
 ([sharedSettings.ts](../../extension/src/sharedSettings.ts)), the merge base and the times kept in the extension's
 global state. The language server reads and writes the file for it (`retrocore/settings/get` and `set`,
 [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs)), holding `settings.json.lock`, so with the language
-server off the two are not kept in step. The other `media` settings above have no VS Code setting yet.
+server off the two are not kept in step. Settings Sync's value counts as unknown in time only when it was applied
+before the extension started; one applied later is timed as the extension sees it, the newest. The other `media`
+settings above have no VS Code setting yet.
 
 ## The hosts
 

@@ -3,17 +3,19 @@
 // See LICENSE file in the project root for full license information
 
 // The media history's settings are both VS Code's (retrocore.media.history.*) and Retrocore's roaming settings.json's
-// (media.history), the roaming settings Retrocore Desktop writes too. They are kept in step at the user level, both ways,
-// against a merge base: the value both sides last agreed on, kept in the extension's global state.
+// (media.history), the roaming settings Retrocore Desktop writes too. They are kept in step at the user level, both
+// ways, against a merge base: the value both sides last agreed on, kept in the extension's global state.
 // - One side differs from the base: that side changed, and its value is written to the other.
 // - Both differ: the newer change wins, by the file's time and the time the extension saw VS Code's change; where
-//   VS Code's time is unknown, as after Settings Sync applied it at start, VS Code's value wins and the other is
-//   reported once.
+//   VS Code's time is unknown, as after Settings Sync applied it before the extension started, VS Code's value wins and
+//   the other is reported once. A change Settings Sync applies later is timed as it is seen, as the newest.
 // - A value is written only when it differs, so neither write sets off the other again.
-// - A workspace value applies in that workspace only and is never written to the file.
+// - A workspace value applies in that workspace only and is never written to the file, nor is a user value the setting
+//   cannot be.
 // The file is read and written by the language server, which holds settings.json.lock while it writes, as Retrocore
 // Desktop does; with the language server off, the two are not kept in step.
 
+import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { languageRequest, onDidStartLanguageClient } from "./languageClient";
@@ -31,7 +33,8 @@ const section = "retrocore.media.history";
 
 const shared: readonly Shared[] = [
     { key: "enabled", fallback: true, valid: (value): value is Value => typeof value === "boolean" },
-    { key: "size", fallback: 1024, valid: (value): value is Value => typeof value === "number" && Number.isInteger(value) && value >= 16 }
+    // The hosts read the size as a 32-bit whole number of megabytes.
+    { key: "size", fallback: 1024, valid: (value): value is Value => typeof value === "number" && Number.isInteger(value) && value >= 16 && value <= 2147483647 }
 ];
 
 /** What retrocore/settings/get and retrocore/settings/set answer. */
@@ -53,36 +56,46 @@ const keptKey = "retrocore.sharedSettings";
 
 /** Keeps retrocore.media.history.* and settings.json's media.history in step. */
 export function registerSharedSettings(context: vscode.ExtensionContext): void {
-    const kept = (): Kept => {
-        const stored = context.globalState.get<Partial<Kept>>(keptKey);
-        return { base: { ...stored?.base }, changed: { ...stored?.changed }, reported: { ...stored?.reported } };
-    };
-    const keep = (state: Kept): Thenable<void> => context.globalState.update(keptKey, state);
+    // Held here and kept after each change, so that the step and a configuration change never write over each other.
+    const stored = context.globalState.get<Partial<Kept>>(keptKey);
+    const state: Kept = { base: { ...stored?.base }, changed: { ...stored?.changed }, reported: { ...stored?.reported } };
+    const keep = (): Thenable<void> => context.globalState.update(keptKey, state);
 
-    // VS Code's user value, and the value it comes to with the default.
-    const codeValue = (setting: Shared): { given: Value | undefined; value: Value } => {
+    // VS Code's user value, the value it comes to with the default, and whether a user value is one it cannot be.
+    const codeValue = (setting: Shared): { given: Value | undefined; value: Value; invalid: boolean } => {
         const inspected = vscode.workspace.getConfiguration(section).inspect(setting.key);
         const given = setting.valid(inspected?.globalValue) ? inspected.globalValue : undefined;
         const fallback = setting.valid(inspected?.defaultValue) ? inspected.defaultValue : setting.fallback;
-        return { given, value: given ?? fallback };
+        return { given, value: given ?? fallback, invalid: inspected?.globalValue !== undefined && given === undefined };
     };
 
     // The user values last seen, so that a change at the user level, and only one, is timed.
     const seen = new Map<Shared["key"], Value | undefined>(shared.map(setting => [setting.key, codeValue(setting).given]));
     let writing = 0;
     let reportedError: string | undefined;
-    let watcher: vscode.FileSystemWatcher | undefined;
+    let reportedWrite: string | undefined;
+    // The file's folder is watched with Node's watch, which files.watcherExclude does not touch; a folder not there
+    // yet, as before the first write makes it, is watched once a step finds it.
+    let watcher: fs.FSWatcher | undefined;
     let watched: string | undefined;
 
     const watch = (file: string): void => {
-        if (watched === file) return;
-        watcher?.dispose();
+        if (watched === file && watcher !== undefined) return;
+        watcher?.close();
+        watcher = undefined;
         watched = file;
-        watcher = vscode.workspace.createFileSystemWatcher(
-            new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)));
-        watcher.onDidChange(() => schedule());
-        watcher.onDidCreate(() => schedule());
-        watcher.onDidDelete(() => schedule());
+        try {
+            const name = path.basename(file).toLowerCase();
+            watcher = fs.watch(path.dirname(file), (_event, changed) => {
+                if (changed === null || changed.toString().toLowerCase() === name) schedule();
+            });
+            watcher.on("error", () => {
+                watcher?.close();
+                watcher = undefined;
+            });
+        } catch {
+            // The folder is not there yet.
+        }
     };
 
     const step = async (): Promise<void> => {
@@ -103,12 +116,12 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
         }
         reportedError = undefined;
 
-        const state = kept();
         const fileTime = answer.modified ?? 0;
         const toFile: Partial<Record<Shared["key"], Value>> = {};
         const toCode: Partial<Record<Shared["key"], Value>> = {};
         for (const setting of shared) {
             const code = codeValue(setting);
+            if (code.invalid) continue;
             const given = answer.media?.history?.[setting.key];
             const fileGiven = setting.valid(given) ? given : undefined;
             const file = fileGiven ?? setting.fallback;
@@ -142,14 +155,16 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
         if (Object.keys(toFile).length > 0) {
             try {
                 await languageRequest<SettingsAnswer>("retrocore/settings/set", { media: { history: toFile } });
+                reportedWrite = undefined;
+                watch(answer.settings);
                 for (const [key, value] of Object.entries(toFile) as [Shared["key"], Value][]) {
                     state.base[key] = value;
                     delete state.changed[key];
                 }
             } catch (thrown) {
                 const message = thrown instanceof Error ? thrown.message : String(thrown);
-                if (reportedError !== message) {
-                    reportedError = message;
+                if (reportedWrite !== message) {
+                    reportedWrite = message;
                     void vscode.window.showWarningMessage(`Retrocore: VS Code's media history settings could not be written to ${answer.settings}: ${message}`);
                 }
             }
@@ -170,13 +185,17 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
                     delete state.changed[key];
                 }
             } catch (thrown) {
-                void vscode.window.showWarningMessage(`Retrocore: ${answer.settings}'s media history settings could not be written to VS Code's: ${thrown instanceof Error ? thrown.message : String(thrown)}`);
+                const message = thrown instanceof Error ? thrown.message : String(thrown);
+                if (reportedWrite !== message) {
+                    reportedWrite = message;
+                    void vscode.window.showWarningMessage(`Retrocore: ${answer.settings}'s media history settings could not be written to VS Code's: ${message}`);
+                }
             } finally {
                 writing--;
             }
         }
 
-        await keep(state);
+        await keep();
     };
 
     // One step at a time, and one more after a step if anything asked for it meanwhile.
@@ -199,7 +218,6 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (!event.affectsConfiguration(section)) return;
         if (writing === 0) {
-            const state = kept();
             let timed = false;
             for (const setting of shared) {
                 const given = codeValue(setting).given;
@@ -209,15 +227,15 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
                     timed = true;
                 }
             }
-            if (timed) void keep(state);
+            if (timed) void keep();
         }
         schedule();
     }));
     context.subscriptions.push(onDidStartLanguageClient(() => schedule()));
-    // A change to the file a watcher missed, as when its folder was made after the watch began, is found on focus.
+    // A change to the file the watch missed, as before its folder was made, is found on focus.
     context.subscriptions.push(vscode.window.onDidChangeWindowState(state => {
         if (state.focused) schedule();
     }));
-    context.subscriptions.push({ dispose: () => watcher?.dispose() });
+    context.subscriptions.push({ dispose: () => watcher?.close() });
     schedule();
 }

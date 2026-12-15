@@ -41,9 +41,12 @@ export async function testSharedSettings(): Promise<void> {
     await until("settings.json's size in VS Code", () => settings().inspect("size")?.globalValue === 2048);
 
     await settings().update("size", 4096, vscode.ConfigurationTarget.Workspace);
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    assert.equal(fileSize(), 2048, "A workspace value is not written to settings.json.");
-    await settings().update("size", undefined, vscode.ConfigurationTarget.Workspace);
+    try {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        assert.equal(fileSize(), 2048, "A workspace value is not written to settings.json.");
+    } finally {
+        await settings().update("size", undefined, vscode.ConfigurationTarget.Workspace);
+    }
 
     await settings().update("size", undefined, vscode.ConfigurationTarget.Global);
     await until("the default size in settings.json", () => fileSize() === 1024);

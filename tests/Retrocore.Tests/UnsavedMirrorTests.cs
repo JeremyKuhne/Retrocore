@@ -128,7 +128,8 @@ public sealed class UnsavedMirrorTests
         SharedSettings.MirrorUnsaved(Places.Settings).Should().BeFalse();
         UnsavedMirror.Mirror(path, Places).Should().Be("off");
         File.WriteAllText(Places.Settings, "{ // a person's note\n }");
-        UnsavedMirror.Mirror(path, Places).Should().Be("off", "settings that cannot be read may turn it off");
+        UnsavedMirror.TryMirror(path, Places, out string unread).Should().Contain("settings.json cannot be read");
+        unread.Should().Be("settings", "settings that cannot be read may turn it off");
         File.Delete(Places.Settings);
         SharedSettings.Set(Places.Settings, Mirroring(on: true));
         UnsavedMirror.Mirror(path, Places).Should().Be("mirrored");

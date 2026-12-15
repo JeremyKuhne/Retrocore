@@ -98,14 +98,23 @@ internal static class SharedSettings
 
     /// <summary>
     ///  Gets whether a machine's unsaved media are copied into its <c>Unsaved\</c> folder: <c>media.mirrorUnsaved</c>,
-    ///  true when the file does not give it as false, and false when the file is there but cannot be read.
+    ///  true when the file does not give it as false.
     /// </summary>
     /// <param name="path">The settings file.</param>
-    /// <returns>Whether they are.</returns>
-    internal static bool MirrorUnsaved(string path)
+    /// <returns>
+    ///  Whether they are, or null when the file is there but cannot be read, after a moment for one being replaced, as
+    ///  it may say false.
+    /// </returns>
+    internal static bool? MirrorUnsaved(string path)
     {
-        // A file there that cannot be read may say false, so nothing is written into a folder the person kept it from.
-        if (Read(path) is not { } settings) { return !File.Exists(path); }
+        JsonObject? settings = Read(path);
+        for (int attempt = 0; settings is null && File.Exists(path) && attempt < 3; attempt++)
+        {
+            Thread.Sleep(100);
+            settings = Read(path);
+        }
+
+        if (settings is null) { return File.Exists(path) ? null : true; }
         return !(settings["media"] is JsonObject media
             && media["mirrorUnsaved"] is JsonValue value
             && value.TryGetValue(out bool on)

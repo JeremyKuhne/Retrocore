@@ -279,7 +279,7 @@ the source's format:
   a backup of the machine's folder has them ([machine files](MachineFiles.md#a-data-folder)). A machine inside a git
   repository is not mirrored, so a run never changes the repository; nor is one whose folder holds another machine
   file; nor, by setting, is any machine. The machine file itself does not change: its unsaved state is the journal,
-  or the mirror on a PC with no journal for it or whose journal is still as the copy the mirror came from.
+  or the mirror on a PC whose journal keeps no unsaved media for it or is still as the copy the mirror came from.
 
 ### Built disks
 
@@ -356,7 +356,7 @@ Turning history off asks whether to keep or clear the versions already there.
 | `media.checkpointInterval` | `30` | Seconds between checkpoints while a medium changes, for the journal and the history. |
 | `media.history.size` | `1024` | Megabytes the history aims to stay within. |
 | `media.onSessionEnd` | `keep` | `keep` changed media and ask, or `discard` it. |
-| `media.mirrorUnsaved` | `true` | Copy unsaved media into the machine's folder after a clean stop (never inside a git repository). |
+| `media.mirrorUnsaved` | `true` | Copy unsaved media into the machine's folder after a clean stop (never inside a git repository, nor while `settings.json` cannot be read). |
 
 They live in Retrocore's roaming `settings.json` and show in VS Code as `retrocore.media.*`, kept in step as
 [machine files](MachineFiles.md#settings-and-locations) describes. A change applies to a running machine at once.

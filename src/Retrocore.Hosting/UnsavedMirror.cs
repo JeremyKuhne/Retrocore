@@ -42,9 +42,9 @@ namespace Retrocore.Hosting;
 ///   before it set the machine's journal aside as unreadable, until the set-aside journal is removed. A machine inside
 ///   a git repository is never copied, so running it never changes the repository; nor is a machine whose folder holds
 ///   another machine file, as the folder is not its own; nor a quick start, whose folder is in local data, which is not
-///   backed up; nor any machine when <c>settings.json</c>'s <c>media.mirrorUnsaved</c> is false. A journal whose
-///   session has not ended cleanly is not copied: a running machine's changes are not final, and a crashed one's are
-///   offered for recovery first.
+///   backed up; nor any machine when <c>settings.json</c>'s <c>media.mirrorUnsaved</c> is false, or the file cannot be
+///   read. A journal whose session has not ended cleanly is not copied: a running machine's changes are not final, and
+///   a crashed one's are offered for recovery first.
 ///  </para>
 /// </remarks>
 internal static class UnsavedMirror
@@ -84,12 +84,13 @@ internal static class UnsavedMirror
     /// </param>
     /// <returns>
     ///  What was done: <c>mirrored</c> or <c>unchanged</c>; or why not: <c>off</c> (by <c>media.mirrorUnsaved</c>),
-    ///  <c>repository</c>, <c>shared</c> (the folder holds another machine file), <c>localData</c>, <c>pending</c> (the
-    ///  copy there is another PC's, not yet taken), <c>foreign</c> (the folder there is not this machine's copy, or its
-    ///  <c>unsaved.json</c> cannot be read), <c>changed</c> (it changed meanwhile, as by a sync), <c>setAside</c> (the
-    ///  journal was set aside after this PC wrote or took the copy, until the set-aside journal is removed),
-    ///  <c>running</c>, <c>notClean</c>, <c>unreadable</c> (the journal cannot be read), <c>missing</c> (a snapshot the
-    ///  journal names is gone) or <c>changing</c> (commits kept coming).
+    ///  <c>settings</c> (<c>settings.json</c> cannot be read), <c>repository</c>, <c>shared</c> (the folder holds
+    ///  another machine file), <c>localData</c>, <c>pending</c> (the copy there is another PC's, not yet taken),
+    ///  <c>foreign</c> (the folder there is not this machine's copy, or its <c>unsaved.json</c> cannot be read),
+    ///  <c>changed</c> (it changed meanwhile, as by a sync), <c>setAside</c> (the journal was set aside after this PC
+    ///  wrote or took the copy, until the set-aside journal is removed), <c>running</c>, <c>notClean</c>,
+    ///  <c>unreadable</c> (the journal cannot be read), <c>missing</c> (a snapshot the journal names is gone) or
+    ///  <c>changing</c> (commits kept coming).
     /// </returns>
     /// <exception cref="InvalidDataException">The machine file cannot be read.</exception>
     /// <exception cref="IOException">The copy cannot be written.</exception>
@@ -99,7 +100,9 @@ internal static class UnsavedMirror
         string path = Path.GetFullPath(machineFile);
         MachineFile file = MachineFile.Read(path);
         string folder = Path.GetDirectoryName(path) ?? "";
-        if (!SharedSettings.MirrorUnsaved(places.Settings)) { return "off"; }
+        // Settings that cannot be read may say false, so nothing is written into a folder the person kept it from.
+        if (SharedSettings.MirrorUnsaved(places.Settings) is not { } on) { return "settings"; }
+        if (!on) { return "off"; }
         if (MediaReferences.RepositoryOf(folder) is not null) { return "repository"; }
         if (Shared(folder, path)) { return "shared"; }
         if (MediaLibrary.Inside(Path.GetFullPath(places.LocalData), folder) is not null) { return "localData"; }
@@ -161,7 +164,7 @@ internal static class UnsavedMirror
             if (disks.Count == 0 && existing is null) { return "unchanged"; }
             if (existing is not null && Current(existing, id, revision)) { return "unchanged"; }
             if (disks.OfType<JsonObject>().Any(disk => RecoveryJournal.Text(disk, "file") is not { } snapshot
-                || Path.GetFileName(snapshot) != snapshot
+                || !IsLeaf(snapshot)
                 || !File.Exists(Path.Join(journal, "Media", snapshot))))
             {
                 // A snapshot removed by a commit since journal.json was read, to be copied again; or one gone from the
@@ -269,6 +272,8 @@ internal static class UnsavedMirror
                     + "removed.",
                 "unreadable" => $"The machine's recovery journal cannot be read, so its {FolderName} folder is left "
                     + "as it is.",
+                "settings" => $"Retrocore's settings.json cannot be read, and may turn the {FolderName} folder off, so "
+                    + "the machine's unsaved media are not copied into it.",
                 "missing" => $"A snapshot the machine's recovery journal names is missing, so its unsaved media are not "
                     + $"copied into its {FolderName} folder.",
                 _ => null,
@@ -307,7 +312,7 @@ internal static class UnsavedMirror
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            problems.Add($"The {FolderName} folder cannot be looked at: {exception.Message}");
+            problems.Add($"The unsaved media in the {FolderName} folder are not taken: {exception.Message}");
             return false;
         }
     }
@@ -525,7 +530,7 @@ internal static class UnsavedMirror
     private static byte[]? CopyOf(string unsaved, JsonObject entry)
     {
         string? copy = RecoveryJournal.Text(entry, "file");
-        if (copy is null || Path.GetFileName(copy) != copy || RecoveryJournal.Text(entry, "copySha256") is not { } sha256)
+        if (copy is null || !IsLeaf(copy) || RecoveryJournal.Text(entry, "copySha256") is not { } sha256)
         {
             return null;
         }
@@ -551,7 +556,7 @@ internal static class UnsavedMirror
         foreach (JsonObject disk in disks.OfType<JsonObject>())
         {
             string snapshot = RecoveryJournal.Text(disk, "file") ?? "";
-            if (snapshot.Length == 0 || Path.GetFileName(snapshot) != snapshot)
+            if (!IsLeaf(snapshot))
             {
                 throw new FileNotFoundException("A snapshot the journal names is not one.", snapshot);
             }
@@ -579,6 +584,9 @@ internal static class UnsavedMirror
 
         return new JsonObject { ["format"] = Format, ["disks"] = entries };
     }
+
+    // Whether a name is a file's alone, in the folder it is named in.
+    private static bool IsLeaf(string name) => name.Length != 0 && name is not ("." or "..") && Path.GetFileName(name) == name;
 
     // A copy's name: its drive, its image's name, and its extension, once in the folder.
     private static string Name(JsonObject disk, HashSet<string> names)

@@ -130,10 +130,11 @@ has them.
   image's extension. Some media have no lossless standard format and use Retrocore's own: the Apple-1's and the Model
   100's half cycles, and the Commodores' tape pulses. `unsaved.json` names each one's kind.
 - A copy is written beside the old one and then replaces it, so a mirror is never half one stop's and half another's.
-- On a PC with no journal for the machine, the mirror is its unsaved state: starting the machine makes a journal from
-  it, under the machine's id, before the session claims it.
-- A machine inside a git repository is not mirrored, so running it never changes the repository; nor is one whose
-  folder holds another machine file, as the folder is not its own; nor, by `media.mirrorUnsaved`, is any machine.
+- On a PC whose journal keeps no unsaved media for the machine, the mirror is its unsaved state: starting the machine
+  makes a journal from it, under the machine's id, before the session claims it.
+- A machine inside a git repository is not mirrored, so running it never changes the repository; nor is one whose folder
+  holds another machine file, as the folder is not its own; nor, by `media.mirrorUnsaved`, or a `settings.json` that
+  cannot be read, is any machine.
 
 ## The machine file
 
@@ -191,7 +192,7 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
     image is today (`MachineConfiguration.Restore` says it no longer exists, and the drive keeps what the launch gave
     it).
 - **Unsaved changes are not in the machine file**: they are in the recovery journal, and in the `Unsaved\` mirror on a
-  PC that has no journal for the machine, or whose journal is still as the copy the mirror came from. A missing
+  PC whose journal keeps no unsaved media for the machine, or is still as the copy the mirror came from. A missing
   recovered copy keeps its entry and asks, rather than inserting the original in its place.
 - **A disk's own choice of history is not in the machine file**: it stays with the disk's history in local data (its
   `medium.json`), as built, so it follows the image into any machine that loads it

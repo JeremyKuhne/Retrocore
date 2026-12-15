@@ -234,27 +234,36 @@ internal sealed partial class RecoveryJournal
                 entries.Add((JsonNode)copied);
             }
 
-            // Taken, so the copy is not taken again, before the journal says so: kept first, and put back when the
-            // journal cannot be, so the two never disagree.
-            byte[] made = Utf8(new JsonObject { ["disks"] = entries });
+            // The journal first, then that the copy was taken, so it is not taken again: one that ends between the two
+            // leaves the copy not taken, which the next launch says, rather than taken but not in the journal, which a
+            // stop would write over. Taken but not kept so, the journal is put back.
+            byte[]? before = File.Exists(journal) ? File.ReadAllBytes(journal) : null;
             string temporary = Path.Join(folder, JournalFile + ".tmp");
-            WriteDurably(temporary, made);
-            string sharedFile = Path.Join(folder, SharedFile);
-            byte[]? before = File.Exists(sharedFile) ? File.ReadAllBytes(sharedFile) : null;
-            Share(id, revision, RevisionOf(made));
+            WriteDurably(temporary, Utf8(new JsonObject { ["disks"] = entries }));
+            File.Move(temporary, journal, overwrite: true);
             try
             {
-                File.Move(temporary, journal, overwrite: true);
+                Share(id, revision, Revision(folder));
             }
             catch
             {
-                if (before is null) { TryDelete(sharedFile); } else { WriteDurably(sharedFile, before); }
+                if (before is null)
+                {
+                    File.Delete(journal);
+                }
+                else
+                {
+                    WriteDurably(temporary, before);
+                    File.Move(temporary, journal, overwrite: true);
+                }
+
                 throw;
             }
         }
         catch
         {
             foreach (string file in written) { TryDelete(file); }
+            TryDelete(Path.Join(folder, JournalFile + ".tmp"));
             throw;
         }
 

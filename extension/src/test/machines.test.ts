@@ -214,12 +214,6 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "pdp10" }), undefined);
 });
 
-test("a favorite can name every catalog machine, and only those", () => {
-    const schema = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"))
-        .contributes.configuration.properties["retrocore.favorites"].items.properties.machine.enum as string[];
-    assert.deepEqual([...schema].sort(), machines.map(machine => machine.id).sort());
-});
-
 test("a setting reads its default when the configuration leaves it out, and is left out when set back to it", () => {
     const plus = machineById("apple2-iiplus");
     const memory = plus?.choices.find(choice => choice.option === "ramKilobytes");

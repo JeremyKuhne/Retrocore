@@ -57,6 +57,7 @@ public sealed class MachineFileLaunchTests
             ["sound"] = "mockingboard",
             ["mediaSpeedDefaults"] = new JsonObject { ["disk"] = "fast" },
             ["mediaHistory"] = new JsonObject { ["enabled"] = true },
+            ["retrocoreOrigin"] = "startMachine",
             ["speed"] = "max",
             ["ioMode"] = "fast",
         }, Folders());

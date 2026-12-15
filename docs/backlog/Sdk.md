@@ -192,7 +192,7 @@ and validation in VS Code.
 | `entry` | The entry point's label; defaults to the first byte the project's own sources emit, after the platform folders' code. |
 
 A target's `machine` is a machine as the extension's catalog names it ([`machines.ts`](../../extension/src/machines.ts)),
-the same names Start Machine and favorites use: `apple1`, `apple2-iiplus`, `apple3`, `pet2001-basic2`, `pet4032`,
+the same names Start Machine and machine files use: `apple1`, `apple2-iiplus`, `apple3`, `pet2001-basic2`, `pet4032`,
 `bbcb` and the rest. The build maps it to the launch's `machine` and `model`, as `startFlow.ts` does today.
 
 **Sources for each target.** Besides `sources`, every target gets its family's folder `src/platform/<family>/`,

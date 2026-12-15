@@ -12,8 +12,9 @@ Desktop needed them ([what there is](#what-there-is)). The media plan's sixth ph
 [fourth](#phases). The review's [questions were decided](#decided-2026-12-11) on 2026-12-11: phase 1 now follows
 Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retired, which was done on
 2026-12-13. [Phases 1 and 2](#phases), the places and the machine file, were built on 2026-12-14: a launch,
-the off machine and a project target run a machine file and write it as its cards and media change, but the
-extension has no Machines view yet. [Phase 3](#phases) started the same day with the language server's side.
+the off machine and a project target run a machine file and write it as its cards and media change. [Phase 3](#phases)
+started the same day: the language server's machine library, and the extension's Machines view, quick starts, stars
+and Save as Machine...; keeping the settings in step is left.
 
 ## What there is
 
@@ -21,9 +22,8 @@ extension has no Machines view yet. [Phase 3](#phases) started the same day with
 | --- | --- |
 | A launch configuration's saved machine (its cards, their settings and its media) | VS Code's workspace state, `retrocore.savedMachine:<name>`, with a fingerprint of its hardware options ([savedMachine.ts](../../extension/src/savedMachine.ts)); a project launch's name includes its target |
 | A launch configuration's recovery id, which names its journal | workspace state, `retrocore.recoveryId:<folder>\|<name>`, made the first time it launches, unless the configuration gives `recoveryId`; `retrocore.recoveryOwner:<id>` remembers whose each id is |
-| Start Machine's last setup, and the machine shown while off | workspace state, `retrocore.lastSetup` and `retrocore.offMachine` ([offMachine.ts](../../extension/src/offMachine.ts)), with `retrocore.recoveryTarget:<id>` for a journal's machine |
-| Favorites: a setup (catalog machine, settings, what it runs), a name, a description and a saved machine | the `retrocore.favorites` setting, user or workspace ([favorite.ts](../../extension/src/favorite.ts)) |
-| Which launch configuration is which favorite | workspace state, `retrocore.favoriteLinks` |
+| The machine shown while off, and a setup changed while off | workspace state, `retrocore.offMachine` and `retrocore.lastSetup` ([offMachine.ts](../../extension/src/offMachine.ts)), with `retrocore.recoveryTarget:<id>` for a journal's machine; since phase 3 Start Machine's machines are recent quick starts, machine files of their own |
+| Favorites: a setup (catalog machine, settings, what it runs), a name, a description and a saved machine | the `retrocore.favorites` setting, user or workspace, until phase 3 replaced it with machine files and the Machines view ([machineFiles.ts](../../extension/src/machineFiles.ts)), their stars in `settings.json` |
 | The media history's settings | VS Code's `retrocore.media.history.enabled` and `size`, which the extension sends to the hosts with its requests; Retrocore Desktop has none of its own (on, 1 GB) |
 | Retrocore Desktop's settings, its one machine (launch configuration, cards and media), that machine's recovery id, and the machines set aside | Retrocore's roaming `settings.json`, under `desktop`: `machine`, `machineState`, `recoveryId` (`desktop-` and a GUID) and `setAside` ([DesktopSettings.cs](../../src/Retrocore.Desktop/DesktopSettings.cs)) |
 | Local data: the recovery journal (`Recovery\`), the media history (`History\`), each image's one backup (`Backups\`) and the image locks (`Locks\`) | `%LOCALAPPDATA%\Retrocore\`, or `RETROCORE_LOCAL_DATA` ([RetrocorePlaces.cs](../../src/Retrocore.Hosting/RetrocorePlaces.cs), which [LocalData.cs](../../src/Retrocore.Hosting/LocalData.cs) uses) |
@@ -167,11 +167,11 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
   lost; a new machine's is a GUID. An id is what a journal takes today: ASCII letters, digits, `-` and `_`, at most 64.
 - The history is not keyed by the machine: a disk's history follows its image's path into any machine that loads it
   (`MediaActions.HistoryId`), and only a built disk's belongs to its machine.
-- `machine`, `options` and `run` are a favorite's setup: the catalog machine, its settings that differ from their
+- `machine`, `options` and `run` are a Start Machine setup: the catalog machine, its settings that differ from their
   defaults, and what it runs (a program, a source file, BASIC); `options` is left out when empty, and `run` for a
   machine that runs nothing. The host translates the catalog machine to its own machine and model options, as Start
   Machine does now, with the hosts' copy of the catalog, `CatalogMachine`, which a test keeps the same as the
-  extension's ([decided 2026-12-14](#decided-2026-12-14)). The variables a favorite's paths hold
+  extension's ([decided 2026-12-14](#decided-2026-12-14)). The variables a machine file's paths hold
   (`${workspaceFolder}`, `${userHome}`, `${env:NAME}`) are put in by the host, as VS Code puts them in a launch.
 - `cards`, `settings` and `media` are today's saved machine, as `MachineConfiguration.Capture` writes it: the cards by
   slot, the hardware's switches by row, and each drive's medium by device id, null for an empty drive. `lock` is there
@@ -422,7 +422,7 @@ its recovery id, and offers to add `machineFile` to the configuration, which mak
    **Built 2026-12-14.** [`MachineFile`](../../src/Retrocore.Hosting/MachineFile.cs) reads and writes the file:
    atomically, only when what it holds changed, keeping keys it does not know, and refusing to write a newer `format`.
    A new machine's id is a GUID; a given one, such as a launch configuration's or Retrocore Desktop's recovery id, is
-   kept. Its `Launch` gives the launch options Start Machine gives a favorite of it, from the catalog machine, its
+   kept. Its `Launch` gives the launch options Start Machine gives a setup of it, from the catalog machine, its
    `options` and its [`MachineRun`](../../src/Retrocore.Hosting/MachineRun.cs), with its id as the `recoveryId` and its
    cards, settings and media as the `machineState`. `MachineFileTests` checks those, and that the runs and each
    machine's tape option are the extension's. [`MachineFileStart`](../../src/Retrocore.Hosting/MachineFileStart.cs)
@@ -449,7 +449,19 @@ its recovery id, and offers to add `machineFile` to the configuration, which mak
    media), `keep` (Save as Machine..., moving a quick start's folder into a data folder, its id kept), `used` and
    `star`. The last ten quick starts are kept, and besides them any whose journal keeps anything.
    [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs) keeps the stars in `settings.json`, keeping the
-   keys it does not write. `MachineLibraryTests` checks them. The extension does not use them yet.
+   keys it does not write. `MachineLibraryTests` checks them.
+
+   The extension's side is built too. The **Machines** view ([machineFiles.ts](../../extension/src/machineFiles.ts),
+   the entry in [machineEntry.ts](../../extension/src/machineEntry.ts)) replaces Favorites and the
+   `retrocore.favorites` setting: the starred machines, each data folder's, the workspace's and the recent quick
+   starts, each loading off and starting. Start Machine makes each start a recent quick start and lists the starred
+   and recent ones first; Start Last Machine starts the newest. New Machine..., Save as Machine... (a quick start kept,
+   or a launch configuration's machine made a file, which its entry can then launch, its recovery id going with it
+   only then), star, rename, describe and remove (to the trash) act on them, and the Machine view's star stars the
+   machine shown. The off machine shows a machine file, and a setting changed off is written to it. A crashed machine
+   file's journal is offered by its `session.json`'s `machineFile`, and a quick start's stop notice offers Save as
+   Machine.... The editor tests' `machineFiles.ts` checks them, with the hosts' data folder and roaming settings kept
+   apart from the user's. Keeping the settings in step is left.
 4. **References and the machine's own media.** Library, relative and absolute references, finding by hash, `Disks\`,
    `Tapes\`, and the [`Unsaved\` mirror](#the-unsaved-mirror) of the recovery journal. This is [the media
    plan's](MediaPersistence.md#phases) sixth phase. Done when a machine's folder copied to a PC with no journal for it

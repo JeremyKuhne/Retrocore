@@ -26,7 +26,7 @@ export interface RunChoice {
 
 /** A setup chosen in Start Machine, kept to start it again. */
 export interface Setup {
-    /** A favorite's name, which names its launch configuration and saved machine; none for Start Machine's own. */
+    /** The machine file's name, which names its launch; none for a catalog machine's own, named for what it runs. */
     name?: string;
     machineId: string;
     kind: RunKind;

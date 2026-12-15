@@ -129,7 +129,7 @@
       "properties": {
         "machine": {
           "$ref": "#/definitions/machine",
-          "description": "The machine, as Retrocore: Start Machine and favorites name it."
+          "description": "The machine, as Retrocore: Start Machine and machine files name it."
         },
         "environment": {
           "$ref": "#/definitions/environment",

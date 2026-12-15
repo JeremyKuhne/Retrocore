@@ -16,7 +16,7 @@ import { testAppleSoftLaunch, testBasicLaunch } from "./basicLaunch";
 import { testMachineMenu } from "./machineMenu";
 import { testTwoMachines } from "./twoMachines";
 import { testOffMachine } from "./offMachine";
-import { testFavorites } from "./favorites";
+import { testMachineFiles } from "./machineFiles";
 import { testProgramBreakpoints } from "./basicBreakpoints";
 import { testDrivesView } from "./drivesView";
 import { testSerialTerminal } from "./serialTerminalView";
@@ -54,7 +54,7 @@ export async function run(): Promise<void> {
     if (process.env.RETROCORE_TEST_LANGUAGE_ONLY === "1") return;
     await testMachineMenu(workspace);
     await testOffMachine(workspace);
-    await testFavorites(workspace);
+    await testMachineFiles();
     await testProgramBreakpoints(workspace);
     await testDrivesView(workspace);
     await testSerialTerminal(workspace);

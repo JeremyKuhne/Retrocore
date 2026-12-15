@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  What a machine file's machine runs when it starts, as a favorite's <c>run</c> has it: a source file, a program,
+///  What a machine file's machine runs when it starts, as a Start Machine setup has it: a source file, a program,
 ///  BASIC, a disk, a tape, an executable, a cartridge, or a source on a fresh DOS disk.
 /// </summary>
 /// <remarks>

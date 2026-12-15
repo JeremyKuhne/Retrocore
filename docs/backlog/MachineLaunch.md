@@ -88,6 +88,8 @@ The extension keeps the off machine's saved machine where it keeps a launch conf
 
 ### Favorites
 
+(Replaced on 2026-12-14 by machine files and the Machines view, with stars: [machine files' phase 3](MachineFiles.md#phases).)
+
 A favorite is a whole machine kept under a name, with a description: the catalog machine and its settings, what
 it runs (a source, a program, a disk, a tape or nothing), and its cards and media (the saved machine).
 
@@ -123,6 +125,7 @@ Each step is usable on its own:
    the saved machine is cut down to what differs from what the old settings give (`changesFrom` in
    [hardware.ts](../../extension/src/hardware.ts)), so the new setting takes effect under the cards and media added.
    A launch.json machine's setting is written to its entry, so its next F5 matches.
-4. **Done.** The `retrocore.favorites` setting and the Favorites view ([favorites.ts](../../extension/src/favorites.ts)),
-   with Start Machine and Switch Machine listing favorites first. The editor tests' `favorites.ts` keeps, loads,
-   starts, describes, renames, shares and removes one.
+4. **Done.** The `retrocore.favorites` setting and the Favorites view (`favorites.ts`), with Start Machine and Switch
+   Machine listing favorites first. The editor tests' `favorites.ts` keeps, loads, starts, describes, renames, shares
+   and removes one. (Replaced on 2026-12-14 by machine files and the Machines view, with stars:
+   [machine files' phase 3](MachineFiles.md#phases).)

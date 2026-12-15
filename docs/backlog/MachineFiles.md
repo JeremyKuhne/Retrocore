@@ -623,12 +623,12 @@ configuration's recovery id only then, as the configuration no longer launches w
    a background chain, which closing waits for. The pane's **Machines** section lists the starred machines, each data
    folder's and the recent quick starts, as the extension's Machines view does, with **Star**, **Show This Machine**,
    **Open Machine File...** and **Save as Machine...**, which moves a quick start, shown and off or set aside, into the
-   default data folder (`MachineLibrary.Keep`). The published app associates `.retrocore`, the extension Windows takes
-   from a machine file's name, with itself for the user on Windows (`HKEY_CURRENT_USER\Software\Classes`, the default only when
-   nothing else is), each time it starts; a `.retrocore` that is not a machine file is said and not opened. Save As and
-   a tape's Record start in the machine's `Disks\` or `Tapes\`, as the extension's do.
-   Its Settings view has **History** and **History size**, written to `media.history` in `settings.json`, which it reads
-   as it starts. The old `desktop` keys are not read, and are dropped the next time the app writes its settings.
+   default data folder (`MachineLibrary.Keep`). The published app associates `.retrocore` (Windows reads a machine
+   file's extension from its last dot) with itself for the user on Windows (`HKEY_CURRENT_USER\Software\Classes`, the
+   default only when nothing else is), each time it starts; a `.retrocore` that is not a machine file is said and not
+   opened. Save As and a tape's Record start in the machine's `Disks\` or `Tapes\`, as the extension's do. Its Settings
+   view has **History** and **History size**, written to `media.history` in `settings.json`, which it reads as it
+   starts. The old `desktop` keys are not read, and are dropped the next time the app writes its settings.
 
    `DesktopMachineFileTests` checks a machine made in VS Code (the language server's create, a debug session changing
    its disk) opening in the app with its disk changed and kept, a clean stop mirroring it, the app's quick start

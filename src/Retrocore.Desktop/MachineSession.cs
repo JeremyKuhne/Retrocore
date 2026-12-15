@@ -398,16 +398,24 @@ internal sealed class MachineSession : DisposableBase
                     throw;
                 }
 
-                // Moved, but not set up: set up again in its new folder; when that fails too, the app shows it from there
-                // the next time it starts.
+                // Moved, but not set up: set up again in its new folder, where its journal is again, so the note that it
+                // was let go no longer holds. When that fails too, the machine shown is kept nowhere, rather than in a
+                // file that is gone, and the app shows it from its new folder the next time it starts.
                 try
                 {
                     Replace(kept, Configuration, saved);
+                    _outputNotes.Remove(LetGo);
                 }
-                catch
+                catch (Exception again)
+                    when (again is ArgumentException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
                 {
                     Shown(kept, before: null);
-                    throw;
+                    _start = null;
+                    OnChanged();
+                    throw new IOException(
+                        $"{name} was moved to {Path.GetDirectoryName(kept)}, but cannot be set up there: {again.Message} "
+                            + "The app shows it from there the next time it starts.",
+                        again);
                 }
             }
 

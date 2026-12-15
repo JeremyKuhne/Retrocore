@@ -1372,7 +1372,8 @@ internal sealed partial class MachinePane : ScrollViewer
             : null;
 
     // Asks for a file with a folder to start in: a machine's media folder is made first, as a picker does not open in one
-    // that is not there, and removed after when it is still empty and the file chosen is not in it.
+    // that is not there, and removed after when it is still empty and the file chosen is not in it. One that cannot be
+    // made gives way to the folder otherwise given, made or not.
     private async Task<IStorageFile?> InMediaFolder(
         string? folder,
         Func<IStorageFolder?, Task<IStorageFile?>> ask,
@@ -1439,7 +1440,7 @@ internal sealed partial class MachinePane : ScrollViewer
             SuggestedFileName = SuggestedName(label, device.Info.SaveFormats),
             SuggestedStartLocation = start,
             FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", device.Info.SaveFormats),
-        }), made: own is not null, otherwise: Path.GetDirectoryName(label));
+        }), made: own is not null, otherwise: Path.GetDirectoryName(label) is { Length: > 0 } beside ? beside : null);
 
         if (file?.TryGetLocalPath() is not { } path) { return false; }
 

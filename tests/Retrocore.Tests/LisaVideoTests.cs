@@ -189,6 +189,31 @@ public class LisaVideoTests
     }
 
     /// <summary>
+    ///  As the boot ROM's video test (<c>TestRetrace</c>) needs: it disables and enables the interrupt a few
+    ///  microseconds after the bit reads clear, and fails unless the bit then reads set, within the manual's 90 µs of
+    ///  the retrace's start. Disabling ends the request, and enabling it again in the same retrace waits for the next
+    ///  frame's edge.
+    /// </summary>
+    [TestMethod]
+    public void ClearingTheInterruptInTheRetraceSetsTheBit()
+    {
+        LisaBus bus = MappedBus();
+        LisaVideo video = bus.Video;
+        ulong edge = (ulong)(video.InterruptState * LisaVideo.ClocksPerState);
+        Touch(bus, 0xE01A);
+        video.RunTo(edge + 8);
+        (Status(bus) & 0x04).Should().Be(0);
+
+        Touch(bus, 0xE018);
+        Touch(bus, 0xE01A);
+        (Status(bus) & 0x04).Should().Be(0x04, "the boot ROM's video test fails if the bit still reads clear");
+        video.RunTo(edge + (90 * LisaMachine.ClocksPerSecond / 1_000_000));
+        (Status(bus) & 0x04).Should().Be(0x04, "only the next frame's edge requests it again");
+        video.RunTo((ulong)video.CyclesPerFrame + edge);
+        video.InterruptRequest.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  Status bit 5 is clear in composite sync and bit 4 bit 8 of the word the state fetches; bit 15 of the MMU's
     ///  registers is the state's serial number bit.
     /// </summary>

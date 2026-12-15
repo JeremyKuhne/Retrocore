@@ -29,7 +29,11 @@ namespace Retrocore.Machines.Lisa;
 ///  </para>
 ///  <para>
 ///   The vertical retrace interrupt is requested when bit 5 goes low, if the processor board's latch enables it, and
-///   stays requested until the latch disables it, as in MAME. The latch's state is <see cref="InterruptEnabled"/>.
+///   stays requested until the latch disables it, as in MAME. The latch's state is <see cref="InterruptEnabled"/>. The
+///   manual (figure 2-19) has the video keep the request for 90 µs from the start of the retrace. The boot ROM's video
+///   test disables and enables the interrupt a few microseconds after the bit reads clear and fails unless it then
+///   reads set: so disabling ends the request at once, and enabling again in the same retrace doesn't request it
+///   again. How long a request nothing disables lasts is MAME's.
 ///  </para>
 ///  <para>
 ///   Sources: the Lisa Hardware Reference Manual (May 1983) sections 2.8, 4.2.4 and 4.5, and MAME's

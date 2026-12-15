@@ -40,7 +40,7 @@ public sealed class LisaProFilePort
     public const byte OpenCableDetect = 0x01;
 
     /// <summary>
-    ///  BSY/, PB1: low while the drive answers a handshake.
+    ///  BSY/, PB1: low while the drive answers a handshake, or reads or writes a block.
     /// </summary>
     public const byte BusyLine = 0x02;
 
@@ -71,16 +71,27 @@ public sealed class LisaProFilePort
     /// </summary>
     /// <param name="parallelVia">The parallel port VIA.</param>
     /// <param name="keyboardVia">The keyboard VIA, whose PB7 drives CRES/.</param>
-    /// <param name="clock">The machine's time, for the drive's activity.</param>
+    /// <param name="clock">The machine's time, for the drive's activity and timing.</param>
     /// <param name="activityTime">How long a block shows as reading or writing, in the clock's unit.</param>
-    public LisaProFilePort(Via6522 parallelVia, Via6522 keyboardVia, Func<long> clock, long activityTime)
+    /// <param name="ticksPerSecond">
+    ///  The clock's ticks a second, for the drive's seek, rotation and transfer times, or 0 for a drive that answers
+    ///  at once.
+    /// </param>
+    public LisaProFilePort(
+        Via6522 parallelVia,
+        Via6522 keyboardVia,
+        Func<long> clock,
+        long activityTime,
+        long ticksPerSecond = 0)
     {
         ArgumentNullException.ThrowIfNull(parallelVia);
         ArgumentNullException.ThrowIfNull(keyboardVia);
         _parallelVia = parallelVia;
         _keyboardVia = keyboardVia;
         const string Controller = "Lisa parallel port";
-        Drive = new("profile", "ProFile", Controller, clock, activityTime, tagsFirst: true, s_formats, s_formats);
+        const bool TagsFirst = true;
+        long rate = ticksPerSecond;
+        Drive = new("profile", "ProFile", Controller, clock, activityTime, TagsFirst, s_formats, s_formats, rate);
         Update();
     }
 
@@ -148,6 +159,7 @@ public sealed class LisaProFilePort
     // answer from port A as CMD/ rises.
     private void Follow()
     {
+        Drive.Settle();
         _reset = (_keyboardVia.PortBOutput & ResetLine) == 0;
         if (_reset)
         {

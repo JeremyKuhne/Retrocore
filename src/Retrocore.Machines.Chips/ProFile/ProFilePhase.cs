@@ -30,6 +30,12 @@ internal enum ProFilePhase : byte
     WriteData,
 
     /// <summary>
+    ///  The host took response 2 or 6: the block is read or written, its result in the buffer, and BSY stays up for
+    ///  the time the drive would take to seek to it and read or write it.
+    /// </summary>
+    Working,
+
+    /// <summary>
     ///  A read or write is done: the host reads the status, and for a read the block.
     /// </summary>
     Result

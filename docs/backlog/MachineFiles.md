@@ -13,8 +13,8 @@ Desktop needed them ([what there is](#what-there-is)). The media plan's sixth ph
 Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retired, which was done on
 2026-12-13. [Phases 1 and 2](#phases), the places and the machine file, were built on 2026-12-14: a launch,
 the off machine and a project target run a machine file and write it as its cards and media change. [Phase 3](#phases)
-started the same day: the language server's machine library, and the extension's Machines view, quick starts, stars
-and Save as Machine...; keeping the settings in step is left.
+was built the same day: the language server's machine library, the extension's Machines view, quick starts, stars
+and Save as Machine..., and VS Code's media history settings kept in step with `settings.json`'s.
 
 ## What there is
 
@@ -267,9 +267,10 @@ A library is a folder of images, organized however its owner likes, with one `li
 ```
 
 Retrocore Desktop already writes this file, keeping the keys outside `desktop` as they were, and keeps its own settings
-under `desktop`, which it writes whole. None of the shared `media` settings is read from it yet: VS Code's
-`retrocore.media.history.*` go to the hosts with the extension's requests, and the checkpoint's interval is the hosts'
-own (30 seconds, or `RETROCORE_CHECKPOINT_SECONDS` for tests).
+under `desktop`, which it writes whole. No host reads the shared `media` settings from it yet: VS Code keeps its
+`retrocore.media.history.*` in step with `media.history` ([below](#settings-and-locations)) and sends them to the
+hosts with the extension's requests, and the checkpoint's interval is the hosts' own (30 seconds, or
+`RETROCORE_CHECKPOINT_SECONDS` for tests).
 
 `locations.json`, local:
 
@@ -298,6 +299,12 @@ and the clock show and change them. The extension keeps the two in step at the u
 - A value is written only when it differs, so neither write sets off the other again.
 - A workspace value applies in that workspace only and is never written to the shared file. The clock and the gear
   change a setting at the scope its value comes from, as they already do in VS Code.
+
+Built in phase 3 for the two shared settings VS Code has, `retrocore.media.history.enabled` and `size`
+([sharedSettings.ts](../../extension/src/sharedSettings.ts)), the merge base and the times kept in the extension's
+global state. The language server reads and writes the file for it (`retrocore/settings/get` and `set`,
+[`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs)), holding `settings.json.lock`, so with the language
+server off the two are not kept in step. The other `media` settings above have no VS Code setting yet.
 
 ## The hosts
 
@@ -466,7 +473,14 @@ configuration's recovery id only then, as the configuration no longer launches w
    describes and renames it, keeps a quick start, makes a new machine and removes them, with the hosts' data folder
    and roaming settings kept apart from the user's; `machineMenu.ts` and `offMachine.ts` run Start Machine's quick
    starts. Crash recovery by `machineFile`, the stop notice and a launch configuration's Save as Machine... are not
-   in them. Keeping the settings in step is left.
+   in them.
+
+   The settings are kept in step too: [sharedSettings.ts](../../extension/src/sharedSettings.ts) keeps
+   `retrocore.media.history.*` and `settings.json`'s `media.history` in step at the user level against a merge base,
+   through the language server's `retrocore/settings/get` and `set`. `SharedSettingsTests` checks the file is written
+   only when it differs and keeps what else it holds; the editor tests' `sharedSettings.ts` changes the size in VS
+   Code and in the file, and sets a workspace value that stays out of the file. Both sides changed, and Settings Sync
+   at start, are not in them.
 4. **References and the machine's own media.** Library, relative and absolute references, finding by hash, `Disks\`,
    `Tapes\`, and the [`Unsaved\` mirror](#the-unsaved-mirror) of the recovery journal. This is [the media
    plan's](MediaPersistence.md#phases) sixth phase. Done when a machine's folder copied to a PC with no journal for it

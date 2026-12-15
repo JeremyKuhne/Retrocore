@@ -9,8 +9,9 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  What the hosts share in the roaming <c>settings.json</c> (<see cref="RetrocorePlaces.Settings"/>): for now, the
-///  machines starred, by id, under <c>machines</c>.
+///  What the hosts share in the roaming <c>settings.json</c> (<see cref="RetrocorePlaces.Settings"/>): the machines
+///  starred, by id, under <c>machines</c>, and the media history's settings under <c>media.history</c>, which VS Code
+///  keeps in step with its own <c>retrocore.media.history.*</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -20,11 +21,20 @@ namespace Retrocore.Hosting;
 ///   Retrocore Desktop does, so two writers never lose each other's change. A file that is not JSON is left as it is.
 ///  </para>
 ///  <code>
-///   { "machines": { "starred": [ "0b7f…" ] }, "desktop": { … } }
+///   {
+///     "machines": { "starred": [ "0b7f…" ] },
+///     "media": { "history": { "enabled": true, "size": 1024 } },
+///     "desktop": { … }
+///   }
 ///  </code>
 /// </remarks>
 internal static class SharedSettings
 {
+    /// <summary>
+    ///  The fewest megabytes the media history's size can be, as VS Code's <c>retrocore.media.history.size</c> allows.
+    /// </summary>
+    internal const int MinimumSize = 16;
+
     private static readonly JsonSerializerOptions s_indented = new()
     {
         WriteIndented = true,
@@ -61,7 +71,149 @@ internal static class SharedSettings
     /// </exception>
     /// <exception cref="IOException">The file cannot be written, or another writer holds it past a moment.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
-    internal static void Star(string path, string id, bool starred)
+    internal static void Star(string path, string id, bool starred) => Change(path, root =>
+    {
+        if (root["machines"] is not JsonObject machines)
+        {
+            machines = [];
+            root["machines"] = machines;
+        }
+
+        List<string> ids = [.. (machines["starred"] as JsonArray ?? [])
+            .Select(entry => entry is JsonValue value && value.TryGetValue(out string? text) ? text : null)
+            .OfType<string>()
+            .Distinct()];
+
+        if (ids.Contains(id) == starred) { return false; }
+        if (starred) { ids.Add(id); }
+        else { ids.Remove(id); }
+
+        machines["starred"] = new JsonArray([.. ids.Select(entry => (JsonNode)entry)]);
+        return true;
+    });
+
+    /// <summary>
+    ///  Answers the language server's <c>retrocore/settings/get</c>: the media history's settings the file holds.
+    /// </summary>
+    /// <param name="path">The settings file.</param>
+    /// <returns>
+    ///  <c>settings</c>, the file; <c>modified</c>, when it was last written, in milliseconds since 1970 (UTC), or null
+    ///  when it is not there; <c>media</c>, <c>{ history: { enabled, size } }</c>, each left out when the file does not
+    ///  give it, or gives what the setting cannot be (a size under 16 megabytes); and <c>error</c> when the file is
+    ///  there but cannot be read as a JSON object.
+    /// </returns>
+    internal static JsonObject Describe(string path)
+    {
+        JsonObject history = [];
+        JsonObject answer = new()
+        {
+            ["settings"] = path,
+            ["modified"] = File.Exists(path)
+                ? new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds()
+                : null,
+            ["media"] = new JsonObject { ["history"] = history },
+        };
+
+        JsonObject root;
+        try
+        {
+            if (!File.Exists(path)) { return answer; }
+            root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+                ?? throw new InvalidDataException($"{path} is not a JSON object.");
+        }
+        catch (Exception exception)
+            when (exception is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            answer["error"] = exception.Message;
+            return answer;
+        }
+
+        if (root["media"]?["history"] is JsonObject given)
+        {
+            if (given["enabled"] is JsonValue enabled && enabled.TryGetValue(out bool on)) { history["enabled"] = on; }
+            if (given["size"] is JsonValue size && size.TryGetValue(out int megabytes) && megabytes >= MinimumSize)
+            {
+                history["size"] = megabytes;
+            }
+        }
+
+        return answer;
+    }
+
+    /// <summary>
+    ///  Answers the language server's <c>retrocore/settings/set</c>: writes the media history's settings given, keeping
+    ///  everything else the file holds, and only when they differ from what it holds.
+    /// </summary>
+    /// <param name="path">The settings file.</param>
+    /// <param name="args"><c>{ media: { history: { enabled, size } } }</c>, either setting left out to keep it.</param>
+    /// <returns>What <see cref="Describe"/> answers after the write.</returns>
+    /// <exception cref="ArgumentException">A setting given is not what it can be.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The file is there but is not a JSON object, so it is left alone.
+    /// </exception>
+    /// <exception cref="IOException">The file cannot be written, or another writer holds it past a moment.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
+    internal static JsonObject Set(string path, JsonObject args)
+    {
+        JsonObject? given = args["media"]?["history"] as JsonObject;
+        bool? enabled = null;
+        int? size = null;
+        if (given?["enabled"] is { } on)
+        {
+            enabled = on is JsonValue value && value.TryGetValue(out bool flag)
+                ? flag
+                : throw new ArgumentException("media.history.enabled must be true or false.");
+        }
+
+        if (given?["size"] is { } megabytes)
+        {
+            size = megabytes is JsonValue value && value.TryGetValue(out int number) && number >= MinimumSize
+                ? number
+                : throw new ArgumentException(
+                    $"media.history.size must be a whole number of megabytes, at least {MinimumSize}.");
+        }
+
+        if (enabled is not null || size is not null)
+        {
+            Change(path, root =>
+            {
+                if (root["media"] is not JsonObject media)
+                {
+                    media = [];
+                    root["media"] = media;
+                }
+
+                if (media["history"] is not JsonObject history)
+                {
+                    history = [];
+                    media["history"] = history;
+                }
+
+                bool changed = false;
+                if (enabled is { } flag
+                    && !(history["enabled"] is JsonValue held && held.TryGetValue(out bool was) && was == flag))
+                {
+                    history["enabled"] = flag;
+                    changed = true;
+                }
+
+                if (size is { } number
+                    && !(history["size"] is JsonValue kept && kept.TryGetValue(out int had) && had == number))
+                {
+                    history["size"] = number;
+                    changed = true;
+                }
+
+                return changed;
+            });
+        }
+
+        return Describe(path);
+    }
+
+    // Reads the file, changes it and writes it back while holding the lock file beside it, writing nothing when the
+    // change says it changed nothing; a file that is there but is not a JSON object is left alone.
+    private static void Change(string path, Func<JsonObject, bool> change)
     {
         if (Path.GetDirectoryName(Path.GetFullPath(path)) is { Length: > 0 } directory)
         {
@@ -87,23 +239,7 @@ internal static class SharedSettings
             root = [];
         }
 
-        if (root["machines"] is not JsonObject machines)
-        {
-            machines = [];
-            root["machines"] = machines;
-        }
-
-        List<string> ids = [.. (machines["starred"] as JsonArray ?? [])
-            .Select(entry => entry is JsonValue value && value.TryGetValue(out string? text) ? text : null)
-            .OfType<string>()
-            .Distinct()];
-
-        if (ids.Contains(id) == starred) { return; }
-        if (starred) { ids.Add(id); }
-        else { ids.Remove(id); }
-
-        machines["starred"] = new JsonArray([.. ids.Select(entry => (JsonNode)entry)]);
-        AtomicFile.WriteAllText(path, root.ToJsonString(s_indented));
+        if (change(root)) { AtomicFile.WriteAllText(path, root.ToJsonString(s_indented)); }
     }
 
     // Takes the lock file beside the settings, waiting a little for another writer that holds it.

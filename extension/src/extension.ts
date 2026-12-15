@@ -11,6 +11,7 @@ import { registerLaunchBreakpoints } from "./launchBreakpoints";
 import { registerDevices } from "./devices";
 import { registerSerialTerminals } from "./serialTerminal";
 import { registerMachineFiles } from "./machineFiles";
+import { registerSharedSettings } from "./sharedSettings";
 import { OffMachine } from "./offMachine";
 import { registerSavedMachines } from "./savedMachine";
 import { registerMachineMenu } from "./machineMenu";
@@ -51,6 +52,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     registerSerialTerminals(context);
     registerMachineMenu(context);
     registerStartMachine(context);
+    registerSharedSettings(context);
     registerBreakpoints(context);
     registerMemory(context);
     registerBasicLanguage(context);

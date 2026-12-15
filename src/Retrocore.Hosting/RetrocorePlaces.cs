@@ -67,6 +67,11 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
     internal static RetrocorePlaces Current { get; } = new(PlaceFolders.System);
 
     /// <summary>
+    ///  Gets the special folders and variables the places come from.
+    /// </summary>
+    internal PlaceFolders Folders => folders;
+
+    /// <summary>
     ///  Gets the roaming settings file, which both hosts share.
     /// </summary>
     internal string Settings =>

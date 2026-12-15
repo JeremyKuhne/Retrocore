@@ -20,12 +20,19 @@ namespace Retrocore.Hosting;
 ///  The launch's options that shape the machine other than its file does, which win for this launch only; while there
 ///  are any, the machine does not write the file, so nothing they bring is kept.
 /// </param>
+/// <param name="References">How the file refers to its images, and the libraries on this PC.</param>
+/// <param name="Problems">
+///  What the launch is to say: images that cannot be found, whose drives are as the launch gives them, an image found
+///  again by its hash, and libraries that cannot be read.
+/// </param>
 internal sealed record MachineFileStart(
     JsonObject Arguments,
     MachineFile File,
     string Path,
     string? WorkspaceFolder,
-    IReadOnlyList<string> Overrides)
+    IReadOnlyList<string> Overrides,
+    MediaReferences References,
+    IReadOnlyList<string> Problems)
 {
     // The launch's options of its own, which say where the file is rather than what the machine is.
     private static readonly string[] s_own = ["machineFile", "workspaceFolder"];
@@ -81,14 +88,31 @@ internal sealed record MachineFileStart(
 
         MachineFile file;
         JsonObject launch;
+        List<string> problems = [];
+        MediaReferences references;
         try
         {
             file = MachineFile.Read(path);
             launch = file.Launch(folders, workspace, withRun: !project);
+            references = MediaReferences.For(path, folders, problems);
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             throw new ArgumentException($"The machine file cannot be launched: {exception.Message}", exception);
+        }
+
+        // An image found again in its library by its hash is written into the file at once, so the next launch finds it
+        // by its path.
+        if (file.PlaceMedia(launch, references, problems) && !file.IsReadOnly)
+        {
+            try
+            {
+                file.Save(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                problems.Add($"Where it was found is not kept in {System.IO.Path.GetFileName(path)}: {exception.Message}");
+            }
         }
 
         if (args.String("machine") is { } machine && machine != launch.String("machine"))
@@ -124,7 +148,37 @@ internal sealed record MachineFileStart(
         }
 
         launch["machineFile"] = path;
-        return new MachineFileStart(launch, file, path, workspace, overrides);
+        MachineFileStart start = new(launch, file, path, workspace, overrides, references, problems);
+        start.LibraryImagesChanged();
+        return start;
+    }
+
+    // The length and time of each library image the launch put in, by its full path, as last seen.
+    private readonly Dictionary<string, (long Length, DateTime Written)?> _libraryImages = [];
+
+    /// <summary>
+    ///  Gets whether an image in a library the machine was launched with was written since this was last asked, as by a
+    ///  save, so the file is to keep its new hash though the machine's configuration is the same.
+    /// </summary>
+    /// <returns>Whether one was.</returns>
+    internal bool LibraryImagesChanged()
+    {
+        bool changed = false;
+        foreach ((string drive, JsonNode? entry) in File.State?["media"] as JsonObject ?? [])
+        {
+            if (!MediaReferences.InLibrary(entry)
+                || Arguments["machineState"]?["media"]?[drive]?["path"] is not JsonValue value
+                || !value.TryGetValue(out string? image))
+            {
+                continue;
+            }
+
+            (long, DateTime)? stamp = ImageHashes.Stamp(image);
+            if (_libraryImages.TryGetValue(image, out (long, DateTime)? seen) && seen != stamp) { changed = true; }
+            _libraryImages[image] = stamp;
+        }
+
+        return changed;
     }
 
     /// <summary>
@@ -158,7 +212,7 @@ internal sealed record MachineFileStart(
                 $"{Path} has changed since the machine was launched from it, to another machine or a newer format, so the machine's changes are not kept in it.");
         }
 
-        now.TakeState(captured, folders, WorkspaceFolder);
+        now.TakeState(captured, folders, WorkspaceFolder, References);
         return now.Save(Path);
     }
 

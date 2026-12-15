@@ -387,6 +387,23 @@ running the machine changes nothing in it, and a file of a newer format is never
 `session.json` names the file. A project target's `machineFile` does the same for the target's launches, without the
 file's run: the target's build gives what runs, and where it puts an image in a drive, the file is left as it is.
 
+A drive's entry in a machine file refers to its image in one of three ways
+([MediaReferences.cs](../src/Retrocore.Hosting/MediaReferences.cs)). **In a library**: `{ "library": "Software",
+"path": "Apple II/dos33.dsk", "sha256": "…" }`, the library's name, the path inside it and the image's SHA-256. The
+libraries are each data folder's `Software` and the folders `locations.json`'s `libraries` names
+([MediaLibrary.cs](../src/Retrocore.Hosting/MediaLibrary.cs)), each named by its `library.retrocore`'s `name`, else the
+default data folder's `Software`, another data folder's by that data folder's name, and any other by its own folder's;
+two of one name are said, and the second is not used. So the machine works on a PC whose library is on another drive. An
+image no longer at its path is looked for in its library by its hash, among the images with its extension whose bytes are
+on the PC (not in the cloud only): one found goes in the drive and its new path is written into the file; several are
+named in the Debug Console and none is chosen. **Relative**: to the machine's folder, as its own `Disks/Scratch.woz`, or
+within its git repository, `../disks/build.dsk`, so the folder or repository can be copied anywhere. **Absolute**: any
+other, which is one PC's. An image that cannot be found is said, and its drive is as the launch gives it; the file keeps
+the entry. When the machine puts an image in a drive, the file refers to it as its own when it is in the machine's
+folder, in a library when it is in one, relative when the two are in one git repository, and by its full path
+otherwise; and a save of an image in a library writes its new hash into the file, though nothing else changed. A machine
+saved from a launch's (**Save as Machine...**) refers to its images in the same ways.
+
 A checkpoint waits for a drive that is writing (the Disk II in its write mode, a floppy controller in a write command,
 a recorder recording, a block device just after it wrote a block), letting the machine run, for up to five seconds;
 then, or at once when the machine is stopped, it takes the disk as it is and marks it `midWrite` in the journal. The

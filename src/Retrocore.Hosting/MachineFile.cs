@@ -402,37 +402,42 @@ internal sealed partial class MachineFile
     /// <summary>
     ///  Takes the machine's cards, hardware settings and media as a running or off machine captures them
     ///  (<see cref="MachineConfiguration.Capture"/>), keeping what the file says of each where it is the same: a
-    ///  drive's entry whose path, with its variables put in, is the captured one stays as written, with its variables
-    ///  and what a later version wrote in it, taking the captured lock in place of its lock or an older file's
-    ///  <c>writeProtected</c>; and so do cards and settings that are the same.
+    ///  drive's entry whose image, found as its reference says (<see cref="MediaReferences"/>), is the captured one stays
+    ///  as written, with its variables and what a later version wrote in it, taking the captured lock in place of its
+    ///  lock or an older file's <c>writeProtected</c>, and the image's hash now when it is in a library; and so do cards
+    ///  and settings that are the same. A drive's new image is referred to as <see cref="MediaReferences.Refer"/> says.
     ///  A drive's entry whose image cannot be found now also stays, though the machine has the drive empty or did not
-    ///  capture it, as the machine could not have put it in: the image may be on a drive not plugged in, or on another
-    ///  computer.
+    ///  capture it, as the machine could not have put it in: the image may be on a drive not plugged in, in a library
+    ///  not on this PC, or on another computer.
     /// </summary>
     /// <param name="captured">The captured configuration.</param>
     /// <param name="folders">The user's folders and variables, as <see cref="Launch"/> takes them.</param>
     /// <param name="workspaceFolder">The workspace's folder, as <see cref="Launch"/> takes it.</param>
-    internal void TakeState(JsonObject captured, PlaceFolders folders, string? workspaceFolder)
+    /// <param name="references">
+    ///  How the file refers to its images, or null to take each image by its full path, as captured.
+    /// </param>
+    internal void TakeState(JsonObject captured, PlaceFolders folders, string? workspaceFolder, MediaReferences? references = null)
     {
         JsonObject state = [];
         foreach ((string part, JsonNode? value) in captured)
         {
             JsonNode? was = State?[part];
-            if (part == "media" && value is JsonObject media && was is JsonObject wasMedia)
+            if (part == "media" && value is JsonObject media)
             {
+                JsonObject wasMedia = was as JsonObject ?? [];
                 JsonObject drives = [];
                 foreach ((string drive, JsonNode? entry) in media)
                 {
                     JsonNode? wasEntry = wasMedia[drive];
-                    drives[drive] = entry is null && Unfound(wasEntry, folders, workspaceFolder)
+                    drives[drive] = entry is null && Unfound(wasEntry, folders, workspaceFolder, references)
                         ? wasEntry?.DeepClone()
-                        : Medium(wasEntry, entry, folders, workspaceFolder);
+                        : Medium(wasEntry, entry, folders, workspaceFolder, references);
                 }
 
                 // A drive the machine did not capture holds a medium it cannot put back, or is gone with its card.
                 foreach ((string drive, JsonNode? wasEntry) in wasMedia)
                 {
-                    if (!drives.ContainsKey(drive) && Unfound(wasEntry, folders, workspaceFolder))
+                    if (!drives.ContainsKey(drive) && Unfound(wasEntry, folders, workspaceFolder, references))
                     {
                         drives[drive] = wasEntry?.DeepClone();
                     }
@@ -450,19 +455,87 @@ internal sealed partial class MachineFile
         State = state;
     }
 
-    // A drive's entry as it goes in the file: the file's own, with the captured lock and no older writeProtected, when
-    // it names the captured medium (its path, with its variables put in, the captured one); otherwise the captured
-    // entry.
-    private static JsonNode? Medium(JsonNode? was, JsonNode? captured, PlaceFolders folders, string? workspaceFolder)
+    /// <summary>
+    ///  Puts in each drive's image where it is, as a launch gives it: each entry's path, its variables put in, found as
+    ///  its reference says; and an image found elsewhere in its library by its hash is given its new path in the file's
+    ///  own entry.
+    /// </summary>
+    /// <param name="launch">
+    ///  The launch options <see cref="Launch"/> gave, whose <c>machineState</c> this changes.
+    /// </param>
+    /// <param name="references">How the file refers to its images.</param>
+    /// <param name="problems">
+    ///  Where to say an image that cannot be found; its drive is left out of the launch, so it is as the launch gives
+    ///  it.
+    /// </param>
+    /// <returns>
+    ///  Whether the file's own entries changed, for an image found by its hash, so the file is to be written.
+    /// </returns>
+    internal bool PlaceMedia(JsonObject launch, MediaReferences references, List<string> problems)
     {
-        if (was is not JsonObject wasEntry || captured is not JsonObject entry) { return captured?.DeepClone(); }
-        JsonNode? path = wasEntry["path"] is { } given ? Substitute(given.DeepClone(), folders, workspaceFolder) : null;
-        if (!SamePath(path, entry["path"])) { return entry.DeepClone(); }
+        if (launch["machineState"]?["media"] is not JsonObject media) { return false; }
+        bool moved = false;
+        foreach (string drive in media.Select(pair => pair.Key).ToList())
+        {
+            if (media[drive] is not JsonObject entry) { continue; }
+            MediumPlace place = references.Resolve(entry);
+            if (place.Path is null)
+            {
+                if (place.Problem is not null)
+                {
+                    media.Remove(drive);
+                    problems.Add($"{drive}: {place.Problem}");
+                }
+
+                continue;
+            }
+
+            entry["path"] = place.Path;
+            entry.Remove("library");
+            entry.Remove("sha256");
+            if (place.Moved is { } inside && State?["media"]?[drive] is JsonObject own)
+            {
+                own["path"] = inside;
+                moved = true;
+                problems.Add($"{drive}: its image was not at its path in its library, and was found by its hash at {inside}.");
+            }
+        }
+
+        return moved;
+    }
+
+    // A drive's entry as it goes in the file: the file's own, with the captured lock and no older writeProtected, when
+    // its image is the captured one; otherwise the captured image, as the references refer to it.
+    private static JsonNode? Medium(JsonNode? was, JsonNode? captured, PlaceFolders folders, string? workspaceFolder, MediaReferences? references)
+    {
+        if (captured is not JsonObject entry) { return captured?.DeepClone(); }
+        JsonNode? path = was is JsonObject wasEntry ? PathOf(wasEntry, folders, workspaceFolder, references) : null;
+        JsonObject kept;
+        if (was is JsonObject wasObject && SamePath(path, entry["path"]))
+        {
+            kept = (JsonObject)wasObject.DeepClone();
+            // An older file's writeProtected, which a missing lock falls back to, goes with the lock it stood for.
+            kept.Remove("writeProtected");
+
+            // A save changes an image in a library, and its hash with it.
+            if (MediaReferences.InLibrary(kept)
+                && path is JsonValue full
+                && full.TryGetValue(out string? image)
+                && ImageHashes.Of(image) is { } sha256)
+            {
+                kept["sha256"] = sha256;
+            }
+        }
+        else if (references is not null && entry["path"] is JsonValue capturedPath && capturedPath.TryGetValue(out string? image))
+        {
+            kept = references.Refer(image);
+        }
+        else
+        {
+            return entry.DeepClone();
+        }
 
         // The captured lock is given only where it is not the medium's own.
-        JsonObject kept = (JsonObject)wasEntry.DeepClone();
-        // An older file's writeProtected, which a missing lock falls back to, goes with the lock it stood for.
-        kept.Remove("writeProtected");
         if (entry["lock"] is { } locked)
         {
             kept["lock"] = locked.DeepClone();
@@ -473,6 +546,18 @@ internal sealed partial class MachineFile
         }
 
         return kept;
+    }
+
+    // The path a drive's entry names, its variables put in and found as its reference says without searching a library,
+    // or as given without references.
+    private static JsonNode? PathOf(JsonObject entry, PlaceFolders folders, string? workspaceFolder, MediaReferences? references)
+    {
+        if (entry["path"] is not { } given) { return null; }
+        JsonNode substituted = Substitute(given.DeepClone(), folders, workspaceFolder);
+        if (references is null) { return substituted; }
+        JsonObject resolving = (JsonObject)entry.DeepClone();
+        resolving["path"] = substituted;
+        return references.Resolve(resolving, search: false).Path is { } found ? JsonValue.Create(found) : substituted;
     }
 
     // Whether two paths name one file as the system compares file names, so that a path written with / in a file
@@ -502,14 +587,20 @@ internal sealed partial class MachineFile
     }
 
     // Whether a drive's entry as the file has it names an image that cannot be found now: one whose path, with its
-    // variables put in, is not a full path, or not a file or folder that is there.
-    private static bool Unfound(JsonNode? was, PlaceFolders folders, string? workspaceFolder)
+    // variables put in and found as its reference says, is not a full path, or not a file or folder that is there.
+    private static bool Unfound(JsonNode? was, PlaceFolders folders, string? workspaceFolder, MediaReferences? references)
     {
-        if (was is not JsonObject { } entry || entry["path"] is not { } given) { return false; }
-        string? path = Substitute(given.DeepClone(), folders, workspaceFolder) is JsonValue value
+        if (was is not JsonObject { } entry || entry["path"] is null) { return false; }
+        string? path = PathOf(entry, folders, workspaceFolder, references) is JsonValue value
             && value.TryGetValue(out string? text)
                 ? text
                 : null;
+
+        if (references is not null && MediaReferences.InLibrary(entry) && path is not null && MediaReferences.IsRelative(path))
+        {
+            // A library not on this PC, or an image no longer at its path in it.
+            return true;
+        }
 
         return path is null
             || !Path.IsPathFullyQualified(path)

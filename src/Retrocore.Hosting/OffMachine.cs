@@ -158,7 +158,7 @@ internal static class OffMachine
 
         lock (s_gate)
         {
-            List<string> problems = [];
+            List<string> problems = [.. start?.Problems ?? []];
 
             // A journal a running session has is its own; the off machine shows the disks only once it stops.
             RecoveryJournal? journal = configuration.String("recoveryId") is { } id ? RecoveryJournal.Open(id, problems, claim: false) : null;

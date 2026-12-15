@@ -10,6 +10,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { entryName, entrySetup, lastMachineKey, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
+import { samePath } from "./machineFiles";
 import { machineById, machines, type Machine } from "./machines";
 import { describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
 
@@ -53,7 +54,7 @@ export function registerStartMachine(context: vscode.ExtensionContext): void {
         const picked = await pickSetup(await list());
         if (picked === undefined) return false;
         if ("file" in picked) return startFile(picked.file);
-        if (picked.action === "save") return save(picked.setup);
+        if (picked.action === "save") return save(setupConfiguration(picked.setup));
         return start(picked.setup);
     }));
 
@@ -63,14 +64,16 @@ export function registerStartMachine(context: vscode.ExtensionContext): void {
     }));
 
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.saveLaunchConfiguration", async (name?: string) => {
+        // A recent quick start, which can go as newer ones come, is saved as its setup; a machine kept, as a launch of
+        // its file, so its cards and media come too.
         const file = await newest();
         const setup = file === undefined ? undefined : entrySetup(file);
-        if (setup === undefined) {
-            await vscode.window.showInformationMessage("Retrocore: start a machine with Start Machine first, then save it.");
+        if (file === undefined || setup === undefined) {
+            await vscode.window.showInformationMessage("Retrocore: start a machine first, then save it.");
             return false;
         }
-
-        return save(setup, name);
+        const recent = (await list())?.recent.some(entry => samePath(entry.path, file.path)) ?? true;
+        return save(recent ? setupConfiguration(setup) : { type: "retrocore", request: "launch", name: entryName(file), machineFile: file.path }, name);
     }));
 }
 
@@ -194,14 +197,13 @@ async function pickOptions(setup: Setup): Promise<Setup> {
 
 // Adds a setup to the workspace's launch.json, under a name the user confirms; a configuration of that name is
 // replaced.
-async function save(setup: Setup, given?: string): Promise<boolean> {
+async function save(configuration: Record<string, unknown>, given?: string): Promise<boolean> {
     const workspace = folder();
     if (workspace === undefined) {
         await vscode.window.showWarningMessage("Retrocore: open a folder to save a launch configuration in.");
         return false;
     }
 
-    const configuration = setupConfiguration(setup);
     const name = given ?? await vscode.window.showInputBox({ title: "Save as Launch Configuration", prompt: "Its name", value: String(configuration.name) });
     if (name === undefined || name.trim().length === 0) return false;
     configuration.name = name.trim();

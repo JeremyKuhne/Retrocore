@@ -157,7 +157,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      under a name you confirm, replacing one of the same name.
 
 **Retrocore: Start Last Machine** starts the machine started last again without asking.
-**Retrocore: Save Last Machine as Launch Configuration** saves its setup to launch.json.
+**Retrocore: Save Last Machine as Launch Configuration** saves it to launch.json: a recent quick start as its setup,
+a machine kept as a launch of its file, with its cards and media.
 
 A launch configuration is still the way to use options the picks don't offer, such
 as `breakpoints`, `speed` or your own ROM dumps. Saving a setup is a good start for

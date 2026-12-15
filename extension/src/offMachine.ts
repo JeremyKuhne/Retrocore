@@ -44,7 +44,7 @@ const targetKey = "retrocore.offMachine";
 const lastSetupKey = "retrocore.lastSetup";
 // The machine each recovery id's session started, so its kept disks can be shown when it is in neither launch.json
 // nor the last setup.
-const recoveryTargetPrefix = "retrocore.recoveryTarget:";
+export const recoveryTargetPrefix = "retrocore.recoveryTarget:";
 
 export function folder(): vscode.WorkspaceFolder | undefined {
     return vscode.workspace.workspaceFolders?.[0];

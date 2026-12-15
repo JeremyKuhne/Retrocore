@@ -14,7 +14,7 @@ import * as vscode from "vscode";
 import { languageRequest } from "./languageClient";
 import { entryName, entrySetup, lastMachineKey, readEntry, setupFields, withFileMachine, type DataFolder, type MachineEntry, type MachineList } from "./machineEntry";
 import { machineById, machines } from "./machines";
-import { fileTarget, folder, folderOf, type OffMachine } from "./offMachine";
+import { fileTarget, folder, folderOf, recoveryTargetPrefix, type OffMachine, type OffTarget } from "./offMachine";
 import { withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
 import { describeSetup, setupFromConfiguration, setupName, startOrigin, type Setup } from "./startFlow";
@@ -180,7 +180,9 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     // launch.json entry's machineFile or its project target's); else the one Save as Machine... last made of it,
     // which a machine that keeps launching with its own recovery id is known by. A file that is not there is no
     // machine shown, so the star saves the machine as one.
-    const shownFile = (): string | undefined => {
+    // The Machines view's marks and the running check take only the file itself (made: false): a file Save as
+    // Machine... made of a launch is not what the launch runs.
+    const shownFile = (made = true): string | undefined => {
         const session = vscode.debug.activeDebugSession;
         const target = off.target;
         const resolve = (configuration: Record<string, unknown>, workspace: unknown): string | undefined => {
@@ -204,8 +206,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             if (file !== undefined) return file;
             recoveryId = off.recoveryId;
         }
-        const made = typeof recoveryId === "string" ? context.workspaceState.get<Record<string, string>>(savedKey)?.[recoveryId] : undefined;
-        return made !== undefined && fs.existsSync(made) ? made : undefined;
+        const copy = made && typeof recoveryId === "string" ? context.workspaceState.get<Record<string, string>>(savedKey)?.[recoveryId] : undefined;
+        return copy !== undefined && fs.existsSync(copy) ? copy : undefined;
     };
     // A machine file's path changed by keeping or renaming it: what remembers it follows.
     const moved = async (from: string, to: string): Promise<void> => {
@@ -215,9 +217,16 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const made = context.workspaceState.get<Record<string, string>>(savedKey) ?? {};
         const keys = Object.keys(made).filter(key => samePath(made[key], from));
         if (keys.length !== 0) await context.workspaceState.update(savedKey, { ...made, ...Object.fromEntries(keys.map(key => [key, to])) });
+        // The machine a crashed session's journal is offered with, by the recovery id it started with.
+        for (const key of context.workspaceState.keys().filter(candidate => candidate.startsWith(recoveryTargetPrefix))) {
+            const target = context.workspaceState.get<OffTarget>(key);
+            if (target?.source.kind === "file" && samePath(target.source.path, from)) {
+                await context.workspaceState.update(key, { ...target, configuration: { ...target.configuration, machineFile: to }, source: { kind: "file", path: to } });
+            }
+        }
     };
 
-    const tree = new MachinesTree(shownFile);
+    const tree = new MachinesTree(() => shownFile(false));
     // The ids starred, as the list last gave them and as starring here has set them since.
     const starredIds = new Set<string>();
     const view = vscode.window.createTreeView("retrocore.machines", { treeDataProvider: tree, showCollapseAll: true });
@@ -225,6 +234,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
 
     // The list is read when the view comes into sight, and again as machine files change.
     let reading: Promise<MachineList | undefined> | undefined;
+    // Why the list last could not be read.
+    let listError: string | undefined;
     // One retry at a time of a list that failed while shown, a minute's worth at most each time it is shown.
     let retry: ReturnType<typeof setTimeout> | undefined;
     let tries = 0;
@@ -236,29 +247,34 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             try {
                 return await listMachines();
             } catch (error) {
-                // Said only where it is seen; the Machine view's star asks before the language server may be up.
-                // Tried again while it is seen, as the language server may still be starting.
-                if (view.visible) {
-                    view.message = `The machines cannot be listed: ${error instanceof Error ? error.message : String(error)}`;
-                    if (retry === undefined && tries < 12) {
-                        tries++;
-                        retry = setTimeout(() => {
-                            retry = undefined;
-                            if (view.visible && tree.list === undefined) void refresh();
-                        }, 5000);
-                    }
-                }
+                listError = error instanceof Error ? error.message : String(error);
                 return undefined;
             }
         })();
         reading = read;
         const list = await read;
         if (reading !== read) return list;
+        // Said only where it is seen; the Machine view's star asks before the language server may be up. Tried again
+        // while it is seen, as the language server may still be starting.
+        if (list === undefined && view.visible) {
+            view.message = `The machines cannot be listed: ${listError}`;
+            if (retry === undefined && tries < 12) {
+                tries++;
+                retry = setTimeout(() => {
+                    retry = undefined;
+                    if (view.visible && tree.list === undefined) void refresh();
+                }, 5000);
+            }
+        }
         if (list !== undefined) {
             tries = 0;
             tree.list = list;
-            starredIds.clear();
-            for (const entry of everyEntry(list)) if (entry.starred === true && entry.id !== undefined) starredIds.add(entry.id);
+            // The list's machines say whether they are starred; a star set here on a file no list has stays.
+            for (const entry of everyEntry(list)) {
+                if (entry.id === undefined) continue;
+                if (entry.starred === true) starredIds.add(entry.id);
+                else starredIds.delete(entry.id);
+            }
             view.message = list.locationsError === undefined ? undefined : `locations.json cannot be read: ${list.locationsError}`;
         }
         tree.redraw();
@@ -310,7 +326,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     // Whether a machine file runs now, so it is not renamed, moved or removed under its session.
     const running = (file: string): boolean => {
         if (vscode.debug.activeDebugSession?.type !== "retrocore") return false;
-        const shown = shownFile();
+        const shown = shownFile(false);
         return shown !== undefined && samePath(shown, file);
     };
 
@@ -434,7 +450,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             const entry = await find(file);
             const list = await current();
             if (list === undefined) {
-                error("the machines cannot be listed; the Machines view says why.");
+                error(`the machines cannot be listed${listError === undefined ? "." : `: ${listError}`}`);
                 return undefined;
             }
             if (entry === undefined) {
@@ -510,7 +526,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             const shown = shownFile();
             entry = shown === undefined ? undefined : await find(shown);
             if (shown !== undefined && entry?.id === undefined) {
-                error(`${shown} is not there, or cannot be read as a machine${entry?.problem === undefined ? "." : `: ${entry.problem}`}`);
+                error(entry?.problem === undefined ? `${shown} is not there, or cannot be read as a machine.`
+                    : `${shown} cannot be read as a machine: ${entry.problem.replace(/(?<![.!?])$/, ".")}`);
                 return false;
             }
             if (entry === undefined && starred) {

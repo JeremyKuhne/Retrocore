@@ -608,7 +608,8 @@ is not renamed or removed.
 The Machine view's star, on the machine's row, stars the machine shown, or unstars it. A machine that is not a
 machine file yet is saved as one first, as Save as Machine... saves it. As the extension starts, a crashed machine
 file's journal is offered by the `machineFile` its `session.json` names, when the file still has its id, whichever
-workspace launched it.
+workspace launched it; a file kept or renamed since is found where this workspace last saw it, and in another
+workspace, only once it is started again.
 
 VS Code opens Run and Debug as a session starts and when it breaks (its `debug.openDebug` setting). When that
 takes the sidebar from the Retrocore views within a moment of a Retrocore session starting or stopping, the

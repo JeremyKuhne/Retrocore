@@ -488,8 +488,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             const entry = (vscode.workspace.getConfiguration("launch", workspace?.uri).get<Record<string, unknown>[]>("configurations") ?? [])
                 .find(candidate => candidate.type === "retrocore" && candidate.name === machine.launch?.name);
             const held = new Set(Object.keys(setupConfiguration(machine.setup)));
-            const launchOnly = Object.entries(entry ?? {}).filter(([key, value]) => held.has(key) && typeof value === "string"
-                && /\$\{(?!workspaceFolder\}|workspaceFolderBasename\}|userHome\}|env:)[^}]*\}/.test(value)).map(([key]) => key);
+            const launchOnly = Object.entries(entry ?? {}).filter(([key, value]) => held.has(key) && value !== undefined
+                && /\$\{(?!workspaceFolder\}|workspaceFolderBasename\}|userHome\}|env:)[^}]*\}/.test(JSON.stringify(value))).map(([key]) => key);
             if (launchOnly.length !== 0) {
                 error(`${machine.launch.name}'s ${launchOnly.join(", ")} names what only a launch resolves, which a machine file cannot keep: give it a path to save it as a machine.`);
                 return undefined;

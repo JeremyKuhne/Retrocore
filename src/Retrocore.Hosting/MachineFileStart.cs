@@ -146,7 +146,7 @@ internal sealed record MachineFileStart(
             string name = System.IO.Path.GetFileName(path);
             if (start.NotWritten() is not null)
             {
-                // Why the launch does not write its file its host says once, with this.
+                // The host says once why the file is not written.
                 problems.Add($"Where it was found is not kept in {name}.");
             }
             else

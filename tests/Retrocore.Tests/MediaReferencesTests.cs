@@ -173,6 +173,9 @@ public sealed class MediaReferencesTests
         MachineFileStart overriding = MachineFileStart.From(withSound, Folders);
         ((string?)overriding.Arguments["machineState"]?["media"]?["disk1"]?["path"]).Should().Be(moved);
         overriding.Problems.Should().Contain(problem => problem.Contains("not kept in Work.machine.retrocore"));
+        JsonObject described = OffMachine.Describe(new JsonObject { ["configuration"] = withSound });
+        List<string> said = [.. (described["problems"] as JsonArray ?? []).Select(problem => (string?)problem ?? "")];
+        said.Should().ContainSingle(problem => problem.Contains("gives its own"), "the off machine says why once");
         File.ReadAllText(path).Should().Be(before);
 
         Launched(path, out List<string> problems).Should().Be(moved);

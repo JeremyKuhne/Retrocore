@@ -528,20 +528,19 @@ sidebar builds nothing. Its header says `off` with a dark screen, and its cards 
 machine's do, except that a tape cannot record and there is no changed disk to save.
 
 Its **Settings**, the first rows under it, are the catalog's choices for the machine
-([machines.ts](../extension/src/machines.ts)), the ones **Start Machine → Options…** offers; a launch.json entry
-that leaves out its model is matched as the host reads it. While off, clicking one picks its value. The change goes
-where the machine came from: its machine file, or the one its launch runs (a setting the launch or its project target
-gives itself is refused, as it would win over the file), a setup the catalog gave, the launch.json configuration
-(written there, its variables kept), or the configuration itself. Before it, the saved machine is cut
-down to what differs from the machine its old settings give by themselves, so the new setting takes effect while
-the cards and media someone added stay on top of it; what no longer fits is reported. While running, the settings
-show the session's own values and do not change. Each change is saved in its machine file, or as its launch
-configuration's saved machine, which its next launch restores; its `▶` starts it as it came (its machine file, a
-setup as a new quick start, the launch.json configuration, or the configuration itself). When a session ends, the views show its machine
-off, with what changed while it ran. A saved disk that can no longer be restored is reported once, and a machine
-that cannot be built says why at the top of the Machine view. Before any machine has started, the Machine view's
-welcome text offers **Start Machine** and **Set Up a Machine**; its **...** menu always has **Start Machine…** and
-**Start Last Machine**.
+([machines.ts](../extension/src/machines.ts)), the ones **Start Machine → Options…** offers; a launch.json entry that
+leaves out its model is matched as the host reads it. While off, clicking one picks its value. The change goes where the
+machine came from: its machine file, or the one its launch runs (a setting the launch gives itself is refused, as it
+would win over the file, and a project target's launch takes none here), a setup the catalog gave, the launch.json
+configuration (written there, its variables kept), or the configuration itself. Before it, the saved machine is cut down
+to what differs from the machine its old settings give by themselves, so the new setting takes effect while the cards
+and media someone added stay on top of it; what no longer fits is reported. While running, the settings show the
+session's own values and do not change. Each change is saved in its machine file, or as its launch configuration's saved
+machine, which its next launch restores; its `▶` starts it as it came (its machine file, a setup as a new quick start,
+the launch.json configuration, or the configuration itself). When a session ends, the views show its machine off, with
+what changed while it ran. A saved disk that can no longer be restored is reported once, and a machine that cannot be
+built says why at the top of the Machine view. Before any machine has started, the Machine view's welcome text offers
+**Start Machine** and **Set Up a Machine**; its **...** menu always has **Start Machine…** and **Start Last Machine**.
 
 While a Retrocore session runs, the **Machine** view is headed by the machine itself, such as `Apple IIe` with
 `Enhanced, 65C02 · running`: its screen icon is lit while it runs and dark while it is stopped in the debugger.

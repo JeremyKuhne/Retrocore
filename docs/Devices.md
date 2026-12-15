@@ -453,8 +453,8 @@ In VS Code the settings are `retrocore.media.history.enabled` and `size`, and th
 the two last agreed on: a change on one side is written to the other, and when both changed, the newer wins, VS Code's
 when its time is unknown (a change made while the extension was not running, as when Settings Sync applied it at
 start), and the other is reported once. A workspace value applies in that workspace only and is never written to the
-file; a user value the setting cannot be is neither written to the file nor replaced from it; and the file keeps
-everything else it holds. The language server
+file; a VS Code user value the setting cannot be is neither written to the file nor replaced from it, while a value in
+the file it cannot be is read as none, the default; and the file keeps everything else it holds. The language server
 reads and writes the file (`retrocore/settings/get` and `retrocore/settings/set`, holding `settings.json.lock` while it
 writes, as Retrocore Desktop does), so with the language server off the two are not kept in step.
 

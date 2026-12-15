@@ -306,7 +306,8 @@ global state. The language server reads and writes the file for it (`retrocore/s
 [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs)), holding `settings.json.lock`, so with the language
 server off the two are not kept in step. VS Code's change counts as unknown in time when it was made while the
 extension was not running, as when Settings Sync applied it before the extension started; one made later is timed as
-the extension sees it. A user value the setting cannot be is left out both ways. The other `media`
+the extension sees it, and that session's only. A VS Code user value the setting cannot be is left out both ways; a
+value in the file it cannot be is read as none, the default. The other `media`
 settings above have no VS Code setting yet.
 
 ## The hosts
@@ -388,8 +389,8 @@ configuration's recovery id only then, as the configuration no longer launches w
   offered for recovery by its launch configuration's name (`Test-RecoveryDap.mjs`, `RecoveryJournalTests`). With
   machine files, a crashed session names its machine file.
 - **Settings in step.** A change on either side reaches the other once; both changed keeps the newer, and VS Code's
-  when its time is unknown; a value Settings Sync applied before the extension started is not overwritten when both
-  changed; a workspace value stays out of the shared file; Retrocore Desktop's `desktop` settings are kept.
+  when its time is unknown, as for a change made while the extension was not running (Settings Sync's at start among
+  them); a workspace value stays out of the shared file; Retrocore Desktop's `desktop` settings are kept.
 - **Launches.** `machine` alone behaves as today; `machineFile` launches the file; both, disagreeing, are an error, as
   is a `recoveryId` other than the file's; a launch's hardware option overrides the file for that launch and is not
   written back.

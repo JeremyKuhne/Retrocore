@@ -10,8 +10,8 @@
 //   VS Code's time is unknown, as for a change made while the extension was not running (Settings Sync applying one at
 //   start among them), VS Code's value wins and the other is reported once. A change made later is timed as it is seen.
 // - A value is written only when it differs, so neither write sets off the other again.
-// - A workspace value applies in that workspace only and is never written to the file. A user value the setting cannot
-//   be is left out both ways.
+// - A workspace value applies in that workspace only and is never written to the file. A VS Code user value the setting
+//   cannot be is left out both ways; a file value it cannot be is read as none, the default.
 // The file is read and written by the language server, which holds settings.json.lock while it writes, as Retrocore
 // Desktop does; with the language server off, the two are not kept in step.
 
@@ -45,7 +45,7 @@ interface SettingsAnswer {
     error?: string;
 }
 
-/** What the extension keeps between sessions: the merge base, when it saw VS Code's changes, and what it reported. */
+/** What the extension keeps: the merge base, when it saw VS Code's changes this session, and what it reported. */
 interface Kept {
     base: Partial<Record<Shared["key"], Value>>;
     changed: Partial<Record<Shared["key"], number>>;
@@ -58,7 +58,9 @@ const keptKey = "retrocore.sharedSettings";
 export function registerSharedSettings(context: vscode.ExtensionContext): void {
     // Held here and kept after each change, so that the step and a configuration change never write over each other.
     const stored = context.globalState.get<Partial<Kept>>(keptKey);
-    const state: Kept = { base: { ...stored?.base }, changed: { ...stored?.changed }, reported: { ...stored?.reported } };
+    // A change time is this session's only: a change not yet in step when VS Code closed, or made while the extension
+    // was not running, has none.
+    const state: Kept = { base: { ...stored?.base }, changed: {}, reported: { ...stored?.reported } };
     const keep = (): Thenable<void> => context.globalState.update(keptKey, state);
 
     // VS Code's user value, the value it comes to with the default, and whether a user value is one it cannot be.

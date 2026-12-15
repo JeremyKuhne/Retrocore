@@ -13,7 +13,7 @@ import * as vscode from "vscode";
 import { languageRequest } from "./languageClient";
 import { entryName, entrySetup, lastMachineKey, readEntry, setupFields, withFileMachine, type DataFolder, type MachineEntry, type MachineList } from "./machineEntry";
 import { machineById, machines } from "./machines";
-import { fileTarget, folder, type OffMachine } from "./offMachine";
+import { fileTarget, folder, folderOf, type OffMachine } from "./offMachine";
 import { withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
 import { describeSetup, setupFromConfiguration, setupName, startOrigin, type Setup } from "./startFlow";
@@ -168,13 +168,22 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     // The machine file the Machine view shows: the running session's, or the off one's, its own or its launch's (a
     // launch.json entry's machineFile or its project target's); else the one Save as Machine... last made of it,
     // which a machine that keeps launching with its own recovery id is known by.
+    // Worked out once for each session and off machine, as each row of both views asks.
+    let shownFor: { session: unknown; target: unknown; file: string | undefined } | undefined;
     const shownFile = (): string | undefined => {
         const session = vscode.debug.activeDebugSession;
+        const target = off.target;
+        if (shownFor === undefined || shownFor.session !== session || shownFor.target !== target) shownFor = { session, target, file: findShown(session, target) };
+        return shownFor.file;
+    };
+    const findShown = (session: vscode.DebugSession | undefined, target: OffMachine["target"]): string | undefined => {
+        // A launch's file that is not there is no machine shown, so its star saves the machine as one.
         const resolve = (configuration: Record<string, unknown>, workspace: unknown): string | undefined => {
             const given = configuration.machineFile;
             if (typeof given !== "string") return undefined;
             const base = typeof workspace === "string" ? workspace : folder()?.uri.fsPath;
-            return path.isAbsolute(given) || base === undefined ? given : path.resolve(base, given);
+            const file = path.isAbsolute(given) || base === undefined ? given : path.resolve(base, given);
+            return readEntry(file) === undefined ? undefined : file;
         };
         let recoveryId: unknown;
         if (session?.type === "retrocore") {
@@ -183,23 +192,25 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             if (file !== undefined) return file;
             recoveryId = configuration.recoveryId;
         } else {
-            const target = off.target;
             if (target === undefined) return undefined;
             if (target.source.kind === "file") return target.source.path;
-            const file = resolve(withProjectMachine(target.configuration), target.configuration.workspaceFolder);
+            const own = "folder" in target.source ? target.source.folder : undefined;
+            const file = resolve(withProjectMachine(target.configuration), target.configuration.workspaceFolder ?? folderOf(own)?.uri.fsPath);
             if (file !== undefined) return file;
             recoveryId = off.recoveryId;
         }
-        const saved = typeof recoveryId === "string" ? context.workspaceState.get<Record<string, string>>(savedKey)?.[recoveryId] : undefined;
-        return saved !== undefined && readEntry(saved) !== undefined ? saved : undefined;
+        const made = typeof recoveryId === "string" ? context.workspaceState.get<Record<string, string>>(savedKey)?.[recoveryId] : undefined;
+        return made !== undefined && readEntry(made) !== undefined ? made : undefined;
     };
     // A machine file's path changed by keeping or renaming it: what remembers it follows.
     const moved = async (from: string, to: string): Promise<void> => {
+        if (samePath(from, to)) return;
         const last = context.workspaceState.get<string>(lastMachineKey);
         if (last !== undefined && samePath(last, from)) await context.workspaceState.update(lastMachineKey, to);
-        const saved = context.workspaceState.get<Record<string, string>>(savedKey) ?? {};
-        const keys = Object.keys(saved).filter(key => samePath(saved[key], from));
-        if (keys.length !== 0) await context.workspaceState.update(savedKey, { ...saved, ...Object.fromEntries(keys.map(key => [key, to])) });
+        const made = context.workspaceState.get<Record<string, string>>(savedKey) ?? {};
+        const keys = Object.keys(made).filter(key => samePath(made[key], from));
+        if (keys.length !== 0) await context.workspaceState.update(savedKey, { ...made, ...Object.fromEntries(keys.map(key => [key, to])) });
+        shownFor = undefined;
     };
 
     const tree = new MachinesTree(shownFile);
@@ -239,6 +250,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         reading = read;
         const list = await read;
         if (reading !== read) return list;
+        // Files come and go with the list, so the machine shown is worked out again.
+        shownFor = undefined;
         if (list !== undefined) {
             tries = 0;
             tree.list = list;
@@ -462,10 +475,11 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
                 ...id === undefined ? {} : { id }
             });
             if (moves && launch !== undefined) await launchFromFile(launch, entry.path);
-            // A machine that keeps launching with its own recovery id is known as this file's from now on, so its star
-            // shows the file rather than saving it again.
-            else if (typeof machine.recoveryId === "string") {
+            // The machine is known as this file's from now on, by the recovery id it launched with, so its star shows
+            // the file rather than saving it again, whether or not its launch moved to it.
+            if (typeof machine.recoveryId === "string") {
                 await context.workspaceState.update(savedKey, { ...context.workspaceState.get<Record<string, string>>(savedKey), [machine.recoveryId]: entry.path });
+                shownFor = undefined;
             }
             await refresh();
             if (vscode.debug.activeDebugSession?.type !== "retrocore") await off.select(fileTarget(entry.path, entryName(entry)));

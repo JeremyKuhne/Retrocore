@@ -52,7 +52,7 @@ export function folder(): vscode.WorkspaceFolder | undefined {
 
 /** The workspace's Retrocore launch configurations in launch.json. */
 /** The workspace folder a launch came from, by its URI, or the first when it names none or that folder is gone. */
-function folderOf(uri: string | undefined): vscode.WorkspaceFolder | undefined {
+export function folderOf(uri: string | undefined): vscode.WorkspaceFolder | undefined {
     return vscode.workspace.workspaceFolders?.find(candidate => candidate.uri.toString() === uri) ?? folder();
 }
 

@@ -432,7 +432,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const inside = path.relative(workspace.uri.fsPath, file);
         const given = inside.startsWith("..") || path.isAbsolute(inside) ? file : "${workspaceFolder}/" + inside.split(path.sep).join("/");
         await configuration.update("configurations", entries.map(entry => entry.type !== "retrocore" || entry.name !== launch.name ? entry
-            : { ...Object.fromEntries(Object.entries(entry).filter(([key]) => named.has(key) || (!held.has(key) && key !== "recoveryId"))), machineFile: given }),
+            : { ...Object.fromEntries(Object.entries(entry).filter(([key]) => launchKeys.has(key) || (!held.has(key) && key !== "recoveryId"))), machineFile: given }),
         vscode.ConfigurationTarget.WorkspaceFolder);
     };
 
@@ -676,8 +676,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     return { mark, onDidChange: changed.event };
 }
 
-/** A launch configuration's keys that name it, which stay whatever its machine file holds. */
-const named: ReadonlySet<string> = new Set(["type", "request", "name"]);
+/** A launch configuration's keys that name it and say how it debugs, which stay whatever its machine file holds. */
+const launchKeys: ReadonlySet<string> = new Set(["type", "request", "name", "stopOnEntry"]);
 
 /** The setup a launch's machine file makes it, for describing the machine a session runs; another launch's as it is. */
 export function sessionConfiguration(session: vscode.DebugSession): Record<string, unknown> {

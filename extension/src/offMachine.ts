@@ -383,7 +383,7 @@ export class OffMachine {
         const source = this.target?.source;
         if (source?.kind === "setup") return source.setup;
         const file = this.file;
-        return file === undefined ? undefined : entrySetup(resolveVariables(file, folder()?.uri.fsPath));
+        return file === undefined ? undefined : entrySetup(resolveVariables(file, this.baseFolder()));
     }
 
     /**
@@ -432,11 +432,11 @@ export class OffMachine {
             return `${this.name ?? "The machine"} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
         }
         // A launch of a machine file that gives the setting itself keeps it, as its launch.json entry does.
-        const setupNow = this.setup();
-        if (target.source.kind !== "file" && setupNow !== undefined && this.file !== undefined) {
-            const base = setupConfiguration(setupNow);
-            const changed = withSetting(base, choice, value);
-            const own = Object.keys(changed).filter(key => changed[key] !== base[key] && key in target.configuration && key !== "machineFile");
+        const shown = this.shownConfiguration;
+        if (target.source.kind !== "file" && this.file !== undefined && shown !== undefined) {
+            const changed = withSetting(shown, choice, value);
+            const touched = new Set([...Object.keys(shown), ...Object.keys(changed)].filter(key => changed[key] !== shown[key]));
+            const own = [...touched].filter(key => key in target.configuration && key !== "machineFile");
             if (own.length !== 0) {
                 return `${this.name ?? "The machine"}'s launch.json entry gives ${own.join(", ")} itself; change it there, or take it out to set it here.`;
             }

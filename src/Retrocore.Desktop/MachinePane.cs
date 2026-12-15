@@ -1434,13 +1434,14 @@ internal sealed partial class MachinePane : ScrollViewer
         if (label is null) { return false; }
         // A machine file's Save As starts in its Disks or Tapes folder, else beside the image.
         string? own = OwnFolder(device);
-        IStorageFile? file = await InMediaFolder(own ?? Path.GetDirectoryName(label), async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        string? beside = Path.GetDirectoryName(label) is { Length: > 0 } directory ? directory : null;
+        IStorageFile? file = await InMediaFolder(own ?? beside, async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = $"Save the {Medium(device)} in {device.Info.Name} as",
             SuggestedFileName = SuggestedName(label, device.Info.SaveFormats),
             SuggestedStartLocation = start,
             FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", device.Info.SaveFormats),
-        }), made: own is not null, otherwise: Path.GetDirectoryName(label) is { Length: > 0 } beside ? beside : null);
+        }), made: own is not null, otherwise: beside);
 
         if (file?.TryGetLocalPath() is not { } path) { return false; }
 

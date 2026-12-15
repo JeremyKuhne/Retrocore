@@ -117,8 +117,9 @@ public class Scc8530Tests
         {
             scc.WriteControl(channelB, 5);
             scc.WriteControl(channelB, 0xEA);
+            // All but auto enables, which would wait for DCD.
             scc.WriteControl(channelB, 3);
-            scc.WriteControl(channelB, 0xFF);
+            scc.WriteControl(channelB, 0xDF);
         }
 
         scc.CanReceive(channelB: true).Should().BeTrue();
@@ -126,7 +127,7 @@ public class Scc8530Tests
         scc.WriteControl(channelB: false, 9);
         scc.WriteControl(channelB: false, 0x40);
         scc.WriteRegister(channelB: true, 5).Should().Be(0);
-        scc.WriteRegister(channelB: true, 3).Should().Be(0xFE);
+        scc.WriteRegister(channelB: true, 3).Should().Be(0xDE);
         scc.CanReceive(channelB: true).Should().BeFalse();
         scc.WriteRegister(channelB: false, 5).Should().Be(0xEA);
         scc.CanReceive(channelB: false).Should().BeTrue();
@@ -280,6 +281,135 @@ public class Scc8530Tests
         scc.InterruptRequest.Should().BeFalse();
         scc.RunTo(32);
         scc.InterruptRequest.Should().BeTrue("the next zero count");
+    }
+
+    /// <summary>
+    ///  DCD and CTS read in RR0 bits 3 and 5 while asserted. A change WR15 enables sets the external/status interrupt,
+    ///  only with WR1's enable, and latches that bit until command 2, the other following its pin; a change WR15
+    ///  doesn't enable doesn't, and one that came while the interrupt was pending interrupts again at command 2. DTR
+    ///  and RTS are WR5's bits 7 and 1.
+    /// </summary>
+    [TestMethod]
+    public void ModemInputsReadInRr0AndInterrupt()
+    {
+        Scc8530 scc = new();
+        Read(scc, 0).Should().Be(0x44);
+        scc.SetModemInputs(channelB: true, carrierDetect: true, clearToSend: false);
+        Read(scc, 0).Should().Be(0x44 | Scc8530.CarrierDetect);
+        Read(scc, 0, channelB: false).Should().Be(0x44, "channel A's inputs are its own");
+
+        Set(scc, 15, Scc8530.CarrierDetect);
+        Set(scc, 9, 0x08);
+        scc.SetModemInputs(channelB: true, carrierDetect: false, clearToSend: false);
+        scc.InterruptRequest.Should().BeFalse("WR1 doesn't enable external/status interrupts");
+        scc.SetModemInputs(channelB: true, carrierDetect: true, clearToSend: false);
+        Set(scc, 1, 0x01);
+        scc.SetModemInputs(channelB: true, carrierDetect: true, clearToSend: true);
+        scc.InterruptRequest.Should().BeFalse("WR15 doesn't enable CTS's interrupt");
+        Read(scc, 0).Should().Be(0x44 | Scc8530.CarrierDetect | Scc8530.ClearToSend);
+
+        scc.SetModemInputs(channelB: true, carrierDetect: false, clearToSend: true);
+        scc.InterruptRequest.Should().BeTrue();
+        scc.SetModemInputs(channelB: true, carrierDetect: true, clearToSend: false);
+        Read(scc, 0).Should().Be(0x44, "RR0 holds the DCD the interrupt latched, and CTS follows its pin");
+        scc.WriteControl(channelB: true, 0x10);
+        scc.InterruptRequest.Should().BeTrue("DCD changed while the interrupt was pending");
+        Read(scc, 0).Should().Be(0x44 | Scc8530.CarrierDetect);
+        scc.WriteControl(channelB: true, 0x10);
+        scc.InterruptRequest.Should().BeFalse();
+        scc.SetModemInputs(channelB: true, carrierDetect: true, clearToSend: true);
+        Read(scc, 0).Should().Be(0x44 | Scc8530.CarrierDetect | Scc8530.ClearToSend, "RR0 follows the pins again");
+
+        Set(scc, 5, 0x82);
+        scc.DataTerminalReady(channelB: true).Should().BeTrue();
+        scc.RequestToSend(channelB: true).Should().BeTrue();
+        scc.DataTerminalReady(channelB: false).Should().BeFalse();
+        Set(scc, 5, 0x00);
+        scc.RequestToSend(channelB: true).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  With auto enables (WR3 bit 5), the transmitter holds a character in its buffer until CTS is asserted, and the
+    ///  receiver takes nothing from its line without DCD, all sent staying clear while it holds one; turning auto
+    ///  enables off lets the held character go. A disabled transmitter holds a character until it is enabled again.
+    /// </summary>
+    [TestMethod]
+    public void AutoEnablesWaitForTheModemInputs()
+    {
+        Scc8530 scc = new();
+        List<byte> sent = [];
+        scc.Transmitted = (channelB, value) => sent.Add(value);
+        Set(scc, 3, 0x21);
+        Set(scc, 5, 0x68);
+
+        scc.WriteData(channelB: true, 0x41);
+        sent.Should().BeEmpty("CTS isn't asserted");
+        (Read(scc, 1) & Scc8530.AllSent).Should().Be(0, "a character waits");
+        (Read(scc, 0) & Scc8530.TransmitBufferEmpty).Should().Be(0, "the character waits in the buffer");
+        scc.CanReceive(channelB: true).Should().BeFalse("DCD isn't asserted");
+        scc.ReceiveFromLine(channelB: true, 0x55);
+        (Read(scc, 0) & Scc8530.ReceiveCharacterAvailable).Should().Be(0);
+
+        scc.SetModemInputs(channelB: true, carrierDetect: true, clearToSend: true);
+        sent.Should().Equal((byte)0x41);
+        (Read(scc, 0) & Scc8530.TransmitBufferEmpty).Should().Be(Scc8530.TransmitBufferEmpty);
+        scc.CanReceive(channelB: true).Should().BeTrue();
+
+        scc.SetModemInputs(channelB: true, carrierDetect: true, clearToSend: false);
+        scc.WriteData(channelB: true, 0x42);
+        sent.Should().Equal((byte)0x41);
+        Set(scc, 5, 0x60);
+        Set(scc, 3, 0x01);
+        sent.Should().Equal([(byte)0x41], "the transmitter is disabled");
+        Set(scc, 5, 0x68);
+        sent.Should().Equal((byte)0x41, (byte)0x42);
+        (Read(scc, 1) & Scc8530.AllSent).Should().Be(Scc8530.AllSent);
+
+        // Turning auto enables off, or local loopback on, lets a held character go.
+        Set(scc, 3, 0x21);
+        scc.WriteData(channelB: true, 0x43);
+        Set(scc, 3, 0x01);
+        Set(scc, 3, 0x21);
+        scc.WriteData(channelB: true, 0x44);
+        sent.Should().Equal((byte)0x41, (byte)0x42, (byte)0x43);
+        Set(scc, 14, 0x10);
+        sent.Should().Equal((byte)0x41, (byte)0x42, (byte)0x43, (byte)0x44);
+    }
+
+    /// <summary>
+    ///  The generator's zero count latches RR0's DCD as it is then, and a DCD change during it interrupts again at
+    ///  command 2; a zero count while a DCD interrupt is pending latches the zero count bit and leaves DCD's latch. A
+    ///  change while external/status interrupts were off doesn't interrupt at command 2.
+    /// </summary>
+    [TestMethod]
+    public void ZeroCountAndModemInputsShareTheLatch()
+    {
+        Scc8530 scc = Timed();
+        scc.SetModemInputs(channelB: true, carrierDetect: true, clearToSend: false);
+        Set(scc, 9, 0x08);
+        Set(scc, 15, 0x0A);
+        Set(scc, 1, 0x01);
+        Set(scc, 14, 0x03);
+        scc.RunTo(10);
+        scc.InterruptRequest.Should().BeTrue();
+        (Read(scc, 0) & Scc8530.ZeroCount).Should().Be(Scc8530.ZeroCount);
+        scc.SetModemInputs(channelB: true, carrierDetect: false, clearToSend: false);
+        (Read(scc, 0) & Scc8530.CarrierDetect).Should().Be(Scc8530.CarrierDetect, "latched at the zero count");
+
+        scc.WriteControl(channelB: true, 0x10);
+        scc.InterruptRequest.Should().BeTrue("DCD changed while the zero count was pending");
+        (Read(scc, 0) & (Scc8530.CarrierDetect | Scc8530.ZeroCount)).Should().Be(0);
+        scc.RunTo(20);
+        (Read(scc, 0) & Scc8530.ZeroCount).Should().Be(Scc8530.ZeroCount, "a zero count comes while DCD's is pending");
+        scc.SetModemInputs(channelB: true, carrierDetect: false, clearToSend: false);
+        scc.WriteControl(channelB: true, 0x10);
+        scc.InterruptRequest.Should().BeFalse();
+
+        Set(scc, 1, 0x00);
+        scc.SetModemInputs(channelB: true, carrierDetect: true, clearToSend: false);
+        Set(scc, 1, 0x01);
+        scc.WriteControl(channelB: true, 0x10);
+        scc.InterruptRequest.Should().BeFalse("nothing was pending");
     }
 
     // An SCC whose ticks are PCLK's 4 MHz clocks, with the Lisa's 3.6864 MHz crystal on channel B's RTxC.

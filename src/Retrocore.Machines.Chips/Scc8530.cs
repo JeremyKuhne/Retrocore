@@ -32,13 +32,13 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   A character written to the data port with the transmitter enabled (WR5 bit 3) moves at once to the transmit shift
-///   register if it is idle, leaving the buffer empty; otherwise it waits in the buffer, which then reads full (RR0 bit
-///   2 clear), until the character being sent ends. Each character goes to <see cref="Transmitted"/> as its own last
-///   bit leaves. All sent (RR1 bit 0) is clear while a character is being sent. In local loopback (WR14 bit 4), a
-///   character arrives in the channel's receiver, if it is enabled (WR3 bit 0), as it ends; otherwise, while it is
-///   enabled, characters arrive from the line (<see cref="ReceiveFromLine"/>). The receiver holds three, and a fourth
-///   overruns (RR1 bit 5), replacing the last. Receive character available (RR0 bit 0) is set while the receiver holds
-///   one.
+///   register if it is idle and may send (see the modem inputs below), leaving the buffer empty; otherwise it waits in
+///   the buffer, which then reads full (RR0 bit 2 clear), until the character being sent ends. Each character goes to
+///   <see cref="Transmitted"/> as its own last bit leaves. All sent (RR1 bit 0) is clear while a character is being
+///   sent. In local loopback (WR14 bit 4), a character arrives in the channel's receiver, if it is enabled (WR3 bit 0),
+///   as it ends; otherwise, while it is enabled, characters arrive from the line (<see cref="ReceiveFromLine"/>). The
+///   receiver holds three, and a fourth overruns (RR1 bit 5), replacing the last. Receive character available (RR0 bit
+///   0) is set while the receiver holds one.
 ///  </para>
 ///  <para>
 ///   Interrupts: the transmit interrupt is pending (WR1 bit 1) when the buffer empties; the receive interrupt (WR1 bits
@@ -49,7 +49,17 @@ namespace Retrocore.Machines.Chips;
 ///   at the next zero count.
 ///   <see cref="InterruptRequest"/> is set while any is pending and WR9's master interrupt enable (bit 3) is set. The
 ///   interrupt acknowledge cycle and its daisy chain aren't modeled: the Lisa autovectors the controller's interrupt.
-///   The modem lines, DCD, CTS and SYNC, read 0.
+///   The modem inputs DCD and CTS (<see cref="SetModemInputs"/>) read in RR0 bits 3 and 5, set while asserted. While
+///   WR1 enables external/status interrupts (bit 0), a change of one WR15 enables (bits 3 and 5) sets the interrupt, as
+///   the generator's zero count does, and either latches the bits WR15 enables, which read as latched until command 2
+///   while the others follow their pins; an enabled input that differs from its latched state interrupts again at
+///   command 2, and a zero count that comes meanwhile latches RR0's zero count bit. With auto enables (WR3 bit 5), the
+///   transmitter starts a character only while CTS is asserted, holding it in the buffer until then, and the receiver
+///   takes characters from its line only while DCD is asserted; local loopback ignores both. The outputs DTR and RTS
+///   are WR5's bits 7 and 1 (<see cref="DataTerminalReady"/>, <see cref="RequestToSend"/>); with auto enables, the chip
+///   holds the RTS pin until all is sent, which isn't modeled. SYNC reads 0. All sent (RR1 bit 0) is clear while a
+///   character waits in the buffer, too. A transmitter that is disabled holds what is in its buffer until it is enabled
+///   again.
 ///  </para>
 ///  <para>
 ///   The reset values are MAME's but for WR3's (<c>z80scc.cpp</c>, which takes them from the SCC user's manual): RR0
@@ -91,6 +101,16 @@ public sealed partial class Scc8530
     /// </summary>
     public const byte ReceiveOverrun = 0x20;
 
+    /// <summary>
+    ///  RR0's DCD bit, set while the channel's DCD input is asserted.
+    /// </summary>
+    public const byte CarrierDetect = 0x08;
+
+    /// <summary>
+    ///  RR0's CTS bit, set while the channel's CTS input is asserted.
+    /// </summary>
+    public const byte ClearToSend = 0x20;
+
     private const int ChannelCount = 2;
     private const byte ReceiveEnable = 0x01;
     private const byte TransmitEnable = 0x08;
@@ -102,6 +122,9 @@ public sealed partial class Scc8530
     private const byte TransmitInterruptEnable = 0x02;
     private const byte ZeroCountInterruptEnable = 0x02;
     private const byte ErrorBits = 0x70;
+    private const byte AutoEnables = 0x20;
+    private const byte DataTerminalReadyBit = 0x80;
+    private const byte RequestToSendBit = 0x02;
     private const int RegisterCount = 16;
     private const int ReceiveDepth = 3;
 
@@ -178,8 +201,12 @@ public sealed partial class Scc8530
                 {
                     // Planned only while the interrupt is enabled; it stays pending until command 2.
                     state.NextZeroCount = ulong.MaxValue;
-                    state.ExternalPending = true;
                     state.ZeroCountLatched = true;
+                    if (!state.ExternalPending)
+                    {
+                        state.ExternalPending = true;
+                        state.LatchedModem = state.Modem;
+                    }
                 }
             }
 
@@ -222,7 +249,7 @@ public sealed partial class Scc8530
         state.Pointer = 0;
         return register switch
         {
-            0 or 4 => (byte)(state.Status | (state.ZeroCountLatched ? ZeroCount : 0)),
+            0 or 4 => (byte)(state.Status | (state.ZeroCountLatched ? ZeroCount : 0) | ModemStatus(state)),
             1 or 5 => state.Special,
             2 or 6 => _channels[0].Write[2],
             3 or 7 => channelB ? (byte)0 : InterruptPending,
@@ -297,6 +324,13 @@ public sealed partial class Scc8530
                     UpdateNextEvent();
                 }
 
+                if (register is 3 or 5 or 14 && state.BufferFull && !state.Shifting && MaySend(state))
+                {
+                    // The transmitter enabled, auto enables off or loopback on lets a held character go.
+                    SendBuffer(channel);
+                    UpdateNextEvent();
+                }
+
                 break;
         }
     }
@@ -339,10 +373,11 @@ public sealed partial class Scc8530
         Channel state = _channels[channel];
         if ((state.Write[5] & TransmitEnable) == 0) { return; }
         state.TransmitPending = false;
-        if (state.Shifting)
+        if (state.Shifting || !MaySend(state))
         {
             state.Buffer = value;
             state.BufferFull = true;
+            state.Special &= unchecked((byte)~AllSent);
             state.Status &= unchecked((byte)~TransmitBufferEmpty);
             return;
         }
@@ -367,29 +402,82 @@ public sealed partial class Scc8530
 
     /// <summary>
     ///  Gets whether a channel's receiver takes a character from its line now: it is enabled (WR3 bit 0), not in local
-    ///  loopback (WR14 bit 4), which takes it off the line, and holds none, as a line with flow control waits for.
+    ///  loopback (WR14 bit 4), which takes it off the line, sees DCD asserted if auto enables are on (WR3 bit 5), and
+    ///  holds none, as a line with flow control waits for.
     /// </summary>
     /// <param name="channelB">Whether it is channel B, else channel A.</param>
     /// <returns>Whether the receiver takes a character.</returns>
     public bool CanReceive(bool channelB)
     {
         Channel state = _channels[channelB ? 1 : 0];
-        return (state.Write[3] & ReceiveEnable) != 0 && (state.Write[14] & LocalLoopback) == 0 && state.Received == 0;
+        return LineReceives(state) && state.Received == 0;
     }
 
     /// <summary>
     ///  Delivers a character from a channel's line to its receiver, whole: the line's sender keeps the character's
-    ///  time. A receiver that is disabled or in local loopback loses it, so a sender that holds characters back checks
-    ///  <see cref="CanReceive"/> first; a receiver that holds three overruns, as a character that loops back does.
+    ///  time. A receiver that is disabled, in local loopback or held off by auto enables loses it, so a sender that
+    ///  holds characters back checks <see cref="CanReceive"/> first; a receiver that holds three overruns, as a
+    ///  character that loops back does.
     /// </summary>
     /// <param name="channelB">Whether it is channel B, else channel A.</param>
     /// <param name="value">The character.</param>
     public void ReceiveFromLine(bool channelB, byte value)
     {
         Channel state = _channels[channelB ? 1 : 0];
-        if ((state.Write[3] & ReceiveEnable) == 0 || (state.Write[14] & LocalLoopback) != 0) { return; }
+        if (!LineReceives(state)) { return; }
         Receive(state, value);
     }
+
+    /// <summary>
+    ///  Drives a channel's modem inputs. A change of DCD or CTS whose interrupt WR15 enables (bit 3, bit 5) sets the
+    ///  external/status interrupt, if WR1 enables it (bit 0) and it isn't already pending, and latches the enabled bits
+    ///  of RR0 as they are then until command 2. A character held for CTS goes once it is asserted.
+    /// </summary>
+    /// <param name="channelB">Whether it is channel B, else channel A.</param>
+    /// <param name="carrierDetect">Whether DCD is asserted.</param>
+    /// <param name="clearToSend">Whether CTS is asserted.</param>
+    public void SetModemInputs(bool channelB, bool carrierDetect, bool clearToSend)
+    {
+        int channel = channelB ? 1 : 0;
+        Channel state = _channels[channel];
+        byte modem = (byte)((carrierDetect ? CarrierDetect : 0) | (clearToSend ? ClearToSend : 0));
+        byte changed = (byte)(modem ^ state.Modem);
+        state.Modem = modem;
+        if ((changed & ModemChanges(state)) != 0 && !state.ExternalPending)
+        {
+            state.ExternalPending = true;
+            state.LatchedModem = modem;
+        }
+
+        if (state.BufferFull && !state.Shifting && MaySend(state))
+        {
+            SendBuffer(channel);
+        }
+
+        UpdateNextEvent();
+    }
+
+    /// <summary>
+    ///  Gets whether a channel's DTR output is asserted (WR5 bit 7).
+    /// </summary>
+    /// <param name="channelB">Whether it is channel B, else channel A.</param>
+    /// <returns>Whether DTR is asserted.</returns>
+    public bool DataTerminalReady(bool channelB) => (_channels[channelB ? 1 : 0].Write[5] & DataTerminalReadyBit) != 0;
+
+    /// <summary>
+    ///  Gets whether a channel's RTS output is asserted (WR5 bit 1). With auto enables the chip keeps the pin asserted
+    ///  until all is sent; that isn't modeled.
+    /// </summary>
+    /// <param name="channelB">Whether it is channel B, else channel A.</param>
+    /// <returns>Whether RTS is asserted.</returns>
+    public bool RequestToSend(bool channelB) => (_channels[channelB ? 1 : 0].Write[5] & RequestToSendBit) != 0;
+
+    // Whether the receiver takes characters from its line: enabled, not in local loopback, and with auto enables
+    // (WR3 bit 5) only while DCD is asserted.
+    private static bool LineReceives(Channel state) =>
+        (state.Write[3] & ReceiveEnable) != 0
+            && (state.Write[14] & LocalLoopback) == 0
+            && ((state.Write[3] & AutoEnables) == 0 || (state.Modem & CarrierDetect) != 0);
 
     /// <summary>
     ///  Gets the ticks a character takes on a channel as its registers are set now, or 0 if its transmit clock has no
@@ -442,8 +530,16 @@ public sealed partial class Scc8530
                 state.Pointer |= 8;
                 break;
             case 2:
+                bool wasPending = state.ExternalPending;
                 state.ExternalPending = false;
                 state.ZeroCountLatched = false;
+                if (wasPending && (ModemChanges(state) & (state.LatchedModem ^ state.Modem)) != 0)
+                {
+                    // An enabled input that differs from its latched state interrupts again.
+                    state.ExternalPending = true;
+                    state.LatchedModem = state.Modem;
+                }
+
                 ScheduleZeroCount(state);
                 UpdateNextEvent();
                 break;
@@ -482,17 +578,46 @@ public sealed partial class Scc8530
             Receive(state, state.Shifter);
         }
 
-        if (state.BufferFull)
+        if (state.BufferFull && MaySend(state))
         {
-            state.BufferFull = false;
-            state.Status |= TransmitBufferEmpty;
-            BufferEmptied(state);
-            StartCharacter(channel, state.Buffer);
+            SendBuffer(channel);
         }
-        else
+        else if (!state.BufferFull)
         {
             state.Special |= AllSent;
         }
+    }
+
+    // Moves the character waiting in the transmit buffer to the shift register.
+    private void SendBuffer(int channel)
+    {
+        Channel state = _channels[channel];
+        state.BufferFull = false;
+        state.Status |= TransmitBufferEmpty;
+        BufferEmptied(state);
+        StartCharacter(channel, state.Buffer);
+    }
+
+    // The transmitter sends while it is enabled (WR5 bit 3) and, with auto enables (WR3 bit 5), only while CTS is
+    // asserted, except in local loopback, which takes the channel off its line.
+    private static bool MaySend(Channel state) =>
+        (state.Write[5] & TransmitEnable) != 0
+            && ((state.Write[3] & AutoEnables) == 0
+                || (state.Write[14] & LocalLoopback) != 0
+                || (state.Modem & ClearToSend) != 0);
+
+    // The modem inputs whose changes interrupt: those WR15 enables, while WR1 enables external/status interrupts.
+    private static byte ModemChanges(Channel state) => (state.Write[1] & ExternalInterruptEnable) != 0
+        ? (byte)(state.Write[15] & (CarrierDetect | ClearToSend))
+        : (byte)0;
+
+    // RR0's DCD and CTS bits: while an external/status interrupt is pending, those WR15 enables as it latched them;
+    // otherwise, and the others, as the pins are.
+    private static byte ModemStatus(Channel state)
+    {
+        if (!state.ExternalPending) { return state.Modem; }
+        byte latched = (byte)(state.Write[15] & (CarrierDetect | ClearToSend));
+        return (byte)((state.LatchedModem & latched) | (state.Modem & ~latched & (CarrierDetect | ClearToSend)));
     }
 
     private static void BufferEmptied(Channel state)
@@ -523,12 +648,13 @@ public sealed partial class Scc8530
         }
     }
 
-    // Plans the generator's next zero count, when its interrupt is enabled and not already pending.
+    // Plans the generator's next zero count, when its interrupt is enabled and RR0's zero count bit isn't already
+    // latched; one that comes while a modem input's interrupt is pending latches the bit without interrupting again.
     private void ScheduleZeroCount(Channel state)
     {
         state.NextZeroCount = ulong.MaxValue;
         byte[] write = state.Write;
-        if (state.ExternalPending
+        if (state.ZeroCountLatched
             || (write[14] & GeneratorEnable) == 0
             || (write[15] & ZeroCountInterruptEnable) == 0
             || (write[1] & ExternalInterruptEnable) == 0)

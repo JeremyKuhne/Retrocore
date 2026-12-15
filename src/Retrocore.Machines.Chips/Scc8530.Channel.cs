@@ -97,6 +97,16 @@ public sealed partial class Scc8530
         public bool ZeroCountLatched;
 
         /// <summary>
+        ///  RR0's DCD and CTS bits as the pins drive them now: set while a pin is asserted (low).
+        /// </summary>
+        public byte Modem;
+
+        /// <summary>
+        ///  RR0's DCD and CTS bits as an external/status interrupt latched them, while it is pending.
+        /// </summary>
+        public byte LatchedModem;
+
+        /// <summary>
         ///  Whether the next character received sets the receive interrupt in mode 1.
         /// </summary>
         public bool FirstCharacterArmed;

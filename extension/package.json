@@ -2387,6 +2387,18 @@
                 "type": "string",
                 "description": "Lisa: the ProFile's disk on the parallel port, raw 532-byte blocks (tags first) or a DiskCopy 4.2 image with 20-byte tags."
               },
+              "serialLines": {
+                "enum": [
+                  "ready",
+                  "none"
+                ],
+                "enumDescriptions": [
+                  "A ready device on each serial port: it asserts DCD and CTS, so software that waits for carrier or clear to send sends and receives.",
+                  "Nothing plugged in: DCD and CTS are off."
+                ],
+                "default": "ready",
+                "description": "Lisa: what the serial ports' far end asserts on the modem lines. ready by default."
+              },
               "parameterMemory": {
                 "type": "string",
                 "description": "Lisa: a file that keeps the floppy disk controller's 1K of RAM, parameter memory among it, between sessions, as the battery does. When it exists it loads before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint)."

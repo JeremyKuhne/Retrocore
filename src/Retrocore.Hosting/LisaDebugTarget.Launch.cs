@@ -67,6 +67,15 @@ internal sealed partial class LisaDebugTarget
             () => throw new ArgumentException(
                 $"The Lisa needs {RomsNeeded}: set romDirectory or {RomVariable}."));
 
+        bool ready = (args.String("serialLines") ?? "ready") switch
+        {
+            "ready" => true,
+            "none" => false,
+            string other => throw new ArgumentException($"serialLines is ready or none, not {other}.")
+        };
+
+        machine.Bus.SerialA.FarEndReady = ready;
+        machine.Bus.SerialB.FarEndReady = ready;
         LisaDebugTarget target = new(machine);
         string?[] disks = args.ImagePaths("disks", "LisaOS.image");
         if (disks.Length > 1) { throw new ArgumentException("The Lisa 2 has one floppy drive."); }

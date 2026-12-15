@@ -343,7 +343,9 @@ public class LisaBusTests
         bus.Read(0xFC_D243, s_lowerByte, out ushort value).Should().Be(BusResponse.Acknowledged);
         value.Should().Be(0xFF5A);
         bus.Read(0xFC_D241, s_lowerByte, out value).Should().Be(BusResponse.Acknowledged);
-        value.Should().Be(0xFF00 | Scc8530.TransmitBufferEmpty | Scc8530.TransmitUnderrun);
+        const int Ready = Scc8530.CarrierDetect | Scc8530.ClearToSend;
+        const int Empty = Scc8530.TransmitBufferEmpty | Scc8530.TransmitUnderrun;
+        value.Should().Be(0xFF00 | Empty | Ready, "the far end is ready");
 
         // Channel B in local loopback, its receiver and transmitter enabled, gets what its data port sends.
         foreach ((byte register, byte setting) in (ReadOnlySpan<(byte, byte)>)[(3, 0xC1), (5, 0x68), (14, 0x10)])
@@ -447,6 +449,48 @@ public class LisaBusTests
         bus.Read(0xFC_D245, s_lowerByte, out value);
         (value & 0xFF).Should().Be('i');
         bus.SerialB.Sender.Pending.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A serial port's far end is a ready device by default, asserting DCD and CTS; not ready, it asserts neither, and
+    ///  with auto enables on the channel then holds what it would send and takes nothing from the host until it is.
+    /// </summary>
+    [TestMethod]
+    public void ModemLinesHoldTheLine()
+    {
+        LisaBus bus = MappedIo();
+        const int Ready = Scc8530.CarrierDetect | Scc8530.ClearToSend;
+        bus.SerialB.FarEndReady.Should().BeTrue();
+        bus.Read(0xFC_D241, s_lowerByte, out ushort value);
+        (value & Ready).Should().Be(Ready);
+
+        bus.SerialB.FarEndReady = false;
+        bus.Read(0xFC_D241, s_lowerByte, out value);
+        (value & Ready).Should().Be(0);
+        bus.Read(0xFC_D243, s_lowerByte, out value);
+        (value & Ready).Should().Be(Ready, "channel A's far end is still ready");
+
+        // Auto enables, the receiver and the transmitter on, a character at once (the transmit clock has no rate).
+        foreach ((byte register, byte setting) in (ReadOnlySpan<(byte, byte)>)[(3, 0xE1), (5, 0xEA)])
+        {
+            bus.Write(0xFC_D241, s_lowerByte, register);
+            bus.Write(0xFC_D241, s_lowerByte, setting);
+        }
+
+        bus.SerialB.DataTerminalReady.Should().BeTrue();
+        bus.SerialB.RequestToSend.Should().BeTrue();
+        bus.Write(0xFC_D245, s_lowerByte, 'A');
+        bus.SerialB.Sender.Send("h"u8);
+        bus.RunTo(100);
+        bus.SerialB.Device.Held.ToArray().Should().BeEmpty("CTS is off");
+        bus.SerialB.Sender.Pending.Should().Be(1, "DCD is off");
+
+        bus.SerialB.FarEndReady = true;
+        bus.SerialB.Device.Held.ToArray().Should().Equal((byte)'A');
+        bus.RunTo(200);
+        bus.SerialB.Sender.Pending.Should().Be(0);
+        bus.Read(0xFC_D245, s_lowerByte, out value);
+        (value & 0xFF).Should().Be('h');
     }
 
     /// <summary>

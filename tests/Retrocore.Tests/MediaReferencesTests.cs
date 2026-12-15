@@ -257,6 +257,15 @@ public sealed class MediaReferencesTests
         File.SetLastWriteTimeUtc(image, DateTime.UtcNow.AddMinutes(1));
         start.LibraryImagesChanged().Should().BeTrue();
         start.LibraryImagesChanged().Should().BeTrue("until the file keeps its hash");
+
+        // A write that fails, as to a file now another machine's, leaves the change to be kept.
+        string kept = File.ReadAllText(path);
+        MachineFile other = MachineFile.Create("Other", "apple2-iie");
+        other.Save(path);
+        Action failing = () => start.Keep(captured, Folders);
+        failing.Should().Throw<IOException>();
+        start.LibraryImagesChanged().Should().BeTrue("the file did not keep its hash");
+        File.WriteAllText(path, kept);
         start.Keep(captured, Folders).Should().BeTrue();
         start.LibraryImagesChanged().Should().BeFalse("the file keeps its hash");
         ((string?)MachineFile.Read(path).State?["media"]?["disk1"]?["sha256"]).Should().Be(Sha256(image));

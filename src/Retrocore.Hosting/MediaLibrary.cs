@@ -14,11 +14,11 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each data folder's <c>Software</c> is one, and so is each folder <c>locations.json</c>'s <c>libraries</c> names.
-///   A library is named by its <c>library.retrocore</c>'s <c>name</c>; without one, the default data folder's is
+///   Each data folder's <c>Software</c> is one, and so is each folder <c>locations.json</c>'s <c>libraries</c> names. A
+///   library is named by its <c>library.retrocore</c>'s <c>name</c>; without one, the default data folder's is
 ///   <c>Software</c>, another data folder's is named for that data folder, and any other for its own folder, or by its
-///   full path for a drive's root. Names
-///   compare without case, and two libraries of one name are reported, the second not used until one is renamed.
+///   full path for a drive's root. Names compare without case, and two libraries of one name are reported, the second
+///   not used until one is renamed.
 ///  </para>
 ///  <para>
 ///   Only the name and id are read here: indexing a library, its metadata, read-only and locked libraries in the default

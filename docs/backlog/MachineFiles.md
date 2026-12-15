@@ -505,17 +505,18 @@ configuration's recovery id only then, as the configuration no longer launches w
    5](#phases). An image is found by its path first and by its hash only when the path is gone, as above, so two
    libraries one name stands for on two PCs give whatever image each has at the path: a data folder shared between PCs
    whose default data folders differ is `Software` on one and named for its folder on the other, unless its
-   `library.retrocore` names it. 5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only
-   and locked libraries in the default lock, and inserting from a library. Done when a library of a few hundred images
-   browses without reading them, inserting a disk finds it by title, and a locked library's disk loads locked. 6.
-   **Retrocore Desktop.** Opening and writing machine files, the file association, its list of machines and recent quick
-   starts, and the shared `media` settings, which give it a history setting of its own. This is its plan's [phase
-   3](Desktop.md#phase-3-machine-files-and-media) for machine files. Its machines and those it sets aside are recent
-   quick starts rather than `settings.json`'s, with **Save as Machine...**; the old `desktop` keys are not read
-   ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in VS Code opens and runs in Retrocore Desktop
-   with its unsaved media, and the reverse. 7. **ROM libraries.** Finding dumps by hash before `RETROCORE_CACHE`. Done
-   when a machine whose dumps are only in a ROM library, under other names, starts with them, and a launch's explicit
-   paths still win.
+   `library.retrocore` names it.
+5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only and locked libraries in the
+   default lock, and inserting from a library. Done when a library of a few hundred images browses without reading
+   them, inserting a disk finds it by title, and a locked library's disk loads locked.
+6. **Retrocore Desktop.** Opening and writing machine files, the file association, its list of machines and recent
+   quick starts, and the shared `media` settings, which give it a history setting of its own. This is its plan's
+   [phase 3](Desktop.md#phase-3-machine-files-and-media) for machine files. Its machines and those it sets aside are
+   recent quick starts rather than `settings.json`'s, with **Save as Machine...**; the old `desktop` keys are not read
+   ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in VS Code opens
+   and runs in Retrocore Desktop with its unsaved media, and the reverse.
+7. **ROM libraries.** Finding dumps by hash before `RETROCORE_CACHE`. Done when a machine whose dumps are only in a
+   ROM library, under other names, starts with them, and a launch's explicit paths still win.
 
 ## Decided 2026-12-11
 

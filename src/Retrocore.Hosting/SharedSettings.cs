@@ -35,6 +35,9 @@ internal static class SharedSettings
     /// </summary>
     internal const int MinimumSize = 16;
 
+    // Refuses an object that names a key twice, anywhere in the file, as JsonObject would throw for it later.
+    private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
+
     private static readonly JsonSerializerOptions s_indented = new()
     {
         WriteIndented = true,
@@ -118,7 +121,7 @@ internal static class SharedSettings
         try
         {
             if (!File.Exists(path)) { return answer; }
-            root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+            root = JsonNode.Parse(File.ReadAllText(path), documentOptions: s_strict) as JsonObject
                 ?? throw new InvalidDataException($"{path} is not a JSON object.");
         }
         catch (Exception exception)
@@ -226,7 +229,7 @@ internal static class SharedSettings
         {
             try
             {
-                root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+                root = JsonNode.Parse(File.ReadAllText(path), documentOptions: s_strict) as JsonObject
                     ?? throw new InvalidDataException($"{path} is not a JSON object, so Retrocore leaves it alone.");
             }
             catch (JsonException exception)
@@ -263,7 +266,7 @@ internal static class SharedSettings
     {
         try
         {
-            return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject : null;
+            return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path), documentOptions: s_strict) as JsonObject : null;
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {

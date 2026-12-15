@@ -124,16 +124,21 @@ public sealed class SharedSettingsTests
     }
 
     /// <summary>
-    ///  A file that is not a JSON object says so when read, and is left alone rather than written.
+    ///  A file that is not a JSON object, or that names a key twice, says so when read, stars nothing, and is left
+    ///  alone rather than written.
     /// </summary>
     [TestMethod]
     public void AFileThatIsNotJsonIsLeftAlone()
     {
-        File.WriteAllText(Settings, "not json");
-
-        Assert.IsNotNull((string?)SharedSettings.Describe(Settings)["error"]);
         JsonObject off = Setting(new JsonObject { ["enabled"] = false });
-        Assert.ThrowsExactly<InvalidDataException>(() => SharedSettings.Set(Settings, off));
-        Assert.AreEqual("not json", File.ReadAllText(Settings));
+        foreach (string text in (string[])["not json", """{ "media": {}, "media": {} }"""])
+        {
+            File.WriteAllText(Settings, text);
+
+            Assert.IsNotNull((string?)SharedSettings.Describe(Settings)["error"], text);
+            Assert.IsEmpty(SharedSettings.Starred(Settings), text);
+            Assert.ThrowsExactly<InvalidDataException>(() => SharedSettings.Set(Settings, off), text);
+            Assert.AreEqual(text, File.ReadAllText(Settings));
+        }
     }
 }

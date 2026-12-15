@@ -31,6 +31,9 @@ internal static class BootMedia
     /// </summary>
     internal const string FileName = "boot-media.json";
 
+    // Refuses an object that names a key twice, anywhere in the file, as JsonObject would throw for it later.
+    private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
+
     /// <summary>
     ///  Reads the catalog.
     /// </summary>
@@ -43,7 +46,9 @@ internal static class BootMedia
         string file = Path.Join(sdk, version, FileName);
         try
         {
-            JsonNode root = JsonNode.Parse(File.ReadAllText(file)) ?? throw new JsonException("The catalog is empty.");
+            JsonNode root = JsonNode.Parse(File.ReadAllText(file), documentOptions: s_strict)
+                ?? throw new JsonException("The catalog is empty.");
+
             List<BootMediaSet> sets = [];
             foreach (JsonNode? node in root["media"]?.AsArray() ?? [])
             {

@@ -502,6 +502,33 @@ public sealed class BlockMediaSaveTests
     }
 
     /// <summary>
+    ///  A saved machine whose state, media or slot 7 is not an object, or whose path is not text, leaves the launch as
+    ///  it is rather than failing it.
+    /// </summary>
+    [TestMethod]
+    public void ASavedMachineOfAnotherShapeLeavesTheLaunch()
+    {
+        (string path, _) = Image("shape.po", blocks: 280);
+        JsonObject launch = new() { ["machine"] = "apple2", ["diskImage"] = path };
+        string[] shapes =
+        [
+            "5",
+            "[]",
+            """{ "media": 5 }""",
+            """{ "media": [] }""",
+            """{ "media": { "blockController": "slot 7" } }""",
+            """{ "media": { "blockController": [] } }""",
+            """{ "media": { "blockController": { "path": 5 } } }""",
+            """{ "media": { "blockController": { "path": {} } } }""",
+        ];
+
+        foreach (string shape in shapes)
+        {
+            LaunchMedia.WithSaved(launch, JsonNode.Parse(shape)).Should().BeSameAs(launch, shape);
+        }
+    }
+
+    /// <summary>
     ///  A launch with <c>diskController</c> <c>blockController</c> and no <c>diskImage</c> installs the Retrocore Block
     ///  Controller with its slot empty, off-line and taking a disk as it runs, kept as the saved card; a launch with
     ///  neither has no card in slot 7, and a <c>dos</c> launch's Disk II is its own.

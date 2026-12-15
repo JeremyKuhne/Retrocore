@@ -6,6 +6,7 @@ using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Atari;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -34,7 +35,7 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   A copy another PC wrote is never replaced or removed until this PC takes that copy: a launch takes it
 ///   (<see cref="Adopt"/>) whole, when this PC keeps no unsaved media of its own for the machine and every file the
-///   copy names has arrived, and only then is it this PC's to write; no clock decides it, as two PCs' need not agree. A
+///   copy names has arrived, as its hash says, and only then is it this PC's to write; no clock decides whose it is. A
 ///   folder that is not the machine's copy, or whose <c>unsaved.json</c> cannot be read, is left too. Nor is a copy
 ///   made before this PC set aside the machine's journal as unreadable, which may hold what the journal lost, until the
 ///   set-aside journal is removed. A machine inside a git repository is never copied, so running it never changes the
@@ -187,8 +188,10 @@ internal static class UnsavedMirror
             }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
             {
-                // A snapshot removed by a commit since journal.json was read.
+                // A snapshot removed by a commit since journal.json was read, and copied again; or one missing from
+                // the journal, which no attempt finds.
                 Delete(writing);
+                if (RecoveryJournal.RevisionOf(ReadJournal(journal)) == revision) { return "missing"; }
             }
             catch
             {
@@ -256,6 +259,8 @@ internal static class UnsavedMirror
                     + "removed.",
                 "unreadable" => $"The machine's recovery journal cannot be read, so its {FolderName} folder is left "
                     + "as it is.",
+                "missing" => $"A snapshot the machine's recovery journal names is missing, so its unsaved media are not "
+                    + $"copied into its {FolderName} folder.",
                 _ => null,
             };
         }
@@ -287,10 +292,20 @@ internal static class UnsavedMirror
         string folder = Path.GetDirectoryName(Path.GetFullPath(machineFile)) ?? "";
         if (MediaReferences.RepositoryOf(folder) is not null) { return false; }
         string unsaved = Path.Join(folder, FolderName);
-        if (Read(Path.Join(unsaved, FileName)) is not { } mirror || !Pending(mirror, id, PcId(localData)))
+        string pc;
+        try
         {
+            pc = PcId(localData);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"This PC's id cannot be kept in local data, so the {FolderName} folder is not looked at: "
+                + exception.Message);
+
             return false;
         }
+
+        if (Read(Path.Join(unsaved, FileName)) is not { } mirror || !Pending(mirror, id, pc)) { return false; }
 
         string revision = RecoveryJournal.Text(mirror, "revision") ?? "";
         if (RecoveryJournal.Keeps(id))
@@ -301,19 +316,22 @@ internal static class UnsavedMirror
             return false;
         }
 
-        List<(JsonObject Entry, string Snapshot)> disks = [];
+        List<(JsonObject Entry, byte[] Snapshot)> disks = [];
         foreach (JsonObject entry in (mirror["disks"] as JsonArray ?? []).OfType<JsonObject>())
         {
-            string? copy = RecoveryJournal.Text(entry, "file");
-            if (copy is null || Path.GetFileName(copy) != copy || !File.Exists(Path.Join(unsaved, copy)))
+            // Taken whole or not at all, and only as the copy's file says each one is: a copy still arriving, as by a
+            // sync, or an older one of the same name, would be lost or taken in its place.
+            if (CopyOf(unsaved, entry) is not { } snapshot)
             {
-                // Taken whole or not at all, as one still arriving, as by a sync, would be lost.
                 string label = RecoveryJournal.Text(entry, "label") ?? "A disk";
-                problems.Add($"{label} in {FolderName} has no copy there yet, so the unsaved media there are not taken.");
+                problems.Add($"{label} in {FolderName} has not all arrived there yet, so the unsaved media there are not "
+                    + "taken.");
+
                 return false;
             }
 
             JsonObject taken = (JsonObject)entry.DeepClone();
+            taken.Remove("copySha256");
             if (taken["source"] is JsonObject source && source["reference"] is JsonObject reference)
             {
                 // The image as this PC has it: in its library here, or in the machine's folder where it was copied.
@@ -321,7 +339,7 @@ internal static class UnsavedMirror
                 source.Remove("reference");
             }
 
-            disks.Add((taken, Path.Join(unsaved, copy)));
+            disks.Add((taken, snapshot));
         }
 
         if (disks.Count == 0) { return false; }
@@ -386,18 +404,53 @@ internal static class UnsavedMirror
     {
         string path = Path.Join(localData, PcFile);
         if (Read(path) is { } kept && RecoveryJournal.Text(kept, "id") is { } id) { return id; }
+
+        // Written whole and moved in, so no host reads half of it; one there that cannot be read is replaced, and one
+        // another host moved in first is that host's.
         string made = $"{Guid.NewGuid():N}";
+        Directory.CreateDirectory(localData);
+        string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            Directory.CreateDirectory(localData);
-            using FileStream stream = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            stream.Write(System.Text.Encoding.UTF8.GetBytes(new JsonObject { ["id"] = made }.ToJsonString()));
-            return made;
+            File.WriteAllText(temporary, new JsonObject { ["id"] = made }.ToJsonString());
+            try
+            {
+                File.Move(temporary, path, overwrite: false);
+                return made;
+            }
+            catch (IOException) when (Read(path) is { } other && RecoveryJournal.Text(other, "id") is { } theirs)
+            {
+                return theirs;
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                File.Move(temporary, path, overwrite: true);
+                return made;
+            }
         }
-        catch (IOException) when (Read(path) is { } other && RecoveryJournal.Text(other, "id") is { } theirs)
+        finally
         {
-            // Another host made it first.
-            return theirs;
+            File.Delete(temporary);
+        }
+    }
+
+    // A copy's bytes, when its file is there and is the one its entry names by hash; else null.
+    private static byte[]? CopyOf(string unsaved, JsonObject entry)
+    {
+        string? copy = RecoveryJournal.Text(entry, "file");
+        if (copy is null || Path.GetFileName(copy) != copy || RecoveryJournal.Text(entry, "copySha256") is not { } sha256)
+        {
+            return null;
+        }
+
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(Path.Join(unsaved, copy));
+            return Convert.ToHexStringLower(SHA256.HashData(bytes)) == sha256 ? bytes : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 
@@ -422,9 +475,11 @@ internal static class UnsavedMirror
             string? snapshot = RecoveryJournal.Text(disk, "file");
             if (snapshot is null || Path.GetFileName(snapshot) != snapshot) { continue; }
             string name = Name(disk, names);
-            File.Copy(Path.Join(journal, "Media", snapshot), Path.Join(writing, name));
+            byte[] bytes = File.ReadAllBytes(Path.Join(journal, "Media", snapshot));
+            File.WriteAllBytes(Path.Join(writing, name), bytes);
             JsonObject entry = (JsonObject)disk.DeepClone();
             entry["file"] = name;
+            entry["copySha256"] = Convert.ToHexStringLower(SHA256.HashData(bytes));
             if (entry["source"] is JsonObject source
                 && source["path"] is JsonValue value
                 && value.TryGetValue(out string? image)

@@ -193,7 +193,8 @@ internal static partial class LanguageHost
 
         server.OnRequest("retrocore/recovery/resolve", parameters =>
         {
-            // The journal decided for is copied beside its machine file, as a clean stop's is.
+            // The journal decided for is copied beside its machine file, as a clean stop's is; why it was not, when a
+            // person can act on it, is the answer's problem.
             JsonObject answer = RecoveryJournal.Resolve(parameters ?? []);
             if (UnsavedMirror.AfterResolve(parameters?.String("id")) is { } failed) { answer["problem"] = failed; }
             return answer;

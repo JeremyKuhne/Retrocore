@@ -110,7 +110,7 @@ internal sealed partial class RecoveryJournal
     ///  has none for it that keeps anything.
     /// </summary>
     /// <param name="id">The machine's recovery id.</param>
-    /// <param name="disks">Each disk's entry, as the journal names it, and the file its snapshot is from.</param>
+    /// <param name="disks">Each disk's entry, as the journal names it, and its snapshot.</param>
     /// <param name="revision">The revision of the copy, which the session keeps so it is taken only once.</param>
     /// <param name="machineFile">The machine file, which the session names.</param>
     /// <returns>
@@ -123,7 +123,7 @@ internal sealed partial class RecoveryJournal
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal static bool Adopt(
         string id,
-        IReadOnlyList<(JsonObject Entry, string Snapshot)> disks,
+        IReadOnlyList<(JsonObject Entry, byte[] Snapshot)> disks,
         string revision,
         string machineFile)
     {
@@ -145,7 +145,7 @@ internal sealed partial class RecoveryJournal
         List<string> written = [];
         try
         {
-            foreach ((JsonObject entry, string snapshot) in disks)
+            foreach ((JsonObject entry, byte[] snapshot) in disks)
             {
                 // What names the snapshot comes from another PC's file: a medium id and a kind, or nothing is taken.
                 string medium = Text(entry, "medium") is { } given && Guid.TryParseExact(given, "N", out _)
@@ -158,7 +158,7 @@ internal sealed partial class RecoveryJournal
 
                 string file = $"{medium}-{next++}.{Extension(kind)}";
                 string target = Path.Join(folder, MediaFolder, file);
-                WriteDurably(target, File.ReadAllBytes(snapshot));
+                WriteDurably(target, snapshot);
                 written.Add(target);
                 JsonObject copied = (JsonObject)entry.DeepClone();
                 copied["file"] = file;

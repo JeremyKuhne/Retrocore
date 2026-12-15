@@ -433,16 +433,17 @@ checkpoints are failing (with the `problem`, such as a full disk) or more than t
 marks such a disk with a warning and says in its tooltip what is kept. A journal that cannot be written leaves its last
 commit standing, and the Debug Console says when it cannot be written and when it can again.
 
-A session that did not stop cleanly, as when its host was killed, leaves its journal marked so, and its process's
-lock on it gone. The language server's `retrocore/recovery/list` answers `{ journals: [{ id, name, machineFile,
-started, kept, disks }] }` for each such journal with disks: its recovery id, the machine's name (the launch's
-`name`), the machine file it was launched from or null, when the session started, when its disks were last kept, and
-their labels. `retrocore/recovery/resolve` takes `{ id, action }`:
-`recover` keeps the disks for the next launch and the machine while off and stops offering them; `discard` removes the
-journal and the snapshots it names. Either is refused while a session has the journal. Each journal listed also has a
-`revision`, and `retrocore/recovery/list` given `{ id }` answers for that journal alone, however its session ended; a
-discard given the `revision` it asked about lets nothing go and answers `{ outcome: "changed" }` once the journal has
-changed since, as when the machine ran again.
+A session that did not stop cleanly, as when its host was killed, leaves its journal marked so, and its process's lock
+on it gone. The language server's `retrocore/recovery/list` answers `{ journals: [{ id, name, machineFile, started,
+kept, disks }] }` for each such journal with disks: its recovery id, the machine's name (the launch's `name`), the
+machine file it was launched from or null, when the session started, when its disks were last kept, and their labels.
+`retrocore/recovery/resolve` takes `{ id, action }`: `recover` keeps the disks for the next launch and the machine while
+off and stops offering them; `discard` removes the journal and the snapshots it names. Either is refused while a session
+has the journal. Each journal listed also has a `revision`, and `retrocore/recovery/list` given `{ id }` answers for
+that journal alone, however its session ended; a discard given the `revision` it asked about lets nothing go and answers
+`{ outcome: "changed" }` once the journal has changed since, as when the machine ran again. A journal decided for that
+names its machine file is then copied into the machine's `Unsaved` folder, and the answer's `problem` says why it was
+not, when a person can act on it.
 
 ### The media history
 

@@ -212,16 +212,31 @@ public sealed class UnsavedMirrorTests
         Stop(id, path, Changed(dsk));
         UnsavedMirror.Mirror(path, Places).Should().Be("pending", "this PC ran, but did not take the copy");
 
-        // Saved here, this PC keeps nothing, but one of the copy's files has not arrived: nothing is taken.
+        // Saved here, this PC keeps nothing, but one of the copy's files is still an older one: nothing is taken.
         RecoveryJournal saved = RecoveryJournal.Open(id, [], machineFile: path) ?? throw new InvalidOperationException();
         saved.Commit([], close: true);
-        foreach (string copy in Directory.EnumerateFiles(unsaved, "*.woz")) { File.Delete(copy); }
+        foreach (string copy in Directory.EnumerateFiles(unsaved, "*.woz")) { File.WriteAllText(copy, "older"); }
         MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders).Problems
-            .Should().Contain(problem => problem.Contains("no copy there yet"));
+            .Should().Contain(problem => problem.Contains("has not all arrived"));
 
         RecoveryJournal.Keeps(id).Should().BeFalse();
         UnsavedMirror.Mirror(path, Places).Should().Be("pending");
         File.Exists(Path.Join(unsaved, UnsavedMirror.FileName)).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  This PC's id is kept in local data, and one there that cannot be read is replaced.
+    /// </summary>
+    [TestMethod]
+    public void ThePcKeepsItsId()
+    {
+        string localData = Path.Join(_root, "Local");
+        string id = UnsavedMirror.PcId(localData);
+        UnsavedMirror.PcId(localData).Should().Be(id);
+        File.WriteAllText(Path.Join(localData, "pc.json"), "");
+        string made = UnsavedMirror.PcId(localData);
+        made.Should().NotBe(id);
+        UnsavedMirror.PcId(localData).Should().Be(made);
     }
 
     /// <summary>

@@ -261,7 +261,8 @@ Not yet here, each needing more than these views:
 
 - **The Memory row** and its banks, which open Retrocore Memory, an editor of its own.
 - **Opening the BASIC program**, which edits it in an editor; the row shows its summary.
-- **The favorites heart** on the machine's row, which belongs with the Favorites view.
+- **The favorites heart** on the machine's row, which belongs with the Favorites view (to be the Machines view's star,
+  [machine files' phase 3](MachineFiles.md#phases)).
 - **Game controllers**: the game port reads none yet, so it says "Controllers off".
 - **The beam overlay**, which marks the beam while a debugger has the machine stopped, and so has nothing to show
   here.
@@ -327,4 +328,4 @@ Decided by the user with [machine files](MachineFiles.md#decided-2026-12-11)' op
 - **`Retrocore.Hosting` comes next**, before machine files' first phase, which builds on it.
 - **Its machines become recent quick starts** when it moves onto machine files, with **Save as Machine...** offered for
   the one it was showing. (Since [2026-12-14](MachineFiles.md#decided-2026-12-14) nothing is carried over from its old
-  settings, and Save as Machine... moves any of them into a data folder.)
+  settings; Save as Machine... is there for any recent quick start.)

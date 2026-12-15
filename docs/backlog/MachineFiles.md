@@ -480,7 +480,9 @@ The review of 2026-12-10 raised five questions, which the user decided on 2026-1
    in it, rather than in `Retrocore.Debug`.
 5. **Retrocore Desktop's machines become recent quick starts**, as other unsaved starts do, with **Save as Machine...**
    offered for the one it was showing, rather than machine files in the default data folder, which would be backed up
-   at once but would fill it with machines the user never chose to keep.
+   at once but would fill it with machines the user never chose to keep. (Since
+   [2026-12-14](#decided-2026-12-14) nothing is carried over from its old settings, and Save as Machine... is there for
+   any recent quick start.)
 
 ## Decided 2026-12-14
 
@@ -510,7 +512,8 @@ Building phase 2 raised one question, and starting phase 3 four more, which the 
 ## Decisions (agreed 2026-11-14)
 
 - **Machines are files Retrocore owns**, `.machine.retrocore`, which VS Code and the standalone emulator share; VS
-  Code's saved machines and favorites become them.
+  Code's saved machines and favorites become them. (Since [2026-12-14](#decided-2026-12-14) existing ones are not
+  moved: the Machines view replaces favorites, and a launch configuration keeps its saved machine.)
 - **The default data folder is `Documents\Retrocore`**, which OneDrive's folder backup covers; more can be added.
 - **One folder per machine**, with its machine file and its `Disks`, `Tapes`, `Unsaved` and `Snapshots` inside.
 - **The history stays in local data**, never in a data folder, so syncing does not churn.

@@ -230,6 +230,25 @@ public sealed class MachineLibraryTests
     }
 
     /// <summary>
+    ///  A machine whose folder holds another machine file renames only its file, so the other stays where it is.
+    /// </summary>
+    [TestMethod]
+    public void ASharedFolderIsNotRenamed()
+    {
+        MachineLibrary library = new(Places);
+        string path = Text(library.Create(new JsonObject { ["name"] = "Work", ["machine"] = "apple2-iiplus" })["path"]);
+        string other = Path.Join(Machines, "Work", "Other" + MachineFile.Extension);
+        MachineFile.Create("Other", "apple2-iiplus").Save(other);
+
+        JsonObject renamed = library.Update(new JsonObject { ["path"] = path, ["name"] = "Office" });
+        Assert.AreEqual(Path.Join(Machines, "Work", "Office" + MachineFile.Extension), (string?)renamed["path"]);
+        Assert.IsTrue(File.Exists(other));
+
+        JsonObject rename = new() { ["path"] = (string?)renamed["path"], ["name"] = "Other" };
+        Assert.ThrowsExactly<ArgumentException>(() => library.Update(rename));
+    }
+
+    /// <summary>
     ///  A machine file of a newer format is read but not renamed, and stays where it was.
     /// </summary>
     [TestMethod]

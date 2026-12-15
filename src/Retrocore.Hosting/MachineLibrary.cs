@@ -69,8 +69,8 @@ internal sealed class MachineLibrary
     ///  Lists the machines: each data folder's, the given files, and the recent quick starts, newest first.
     /// </summary>
     /// <param name="args">
-    ///  <c>files</c>, other machine files to list, as a workspace's; any that is in a data folder or is a recent quick
-    ///  start is listed there only.
+    ///  <c>files</c>, other machine files to list, as a workspace's; any the data folders or the recent quick starts list
+    ///  already is listed there only.
     /// </param>
     /// <returns>
     ///  <c>dataFolders</c>, each with its <c>path</c>, whether it is the <c>default</c>, whether it is <c>missing</c>
@@ -93,6 +93,9 @@ internal sealed class MachineLibrary
             if (!folders.Any(folder => PathComparer.Equals(folder.Path, full))) { folders.Add((full, false)); }
         }
 
+        // The folders locations.json names, so a default it names that is not there, as a NAS offline, is missing too;
+        // the built-in default is made with its first machine.
+        HashSet<string> named = [with(PathComparer), .. locations.DataFolders.Select(location => Path.GetFullPath(location.Path))];
         JsonArray dataFolders = [];
         foreach ((string folder, bool isDefault) in folders)
         {
@@ -112,7 +115,7 @@ internal sealed class MachineLibrary
             {
                 ["path"] = folder,
                 ["default"] = isDefault,
-                ["missing"] = !isDefault && !Directory.Exists(folder),
+                ["missing"] = (!isDefault || named.Contains(folder)) && !Directory.Exists(folder),
                 ["machines"] = machines,
             });
         }
@@ -347,6 +350,8 @@ internal sealed class MachineLibrary
     /// </summary>
     /// <param name="args"><c>path</c>, its machine file; any other file is left alone.</param>
     /// <returns>Whether it is a recent quick start.</returns>
+    /// <exception cref="IOException">The folder's time cannot be set.</exception>
+    /// <exception cref="UnauthorizedAccessException">The folder's time cannot be set.</exception>
     internal JsonObject Used(JsonObject args)
     {
         string? path = args.FullPath("path");
@@ -592,16 +597,18 @@ internal sealed class MachineLibrary
         string folder = FolderOf(path);
         string stem = fileName[..^MachineFile.Extension.Length];
         string newStem = FileName(name);
+        // A folder that holds another machine file is not this machine's alone, so moving it would move that one too.
         bool ownFolder = string.Equals(Path.GetFileName(Path.GetDirectoryName(folder)), "Machines", StringComparison.OrdinalIgnoreCase)
-            && PathComparer.Equals(Path.GetFileName(folder), stem);
+            && PathComparer.Equals(Path.GetFileName(folder), stem)
+            && MachineFiles(folder, depth: 0).Count() == 1;
 
         string newFolder = ownFolder ? Path.Join(FolderOf(folder), newStem) : folder;
         string renamed = Path.Join(newFolder, newStem + MachineFile.Extension);
+        string beside = Path.Join(folder, newStem + MachineFile.Extension);
 
         // A new name that differs only in case is the same file and folder on Windows and macOS.
-        bool taken = PathComparer.Equals(newFolder, folder)
-            ? File.Exists(renamed) && !PathComparer.Equals(renamed, path)
-            : Directory.Exists(newFolder) || File.Exists(newFolder);
+        bool taken = (File.Exists(beside) && !PathComparer.Equals(beside, path))
+            || (!PathComparer.Equals(newFolder, folder) && (Directory.Exists(newFolder) || File.Exists(newFolder)));
 
         if (taken) { throw new ArgumentException($"There is already a machine at {renamed}; choose another name."); }
         return renamed;

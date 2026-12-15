@@ -107,6 +107,14 @@ public sealed class SharedSettingsTests
         File.WriteAllText(Settings, """{ "media": { "history": { "enabled": "yes", "size": 8 } } }""");
 
         Assert.IsEmpty(History(SharedSettings.Describe(Settings)));
+
+        // Nor is a media or history that is not an object, which a write replaces.
+        File.WriteAllText(Settings, """{ "media": 5 }""");
+        Assert.IsEmpty(History(SharedSettings.Describe(Settings)));
+        File.WriteAllText(Settings, """{ "media": { "history": [] } }""");
+        Assert.IsEmpty(History(SharedSettings.Describe(Settings)));
+        JsonObject on = Setting(new JsonObject { ["enabled"] = true });
+        Assert.IsTrue((bool?)History(SharedSettings.Set(Settings, on))["enabled"]);
         JsonObject small = Setting(new JsonObject { ["size"] = 8 });
         JsonObject word = Setting(new JsonObject { ["enabled"] = "yes" });
         Assert.ThrowsExactly<ArgumentException>(() => SharedSettings.Set(Settings, small));

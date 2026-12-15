@@ -128,7 +128,7 @@ internal static class SharedSettings
             return answer;
         }
 
-        if (root["media"]?["history"] is JsonObject given)
+        if (root["media"] is JsonObject media && media["history"] is JsonObject given)
         {
             if (given["enabled"] is JsonValue enabled && enabled.TryGetValue(out bool on)) { history["enabled"] = on; }
             if (given["size"] is JsonValue size && size.TryGetValue(out int megabytes) && megabytes >= MinimumSize)

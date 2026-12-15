@@ -78,15 +78,17 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
 
     // The user values last seen, so that a change at the user level, and only one, is timed.
     const seen = new Map<Shared["key"], Value | undefined>(shared.map(setting => [setting.key, codeValue(setting).given]));
-    let writing = 0;
+    let disposed = false;
     let reportedError: string | undefined;
-    let reportedWrite: string | undefined;
+    let reportedFileWrite: string | undefined;
+    let reportedCodeWrite: string | undefined;
     // The file's folder is watched with Node's watch, which files.watcherExclude does not touch; a folder not there
     // yet, as before the first write makes it, is watched once a step finds it.
     let watcher: fs.FSWatcher | undefined;
     let watched: string | undefined;
 
     const watch = (file: string): void => {
+        if (disposed) return;
         if (watched === file && watcher !== undefined) return;
         watcher?.close();
         watcher = undefined;
@@ -164,7 +166,7 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
             const timed = { ...state.changed };
             try {
                 await languageRequest<SettingsAnswer>("retrocore/settings/set", { media: { history: toFile } });
-                reportedWrite = undefined;
+                reportedFileWrite = undefined;
                 watch(answer.settings);
                 for (const [key, value] of Object.entries(toFile) as [Shared["key"], Value][]) {
                     state.base[key] = value;
@@ -172,8 +174,8 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
                 }
             } catch (thrown) {
                 const message = thrown instanceof Error ? thrown.message : String(thrown);
-                if (reportedWrite !== message) {
-                    reportedWrite = message;
+                if (reportedFileWrite !== message) {
+                    reportedFileWrite = message;
                     void vscode.window.showWarningMessage(`Retrocore: VS Code's media history settings could not be written to ${answer.settings}: ${message}`);
                 }
             }
@@ -181,25 +183,28 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
 
         if (Object.keys(toCode).length > 0) {
             const configuration = vscode.workspace.getConfiguration(section);
-            writing++;
-            try {
-                for (const [key, value] of Object.entries(toCode) as [Shared["key"], Value][]) {
-                    const setting = shared.find(entry => entry.key === key)!;
-                    // The default is left as no value of the user's own.
-                    const written = value === codeValue(setting).fallback ? undefined : value;
+            for (const [key, value] of Object.entries(toCode) as [Shared["key"], Value][]) {
+                const setting = shared.find(entry => entry.key === key)!;
+                // The default is left as no value of the user's own.
+                const written = value === codeValue(setting).fallback ? undefined : value;
+                // Seen before it is written, so that the write is not timed as the user's change while one the user
+                // makes meanwhile is.
+                seen.set(key, written);
+                const timed = state.changed[key];
+                try {
                     await configuration.update(key, written, vscode.ConfigurationTarget.Global);
-                    seen.set(key, written);
+                    reportedCodeWrite = undefined;
                     state.base[key] = value;
-                    delete state.changed[key];
+                    if (state.changed[key] === timed) delete state.changed[key];
+                } catch (thrown) {
+                    seen.set(key, codeValue(setting).given);
+                    const message = thrown instanceof Error ? thrown.message : String(thrown);
+                    if (reportedCodeWrite !== message) {
+                        reportedCodeWrite = message;
+                        void vscode.window.showWarningMessage(`Retrocore: ${answer.settings}'s media history settings could not be written to VS Code's: ${message}`);
+                    }
+                    break;
                 }
-            } catch (thrown) {
-                const message = thrown instanceof Error ? thrown.message : String(thrown);
-                if (reportedWrite !== message) {
-                    reportedWrite = message;
-                    void vscode.window.showWarningMessage(`Retrocore: ${answer.settings}'s media history settings could not be written to VS Code's: ${message}`);
-                }
-            } finally {
-                writing--;
             }
         }
 
@@ -225,13 +230,11 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
 
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (!event.affectsConfiguration(section)) return;
-        if (writing === 0) {
-            for (const setting of shared) {
-                const given = codeValue(setting).given;
-                if (seen.get(setting.key) !== given) {
-                    seen.set(setting.key, given);
-                    state.changed[setting.key] = Date.now();
-                }
+        for (const setting of shared) {
+            const given = codeValue(setting).given;
+            if (seen.get(setting.key) !== given) {
+                seen.set(setting.key, given);
+                state.changed[setting.key] = Date.now();
             }
         }
         schedule();
@@ -241,6 +244,11 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
     context.subscriptions.push(vscode.window.onDidChangeWindowState(state => {
         if (state.focused) schedule();
     }));
-    context.subscriptions.push({ dispose: () => watcher?.close() });
+    context.subscriptions.push({
+        dispose: () => {
+            disposed = true;
+            watcher?.close();
+        }
+    });
     schedule();
 }

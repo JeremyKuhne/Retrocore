@@ -45,6 +45,7 @@ the debug host is used, or the folder `sdkRoms` names, such as the repository's 
 | `parameterMemory` | A file that keeps the floppy disk controller's 1K of RAM between sessions, as the Lisa's battery does: parameter memory, where the boot ROM keeps the startup device and the Office System its configuration, is in it. When the file exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. The clock keeps the year as 0-15 from 1980, so the year moves by twelve years at a time into 1983-1994, which keeps the day of the year and leap years (but for a century year that isn't a leap year, such as 2100). |
 | `sound` | `speaker` (the default) or `off`: what the display panel plays, the speaker, which the keyboard VIA's CB2 tone drives at the volume on its PB1-PB3, 0 silent to 7 the loudest. Sound plays in time only at the machine's real speed. |
+| `serialLines` | `ready` (the default) or `none`: whether the serial ports' far end is a ready device, asserting each port's DCD and CTS, or nothing plugged in, asserting neither. |
 | `bootSeconds` | How long to run before stopping, from the reset entry; without it, the launch stops at the entry. |
 | `screen` | `white` (the default), `green` or `amber`. |
 
@@ -71,8 +72,10 @@ The two serial ports, `serialA` and `serialB`, are the serial controller's chann
 to the file its port's **Record** names, each character as its last bit leaves. What the host **sends** to a port
 reaches the channel's receiver a character's time apart, at the rate and format its transmitter is set to (the Lisa's
 software sets both sides alike; with no rate set, back to back), each once the receiver is on and has none waiting, as a
-line with flow control sends them; while the receiver is off or looped back they wait. The modem lines aren't driven:
-DCD and CTS read as with nothing plugged in.
+line with flow control sends them; while the receiver is off, looped back, or held off by the controller's auto enables
+without DCD, they wait. The far end is a ready device by default, asserting each port's DCD and CTS, so software that
+waits for carrier or clear to send, or sets the controller's auto enables, gets on; with `serialLines` `none` it asserts
+neither, as with nothing plugged in. The ports' DTR and RTS outputs aren't acted on.
 
 ## Debugging
 

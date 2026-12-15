@@ -332,9 +332,10 @@ internal sealed partial class LisaDebugTarget
         new(
             "serial",
             "Serial ports",
-            "Z8530 channels A and B",
+            _machine.Bus.SerialA.FarEndReady ? "Z8530 channels A and B, to a ready device" : "Z8530 channels A and B",
             "Each port sends to a file named with Record, holding what it sends until there is one, and takes what "
-                + "the host sends at its rate.",
+                + "the host sends at its rate. The launch's serialLines option: ready (the default) asserts each "
+                + "port's DCD and CTS, none neither.",
             [_machine.Bus.SerialA.Device.Id, _machine.Bus.SerialB.Device.Id]),
         new(
             "parameterMemory",

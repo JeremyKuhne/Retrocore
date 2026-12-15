@@ -597,15 +597,15 @@ anything.
 **Save as Machine...** keeps the machine shown: a quick start moves into the default data folder under the name given
 (`keep`), its id and so its journal with it; another machine, a launch configuration's or a setup's, is made a machine
 file there with its setup and its cards and media (`create`). A launch.json machine asks whether its entry should launch
-the file from then on: yes keeps the entry's debugging keys, and the options the file has no place for (its own ROMs,
-files and the like, which the host takes as overrides), beside `machineFile`, and gives the file the configuration's
-recovery id, so the disks its journal keeps go with it; no leaves the entry and gives the file an id of its own, as a
-setup's or another configuration's machine gets, since they keep launching with theirs. A project target's machine names
-its file in its project instead. A quick start's stop notice, when its disks are not saved, offers Save as Machine...
-too. **New Machine...** makes a catalog machine in the default data folder. Renaming, describing and the star go through
-`update` and `star`; **Remove** moves the machine's folder, when it is its own, or its file to the trash, and asks
-before deleting it outright where there is no trash; a folder that holds another machine file is not its own. A
-running machine is not renamed or removed.
+the file from then on: yes keeps beside `machineFile` what the file has no place for, such as how it debugs and its own
+ROMs or files (which the host takes as overrides), and gives the file the configuration's recovery id, so the disks its
+journal keeps go with it; no leaves the entry and gives the file an id of its own, as a setup's or another
+configuration's machine gets, since they keep launching with theirs. A project target's machine names its file in its
+project instead. A quick start's stop notice, when its disks are not saved, offers Save as Machine... too. **New
+Machine...** makes a catalog machine in the default data folder. Renaming, describing and the star go through `update`
+and `star`; **Remove** moves the machine's folder, when it is its own, or its file to the trash, and asks before
+deleting it outright where there is no trash; a folder that holds another machine file is not its own. A running machine
+is not renamed or removed.
 
 The Machine view's star, on the machine's row, stars the machine shown, or unstars it. A machine that is not a
 machine file yet is saved as one first, as Save as Machine... saves it. As the extension starts, a crashed machine

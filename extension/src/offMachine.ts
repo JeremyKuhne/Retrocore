@@ -359,9 +359,17 @@ export class OffMachine {
         if (target.source.kind === "file") return target.source.path;
         const given = withProjectMachine(target.configuration).machineFile;
         if (typeof given !== "string") return undefined;
-        const base = target.configuration.workspaceFolder ?? folderOf(target.source.folder)?.uri.fsPath;
-        const resolved = resolveVariables(given, typeof base === "string" ? base : undefined);
-        return path.isAbsolute(resolved) || typeof base !== "string" ? resolved : path.resolve(base, resolved);
+        const base = this.baseFolder();
+        const resolved = resolveVariables(given, base);
+        return path.isAbsolute(resolved) || base === undefined ? resolved : path.resolve(base, resolved);
+    }
+
+    /** The folder the off machine's launch came from, which its relative paths and variables are of. */
+    private baseFolder(): string | undefined {
+        const target = this.target;
+        const given = target?.configuration.workspaceFolder;
+        if (typeof given === "string") return given;
+        return (target !== undefined && "folder" in target.source ? folderOf(target.source.folder) : folder())?.uri.fsPath;
     }
 
     /** The machine file the off machine runs, as it is now; none for another machine, or a file that cannot be read. */
@@ -384,7 +392,7 @@ export class OffMachine {
      */
     get shownConfiguration(): Record<string, unknown> | undefined {
         const target = this.target;
-        return target === undefined ? undefined : withFileMachine(target.configuration, folder()?.uri.fsPath);
+        return target === undefined ? undefined : withFileMachine(target.configuration, this.baseFolder());
     }
 
     /** The catalog machine the off machine is, whose choices are its settings. */
@@ -422,6 +430,16 @@ export class OffMachine {
         // A cartridge holds the left slot, where BASIC would go.
         if (crowdsCartridge(configuration, option, value)) {
             return `${this.name ?? "The machine"} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
+        }
+        // A launch of a machine file that gives the setting itself keeps it, as its launch.json entry does.
+        const setupNow = this.setup();
+        if (target.source.kind !== "file" && setupNow !== undefined && this.file !== undefined) {
+            const base = setupConfiguration(setupNow);
+            const changed = withSetting(base, choice, value);
+            const own = Object.keys(changed).filter(key => changed[key] !== base[key] && key in target.configuration && key !== "machineFile");
+            if (own.length !== 0) {
+                return `${this.name ?? "The machine"}'s launch.json entry gives ${own.join(", ")} itself; change it there, or take it out to set it here.`;
+            }
         }
         if (this.file?.readOnly === true) {
             return `${this.name ?? "The machine"}'s file is of a newer Retrocore, which this one does not change.`;

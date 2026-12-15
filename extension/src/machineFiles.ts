@@ -421,10 +421,9 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         };
     };
 
-    // Puts a machine file in a launch.json entry in place of the machine it described, keeping what only debugging
-    // takes: what it builds and runs, how it stops and how fast it runs.
-    // The entry keeps its debugging keys, and the launch options its setup has no place for (its own ROMs, files,
-    // controllers and the like), which the host takes as overrides of the file; what the file now holds goes.
+    // Puts a machine file in a launch.json entry in place of the machine it described. What the file now holds (the
+    // machine, its settings and what it runs) goes; the entry keeps its name and what the file has no place for: how
+    // it debugs, stops and runs, and launch options such as its own ROMs or files, which the host takes as overrides.
     const launchFromFile = async (launch: { name: string; folder?: string }, file: string, held: Set<string>): Promise<void> => {
         const workspace = vscode.workspace.workspaceFolders?.find(candidate => candidate.uri.toString() === launch.folder) ?? folder();
         if (workspace === undefined) return;
@@ -433,7 +432,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const inside = path.relative(workspace.uri.fsPath, file);
         const given = inside.startsWith("..") || path.isAbsolute(inside) ? file : "${workspaceFolder}/" + inside.split(path.sep).join("/");
         await configuration.update("configurations", entries.map(entry => entry.type !== "retrocore" || entry.name !== launch.name ? entry
-            : { ...Object.fromEntries(Object.entries(entry).filter(([key]) => debuggingKeys.has(key) || (!held.has(key) && key !== "recoveryId"))), machineFile: given }),
+            : { ...Object.fromEntries(Object.entries(entry).filter(([key]) => named.has(key) || (!held.has(key) && key !== "recoveryId"))), machineFile: given }),
         vscode.ConfigurationTarget.WorkspaceFolder);
     };
 
@@ -677,20 +676,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     return { mark, onDidChange: changed.event };
 }
 
-/**
- * A launch configuration's keys that only debugging takes, which stay in its launch.json entry when it launches a
- * machine file: the debugger's, what it builds and runs, how it stops and how fast it runs, as MachineFileStart in
- * Retrocore.Hosting counts them. Its recoveryId goes, as the file's id is its recovery id, and so do the keys only the
- * extension adds to a launch it starts.
- */
-const debuggingKeys: ReadonlySet<string> = new Set([
-    "type", "request", "name", "stopOnEntry", "noDebug", "logpointLimit", "debugHost", "hints", "checkContracts",
-    "checkUses", "breakpoints", "sdkRoms", "project", "target", "source", "program", "debugFile", "basic", "basicSource",
-    "executable", "run", "dialect", "linkerConfiguration", "loadAddress", "entryAddress", "preLaunchTask", "postDebugTask",
-    "presentation", "internalConsoleOptions", "debugServer", "suppressMultipleSessionWarning", "mediaSpeedDefaults",
-    "mediaHistory", "speed", "ioMode", "textOnly", "bootSeconds", "screen", "tapeSpeed", "diskSpeed", "fastCassette",
-    "fastDisk", "command"
-]);
+/** A launch configuration's keys that name it, which stay whatever its machine file holds. */
+const named: ReadonlySet<string> = new Set(["type", "request", "name"]);
 
 /** The setup a launch's machine file makes it, for describing the machine a session runs; another launch's as it is. */
 export function sessionConfiguration(session: vscode.DebugSession): Record<string, unknown> {

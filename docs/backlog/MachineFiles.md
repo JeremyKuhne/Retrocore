@@ -301,14 +301,14 @@ and the clock show and change them. The extension keeps the two in step at the u
   change a setting at the scope its value comes from, as they already do in VS Code.
 
 Built in phase 3 for the two shared settings VS Code has, `retrocore.media.history.enabled` and `size`
-([sharedSettings.ts](../../extension/src/sharedSettings.ts)), the merge base and the times kept in the extension's
-global state. The language server reads and writes the file for it (`retrocore/settings/get` and `set`,
-[`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs)), holding `settings.json.lock`, so with the language
-server off the two are not kept in step. VS Code's change counts as unknown in time when it was made while the
-extension was not running, as when Settings Sync applied it before the extension started; one made later is timed as
-the extension sees it, and that session's only. A VS Code user value the setting cannot be is left out both ways; a
-value in the file it cannot be is read as none, the default. The other `media`
-settings above have no VS Code setting yet.
+([sharedSettings.ts](../../extension/src/sharedSettings.ts)), the merge base kept in the extension's global state and
+the times VS Code's changes were seen held for the session only. The language server reads and writes the file for it
+(`retrocore/settings/get` and `set`, [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs)), holding
+`settings.json.lock`, so with the language server off the two are not kept in step. VS Code's change counts as unknown
+in time when it was made while the extension was not running, as when Settings Sync applied it before the extension
+started, or was not yet in step when VS Code last closed; one made while it runs is timed as the extension sees it, for
+that session only. A VS Code user value the setting cannot be is left out both ways; a value in the file it cannot be is
+read as none, the default. The other `media` settings above have no VS Code setting yet.
 
 ## The hosts
 

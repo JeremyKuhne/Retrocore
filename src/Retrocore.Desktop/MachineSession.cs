@@ -123,6 +123,10 @@ internal sealed class MachineSession : DisposableBase
         Shown(shown, previous);
     }
 
+    // A failure a machine's setup or move gives, as opposed to a bug.
+    private static bool Expected(Exception exception) =>
+        exception is ArgumentException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException;
+
     // Writes desktop.json, keeping the machines another instance of the app set aside since this one read it, while their
     // journals keep anything; says when it cannot be written.
     private void SaveMachines()
@@ -401,7 +405,7 @@ internal sealed class MachineSession : DisposableBase
                         Replace(file, Configuration, saved);
                         if (Host.HasJournal) { _outputNotes.RemoveAll(note => note == LetGo); }
                     }
-                    catch (Exception again)
+                    catch (Exception again) when (Expected(again))
                     {
                         throw new IOException($"{exception.Message} It cannot be set up again where it was: {again.Message}", exception);
                     }
@@ -419,7 +423,9 @@ internal sealed class MachineSession : DisposableBase
                 }
                 catch (Exception again)
                 {
+                    // Shown from its new folder next time, whatever failed; an unexpected failure is thrown as it is.
                     Shown(kept, before: null);
+                    if (!Expected(again)) { throw; }
                     throw new IOException(
                         $"{name} was moved to {Path.GetDirectoryName(kept)}, but cannot be set up there: {again.Message} "
                             + "Start Retrocore Desktop again to show it from there.",

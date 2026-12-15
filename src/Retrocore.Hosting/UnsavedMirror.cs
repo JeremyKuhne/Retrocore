@@ -70,8 +70,9 @@ internal static class UnsavedMirror
     /// <returns>
     ///  What was done: <c>mirrored</c>, <c>removed</c> (the journal keeps nothing), <c>unchanged</c>; or why not:
     ///  <c>off</c> (by <c>media.mirrorUnsaved</c>), <c>repository</c>, <c>localData</c>, <c>pending</c> (the copy
-    ///  there is another PC's, not yet taken), <c>running</c>, <c>notClean</c> or <c>changing</c> (commits kept
-    ///  coming).
+    ///  there is another PC's, not yet taken), <c>foreign</c> (the folder there is not this machine's copy, or its
+    ///  <c>unsaved.json</c> cannot be read), <c>running</c>, <c>notClean</c>, <c>unreadable</c> (the journal cannot be
+    ///  read) or <c>changing</c> (commits kept coming).
     /// </returns>
     /// <exception cref="InvalidDataException">The machine file cannot be read.</exception>
     /// <exception cref="IOException">The copy cannot be written.</exception>
@@ -85,8 +86,18 @@ internal static class UnsavedMirror
         if (MediaReferences.RepositoryOf(folder) is not null) { return "repository"; }
         if (MediaLibrary.Inside(Path.GetFullPath(places.LocalData), folder) is not null) { return "localData"; }
 
+        // A folder there that is not this machine's copy, or whose unsaved.json cannot be read, as one still arriving
+        // from another PC, is left as it is; so is a copy this PC has not taken.
         string unsaved = Path.Join(folder, FolderName);
-        if (Read(Path.Join(unsaved, FileName)) is { } existing && Pending(existing, file.Id)) { return "pending"; }
+        if (Directory.Exists(unsaved))
+        {
+            if (Read(Path.Join(unsaved, FileName)) is not { } existing || RecoveryJournal.Text(existing, "id") != file.Id)
+            {
+                return "foreign";
+            }
+
+            if (Pending(existing, file.Id)) { return "pending"; }
+        }
 
         // A machine this PC has no journal for has nothing of its own to copy.
         if (RecoveryJournal.LastWritten(file.Id) is null) { return "unchanged"; }
@@ -105,9 +116,12 @@ internal static class UnsavedMirror
         MediaReferences references = MediaReferences.For(path, places.Folders, problems);
         for (int attempt = 0; attempt < Tries; attempt++)
         {
+            // A launch may have taken the journal since; what it keeps while it runs is not copied.
+            if (!Clean(journal)) { return "running"; }
+            if (RecoveryJournal.SettingAside(file.Id)) { return "unreadable"; }
             byte[]? named = ReadJournal(journal);
             string revision = RecoveryJournal.RevisionOf(named);
-            JsonArray disks = Disks(named);
+            if (Disks(named) is not { } disks) { return "unreadable"; }
             if (disks.Count == 0)
             {
                 if (!Directory.Exists(unsaved)) { return "unchanged"; }
@@ -133,7 +147,7 @@ internal static class UnsavedMirror
                 File.WriteAllText(Path.Join(writing, FileName), written.ToJsonString(s_indented));
 
                 // A commit meanwhile may have removed a snapshot this copied, or named a newer one: start over.
-                if (RecoveryJournal.RevisionOf(ReadJournal(journal)) != revision)
+                if (RecoveryJournal.RevisionOf(ReadJournal(journal)) != revision || !Clean(journal))
                 {
                     Delete(writing);
                     continue;
@@ -255,7 +269,8 @@ internal static class UnsavedMirror
         {
             if (!RecoveryJournal.Adopt(id, disks, revision, Path.GetFullPath(machineFile))) { return false; }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
             problems.Add($"The unsaved media in {FolderName} cannot be taken into this PC's recovery journal: "
                 + exception.Message);
@@ -370,22 +385,23 @@ internal static class UnsavedMirror
         }
     }
 
-    // The disks journal.json names, none when there is none or it cannot be read.
-    private static JsonArray Disks(byte[]? journal)
+    // The disks journal.json names, none when there is none, or null when it cannot be read, which may keep some.
+    private static JsonArray? Disks(byte[]? journal)
     {
         if (journal is null) { return []; }
         try
         {
-            return JsonNode.Parse(journal)?["disks"] is JsonArray disks ? (JsonArray)disks.DeepClone() : [];
+            return JsonNode.Parse(journal)?["disks"] is JsonArray disks ? (JsonArray)disks.DeepClone() : null;
         }
         catch (JsonException)
         {
-            return [];
+            return null;
         }
     }
 
     // Puts a folder written in place of Unsaved, or removes Unsaved: the old one is moved aside first, and back when
-    // the new one cannot take its place, so a failure leaves one whole copy.
+    // the new one cannot take its place, so an error leaves one whole copy; a process that ends between the two leaves
+    // the old one as Unsaved.<id>.old.
     private static void Replace(string unsaved, string? replacement)
     {
         string? aside = null;

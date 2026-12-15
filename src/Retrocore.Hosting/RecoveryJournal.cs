@@ -74,6 +74,9 @@ internal sealed partial class RecoveryJournal
     private string? _name;
     private string? _machineFile;
 
+    // The revision of the Unsaved copy the journal was made from, which every session it has keeps saying.
+    private string? _adopted;
+
     private RecoveryJournal(string id, string folder, FileStream held, IReadOnlyList<JsonObject> kept, int next)
     {
         Id = id;
@@ -157,6 +160,7 @@ internal sealed partial class RecoveryJournal
         try
         {
             RecoveryJournal opened = Read(folder, held, id, problems);
+            opened._adopted = Adopted(id);
             opened._claimed = claim;
             opened._name = name;
             opened._machineFile = machineFile;
@@ -441,6 +445,7 @@ internal sealed partial class RecoveryJournal
         };
 
         if (_machineFile is not null) { session["machineFile"] = _machineFile; }
+        if (_adopted is not null) { session["adopted"] = _adopted; }
 
         if (clean) { session["ended"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture); }
         string temporary = Path.Join(_folder, SessionFile + ".tmp");

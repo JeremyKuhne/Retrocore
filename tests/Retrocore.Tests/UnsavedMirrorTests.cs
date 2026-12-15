@@ -62,7 +62,7 @@ public sealed class UnsavedMirrorTests
         JsonObject disk = (JsonObject)(mirror["disks"]?[0] ?? throw new InvalidOperationException("No disk."));
         ((string?)disk["file"]).Should().Be("disk1 game.woz");
         File.Exists(Path.Join(unsaved, "disk1 game.woz")).Should().BeTrue();
-        disk["source"]?["reference"]?.ToJsonString().Should().Be("""{"path":"Disks/game.dsk"}""");
+        (disk["source"]?["reference"]?.ToJsonString() ?? "").Should().Be("""{"path":"Disks/game.dsk"}""");
         UnsavedMirror.Mirror(path, Places).Should().Be("unchanged");
 
         // The folder on another PC, which has no journal for the machine.
@@ -81,7 +81,7 @@ public sealed class UnsavedMirrorTests
             journal.Kept.Should().ContainSingle().Which["source"]?["path"]?.GetValue<string>().Should().Be(here);
             Apple2FloppyDrive drive = Floppy(here);
             MediaActions.Recover([drive], journal).Should().BeEmpty();
-            drive.Media?.Changed.Should().BeTrue("the disk is still changed against its image");
+            (drive.Media?.Changed ?? false).Should().BeTrue("the disk is still changed against its image");
             journal.Commit(MediaActions.Journal([drive], journal), close: true);
         }
         finally
@@ -130,6 +130,42 @@ public sealed class UnsavedMirrorTests
         saved.Commit([], close: true);
         UnsavedMirror.Mirror(path, Places).Should().Be("removed");
         Directory.Exists(Path.Join(_root, "Machines", "Work", UnsavedMirror.FolderName)).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A folder there that is not the machine's copy, or one whose journal cannot be read, is left as it is; and a copy
+    ///  whose entries could name a file outside the journal is not taken.
+    /// </summary>
+    [TestMethod]
+    public void WhatCannotBeKnownIsLeftAlone()
+    {
+        (string path, string id) = Machine(Path.Join(_root, "Machines", "Work"));
+        Stop(id, path, Changed(Path.Join(_root, "Machines", "Work", "Disks", "game.dsk")));
+        string unsaved = Path.Join(_root, "Machines", "Work", UnsavedMirror.FolderName);
+        Directory.CreateDirectory(unsaved);
+        File.WriteAllText(Path.Join(unsaved, "disk1 game.woz"), "arriving");
+        UnsavedMirror.Mirror(path, Places).Should().Be("foreign", "its unsaved.json has not arrived");
+        Directory.Delete(unsaved, recursive: true);
+
+        UnsavedMirror.Mirror(path, Places).Should().Be("mirrored");
+        string journal = Path.Join(RecoveryJournal.FolderFor(id), "journal.json");
+        string kept = File.ReadAllText(journal);
+        File.WriteAllText(journal, "{ not json");
+        UnsavedMirror.Mirror(path, Places).Should().Be("unreadable");
+        File.Exists(Path.Join(unsaved, UnsavedMirror.FileName)).Should().BeTrue("a journal that cannot be read may keep it");
+        File.WriteAllText(journal, kept);
+
+        // The copy on a PC with no journal, its medium id made a path.
+        Directory.Delete(RecoveryJournal.FolderFor(id), recursive: true);
+        string file = Path.Join(unsaved, UnsavedMirror.FileName);
+        JsonObject mirror = Read(file);
+        mirror["disks"]?[0]?.AsObject()["medium"] = "../../escaped";
+        File.WriteAllText(file, mirror.ToJsonString());
+        MachineFileStart start = MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders);
+        start.Problems.Should().Contain(problem => problem.Contains("cannot be taken"));
+        RecoveryJournal.Keeps(id).Should().BeFalse();
+        Directory.EnumerateFiles(Path.GetDirectoryName(RecoveryJournal.Root) ?? "", "escaped*", SearchOption.AllDirectories)
+            .Should().BeEmpty();
     }
 
     /// <summary>

@@ -39,6 +39,14 @@ internal sealed partial class RecoveryJournal
     }
 
     /// <summary>
+    ///  Gets whether a machine's journal could not be read and is still being set aside, so what it keeps is not known.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <returns>Whether it is.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    internal static bool SettingAside(string id) => Directory.Exists(Path.Join(FolderOf(id), PendingAside));
+
+    /// <summary>
     ///  Gets the machine file a machine's journal's session names, or null for none.
     /// </summary>
     /// <param name="id">The machine's recovery id.</param>
@@ -76,7 +84,10 @@ internal sealed partial class RecoveryJournal
     /// <param name="disks">Each disk's entry, as the journal names it, and the file its snapshot is from.</param>
     /// <param name="revision">The revision of the copy, which the session keeps so it is taken only once.</param>
     /// <param name="machineFile">The machine file, which the session names.</param>
-    /// <returns>Whether the journal was made; false when another session has it or it keeps disks.</returns>
+    /// <returns>
+    ///  Whether the journal was made; false when another session has it, it keeps disks, or a journal of it that could
+    ///  not be read is still being set aside.
+    /// </returns>
     /// <exception cref="ArgumentException">The id is not one.</exception>
     /// <exception cref="IOException">The journal cannot be written; it is left as it was.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
@@ -93,7 +104,7 @@ internal sealed partial class RecoveryJournal
 
         string journal = Path.Join(folder, JournalFile);
         string session = Path.Join(folder, SessionFile);
-        if (NamesDisks(journal)) { return false; }
+        if (NamesDisks(journal) || Directory.Exists(Path.Join(folder, PendingAside))) { return false; }
 
         int next = Directory.EnumerateFiles(Path.Join(folder, MediaFolder))
             .Select(file => Number(Path.GetFileName(file)))
@@ -106,14 +117,22 @@ internal sealed partial class RecoveryJournal
         {
             foreach ((JsonObject entry, string snapshot) in disks)
             {
-                string medium = Text(entry, "medium") ?? $"{Guid.NewGuid():N}";
-                string file = $"{medium}-{next++}.{Extension(Text(entry, "kind") ?? "")}";
+                // What names the snapshot comes from another PC's file: a medium id and a kind, or nothing is taken.
+                string medium = Text(entry, "medium") is { } given && Guid.TryParseExact(given, "N", out _)
+                    ? given
+                    : throw new InvalidDataException("A disk in it names no medium.");
+
+                string kind = Text(entry, "kind") is { } named && IsKind(named)
+                    ? named
+                    : throw new InvalidDataException("A disk in it names no kind of snapshot.");
+
+                string file = $"{medium}-{next++}.{Extension(kind)}";
                 string target = Path.Join(folder, MediaFolder, file);
                 WriteDurably(target, File.ReadAllBytes(snapshot));
                 written.Add(target);
-                JsonObject named = (JsonObject)entry.DeepClone();
-                named["file"] = file;
-                entries.Add((JsonNode)named);
+                JsonObject copied = (JsonObject)entry.DeepClone();
+                copied["file"] = file;
+                entries.Add((JsonNode)copied);
             }
 
             string temporary = Path.Join(folder, JournalFile + ".tmp");
@@ -155,6 +174,10 @@ internal sealed partial class RecoveryJournal
     /// <param name="kind">The snapshot's kind.</param>
     /// <returns>The extension, without its dot.</returns>
     internal static string ExtensionOf(string kind) => Extension(kind);
+
+    // Whether a text can be a snapshot's kind, which names its file's extension: letters, digits and -.
+    private static bool IsKind(string kind) =>
+        kind.Length is > 0 and <= 32 && kind.All(character => char.IsAsciiLetterOrDigit(character) || character == '-');
 
     // Whether a journal.json names any disk; one that cannot be read may.
     private static bool NamesDisks(string journal)

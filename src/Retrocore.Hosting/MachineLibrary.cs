@@ -176,7 +176,7 @@ internal sealed class MachineLibrary
             file.Description = description.Trim();
         }
 
-        Apply(file, args);
+        Apply(file, args, withState: false);
         string path;
         if (args.Bool("recent") == true)
         {
@@ -192,6 +192,14 @@ internal sealed class MachineLibrary
         {
             string machines = args.FullPath("folder") ?? Path.Join(DefaultDataFolder(), "Machines");
             path = NewMachinePath(machines, name);
+        }
+
+        // Its media are referred to as the machine would refer to them, from where its file is: an image in a library by
+        // the library's name, and one in its folder by its own path.
+        if (args["machineState"] is JsonObject state)
+        {
+            List<string> problems = [];
+            file.TakeState(state, _places.Folders, workspaceFolder: null, MediaReferences.For(path, _places.Folders, problems));
         }
 
         file.Save(path);
@@ -420,8 +428,8 @@ internal sealed class MachineLibrary
     private static StringComparer PathComparer { get; } =
         LaunchMedia.PathComparison == StringComparison.OrdinalIgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
-    // The setup and state a request gives, over the file's.
-    private static void Apply(MachineFile file, JsonObject args)
+    // The setup and state a request gives, over the file's; the state as it is given, or not at all.
+    private static void Apply(MachineFile file, JsonObject args, bool withState = true)
     {
         if (args.ContainsKey("options"))
         {
@@ -435,7 +443,7 @@ internal sealed class MachineLibrary
             file.Run = args["run"] is JsonObject run ? MachineRun.Read(run) : null;
         }
 
-        if (args["machineState"] is JsonObject state)
+        if (withState && args["machineState"] is JsonObject state)
         {
             file.State = (JsonObject)state.DeepClone();
         }

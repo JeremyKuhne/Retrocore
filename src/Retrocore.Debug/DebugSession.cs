@@ -747,6 +747,7 @@ internal sealed partial class DebugSession
             problems.Add($"The recovery journal cannot be kept, so changed disks are not kept when the machine stops: {exception.Message}");
         }
 
+        if (_machineFile is not null) { problems.AddRange(_machineFile.Problems); }
         if (_machineFile?.NotWritten() is { } notWritten) { problems.Add(notWritten); }
         foreach (string problem in problems) { Say(problem); }
     }
@@ -3057,11 +3058,14 @@ internal sealed partial class DebugSession
             return;
         }
 
-        // Once changed, every change is written, a change back included.
+        // Once changed, every change is written, a change back included; a library image saved changes its hash, which
+        // the file keeps, though the configuration is the same, and a write that failed is tried again at the next change
+        // the drives show.
         if (_machineFileLaunched is not null)
         {
-            if (captured.ToJsonString() == _machineFileLaunched) { return; }
-            _machineFileLaunched = null;
+            bool same = captured.ToJsonString() == _machineFileLaunched;
+            if (!file.LibraryImagesChanged() && same && !_machineFileFailing) { return; }
+            if (!same) { _machineFileLaunched = null; }
         }
 
         try

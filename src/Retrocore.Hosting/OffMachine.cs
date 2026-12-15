@@ -135,7 +135,8 @@ internal static class OffMachine
 
     // Builds the machine with its saved cards and media, and the disks its recovery journal kept from its last run,
     // acts on it, and describes it, with media's answer. A change commits the journal, so a disk saved or let go
-    // leaves it; describing only looks.
+    // leaves it; describing only looks, except that a machine file's library image found by its hash is written into
+    // the file (MachineFileStart.From).
     private static JsonObject With(JsonObject parameters, Func<IDebugTarget, JsonObject?> act, bool changes)
     {
         JsonObject configuration = parameters["configuration"] as JsonObject ?? throw new ArgumentException("configuration is required: the machine's launch arguments.");
@@ -158,7 +159,10 @@ internal static class OffMachine
 
         lock (s_gate)
         {
-            List<string> problems = [];
+            List<string> problems = [.. start?.Problems ?? []];
+
+            // Why the file is not written, said once: with a change, as it is not kept; else here.
+            if (!changes && start?.NotWritten() is { } notWritten) { problems.Add(notWritten); }
 
             // A journal a running session has is its own; the off machine shows the disks only once it stops.
             RecoveryJournal? journal = configuration.String("recoveryId") is { } id ? RecoveryJournal.Open(id, problems, claim: false) : null;

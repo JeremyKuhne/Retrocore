@@ -20,12 +20,19 @@ namespace Retrocore.Hosting;
 ///  The launch's options that shape the machine other than its file does, which win for this launch only; while there
 ///  are any, the machine does not write the file, so nothing they bring is kept.
 /// </param>
+/// <param name="References">How the file refers to its images, and the libraries on this PC.</param>
+/// <param name="Problems">
+///  What the launch is to say: images that cannot be found, whose drives are as the launch gives them, an image found
+///  again by its hash, and libraries that cannot be read.
+/// </param>
 internal sealed record MachineFileStart(
     JsonObject Arguments,
     MachineFile File,
     string Path,
     string? WorkspaceFolder,
-    IReadOnlyList<string> Overrides)
+    IReadOnlyList<string> Overrides,
+    MediaReferences References,
+    IReadOnlyList<string> Problems)
 {
     // The launch's options of its own, which say where the file is rather than what the machine is.
     private static readonly string[] s_own = ["machineFile", "workspaceFolder"];
@@ -56,7 +63,8 @@ internal sealed record MachineFileStart(
 
     /// <summary>
     ///  Starts a launch that gives <c>machineFile</c>: reads the file and puts the launch's own options over the
-    ///  file's. The launch adds the debugger's options, such as <c>stopOnEntry</c> and a <c>source</c>; an option that
+    ///  file's, and, for a launch that writes the file, writes into it where an image no longer at its path in its
+    ///  library was found by its hash. The launch adds the debugger's options, such as <c>stopOnEntry</c> and a <c>source</c>; an option that
     ///  shapes the machine other than the file's launch does, such as a <c>sound</c> or <c>disks</c>, wins for this
     ///  launch only. A project launch leaves out the file's run, its target's build giving what runs.
     /// </summary>
@@ -81,15 +89,20 @@ internal sealed record MachineFileStart(
 
         MachineFile file;
         JsonObject launch;
+        List<string> problems = [];
+        MediaReferences references;
         try
         {
             file = MachineFile.Read(path);
             launch = file.Launch(folders, workspace, withRun: !project);
+            references = MediaReferences.For(path, folders, problems);
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             throw new ArgumentException($"The machine file cannot be launched: {exception.Message}", exception);
         }
+
+        List<string> moved = file.PlaceMedia(launch, references, problems);
 
         if (args.String("machine") is { } machine && machine != launch.String("machine"))
         {
@@ -124,7 +137,67 @@ internal sealed record MachineFileStart(
         }
 
         launch["machineFile"] = path;
-        return new MachineFileStart(launch, file, path, workspace, overrides);
+        MachineFileStart start = new(launch, file, path, workspace, overrides, references, problems);
+
+        // An image found again in its library by its hash is written into the file at once, so the next launch finds it
+        // by its path; once the launch is known to be one, and only by a launch that writes the file.
+        if (moved.Count != 0)
+        {
+            string name = System.IO.Path.GetFileName(path);
+            if (start.NotWritten() is not null)
+            {
+                // The host says once why the file is not written.
+                problems.Add($"Where it was found is not kept in {name}.");
+            }
+            else
+            {
+                try
+                {
+                    start.KeepFound(file, moved);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    problems.Add($"Where it was found is not kept in {name}: {exception.Message}");
+                }
+            }
+        }
+
+        start.SeeLibraryImages();
+        return start;
+    }
+
+    // The length and time of each library image the launch put in, by its full path, as last seen.
+    private readonly Dictionary<string, (long Length, DateTime Written)?> _libraryImages = [];
+
+    /// <summary>
+    ///  Gets whether an image in a library the machine was launched with was written since the file last kept its
+    ///  hash, as by a save, so the file is to keep its new hash though the machine's configuration is the same.
+    /// </summary>
+    /// <returns>Whether one was.</returns>
+    internal bool LibraryImagesChanged() => LibraryImages(see: false);
+
+    // Records the library images' lengths and times as the file keeps them.
+    private void SeeLibraryImages() => LibraryImages(see: true);
+
+    // Whether a library image changed since it was seen, and, when asked, sees each as it is now.
+    private bool LibraryImages(bool see)
+    {
+        bool changed = false;
+        foreach ((string drive, JsonNode? entry) in File.State?["media"] as JsonObject ?? [])
+        {
+            if (!MediaReferences.InLibrary(entry)
+                || Arguments["machineState"]?["media"]?[drive]?["path"] is not JsonValue value
+                || !value.TryGetValue(out string? image))
+            {
+                continue;
+            }
+
+            (long, DateTime)? stamp = ImageHashes.Stamp(image);
+            if (_libraryImages.TryGetValue(image, out (long, DateTime)? seen) && seen != stamp) { changed = true; }
+            if (see) { _libraryImages[image] = stamp; }
+        }
+
+        return changed;
     }
 
     /// <summary>
@@ -158,8 +231,47 @@ internal sealed record MachineFileStart(
                 $"{Path} has changed since the machine was launched from it, to another machine or a newer format, so the machine's changes are not kept in it.");
         }
 
-        now.TakeState(captured, folders, WorkspaceFolder);
-        return now.Save(Path);
+        now.TakeState(captured, folders, WorkspaceFolder, References);
+        bool written = now.Save(Path);
+        SeeLibraryImages();
+        return written;
+    }
+
+    // Writes the paths a launch found images at by their hash into the file, read again first, as Keep does, so what was
+    // changed in it meanwhile, as while the library was searched, stays.
+    private void KeepFound(MachineFile launched, List<string> moved)
+    {
+        MachineFile now;
+        try
+        {
+            now = MachineFile.Read(Path);
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new IOException(exception.Message, exception);
+        }
+
+        if (now.Id != launched.Id || now.Machine != launched.Machine || now.IsReadOnly)
+        {
+            throw new IOException($"{Path} has changed since it was read, to another machine or a newer format.");
+        }
+
+        bool changed = false;
+        foreach (string drive in moved)
+        {
+            // Only an entry that still names the image's library, with the hash it was found by, takes its new path.
+            if (launched.State?["media"]?[drive] is JsonObject found
+                && now.State?["media"]?[drive] is JsonObject own
+                && JsonNode.DeepEquals(own["library"], found["library"])
+                && JsonNode.DeepEquals(own["sha256"], found["sha256"])
+                && !JsonNode.DeepEquals(own["path"], found["path"]))
+            {
+                own["path"] = found["path"]?.DeepClone();
+                changed = true;
+            }
+        }
+
+        if (changed) { now.Save(Path); }
     }
 
     /// <summary>

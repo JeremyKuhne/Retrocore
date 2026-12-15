@@ -14,7 +14,8 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   A data folder keeps one folder per machine, with the machine file inside named as the folder is:
-///   <c>Machines\Work\Work.machine.retrocore</c>. A quick start is a machine file of its own in
+///   <c>Machines\Work\Work.machine.retrocore</c>; renaming the machine renames the folder too while it holds no other
+///   machine file. A quick start is a machine file of its own in
 ///   <c>Recent\&lt;id&gt;\</c>, so it launches, keeps its journal and is shown as any machine is, without filling the
 ///   folder people browse and back up; the last <see cref="RecentCount"/> are kept, and besides them any whose journal
 ///   keeps anything. <b>Save as Machine</b> moves one into a data folder. A machine is starred by its id in

@@ -104,7 +104,8 @@ Documents\Retrocore\
   one browses (the history's chunks, indexes) are in local data only.
 - **One folder per machine**, with the machine file inside, named as the folder is. Copying, zipping, backing up or
   sharing a machine is one folder, and renaming or moving it cannot part the file from its state. Renaming the machine
-  in Retrocore renames both; a folder renamed by hand still opens, and the machine takes the folder's name.
+  in Retrocore renames both (only the file, when someone put another machine file in its folder); a folder renamed by
+  hand still opens, and the machine takes the folder's name.
 - **Subfolders appear when used.** A new machine is its file alone; `Disks\` comes with its first disk.
 - A data folder is any folder with a `Machines\` or `Software\` folder in it. A project's repository can be one, so its
   machines are checked in with its code.
@@ -444,7 +445,7 @@ its recovery id, and offers to add `machineFile` to the configuration, which mak
    [`MachineLibrary`](../../src/Retrocore.Hosting/MachineLibrary.cs) answers `retrocore/machines/list` (each data
    folder's `Machines`, the workspace's files the extension gives, and the recent quick starts, newest first, with
    their stars), `create` (a new machine in a folder of its own, numbered when its name is taken, or a quick start in
-   local data's `Recent\<id>\`), `update` (its name, renaming its file and its folder, description, setup, cards and
+   local data's `Recent\<id>\`), `update` (its name, renaming its file and its own folder, description, setup, cards and
    media), `keep` (Save as Machine..., moving a quick start's folder into a data folder, its id kept), `used` and
    `star`. The last ten quick starts are kept, and besides them any whose journal keeps anything.
    [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs) keeps the stars in `settings.json`, keeping the

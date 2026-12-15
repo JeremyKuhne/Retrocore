@@ -430,6 +430,14 @@ public sealed class MachineLibraryTests
         Assert.IsNotNull((string?)files[1]?["problem"]);
         Assert.AreEqual(2, Array(list["dataFolders"]).Count);
         Assert.IsTrue((bool?)list["dataFolders"]?[1]?["missing"]);
+
+        // A default locations.json names that is not there, as a NAS offline, is missing too.
+        Locations offline = new();
+        offline.DataFolders.Add(new DataFolderLocation(Path.Join(_root, "Offline"), IsDefault: true));
+        offline.Save(places.LocationsFile);
+        JsonObject withDefault = library.List([]);
+        Assert.AreEqual(Path.Join(_root, "Offline"), (string?)withDefault["dataFolders"]?[0]?["path"]);
+        Assert.IsTrue((bool?)withDefault["dataFolders"]?[0]?["missing"]);
     }
 
     /// <summary>

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 
 namespace Retrocore.Debug.Language;
@@ -22,5 +23,10 @@ internal static partial class LanguageHost
         server.OnRequest("retrocore/machines/keep", parameters => MachineLibrary.Current.Keep(parameters ?? []));
         server.OnRequest("retrocore/machines/used", parameters => MachineLibrary.Current.Used(parameters ?? []));
         server.OnRequest("retrocore/machines/star", parameters => MachineLibrary.Current.Star(parameters ?? []));
+
+        // The roaming settings the extension keeps in step with VS Code's own.
+        string settings = RetrocorePlaces.Current.Settings;
+        server.OnRequest("retrocore/settings/get", (JsonObject? _) => (JsonNode?)SharedSettings.Describe(settings));
+        server.OnRequest("retrocore/settings/set", parameters => SharedSettings.Set(settings, parameters ?? []));
     }
 }

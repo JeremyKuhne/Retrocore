@@ -412,6 +412,7 @@
           "type": "integer",
           "default": 1024,
           "minimum": 16,
+          "maximum": 2147483647,
           "description": "Megabytes the media history aims to stay within. Thinning drops the oldest versions it may; pinned versions, each disk's newest and the version matching each image are always kept."
         },
         "retrocore.languageServer.enabled": {

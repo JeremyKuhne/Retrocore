@@ -385,6 +385,12 @@ public sealed class MachineLibraryTests
         library.Star(new JsonObject { ["id"] = (string?)made["id"], ["starred"] = false });
         Assert.IsFalse((bool?)library.List([])["dataFolders"]?[0]?["machines"]?[0]?["starred"]);
 
+        // Machines that are not an object star none, and a star replaces them.
+        File.WriteAllText(places.Settings, """{ "machines": 5 }""");
+        Assert.IsFalse((bool?)library.List([])["dataFolders"]?[0]?["machines"]?[0]?["starred"]);
+        library.Star(new JsonObject { ["id"] = (string?)made["id"], ["starred"] = true });
+        Assert.IsTrue((bool?)library.List([])["dataFolders"]?[0]?["machines"]?[0]?["starred"]);
+
         File.WriteAllText(places.Settings, "not json");
         Assert.ThrowsExactly<InvalidDataException>(() => library.Star(new JsonObject
         {

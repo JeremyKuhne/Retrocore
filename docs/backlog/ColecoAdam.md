@@ -1,7 +1,7 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 and 1 are built. The proposed decisions below go ahead as written unless
-Jeremy changes them; each phase ends in a review.
+Status: **started 2026-12-15.** Phases 0 and 1 are built, and phase 2 is under way. The proposed decisions below go
+ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
 it keeps the console's chips: a Z80, a TMS9928A video display processor (VDP) with 16 KB of its own memory, an
@@ -210,6 +210,18 @@ ColecoVision's OS7 screen in phase 2.
 - Cartridges: plain 8-32 KB images first, then the larger bank-switched boards (MegaCart) and the Super Game Module.
 - OS7's start-up screen and a few games to their title screens, checked against MAME's traces from reset.
 - The machine in the extension, Start Machine and the Desktop, with the controller on the host's keys and gamepad.
+
+Built 2026-12-15 (first part): `Retrocore.Machines.Coleco` with `ColecoVisionMachine`, `ColecoBus`, `ColecoController`
+(`ColecoButton`), `ColecoCartridge` (plain images up to 32 KB) and `ColecoAudio`. The M1 wait is MAME's (the ADAM
+Technical Reference Manual's expansion bus describes WAIT stretching opcode fetches; the schematics weren't read). An
+output to the sound chip lasts 32 T-states in all, as MAME times READY from its write at the output cycle's start,
+through a new `Z80Processor.OutputSamplingWait`; the NMI response gets no M1 wait, as in MAME. At power-on the VDP's
+beam is on line 244, the line after MAME's visible area, where MAME's screen starts. `ColecoVisionOracleTests` match
+MAME 0.289 instruction for instruction, with T-state counts and registers, through OS7's first half second and
+Frogger's first second (60 frame NMIs, some out of HALT), and OS7's and Smurf Rescue's screens ten seconds in dot for
+dot (`tools/ColecoOracle.lua`). MAME's screen runs at 5,369,317 Hz, the VDP's clock halved in whole hertz, so its
+frames drift against the Z80 by a sixtieth of a master clock each, and after 79 frames it takes an NMI a HALT later.
+Next: the catalog, Start Machine, the extension and the Desktop with the controller on the host's keys and gamepad; then spinners, MegaCart and the Super Game Module.
 
 ### 3. The 6801
 

@@ -101,6 +101,8 @@ public class Tms9918Tests
     public void FrameFlagSetsAfterThePictureAndStatusReadClearsIt()
     {
         Tms9918 vdp = new(Tms9918Model.Tms9928A);
+        vdp.Reset();
+        vdp.Line.Should().Be(0, "reset puts the beam at the frame's first line");
         WriteRegister(vdp, 1, 0x40);
         Load(vdp, 0x0000, 208);         // No sprites (the attribute table is at $0000).
         int flagLine = PictureTop + 193;
@@ -119,7 +121,8 @@ public class Tms9918Tests
     }
 
     /// <summary>
-    ///  The 9929A has 313 lines a frame, the others 262.
+    ///  The 9929A has 313 lines a frame, the others 262; at power-on the beam starts at the line after the frame shown,
+    ///  as MAME's screen does.
     /// </summary>
     [TestMethod]
     public void FrameLengthFollowsTheModel()
@@ -130,10 +133,13 @@ public class Tms9918Tests
         new Tms9918(Tms9918Model.Tms9928A).CyclesPerFrame.Should().Be(59_736);
         new Tms9918(Tms9918Model.Tms9929A).CyclesPerFrame.Should().Be(71_364);
 
+        new Tms9918(Tms9918Model.Tms9928A).Line.Should().Be(40 + 192 + 12);
         Tms9918 vdp = new(Tms9918Model.Tms9929A);
+        vdp.Line.Should().Be(64 + 192 + 12);
+        vdp.LineClock.Should().Be(0);
         vdp.Run(vdp.ClocksPerFrame);
         vdp.Frames.Should().Be(1UL);
-        vdp.Line.Should().Be(0);
+        vdp.Line.Should().Be(64 + 192 + 12);
     }
 
     /// <summary>

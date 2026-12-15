@@ -186,6 +186,38 @@ public class Z80CoreTests
     }
 
     /// <summary>
+    ///  An output cycle shows its port while it samples WAIT, and WAIT held there holds the write.
+    /// </summary>
+    [TestMethod]
+    public void WaitHoldsAnOutputAtItsPort()
+    {
+        // LD A,$5A / OUT [$E0],A
+        Z80Processor<Z80TestBus> cpu = Create(0x3E, 0x5A, 0xD3, 0xE0);
+        cpu.StepInstruction();
+        int cycles = 0;
+        while (cpu.OutputSamplingWait is null)
+        {
+            cpu.NextCycle();
+            cycles++;
+        }
+
+        cycles.Should().Be(9, "the fetch, the port's read and the output cycle's T1 and T2");
+        cpu.OutputSamplingWait.Should().Be((ushort)0x5AE0, "A gives the port's high byte");
+        cpu.Signals = Z80Signals.Wait;
+        cpu.NextCycle().IsStalled.Should().BeTrue();
+        cpu.NextCycle().IsStalled.Should().BeTrue();
+        cpu.IsHeld.Should().BeTrue();
+        cpu.OutputSamplingWait.Should().Be((ushort)0x5AE0);
+        cpu.Bus.Outputs.Should().BeEmpty();
+        cpu.Signals = Z80Signals.None;
+        cpu.NextCycle();
+        cpu.OutputSamplingWait.Should().BeNull();
+        cpu.Bus.Outputs.Should().Equal((0x5AE0, 0x5A));
+        cpu.NextCycle();
+        cpu.IsInstructionBoundary.Should().BeTrue("11 T-states and two wait states");
+    }
+
+    /// <summary>
     ///  A snapshot taken inside an instruction resumes to the same bus activity and result.
     /// </summary>
     [TestMethod]

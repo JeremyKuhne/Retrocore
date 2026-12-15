@@ -193,6 +193,14 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         };
 
     /// <summary>
+    ///  Gets the port of the output cycle whose wait state the next T-state runs, sampling WAIT before it writes, or
+    ///  null. A device that holds WAIT for its own write, as the SN76489A's READY does, asserts it from here; while
+    ///  WAIT holds the write, this stays the same and <see cref="IsHeld"/> is set.
+    /// </summary>
+    public ushort? OutputSamplingWait =>
+        _state.Cycle == Z80MachineCycle.OutputWrite && _state.T == 2 ? _state.Bus : null;
+
+    /// <summary>
     ///  Gets the elapsed T-states.
     /// </summary>
     public ulong CycleCount => _state.CycleCount;

@@ -41,7 +41,7 @@ export function registerStartMachine(context: vscode.ExtensionContext): void {
     const newest = async (): Promise<MachineEntry | undefined> => {
         const last = context.workspaceState.get<string>(lastMachineKey);
         const entry = last === undefined ? undefined : readEntry(last);
-        return entry !== undefined && entrySetup(entry) !== undefined ? entry : (await list())?.recent.find(file => file.problem === undefined);
+        return entry ?? (await list())?.recent.find(file => file.problem === undefined);
     };
 
     // A setup starts as a new recent quick start, with the cards and media changed while it was off, when it was.

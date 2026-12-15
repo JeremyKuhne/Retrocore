@@ -527,7 +527,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             entry = shown === undefined ? undefined : await find(shown);
             if (shown !== undefined && entry?.id === undefined) {
                 error(entry?.problem === undefined ? `${shown} is not there, or cannot be read as a machine.`
-                    : `${shown} cannot be read as a machine: ${entry.problem.replace(/(?<![.!?])$/, ".").replace(/^\.$/, "its file is not valid.")}`);
+                    : `${shown} cannot be read as a machine: ${entry.problem.replace(/(?<![.!?])$/, ".").replace(/^\s*\.$/, "its file is not valid.")}`);
                 return false;
             }
             if (entry === undefined && starred) {

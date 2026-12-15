@@ -1243,7 +1243,9 @@ After the reviews:
    machine files' second and third phases. Retrocore Desktop's machines become recent quick starts, each with its
    recovery id, in place of `desktop.machine`, `machineState`, `recoveryId` and `setAside`, which are not carried over
    ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)), with machine files' sixth phase; a library's lock comes
-   with their fifth.
+   with their fifth. **Mirror built 2026-12-15**, with machine files' fourth phase: the language server copies a cleanly
+   stopped machine file's journal into its `Unsaved\` folder as VS Code's session ends, and a launch on another PC takes
+   it in ([the rules](MachineFiles.md#whose-a-copy-is-and-what-a-crash-leaves)).
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.
 8. **Later.** Write-through, under [its conditions](#write-through); a `.d13` writer; WAV to CAS; the Altair's
    disks, which follow this model from the start.

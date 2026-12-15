@@ -73,9 +73,10 @@ public sealed class LisaDebugTargetTests
             target.InstructionSet.AddressMask.Should().Be(0xFF_FFFF);
             target.Peek(Entry).Should().Be(0x4E, "JMP's opcode, from the ROM");
             target.CallStack.Depth().Should().Be(0);
-            string[] rows = ["model", "rom", "memory", "chips", "sound", "disk", "profile", "parameterMemory"];
+            string[] deviceRows = ["disk", "profile", "serial", "parameterMemory"];
+            string[] rows = ["model", "rom", "memory", "chips", "sound", .. deviceRows];
             target.Hardware().Select(row => row.Id).Should().Equal(rows);
-            target.Devices.Select(device => device.Id).Should().Equal("floppy", "profile");
+            target.Devices.Select(device => device.Id).Should().Equal("floppy", "profile", "serialA", "serialB");
             ((string?)target.DisplayState(running: false)["sound"]).Should().Be("speaker");
             JsonObject sound = target.Requests["retro/sound"](new JsonObject { ["mode"] = "off" });
             ((string?)sound["mode"]).Should().Be("off");

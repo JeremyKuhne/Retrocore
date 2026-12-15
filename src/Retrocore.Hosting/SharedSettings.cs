@@ -49,7 +49,7 @@ internal static class SharedSettings
     internal static HashSet<string> Starred(string path)
     {
         HashSet<string> starred = [];
-        if (Read(path) is { } root && root["machines"]?["starred"] is JsonArray list)
+        if (Read(path) is { } root && root["machines"] is JsonObject machines && machines["starred"] is JsonArray list)
         {
             foreach (JsonNode? entry in list)
             {

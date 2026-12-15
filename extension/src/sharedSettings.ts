@@ -78,6 +78,9 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
 
     // The user values last seen, so that a change at the user level, and only one, is timed.
     const seen = new Map<Shared["key"], Value | undefined>(shared.map(setting => [setting.key, codeValue(setting).given]));
+    // The extension's own writes into VS Code while they are made: the user value before and the value written, either
+    // of which a configuration change may show until the write is done.
+    const writes = new Map<Shared["key"], { before: Value | undefined; written: Value | undefined }>();
     let disposed = false;
     let reportedError: string | undefined;
     let reportedFileWrite: string | undefined;
@@ -183,20 +186,25 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
 
         if (Object.keys(toCode).length > 0) {
             const configuration = vscode.workspace.getConfiguration(section);
-            for (const [key, value] of Object.entries(toCode) as [Shared["key"], Value][]) {
+            const entries = (Object.entries(toCode) as [Shared["key"], Value][]).map(([key, value]) => {
                 const setting = shared.find(entry => entry.key === key)!;
                 // The default is left as no value of the user's own.
                 const written = value === codeValue(setting).fallback ? undefined : value;
-                // Seen before it is written, so that the write is not timed as the user's change while one the user
-                // makes meanwhile is.
-                seen.set(key, written);
+                writes.set(key, { before: seen.get(key), written });
+                return { key, value, setting, written };
+            });
+            for (const { key, value, setting, written } of entries) {
+                // A change the user makes meanwhile keeps its time.
                 const timed = state.changed[key];
                 try {
                     await configuration.update(key, written, vscode.ConfigurationTarget.Global);
+                    writes.delete(key);
+                    seen.set(key, written);
                     reportedCodeWrite = undefined;
                     state.base[key] = value;
                     if (state.changed[key] === timed) delete state.changed[key];
                 } catch (thrown) {
+                    for (const entry of entries) writes.delete(entry.key);
                     seen.set(key, codeValue(setting).given);
                     const message = thrown instanceof Error ? thrown.message : String(thrown);
                     if (reportedCodeWrite !== message) {
@@ -232,6 +240,8 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
         if (!event.affectsConfiguration(section)) return;
         for (const setting of shared) {
             const given = codeValue(setting).given;
+            const write = writes.get(setting.key);
+            if (write !== undefined && (given === write.before || given === write.written)) continue;
             if (seen.get(setting.key) !== given) {
                 seen.set(setting.key, given);
                 state.changed[setting.key] = Date.now();

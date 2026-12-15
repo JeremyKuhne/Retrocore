@@ -256,8 +256,9 @@ public sealed class MediaReferencesTests
         File.WriteAllBytes(image, Bytes(9));
         File.SetLastWriteTimeUtc(image, DateTime.UtcNow.AddMinutes(1));
         start.LibraryImagesChanged().Should().BeTrue();
-        start.LibraryImagesChanged().Should().BeFalse("it was seen");
+        start.LibraryImagesChanged().Should().BeTrue("until the file keeps its hash");
         start.Keep(captured, Folders).Should().BeTrue();
+        start.LibraryImagesChanged().Should().BeFalse("the file keeps its hash");
         ((string?)MachineFile.Read(path).State?["media"]?["disk1"]?["sha256"]).Should().Be(Sha256(image));
 
         MachineLibrary library = new(new RetrocorePlaces(Folders), _ => false, _ => false);

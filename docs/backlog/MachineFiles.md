@@ -490,33 +490,32 @@ configuration's recovery id only then, as the configuration no longer launches w
    plan's](MediaPersistence.md#phases) sixth phase. Done when a machine's folder copied to a PC with no journal for it
    starts with its unsaved media, changed, and a machine in a git repository is never mirrored.
 
-   **Started 2026-12-15.** The references are built:
-   [`MediaReferences`](../../src/Retrocore.Hosting/MediaReferences.cs) finds a drive's image as its entry refers to
-   it, in a library, relative or absolute, and says how the machine refers to an image it puts in a drive: as its own in
-   its folder, in a library when it is in one, relative within its git repository, else by its full path.
-   [`MediaLibrary`](../../src/Retrocore.Hosting/MediaLibrary.cs) finds the libraries (each data folder's `Software` and
-   `locations.json`'s `libraries`), names each by its `library.retrocore`, else by its data folder or folder, reports two
-   of one name, and finds an image by its hash among the library's images with its extension whose bytes are on the PC,
-   so a search does not download a library OneDrive keeps in the cloud. A launch or the off machine puts each image in
-   where it is found, says one that cannot be found and leaves its drive as the launch gives it, and, when it writes the
-   file, writes an image found by its hash into it; several with the hash are named in the Debug Console, and none is chosen. A save of a
-   library image writes its new hash into the file, and Save as Machine... refers to a launch's images as the machine
-   would. `MediaReferencesTests` checks them. `library.retrocore`'s hash is not updated yet: its items come with
-   [phase 5](#phases). An image is found by its path first and by its hash only when the path is gone, as above, so
-   two libraries one name stands for on two PCs give whatever image each has at the path: a data folder shared between
-   PCs whose default data folders differ is `Software` on one and named for its folder on the other, unless its
-   `library.retrocore` names it.
-5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only and locked libraries in the
-   default lock, and inserting from a library. Done when a library of a few hundred images browses without reading
-   them, inserting a disk finds it by title, and a locked library's disk loads locked.
-6. **Retrocore Desktop.** Opening and writing machine files, the file association, its list of machines and recent
-   quick starts, and the shared `media` settings, which give it a history setting of its own. This is its plan's
-   [phase 3](Desktop.md#phase-3-machine-files-and-media) for machine files. Its machines and those it sets aside are
-   recent quick starts rather than `settings.json`'s, with **Save as Machine...**; the old `desktop` keys are not read
-   ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in VS Code opens
-   and runs in Retrocore Desktop with its unsaved media, and the reverse.
-7. **ROM libraries.** Finding dumps by hash before `RETROCORE_CACHE`. Done when a machine whose dumps are only in a
-   ROM library, under other names, starts with them, and a launch's explicit paths still win.
+   **Started 2026-12-15.** The references are built: [`MediaReferences`](../../src/Retrocore.Hosting/MediaReferences.cs)
+   finds a drive's image as its entry refers to it, in a library, relative or absolute, and says how the machine refers
+   to an image it puts in a drive: as its own in its folder, in a library when it is in one, relative within its git
+   repository, else by its full path. [`MediaLibrary`](../../src/Retrocore.Hosting/MediaLibrary.cs) finds the libraries
+   (each data folder's `Software` and `locations.json`'s `libraries`), names each by its `library.retrocore`, else by
+   its data folder or folder (by its full path at a drive's root), reports two of one name, and finds an image by its
+   hash among the library's images with its extension whose bytes are on the PC, so a search does not download a library
+   OneDrive keeps in the cloud. A launch or the off machine puts each image in where it is found, says one that cannot
+   be found and leaves its drive as the launch gives it, and, when it writes the file, writes an image found by its hash
+   into it; several with the hash are named in the Debug Console, and none is chosen. A save of a library image writes
+   its new hash into the file, and Save as Machine... refers to a launch's images as the machine would.
+   `MediaReferencesTests` checks them. `library.retrocore`'s hash is not updated yet: its items come with [phase
+   5](#phases). An image is found by its path first and by its hash only when the path is gone, as above, so two
+   libraries one name stands for on two PCs give whatever image each has at the path: a data folder shared between PCs
+   whose default data folders differ is `Software` on one and named for its folder on the other, unless its
+   `library.retrocore` names it. 5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only
+   and locked libraries in the default lock, and inserting from a library. Done when a library of a few hundred images
+   browses without reading them, inserting a disk finds it by title, and a locked library's disk loads locked. 6.
+   **Retrocore Desktop.** Opening and writing machine files, the file association, its list of machines and recent quick
+   starts, and the shared `media` settings, which give it a history setting of its own. This is its plan's [phase
+   3](Desktop.md#phase-3-machine-files-and-media) for machine files. Its machines and those it sets aside are recent
+   quick starts rather than `settings.json`'s, with **Save as Machine...**; the old `desktop` keys are not read
+   ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in VS Code opens and runs in Retrocore Desktop
+   with its unsaved media, and the reverse. 7. **ROM libraries.** Finding dumps by hash before `RETROCORE_CACHE`. Done
+   when a machine whose dumps are only in a ROM library, under other names, starts with them, and a launch's explicit
+   paths still win.
 
 ## Decided 2026-12-11
 

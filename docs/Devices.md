@@ -392,19 +392,20 @@ A drive's entry in a machine file refers to its image in one of three ways
 "Apple II/dos33.dsk", "sha256": "…" }`, the library's name, the path inside it and the image's SHA-256. The libraries
 are each data folder's `Software` and the folders `locations.json`'s `libraries` names
 ([MediaLibrary.cs](../src/Retrocore.Hosting/MediaLibrary.cs)), each named by its `library.retrocore`'s `name`, else the
-default data folder's `Software`, another data folder's by that data folder's name, and any other by its own folder's;
-two of one name are said, and the second is not used. So the machine works on a PC whose library is on another drive; a
-data folder shared between PCs that is the default on one and not on the other is named alike on both only when its
-`library.retrocore` names it. An image no longer at its path is looked for in its library by its hash, among the images
-with its extension whose bytes are on the PC (not in the cloud only) and not hidden, not past a symbolic link or
-junction: one found goes in the drive, and for a launch that writes the file its new path is written into it; several
-are named in the Debug Console and none is chosen. **Relative**: to the machine's folder, as its own
-`Disks/Scratch.woz`, or within its git repository, `../disks/build.dsk`, so the folder or repository can be copied
-anywhere. **Absolute**: any other, which is one PC's. An image that cannot be found is said, and its drive is as the
-launch gives it; the file keeps the entry. When the machine puts an image in a drive, the file refers to it as its own
-when it is in the machine's folder, in a library when it is in one, relative when the two are in one git repository, and
-by its full path otherwise; and a save of an image in a library writes its new hash into the file, though nothing else
-changed. A machine saved from a launch's (**Save as Machine...**) refers to its images in the same ways.
+default data folder's `Software`, another data folder's by that data folder's name, and any other by its own folder's,
+or by its full path at a drive's root; two of one name are said, and the second is not used. So the machine works on a
+PC whose library is on another drive; a data folder shared between PCs that is the default on one and not on the other
+is named alike on both only when its `library.retrocore` names it. An image no longer at its path is looked for in its
+library by its hash, among the images with its extension whose bytes are on the PC (not in the cloud only) and not
+hidden or in a hidden folder, not past a symbolic link or junction: one found goes in the drive, and for a launch that
+writes the file its new path is written into it; several are named in the Debug Console and none is chosen.
+**Relative**: to the machine's folder, as its own `Disks/Scratch.woz`, or within its git repository,
+`../disks/build.dsk`, so the folder or repository can be copied anywhere. **Absolute**: any other, which is one PC's. An
+image that cannot be found is said, and its drive is as the launch gives it; the file keeps the entry. When the machine
+puts an image in a drive, the file refers to it as its own when it is in the machine's folder, in a library when it is
+in one, relative when the two are in one git repository, and by its full path otherwise; and a save of an image in a
+library writes its new hash into the file, though nothing else changed. A machine saved from a launch's (**Save as
+Machine...**) refers to its images in the same ways.
 
 A checkpoint waits for a drive that is writing (the Disk II in its write mode, a floppy controller in a write command,
 a recorder recording, a block device just after it wrote a block), letting the machine run, for up to five seconds;

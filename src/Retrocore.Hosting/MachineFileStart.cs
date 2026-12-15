@@ -162,7 +162,7 @@ internal sealed record MachineFileStart(
             }
         }
 
-        start.LibraryImagesChanged();
+        start.SeeLibraryImages();
         return start;
     }
 
@@ -170,11 +170,17 @@ internal sealed record MachineFileStart(
     private readonly Dictionary<string, (long Length, DateTime Written)?> _libraryImages = [];
 
     /// <summary>
-    ///  Gets whether an image in a library the machine was launched with was written since this was last asked, as by a
-    ///  save, so the file is to keep its new hash though the machine's configuration is the same.
+    ///  Gets whether an image in a library the machine was launched with was written since the file last kept its
+    ///  hash, as by a save, so the file is to keep its new hash though the machine's configuration is the same.
     /// </summary>
     /// <returns>Whether one was.</returns>
-    internal bool LibraryImagesChanged()
+    internal bool LibraryImagesChanged() => LibraryImages(see: false);
+
+    // Records the library images' lengths and times as the file keeps them.
+    private void SeeLibraryImages() => LibraryImages(see: true);
+
+    // Whether a library image changed since it was seen, and, when asked, sees each as it is now.
+    private bool LibraryImages(bool see)
     {
         bool changed = false;
         foreach ((string drive, JsonNode? entry) in File.State?["media"] as JsonObject ?? [])
@@ -188,7 +194,7 @@ internal sealed record MachineFileStart(
 
             (long, DateTime)? stamp = ImageHashes.Stamp(image);
             if (_libraryImages.TryGetValue(image, out (long, DateTime)? seen) && seen != stamp) { changed = true; }
-            _libraryImages[image] = stamp;
+            if (see) { _libraryImages[image] = stamp; }
         }
 
         return changed;
@@ -226,7 +232,9 @@ internal sealed record MachineFileStart(
         }
 
         now.TakeState(captured, folders, WorkspaceFolder, References);
-        return now.Save(Path);
+        bool written = now.Save(Path);
+        SeeLibraryImages();
+        return written;
     }
 
     // Writes the paths a launch found images at by their hash into the file, read again first, as Keep does, so what was

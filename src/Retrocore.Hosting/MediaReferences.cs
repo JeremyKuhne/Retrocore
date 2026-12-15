@@ -17,8 +17,8 @@ namespace Retrocore.Hosting;
 ///   <item>
 ///    <b>In a library</b>: <c>{ "library": "Software", "path": "Apple II/dos33.dsk", "sha256": "…" }</c>, the library's
 ///    name (<see cref="MediaLibrary"/>), the path inside it and the image's SHA-256. Each PC's <c>locations.json</c>
-///    says where the library is. A path that no longer resolves is found again by its hash within the library, and the
-///    machine file is updated; several images with the hash are named, and none is chosen.
+///    says where the library is. A path that no longer resolves is found again by its hash within the library, and a
+///    launch that writes the machine file updates it; several images with the hash are named, and none is chosen.
 ///   </item>
 ///   <item>
 ///    <b>Relative</b>: to the machine's folder, as its own <c>Disks/Scratch.woz</c>, or a repository's

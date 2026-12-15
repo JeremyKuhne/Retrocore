@@ -3059,7 +3059,8 @@ internal sealed partial class DebugSession
         }
 
         // Once changed, every change is written, a change back included; a library image saved changes its hash, which
-        // the file keeps, though the configuration is the same, and a write that failed is tried again.
+        // the file keeps, though the configuration is the same, and a write that failed is tried again at the next change
+        // the drives show.
         if (_machineFileLaunched is not null)
         {
             bool same = captured.ToJsonString() == _machineFileLaunched;

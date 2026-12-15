@@ -505,7 +505,8 @@ internal sealed partial class MachineFile
     }
 
     // A drive's entry as it goes in the file: the file's own, with the captured lock and no older writeProtected, when
-    // its image is the captured one; otherwise the captured image, as the references refer to it.
+    // its image is the captured one; otherwise a captured image's full path as the references refer to it, and an entry
+    // that is already a reference as it is given.
     private static JsonNode? Medium(JsonNode? was, JsonNode? captured, PlaceFolders folders, string? workspaceFolder, MediaReferences? references)
     {
         if (captured is not JsonObject entry) { return captured?.DeepClone(); }
@@ -526,7 +527,11 @@ internal sealed partial class MachineFile
                 kept["sha256"] = sha256;
             }
         }
-        else if (references is not null && entry["path"] is JsonValue capturedPath && capturedPath.TryGetValue(out string? image))
+        else if (references is not null
+            && !MediaReferences.InLibrary(entry)
+            && entry["path"] is JsonValue capturedPath
+            && capturedPath.TryGetValue(out string? image)
+            && System.IO.Path.IsPathFullyQualified(image))
         {
             kept = references.Refer(image);
         }

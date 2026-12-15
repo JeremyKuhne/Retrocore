@@ -30,8 +30,8 @@ namespace Retrocore.Hosting;
 ///  </list>
 ///  <para>
 ///   An image the machine puts in a drive is referred to as its machine file's own when it is in the machine's folder,
-///   as in a library when it is in one, relative when the machine and the image are in one git repository, and by its
-///   full path otherwise.
+///   as in a library when it is a file in one, relative when the machine and the image are in one git repository, and
+///   by its full path otherwise.
 ///  </para>
 /// </remarks>
 internal sealed class MediaReferences

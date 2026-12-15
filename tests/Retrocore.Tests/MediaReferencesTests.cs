@@ -283,6 +283,30 @@ public sealed class MediaReferencesTests
 
         Json(MachineFile.Read((string?)made["path"] ?? "").State?["media"]?["disk1"]).Should().Be(
             $$"""{"library":"Software","path":"Work/work.dsk","sha256":"{{Sha256(image)}}","lock":false}""");
+
+        // A machine's state as a machine file has it keeps its references.
+        JsonObject asFiled = new()
+        {
+            ["media"] = new JsonObject
+            {
+                ["disk1"] = new JsonObject
+                {
+                    ["library"] = "Software",
+                    ["path"] = "Work/work.dsk",
+                    ["sha256"] = Sha256(image),
+                },
+            },
+        };
+
+        JsonObject copied = library.Create(new JsonObject
+        {
+            ["name"] = "Copied",
+            ["machine"] = "apple2-iie",
+            ["machineState"] = asFiled,
+        });
+
+        Json(MachineFile.Read((string?)copied["path"] ?? "").State?["media"]?["disk1"]).Should().Be(
+            $$"""{"library":"Software","path":"Work/work.dsk","sha256":"{{Sha256(image)}}"}""");
     }
 
     /// <summary>

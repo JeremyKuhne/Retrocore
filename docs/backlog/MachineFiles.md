@@ -492,15 +492,15 @@ configuration's recovery id only then, as the configuration no longer launches w
 
    **Started 2026-12-15.** The references are built: [`MediaReferences`](../../src/Retrocore.Hosting/MediaReferences.cs)
    finds a drive's image as its entry refers to it, in a library, relative or absolute, and says how the machine refers
-   to an image it puts in a drive: as its own in its folder, in a library when it is in one, relative within its git
-   repository, else by its full path. [`MediaLibrary`](../../src/Retrocore.Hosting/MediaLibrary.cs) finds the libraries
-   (each data folder's `Software` and `locations.json`'s `libraries`), names each by its `library.retrocore`, else by
-   its data folder or folder (by its full path at a drive's root), reports two of one name, and finds an image by its
-   hash among the library's images with its extension whose bytes are on the PC, so a search does not download a library
-   OneDrive keeps in the cloud. A launch or the off machine puts each image in where it is found, says one that cannot
-   be found and leaves its drive as the launch gives it, and, when it writes the file, writes an image found by its hash
-   into it; several with the hash are named in the Debug Console, and none is chosen. A save of a library image writes
-   its new hash into the file, and Save as Machine... refers to a launch's images as the machine would.
+   to an image it puts in a drive: as its own in its folder, in a library when it is a file in one, relative within its
+   git repository, else by its full path. [`MediaLibrary`](../../src/Retrocore.Hosting/MediaLibrary.cs) finds the
+   libraries (each data folder's `Software` and `locations.json`'s `libraries`), names each by its `library.retrocore`,
+   else by its data folder or folder (by its full path at a drive's root), reports two of one name, and finds an image
+   by its hash among the library's images with its extension whose bytes are on the PC, so a search does not download a
+   library OneDrive keeps in the cloud. A launch or the off machine puts each image in where it is found, says one that
+   cannot be found and leaves its drive as the launch gives it, and, when it writes the file, writes an image found by
+   its hash into it; several with the hash are named with the launch's problems, and none is chosen. A save of a library
+   image writes its new hash into the file, and Save as Machine... refers to a launch's images as the machine would.
    `MediaReferencesTests` checks them. `library.retrocore`'s hash is not updated yet: its items come with [phase
    5](#phases). An image is found by its path first and by its hash only when the path is gone, as above, so two
    libraries one name stands for on two PCs give whatever image each has at the path: a data folder shared between PCs

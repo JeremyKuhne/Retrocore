@@ -31,6 +31,10 @@ namespace Retrocore.Machines.Chips;
 ///   after each restart, and doesn't invert the chip's output, which a mix from 0 to 1 doesn't show; so this one serves
 ///   both. The A's READY output, low for 32 of its clocks after each write, is the board's to wire.
 ///  </para>
+///  <para>
+///   The noise register follows MAME 0.289's <c>sn76496.cpp</c> (BSD-3-Clause, copyright holder Nicola Salmoria),
+///   whose license THIRD-PARTY-NOTICES carries.
+///  </para>
 /// </remarks>
 public sealed class Sn76489
 {

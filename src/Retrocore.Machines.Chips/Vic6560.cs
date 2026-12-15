@@ -48,6 +48,10 @@ namespace Retrocore.Machines.Chips;
 ///   The voices' periods and the noise are MAME's, but a tone takes up a frequency written within its half wave only
 ///   at the next half, and the mix is in proportion to the volume where MAME's follows the chip's DAC.
 ///  </para>
+///  <para>
+///   What this takes from MAME follows the rewrite of <c>mos6560.cpp</c> on MAME's master branch, after 0.289
+///   (BSD-3-Clause, copyright holder Curt Coder), whose license THIRD-PARTY-NOTICES carries.
+///  </para>
 /// </remarks>
 public sealed class Vic6560 : IVideoSource
 {

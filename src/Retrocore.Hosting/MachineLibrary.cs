@@ -152,7 +152,8 @@ internal sealed class MachineLibrary
     /// <returns>The machine, as <see cref="Entry"/> gives it.</returns>
     /// <exception cref="ArgumentException">The name, machine, id, run or folder is not one.</exception>
     /// <exception cref="IOException">
-    ///  The file cannot be written, or <c>locations.json</c>, which names the default data folder, cannot be read.
+    ///  The file cannot be written, or, with no <c>folder</c> given, <c>locations.json</c>, which names the default data
+    ///  folder, cannot be read.
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
     internal JsonObject Create(JsonObject args)
@@ -247,13 +248,34 @@ internal sealed class MachineLibrary
         {
             RefuseInUse(file);
 
-            // Renamed before the new name is written, so a rename that fails leaves the file as it was, and one whose
-            // write fails is finished by the same request again.
+            // Renamed before the new name is written, so a rename that fails leaves the file as it was; a write that fails
+            // after it puts the file back where it was, so the same request can be made again.
             Rename(path, renamed);
+            try
+            {
+                file.Save(renamed);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                try
+                {
+                    Rename(renamed, path);
+                }
+                catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
+                {
+                    throw new IOException(
+                        $"{file.Name} could not be written, and its file stays at {renamed} under its old name: {exception.Message}",
+                        exception);
+                }
+
+                throw;
+            }
+
+            return Entry(renamed, SharedSettings.Starred(_places.Settings));
         }
 
-        file.Save(renamed);
-        return Entry(renamed, SharedSettings.Starred(_places.Settings));
+        file.Save(path);
+        return Entry(path, SharedSettings.Starred(_places.Settings));
     }
 
     /// <summary>
@@ -269,8 +291,8 @@ internal sealed class MachineLibrary
     /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
     /// <exception cref="InvalidOperationException">The file is of a newer format than this version writes.</exception>
     /// <exception cref="IOException">
-    ///  The machine cannot be moved, is running, or <c>locations.json</c>, which names the default data folder, cannot
-    ///  be read.
+    ///  The machine cannot be moved or is running, or, with no <c>folder</c> given, <c>locations.json</c>, which names the
+    ///  default data folder, cannot be read.
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">The machine cannot be moved.</exception>
     internal JsonObject Keep(JsonObject args)
@@ -296,7 +318,17 @@ internal sealed class MachineLibrary
         string folder = FolderOf(target);
         MoveFolder(from, folder);
         string moved = Path.Join(folder, Path.GetFileName(path));
-        if (!PathComparer.Equals(moved, target)) { File.Move(moved, target); }
+        if (PathComparer.Equals(moved, target)) { return Entry(target, SharedSettings.Starred(_places.Settings)); }
+        try
+        {
+            File.Move(moved, target);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Moved, though its file keeps the quick start's name: still the machine, in its own folder.
+            return Entry(moved, SharedSettings.Starred(_places.Settings));
+        }
+
         return Entry(target, SharedSettings.Starred(_places.Settings));
     }
 
@@ -417,7 +449,7 @@ internal sealed class MachineLibrary
         {
             locations = Locations.Load(_places.LocationsFile);
         }
-        catch (Exception exception) when (exception is InvalidDataException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             throw new IOException($"Retrocore cannot read locations.json, which names the default data folder: {exception.Message}", exception);
         }
@@ -456,11 +488,12 @@ internal sealed class MachineLibrary
         .Select(folder => MachineFiles(folder, depth: 0).FirstOrDefault())
         .OfType<string>();
 
-    // The recent quick starts' folders, newest first.
+    // The recent quick starts' folders, newest first: each named by its id, so a folder a move left behind is not one.
     private IEnumerable<string> RecentFolders()
     {
         if (!Directory.Exists(RecentFolder)) { return []; }
         return new DirectoryInfo(RecentFolder).EnumerateDirectories()
+            .Where(folder => RecoveryJournal.IsId(folder.Name))
             .OrderByDescending(folder => folder.LastWriteTimeUtc)
             .Select(folder => folder.FullName);
     }
@@ -517,7 +550,7 @@ internal sealed class MachineLibrary
         string head = dot < 0 ? safe : safe[..dot];
         string device = head.ToUpperInvariant();
         bool reserved = device is "CON" or "PRN" or "AUX" or "NUL"
-            || (device.Length == 4 && device[..3] is "COM" or "LPT" && device[3] is (>= '1' and <= '9') or '¹' or '²' or '³');
+            || (device.Length == 4 && device[..3] is "COM" or "LPT" && device[3] is (>= '0' and <= '9') or '¹' or '²' or '³');
 
         return reserved ? head + "_" + safe[head.Length..] : safe;
     }
@@ -580,7 +613,15 @@ internal sealed class MachineLibrary
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 // The folder is in use or cannot be renamed: the file keeps its old name too, so the two stay alike.
-                Move(File.Move, inFolder, path);
+                try
+                {
+                    Move(File.Move, inFolder, path);
+                }
+                catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
+                {
+                    throw new IOException($"{folder} could not be renamed, and its machine file stays named {inFolder}.", exception);
+                }
+
                 throw;
             }
         }
@@ -622,28 +663,38 @@ internal sealed class MachineLibrary
         }
 
         // Renamed beside itself first, which fails while any file in it is open, so a copy is never left beside a quick
-        // start that could not go; a copy that fails is taken away and the quick start put back.
+        // start that could not go; a copy that fails is taken away, as far as it can be, and the quick start put back.
+        // The renamed folder is no recent quick start, whose folders are named by id, so one left behind by a delete
+        // that fails is not listed again.
         string leaving = $"{from}.{Guid.NewGuid():N}.leaving";
         Directory.Move(from, leaving);
         try
         {
             Copy(leaving, to);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch
         {
             try
             {
                 if (Directory.Exists(to)) { Directory.Delete(to, recursive: true); }
             }
-            finally
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                Directory.Move(leaving, from);
+                // What could not be taken away stays; putting the quick start back matters more.
             }
 
+            Directory.Move(leaving, from);
             throw;
         }
 
-        Directory.Delete(leaving, recursive: true);
+        try
+        {
+            Directory.Delete(leaving, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The machine is moved; what is left of its old folder is not listed, and can go by hand.
+        }
 
         static void Copy(string from, string to)
         {

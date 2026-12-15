@@ -409,6 +409,8 @@ public sealed class MachineLibraryTests
     [DataRow("con", "con_")]
     [DataRow("COM1.disk", "COM1_.disk")]
     [DataRow("lpt²", "lpt²_")]
+    [DataRow("COM0", "COM0_")]
+    [DataRow("LPT0.x", "LPT0_.x")]
     [DataRow("Console", "Console")]
     [DataRow("...", "Machine")]
     public void NamesBecomeFileNames(string name, string expected) => Assert.AreEqual(expected, MachineLibrary.FileName(name));

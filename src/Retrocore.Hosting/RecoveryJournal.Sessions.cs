@@ -227,6 +227,12 @@ internal sealed partial class RecoveryJournal
     ///  Gets whether a session holds a machine's journal now, as a running machine's does: its lock stays taken past a
     ///  glance.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A lock that cannot be opened for another reason, as one another program holds, also counts as in use, so a
+    ///   machine that may be running is never moved.
+    ///  </para>
+    /// </remarks>
     /// <param name="id">The machine's recovery id.</param>
     /// <returns>Whether it is in use; false when it has no journal.</returns>
     /// <exception cref="ArgumentException">The id is not one.</exception>

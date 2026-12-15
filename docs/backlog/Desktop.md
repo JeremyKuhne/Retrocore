@@ -277,7 +277,7 @@ What the views turned up:
 
 The app opens and writes `.machine.retrocore` files and shares settings, the recovery journal and the history, as those
 plans' phases land. This is where the two hosts are tested against each other. Its machine and those it sets aside are
-recent quick starts, each of which **Save as Machine...** keeps ([decided 2026-12-11](#decided-2026-12-11)); its old
+recent quick starts, any of which **Save as Machine...** moves into a data folder ([decided 2026-12-11](#decided-2026-12-11)); its old
 settings' machines are not carried over ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)). Machine files'
 [sixth phase](MachineFiles.md#phases) says when that is done.
 
@@ -327,4 +327,4 @@ Decided by the user with [machine files](MachineFiles.md#decided-2026-12-11)' op
 - **`Retrocore.Hosting` comes next**, before machine files' first phase, which builds on it.
 - **Its machines become recent quick starts** when it moves onto machine files, with **Save as Machine...** offered for
   the one it was showing. (Since [2026-12-14](MachineFiles.md#decided-2026-12-14) nothing is carried over from its old
-  settings, and Save as Machine... keeps any of them.)
+  settings, and Save as Machine... moves any of them into a data folder.)

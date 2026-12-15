@@ -180,7 +180,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     const coleco = machineById("colecovision");
     assert.deepEqual(coleco?.cartridgeFormats, ["col", "rom", "bin"]);
     assert.deepEqual(coleco?.diskFormats, [], "the ColecoVision's games are cartridges");
-    assert.deepEqual(coleco?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(coleco?.choices.map(choice => [choice.option, choice.default]), [["video", "ntsc"], ["superGameModule", false], ["sound", "speaker"]], "as the launch defaults them");
 });
 
 test("a launch configuration finds its catalog machine as the host reads its model", () => {

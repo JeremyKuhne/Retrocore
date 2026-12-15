@@ -23,7 +23,11 @@ namespace Retrocore.Machines.Coleco;
 ///   control port), writes to <c>$C0</c>-<c>$DF</c> select the joystick halves, writes to <c>$E0</c>-<c>$FF</c> go to
 ///   the sound chip and reads there are the controllers (A1 clear the first, set the second). Every other read is
 ///   <c>$FF</c>, as MAME's ColecoVision reads its unmapped ports, <c>$00</c>-<c>$7F</c> (the expansion port's)
-///   among them.
+///   among them, but for a Super Game Module's <c>$52</c>.
+///  </para>
+///  <para>
+///   A Super Game Module in the expansion port takes writes to ports <c>$50</c>, <c>$51</c>, <c>$53</c> and
+///   <c>$7F</c> and answers reads of <c>$52</c>, and its RAM, where enabled, covers OS7 and the console's RAM.
 ///  </para>
 /// </remarks>
 public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
@@ -41,12 +45,23 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     /// <param name="roms">The ROM.</param>
     /// <param name="video">The video display processor's model: the 9928A, or the 9929A for a PAL machine.</param>
-    internal ColecoBus(ColecoRoms roms, Tms9918Model video)
+    /// <param name="superGameModule">Whether a Super Game Module is in the expansion port.</param>
+    internal ColecoBus(ColecoRoms roms, Tms9918Model video, bool superGameModule = false)
     {
         _os7 = roms.Os7.ToArray();
         Video = new(video, ColecoTiming.VideoClocksPerCycle);
         Typing = new(Controller1);
+        if (superGameModule)
+        {
+            SuperGameModule = new();
+            Audio.Expansion = SuperGameModule.Chip;
+        }
     }
+
+    /// <summary>
+    ///  Gets the Super Game Module in the expansion port, or null for none.
+    /// </summary>
+    public ColecoSuperGameModule? SuperGameModule { get; }
 
     /// <summary>
     ///  Gets the video display processor.
@@ -85,29 +100,47 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ColecoCartridge? Cartridge { get; set; }
 
     /// <inheritdoc/>
-    public byte Read(ushort address) => Area(address) switch
+    public byte Read(ushort address) => AreaAt(address) switch
     {
-        ColecoMemoryArea.Rom => _os7[address],
-        ColecoMemoryArea.Ram => _ram[address & (RamSize - 1)],
         ColecoMemoryArea.Cartridge => Cartridge?.Read(address - 0x8000) ?? 0xFF,
-        _ => 0
+        ColecoMemoryArea area => ReadBelowCartridge(area, address)
     };
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
-        if (Area(address) == ColecoMemoryArea.Ram) { _ram[address & (RamSize - 1)] = value; }
+        switch (AreaAt(address))
+        {
+            case ColecoMemoryArea.Ram:
+                _ram[address & (RamSize - 1)] = value;
+                break;
+            case ColecoMemoryArea.ModuleRam when SuperGameModule is { } module:
+                module.Write(address, value);
+                break;
+        }
     }
 
     /// <summary>
-    ///  Reads memory without side effects.
+    ///  Reads memory without side effects: a bank-switching cartridge keeps its bank.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The byte.</returns>
-    public byte Peek(ushort address) => Read(address);
+    public byte Peek(ushort address) => AreaAt(address) switch
+    {
+        ColecoMemoryArea.Cartridge => Cartridge?.Peek(address - 0x8000) ?? 0xFF,
+        ColecoMemoryArea area => ReadBelowCartridge(area, address)
+    };
 
     /// <summary>
-    ///  Gets what an address reaches.
+    ///  Gets what an address reaches now: the console's area, or the Super Game Module's RAM where it is enabled.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The area.</returns>
+    public ColecoMemoryArea AreaAt(ushort address) =>
+        SuperGameModule is { } module && module.Covers(address) ? ColecoMemoryArea.ModuleRam : Area(address);
+
+    /// <summary>
+    ///  Gets what an address reaches in the console's own map, without an expansion.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
@@ -119,6 +152,15 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         _ => ColecoMemoryArea.Cartridge
     };
 
+    // Everything but the cartridge, which reads without side effects.
+    private byte ReadBelowCartridge(ColecoMemoryArea area, ushort address) => area switch
+    {
+        ColecoMemoryArea.Rom => _os7[address],
+        ColecoMemoryArea.Ram => _ram[address & (RamSize - 1)],
+        ColecoMemoryArea.ModuleRam when SuperGameModule is { } module => module.Read(address),
+        _ => 0
+    };
+
     /// <inheritdoc/>
     public byte In(ushort port)
     {
@@ -127,7 +169,7 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         {
             0xA0 => (low & 1) == 0 ? Video.ReadData() : Video.ReadStatus(),
             0xE0 => ((low & 2) == 0 ? Controller1 : Controller2).Read(KeypadMode),
-            _ => 0xFF
+            _ => SuperGameModule?.In(low) ?? 0xFF
         };
     }
 
@@ -157,6 +199,9 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             case 0xE0:
                 Audio.Chip.Write(value);
                 break;
+            case < 0x80:
+                SuperGameModule?.Out(low, value);
+                break;
         }
     }
 
@@ -171,7 +216,12 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Resets the video display processor; the RAM keeps what it holds.
+    ///  Resets the video display processor, the cartridge's bank and the Super Game Module; the RAM keeps what it holds.
     /// </summary>
-    internal void Reset() => Video.Reset();
+    internal void Reset()
+    {
+        Video.Reset();
+        Cartridge?.Reset();
+        SuperGameModule?.Reset();
+    }
 }

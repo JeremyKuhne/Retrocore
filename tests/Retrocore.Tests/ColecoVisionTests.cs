@@ -61,15 +61,22 @@ public class ColecoVisionTests
     }
 
     /// <summary>
-    ///  A cartridge is 1 byte to 32K.
+    ///  A cartridge without bank switching is 1 byte to 32K, and an image is at most 2M.
     /// </summary>
     [TestMethod]
     public void CartridgeSizes()
     {
         Action empty = () => _ = new ColecoCartridge([]);
         empty.Should().Throw<ArgumentException>();
-        Action large = () => _ = new ColecoCartridge(new byte[ColecoCartridge.MaximumSize + 1]);
-        large.Should().Throw<ArgumentException>();
+        Action large = () => _ = new ColecoCartridge(new byte[ColecoCartridge.MaximumImageSize + 1]);
+        large.Should().Throw<ArgumentException>().WithMessage("A cartridge image is 1 byte to 2048K*");
+        new ColecoCartridge(new byte[0xC000]).IsBanked.Should().BeTrue("three 16K banks switch");
+        new ColecoCartridge(new byte[0xBFFF]).IsBanked.Should().BeFalse("two whole banks don't");
+        Action standard = () => _ = new ColecoCartridge(
+            new byte[ColecoCartridge.MaximumSize + 1],
+            ColecoCartridgeKind.Standard);
+
+        standard.Should().Throw<ArgumentException>().WithMessage("*without bank switching*");
         new ColecoCartridge(new byte[ColecoCartridge.MaximumSize]).Size.Should().Be(0x8000);
         Action os7 = () => _ = new ColecoRoms(new byte[0x1000]);
         os7.Should().Throw<ArgumentException>();

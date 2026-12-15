@@ -161,8 +161,9 @@ internal sealed partial class ColecoDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Bytes from <c>$8000</c> become the cartridge, over what it held, and bytes at <c>$6000</c>-<c>$7FFF</c> go
-    ///   into RAM, which repeats through them; bytes anywhere else are refused.
+    ///   Bytes from <c>$8000</c> become the cartridge, over what it held (refused over one that switches banks), and
+    ///   bytes at <c>$6000</c>-<c>$7FFF</c> go into RAM, which repeats through them (or a Super Game Module's RAM, once
+    ///   a program has enabled it); bytes anywhere else are refused.
     ///  </para>
     /// </remarks>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -236,15 +237,22 @@ internal sealed partial class ColecoDebugTarget
         new(
             "cartridge",
             "Cartridge",
-            CartridgeName ?? "none",
-            "The launch's cartridge, from $8000; a program loaded there goes over it."),
+            CartridgeText(),
+            "The launch's cartridge, from $8000 up to 32K; a program loaded there goes over one that doesn't switch "
+                + "banks. Over 32K, its size picks a MegaCart (16K banks, switched from three) or, at 1M or 2M, an X-in-1 "
+                + "(32K games)."),
+        new(
+            "expansion",
+            "Expansion",
+            _machine.Bus.SuperGameModule is null ? "none" : "Super Game Module",
+            "The launch's superGameModule: 32K of RAM over OS7 and the RAM where enabled, and an AY-3-8910."),
         new("video", "Video", VideoName, "Its interrupt is the Z80's NMI."),
         new(
             "sound",
             "Sound",
-            SoundMode == "off" ? "off" : "SN76489A",
-            "Three tones and a noise channel, at the Z80's clock divided by 16; the launch's sound option: speaker or "
-                + "off."),
+            SoundMode == "off" ? "off" : _machine.Bus.SuperGameModule is null ? "SN76489A" : "SN76489A, AY-3-8910",
+            "Three tones and a noise channel, at the Z80's clock divided by 16 (and the Super Game Module's three tones "
+                + "and noise); the launch's sound option: speaker or off."),
         new("joysticks", "Controllers", JoysticksText(), "Typed 0-9, * and # press the first controller's keypad.")
     ];
 
@@ -275,13 +283,33 @@ internal sealed partial class ColecoDebugTarget
 
     private string VideoName => IsPal ? "TMS9929A" : "TMS9928A";
 
+    // The cartridge's name, with its board and size where it switches banks.
+    private string CartridgeText()
+    {
+        if (CartridgeName is not { } name) { return "none"; }
+        return _machine.Bus.Cartridge switch
+        {
+            { IsBanked: false } => name,
+            { Kind: ColecoCartridgeKind.MegaCart } cartridge => $"{name} (MegaCart, {cartridge.Size / 1024}K)",
+            { Kind: ColecoCartridgeKind.XIn1 } cartridge =>
+                $"{name} (X-in-1, {cartridge.Size / ColecoCartridge.MaximumSize} games)",
+            _ => name
+        };
+    }
+
     // Puts bytes in the cartridge at an offset, over what it held.
     private void LoadCartridge(int offset, ReadOnlySpan<byte> bytes)
     {
         ColecoCartridge? old = _machine.Bus.Cartridge;
+        if (old is { IsBanked: true })
+        {
+            throw new ArgumentException(
+                "A program can't go over a bank-switching cartridge; leave cartridge out to load it at $8000.");
+        }
+
         int size = Math.Max(old?.Size ?? 0, offset + bytes.Length);
         byte[] image = new byte[size];
-        for (int index = 0; index < size; index++) { image[index] = old?.Read(index) ?? 0xFF; }
+        for (int index = 0; index < size; index++) { image[index] = old?.Peek(index) ?? 0xFF; }
         bytes.CopyTo(image.AsSpan(offset));
         _machine.Bus.Cartridge = new(image);
         CartridgeName ??= "loaded program";

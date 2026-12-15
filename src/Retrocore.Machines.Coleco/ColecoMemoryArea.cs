@@ -27,5 +27,11 @@ public enum ColecoMemoryArea
     /// <summary>
     ///  The cartridge, at <c>$8000</c>-<c>$FFFF</c>.
     /// </summary>
-    Cartridge
+    Cartridge,
+
+    /// <summary>
+    ///  The Super Game Module's RAM, where it is enabled: 8K at <c>$0000</c>-<c>$1FFF</c> and 24K at
+    ///  <c>$2000</c>-<c>$7FFF</c>.
+    /// </summary>
+    ModuleRam
 }

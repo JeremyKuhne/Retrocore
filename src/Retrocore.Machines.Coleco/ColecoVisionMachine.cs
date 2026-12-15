@@ -23,7 +23,8 @@ namespace Retrocore.Machines.Coleco;
 ///  <para>
 ///   The machine follows MAME 0.289's <c>coleco.cpp</c> (BSD-3-Clause, copyright holders Mike Balfour, Ben Bruscella,
 ///   Sean Young and Frank Palazzolo), <c>coleco_m.cpp</c> (the first three) and its cartridge slot's <c>std.cpp</c>
-///   and <c>exp.cpp</c> (Curt Coder), whose license THIRD-PARTY-NOTICES carries.
+///   and <c>exp.cpp</c> (Curt Coder), whose license THIRD-PARTY-NOTICES carries; the bank-switching cartridges and
+///   the Super Game Module name their own.
 ///  </para>
 /// </remarks>
 public sealed class ColecoVisionMachine
@@ -40,11 +41,15 @@ public sealed class ColecoVisionMachine
     /// </summary>
     /// <param name="roms">OS7.</param>
     /// <param name="video">The video display processor: the 9928A (NTSC), or the 9929A for a PAL machine.</param>
+    /// <param name="superGameModule">Whether a Super Game Module is in the expansion port.</param>
     /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
     /// <exception cref="ArgumentException">
     ///  <paramref name="video"/> is the 9918A, which no ColecoVision had.
     /// </exception>
-    public ColecoVisionMachine(ColecoRoms roms, Tms9918Model video = Tms9918Model.Tms9928A)
+    public ColecoVisionMachine(
+        ColecoRoms roms,
+        Tms9918Model video = Tms9918Model.Tms9928A,
+        bool superGameModule = false)
     {
         ArgumentNullException.ThrowIfNull(roms);
         if (video is not (Tms9918Model.Tms9928A or Tms9918Model.Tms9929A))
@@ -52,7 +57,7 @@ public sealed class ColecoVisionMachine
             throw new ArgumentException("A ColecoVision has a TMS9928A or TMS9929A.", nameof(video));
         }
 
-        Bus = new(roms, video);
+        Bus = new(roms, video, superGameModule);
         Processor = new(Bus);
 
         // The video display processor starts where MAME's does, a Z80 clock on: MAME's Z80 takes an NMI raised within
@@ -131,8 +136,8 @@ public sealed class ColecoVisionMachine
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
-    ///  Resets the Z80, the video display processor and the board's wait logic, as the reset button does; the RAM and
-    ///  the video display processor's memory keep what they hold.
+    ///  Resets the Z80, the video display processor, the board's wait logic, the cartridge's bank and the Super Game
+    ///  Module, as the reset button does; the RAM and the video display processor's memory keep what they hold.
     /// </summary>
     public void Reset()
     {
@@ -211,7 +216,7 @@ public sealed class ColecoVisionMachine
 
     byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
-    int IMachine.MemoryArea(uint address) => (int)ColecoBus.Area((ushort)address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.AreaAt((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((ColecoMemoryArea)area);
@@ -264,22 +269,23 @@ public sealed class ColecoVisionMachine
     void IAudioSource.Flush() => Bus.Audio.Flush();
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(uint address) => ColecoBus.Area((ushort)address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.AreaAt((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(uint address) => ColecoBus.Area((ushort)address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.AreaAt((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The slot reads nothing without a cartridge, or past a cartridge's end.
+    ///   The slot reads nothing without a cartridge, or past the end of a cartridge without bank switching.
     ///  </para>
     /// </remarks>
     MemoryKind IMemoryInspection.KindAt(uint address)
     {
-        ColecoMemoryArea area = ColecoBus.Area((ushort)address);
+        ColecoMemoryArea area = Bus.AreaAt((ushort)address);
         bool empty = area == ColecoMemoryArea.Cartridge
-            && (Bus.Cartridge is not { } cartridge || (ushort)address - 0x8000 >= cartridge.Size);
+            && (Bus.Cartridge is not { } cartridge
+                || (!cartridge.IsBanked && (ushort)address - 0x8000 >= cartridge.Size));
 
         return empty ? MemoryKind.None : Kind(area);
     }
@@ -291,7 +297,8 @@ public sealed class ColecoVisionMachine
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(uint address) => ColecoBus.Area((ushort)address) == ColecoMemoryArea.Ram;
+    bool IMemoryInspection.CanPoke(uint address) =>
+        Bus.AreaAt((ushort)address) is ColecoMemoryArea.Ram or ColecoMemoryArea.ModuleRam;
 
     /// <inheritdoc/>
     void IMemoryInspection.Poke(uint address, byte value)
@@ -306,7 +313,7 @@ public sealed class ColecoVisionMachine
 
     private static MemoryKind Kind(ColecoMemoryArea area) => area switch
     {
-        ColecoMemoryArea.Ram => MemoryKind.Ram,
+        ColecoMemoryArea.Ram or ColecoMemoryArea.ModuleRam => MemoryKind.Ram,
         ColecoMemoryArea.Expansion => MemoryKind.None,
         _ => MemoryKind.Rom
     };

@@ -47,7 +47,9 @@ public sealed class ColecoDebugTargetTests
             target.Peek(0x8004).Should().Be(3, "the second file follows the first");
             target.CartridgeName.Should().Be("game.1, game.2");
             target.Hardware().Select(row => row.Id).Should().Equal(
-                "model", "rom", "memory", "cartridge", "video", "sound", "joysticks");
+                "model", "rom", "memory", "cartridge", "expansion", "video", "sound", "joysticks");
+
+            target.Hardware()[4].Value.Should().Be("none");
 
             JsonObject state = target.DisplayState(running: false);
             ((string?)state["machine"]).Should().Be("colecovision");
@@ -177,6 +179,57 @@ public sealed class ColecoDebugTargetTests
         target.Machine.Run(2 * ColecoTyping.HoldCycles);
         target.PendingKeys.Should().Be(0);
         first.IsPressed(ColecoButton.Pound).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  <c>superGameModule</c> puts the module in the expansion port, and the hardware lists it and its sound chip; a
+    ///  cartridge over 32K is a MegaCart, named with its size where it switches banks, and a program can't go over
+    ///  one that does.
+    /// </summary>
+    [TestMethod]
+    public void LaunchTakesTheSuperGameModuleAndAMegaCart()
+    {
+        string folder = RomFolder("", "313_10031-4005_73108a.u2");
+        try
+        {
+            string game = Path.Join(folder, "mega.rom");
+            File.WriteAllBytes(game, new byte[0x10000]);
+            using ColecoDebugTarget target = ColecoDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["cartridge"] = game,
+                ["superGameModule"] = true,
+                ["controllers"] = false
+            });
+
+            target.Machine.Bus.SuperGameModule.Should().NotBeNull();
+            target.Machine.Bus.Cartridge?.Kind.Should().Be(ColecoCartridgeKind.MegaCart);
+            Dictionary<string, string> rows = target.Hardware().ToDictionary(row => row.Id, row => row.Value);
+            rows["expansion"].Should().Be("Super Game Module");
+            rows["sound"].Should().Be("SN76489A, AY-3-8910");
+            rows["cartridge"].Should().Be("mega.rom (MegaCart, 64K)");
+
+            Action load = () => target.Load(0x8000, [0x00]);
+            load.Should().Throw<ArgumentException>().WithMessage("A program can't go over a bank-switching cartridge*");
+
+            File.WriteAllBytes(game, new byte[0xA000]);
+            using ColecoDebugTarget small = ColecoDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["cartridge"] = game,
+                ["controllers"] = false
+            });
+
+            small.Machine.Bus.Cartridge?.IsBanked.Should().BeFalse("a 40K MegaCart has two whole banks");
+            small.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("mega.rom");
+            small.Load(0x8000, [0x5A]);
+            small.Peek(0x8000).Should().Be(0x5A, "a program goes over a cartridge that doesn't switch banks");
+            small.Machine.Bus.Cartridge?.Size.Should().Be(0xA000);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     // A target from the synthetic OS7, with game controllers off.

@@ -25,8 +25,8 @@ internal sealed partial class ColecoDebugTarget
     /// <summary>
     ///  Builds a ColecoVision from a launch's arguments: OS7, the cartridge in <c>cartridge</c> (a file, or a list of
     ///  files put together in order, as MAME's software list splits them), <c>video</c> <c>ntsc</c> (the default) or
-    ///  <c>pal</c>, <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave
-    ///  game controllers out.
+    ///  <c>pal</c>, <c>superGameModule</c> true to put a Super Game Module in the expansion port, <c>sound</c>
+    ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -62,7 +62,11 @@ internal sealed partial class ColecoDebugTarget
             () => throw new ArgumentException(
                 $"The ColecoVision needs {RomsNeeded}: set romDirectory or {RomVariable}."));
 
-        ColecoVisionMachine machine = new(roms, pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9928A);
+        ColecoVisionMachine machine = new(
+            roms,
+            pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9928A,
+            args.Bool("superGameModule") ?? false);
+
         ColecoDebugTarget target = new(machine);
         if (LoadCartridge(args) is { } cartridge)
         {

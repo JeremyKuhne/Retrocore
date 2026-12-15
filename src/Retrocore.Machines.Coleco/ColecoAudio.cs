@@ -7,18 +7,21 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Coleco;
 
 /// <summary>
-///  The ColecoVision's sound: the SN76489A at the Z80's 3.579545 MHz, mono, at 48 kHz.
+///  The ColecoVision's sound: the SN76489A at the Z80's 3.579545 MHz, with a Super Game Module's AY-3-8910 at half
+///  that, mono, at 48 kHz.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each sample is the chip's output averaged over the sample's time. The chip starts silent, every attenuation 15,
-///   where MAME's starts at full volume; OS7 silences it at once.
+///   Each sample is the chips' output averaged over the sample's time. The SN76489A starts silent, every attenuation
+///   15, where MAME's starts at full volume; OS7 silences it at once. With the AY-3-8910, each of the seven channels
+///   (the SN76489A's four and the AY-3-8910's three) weighs the same in the mix.
 ///  </para>
 /// </remarks>
 public sealed class ColecoAudio
 {
     private readonly PcmIntegrator _pcm;
     private int _divider;
+    private bool _expansionTick;
 
     /// <summary>
     ///  Creates the sound output.
@@ -34,6 +37,11 @@ public sealed class ColecoAudio
     ///  Gets the sound chip.
     /// </summary>
     public Sn76489 Chip { get; } = new();
+
+    /// <summary>
+    ///  Gets or sets the expansion port's sound chip, a Super Game Module's, or null for none.
+    /// </summary>
+    public Ay38910? Expansion { get; set; }
 
     /// <summary>
     ///  Gets the sample rate in hertz.
@@ -55,7 +63,8 @@ public sealed class ColecoAudio
     public void Flush() => _pcm.Flush();
 
     /// <summary>
-    ///  Runs one Z80 clock: the chip steps every 16th, and the clock's output goes to the sample.
+    ///  Runs one Z80 clock: the SN76489A steps every 16th, the AY-3-8910 takes every second as its input clock, and
+    ///  the clock's output goes to the sample.
     /// </summary>
     internal void Tick()
     {
@@ -65,6 +74,14 @@ public sealed class ColecoAudio
             Chip.Tick();
         }
 
-        _pcm.Tick(_pcm.Listening ? Chip.Output : 0);
+        if (Expansion is not { } expansion)
+        {
+            _pcm.Tick(_pcm.Listening ? Chip.Output : 0);
+            return;
+        }
+
+        _expansionTick = !_expansionTick;
+        if (_expansionTick) { expansion.Tick(); }
+        _pcm.Tick(_pcm.Listening ? ((Chip.Output * 4) + (expansion.Output * 3)) / 7 : 0);
     }
 }

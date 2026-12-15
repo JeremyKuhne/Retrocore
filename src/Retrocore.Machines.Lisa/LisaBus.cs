@@ -174,7 +174,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         ParallelVia = new Via6522(ViaClock);
         Cops = new LisaCops(copRom, KeyboardVia);
         Floppy = new LisaFloppyController(floppyRom, floppyStateProm, KeyboardVia, ParallelVia);
-        ProFile = new LisaProFilePort(ParallelVia, KeyboardVia, () => (long)_clock, ProFileActivityClocks);
+        long second = (long)LisaMachine.ClocksPerSecond;
+        ProFile = new LisaProFilePort(ParallelVia, KeyboardVia, () => (long)_clock, ProFileActivityClocks, second);
         Reset();
     }
 
@@ -274,6 +275,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         Video.RunTo(clocks);
         Scc.RunTo(clocks);
+
+        // When the drive finishes a block, BSY/ rises on the VIA cycle that reaches it.
+        long? driveReady = ProFile.Drive.ReadyTime;
         _clock = clocks;
         long cycles = (long)(clocks / ClocksPerViaCycle);
         while (true)
@@ -283,6 +287,12 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             ulong floppy = Floppy.NextCycleClock;
             if (via <= cop && via <= floppy && via != ulong.MaxValue)
             {
+                if (driveReady is { } ready && (long)via >= ready)
+                {
+                    driveReady = null;
+                    ProFile.LinesChanged();
+                }
+
                 ViaClock.Advance();
                 Audio.Tick(KeyboardVia.CB2Output, (KeyboardVia.PortBOutput >> 1) & LisaAudio.LoudestVolume);
             }

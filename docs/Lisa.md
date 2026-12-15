@@ -49,10 +49,11 @@ the debug host is used, or the folder `sdkRoms` names, such as the repository's 
 | `screen` | `white` (the default), `green` or `amber`. |
 
 The machine starts with the power off. The launch runs until the COP turns the power on, about 75 ms with Apple's
-firmware, and the 68000 takes its reset exception, then stops at the boot ROM's entry, `$FE00F6` with revision H.
-With a ProFile that holds a system, the boot ROM boots from it; with only a floppy disk, from the disk. A ProFile the
-Office System was installed on starts again only with the parameter memory its installer set up (without it the system
-stops with error 10738, no driver for the boot device), so keep a `parameterMemory` file with it.
+firmware, and the 68000 takes its reset exception, then stops at the boot ROM's entry, `$FE00F6` with revision H. With
+a ProFile that holds a system, the boot ROM boots from it; with only a floppy disk, from the disk. The ProFile takes a
+real one's time for each block: its seek, half a turn of the disk and the block's sector. A ProFile the Office System
+was installed on starts again only with the parameter memory its installer set up (without it the system stops with
+error 10738, no driver for the boot device), so keep a `parameterMemory` file with it.
 
 A launch's program (`source` or `program`) loads into main memory at its physical address, `$020000` by default,
 past the MMU, and the PC is set to that address. It runs from there only once a segment maps that memory. In setup mode,

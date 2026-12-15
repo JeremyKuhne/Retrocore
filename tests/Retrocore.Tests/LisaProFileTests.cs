@@ -33,7 +33,7 @@ public class LisaProFileTests
     /// <summary>
     ///  The boot ROM's read of a block through the port: a handshake answered 1 takes the six command bytes, a second
     ///  answered 2 reads the block, and the Lisa takes the four status bytes, the 20 tags and the 512 data bytes, one
-    ///  for each CA2 pulse; BSY/ is low on PB1 and CA1 only while the drive answers.
+    ///  for each CA2 pulse; BSY/ is low on PB1 and CA1 while the drive answers and while it reads the block.
     /// </summary>
     [TestMethod]
     public void ReadsABlockWithItsTagsFirst()
@@ -132,6 +132,52 @@ public class LisaProFileTests
         byte[] block = new byte[4 + 532];
         for (int i = 0; i < block.Length; i++) { block[i] = drive.ReadData(); }
         block.Should().Equal([0, 0, 0, 0, .. plain.AsSpan(512, 512), .. new byte[20]]);
+    }
+
+    /// <summary>
+    ///  Given its clock's rate, the drive keeps BSY up after the acknowledgement for its seek, half a revolution and a
+    ///  sector (16 a track at 3,600 rpm): a block on track 0 takes 8.33 + 1.04 ms, a block one track out (64 blocks
+    ///  on) adds a track's seek, the 5 MB drive's 180 ms average times 3 over its 152 tracks, and the identification
+    ///  block takes only the sector's time. A handshake begun while it works is answered once it is done.
+    /// </summary>
+    [TestMethod]
+    public void BlocksTakeTheDrivesTime()
+    {
+        long now = 0;
+        const long Second = 1_000_000;
+        ProFileDrive drive = new("profile", "ProFile", "card", () => now, activityTime: 1, ticksPerSecond: Second);
+        drive.Insert(new TaggedBlockDevice(9728, 20), "test", "raw");
+
+        long ReadTime(uint block)
+        {
+            byte[] command = [0x00, (byte)(block >> 16), (byte)(block >> 8), (byte)block, 0x0A, 0x03];
+            Exchange(drive, ProFileDrive.ReadyForCommand, command);
+            Exchange(drive, ProFileDrive.ReadResponse, []);
+            drive.Busy.Should().BeTrue();
+            long ready = drive.ReadyTime ?? 0;
+            now = ready - 1;
+            drive.Busy.Should().BeTrue();
+            now = ready;
+            drive.Busy.Should().BeFalse();
+            drive.ReadyTime.Should().Be(ready, "only settling ends the work");
+            drive.Settle();
+            drive.ReadyTime.Should().BeNull();
+            return ready;
+        }
+
+        long start = now;
+        ReadTime(5).Should().Be(start + 8_333 + 1_041);
+        start = now;
+        ReadTime(64).Should().Be(start + (180_000 * 3 / 152) + 8_333 + 1_041);
+        start = now;
+        ReadTime(ProFileDrive.IdentificationBlock).Should().Be(start + 1_041);
+
+        Exchange(drive, ProFileDrive.ReadyForCommand, [0x00, 0x00, 0x00, 0x00, 0x0A, 0x03]);
+        Exchange(drive, ProFileDrive.ReadResponse, []);
+        drive.SetCommand(high: true);
+        drive.Busy.Should().BeTrue();
+        now = drive.ReadyTime ?? 0;
+        drive.ReadData().Should().Be(ProFileDrive.ReadyForCommand, "a handshake is answered once the block is done");
     }
 
     /// <summary>
@@ -251,6 +297,22 @@ public class LisaProFileTests
         Write(bus, DirectionA, 0xFF);
         Write(bus, PortA, 0x55);
         Write(bus, PortB, LisaProFilePort.CommandLine);
+        if (response is ProFileDrive.ReadResponse or ProFileDrive.WriteDataResponse)
+        {
+            // BSY/ stays low while the drive reaches the block, and rises, with CA1, on the first VIA cycle at or
+            // after it is done, with no access to the VIA, also when the bus first runs to a time between VIA cycles
+            // and the debugger peeks at the VIA there.
+            (Read(bus, PortB) & LisaProFilePort.BusyLine).Should().Be(0);
+            bus.ProFile.Drive.ReadyTime.Should().NotBeNull();
+            long ready = bus.ProFile.Drive.ReadyTime ?? 0;
+            bus.RunTo((ulong)ready - 1);
+            bus.ParallelVia.CA1.Should().BeFalse();
+            bus.RunTo((ulong)ready);
+            bus.Peek(0xFC_D901, supervisor: true);
+            bus.RunTo((ulong)ready + LisaBus.ClocksPerViaCycle - 1);
+            bus.ParallelVia.CA1.Should().BeTrue();
+        }
+
         (Read(bus, PortB) & LisaProFilePort.BusyLine).Should().NotBe(0);
         bus.ParallelVia.CA1.Should().BeTrue();
 
@@ -278,13 +340,14 @@ public class LisaProFileTests
 
     private static byte Read(LisaBus bus, byte register)
     {
-        bus.Read(0xFC_D900 + (register * 8u), s_lower, out ushort value).Should().Be(BusResponse.Peripheral);
+        bus.Read(0xFC_D900 + (register * 8u), s_lower, out ushort value).Ending.Should().Be(BusEnding.Peripheral);
         return (byte)value;
     }
 
+    // Once the bus has run, an access waits for the E clock, so only how it ends is checked.
     private static void Write(LisaBus bus, byte register, byte value) =>
-        bus.Write(0xFC_D900 + (register * 8u), s_lower, value).Should().Be(BusResponse.Peripheral);
+        bus.Write(0xFC_D900 + (register * 8u), s_lower, value).Ending.Should().Be(BusEnding.Peripheral);
 
     private static void WriteKeyboard(LisaBus bus, byte register, byte value) =>
-        bus.Write(0xFC_DD80 + (register * 2u), s_lower, value).Should().Be(BusResponse.Peripheral);
+        bus.Write(0xFC_DD80 + (register * 2u), s_lower, value).Ending.Should().Be(BusEnding.Peripheral);
 }

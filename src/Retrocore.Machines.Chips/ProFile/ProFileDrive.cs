@@ -38,8 +38,17 @@ namespace Retrocore.Machines.Chips.ProFile;
 ///   A block is 532 bytes on the disk, which the host splits into 512 of data and 20 of tags. Apple II and III hosts
 ///   take the data first and the tags after; the Lisa takes the tags first, which <c>tagsFirst</c> sets. The tags are
 ///   kept when the image is an <see cref="ITaggedBlockDevice"/> with 20-byte tags, and otherwise read as zeros and
-///   are lost when written. The drive answers at once, with no seek or rotation time. With no image it is not
-///   connected, which the host's interface reports.
+///   are lost when written. With no image it is not connected, which the host's interface reports.
+///  </para>
+///  <para>
+///   Given the clock's ticks a second, a read or write keeps BSY up after the host's acknowledgement for as long as
+///   the drive would take, from Apple's specifications (technical note 1128): 16 sectors a track at 3,600 rpm on 4
+///   surfaces, with an average seek of 180 ms over the 5 MB drive's 152 tracks (85 ms over the 10 MB drive's 306).
+///   A block's track is its number over 64, 16 sectors on each surface; a seek takes the average seek's share for
+///   each track it crosses, the average seek crossing a third of the tracks; then half a revolution to reach the
+///   sector, as the sector order isn't known, and a sector's time to read or write it. Its identification block takes
+///   only the sector's time. Without the clock's rate, as for the Apple II's and Apple III's cards, the drive answers
+///   at once.
 ///  </para>
 /// </remarks>
 public sealed class ProFileDrive : IBlockStorage, IMediumSlot
@@ -90,10 +99,21 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     private const int BufferLength = StatusLength + DataLength + TagLength;
     private const byte OperationFailed = 0x01;
 
+    // The drive's geometry and timing: Apple's technical note 1128.
+    private const int SectorsPerTrack = 16;
+    private const int Surfaces = 4;
+    private const int RevolutionsPerMinute = 3600;
+    private const uint FiveMegabyteBlocks = 0x2600;
+    private const int FiveMegabyteTracks = 152;
+    private const int TenMegabyteTracks = 306;
+    private const int FiveMegabyteAverageSeekMilliseconds = 180;
+    private const int TenMegabyteAverageSeekMilliseconds = 85;
+
     private readonly byte[] _buffer = new byte[BufferLength];
     private readonly Func<long> _clock;
     private readonly long _activityTime;
     private readonly bool _tagsFirst;
+    private readonly long _ticksPerSecond;
 
     private IBlockDevice? _image;
     private string _label = "";
@@ -107,6 +127,8 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     private uint? _lastBlock;
     private bool _lastWrite;
     private long _lastTime = long.MinValue;
+    private long _readyTime;
+    private int _track;
 
     /// <summary>
     ///  Creates a drive with no image.
@@ -127,6 +149,10 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     ///  The image formats the host saves the drive's image to, or null for the same as <paramref name="formats"/>; with
     ///  none, the drive doesn't offer to save.
     /// </param>
+    /// <param name="ticksPerSecond">
+    ///  The clock's ticks a second, for the drive's seek, rotation and transfer times, or 0 for a drive that answers
+    ///  at once.
+    /// </param>
     public ProFileDrive(
         string id,
         string name,
@@ -135,9 +161,12 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
         long activityTime,
         bool tagsFirst = false,
         IReadOnlyList<string>? formats = null,
-        IReadOnlyList<string>? saveFormats = null)
+        IReadOnlyList<string>? saveFormats = null,
+        long ticksPerSecond = 0)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentOutOfRangeException.ThrowIfNegative(ticksPerSecond);
+        _ticksPerSecond = ticksPerSecond;
         Id = id;
         _clock = clock;
         _activityTime = activityTime;
@@ -206,9 +235,18 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     public bool Connected => _image is not null;
 
     /// <summary>
-    ///  Gets whether BSY is high: the ProFile is in a handshake, its response on the port.
+    ///  Gets whether BSY is high: the ProFile is in a handshake, its response on the port, or is reading or writing a
+    ///  block.
     /// </summary>
-    public bool Busy => _phase == ProFilePhase.Responding;
+    public bool Busy => Current is ProFilePhase.Responding or ProFilePhase.Working;
+
+    /// <summary>
+    ///  Gets the time, in the clock's unit, when the block the drive is reading or writing is done and BSY drops, or
+    ///  null when it isn't working on one. A time already reached stays until the drive is settled
+    ///  (<see cref="Settle"/>) or its data or CMD is next taken, so a host that runs to it can follow BSY dropping
+    ///  then.
+    /// </summary>
+    public long? ReadyTime => _phase == ProFilePhase.Working ? _readyTime : null;
 
     /// <summary>
     ///  Gets whether CMD is high, as the host last set it.
@@ -297,11 +335,13 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     }
 
     /// <summary>
-    ///  Resets the ProFile's controller, as the host's reset line does: it forgets any exchange and drops BSY.
+    ///  Resets the ProFile's controller, as the host's reset line does: it forgets any exchange and drops BSY, and its
+    ///  timing takes the heads as on track 0.
     /// </summary>
     public void Reset()
     {
         _phase = ProFilePhase.Idle;
+        _track = 0;
         _pointer = 0;
         _answer = 0;
     }
@@ -316,6 +356,13 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
         if (high == CommandLine) { return; }
         CommandLine = high;
         if (!Connected) { return; }
+        Settle();
+        if (_phase == ProFilePhase.Working)
+        {
+            // The drive answers a handshake once it is done (Settle).
+            return;
+        }
+
         if (high)
         {
             Raise();
@@ -327,11 +374,14 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     }
 
     /// <summary>
-    ///  Reads the port: the response during a handshake, otherwise the next byte of the buffer.
+    ///  Reads the port: the response during a handshake, 0 while the drive works on a block, otherwise the next byte of
+    ///  the buffer.
     /// </summary>
     /// <returns>The byte.</returns>
     public byte ReadData()
     {
+        Settle();
+        if (_phase == ProFilePhase.Working) { return 0; }
         if (_phase == ProFilePhase.Responding) { return _response; }
         if (_pointer >= BufferLength) { return 0; }
         return _buffer[_pointer++];
@@ -342,15 +392,22 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     ///  which <see cref="ReadData"/> then returns.
     /// </summary>
     /// <returns>The byte.</returns>
-    public byte PeekData() =>
-        _phase == ProFilePhase.Responding ? _response : _pointer < BufferLength ? _buffer[_pointer] : (byte)0;
+    public byte PeekData() => Current switch
+    {
+        ProFilePhase.Working => 0,
+        ProFilePhase.Responding => _phase == ProFilePhase.Working ? ReadyForCommand : _response,
+        _ => _pointer < BufferLength ? _buffer[_pointer] : (byte)0
+    };
 
     /// <summary>
-    ///  Writes the port: the host's answer during a handshake, otherwise the next byte of the buffer.
+    ///  Writes the port: the host's answer during a handshake, nothing while the drive works on a block, otherwise the
+    ///  next byte of the buffer.
     /// </summary>
     /// <param name="value">The byte.</param>
     public void WriteData(byte value)
     {
+        Settle();
+        if (_phase == ProFilePhase.Working) { return; }
         if (_phase == ProFilePhase.Responding)
         {
             _answer = value;
@@ -414,16 +471,58 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
                 break;
             case ReadResponse:
                 Read(_command.Block);
-                _phase = ProFilePhase.Result;
+                Work(_command.Block);
                 break;
             case WriteResponse or WriteVerifyResponse:
                 _phase = ProFilePhase.WriteData;
                 break;
             case WriteDataResponse:
                 Write(_command.Block);
-                _phase = ProFilePhase.Result;
+                Work(_command.Block);
                 break;
         }
+    }
+
+    // The block is read or written, its result in the buffer; BSY stays up for the drive's time to reach and pass it.
+    private void Work(uint block)
+    {
+        _phase = ProFilePhase.Result;
+        if (_ticksPerSecond == 0) { return; }
+
+        bool ten = BlockCount > FiveMegabyteBlocks;
+        int tracks = ten ? TenMegabyteTracks : FiveMegabyteTracks;
+        long revolution = _ticksPerSecond * 60 / RevolutionsPerMinute;
+        long sector = revolution / SectorsPerTrack;
+        long time = sector;
+        if (block < BlockCount)
+        {
+            int track = (int)Math.Min(block / (SectorsPerTrack * Surfaces), (uint)(tracks - 1));
+            int seekMilliseconds = ten ? TenMegabyteAverageSeekMilliseconds : FiveMegabyteAverageSeekMilliseconds;
+            long averageSeek = _ticksPerSecond * seekMilliseconds / 1000;
+            time += (averageSeek * Math.Abs(track - _track) * 3 / tracks) + (revolution / 2);
+            _track = track;
+        }
+
+        _readyTime = _clock() + time;
+        _phase = ProFilePhase.Working;
+    }
+
+    // The phase as it is now, without changing it: a read or write whose time has passed is done, and answering a
+    // handshake the host started meanwhile (with ReadyForCommand, as Raise does from Result).
+    private ProFilePhase Current => _phase != ProFilePhase.Working || _clock() < _readyTime
+        ? _phase
+        : CommandLine ? ProFilePhase.Responding : ProFilePhase.Result;
+
+    /// <summary>
+    ///  Ends a read or write whose time has passed, as the drive does when it drops BSY, answering a handshake the host
+    ///  started meanwhile. Taking the drive's data or setting CMD does it first; reading <see cref="Busy"/> and
+    ///  <see cref="PeekData"/> only show it.
+    /// </summary>
+    public void Settle()
+    {
+        if (_phase != ProFilePhase.Working || _clock() < _readyTime) { return; }
+        _phase = ProFilePhase.Result;
+        if (CommandLine) { Raise(); }
     }
 
     private void Read(uint block)

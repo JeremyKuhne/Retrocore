@@ -1,10 +1,10 @@
 # The Apple Lisa 2
 
-Retrocore's Lisa 2 is [`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine.cs): Apple's 1984 Lisa, a 5 MHz
-68000 with 1 MB of memory behind an MMU, a 720-by-364 black-and-white screen, a keyboard and mouse read by a COP421, a
-400K Sony floppy drive run by a 6504, and a ProFile hard disk on the parallel port. It runs Apple's own ROMs, which you
-supply, and boots LisaTest and the Lisa Office System from disk images. This guide covers launching it under the
-debugger and what debugging it shows. [The plan](backlog/M68000-Lisa.md) has the hardware's details and what comes
+Retrocore's Lisa 2 is [`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine.cs): Apple's 1984 Lisa, a 5 MHz 68000
+with 1 MB of memory behind an MMU, a 720-by-364 black-and-white screen, a keyboard and mouse read by a COP421, a 400K
+Sony floppy drive run by a 6504, a ProFile hard disk on the parallel port, and a speaker. It runs Apple's own ROMs,
+which you supply, and boots LisaTest and the Lisa Office System from disk images. This guide covers launching it under
+the debugger and what debugging it shows. [The plan](backlog/M68000-Lisa.md) has the hardware's details and what comes
 next.
 
 ## Launching
@@ -42,6 +42,7 @@ the debug host is used, or the folder `sdkRoms` names, such as the repository's 
 | `profile` | The ProFile's disk: raw 532-byte blocks (each block's 20 tag bytes, then its 512 data bytes, in block order) or a DiskCopy 4.2 image with 20-byte tags. |
 | `parameterMemory` | A file that keeps the floppy disk controller's 1K of RAM between sessions, as the Lisa's battery does: parameter memory, where the boot ROM keeps the startup device and the Office System its configuration, is in it. When the file exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. The clock keeps the year as 0-15 from 1980, so the year moves by twelve years at a time into 1983-1994, which keeps the day of the year and leap years (but for a century year that isn't a leap year, such as 2100). |
+| `sound` | `speaker` (the default) or `off`: what the display panel plays, the speaker, which the keyboard VIA's CB2 tone drives at the volume on its PB1-PB3, 0 silent to 7 the loudest. Sound plays in time only at the machine's real speed. |
 | `bootSeconds` | How long to run before stopping, from the reset entry; without it, the launch stops at the entry. |
 | `screen` | `white` (the default), `green` or `amber`. |
 

@@ -146,7 +146,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      last ran with come back, as [Machine and Drives](#machine-and-drives) describes.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, and the Atari's BASIC revision, video standard, disk drives and sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives and sound, and the Lisa's sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its

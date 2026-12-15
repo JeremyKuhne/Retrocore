@@ -208,6 +208,11 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public CycleClock ViaClock { get; } = new();
 
     /// <summary>
+    ///  Gets the speaker, which the keyboard VIA's CB2 and PB1-PB3 drive, sampled each VIA cycle.
+    /// </summary>
+    public LisaAudio Audio { get; } = new();
+
+    /// <summary>
     ///  Gets the keyboard VIA, which talks to the keyboard, mouse and clock COP on port A and drives the speaker and
     ///  two parallel port lines. It interrupts at level 2.
     /// </summary>
@@ -273,6 +278,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             if (via <= cop && via <= floppy && via != ulong.MaxValue)
             {
                 ViaClock.Advance();
+                Audio.Tick(KeyboardVia.CB2Output, (KeyboardVia.PortBOutput >> 1) & LisaAudio.LoudestVolume);
             }
             else if (cop <= floppy && cop <= clocks)
             {

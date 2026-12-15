@@ -238,6 +238,16 @@ const petRam: MachineChoice = {
     default: 8
 };
 
+const lisaSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The keyboard VIA's CB2 tone, at its PB1-PB3 volume", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 const petSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1022,7 +1032,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: []
+        choices: [lisaSound]
     }
 ];
 

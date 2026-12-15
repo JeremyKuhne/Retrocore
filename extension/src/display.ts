@@ -210,7 +210,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800">
+<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa">
 <button id="sound" title="What you hear while the machine runs at its real speed: off, the speaker, or, with the Mockingboard in slot 4, the speaker and the Mockingboard (which slows emulation by about a quarter)">Sound: speaker</button>
 <label class="volume" title="The sound's volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -701,6 +701,7 @@ function showKeys(){
     document.getElementById('sound').title=three?'What you hear while the machine runs at its real speed: off, or the speaker and the DAC'
         :machine()==='pet'?'What you hear while the machine runs at its real speed: off, or the speaker on the user port, which the VIA drives'
         :machine()==='c64'?'What you hear while the machine runs at its real speed: off, or the three voices of the SID, through the TV'
+        :machine()==='lisa'?'What you hear while the machine runs at its real speed: off, or the speaker, which the keyboard VIA drives'
         :machine()==='vic20'?'What you hear while the machine runs at its real speed: off, or the three tones and noise of the VIC, through the TV'
         :'What you hear while the machine runs at its real speed: off, the speaker, or, with the Mockingboard in slot 4, the speaker and the Mockingboard (which slows emulation by about a quarter)';
     for(const button of [0,1]){

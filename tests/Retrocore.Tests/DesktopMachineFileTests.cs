@@ -80,10 +80,11 @@ public sealed class DesktopMachineFileTests
             session.Stop();
             session.WaitForMirrors(TimeSpan.FromSeconds(30)).Should().BeTrue();
             session.TakeOutputNotes().Should().BeEmpty();
+            File.Exists(Path.Join(Path.GetDirectoryName(path), UnsavedMirror.FolderName, UnsavedMirror.FileName))
+                .Should().BeTrue("a clean stop copies the unsaved media beside the machine file, before the app closes");
         }
 
         string unsaved = Path.Join(Path.GetDirectoryName(path), UnsavedMirror.FolderName, UnsavedMirror.FileName);
-        File.Exists(unsaved).Should().BeTrue("a clean stop copies the unsaved media beside the machine file");
         (Read(unsaved)["disks"] as JsonArray ?? []).Select(disk => disk?["drive"]?.GetValue<string>()).Should().Equal(Drive);
         user.Machines.MachineFile.Should().Be(path, "the app shows the machine it opened the next time it starts");
     }
@@ -301,6 +302,78 @@ public sealed class DesktopMachineFileTests
         session.ShowSetAside(id);
         session.MachineFile.Should().Be(moved);
         Media(State(session)).WriteProtected.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A quick start whose recovery journal another process has is not moved, as its journal would move with it.
+    /// </summary>
+    [TestMethod]
+    public void SaveAsMachineLeavesAMachineAnotherProcessRuns()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string quick;
+        using (MachineSession first = new(user.Settings, user.Machines))
+        {
+            Quiet(first);
+            quick = first.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        }
+
+        RecoveryJournal other = RecoveryJournal.Open(MachineFile.Read(quick).Id, [], "Another process")
+            ?? throw new InvalidOperationException("The journal was not opened.");
+
+        try
+        {
+            using MachineSession session = new(user.Settings, user.Machines);
+            Quiet(session);
+            session.MachineFile.Should().Be(quick);
+            session.Host.HasJournal.Should().BeFalse();
+            session.Invoking(shown => shown.SaveAsMachine(quick, "Taken")).Should().Throw<IOException>();
+            File.Exists(quick).Should().BeTrue();
+            session.MachineFile.Should().Be(quick);
+        }
+        finally
+        {
+            other.Release();
+        }
+    }
+
+    /// <summary>
+    ///  A <c>.retrocore</c> file that is not a machine file, as a library's <c>library.retrocore</c>, which the file
+    ///  association opens too, is not opened: the app says so and shows the machine it would have.
+    /// </summary>
+    [TestMethod]
+    public void ALibraryFileIsNotOpenedAsAMachine()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string library = Path.Join(s_root, $"library-{Guid.NewGuid():N}", "library.retrocore");
+        Directory.CreateDirectory(Path.GetDirectoryName(library) ?? s_root);
+        File.WriteAllText(library, "{}");
+        using MachineSession session = Open(user, library);
+        session.MachineFile.Should().NotBe(library);
+        session.TakeOutputNotes().Should().Contain(note => note.Contains("is not a machine file", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  A running machine left for another machine file is kept in its file as it was, with what changed since the app
+    ///  last wrote it, as a disk the machine was given without the app's own actions.
+    /// </summary>
+    [TestMethod]
+    public void ShowingAnotherMachineKeepsTheRunningOne()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
+        configuration["diskImage"] = Woz("left.woz");
+        string other = DataFolderMachine(user, "Other", Woz("other.woz"));
+        string second = Woz("second.woz");
+        using MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        Quiet(session);
+        string quick = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        session.Start();
+        session.Host.DeviceAction(Drive, "insert", new JsonObject { ["path"] = second });
+        session.Show(other);
+        session.MachineFile.Should().Be(other);
+        MachineFile file = MachineFile.Read(quick);
+        (file.State?["media"]?[Drive]?["path"]?.GetValue<string>()).Should().Be(second, file.ToText());
     }
 
     /// <summary>

@@ -334,8 +334,8 @@ A library is a folder of images, organized however its owner likes, with one `li
 Retrocore Desktop writes this file, keeping the keys outside `desktop` as they were, and keeps its own settings
 under `desktop`, which it writes whole. VS Code keeps its `retrocore.media.history.*` in step with `media.history`
 ([below](#settings-and-locations)) and sends them to the hosts with the extension's requests; Retrocore Desktop reads
-`media.history` as it starts and writes it from its Settings view (phase 6), and the checkpoint's interval is the hosts' own (30 seconds, or
-`RETROCORE_CHECKPOINT_SECONDS` for tests).
+`media.history` as it starts and writes it from its Settings view (phase 6), and the checkpoint's interval is the hosts'
+own (30 seconds, or `RETROCORE_CHECKPOINT_SECONDS` for tests).
 
 `locations.json`, local:
 
@@ -623,16 +623,19 @@ configuration's recovery id only then, as the configuration no longer launches w
    a background chain, which closing waits for. The pane's **Machines** section lists the starred machines, each data
    folder's and the recent quick starts, as the extension's Machines view does, with **Star**, **Show This Machine**,
    **Open Machine File...** and **Save as Machine...**, which moves a quick start, shown and off or set aside, into the
-   default data folder (`MachineLibrary.Keep`). The published app associates `*.machine.retrocore` with itself for the
-   user on Windows (`HKEY_CURRENT_USER\Software\Classes`, the default only when nothing else is), each time it starts.
+   default data folder (`MachineLibrary.Keep`). The published app associates `.retrocore`, the shell's extension for a
+   machine file, with itself for the user on Windows (`HKEY_CURRENT_USER\Software\Classes`, the default only when
+   nothing else is), each time it starts; a `.retrocore` that is not a machine file is said and not opened. Save As and
+   a tape's Record start in the machine's `Disks\` or `Tapes\`, as the extension's do.
    Its Settings view has **History** and **History size**, written to `media.history` in `settings.json`, which it reads
    as it starts. The old `desktop` keys are not read, and are dropped the next time the app writes its settings.
 
    `DesktopMachineFileTests` checks a machine made in VS Code (the language server's create, a debug session changing
    its disk) opening in the app with its disk changed and kept, a clean stop mirroring it, the app's quick start
    launching in the debug host with its disk changed, a copied folder starting on a PC with no journal, settings and
-   media written into the file, Save as Machine... of a quick start shown and of one set aside, stars, and a path
-   given with other separators; `DesktopRecoveryTests` the journal across switches and crashes;
+   media written into the file, Save as Machine... of a quick start shown and of one set aside and refused for one
+   another process has, a running machine kept as another is shown, a library file not opened, stars, and a path given
+   with other separators; `DesktopRecoveryTests` the journal across switches and crashes;
    `DesktopFileAssociationTests` the association, in a test key of its own. Run by hand on 2026-12-15 on Windows with
    the Debug build and its own settings, local data and data folder: a machine made through the language server and
    changed by a debug session (a WOZ's protection, as a `.dsk` keeps none) opened from the command line, ran with its

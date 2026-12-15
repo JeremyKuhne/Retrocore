@@ -25,7 +25,8 @@ internal sealed partial class MachinePane
 
     /// <summary>
     ///  Lists the machines again: the starred ones, each data folder's, and the recent quick starts, as the extension's
-    ///  Machines view groups them. Read when the machine changes and when asked, not as the pane redraws.
+    ///  Machines view groups them. Read when another machine is shown, the one shown starts or stops, and when asked,
+    ///  not as the pane redraws.
     /// </summary>
     internal void RefreshMachines()
     {
@@ -48,7 +49,7 @@ internal sealed partial class MachinePane
 
         List<JsonObject> every = [.. folders.SelectMany(folder => folder.Machines), .. recent];
         _starred = [.. every.Where(entry => entry["starred"]?.GetValue<bool>() == true).Select(entry => Text(entry["id"])).OfType<string>()];
-        HashSet<string> setAside = [with(DesktopMachines.PathComparer), .. _session.SetAside.Select(aside => Text(aside["machineFile"])).OfType<string>().Select(Path.GetFullPath)];
+        HashSet<string> setAside = [with(DesktopMachines.PathComparer), .. _session.SetAsideFiles];
         HashSet<string> quick = [with(DesktopMachines.PathComparer), .. recent.Select(entry => Text(entry["path"])).OfType<string>().Select(Path.GetFullPath)];
 
         List<TreeNode> roots = [];

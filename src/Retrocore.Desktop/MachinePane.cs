@@ -69,9 +69,17 @@ internal sealed partial class MachinePane : ScrollViewer
             }
         };
 
+        // The list is read again when another machine is shown or the one shown starts or stops, not as its media
+        // change, as reading it looks through every data folder.
+        (string? File, bool Running) listed = (session.MachineFile, session.Running);
         session.Changed += (_, _) =>
         {
-            RefreshMachines();
+            if (listed != (session.MachineFile, session.Running))
+            {
+                listed = (session.MachineFile, session.Running);
+                RefreshMachines();
+            }
+
             Refresh();
         };
 

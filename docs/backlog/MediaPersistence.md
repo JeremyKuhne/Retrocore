@@ -1064,7 +1064,9 @@ After the reviews:
      one. Until machine files give machines ids, the app's one machine, kept in its settings, has a recovery id kept
      beside it (`desktop.recoveryId`, `desktop-` and a GUID), made with the settings' first machine and kept as the
      machine shown changes; a `--machine` start of another machine takes a new one, or, as below, its own back from a
-     machine set aside, and sets the last one aside. Each `MachineHost` holds the journal from building the machine to
+     machine set aside, and sets the last one aside. (Replaced on 2026-12-15 by machine files' sixth phase: a machine's
+     recovery id is its machine file's id, and a `--machine` start makes a new quick start.) Each `MachineHost` holds
+     the journal from building the machine to
      disposing it, so the machine while off opens it only to look, as the language server's off machine does (gone
      launch images left out, the kept media put back over the saved machine, marked kept), claims it as it starts,
      checkpoints it while it runs, and closes it as cleanly ended as it stops or the app closes; the machine replaced
@@ -1099,7 +1101,9 @@ After the reviews:
      warning (an output device's row says `⚠ the file could not be written`), as the Drives view marks it. A
      `--machine` start of another machine sets the machine kept until then aside with its recovery id, its
      configuration and its cards and media (`desktop.setAside`, `DesktopSettings.ShowNamed`); a `--machine` start that
-     names a machine set aside takes its id back. Nothing empties a set-aside journal unasked: as the app starts, each
+     names a machine set aside takes its id back. (Replaced on 2026-12-15 by machine files' sixth phase: local data's
+     `desktop.json` names the machine files set aside, and `ShowNamed` is gone.) Nothing empties a set-aside journal
+     unasked: as the app starts, each
      one that keeps disks or tapes, cleanly ended or not, is offered with **Show It**, which puts that machine back,
      off, with them in its drives, setting the machine shown aside in turn while its own journal keeps anything (asking
      first only about what its journal cannot keep, as Stop does, and offering a set-aside run that did not end
@@ -1243,10 +1247,10 @@ After the reviews:
    files](MachineFiles.md#phases)' fourth phase. A machine file's id becomes the recovery id its launches use, with
    machine files' second and third phases. Retrocore Desktop's machines become recent quick starts, each with its
    recovery id, in place of `desktop.machine`, `machineState`, `recoveryId` and `setAside`, which are not carried over
-   ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)), with machine files' sixth phase, built 2026-12-15; a library's
-   lock comes with their fifth. **Mirror built 2026-12-15**, with machine files' fourth phase: the language server copies a cleanly
-   stopped machine file's journal into its `Unsaved\` folder as VS Code's session ends, and a launch on another PC takes
-   it in ([the rules](MachineFiles.md#whose-a-copy-is-and-what-a-crash-leaves)).
+   ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)), with machine files' sixth phase, built 2026-12-15; a
+   library's lock comes with their fifth. **Mirror built 2026-12-15**, with machine files' fourth phase: the language
+   server copies a cleanly stopped machine file's journal into its `Unsaved\` folder as VS Code's session ends, and a
+   launch on another PC takes it in ([the rules](MachineFiles.md#whose-a-copy-is-and-what-a-crash-leaves)).
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.
 8. **Later.** Write-through, under [its conditions](#write-through); a `.d13` writer; WAV to CAS; the Altair's
    disks, which follow this model from the start.

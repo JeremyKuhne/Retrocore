@@ -19,8 +19,9 @@ internal static class Program
     /// </summary>
     /// <param name="args">
     ///  A machine file to open, as the file association gives it; <c>--machine</c>, a launch configuration as JSON,
-    ///  started as a new quick start; and <c>--smoke-seconds</c>, to run for that long, report and exit. Without either,
-    ///  the machine shown last is shown, or a new quick start of the Apple IIe.
+    ///  started as a new quick start when no file is given or the file cannot be shown; and <c>--smoke-seconds</c>, to
+    ///  run for that long, report and exit. Without either, the machine shown last is shown, or a new quick start of the
+    ///  Apple IIe.
     /// </param>
     /// <returns>The application exit code, or 1 for bad arguments or a failed tour check.</returns>
     [STAThread]

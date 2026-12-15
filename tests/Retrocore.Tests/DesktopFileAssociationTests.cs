@@ -4,7 +4,6 @@
 
 using Microsoft.Win32;
 using Retrocore.Desktop;
-using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
 
@@ -32,7 +31,7 @@ public sealed class DesktopFileAssociationTests
                 ?? throw new InvalidOperationException("No open command.");
 
             command.GetValue("").Should().Be($"\"{App}\" \"%1\"");
-            using RegistryKey extension = classes.OpenSubKey(MachineFile.Extension) ?? throw new InvalidOperationException("No extension.");
+            using RegistryKey extension = classes.OpenSubKey(FileAssociation.Extension) ?? throw new InvalidOperationException("No extension.");
             extension.GetValue("").Should().Be(FileAssociation.ProgId);
             FileAssociation.Register(classes, App).Should().BeFalse("nothing changed");
             FileAssociation.Register(classes, App + ".moved").Should().BeTrue("the app moved");
@@ -48,13 +47,13 @@ public sealed class DesktopFileAssociationTests
         if (!OperatingSystem.IsWindows()) { Assert.Inconclusive("The association is registered on Windows."); }
         WithClasses(classes =>
         {
-            using (RegistryKey taken = classes.CreateSubKey(MachineFile.Extension))
+            using (RegistryKey taken = classes.CreateSubKey(FileAssociation.Extension))
             {
                 taken.SetValue("", "Other.App");
             }
 
             FileAssociation.Register(classes, App).Should().BeTrue();
-            using RegistryKey extension = classes.OpenSubKey(MachineFile.Extension) ?? throw new InvalidOperationException("No extension.");
+            using RegistryKey extension = classes.OpenSubKey(FileAssociation.Extension) ?? throw new InvalidOperationException("No extension.");
             extension.GetValue("").Should().Be("Other.App");
             using RegistryKey openWith = extension.OpenSubKey("OpenWithProgids") ?? throw new InvalidOperationException("No Open With.");
             openWith.GetValueNames().Should().Contain(FileAssociation.ProgId);

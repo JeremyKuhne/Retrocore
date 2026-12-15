@@ -93,7 +93,7 @@ internal sealed class MachineSession : DisposableBase
         _machines = machines;
         string? previous = machines.MachineFile;
         List<Func<string>> candidates = [];
-        if (open is not null) { candidates.Add(() => Path.GetFullPath(open)); }
+        if (open is not null) { candidates.Add(() => OpenedFile(open)); }
         if (named is not null) { candidates.Add(() => NewQuickStart(named)); }
         if (previous is not null)
         {
@@ -121,6 +121,42 @@ internal sealed class MachineSession : DisposableBase
 
         Host = host;
         Shown(shown, previous);
+    }
+
+    // Writes desktop.json, keeping the machines another instance of the app set aside since this one read it, while their
+    // journals keep anything; says when it cannot be written.
+    private void SaveMachines()
+    {
+        if (_machines is null) { return; }
+        foreach (string aside in DesktopMachines.Load(Places).SetAside)
+        {
+            if (!_machines.SetAside.Contains(aside, DesktopMachines.PathComparer)
+                && !DesktopMachines.PathComparer.Equals(aside, _machines.MachineFile)
+                && File.Exists(aside)
+                && IdOf(aside) is { } id
+                && RecoveryJournal.Keeps(id))
+            {
+                _machines.SetAside.Add(aside);
+            }
+        }
+
+        if (!_machines.Save())
+        {
+            _outputNotes.Add($"The machine shown and those set aside cannot be kept in {DesktopMachines.FileFor(Places)}; the app shows a new quick start next time.");
+        }
+    }
+
+    // A file the app is given to open, which the file association gives for any .retrocore file, a library's
+    // library.retrocore among them.
+    private static string OpenedFile(string open)
+    {
+        string extension = Hosting.MachineFile.Extension;
+        if (!open.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException($"{Path.GetFileName(open)} is not a machine file ({extension}), so it is not opened.");
+        }
+
+        return Path.GetFullPath(open);
     }
 
     /// <summary>
@@ -205,7 +241,15 @@ internal sealed class MachineSession : DisposableBase
         string file = Path.GetFullPath(machineFile);
         string? shown = MachineFile;
         if (shown is not null && DesktopMachines.PathComparer.Equals(shown, file)) { return; }
-        if (Host.Running) { Host.SaveRecordings(); }
+
+        // The machine left is kept in its file as it is now, held still, as Stop keeps it.
+        if (Host.Running)
+        {
+            Host.Pause();
+            Host.SaveRecordings();
+        }
+
+        Keep(mirror: false);
         Replace(file, configuration: null, saved: null);
         Shown(file, shown);
     }
@@ -240,7 +284,7 @@ internal sealed class MachineSession : DisposableBase
 
         if (answer["outcome"] is not null) { return false; }
         _machines.SetAside.Remove(file);
-        _machines.Save();
+        SaveMachines();
         Mirror(file);
         OnChanged();
         return true;
@@ -252,6 +296,11 @@ internal sealed class MachineSession : DisposableBase
     /// </summary>
     /// <returns>The list, or an empty one when the app keeps no machines.</returns>
     internal JsonObject ListMachines() => _machines?.Library.List([]) ?? [];
+
+    /// <summary>
+    ///  Gets the machine files set aside, which keep changes in their journals.
+    /// </summary>
+    internal IReadOnlyList<string> SetAsideFiles => _machines?.SetAside ?? [];
 
     /// <summary>
     ///  Gets whether a machine file is a recent quick start, in local data, which <see cref="SaveAsMachine"/> keeps.
@@ -303,12 +352,21 @@ internal sealed class MachineSession : DisposableBase
     {
         DesktopMachines machines = _machines ?? throw new InvalidOperationException("No machines are kept.");
         string file = Path.GetFullPath(path);
-        string Move() => machines.Library.Keep(new JsonObject
+        string Move()
         {
-            ["path"] = file, ["name"] = name
-        })["path"]?.GetValue<string>() is { } kept
-            ? Path.GetFullPath(kept)
-            : throw new IOException($"{name} was not saved.");
+            // A copy of its unsaved media still being made would be in the folder as it moves.
+            if (!WaitForMirrors(TimeSpan.FromSeconds(30)))
+            {
+                throw new IOException($"{name} was not saved: its unsaved media are still being copied.");
+            }
+
+            return machines.Library.Keep(new JsonObject
+            {
+                ["path"] = file, ["name"] = name
+            })["path"]?.GetValue<string>() is { } kept
+                ? Path.GetFullPath(kept)
+                : throw new IOException($"{name} was not saved.");
+        }
 
         string moved;
         if (MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, file))
@@ -318,21 +376,29 @@ internal sealed class MachineSession : DisposableBase
                 throw new InvalidOperationException($"Stop {Name} to save it as a machine, as its file moves.");
             }
 
+            // Its journal moves with it, so this host must have it to let it go; another process that has it runs it.
+            if (!Host.HasJournal)
+            {
+                throw new IOException($"{Name} was not saved: another process has its recovery journal.");
+            }
+
             JsonObject saved = Host.Capture();
             string? kept = null;
             try
             {
                 Replace(file, Configuration, saved, between: () => kept = Move());
             }
-            catch (Exception exception) when (kept is null
-                && exception is ArgumentException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
+            catch (Exception exception)
+                when (exception is ArgumentException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
             {
-                // Not moved: the machine is set up again where it is, with its journal.
-                Replace(file, Configuration, saved);
+                // Set up again where it is now: where it was when it did not move, else in its new folder, which the app
+                // shows from now on.
+                if (kept is not null) { Shown(kept, before: null); }
+                Replace(kept ?? file, Configuration, saved);
                 throw;
             }
 
-            moved = kept ?? file;
+            moved = kept ?? throw new IOException($"{name} was not saved.");
             Shown(moved, before: null);
         }
         else
@@ -342,7 +408,7 @@ internal sealed class MachineSession : DisposableBase
             if (index >= 0)
             {
                 machines.SetAside[index] = moved;
-                machines.Save();
+                SaveMachines();
             }
 
             Mirror(moved);
@@ -594,13 +660,36 @@ internal sealed class MachineSession : DisposableBase
         }
 
         // The file takes the setting first, keeping its cards and media until the machine set up with it writes its
-        // own: a crash between leaves the setting with the old cards and media, which lose nothing.
-        if (_start is { } start)
+        // own: a crash between leaves the setting with the old cards and media, which lose nothing. A machine that
+        // cannot be set up with it gives the file its options back.
+        JsonObject? options = null;
+        string? path = _start?.Path;
+        if (path is not null)
         {
-            ChangeFile(start.Path, file => file.Options = DesktopSetup.OptionsOf(file, next, Places.Folders));
+            ChangeFile(path, file =>
+            {
+                options = file.Options?.DeepClone() as JsonObject;
+                file.Options = DesktopSetup.OptionsOf(file, next, Places.Folders);
+            });
         }
 
-        Replace(MachineFile, next, changes, choice.Option);
+        try
+        {
+            Replace(MachineFile, next, changes, choice.Option);
+        }
+        catch when (path is not null)
+        {
+            try
+            {
+                ChangeFile(path, file => file.Options = options);
+            }
+            catch (InvalidOperationException)
+            {
+                // The file keeps the setting, which the next start sets up.
+            }
+
+            throw;
+        }
     }
 
     /// <summary>
@@ -676,7 +765,8 @@ internal sealed class MachineSession : DisposableBase
     internal void ResetSaved()
     {
         if (Host.Running) { Host.SaveRecordings(); }
-        if (_start is { } start) { ChangeFile(start.Path, file => file.State = null); }
+        // A file of a newer format is not written; its machine is reset here and set up from it as it is next time.
+        if (_start is { Writes: true } start) { ChangeFile(start.Path, file => file.State = null); }
         Replace(MachineFile, Configuration, saved: null, forget: true);
     }
 
@@ -685,7 +775,10 @@ internal sealed class MachineSession : DisposableBase
     ///  it writes (<see cref="MachineFileStart.Keep"/>); while it is off, its unsaved media are copied beside the file.
     ///  What cannot be written is said once, as the window says the machine's notes.
     /// </summary>
-    internal void Keep()
+    /// <param name="mirror">
+    ///  Whether to copy its unsaved media after, when it is off; closing copies them itself.
+    /// </param>
+    internal void Keep(bool mirror = true)
     {
         if (_start is not { } start) { return; }
         try
@@ -697,7 +790,7 @@ internal sealed class MachineSession : DisposableBase
             _outputNotes.Add($"The change is not kept in {Path.GetFileName(start.Path)}: {exception.Message}");
         }
 
-        if (!Host.Running) { Mirror(start.Path); }
+        if (mirror && !Host.Running) { Mirror(start.Path); }
     }
 
     /// <summary>
@@ -811,7 +904,7 @@ internal sealed class MachineSession : DisposableBase
         }
 
         _machines.MachineFile = file;
-        _machines.Save();
+        SaveMachines();
         try
         {
             _machines.Library.Used(new JsonObject { ["path"] = file });
@@ -850,9 +943,17 @@ internal sealed class MachineSession : DisposableBase
             _mirrors = _mirrors.ContinueWith(
                 _ =>
                 {
-                    if (UnsavedMirror.TryMirror(machineFile, places, out string _) is { } failed)
+                    try
                     {
-                        _mirrorNotes.Enqueue($"{Path.GetFileName(machineFile)}: {failed}");
+                        if (UnsavedMirror.TryMirror(machineFile, places, out string _) is { } failed)
+                        {
+                            _mirrorNotes.Enqueue($"{Path.GetFileName(machineFile)}: {failed}");
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        // A copy that fails in a way the mirror does not expect is said, not thrown at closing.
+                        _mirrorNotes.Enqueue($"{Path.GetFileName(machineFile)}: its unsaved media are not copied: {exception.Message}");
                     }
                 },
                 CancellationToken.None,
@@ -988,7 +1089,7 @@ internal sealed class MachineSession : DisposableBase
         try
         {
             if (Host.Running) { Host.SaveRecordings(); }
-            Keep();
+            Keep(mirror: false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

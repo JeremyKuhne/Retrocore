@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Microsoft.Win32;
-using Retrocore.Hosting;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
@@ -28,6 +27,12 @@ internal static partial class FileAssociation
     ///  The programmatic identifier machine files are associated with.
     /// </summary>
     internal const string ProgId = "Retrocore.Machine";
+
+    /// <summary>
+    ///  The extension the association is for: the shell takes a file's extension from its last dot, so a machine file's
+    ///  is <c>.retrocore</c>, which a library's <c>library.retrocore</c> has too; the app says that one is not a machine.
+    /// </summary>
+    internal const string Extension = ".retrocore";
 
     private const int AssociationChanged = 0x08000000;
 
@@ -69,7 +74,7 @@ internal static partial class FileAssociation
             changed |= Set(command, "", $"\"{app}\" \"%1\"");
         }
 
-        using RegistryKey extension = classes.CreateSubKey(MachineFile.Extension);
+        using RegistryKey extension = classes.CreateSubKey(Extension);
         if (extension.GetValue("") is not string current || current.Length == 0)
         {
             changed |= Set(extension, "", ProgId);

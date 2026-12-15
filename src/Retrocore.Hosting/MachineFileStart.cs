@@ -101,19 +101,7 @@ internal sealed record MachineFileStart(
             throw new ArgumentException($"The machine file cannot be launched: {exception.Message}", exception);
         }
 
-        // An image found again in its library by its hash is written into the file at once, so the next launch finds it
-        // by its path.
-        if (file.PlaceMedia(launch, references, problems) && !file.IsReadOnly)
-        {
-            try
-            {
-                file.Save(path);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                problems.Add($"Where it was found is not kept in {System.IO.Path.GetFileName(path)}: {exception.Message}");
-            }
-        }
+        bool moved = file.PlaceMedia(launch, references, problems);
 
         if (args.String("machine") is { } machine && machine != launch.String("machine"))
         {
@@ -149,6 +137,29 @@ internal sealed record MachineFileStart(
 
         launch["machineFile"] = path;
         MachineFileStart start = new(launch, file, path, workspace, overrides, references, problems);
+
+        // An image found again in its library by its hash is written into the file at once, so the next launch finds it
+        // by its path; once the launch is known to be one, and only by a launch that writes the file.
+        if (moved)
+        {
+            string name = System.IO.Path.GetFileName(path);
+            if (start.NotWritten() is { } why)
+            {
+                problems.Add($"Where it was found is not kept in {name}: {why}");
+            }
+            else
+            {
+                try
+                {
+                    start.KeepFound(file);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    problems.Add($"Where it was found is not kept in {name}: {exception.Message}");
+                }
+            }
+        }
+
         start.LibraryImagesChanged();
         return start;
     }
@@ -214,6 +225,43 @@ internal sealed record MachineFileStart(
 
         now.TakeState(captured, folders, WorkspaceFolder, References);
         return now.Save(Path);
+    }
+
+    // Writes the paths a launch found images at by their hash into the file, read again first, as Keep does, so what was
+    // changed in it meanwhile, as while the library was searched, stays.
+    private void KeepFound(MachineFile launched)
+    {
+        MachineFile now;
+        try
+        {
+            now = MachineFile.Read(Path);
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new IOException(exception.Message, exception);
+        }
+
+        if (now.Id != launched.Id || now.Machine != launched.Machine || now.IsReadOnly)
+        {
+            throw new IOException($"{Path} has changed since it was read, to another machine or a newer format.");
+        }
+
+        bool changed = false;
+        foreach ((string drive, JsonNode? entry) in launched.State?["media"] as JsonObject ?? [])
+        {
+            // Only an entry that still names the image's library, with the hash it was found by, takes its new path.
+            if (entry is JsonObject found
+                && now.State?["media"]?[drive] is JsonObject own
+                && (string?)own["library"] == (string?)found["library"]
+                && (string?)own["sha256"] == (string?)found["sha256"]
+                && (string?)own["path"] != (string?)found["path"])
+            {
+                own["path"] = found["path"]?.DeepClone();
+                changed = true;
+            }
+        }
+
+        if (changed) { now.Save(Path); }
     }
 
     /// <summary>

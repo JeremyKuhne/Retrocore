@@ -393,7 +393,8 @@ A drive's entry in a machine file refers to its image in one of three ways
 libraries are each data folder's `Software` and the folders `locations.json`'s `libraries` names
 ([MediaLibrary.cs](../src/Retrocore.Hosting/MediaLibrary.cs)), each named by its `library.retrocore`'s `name`, else the
 default data folder's `Software`, another data folder's by that data folder's name, and any other by its own folder's;
-two of one name are said, and the second is not used. So the machine works on a PC whose library is on another drive. An
+two of one name are said, and the second is not used. So the machine works on a PC whose library is on another drive;
+a data folder shared between PCs is named alike on each only when its `library.retrocore` names it. An
 image no longer at its path is looked for in its library by its hash, among the images with its extension whose bytes are
 on the PC (not in the cloud only): one found goes in the drive and its new path is written into the file; several are
 named in the Debug Console and none is chosen. **Relative**: to the machine's folder, as its own `Disks/Scratch.woz`, or

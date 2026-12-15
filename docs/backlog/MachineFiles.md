@@ -502,7 +502,10 @@ configuration's recovery id only then, as the configuration no longer launches w
    by its hash into the file; several with the hash are named in the Debug Console, and none is chosen. A save of a
    library image writes its new hash into the file, and Save as Machine... refers to a launch's images as the machine
    would. `MediaReferencesTests` checks them. `library.retrocore`'s hash is not updated yet: its items come with
-   [phase 5](#phases).
+   [phase 5](#phases). An image is found by its path first and by its hash only when the path is gone, as above, so
+   two libraries one name stands for on two PCs give whatever image each has at the path: a data folder shared between
+   PCs whose default data folders differ is `Software` on one and named for its folder on the other, unless its
+   `library.retrocore` names it.
 5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only and locked libraries in the
    default lock, and inserting from a library. Done when a library of a few hundred images browses without reading
    them, inserting a disk finds it by title, and a locked library's disk loads locked.

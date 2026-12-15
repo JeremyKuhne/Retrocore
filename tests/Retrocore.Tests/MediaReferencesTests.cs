@@ -164,6 +164,17 @@ public sealed class MediaReferencesTests
         File.Move(image, moved);
         File.Copy(moved, Path.Join(Software, "Sorted", "game.po"));
 
+        // A launch that is refused, or that shapes the machine its own way, does not write the file.
+        string before = File.ReadAllText(path);
+        JsonObject otherMachine = new() { ["machineFile"] = path, ["machine"] = "c64" };
+        Action refused = () => MachineFileStart.From(otherMachine, Folders);
+        refused.Should().Throw<ArgumentException>();
+        JsonObject withSound = new() { ["machineFile"] = path, ["sound"] = "mockingboard" };
+        MachineFileStart overriding = MachineFileStart.From(withSound, Folders);
+        ((string?)overriding.Arguments["machineState"]?["media"]?["disk1"]?["path"]).Should().Be(moved);
+        overriding.Problems.Should().Contain(problem => problem.Contains("not kept in Work.machine.retrocore"));
+        File.ReadAllText(path).Should().Be(before);
+
         Launched(path, out List<string> problems).Should().Be(moved);
         problems.Should().ContainSingle().Which.Should().Contain("found by its hash at Sorted/Arcade/Game (1983).dsk");
         JsonNode? entry = MachineFile.Read(path).State?["media"]?["disk1"];
@@ -259,6 +270,27 @@ public sealed class MediaReferencesTests
 
         Json(MachineFile.Read((string?)made["path"] ?? "").State?["media"]?["disk1"]).Should().Be(
             $$"""{"library":"Software","path":"Work/work.dsk","sha256":"{{Sha256(image)}}","lock":false}""");
+    }
+
+    /// <summary>
+    ///  A library at a drive's root holds what is on the drive; a Windows path, with a drive or a share, is no path
+    ///  relative to the machine on any system, and a relative path written with <c>\</c> is one on every system.
+    /// </summary>
+    [TestMethod]
+    public void PathsReadAlikeOnEverySystem()
+    {
+        string root = Path.GetPathRoot(_root) ?? "";
+        MediaLibrary.Inside(root, Path.Join(root, "Games", "game.dsk")).Should().Be("Games/game.dsk");
+        new MediaLibrary("Stick", Id: null, root).FullPathOf("Games/game.dsk").Should().Be(Path.Join(root, "Games", "game.dsk"));
+
+        MediaReferences.IsRelative(@"C:\Disks\a.dsk").Should().BeFalse();
+        MediaReferences.IsRelative(@"\\nas\retro\a.dsk").Should().BeFalse();
+        MediaReferences.IsRelative("/home/pat/a.dsk").Should().BeFalse();
+        MediaReferences.IsRelative("Disks/a.dsk").Should().BeTrue();
+
+        MediaReferences references = new(Path.Join(_root, "Work", "Work.machine.retrocore"), []);
+        JsonObject written = new() { ["path"] = @"Disks\Scratch.dsk" };
+        references.Resolve(written).Path.Should().Be(Path.Join(_root, "Work", "Disks", "Scratch.dsk"));
     }
 
     // The path the launch gives drive 1, or null when it leaves the drive out.

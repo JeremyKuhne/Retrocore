@@ -94,7 +94,7 @@ internal sealed class MediaReferences
         {
             try
             {
-                return MediumPlace.At(Path.GetFullPath(Path.Join(MachineFolder, path)));
+                return MediumPlace.At(Path.GetFullPath(Path.Join(MachineFolder, Separated(path))));
             }
             catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
             {
@@ -182,13 +182,25 @@ internal sealed class MediaReferences
 
     /// <summary>
     ///  Gets whether a path a machine file gives is relative, to the machine's folder or inside a library: one from the
-    ///  root of a drive, as <c>/home/pat/a.dsk</c> on Windows, is one PC's path, though not a full one there.
+    ///  root of a drive, as <c>/home/pat/a.dsk</c> on Windows, or with a Windows drive or share, as <c>C:\Disks\a.dsk</c>
+    ///  on Linux, is one PC's path, though not a full one here.
     /// </summary>
     /// <param name="path">The path.</param>
     /// <returns>Whether it is relative.</returns>
 #pragma warning disable TOUKI0033 // A rooted path is another PC's, never one relative to the machine.
-    internal static bool IsRelative(string path) => !Path.IsPathRooted(path);
+    internal static bool IsRelative(string path) =>
+        !Path.IsPathRooted(path)
+            && !path.StartsWith('\\')
+            && !(path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':');
 #pragma warning restore TOUKI0033
+
+    /// <summary>
+    ///  Gets a relative path a machine file gives with this system's separator, as a file written on Windows may give
+    ///  <c>\</c> between folders, which is a character of a name on Linux and macOS.
+    /// </summary>
+    /// <param name="path">The relative path.</param>
+    /// <returns>The path.</returns>
+    internal static string Separated(string path) => path.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar);
 
     // A library by its name, which compares without case.
     private MediaLibrary? Library(string name) =>

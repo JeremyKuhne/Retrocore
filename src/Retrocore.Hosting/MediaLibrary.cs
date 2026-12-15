@@ -157,7 +157,7 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
         if (inside.Length == 0 || !MediaReferences.IsRelative(inside)) { return null; }
         try
         {
-            string full = Path.GetFullPath(Path.Join(Root, inside));
+            string full = Path.GetFullPath(Path.Join(Root, MediaReferences.Separated(inside)));
             return Inside(Root, full) is null ? null : full;
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
@@ -184,7 +184,11 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
             {
                 RecurseSubdirectories = true,
                 IgnoreInaccessible = true,
-                AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint | InTheCloud,
+
+                // Not ReparsePoint: OneDrive's files and folders are reparse points even once their bytes are on the PC.
+                // A link that loops ends at the depth.
+                MaxRecursionDepth = 32,
+                AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | InTheCloud,
             });
 
             foreach (string file in files)
@@ -213,7 +217,8 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
     /// <returns>The relative path, or null when the path is not inside the folder.</returns>
     internal static string? Inside(string folder, string path)
     {
-        string root = Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
+        // A drive's root, as E:\ or /, ends in its separator already.
+        string root = Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar;
         string normalized = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
         string normalizedRoot = root.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
         if (normalized.Length <= normalizedRoot.Length || !normalized.StartsWith(normalizedRoot, LaunchMedia.PathComparison))

@@ -396,7 +396,7 @@ default data folder's `Software`, another data folder's by that data folder's na
 two of one name are said, and the second is not used. So the machine works on a PC whose library is on another drive; a
 data folder shared between PCs that is the default on one and not on the other is named alike on both only when its
 `library.retrocore` names it. An image no longer at its path is looked for in its library by its hash, among the images
-with its extension whose bytes are on the PC (not in the cloud only), not past a link or junction: one found goes in the
+with its extension whose bytes are on the PC (not in the cloud only), not past a symbolic link or junction: one found goes in the
 drive and its new path is written into the file; several are named in the Debug Console and none is chosen.
 **Relative**: to the machine's folder, as its own `Disks/Scratch.woz`, or within its git repository,
 `../disks/build.dsk`, so the folder or repository can be copied anywhere. **Absolute**: any other, which is one PC's. An

@@ -189,7 +189,7 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
                     RecurseSubdirectories = true,
                     IgnoreInaccessible = true,
 
-                    // A loop through a link of another kind ends here.
+                    // A link of a kind .NET does not report as one, which is followed, is followed no deeper than this.
                     MaxRecursionDepth = 32,
                     AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | InTheCloud,
                 })

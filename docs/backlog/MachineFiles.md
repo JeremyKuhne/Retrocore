@@ -457,7 +457,7 @@ configuration's recovery id only then, as the configuration no longer launches w
    the entry in [machineEntry.ts](../../extension/src/machineEntry.ts)) replaces Favorites and the
    `retrocore.favorites` setting: the starred machines, each data folder's, the workspace's and the recent quick
    starts, each loading off and starting. Start Machine makes each start a recent quick start and lists the starred
-   and recent ones first; Start Last Machine starts the newest. New Machine..., Save as Machine... (a quick start kept,
+   and recent ones first; Start Last Machine starts the machine file started last, else the newest. New Machine..., Save as Machine... (a quick start kept,
    or a launch configuration's machine made a file, which its entry can then launch, its recovery id going with it
    only then), star, rename, describe and remove (to the trash) act on them, and the Machine view's star stars the
    machine shown. The off machine shows a machine file, and a setting changed off is written to it. A crashed machine

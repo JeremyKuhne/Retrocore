@@ -431,9 +431,10 @@ export class OffMachine {
         if (crowdsCartridge(configuration, option, value)) {
             return `${this.name ?? "The machine"} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
         }
-        // A launch of a machine file that gives the setting itself keeps it, as its launch.json entry does.
+        // A launch.json entry of a machine file that gives the setting itself keeps it. (A project launch's keys are its
+        // target's, which the host sets from the project.)
         const shown = this.shownConfiguration;
-        if (target.source.kind !== "file" && this.file !== undefined && shown !== undefined) {
+        if (target.source.kind === "launch" && typeof target.configuration.project !== "string" && this.file !== undefined && shown !== undefined) {
             const changed = withSetting(shown, choice, value);
             const touched = new Set([...Object.keys(shown), ...Object.keys(changed)].filter(key => changed[key] !== shown[key]));
             const own = [...touched].filter(key => key in target.configuration && key !== "machineFile");
@@ -504,7 +505,7 @@ export class OffMachine {
         const next = withOption(machine, setup, option, value);
         const update: Record<string, unknown> = { path: file, ...setupFields(next) };
         if (entry.cards !== undefined || entry.media !== undefined) {
-            const workspace = folder()?.uri.fsPath;
+            const workspace = this.baseFolder();
             const state = { cards: entry.cards, media: entry.media };
             const base = await languageRequest<OffBody>("retrocore/machine/describe", { configuration: setupConfiguration(resolveVariables(setup, workspace)) });
             const changes = changesFrom(state, base.configuration);

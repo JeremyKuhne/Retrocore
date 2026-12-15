@@ -17,7 +17,7 @@ namespace Retrocore.Desktop;
 ///  <para>
 ///   An off machine is built and never run, as the extension's off machine is, so its hardware and drives can be
 ///   shown and changed. Stopping a running machine captures its cards and media, writes what it keeps in a file of its
-///   own (the Model 100's RAM image) and builds it again, off, with them.
+///   own (such as the Model 100's RAM image) and builds it again, off, with them.
 ///  </para>
 ///  <para>
 ///   The machine kept in the settings has a recovery journal (<see cref="RecoveryJournal"/>), named by the settings'
@@ -251,9 +251,9 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Stops the machine: what it keeps in a file of its own, the Model 100's RAM image, is written, and it is built
-    ///  again, off, with the cards and media it had. Its changed disks and tapes are kept in its recovery journal, and
-    ///  are in its drives again, still changed; without a journal, they are asked about before.
+    ///  Stops the machine: what it keeps in a file of its own, such as the Model 100's RAM image, is written, and it is
+    ///  built again, off, with the cards and media it had. Its changed disks and tapes are kept in its recovery
+    ///  journal, and are in its drives again, still changed; without a journal, they are asked about before.
     /// </summary>
     /// <exception cref="IOException">The file could not be written; the machine runs on.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written; likewise.</exception>

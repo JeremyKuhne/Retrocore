@@ -292,6 +292,9 @@ internal sealed partial class Trs80Model100DebugTarget
     internal string? RamImagePath => _ramImagePath;
 
     /// <inheritdoc/>
+    public string RecordingName => "The RAM image";
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   Writes the RAM to the launch's <c>ramImage</c>, as the battery keeps it when the machine is switched off: to a

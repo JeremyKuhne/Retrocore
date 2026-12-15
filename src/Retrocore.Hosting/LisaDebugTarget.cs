@@ -22,7 +22,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class LisaDebugTarget
-    : MachineDebugTarget<M68000Stepper<LisaDebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<M68000Stepper<LisaDebugTarget.Core>>, IDebugTarget, IRecordingTarget
 {
     /// <summary>
     ///  The most 68000 steps an instruction takes, with an exception it takes: a <c>MOVEM.L</c> of every register and
@@ -38,6 +38,8 @@ internal sealed partial class LisaDebugTarget
     private readonly LisaMachine _machine;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.White;
+    private string? _parameterMemoryPath;
+    private byte[]? _savedParameterMemory;
 
     /// <summary>
     ///  Creates the target.
@@ -240,6 +242,49 @@ internal sealed partial class LisaDebugTarget
         ["running"] = running
     };
 
+    /// <summary>
+    ///  Gets the file the disk controller's RAM is kept in between sessions, or null when the launch named none.
+    /// </summary>
+    internal string? ParameterMemoryPath => _parameterMemoryPath;
+
+    /// <inheritdoc/>
+    public string RecordingName => "The parameter memory file";
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Writes the floppy disk controller's RAM, parameter memory among it, to the launch's <c>parameterMemory</c>
+    ///   file, as the battery keeps it while the Lisa is off: to a file beside it first, then over it, so a save that
+    ///   fails leaves the file as it was.
+    ///  </para>
+    /// </remarks>
+    public void SaveRecordings() => SaveParameterMemory(onlyChanged: false);
+
+    /// <inheritdoc/>
+    public void CheckpointRecordings() => SaveParameterMemory(onlyChanged: true);
+
+    private void SaveParameterMemory(bool onlyChanged)
+    {
+        if (_parameterMemoryPath is not { } path) { return; }
+        byte[] ram = _machine.Bus.Floppy.Ram.ToArray();
+        if (onlyChanged && _savedParameterMemory is not null && ram.AsSpan().SequenceEqual(_savedParameterMemory))
+        {
+            return;
+        }
+
+        string temporary = $"{path}.{Environment.ProcessId}.tmp";
+        try
+        {
+            File.WriteAllBytes(temporary, ram);
+            File.Move(temporary, path, overwrite: true);
+            _savedParameterMemory = ram;
+        }
+        finally
+        {
+            if (File.Exists(temporary)) { File.Delete(temporary); }
+        }
+    }
+
     /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware() =>
     [
@@ -272,7 +317,13 @@ internal sealed partial class LisaDebugTarget
             "ProFile",
             "On the parallel port",
             "A hard disk image, raw 532-byte blocks or DiskCopy 4.2, with the profile option.",
-            [_machine.Bus.ProFile.Drive.Id])
+            [_machine.Bus.ProFile.Drive.Id]),
+        new(
+            "parameterMemory",
+            "Parameter memory",
+            _parameterMemoryPath ?? "none",
+            "The launch's parameterMemory option: the file that keeps the disk controller's RAM, parameter memory "
+                + "among it, between sessions, as the battery does; saved as the session ends.")
     ];
 
     /// <inheritdoc/>

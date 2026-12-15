@@ -86,7 +86,7 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
     // of which a configuration change may show until the write is done.
     const writes = new Map<Shared["key"], { before: string | undefined; written: string | undefined }>();
     let disposed = false;
-    let reportedError: string | undefined;
+    let reportedUnreadable = false;
     let reportedFileWrite: string | undefined;
     let reportedCodeWrite: string | undefined;
     // The file's folder is watched with Node's watch, which files.watcherExclude does not touch; a folder not there
@@ -125,13 +125,13 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
         watch(answer.settings);
         if (answer.error !== undefined) {
             // Once while it cannot be read, however its error moves as it is edited.
-            if (reportedError === undefined) {
-                reportedError = answer.error;
+            if (!reportedUnreadable) {
+                reportedUnreadable = true;
                 void vscode.window.showWarningMessage(`Retrocore: VS Code's media history settings are not kept in step with ${answer.settings}, as it cannot be read: ${answer.error}`);
             }
             return;
         }
-        reportedError = undefined;
+        reportedUnreadable = false;
 
         const fileTime = answer.modified ?? 0;
         const toFile: Partial<Record<Shared["key"], Value>> = {};

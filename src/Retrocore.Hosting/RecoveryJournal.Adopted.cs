@@ -1,0 +1,171 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+// A journal made from a machine's Unsaved folder, on a PC that kept none newer for it, and what the folder's copy reads
+// of a journal.
+internal sealed partial class RecoveryJournal
+{
+    /// <summary>
+    ///  Gets a machine's journal folder, by its recovery id.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <returns>The folder, which may not be there.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    internal static string FolderFor(string id) => FolderOf(id);
+
+    /// <summary>
+    ///  Gets when a machine's journal last changed, as its <c>journal.json</c> or <c>session.json</c> was written, or
+    ///  null when it has neither.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <returns>The time, in UTC.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    internal static DateTime? LastWritten(string id)
+    {
+        string folder = FolderOf(id);
+        DateTime[] times = [.. new[] { JournalFile, SessionFile }
+            .Select(name => Path.Join(folder, name))
+            .Where(File.Exists)
+            .Select(File.GetLastWriteTimeUtc)];
+
+        return times.Length == 0 ? null : times.Max();
+    }
+
+    /// <summary>
+    ///  Gets the machine file a machine's journal's session names, or null for none.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <returns>The machine file's path.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    internal static string? MachineFileOf(string id) => SessionText(id, "machineFile");
+
+    /// <summary>
+    ///  Gets the revision of the <c>Unsaved\</c> copy a machine's journal was made from, or null when it was not.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <returns>The revision.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    internal static string? Adopted(string id) => SessionText(id, "adopted");
+
+    // A field of a journal's session.json, or null when it has none or cannot be read.
+    private static string? SessionText(string id, string name)
+    {
+        try
+        {
+            return Read(Path.Join(FolderOf(id), SessionFile)) is { } session ? Text(session, name) : null;
+        }
+        catch (Exception exception)
+            when (exception is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Makes a machine's journal from copies of its snapshots, as its <c>Unsaved\</c> folder holds them, when this PC
+    ///  has none for it that keeps anything.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <param name="disks">Each disk's entry, as the journal names it, and the file its snapshot is from.</param>
+    /// <param name="revision">The revision of the copy, which the session keeps so it is taken only once.</param>
+    /// <param name="machineFile">The machine file, which the session names.</param>
+    /// <returns>Whether the journal was made; false when another session has it or it keeps disks.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    /// <exception cref="IOException">The journal cannot be written; it is left as it was.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static bool Adopt(
+        string id,
+        IReadOnlyList<(JsonObject Entry, string Snapshot)> disks,
+        string revision,
+        string machineFile)
+    {
+        string folder = FolderOf(id);
+        Directory.CreateDirectory(Path.Join(folder, MediaFolder));
+        using FileStream? held = Take(folder, GlanceMilliseconds);
+        if (held is null) { return false; }
+
+        string journal = Path.Join(folder, JournalFile);
+        string session = Path.Join(folder, SessionFile);
+        if (NamesDisks(journal)) { return false; }
+
+        int next = Directory.EnumerateFiles(Path.Join(folder, MediaFolder))
+            .Select(file => Number(Path.GetFileName(file)))
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+
+        JsonArray entries = [];
+        List<string> written = [];
+        try
+        {
+            foreach ((JsonObject entry, string snapshot) in disks)
+            {
+                string medium = Text(entry, "medium") ?? $"{Guid.NewGuid():N}";
+                string file = $"{medium}-{next++}.{Extension(Text(entry, "kind") ?? "")}";
+                string target = Path.Join(folder, MediaFolder, file);
+                WriteDurably(target, File.ReadAllBytes(snapshot));
+                written.Add(target);
+                JsonObject named = (JsonObject)entry.DeepClone();
+                named["file"] = file;
+                entries.Add((JsonNode)named);
+            }
+
+            string temporary = Path.Join(folder, JournalFile + ".tmp");
+            WriteDurably(temporary, Utf8(new JsonObject { ["disks"] = entries }));
+            File.Move(temporary, journal, overwrite: true);
+        }
+        catch
+        {
+            foreach (string file in written) { TryDelete(file); }
+            throw;
+        }
+
+        // Ended cleanly, as the session the copies were made after did, so the next launch puts the disks back.
+        JsonObject ended = new()
+        {
+            ["clean"] = true,
+            ["machineFile"] = machineFile,
+            ["adopted"] = revision,
+            ["ended"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+        };
+
+        string sessionTemporary = Path.Join(folder, SessionFile + ".tmp");
+        WriteDurably(sessionTemporary, Utf8(ended));
+        File.Move(sessionTemporary, session, overwrite: true);
+        return true;
+    }
+
+    /// <summary>
+    ///  Gets the revision of a journal's <c>journal.json</c>, as <see cref="Revision()"/> gives it.
+    /// </summary>
+    /// <param name="journal">The file's bytes, or null for none.</param>
+    /// <returns>The revision, empty for none.</returns>
+    internal static string RevisionOf(byte[]? journal) =>
+        journal is null ? "" : Convert.ToHexStringLower(SHA256.HashData(journal))[..16];
+
+    /// <summary>
+    ///  Gets the extension of a snapshot of a kind, as the journal names it.
+    /// </summary>
+    /// <param name="kind">The snapshot's kind.</param>
+    /// <returns>The extension, without its dot.</returns>
+    internal static string ExtensionOf(string kind) => Extension(kind);
+
+    // Whether a journal.json names any disk; one that cannot be read may.
+    private static bool NamesDisks(string journal)
+    {
+        try
+        {
+            return Read(journal)?["disks"] is JsonArray disks && disks.OfType<JsonObject>().Any();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return true;
+        }
+    }
+}

@@ -10,8 +10,9 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  What the hosts share in the roaming <c>settings.json</c> (<see cref="RetrocorePlaces.Settings"/>): the machines
-///  starred, by id, under <c>machines</c>, and the media history's settings under <c>media.history</c>, which VS Code
-///  keeps in step with its own <c>retrocore.media.history.*</c>.
+///  starred, by id, under <c>machines</c>; the media history's settings under <c>media.history</c>, which VS Code
+///  keeps in step with its own <c>retrocore.media.history.*</c>; and <c>media.mirrorUnsaved</c>, whether a machine's
+///  unsaved media are copied beside its machine file (<see cref="UnsavedMirror"/>), which is on when not given.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -23,7 +24,7 @@ namespace Retrocore.Hosting;
 ///  <code>
 ///   {
 ///     "machines": { "starred": [ "0b7f…" ] },
-///     "media": { "history": { "enabled": true, "size": 1024 } },
+///     "media": { "history": { "enabled": true, "size": 1024 }, "mirrorUnsaved": true },
 ///     "desktop": { … }
 ///   }
 ///  </code>
@@ -96,25 +97,38 @@ internal static class SharedSettings
     });
 
     /// <summary>
+    ///  Gets whether a machine's unsaved media are copied into its <c>Unsaved\</c> folder: <c>media.mirrorUnsaved</c>,
+    ///  true when the file does not give it as false.
+    /// </summary>
+    /// <param name="path">The settings file.</param>
+    /// <returns>Whether they are.</returns>
+    internal static bool MirrorUnsaved(string path) =>
+        !(Read(path)?["media"] is JsonObject media
+            && media["mirrorUnsaved"] is JsonValue value
+            && value.TryGetValue(out bool on)
+            && !on);
+
+    /// <summary>
     ///  Answers the language server's <c>retrocore/settings/get</c>: the media history's settings the file holds.
     /// </summary>
     /// <param name="path">The settings file.</param>
     /// <returns>
     ///  <c>settings</c>, the file; <c>modified</c>, when it was last written, in milliseconds since 1970 (UTC), or null
-    ///  when it is not there; <c>media</c>, <c>{ history: { enabled, size } }</c>, each left out when the file does not
-    ///  give it, or gives what the setting cannot be (a size under 16 megabytes); and <c>error</c> when the file is
-    ///  there but cannot be read as a JSON object.
+    ///  when it is not there; <c>media</c>, <c>{ history: { enabled, size }, mirrorUnsaved }</c>, each left out when
+    ///  the file does not give it, or gives what the setting cannot be (a size under 16 megabytes); and <c>error</c>
+    ///  when the file is there but cannot be read as a JSON object.
     /// </returns>
     internal static JsonObject Describe(string path)
     {
         JsonObject history = [];
+        JsonObject mediaAnswer = new() { ["history"] = history };
         JsonObject answer = new()
         {
             ["settings"] = path,
             ["modified"] = File.Exists(path)
                 ? new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds()
                 : null,
-            ["media"] = new JsonObject { ["history"] = history },
+            ["media"] = mediaAnswer,
         };
 
         JsonObject root;
@@ -129,6 +143,13 @@ internal static class SharedSettings
         {
             answer["error"] = exception.Message;
             return answer;
+        }
+
+        if (root["media"] is JsonObject mirroring
+            && mirroring["mirrorUnsaved"] is JsonValue mirror
+            && mirror.TryGetValue(out bool mirrored))
+        {
+            mediaAnswer["mirrorUnsaved"] = mirrored;
         }
 
         if (root["media"] is JsonObject media && media["history"] is JsonObject given)
@@ -148,7 +169,9 @@ internal static class SharedSettings
     ///  everything else the file holds, and only when they differ from what it holds.
     /// </summary>
     /// <param name="path">The settings file.</param>
-    /// <param name="args"><c>{ media: { history: { enabled, size } } }</c>, either setting left out to keep it.</param>
+    /// <param name="args">
+    ///  <c>{ media: { history: { enabled, size }, mirrorUnsaved } }</c>, any setting left out to keep it.
+    /// </param>
     /// <returns>What <see cref="Describe"/> answers after the write.</returns>
     /// <exception cref="ArgumentException">A setting given is not what it can be.</exception>
     /// <exception cref="InvalidDataException">
@@ -161,6 +184,14 @@ internal static class SharedSettings
         JsonObject? given = args["media"] is JsonObject media ? media["history"] as JsonObject : null;
         bool? enabled = null;
         int? size = null;
+        bool? mirror = null;
+        if (args["media"] is JsonObject mirroring && mirroring["mirrorUnsaved"] is { } mirrorUnsaved)
+        {
+            mirror = mirrorUnsaved is JsonValue value && value.TryGetValue(out bool flag)
+                ? flag
+                : throw new ArgumentException("media.mirrorUnsaved must be true or false.");
+        }
+
         if (given?["enabled"] is { } on)
         {
             enabled = on is JsonValue value && value.TryGetValue(out bool flag)
@@ -176,7 +207,7 @@ internal static class SharedSettings
                     $"media.history.size must be a whole number of megabytes, at least {MinimumSize}.");
         }
 
-        if (enabled is not null || size is not null)
+        if (enabled is not null || size is not null || mirror is not null)
         {
             Change(path, root =>
             {
@@ -186,13 +217,22 @@ internal static class SharedSettings
                     root["media"] = media;
                 }
 
+                bool changed = false;
+                if (mirror is { } copies
+                    && !(media["mirrorUnsaved"] is JsonValue before && before.TryGetValue(out bool mirrored) && mirrored == copies))
+                {
+                    media["mirrorUnsaved"] = copies;
+                    changed = true;
+                }
+
+                if (enabled is null && size is null) { return changed; }
+
                 if (media["history"] is not JsonObject history)
                 {
                     history = [];
                     media["history"] = history;
                 }
 
-                bool changed = false;
                 if (enabled is { } flag
                     && !(history["enabled"] is JsonValue held && held.TryGetValue(out bool was) && was == flag))
                 {

@@ -505,7 +505,13 @@ configuration's recovery id only then, as the configuration no longer launches w
    5](#phases). An image is found by its path first and by its hash only when the path is gone, as above, so two
    libraries one name stands for on two PCs give whatever image each has at the path: a data folder shared between PCs
    whose default data folders differ is `Software` on one and named for its folder on the other, unless its
-   `library.retrocore` names it.
+   `library.retrocore` names it. The [`Unsaved\` mirror](#the-unsaved-mirror) is built:
+   [`UnsavedMirror`](../../src/Retrocore.Hosting/UnsavedMirror.cs) copies a cleanly stopped journal as above when the
+   language server is asked (`retrocore/machines/mirror`), after the off machine changes a machine, and after a recovery
+   decision, and a launch makes the journal from the copy (`RecoveryJournal.Adopt`). A copy another PC made after this
+   PC's journal last changed is this PC's to replace only once a launch took it, and one this PC cannot take, as it
+   keeps unsaved media of its own for the machine, is left and said. Quick starts, in local data, are not mirrored
+   either. `UnsavedMirrorTests` checks them.
 5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only and locked libraries in the
    default lock, and inserting from a library. Done when a library of a few hundred images browses without reading
    them, inserting a disk finds it by title, and a locked library's disk loads locked.

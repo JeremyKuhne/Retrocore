@@ -407,6 +407,19 @@ when it is a file in one, relative when the two are in one git repository, and b
 an image in a library writes its new hash into the file, though nothing else changed. A machine saved from a launch's
 (**Save as Machine...**) refers to its images in the same ways.
 
+A machine file's unsaved media are also copied beside it, into its `Unsaved` folder
+([UnsavedMirror.cs](../src/Retrocore.Hosting/UnsavedMirror.cs)), so a backup or copy of the machine's folder has them:
+the snapshots its journal names, each named for its drive and image with its image's extension where the snapshot is an
+image file (`disk1 game.woz`), and `unsaved.json`, the journal's entries with the machine's id, the journal's revision,
+when it was committed, and each image's reference as the machine file would give it. The language server copies them
+when a host says a machine file's session ended (`retrocore/machines/mirror`), after the off machine changes the
+machine, and after a crashed session is recovered or discarded; only once the session ended cleanly, and never for a
+machine in a git repository, a quick start, or when `settings.json`'s `media.mirrorUnsaved` is false. A journal that
+keeps nothing leaves no `Unsaved` folder. On a PC with no journal for the machine, or one that last changed before the
+copy was made and keeps nothing, the launch makes the journal from the copy, each image found by its reference, and the
+machine starts with its media changed; until then the copy is not replaced. A PC that keeps unsaved media of its own for
+the machine leaves the copy and says so.
+
 A checkpoint waits for a drive that is writing (the Disk II in its write mode, a floppy controller in a write command,
 a recorder recording, a block device just after it wrote a block), letting the machine run, for up to five seconds;
 then, or at once when the machine is stopped, it takes the disk as it is and marks it `midWrite` in the journal. The

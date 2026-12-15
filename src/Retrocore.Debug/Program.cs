@@ -160,8 +160,9 @@ DapTransport transport = new(input, output, DapStandardIo.Reader(input));
 session.Register(transport, transport.Stop);
 transport.Run(() =>
 {
-    // A client that closes the pipe without disconnecting still ends its session, which writes the Model 100's RAM image
-    // and closes the recovery journal. There is no client to tell if that fails, so it goes to standard error.
+    // A client that closes the pipe without disconnecting still ends its session, which writes what the machine keeps
+    // in a file of its own (the Model 100's RAM image, the Lisa's parameter memory) and closes the recovery journal.
+    // There is no client to tell if that fails, so it goes to standard error.
     try
     {
         session.End();

@@ -32,8 +32,9 @@ internal sealed partial class LisaDebugTarget
     private const double PowerOnSeconds = 1;
 
     /// <summary>
-    ///  Builds a Lisa 2 from a launch's arguments: its ROMs, the floppy disk in <c>disks</c> and the ProFile image in
-    ///  <c>profile</c>, then runs it until the 68000 takes its reset exception.
+    ///  Builds a Lisa 2 from a launch's arguments: its ROMs, the floppy disk in <c>disks</c>, the ProFile image in
+    ///  <c>profile</c> and the disk controller's RAM from the <c>parameterMemory</c> file, which keeps it between
+    ///  sessions (see <see cref="SaveRecordings"/>), then runs it until the 68000 takes its reset exception.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -72,9 +73,32 @@ internal sealed partial class LisaDebugTarget
         }
 
         if (args.FullPath("profile") is { } profile) { InsertProFile(machine.Bus.ProFile.Drive, profile); }
-
+        bool loaded = args.FullPath("parameterMemory") is { } parameters && target.KeepParameterMemory(parameters);
         target.PowerOn();
+
+        // A checkpoint writes a loaded file once the RAM differs from what it is as the 68000 starts, past the 6504's
+        // own start-up; a new file is written at the first checkpoint, or as the session ends.
+        if (loaded) { target._savedParameterMemory = machine.Bus.Floppy.Ram.ToArray(); }
         return target;
+    }
+
+    // Loads the floppy disk controller's RAM, which the battery keeps, from the launch's file when it exists, and
+    // keeps the file to save it to. Returns whether the file was loaded.
+    private bool KeepParameterMemory(string path)
+    {
+        _parameterMemoryPath = path;
+        if (!File.Exists(path)) { return false; }
+
+        Span<byte> ram = _machine.Bus.Floppy.Ram;
+        byte[] saved = File.ReadAllBytes(path);
+        if (saved.Length != ram.Length)
+        {
+            string size = $"the disk controller's RAM has {ram.Length}";
+            throw new ArgumentException($"The parameter memory {path} has {saved.Length} bytes; {size}.");
+        }
+
+        saved.CopyTo(ram);
+        return true;
     }
 
     /// <summary>

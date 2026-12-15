@@ -78,7 +78,7 @@ internal sealed class MachineHost : DisposableBase
     private string? _recoveryId;
     private bool _journalFailing;
 
-    // Whether the last checkpoint could not write the target's own file (the Model 100's RAM image).
+    // Whether the last checkpoint could not write the target's own file (such as the Model 100's RAM image).
     private bool _recordingFailing;
     private readonly ConcurrentQueue<string> _journalNotes = new();
 
@@ -828,8 +828,8 @@ internal sealed class MachineHost : DisposableBase
         }
     }
 
-    // Writes what the target keeps in a file of its own (the Model 100's RAM image) at a checkpoint, if it has changed,
-    // saying when it cannot be written, and when it can again.
+    // Writes what the target keeps in a file of its own (such as the Model 100's RAM image) at a checkpoint, if it has
+    // changed, saying when it cannot be written, and when it can again.
     private void CheckpointRecordings()
     {
         if (_target is not IRecordingTarget recording) { return; }
@@ -837,14 +837,14 @@ internal sealed class MachineHost : DisposableBase
         try
         {
             recording.CheckpointRecordings();
-            if (_recordingFailing) { note = "The RAM image can be written again."; }
+            if (_recordingFailing) { note = $"{recording.RecordingName} can be written again."; }
             _recordingFailing = false;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             if (!_recordingFailing)
             {
-                note = $"The RAM image could not be written at a checkpoint: {exception.Message}";
+                note = $"{recording.RecordingName} could not be written at a checkpoint: {exception.Message}";
             }
 
             _recordingFailing = true;
@@ -1019,8 +1019,9 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Writes what the machine keeps between sessions to its own file, the Model 100's RAM image, as a debug session
-    ///  does when it ends. A tape's recording is a changed tape, which the machine's Stop asks about as it does a disk.
+    ///  Writes what the machine keeps between sessions to its own file, such as the Model 100's RAM image, as a debug
+    ///  session does when it ends. A tape's recording is a changed tape, which the machine's Stop asks about as it does
+    ///  a disk.
     /// </summary>
     /// <exception cref="IOException">The file could not be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>

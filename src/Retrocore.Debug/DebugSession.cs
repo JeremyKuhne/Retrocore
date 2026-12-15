@@ -161,7 +161,7 @@ internal sealed partial class DebugSession
     private RecoveryJournal? _looked;
     private JournalCheckpoints? _checkpoints;
 
-    // Whether the last checkpoint could not write the target's own file (the Model 100's RAM image).
+    // Whether the last checkpoint could not write the target's own file (such as the Model 100's RAM image).
     private bool _recordingFailing;
 
     // The launch's recovery id, which names the history of a disk it built.
@@ -659,8 +659,8 @@ internal sealed partial class DebugSession
     private IDebugTarget Target => _target ?? throw new InvalidOperationException("No machine has been launched.");
 
     /// <summary>
-    ///  Ends the session: the machine stops, what it keeps in a file of its own (the Model 100's RAM image) is saved and
-    ///  its target is disposed. Disconnect ends it, and so does the client closing the input without one.
+    ///  Ends the session: the machine stops, what it keeps in a file of its own (such as the Model 100's RAM image) is
+    ///  saved and its target is disposed. Disconnect ends it, and so does the client closing the input without one.
     /// </summary>
     /// <exception cref="IOException">
     ///  The file could not be written. The session has not ended, so ending it again tries the save again.
@@ -772,20 +772,24 @@ internal sealed partial class DebugSession
         return disks;
     }
 
-    // Writes what the target keeps in a file of its own (the Model 100's RAM image) at a checkpoint, if it has changed,
-    // saying in the console when it cannot be written, and when it can again.
+    // Writes what the target keeps in a file of its own (such as the Model 100's RAM image) at a checkpoint, if it has
+    // changed, saying in the console when it cannot be written, and when it can again.
     private void CheckpointRecordings()
     {
         if (_target is not IRecordingTarget recording) { return; }
         try
         {
             recording.CheckpointRecordings();
-            if (_recordingFailing) { Say("The RAM image can be written again."); }
+            if (_recordingFailing) { Say($"{recording.RecordingName} can be written again."); }
             _recordingFailing = false;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            if (!_recordingFailing) { Say($"The RAM image could not be written at a checkpoint: {exception.Message}"); }
+            if (!_recordingFailing)
+            {
+                Say($"{recording.RecordingName} could not be written at a checkpoint: {exception.Message}");
+            }
+
             _recordingFailing = true;
         }
     }
@@ -899,8 +903,8 @@ internal sealed partial class DebugSession
         ["output"] = text + "\n"
     });
 
-    // Saves what the target keeps in a file of its own (the Model 100's RAM image), then disposes it. The save comes
-    // first and can be retried, since disposing happens only once: if it fails, the target is left as it was. Its
+    // Saves what the target keeps in a file of its own (such as the Model 100's RAM image), then disposes it. The save
+    // comes first and can be retried, since disposing happens only once: if it fails, the target is left as it was. Its
     // printers' and serial ports' files are closed first, with what they held written.
     private void ReleaseTarget()
     {

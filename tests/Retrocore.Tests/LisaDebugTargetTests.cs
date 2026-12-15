@@ -72,8 +72,48 @@ public sealed class LisaDebugTargetTests
             target.InstructionSet.AddressMask.Should().Be(0xFF_FFFF);
             target.Peek(Entry).Should().Be(0x4E, "JMP's opcode, from the ROM");
             target.CallStack.Depth().Should().Be(0);
-            target.Hardware().Select(row => row.Id).Should().Equal("model", "rom", "memory", "chips", "disk", "profile");
+            string[] rows = ["model", "rom", "memory", "chips", "disk", "profile", "parameterMemory"];
+            target.Hardware().Select(row => row.Id).Should().Equal(rows);
             target.Devices.Select(device => device.Id).Should().Equal("floppy", "profile");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The launch's <c>parameterMemory</c> file keeps the disk controller's RAM between sessions, as the battery does:
+    ///  a new file is written as the session ends, an existing one loads at the launch, a checkpoint writes
+    ///  it only once the RAM has changed, and a file of the wrong size is refused.
+    /// </summary>
+    [TestMethod]
+    public void ParameterMemoryIsKeptBetweenSessions()
+    {
+        string folder = RomFolder();
+        string path = Path.Join(folder, "lisa.pram");
+        try
+        {
+            JsonObject Args() => new() { ["romDirectory"] = folder, ["parameterMemory"] = path };
+            LisaDebugTarget first = LisaDebugTarget.Launch(Args());
+            first.ParameterMemoryPath.Should().Be(path);
+            File.Exists(path).Should().BeFalse("the file is written as the session ends");
+            first.Machine.Bus.Floppy.Ram[0xC0] = 0x5A;
+            first.SaveRecordings();
+            File.ReadAllBytes(path).Should().Equal(first.Machine.Bus.Floppy.Ram.ToArray());
+
+            LisaDebugTarget second = LisaDebugTarget.Launch(Args());
+            second.Machine.Bus.Floppy.Ram[0xC0].Should().Be(0x5A, "the launch loads the file");
+            File.Delete(path);
+            second.CheckpointRecordings();
+            File.Exists(path).Should().BeFalse("the RAM is as the launch loaded it");
+            second.Machine.Bus.Floppy.Ram[0xC1] = 0xA5;
+            second.CheckpointRecordings();
+            File.ReadAllBytes(path)[0xC0..0xC2].Should().Equal(0x5A, 0xA5);
+
+            File.WriteAllBytes(path, new byte[16]);
+            Action wrong = () => LisaDebugTarget.Launch(Args());
+            wrong.Should().Throw<ArgumentException>().WithMessage("*has 16 bytes; the disk controller's RAM has 1024.");
         }
         finally
         {

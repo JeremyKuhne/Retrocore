@@ -91,6 +91,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // I/O space.
     private const uint SlotsEnd = 0xC000;
     private const uint BoardStart = 0xE000;
+    private const ulong SccPclk = 4_000_000;
+    private const ulong SccCrystal = 3_686_400;
     private const uint FloppyRamStart = 0xC000;
     private const uint FloppyRamEnd = 0xC800;
     private const uint KeyboardViaStart = 0xDC00;
@@ -217,9 +219,13 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public Via6522 ParallelVia { get; }
 
     /// <summary>
-    ///  Gets the I/O board's serial controller, for the two serial ports.
+    ///  Gets the I/O board's serial controller, for the two serial ports, run in 68000 clocks. Its PCLK is 4 MHz and
+    ///  channel B's RTxC a 3.6864 MHz crystal (manual sections 2.5.2 and 6.4), which at one clock a bit give the
+    ///  manual's time constants:
+    ///  <c>4,000,000 / (2 * baud) - 2</c> for channel A and <c>3,686,400 / (2 * baud) - 2</c> for channel B. It
+    ///  interrupts at level 6.
     /// </summary>
-    public Scc8530 Scc { get; } = new();
+    public Scc8530 Scc { get; } = new(LisaMachine.ClocksPerSecond, SccPclk, rtxcA: 0, rtxcB: SccCrystal);
 
     /// <summary>
     ///  Gets the I/O board's and the keyboard's COPs, which run from power-up; the 68000 waits in reset until
@@ -233,19 +239,21 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public LisaFloppyController Floppy { get; }
 
     /// <summary>
-    ///  Gets the interrupt level the boards request: 7 for a hard memory error, else 2 for the keyboard VIA, else 1 for
-    ///  the vertical retrace interrupt, the parallel port VIA or the floppy disk controller, else 0. All are
-    ///  autovectored.
+    ///  Gets the interrupt level the boards request: 7 for a hard memory error, else 6 for the serial controller, else
+    ///  2 for the keyboard VIA, else 1 for the vertical retrace interrupt, the parallel port VIA or the floppy disk
+    ///  controller, else 0. All are autovectored.
     /// </summary>
     public int InterruptLevel => HardError
         ? 7
-        : KeyboardVia.InterruptRequested
-            ? 2
-            : Video.InterruptRequest || ParallelVia.InterruptRequested || Floppy.InterruptRequest ? 1 : 0;
+        : Scc.InterruptRequest
+            ? 6
+            : KeyboardVia.InterruptRequested
+                ? 2
+                : Video.InterruptRequest || ParallelVia.InterruptRequested || Floppy.InterruptRequest ? 1 : 0;
 
     /// <summary>
-    ///  Runs the video, the VIAs, the COPs and the floppy disk controller to a 68000 clock, all but the video in step,
-    ///  each cycle in the order it ends.
+    ///  Runs the video, the serial controller, the VIAs, the COPs and the floppy disk controller to a 68000 clock, the
+    ///  VIAs, the COPs and the floppy disk controller in step, each cycle in the order it ends.
     /// </summary>
     /// <param name="clocks">The 68000 clocks since power-up.</param>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -254,6 +262,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public void RunTo(ulong clocks)
     {
         Video.RunTo(clocks);
+        Scc.RunTo(clocks);
         _clock = clocks;
         long cycles = (long)(clocks / ClocksPerViaCycle);
         while (true)

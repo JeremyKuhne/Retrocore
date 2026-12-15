@@ -363,6 +363,39 @@ public class LisaBusTests
     }
 
     /// <summary>
+    ///  The serial controller runs on the bus's clock with its 4 MHz PCLK: set up as the boot ROM's loopback test sets
+    ///  channel B, a character takes 768 PCLK clocks, 979 68000 clocks rounded up, and with WR1's transmit and WR9's
+    ///  master enables the emptied transmit buffer requests level 6.
+    /// </summary>
+    [TestMethod]
+    public void SerialControllerTimesCharactersAndInterruptsAtLevel6()
+    {
+        LisaBus bus = MappedIo();
+        ReadOnlySpan<(byte Register, byte Value)> settings =
+        [
+            (4, 0x4D), (11, 0x50), (12, 0), (13, 0), (14, 0x13), (3, 0xC1), (5, 0xEA), (1, 0x02), (9, 0x08)
+        ];
+
+        foreach ((byte register, byte setting) in settings)
+        {
+            bus.Write(0xFC_D241, s_lowerByte, register);
+            bus.Write(0xFC_D241, s_lowerByte, setting);
+        }
+
+        bus.Scc.CharacterTicks(channelB: true).Should().Be(979);
+        bus.InterruptLevel.Should().Be(0);
+        bus.Write(0xFC_D245, s_lowerByte, 0x77);
+        bus.InterruptLevel.Should().Be(6);
+
+        bus.RunTo(978);
+        bus.Read(0xFC_D241, s_lowerByte, out ushort value);
+        (value & Scc8530.ReceiveCharacterAvailable).Should().Be(0);
+        bus.RunTo(979);
+        bus.Read(0xFC_D241, s_lowerByte, out value);
+        (value & Scc8530.ReceiveCharacterAvailable).Should().Be(Scc8530.ReceiveCharacterAvailable);
+    }
+
+    /// <summary>
     ///  A byte written while DIAG2 is set has bad parity: read back with hard error detection on, it latches a hard
     ///  error, which requests level 7, clears status bit 1 and holds the address over 32 in the error latch, until
     ///  detection is masked. Reading only the good byte of the word, or with detection masked, latches nothing.

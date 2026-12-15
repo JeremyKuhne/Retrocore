@@ -8,6 +8,7 @@
 // Machine... keeps a quick start, or a launch configuration's machine, as a machine file, and the Machine view's star
 // stars the machine shown. machineEntry.ts has the entry itself.
 
+import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { languageRequest } from "./languageClient";
@@ -83,9 +84,18 @@ class MachinesTree implements vscode.TreeDataProvider<Node> {
     readonly onDidChangeTreeData = this.changed.event;
     list: MachineList | undefined;
 
-    constructor(private readonly shown: () => string | undefined) {}
+    // The machine shown, worked out once for each drawing rather than for each row.
+    private drawnShown: { file: string | undefined } | undefined;
+
+    constructor(private readonly shownFile: () => string | undefined) {}
+
+    private shown(): string | undefined {
+        this.drawnShown ??= { file: this.shownFile() };
+        return this.drawnShown.file;
+    }
 
     redraw(): void {
+        this.drawnShown = undefined;
         this.changed.fire(undefined);
     }
 
@@ -167,23 +177,17 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
 
     // The machine file the Machine view shows: the running session's, or the off one's, its own or its launch's (a
     // launch.json entry's machineFile or its project target's); else the one Save as Machine... last made of it,
-    // which a machine that keeps launching with its own recovery id is known by.
-    // Worked out once for each session and off machine, as each row of both views asks.
-    let shownFor: { session: unknown; target: unknown; file: string | undefined } | undefined;
+    // which a machine that keeps launching with its own recovery id is known by. A file that is not there is no
+    // machine shown, so the star saves the machine as one.
     const shownFile = (): string | undefined => {
         const session = vscode.debug.activeDebugSession;
         const target = off.target;
-        if (shownFor === undefined || shownFor.session !== session || shownFor.target !== target) shownFor = { session, target, file: findShown(session, target) };
-        return shownFor.file;
-    };
-    const findShown = (session: vscode.DebugSession | undefined, target: OffMachine["target"]): string | undefined => {
-        // A launch's file that is not there is no machine shown, so its star saves the machine as one.
         const resolve = (configuration: Record<string, unknown>, workspace: unknown): string | undefined => {
             const given = configuration.machineFile;
             if (typeof given !== "string") return undefined;
             const base = typeof workspace === "string" ? workspace : folder()?.uri.fsPath;
             const file = path.isAbsolute(given) || base === undefined ? given : path.resolve(base, given);
-            return readEntry(file) === undefined ? undefined : file;
+            return fs.existsSync(file) ? file : undefined;
         };
         let recoveryId: unknown;
         if (session?.type === "retrocore") {
@@ -193,14 +197,14 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             recoveryId = configuration.recoveryId;
         } else {
             if (target === undefined) return undefined;
-            if (target.source.kind === "file") return target.source.path;
+            if (target.source.kind === "file") return fs.existsSync(target.source.path) ? target.source.path : undefined;
             const own = "folder" in target.source ? target.source.folder : undefined;
             const file = resolve(withProjectMachine(target.configuration), target.configuration.workspaceFolder ?? folderOf(own)?.uri.fsPath);
             if (file !== undefined) return file;
             recoveryId = off.recoveryId;
         }
         const made = typeof recoveryId === "string" ? context.workspaceState.get<Record<string, string>>(savedKey)?.[recoveryId] : undefined;
-        return made !== undefined && readEntry(made) !== undefined ? made : undefined;
+        return made !== undefined && fs.existsSync(made) ? made : undefined;
     };
     // A machine file's path changed by keeping or renaming it: what remembers it follows.
     const moved = async (from: string, to: string): Promise<void> => {
@@ -210,7 +214,6 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const made = context.workspaceState.get<Record<string, string>>(savedKey) ?? {};
         const keys = Object.keys(made).filter(key => samePath(made[key], from));
         if (keys.length !== 0) await context.workspaceState.update(savedKey, { ...made, ...Object.fromEntries(keys.map(key => [key, to])) });
-        shownFor = undefined;
     };
 
     const tree = new MachinesTree(shownFile);
@@ -250,8 +253,6 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         reading = read;
         const list = await read;
         if (reading !== read) return list;
-        // Files come and go with the list, so the machine shown is worked out again.
-        shownFor = undefined;
         if (list !== undefined) {
             tries = 0;
             tree.list = list;
@@ -479,7 +480,6 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             // the file rather than saving it again, whether or not its launch moved to it.
             if (typeof machine.recoveryId === "string") {
                 await context.workspaceState.update(savedKey, { ...context.workspaceState.get<Record<string, string>>(savedKey), [machine.recoveryId]: entry.path });
-                shownFor = undefined;
             }
             await refresh();
             if (vscode.debug.activeDebugSession?.type !== "retrocore") await off.select(fileTarget(entry.path, entryName(entry)));

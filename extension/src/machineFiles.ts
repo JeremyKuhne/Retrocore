@@ -482,18 +482,27 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             error("there is no machine to save: set one up or start one first. Machines Retrocore's catalog lacks cannot be saved.");
             return undefined;
         }
-        // A launch.json entry that runs what only a launch resolves, such as ${file}, has a run no machine file keeps.
+        // What only a launch resolves, such as ${file}, no machine file keeps: a setup that still has one is not saved,
+        // and a launch.json entry that gives one keeps launching as it is rather than from the file.
+        const launchOnly = (value: unknown): boolean =>
+            /\$\{(?!workspaceFolder\}|workspaceFolderBasename\}|userHome\}|env:)[^}]*\}/.test(JSON.stringify(value) ?? "");
+        if (launchOnly(setupFields(machine.setup))) {
+            error(`${machine.setup.name ?? "The machine"} runs what only a launch resolves, which a machine file cannot keep: start it, or give it a path, to save it.`);
+            return undefined;
+        }
+        // What the file holds, which its launch.json entry gives up when it launches the file: what the setup writes, the
+        // machine and its ROM, and every setting, default or not. (A Multi-Pak's slots stay, as the disks and cards a
+        // launch gives may not be the file's; the host then takes them as overrides.)
+        const held = new Set([
+            ...Object.keys(setupConfiguration(machine.setup)), "machine", "model", "rom", "revision",
+            ...machineById(machine.setup.machineId)?.choices.map(choice => choice.option) ?? []
+        ]);
+        let movable = true;
         if (machine.launch !== undefined) {
             const workspace = vscode.workspace.workspaceFolders?.find(candidate => candidate.uri.toString() === machine.launch?.folder) ?? folder();
-            const entry = (vscode.workspace.getConfiguration("launch", workspace?.uri).get<Record<string, unknown>[]>("configurations") ?? [])
+            const given = (vscode.workspace.getConfiguration("launch", workspace?.uri).get<Record<string, unknown>[]>("configurations") ?? [])
                 .find(candidate => candidate.type === "retrocore" && candidate.name === machine.launch?.name);
-            const held = new Set(Object.keys(setupConfiguration(machine.setup)));
-            const launchOnly = Object.entries(entry ?? {}).filter(([key, value]) => held.has(key) && value !== undefined
-                && /\$\{(?!workspaceFolder\}|workspaceFolderBasename\}|userHome\}|env:)[^}]*\}/.test(JSON.stringify(value))).map(([key]) => key);
-            if (launchOnly.length !== 0) {
-                error(`${machine.launch.name}'s ${launchOnly.join(", ")} names what only a launch resolves, which a machine file cannot keep: give it a path to save it as a machine.`);
-                return undefined;
-            }
+            movable = !Object.entries(given ?? {}).some(([key, value]) => held.has(key) && launchOnly(value));
         }
         const catalog = machineById(machine.setup.machineId);
         const name = await ask(machine.setup.name ?? (catalog === undefined ? "Machine" : setupName(catalog, { ...machine.setup, name: undefined }).replace(/ \(Retrocore\)$/, "")));
@@ -503,7 +512,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         // keep launching with theirs, both would launch with one journal. A project target names its machine file
         // itself.
         const launch = machine.launch;
-        const moves = launch === undefined || machine.project ? false
+        const moves = launch === undefined || machine.project || !movable ? false
             : typeof useFile === "boolean" ? useFile
                 : await vscode.window.showInformationMessage(`Launch ${launch.name} from the new machine file?`,
                     { modal: true, detail: "Yes puts the file in its launch.json entry, in place of the machine it describes, and its kept disks go with it. No leaves the entry as it is." },
@@ -514,12 +523,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
                 name, ...setupFields(machine.setup), ...machine.machineState === undefined ? {} : { machineState: machine.machineState },
                 ...id === undefined ? {} : { id }
             });
-            if (moves && launch !== undefined) await launchFromFile(launch, entry.path, new Set([
-                // A ROM's revision too. (A Multi-Pak's slots stay, as the disks and cards a launch gives may not be
-                // the file's; the host then takes them as overrides.)
-                ...Object.keys(setupConfiguration(machine.setup)), "machine", "model", "rom", "revision",
-                ...machineById(machine.setup.machineId)?.choices.map(choice => choice.option) ?? []
-            ]));
+            if (moves && launch !== undefined) await launchFromFile(launch, entry.path, held);
             // The machine is known as this file's from now on, by the recovery id it launched with, so its star shows
             // the file rather than saving it again, whether or not its launch moved to it.
             if (typeof machine.recoveryId === "string") {

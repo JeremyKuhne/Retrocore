@@ -350,7 +350,9 @@ internal sealed class MachineSession : DisposableBase
     ///  The app keeps no machines, or the machine is the one shown and it runs.
     /// </exception>
     /// <exception cref="ArgumentException">It is not a recent quick start, or the name is empty.</exception>
-    /// <exception cref="IOException">It cannot be moved, or another process runs it.</exception>
+    /// <exception cref="IOException">
+    ///  It cannot be moved, another process runs it, or, moved or not, it cannot be set up again.
+    /// </exception>
     /// <exception cref="UnauthorizedAccessException">It cannot be moved.</exception>
     /// <exception cref="InvalidDataException">It cannot be set up again, as its file cannot be read.</exception>
     internal string SaveAsMachine(string path, string name)

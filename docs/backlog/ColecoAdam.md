@@ -244,6 +244,17 @@ its port's spinner and its shoulder buttons are blue and purple; `rollerControll
 controller's right stick the Roller Controller's ball (X port 1, Y port 2). MAME's INT response, like its NMI
 response, gets no M1 wait. No oracle: MAME needs its controller-select configuration and dial input from Lua. Next:
 phase 3, the 6801.
+Built 2026-12-15 (phase 3, first part): the MC6801's processor. `M6800Isa.txt` has an `M6801` set (the MC6800's
+instructions and the added ones, with Table F-1's counts, which match MAME's `cycles_6803`; the tests run every
+opcode for its count and trace a sample of Table F-1's groups), and `M6800Processor` takes `M6800Model.Mc6801`,
+whose instructions run cycle by cycle as Appendix F's Table F-1 lists them, reads of `$FFFF` on internal cycles
+included. Table F-1 lists TST's last cycle as a write and footnotes the indexed row without printing the footnote;
+TST changes nothing, so the model leaves that cycle idle. `.cpu M6801` assembles, disassembles and highlights it.
+The static analysis treats it as the MC6800 but has no evaluator for it yet: the `$FFFF` reads would use up the
+values the evaluator feeds an instruction's reads. No MAME oracle yet: MAME's `m6801` has no bus timing within an
+instruction, so its traces check instruction order and counts, which the next part does with the master's firmware.
+`LSLD`, Motorola's other name for `ASLD`, is not accepted yet: the description's aliases apply to every set, and the
+MC6800 has no `ASLD`. Next: the on-chip ports, timer, serial interface, RAM and modes.
 
 ### 3. The 6801
 

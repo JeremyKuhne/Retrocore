@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Cpu.M6800;
 using Retrocore.Documentation;
 using Retrocore.Isa;
 using Retrocore.Machines;
@@ -130,7 +129,7 @@ internal sealed partial class AnalysisContracts
                 else if (code) { _foreignCode[address] = true; }
                 byte value = bytes[entry.Offset + offset];
                 byte had = owner[address];
-                if (set.Name == M6800Isa.Name && had != None && _memory[address] != value)
+                if (AnalysisRoutineEngine.IsM6800Family(set) && had != None && _memory[address] != value)
                 {
                     _ambiguousImage.Add((ushort)address);
                 }
@@ -156,7 +155,7 @@ internal sealed partial class AnalysisContracts
             _foreignCode[address] &= !_localCode[address];
         }
 
-        _ambiguousVectors = set.Name == M6800Isa.Name
+        _ambiguousVectors = AnalysisRoutineEngine.IsM6800Family(set)
             && set.Description.Vectors.Any(vector => _ambiguousImage.Contains((ushort)vector)
                 || _ambiguousImage.Contains((ushort)(vector + 1)));
 
@@ -453,7 +452,7 @@ internal sealed partial class AnalysisContracts
     {
         if (_set.EncodingAccess(instruction.EncodingId) is MemoryAccess.Read or MemoryAccess.Address) { return; }
         (int first, int count, bool zeroPage) = _engine.StoredBytes(instruction);
-        if (_set.Name == M6800Isa.Name && count == 2 && instruction.InstructionName is not ("STS" or "STX"))
+        if (AnalysisRoutineEngine.IsM6800Family(_set) && count == 2 && instruction.InstructionName is not ("STS" or "STX" or "STD"))
         {
             count = 1;
         }
@@ -496,12 +495,12 @@ internal sealed partial class AnalysisContracts
             }
 
             MarkStore(local);
-            if ((sourceSet.Name == M6800Isa.Name || _set.Name == M6800Isa.Name)
+            if ((AnalysisRoutineEngine.IsM6800Family(sourceSet) || AnalysisRoutineEngine.IsM6800Family(_set))
                 && ((source.Effects.RegistersRead & sourceSet.Description.RegisterMask("DP")) != 0
                     || (local.Effects.RegistersRead & _set.Description.RegisterMask("DP")) != 0))
             {
-                DisassembledInstruction motorola = sourceSet.Name == M6800Isa.Name ? source : local;
-                int width = motorola.InstructionName is "STS" or "STX" ? 2 : 1;
+                DisassembledInstruction motorola = AnalysisRoutineEngine.IsM6800Family(sourceSet) ? source : local;
+                int width = motorola.InstructionName is "STS" or "STX" or "STD" ? 2 : 1;
                 for (int page = 0; page <= 0xFF; page++)
                 {
                     for (int offset = 0; offset < width; offset++)
@@ -524,7 +523,7 @@ internal sealed partial class AnalysisContracts
     // from an immediate value gives its target; otherwise any writable byte may be changed.
     private void ScanIndexedWrites(AssemblyResult result)
     {
-        if (_set.Name != M6800Isa.Name) { return; }
+        if (!AnalysisRoutineEngine.IsM6800Family(_set)) { return; }
         if (_ambiguousVectors)
         {
             PatchAllWritable();
@@ -537,7 +536,8 @@ internal sealed partial class AnalysisContracts
             if (entry.Size == 0
                 || entry.Section < 0
                 || entry.Section >= result.Sections.Count
-                || entry.InstructionSet is not { Name: M6800Isa.Name } set
+                || entry.InstructionSet is not { } set
+                || !AnalysisRoutineEngine.IsM6800Family(set)
                 || set.GetMnemonic(entry.Operation) < 0)
             {
                 continue;
@@ -917,7 +917,7 @@ internal sealed partial class AnalysisContracts
     }
 
     private bool MayResumeAfterBreak(DisassembledInstruction instruction) =>
-        _set.Name == M6800Isa.Name && instruction.InstructionName == "SWI";
+        AnalysisRoutineEngine.IsM6800Family(_set) && instruction.InstructionName == "SWI";
 
     private static AnalysisContractFinding Finding(AnalysisContract contract, string item, AnalysisContractProblem kind, ushort? at) =>
         new(contract.Topic.Name, contract.Address, item, kind, at, contract.Topic.Path, contract.Topic.Line)
@@ -1278,7 +1278,7 @@ internal sealed partial class AnalysisContracts
             ChangesCallerStack = Analyzed(address)?.ChangesCallerStack == true,
             StackAddresses = (Analyzed(address)?.StackAddresses ?? 0) & ~kept,
             WritesThroughPointers = Analyzed(address) is not { Incomplete: null, WritesThroughPointers: false },
-            MayChangeCode = Analyzed(address)?.MayChangeCode ?? _set.Name == M6800Isa.Name
+            MayChangeCode = Analyzed(address)?.MayChangeCode ?? AnalysisRoutineEngine.IsM6800Family(_set)
         };
     }
 

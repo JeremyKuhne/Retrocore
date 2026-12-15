@@ -102,7 +102,8 @@ internal static partial class InstructionDocs
         s_docs.Keys.Union(s_z80.Keys, StringComparer.OrdinalIgnoreCase)
             .Union(s_m6809.Keys, StringComparer.OrdinalIgnoreCase)
             .Union(s_i8080.Keys, StringComparer.OrdinalIgnoreCase)
-            .Union(MnemonicsFor(M6800Isa.InstructionSet), StringComparer.OrdinalIgnoreCase);
+            .Union(MnemonicsFor(M6800Isa.InstructionSet), StringComparer.OrdinalIgnoreCase)
+            .Union(MnemonicsFor(M6800Isa.M6801InstructionSet), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///  Gets whether a name is a mnemonic of some CPU, including numbered bit instructions such as BBR3.
@@ -114,7 +115,8 @@ internal static partial class InstructionDocs
             || s_z80.ContainsKey(name)
             || s_m6809.ContainsKey(name)
             || s_i8080.ContainsKey(name)
-            || M6800Isa.InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic;
+            || M6800Isa.InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic
+            || M6800Isa.M6801InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic;
 
     /// <summary>
     ///  Gets an instruction's description, or null when the name is not a mnemonic.

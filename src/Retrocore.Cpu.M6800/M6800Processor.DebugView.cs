@@ -9,7 +9,8 @@ namespace Retrocore.Cpu.M6800;
 public sealed partial class M6800Processor<TBus> : ICpuDebugView
 {
     /// <inheritdoc/>
-    InstructionSet ICpuDebugView.InstructionSet => M6800Isa.InstructionSet;
+    InstructionSet ICpuDebugView.InstructionSet =>
+        Model == M6800Model.Mc6801 ? M6800Isa.M6801InstructionSet : M6800Isa.InstructionSet;
 
     /// <inheritdoc/>
     uint ICpuDebugView.ProgramCounter => _state.Registers.PC;

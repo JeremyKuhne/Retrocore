@@ -7,12 +7,19 @@ using Retrocore.Isa;
 namespace Retrocore.Cpu.M6800;
 
 /// <summary>
-///  A caller-clocked MC6800 with a caller-owned bus.
+///  A caller-clocked MC6800 or MC6801 processor with a caller-owned bus.
 /// </summary>
 /// <remarks>
-///  Instruction lengths and total cycle counts follow Motorola's documented MC6800. Each clock performs at
-///  most one bus access. The placement of internal cycles has not been verified against hardware bus traces.
-///  Undefined opcodes are rejected rather than assigned undocumented behavior.
+///  <para>
+///   Instruction lengths and total cycle counts follow Motorola's documented MC6800. Each clock performs at
+///   most one bus access. The MC6800's placement of internal cycles has not been verified against hardware bus
+///   traces. Undefined opcodes are rejected rather than assigned undocumented behavior.
+///  </para>
+///  <para>
+///   The MC6801 model follows the MC6801 Reference Manual (second edition, 1983): its instructions from Figure 4-2
+///   and Table 4-1, and each instruction's bus activity from Appendix F, including the reads of $FFFF on its
+///   internal cycles. TST's last cycle, which the table lists as a write, is idle.
+///  </para>
 /// </remarks>
 /// <typeparam name="TBus">The memory bus implementation.</typeparam>
 public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
@@ -24,7 +31,9 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     private const byte InterruptMask = 0x10;
     private const byte HalfCarry = 0x20;
     private const byte Reserved = 0xC0;
-    private static readonly byte[] s_cycles = CreateCycles();
+    private static readonly byte[] s_cycles = CreateCycles(M6800Isa.InstructionSet);
+    private static readonly byte[] s_cycles6801 = CreateCycles(M6800Isa.M6801InstructionSet);
+    private readonly byte[] _cycles;
     private TBus _bus;
     private M6800ExecutionState _state;
 
@@ -33,16 +42,38 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     /// </summary>
     /// <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
     public M6800Processor(TBus bus)
+        : this(bus, M6800Model.Mc6800)
+    {
+    }
+
+    /// <summary>
+    ///  Creates a processor of the given model at an instruction boundary with IRQ masked.
+    /// </summary>
+    /// <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
+    /// <param name="model">The member of the family to run as.</param>
+    public M6800Processor(TBus bus, M6800Model model)
     {
         ArgumentNullException.ThrowIfNull(bus);
+        if (model is not (M6800Model.Mc6800 or M6800Model.Mc6801))
+        {
+            throw new ArgumentOutOfRangeException(nameof(model));
+        }
+
         if (bus is IOpcodeFetchBus<ushort, byte>)
         {
             throw new ArgumentException("The MC6800 does not use the 6502 opcode-fetch bus.", nameof(bus));
         }
 
         _bus = bus;
+        Model = model;
+        _cycles = model == M6800Model.Mc6801 ? s_cycles6801 : s_cycles;
         _state.Registers.CC = Reserved | InterruptMask;
     }
+
+    /// <summary>
+    ///  Gets the member of the family the processor runs as.
+    /// </summary>
+    public M6800Model Model { get; }
 
     /// <summary>
     ///  Gets a read-only reference to the bus.
@@ -180,17 +211,22 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     ///  Captures the complete processor state without accessing the bus.
     /// </summary>
     /// <returns>The snapshot.</returns>
-    public M6800Snapshot CaptureState() => new(_state);
+    public M6800Snapshot CaptureState() => new(_state, Model);
 
     /// <summary>
     ///  Restores a captured processor state without accessing the bus.
     /// </summary>
-    /// <param name="snapshot">A previously captured snapshot.</param>
+    /// <param name="snapshot">A previously captured snapshot of the same model.</param>
     public void RestoreState(M6800Snapshot snapshot)
     {
         if (!snapshot.IsInitialized)
         {
             throw new ArgumentException("A captured snapshot is required.", nameof(snapshot));
+        }
+
+        if (snapshot.Model != Model)
+        {
+            throw new ArgumentException("The snapshot was captured from another model.", nameof(snapshot));
         }
 
         _state = snapshot.State;
@@ -294,10 +330,11 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
         ushort address = _state.Registers.PC;
         byte opcode = ReadPc();
         _state.OpcodeFetch = true;
-        byte cycles = s_cycles[opcode];
+        byte cycles = _cycles[opcode];
         if (cycles == 0)
         {
-            throw new InvalidOperationException($"Undocumented MC6800 opcode ${opcode:X2} at ${address:X4}.");
+            string name = Model == M6800Model.Mc6801 ? "MC6801" : "MC6800";
+            throw new InvalidOperationException($"Undocumented {name} opcode ${opcode:X2} at ${address:X4}.");
         }
 
         _state.Opcode = opcode;
@@ -376,10 +413,10 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
         return new() { Stop = IsWaiting ? StepStop.Waiting : StepStop.BudgetExhausted, Cycles = cycleBudget };
     }
 
-    private static byte[] CreateCycles()
+    private static byte[] CreateCycles(InstructionSet set)
     {
         byte[] cycles = new byte[256];
-        foreach (IsaEncoding encoding in M6800Isa.InstructionSet.Encodings)
+        foreach (IsaEncoding encoding in set.Encodings)
         {
             cycles[encoding.OpcodeByte(0)] = encoding.Cycles;
         }

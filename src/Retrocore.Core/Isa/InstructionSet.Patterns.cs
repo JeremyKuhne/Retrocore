@@ -168,10 +168,9 @@ public sealed partial class InstructionSet
         OperandForm form = _formArray[_encodingArray[encoding].Form];
         ExtensionWordCodec? codec = classes is null ? null : Extensions;
         int position = 2;
-        IReadOnlyList<int> order = form.ExtensionOrder;
         for (int index = 0; index < form.FieldCount; index++)
         {
-            int field = order.Count == 0 ? index : order[index];
+            int field = form.EncodedFieldIndex(index);
             OperandFieldKind kind = form.Field(field);
             int fieldSize = OperandForm.FieldSize(kind);
             if (kind == OperandFieldKind.Extended && codec is not null && classes is not null)

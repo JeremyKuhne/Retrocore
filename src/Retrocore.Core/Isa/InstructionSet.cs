@@ -57,9 +57,9 @@ public sealed partial class InstructionSet
     private MemoryAccess[] _encodingAccessArray = [];
     private List<(uint Prefix, int PrefixLength, int OperandSize, int OpcodeLength)>? _splits;
     private readonly Dictionary<int, string> _exclusions = [];
-    // Single-byte opcodes by first byte, -1 for none; PostbyteEntry marks an encoding with a postbyte field.
+    // Single-byte opcodes by first byte, -1 for none; SlowEntry marks postbytes and state-dependent lengths.
     private readonly int[] _decode = CreateDecodeTable();
-    private const int PostbyteEntry = 1 << 30;
+    private const int SlowEntry = 1 << 30;
     private bool _hasPostbytes;
     private Dictionary<ulong, int>? _prefixed;
     private int _maximumOpcodeLength = 1;
@@ -104,12 +104,24 @@ public sealed partial class InstructionSet
     /// <summary>
     ///  Gets the width of an address, in bits.
     /// </summary>
-    public int AddressBits => Description.AddressBits;
+    public int AddressBits => AddressBitsOverride ?? Description.AddressBits;
+
+    /// <summary>
+    ///  Gets the number of hexadecimal digits needed to display an address for this set.
+    /// </summary>
+    public int AddressDigits => (AddressBits + 3) / 4;
+
+    private int? AddressBitsOverride { get; init; }
 
     /// <summary>
     ///  Gets the mask of an address's bits, where an address computed past the top wraps.
     /// </summary>
-    public uint AddressMask => Description.AddressMask;
+    public uint AddressMask => uint.MaxValue >> (32 - AddressBits);
+
+    /// <summary>
+    ///  Gets the address bits that sequential PC and relative displacements can change.
+    /// </summary>
+    public int PcWrapBits => Description.PcWrapBits ?? AddressBits;
 
     /// <summary>
     ///  Gets the encodings, indexed by encoding ID.
@@ -250,7 +262,38 @@ public sealed partial class InstructionSet
     /// </summary>
     /// <param name="encoding">The encoding ID.</param>
     /// <returns>The size in bytes.</returns>
-    public int Size(int encoding) => _sizeArray[encoding];
+    /// <exception cref="InvalidOperationException">The size depends on CPU mode.</exception>
+    public int Size(int encoding)
+    {
+        int size = _sizeArray[encoding];
+        return size != 0 ? size : throw new InvalidOperationException("The instruction size depends on CPU mode.");
+    }
+
+    /// <summary>
+    ///  Gets the total size of an encoding for the supplied mode, if known without its instruction bytes.
+    /// </summary>
+    /// <param name="encoding">The encoding ID.</param>
+    /// <param name="state">The known CPU mode bits.</param>
+    /// <returns>The size in bytes, or null if mode state or instruction bytes are needed to determine it.</returns>
+    public int? Size(int encoding, IsaDecodeState state)
+    {
+        IsaEncoding value = _encodingArray[encoding];
+        OperandForm form = _formArray[value.Form];
+        if (form.HasVariableSize)
+        {
+            return null;
+        }
+
+        for (int field = 0; field < form.FieldCount; field++)
+        {
+            if (form.Field(field) == OperandFieldKind.Extended)
+            {
+                return null;
+            }
+        }
+
+        return form.SizeFor(state) is int operandSize ? value.OpcodeLength + operandSize : null;
+    }
 
     /// <summary>
     ///  Gets an encoding without an interface call, for decoding loops.
@@ -275,7 +318,8 @@ public sealed partial class InstructionSet
 
     /// <summary>
     ///  Gets, for each possible first byte, the single-byte opcode it is: the encoding ID in bits 0-15 and the
-    ///  encoding's total size in bits 16-23, or <see cref="NoSingleByteOpcode"/> for a prefix or unused byte.
+    ///  encoding's total size in bits 16-23, or <see cref="NoSingleByteOpcode"/> when the byte cannot
+    ///  identify the opcode and its size without more bytes or CPU state.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -422,22 +466,24 @@ public sealed partial class InstructionSet
     /// </summary>
     /// <param name="bytes">Bytes starting at an instruction.</param>
     /// <param name="encoding">The encoding ID.</param>
-    /// <returns>Whether an opcode matched; its operand bytes may still be missing.</returns>
+    /// <returns>
+    ///  Whether an opcode matched without requiring mode state; fixed operand bytes may still be missing.
+    /// </returns>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public bool TryDecode(ReadOnlySpan<byte> bytes, out int encoding)
     {
-        // A single-byte opcode without a postbyte is one table read; the rest take the slower path.
+        // Fixed-size single-byte opcodes are one table read; the rest take the slower path.
         if (!bytes.IsEmpty)
         {
             int entry = _decode[bytes[0]];
-            if ((uint)entry < PostbyteEntry)
+            if ((uint)entry < SlowEntry)
             {
                 encoding = entry;
                 return true;
             }
         }
 
-        return TryDecodeSlow(bytes, out encoding, out _);
+        return TryDecodeSlow(bytes, state: default, out encoding, out _);
     }
 
     /// <summary>
@@ -447,14 +493,26 @@ public sealed partial class InstructionSet
     /// <param name="bytes">Bytes starting at an instruction.</param>
     /// <param name="encoding">The encoding ID.</param>
     /// <param name="size">The complete byte length of the instruction.</param>
-    /// <returns>Whether a valid opcode, and postbyte when the form has one, matched.</returns>
+    /// <returns>Whether the opcode matches and its size is known without mode state.</returns>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    public bool TryDecode(ReadOnlySpan<byte> bytes, out int encoding, out int size)
+    public bool TryDecode(ReadOnlySpan<byte> bytes, out int encoding, out int size) =>
+        TryDecode(bytes, state: default, out encoding, out size);
+
+    /// <summary>
+    ///  Finds an encoding and its size using the known CPU mode bits.
+    /// </summary>
+    /// <param name="bytes">Bytes starting at an instruction.</param>
+    /// <param name="state">The known CPU mode bits.</param>
+    /// <param name="encoding">The encoding ID.</param>
+    /// <param name="size">The complete byte length, even if fixed operand bytes are missing.</param>
+    /// <returns>Whether the opcode matches and its size is known.</returns>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    public bool TryDecode(ReadOnlySpan<byte> bytes, IsaDecodeState state, out int encoding, out int size)
     {
         if (!bytes.IsEmpty)
         {
             int entry = _decode[bytes[0]];
-            if ((uint)entry < PostbyteEntry)
+            if ((uint)entry < SlowEntry)
             {
                 encoding = entry;
                 size = _sizeArray[entry];
@@ -462,12 +520,12 @@ public sealed partial class InstructionSet
             }
         }
 
-        return TryDecodeSlow(bytes, out encoding, out size);
+        return TryDecodeSlow(bytes, state, out encoding, out size);
     }
 
-    // Prefixed opcodes, postbyte fields, opcode words and bytes that start no opcode.
+    // Opcode words, prefixed opcodes, variable-length fields and bytes that start no opcode.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private bool TryDecodeSlow(ReadOnlySpan<byte> bytes, out int encoding, out int size)
+    private bool TryDecodeSlow(ReadOnlySpan<byte> bytes, IsaDecodeState state, out int encoding, out int size)
     {
         size = 0;
         if (bytes.IsEmpty)
@@ -484,7 +542,7 @@ public sealed partial class InstructionSet
         int entry = _decode[bytes[0]];
         if (entry >= 0)
         {
-            encoding = entry & ~PostbyteEntry;
+            encoding = entry & ~SlowEntry;
         }
         else if (_prefixed is null || !TryDecodePrefixed(bytes, out encoding))
         {
@@ -495,8 +553,21 @@ public sealed partial class InstructionSet
         IsaEncoding value = _encodingArray[encoding];
         if (!_hasPostbytes || !_formArray[value.Form].HasPostbyte)
         {
-            size = _sizeArray[encoding];
-            return true;
+            int fixedSize = _sizeArray[encoding];
+            if (fixedSize != 0)
+            {
+                size = fixedSize;
+                return true;
+            }
+
+            if (Size(encoding, state) is int stateSize)
+            {
+                size = stateSize;
+                return true;
+            }
+
+            encoding = -1;
+            return false;
         }
 
         int opcodeLength = value.OpcodeLength;
@@ -594,10 +665,11 @@ public sealed partial class InstructionSet
         for (int value = 0; value < _firstByteMap.Length; value++)
         {
             int encoding = _decode[value];
-            if (encoding >= 0) { encoding &= ~PostbyteEntry; }
+            if (encoding >= 0) { encoding &= ~SlowEntry; }
             bool postbyte = encoding >= 0 && _formArray[_encodingArray[encoding].Form].HasPostbyte;
-            if (postbyte) { _decode[value] = encoding | PostbyteEntry; }
-            _firstByteMap[value] = encoding < 0 || postbyte
+            bool slow = encoding >= 0 && (postbyte || _sizeArray[encoding] == 0);
+            if (slow) { _decode[value] = encoding | SlowEntry; }
+            _firstByteMap[value] = encoding < 0 || slow
                 ? NoSingleByteOpcode
                 : (uint)encoding | ((uint)_sizeArray[encoding] << 16);
         }
@@ -674,7 +746,13 @@ public sealed partial class InstructionSet
         _flows.Add(flow);
         _encodingAccess.Add(encodingAccess);
         if (HasEffects) { _effects?.Add(effects); }
-        _sizes.Add(checked((byte)(entry.Length + form.Size)));
+        bool stateSized = form.StateWidth != IsaStateWidth.Fixed;
+        _sizes.Add(stateSized ? (byte)0 : checked((byte)(entry.Length + form.Size)));
+        if (stateSized && (entry.SplitAt != 0 || entry.Pattern is not null))
+        {
+            throw new FormatException($"Instruction set '{Name}': split and bit-pattern opcodes need mode-independent operand widths.");
+        }
+
         if (entry.SplitAt != 0) { AddSplit(entry, form); }
 
         // A bit pattern's words decode through the table built once every encoding is added.

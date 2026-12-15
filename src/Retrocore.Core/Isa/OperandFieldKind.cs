@@ -96,5 +96,25 @@ public enum OperandFieldKind : byte
     ///  words it selects, such as a 68000 effective address; the class the line names says which bits are valid
     ///  and what extension words they take.
     /// </summary>
-    Extended
+    Extended,
+
+    /// <summary>
+    ///  A 24-bit value in the CPU's byte order.
+    /// </summary>
+    Long,
+
+    /// <summary>
+    ///  An immediate whose width follows M.
+    /// </summary>
+    ImmediateM,
+
+    /// <summary>
+    ///  An immediate whose width follows X.
+    /// </summary>
+    ImmediateX,
+
+    /// <summary>
+    ///  A fixed one-byte instruction signature, not an address.
+    /// </summary>
+    Signature
 }

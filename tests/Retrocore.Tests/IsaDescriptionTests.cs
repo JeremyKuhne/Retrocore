@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
+using Retrocore.Cpu.M6809;
 using Retrocore.Isa;
 
 namespace Retrocore.Tests;
@@ -84,6 +86,84 @@ public class IsaDescriptionTests
     {
         Action parse = () => IsaParser.Parse("[isa]\nendian sideways\n");
         parse.Should().Throw<FormatException>().WithMessage("Line 2:*");
+    }
+
+    /// <summary>
+    ///  Overrides and entry points have the same scope, while unscoped vectors must fit every set.
+    /// </summary>
+    [TestMethod]
+    public void AddressWidthAndEntryPointsFollowSetInheritance()
+    {
+        const string Text = """
+            [isa]
+            address-bits 16
+            address-bits in Wide 24
+            entry-points in Wide 123456
+            native-vectors START=FFFC
+            [Wide]
+            [Child : Wide]
+            [Flat]
+            """;
+
+        IsaDescription description = IsaParser.Parse(Text);
+        description.InstructionSets["Wide"].AddressDigits.Should().Be(6);
+        description.InstructionSets["Child"].AddressMask.Should().Be(0xFFFFFFu);
+        description.InstructionSets["Child"].EntryPoints.Should().Equal(0x123456u);
+        description.InstructionSets["Flat"].AddressDigits.Should().Be(4);
+        description.InstructionSets["Flat"].EntryPoints.Should().BeEmpty();
+        description.NativeVectors["START"].Should().Be(0xFFFCu);
+
+        Action oversizedVector = () => IsaParser.Parse(Text.Replace("START=FFFC", "START=10000", StringComparison.Ordinal));
+        oversizedVector.Should().Throw<FormatException>().WithMessage("Line 5:*address-bits 16*'Flat'*");
+        Action narrowChild = () => IsaParser.Parse(Text.Replace("native-vectors START=FFFC", "address-bits in Child 16", StringComparison.Ordinal));
+        narrowChild.Should().Throw<FormatException>().WithMessage("Line 4:*address-bits 16*'Child'*");
+        Action oversizedPc = () => IsaParser.Parse(Text.Replace("native-vectors START=FFFC", "pc-wrap-bits 24", StringComparison.Ordinal));
+        oversizedPc.Should().Throw<FormatException>().WithMessage("Line 5:*PC wrap width*address-bits 16*'Flat'*");
+    }
+
+    /// <summary>
+    ///  Supplied mode bits neither change flat opcodes nor replace extension words or postbytes.
+    /// </summary>
+    [TestMethod]
+    public void StatefulSizePreservesFixedAndByteDependentEncodings()
+    {
+        IsaDecodeState state = new(E: false, M: false, X: false);
+        Check(M6502Isa.Get(ProcessorVariant.Mos6502), [0xA9], 2, 2);
+        Check(Retrocore.Cpu.Z80.Z80Isa.InstructionSet, [0xDD, 0xCB, 0x7E, 0x46], 4, 4);
+        Check(M6809Isa.InstructionSet, [0xA6, 0x84], 2, lengthWithoutBytes: null);
+        Check(M68000Isa.InstructionSet, [0x23, 0xFC, 0x12, 0x34, 0x56, 0x78, 0x00, 0xFF, 0x00, 0x00], 10, lengthWithoutBytes: null);
+
+        void Check(InstructionSet set, byte[] bytes, int length, int? lengthWithoutBytes)
+        {
+            set.TryDecode(bytes, out int legacy, out int size).Should().BeTrue();
+            set.TryDecode(bytes, state, out int encoding, out int stateSize).Should().BeTrue();
+            (encoding, stateSize).Should().Be((legacy, length));
+            size.Should().Be(length);
+            set.Size(encoding, state).Should().Be(lengthWithoutBytes);
+        }
+    }
+
+    /// <summary>
+    ///  Mode-dependent fields cannot share an operand list or precede the end of an opcode.
+    /// </summary>
+    /// <param name="field">The declared field list.</param>
+    /// <param name="opcode">The opcode description.</param>
+    /// <param name="message">The expected diagnostic.</param>
+    [TestMethod]
+    [DataRow("m,byte", "10", "*only operand field*")]
+    [DataRow("m", "CB * 10", "*mode-independent operand widths*")]
+    [DataRow("x", "0000_0000_0000_0001", "*mode-independent operand widths*")]
+    public void MalformedModeDependentFieldsAreRejected(string field, string opcode, string message)
+    {
+        Action parse = () => IsaParser.Parse($$"""
+            [isa]
+            [forms]
+            Operand "{}" fields={{field}}
+            [Cpu]
+            {{opcode}} LOAD Operand
+            """);
+
+        parse.Should().Throw<FormatException>().WithMessage(message);
     }
 
     // The flow classes the disassembler hard-coded before the description declared them.

@@ -107,14 +107,44 @@ public readonly record struct InstructionEffects
     internal uint OperandBits { get; init; }
 
     /// <summary>
-    ///  Gets the number of bytes pushed onto the stack.
+    ///  Gets the fixed contribution to the number of bytes pushed onto the stack. Use
+    ///  <see cref="BytesPushed"/> for the complete count.
     /// </summary>
     public byte Pushed { get; init; }
 
     /// <summary>
-    ///  Gets the number of bytes pulled from the stack.
+    ///  Gets the fixed contribution to the number of bytes pulled from the stack. Use
+    ///  <see cref="BytesPulled"/> for the complete count.
     /// </summary>
     public byte Pulled { get; init; }
+
+    /// <summary>
+    ///  Gets the state dependency of the count added to <see cref="Pushed"/>.
+    /// </summary>
+    internal IsaStateWidth PushWidth { get; init; }
+
+    /// <summary>
+    ///  Gets the state dependency of the count added to <see cref="Pulled"/>.
+    /// </summary>
+    internal IsaStateWidth PullWidth { get; init; }
+
+    /// <summary>
+    ///  Gets the number of bytes pushed, if the required state is known.
+    /// </summary>
+    /// <param name="state">The state when the stack frame is pushed.</param>
+    /// <returns>The unconditional count, or null if its width is unknown.</returns>
+    public int? BytesPushed(IsaDecodeState state) => PushWidth == IsaStateWidth.Fixed
+        ? Pushed
+        : Pushed + state.ByteCount(PushWidth);
+
+    /// <summary>
+    ///  Gets the number of bytes the instruction pulls, if the required state is known.
+    /// </summary>
+    /// <param name="state">The state when the instruction runs, not the state that created a saved frame.</param>
+    /// <returns>The unconditional count, or null if its width is unknown.</returns>
+    public int? BytesPulled(IsaDecodeState state) => PullWidth == IsaStateWidth.Fixed
+        ? Pulled
+        : Pulled + state.ByteCount(PullWidth);
 
     /// <summary>
     ///  Gets the number of bytes pushed on the paths that push, as a conditional call's return address; 0 when

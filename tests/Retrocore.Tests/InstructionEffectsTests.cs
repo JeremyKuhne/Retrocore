@@ -189,6 +189,121 @@ public class InstructionEffectsTests
     }
 
     /// <summary>
+    ///  An alias names only the effect parts its bit range covers, including a union of whole parts.
+    /// </summary>
+    [TestMethod]
+    public void RegisterAliasesHaveExactEffectMasks()
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            literal-forms
+            registers A:24 P:8
+            flags P Z=1
+            register-alias Lo A 0 8
+            register-alias Mid A 8 8
+            register-alias Hi A 16 8
+            register-alias AL A 0 8
+            register-alias LowWord A 0 16
+            register-alias Full A 0 24
+            parts A=Lo,Mid,Hi
+            effects LOAD writes AL
+            effects COPY reads LowWord may-write AL
+            effects CLEAR writes Full
+            effects INDEX reads $1
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD Implied
+            EB COPY Implied
+            EC CLEAR Implied
+            ED INDEX LowWord
+            """);
+
+        InstructionSet set = description.InstructionSets["Cpu"];
+        uint low = description.RegisterMask("Lo");
+        uint middle = description.RegisterMask("Mid");
+        uint high = description.RegisterMask("Hi");
+        low.Should().Be(0x04);
+        Effects(set, 0xEA).RegistersWritten.Should().Be(low);
+        Effects(set, 0xEB).RegistersRead.Should().Be(low | middle);
+        Effects(set, 0xEB).RegistersMayWrite.Should().Be(low);
+        Effects(set, 0xEC).RegistersWritten.Should().Be(low | middle | high);
+        Effects(set, 0xED).RegistersRead.Should().Be(low | middle);
+    }
+
+    /// <summary>
+    ///  Effects cannot claim a partial slice of an atomic register or of either of its named parts.
+    /// </summary>
+    /// <param name="parts">Whether the backing register is split into bytes.</param>
+    /// <param name="slot">Whether the effects name the alias through an operand slot.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void UnrepresentableRegisterAliasesAreRejectedInEffects(bool parts, bool slot)
+    {
+        string declaration = parts ? "parts A=Lo,Hi" : "";
+        string destination = slot ? "$1" : "Middle";
+        string form = slot ? "Middle" : "Implied";
+        string text = $"""
+            [isa]
+            literal-forms
+            registers A:16 P:8
+            flags P Z=1
+            register-alias Lo A 0 8
+            register-alias Hi A 8 8
+            register-alias Middle A 4 8
+            {declaration}
+            effects LOAD writes {destination}
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD {form}
+            """;
+
+        Action parse = () => IsaParser.Parse(text);
+        parse.Should().Throw<FormatException>().WithMessage("*alias 'Middle' does not cover whole effect-register parts*");
+    }
+
+    /// <summary>
+    ///  Stack effects independently resolve M, X and the emulation frame width.
+    /// </summary>
+    [TestMethod]
+    public void StackEffectsResolveModeDependentCounts()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            registers S:16 P:8
+            flags P Z=1
+            stack S
+            effects STORE reads S writes S push m
+            effects LOAD reads S writes S pull x
+            effects FRAME reads S writes S push e
+            effects :Implied reads S writes S push 1
+            [forms]
+            Implied ""
+            [Cpu]
+            10 STORE Implied
+            11 LOAD Implied
+            12 FRAME Implied
+            """).InstructionSets["Cpu"];
+
+        InstructionEffects store = Effects(set, 0x10);
+        InstructionEffects load = Effects(set, 0x11);
+        InstructionEffects frame = Effects(set, 0x12);
+        IsaDecodeState native = new(E: false, M: false, X: true);
+        IsaDecodeState emulated = new(E: true, M: null, X: null);
+        store.BytesPushed(native).Should().Be(3);
+        load.BytesPulled(native).Should().Be(1);
+        frame.BytesPushed(native).Should().Be(5);
+        store.BytesPushed(emulated).Should().Be(2);
+        load.BytesPulled(emulated).Should().Be(1);
+        frame.BytesPushed(emulated).Should().Be(4);
+        frame.BytesPushed(new(E: null, M: true, X: true)).Should().BeNull();
+        load.BytesPulled(state: default).Should().BeNull();
+    }
+
+    /// <summary>
     ///  An <c>effects in Set</c> line wins over the description's in that set and the sets built on it.
     /// </summary>
     [TestMethod]

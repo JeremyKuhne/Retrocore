@@ -16,6 +16,19 @@ namespace Retrocore.Tests;
 [TestClass]
 public class WideDisassemblyTests
 {
+    private const string ModeIsa = """
+        [isa]
+        endian big
+        [forms]
+        Accumulator "#{}" fields=m
+        Index "#{}" fields=x
+        Implied ""
+        [Cpu]
+        10 LOAD Accumulator
+        20 NOP Implied
+        CB 11 LOAD Index
+        """;
+
     /// <summary>
     ///  A ten-byte instruction keeps every byte, at a 24-bit address.
     /// </summary>
@@ -51,6 +64,210 @@ public class WideDisassemblyTests
         written.Should().Be(2);
         instructions[0].Address.Should().Be(0xFFFFFEu);
         instructions[1].Address.Should().Be(0u);
+    }
+
+    /// <summary>
+    ///  A branch crossing the PC seam and the next instruction both stay in the original bank.
+    /// </summary>
+    [TestMethod]
+    public void StreamAndRelativeTargetsWrapWithinTheProgramBank()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            address-bits 16
+            address-bits in Banked 24
+            pc-wrap-bits 16
+            flow branch BACK
+            [forms]
+            Implied ""
+            Relative "{}" fields=rel8 bank=pbr
+            [Banked]
+            10 BACK Relative
+            20 NOP Implied
+            """).InstructionSets["Banked"];
+
+        DisassembledInstruction[] instructions = new DisassembledInstruction[3];
+        Disassembler.Decode([0x20, 0x10, 0xFE, 0x20], 0xAB12FFFE, set, instructions, out int read, out int written)
+            .Should().Be(OperationStatus.Done);
+
+        read.Should().Be(4);
+        written.Should().Be(3);
+        instructions[0].Address.Should().Be(0x12FFFEu);
+        instructions[1].Address.Should().Be(0x12FFFFu);
+        instructions[1].DirectTarget.Should().Be(0x12FFFFu);
+        instructions[1].ToString().Should().Be("BACK $12FFFF");
+        instructions[2].Address.Should().Be(0x120001u);
+    }
+
+    /// <summary>
+    ///  Reversing operand bytes is independent of the opcode word's byte order.
+    /// </summary>
+    /// <param name="endian">The byte order of the opcode word.</param>
+    /// <param name="bytes">The instruction bytes in wire order.</param>
+    [TestMethod]
+    [DataRow("big", new byte[] { 0x00, 0x01, 0x12, 0x34 })]
+    [DataRow("little", new byte[] { 0x01, 0x00, 0x12, 0x34 })]
+    public void PatternOpcodesDecodeReversedFields(string endian, byte[] bytes)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            endian {{endian}}
+            [forms]
+            Reversed "{},{}" fields=byte,byte reverse-fields
+            [Cpu]
+            0000_0000_0000_0001 MOVE Reversed
+            """).InstructionSets["Cpu"];
+
+        Disassembler.TryDecode(bytes, 0, set, out DisassembledInstruction instruction).Should().BeTrue();
+        instruction.ToString().Should().Be("MOVE $34,$12");
+        set.TryGetFieldBytes(instruction.EncodingId, 0, bytes, out int offset, out int size).Should().BeTrue();
+        (offset, size).Should().Be((3, 1));
+    }
+
+    /// <summary>
+    ///  A 24-bit field consumes three bytes, while the signature is always one byte.
+    /// </summary>
+    /// <param name="endian">The byte order of the set.</param>
+    /// <param name="bytes">The instruction bytes in wire order.</param>
+    [TestMethod]
+    [DataRow("big", new byte[] { 0x4E, 0x71, 0x12, 0x34, 0x56, 0xA5 })]
+    [DataRow("little", new byte[] { 0x71, 0x4E, 0x56, 0x34, 0x12, 0xA5 })]
+    public void PatternOpcodesDecodeLongAndSignatureOperands(string endian, byte[] bytes)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            endian {{endian}}
+            [forms]
+            Mixed "{},{}" fields=long,signature
+            [Cpu]
+            0100_1110_0111_0001 TEST Mixed
+            """).InstructionSets["Cpu"];
+
+        Disassembler.TryDecode(bytes, 0, set, out DisassembledInstruction instruction).Should().BeTrue();
+        instruction.Size.Should().Be(6);
+        instruction.ToString().Should().Be("TEST $123456,$A5");
+    }
+
+    /// <summary>
+    ///  The selected set's bus masks the target but not the bytes as shown in disassembly.
+    /// </summary>
+    /// <param name="pattern">Whether a bit pattern rather than a byte specifies the opcode.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void DirectTargetsAreBusAddressesWithoutChangingTheRawOperand(bool pattern)
+    {
+        string opcode = pattern ? "0100_1110_0111_0001" : "5C";
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            endian little
+            address-bits 24
+            address-bits in Narrow 16
+            flow jump FAR
+            [forms]
+            Long "{}" fields=long bank=encoded
+            [Wide]
+            {{opcode}} FAR Long
+            [Narrow : Wide]
+            """).InstructionSets["Narrow"];
+
+        byte[] bytes = pattern ? [0x71, 0x4E, 0x56, 0x34, 0x12] : [0x5C, 0x56, 0x34, 0x12];
+        Disassembler.TryDecode(bytes, 0x8000, set, out DisassembledInstruction jump).Should().BeTrue();
+        jump.Operand.Should().Be(0x123456u);
+        jump.DirectTarget.Should().Be(0x3456u);
+        jump.ToString().Should().Be("FAR $123456");
+    }
+
+    /// <summary>
+    ///  Program words inherit the bank but indirect operands remain pointers, not resolved targets.
+    /// </summary>
+    [TestMethod]
+    public void NearTargetsKeepTheirProgramBank()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            flow jump NEAR
+            flow indirect-jump INDIRECT
+            [forms]
+            Local "{}" fields=word memory bank=pbr
+            Pointer "({})" fields=word pointer pointer-bank=pbr bank=pointer
+            [Cpu]
+            10 NEAR Local
+            11 INDIRECT Pointer
+            """).InstructionSets["Cpu"];
+
+        Disassembler.TryDecode([0x10, 0x34, 0x12], 0x56FFFF, set, out DisassembledInstruction near).Should().BeTrue();
+        near.DirectTarget.Should().Be(0x561234u);
+        near.ToString().Should().Be("NEAR $1234");
+
+        Disassembler.TryDecode([0x11, 0x34, 0x12], 0x56FFFF, set, out DisassembledInstruction indirect).Should().BeTrue();
+        indirect.DirectTarget.Should().BeNull();
+        indirect.ToString().Should().Be("INDIRECT ($1234)");
+    }
+
+    /// <summary>
+    ///  Either mode-controlled field resolves only when its width is unambiguous, including after a prefix.
+    /// </summary>
+    [TestMethod]
+    public void ModeDependentOperandsDoNotGuessWidths()
+    {
+        InstructionSet set = IsaParser.Parse(ModeIsa).InstructionSets["Cpu"];
+        byte[] accumulator = [0x10, 0x12, 0x34];
+        byte[] index = [0xCB, 0x11, 0x12, 0x34];
+        set.FirstByteMap[0x10].Should().Be(InstructionSet.NoSingleByteOpcode);
+        set.TryDecode(accumulator, out int unknown, out int unknownSize).Should().BeFalse();
+        (unknown, unknownSize).Should().Be((-1, 0));
+        Disassembler.TryDecode(accumulator, 0, set, out _).Should().BeFalse();
+        Disassembler.TryDecode(accumulator, 0, set, new(E: null, M: false, X: null), out _).Should().BeFalse();
+        Disassembler.TryDecode(index, 0, set, new(E: false, M: true, X: null), out _).Should().BeFalse();
+
+        Check(accumulator, new(E: false, M: false, X: true), 3, "LOAD #$1234");
+        Check(accumulator, new(E: true, M: false, X: false), 2, "LOAD #$12");
+        Check(index, new(E: null, M: null, X: true), 3, "LOAD #$12");
+        Check(index, new(E: false, M: true, X: false), 4, "LOAD #$1234");
+
+        void Check(byte[] bytes, IsaDecodeState state, int length, string text)
+        {
+            set.TryDecode(bytes, state, out int encoding, out int size).Should().BeTrue();
+            size.Should().Be(length);
+            set.Size(encoding, state).Should().Be(length);
+            set.Size(encoding, state: default).Should().BeNull();
+            Action stateless = () => set.Size(encoding);
+            stateless.Should().Throw<InvalidOperationException>();
+            Disassembler.TryDecode(bytes, 0, set, state, out DisassembledInstruction instruction).Should().BeTrue();
+            instruction.Size.Should().Be(length);
+            instruction.ToString().Should().Be(text);
+            Disassembler.TryDecode(bytes.AsSpan(0, length - 1), 0, set, state, out _).Should().BeFalse();
+        }
+    }
+
+    /// <summary>
+    ///  A stream knows its exact progress at a mode-dependent instruction or a truncated operand.
+    /// </summary>
+    [TestMethod]
+    public void ModeDependentStreamStopsWithoutConsumingAnIncompleteInstruction()
+    {
+        InstructionSet set = IsaParser.Parse(ModeIsa).InstructionSets["Cpu"];
+        DisassembledInstruction[] instructions = new DisassembledInstruction[3];
+        byte[] bytes = [0x20, 0x10, 0x12, 0x34, 0x20];
+        IsaDecodeState wide = new(E: false, M: false, X: null);
+
+        Disassembler.Decode(bytes, 0x1000, set, instructions, out int read, out int written)
+            .Should().Be(OperationStatus.NeedMoreData);
+
+        (read, written).Should().Be((1, 1));
+        Disassembler.Decode(bytes.AsSpan(0, 3), 0x1000, set, wide, instructions, out read, out written)
+            .Should().Be(OperationStatus.NeedMoreData);
+
+        (read, written).Should().Be((1, 1));
+        Disassembler.Decode(bytes, 0x1000, set, wide, instructions, out read, out written)
+            .Should().Be(OperationStatus.Done);
+
+        (read, written).Should().Be((5, 3));
+        instructions[1].ToString().Should().Be("LOAD #$1234");
+        instructions[2].Address.Should().Be(0x1004u);
     }
 
     /// <summary>

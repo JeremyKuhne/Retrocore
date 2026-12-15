@@ -10,6 +10,36 @@ namespace Retrocore.Isa;
 internal sealed class IsaRules
 {
     /// <summary>
+    ///  Gets or sets the explicit PC-wrap width.
+    /// </summary>
+    internal (int Bits, int Line)? PcWrap { get; set; }
+
+    /// <summary>
+    ///  Gets the address width overrides, by set name.
+    /// </summary>
+    internal Dictionary<string, int> SetAddressBits { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    ///  Gets the debugger-visible register views.
+    /// </summary>
+    internal List<IsaRegisterAlias> RegisterAliases { get; } = [];
+
+    /// <summary>
+    ///  Gets or sets the name of the emulation bit's register.
+    /// </summary>
+    internal string? EmulationRegister { get; set; }
+
+    /// <summary>
+    ///  Gets the native-mode vectors by name.
+    /// </summary>
+    internal Dictionary<string, uint> NativeVectors { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    ///  Gets the emulation-mode vectors by name.
+    /// </summary>
+    internal Dictionary<string, uint> EmulationVectors { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
     ///  Gets the instructions whose mnemonic ends in the bit number held in opcode bits 4-6.
     /// </summary>
     internal HashSet<string> BitSuffix { get; } = [with(StringComparer.OrdinalIgnoreCase)];
@@ -62,7 +92,8 @@ internal sealed class IsaRules
     /// <summary>
     ///  Gets the entry points of one instruction set, by its name, beyond the description's.
     /// </summary>
-    internal Dictionary<string, List<uint>> SetEntryPoints { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    internal Dictionary<string, List<(uint Address, int Line)>> SetEntryPoints { get; } =
+        [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///  Gets the fixed target of an instruction whose opcode implies it, by <c>Mnemonic</c> or
@@ -71,7 +102,7 @@ internal sealed class IsaRules
     internal Dictionary<string, uint> Targets { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
-    ///  Gets every address the description gives, with its line, to check against <c>address-bits</c> once it is known.
+    ///  Gets the unscoped addresses with their source lines, to check against each set's <c>address-bits</c>.
     /// </summary>
     internal List<(uint Address, int Line)> AddressLines { get; } = [];
 
@@ -94,4 +125,37 @@ internal sealed class IsaRules
     ///  Gets alternate mnemonic names mapped to their canonical mnemonic, such as <c>LSL</c> for <c>ASL</c>.
     /// </summary>
     internal Dictionary<string, string> Aliases { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    ///  Checks that the PC width and every applicable declared address fit the address bus.
+    /// </summary>
+    /// <param name="addressBits">The width of the address bus.</param>
+    /// <param name="set">The set's name, or null when the description has no sets.</param>
+    /// <param name="scopes">The set and its bases, whose entry points apply to it.</param>
+    internal void ValidateAddresses(int addressBits, string? set, IReadOnlyList<string> scopes)
+    {
+        string context = set is null ? "" : $" of instruction set '{set}'";
+        if (PcWrap is { } wrap && wrap.Bits > addressBits)
+        {
+            throw new FormatException($"Line {wrap.Line}: PC wrap width exceeds address-bits {addressBits}{context}.");
+        }
+
+        uint mask = uint.MaxValue >> (32 - addressBits);
+        Check(AddressLines);
+        foreach (string scope in scopes)
+        {
+            if (SetEntryPoints.TryGetValue(scope, out var points)) { Check(points); }
+        }
+
+        void Check(List<(uint Address, int Line)> addresses)
+        {
+            foreach ((uint address, int line) in addresses)
+            {
+                if (address > mask)
+                {
+                    throw new FormatException($"Line {line}: Address {address:X} is wider than address-bits {addressBits}{context}.");
+                }
+            }
+        }
+    }
 }

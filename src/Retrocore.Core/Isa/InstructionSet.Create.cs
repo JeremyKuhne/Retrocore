@@ -58,8 +58,11 @@ public sealed partial class InstructionSet
             Postbytes = postbytes,
             Extensions = extensions,
             EntryPoints = entryPoints,
+            AddressBitsOverride = AddressBitsOf(rules, scopes),
             HasEffects = rules.Effects.Count != 0
         };
+
+        rules.ValidateAddresses(set.AddressBits, name, scopes);
 
         if (set.HasEffects && set._effects is { } list) { list.Capacity = entries.Count; }
         if (rules.EffectRegisters is { FlagsRegister: >= 0 } map)
@@ -148,6 +151,16 @@ public sealed partial class InstructionSet
         return set;
     }
 
+    private static int? AddressBitsOf(IsaRules rules, IReadOnlyList<string> scopes)
+    {
+        foreach (string scope in scopes)
+        {
+            if (rules.SetAddressBits.TryGetValue(scope, out int bits)) { return bits; }
+        }
+
+        return null;
+    }
+
     // The nearest scope's Instruction:Form or Instruction line, which a form's own line in its nearest scope
     // adds to; null when no line gives the instruction. The keys are built once per encoding, not per scope.
     private static InstructionEffects? EffectsOf(
@@ -201,6 +214,14 @@ public sealed partial class InstructionSet
 
         uint read = 0, written = 0, may = 0;
         Span<int> registers = [-1, -1, -1, -1, -1, -1, -1, -1];
+        int accessSlots = line.ReadSlots | line.WriteSlots | line.MayWriteSlots;
+        int namedSlots = accessSlots;
+        foreach ((int destination, int source) in line.SlotCopies)
+        {
+            if (destination < 0) { namedSlots |= 1 << (-destination - 1); }
+            if (source < 0) { namedSlots |= 1 << (-source - 1); }
+        }
+
         int slot = 0;
         for (int start = 0; start <= form.Length && slot < 8; slot++)
         {
@@ -208,21 +229,22 @@ public sealed partial class InstructionSet
             if (end < 0) { end = form.Length; }
             string operand = form[start..end];
             start = end + 1;
-            uint single = map.Mask(operand);
-            if (single != 0 && (single & (single - 1)) == 0) { registers[slot] = BitIndex(single); }
             byte bit = (byte)(1 << slot);
-            if ((bit & (line.ReadSlots | line.WriteSlots | line.MayWriteSlots)) == 0) { continue; }
+            if ((bit & namedSlots) == 0) { continue; }
+
+            uint mask = map.EffectMask(operand, line.Line);
+            if (mask != 0 && (mask & (mask - 1)) == 0) { registers[slot] = BitIndex(mask); }
+            if ((bit & accessSlots) == 0) { continue; }
 
             // A bracketed operand is memory, whose address register is read wherever the line names it.
             if (operand.Length > 2 && operand[0] == '[' && operand[^1] == ']')
             {
                 string inside = operand[1..^1];
                 int offset = inside.IndexOfAny(['+', '-']);
-                read |= map.Mask(offset < 0 ? inside : inside[..offset]);
+                read |= map.EffectMask(offset < 0 ? inside : inside[..offset], line.Line);
                 continue;
             }
 
-            uint mask = map.Mask(operand);
             if ((line.ReadSlots & bit) != 0) { read |= mask; }
             if ((line.WriteSlots & bit) != 0) { written |= mask; }
             else if ((line.MayWriteSlots & bit) != 0) { may |= mask; }
@@ -279,6 +301,8 @@ public sealed partial class InstructionSet
             OperandBits = effects.OperandBits | other.OperandBits,
             Pushed = (byte)(effects.Pushed + other.Pushed),
             Pulled = (byte)(effects.Pulled + other.Pulled),
+            PushWidth = CombineWidth(effects.PushWidth, other.PushWidth),
+            PullWidth = CombineWidth(effects.PullWidth, other.PullWidth),
             MayPush = (byte)(effects.MayPush + other.MayPush),
             MayPull = (byte)(effects.MayPull + other.MayPull),
             StackRegisterPlusOne = effects.StackRegisterPlusOne != 0 ? effects.StackRegisterPlusOne : other.StackRegisterPlusOne,
@@ -288,4 +312,9 @@ public sealed partial class InstructionSet
 
         return combined.WithCopies(other);
     }
+
+    private static IsaStateWidth CombineWidth(IsaStateWidth first, IsaStateWidth second) =>
+        first == IsaStateWidth.Fixed ? second : second == IsaStateWidth.Fixed
+            ? first
+            : throw new FormatException("An instruction's effects cannot combine two mode-dependent counts in one direction.");
 }

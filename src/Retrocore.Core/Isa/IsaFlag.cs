@@ -22,4 +22,9 @@ public sealed record IsaFlag(string Name, string Register, int Bit)
     ///  Gets what the flag means, for hover text.
     /// </summary>
     public string Description { get; init; } = "";
+
+    /// <summary>
+    ///  Gets the role of this bit in emulation mode, if it differs from its native role.
+    /// </summary>
+    internal string? EmulationRole { get; init; }
 }

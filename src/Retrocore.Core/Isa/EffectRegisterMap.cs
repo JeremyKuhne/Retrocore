@@ -11,6 +11,8 @@ namespace Retrocore.Isa;
 /// </summary>
 internal sealed class EffectRegisterMap
 {
+    private HashSet<string>? _unrepresentable;
+
     private EffectRegisterMap()
     {
     }
@@ -79,6 +81,16 @@ internal sealed class EffectRegisterMap
     internal uint Mask(string name) => Masks.TryGetValue(name, out uint mask) ? mask : 0;
 
     /// <summary>
+    ///  Looks up an effect register, rejecting an alias that the effect bits cannot describe.
+    /// </summary>
+    /// <param name="name">The name used by the effects.</param>
+    /// <param name="line">The effects declaration's line number.</param>
+    /// <returns>The mask, or zero when the name is not a register or alias.</returns>
+    internal uint EffectMask(string name, int line) => _unrepresentable?.Contains(name) == true
+        ? throw new FormatException($"Line {line}: Register alias '{name}' does not cover whole effect-register parts.")
+        : Mask(name);
+
+    /// <summary>
     ///  Gets the flags a register mask holds: every flag when it holds the flags register.
     /// </summary>
     /// <param name="mask">The register bits.</param>
@@ -112,6 +124,71 @@ internal sealed class EffectRegisterMap
 
         Masks[whole] = mask;
         return null;
+    }
+
+    /// <summary>
+    ///  Makes aliases stand for their underlying registers or parts in effect declarations.
+    /// </summary>
+    /// <param name="registers">The declared registers.</param>
+    /// <param name="aliases">The debugger-visible register views.</param>
+    internal void AddAliases(IReadOnlyList<IsaRegister> registers, IReadOnlyList<IsaRegisterAlias> aliases)
+    {
+        foreach (IsaRegisterAlias alias in aliases)
+        {
+            _unrepresentable?.Remove(alias.Name);
+            if (Names.Contains(alias.Name)) { continue; }
+            foreach (IsaRegister register in registers)
+            {
+                if (register.Name != alias.Register) { continue; }
+                uint whole = Mask(register.Name);
+                uint mask = alias.Offset == 0 && alias.Bits == register.Bits ? whole : PartsOfAlias(alias, whole, aliases);
+                if (mask != 0)
+                {
+                    Masks[alias.Name] = mask;
+                }
+                else
+                {
+                    Masks.Remove(alias.Name);
+                    (_unrepresentable ??= [with(StringComparer.Ordinal)]).Add(alias.Name);
+                }
+
+                break;
+            }
+        }
+    }
+
+    private uint PartsOfAlias(IsaRegisterAlias alias, uint whole, IReadOnlyList<IsaRegisterAlias> aliases)
+    {
+        int end = alias.Offset + alias.Bits;
+        uint knownParts = 0;
+        List<(int Start, int End, uint Bit)> covered = [];
+        foreach (IsaRegisterAlias part in aliases)
+        {
+            if (part.Register != alias.Register || part.Name == alias.Register) { continue; }
+            int index = Names.IndexOf(part.Name);
+            if (index < 0 || (whole & (1u << index)) == 0) { continue; }
+
+            uint bit = 1u << index;
+            knownParts |= bit;
+            int partEnd = part.Offset + part.Bits;
+            if (partEnd <= alias.Offset || part.Offset >= end) { continue; }
+            if (part.Offset < alias.Offset || partEnd > end) { return 0; }
+            covered.Add((part.Offset, partEnd, bit));
+        }
+
+        // A legacy pair such as HL can list parts without defining their bit positions.
+        if (knownParts != whole) { return 0; }
+        covered.Sort(static (left, right) => left.Start.CompareTo(right.Start));
+        uint mask = 0;
+        int next = alias.Offset;
+        foreach ((int start, int partEnd, uint bit) in covered)
+        {
+            if (start != next) { return 0; }
+            mask |= bit;
+            next = partEnd;
+        }
+
+        return next == end ? mask : 0;
     }
 
     private bool Add(string name)

@@ -1,0 +1,23 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  The libraries <see cref="MediaLibraries"/> found, where it found them from and when.
+/// </summary>
+/// <param name="Where">
+///  The <c>locations.json</c> they were found from, with its length and time then, and the data folder.
+/// </param>
+/// <param name="When">When they were found, in UTC.</param>
+/// <param name="Libraries">The libraries used.</param>
+/// <param name="ReadOnlyRoots">
+///  The full paths of the folders of the libraries <c>locations.json</c> marks read-only, and, for such a folder that is
+///  reached through a link, of where the link leads.
+/// </param>
+internal sealed record FoundLibraries(
+    string Where,
+    DateTime When,
+    List<MediaLibrary> Libraries,
+    List<string> ReadOnlyRoots);

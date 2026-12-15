@@ -197,8 +197,9 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
                 return { key, value, setting, written };
             });
             for (const { key, value, setting, written } of entries) {
-                // A value the user changed since the step began is left for the next step, which that change asked
-                // for; a change the user makes during the write keeps its time.
+                // A value the user changed since the step read it is left for the next step, which that change asked
+                // for; a change to another key during the write keeps its time, while one to this key during its own
+                // write is written over.
                 if (codeValue(setting).given !== writes.get(key)?.before) {
                     writes.delete(key);
                     continue;

@@ -63,5 +63,15 @@ public enum ControllerButtons
     /// <summary>
     ///  The right centre button: Menu (Start) on an Xbox controller, Options on a PlayStation controller.
     /// </summary>
-    Start = 1 << 9
+    Start = 1 << 9,
+
+    /// <summary>
+    ///  The left shoulder button: LB on an Xbox controller, L1 on a PlayStation controller.
+    /// </summary>
+    LeftShoulder = 1 << 10,
+
+    /// <summary>
+    ///  The right shoulder button: RB on an Xbox controller, R1 on a PlayStation controller.
+    /// </summary>
+    RightShoulder = 1 << 11
 }

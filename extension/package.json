@@ -2082,6 +2082,10 @@
                 "type": "boolean",
                 "description": "Model I: the Expansion Interface (RAM above 16K, the clock interrupt, disks); defaults on for Level II."
               },
+              "rollerController": {
+                "type": "boolean",
+                "description": "ColecoVision: the first game controller's right stick is the Roller Controller's ball, its X the first port's spinner and its Y the second's, in place of each controller's right stick turning its own port's spinner. Off by default."
+              },
               "superGameModule": {
                 "type": "boolean",
                 "description": "ColecoVision: Opcode's Super Game Module in the expansion port, with 32K of RAM (which games put over OS7 and the console's RAM) and an AY-3-8910 at half the Z80's clock. Off by default."
@@ -2210,7 +2214,7 @@
               "controllers": {
                 "type": "boolean",
                 "default": true,
-                "description": "Apple II: read game controllers (Xbox, PlayStation and others) into the game port while the machine runs, even with VS Code in the background. The first controller's left stick or d-pad is the joystick (paddles 0 and 1) and its A, B and X buttons are buttons 0, 1 and 2; a second controller is paddles 2 and 3. False leaves the paddles unconnected. 64: the first controller's left stick or d-pad is the joystick in control port 2 (or joystickPort) and any of its A, B, X and Y buttons is fire; a second controller is the other port's. False leaves the ports to the display's keys. ColecoVision: the first controller is the first ColecoVision controller and a second the second: the left stick or d-pad is the joystick, A or X (Cross or Square) the left fire button, B or Y (Circle or Triangle) the right, Start # and Back *. False leaves them to the display's keys."
+                "description": "Apple II: read game controllers (Xbox, PlayStation and others) into the game port while the machine runs, even with VS Code in the background. The first controller's left stick or d-pad is the joystick (paddles 0 and 1) and its A, B and X buttons are buttons 0, 1 and 2; a second controller is paddles 2 and 3. False leaves the paddles unconnected. 64: the first controller's left stick or d-pad is the joystick in control port 2 (or joystickPort) and any of its A, B, X and Y buttons is fire; a second controller is the other port's. False leaves the ports to the display's keys. ColecoVision: the first controller is the first ColecoVision controller and a second the second: the left stick or d-pad is the joystick, A or X (Cross or Square) the left fire button, B or Y (Circle or Triangle) the right, Start # and Back *, the shoulder buttons the Super Action Controller's blue and purple buttons, and the right stick's X the port's spinner (see rollerController). False leaves them to the display's keys."
               },
               "programmersAid": {
                 "type": "boolean",

@@ -32,4 +32,19 @@ public static class ColecoTiming
     ///  of them wait states.
     /// </summary>
     public const int SoundOutputCycles = 32;
+
+    /// <summary>
+    ///  The T-states between samples of the spinners' speeds: MAME's 20 ms, rounded.
+    /// </summary>
+    public const int SpinnerSampleCycles = 71_591;
+
+    /// <summary>
+    ///  The T-states a spinner's pulse holds its port's bit 7 and direction: MAME's 500 µs, rounded.
+    /// </summary>
+    public const int SpinnerBitCycles = 1_790;
+
+    /// <summary>
+    ///  The T-states a spinner's pulse holds the Z80's INT: MAME's 11 µs, rounded.
+    /// </summary>
+    public const int SpinnerInterruptCycles = 39;
 }

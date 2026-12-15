@@ -613,8 +613,9 @@ in this repository.
     (https://github.com/mamedev/mame)
 
    src/Retrocore.Machines.Coleco follows MAME 0.289's src/mame/coleco/coleco.cpp and coleco_m.cpp (the
-   ColecoVision's memory and I/O maps, the controllers' halves and keypad codes, the M1 wait, the sound chip's READY
-   on WAIT and the video display processor's interrupt on NMI), src/devices/bus/coleco/cartridge/std.cpp and
+   ColecoVision's memory and I/O maps, the controllers' halves and keypad codes, the Super Action Controller's
+   buttons, the spinners' pulses on INT, the M1 wait, the sound chip's READY on WAIT and the video display
+   processor's interrupt on NMI), src/devices/bus/coleco/cartridge/std.cpp and
    exp.cpp (a cartridge reads $FF past its end and with none, and an image's size picks its board), megacart.cpp
    and xin1.cpp (the MegaCart's and X-in-1's bank switching), and src/devices/bus/coleco/expansion/sgm.cpp (the
    Super Game Module's ports and RAM). READY's 32 clocks are sn76496.cpp's (entry 18).

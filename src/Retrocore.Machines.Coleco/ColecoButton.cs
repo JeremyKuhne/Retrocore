@@ -97,5 +97,15 @@ public enum ColecoButton
     /// <summary>
     ///  The keypad's <c>#</c>.
     /// </summary>
-    Pound
+    Pound,
+
+    /// <summary>
+    ///  The Super Action Controller's third (blue) action button, read on the keypad's lines as code <c>$4</c>.
+    /// </summary>
+    Blue,
+
+    /// <summary>
+    ///  The Super Action Controller's fourth (purple) action button, read on the keypad's lines as code <c>$8</c>.
+    /// </summary>
+    Purple
 }

@@ -26,7 +26,8 @@ internal sealed partial class ColecoDebugTarget
     ///  Builds a ColecoVision from a launch's arguments: OS7, the cartridge in <c>cartridge</c> (a file, or a list of
     ///  files put together in order, as MAME's software list splits them), <c>video</c> <c>ntsc</c> (the default) or
     ///  <c>pal</c>, <c>superGameModule</c> true to put a Super Game Module in the expansion port, <c>sound</c>
-    ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
+    ///  <c>speaker</c> (the default) or <c>off</c>, <c>controllers</c> false to leave game controllers out, and
+    ///  <c>rollerController</c> true to make the first game controller's right stick the Roller Controller's ball.
     /// </summary>
     /// <remarks>
     ///  <para>

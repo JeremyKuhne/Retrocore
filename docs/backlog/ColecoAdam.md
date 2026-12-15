@@ -235,8 +235,15 @@ Machine and the Desktop) follows MAME's `sgm.cpp`: ports `$50`-`$52` reach an AY
 with the SN76489A channel for channel, and ports `$53` and `$7F` put its 24 KB over `$2000`-`$7FFF` and its 8 KB over
 OS7. `ColecoVisionOracleTests.XIn1ScreenMatchesMame` checks the `coleco` list's 31-in-1 menu against MAME dot for
 dot. That list has no MegaCart or SGM game (MAME's `coleco_homebrew` list has them, not fetched yet), so synthetic
-images test those. Next:
-spinners (the Super Action and Roller controllers' interrupts).
+images test those.
+Built 2026-12-15 (fourth part): the spinners, timed as MAME's `coleco.cpp` times them (`ColecoController.Spinner`, a
+speed in MAME's dial units sampled every 20 ms; a pulse every `500 / |speed|` whole ms sets bit 7 for 500 µs, shows
+the direction in bits 4 and 5 and holds INT for 11 µs), and the Super Action Controller's blue and purple buttons
+(keypad codes 4 and 8). `retro/joystick` takes `spinner`, `blue` and `purple`; a game controller's right stick turns
+its port's spinner and its shoulder buttons are blue and purple; `rollerController` makes the first game
+controller's right stick the Roller Controller's ball (X port 1, Y port 2). MAME's INT response, like its NMI
+response, gets no M1 wait. No oracle: MAME needs its controller-select configuration and dial input from Lua. Next:
+phase 3, the 6801.
 
 ### 3. The 6801
 

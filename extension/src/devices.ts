@@ -896,7 +896,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // The folder a machine's own media of a kind go in by default: its Disks or Tapes, for a machine file that is not
     // a recent quick start, whose folder is in local data, out of the person's sight.
     const ownFolder = async (machineFile: string | undefined, medium: "disk" | "tape"): Promise<string | undefined> => {
-        if (machineFile === undefined) return undefined;
+        // A relative one, a launch's with no folder to be of, has no folder of its own to start in.
+        if (machineFile === undefined || !path.isAbsolute(machineFile)) return undefined;
         const quick = await listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)), () => true);
         return quick ? undefined : mediaFolder(machineFile, medium);
     };

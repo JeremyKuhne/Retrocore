@@ -10,6 +10,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { entryName, entrySetup, lastMachineKey, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
+import { portable } from "./launchVariables";
 import { samePath } from "./machineFiles";
 import { machineById, machines, type Machine } from "./machines";
 import { describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
@@ -67,13 +68,24 @@ export function registerStartMachine(context: vscode.ExtensionContext): void {
         // A recent quick start, which can go as newer ones come, is saved as its setup; a machine kept, as a launch of
         // its file, so its cards and media come too.
         const file = await newest();
-        const setup = file === undefined ? undefined : entrySetup(file);
-        if (file === undefined || setup === undefined) {
+        if (file === undefined) {
             await vscode.window.showInformationMessage("Retrocore: start a machine first, then save it.");
             return false;
         }
-        const recent = (await list())?.recent.some(entry => samePath(entry.path, file.path)) ?? true;
-        return save(recent ? setupConfiguration(setup) : { type: "retrocore", request: "launch", name: entryName(file), machineFile: file.path }, name);
+        const listed = await list();
+        if (listed === undefined) {
+            await vscode.window.showWarningMessage("Retrocore: the machines cannot be listed now, so whether the last is a quick start is not known; try again once the Machines view lists them.");
+            return false;
+        }
+        if (!listed.recent.some(entry => samePath(entry.path, file.path))) {
+            return save({ type: "retrocore", request: "launch", name: entryName(file), machineFile: portable(file.path, folder()?.uri.fsPath) }, name);
+        }
+        const setup = entrySetup(file);
+        if (setup === undefined) {
+            await vscode.window.showInformationMessage(`Retrocore: ${entryName(file)} has no machine Retrocore's catalog has, so it cannot be saved as a setup.`);
+            return false;
+        }
+        return save(setupConfiguration(setup), name);
     }));
 }
 

@@ -451,9 +451,10 @@ image as loaded or saved; what must be kept past the target is reported as `over
 In VS Code the settings are `retrocore.media.history.enabled` and `size`, and they are also Retrocore's roaming
 `settings.json`'s `media.history`, which the extension keeps in step at the user level, both ways, against the value
 the two last agreed on: a change on one side is written to the other, and when both changed, the newer wins, VS Code's
-when its time is unknown (as when Settings Sync applied it before the extension started; one it applies later counts as
-the newest), and the other is reported once. A workspace value applies in that workspace only and is never written to
-the file, nor is a user value the setting cannot be, and the file keeps everything else it holds. The language server
+when its time is unknown (a change made while the extension was not running, as when Settings Sync applied it at
+start), and the other is reported once. A workspace value applies in that workspace only and is never written to the
+file; a user value the setting cannot be is neither written to the file nor replaced from it; and the file keeps
+everything else it holds. The language server
 reads and writes the file (`retrocore/settings/get` and `retrocore/settings/set`, holding `settings.json.lock` while it
 writes, as Retrocore Desktop does), so with the language server off the two are not kept in step.
 

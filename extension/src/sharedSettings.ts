@@ -7,11 +7,11 @@
 // ways, against a merge base: the value both sides last agreed on, kept in the extension's global state.
 // - One side differs from the base: that side changed, and its value is written to the other.
 // - Both differ: the newer change wins, by the file's time and the time the extension saw VS Code's change; where
-//   VS Code's time is unknown, as after Settings Sync applied it before the extension started, VS Code's value wins and
-//   the other is reported once. A change Settings Sync applies later is timed as it is seen, as the newest.
+//   VS Code's time is unknown, as for a change made while the extension was not running (Settings Sync applying one at
+//   start among them), VS Code's value wins and the other is reported once. A change made later is timed as it is seen.
 // - A value is written only when it differs, so neither write sets off the other again.
-// - A workspace value applies in that workspace only and is never written to the file, nor is a user value the setting
-//   cannot be.
+// - A workspace value applies in that workspace only and is never written to the file. A user value the setting cannot
+//   be is left out both ways.
 // The file is read and written by the language server, which holds settings.json.lock while it writes, as Retrocore
 // Desktop does; with the language server off, the two are not kept in step.
 
@@ -153,13 +153,15 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
         }
 
         if (Object.keys(toFile).length > 0) {
+            // A change VS Code makes while the file is written keeps its time.
+            const timed = { ...state.changed };
             try {
                 await languageRequest<SettingsAnswer>("retrocore/settings/set", { media: { history: toFile } });
                 reportedWrite = undefined;
                 watch(answer.settings);
                 for (const [key, value] of Object.entries(toFile) as [Shared["key"], Value][]) {
                     state.base[key] = value;
-                    delete state.changed[key];
+                    if (state.changed[key] === timed[key]) delete state.changed[key];
                 }
             } catch (thrown) {
                 const message = thrown instanceof Error ? thrown.message : String(thrown);

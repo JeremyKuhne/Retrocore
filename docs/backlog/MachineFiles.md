@@ -294,8 +294,8 @@ and the clock show and change them. The extension keeps the two in step at the u
 **merge base**: the value both last agreed on, which it keeps for each setting.
 - One side differs from the base: that side changed, and its value is written to the other.
 - Both differ: the newer change wins, by the shared file's time and the time the extension saw VS Code's change;
-  where VS Code's time is unknown, as after Settings Sync applied it at start, VS Code's value wins and the other is
-  reported once.
+  where VS Code's time is unknown, as for a change made while the extension was not running (Settings Sync applying
+  one at start among them), VS Code's value wins and the other is reported once.
 - A value is written only when it differs, so neither write sets off the other again.
 - A workspace value applies in that workspace only and is never written to the shared file. The clock and the gear
   change a setting at the scope its value comes from, as they already do in VS Code.
@@ -304,8 +304,9 @@ Built in phase 3 for the two shared settings VS Code has, `retrocore.media.histo
 ([sharedSettings.ts](../../extension/src/sharedSettings.ts)), the merge base and the times kept in the extension's
 global state. The language server reads and writes the file for it (`retrocore/settings/get` and `set`,
 [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs)), holding `settings.json.lock`, so with the language
-server off the two are not kept in step. Settings Sync's value counts as unknown in time only when it was applied
-before the extension started; one applied later is timed as the extension sees it, the newest. The other `media`
+server off the two are not kept in step. VS Code's change counts as unknown in time when it was made while the
+extension was not running, as when Settings Sync applied it before the extension started; one made later is timed as
+the extension sees it. A user value the setting cannot be is left out both ways. The other `media`
 settings above have no VS Code setting yet.
 
 ## The hosts
@@ -387,8 +388,8 @@ configuration's recovery id only then, as the configuration no longer launches w
   offered for recovery by its launch configuration's name (`Test-RecoveryDap.mjs`, `RecoveryJournalTests`). With
   machine files, a crashed session names its machine file.
 - **Settings in step.** A change on either side reaches the other once; both changed keeps the newer, and VS Code's
-  when its time is unknown; Settings Sync applying a value at start is not overwritten; a workspace value stays out of
-  the shared file; Retrocore Desktop's `desktop` settings are kept.
+  when its time is unknown; a value Settings Sync applied before the extension started is not overwritten when both
+  changed; a workspace value stays out of the shared file; Retrocore Desktop's `desktop` settings are kept.
 - **Launches.** `machine` alone behaves as today; `machineFile` launches the file; both, disagreeing, are an error, as
   is a `recoveryId` other than the file's; a launch's hardware option overrides the file for that launch and is not
   written back.
@@ -481,8 +482,8 @@ configuration's recovery id only then, as the configuration no longer launches w
    `retrocore.media.history.*` and `settings.json`'s `media.history` in step at the user level against a merge base,
    through the language server's `retrocore/settings/get` and `set`. `SharedSettingsTests` checks the file is written
    only when it differs and keeps what else it holds; the editor tests' `sharedSettings.ts` changes the size in VS
-   Code and in the file, and sets a workspace value that stays out of the file. Both sides changed, and Settings Sync
-   at start, are not in them.
+   Code and in the file, and sets a workspace value that stays out of the file. Both sides changed, and a change made
+   while the extension was not running, are not in them.
 4. **References and the machine's own media.** Library, relative and absolute references, finding by hash, `Disks\`,
    `Tapes\`, and the [`Unsaved\` mirror](#the-unsaved-mirror) of the recovery journal. This is [the media
    plan's](MediaPersistence.md#phases) sixth phase. Done when a machine's folder copied to a PC with no journal for it

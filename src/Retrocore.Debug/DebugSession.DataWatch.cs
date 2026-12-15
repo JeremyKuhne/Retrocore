@@ -31,9 +31,9 @@ internal sealed partial class DebugSession
         DebugMemoryBank? Bank = null)
     {
         /// <summary>
-        ///  Tests whether a bus cycle accesses what the watch watches. Opcode fetches are not data reads, a port
-        ///  below $100 matches whatever the CPU drives on the address bus's high byte, and a word cycle, as a 68000's,
-        ///  matches a watch on either of its bytes.
+        ///  Tests whether a bus operation accesses what the watch watches. Unqualified address or direction pins
+        ///  do not count as an access. Opcode fetches are not data reads, and a port below $100 matches whatever
+        ///  the CPU drives on the address bus's high byte. A word cycle, as a 68000's, matches a watch on either byte.
         /// </summary>
         /// <param name="cycle">The cycle.</param>
         /// <param name="write">Whether the access is a write.</param>

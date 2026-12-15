@@ -61,6 +61,25 @@ public class LisaMachineTests
     }
 
     /// <summary>
+    ///  The clock set in the I/O board's COP runs with the firmware: set to 23:59:59.5 on day 349, three seconds later
+    ///  it reads a second or two past midnight on day 350, the year kept (the firmware starts counting within a second
+    ///  of the set). The nibbles are where the clock commands leave them, the tenths at
+    ///  <c>$10</c> up to the year at <c>$1A</c>.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void ClockRunsFromWhereItIsSet()
+    {
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaRoms.RunUntil(machine, ResetEntry, seconds: 0.2).Should().BeTrue();
+        machine.Bus.Cops.SetClock(year: 10, day: 349, hour: 23, minute: 59, second: 59, tenths: 5);
+        machine.Run(3 * LisaMachine.ClocksPerSecond);
+        byte[] clock = machine.Bus.Cops.IoCop.Ram[0x10..0x1B].ToArray();
+        clock[1].Should().BeInRange(1, 2, "the firmware counts from within a second of the set");
+        clock[2..].Should().Equal([0, 0, 0, 0, 0, 0, 5, 3, 10], "seconds, minutes and hours roll to day 350");
+    }
+
+    /// <summary>
     ///  With 1 MB and no disk, the boot ROM's self tests (CPU board, memory, I/O board) find no error.
     /// </summary>
     [TestMethod]

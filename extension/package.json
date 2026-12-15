@@ -2069,7 +2069,7 @@
               },
               "time": {
                 "type": "string",
-                "description": "Model 100 and Tandy 102: the clock's time to start at, as an ISO 8601 date and time; the host's by default. A cold start clears the date, as the ROM does."
+                "description": "Model 100 and Tandy 102: the clock's time to start at, as an ISO 8601 date and time; the host's by default. A cold start clears the date, as the ROM does. Lisa: the same, with the year moved by twelve years at a time into 1983-1994, which keeps leap years (but for a century year that isn't one)."
               },
               "revision": {
                 "enum": [

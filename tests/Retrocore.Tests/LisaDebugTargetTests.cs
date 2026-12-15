@@ -83,6 +83,37 @@ public sealed class LisaDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch sets the COP's clock to the launch's <c>time</c>: 2026-12-15 09:30:15.5 is day 349 at 09:30:15.5,
+    ///  with the year moved by twelve years at a time into 1983-1994 (1990, nibble 10), which keeps its leap years, so
+    ///  2024's last day is 1988's day 366. A time that isn't one is refused.
+    /// </summary>
+    /// <param name="time">The launch's time.</param>
+    /// <param name="expected">
+    ///  The clock's nibbles from <c>$10</c>: tenths, seconds, minutes, hours, day and year.
+    /// </param>
+    [TestMethod]
+    [DataRow("2026-12-15T09:30:15.5", new byte[] { 5, 5, 1, 0, 3, 9, 0, 9, 4, 3, 10 })]
+    [DataRow("1983-01-01T00:00:00", new byte[] { 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 3 })]
+    [DataRow("2024-12-31T23:59:59", new byte[] { 0, 9, 5, 9, 5, 3, 2, 6, 6, 3, 8 })]
+    public void LaunchSetsTheClock(string time, byte[] expected)
+    {
+        string folder = RomFolder();
+        try
+        {
+            JsonObject launch = new() { ["romDirectory"] = folder, ["time"] = time };
+            LisaDebugTarget target = LisaDebugTarget.Launch(launch);
+            target.Machine.Bus.Cops.IoCop.Ram[0x10..0x1B].ToArray().Should().Equal(expected);
+            JsonObject noon = new() { ["romDirectory"] = folder, ["time"] = "noon" };
+            Action wrong = () => LisaDebugTarget.Launch(noon);
+            wrong.Should().Throw<ArgumentException>().WithMessage("time must be a date and time*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The launch's <c>parameterMemory</c> file keeps the disk controller's RAM between sessions, as the battery does:
     ///  a new file is written as the session ends, an existing one loads at the launch, a checkpoint writes
     ///  it only once the RAM has changed, and a file of the wrong size is refused.

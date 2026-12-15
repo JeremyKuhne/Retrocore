@@ -502,8 +502,9 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
                 ...id === undefined ? {} : { id }
             });
             if (moves && launch !== undefined) await launchFromFile(launch, entry.path, new Set([
-                // What a setting writes besides its own key: the ROM's revision, a Multi-Pak's slots, Level I's drives.
-                ...Object.keys(setupConfiguration(machine.setup)), "machine", "model", "rom", "revision", "multiPak", "disks", "doubler",
+                // A ROM's revision too. (A Multi-Pak's slots stay, as the disks and cards a launch gives may not be
+                // the file's; the host then takes them as overrides.)
+                ...Object.keys(setupConfiguration(machine.setup)), "machine", "model", "rom", "revision",
                 ...machineById(machine.setup.machineId)?.choices.map(choice => choice.option) ?? []
             ]));
             // The machine is known as this file's from now on, by the recovery id it launched with, so its star shows

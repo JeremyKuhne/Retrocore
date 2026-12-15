@@ -297,7 +297,9 @@ internal sealed class MachineLibrary
     /// </returns>
     /// <exception cref="ArgumentException">The file is not a recent quick start, or the name is empty.</exception>
     /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
-    /// <exception cref="InvalidOperationException">The file is of a newer format than this version writes.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  A name is given and the file is of a newer format than this version writes.
+    /// </exception>
     /// <exception cref="IOException">
     ///  The machine cannot be moved or is running, or, with no <c>folder</c> given, <c>locations.json</c>, which names the
     ///  default data folder, cannot be read.

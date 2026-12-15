@@ -229,8 +229,9 @@ internal sealed partial class RecoveryJournal
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   A lock another program holds also counts as in use, so a machine that may be running is never moved; one that
-    ///   may not be opened at all throws <see cref="UnauthorizedAccessException"/>.
+    ///   A lock that cannot be opened for an I/O reason, as one another program holds, also counts as in use, so a
+    ///   machine that may be running is never moved; one that may not be opened at all throws
+    ///   <see cref="UnauthorizedAccessException"/>.
     ///  </para>
     /// </remarks>
     /// <param name="id">The machine's recovery id.</param>

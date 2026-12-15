@@ -1,7 +1,7 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **proposed 2026-12-15.** Nothing is built yet. The proposed decisions below go ahead as written unless Jeremy
-changes them; each phase ends in a review.
+Status: **started 2026-12-15.** Phases 0 and 1 are built. The proposed decisions below go ahead as written unless
+Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
 it keeps the console's chips: a Z80, a TMS9928A video display processor (VDP) with 16 KB of its own memory, an
@@ -159,6 +159,24 @@ Under `%USERPROFILE%\Retrocore`, never committed, each folder with a `README.txt
 Then: which SmartWriter image is right, whether MAME's `adam` boots SmartWriter and loads SmartBASIC from tape and a
 disk (its status is the oracle's limit), and how the master 6801's DMA holds the Z80.
 
+**Built 2026-12-15.** In Jeremy's private `plans` repository under `RetroCore/assets`, listed in its `fixtures.md`:
+
+- **`coleco-roms`** holds MAME 0.289's non-merged `adam`, device, `coleco` and `colecop` sets, extracted, with a `mame`
+  ROM path (`coleco` and `colecop` verify good, `adam` best available).
+  - MAME's `adam` loads `wp_r80.rom` last over `$0000`-`$7FFF`, and it is a different SmartWriter revision from the
+    rev 57 chips (27,023 of its bytes differ from `alf @1`-`@3` and the EOS chip's second half). Retrocore runs the rev
+    57 chips, the good dumps; `mame-rev57` is a ROM path whose `wp_r80.rom` is those chips put together, so MAME runs
+    them too and stays the oracle. Both revisions boot to SmartWriter's screen.
+  - With `mame-rev57`, MAME 0.289 loads SmartBASIC 1.0 from a Data Pack in about 110 seconds and boots CP/M 2.2 from a
+    disk in under 30, so tapes and disks are within the oracle's reach.
+- **`coleco-media`** holds MAME 0.202's `adam_cart`, `adam_cass` and `coleco` lists and three `adam_flop` disks
+  (CP/M 2.2, SmartBASIC, EOS utilities), each extract folder a ROM path; MAME 0.289 verifies every set they have.
+- **`docs/coleco`** holds the text of the Technical Reference Manual, the ColecoVision Programmer's Guide, the VDP
+  data manual and the MC6801 Reference Manual. The EOS Programmer's Manual, *The Hacker's Guide* and the WD279x data
+  sheet are still to fetch.
+- **The master 6801's DMA:** the Technical Reference Manual (section 2) has the MIOC assert the Z80's BUSRQ for it,
+  "generally" the only device that does. MAME doesn't model BUSRQ. Phase 4 adds BUSRQ and BUSAK to the Z80 core.
+
 ### 1. The VDP and the sound chip
 
 - `Tms9918`: registers, the address and read-ahead latches, VRAM, the four modes, sprites with the four-a-line limit,
@@ -168,6 +186,21 @@ disk (its status is the oracle's limit), and how the master 6801's DMA holds the
 - The access windows: where a too-fast CPU write is lost on the real chip, and whether MAME models it.
 - `Sn76489` checked against MAME's `sn76489a` noise register (a variant if they differ), and its READY wait, which
   both machines need.
+
+**Built 2026-12-15.** [`Tms9918`](../../src/Retrocore.Machines.Chips/Tms9918.cs) (with `Tms9918Model`) has the ports,
+registers, the four modes and MAME's undocumented mixes (Text and Multicolor with M3's tables, and the bars of M1 with
+M2, with or without M3), sprites as MAME draws them (the fifth sprite's flag and number, coincidence on transparent
+sprites, the early clock), and the frame flag and INT at MAME's point, as the beam reaches the picture's first dot on
+the picture's line 193. It counts the master clock (three to each Z80 clock on the ColecoVision) and draws a line at a
+time, as MAME does, into a frame of MAME's visible area (the picture and 12 dots of border). `Tms9918Tests` checks each
+of the four modes, the sprites and the status by program; the MAME comparison of whole frames comes with the
+ColecoVision's OS7 screen in phase 2.
+
+- The access windows are not modeled: MAME doesn't lose too-fast accesses either, so a game that writes too fast
+  runs as it does in MAME. Revisit if a game needs it.
+- `Sn76489` serves the SN76489A unchanged: MAME's A has the same noise sequence two shifts later after each restart
+  and the opposite output polarity, which a mix from 0 to 1 doesn't show (documented on the class). READY's wait, 32
+  chip clocks after a write, is the board's, in phase 2.
 
 ### 2. The ColecoVision
 

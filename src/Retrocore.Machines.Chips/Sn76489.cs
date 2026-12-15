@@ -25,6 +25,12 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   An attenuation of 0 is full volume and each step below it 2 dB less, to 15, which is off.
 ///  </para>
+///  <para>
+///   The noise register is MAME's SN76489's. MAME's SN76489A (the ColecoVision's and the Adam's) keeps a 17-bit
+///   register fed back from bits 2 and 3 and restarted with bit 16 set, which makes the same sequence two shifts later
+///   after each restart, and doesn't invert the chip's output, which a mix from 0 to 1 doesn't show; so this one serves
+///   both. The A's READY output, low for 32 of its clocks after each write, is the board's to wire.
+///  </para>
 /// </remarks>
 public sealed class Sn76489
 {

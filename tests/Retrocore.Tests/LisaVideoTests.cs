@@ -22,6 +22,7 @@ public class LisaVideoTests
 
     private static readonly M68000BusAccess s_supervisorWord = new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Word);
     private static readonly M68000BusAccess s_upperByte = new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Upper);
+    private static readonly M68000BusAccess s_lowerByte = new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Lower);
 
     /// <summary>
     ///  The synthetic PROM's frame: 720 by 364 shown, 56 states (896 pixel clocks) a line, 370 lines, and the
@@ -123,6 +124,31 @@ public class LisaVideoTests
         bus.Video.Page.Should().Be(1);
         bus.Ram[0x8000] = 0xFF;
         Render(bus.Video, scanned: false).Count(pixel => pixel == Black).Should().Be(8);
+    }
+
+    /// <summary>
+    ///  The contrast latch loads the parallel port VIA's port A as its PB7 rises, as the boot ROM's SetContrast does
+    ///  it: white is full up to the default, <c>$80</c>, dims above it and is black at <c>$FF</c>, off.
+    /// </summary>
+    [TestMethod]
+    public void ContrastLatchSetsTheWhite()
+    {
+        LisaBus bus = Bus();
+        bus.Mmu.IsSetup = false;
+        Map(bus, segment: 126, limit: 0x900);
+        Render(bus.Video, scanned: false)[0].Should().Be(White, "an unloaded latch shows as the default");
+
+        SetContrast(bus, 0xC0);
+        bus.Video.Contrast.Should().Be(0xC0);
+        Render(bus.Video, scanned: false)[0].Should().Be(0xFF7E_7E7E, "(255 - 192) * 255 / 127 = 126");
+
+        WriteParallelVia(bus, register: 15, 0x10);
+        bus.Video.Contrast.Should().Be(0xC0, "port A alone doesn't load the latch");
+
+        SetContrast(bus, 0xFF);
+        Render(bus.Video, scanned: false)[0].Should().Be(Black, "$FF turns the screen off");
+        SetContrast(bus, 0x00);
+        Render(bus.Video, scanned: false)[0].Should().Be(White);
     }
 
     /// <summary>
@@ -324,6 +350,19 @@ public class LisaVideoTests
         bus.Mmu.IsSetup = false;
         return value;
     }
+
+    // The boot ROM's SetContrast: PB2 and PB7 outputs with PB7 low, port A out with the value, then PB7 high.
+    private static void SetContrast(LisaBus bus, byte value)
+    {
+        WriteParallelVia(bus, register: 2, 0x84);
+        WriteParallelVia(bus, register: 0, 0x04);
+        WriteParallelVia(bus, register: 3, 0xFF);
+        WriteParallelVia(bus, register: 1, value);
+        WriteParallelVia(bus, register: 0, 0x84);
+    }
+
+    private static void WriteParallelVia(LisaBus bus, int register, byte value) =>
+        bus.Write((uint)(0xFC_D901 + (register * 8)), s_lowerByte, value).Should().Be(BusResponse.Peripheral);
 
     private static uint[] Render(LisaVideo video, bool scanned)
     {

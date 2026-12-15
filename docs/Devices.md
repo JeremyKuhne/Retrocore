@@ -454,7 +454,7 @@ two last agreed on: a change on one side is written to the other, and when both 
 its time is unknown (a change made while the extension was not running, as when Settings Sync applied it at start, or
 one not yet in step when VS Code last closed), and the other is reported once. A workspace value applies in that
 workspace only and is never written to the file; a VS Code user value the setting cannot be is neither written to the
-file nor replaced from it, while a value in the file it cannot be is read as none, the default; and the file keeps
+file nor replaced from it, while a value in the file it cannot be is read as none, VS Code's default; and the file keeps
 everything else it holds. The language server reads and writes the file (`retrocore/settings/get` and
 `retrocore/settings/set`, holding `settings.json.lock` while it writes, as Retrocore Desktop does), so with the language
 server off the two are not kept in step.

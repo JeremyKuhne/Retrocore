@@ -308,7 +308,7 @@ the times VS Code's changes were seen held for the session only. The language se
 in time when it was made while the extension was not running, as when Settings Sync applied it before the extension
 started, or was not yet in step when VS Code last closed; one made while it runs is timed as the extension sees it, for
 that session only. A VS Code user value the setting cannot be is left out both ways; a value in the file it cannot be is
-read as none, the default. The other `media` settings above have no VS Code setting yet.
+read as none, VS Code's default. The other `media` settings above have no VS Code setting yet.
 
 ## The hosts
 

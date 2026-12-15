@@ -201,7 +201,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
 
     // The list is read when the view comes into sight, and again as machine files change.
     let reading: Promise<MachineList | undefined> | undefined;
-    // One retry at a time of a list that failed while shown, a minute's worth at most.
+    // One retry at a time of a list that failed while shown, a minute's worth at most each time it is shown.
     let retry: ReturnType<typeof setTimeout> | undefined;
     let tries = 0;
     context.subscriptions.push({ dispose: () => clearTimeout(retry) });
@@ -245,7 +245,9 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     if (view.visible) void refresh();
     context.subscriptions.push(view.onDidChangeVisibility(event => {
         if (!event.visible) return;
-        // Each showing tries for a minute again.
+        // Each showing tries for a minute again, starting now.
+        clearTimeout(retry);
+        retry = undefined;
         tries = 0;
         void refresh();
     }));

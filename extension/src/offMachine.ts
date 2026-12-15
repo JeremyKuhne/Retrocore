@@ -16,7 +16,7 @@ import { languageRequest } from "./languageClient";
 import { catalogMachine, launchConfiguration, machineById, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
 import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
-import { launchesMachineFile, withProjectMachine } from "./project";
+import { launchesMachineFile, launchTarget, withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
 import { basicRomRefusal, crowdsCartridge, describeSetup, driveOptions, isUsable, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
 
@@ -431,15 +431,17 @@ export class OffMachine {
         if (crowdsCartridge(configuration, option, value)) {
             return `${this.name ?? "The machine"} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
         }
-        // A launch.json entry of a machine file that gives the setting itself keeps it. (A project launch's keys are its
-        // target's, which the host sets from the project.)
+        // A launch of a machine file that gives the setting itself keeps it. (A project launch's keys are its target's,
+        // which the host sets from the project.)
         const shown = this.shownConfiguration;
-        if (target.source.kind === "launch" && typeof target.configuration.project !== "string" && this.file !== undefined && shown !== undefined) {
+        if (target.source.kind !== "file" && target.source.kind !== "setup" && launchTarget(target.configuration) === undefined
+            && this.file !== undefined && shown !== undefined) {
             const changed = withSetting(shown, choice, value);
             const touched = new Set([...Object.keys(shown), ...Object.keys(changed)].filter(key => changed[key] !== shown[key]));
             const own = [...touched].filter(key => key in target.configuration && key !== "machineFile");
             if (own.length !== 0) {
-                return `${this.name ?? "The machine"}'s launch.json entry gives ${own.join(", ")} itself; change it there, or take it out to set it here.`;
+                const where = target.source.kind === "launch" ? "launch.json entry" : "launch configuration";
+                return `${this.name ?? "The machine"}'s ${where} gives ${own.join(", ")} itself; change it there, or take it out to set it here.`;
             }
         }
         if (this.file?.readOnly === true) {

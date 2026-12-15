@@ -136,6 +136,49 @@ has them.
   holds another machine file, as the folder is not its own; nor, by `media.mirrorUnsaved`, or a `settings.json` that
   cannot be read, is any machine.
 
+#### Whose a copy is, and what a crash leaves
+
+As built ([`UnsavedMirror`](../../src/Retrocore.Hosting/UnsavedMirror.cs)). The rule every step keeps: **a PC's
+unsaved media are always whole in at least one place it reads, its journal or a copy it has not taken, and a step
+that cannot tell which is left undone and said, never guessed.** No clock decides; each PC keeps, beside its journal,
+`pc.json`'s id in local data and `shared.json`: the revision of the copy it last wrote or took, the revision of its
+journal then, and when, by its own clock.
+
+- **Whose:** a copy is another PC's not yet taken (*pending*) when its `writer` is another PC and its `revision` is
+  not `shared.json`'s. A pending copy is never replaced or removed by this PC. A copy is *current* when it is of the
+  journal as it is, or is the one `shared.json` names while the journal is still at `shared.json`'s journal revision;
+  a current copy is not written again.
+- **Taking in:** a launch takes a pending copy whole, as each file's SHA-256 says, when this PC's journal keeps no
+  disks, or is still at `shared.json`'s journal revision and the copy's `base` is `shared.json`'s copy (the other PC
+  took this PC's copy and went on). Anything else is left and said. The decision is checked again under
+  `journal.lock`, so a session that took the journal meanwhile wins.
+
+What is on disk if the process dies right after each step, and what comes next:
+
+| Step | Left on disk | Then |
+| --- | --- | --- |
+| Mirror: copy into `Unsaved.<guid>.writing` | `Unsaved` as it was, and a folder nothing reads | the next stop copies again |
+| Mirror: move `Unsaved` to `Unsaved.<guid>.old` | no `Unsaved`; the old copy, this PC's own or taken, in `.old` | the next stop writes a new one; `.old` is left |
+| Mirror: `.old` was not what was seen (a sync meanwhile), before it is moved back | another PC's copy in `.old` only | a known limit: that PC still has its journal and mirrors again |
+| Mirror: move `.writing` to `Unsaved` | the new copy, a leftover `.old`, `shared.json` as before | the copy is of the journal, so current; another PC takes it as usual |
+| Mirror: write `shared.json` | as intended | |
+| Take: write the snapshots into `Media\` | snapshots no journal names | the copy is still pending; the next launch takes it again |
+| Take: move the new `journal.json` in | the journal holds the copy's media; `shared.json` as before | the copy is still pending, and the journal is not at `shared.json`'s revision, so the next launch leaves it and says this PC keeps unsaved media of its own; a stop does not replace a pending copy; both PCs' media are kept |
+| Take: write `shared.json` | the copy taken; the replaced journal's snapshots not yet removed | as intended, with snapshots no journal names |
+| Take: write `session.json` | the session as before, which was not running | the next launch opens the journal as it is |
+
+Concurrency:
+
+- In one process, one mirror or take of a machine at a time.
+- A take holds `journal.lock`; a mirror does not, so a launch is never kept waiting on a long copy, and instead reads
+  `journal.json` before and after copying and starts over when it changed.
+- A mirror writes `shared.json` only while the journal is still at the revision it copied. A take in another process
+  that lands between that check and the write is a **known limit**: `shared.json` then names this PC's copy, the
+  other PC's copy looks pending again, and the next launch leaves it and says so; nothing is lost.
+- A copy that syncs in while a mirror replaces `Unsaved` is caught when the old folder, once moved aside, is not the
+  one seen, and moved back; one that arrives after the new copy is in place is the sync's own conflict, which sync
+  tools keep as a second file.
+
 ## The machine file
 
 `*.machine.retrocore` is JSON that describes the machine, written atomically, and rewritten only when its

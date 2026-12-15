@@ -84,8 +84,8 @@ class MachinesTree implements vscode.TreeDataProvider<Node> {
     readonly onDidChangeTreeData = this.changed.event;
     list: MachineList | undefined;
 
-    // The machine shown, worked out once for each drawing rather than for each row; a change the view is not told of
-    // shows at its next drawing.
+    // The machine shown, worked out once rather than for each row and kept until redraw(); a change the view is not
+    // told of shows after the next redraw().
     private drawnShown: { file: string | undefined } | undefined;
 
     constructor(private readonly shownFile: () => string | undefined) {}
@@ -433,8 +433,12 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         if (file !== undefined) {
             const entry = await find(file);
             const list = await current();
-            if (entry === undefined || list === undefined) {
-                error(`${file} cannot be read as a machine.`);
+            if (list === undefined) {
+                error("the machines cannot be listed; the Machines view says why.");
+                return undefined;
+            }
+            if (entry === undefined) {
+                error(`${file} is not there, or cannot be read as a machine.`);
                 return undefined;
             }
             if (!list.recent.some(recent => samePath(recent.path, entry.path))) {
@@ -506,7 +510,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             const shown = shownFile();
             entry = shown === undefined ? undefined : await find(shown);
             if (shown !== undefined && entry?.id === undefined) {
-                error(`${shown} cannot be read as a machine${entry?.problem === undefined ? "" : `: ${entry.problem}`}.`);
+                error(`${shown} is not there, or cannot be read as a machine${entry?.problem === undefined ? "." : `: ${entry.problem}`}`);
                 return false;
             }
             if (entry === undefined && starred) {

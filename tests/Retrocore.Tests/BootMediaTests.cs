@@ -6,6 +6,7 @@ using Retrocore.Debug.Project;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -126,6 +127,58 @@ public sealed class BootMediaTests
     }
 
     private static string Sha1(byte[] bytes) => Convert.ToHexStringLower(SHA1.HashData(bytes));
+
+    /// <summary>
+    ///  A catalog whose media, sets, files or fields are of another kind, or that is not JSON, is reported as a catalog
+    ///  that cannot be read, naming the file, rather than failing with the JSON library's own exception.
+    /// </summary>
+    [TestMethod]
+    public void ACatalogOfAnotherShapeIsReported()
+    {
+        const string Entry = """{ "name": "a.bin", "size": 1, "sha1": "00" }""";
+        const string Text = "\"x\"";
+        static string Set(string files, string id = Text)
+        {
+            JsonObject set = new()
+            {
+                ["id"] = JsonNode.Parse(id),
+                ["title"] = "t",
+                ["for"] = "f",
+                ["source"] = "s",
+                ["folder"] = "d",
+                ["files"] = JsonNode.Parse(files),
+            };
+
+            return new JsonObject { ["media"] = new JsonArray(set) }.ToJsonString();
+        }
+
+        string[] catalogs =
+        [
+            "not JSON",
+            "5",
+            """{ "media": 5 }""",
+            """{ "media": [5] }""",
+            Set($"[{Entry}]", id: "5"),
+            Set(Text),
+            Set("[5]"),
+            Set("""[{ "name": "a.bin", "size": "one", "sha1": "00" }]"""),
+            Set("""[{ "name": "a.bin", "size": 1.5, "sha1": "00" }]"""),
+            Set($"[{Entry}]")[..^1] + """, "media": [] }""",
+        ];
+
+        string folder = Path.Join(_folder, "1");
+        string file = Path.Join(folder, BootMedia.FileName);
+        Directory.CreateDirectory(folder);
+        foreach (string catalog in catalogs)
+        {
+            File.WriteAllText(file, catalog);
+            Action read = () => BootMedia.Catalog(_folder);
+            read.Should().Throw<ProjectException>(catalog).Which.Message.Should().StartWith(file);
+        }
+
+        File.WriteAllText(file, Set($"[{Entry}]"));
+        BootMedia.Catalog(_folder).Should().ContainSingle().Which.Files.Should().ContainSingle();
+    }
 
     private void Write(string path, byte[] bytes)
     {

@@ -32,14 +32,19 @@ internal static class LaunchMedia
     ///  Gets a launch configuration with the media a saved machine gives in place of its own.
     /// </summary>
     /// <param name="configuration">The launch configuration.</param>
-    /// <param name="saved">The saved machine, or null.</param>
+    /// <param name="saved">The saved machine, or null; a node that is not one gives nothing.</param>
     /// <returns>
     ///  The configuration, or a copy of it with <c>diskImage</c> as the image the saved machine's slot 7 comes from,
     ///  when the launch gives slot 7 a block image and the saved one is another file that is still there.
     /// </returns>
     internal static JsonObject WithSaved(JsonObject configuration, JsonNode? saved)
     {
-        if (saved?["media"]?[BlockController]?["path"] is not JsonValue value
+        // Each level is checked as an object: an indexer on another kind of node throws, and a saved machine of
+        // another shape gives the launch nothing.
+        if (saved is not JsonObject state
+            || state["media"] is not JsonObject media
+            || media[BlockController] is not JsonObject slot
+            || slot["path"] is not JsonValue value
             || !value.TryGetValue(out string? path)
             || !Path.IsPathFullyQualified(path)
             || !BlockImage(path)

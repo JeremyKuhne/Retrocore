@@ -109,7 +109,8 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IA
 
     /// <summary>
     ///  Gets the clock, in 68000 clocks since power-up, the next step starts at. The boards run to it at the start of
-    ///  that step, or at the end of <see cref="RunTo"/>.
+    ///  that step, or at the end of <see cref="RunTo"/>; during a step in which the floppy disk controller holds the
+    ///  68000's cycle (DIS), they run on past the step's start, to no further than the clock the step ends at.
     /// </summary>
     public ulong Clock => _clock;
 

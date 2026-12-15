@@ -16,7 +16,8 @@ namespace Retrocore.Machines.Lisa;
 ///  <para>
 ///   The 6504 runs at 2 MHz, from the controller's own 16 MHz oscillator, as in MAME. The 68000 sees the RAM on the low
 ///   byte of the bus at <c>$FCC000</c>-<c>$FCC7FF</c>, a byte every two addresses; while the 6504 holds DIS, the
-///   controller doesn't answer, and the 68000's bus timer ends the cycle with a bus error (the manual, 6.2.2).
+///   controller doesn't answer, so a 68000 cycle waits for it, and the 68000's bus timer ends the cycle with a bus
+///   error if DIS is still set after <see cref="LisaBus.BusTimeoutClocks"/> (the manual, 6.2.2).
 ///  </para>
 ///  <para>
 ///   The latches (MAME's <c>lisafdc.cpp</c>, and the manual, 6.2.5-6.2.6): 0-3 the stepper phases PH0-PH3, 4 HDS, 5

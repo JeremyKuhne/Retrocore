@@ -41,8 +41,8 @@ public class LisaFloppyTests
 
     /// <summary>
     ///  The 6504 sets a latch by touching its address, the level in bit 0: FDIR requests a level 1 interrupt and reads
-    ///  on the keyboard VIA's PB4, DSKDIAG reads on the parallel VIA's PB6, and DIS shuts the 68000 out with a bus
-    ///  error.
+    ///  on the keyboard VIA's PB4, DSKDIAG reads on the parallel VIA's PB6, and DIS shuts the 68000 out: a cycle
+    ///  that finds it set for longer than the bus timer allows ends with a bus error.
     /// </summary>
     [TestMethod]
     public void LatchesSignalThe68000()
@@ -66,8 +66,37 @@ public class LisaFloppyTests
         (bus.KeyboardVia.PortBInput & 0x10).Should().Be(0x10);
         (bus.ParallelVia.PortBInput & 0x40).Should().Be(0x40);
         bus.InterruptLevel.Should().Be(1);
-        bus.Read(0xFC_C000, s_lower, out _).Should().Be(BusResponse.BusError);
-        bus.Write(0xFC_C000, s_lower, 0).Should().Be(BusResponse.BusError);
+        bus.Read(0xFC_C000, s_lower, out _).Should().Be(new BusResponse(BusEnding.BusError, LisaBus.BusTimeoutClocks));
+        bus.Write(0xFC_C000, s_lower, 0).Ending.Should().Be(BusEnding.BusError);
+        bus.Floppy.Ram[0].Should().Be(0xFF, "the write reached nothing");
+    }
+
+    /// <summary>
+    ///  A cycle that finds DIS set waits, the controller running on, and completes when the 6504 clears it.
+    /// </summary>
+    [TestMethod]
+    public void DisHoldsTheCycleUntilItClears()
+    {
+        byte[] code =
+        [
+            0x8D, 0x19, 0x04,       // STA $0419: DIS
+            0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA,
+            0x8D, 0x18, 0x04        // STA $0418: DIS off
+        ];
+
+        LisaBus bus = MappedBus(Program(code));
+        bus.Floppy.Ram[0] = 0x5A;
+        bus.RunTo(40);
+        bus.Floppy.IsDisabled.Should().BeTrue();
+
+        BusResponse response = bus.Read(0xFC_C000, s_lower, out ushort value);
+        response.Ending.Should().Be(BusEnding.Acknowledged);
+        int wait = response.WaitClocks;
+        wait.Should().BeInRange(20, LisaBus.BusTimeoutClocks - 1, "the rest of the NOPs and the store take ~50 clocks");
+        value.Should().Be(0xFF5A);
+        bus.Floppy.IsDisabled.Should().BeFalse();
+        bus.Write(0xFC_C000, s_lower, 0x12).Ending.Should().Be(BusEnding.Acknowledged);
+        bus.Floppy.Ram[0].Should().Be(0x12);
     }
 
     /// <summary>

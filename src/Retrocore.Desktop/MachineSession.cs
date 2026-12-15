@@ -142,7 +142,7 @@ internal sealed class MachineSession : DisposableBase
 
         if (!_machines.Save())
         {
-            _outputNotes.Add($"The machine shown and those set aside cannot be kept in {DesktopMachines.FileFor(Places)}; the app shows a new quick start next time.");
+            _outputNotes.Add($"The machine shown and those set aside cannot be kept in {DesktopMachines.FileFor(Places)}; the app shows the machine it last kept there next time.");
         }
     }
 
@@ -300,7 +300,7 @@ internal sealed class MachineSession : DisposableBase
     /// <summary>
     ///  Gets the machine files set aside, which keep changes in their journals.
     /// </summary>
-    internal IReadOnlyList<string> SetAsideFiles => _machines?.SetAside ?? [];
+    internal IReadOnlyList<string> SetAsideFiles => [.. (_machines?.SetAside ?? []).Select(Path.GetFullPath)];
 
     /// <summary>
     ///  Gets whether a machine file is a recent quick start, in local data, which <see cref="SaveAsMachine"/> keeps.
@@ -391,11 +391,24 @@ internal sealed class MachineSession : DisposableBase
             catch (Exception exception)
                 when (exception is ArgumentException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
             {
-                // Set up again where it is now: where it was when it did not move, else in its new folder, which the app
-                // shows from now on.
-                if (kept is not null) { Shown(kept, before: null); }
-                Replace(kept ?? file, Configuration, saved);
-                throw;
+                // Not moved: the machine is set up again where it is, with its journal.
+                if (kept is null)
+                {
+                    Replace(file, Configuration, saved);
+                    throw;
+                }
+
+                // Moved, but not set up: set up again in its new folder; when that fails too, the app shows it from there
+                // the next time it starts.
+                try
+                {
+                    Replace(kept, Configuration, saved);
+                }
+                catch
+                {
+                    Shown(kept, before: null);
+                    throw;
+                }
             }
 
             moved = kept ?? throw new IOException($"{name} was not saved.");
@@ -945,7 +958,7 @@ internal sealed class MachineSession : DisposableBase
                 {
                     try
                     {
-                        if (UnsavedMirror.TryMirror(machineFile, places, out string _) is { } failed)
+                        if (UnsavedMirror.TryMirror(machineFile, places, out string _, TimeSpan.FromSeconds(5)) is { } failed)
                         {
                             _mirrorNotes.Enqueue($"{Path.GetFileName(machineFile)}: {failed}");
                         }

@@ -69,14 +69,15 @@ internal sealed partial class MachinePane : ScrollViewer
             }
         };
 
-        // The list is read again when another machine is shown or the one shown starts or stops, not as its media
-        // change, as reading it looks through every data folder.
-        (string? File, bool Running) listed = (session.MachineFile, session.Running);
+        // The list is read again when another machine is shown, the one shown starts or stops, or one set aside is
+        // discarded, not as its media change, as reading it looks through every data folder.
+        (string? File, bool Running, int Aside) listed = (session.MachineFile, session.Running, session.SetAsideFiles.Count);
         session.Changed += (_, _) =>
         {
-            if (listed != (session.MachineFile, session.Running))
+            (string? File, bool Running, int Aside) now = (session.MachineFile, session.Running, session.SetAsideFiles.Count);
+            if (listed != now)
             {
-                listed = (session.MachineFile, session.Running);
+                listed = now;
                 RefreshMachines();
             }
 
@@ -1372,7 +1373,11 @@ internal sealed partial class MachinePane : ScrollViewer
 
     // Asks for a file with a folder to start in: a machine's media folder is made first, as a picker does not open in one
     // that is not there, and removed after when it is still empty and the file chosen is not in it.
-    private async Task<IStorageFile?> InMediaFolder(string? folder, Func<IStorageFolder?, Task<IStorageFile?>> ask, bool made = true)
+    private async Task<IStorageFile?> InMediaFolder(
+        string? folder,
+        Func<IStorageFolder?, Task<IStorageFile?>> ask,
+        bool made = true,
+        string? otherwise = null)
     {
         bool madeHere = false;
         if (folder is not null && made && !Directory.Exists(folder))
@@ -1384,7 +1389,8 @@ internal sealed partial class MachinePane : ScrollViewer
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                folder = null;
+                // The folder that cannot be made is not started in; the one to fall back on is, if any.
+                folder = otherwise;
             }
         }
 
@@ -1433,7 +1439,7 @@ internal sealed partial class MachinePane : ScrollViewer
             SuggestedFileName = SuggestedName(label, device.Info.SaveFormats),
             SuggestedStartLocation = start,
             FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", device.Info.SaveFormats),
-        }), made: own is not null);
+        }), made: own is not null, otherwise: Path.GetDirectoryName(label));
 
         if (file?.TryGetLocalPath() is not { } path) { return false; }
 

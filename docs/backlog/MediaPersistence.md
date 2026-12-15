@@ -1064,9 +1064,7 @@ After the reviews:
      one. Until machine files give machines ids, the app's one machine, kept in its settings, has a recovery id kept
      beside it (`desktop.recoveryId`, `desktop-` and a GUID), made with the settings' first machine and kept as the
      machine shown changes; a `--machine` start of another machine takes a new one, or, as below, its own back from a
-     machine set aside, and sets the last one aside. (Replaced on 2026-12-15 by machine files' sixth phase: a machine's
-     recovery id is its machine file's id, and a `--machine` start makes a new quick start.) Each `MachineHost` holds
-     the journal from building the machine to
+     machine set aside, and sets the last one aside. Each `MachineHost` holds the journal from building the machine to
      disposing it, so the machine while off opens it only to look, as the language server's off machine does (gone
      launch images left out, the kept media put back over the saved machine, marked kept), claims it as it starts,
      checkpoints it while it runs, and closes it as cleanly ended as it stops or the app closes; the machine replaced
@@ -1089,6 +1087,8 @@ After the reviews:
      a checkpoint, offered off and recovered, discarded, or adopted by starting; switching empties the journal; the app
      and an in-process debug session never both take one id; the drive row's recovery line; the shared checkpoints with
      a host whose machine is gone).
+     (Replaced on 2026-12-15 by machine files' sixth phase: a machine's recovery id is its machine file's id, and a
+     `--machine` start makes a new quick start.)
    - **The ATR's lock (built).** An Atari disk loads with its `.atr`'s lock, bit 0 of the header's flags at offset 15
      (APE's read-only flag, which atari800 reads as any bit set there; checked against atari800's `AFILE_ATR_Header`
      and `SIO_Mount`, and the ATR format notes APE's flag comes from). `AtariDisk` is an `IImageLock`, its ATR writes
@@ -1101,9 +1101,7 @@ After the reviews:
      warning (an output device's row says `⚠ the file could not be written`), as the Drives view marks it. A
      `--machine` start of another machine sets the machine kept until then aside with its recovery id, its
      configuration and its cards and media (`desktop.setAside`, `DesktopSettings.ShowNamed`); a `--machine` start that
-     names a machine set aside takes its id back. (Replaced on 2026-12-15 by machine files' sixth phase: local data's
-     `desktop.json` names the machine files set aside, and `ShowNamed` is gone.) Nothing empties a set-aside journal
-     unasked: as the app starts, each
+     names a machine set aside takes its id back. Nothing empties a set-aside journal unasked: as the app starts, each
      one that keeps disks or tapes, cleanly ended or not, is offered with **Show It**, which puts that machine back,
      off, with them in its drives, setting the machine shown aside in turn while its own journal keeps anything (asking
      first only about what its journal cannot keep, as Stop does, and offering a set-aside run that did not end
@@ -1116,6 +1114,8 @@ After the reviews:
      about every changed disk, and a later switch still emptying it; a journal that cannot be written, with a folder
      where its file goes, marking the row behind, and a stop whose last commit fails, which says so, `KeptAll` false,
      keeping the disk as of the last checkpoint).
+     (Replaced on 2026-12-15 by machine files' sixth phase: local data's `desktop.json` names the machine files set
+     aside, and `ShowNamed` is gone.)
    - **Slot 7's device (built).** Slot 7's block storage, now named the Retrocore Block Controller
      (`RetrocoreBlockController`, `Apple2BlockStorage` before; `blockController` is its device id, `diskController`
      value and saved card, `slot7` and `blockStorage` before), takes a disk while the machine runs:

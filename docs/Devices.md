@@ -676,7 +676,7 @@ workspace, only once it is started again.
 
 Retrocore Desktop ([MachineSession.cs](../src/Retrocore.Desktop/MachineSession.cs)) shows one machine file at a time:
 the one it is given (`retrocore-desktop <file>`, the command its file association runs on Windows for a `.retrocore`
-file, the shell's extension for a machine file; one that is not a machine file, as a library's `library.retrocore`, is
+file, the extension Windows takes from a machine file's name; one that is not a machine file, as a library's `library.retrocore`, is
 said and not opened), else the one it showed last, else a new quick start of the Apple IIe; local data's `desktop.json`
 names it and the machines set aside. **Start Machine**, **Switch Machine** and `--machine` make a new recent quick
 start; the one left is set aside while its journal keeps anything, offered as the app starts with **Show It** and

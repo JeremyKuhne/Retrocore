@@ -1322,11 +1322,15 @@ internal sealed partial class MachinePane : ScrollViewer
     private async Task Record(DeviceState device)
     {
         bool output = device.Kind is DeviceKind.Printer or DeviceKind.SerialPort;
-        IStorageFile? file = await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+
+        // A recording starts in the machine's Tapes folder.
+        string? own = output || device.Kind != DeviceKind.TapeDrive ? null : OwnFolder(device);
+        IStorageFile? file = await InMediaFolder(own, async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = output ? $"Send what {device.Info.Name} gets to" : $"Record from {device.Info.Name} to",
+            SuggestedStartLocation = start,
             FileTypeChoices = Filters(output ? $"{device.Info.Name} output" : $"{device.Info.Name} images", RecordFormats(device)),
-        });
+        }));
 
         if (file?.TryGetLocalPath() is { } path) { Act(device, "record", new JsonObject { ["path"] = path }); }
     }
@@ -1351,23 +1355,77 @@ internal sealed partial class MachinePane : ScrollViewer
             : Path.ChangeExtension(name, saveFormats[0]);
     }
 
+    // The folder a machine's own media of a drive's kind go in by default: its Disks or Tapes, for a machine file that is
+    // not a recent quick start, whose folder is in local data, out of the person's sight; as the extension's are.
+    private string? OwnFolder(DeviceState device) =>
+        _session.MachineFile is { } machineFile && !_session.IsQuickStart(machineFile)
+            ? Path.Join(Path.GetDirectoryName(machineFile), device.Kind == DeviceKind.TapeDrive ? "Tapes" : "Disks")
+            : null;
+
+    // Asks for a file with a folder to start in: a machine's media folder is made first, as a picker does not open in one
+    // that is not there, and removed after when it is still empty and the file chosen is not in it.
+    private async Task<IStorageFile?> InMediaFolder(string? folder, Func<IStorageFolder?, Task<IStorageFile?>> ask, bool made = true)
+    {
+        bool madeHere = false;
+        if (folder is not null && made && !Directory.Exists(folder))
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                madeHere = true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                folder = null;
+            }
+        }
+
+        IStorageFile? file = null;
+        try
+        {
+            IStorageFolder? start = folder is null ? null : await _window.StorageProvider.TryGetFolderFromPathAsync(folder);
+            file = await ask(start);
+            return file;
+        }
+        finally
+        {
+            if (madeHere && folder is not null && !Chosen(file, folder)) { RemoveIfEmpty(folder); }
+        }
+    }
+
+    // Whether a file chosen is in a folder.
+    private static bool Chosen(IStorageFile? file, string folder) =>
+        file?.TryGetLocalPath() is { } chosen
+            && DesktopMachines.PathComparer.Equals(Path.GetFullPath(Path.GetDirectoryName(chosen) ?? ""), Path.GetFullPath(folder));
+
+    // Removes a folder made for a picker that is still empty; one that cannot be is left, as it harms nothing.
+    private static void RemoveIfEmpty(string folder)
+    {
+        try
+        {
+            if (!Directory.EnumerateFileSystemEntries(folder).Any()) { Directory.Delete(folder); }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Left.
+        }
+    }
+
     // Saves a disk to an image the person picks; says whether it was saved.
     private async Task<bool> SaveAs(DeviceState device, int? generation = null, string? ejected = null)
     {
         // A disk the machine ejected is named by its id among the drive's ejected disks, and by its own label.
         string? label = ejected is null ? device.Media?.Label : _session.Host.EjectedLabel(device.Id, ejected);
         if (label is null) { return false; }
-        IStorageFolder? folder = Path.GetDirectoryName(label) is { Length: > 0 } directory
-            ? await _window.StorageProvider.TryGetFolderFromPathAsync(directory)
-            : null;
-
-        IStorageFile? file = await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        // A machine file's Save As starts in its Disks or Tapes folder, else beside the image.
+        string? own = OwnFolder(device);
+        IStorageFile? file = await InMediaFolder(own ?? Path.GetDirectoryName(label), async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = $"Save the {Medium(device)} in {device.Info.Name} as",
             SuggestedFileName = SuggestedName(label, device.Info.SaveFormats),
-            SuggestedStartLocation = folder,
+            SuggestedStartLocation = start,
             FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", device.Info.SaveFormats),
-        });
+        }), made: own is not null);
 
         if (file?.TryGetLocalPath() is not { } path) { return false; }
 

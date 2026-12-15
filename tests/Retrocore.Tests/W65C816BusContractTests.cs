@@ -59,24 +59,15 @@ public class W65C816BusContractTests
     public void OnlyCompletedQualifiedWriteHitsDataBreakpoint()
     {
         using DapTestClient client = new();
-        JsonObject response = client.Request("setDataBreakpoints", new()
-        {
-            ["breakpoints"] = new JsonArray(new JsonObject { ["dataId"] = "mem:C030:1", ["accessType"] = "write" })
-        });
-
-        (response["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
-
-        const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
-        MethodInfo watch = typeof(DebugSession).GetMethod("Watch", PrivateInstance)
-            ?? throw new AssertFailedException("No Watch method.");
-
-        IList hits = typeof(DebugSession).GetField("_dataHits", PrivateInstance)?.GetValue(client.Session) as IList
-            ?? throw new AssertFailedException("No data breakpoint hit list.");
+        (MethodInfo watch, IList hits) = WatchAddress(client, "write");
 
         ProcessorCycle modify = new(1, 0xC030, 0x5A, W65C816BusAccess.MemoryLock, rwbLow: true);
         modify.IsW65C816RwbLow.Should().BeTrue();
         modify.W65C816Access.Should().Be(W65C816BusAccess.MemoryLock);
         watch.Invoke(client.Session, [modify, null, hits]);
+        hits.Count.Should().Be(0);
+
+        watch.Invoke(client.Session, [modify with { Operation = BusOperation.Write }, null, hits]);
         hits.Count.Should().Be(0);
 
         ProcessorCycle write = new(3, 0xC030, 0x5A, W65C816BusAccess.MemoryLock | W65C816BusAccess.Data, rwbLow: true);
@@ -85,6 +76,20 @@ public class W65C816BusContractTests
         hits.Count.Should().Be(0);
 
         watch.Invoke(client.Session, [write, null, hits]);
+        hits.Count.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A copy cannot turn a qualified data read into an opcode fetch and hide it from a read watch.
+    /// </summary>
+    [TestMethod]
+    public void CopiedDataReadStillHitsDataBreakpoint()
+    {
+        using DapTestClient client = new();
+        (MethodInfo watch, IList hits) = WatchAddress(client, "read");
+
+        ProcessorCycle read = new(1, 0xC030, 0x5A, W65C816BusAccess.Data, rwbLow: false);
+        watch.Invoke(client.Session, [read with { IsOpcodeFetch = true }, null, hits]);
         hits.Count.Should().Be(1);
     }
 
@@ -103,7 +108,13 @@ public class W65C816BusContractTests
         (stalledRead with { IsStalled = false }).IsOpcodeFetch.Should().BeTrue();
 
         ProcessorCycle heldFetch = new(1, 0x1234, 0xEA, W65C816BusAccess.OpcodeFetch, rwbLow: false, isStalled: true);
-        ProcessorCycle releasedFetch = heldFetch with { IsStalled = false };
+        ProcessorCycle releasedFetch = heldFetch with
+        {
+            Operation = BusOperation.Write,
+            IsOpcodeFetch = false,
+            IsStalled = false
+        };
+
         releasedFetch.Operation.Should().Be(BusOperation.Read);
         releasedFetch.IsOpcodeFetch.Should().BeTrue();
 
@@ -120,6 +131,47 @@ public class W65C816BusContractTests
         legacy.Operation.Should().Be(BusOperation.Read);
         legacy.IsOpcodeFetch.Should().BeTrue();
         legacy.W65C816Access.Should().BeNull();
+
+        ProcessorCycle legacyCopy = legacy with
+        {
+            Address = uint.MaxValue,
+            Value = ushort.MaxValue,
+            Operation = BusOperation.Write,
+            IsOpcodeFetch = false,
+            IsWord = true
+        };
+
+        (legacyCopy.Address, legacyCopy.Value).Should().Be((uint.MaxValue, ushort.MaxValue));
+        legacyCopy.Operation.Should().Be(BusOperation.Write);
+        legacyCopy.IsOpcodeFetch.Should().BeFalse();
+        legacyCopy.IsWord.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Even an unqualified clock's raw pins are limited to a 24-bit address and a byte value on a copy.
+    /// </summary>
+    /// <param name="address">The new raw address.</param>
+    /// <param name="value">The new data value.</param>
+    /// <param name="valid">Whether both values fit.</param>
+    [TestMethod]
+    [DataRow(0xFF_FFFFu, (ushort)0xFF, true)]
+    [DataRow(0x100_0000u, (ushort)0xFF, false)]
+    [DataRow(0xFF_FFFFu, (ushort)0x100, false)]
+    public void CopyPreservesW65C816BusWidths(uint address, ushort value, bool valid)
+    {
+        ProcessorCycle cycle = new(1, 0, 0, W65C816BusAccess.None, rwbLow: false);
+        if (valid)
+        {
+            ProcessorCycle copy = cycle with { Address = address, Value = value };
+            (copy.Address, copy.Value).Should().Be((address, value));
+        }
+        else
+        {
+            Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            {
+                _ = cycle with { Address = address, Value = value };
+            });
+        }
     }
 
     /// <summary>
@@ -167,5 +219,24 @@ public class W65C816BusContractTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    private static (MethodInfo Watch, IList Hits) WatchAddress(DapTestClient client, string accessType)
+    {
+        JsonObject response = client.Request("setDataBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["dataId"] = "mem:C030:1", ["accessType"] = accessType })
+        });
+
+        (response["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
+
+        const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+        MethodInfo watch = typeof(DebugSession).GetMethod("Watch", PrivateInstance)
+            ?? throw new AssertFailedException("No Watch method.");
+
+        IList hits = typeof(DebugSession).GetField("_dataHits", PrivateInstance)?.GetValue(client.Session) as IList
+            ?? throw new AssertFailedException("No data breakpoint hit list.");
+
+        return (watch, hits);
     }
 }

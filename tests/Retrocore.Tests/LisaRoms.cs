@@ -16,8 +16,12 @@ internal static class LisaRoms
     ///  Creates the machine at power-up, or ends the test inconclusive without the sets.
     /// </summary>
     /// <param name="ramSize">The size of main memory.</param>
+    /// <param name="doubleSided">
+    ///  Whether the floppy drive is Sun Remarketing's 800K drive, with its floppy disk controller ROM, 341-8003-B,
+    ///  from the <c>sun800k</c> folder.
+    /// </param>
     /// <returns>The machine.</returns>
-    public static LisaMachine CreateMachineOrSkip(int ramSize = 0x10_0000)
+    public static LisaMachine CreateMachineOrSkip(int ramSize = 0x10_0000, bool doubleSided = false)
     {
         string[] files =
         [
@@ -25,13 +29,14 @@ internal static class LisaRoms
             Path.Join(LisaVideoProms.Directory, "lisa2", "341-0176-h"),
             Path.Join(LisaVideoProms.Directory, "lisavideo", "341-0229-a.rom"),
             Path.Join(LisaVideoProms.Directory, "lisa2", "341-0064a.u9f"),
-            Path.Join(LisaVideoProms.Directory, "lisa2fdc", "341-0290-b"),
+            Path.Join(LisaVideoProms.Directory, doubleSided ? "sun800k/341-8003-b" : "lisa2fdc/341-0290-b"),
             Path.Join(LisaVideoProms.Directory, "lisa2", "341-0172-a")
         ];
 
         if (!files.All(File.Exists))
         {
-            Assert.Inconclusive("Set RETROCORE_LISA_ROMS to a folder with MAME's lisa2, lisa2fdc and lisavideo sets unzipped.");
+            Assert.Inconclusive(
+                "Set RETROCORE_LISA_ROMS to a folder with MAME's lisa2, lisa2fdc and lisavideo sets unzipped (and sun800k for the 800K drive).");
         }
 
         byte[] boot = Interleave(File.ReadAllBytes(files[0]), File.ReadAllBytes(files[1]));
@@ -39,7 +44,9 @@ internal static class LisaRoms
         byte[] cop = File.ReadAllBytes(files[3]);
         byte[] floppy = File.ReadAllBytes(files[4]);
         byte[] state = File.ReadAllBytes(files[5]);
-        return new LisaMachine(boot, video, cop, floppy, state, ramSize);
+        LisaMachine machine = new(boot, video, cop, floppy, state, ramSize);
+        machine.Bus.Floppy.Drive.IsDoubleSided = doubleSided;
+        return machine;
     }
 
     /// <summary>

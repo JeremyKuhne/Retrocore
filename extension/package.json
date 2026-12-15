@@ -2311,6 +2311,18 @@
                 "type": "string",
                 "description": "Lisa: the ProFile's disk on the parallel port, raw 532-byte blocks (tags first) or a DiskCopy 4.2 image with 20-byte tags."
               },
+              "floppyDrive": {
+                "enum": [
+                  "400K",
+                  "800K"
+                ],
+                "enumDescriptions": [
+                  "The Lisa 2's single-sided 400K Sony drive, with its floppy disk controller ROM 341-0290-B.",
+                  "Sun Remarketing's double-sided 800K Sony drive, with its floppy disk controller ROM 341-8003-B (in the ROM folder or its sun800k folder), for MacWorks Plus and 800K Macintosh disks."
+                ],
+                "default": "400K",
+                "description": "Lisa: the floppy drive. 400K by default."
+              },
               "serialLines": {
                 "enum": [
                   "ready",

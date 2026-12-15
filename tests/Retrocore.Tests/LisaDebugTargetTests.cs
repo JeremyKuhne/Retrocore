@@ -89,6 +89,43 @@ public sealed class LisaDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch's <c>floppyDrive</c> picks the Lisa 2's 400K drive, the default, or Sun Remarketing's double-sided
+    ///  800K drive with its floppy disk controller ROM, 341-8003-B, which the launch needs; the hardware rows say which.
+    /// </summary>
+    [TestMethod]
+    public void FloppyDriveOptionPicksThe800KDrive()
+    {
+        string folder = RomFolder();
+        try
+        {
+            LisaDebugTarget standard = LisaDebugTarget.Launch(new JsonObject { ["romDirectory"] = folder });
+            standard.Machine.Bus.Floppy.Drive.IsDoubleSided.Should().BeFalse();
+            standard.Hardware().Single(row => row.Id == "disk").Value.Should().Be("6504 and a 400K Sony drive");
+
+            JsonObject launch = new() { ["romDirectory"] = folder, ["floppyDrive"] = "800K" };
+            Action missing = () => LisaDebugTarget.Launch(launch);
+            missing.Should().Throw<ArgumentException>().WithMessage("*341-8003-b*");
+
+            byte[] sun = [.. LisaVideoProms.IdleFloppy];
+            sun[0x800] = 0x5A;
+            Directory.CreateDirectory(Path.Join(folder, "sun800k"));
+            File.WriteAllBytes(Path.Join(folder, "sun800k", "341-8003-b"), sun);
+            LisaDebugTarget wide = LisaDebugTarget.Launch(launch);
+            wide.Machine.Bus.Floppy.Drive.IsDoubleSided.Should().BeTrue();
+            wide.Machine.Bus.Floppy.Rom[0x800].Should().Be(0x5A, "Sun's ROM is the controller's program");
+            wide.Hardware().Single(row => row.Id == "disk").Value.Should().Be("6504 and Sun Remarketing's 800K Sony drive");
+
+            launch["floppyDrive"] = "1.4M";
+            Action wrong = () => LisaDebugTarget.Launch(launch);
+            wrong.Should().Throw<ArgumentException>().WithMessage("floppyDrive is 400K or 800K, not 1.4M.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The launch sets the COP's clock to the launch's <c>time</c>: 2026-12-15 09:30:15.5 is day 349 at 09:30:15.5,
     ///  with the year moved by twelve years at a time into 1983-1994 (1990, nibble 10), which keeps its leap years, so
     ///  2024's last day is 1988's day 366. A time that isn't one is refused.

@@ -103,7 +103,9 @@ public sealed class Tms9918 : IVideoSource
     private int _clock;
 
     /// <summary>
-    ///  Creates a chip as <see cref="Reset"/> leaves it: every register 0, the screen off.
+    ///  Creates a chip as <see cref="Reset"/> leaves it, every register 0 and the screen off, but with the beam at the
+    ///  start of the line after the frame (the 12 lines of border below the picture), where MAME's screen starts at
+    ///  power-on.
     /// </summary>
     /// <param name="model">Which chip it is.</param>
     /// <param name="clocksPerCpuCycle">
@@ -118,6 +120,7 @@ public sealed class Tms9918 : IVideoSource
         LinesPerFrame = model == Tms9918Model.Tms9929A ? 313 : 262;
         _pictureTop = model == Tms9918Model.Tms9929A ? 13 + 51 : 13 + 27;
         _frame = new byte[Width * Height];
+        _line = _pictureTop + 192 + Border;
     }
 
     /// <summary>

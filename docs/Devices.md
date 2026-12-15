@@ -531,7 +531,7 @@ Its **Settings**, the first rows under it, are the catalog's choices for the mac
 ([machines.ts](../extension/src/machines.ts)), the ones **Start Machine → Options…** offers; a launch.json entry that
 leaves out its model is matched as the host reads it. While off, clicking one picks its value. The change goes where the
 machine came from: its machine file, or the one its launch runs (a setting the launch gives itself is refused, as it
-would win over the file, and a project target's launch takes none here), a setup the catalog gave, the launch.json
+would win over the file, and a project target's launch of it takes none here), a setup the catalog gave, the launch.json
 configuration (written there, its variables kept), or the configuration itself. Before it, the saved machine is cut down
 to what differs from the machine its old settings give by themselves, so the new setting takes effect while the cards
 and media someone added stay on top of it; what no longer fits is reported. While running, the settings show the

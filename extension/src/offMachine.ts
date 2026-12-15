@@ -432,7 +432,7 @@ export class OffMachine {
             return `${this.name ?? "The machine"} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
         }
         // A launch of a machine file that gives the setting itself keeps it, as the host puts what a launch gives over
-        // the file. A project target's launch is refused outright: the host gives it its target's catalog machine and
+        // the file. A project target's launch of a machine file is refused outright: the host gives it its target's catalog machine and
         // options, over the file, in more ways than are worth following here.
         const shown = this.shownConfiguration;
         if (target.source.kind !== "file" && target.source.kind !== "setup" && this.file !== undefined && shown !== undefined) {

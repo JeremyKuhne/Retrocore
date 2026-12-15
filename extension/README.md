@@ -1851,7 +1851,8 @@ add and remove cards, insert and eject disks and tapes, and write-protect them. 
 **Settings** are the choices **Start Machine → Options…** offers, such as memory, slot
 0, the II's Monitor or the Model I's Expansion Interface: click one to change it. The
 cards and disks you added stay, where they still fit. A machine file keeps the setting,
-and a machine from launch.json gets it written into its configuration. A TRS-80 Model I's or Model III's **ROM**
+as does the file a launch runs, unless the launch gives that setting itself; another
+machine from launch.json gets it written into its configuration. A TRS-80 Model I's or Model III's **ROM**
 keeps the tape; Level I, which has no disks, takes out the disks and disk controller,
 and the memory becomes the new ROM's own unless you chose a size. The Model I's
 **Memory** offers 4, 16, 32 or 48 KB: 32 and 48 KB bring the Expansion Interface, and

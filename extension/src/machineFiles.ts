@@ -501,7 +501,10 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
                 name, ...setupFields(machine.setup), ...machine.machineState === undefined ? {} : { machineState: machine.machineState },
                 ...id === undefined ? {} : { id }
             });
-            if (moves && launch !== undefined) await launchFromFile(launch, entry.path, new Set(Object.keys(setupConfiguration(machine.setup))));
+            if (moves && launch !== undefined) await launchFromFile(launch, entry.path, new Set([
+                ...Object.keys(setupConfiguration(machine.setup)), "machine", "model", "rom", "revision",
+                ...machineById(machine.setup.machineId)?.choices.map(choice => choice.option) ?? []
+            ]));
             // The machine is known as this file's from now on, by the recovery id it launched with, so its star shows
             // the file rather than saving it again, whether or not its launch moved to it.
             if (typeof machine.recoveryId === "string") {

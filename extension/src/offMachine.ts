@@ -431,17 +431,24 @@ export class OffMachine {
         if (crowdsCartridge(configuration, option, value)) {
             return `${this.name ?? "The machine"} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
         }
-        // A launch.json entry or other launch configuration of a machine file that gives the setting itself keeps it.
-        // (A project launch's keys are its target's, which the host sets from the project.)
+        // A launch of a machine file that gives the setting itself keeps it, as the host puts what a launch gives over
+        // the file: a launch.json entry's or other configuration's own keys, and a project target's options. The keys a
+        // project launch has from its target's catalog machine are not its own.
         const shown = this.shownConfiguration;
-        if (target.source.kind !== "file" && target.source.kind !== "setup" && this.file !== undefined && shown !== undefined
-            && launchTarget(target.configuration) === undefined) {
+        if (target.source.kind !== "file" && target.source.kind !== "setup" && this.file !== undefined && shown !== undefined) {
+            const project = launchTarget(target.configuration);
+            const options = project?.definition.options;
+            const catalog = new Set(Object.keys(project === undefined ? {} : machineById(project.machine)?.configuration ?? {}));
             const changed = withSetting(shown, choice, value);
-            const touched = new Set([...Object.keys(shown), ...Object.keys(changed)].filter(key => changed[key] !== shown[key]));
-            const own = [...touched].filter(key => key in target.configuration && key !== "machineFile");
-            if (own.length !== 0) {
+            const touched = [...new Set([...Object.keys(shown), ...Object.keys(changed)])].filter(key => changed[key] !== shown[key]);
+            const byTarget = touched.filter(key => typeof options === "object" && options !== null && key in options);
+            const byLaunch = touched.filter(key => key in target.configuration && key !== "machineFile" && !catalog.has(key) && !byTarget.includes(key));
+            if (byTarget.length !== 0) {
+                return `${this.name ?? "The machine"}'s project target gives ${byTarget.join(", ")} in its options; change it in retrocore.json, or take it out to set it here.`;
+            }
+            if (byLaunch.length !== 0) {
                 const where = target.source.kind === "launch" ? "launch.json entry" : "launch configuration";
-                return `${this.name ?? "The machine"}'s ${where} gives ${own.join(", ")} itself; change it there, or take it out to set it here.`;
+                return `${this.name ?? "The machine"}'s ${where} gives ${byLaunch.join(", ")} itself; change it there, or take it out to set it here.`;
             }
         }
         if (this.file?.readOnly === true) {

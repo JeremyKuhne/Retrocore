@@ -11,7 +11,11 @@ public sealed partial class M6800Processor<TBus>
         int cycle = ++_state.Cycle;
         int total = _state.TotalCycles;
         byte opcode = _state.Opcode;
-        if (opcode < 0x20 || opcode is >= 0x30 and <= 0x5F)
+        if (Model == M6800Model.Mc6801)
+        {
+            Advance6801(opcode, cycle, total);
+        }
+        else if (opcode < 0x20 || opcode is >= 0x30 and <= 0x5F)
         {
             AdvanceInherent(opcode, cycle, total);
         }

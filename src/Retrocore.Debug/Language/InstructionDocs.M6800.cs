@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using Retrocore.Cpu.M6800;
 using Retrocore.Isa;
 
 namespace Retrocore.Debug.Language;
@@ -47,9 +48,24 @@ internal static partial class InstructionDocs
         ["WAI"] = "Stacks PC, X, A, B and CC, then waits for an unmasked interrupt."
     };
 
+    // Where the MC6801 adds or changes an instruction the 6809's documentation does not describe for it.
+    private static readonly Dictionary<string, string> s_m6801 = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ASLD"] = "Shifts D (A:B) left one bit; C takes bit 15.",
+        ["CPX"] = "Compares X with a 16-bit value (X - value), setting N, Z, V and C from the full 16-bit subtraction.",
+        ["LSRD"] = "Shifts D (A:B) right one bit, clearing bit 15; C takes bit 0.",
+        ["PSHX"] = "Pushes X onto the stack, low byte first.",
+        ["PULX"] = "Pulls X from the stack, high byte first."
+    };
+
     private static string? M6800Summary(string mnemonic, InstructionSet set)
     {
         if (set.GetMnemonic(mnemonic) == InstructionSet.UnknownMnemonic) { return null; }
+        if (set.Name == M6800Isa.M6801Name && s_m6801.TryGetValue(mnemonic, out string? m6801))
+        {
+            return m6801;
+        }
+
         return s_m6800.TryGetValue(mnemonic, out string? summary) || s_m6809.TryGetValue(mnemonic, out summary)
             ? summary
             : null;

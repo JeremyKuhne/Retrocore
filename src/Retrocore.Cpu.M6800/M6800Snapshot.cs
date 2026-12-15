@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.M6800;
 
 /// <summary>
-///  A captured MC6800 state, excluding the caller-owned bus.
+///  A captured MC6800 or MC6801 state, excluding the caller-owned bus.
 /// </summary>
 public readonly struct M6800Snapshot
 {
@@ -23,11 +23,19 @@ public readonly struct M6800Snapshot
     ///  Wraps a captured state.
     /// </summary>
     /// <param name="state">The state to capture.</param>
-    internal M6800Snapshot(M6800ExecutionState state)
+    /// <param name="model">The model of the processor it was captured from.</param>
+    internal M6800Snapshot(M6800ExecutionState state, M6800Model model)
     {
         State = state;
+        Model = model;
         IsInitialized = true;
     }
+
+    /// <summary>
+    ///  Gets the model of the processor the state was captured from, the only model it restores into; an empty
+    ///  snapshot, which restores into neither, reports <see cref="M6800Model.Mc6800"/>.
+    /// </summary>
+    public M6800Model Model { get; }
 
     /// <summary>
     ///  Gets the architectural registers.

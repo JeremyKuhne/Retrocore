@@ -266,7 +266,7 @@ internal sealed class AnalysisRoutineEngine
         }
 
         // An unfollowed path can also change the caller's code unless every assembled byte is read-only.
-        bool mayChangeCode = _set.Name == M6800Isa.Name && incomplete is not null && HasWritableDefinedBytes();
+        bool mayChangeCode = IsM6800Family(_set) && incomplete is not null && HasWritableDefinedBytes();
         return Summarize(exit, incomplete, incompleteAt, changesCallerStack) with
         {
             Breaks = breaks,
@@ -285,7 +285,7 @@ internal sealed class AnalysisRoutineEngine
                 return;
             }
 
-            if (_set.Name == M6800Isa.Name && instruction.InstructionName is "SWI" or "WAI")
+            if (IsM6800Family(_set) && instruction.InstructionName is "SWI" or "WAI")
             {
                 breaks |= instruction.InstructionName == "SWI";
                 Stop("it resumes through an interrupt handler the analysis cannot follow", pc);
@@ -415,7 +415,7 @@ internal sealed class AnalysisRoutineEngine
                 return;
             }
 
-            if (_set.Name == M6800Isa.Name
+            if (IsM6800Family(_set)
                 && (callee is null || callee.MayChangeCode)
                 && HasWritableDefinedBytes())
             {
@@ -485,7 +485,7 @@ internal sealed class AnalysisRoutineEngine
                     return;
                 }
 
-                if (_set.Name == M6800Isa.Name && tail.MayChangeCode && HasWritableDefinedBytes())
+                if (IsM6800Family(_set) && tail.MayChangeCode && HasWritableDefinedBytes())
                 {
                     Stop($"it goes on into ${target:X4}, which may change assembled bytes", from);
                     return;
@@ -554,21 +554,28 @@ internal sealed class AnalysisRoutineEngine
     }
 
     /// <summary>
-    ///  Gets the width of an MC6800 indexed write, or zero for another instruction.
+    ///  Gets the width of an MC6800 or MC6801 indexed write, or zero for another instruction.
     /// </summary>
     /// <param name="instruction">The decoded instruction.</param>
     /// <returns>The number of bytes written.</returns>
     internal int IndexedWriteWidth(DisassembledInstruction instruction)
     {
-        if (_set.Name != M6800Isa.Name
+        if (!IsM6800Family(_set)
             || !instruction.Form.IsRegisterRelative
             || _set.EncodingAccess(instruction.EncodingId) is not (MemoryAccess.Write or MemoryAccess.ReadWrite))
         {
             return 0;
         }
 
-        return instruction.InstructionName is "STS" or "STX" ? 2 : 1;
+        return instruction.InstructionName is "STS" or "STX" or "STD" ? 2 : 1;
     }
+
+    /// <summary>
+    ///  Gets whether an instruction set is the MC6800's or the MC6801's, which share a description.
+    /// </summary>
+    /// <param name="set">The instruction set.</param>
+    /// <returns>Whether it is one of the two.</returns>
+    internal static bool IsM6800Family(InstructionSet set) => ReferenceEquals(set.Description, M6800Isa.Description);
 
     private bool HasWritableDefinedBytes()
     {

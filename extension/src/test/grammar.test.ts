@@ -489,7 +489,23 @@ test("after .cpu M6809, M6809 mnemonics, aliases and registers are highlighted u
     assert.ok(!scopeAt(lines[7], result[7], "U").includes(scope.register));
 });
 
-test("after .cpu M6800, only its mnemonics and registers are highlighted", () => {
+test("after .cpu M6801, the 6800's and the 6801's mnemonics are highlighted", () => {
+    const lines = [
+        ".cpu M6801",
+        "        LDD $40",
+        "        PULX",
+        "        JSR $20",
+        "        PSHS A"
+    ];
+    const result = lineTokens(lines);
+    assert.ok(scopeAt(lines[0], result[0], "M6801").includes("constant.language.processor.retrocore"));
+    assert.ok(scopeAt(lines[1], result[1], "LDD").includes(scope.opcode));
+    assert.ok(scopeAt(lines[2], result[2], "PULX").includes(scope.opcode));
+    assert.ok(scopeAt(lines[3], result[3], "JSR").includes(scope.flow));
+    assert.ok(!scopeAt(lines[4], result[4], "PSHS").includes(scope.opcode));
+});
+
+test("after .cpu M6800, Motorola 6800 family mnemonics and registers are highlighted, not the 6809's", () => {
     const lines = [
         ".cpu M6800",
         "        LDAA $FF,X",

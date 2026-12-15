@@ -22,5 +22,10 @@ public static partial class M6800Isa
         ///  The instruction set.
         /// </summary>
         internal static readonly InstructionSet Set = Description.InstructionSets[Name];
+
+        /// <summary>
+        ///  The MC6801's instruction set.
+        /// </summary>
+        internal static readonly InstructionSet M6801Set = Description.InstructionSets[M6801Name];
     }
 }

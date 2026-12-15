@@ -81,6 +81,13 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// </summary>
     public const int MemoryCycleClocks = 4;
 
+    /// <summary>
+    ///  The 68000 clocks the bus timer waits for a device to answer before it ends the cycle with a bus error: 30
+    ///  microseconds, the shortest of the 30 to 300 the Hardware Reference Manual gives in sections 2.7 and 4.7, and
+    ///  about what its glossary gives. Only the floppy disk controller, while DIS is set, keeps a cycle waiting.
+    /// </summary>
+    public const int BusTimeoutClocks = 153;
+
     // Special I/O decodes the logical address. The manual's section 2.4 gives the fields: bits 14-16 clear for the
     // boot ROM and 010 for the MMU's registers, bits 17-23 a register's segment, and bit 3 the origin (1) or the
     // limit (0). Its section 4 is not consistent about the levels; MAME selects with the same bits.
@@ -405,7 +412,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             return BusResponse.Peripheral;
         }
 
-        BusResponse response = ReadDecoded(address, access, out value).Delayed(PhaseWait);
+        int phase = PhaseWait;
+        BusResponse response = ReadDecoded(address, access, out value).Delayed(phase);
         LastOperation = BusOperation.Read;
         LastValue = value;
         return response;
@@ -424,7 +432,8 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             return BusResponse.BusError;
         }
 
-        return WriteDecoded(address, access, value).Delayed(PhaseWait);
+        int phase = PhaseWait;
+        return WriteDecoded(address, access, value).Delayed(phase);
     }
 
     /// <summary>
@@ -476,8 +485,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <param name="address">The logical address; the low 24 bits are used.</param>
     /// <param name="supervisor">Whether to translate as supervisor mode does, in context 0.</param>
     /// <returns>
-    ///  The byte; <c>$FF</c> where the read would end in a bus error, for the serial controller, whose reads change
-    ///  its register pointer, and for the high byte of a device on the low byte of the bus.
+    ///  The byte; <c>$FF</c> where the read would end in a bus error, for the floppy disk controller's RAM while DIS
+    ///  is set (a read waits for the 6504 then), for the serial controller, whose reads change its register pointer,
+    ///  and for the high byte of a device on the low byte of the bus.
     /// </returns>
     public byte Peek(uint address, bool supervisor)
     {
@@ -901,34 +911,62 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     // The floppy disk controller's RAM is on the low byte of the bus, as the VIAs are; its high byte reads $FF here
-    // too. While DIS is set the controller doesn't answer, and the bus timer ends the cycle with a bus error.
+    // too. While DIS is set the controller doesn't answer (see WaitForFloppy).
     private BusResponse ReadFloppy(uint address, M68000DataStrobes strobes, out ushort value)
     {
         value = 0xFFFF;
-        if ((strobes & M68000DataStrobes.Lower) == 0)
+        int wait = WaitForFloppy();
+        if (wait < 0)
         {
-            return Floppy.IsDisabled ? BusResponse.BusError : BusResponse.Acknowledged;
+            return new BusResponse(BusEnding.BusError, BusTimeoutClocks);
         }
 
-        if (!Floppy.TryRead(SharedIndex(address), out byte data))
+        if ((strobes & M68000DataStrobes.Lower) != 0)
         {
-            return BusResponse.BusError;
+            Floppy.TryRead(SharedIndex(address), out byte data);
+            value = (ushort)(0xFF00 | data);
         }
 
-        value = (ushort)(0xFF00 | data);
-        return BusResponse.Acknowledged;
+        return BusResponse.AcknowledgedAfter(wait);
     }
 
     private BusResponse WriteFloppy(uint address, M68000DataStrobes strobes, ushort value)
     {
-        if ((strobes & M68000DataStrobes.Lower) == 0)
+        int wait = WaitForFloppy();
+        if (wait < 0)
         {
-            return Floppy.IsDisabled ? BusResponse.BusError : BusResponse.Acknowledged;
+            return new BusResponse(BusEnding.BusError, BusTimeoutClocks);
         }
 
-        return Floppy.TryWrite(SharedIndex(address), (byte)value)
-            ? BusResponse.Acknowledged
-            : BusResponse.BusError;
+        if ((strobes & M68000DataStrobes.Lower) != 0)
+        {
+            Floppy.TryWrite(SharedIndex(address), (byte)value);
+        }
+
+        return BusResponse.AcknowledgedAfter(wait);
+    }
+
+    // While DIS is set the controller holds back DTACK (Hardware Reference Manual section 6.2.2), so the cycle waits,
+    // the boards running on, until the 6504 clears DIS, or until the bus timer ends it with a bus error. Returns the
+    // clocks waited, or -1 for the bus error, with the boards run to the timeout. The 68000 makes one access a step,
+    // so the boards stay behind the clock LisaMachine moves on to after it, which adds the wait.
+    private int WaitForFloppy()
+    {
+        ulong start = _clock;
+        ulong timeout = start + BusTimeoutClocks;
+        while (Floppy.IsDisabled)
+        {
+            ulong next = Floppy.NextCycleClock;
+            if (next >= timeout)
+            {
+                RunTo(timeout);
+                return Floppy.IsDisabled ? -1 : BusTimeoutClocks;
+            }
+
+            RunTo(next);
+        }
+
+        return (int)(_clock - start);
     }
 
     private static LisaMemoryArea SpecialArea(uint address) => (address & SpecialSelectMask) switch

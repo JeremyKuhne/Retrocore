@@ -11,7 +11,7 @@ public enum LisaMemoryArea : byte
 {
     /// <summary>
     ///  Nothing: the access ends in a bus error, or reaches memory above main memory, the high byte of a device on
-    ///  the low byte of the bus, or an address nothing answers.
+    ///  the low byte of the bus, an address nothing answers, or the floppy disk controller's RAM while DIS is set.
     /// </summary>
     None,
 

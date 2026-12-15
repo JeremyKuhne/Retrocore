@@ -345,6 +345,48 @@ public class LisaMachineTests
         application.Should().Be("Finder", $"the Finder starts within a minute ({Seconds(machine):F1} s)");
     }
 
+    /// <summary>
+    ///  MacWorks Plus 1.0.18 and 1.1h boot, eject their disk and wait for a Macintosh system disk. They poll the floppy
+    ///  disk controller without watching DSKDIAG, so a poll can meet DIS: the cycle must wait for the controller, not
+    ///  end in a bus error, which the Macintosh ROM takes for a system error, restarting the Lisa.
+    /// </summary>
+    /// <param name="image">The MacWorks Plus disk's file name.</param>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    [DataRow("macworksplus_1.1_boot_1989_400k.dc42", DisplayName = "MacWorks Plus 1.0.18")]
+    [DataRow("macworksplus_boot_1.1H.dc42", DisplayName = "MacWorks Plus 1.1h")]
+    public void MacWorksPlusWaitsForASystemDisk(string image)
+    {
+        string directory = MacWorksDirectory();
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaSonyDrive drive = machine.Bus.Floppy.Drive;
+        drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, "macworksPlus", image))));
+
+        bool ejected = false;
+        while (!ejected && machine.Clock < 60 * LisaMachine.ClocksPerSecond)
+        {
+            machine.RunTo(machine.Clock + (LisaMachine.ClocksPerSecond / 10));
+            ejected = drive.HasEjected;
+        }
+
+        ejected.Should().BeTrue("MacWorks Plus ejects its disk once it has loaded");
+
+        // Before DIS held the cycle, both restarted within 75 seconds of the eject (hand runs).
+        ulong end = machine.Clock + (90 * LisaMachine.ClocksPerSecond);
+        while (machine.Clock < end)
+        {
+            machine.RunTo(machine.Clock + LisaMachine.ClocksPerSecond);
+            machine.Processor.Registers.ProgramCounter.Should().BeInRange(
+                MacWorksPlusRom,
+                MacWorksPlusRomEnd - 1,
+                $"MacWorks Plus waits in its Macintosh ROM ({Seconds(machine):F1} s)");
+        }
+    }
+
+    // Where MacWorks Plus puts the Macintosh Plus ROM and its own patches to it, in the Macintosh's memory.
+    private const uint MacWorksPlusRom = 0x40_0000;
+    private const uint MacWorksPlusRomEnd = 0x44_0000;
+
     // The MacWorks images sit beside the TOSEC images, in the plans repository's assets/lisa-disks/macworks.
     private static string MacWorksDirectory()
     {

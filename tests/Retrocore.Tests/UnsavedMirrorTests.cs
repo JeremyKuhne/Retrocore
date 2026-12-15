@@ -155,6 +155,16 @@ public sealed class UnsavedMirrorTests
         File.Exists(Path.Join(unsaved, UnsavedMirror.FileName)).Should().BeTrue("a journal that cannot be read may keep it");
         File.WriteAllText(journal, kept);
 
+        // A launch sets the unreadable journal aside and stops cleanly with nothing: the copy still holds the disk.
+        File.WriteAllText(journal, "{ not json");
+        List<string> problems = [];
+        RecoveryJournal next = RecoveryJournal.Open(id, problems, machineFile: path) ?? throw new InvalidOperationException();
+        problems.Should().ContainSingle().Which.Should().Contain("could not be read");
+        next.Commit([], close: true);
+        UnsavedMirror.Mirror(path, Places).Should().Be("setAside");
+        UnsavedMirror.TryMirror(path, Places, out _).Should().Contain("set aside");
+        File.Exists(Path.Join(unsaved, UnsavedMirror.FileName)).Should().BeTrue();
+
         // The copy on a PC with no journal, its medium id made a path.
         Directory.Delete(RecoveryJournal.FolderFor(id), recursive: true);
         string file = Path.Join(unsaved, UnsavedMirror.FileName);

@@ -47,6 +47,35 @@ internal sealed partial class RecoveryJournal
     internal static bool SettingAside(string id) => Directory.Exists(Path.Join(FolderOf(id), PendingAside));
 
     /// <summary>
+    ///  Gets when a machine's journal last set aside a journal it could not read, with its snapshots, or null when it
+    ///  never did.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <returns>The time, in UTC.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    internal static DateTime? LastSetAside(string id)
+    {
+        string folder = FolderOf(id);
+        if (!Directory.Exists(folder)) { return null; }
+        DateTime? last = null;
+        foreach (string aside in Directory.EnumerateDirectories(folder, "Unreadable-*"))
+        {
+            if (DateTime.TryParseExact(
+                Path.GetFileName(aside)["Unreadable-".Length..],
+                "yyyyMMddHHmmssfff",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
+                out DateTime when)
+                && (last is null || when > last))
+            {
+                last = when;
+            }
+        }
+
+        return last;
+    }
+
+    /// <summary>
     ///  Gets the machine file a machine's journal's session names, or null for none.
     /// </summary>
     /// <param name="id">The machine's recovery id.</param>
@@ -89,6 +118,7 @@ internal sealed partial class RecoveryJournal
     ///  not be read is still being set aside.
     /// </returns>
     /// <exception cref="ArgumentException">The id is not one.</exception>
+    /// <exception cref="InvalidDataException">A disk names no medium or kind; nothing is taken.</exception>
     /// <exception cref="IOException">The journal cannot be written; it is left as it was.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal static bool Adopt(

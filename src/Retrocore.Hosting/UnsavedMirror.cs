@@ -71,8 +71,9 @@ internal static class UnsavedMirror
     ///  What was done: <c>mirrored</c>, <c>removed</c> (the journal keeps nothing), <c>unchanged</c>; or why not:
     ///  <c>off</c> (by <c>media.mirrorUnsaved</c>), <c>repository</c>, <c>localData</c>, <c>pending</c> (the copy
     ///  there is another PC's, not yet taken), <c>foreign</c> (the folder there is not this machine's copy, or its
-    ///  <c>unsaved.json</c> cannot be read), <c>running</c>, <c>notClean</c>, <c>unreadable</c> (the journal cannot be
-    ///  read) or <c>changing</c> (commits kept coming).
+    ///  <c>unsaved.json</c> cannot be read), <c>setAside</c> (the journal was set aside since the copy was made),
+    ///  <c>running</c>, <c>notClean</c>, <c>unreadable</c> (the journal cannot be read) or <c>changing</c> (commits
+    ///  kept coming).
     /// </returns>
     /// <exception cref="InvalidDataException">The machine file cannot be read.</exception>
     /// <exception cref="IOException">The copy cannot be written.</exception>
@@ -97,6 +98,15 @@ internal static class UnsavedMirror
             }
 
             if (Pending(existing, file.Id)) { return "pending"; }
+
+            // A journal set aside since the copy was made held what the copy may still hold, which this PC's
+            // journal has lost: the copy stays.
+            if (RecoveryJournal.LastSetAside(file.Id) is { } setAside
+                && Committed(existing) is { } committed
+                && setAside >= committed)
+            {
+                return "setAside";
+            }
         }
 
         // A machine this PC has no journal for has nothing of its own to copy.
@@ -211,7 +221,15 @@ internal static class UnsavedMirror
         try
         {
             outcome = Mirror(machineFile, places, wait);
-            return null;
+            return outcome switch
+            {
+                "foreign" => $"The machine's {FolderName} folder is not its copy of its unsaved media, or its {FileName} "
+                    + "cannot be read, so it is left as it is and this PC's are not copied into it.",
+                "setAside" => $"The machine's recovery journal was set aside, unreadable, after its {FolderName} folder "
+                    + "was copied, so that copy is left as it is.",
+                "unreadable" => $"The machine's recovery journal cannot be read, so its {FolderName} folder is left as it is.",
+                _ => null,
+            };
         }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
@@ -308,17 +326,18 @@ internal static class UnsavedMirror
             return false;
         }
 
-        if (!DateTime.TryParse(
-            RecoveryJournal.Text(mirror, "committed"),
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.RoundtripKind,
-            out DateTime committed))
-        {
-            return false;
-        }
-
-        return RecoveryJournal.LastWritten(id) is not { } local || local < committed.ToUniversalTime();
+        if (Committed(mirror) is not { } committed) { return false; }
+        return RecoveryJournal.LastWritten(id) is not { } local || local < committed;
     }
+
+    // When the commit a copy is of was made, in UTC, or null when it does not say.
+    private static DateTime? Committed(JsonObject mirror) => DateTime.TryParse(
+        RecoveryJournal.Text(mirror, "committed"),
+        CultureInfo.InvariantCulture,
+        DateTimeStyles.RoundtripKind,
+        out DateTime committed)
+            ? committed.ToUniversalTime()
+            : null;
 
     // Copies each disk's snapshot into the folder being written, named for its drive and image, and gives the entries
     // that name the copies.
@@ -401,7 +420,7 @@ internal static class UnsavedMirror
 
     // Puts a folder written in place of Unsaved, or removes Unsaved: the old one is moved aside first, and back when
     // the new one cannot take its place, so an error leaves one whole copy; a process that ends between the two leaves
-    // the old one as Unsaved.<id>.old.
+    // the old one as Unsaved.<guid>.old, which no launch takes.
     private static void Replace(string unsaved, string? replacement)
     {
         string? aside = null;

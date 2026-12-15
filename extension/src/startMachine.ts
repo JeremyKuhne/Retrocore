@@ -9,8 +9,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { entryName, entrySetup, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
-import { lastMachineKey } from "./machineFiles";
+import { entryName, entrySetup, lastMachineKey, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
 import { machineById, machines, type Machine } from "./machines";
 import { describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
 

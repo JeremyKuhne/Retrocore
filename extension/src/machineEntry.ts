@@ -14,6 +14,9 @@ import { setupConfiguration, type RunKind, type Setup } from "./startFlow";
 /** The machine file format this version writes, as MachineFile.CurrentFormat in Retrocore.Hosting gives it. */
 const currentFormat = 1;
 
+/** The machine file started last in this workspace, which Start Last Machine starts. */
+export const lastMachineKey = "retrocore.lastMachineFile";
+
 /** What a machine file runs, as it keeps it. */
 export interface MachineRun { kind: RunKind; path?: string; basicDisk?: string; dos?: "3.2" }
 

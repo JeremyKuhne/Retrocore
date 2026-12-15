@@ -11,7 +11,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { languageRequest } from "./languageClient";
-import { entryName, entrySetup, readEntry, setupFields, withFileMachine, type DataFolder, type MachineEntry, type MachineList } from "./machineEntry";
+import { entryName, entrySetup, lastMachineKey, readEntry, setupFields, withFileMachine, type DataFolder, type MachineEntry, type MachineList } from "./machineEntry";
 import { machineById, machines } from "./machines";
 import { fileTarget, folder, type OffMachine } from "./offMachine";
 import type { SavedMachines } from "./savedMachine";
@@ -30,14 +30,11 @@ export interface MachineFiles {
     readonly onDidChange: vscode.Event<void>;
 }
 
-/** The machine file started last in this workspace, which Start Last Machine starts. */
-export const lastMachineKey = "retrocore.lastMachineFile";
-
 type Group = { group: "starred" | "workspace" | "recent" } | { folder: DataFolder };
 type Node = Group | { entry: MachineEntry; under: string };
 
-// Paths compare as the system's file names do.
-const samePath = (a: string, b: string): boolean => process.platform === "win32" || process.platform === "darwin"
+/** Whether two paths are one file, as the system's file names compare. */
+export const samePath = (a: string, b: string): boolean => process.platform === "win32" || process.platform === "darwin"
     ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase()
     : path.resolve(a) === path.resolve(b);
 
@@ -45,8 +42,7 @@ const escape = (text: string): string => text.replace(/[\\`*_[\]<>]/g, "\\$&");
 
 /** The machine files: the data folders', the workspace's and the recent quick starts. */
 export async function listMachines(): Promise<MachineList> {
-    // The workspace's files.exclude applies, so build output and folders the user hides are not searched.
-    const found = await vscode.workspace.findFiles("**/*.machine.retrocore");
+    const found = await vscode.workspace.findFiles("**/*.machine.retrocore", "**/node_modules/**");
     return await languageRequest<MachineList>("retrocore/machines/list", { files: found.map(uri => uri.fsPath) });
 }
 
@@ -202,12 +198,15 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
 
     // The list is read when the view comes into sight, and again as machine files change.
     let reading: Promise<MachineList | undefined> | undefined;
+    // When the Machine view's star last asked for a list there was none.
+    let lastTry = 0;
     const refresh = async (): Promise<MachineList | undefined> => {
         const read = (async () => {
             try {
                 return await listMachines();
             } catch (error) {
-                view.message = `The machines cannot be listed: ${error instanceof Error ? error.message : String(error)}`;
+                // Said only where it is seen; the Machine view's star asks before the language server may be up.
+                if (view.visible) view.message = `The machines cannot be listed: ${error instanceof Error ? error.message : String(error)}`;
                 return undefined;
             }
         })();
@@ -225,9 +224,15 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         return list;
     };
     const current = async (): Promise<MachineList | undefined> => tree.list ?? await refresh();
-    // The Machine view's star needs the list whether or not this view has been shown.
-    void refresh();
+    if (view.visible) void refresh();
     context.subscriptions.push(view.onDidChangeVisibility(event => { if (event.visible) void refresh(); }));
+    // Each machine file a session starts, from here, Start Machine or launch.json, is the one Start Last Machine starts.
+    context.subscriptions.push(vscode.debug.onDidStartDebugSession(session => {
+        const given = (session.configuration as Record<string, unknown>).machineFile;
+        if (session.type !== "retrocore" || typeof given !== "string") return;
+        const workspace = session.configuration.workspaceFolder ?? session.workspaceFolder?.uri.fsPath;
+        void context.workspaceState.update(lastMachineKey, path.isAbsolute(given) || typeof workspace !== "string" ? given : path.resolve(workspace, given));
+    }));
     const watcher = vscode.workspace.createFileSystemWatcher("**/*.machine.retrocore");
     context.subscriptions.push(watcher, watcher.onDidCreate(() => void refresh()), watcher.onDidDelete(() => void refresh()));
     context.subscriptions.push(off.onDidChange(() => tree.redraw()));
@@ -272,7 +277,6 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     // Starts a machine file, as Start Machine and the off machine's Start do: a quick start comes first among the
     // recent ones.
     const start = async (file: string, name: string): Promise<boolean> => {
-        await context.workspaceState.update(lastMachineKey, file);
         try {
             await languageRequest("retrocore/machines/used", { path: file });
         } catch {
@@ -304,7 +308,6 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             return false;
         }
         void refresh();
-        await context.workspaceState.update(lastMachineKey, entry.path);
         const configuration = { type: "retrocore", request: "launch", name, machineFile: entry.path, [startOrigin]: "startMachine" };
         return await vscode.debug.startDebugging(folder(), configuration as vscode.DebugConfiguration);
     }));
@@ -560,6 +563,12 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     const mark = (): MachineMark => {
         const shown = shownFile();
         const list = tree.list;
+        // The Machine view's star needs the list whether or not this view has been shown: read once it is asked for,
+        // and drawn again when it comes; tried again a few seconds on, as the language server may still be starting.
+        if (list === undefined && Date.now() - lastTry > 5000) {
+            lastTry = Date.now();
+            void refresh();
+        }
         const listed = shown === undefined || list === undefined ? undefined : everyEntry(list).find(entry => samePath(entry.path, shown));
         const file = listed ?? (shown === undefined ? undefined : readEntry(shown));
         return { file, starred: listed?.starred === true || (listed === undefined && file?.id !== undefined && starredIds.has(file.id)) };

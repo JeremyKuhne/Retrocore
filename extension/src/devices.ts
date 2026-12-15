@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { cardsFor, group, type HardwareRow, type HardwareSetting } from "./hardware";
 import type { BasicPrograms, BasicSummary } from "./basic";
 import { catalogMachine, defaultValue, isLevel1, settingValue, withSetting, type MachineChoice } from "./machines";
-import { listMachines, sessionConfiguration, type MachineFiles } from "./machineFiles";
+import { listMachines, samePath, sessionConfiguration, type MachineFiles } from "./machineFiles";
 import type { OffMachine, OffTarget } from "./offMachine";
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
@@ -871,7 +871,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                             : onKeptDisks(choice, recoveryId, machine, mediaKind(kept.length, unsavedTapes(devices, true)), ended.id, machineFile));
             };
             if (machineFile === undefined) showNotice(false);
-            else void listMachines().then(list => list.recent.some(entry => path.resolve(entry.path).toLowerCase() === path.resolve(machineFile).toLowerCase()),
+            else void listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)),
                 () => false).then(showNotice);
         }
         const active = vscode.debug.activeDebugSession;

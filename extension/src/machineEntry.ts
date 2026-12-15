@@ -11,6 +11,9 @@ import { machineById } from "./machines";
 import { resolveVariables } from "./launchVariables";
 import { setupConfiguration, type RunKind, type Setup } from "./startFlow";
 
+/** The machine file format this version writes, as MachineFile.CurrentFormat in Retrocore.Hosting gives it. */
+const currentFormat = 1;
+
 /** What a machine file runs, as it keeps it. */
 export interface MachineRun { kind: RunKind; path?: string; basicDisk?: string; dos?: "3.2" }
 
@@ -91,8 +94,9 @@ export function readEntry(file: string): MachineEntry | undefined {
     try {
         const read: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
         if (typeof read !== "object" || read === null || Array.isArray(read)) return undefined;
-        const { format: _format, ...rest } = read as Record<string, unknown>;
-        return { ...rest, path: file } as MachineEntry;
+        // A newer format than this version writes is read-only, as the list marks it.
+        const { format, ...rest } = read as Record<string, unknown>;
+        return { ...rest, path: file, ...typeof format === "number" && format > currentFormat ? { readOnly: true } : {} } as MachineEntry;
     } catch {
         return undefined;
     }

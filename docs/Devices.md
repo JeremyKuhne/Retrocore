@@ -517,11 +517,12 @@ launched.
 
 ## The Machine and Drives views
 
-Retrocore has its own icon in the activity bar, a small computer, which opens two views.
+Retrocore has its own icon in the activity bar, a small computer, which opens three views: Machine, Drives and
+Machines.
 
 With no Retrocore session, the views show a machine that is off ([offMachine.ts](../extension/src/offMachine.ts)):
-the one last started, or the one **Switch Machine…** (`⇄` in the Machine view's title bar) picks from Start
-Machine's last setup, the workspace's launch configurations and the catalog's machines. The language server
+the one last started, or the one **Switch Machine…** (`⇄` in the Machine view's title bar) or the Machines view picks:
+the starred machines and recent quick starts, the workspace's launch configurations and the catalog's machines. The language server
 describes it ([A machine that is off](#a-machine-that-is-off)) when either view comes into sight, so a closed
 sidebar builds nothing. Its header says `off` with a dark screen, and its cards and media change as a running
 machine's do, except that a tape cannot record and there is no changed disk to save.
@@ -529,13 +530,13 @@ machine's do, except that a tape cannot record and there is no changed disk to s
 Its **Settings**, the first rows under it, are the catalog's choices for the machine
 ([machines.ts](../extension/src/machines.ts)), the ones **Start Machine → Options…** offers; a launch.json entry
 that leaves out its model is matched as the host reads it. While off, clicking one picks its value. The change goes
-where the machine came from: Start Machine's setup (which **Start Last Machine** then starts), the launch.json
-configuration (written there, its variables kept), or the configuration itself. Before it, the saved machine is cut
+where the machine came from: its machine file, a setup the catalog gave, the launch.json configuration (written there,
+its variables kept), or the configuration itself. Before it, the saved machine is cut
 down to what differs from the machine its old settings give by themselves, so the new setting takes effect while
 the cards and media someone added stay on top of it; what no longer fits is reported. While running, the settings
-show the session's own values and do not change. Each change is saved as its
-launch configuration's saved machine, which its next launch restores; its `▶` starts it as it came (Start Machine's
-setup, the launch.json configuration, or the configuration itself). When a session ends, the views show its machine
+show the session's own values and do not change. Each change is saved in its machine file, or as its launch
+configuration's saved machine, which its next launch restores; its `▶` starts it as it came (its machine file, a
+setup as a new quick start, the launch.json configuration, or the configuration itself). When a session ends, the views show its machine
 off, with what changed while it ran. A saved disk that can no longer be restored is reported once, and a machine
 that cannot be built says why at the top of the Machine view. Before any machine has started, the Machine view's
 welcome text offers **Start Machine** and **Set Up a Machine**; its **...** menu always has **Start Machine…** and
@@ -588,7 +589,7 @@ under **Workspace**, the workspace's `*.machine.retrocore` files that VS Code's 
 launch the off machine's configuration; its ▶ starts it, and a start moves a quick start first among the recent
 ones (`used`). **Start Machine** makes each machine it starts a quick start (`create` with `recent`) and launches its
 file, and lists the starred machines and five recent ones before the catalog; **Start Last Machine** starts the
-newest. Off, a change to the cards and media is written into the file, as a machine file's launch writes it, and a
+machine file started last, else the newest. Off, a change to the cards and media is written into the file, as a machine file's launch writes it, and a
 setting is written to its options through `update`, keeping the cards and media that differ from what the setup
 gives (`changesFrom`). The machine library keeps the last ten quick starts, and besides them any whose journal keeps
 anything.
@@ -598,7 +599,7 @@ given (`keep`), its id and so its journal with it; another machine, a launch con
 machine file there with its setup and its cards and media (`create`). A launch.json machine asks whether its entry
 should launch the file from then on: yes keeps only the entry's debugging keys beside `machineFile`, and gives the
 file the configuration's recovery id, so the disks its journal keeps go with it; no leaves the entry and gives the
-file an id of its own. A project target's machine names its file in its project instead. A quick start's stop
+file an id of its own, as a setup's or another configuration's machine gets, since they keep launching with theirs. A project target's machine names its file in its project instead. A quick start's stop
 notice, when its disks are not saved, offers Save as Machine... too. **New Machine...** makes a catalog machine in the default data folder.
 Renaming, describing and the star go through `update` and `star`; **Remove** moves the machine's folder, when it is
 its own, or its file to the trash, and asks before deleting it outright where there is no trash. A running machine

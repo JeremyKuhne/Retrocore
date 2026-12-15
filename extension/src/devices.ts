@@ -17,7 +17,6 @@ import type { BasicPrograms, BasicSummary } from "./basic";
 import { catalogMachine, defaultValue, isLevel1, settingValue, withSetting, type MachineChoice } from "./machines";
 import { listMachines, sessionConfiguration, type MachineFiles } from "./machineFiles";
 import type { OffMachine, OffTarget } from "./offMachine";
-import { startOrigin } from "./startFlow";
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
 import { languageRequest } from "./languageClient";
@@ -858,18 +857,22 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const { kept, lost } = unsavedDisks(devices, last?.recovery === true);
         const machine = String(ended.configuration.name ?? "The machine");
         const recoveryId = typeof ended.configuration.recoveryId === "string" ? ended.configuration.recoveryId : undefined;
-        // A quick start Start Machine made can be kept from here, as Save as Machine... keeps it.
-        const quickStart = ended.configuration[startOrigin] === "startMachine" && typeof ended.configuration.machineFile === "string"
-            ? ended.configuration.machineFile : undefined;
+        const machineFile = typeof ended.configuration.machineFile === "string" ? ended.configuration.machineFile : undefined;
         const saveAs = "Save as Machine…";
         if (kept.length + lost.length > 0) {
             const message = stoppedMessage(machine, kept, lost, unsavedTapes(devices));
-            // The kept disks are the off machine's now: saved there, shown in its Drives view, or let go.
-            const buttons = [...kept.length !== 0 && recoveryId !== undefined ? ["Save All", "Review", "Discard"] : [], ...quickStart === undefined ? [] : [saveAs]];
-            void (lost.length === 0 ? vscode.window.showInformationMessage(message, ...buttons) : vscode.window.showWarningMessage(message, ...buttons))
-                .then(choice => choice === saveAs ? vscode.commands.executeCommand("retrocore.machines.saveAs", quickStart)
-                    : recoveryId === undefined ? undefined
-                        : onKeptDisks(choice, recoveryId, machine, mediaKind(kept.length, unsavedTapes(devices, true)), ended.id));
+            // The kept disks are the off machine's now: saved there, shown in its Drives view, or let go. A recent quick
+            // start can be kept from here too, as Save as Machine... keeps it.
+            const showNotice = (quickStart: boolean): void => {
+                const buttons = [...kept.length !== 0 && recoveryId !== undefined ? ["Save All", "Review", "Discard"] : [], ...quickStart ? [saveAs] : []];
+                void (lost.length === 0 ? vscode.window.showInformationMessage(message, ...buttons) : vscode.window.showWarningMessage(message, ...buttons))
+                    .then(choice => choice === saveAs ? vscode.commands.executeCommand("retrocore.machines.saveAs", machineFile)
+                        : recoveryId === undefined ? undefined
+                            : onKeptDisks(choice, recoveryId, machine, mediaKind(kept.length, unsavedTapes(devices, true)), ended.id, machineFile));
+            };
+            if (machineFile === undefined) showNotice(false);
+            else void listMachines().then(list => list.recent.some(entry => path.resolve(entry.path).toLowerCase() === path.resolve(machineFile).toLowerCase()),
+                () => false).then(showNotice);
         }
         const active = vscode.debug.activeDebugSession;
         void refresh(active?.id === ended.id ? undefined : active);

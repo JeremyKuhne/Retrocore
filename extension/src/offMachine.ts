@@ -141,8 +141,8 @@ export class OffMachine {
         const setup = this.state.get<Setup>(lastSetupKey);
         const machine = catalogMachine(configuration);
         let source: OffSource = { kind: "configuration", folder: session.workspaceFolder?.uri.toString() };
-        // Start Machine or the Machines view says it started a machine file; Start Machine said it started a setup;
-        // otherwise a launch.json entry of its name, or a catalog machine's own.
+        // Start Machine or the Machines view says it started a machine file; a launch tagged as Start Machine's without
+        // one is a setup; otherwise a launch.json entry of its name, or a catalog machine's own.
         if (configuration[startOrigin] !== undefined && typeof configuration.machineFile === "string" && typeof name === "string") {
             source = { kind: "file", path: configuration.machineFile };
         }

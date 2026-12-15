@@ -162,9 +162,10 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
 - `id` is the machine's own, made when it is created and kept through renames; a copied machine gets a new id the first
   time Retrocore sees both copies. It **is the machine's recovery id**: a host launching the file reads it there and
   uses it as today's `recoveryId`, so the journal (`Recovery\<id>\`) and a built disk's history, whose id is made from
-  the recovery id and the drive, carry on. A machine saved from a launch configuration or from a quick start keeps the
-  recovery id it had, whatever its form (a GUID, or `desktop-` and one), so nothing its journal or history kept is
-  lost; a new machine's is a GUID. An id is what a journal takes today: ASCII letters, digits, `-` and `_`, at most 64.
+  the recovery id and the drive, carry on. A quick start kept, and a launch configuration's machine whose
+  configuration launches the file from then on, keep the recovery id they had, whatever its form (a GUID, or
+  `desktop-` and one), so nothing its journal or history kept is lost; a new machine's is a GUID, as is one saved from
+  a machine that keeps launching with its own id, so two machines never share a journal. An id is what a journal takes today: ASCII letters, digits, `-` and `_`, at most 64.
 - The history is not keyed by the machine: a disk's history follows its image's path into any machine that loads it
   (`MediaActions.HistoryId`), and only a built disk's belongs to its machine.
 - `machine`, `options` and `run` are a Start Machine setup: the catalog machine, its settings that differ from their
@@ -342,8 +343,9 @@ Nothing is moved ([decided 2026-12-14](#decided-2026-12-14)): Retrocore has not 
 favorites, saved machines or Retrocore Desktop machines to carry over. The Machines view replaces the Favorites view
 and the `retrocore.favorites` setting outright, and Retrocore Desktop's machines become recent quick starts from its
 first start with machine files, without reading the old keys. A launch configuration without `machineFile` keeps its
-saved machine and recovery id in workspace state, as now; **Save as Machine...** makes a machine file of it, keeping
-its recovery id, and offers to add `machineFile` to the configuration, which makes the link explicit in `launch.json`.
+saved machine and recovery id in workspace state, as now; **Save as Machine...** makes a machine file of it and offers
+to add `machineFile` to the configuration, which makes the link explicit in `launch.json`; the file keeps the
+configuration's recovery id only then, as the configuration no longer launches with it.
 
 ## Safety and sync
 
@@ -460,8 +462,11 @@ its recovery id, and offers to add `machineFile` to the configuration, which mak
    only then), star, rename, describe and remove (to the trash) act on them, and the Machine view's star stars the
    machine shown. The off machine shows a machine file, and a setting changed off is written to it. A crashed machine
    file's journal is offered by its `session.json`'s `machineFile`, and a quick start's stop notice offers Save as
-   Machine.... The editor tests' `machineFiles.ts` checks them, with the hosts' data folder and roaming settings kept
-   apart from the user's. Keeping the settings in step is left.
+   Machine.... The editor tests' `machineFiles.ts` saves a setup as a machine, stars it, changes a setting off, starts,
+   describes and renames it, keeps a quick start, makes a new machine and removes them, with the hosts' data folder
+   and roaming settings kept apart from the user's; `machineMenu.ts` and `offMachine.ts` run Start Machine's quick
+   starts. Crash recovery by `machineFile`, the stop notice and a launch configuration's Save as Machine... are not
+   in them. Keeping the settings in step is left.
 4. **References and the machine's own media.** Library, relative and absolute references, finding by hash, `Disks\`,
    `Tapes\`, and the [`Unsaved\` mirror](#the-unsaved-mirror) of the recovery journal. This is [the media
    plan's](MediaPersistence.md#phases) sixth phase. Done when a machine's folder copied to a PC with no journal for it

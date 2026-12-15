@@ -51,6 +51,10 @@ off, and keeps setups as favorites.
 
 ### The powered-off machine
 
+(Since 2026-12-14 the machine started last is a recent quick start, a machine file, which **Start Last Machine**
+starts, and Switch Machine picks starred and recent machine files in place of favorites:
+[machine files' phase 3](MachineFiles.md#phases).)
+
 With no Retrocore session running, the Machine and Drives views show a machine marked as off: the last one
 started (the setup **Start Last Machine** boots, `retrocore.lastSetup`), or the favorite last loaded. Its header
 says `off` where a running one says `running` or `paused`, and its screen icon is dark. **Switch Machine…** in

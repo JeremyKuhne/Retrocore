@@ -1316,11 +1316,11 @@
           "when": "false"
         },
         {
-          "command": "retrocore.machines.mark",
+          "command": "retrocore.machines.refresh",
           "when": "false"
         },
         {
-          "command": "retrocore.machines.reveal",
+          "command": "retrocore.machines.mark",
           "when": "false"
         },
         {
@@ -1809,10 +1809,6 @@
         "command": "retrocore.machines.refresh",
         "title": "Refresh",
         "icon": "$(refresh)"
-      },
-      {
-        "command": "retrocore.machines.reveal",
-        "title": "Show in Machines"
       },
       {
         "command": "retrocore.machines.list",

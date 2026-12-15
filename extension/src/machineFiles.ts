@@ -30,6 +30,9 @@ export interface MachineFiles {
     readonly onDidChange: vscode.Event<void>;
 }
 
+/** The machine file started last in this workspace, which Start Last Machine starts. */
+export const lastMachineKey = "retrocore.lastMachineFile";
+
 type Group = { group: "starred" | "workspace" | "recent" } | { folder: DataFolder };
 type Node = Group | { entry: MachineEntry; under: string };
 
@@ -42,7 +45,8 @@ const escape = (text: string): string => text.replace(/[\\`*_[\]<>]/g, "\\$&");
 
 /** The machine files: the data folders', the workspace's and the recent quick starts. */
 export async function listMachines(): Promise<MachineList> {
-    const found = await vscode.workspace.findFiles("**/*.machine.retrocore", "**/node_modules/**");
+    // The workspace's files.exclude applies, so build output and folders the user hides are not searched.
+    const found = await vscode.workspace.findFiles("**/*.machine.retrocore");
     return await languageRequest<MachineList>("retrocore/machines/list", { files: found.map(uri => uri.fsPath) });
 }
 
@@ -191,6 +195,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     };
 
     const tree = new MachinesTree(shownFile);
+    // The ids starred, as the list last gave them and as starring here has set them since.
+    const starredIds = new Set<string>();
     const view = vscode.window.createTreeView("retrocore.machines", { treeDataProvider: tree, showCollapseAll: true });
     context.subscriptions.push(view);
 
@@ -210,6 +216,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         if (reading !== read) return list;
         if (list !== undefined) {
             tree.list = list;
+            starredIds.clear();
+            for (const entry of everyEntry(list)) if (entry.starred === true && entry.id !== undefined) starredIds.add(entry.id);
             view.message = list.locationsError === undefined ? undefined : `locations.json cannot be read: ${list.locationsError}`;
         }
         tree.redraw();
@@ -217,7 +225,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         return list;
     };
     const current = async (): Promise<MachineList | undefined> => tree.list ?? await refresh();
-    if (view.visible) void refresh();
+    // The Machine view's star needs the list whether or not this view has been shown.
+    void refresh();
     context.subscriptions.push(view.onDidChangeVisibility(event => { if (event.visible) void refresh(); }));
     const watcher = vscode.workspace.createFileSystemWatcher("**/*.machine.retrocore");
     context.subscriptions.push(watcher, watcher.onDidCreate(() => void refresh()), watcher.onDidDelete(() => void refresh()));
@@ -263,6 +272,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     // Starts a machine file, as Start Machine and the off machine's Start do: a quick start comes first among the
     // recent ones.
     const start = async (file: string, name: string): Promise<boolean> => {
+        await context.workspaceState.update(lastMachineKey, file);
         try {
             await languageRequest("retrocore/machines/used", { path: file });
         } catch {
@@ -294,6 +304,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             return false;
         }
         void refresh();
+        await context.workspaceState.update(lastMachineKey, entry.path);
         const configuration = { type: "retrocore", request: "launch", name, machineFile: entry.path, [startOrigin]: "startMachine" };
         return await vscode.debug.startDebugging(folder(), configuration as vscode.DebugConfiguration);
     }));
@@ -396,16 +407,17 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const catalog = machineById(machine.setup.machineId);
         const name = await ask(machine.setup.name ?? (catalog === undefined ? "Machine" : setupName(catalog, { ...machine.setup, name: undefined }).replace(/ \(Retrocore\)$/, "")));
         if (name === undefined || name === "") return undefined;
-        // A launch configuration's machine takes its kept disks along only when the configuration launches the file
-        // from then on; otherwise both would launch with one journal. A project target names its machine file itself.
+        // A launch configuration's machine takes its recovery id, and so its kept disks, along only when the
+        // configuration launches the file from then on; otherwise, as for a setup or another configuration, which
+        // keep launching with theirs, both would launch with one journal. A project target names its machine file
+        // itself.
         const launch = machine.launch;
-        const moves = launch === undefined || machine.project ? launch === undefined
+        const moves = launch === undefined || machine.project ? false
             : typeof useFile === "boolean" ? useFile
                 : await vscode.window.showInformationMessage(`Launch ${launch.name} from the new machine file?`,
                     { modal: true, detail: "Yes puts the file in its launch.json entry, in place of the machine it describes, and its kept disks go with it. No leaves the entry as it is." },
                     "Yes", "No") === "Yes";
-        const id = moves && typeof machine.recoveryId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(machine.recoveryId)
-            ? machine.recoveryId : undefined;
+        const id = moves && typeof machine.recoveryId === "string" ? machine.recoveryId : undefined;
         try {
             const entry = await languageRequest<MachineEntry>("retrocore/machines/create", {
                 name, ...setupFields(machine.setup), ...machine.machineState === undefined ? {} : { machineState: machine.machineState },
@@ -423,9 +435,12 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     }));
 
     const star = async (given: unknown, starred: boolean): Promise<boolean> => {
-        let entry = given === undefined ? undefined : await find(given);
+        // A Machines view row or a file's path names the machine; the Machine view's star passes its own row, which
+        // means the machine shown.
+        const named = typeof given === "string" || (typeof given === "object" && given !== null && "entry" in given);
+        let entry = named ? await find(given) : undefined;
         // The Machine view's star: the machine shown, saved as a machine first when it is not one.
-        if (given === undefined) {
+        if (!named) {
             const shown = shownFile();
             entry = shown === undefined ? undefined : await find(shown);
             if (entry === undefined && starred) {
@@ -436,6 +451,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         if (entry?.id === undefined) return false;
         try {
             await languageRequest("retrocore/machines/star", { id: entry.id, starred });
+            if (starred) starredIds.add(entry.id);
+            else starredIds.delete(entry.id);
         } catch (thrown) {
             error(`${entryName(entry)} could not be ${starred ? "starred" : "unstarred"}: ${failure(thrown)}`);
             return false;
@@ -445,15 +462,6 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machines.star", (given?: unknown) => star(given, true)));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machines.unstar", (given?: unknown) => star(given, false)));
-
-    // The filled star on the Machine view: shows the machine in the Machines view.
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.machines.reveal", async () => {
-        const shown = shownFile();
-        if (shown === undefined) return;
-        await current();
-        const node = tree.find(shown);
-        if (node !== undefined) await view.reveal(node, { select: true, focus: true });
-    }));
 
     const update = async (entry: MachineEntry, fields: Record<string, unknown>): Promise<MachineEntry | undefined> => {
         try {
@@ -548,11 +556,13 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
 
     // The list, and the shown machine's star, for the tests and Start Machine.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machines.list", () => refresh()));
+    // A machine file no list has, as a launch's elsewhere, is read itself, its star as this window last set it.
     const mark = (): MachineMark => {
         const shown = shownFile();
         const list = tree.list;
-        const file = shown === undefined || list === undefined ? undefined : everyEntry(list).find(entry => samePath(entry.path, shown));
-        return { file, starred: file?.starred === true };
+        const listed = shown === undefined || list === undefined ? undefined : everyEntry(list).find(entry => samePath(entry.path, shown));
+        const file = listed ?? (shown === undefined ? undefined : readEntry(shown));
+        return { file, starred: listed?.starred === true || (listed === undefined && file?.id !== undefined && starredIds.has(file.id)) };
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machines.mark", async () => {
         await current();
@@ -566,7 +576,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
 /**
  * A launch configuration's keys that only debugging takes, which stay in its launch.json entry when it launches a
  * machine file: the debugger's, what it builds and runs, how it stops and how fast it runs, as MachineFileStart in
- * Retrocore.Hosting counts them.
+ * Retrocore.Hosting counts them. Its recoveryId goes, as the file's id is its recovery id, and so do the keys only the
+ * extension adds to a launch it starts.
  */
 const debuggingKeys: ReadonlySet<string> = new Set([
     "type", "request", "name", "stopOnEntry", "noDebug", "logpointLimit", "debugHost", "hints", "checkContracts",

@@ -66,8 +66,10 @@ export async function testMachineFiles(): Promise<void> {
     await offRow(name, "slot5", row => /Disk II/.test(row.value), "the saved machine shown off");
     assert.equal((await mark()).file, file);
 
-    // The Machine view's star stars the machine shown, in the roaming settings.
-    assert.ok(await vscode.commands.executeCommand<boolean>("retrocore.machines.star"));
+    // The Machine view's star stars the machine shown, in the roaming settings. VS Code gives an inline button's
+    // command the row it is on, as here.
+    const row = { machine: (await rows()).find(candidate => candidate.id === "model") };
+    assert.ok(await vscode.commands.executeCommand<boolean>("retrocore.machines.star", row, [row]));
     await until("the machine starred", async () => (await mark()).starred ? true : undefined);
     assert.equal((await named(name))?.starred, true);
 

@@ -156,7 +156,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - **Save as Launch Configuration** adds the setup to the workspace's launch.json,
      under a name you confirm, replacing one of the same name.
 
-**Retrocore: Start Last Machine** starts the newest quick start again without asking.
+**Retrocore: Start Last Machine** starts the machine started last again without asking.
 **Retrocore: Save Last Machine as Launch Configuration** saves its setup to launch.json.
 
 A launch configuration is still the way to use options the picks don't offer, such

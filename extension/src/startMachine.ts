@@ -9,7 +9,8 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { entryName, entrySetup, type MachineEntry, type MachineList } from "./machineEntry";
+import { entryName, entrySetup, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
+import { lastMachineKey } from "./machineFiles";
 import { machineById, machines, type Machine } from "./machines";
 import { describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
 
@@ -34,8 +35,13 @@ export function registerStartMachine(context: vscode.ExtensionContext): void {
             return undefined;
         }
     };
-    // The newest recent quick start: what Start Last Machine starts.
-    const newest = async (): Promise<MachineEntry | undefined> => (await list())?.recent.find(entry => entry.problem === undefined);
+    // The machine file started last here, while it is still there; else the newest recent quick start: what Start
+    // Last Machine starts.
+    const newest = async (): Promise<MachineEntry | undefined> => {
+        const last = context.workspaceState.get<string>(lastMachineKey);
+        const entry = last === undefined ? undefined : readEntry(last);
+        return entry !== undefined && entrySetup(entry) !== undefined ? entry : (await list())?.recent.find(file => file.problem === undefined);
+    };
 
     // A setup starts as a new recent quick start, with the cards and media changed while it was off, when it was.
     const start = async (setup: Setup, machineState?: unknown): Promise<boolean> =>

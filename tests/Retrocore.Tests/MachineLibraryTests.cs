@@ -73,7 +73,12 @@ public sealed class MachineLibraryTests
         Assert.IsFalse((bool?)made["starred"]);
         Assert.IsNull(made["format"]);
 
-        JsonObject again = library.Create(new JsonObject { ["name"] = "Work", ["machine"] = "apple2-iiplus" });
+        JsonObject again = library.Create(new JsonObject
+        {
+            ["name"] = "Work",
+            ["machine"] = "apple2-iiplus",
+        });
+
         Assert.AreEqual(Path.Join(Machines, "Work 2", "Work 2.machine.retrocore"), (string?)again["path"]);
 
         JsonObject list = library.List([]);
@@ -112,9 +117,20 @@ public sealed class MachineLibraryTests
         // The oldest's journal keeps a disk, so it waits and does not count: the eleventh lets none go, and the twelfth
         // lets the next oldest go.
         keeping.Add(ids[0]);
-        library.Create(new JsonObject { ["name"] = "Start 10", ["machine"] = "apple2-iiplus", ["recent"] = true });
+        library.Create(new JsonObject
+        {
+            ["name"] = "Start 10",
+            ["machine"] = "apple2-iiplus",
+            ["recent"] = true,
+        });
+
         Assert.AreEqual(MachineLibrary.RecentCount + 1, Array(library.List([])["recent"]).Count);
-        library.Create(new JsonObject { ["name"] = "Start 11", ["machine"] = "apple2-iiplus", ["recent"] = true });
+        library.Create(new JsonObject
+        {
+            ["name"] = "Start 11",
+            ["machine"] = "apple2-iiplus",
+            ["recent"] = true,
+        });
 
         JsonArray recent = Array(library.List([])["recent"]);
         Assert.AreEqual(MachineLibrary.RecentCount + 1, recent.Count);
@@ -186,6 +202,93 @@ public sealed class MachineLibraryTests
         });
 
         Assert.AreEqual(Path.Join(library.RecentFolder, Text(quick["id"]), "Faster.machine.retrocore"), (string?)quickRenamed["path"]);
+
+        // A name changed only in case renames the file and folder too.
+        JsonObject cased = library.Update(new JsonObject { ["path"] = moved, ["name"] = "office" });
+        Assert.AreEqual(Path.Join(Machines, "office", "office.machine.retrocore"), (string?)cased["path"]);
+        Assert.AreEqual("office", new DirectoryInfo(Machines).GetDirectories("office").Single().Name);
+        Assert.AreEqual("office.machine.retrocore", new DirectoryInfo(Path.Join(Machines, "office")).GetFiles().Single(file => file.Name.EndsWith(MachineFile.Extension, StringComparison.Ordinal)).Name);
+    }
+
+    /// <summary>
+    ///  A machine file outside a Machines folder, as a workspace's beside its sources, renames only itself, even in a
+    ///  folder named as it is.
+    /// </summary>
+    [TestMethod]
+    public void AWorkspaceMachineRenamesOnlyItsFile()
+    {
+        MachineLibrary library = new(Places);
+        string repository = Path.Join(_root, "Game");
+        string path = Path.Join(repository, "Game" + MachineFile.Extension);
+        MachineFile.Create("Game", "apple2-iiplus").Save(path);
+        File.WriteAllText(Path.Join(repository, "main.s"), "source");
+
+        JsonObject renamed = library.Update(new JsonObject { ["path"] = path, ["name"] = "Arcade" });
+        Assert.AreEqual(Path.Join(repository, "Arcade" + MachineFile.Extension), (string?)renamed["path"]);
+        Assert.IsTrue(File.Exists(Path.Join(repository, "main.s")));
+        Assert.IsFalse(File.Exists(path));
+    }
+
+    /// <summary>
+    ///  A running machine, whose host holds its journal, is neither renamed nor saved as a machine, and is left as it
+    ///  was; its description can still change.
+    /// </summary>
+    [TestMethod]
+    public void ARunningMachineIsNotRenamedOrMoved()
+    {
+        HashSet<string> running = [];
+        MachineLibrary library = new(Places, inUse: running.Contains);
+        JsonObject quick = library.Create(new JsonObject
+        {
+            ["name"] = "Quick",
+            ["machine"] = "apple2-iiplus",
+            ["recent"] = true,
+        });
+
+        running.Add(Text(quick["id"]));
+
+        Assert.ThrowsExactly<IOException>(() => library.Update(new JsonObject
+        {
+            ["path"] = (string?)quick["path"],
+            ["name"] = "Other",
+        }));
+
+        Assert.ThrowsExactly<IOException>(() => library.Keep(new JsonObject
+        {
+            ["path"] = (string?)quick["path"],
+        }));
+
+        Assert.AreEqual("Quick", MachineFile.Read(Text(quick["path"])).Name);
+
+        JsonObject described = library.Update(new JsonObject
+        {
+            ["path"] = (string?)quick["path"],
+            ["description"] = "Still running",
+        });
+
+        Assert.AreEqual("Still running", (string?)described["description"]);
+    }
+
+    /// <summary>
+    ///  A new machine is not made when locations.json, which names the default data folder, cannot be read, rather than
+    ///  going to the built-in folder.
+    /// </summary>
+    [TestMethod]
+    public void AnUnreadableLocationsFileMakesNoMachine()
+    {
+        RetrocorePlaces places = Places;
+        MachineLibrary library = new(places);
+        Directory.CreateDirectory(places.LocalData);
+        File.WriteAllText(places.LocationsFile, "not json");
+
+        Assert.ThrowsExactly<IOException>(() => library.Create(new JsonObject
+        {
+            ["name"] = "Work",
+            ["machine"] = "apple2-iiplus",
+        }));
+
+        Assert.IsFalse(Directory.Exists(Machines));
+        Assert.IsNotNull((string?)library.List([])["locationsError"]);
     }
 
     /// <summary>
@@ -304,7 +407,9 @@ public sealed class MachineLibraryTests
     [DataRow("A/B: C?", "A_B_ C_")]
     [DataRow("Trailing. ", "Trailing")]
     [DataRow("con", "con_")]
-    [DataRow("COM1.disk", "COM1.disk_")]
+    [DataRow("COM1.disk", "COM1_.disk")]
+    [DataRow("lpt²", "lpt²_")]
+    [DataRow("Console", "Console")]
     [DataRow("...", "Machine")]
     public void NamesBecomeFileNames(string name, string expected) => Assert.AreEqual(expected, MachineLibrary.FileName(name));
 }

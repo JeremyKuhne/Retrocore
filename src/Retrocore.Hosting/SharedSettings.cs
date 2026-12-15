@@ -16,7 +16,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   Roaming settings hold preferences and no paths, so a machine is starred by its id, which its file keeps however it
 ///   is moved or renamed. Retrocore Desktop keeps its own settings under <c>desktop</c>; each writer keeps every key it
-///   does not write, and a file that is not JSON is left as it is.
+///   does not write, holding <c>settings.json.lock</c> beside the file while it reads, merges and replaces it, as
+///   Retrocore Desktop does, so two writers never lose each other's change. A file that is not JSON is left as it is.
 ///  </para>
 ///  <code>
 ///   { "machines": { "starred": [ "0b7f…" ] }, "desktop": { … } }
@@ -58,10 +59,16 @@ internal static class SharedSettings
     /// <exception cref="InvalidDataException">
     ///  The file is there but is not a JSON object, so it is left alone.
     /// </exception>
-    /// <exception cref="IOException">The file cannot be written.</exception>
+    /// <exception cref="IOException">The file cannot be written, or another writer holds it past a moment.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
     internal static void Star(string path, string id, bool starred)
     {
+        if (Path.GetDirectoryName(Path.GetFullPath(path)) is { Length: > 0 } directory)
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        using FileStream held = Hold(path + ".lock");
         JsonObject root;
         if (File.Exists(path))
         {
@@ -97,6 +104,22 @@ internal static class SharedSettings
 
         machines["starred"] = new JsonArray([.. ids.Select(entry => (JsonNode)entry)]);
         AtomicFile.WriteAllText(path, root.ToJsonString(s_indented));
+    }
+
+    // Takes the lock file beside the settings, waiting a little for another writer that holds it.
+    private static FileStream Hold(string path)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (attempt < 40)
+            {
+                Thread.Sleep(25);
+            }
+        }
     }
 
     // The file's object, or null when it is missing or is not a JSON object.

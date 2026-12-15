@@ -34,6 +34,7 @@ internal sealed class MachineLibrary
 
     private readonly RetrocorePlaces _places;
     private readonly Func<string, bool> _keeps;
+    private readonly Func<string, bool> _inUse;
 
     /// <summary>
     ///  Initializes the machines of a user's places.
@@ -43,10 +44,15 @@ internal sealed class MachineLibrary
     ///  Whether a machine's recovery journal may keep anything, by its id; <see cref="RecoveryJournal.Keeps"/> unless
     ///  a test gives its own.
     /// </param>
-    internal MachineLibrary(RetrocorePlaces places, Func<string, bool>? keeps = null)
+    /// <param name="inUse">
+    ///  Whether a session holds a machine's journal now, as a running machine's does, by its id;
+    ///  <see cref="RecoveryJournal.InUse"/> unless a test gives its own.
+    /// </param>
+    internal MachineLibrary(RetrocorePlaces places, Func<string, bool>? keeps = null, Func<string, bool>? inUse = null)
     {
         _places = places;
         _keeps = keeps ?? RecoveryJournal.Keeps;
+        _inUse = inUse ?? RecoveryJournal.InUse;
     }
 
     /// <summary>
@@ -145,7 +151,9 @@ internal sealed class MachineLibrary
     /// </param>
     /// <returns>The machine, as <see cref="Entry"/> gives it.</returns>
     /// <exception cref="ArgumentException">The name, machine, id, run or folder is not one.</exception>
-    /// <exception cref="IOException">The file cannot be written.</exception>
+    /// <exception cref="IOException">
+    ///  The file cannot be written, or <c>locations.json</c>, which names the default data folder, cannot be read.
+    /// </exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
     internal JsonObject Create(JsonObject args)
     {
@@ -187,18 +195,23 @@ internal sealed class MachineLibrary
     }
 
     /// <summary>
-    ///  Changes a machine file: its name, description, setup or cards and media. A new name renames the file, and its
-    ///  folder too when the folder is named as the file was.
+    ///  Changes a machine file: its name, description, setup or cards and media. A new name renames the file, and, for
+    ///  a machine in a folder of its own in a <c>Machines</c> folder, named as the file was, that folder too. A
+    ///  running machine is not renamed, as its host writes the file where it launched it.
     /// </summary>
     /// <param name="args">
     ///  <c>path</c>, the file; and as wanted <c>name</c>, <c>description</c> (null or empty for none), <c>machine</c>,
     ///  <c>options</c>, <c>run</c> (null for none) and <c>machineState</c>.
     /// </param>
     /// <returns>The machine, as <see cref="Entry"/> gives it, with its path as it is now.</returns>
-    /// <exception cref="ArgumentException">A value is not one, or the new name's file or folder is taken.</exception>
+    /// <exception cref="ArgumentException">
+    ///  A value is not one, the path is not a machine file's, or the new name's file or folder is taken.
+    /// </exception>
     /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
     /// <exception cref="InvalidOperationException">The file is of a newer format than this version writes.</exception>
-    /// <exception cref="IOException">The file cannot be read, written or renamed.</exception>
+    /// <exception cref="IOException">
+    ///  The file cannot be read, written or renamed, or the machine is running and a new name is given.
+    /// </exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be read, written or renamed.</exception>
     internal JsonObject Update(JsonObject args)
     {
@@ -230,8 +243,16 @@ internal sealed class MachineLibrary
 
         Apply(file, args);
         string renamed = file.Name == oldName ? path : RenamedPath(path, file.Name);
-        file.Save(path);
-        if (renamed != path) { renamed = Rename(path, renamed); }
+        if (!string.Equals(renamed, path, StringComparison.Ordinal))
+        {
+            RefuseInUse(file);
+
+            // Renamed before the new name is written, so a rename that fails leaves the file as it was, and one whose
+            // write fails is finished by the same request again.
+            Rename(path, renamed);
+        }
+
+        file.Save(renamed);
         return Entry(renamed, SharedSettings.Starred(_places.Settings));
     }
 
@@ -246,7 +267,11 @@ internal sealed class MachineLibrary
     /// <returns>The machine, as <see cref="Entry"/> gives it, at its new path.</returns>
     /// <exception cref="ArgumentException">The file is not a recent quick start, or the name is empty.</exception>
     /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
-    /// <exception cref="IOException">The machine cannot be moved.</exception>
+    /// <exception cref="InvalidOperationException">The file is of a newer format than this version writes.</exception>
+    /// <exception cref="IOException">
+    ///  The machine cannot be moved, is running, or <c>locations.json</c>, which names the default data folder, cannot
+    ///  be read.
+    /// </exception>
     /// <exception cref="UnauthorizedAccessException">The machine cannot be moved.</exception>
     internal JsonObject Keep(JsonObject args)
     {
@@ -258,6 +283,7 @@ internal sealed class MachineLibrary
         }
 
         MachineFile file = MachineFile.Read(path);
+        RefuseInUse(file);
         if (args.String("name") is { } name)
         {
             if (string.IsNullOrWhiteSpace(name)) { throw new ArgumentException("A machine needs a name."); }
@@ -382,7 +408,31 @@ internal sealed class MachineLibrary
         }
     }
 
-    private string DefaultDataFolder() => Path.GetFullPath(_places.DefaultDataFolder(ReadLocations()));
+    // The default data folder, for a new machine: one locations.json cannot say is not guessed at, so a machine never
+    // goes to the built-in folder when the user chose another.
+    private string DefaultDataFolder()
+    {
+        Locations locations;
+        try
+        {
+            locations = Locations.Load(_places.LocationsFile);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or UnauthorizedAccessException)
+        {
+            throw new IOException($"Retrocore cannot read locations.json, which names the default data folder: {exception.Message}", exception);
+        }
+
+        return Path.GetFullPath(_places.DefaultDataFolder(locations));
+    }
+
+    // Refuses to rename or move a machine whose host holds its journal, as it writes the file where it launched it.
+    private void RefuseInUse(MachineFile file)
+    {
+        if (_inUse(file.Id))
+        {
+            throw new IOException($"{file.Name} is running; stop it first, as its host writes the file where it started it.");
+        }
+    }
 
     // The machine files in a folder and the folders in it, by name; none when it is not there.
     private static IEnumerable<string> MachineFiles(string folder, int depth)
@@ -462,11 +512,14 @@ internal sealed class MachineLibrary
         safe = safe.TrimEnd('.', ' ');
         if (safe.Length == 0) { return "Machine"; }
 
-        // Windows keeps these names for devices, with or without an extension.
-        string device = safe.Split('.')[0].ToUpperInvariant();
-        return device is "CON" or "PRN" or "AUX" or "NUL" || (device.Length == 4 && device[..3] is "COM" or "LPT" && char.IsAsciiDigit(device[3]))
-            ? safe + "_"
-            : safe;
+        // Windows keeps these names for devices whatever follows the first dot, so the _ goes before it.
+        int dot = safe.IndexOf('.', StringComparison.Ordinal);
+        string head = dot < 0 ? safe : safe[..dot];
+        string device = head.ToUpperInvariant();
+        bool reserved = device is "CON" or "PRN" or "AUX" or "NUL"
+            || (device.Length == 4 && device[..3] is "COM" or "LPT" && device[3] is (>= '1' and <= '9') or '¹' or '²' or '³');
+
+        return reserved ? head + "_" + safe[head.Length..] : safe;
     }
 
     // A new machine's file in a Machines folder: in a folder named for it, numbered when that is taken.
@@ -482,18 +535,24 @@ internal sealed class MachineLibrary
         return Path.Join(machines, folderName, folderName + MachineFile.Extension);
     }
 
-    // Where a renamed machine's file goes: beside it, named for it; and its folder renamed too when named as the file was,
-    // outside the recent quick starts, which are named by id.
-    private string RenamedPath(string path, string name)
+    // Where a renamed machine's file goes: beside it, named for it; and in a folder renamed too for a machine in a folder
+    // of its own in a Machines folder, named as the file was. A machine file elsewhere, as a workspace's beside its
+    // sources, renames only itself, and a quick start's folder is named by its id.
+    private static string RenamedPath(string path, string name)
     {
-        string folder = FolderOf(path);
-        string stem = Path.GetFileName(path)[..^MachineFile.Extension.Length];
-        string newStem = FileName(name);
-        bool recent = PathComparer.Equals(Path.GetDirectoryName(folder) ?? "", Path.GetFullPath(RecentFolder));
-        string newFolder = !recent && PathComparer.Equals(Path.GetFileName(folder), stem)
-            ? Path.Join(Path.GetDirectoryName(folder), newStem)
-            : folder;
+        string fileName = Path.GetFileName(path);
+        if (!fileName.EndsWith(MachineFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException($"{path} is not a machine file ({MachineFile.Extension}).");
+        }
 
+        string folder = FolderOf(path);
+        string stem = fileName[..^MachineFile.Extension.Length];
+        string newStem = FileName(name);
+        bool ownFolder = string.Equals(Path.GetFileName(Path.GetDirectoryName(folder)), "Machines", StringComparison.OrdinalIgnoreCase)
+            && PathComparer.Equals(Path.GetFileName(folder), stem);
+
+        string newFolder = ownFolder ? Path.Join(FolderOf(folder), newStem) : folder;
         string renamed = Path.Join(newFolder, newStem + MachineFile.Extension);
 
         // A new name that differs only in case is the same file and folder on Windows and macOS.
@@ -505,35 +564,50 @@ internal sealed class MachineLibrary
         return renamed;
     }
 
-    // Renames a machine's file, then its folder; gives where the file is now.
-    private static string Rename(string path, string renamed)
+    // Renames a machine's file, then its folder, putting the file back when the folder cannot be renamed.
+    private static void Rename(string path, string renamed)
     {
         string folder = FolderOf(path);
         string newFolder = FolderOf(renamed);
         string inFolder = Path.Join(folder, Path.GetFileName(renamed));
-        File.Move(path, inFolder);
+        Move(File.Move, path, inFolder);
         if (!string.Equals(folder, newFolder, StringComparison.Ordinal))
         {
             try
             {
-                Directory.Move(folder, newFolder);
+                Move(Directory.Move, folder, newFolder);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 // The folder is in use or cannot be renamed: the file keeps its old name too, so the two stay alike.
-                File.Move(inFolder, path);
+                Move(File.Move, inFolder, path);
                 throw;
             }
         }
+    }
 
-        return renamed;
+    // Moves a file or folder; one renamed only in case goes by a name of its own first, as a system whose names ignore
+    // case may take the two for one.
+    private static void Move(Action<string, string> move, string from, string to)
+    {
+        if (string.Equals(from, to, StringComparison.Ordinal)) { return; }
+        if (!string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+        {
+            move(from, to);
+            return;
+        }
+
+        string between = $"{to}.{Guid.NewGuid():N}.renaming";
+        move(from, between);
+        move(between, to);
     }
 
     // The folder a full path is in.
     private static string FolderOf(string path) =>
         Path.GetDirectoryName(path) ?? throw new ArgumentException($"{path} is not in a folder.");
 
-    // Moves a folder with all it holds, copying across volumes, as local data and a data folder may be on two drives.
+    // Moves a folder with all it holds, copying when it cannot simply be moved, as local data and a data folder may be on
+    // two volumes, whatever their paths' roots say.
     private static void MoveFolder(string from, string to)
     {
         Directory.CreateDirectory(FolderOf(to));
@@ -542,13 +616,34 @@ internal sealed class MachineLibrary
             Directory.Move(from, to);
             return;
         }
-        catch (IOException) when (!Directory.Exists(to) && Path.GetPathRoot(from) != Path.GetPathRoot(to))
+        catch (IOException) when (!Directory.Exists(to))
         {
-            // Another volume: copied, then the quick start's folder goes.
+            // Another volume, most likely: copied below.
         }
 
-        Copy(from, to);
-        Directory.Delete(from, recursive: true);
+        // Renamed beside itself first, which fails while any file in it is open, so a copy is never left beside a quick
+        // start that could not go; a copy that fails is taken away and the quick start put back.
+        string leaving = $"{from}.{Guid.NewGuid():N}.leaving";
+        Directory.Move(from, leaving);
+        try
+        {
+            Copy(leaving, to);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            try
+            {
+                if (Directory.Exists(to)) { Directory.Delete(to, recursive: true); }
+            }
+            finally
+            {
+                Directory.Move(leaving, from);
+            }
+
+            throw;
+        }
+
+        Directory.Delete(leaving, recursive: true);
 
         static void Copy(string from, string to)
         {

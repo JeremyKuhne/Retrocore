@@ -224,6 +224,21 @@ internal sealed partial class RecoveryJournal
         : throw new ArgumentException("recoveryId is letters, digits, - and _, at most 64.");
 
     /// <summary>
+    ///  Gets whether a session holds a machine's journal now, as a running machine's does: its lock stays taken past a
+    ///  glance.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <returns>Whether it is in use; false when it has no journal.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    internal static bool InUse(string id)
+    {
+        string folder = FolderOf(id);
+        if (!Directory.Exists(folder)) { return false; }
+        using FileStream? held = Take(folder, GlanceMilliseconds);
+        return held is null;
+    }
+
+    /// <summary>
     ///  Gets whether a text can be a recovery id, which names a journal's folder: ASCII letters, digits, <c>-</c> and
     ///  <c>_</c>, at most 64.
     /// </summary>

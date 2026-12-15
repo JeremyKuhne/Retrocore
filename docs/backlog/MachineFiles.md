@@ -161,8 +161,8 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
 - `id` is the machine's own, made when it is created and kept through renames; a copied machine gets a new id the first
   time Retrocore sees both copies. It **is the machine's recovery id**: a host launching the file reads it there and
   uses it as today's `recoveryId`, so the journal (`Recovery\<id>\`) and a built disk's history, whose id is made from
-  the recovery id and the drive, carry on. A machine moved from a launch configuration or from Retrocore Desktop keeps
-  the recovery id it had, whatever its form (a GUID, or `desktop-` and one), so nothing its journal or history kept is
+  the recovery id and the drive, carry on. A machine saved from a launch configuration or from a quick start keeps the
+  recovery id it had, whatever its form (a GUID, or `desktop-` and one), so nothing its journal or history kept is
   lost; a new machine's is a GUID. An id is what a journal takes today: ASCII letters, digits, `-` and `_`, at most 64.
 - The history is not keyed by the machine: a disk's history follows its image's path into any machine that loads it
   (`MediaActions.HistoryId`), and only a built disk's belongs to its machine.
@@ -327,10 +327,11 @@ and the clock show and change them. The extension keeps the two in step at the u
   anything; those wait until saved or discarded.
 - **Retrocore Desktop** ([its plan](Desktop.md)) opens `.machine.retrocore` files, by file association and from its own
   list of the data folders' machines and the recent quick starts, and writes them as the debug host does. Its Start
-  Machine is a quick start. Its one machine and the machines it sets aside become recent quick starts
-  ([decided 2026-12-11](#decided-2026-12-11)), each with its recovery id, so `desktop.machine`, `machineState`,
-  `recoveryId` and `setAside` leave `settings.json`, and a machine shown again is one of them rather than a `--machine`
-  start's match.
+  Machine is a quick start, and so are the machine it shows and those it sets aside
+  ([decided 2026-12-11](#decided-2026-12-11)), each with its recovery id, in place of `desktop.machine`,
+  `machineState`, `recoveryId` and `setAside` in `settings.json`, which are not carried over
+  ([decided 2026-12-14](#decided-2026-12-14)); a machine shown again is one of them rather than a `--machine` start's
+  match.
 - **AppleSharp** did not move onto machine files: it was retired on 2026-12-13
   ([decided 2026-12-11](#decided-2026-12-11)).
 
@@ -456,10 +457,10 @@ its recovery id, and offers to add `machineFile` to the configuration, which mak
    default lock, and inserting from a library. Done when a library of a few hundred images browses without reading
    them, inserting a disk finds it by title, and a locked library's disk loads locked.
 6. **Retrocore Desktop.** Opening and writing machine files, the file association, its list of machines and recent
-   quick starts, its machines moved out of `settings.json` with their recovery ids, and the shared `media` settings,
-   which give it a history setting of its own. This is its plan's [phase 3](Desktop.md#phase-3-machine-files-and-media)
-   for machine files. Its machines and those it sets aside are recent quick starts, with **Save as Machine...**; the old
-   `desktop` keys are not read ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in VS Code opens
+   quick starts, and the shared `media` settings, which give it a history setting of its own. This is its plan's
+   [phase 3](Desktop.md#phase-3-machine-files-and-media) for machine files. Its machines and those it sets aside are
+   recent quick starts rather than `settings.json`'s, with **Save as Machine...**; the old `desktop` keys are not read
+   ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in VS Code opens
    and runs in Retrocore Desktop with its unsaved media, and the reverse.
 7. **ROM libraries.** Finding dumps by hash before `RETROCORE_CACHE`. Done when a machine whose dumps are only in a
    ROM library, under other names, starts with them, and a launch's explicit paths still win.

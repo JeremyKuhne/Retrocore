@@ -20,7 +20,7 @@ namespace Retrocore.Desktop;
 ///  Display and Sound with the display panel's options. Each action is the extension's, from Switch Machine and Add
 ///  Card to Insert Media and Save Disk As.
 /// </summary>
-internal sealed class MachinePane : ScrollViewer
+internal sealed partial class MachinePane : ScrollViewer
 {
     // The icons of the Machine section's rows, by hardware id, when the row is not a slot.
     private static readonly Dictionary<string, string> s_hardwareIcons = new()
@@ -59,9 +59,23 @@ internal sealed class MachinePane : ScrollViewer
         _settings = settings;
         _machine = new ViewSection("Machine", _machineTree, first: true);
         _drives = new ViewSection("Drives", _driveTree);
+        _machines = new ViewSection("Machines", _machineList) { IsVisible = session.KeepsMachines };
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
-        Content = new StackPanel { Children = { _machine, _drives, new ViewSection("Display and Sound", _display) } };
-        session.Changed += (_, _) => Refresh();
+        Content = new StackPanel
+        {
+            Children =
+            {
+                _machine, _drives, new ViewSection("Display and Sound", _display), _machines
+            }
+        };
+
+        session.Changed += (_, _) =>
+        {
+            RefreshMachines();
+            Refresh();
+        };
+
+        RefreshMachines();
         Refresh();
     }
 
@@ -98,7 +112,7 @@ internal sealed class MachinePane : ScrollViewer
         _driveTree.Show(DriveRows(rows, loose));
         _machine.SetActions(
             _session.Running ? [] : [new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine())],
-            [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())]]);
+            [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
 
         _machine.SetMessage(_session.Problems.Count == 0 ? null : $"{_session.Name} could not be fully set up: {string.Join(" ", _session.Problems)}");
         foreach (string note in _session.TakeOutputNotes()) { _window.Notify($"Retrocore: {note}", "warning"); }
@@ -196,9 +210,9 @@ internal sealed class MachinePane : ScrollViewer
                 Tooltip = tooltip,
                 State = TreeState.Expanded,
                 Children = children,
-                Inline = running
+                Inline = [.. ShownStar(), .. running
                     ? [new("debug-restart", "Restart", () => _ = Release("Restart", _session.Restart, keeping: true)), new("debug-stop", "Stop", () => _ = Stop())]
-                    : [new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine()), new("play", "Start This Machine", () => Try(_session.Start))],
+                    : (TreeAction[])[new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine()), new("play", "Start This Machine", () => Try(_session.Start))]],
             },
         ];
 
@@ -1130,7 +1144,8 @@ internal sealed class MachinePane : ScrollViewer
 
         QuickPickItem<CatalogMachine>? picked = await _window.Pick(items, "Switch Machine", "Which machine to set up?");
         if (picked?.Value is not { } chosen) { return; }
-        await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen), saved: null));
+        // The machine shown keeps its changed disks and tapes in its journal, set aside, unless it is kept nowhere.
+        await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen)), keeping: _session.KeepsMachines);
     }
 
     private async Task StartMachine()
@@ -1196,9 +1211,9 @@ internal sealed class MachinePane : ScrollViewer
         if (configuration is null) { return; }
         await Release("starting another machine", () =>
         {
-            _session.Switch(configuration, saved: null);
+            _session.Switch(configuration);
             _session.Start();
-        });
+        }, keeping: _session.KeepsMachines);
     }
 
     private async Task ResetSaved()
@@ -1415,13 +1430,20 @@ internal sealed class MachinePane : ScrollViewer
                 if (tape) { _settings.TapeSpeed = mode; }
                 else { _settings.DiskSpeed = mode; }
                 string option = tape ? "tapeSpeed" : "diskSpeed";
+                _session.Host.SetMediaSpeed(tape, mode);
                 if (MediaSpeedPolicy.LaunchMode(_session.Configuration, tape) is not null)
                 {
-                    _session.Configuration[option] = MediaSpeedPolicy.Name(mode);
+                    try
+                    {
+                        _session.KeepOption(option, MediaSpeedPolicy.Name(mode));
+                    }
+                    catch (InvalidOperationException exception)
+                    {
+                        _window.Notify($"Retrocore: {exception.Message}");
+                    }
                 }
 
-                _session.Host.SetMediaSpeed(tape, mode);
-                _session.Keep();
+                _settings.Save();
             };
 
             _display.Children.Add(Options.Row(tape ? "Tape speed" : "Disk speed", media, MediaHelp));

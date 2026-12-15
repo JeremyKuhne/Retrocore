@@ -415,9 +415,10 @@ id, the PC that wrote it, the journal's revision, the copy the journal came from
 machine file would give it. The language server copies them when a host says a machine file's session ended
 (`retrocore/machines/mirror`, which the extension sends as the session ends unless its language server is turned off,
 showing why when the copy was left for a reason the person can act on), after the off machine changes the machine, and
-after a crashed session is recovered or discarded; only once the session ended cleanly, and never for a machine in a git
-repository, one whose folder holds another machine file, a quick start, or when `settings.json`'s `media.mirrorUnsaved`
-is false or the file cannot be read. A journal that keeps nothing leaves no `Unsaved` folder, or a copy that names
+after a crashed session is recovered or discarded; Retrocore Desktop copies its machine's after a clean stop, a change
+while off, a recovery decision or a discard, when it shows another machine, and as it closes, which waits for the copy;
+only once the session ended cleanly, and never for a machine in a git repository, one whose folder holds another machine
+file, a quick start, or when `settings.json`'s `media.mirrorUnsaved` is false or the file cannot be read. A journal that keeps nothing leaves no `Unsaved` folder, or a copy that names
 nothing where there was one. On another PC that keeps no unsaved media of its own for the machine, or only those the
 copy came from, the launch, or the off machine, makes the journal from the copy once all its files have arrived as their
 hashes say, each image found by its reference, and the machine starts with its media changed; a copy of nothing lets
@@ -497,7 +498,8 @@ workspace only and is never written to the file; a VS Code user value the settin
 file nor replaced from it, while a value in the file it cannot be is read as none, VS Code's default; and the file keeps
 everything else it holds. The language server reads and writes the file (`retrocore/settings/get` and
 `retrocore/settings/set`, holding `settings.json.lock` while it writes, as Retrocore Desktop does), so with the language
-server off the two are not kept in step.
+server off the two are not kept in step. Retrocore Desktop reads `media.history` as it starts, and its Settings view's
+**History** and **History size** write it.
 
 A drive's `media` has `history`: `{ enabled, own, id }`, whether its disk keeps a history, the disk's own choice (null
 to follow the setting) and the history's id. `retro/mediaHistory` (and the language server's
@@ -670,6 +672,19 @@ machine file yet is saved as one first, as Save as Machine... saves it. As the e
 file's journal is offered by the `machineFile` its `session.json` names, when the file still has its id, whichever
 workspace launched it; a file kept or renamed since is found where this workspace last saw it, and in another
 workspace, only once it is started again.
+
+Retrocore Desktop ([MachineSession.cs](../src/Retrocore.Desktop/MachineSession.cs)) shows one machine file at a time:
+the one it is given (`retrocore-desktop <file>`, the command its file association runs on Windows), else the one it
+showed last, else a new quick start of the Apple IIe; local data's `desktop.json` names it and the machines set aside.
+**Start Machine**, **Switch Machine** and `--machine` make a new recent quick start; the one left is set aside while its
+journal keeps anything, offered as the app starts with **Show It** and **Discard**. Off, a setting is written into the
+file's options and the cards and media into its state, as the extension's off machine writes them. Its pane's
+**Machines** section lists what the Machines view lists but the workspace's files: **Starred**, each data folder's
+`Machines` and **Recent**, each with its star; clicking one shows it, and its menu has **Show This Machine** and, for a
+quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`), shown
+and off or set aside. The section's title bar has **Open Machine File...** and **Refresh**, and the Machine section's
+**...** menu has Open Machine File... and Save as Machine... too. The machine's row has the star, as the Machine view's
+does.
 
 VS Code opens Run and Debug as a session starts and when it breaks (its `debug.openDebug` setting). When that
 takes the sidebar from the Retrocore views within a moment of a Retrocore session starting or stopping, the

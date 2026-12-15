@@ -76,7 +76,7 @@ internal static class Tour
             {
                 window.ShowView(settings: false);
                 if (Application.Current is { } application) { application.RequestedThemeVariant = ThemeVariant.Dark; }
-                session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "trs80-model1-level2")), saved: null);
+                session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "trs80-model1-level2")));
                 session.Start();
             }),
 
@@ -157,7 +157,7 @@ internal static class Tour
             ("14-fit-zoom-out", () => window.ZoomTo(DesktopSettings.MinimumZoom)),
             ("15-fit-apple2", () =>
             {
-                session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines[0]), saved: null);
+                session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines[0]));
                 session.Start();
                 window.ZoomTo(DesktopSettings.MaximumZoom);
             }),

@@ -1162,7 +1162,8 @@ After the reviews:
      are done: the history keeps what the last run changed of one, with a notice (phase 5), and a built disk still
      loads locked. In Retrocore Desktop: a recovery id per machine once it keeps more
      than one (its machines become recent quick starts, each with its recovery id, in place of `desktop.machine`,
-     `machineState`, `recoveryId` and `setAside`: [decided 2026-12-11](MachineFiles.md#decided-2026-12-11)); and a
+     `machineState`, `recoveryId` and `setAside`: [decided 2026-12-11](MachineFiles.md#decided-2026-12-11); built
+     2026-12-15 with machine files' sixth phase); and a
      crash test that ends the app's process rather than letting go of the journal in process, which needs a way to run
      the app without a display.
 5. **The history.** The chunk store with its lock and grace window, thinning to a target, the History rows, Compare, the
@@ -1242,8 +1243,8 @@ After the reviews:
    files](MachineFiles.md#phases)' fourth phase. A machine file's id becomes the recovery id its launches use, with
    machine files' second and third phases. Retrocore Desktop's machines become recent quick starts, each with its
    recovery id, in place of `desktop.machine`, `machineState`, `recoveryId` and `setAside`, which are not carried over
-   ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)), with machine files' sixth phase; a library's lock comes
-   with their fifth. **Mirror built 2026-12-15**, with machine files' fourth phase: the language server copies a cleanly
+   ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)), with machine files' sixth phase, built 2026-12-15; a library's
+   lock comes with their fifth. **Mirror built 2026-12-15**, with machine files' fourth phase: the language server copies a cleanly
    stopped machine file's journal into its `Unsaved\` folder as VS Code's session ends, and a launch on another PC takes
    it in ([the rules](MachineFiles.md#whose-a-copy-is-and-what-a-crash-leaves)).
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.

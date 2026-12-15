@@ -9,7 +9,8 @@ to check on a local display, and [phase 2](#phase-2-the-views-as-the-extension-h
 phase 1's library. "Retrocore Desktop" is a working name. The [decisions](#decisions-agreed-2026-11-14) were agreed on
 2026-11-14. On 2026-12-11, [phase 1](#phase-1-the-shared-host-library)'s library was made the next step, before machine
 files' first phase, and AppleSharp was to be retired ([decided](#decided-2026-12-11)), which was done on 2026-12-13;
-the library, `Retrocore.Hosting`, was built on 2026-12-13.
+the library, `Retrocore.Hosting`, was built on 2026-12-13. [Phase 3](#phase-3-machine-files-and-media)'s machine files
+were built on 2026-12-15.
 
 ## Why
 
@@ -241,8 +242,8 @@ What the extension's views and panel do, the desktop app does, with the extensio
 | Switch Machine, the off machine's settings (changed while off, keeping the cards and media added, as `changesFrom` does), Start This Machine, Start Machine, Reset Saved Machine | The same, with the catalog ported from `machines.ts`; the machine starts and stops in the window, Restart and Stop being the machine row's actions while it runs (the debug toolbar's in VS Code); Start Machine starts it with a disk, a tape, a cartridge or an executable ([phase 3](#phase-3-machine-files-and-media)) |
 | Add Card and Remove Card, a card's switches as check boxes | The same, through `HardwareAction`, with the cards `hardware.ts` offers |
 | The Drives view: controllers, drives with their summary, details and activity colours, Insert Media, Record to, Eject, Write Protect, Allow Writes, Save to Its Image, Save Disk As | The same, through `DeviceAction`, with the system's file pickers |
-| The saved machine, restored when it starts again | Kept in `settings.json` under `desktop.machine` and `desktop.machineState` until machine files make it a recent quick start; a recording is a changed tape, which switching and resetting the saved machine ask about as they do a changed disk; the Model 100's RAM image is written when it stops or the app closes, and at the journal's checkpoints once it has changed, as a debug session's is |
-| The recovery journal: checkpoints, the stop notice, a crash offered as the app starts, and the off machine's kept disks | The same journal (`desktop.recoveryId` names it): changed disks and tapes are kept as the machine runs, stops and the app closes, and are back in their drives, changed, the next time; Stop, Restart and closing ask only about a disk the journal cannot keep; a run that did not end cleanly is offered as the app starts, the machine waiting off, with **Recover**, **Review** and **Discard**; a drive's row says `kept from the last run` and how its disk is kept, and is marked `⚠ recovery behind` when its journal cannot keep up; a `--machine` start of another machine sets the one kept aside with its journal (`desktop.setAside`), offered as the app starts with **Show It** and **Discard** until the person decides ([the media plan](MediaPersistence.md#phases)) |
+| The saved machine, restored when it starts again | Kept in its machine file's `state`, as the debug host keeps it, the app's own machines being recent quick starts ([phase 3](#phase-3-machine-files-and-media)); a recording is a changed tape, which switching and resetting the saved machine ask about as they do a changed disk; the Model 100's RAM image is written when it stops or the app closes, and at the journal's checkpoints once it has changed, as a debug session's is |
+| The recovery journal: checkpoints, the stop notice, a crash offered as the app starts, and the off machine's kept disks | The same journal, named by the machine file's id: changed disks and tapes are kept as the machine runs, stops and the app closes, and are back in their drives, changed, the next time; Stop, Restart and closing ask only about a disk the journal cannot keep; a run that did not end cleanly is offered as the app starts, the machine waiting off, with **Recover**, **Review** and **Discard**; a drive's row says `kept from the last run` and how its disk is kept, and is marked `⚠ recovery behind` when its journal cannot keep up; showing another machine sets the one kept aside with its journal (local data's `desktop.json`), offered as the app starts with **Show It** and **Discard** until the person decides ([the media plan](MediaPersistence.md#phases)) |
 | The panel's keys: Ctrl (latched), Ctrl-C, Ctrl-Reset, Esc, Open and Closed (or Solid) Apple, the II's game-port buttons, Break, Clear, Hold, F1, F2, Reset, Clear Screen | The status bar's keys, by machine, with the panel's tooltips, and its keyboard hint on the keyboard icon |
 | Ctrl+F12 or Ctrl+Break to reset, the Alt keys for the Apple keys, Shift+Insert and right-click to paste (at the machine's typing pace) | The same on the screen |
 | The mouse card: a click captures the pointer, Esc lets it go | The pointer over the picture is the mouse, mapped onto the bounds the program set: no capture, no Esc, and no platform calls |
@@ -261,8 +262,6 @@ Not yet here, each needing more than these views:
 
 - **The Memory row** and its banks, which open Retrocore Memory, an editor of its own.
 - **Opening the BASIC program**, which edits it in an editor; the row shows its summary.
-- **The star** on the machine's row, which belongs with the Machines view
-  ([machine files' phase 3](MachineFiles.md#phases)).
 - **Game controllers**: the game port reads none yet, so it says "Controllers off".
 - **The beam overlay**, which marks the beam while a debugger has the machine stopped, and so has nothing to show
   here.
@@ -281,6 +280,18 @@ plans' phases land. This is where the two hosts are tested against each other. I
 recent quick starts, any of which **Save as Machine...** moves into a data folder ([decided 2026-12-11](#decided-2026-12-11)); its old
 settings' machines are not carried over ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)). Machine files'
 [sixth phase](MachineFiles.md#phases) says when that is done.
+
+**Machine files, built 2026-12-15.** The app opens and writes machine files as machine files'
+[sixth phase](MachineFiles.md#phases) describes it: the file it is given (the file association's open command), else
+the one it showed last, set up through `MachineFileStart` with its recovery journal; Start Machine, Switch Machine and
+`--machine` make recent quick starts; machines left with kept media are set aside (local data's `desktop.json`); the
+`Unsaved\` mirror after a clean stop and as it closes; the pane's **Machines** section, with stars, **Show This
+Machine**, **Open Machine File...** and **Save as Machine...**, the star also on the machine's row; the media history's
+settings in the Settings view; and, on Windows, the published app's association for the user. Not here yet: the
+association on Linux and macOS, which comes with their packages ([phase 4](#phase-4-linux-and-macos)); inserting from
+a library, machine files' [fifth phase](MachineFiles.md#phases); `mirrorUnsaved` and the data folders' locations,
+which only `settings.json` and `locations.json` set; and the window's title, which still names the model rather than
+the machine.
 
 **Starting a machine with media, built 2026-12-05.** Start Machine asks, after the machine, what to start it with, as
 the extension's second quick pick does: **Just the machine**, then **An executable**, **A cartridge**, **A disk image**

@@ -1,0 +1,408 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Desktop;
+using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
+using Retrocore.Media;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Retrocore Desktop on machine files, as the machine files plan's sixth phase has it: a machine made in VS Code opens
+///  and runs in the app with its unsaved media, and the reverse, through the shared Hosting code; another PC's copy of a
+///  machine's folder starts with its unsaved media; the app's machines are recent quick starts, and its settings are
+///  written into the machine's file.
+/// </summary>
+[TestClass]
+public sealed class DesktopMachineFileTests
+{
+    private static string s_root = "";
+
+    // The Disk II drive the WOZ is in.
+    private const string Drive = "disk1";
+
+    /// <summary>
+    ///  Makes the tests' folder.
+    /// </summary>
+    /// <param name="context">The test context.</param>
+    [ClassInitialize]
+    public static void Initialize(TestContext context)
+    {
+        _ = context;
+        s_root = Path.Join(Path.GetTempPath(), $"retrocore-desktop-files-{Environment.ProcessId}");
+        Directory.CreateDirectory(s_root);
+    }
+
+    /// <summary>
+    ///  Removes the tests' folder.
+    /// </summary>
+    [ClassCleanup]
+    public static void Cleanup() => Directory.Delete(s_root, recursive: true);
+
+    /// <summary>
+    ///  A machine made in VS Code, in a data folder, whose debug session changed its disk and ended, opens in the app
+    ///  with the disk in its drive, changed, and runs with it; stopped, the app copies its unsaved media beside its file.
+    /// </summary>
+    [TestMethod]
+    public void AMachineMadeInVsCodeRunsInTheDesktopWithItsUnsavedMedia()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string woz = Woz("vscode.woz");
+        string path = DataFolderMachine(user, "Work", woz);
+
+        // VS Code's debug session of the machine file: the disk is locked, a change to its image, and the session ends.
+        using (DapTestClient client = new())
+        {
+            client.Request("initialize", Speaking());
+            client.Request("launch", new JsonObject { ["machineFile"] = path, ["stopOnEntry"] = true });
+            JsonObject protect = Speaking();
+            protect["id"] = Drive;
+            protect["action"] = "writeProtect";
+            protect["writeProtected"] = true;
+            client.Request("retro/device", protect);
+            client.Request("disconnect", []);
+        }
+
+        using (MachineSession session = Open(user, path))
+        {
+            session.MachineFile.Should().Be(path);
+            session.Name.Should().Be("Work");
+            DeviceState off = State(session);
+            off.Kept.Should().BeTrue("the debug session's journal kept the disk, under the file's id");
+            Media(off).Changed.Should().BeTrue();
+            Media(off).WriteProtected.Should().BeTrue();
+
+            session.Start();
+            Media(State(session)).WriteProtected.Should().BeTrue("the machine runs with the disk as VS Code left it");
+            session.Stop();
+            session.WaitForMirrors(TimeSpan.FromSeconds(30)).Should().BeTrue();
+            session.TakeOutputNotes().Should().BeEmpty();
+        }
+
+        string unsaved = Path.Join(Path.GetDirectoryName(path), UnsavedMirror.FolderName, UnsavedMirror.FileName);
+        File.Exists(unsaved).Should().BeTrue("a clean stop copies the unsaved media beside the machine file");
+        (Read(unsaved)["disks"] as JsonArray ?? []).Select(disk => disk?["drive"]?.GetValue<string>()).Should().Equal(Drive);
+        user.Machines.MachineFile.Should().Be(path, "the app shows the machine it opened the next time it starts");
+    }
+
+    /// <summary>
+    ///  A machine the app started, a recent quick start, whose disk it changed and stopped, launches in VS Code's debug
+    ///  host from its file with the disk changed.
+    /// </summary>
+    [TestMethod]
+    public void AMachineMadeInTheDesktopRunsInVsCodeWithItsUnsavedMedia()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string woz = Woz("desktop.woz");
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
+        configuration["diskImage"] = woz;
+        string path;
+        using (MachineSession session = new(user.Settings, user.Machines, named: configuration))
+        {
+            Quiet(session);
+            path = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+            Path.GetDirectoryName(Path.GetDirectoryName(path)).Should().Be(new MachineLibrary(user.Places).RecentFolder, "the app's machine is a recent quick start");
+            MachineFile file = MachineFile.Read(path);
+            file.Machine.Should().Be("apple2-iie-enhanced");
+            (file.Run?.Kind).Should().Be("disk");
+            (file.Run?.Path).Should().Be(woz);
+
+            session.Start();
+            session.Device(Drive, "writeProtect", new JsonObject { ["writeProtected"] = true });
+            session.Stop();
+        }
+
+        File.Exists(Path.Join(Path.GetDirectoryName(path), UnsavedMirror.FolderName)).Should().BeFalse("a quick start, in local data, is not copied");
+        using DapTestClient client = new();
+        client.Request("initialize", Speaking());
+        client.Request("launch", new JsonObject { ["machineFile"] = path, ["stopOnEntry"] = true });
+        JsonObject media = Device(client.Request("retro/devices", []), Drive)["media"] as JsonObject ?? [];
+        media.Bool("changed").Should().BeTrue("the debug host has the disk the app's journal kept: " + media.ToJsonString());
+        media.Bool("writeProtected").Should().BeTrue();
+        client.Request("disconnect", []);
+    }
+
+    /// <summary>
+    ///  A machine's folder copied to another PC, which has no journal for it, opens in the app there with the unsaved
+    ///  media its folder brings, changed.
+    /// </summary>
+    [TestMethod]
+    public void ACopiedMachineOpensInTheDesktopWithItsUnsavedMedia()
+    {
+        DesktopUser first = DesktopUser.In(s_root);
+        string woz = Woz("copied.woz");
+        string path = DataFolderMachine(first, "Shared", woz);
+        string id = MachineFile.Read(path).Id;
+        using (MachineSession session = Open(first, path))
+        {
+            session.Start();
+            session.Device(Drive, "writeProtect", new JsonObject { ["writeProtected"] = true });
+            session.Stop();
+        }
+
+        // The app closing waited for the copy.
+        string folder = Path.GetDirectoryName(path) ?? throw new InvalidOperationException("No folder.");
+        File.Exists(Path.Join(folder, UnsavedMirror.FolderName, UnsavedMirror.FileName)).Should().BeTrue();
+
+        // Another PC: a user of its own, with the machine's folder, and no journal for it.
+        DesktopUser second = DesktopUser.In(s_root);
+        string copied = Path.Join(s_root, $"copied-{Guid.NewGuid():N}", "Shared");
+        Copy(folder, copied);
+        Directory.Delete(RecoveryJournal.FolderFor(id), recursive: true);
+
+        using MachineSession other = Open(second, Path.Join(copied, Path.GetFileName(path)));
+        other.Problems.Should().Contain(problem => problem.Contains("taken from its Unsaved folder", StringComparison.Ordinal));
+        DeviceState state = State(other);
+        Media(state).Changed.Should().BeTrue("the copy's media are this PC's journal's now");
+        Media(state).WriteProtected.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A setting changed while the machine is off, a card added and a disk put in are written into its machine file,
+    ///  keeping its id;
+    ///  the app sets the machine up from the file the next time.
+    /// </summary>
+    [TestMethod]
+    public void TheMachineFileKeepsTheSettingsAndMediaChanged()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        JsonObject plus = MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus"));
+        CatalogMachine catalog = MachineCatalog.Find(plus) ?? throw new InvalidOperationException("No catalog machine.");
+        MachineChoice choice = catalog.Choices.First(candidate => candidate.Option == "ramKilobytes");
+        object value = choice.Values.First(candidate => !Equals(candidate.Value, choice.Default)).Value;
+        string woz = Woz("kept.woz");
+        string path;
+        string id;
+        using (MachineSession session = new(user.Settings, user.Machines, named: plus))
+        {
+            Quiet(session);
+            path = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+            id = MachineFile.Read(path).Id;
+            session.SetSetting(choice, value);
+            session.Hardware("slot6", new JsonObject { ["action"] = "addDiskII", ["sectors"] = 16 });
+            session.Device(Drive, "insert", new JsonObject { ["path"] = woz });
+        }
+
+        MachineFile file = MachineFile.Read(path);
+        file.Id.Should().Be(id);
+        JsonNode.DeepEquals(file.Options?[choice.Option], MachineCatalog.Node(value)).Should().BeTrue(file.ToText());
+        (file.State?["cards"]?["6"]?.GetValue<string>()).Should().Be("diskII16", file.ToText());
+        (file.State?["media"]?[Drive]?["path"]?.GetValue<string>()).Should().Be(woz, file.ToText());
+
+        using MachineSession again = new(user.Settings, user.Machines);
+        Quiet(again);
+        again.MachineFile.Should().Be(path);
+        MachineCatalog.Value(choice, again.Configuration).Should().Be(value);
+        (Media(State(again)).Label ?? "").Should().Contain(Path.GetFileName(woz));
+    }
+
+    /// <summary>
+    ///  The machine the app kept in <c>settings.json</c> before machine files is not read: the app starts with a new quick
+    ///  start, and its settings no longer hold the old keys once written.
+    /// </summary>
+    [TestMethod]
+    public void TheOldDesktopKeysAreNotRead()
+    {
+        string root = Path.Join(s_root, $"old-{Guid.NewGuid():N}");
+        DesktopUser blank = DesktopUser.In(root);
+        Directory.CreateDirectory(Path.GetDirectoryName(blank.Places.Settings) ?? root);
+        File.WriteAllText(blank.Places.Settings, """
+            {
+              "desktop": {
+                "theme": "dark",
+                "machine": { "name": "Old", "machine": "apple2", "model": "iiplus" },
+                "recoveryId": "desktop-0123456789abcdef0123456789abcdef",
+                "setAside": [ { "recoveryId": "desktop-fedcba9876543210fedcba9876543210", "machine": { "machine": "apple2" } } ]
+              }
+            }
+            """);
+
+        DesktopUser user = blank with { Settings = DesktopSettings.Load(blank.Places.Settings) };
+        user.Settings.ThemeName.Should().Be("dark");
+        using (MachineSession session = new(user.Settings, user.Machines))
+        {
+            Quiet(session);
+            session.Name.Should().Be("Apple IIe (enhanced)", "the old machine is not carried over");
+            MachineFile.Read(session.MachineFile ?? "").Id.Should().NotStartWith("desktop-");
+            session.SetAside.Should().BeEmpty();
+        }
+
+        user.Settings.Save().Should().BeTrue();
+        JsonObject desktop = Read(user.Places.Settings)["desktop"] as JsonObject ?? [];
+        desktop.ContainsKey("machine").Should().BeFalse();
+        desktop.ContainsKey("recoveryId").Should().BeFalse();
+        desktop.ContainsKey("setAside").Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Save as Machine... on the quick start shown moves it, with its journal's changed disk, into the default data
+    ///  folder, where it is shown from, listed and copied beside its file; it keeps its id.
+    /// </summary>
+    [TestMethod]
+    public void SaveAsMachineKeepsTheQuickStartShown()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
+        configuration["diskImage"] = Woz("saved.woz");
+        using MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        Quiet(session);
+        string quick = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        string id = MachineFile.Read(quick).Id;
+        session.Start();
+        session.Device(Drive, "writeProtect", new JsonObject { ["writeProtected"] = true });
+        session.Invoking(running => running.SaveAsMachine(quick, "Kept")).Should().Throw<InvalidOperationException>("a running machine's file is not moved");
+        session.Stop();
+
+        string moved = session.SaveAsMachine(quick, "Kept");
+        File.Exists(quick).Should().BeFalse();
+        session.MachineFile.Should().Be(moved);
+        session.IsQuickStart(moved).Should().BeFalse();
+        Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(moved))).Should().Be("Machines", "it is in the default data folder's Machines folder");
+        MachineFile.Read(moved).Id.Should().Be(id);
+        session.Name.Should().Be("Kept");
+        Media(State(session)).WriteProtected.Should().BeTrue("the machine keeps its changed disk");
+        user.Machines.MachineFile.Should().Be(moved, "the app shows it the next time");
+
+        JsonObject list = session.ListMachines();
+        (list["recent"] as JsonArray ?? []).Should().BeEmpty();
+        (list["dataFolders"] as JsonArray ?? []).OfType<JsonObject>().SelectMany(folder => folder["machines"] as JsonArray ?? [])
+            .Select(entry => entry?["path"]?.GetValue<string>()).Should().Contain(moved);
+
+        session.WaitForMirrors(TimeSpan.FromSeconds(30)).Should().BeTrue();
+        File.Exists(Path.Join(Path.GetDirectoryName(moved), UnsavedMirror.FolderName, UnsavedMirror.FileName))
+            .Should().BeTrue("a data folder's machine copies its unsaved media beside its file");
+    }
+
+    /// <summary>
+    ///  Save as Machine... on a quick start set aside moves it, and the app offers it from where it is now.
+    /// </summary>
+    [TestMethod]
+    public void SaveAsMachineKeepsAQuickStartSetAside()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
+        configuration["diskImage"] = Woz("aside.woz");
+        using MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        Quiet(session);
+        string quick = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        session.Start();
+        session.Device(Drive, "writeProtect", new JsonObject { ["writeProtected"] = true });
+        session.Stop();
+        session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus")));
+        session.SetAside.Should().ContainSingle();
+
+        string moved = session.SaveAsMachine(quick, "Aside");
+        File.Exists(quick).Should().BeFalse();
+        user.Machines.SetAside.Should().Equal(moved);
+        string id = session.SetAside.Should().ContainSingle().Subject["id"]?.GetValue<string>() ?? "";
+        session.ShowSetAside(id);
+        session.MachineFile.Should().Be(moved);
+        Media(State(session)).WriteProtected.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A star, given by the machine's id, is kept in the roaming settings, and the list shows it.
+    /// </summary>
+    [TestMethod]
+    public void AStarIsListed()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = new(user.Settings, user.Machines);
+        Quiet(session);
+        string id = session.Id ?? throw new InvalidOperationException("No id.");
+        session.Star(id, starred: true);
+        SharedSettings.Starred(user.Places.Settings).Should().Contain(id);
+        (session.ListMachines()["recent"] as JsonArray ?? []).OfType<JsonObject>().Should().ContainSingle()
+            .Which.Bool("starred").Should().BeTrue();
+
+        session.Star(id, starred: false);
+        SharedSettings.Starred(user.Places.Settings).Should().NotContain(id);
+    }
+
+    /// <summary>
+    ///  Local data a variable names with other separators, as <c>C:/Users/...</c>, still names the machine shown as the
+    ///  system names it, so the list finds it shown and the app's next start shows it.
+    /// </summary>
+    [TestMethod]
+    public void TheMachineShownIsNamedAsTheSystemNamesIt()
+    {
+        string root = Path.Join(s_root, $"slashes-{Guid.NewGuid():N}").Replace('\\', '/');
+        RetrocorePlaces places = new(new PlaceFolders(root + "/Roaming", root + "/Local", root + "/Documents", root, _ => null, Directory.Exists));
+        DesktopUser user = new(DesktopSettings.Load(places.Settings), places);
+        using MachineSession session = new(user.Settings, user.Machines);
+        Quiet(session);
+        string shown = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        shown.Should().Be(Path.GetFullPath(shown));
+        user.Machines.MachineFile.Should().Be(shown);
+        session.IsQuickStart(shown).Should().BeTrue();
+    }
+
+    // A new machine in the user's default data folder, as VS Code's New Machine... makes one, booting the WOZ.
+    private static string DataFolderMachine(DesktopUser user, string name, string woz)
+    {
+        JsonObject made = new MachineLibrary(user.Places).Create(new JsonObject
+        {
+            ["name"] = name,
+            ["machine"] = "apple2-iie-enhanced",
+            ["run"] = new JsonObject { ["kind"] = "disk", ["path"] = woz },
+        });
+
+        return made["path"]?.GetValue<string>() ?? throw new InvalidOperationException("No machine made.");
+    }
+
+    // The app opening a machine file, as the file association opens it.
+    private static MachineSession Open(DesktopUser user, string path)
+    {
+        MachineSession session = new(user.Settings, user.Machines, open: path);
+        Quiet(session);
+        return session;
+    }
+
+    // No sound: the tests' machines run at once, and none needs the host's audio device.
+    private static void Quiet(MachineSession session)
+    {
+        session.Host.SoundOn = false;
+        session.Changed += (_, _) => session.Host.SoundOn = false;
+    }
+
+    private static MediaState Media(DeviceState state) => state.Media ?? throw new InvalidOperationException("The drive is empty.");
+
+    private static DeviceState State(MachineSession session) =>
+        session.Host.DeviceStates().FirstOrDefault(device => device.Id == Drive) ?? throw new InvalidOperationException("The machine has no first drive.");
+
+    // A device in retro/devices' answer.
+    private static JsonObject Device(JsonObject devices, string id) =>
+        (devices["devices"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(device => device.String("id") == id)
+            ?? throw new InvalidOperationException($"No device {id}.");
+
+    // An unlocked WOZ of random sectors.
+    private static string Woz(string name)
+    {
+        byte[] bytes = new byte[35 * 16 * 256];
+        new Random(name.Length).NextBytes(bytes);
+        WozDisk disk = DiskIIImage.Load(bytes, "dsk").Disk;
+        disk.IsWriteProtected = false;
+        string path = Path.Join(s_root, $"{Path.GetFileNameWithoutExtension(name)}-{Guid.NewGuid():N}.woz");
+        File.WriteAllBytes(path, disk.Export());
+        return path;
+    }
+
+    private static void Copy(string from, string to)
+    {
+        foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        {
+            string target = Path.Join(to, Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target) ?? to);
+            File.Copy(file, target);
+        }
+    }
+
+    private static JsonObject Read(string path) =>
+        JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? throw new InvalidDataException($"{path} is not an object.");
+
+    // A client that speaks media's answers.
+    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
+}

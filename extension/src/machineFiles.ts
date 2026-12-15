@@ -482,6 +482,19 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             error("there is no machine to save: set one up or start one first. Machines Retrocore's catalog lacks cannot be saved.");
             return undefined;
         }
+        // A launch.json entry that runs what only a launch resolves, such as ${file}, has a run no machine file keeps.
+        if (machine.launch !== undefined) {
+            const workspace = vscode.workspace.workspaceFolders?.find(candidate => candidate.uri.toString() === machine.launch?.folder) ?? folder();
+            const entry = (vscode.workspace.getConfiguration("launch", workspace?.uri).get<Record<string, unknown>[]>("configurations") ?? [])
+                .find(candidate => candidate.type === "retrocore" && candidate.name === machine.launch?.name);
+            const held = new Set(Object.keys(setupConfiguration(machine.setup)));
+            const launchOnly = Object.entries(entry ?? {}).filter(([key, value]) => held.has(key) && typeof value === "string"
+                && /\$\{(?!workspaceFolder\}|workspaceFolderBasename\}|userHome\}|env:)[^}]*\}/.test(value)).map(([key]) => key);
+            if (launchOnly.length !== 0) {
+                error(`${machine.launch.name}'s ${launchOnly.join(", ")} names what only a launch resolves, which a machine file cannot keep: give it a path to save it as a machine.`);
+                return undefined;
+            }
+        }
         const catalog = machineById(machine.setup.machineId);
         const name = await ask(machine.setup.name ?? (catalog === undefined ? "Machine" : setupName(catalog, { ...machine.setup, name: undefined }).replace(/ \(Retrocore\)$/, "")));
         if (name === undefined || name === "") return undefined;

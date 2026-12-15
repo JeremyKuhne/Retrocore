@@ -241,7 +241,7 @@ public sealed class UnsavedMirrorTests
         FromAnotherPc(unsaved);
 
         MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders).Problems
-            .Should().Contain(problem => problem.Contains("keeps other unsaved media of its own"));
+            .Should().Contain(problem => problem.Contains("that the copy did not come from"));
 
         Stop(id, path, Changed(dsk));
         UnsavedMirror.Mirror(path, Places).Should().Be("pending", "this PC ran, but did not take the copy");

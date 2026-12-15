@@ -379,8 +379,8 @@ internal static class UnsavedMirror
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            problems.Add($"The machine's unsaved media were taken from its {FolderName} folder, but that they were "
-                + $"cannot be kept yet: {exception.Message}");
+            problems.Add($"The machine's unsaved media were taken from its {FolderName} folder, but this PC cannot "
+                + $"yet note that they were: {exception.Message}");
 
             return true;
         }
@@ -396,9 +396,9 @@ internal static class UnsavedMirror
                 || shared.Revision != from
                 || RecoveryJournal.CurrentRevision(id) != shared.Journal)
             {
-                problems.Add($"The {FolderName} folder holds unsaved media from another PC, but this PC keeps other "
-                    + "unsaved media of its own for the machine, so they are left there; save or discard this PC's to "
-                    + "take them.");
+                problems.Add($"The {FolderName} folder holds unsaved media from another PC, but this PC's recovery "
+                    + "journal keeps unsaved media for the machine that the copy did not come from, so they are left "
+                    + "there; save or discard this PC's to take them.");
 
                 return false;
             }

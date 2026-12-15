@@ -420,10 +420,10 @@ read. A journal that keeps nothing leaves no `Unsaved` folder, or a copy that na
 another PC that keeps no unsaved media of its own for the machine, or only those the copy came from, the launch, or the
 off machine, makes the journal from the copy once all its files have arrived as their hashes say, each image found by
 its reference, and the machine starts with its media changed; a copy of nothing lets that PC's go. Until a PC takes
-another PC's copy, it never replaces it, and one that keeps other unsaved media of its own says so; a copy taken is not
-copied back until the journal changes. A copy this PC wrote or took before it set the machine's journal aside as
-unreadable is kept, and said, until the set-aside journal is removed; so is an `Unsaved` folder that is not the
-machine's copy or whose `unsaved.json` cannot be read.
+another PC's copy, it never replaces it, and one whose journal keeps unsaved media the copy did not come from says so; a
+copy taken is not copied back until the journal changes. A copy this PC wrote or took before it set the machine's
+journal aside as unreadable is kept, and said, until the set-aside journal is removed; so is an `Unsaved` folder that is
+not the machine's copy or whose `unsaved.json` cannot be read.
 
 A checkpoint waits for a drive that is writing (the Disk II in its write mode, a floppy controller in a write command,
 a recorder recording, a block device just after it wrote a block), letting the machine run, for up to five seconds;

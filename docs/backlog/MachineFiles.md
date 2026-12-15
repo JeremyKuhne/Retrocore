@@ -191,7 +191,9 @@ Known limits, none of which loses media, as each PC's stay in its journal:
   sync makes `Unsaved` again, leaves that copy in `Unsaved.<guid>.old`, which the error names. The other PC keeps its
   journal, and the two PCs then each find the other's copy pending until one saves or discards.
 - A `shared.json` that cannot be written at the take nor at any open before the session's first commit leaves the
-  copy pending, said at each launch, until this PC saves or discards; the journal keeps the media.
+  copy pending, said at each launch while the journal keeps media; once this PC saves or discards them all, the next
+  launch takes the copy again, and the disks come back as unsaved against images saved since, which their baselines
+  show. Keeping the copy's name in the journal past a commit would instead let a later mirror skip its changes.
 - Every PC's empty journal has the same revision, so a copy naming nothing may match this PC's `shared.json` and not
   be taken; and two installs that share local data, as a copied profile, share one PC id and so do not see each
   other's copies as another PC's.
@@ -574,7 +576,7 @@ configuration's recovery id only then, as the configuration no longer launches w
    (an id in local data), each file's SHA-256, and the copy it came from; another PC's copy is this PC's to replace only
    once a launch took it whole, as its hashes say, so no clock decides. A launch takes it in place of this PC's journal
    when that journal is still as the copy the new one came from, as when two PCs take turns; one this PC cannot take, as
-   it keeps other unsaved media of its own for the machine, is left and said. A machine whose folder holds another
+   its journal keeps unsaved media the copy did not come from, is left and said. A machine whose folder holds another
    machine file is not mirrored, as the folder is not its own, nor are quick starts, in local data. `UnsavedMirrorTests`
    checks them.
 5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only and locked libraries in the

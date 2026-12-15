@@ -93,6 +93,21 @@ public class LisaMachineTests
     }
 
     /// <summary>
+    ///  The boot ROM turns the contrast off while it tests the screen's memory, so the screen is black (about 0.23 s
+    ///  to 0.89 s), then sets its default, <c>$80</c>, which shows white.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void BootRomHidesTheScreenWhileTestingIt()
+    {
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        machine.RunTo(LisaMachine.ClocksPerSecond / 2);
+        machine.Bus.Video.Contrast.Should().Be(0xFF);
+        LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue("the self tests finish without an error");
+        machine.Bus.Video.Contrast.Should().Be(LisaVideo.DefaultContrast);
+    }
+
+    /// <summary>
     ///  After its self tests, the boot ROM finds no disk in the floppy drive and sounds three high tones
     ///  (<c>ShowBootError</c>): the keyboard VIA's tone reaches the sound output, past the run's first half second,
     ///  as a wave that swings back and forth, where a volume change alone only steps.

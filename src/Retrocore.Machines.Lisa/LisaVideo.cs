@@ -36,8 +36,16 @@ namespace Retrocore.Machines.Lisa;
 ///   again. How long a request nothing disables lasts is MAME's.
 ///  </para>
 ///  <para>
-///   Sources: the Lisa Hardware Reference Manual (May 1983) sections 2.8, 4.2.4 and 4.5, and MAME's
-///   <c>lisavideo.cpp</c>.
+///   The I/O board's contrast latch sets how bright white is (<see cref="Contrast"/>): the manual (6.7.3) has its value
+///   turned into a voltage from fully black to fully white, and the boot ROM's <c>SetContrast</c> has 0 the brightest
+///   and <c>$FF</c> off, and the ROM sets <c>$80</c>, mid-range, for normal use (its <c>DEFAULT_CONTRAST</c>, from the
+///   Boot ROM Manual, 2.8). The video board's contrast pot (R5, 7.3.1) isn't modeled, so white is full from 0 to
+///   <c>$80</c> and dims in proportion above it to black at <c>$FF</c>: the screen the ROM hides during its memory test
+///   and the Office System's dimming show, and normal use stays white.
+///  </para>
+///  <para>
+///   Sources: the Lisa Hardware Reference Manual (May 1983) sections 2.8, 4.2.4, 4.5 and 6.7.3, MAME's
+///   <c>lisavideo.cpp</c> and LisaEm's contrast latch.
 ///  </para>
 /// </remarks>
 public sealed class LisaVideo : IVideoSource
@@ -57,6 +65,11 @@ public sealed class LisaVideo : IVideoSource
     /// </summary>
     public const byte PageAtReset = 0x3F;
 
+    /// <summary>
+    ///  The contrast the boot ROM sets for normal use, the brightest that <see cref="Render"/> shows.
+    /// </summary>
+    public const byte DefaultContrast = 0x80;
+
     private const int PixelsPerWord = 16;
 
     // The PROM's outputs.
@@ -75,7 +88,6 @@ public sealed class LisaVideo : IVideoSource
     // A frame this long is no video signal; a PROM that hasn't ended one by now is refused.
     private const int MaximumStates = 0x10000;
 
-    private static readonly uint s_white = Rgba(0xFF, 0xFF, 0xFF);
     private static readonly uint s_black = Rgba(0x00, 0x00, 0x00);
 
     private readonly byte[] _ram;
@@ -196,6 +208,12 @@ public sealed class LisaVideo : IVideoSource
 
     /// <inheritdoc/>
     public int Width { get; }
+
+    /// <summary>
+    ///  Gets or sets the contrast latch: 0 the brightest to <c>$FF</c> off. A latch nothing has loaded shows as
+    ///  <see cref="DefaultContrast"/>.
+    /// </summary>
+    public byte Contrast { get; set; } = DefaultContrast;
 
     /// <inheritdoc/>
     public int Height { get; }
@@ -334,13 +352,16 @@ public sealed class LisaVideo : IVideoSource
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
+        int dimmed = (0xFF - Contrast) * 0xFF / (0xFF - DefaultContrast);
+        byte level = (byte)Math.Min(dimmed, 0xFF);
+        uint white = Rgba(level, level, level);
         for (int i = 0; i < _shown.Length; i++)
         {
             int word = scanned ? _scanned[i] : Word(_shown[i]);
             Span<uint> run = output.Slice(i * PixelsPerWord, PixelsPerWord);
             for (int bit = 0; bit < PixelsPerWord; bit++)
             {
-                run[bit] = (word & (0x8000 >> bit)) != 0 ? s_black : s_white;
+                run[bit] = (word & (0x8000 >> bit)) != 0 ? s_black : white;
             }
         }
     }

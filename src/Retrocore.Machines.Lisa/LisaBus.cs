@@ -99,6 +99,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const uint KeyboardViaEnd = 0xE000;
     private const uint ParallelViaStart = 0xD800;
     private const uint ParallelViaEnd = 0xDC00;
+
+    // The parallel port VIA's port B bit that clocks the contrast latch, PB7.
+    private const byte ContrastClock = 0x80;
     private const uint SccStart = 0xD000;
     private const uint SccEnd = 0xD400;
     private const byte ParallelControlRegister = 12;
@@ -108,6 +111,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly byte[] _ram;
     private readonly ulong[] _badParity;
     private ulong _clock;
+
+    // PB7's level as the contrast latch last saw it; as an input at power-up it reads high.
+    private bool _contrastClock = true;
     private ushort _errorLatch = 0xFFFF;
 
     /// <summary>
@@ -345,6 +351,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Video.Reset();
         KeyboardVia.Reset();
         ParallelVia.Reset();
+        ClockContrast();
         Scc.Reset();
 
         // RESET/ pulls CRES/ low for the pulse, which resets the drive's controller.
@@ -768,7 +775,19 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         ProFile.AfterAccess(register, write, control);
+        if (write) { ClockContrast(); }
         return result;
+    }
+
+    // The contrast latch loads port A's output as the parallel port VIA's PB7 rises (the boot ROM's SetContrast and
+    // LisaEm's edge, whatever DEN/ is; the manual, 6.7.3, has the data come in through the VIA's port). Here PB7 and
+    // port A as inputs read high, as pull-ups leave them, so a reset while PB7 is low loads $FF, off, where LisaEm
+    // loads only from outputs.
+    private void ClockContrast()
+    {
+        bool high = (ParallelVia.PortBOutput & ContrastClock) != 0;
+        if (high && !_contrastClock) { Video.Contrast = ParallelVia.PortAOutput; }
+        _contrastClock = high;
     }
 
     // A byte's parity bit records only whether it is bad.

@@ -80,7 +80,7 @@ internal sealed partial class MachinePane
 
         if (recent.Count != 0)
         {
-            roots.Add(Group("recent", "Recent", "The machines Start Machine started lately; Save as Machine... keeps one.", "history", recent));
+            roots.Add(Group("recent", "Recent", "The machines Start Machine, Switch Machine and --machine made lately; Save as Machine... keeps one.", "history", recent));
         }
 
         _machineList.Show(roots);

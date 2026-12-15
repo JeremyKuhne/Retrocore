@@ -685,10 +685,10 @@ state, as the extension's off machine writes them. Its pane's **Machines** secti
 but the workspace's files: **Starred**, each data folder's `Machines` and **Recent**, each with its star; clicking one
 shows it, and its menu has **Show This Machine** and, for a quick start, **Save as Machine...**, which moves it into the
 default data folder under the name given (`keep`); the one shown is moved only while off. A machine left for another,
-running or not, is kept in its file as it is first. Save As and a tape's Record start in a data folder's machine's
-`Disks` or `Tapes` folder, as the extension's do. The section's title bar has **Open Machine File...** and **Refresh**,
-and the Machine section's **...** menu has Open Machine File... and Save as Machine... too. The machine's row has the
-star, as the Machine view's does.
+running or not, is kept in its file as it is first. Save As and a tape's Record start in a machine file's `Disks` or
+`Tapes` folder, other than a quick start's, as the extension's do. The section's title bar has **Open Machine File...**
+and **Refresh**, and the Machine section's **...** menu has Open Machine File... and Save as Machine... too. The
+machine's row has the star, as the Machine view's does.
 
 VS Code opens Run and Debug as a session starts and when it breaks (its `debug.openDebug` setting). When that
 takes the sidebar from the Retrocore views within a moment of a Retrocore session starting or stopping, the

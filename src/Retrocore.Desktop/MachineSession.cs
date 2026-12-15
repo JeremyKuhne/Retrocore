@@ -391,10 +391,21 @@ internal sealed class MachineSession : DisposableBase
             catch (Exception exception)
                 when (exception is ArgumentException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
             {
-                // Not moved: the machine is set up again where it is, with its journal.
+                // Not moved: the machine is set up again where it is, with its journal, so the note that it was let go is
+                // untrue; when that fails too, as when a move that could not be put back left the folder elsewhere, both
+                // are said, the first saying where the folder is.
                 if (kept is null)
                 {
-                    Replace(file, Configuration, saved);
+                    try
+                    {
+                        Replace(file, Configuration, saved);
+                        if (Host.HasJournal) { _outputNotes.RemoveAll(note => note == LetGo); }
+                    }
+                    catch (Exception again)
+                    {
+                        throw new IOException($"{exception.Message} It cannot be set up again where it was: {again.Message}", exception);
+                    }
+
                     throw;
                 }
 

@@ -76,11 +76,15 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
         return { given, value: given ?? fallback, fallback, invalid: inspected?.globalValue !== undefined && given === undefined };
     };
 
-    // The user values last seen, so that a change at the user level, and only one, is timed.
-    const seen = new Map<Shared["key"], Value | undefined>(shared.map(setting => [setting.key, codeValue(setting).given]));
+    // VS Code's user value as it stands, valid or not, as text: none, as for a value taken away, is undefined.
+    const raw = (key: Shared["key"]): string | undefined =>
+        JSON.stringify(vscode.workspace.getConfiguration(section).inspect(key)?.globalValue);
+    // The user values last seen, so that a change at the user level, and only one, is timed, even from a value the
+    // setting cannot be to none.
+    const seen = new Map<Shared["key"], string | undefined>(shared.map(setting => [setting.key, raw(setting.key)]));
     // The extension's own writes into VS Code while they are made: the user value before and the value written, either
     // of which a configuration change may show until the write is done.
-    const writes = new Map<Shared["key"], { before: Value | undefined; written: Value | undefined }>();
+    const writes = new Map<Shared["key"], { before: string | undefined; written: string | undefined }>();
     let disposed = false;
     let reportedError: string | undefined;
     let reportedFileWrite: string | undefined;
@@ -120,7 +124,8 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
         }
         watch(answer.settings);
         if (answer.error !== undefined) {
-            if (reportedError !== answer.error) {
+            // Once while it cannot be read, however its error moves as it is edited.
+            if (reportedError === undefined) {
                 reportedError = answer.error;
                 void vscode.window.showWarningMessage(`Retrocore: VS Code's media history settings are not kept in step with ${answer.settings}, as it cannot be read: ${answer.error}`);
             }
@@ -132,10 +137,10 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
         const toFile: Partial<Record<Shared["key"], Value>> = {};
         const toCode: Partial<Record<Shared["key"], Value>> = {};
         // VS Code's user values as this step read them.
-        const read: Partial<Record<Shared["key"], Value | undefined>> = {};
+        const read: Partial<Record<Shared["key"], string | undefined>> = {};
         for (const setting of shared) {
             const code = codeValue(setting);
-            read[setting.key] = code.given;
+            read[setting.key] = raw(setting.key);
             if (code.invalid) continue;
             const given = answer.media?.history?.[setting.key];
             const fileGiven = setting.valid(given) ? given : undefined;
@@ -167,6 +172,8 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
             }
         }
 
+        // Another writer's change to the same setting between this step's read and this write is written over, its
+        // window being the language server's two requests.
         if (Object.keys(toFile).length > 0) {
             // A change VS Code makes while the file is written keeps its time.
             const timed = { ...state.changed };
@@ -193,14 +200,14 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
                 const setting = shared.find(entry => entry.key === key)!;
                 // The default is left as no value of the user's own.
                 const written = value === codeValue(setting).fallback ? undefined : value;
-                writes.set(key, { before: read[key], written });
-                return { key, value, setting, written };
+                writes.set(key, { before: read[key], written: JSON.stringify(written) });
+                return { key, value, written };
             });
-            for (const { key, value, setting, written } of entries) {
+            for (const { key, value, written } of entries) {
                 // A value the user changed since the step read it is left for the next step, which that change asked
                 // for; a change to another key during the write keeps its time, while one to this key during its own
                 // write is written over.
-                if (codeValue(setting).given !== writes.get(key)?.before) {
+                if (raw(key) !== writes.get(key)?.before) {
                     writes.delete(key);
                     continue;
                 }
@@ -208,13 +215,13 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
                 try {
                     await configuration.update(key, written, vscode.ConfigurationTarget.Global);
                     writes.delete(key);
-                    seen.set(key, written);
+                    seen.set(key, JSON.stringify(written));
                     reportedCodeWrite = undefined;
                     state.base[key] = value;
                     if (state.changed[key] === timed) delete state.changed[key];
                 } catch (thrown) {
                     for (const entry of entries) writes.delete(entry.key);
-                    seen.set(key, codeValue(setting).given);
+                    seen.set(key, raw(key));
                     const message = thrown instanceof Error ? thrown.message : String(thrown);
                     if (reportedCodeWrite !== message) {
                         reportedCodeWrite = message;
@@ -248,7 +255,7 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (!event.affectsConfiguration(section)) return;
         for (const setting of shared) {
-            const given = codeValue(setting).given;
+            const given = raw(setting.key);
             const write = writes.get(setting.key);
             if (write !== undefined && (given === write.before || given === write.written)) continue;
             if (seen.get(setting.key) !== given) {

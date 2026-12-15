@@ -113,6 +113,8 @@ public sealed class SharedSettingsTests
         Assert.IsEmpty(History(SharedSettings.Describe(Settings)));
         File.WriteAllText(Settings, """{ "media": { "history": [] } }""");
         Assert.IsEmpty(History(SharedSettings.Describe(Settings)));
+        JsonObject none = new() { ["media"] = 5 };
+        Assert.IsEmpty(History(SharedSettings.Set(Settings, none)));
         JsonObject on = Setting(new JsonObject { ["enabled"] = true });
         Assert.IsTrue((bool?)History(SharedSettings.Set(Settings, on))["enabled"]);
         JsonObject small = Setting(new JsonObject { ["size"] = 8 });

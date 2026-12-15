@@ -155,7 +155,7 @@ internal static class SharedSettings
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
     internal static JsonObject Set(string path, JsonObject args)
     {
-        JsonObject? given = args["media"]?["history"] as JsonObject;
+        JsonObject? given = args["media"] is JsonObject media ? media["history"] as JsonObject : null;
         bool? enabled = null;
         int? size = null;
         if (given?["enabled"] is { } on)

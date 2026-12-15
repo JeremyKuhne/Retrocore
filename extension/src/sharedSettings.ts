@@ -131,8 +131,11 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
         const fileTime = answer.modified ?? 0;
         const toFile: Partial<Record<Shared["key"], Value>> = {};
         const toCode: Partial<Record<Shared["key"], Value>> = {};
+        // VS Code's user values as this step read them.
+        const read: Partial<Record<Shared["key"], Value | undefined>> = {};
         for (const setting of shared) {
             const code = codeValue(setting);
+            read[setting.key] = code.given;
             if (code.invalid) continue;
             const given = answer.media?.history?.[setting.key];
             const fileGiven = setting.valid(given) ? given : undefined;
@@ -190,11 +193,16 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
                 const setting = shared.find(entry => entry.key === key)!;
                 // The default is left as no value of the user's own.
                 const written = value === codeValue(setting).fallback ? undefined : value;
-                writes.set(key, { before: seen.get(key), written });
+                writes.set(key, { before: read[key], written });
                 return { key, value, setting, written };
             });
             for (const { key, value, setting, written } of entries) {
-                // A change the user makes meanwhile keeps its time.
+                // A value the user changed since the step began is left for the next step, which that change asked
+                // for; a change the user makes during the write keeps its time.
+                if (codeValue(setting).given !== writes.get(key)?.before) {
+                    writes.delete(key);
+                    continue;
+                }
                 const timed = state.changed[key];
                 try {
                     await configuration.update(key, written, vscode.ConfigurationTarget.Global);

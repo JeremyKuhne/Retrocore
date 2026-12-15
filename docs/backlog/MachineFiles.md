@@ -286,7 +286,7 @@ A library is a folder of images, organized however its owner likes, with one `li
     "Apple II/Games/Lode Runner.woz": {
       "sha256": "…",
       "title": "Lode Runner", "publisher": "Brøderbund", "year": 1983,
-      "hardware": { "machines": ["apple2", "apple2-iiplus", "apple2-iie"], "memory": 48 },
+      "hardware": { "machines": ["apple2-ii", "apple2-iiplus", "apple2-iie"], "memory": 48 },
       "boots": true,
       "tags": ["game"]
     }
@@ -587,6 +587,22 @@ configuration's recovery id only then, as the configuration no longer launches w
 5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only and locked libraries in the
    default lock, and inserting from a library. Done when a library of a few hundred images browses without reading
    them, inserting a disk finds it by title, and a locked library's disk loads locked.
+
+   **Started 2026-12-15.** [`LibraryFile`](../../src/Retrocore.Hosting/LibraryFile.cs) reads and writes
+   `library.retrocore` atomically: its `format`, `name`, `id`, `kind`, `loadLocked` and its items by path, keeping keys
+   it does not know and refusing to write a newer `format`; `MediaLibrary` takes its name, id and `loadLocked` from it.
+   [`ImageMetadata`](../../src/Retrocore.Hosting/ImageMetadata.cs) reads what an image says of itself, without writing
+   it: a WOZ's `META` (title, subtitle, publisher, developer, the year from its copyright, side, the machines by the
+   catalog's ids, and ids of the same form for the IIc, IIc Plus, IIgs and Apple III Plus it lacks, the memory, and
+   WOZ-A-Day's `genre` as a tag) and, without one, its `INFO` hardware and memory; a 2MG's comment and creator; and a
+   disk's file system and volume from its catalog, DOS 3.3 and 3.2 by the VTOC, ProDOS and SOS by the volume directory
+   in either sector order, and Pascal, from sector images, a 2MG's blocks and a 5.25-inch WOZ's decoded tracks.
+   [`LibraryIndex`](../../src/Retrocore.Hosting/LibraryIndex.cs) keeps each library's index in local data
+   (`Libraries\`), each file's length, time, SHA-256 and metadata, and reads a file only when it is new or its length or
+   time changed; one whose bytes are in the cloud only is listed and not read. `MediaLibrary.Browse` gives a library's
+   images from it, with the user's items over the images' own metadata, an item following its image moved within the
+   library by its hash. `LibraryTests` checks them, browsing a library of 300 images that is read once and then not at
+   all, and WOZ-A-Day's Apple Pascal and Wizardry images' `META`.
 6. **Retrocore Desktop.** Opening and writing machine files, the file association, its list of machines and recent
    quick starts, and the shared `media` settings, which give it a history setting of its own. This is its plan's
    [phase 3](Desktop.md#phase-3-machine-files-and-media) for machine files. Its machines and those it sets aside are

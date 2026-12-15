@@ -40,6 +40,10 @@ namespace Retrocore.Machines.Chips;
 ///   picture), the 4K memory mode's address scrambling, external video, and register writes within a line. The colours
 ///   are MAME's, from TI's Y, R-Y and B-Y levels.
 ///  </para>
+///  <para>
+///   The chip follows MAME 0.289's <c>tms9928a.cpp</c> and <c>tms9928a.h</c> (BSD-3-Clause, copyright holders Sean
+///   Young, Nathan Woods, Aaron Giles, Wilbert Pol and hap), whose license THIRD-PARTY-NOTICES carries.
+///  </para>
 /// </remarks>
 public sealed class Tms9918 : IVideoSource
 {

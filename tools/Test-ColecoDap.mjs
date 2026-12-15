@@ -74,7 +74,7 @@ try {
     assert.equal((await request("threads")).threads[0].name, "ColecoVision Z80");
 
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
-    assert.deepEqual(Object.keys(hardware), ["model", "rom", "memory", "cartridge", "video", "sound", "joysticks"]);
+    assert.deepEqual(Object.keys(hardware), ["model", "rom", "memory", "cartridge", "expansion", "video", "sound", "joysticks"]);
     assert.equal(hardware.model.name, "ColecoVision");
     assert.equal(hardware.video.value, "TMS9928A");
     assert.equal(hardware.cartridge.value, "loaded program");

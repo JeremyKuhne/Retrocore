@@ -226,8 +226,17 @@ or MAME's split files in order), Start Machine and the extension's display. A pr
 digits, `*` and `#` press the first controller's keypad for about a tenth of a second (`ColecoTyping`), `retro/joystick` holds either
 controller's joystick, fire buttons and keys, and game controllers drive both (Start `#`, Back `*`).
 The Desktop has it too (arrows, Space, Z and X on the first controller), and projects have a `colecovision` target
-(Z80, cartridge at `$8000`, 1 KB). `tools/Test-ColecoDap.mjs` runs it with a synthetic OS7. Next: spinners, MegaCart
-and the Super Game Module.
+(Z80, cartridge at `$8000`, 1 KB). `tools/Test-ColecoDap.mjs` runs it with a synthetic OS7.
+Built 2026-12-15 (third part): `ColecoCartridge` takes the bank-switching boards MAME emulates, picked by the image's
+size as MAME's slot picks them (`ColecoCartridgeKind`): over 32 KB a MegaCart (16 KB banks, the last fixed at `$8000`,
+a read of `$FFC0`-`$FFFF` selecting the bank at `$C000`, from three banks up), 1 or 2 MB an X-in-1 (32 KB games, the last at reset). The
+debugger's reads peek without switching. `ColecoSuperGameModule` (launch option `superGameModule`, a choice in Start
+Machine and the Desktop) follows MAME's `sgm.cpp`: ports `$50`-`$52` reach an AY-3-8910 at half the Z80's clock, mixed
+with the SN76489A channel for channel, and ports `$53` and `$7F` put its 24 KB over `$2000`-`$7FFF` and its 8 KB over
+OS7. `ColecoVisionOracleTests.XIn1ScreenMatchesMame` checks the `coleco` list's 31-in-1 menu against MAME dot for
+dot. That list has no MegaCart or SGM game (MAME's `coleco_homebrew` list has them, not fetched yet), so synthetic
+images test those. Next:
+spinners (the Super Action and Roller controllers' interrupts).
 
 ### 3. The 6801
 

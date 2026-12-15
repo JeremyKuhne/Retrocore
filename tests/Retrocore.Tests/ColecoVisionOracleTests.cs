@@ -87,6 +87,31 @@ public class ColecoVisionOracleTests
         ShouldShow(machine, expected);
     }
 
+    /// <summary>
+    ///  Ten seconds from power-on, the 31-in-1 multicart's menu, run from its last 32K game, is MAME's, dot for dot.
+    /// </summary>
+    [TestMethod]
+    public void XIn1ScreenMatchesMame()
+    {
+        ColecoRoms roms = ColecoMameTraces.LoadRomsOrSkip();
+        byte[] cartridge = ColecoMameTraces.LoadCartridgeOrSkip("31in1", "31in1-eprom-15012013-rev2.rom");
+        ColecoMameTraces.SkipWithoutMame();
+        PngImage expected = ColecoMameTraces.Screen(10, cartridge);
+
+        ColecoVisionMachine machine = MameStart(roms);
+        machine.Bus.Cartridge = new(cartridge);
+        machine.Bus.Cartridge.Kind.Should().Be(ColecoCartridgeKind.XIn1);
+        machine.Run((ulong)(10.0 * ColecoTiming.ClockHertz));
+        ShouldShow(machine, expected);
+        HashSet<int> colours = [];
+        for (int y = 0; y < expected.Height; y++)
+        {
+            for (int x = 0; x < expected.Width; x++) { colours.Add(expected[x, y]); }
+        }
+
+        colours.Count.Should().BeGreaterThan(1, "the menu shows, not a blank screen");
+    }
+
     // The Z80's registers come up undefined; these are MAME's power-on values.
     private static ColecoVisionMachine MameStart(ColecoRoms roms)
     {

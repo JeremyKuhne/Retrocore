@@ -349,7 +349,8 @@ const c64Sound: MachineChoice = {
     default: "speaker"
 };
 
-// The ColecoVision's choices: the video standard, which picks the video chip and OS7, and its sound.
+// The ColecoVision's choices: the video standard, which picks the video chip and OS7, the expansion port's Super Game
+// Module, and its sound.
 const colecoVideo: MachineChoice = {
     option: "video",
     label: "Video",
@@ -358,6 +359,16 @@ const colecoVideo: MachineChoice = {
         { label: "PAL", detail: "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set", value: "pal" }
     ],
     default: "ntsc"
+};
+
+const colecoExpansion: MachineChoice = {
+    option: "superGameModule",
+    label: "Expansion",
+    values: [
+        { label: "None", value: false },
+        { label: "Super Game Module", detail: "32K more RAM and an AY-3-8910, for the games written for it", value: true }
+    ],
+    default: false
 };
 
 const colecoSound: MachineChoice = {
@@ -1067,7 +1078,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         cartridgeFormats: ["col", "rom", "bin"],
         dos: false,
-        choices: [colecoVideo, colecoSound]
+        choices: [colecoVideo, colecoExpansion, colecoSound]
     }
 ];
 

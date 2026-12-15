@@ -74,6 +74,12 @@ internal static class MachineCatalog
         new("PAL", "pal", "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set"),
     ], "ntsc");
 
+    private static readonly MachineChoice s_colecoExpansion = new("superGameModule", "Expansion",
+    [
+        new("None", Value: false),
+        new("Super Game Module", Value: true, "32K more RAM and an AY-3-8910, for the games written for it"),
+    ], Default: false);
+
     private static readonly MachineChoice s_colecoSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
@@ -377,7 +383,7 @@ internal static class MachineCatalog
             Options(("machine", "lisa")), [s_lisaSound]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
-            Options(("machine", "colecovision")), [s_colecoVideo, s_colecoSound]),
+            Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];

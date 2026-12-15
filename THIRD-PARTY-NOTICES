@@ -609,17 +609,21 @@ in this repository.
 
 -------------------------------------------------------------------------------
 
-19. MAME — coleco.cpp, coleco_m.cpp and the ColecoVision cartridge slot (https://github.com/mamedev/mame)
+19. MAME — coleco.cpp, coleco_m.cpp, the ColecoVision cartridge slot and expansion port
+    (https://github.com/mamedev/mame)
 
    src/Retrocore.Machines.Coleco follows MAME 0.289's src/mame/coleco/coleco.cpp and coleco_m.cpp (the
    ColecoVision's memory and I/O maps, the controllers' halves and keypad codes, the M1 wait, the sound chip's READY
-   on WAIT and the video display processor's interrupt on NMI) and src/devices/bus/coleco/cartridge/std.cpp and
-   exp.cpp (a cartridge reads $FF past its end and with none). READY's 32 clocks are sn76496.cpp's (entry 18).
+   on WAIT and the video display processor's interrupt on NMI), src/devices/bus/coleco/cartridge/std.cpp and
+   exp.cpp (a cartridge reads $FF past its end and with none, and an image's size picks its board), megacart.cpp
+   and xin1.cpp (the MegaCart's and X-in-1's bank switching), and src/devices/bus/coleco/expansion/sgm.cpp (the
+   Super Game Module's ports and RAM). READY's 32 clocks are sn76496.cpp's (entry 18).
 
    BSD-3-Clause License
 
    Copyright (c) Mike Balfour, Ben Bruscella, Sean Young, Frank Palazzolo (coleco.cpp); Mike Balfour, Ben
-   Bruscella, Sean Young (coleco_m.cpp); Curt Coder (std.cpp, exp.cpp)
+   Bruscella, Sean Young (coleco_m.cpp); Curt Coder (std.cpp, exp.cpp); Mark/Space Inc. (megacart.cpp); Wilbert
+   Pol (xin1.cpp); Dirk Best (sgm.cpp)
    All rights reserved.
 
    Redistribution and use in source and binary forms, with or without modification, are permitted provided that

@@ -2082,6 +2082,10 @@
                 "type": "boolean",
                 "description": "Model I: the Expansion Interface (RAM above 16K, the clock interrupt, disks); defaults on for Level II."
               },
+              "superGameModule": {
+                "type": "boolean",
+                "description": "ColecoVision: Opcode's Super Game Module in the expansion port, with 32K of RAM (which games put over OS7 and the console's RAM) and an AY-3-8910 at half the Z80's clock. Off by default."
+              },
               "diskInterface": {
                 "type": "boolean",
                 "description": "BBC Micro Model B: the Intel 8271 disk interface, with DNFS 1.20 in paged ROM socket 0. On by default; off, the Model B has tapes only and PAGE is &E00."
@@ -2693,7 +2697,7 @@
                     }
                   }
                 ],
-                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Atari 800 and 400: a left cartridge (.rom or .car), in BASIC's place: basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. ColecoVision: a cartridge image (.col, .rom or .bin, up to 32 KB) from $8000, or a list of its chips' files put together in order, as MAME's software list splits them."
+                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Atari 800 and 400: a left cartridge (.rom or .car), in BASIC's place: basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge)."
               },
               "rightCartridge": {
                 "type": "string",

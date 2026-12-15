@@ -1918,9 +1918,9 @@ of its own under `Machines`; the machine files in the workspace, shared with its
 quick starts Start Machine made lately. Clicking a machine sets it up off in the Machine and Drives views, and its ▶
 starts it. **New Machine...** (the + button) makes one in your data folder. **Save as Machine...** keeps a quick
 start there, under a name you give, or saves the machine shown as one; a launch configuration's machine can then be
-launched from the file, if you say so. A machine's menu edits its description, renames it (its folder too), opens
-or reveals its file, and removes it, to the trash. The ten newest quick starts are kept, with any whose changed disks
-are still waiting to be saved.
+launched from the file, if you say so, unless its entry runs what only a launch resolves, such as `${file}`. A
+machine's menu edits its description, renames it (its folder too), opens or reveals its file, and removes it, to the
+trash. The ten newest quick starts are kept, with any whose changed disks are still waiting to be saved.
 
 On the IIe, a free slot's **Add Card** button puts a Disk II controller there
 (16-sector, or 13-sector for DOS 3.2), even while the machine runs: `PR#5` boots it,

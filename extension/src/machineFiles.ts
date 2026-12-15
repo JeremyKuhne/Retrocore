@@ -502,7 +502,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             const workspace = vscode.workspace.workspaceFolders?.find(candidate => candidate.uri.toString() === machine.launch?.folder) ?? folder();
             const given = (vscode.workspace.getConfiguration("launch", workspace?.uri).get<Record<string, unknown>[]>("configurations") ?? [])
                 .find(candidate => candidate.type === "retrocore" && candidate.name === machine.launch?.name);
-            movable = !Object.entries(given ?? {}).some(([key, value]) => held.has(key) && launchOnly(value));
+            movable = !Object.entries(given ?? {}).some(([key, value]) => held.has(key) && !launchKeys.has(key) && launchOnly(value));
         }
         const catalog = machineById(machine.setup.machineId);
         const name = await ask(machine.setup.name ?? (catalog === undefined ? "Machine" : setupName(catalog, { ...machine.setup, name: undefined }).replace(/ \(Retrocore\)$/, "")));

@@ -469,7 +469,7 @@ internal sealed partial class MachineFile
     ///  it.
     /// </param>
     /// <returns>
-    ///  The drives whose image was found by its hash, whose own entries changed, so the file is to be written.
+    ///  The drives whose image was found by its hash, whose entries in the file changed, so it is to be written.
     /// </returns>
     internal List<string> PlaceMedia(JsonObject launch, MediaReferences references, List<string> problems)
     {

@@ -180,23 +180,6 @@ public sealed class MediaReferencesTests
         JsonNode? entry = MachineFile.Read(path).State?["media"]?["disk1"];
         Json(entry).Should().Be($$"""{"library":"Software","path":"Sorted/Arcade/Game (1983).dsk","sha256":"{{sha256}}","lock":true}""");
 
-        // A link back to the library is not followed, so a loop ends.
-        string loop = Path.Join(Software, "Loop");
-        try
-        {
-            Directory.CreateSymbolicLink(loop, Software);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            loop = "";
-        }
-
-        if (loop.Length != 0)
-        {
-            new MediaLibrary("Software", Id: null, Software).FindByHash(sha256, ".dsk").Should().Equal("Sorted/Arcade/Game (1983).dsk");
-            Directory.Delete(loop);
-        }
-
         // Found by its path from then on.
         Launched(path, out problems).Should().Be(moved);
         problems.Should().BeEmpty();
@@ -308,6 +291,33 @@ public sealed class MediaReferencesTests
         MediaReferences references = new(Path.Join(_root, "Work", "Work.machine.retrocore"), []);
         JsonObject written = new() { ["path"] = @"Disks\Scratch.dsk" };
         references.Resolve(written).Path.Should().Be(Path.Join(_root, "Work", "Disks", "Scratch.dsk"));
+    }
+
+    /// <summary>
+    ///  A search by hash does not follow a link in the library, so a link back to it ends.
+    /// </summary>
+    [TestMethod]
+    public void ASearchDoesNotFollowLinks()
+    {
+        string image = Image(Path.Join(Software, "Games", "game.dsk"), 10);
+        string loop = Path.Join(Software, "Loop");
+        try
+        {
+            Directory.CreateSymbolicLink(loop, Software);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Assert.Inconclusive($"A link cannot be made here: {exception.Message}");
+        }
+
+        try
+        {
+            new MediaLibrary("Software", Id: null, Software).FindByHash(Sha256(image), ".dsk").Should().Equal("Games/game.dsk");
+        }
+        finally
+        {
+            Directory.Delete(loop);
+        }
     }
 
     // The path the launch gives drive 1, or null when it leaves the drive out.

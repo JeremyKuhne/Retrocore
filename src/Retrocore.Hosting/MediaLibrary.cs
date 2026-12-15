@@ -188,12 +188,15 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
                 {
                     RecurseSubdirectories = true,
                     IgnoreInaccessible = true,
+
+                    // A loop through a link of another kind ends here.
+                    MaxRecursionDepth = 32,
                     AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | InTheCloud,
                 })
             {
                 ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
                 ShouldRecursePredicate = (ref FileSystemEntry entry) =>
-                    (entry.Attributes & FileAttributes.ReparsePoint) == 0 || new DirectoryInfo(entry.ToFullPath()).LinkTarget is null,
+                    (entry.Attributes & FileAttributes.ReparsePoint) == 0 || !IsLink(entry.ToFullPath()),
             };
 
             foreach (string file in files)
@@ -212,6 +215,20 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
 
         found.Sort(StringComparer.Ordinal);
         return found;
+    }
+
+    // Whether a folder is a link or junction to another, which a search does not follow; one that cannot be read as one
+    // is taken as one.
+    private static bool IsLink(string folder)
+    {
+        try
+        {
+            return new DirectoryInfo(folder).LinkTarget is not null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     /// <summary>

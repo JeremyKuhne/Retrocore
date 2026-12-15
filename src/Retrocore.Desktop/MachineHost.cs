@@ -562,6 +562,24 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Sets a controller's buttons on the ColecoVision, as the keys hold them: the names <c>retro/joystick</c> takes,
+    ///  such as <c>up</c>, <c>fire</c> and <c>fire2</c>; nothing on a machine without <c>retro/joystick</c>. The
+    ///  screen calls it for the ColecoVision only.
+    /// </summary>
+    /// <param name="port">The controller, 1 or 2.</param>
+    /// <param name="held">The buttons held.</param>
+    internal void Controller(int port, IEnumerable<string> held)
+    {
+        using (Gate())
+        {
+            if (!_target.Requests.TryGetValue("retro/joystick", out Func<JsonObject, JsonObject>? joystick)) { return; }
+            JsonObject args = new() { ["port"] = port };
+            foreach (string name in held) { args[name] = true; }
+            joystick(args);
+        }
+    }
+
+    /// <summary>
     ///  Puts the mouse card's mouse at a place within the bounds the program set, and sets its button when given.
     /// </summary>
     /// <param name="across">

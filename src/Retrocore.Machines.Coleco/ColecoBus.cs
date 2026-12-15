@@ -45,6 +45,7 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         _os7 = roms.Os7.ToArray();
         Video = new(video, ColecoTiming.VideoClocksPerCycle);
+        Typing = new(Controller1);
     }
 
     /// <summary>
@@ -66,6 +67,11 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the second hand controller.
     /// </summary>
     public ColecoController Controller2 { get; } = new();
+
+    /// <summary>
+    ///  Gets the keys typed on the first controller's keypad.
+    /// </summary>
+    public ColecoTyping Typing { get; }
 
     /// <summary>
     ///  Gets whether the controllers show their keypad halves, else their joystick halves; the keypad halves at
@@ -161,6 +167,7 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         Video.Run(ColecoTiming.VideoClocksPerCycle);
         Audio.Tick();
+        if (Typing.IsActive) { Typing.Tick(); }
     }
 
     /// <summary>

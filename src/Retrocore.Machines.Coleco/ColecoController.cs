@@ -28,6 +28,7 @@ public sealed class ColecoController
         [0x0A, 0x0D, 0x07, 0x0C, 0x02, 0x03, 0x0E, 0x05, 0x01, 0x0B, 0x09, 0x06];
 
     private uint _held;
+    private ColecoButton? _typed;
 
     /// <summary>
     ///  Holds a button or key down.
@@ -51,7 +52,28 @@ public sealed class ColecoController
     /// </summary>
     /// <param name="button">The button.</param>
     /// <returns>Whether it is held.</returns>
-    public bool IsPressed(ColecoButton button) => (_held & Bit(button)) != 0;
+    public bool IsPressed(ColecoButton button) => (Held & Bit(button)) != 0 || _typed == button;
+
+    /// <summary>
+    ///  Gets or sets the buttons held, each <see cref="ColecoButton"/> its bit (<c>1 &lt;&lt; button</c>), all at once:
+    ///  a host that reads its input on a thread of its own sets them in one write, which the machine's thread reads
+    ///  whole.
+    /// </summary>
+    public uint Held
+    {
+        get => Volatile.Read(ref _held);
+        set => Volatile.Write(ref _held, value);
+    }
+
+    /// <summary>
+    ///  Gets or sets the keypad key a typed key holds, apart from <see cref="Held"/>, so that neither lets go of the
+    ///  other's; or null.
+    /// </summary>
+    public ColecoButton? TypedKey
+    {
+        get => _typed;
+        set => _typed = value;
+    }
 
     /// <summary>
     ///  Reads the half the port selects.

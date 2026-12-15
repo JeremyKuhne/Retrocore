@@ -172,6 +172,9 @@ internal sealed partial class DebugSession
             // BASIC and the MOS raise their errors with BRK.
             DebugMachines.Bbc => [reset, bbcBrk, .. checks, .. BasicFilters],
 
+            // The ColecoVision has no BASIC, and the Z80 no break instruction.
+            DebugMachines.ColecoVision => [reset, .. checks],
+
             // The Lisa has no BASIC; its ROMs have no source to stop in.
             DebugMachines.Lisa => [reset, .. checks],
 

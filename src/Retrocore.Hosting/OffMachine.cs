@@ -545,12 +545,13 @@ internal static class OffMachine
             DebugMachines.Kaypro2 => KayproDebugTarget.Launch(args),
             DebugMachines.Trs80Model100 => Trs80Model100DebugTarget.Launch(args),
             DebugMachines.Lisa => LisaDebugTarget.Launch(args),
+            DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             _ => throw new ArgumentException($"A machine that is off cannot yet be a {machine}.")
         };
     }
 
-    // The rows as the machine will have them when it runs: the game port, or the 64's joysticks, read controllers
-    // then, unless the launch turns them off.
+    // The rows as the machine will have them when it runs: the game port, or the 64's or the ColecoVision's
+    // joysticks, read controllers then, unless the launch turns them off.
     private static IEnumerable<HardwareRow> Off(IEnumerable<HardwareRow> rows, JsonObject configuration) =>
         rows.Select(row => row.Id is "gamePort" or "joysticks" && (configuration.Bool("controllers") ?? true)
             ? row with { Value = "Controllers, read while it runs" }

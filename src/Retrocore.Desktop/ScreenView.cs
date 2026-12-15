@@ -267,7 +267,7 @@ internal sealed class ScreenView : Control
     // wide; the Model I's dots are 2 wide by 3 tall; the Kaypro II's 560x240 shows each line twice; the CoCo 3's
     // 704 dots by 249 lines show each line twice; the VIC-20's dots are 3 wide by 2 tall, its PAL frame 224 dots wide;
     // the 64's dots double, square, 384 by 235 lines on NTSC and 272 on PAL; the Lisa's dots are 2 wide by 3 tall, as
-    // its screen's dots are two-thirds as wide as tall.
+    // its screen's dots are two-thirds as wide as tall; the ColecoVision's 280x216 frame doubles.
     private static (double Across, double Down) SharpBase(string machine, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
@@ -282,6 +282,7 @@ internal sealed class ScreenView : Control
         "c64" => (width * 2, height * 2),
         "atari800" => (752, 480),
         "lisa" => (1440, 1092),
+        "colecovision" => (560, 432),
         _ => (560, 384),
     };
 
@@ -292,7 +293,16 @@ internal sealed class ScreenView : Control
         "c64" => 384.0 / height,
         "bbc" => 704.0 / 576.0,
         "trs80-model100" => 240.0 / 64.0,
-        "trs80-model1" or "trs80-model3" or "trs80-model2" or "coco" or "altair" or "osi400" or "kaypro2" or "atari800" or "vic20" => 4.0 / 3.0,
+        "trs80-model1"
+            or "trs80-model3"
+            or "trs80-model2"
+            or "coco"
+            or "altair"
+            or "osi400"
+            or "kaypro2"
+            or "atari800"
+            or "vic20"
+            or "colecovision" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         "lisa" => 1440.0 / 1092.0,
         _ => 280.0 / 192.0,
@@ -484,13 +494,32 @@ internal sealed class ScreenView : Control
         [PhysicalKey.NumPadEnter] = CommodoreJoystick.Fire
     };
 
+    // The ColecoVision's first controller: the arrows its joystick, Space or Z the left fire button and X the right,
+    // by retro/joystick's names; its keypad's digits, * and # are typed.
+    private static readonly Dictionary<PhysicalKey, string> s_coleco = new()
+    {
+        [PhysicalKey.ArrowUp] = "up",
+        [PhysicalKey.ArrowDown] = "down",
+        [PhysicalKey.ArrowLeft] = "left",
+        [PhysicalKey.ArrowRight] = "right",
+        [PhysicalKey.Space] = "fire",
+        [PhysicalKey.Z] = "fire",
+        [PhysicalKey.X] = "fire2"
+    };
+
     private int _joystickPort;
     private readonly HashSet<PhysicalKey> _stickKeys = [];
 
-    // Whether a key is the keypad's joystick now, and the keys held then push the port's stick.
+    // Whether a key is the keypad's joystick, or the ColecoVision's controller, now, and the keys held then push the
+    // port's stick.
     private bool StickKey(KeyEventArgs e, bool down)
     {
-        if (_joystickPort == 0 || _host.KeyMapName != "c64" || !s_stick.ContainsKey(e.PhysicalKey)) { return false; }
+        bool coleco = _host.KeyMapName == "colecovision" && s_coleco.ContainsKey(e.PhysicalKey);
+        if (!coleco && (_joystickPort == 0 || _host.KeyMapName != "c64" || !s_stick.ContainsKey(e.PhysicalKey)))
+        {
+            return false;
+        }
+
         bool changed = down ? _stickKeys.Add(e.PhysicalKey) : _stickKeys.Remove(e.PhysicalKey);
         if (changed) { SendStick(); }
         e.Handled = true;
@@ -500,6 +529,12 @@ internal sealed class ScreenView : Control
     // Sends the port's stick as the keys held push it.
     private void SendStick()
     {
+        if (_host.KeyMapName == "colecovision")
+        {
+            _host.Controller(1, _stickKeys.Select(held => s_coleco[held]).Distinct());
+            return;
+        }
+
         CommodoreJoystick stick = CommodoreJoystick.None;
         foreach (PhysicalKey held in _stickKeys) { stick |= s_stick[held]; }
         _host.Joystick(_joystickPort, stick);

@@ -103,7 +103,9 @@ public sealed class Controllers : DisposableBase
         (SDL.GamepadButton.DPadUp, ControllerButtons.Up),
         (SDL.GamepadButton.DPadDown, ControllerButtons.Down),
         (SDL.GamepadButton.DPadLeft, ControllerButtons.Left),
-        (SDL.GamepadButton.DPadRight, ControllerButtons.Right)
+        (SDL.GamepadButton.DPadRight, ControllerButtons.Right),
+        (SDL.GamepadButton.Back, ControllerButtons.Back),
+        (SDL.GamepadButton.Start, ControllerButtons.Start)
     ];
 
     private bool Open(uint id)

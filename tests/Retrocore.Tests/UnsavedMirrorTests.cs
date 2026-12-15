@@ -69,6 +69,7 @@ public sealed class UnsavedMirrorTests
         string other = Path.Join(_root, "Other", "Work");
         Copy(Path.Join(_root, "Machines", "Work"), other);
         Directory.Delete(RecoveryJournal.FolderFor(id), recursive: true);
+        FromAnotherPc(Path.Join(other, UnsavedMirror.FolderName));
         string copied = Path.Join(other, "Work.machine.retrocore");
         UnsavedMirror.Mirror(copied, Places).Should().Be("pending", "the copy is not this PC's until it is taken");
 
@@ -179,6 +180,7 @@ public sealed class UnsavedMirrorTests
 
         // The copy on a PC with no journal, its medium id made a path.
         Directory.Delete(RecoveryJournal.FolderFor(id), recursive: true);
+        FromAnotherPc(unsaved);
         string file = Path.Join(unsaved, UnsavedMirror.FileName);
         JsonObject mirror = Read(file);
         mirror["disks"]?[0]?.AsObject()["medium"] = "../../escaped";
@@ -188,6 +190,38 @@ public sealed class UnsavedMirrorTests
         RecoveryJournal.Keeps(id).Should().BeFalse();
         Directory.EnumerateFiles(Path.GetDirectoryName(RecoveryJournal.Root) ?? "", "escaped*", SearchOption.AllDirectories)
             .Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Another PC's copy that this PC does not take, as it keeps unsaved media of its own or the copy has not all
+    ///  arrived, stays that PC's however often this PC runs the machine.
+    /// </summary>
+    [TestMethod]
+    public void ACopyNotTakenStaysTheOtherPcs()
+    {
+        (string path, string id) = Machine(Path.Join(_root, "Machines", "Work"));
+        string dsk = Path.Join(_root, "Machines", "Work", "Disks", "game.dsk");
+        Stop(id, path, Changed(dsk));
+        UnsavedMirror.Mirror(path, Places).Should().Be("mirrored");
+        string unsaved = Path.Join(_root, "Machines", "Work", UnsavedMirror.FolderName);
+        FromAnotherPc(unsaved);
+
+        MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders).Problems
+            .Should().Contain(problem => problem.Contains("keeps unsaved media of its own"));
+
+        Stop(id, path, Changed(dsk));
+        UnsavedMirror.Mirror(path, Places).Should().Be("pending", "this PC ran, but did not take the copy");
+
+        // Saved here, this PC keeps nothing, but one of the copy's files has not arrived: nothing is taken.
+        RecoveryJournal saved = RecoveryJournal.Open(id, [], machineFile: path) ?? throw new InvalidOperationException();
+        saved.Commit([], close: true);
+        foreach (string copy in Directory.EnumerateFiles(unsaved, "*.woz")) { File.Delete(copy); }
+        MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders).Problems
+            .Should().Contain(problem => problem.Contains("no copy there yet"));
+
+        RecoveryJournal.Keeps(id).Should().BeFalse();
+        UnsavedMirror.Mirror(path, Places).Should().Be("pending");
+        File.Exists(Path.Join(unsaved, UnsavedMirror.FileName)).Should().BeTrue();
     }
 
     /// <summary>
@@ -260,6 +294,15 @@ public sealed class UnsavedMirrorTests
             Directory.CreateDirectory(Path.GetDirectoryName(target) ?? to);
             File.Copy(file, target);
         }
+    }
+
+    // Makes a copy as another PC wrote it, as its writer says.
+    private static void FromAnotherPc(string unsaved)
+    {
+        string file = Path.Join(unsaved, UnsavedMirror.FileName);
+        JsonObject mirror = Read(file);
+        mirror["writer"] = $"{Guid.NewGuid():N}";
+        File.WriteAllText(file, mirror.ToJsonString());
     }
 
     private static JsonObject Mirroring(bool on) => new() { ["media"] = new JsonObject { ["mirrorUnsaved"] = on } };

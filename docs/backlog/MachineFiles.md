@@ -508,10 +508,10 @@ configuration's recovery id only then, as the configuration no longer launches w
    `library.retrocore` names it. The [`Unsaved\` mirror](#the-unsaved-mirror) is built:
    [`UnsavedMirror`](../../src/Retrocore.Hosting/UnsavedMirror.cs) copies a cleanly stopped journal as above when the
    language server is asked (`retrocore/machines/mirror`), after the off machine changes a machine, and after a recovery
-   decision, and a launch makes the journal from the copy (`RecoveryJournal.Adopt`). A copy another PC made after this
-   PC's journal last changed is this PC's to replace only once a launch took it, and one this PC cannot take, as it
-   keeps unsaved media of its own for the machine, is left and said. Quick starts, in local data, are not mirrored
-   either. `UnsavedMirrorTests` checks them.
+   decision, and a launch makes the journal from the copy (`RecoveryJournal.Adopt`). A copy names the PC that wrote it
+   (an id in local data), and another PC's copy is this PC's to replace only once a launch took it whole, so no clock
+   decides; one this PC cannot take, as it keeps unsaved media of its own for the machine, is left and said. Quick
+   starts, in local data, are not mirrored either. `UnsavedMirrorTests` checks them.
 5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only and locked libraries in the
    default lock, and inserting from a library. Done when a library of a few hundred images browses without reading
    them, inserting a disk finds it by title, and a locked library's disk loads locked.

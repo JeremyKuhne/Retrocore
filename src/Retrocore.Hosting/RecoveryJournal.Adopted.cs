@@ -209,12 +209,13 @@ internal sealed partial class RecoveryJournal
     private static bool IsKind(string kind) =>
         kind.Length is > 0 and <= 32 && kind.All(character => char.IsAsciiLetterOrDigit(character) || character == '-');
 
-    // Whether a journal.json names any disk; one that cannot be read may.
+    // Whether a journal.json may name a disk: one that names any, or one Open would set aside as unreadable.
     private static bool NamesDisks(string journal)
     {
+        if (!File.Exists(journal)) { return false; }
         try
         {
-            return Read(journal)?["disks"] is JsonArray disks && disks.OfType<JsonObject>().Any();
+            return Read(journal)?["disks"] is not JsonArray disks || disks.Count != 0;
         }
         catch (System.Text.Json.JsonException)
         {

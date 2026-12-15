@@ -20,9 +20,10 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   The folder holds the snapshots the journal's <c>journal.json</c> names, each named for its drive and its image and
 ///   given its image's extension where it is one (an <c>atari-disk</c> snapshot is an <c>.atr</c>), and
-///   <c>unsaved.json</c>: the journal's entries, each naming its copy, with the machine's id, the journal's revision
-///   and the time of the commit it copied, and each source image's reference as the machine file would give it
-///   (<see cref="MediaReferences.Refer"/>), so another PC finds it in its library or the machine's folder.
+///   <c>unsaved.json</c>: the journal's entries, each naming its copy, with the machine's id, the id of the PC that
+///   wrote it (kept in that PC's local data), the journal's revision and the time of the commit it copied, and each
+///   source image's reference as the machine file would give it (<see cref="MediaReferences.Refer"/>), so another PC
+///   finds it in its library or the machine's folder.
 ///  </para>
 ///  <para>
 ///   The copy does not open the journal, which a launch may take meanwhile: as snapshots are never rewritten, it reads
@@ -31,14 +32,15 @@ namespace Retrocore.Hosting;
 ///   never half one stop's and half another's. A journal that keeps nothing leaves no <c>Unsaved\</c>.
 ///  </para>
 ///  <para>
-///   A copy this PC has not taken, one written on another PC after this PC's journal for the machine last changed, is
-///   never replaced or removed: the machine's next launch takes it (<see cref="Adopt"/>), and only then is it this
-///   PC's to write. Nor is a copy made before this PC set aside the machine's journal as unreadable, which may hold
-///   what the journal lost, until the set-aside journal is removed. A machine inside a git repository is never copied,
-///   so running it never changes the repository; nor is a quick start, whose folder is in local data, which is not
-///   backed up; nor any machine when <c>settings.json</c>'s <c>media.mirrorUnsaved</c> is false. A journal whose
-///   session has not ended cleanly is not copied: a running machine's changes are not final, and a crashed one's are
-///   offered for recovery first.
+///   A copy another PC wrote is never replaced or removed until this PC takes that copy: a launch takes it
+///   (<see cref="Adopt"/>) whole, when this PC keeps no unsaved media of its own for the machine and every file the
+///   copy names has arrived, and only then is it this PC's to write; no clock decides it, as two PCs' need not agree. A
+///   folder that is not the machine's copy, or whose <c>unsaved.json</c> cannot be read, is left too. Nor is a copy
+///   made before this PC set aside the machine's journal as unreadable, which may hold what the journal lost, until the
+///   set-aside journal is removed. A machine inside a git repository is never copied, so running it never changes the
+///   repository; nor is a quick start, whose folder is in local data, which is not backed up; nor any machine when
+///   <c>settings.json</c>'s <c>media.mirrorUnsaved</c> is false. A journal whose session has not ended cleanly is not
+///   copied: a running machine's changes are not final, and a crashed one's are offered for recovery first.
 ///  </para>
 /// </remarks>
 internal static class UnsavedMirror
@@ -54,6 +56,9 @@ internal static class UnsavedMirror
     internal const string FileName = "unsaved.json";
 
     private const int Format = 1;
+
+    // The file in local data that names this PC.
+    private const string PcFile = "pc.json";
 
     // How many times a copy starts over for a commit that came while it copied, before it waits for the next stop.
     private const int Tries = 5;
@@ -91,7 +96,9 @@ internal static class UnsavedMirror
 
         // A folder there that is not this machine's copy, or whose unsaved.json cannot be read, as one still arriving
         // from another PC, is left as it is; so is a copy this PC has not taken.
+        string pc = PcId(places.LocalData);
         string unsaved = Path.Join(folder, FolderName);
+        string? seen = Seen(unsaved);
         if (Directory.Exists(unsaved))
         {
             if (Read(Path.Join(unsaved, FileName)) is not { } existing || RecoveryJournal.Text(existing, "id") != file.Id)
@@ -99,7 +106,7 @@ internal static class UnsavedMirror
                 return "foreign";
             }
 
-            if (Pending(existing, file.Id)) { return "pending"; }
+            if (Pending(existing, file.Id, pc)) { return "pending"; }
 
             // A journal set aside since the copy was made held what the copy may still hold, which this PC's
             // journal has lost: the copy stays until the set-aside journal is removed.
@@ -137,6 +144,9 @@ internal static class UnsavedMirror
             if (disks.Count == 0)
             {
                 if (!Directory.Exists(unsaved)) { return "unchanged"; }
+
+                // A folder that came meanwhile, as from another PC, is not the one this looked at.
+                if (Seen(unsaved) != seen) { return "foreign"; }
                 Replace(unsaved, replacement: null);
                 return "removed";
             }
@@ -154,6 +164,7 @@ internal static class UnsavedMirror
                 DateTime committed = File.GetLastWriteTimeUtc(Path.Join(journal, "journal.json"));
                 JsonObject written = Copy(journal, writing, disks, references);
                 written["id"] = file.Id;
+                written["writer"] = pc;
                 written["revision"] = revision;
                 written["committed"] = committed.ToString("O", CultureInfo.InvariantCulture);
                 File.WriteAllText(Path.Join(writing, FileName), written.ToJsonString(s_indented));
@@ -163,6 +174,12 @@ internal static class UnsavedMirror
                 {
                     Delete(writing);
                     continue;
+                }
+
+                if (Seen(unsaved) != seen)
+                {
+                    Delete(writing);
+                    return "foreign";
                 }
 
                 Replace(unsaved, writing);
@@ -188,7 +205,10 @@ internal static class UnsavedMirror
     ///  session ends: copies the machine's unsaved media, waiting a moment for the session to let go of its journal.
     /// </summary>
     /// <param name="args"><c>{ machineFile }</c>: the machine file's path.</param>
-    /// <returns><c>{ outcome }</c>, as <see cref="Mirror"/> gives it, or <c>failed</c> with <c>error</c>.</returns>
+    /// <returns>
+    ///  <c>{ outcome, error }</c>: what <see cref="Mirror"/> did, or <c>failed</c>; and, when it failed or left the
+    ///  folder for a reason the person can act on, why.
+    /// </returns>
     /// <exception cref="ArgumentException">machineFile is not given.</exception>
     internal static JsonObject Request(JsonObject args)
     {
@@ -204,10 +224,13 @@ internal static class UnsavedMirror
     /// </summary>
     /// <param name="id">The machine's recovery id.</param>
     /// <returns>Why the copy failed, or null.</returns>
-    internal static string? AfterResolve(string? id) =>
-        id is not null && RecoveryJournal.IsId(id) && RecoveryJournal.MachineFileOf(id) is { } machineFile
+    internal static string? AfterResolve(string? id)
+    {
+        if (id is null || !RecoveryJournal.IsId(id)) { return null; }
+        return RecoveryJournal.MachineFileOf(id) is { } machineFile && File.Exists(machineFile)
             ? TryMirror(machineFile, RetrocorePlaces.Current, out _)
             : null;
+    }
 
     /// <summary>
     ///  Copies a machine's unsaved media, as <see cref="Mirror"/> does, saying why when it cannot.
@@ -250,12 +273,25 @@ internal static class UnsavedMirror
     /// <param name="machineFile">The machine file's path.</param>
     /// <param name="id">The machine's id, which its <c>unsaved.json</c> must give.</param>
     /// <param name="references">The machine file's references, which find each disk's image on this PC.</param>
+    /// <param name="localData">Local data, which keeps this PC's id.</param>
     /// <param name="problems">Where to say what was taken, or why it could not be.</param>
     /// <returns>Whether a journal was made.</returns>
-    internal static bool Adopt(string machineFile, string id, MediaReferences references, List<string> problems)
+    internal static bool Adopt(
+        string machineFile,
+        string id,
+        MediaReferences references,
+        string localData,
+        List<string> problems)
     {
-        string unsaved = Path.Join(Path.GetDirectoryName(Path.GetFullPath(machineFile)) ?? "", FolderName);
-        if (Read(Path.Join(unsaved, FileName)) is not { } mirror || !Pending(mirror, id)) { return false; }
+        // A machine in a git repository is never copied, so a folder there is not its copy.
+        string folder = Path.GetDirectoryName(Path.GetFullPath(machineFile)) ?? "";
+        if (MediaReferences.RepositoryOf(folder) is not null) { return false; }
+        string unsaved = Path.Join(folder, FolderName);
+        if (Read(Path.Join(unsaved, FileName)) is not { } mirror || !Pending(mirror, id, PcId(localData)))
+        {
+            return false;
+        }
+
         string revision = RecoveryJournal.Text(mirror, "revision") ?? "";
         if (RecoveryJournal.Keeps(id))
         {
@@ -271,9 +307,10 @@ internal static class UnsavedMirror
             string? copy = RecoveryJournal.Text(entry, "file");
             if (copy is null || Path.GetFileName(copy) != copy || !File.Exists(Path.Join(unsaved, copy)))
             {
+                // Taken whole or not at all, as one still arriving, as by a sync, would be lost.
                 string label = RecoveryJournal.Text(entry, "label") ?? "A disk";
-                problems.Add($"{label} in {FolderName} has no copy there, so it is not taken.");
-                continue;
+                problems.Add($"{label} in {FolderName} has no copy there yet, so the unsaved media there are not taken.");
+                return false;
             }
 
             JsonObject taken = (JsonObject)entry.DeepClone();
@@ -321,18 +358,47 @@ internal static class UnsavedMirror
         _ => Safe(RecoveryJournal.ExtensionOf(kind)),
     };
 
-    // Whether a copy is one this PC has not taken: the machine's, and written after this PC's journal for the machine
-    // last changed, which was not made from it.
-    private static bool Pending(JsonObject mirror, string id)
-    {
-        if (RecoveryJournal.Text(mirror, "id") != id) { return false; }
-        if (RecoveryJournal.Text(mirror, "revision") is not { } revision || RecoveryJournal.Adopted(id) == revision)
-        {
-            return false;
-        }
+    // Whether a copy is another PC's that this PC has not taken: the machine's, written by another PC, and not the one
+    // this PC's journal was made from. No clock is compared, as two PCs' need not agree.
+    private static bool Pending(JsonObject mirror, string id, string pc) =>
+        RecoveryJournal.Text(mirror, "id") == id
+            && RecoveryJournal.Text(mirror, "writer") != pc
+            && RecoveryJournal.Text(mirror, "revision") is { } revision
+            && RecoveryJournal.Adopted(id) != revision;
 
-        if (Committed(mirror) is not { } committed) { return false; }
-        return RecoveryJournal.LastWritten(id) is not { } local || local < committed;
+    // What a folder holds as it was looked at: its unsaved.json's writer and revision, empty for no folder, or null for
+    // one whose unsaved.json cannot be read.
+    private static string? Seen(string unsaved)
+    {
+        if (!Directory.Exists(unsaved)) { return ""; }
+        return Read(Path.Join(unsaved, FileName)) is { } mirror
+            ? $"{RecoveryJournal.Text(mirror, "writer")}/{RecoveryJournal.Text(mirror, "revision")}"
+            : null;
+    }
+
+    /// <summary>
+    ///  Gets this PC's id, which names the PC that wrote a copy: kept in local data, which is this PC's alone, and made
+    ///  the first time it is asked for.
+    /// </summary>
+    /// <param name="localData">Local data.</param>
+    /// <returns>The id.</returns>
+    internal static string PcId(string localData)
+    {
+        string path = Path.Join(localData, PcFile);
+        if (Read(path) is { } kept && RecoveryJournal.Text(kept, "id") is { } id) { return id; }
+        string made = $"{Guid.NewGuid():N}";
+        try
+        {
+            Directory.CreateDirectory(localData);
+            using FileStream stream = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            stream.Write(System.Text.Encoding.UTF8.GetBytes(new JsonObject { ["id"] = made }.ToJsonString()));
+            return made;
+        }
+        catch (IOException) when (Read(path) is { } other && RecoveryJournal.Text(other, "id") is { } theirs)
+        {
+            // Another host made it first.
+            return theirs;
+        }
     }
 
     // When the commit a copy is of was made, in UTC, or null when it does not say.
@@ -415,7 +481,9 @@ internal static class UnsavedMirror
         if (journal is null) { return []; }
         try
         {
-            return JsonNode.Parse(journal)?["disks"] is JsonArray disks ? (JsonArray)disks.DeepClone() : null;
+            return JsonNode.Parse(journal)?["disks"] is JsonArray disks && disks.All(disk => disk is JsonObject)
+                ? (JsonArray)disks.DeepClone()
+                : null;
         }
         catch (JsonException)
         {

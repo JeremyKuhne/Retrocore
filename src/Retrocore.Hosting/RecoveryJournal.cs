@@ -228,7 +228,8 @@ internal sealed partial class RecoveryJournal
 
         string journal = Path.Join(folder, JournalFile);
         if (File.Exists(journal)) { File.Move(journal, Path.Join(pending, JournalFile)); }
-        string aside = Path.Join(folder, $"Unreadable-{DateTime.UtcNow:yyyyMMddHHmmssfff}");
+        string time = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+        string aside = Path.Join(folder, $"Unreadable-{time}");
         Directory.Move(pending, aside);
         Directory.CreateDirectory(media);
         return $"The recovery journal could not be read ({why}); it is kept, with its disks, in {aside}.";

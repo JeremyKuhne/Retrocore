@@ -175,6 +175,8 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(atari?.cartridgeFormats, ["rom", "car"]);
         assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "sound"]);
     }
+    const lisa = machineById("lisa");
+    assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"]], "as the launch defaults it");
 });
 
 test("a launch configuration finds its catalog machine as the host reads its model", () => {

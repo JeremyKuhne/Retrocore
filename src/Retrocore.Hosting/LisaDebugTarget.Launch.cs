@@ -35,8 +35,9 @@ internal sealed partial class LisaDebugTarget
     /// <summary>
     ///  Builds a Lisa 2 from a launch's arguments: its ROMs, the floppy disk in <c>disks</c>, the ProFile image in
     ///  <c>profile</c> and the disk controller's RAM from the <c>parameterMemory</c> file, which keeps it between
-    ///  sessions (see <see cref="SaveRecordings"/>), then runs it until the 68000 takes its reset exception and sets
-    ///  the COP's clock to the launch's <c>time</c> or the host's.
+    ///  sessions (see <see cref="SaveRecordings"/>) and the <c>sound</c>, <c>speaker</c> (the default) or
+    ///  <c>off</c>, then runs it until the 68000 takes its reset exception and sets the COP's clock to the launch's
+    ///  <c>time</c> or the host's.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -77,6 +78,7 @@ internal sealed partial class LisaDebugTarget
         if (args.FullPath("profile") is { } profile) { InsertProFile(machine.Bus.ProFile.Drive, profile); }
         bool loaded = args.FullPath("parameterMemory") is { } parameters && target.KeepParameterMemory(parameters);
         DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
+        target.SetSound(args.String("sound") ?? "speaker");
         target.PowerOn();
         SetClock(machine, time);
 

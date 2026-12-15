@@ -64,6 +64,9 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_model100Sound = new("sound", "Sound",
         [new("On", "speaker", "The piezo buzzer, from port B or the 81C55's timer"), new("Off", "off")], "speaker");
 
+    private static readonly MachineChoice s_lisaSound = new("sound", "Sound",
+        [new("On", "speaker", "The keyboard VIA's CB2 tone, at its PB1-PB3 volume"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_petSound = new("sound", "Sound",
         [new("On", "speaker", "The VIA's CB2, as a speaker on the user port plays it"), new("Off", "off")], "speaker");
 
@@ -361,7 +364,7 @@ internal static class MachineCatalog
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
             Options(("machine", "kaypro2")), []),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
-            Options(("machine", "lisa")), []),
+            Options(("machine", "lisa")), [s_lisaSound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];

@@ -36,7 +36,7 @@ namespace Retrocore.Machines.Lisa;
 ///   user mode's in the current context.
 ///  </para>
 /// </remarks>
-public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
+public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     /// <summary>
     ///  The 68000's clocks a second: the 20.37504 MHz crystal over 4.
@@ -339,6 +339,18 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IK
 
     /// <inheritdoc/>
     ulong IMachineClock.Ticks => _clock;
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Bus.Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Bus.Audio.Flush();
 
     /// <inheritdoc/>
     ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz((int)ClocksPerSecond);

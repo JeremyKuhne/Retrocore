@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M68000;
+using Retrocore.Machines;
 using Retrocore.Machines.Lisa;
 using Retrocore.Media;
 
@@ -89,6 +90,32 @@ public class LisaMachineTests
         LisaMachine machine = LisaRoms.CreateMachineOrSkip();
         LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue("the self tests finish without an error");
         (machine.Processor.Registers.D7 & 0x0E7F_FFFF).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  After its self tests, the boot ROM finds no disk in the floppy drive and sounds three high tones
+    ///  (<c>ShowBootError</c>): the keyboard VIA's tone reaches the sound output, past the run's first half second,
+    ///  as a wave that swings back and forth, where a volume change alone only steps.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void BootRomSoundsTheSpeaker()
+    {
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        IAudioSource audio = machine;
+        CollectingAudioSink sink = new();
+        audio.Attach(sink);
+        LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue("the self tests finish without an error");
+        machine.RunTo(machine.Clock + (2 * LisaMachine.ClocksPerSecond));
+        audio.Flush();
+        ReadOnlySpan<float> samples = sink.Samples[audio.SampleRate..];
+        int rising = 0;
+        for (int i = 0; i + 2 < samples.Length; i += 2)
+        {
+            if (samples[i] < 0 && samples[i + 2] >= 0) { rising++; }
+        }
+
+        rising.Should().BeGreaterThan(20, "a tone swings the speaker back and forth");
     }
 
     /// <summary>

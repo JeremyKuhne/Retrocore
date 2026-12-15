@@ -54,7 +54,8 @@ public sealed class LisaDebugTargetTests
 
     /// <summary>
     ///  The launch runs from power-up until the COP turns the power on and the 68000 takes its reset exception, and
-    ///  stops at the reset vector's entry, with the 68000's registers in its frame.
+    ///  stops at the reset vector's entry, with the 68000's registers in its frame. Its hardware rows list the sound
+    ///  after the chips, the sound starts as the speaker, and the sound request turns it off.
     /// </summary>
     [TestMethod]
     public void LaunchStopsAtTheResetEntry()
@@ -72,9 +73,13 @@ public sealed class LisaDebugTargetTests
             target.InstructionSet.AddressMask.Should().Be(0xFF_FFFF);
             target.Peek(Entry).Should().Be(0x4E, "JMP's opcode, from the ROM");
             target.CallStack.Depth().Should().Be(0);
-            string[] rows = ["model", "rom", "memory", "chips", "disk", "profile", "parameterMemory"];
+            string[] rows = ["model", "rom", "memory", "chips", "sound", "disk", "profile", "parameterMemory"];
             target.Hardware().Select(row => row.Id).Should().Equal(rows);
             target.Devices.Select(device => device.Id).Should().Equal("floppy", "profile");
+            ((string?)target.DisplayState(running: false)["sound"]).Should().Be("speaker");
+            JsonObject sound = target.Requests["retro/sound"](new JsonObject { ["mode"] = "off" });
+            ((string?)sound["mode"]).Should().Be("off");
+            ((string?)target.DisplayState(running: false)["sound"]).Should().Be("off");
         }
         finally
         {

@@ -55,7 +55,12 @@ internal sealed partial class LisaDebugTarget
         {
             ["retro/media"] = Media,
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
-            ["lisa/mouse"] = Mouse
+            ["lisa/mouse"] = Mouse,
+            ["retro/sound"] = args =>
+            {
+                SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
+                return new JsonObject { ["mode"] = SoundMode };
+            }
         };
     }
 
@@ -237,6 +242,7 @@ internal sealed partial class LisaDebugTarget
         ["cycles"] = CycleCount,
         ["video"] = VideoState(),
         ["media"] = MediaState(),
+        ["sound"] = SoundMode,
         ["screen"] = _screen,
         ["screens"] = Screens.ToJsonArray(),
         ["running"] = running
@@ -306,6 +312,11 @@ internal sealed partial class LisaDebugTarget
             "Two 6522 VIAs, a Z8530 SCC and two COP421s",
             "The I/O board's COP reads the mouse, keeps the clock and switches the power; the keyboard's scans the "
                 + "keys. The SCC runs the serial ports, and a VIA the parallel port."),
+        new(
+            "sound",
+            "Sound",
+            SoundMode == "off" ? "off" : "speaker",
+            "The launch's sound option: the keyboard VIA's CB2 tone at the volume on its PB1-PB3."),
         new(
             "disk",
             "Disk controller",

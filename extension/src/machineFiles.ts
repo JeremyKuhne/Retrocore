@@ -42,7 +42,10 @@ const escape = (text: string): string => text.replace(/[\\`*_[\]<>]/g, "\\$&");
 
 /** The machine files: the data folders', the workspace's and the recent quick starts. */
 export async function listMachines(): Promise<MachineList> {
-    const found = await vscode.workspace.findFiles("**/*.machine.retrocore", "**/node_modules/**");
+    // An exclude given replaces files.exclude, so the folders it hides are given with node_modules.
+    const hidden = Object.entries(vscode.workspace.getConfiguration("files").get<Record<string, unknown>>("exclude") ?? {})
+        .filter(([, on]) => on === true).map(([glob]) => glob);
+    const found = await vscode.workspace.findFiles("**/*.machine.retrocore", `{${["**/node_modules/**", ...hidden].join(",")}}`);
     return await languageRequest<MachineList>("retrocore/machines/list", { files: found.map(uri => uri.fsPath) });
 }
 
@@ -206,7 +209,11 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
                 return await listMachines();
             } catch (error) {
                 // Said only where it is seen; the Machine view's star asks before the language server may be up.
-                if (view.visible) view.message = `The machines cannot be listed: ${error instanceof Error ? error.message : String(error)}`;
+                // Tried again while it is seen, as the language server may still be starting.
+                if (view.visible) {
+                    view.message = `The machines cannot be listed: ${error instanceof Error ? error.message : String(error)}`;
+                    setTimeout(() => { if (view.visible && tree.list === undefined) void refresh(); }, 5000);
+                }
                 return undefined;
             }
         })();
@@ -230,7 +237,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     context.subscriptions.push(vscode.debug.onDidStartDebugSession(session => {
         const given = (session.configuration as Record<string, unknown>).machineFile;
         if (session.type !== "retrocore" || typeof given !== "string") return;
-        const workspace = session.configuration.workspaceFolder ?? session.workspaceFolder?.uri.fsPath;
+        const workspace = session.configuration.workspaceFolder ?? session.workspaceFolder?.uri.fsPath ?? folder()?.uri.fsPath;
         void context.workspaceState.update(lastMachineKey, path.isAbsolute(given) || typeof workspace !== "string" ? given : path.resolve(workspace, given));
     }));
     const watcher = vscode.workspace.createFileSystemWatcher("**/*.machine.retrocore");

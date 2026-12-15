@@ -117,7 +117,8 @@ plan](MediaPersistence.md#the-recovery-journal)), as built: `Recovery\<id>\`, wi
 `Media\` that are never rewritten, and `journal.json`, which names each disk's latest snapshot with its drive, image,
 baseline and codec. After a clean stop the language server or Retrocore Desktop, not the stopping session, copies the
 snapshots `journal.json` names into `Unsaved\`, and writes `unsaved.json` beside them: the same entries, with the
-machine's id and the time of the commit it copied. So a backup of the machine's folder has them.
+machine's id, the PC that wrote it, the journal's revision and each copy's SHA-256. So a backup of the machine's folder
+has them.
 - The copy does not open the journal. `RecoveryJournal.Open` holds `journal.lock` unshared even when it does not
   claim the journal, and a launch that cannot take the lock within a moment keeps no journal, which a long copy of
   large snapshots could cause. Instead, as snapshots are never rewritten, the copy reads `journal.json` without the
@@ -131,8 +132,8 @@ machine's id and the time of the commit it copied. So a backup of the machine's 
 - A copy is written beside the old one and then replaces it, so a mirror is never half one stop's and half another's.
 - On a PC with no journal for the machine, the mirror is its unsaved state: starting the machine makes a journal from
   it, under the machine's id, before the session claims it.
-- A machine inside a git repository is not mirrored, so running it never changes the repository; nor, by
-  `media.mirrorUnsaved`, is any machine.
+- A machine inside a git repository is not mirrored, so running it never changes the repository; nor is one whose
+  folder holds another machine file, as the folder is not its own; nor, by `media.mirrorUnsaved`, is any machine.
 
 ## The machine file
 
@@ -509,9 +510,12 @@ configuration's recovery id only then, as the configuration no longer launches w
    [`UnsavedMirror`](../../src/Retrocore.Hosting/UnsavedMirror.cs) copies a cleanly stopped journal as above when the
    language server is asked (`retrocore/machines/mirror`), after the off machine changes a machine, and after a recovery
    decision, and a launch makes the journal from the copy (`RecoveryJournal.Adopt`). A copy names the PC that wrote it
-   (an id in local data), and another PC's copy is this PC's to replace only once a launch took it whole, so no clock
-   decides; one this PC cannot take, as it keeps unsaved media of its own for the machine, is left and said. Quick
-   starts, in local data, are not mirrored either. `UnsavedMirrorTests` checks them.
+   (an id in local data), each file's SHA-256, and the copy it came from; another PC's copy is this PC's to replace only
+   once a launch took it whole, as its hashes say, so no clock decides. A launch takes it in place of this PC's journal
+   when that journal is still as the copy the new one came from, as when two PCs take turns; one this PC cannot take, as
+   it keeps other unsaved media of its own for the machine, is left and said. A machine whose folder holds another
+   machine file is not mirrored, as the folder is not its own, nor are quick starts, in local data. `UnsavedMirrorTests`
+   checks them.
 5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only and locked libraries in the
    default lock, and inserting from a library. Done when a library of a few hundred images browses without reading
    them, inserting a disk finds it by title, and a locked library's disk loads locked.

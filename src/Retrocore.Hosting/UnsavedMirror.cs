@@ -5,7 +5,7 @@
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Atari;
-using System.Globalization;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -14,34 +14,37 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A machine's <c>Unsaved\</c> folder: a copy of the media its recovery journal keeps, written beside its machine file
-///  after a clean stop, so a backup of the machine's folder has them, and a PC with no journal for the machine starts it
-///  with them.
+///  after a clean stop, so a backup of the machine's folder has them, and another PC starts the machine with them.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The folder holds the snapshots the journal's <c>journal.json</c> names, each named for its drive and its image and
 ///   given its image's extension where it is one (an <c>atari-disk</c> snapshot is an <c>.atr</c>), and
-///   <c>unsaved.json</c>: the journal's entries, each naming its copy, with the machine's id, the id of the PC that
-///   wrote it (kept in that PC's local data), the journal's revision and the time of the commit it copied, and each
-///   source image's reference as the machine file would give it (<see cref="MediaReferences.Refer"/>), so another PC
-///   finds it in its library or the machine's folder.
+///   <c>unsaved.json</c>: the journal's entries, each naming its copy and the copy's SHA-256, with the machine's id;
+///   the id of the PC that wrote it (<see cref="PcId"/>); the journal's revision; the revision of the copy the PC last
+///   wrote or took before (<c>base</c>), which the journal comes from, if any; and each source image's reference as the
+///   machine file would give it (<see cref="MediaReferences.Refer"/>), so another PC finds it in its library or the
+///   machine's folder. A journal that keeps nothing writes no folder, and a copy of it, naming no media, where there is
+///   one.
 ///  </para>
 ///  <para>
 ///   The copy does not open the journal, which a launch may take meanwhile: as snapshots are never rewritten, it reads
 ///   <c>journal.json</c>, copies what it names, and reads <c>journal.json</c> again, starting over when a commit came
 ///   meanwhile. It is written into a folder of its own beside <c>Unsaved\</c>, which then replaces it, so a copy is
-///   never half one stop's and half another's. A journal that keeps nothing leaves no <c>Unsaved\</c>.
+///   never half one stop's and half another's. Each PC keeps, beside its journal, the revision of the copy it last
+///   wrote or took and when, by its own clock (<see cref="RecoveryJournal.Shared(string)"/>).
 ///  </para>
 ///  <para>
-///   A copy another PC wrote is never replaced or removed until this PC takes that copy: a launch takes it
-///   (<see cref="Adopt"/>) whole, when this PC keeps no unsaved media of its own for the machine and every file the
-///   copy names has arrived, as its hash says, and only then is it this PC's to write; no clock decides whose it is. A
-///   folder that is not the machine's copy, or whose <c>unsaved.json</c> cannot be read, is left too. Nor is a copy
-///   made before this PC set aside the machine's journal as unreadable, which may hold what the journal lost, until the
-///   set-aside journal is removed. A machine inside a git repository is never copied, so running it never changes the
-///   repository; nor is a quick start, whose folder is in local data, which is not backed up; nor any machine when
-///   <c>settings.json</c>'s <c>media.mirrorUnsaved</c> is false. A journal whose session has not ended cleanly is not
-///   copied: a running machine's changes are not final, and a crashed one's are offered for recovery first.
+///   A copy another PC wrote is never replaced until this PC takes it: a launch takes it (<see cref="Adopt"/>) whole,
+///   as its hashes say, when this PC keeps no unsaved media of its own for the machine, or keeps only those the copy
+///   came from (its <c>base</c>), which it replaces; no clock decides whose a copy is. A folder that is not the
+///   machine's copy, or whose <c>unsaved.json</c> cannot be read, is left too, as is a copy this PC wrote or took
+///   before it set the machine's journal aside as unreadable, until the set-aside journal is removed. A machine inside
+///   a git repository is never copied, so running it never changes the repository; nor is a machine whose folder holds
+///   another machine file, as the folder is not its own; nor a quick start, whose folder is in local data, which is not
+///   backed up; nor any machine when <c>settings.json</c>'s <c>media.mirrorUnsaved</c> is false. A journal whose
+///   session has not ended cleanly is not copied: a running machine's changes are not final, and a crashed one's are
+///   offered for recovery first.
 ///  </para>
 /// </remarks>
 internal static class UnsavedMirror
@@ -66,6 +69,10 @@ internal static class UnsavedMirror
 
     private static readonly JsonSerializerOptions s_indented = new() { WriteIndented = true };
 
+    // One copy of a machine at a time in this process, as a stop's, a recovery decision's and the off machine's can
+    // come together.
+    private static readonly ConcurrentDictionary<string, Lock> s_machines = [];
+
     /// <summary>
     ///  Copies a machine's unsaved media from its journal into its <c>Unsaved\</c> folder, when its session ended
     ///  cleanly and the copy there is not of the journal as it is now.
@@ -76,12 +83,13 @@ internal static class UnsavedMirror
     ///  How long to wait for a session still holding the journal to end cleanly, as one that has just stopped may.
     /// </param>
     /// <returns>
-    ///  What was done: <c>mirrored</c>, <c>removed</c> (the journal keeps nothing), <c>unchanged</c>; or why not:
-    ///  <c>off</c> (by <c>media.mirrorUnsaved</c>), <c>repository</c>, <c>localData</c>, <c>pending</c> (the copy there
-    ///  is another PC's, not yet taken), <c>foreign</c> (the folder there is not this machine's copy, or its
-    ///  <c>unsaved.json</c> cannot be read), <c>setAside</c> (the journal was set aside after the copy's commit, until
-    ///  the set-aside journal is removed), <c>running</c>, <c>notClean</c>, <c>unreadable</c> (the journal cannot be
-    ///  read) or <c>changing</c> (commits kept coming).
+    ///  What was done: <c>mirrored</c> or <c>unchanged</c>; or why not: <c>off</c> (by <c>media.mirrorUnsaved</c>),
+    ///  <c>repository</c>, <c>shared</c> (the folder holds another machine file), <c>localData</c>, <c>pending</c> (the
+    ///  copy there is another PC's, not yet taken), <c>foreign</c> (the folder there is not this machine's copy, or its
+    ///  <c>unsaved.json</c> cannot be read, or it changed meanwhile), <c>setAside</c> (the journal was set aside after
+    ///  this PC wrote or took the copy, until the set-aside journal is removed), <c>running</c>, <c>notClean</c>,
+    ///  <c>unreadable</c> (the journal cannot be read), <c>missing</c> (a snapshot the journal names is gone) or
+    ///  <c>changing</c> (commits kept coming).
     /// </returns>
     /// <exception cref="InvalidDataException">The machine file cannot be read.</exception>
     /// <exception cref="IOException">The copy cannot be written.</exception>
@@ -93,41 +101,46 @@ internal static class UnsavedMirror
         string folder = Path.GetDirectoryName(path) ?? "";
         if (!SharedSettings.MirrorUnsaved(places.Settings)) { return "off"; }
         if (MediaReferences.RepositoryOf(folder) is not null) { return "repository"; }
+        if (Shared(folder, path)) { return "shared"; }
         if (MediaLibrary.Inside(Path.GetFullPath(places.LocalData), folder) is not null) { return "localData"; }
+        lock (s_machines.GetOrAdd(file.Id, _ => new Lock()))
+        {
+            return MirrorAlone(path, file.Id, places, wait);
+        }
+    }
 
-        // A folder there that is not this machine's copy, or whose unsaved.json cannot be read, as one still arriving
-        // from another PC, is left as it is; so is a copy this PC has not taken.
+    // Copies a machine's unsaved media, as Mirror does, once no other copy of it runs here.
+    private static string MirrorAlone(string path, string id, RetrocorePlaces places, TimeSpan wait)
+    {
+        string folder = Path.GetDirectoryName(path) ?? "";
         string pc = PcId(places.LocalData);
         string unsaved = Path.Join(folder, FolderName);
         string? seen = Seen(unsaved);
+        JsonObject? existing = Read(Path.Join(unsaved, FileName));
         if (Directory.Exists(unsaved))
         {
-            if (Read(Path.Join(unsaved, FileName)) is not { } existing || RecoveryJournal.Text(existing, "id") != file.Id)
-            {
-                return "foreign";
-            }
+            // A folder there that is not this machine's copy, or whose unsaved.json cannot be read, as one still
+            // arriving from another PC, is left as it is; so is a copy this PC has not taken.
+            if (existing is null || RecoveryJournal.Text(existing, "id") != id) { return "foreign"; }
+            if (Pending(existing, id, pc)) { return "pending"; }
 
-            if (Pending(existing, file.Id, pc)) { return "pending"; }
-
-            // A journal set aside since the copy was made held what the copy may still hold, which this PC's
-            // journal has lost: the copy stays until the set-aside journal is removed.
-            if (RecoveryJournal.LastSetAside(file.Id) is { } setAside
-                && Committed(existing) is { } committed
-                && setAside >= committed)
+            // A journal set aside since this PC wrote or took the copy held what the copy may still hold, which this
+            // PC's journal has lost: the copy stays until the set-aside journal is removed. Both times are this PC's.
+            if (RecoveryJournal.LastSetAside(id) is { } setAside
+                && (RecoveryJournal.Shared(id) is not { } shared || setAside >= shared.When))
             {
                 return "setAside";
             }
         }
 
         // A machine this PC has no journal for has nothing of its own to copy.
-        if (RecoveryJournal.LastWritten(file.Id) is null) { return "unchanged"; }
+        if (RecoveryJournal.LastWritten(id) is null) { return "unchanged"; }
 
-        string journal = RecoveryJournal.FolderFor(file.Id);
+        string journal = RecoveryJournal.FolderFor(id);
         long until = Environment.TickCount64 + (long)wait.TotalMilliseconds;
         while (!Clean(journal))
         {
-            bool inUse = RecoveryJournal.InUse(file.Id);
-            if (!inUse) { return "notClean"; }
+            if (!RecoveryJournal.InUse(id)) { return "notClean"; }
             if (Environment.TickCount64 >= until) { return "running"; }
             Thread.Sleep(100);
         }
@@ -138,36 +151,33 @@ internal static class UnsavedMirror
         {
             // A launch may have taken the journal since; what it keeps while it runs is not copied.
             if (!Clean(journal)) { return "running"; }
-            if (RecoveryJournal.SettingAside(file.Id)) { return "unreadable"; }
+            if (RecoveryJournal.SettingAside(id)) { return "unreadable"; }
             byte[]? named = ReadJournal(journal);
             string revision = RecoveryJournal.RevisionOf(named);
             if (Disks(named) is not { } disks) { return "unreadable"; }
-            if (disks.Count == 0)
-            {
-                if (!Directory.Exists(unsaved)) { return "unchanged"; }
 
-                // A folder that came meanwhile, as from another PC, is not the one this looked at.
-                if (Seen(unsaved) != seen) { return "foreign"; }
-                Replace(unsaved, replacement: null);
-                return "removed";
-            }
-
-            if (Read(Path.Join(unsaved, FileName)) is { } mirrored
-                && RecoveryJournal.Text(mirrored, "id") == file.Id
-                && RecoveryJournal.Text(mirrored, "revision") == revision)
+            // Nothing kept and no copy: nothing to say. A copy there is replaced by one naming nothing, so another PC
+            // that took the media lets them go too.
+            if (disks.Count == 0 && existing is null) { return "unchanged"; }
+            if (existing is not null && Current(existing, id, revision)) { return "unchanged"; }
+            if (disks.OfType<JsonObject>().Any(disk => RecoveryJournal.Text(disk, "file") is not { } snapshot
+                || Path.GetFileName(snapshot) != snapshot
+                || !File.Exists(Path.Join(journal, "Media", snapshot))))
             {
-                return "unchanged";
+                // A snapshot removed by a commit since journal.json was read, to be copied again; or one gone from the
+                // journal, which no attempt finds.
+                if (RecoveryJournal.RevisionOf(ReadJournal(journal)) == revision) { return "missing"; }
+                continue;
             }
 
             string writing = $"{unsaved}.{Guid.NewGuid():N}.writing";
             try
             {
-                DateTime committed = File.GetLastWriteTimeUtc(Path.Join(journal, "journal.json"));
                 JsonObject written = Copy(journal, writing, disks, references);
-                written["id"] = file.Id;
+                written["id"] = id;
                 written["writer"] = pc;
                 written["revision"] = revision;
-                written["committed"] = committed.ToString("O", CultureInfo.InvariantCulture);
+                written["base"] = RecoveryJournal.Shared(id)?.Revision;
                 File.WriteAllText(Path.Join(writing, FileName), written.ToJsonString(s_indented));
 
                 // A commit meanwhile may have removed a snapshot this copied, or named a newer one: start over.
@@ -177,21 +187,14 @@ internal static class UnsavedMirror
                     continue;
                 }
 
-                if (Seen(unsaved) != seen)
-                {
-                    Delete(writing);
-                    return "foreign";
-                }
-
-                Replace(unsaved, writing);
+                if (!Replace(unsaved, writing, seen)) { return "foreign"; }
+                RecoveryJournal.Share(id, revision, revision);
                 return "mirrored";
             }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
             {
-                // A snapshot removed by a commit since journal.json was read, and copied again; or one missing from
-                // the journal, which no attempt finds.
+                // A snapshot removed by a commit after it was looked for.
                 Delete(writing);
-                if (RecoveryJournal.RevisionOf(ReadJournal(journal)) == revision) { return "missing"; }
             }
             catch
             {
@@ -272,15 +275,15 @@ internal static class UnsavedMirror
     }
 
     /// <summary>
-    ///  Makes a machine's journal from its <c>Unsaved\</c> folder when the copy there is one this PC has not taken, as
-    ///  on a PC its folder was copied to, so it starts with its unsaved media, changed.
+    ///  Makes a machine's journal from its <c>Unsaved\</c> folder when the copy there is another PC's that this PC has
+    ///  not taken, as on a PC its folder was copied or synced to, so it starts with its unsaved media, changed.
     /// </summary>
     /// <param name="machineFile">The machine file's path.</param>
     /// <param name="id">The machine's id, which its <c>unsaved.json</c> must give.</param>
     /// <param name="references">The machine file's references, which find each disk's image on this PC.</param>
     /// <param name="localData">Local data, which keeps this PC's id.</param>
     /// <param name="problems">Where to say what was taken, or why it could not be.</param>
-    /// <returns>Whether a journal was made.</returns>
+    /// <returns>Whether the journal was made from the copy.</returns>
     internal static bool Adopt(
         string machineFile,
         string id,
@@ -288,10 +291,13 @@ internal static class UnsavedMirror
         string localData,
         List<string> problems)
     {
-        // A machine in a git repository is never copied, so a folder there is not its copy.
-        string folder = Path.GetDirectoryName(Path.GetFullPath(machineFile)) ?? "";
-        if (MediaReferences.RepositoryOf(folder) is not null) { return false; }
+        // A machine in a git repository, or whose folder holds another machine file, is never copied, so a folder
+        // there is not its copy.
+        string path = Path.GetFullPath(machineFile);
+        string folder = Path.GetDirectoryName(path) ?? "";
         string unsaved = Path.Join(folder, FolderName);
+        if (Read(Path.Join(unsaved, FileName)) is not { } mirror) { return false; }
+        if (MediaReferences.RepositoryOf(folder) is not null || Shared(folder, path)) { return false; }
         string pc;
         try
         {
@@ -305,15 +311,30 @@ internal static class UnsavedMirror
             return false;
         }
 
-        if (Read(Path.Join(unsaved, FileName)) is not { } mirror || !Pending(mirror, id, pc)) { return false; }
+        if (!Pending(mirror, id, pc)) { return false; }
 
+        // A session that has the journal, as one relaunching, decides nothing; the next launch looks again.
+        if (RecoveryJournal.InUse(id)) { return false; }
         string revision = RecoveryJournal.Text(mirror, "revision") ?? "";
+
+        // Unsaved media this PC keeps are replaced only when they are those the copy came from, which the other PC
+        // took and changed, saved or let go since.
+        string? replacing = null;
         if (RecoveryJournal.Keeps(id))
         {
-            problems.Add($"The {FolderName} folder holds unsaved media from another PC, but this PC keeps unsaved media "
-                + $"of its own for the machine, so they are left there; save or discard this PC's to take them.");
+            if (RecoveryJournal.Text(mirror, "base") is not { } from
+                || RecoveryJournal.Shared(id) is not { } shared
+                || shared.Revision != from
+                || RecoveryJournal.CurrentRevision(id) != shared.Journal)
+            {
+                problems.Add($"The {FolderName} folder holds unsaved media from another PC, but this PC keeps other "
+                    + "unsaved media of its own for the machine, so they are left there; save or discard this PC's to "
+                    + "take them.");
 
-            return false;
+                return false;
+            }
+
+            replacing = shared.Journal;
         }
 
         List<(JsonObject Entry, byte[] Snapshot)> disks = [];
@@ -342,10 +363,9 @@ internal static class UnsavedMirror
             disks.Add((taken, snapshot));
         }
 
-        if (disks.Count == 0) { return false; }
         try
         {
-            if (!RecoveryJournal.Adopt(id, disks, revision, Path.GetFullPath(machineFile))) { return false; }
+            if (!RecoveryJournal.Adopt(id, disks, revision, path, replacing)) { return false; }
         }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
@@ -356,7 +376,16 @@ internal static class UnsavedMirror
             return false;
         }
 
-        problems.Add($"The machine's unsaved media were taken from its {FolderName} folder.");
+        if (disks.Count != 0)
+        {
+            problems.Add($"The machine's unsaved media were taken from its {FolderName} folder.");
+        }
+        else if (replacing is not null)
+        {
+            problems.Add($"The machine's unsaved media were saved or let go on another PC, as its {FolderName} folder "
+                + "says, so this PC lets go of its own.");
+        }
+
         return true;
     }
 
@@ -376,13 +405,82 @@ internal static class UnsavedMirror
         _ => Safe(RecoveryJournal.ExtensionOf(kind)),
     };
 
+    /// <summary>
+    ///  Gets this PC's id, which names the PC that wrote a copy: kept in local data, which is this PC's alone, and made
+    ///  the first time it is asked for.
+    /// </summary>
+    /// <param name="localData">Local data.</param>
+    /// <returns>The id.</returns>
+    /// <exception cref="IOException">The id cannot be kept.</exception>
+    /// <exception cref="UnauthorizedAccessException">The id cannot be kept.</exception>
+    internal static string PcId(string localData)
+    {
+        string path = Path.Join(localData, PcFile);
+        if (Kept(path) is { } id) { return id; }
+
+        // Written whole and moved in, so no host reads half of it. One another host moved in first is that host's; one
+        // there that still cannot be read, after a moment for a reader that holds it, is replaced, and the file says
+        // which id won.
+        Directory.CreateDirectory(localData);
+        string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(temporary, new JsonObject { ["id"] = $"{Guid.NewGuid():N}" }.ToJsonString());
+            try
+            {
+                File.Move(temporary, path, overwrite: false);
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                for (int attempt = 0; attempt < 3 && Kept(path) is null; attempt++) { Thread.Sleep(100); }
+                if (Kept(path) is null) { File.Move(temporary, path, overwrite: true); }
+            }
+
+            return Kept(path) ?? throw new IOException($"{path} cannot be read back.");
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // A file of no use; the next id made leaves another.
+            }
+        }
+    }
+
+    // The id a pc.json keeps, or null when it keeps none that can be read.
+    private static string? Kept(string path) => Read(path) is { } kept ? RecoveryJournal.Text(kept, "id") : null;
+
+    // Whether a copy is of the journal as it is: one this PC wrote of it, or wrote or took when it was at it.
+    private static bool Current(JsonObject mirror, string id, string revision) =>
+        RecoveryJournal.Text(mirror, "revision") is { } copied
+            && (copied == revision
+                || (RecoveryJournal.Shared(id) is { } shared && shared.Revision == copied && shared.Journal == revision));
+
+    // Whether a machine file's folder holds another machine file, so it is not the machine's own.
+    private static bool Shared(string folder, string path)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(folder, "*" + MachineFile.Extension)
+                .Any(other => !string.Equals(Path.GetFullPath(other), path, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
     // Whether a copy is another PC's that this PC has not taken: the machine's, written by another PC, and not the one
-    // this PC's journal was made from. No clock is compared, as two PCs' need not agree.
+    // this PC last wrote or took. No clock is compared, as two PCs' need not agree.
     private static bool Pending(JsonObject mirror, string id, string pc) =>
         RecoveryJournal.Text(mirror, "id") == id
             && RecoveryJournal.Text(mirror, "writer") != pc
             && RecoveryJournal.Text(mirror, "revision") is { } revision
-            && RecoveryJournal.Adopted(id) != revision;
+            && RecoveryJournal.Shared(id)?.Revision != revision;
 
     // What a folder holds as it was looked at: its unsaved.json's writer and revision, empty for no folder, or null for
     // one whose unsaved.json cannot be read.
@@ -392,46 +490,6 @@ internal static class UnsavedMirror
         return Read(Path.Join(unsaved, FileName)) is { } mirror
             ? $"{RecoveryJournal.Text(mirror, "writer")}/{RecoveryJournal.Text(mirror, "revision")}"
             : null;
-    }
-
-    /// <summary>
-    ///  Gets this PC's id, which names the PC that wrote a copy: kept in local data, which is this PC's alone, and made
-    ///  the first time it is asked for.
-    /// </summary>
-    /// <param name="localData">Local data.</param>
-    /// <returns>The id.</returns>
-    internal static string PcId(string localData)
-    {
-        string path = Path.Join(localData, PcFile);
-        if (Read(path) is { } kept && RecoveryJournal.Text(kept, "id") is { } id) { return id; }
-
-        // Written whole and moved in, so no host reads half of it; one there that cannot be read is replaced, and one
-        // another host moved in first is that host's.
-        string made = $"{Guid.NewGuid():N}";
-        Directory.CreateDirectory(localData);
-        string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            File.WriteAllText(temporary, new JsonObject { ["id"] = made }.ToJsonString());
-            try
-            {
-                File.Move(temporary, path, overwrite: false);
-                return made;
-            }
-            catch (IOException) when (Read(path) is { } other && RecoveryJournal.Text(other, "id") is { } theirs)
-            {
-                return theirs;
-            }
-            catch (IOException) when (File.Exists(path))
-            {
-                File.Move(temporary, path, overwrite: true);
-                return made;
-            }
-        }
-        finally
-        {
-            File.Delete(temporary);
-        }
     }
 
     // A copy's bytes, when its file is there and is the one its entry names by hash; else null.
@@ -454,17 +512,8 @@ internal static class UnsavedMirror
         }
     }
 
-    // When the commit a copy is of was made, in UTC, or null when it does not say.
-    private static DateTime? Committed(JsonObject mirror) => DateTime.TryParse(
-        RecoveryJournal.Text(mirror, "committed"),
-        CultureInfo.InvariantCulture,
-        DateTimeStyles.RoundtripKind,
-        out DateTime committed)
-            ? committed.ToUniversalTime()
-            : null;
-
     // Copies each disk's snapshot into the folder being written, named for its drive and image, and gives the entries
-    // that name the copies.
+    // that name the copies with their hashes.
     private static JsonObject Copy(string journal, string writing, JsonArray disks, MediaReferences references)
     {
         Directory.CreateDirectory(writing);
@@ -472,14 +521,17 @@ internal static class UnsavedMirror
         HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (JsonObject disk in disks.OfType<JsonObject>())
         {
-            string? snapshot = RecoveryJournal.Text(disk, "file");
-            if (snapshot is null || Path.GetFileName(snapshot) != snapshot) { continue; }
+            string snapshot = RecoveryJournal.Text(disk, "file") ?? "";
             string name = Name(disk, names);
-            byte[] bytes = File.ReadAllBytes(Path.Join(journal, "Media", snapshot));
-            File.WriteAllBytes(Path.Join(writing, name), bytes);
+            string target = Path.Join(writing, name);
+            File.Copy(Path.Join(journal, "Media", snapshot), target);
             JsonObject entry = (JsonObject)disk.DeepClone();
             entry["file"] = name;
-            entry["copySha256"] = Convert.ToHexStringLower(SHA256.HashData(bytes));
+            using (FileStream copied = File.OpenRead(target))
+            {
+                entry["copySha256"] = Convert.ToHexStringLower(SHA256.HashData(copied));
+            }
+
             if (entry["source"] is JsonObject source
                 && source["path"] is JsonValue value
                 && value.TryGetValue(out string? image)
@@ -546,32 +598,43 @@ internal static class UnsavedMirror
         }
     }
 
-    // Puts a folder written in place of Unsaved, or removes Unsaved: the old one is moved aside first, and back when
-    // the new one cannot take its place, so an error leaves one whole copy; a process that ends between the two leaves
-    // the old one as Unsaved.<guid>.old, which no launch takes.
-    private static void Replace(string unsaved, string? replacement)
+    // Puts a folder written in place of Unsaved: the old one is moved aside first and looked at again, and moved back
+    // when it is not the one seen before, as one another PC synced in meanwhile, or when the new one cannot take its
+    // place; so an error leaves one whole copy, and a process that ends between the two moves leaves the old one as
+    // Unsaved.<guid>.old, which no launch takes.
+    private static bool Replace(string unsaved, string replacement, string? seen)
     {
         string? aside = null;
         if (Directory.Exists(unsaved))
         {
             aside = $"{unsaved}.{Guid.NewGuid():N}.old";
             Directory.Move(unsaved, aside);
+            if (Seen(aside) != seen)
+            {
+                Directory.Move(aside, unsaved);
+                Delete(replacement);
+                return false;
+            }
+        }
+        else if (seen != "")
+        {
+            Delete(replacement);
+            return false;
         }
 
-        if (replacement is not null)
+        try
         {
-            try
-            {
-                Directory.Move(replacement, unsaved);
-            }
-            catch
-            {
-                if (aside is not null) { Directory.Move(aside, unsaved); }
-                throw;
-            }
+            Directory.Move(replacement, unsaved);
+        }
+        catch
+        {
+            if (aside is not null) { Directory.Move(aside, unsaved); }
+            Delete(replacement);
+            throw;
         }
 
         if (aside is not null) { Delete(aside); }
+        return true;
     }
 
     private static void Delete(string folder)

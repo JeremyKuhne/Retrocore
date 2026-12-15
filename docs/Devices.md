@@ -410,17 +410,20 @@ an image in a library writes its new hash into the file, though nothing else cha
 A machine file's unsaved media are also copied beside it, into its `Unsaved` folder
 ([UnsavedMirror.cs](../src/Retrocore.Hosting/UnsavedMirror.cs)), so a backup or copy of the machine's folder has them:
 the snapshots its journal names, each named for its drive and image with its image's extension where the snapshot is an
-image file (`disk1 game.woz`), and `unsaved.json`, the journal's entries with the machine's id, the journal's revision,
-when it was committed, and each image's reference as the machine file would give it. The language server copies them
-when a host says a machine file's session ended (`retrocore/machines/mirror`), after the off machine changes the
-machine, and after a crashed session is recovered or discarded; only once the session ended cleanly, and never for a
-machine in a git repository, a quick start, or when `settings.json`'s `media.mirrorUnsaved` is false. A journal that
-keeps nothing leaves no `Unsaved` folder. A copy names the PC that wrote it. On another PC that keeps no unsaved media
-of its own for the machine, the launch, or the off machine, makes the journal from the copy once all its files have
-arrived, each image found by its reference, and the machine starts with its media changed; until a PC takes another PC's
-copy, it never replaces or removes it, and one that keeps unsaved media of its own says so. A copy made before this PC
-set the machine's journal aside as unreadable is kept, and said, until the set-aside journal is removed; so is an
-`Unsaved` folder that is not the machine's copy or whose `unsaved.json` cannot be read.
+image file (`disk1 game.woz`), and `unsaved.json`, the journal's entries, each with its copy's SHA-256, the machine's
+id, the PC that wrote it, the journal's revision, the copy the journal came from, and each image's reference as the
+machine file would give it. The language server copies them when a host says a machine file's session ended
+(`retrocore/machines/mirror`), after the off machine changes the machine, and after a crashed session is recovered or
+discarded; only once the session ended cleanly, and never for a machine in a git repository, one whose folder holds
+another machine file, a quick start, or when `settings.json`'s `media.mirrorUnsaved` is false. A journal that keeps
+nothing leaves no `Unsaved` folder, or a copy that names nothing where there was one. On another PC that keeps no
+unsaved media of its own for the machine, or only those the copy came from, the launch, or the off machine, makes the
+journal from the copy once all its files have arrived as their hashes say, each image found by its reference, and the
+machine starts with its media changed; a copy of nothing lets that PC's go. Until a PC takes another PC's copy, it never
+replaces it, and one that keeps other unsaved media of its own says so; a copy taken is not copied back until the
+journal changes. A copy this PC wrote or took before it set the machine's journal aside as unreadable is kept, and said,
+until the set-aside journal is removed; so is an `Unsaved` folder that is not the machine's copy or whose `unsaved.json`
+cannot be read.
 
 A checkpoint waits for a drive that is writing (the Disk II in its write mode, a floppy controller in a write command,
 a recorder recording, a block device just after it wrote a block), letting the machine run, for up to five seconds;

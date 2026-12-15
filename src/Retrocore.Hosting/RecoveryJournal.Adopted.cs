@@ -8,8 +8,8 @@ using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
-// A journal made from a machine's Unsaved folder, on a PC that kept none newer for it, and what the folder's copy reads
-// of a journal.
+// A journal made from a machine's Unsaved folder, on a PC that keeps no other unsaved media for it, and what the
+// folder's copy reads of a journal and keeps beside it.
 internal sealed partial class RecoveryJournal
 {
     /// <summary>
@@ -84,12 +84,70 @@ internal sealed partial class RecoveryJournal
     internal static string? MachineFileOf(string id) => SessionText(id, "machineFile");
 
     /// <summary>
-    ///  Gets the revision of the <c>Unsaved\</c> copy a machine's journal was made from, or null when it was not.
+    ///  Gets the revision of the <c>Unsaved\</c> copy this PC last wrote or took for a machine, the revision of its
+    ///  journal then, and when, by this PC's clock; or null when it has neither.
     /// </summary>
     /// <param name="id">The machine's recovery id.</param>
-    /// <returns>The revision.</returns>
+    /// <returns>The copy's revision, the journal's, and the time, in UTC.</returns>
     /// <exception cref="ArgumentException">The id is not one.</exception>
-    internal static string? Adopted(string id) => SessionText(id, "adopted");
+    internal static (string Revision, string Journal, DateTime When)? Shared(string id)
+    {
+        try
+        {
+            if (Read(Path.Join(FolderOf(id), SharedFile)) is { } shared
+                && Text(shared, "revision") is { } revision
+                && Text(shared, "journal") is { } journal
+                && DateTime.TryParse(
+                    Text(shared, "when"),
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind,
+                    out DateTime when))
+            {
+                return (revision, journal, when.ToUniversalTime());
+            }
+
+            return null;
+        }
+        catch (Exception exception)
+            when (exception is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Keeps the revision of the <c>Unsaved\</c> copy this PC just wrote or took for a machine, the revision of its
+    ///  journal as it now is, and when.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <param name="revision">The copy's revision.</param>
+    /// <param name="journal">The journal's revision.</param>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    /// <exception cref="IOException">It cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static void Share(string id, string revision, string journal)
+    {
+        string folder = FolderOf(id);
+        Directory.CreateDirectory(folder);
+        JsonObject shared = new()
+        {
+            ["revision"] = revision,
+            ["journal"] = journal,
+            ["when"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+        };
+
+        string temporary = Path.Join(folder, SharedFile + ".tmp");
+        WriteDurably(temporary, Utf8(shared));
+        File.Move(temporary, Path.Join(folder, SharedFile), overwrite: true);
+    }
+
+    /// <summary>
+    ///  Gets the revision of a machine's journal as it is now, as <see cref="Revision()"/> gives it.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <returns>The revision, empty for no journal.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    internal static string CurrentRevision(string id) => Revision(FolderOf(id));
 
     // A field of a journal's session.json, or null when it has none or cannot be read.
     private static string? SessionText(string id, string name)
@@ -107,15 +165,19 @@ internal sealed partial class RecoveryJournal
 
     /// <summary>
     ///  Makes a machine's journal from copies of its snapshots, as its <c>Unsaved\</c> folder holds them, when this PC
-    ///  has none for it that keeps anything.
+    ///  has none for it that keeps anything, or only the one the copy came from, whose snapshots it then lets go.
     /// </summary>
     /// <param name="id">The machine's recovery id.</param>
     /// <param name="disks">Each disk's entry, as the journal names it, and its snapshot.</param>
-    /// <param name="revision">The revision of the copy, which the session keeps so it is taken only once.</param>
+    /// <param name="revision">The copy's revision, kept (<see cref="Shared"/>) so it is taken once.</param>
     /// <param name="machineFile">The machine file, which the session names.</param>
+    /// <param name="replacing">
+    ///  The revision the journal must be at, as when this PC wrote or took the copy the one taken came from, which it
+    ///  then replaces; or null when the journal must keep nothing.
+    /// </param>
     /// <returns>
-    ///  Whether the journal was made; false when another session has it, it keeps disks, or a journal of it that could
-    ///  not be read is still being set aside.
+    ///  Whether the journal was made; false when another session has it, it is not as <paramref name="replacing"/>
+    ///  says, or a journal of it that could not be read is still being set aside.
     /// </returns>
     /// <exception cref="ArgumentException">The id is not one.</exception>
     /// <exception cref="InvalidDataException">A disk names no medium or kind; nothing is taken.</exception>
@@ -125,7 +187,8 @@ internal sealed partial class RecoveryJournal
         string id,
         IReadOnlyList<(JsonObject Entry, byte[] Snapshot)> disks,
         string revision,
-        string machineFile)
+        string machineFile,
+        string? replacing = null)
     {
         string folder = FolderOf(id);
         Directory.CreateDirectory(Path.Join(folder, MediaFolder));
@@ -134,7 +197,13 @@ internal sealed partial class RecoveryJournal
 
         string journal = Path.Join(folder, JournalFile);
         string session = Path.Join(folder, SessionFile);
-        if (NamesDisks(journal) || Directory.Exists(Path.Join(folder, PendingAside))) { return false; }
+        if (Directory.Exists(Path.Join(folder, PendingAside))) { return false; }
+        if (replacing is null ? NamesDisks(journal) : Revision(folder) != replacing) { return false; }
+
+        // The snapshots of the journal replaced, let go once the new one is in.
+        string[] replaced = replacing is null || Read(journal)?["disks"] is not JsonArray old
+            ? []
+            : [.. old.OfType<JsonObject>().Select(FileOf).Where(file => file.Length != 0 && Path.GetFileName(file) == file)];
 
         int next = Directory.EnumerateFiles(Path.Join(folder, MediaFolder))
             .Select(file => Number(Path.GetFileName(file)))
@@ -175,12 +244,15 @@ internal sealed partial class RecoveryJournal
             throw;
         }
 
-        // Ended cleanly, as the session the copies were made after did, so the next launch puts the disks back.
+        foreach (string file in replaced) { TryDelete(Path.Join(folder, MediaFolder, file)); }
+
+        // Taken, so the copy is not taken again; then ended cleanly, as the session the copies were made after did, so
+        // the next launch puts the disks back.
+        Share(id, revision, Revision(folder));
         JsonObject ended = new()
         {
             ["clean"] = true,
             ["machineFile"] = machineFile,
-            ["adopted"] = revision,
             ["ended"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
         };
 

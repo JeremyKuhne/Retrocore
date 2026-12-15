@@ -41,6 +41,9 @@ internal sealed partial class RecoveryJournal
     // A journal being set aside, until all of it is in; one the next open finds was interrupted, and it finishes.
     private const string PendingAside = "Unreadable-pending";
     private const string JournalFile = "journal.json";
+
+    // The Unsaved copy this PC last wrote or took for the machine (UnsavedMirror).
+    private const string SharedFile = "shared.json";
     private const string MediaFolder = "Media";
 
     private readonly string _folder;
@@ -73,9 +76,6 @@ internal sealed partial class RecoveryJournal
     private bool _claimed;
     private string? _name;
     private string? _machineFile;
-
-    // The revision of the Unsaved copy the journal was made from, which every session it has keeps saying.
-    private string? _adopted;
 
     private RecoveryJournal(string id, string folder, FileStream held, IReadOnlyList<JsonObject> kept, int next)
     {
@@ -160,7 +160,6 @@ internal sealed partial class RecoveryJournal
         try
         {
             RecoveryJournal opened = Read(folder, held, id, problems);
-            opened._adopted = Adopted(id);
             opened._claimed = claim;
             opened._name = name;
             opened._machineFile = machineFile;
@@ -446,7 +445,6 @@ internal sealed partial class RecoveryJournal
         };
 
         if (_machineFile is not null) { session["machineFile"] = _machineFile; }
-        if (_adopted is not null) { session["adopted"] = _adopted; }
 
         if (clean) { session["ended"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture); }
         string temporary = Path.Join(_folder, SessionFile + ".tmp");

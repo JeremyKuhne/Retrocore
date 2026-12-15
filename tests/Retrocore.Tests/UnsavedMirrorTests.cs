@@ -47,7 +47,8 @@ public sealed class UnsavedMirrorTests
 
     /// <summary>
     ///  A clean stop's changed disk is copied beside the machine file, with its image's reference; its folder copied to
-    ///  a PC with no journal for it starts with the disk changed, and only once; a copy not yet taken is left alone.
+    ///  a PC with no journal for it starts with the disk changed, and only once; a copy not yet taken is left alone, and
+    ///  one taken is not copied back until it changes.
     /// </summary>
     [TestMethod]
     public void ACopiedMachineStartsWithItsUnsavedMedia()
@@ -93,12 +94,15 @@ public sealed class UnsavedMirrorTests
         MachineFileStart.From(new JsonObject { ["machineFile"] = copied }, Folders).Problems
             .Should().NotContain(problem => problem.Contains("Unsaved"), "the copy is taken once");
 
-        UnsavedMirror.Mirror(copied, Places).Should().Be("mirrored", "this PC's journal is its own once it ran");
+        UnsavedMirror.Mirror(copied, Places).Should().Be("unchanged", "the journal is as the copy it was taken from");
+        Stop(id, copied, Changed(Path.Join(other, "Disks", "game.dsk")));
+        UnsavedMirror.Mirror(copied, Places).Should().Be("mirrored", "this PC's journal is its own once it changes");
     }
 
     /// <summary>
-    ///  A machine in a git repository is never copied, nor one whose session has not ended cleanly; a journal that
-    ///  keeps nothing leaves no copy, and media.mirrorUnsaved turns the copy off.
+    ///  A machine in a git repository is never copied, nor one whose folder holds another machine file, nor one whose
+    ///  session has not ended cleanly; a journal that keeps nothing leaves a copy of nothing, and media.mirrorUnsaved
+    ///  turns the copy off.
     /// </summary>
     [TestMethod]
     public void OnlyACleanStopOutsideARepositoryIsCopied()
@@ -126,11 +130,18 @@ public sealed class UnsavedMirrorTests
         SharedSettings.Set(Places.Settings, Mirroring(on: true));
         UnsavedMirror.Mirror(path, Places).Should().Be("mirrored");
 
-        // Saved, the disk leaves the journal, and the copy goes with it.
+        // Saved, the disk leaves the journal, and the copy names nothing, so a PC that took it lets it go too.
         RecoveryJournal saved = RecoveryJournal.Open(id, [], machineFile: path) ?? throw new InvalidOperationException();
         saved.Commit([], close: true);
-        UnsavedMirror.Mirror(path, Places).Should().Be("removed");
-        Directory.Exists(Path.Join(_root, "Machines", "Work", UnsavedMirror.FolderName)).Should().BeFalse();
+        UnsavedMirror.Mirror(path, Places).Should().Be("mirrored");
+        string unsaved = Path.Join(_root, "Machines", "Work", UnsavedMirror.FolderName);
+        (Read(Path.Join(unsaved, UnsavedMirror.FileName))["disks"]?.AsArray().Count).Should().Be(0);
+        Directory.EnumerateFiles(unsaved).Should().ContainSingle();
+
+        // Another machine file beside it: the folder is not the machine's alone.
+        File.Copy(path, Path.Join(_root, "Machines", "Work", "Other.machine.retrocore"));
+        Stop(id, path, Changed(Path.Join(_root, "Machines", "Work", "Disks", "game.dsk")));
+        UnsavedMirror.Mirror(path, Places).Should().Be("shared");
     }
 
     /// <summary>
@@ -167,7 +178,7 @@ public sealed class UnsavedMirrorTests
         UnsavedMirror.Mirror(path, Places).Should().Be("setAside", "until the set-aside journal is removed");
         File.Exists(Path.Join(unsaved, UnsavedMirror.FileName)).Should().BeTrue();
 
-        // Removed, the copy is this PC's again: its journal keeps nothing now, so the copy goes.
+        // Removed, the copy is this PC's again: its journal keeps nothing now, so the copy names nothing.
         string held = Path.Join(_root, "Held");
         Copy(unsaved, held);
         foreach (string aside in Directory.EnumerateDirectories(RecoveryJournal.FolderFor(id), "Unreadable-*"))
@@ -175,7 +186,19 @@ public sealed class UnsavedMirrorTests
             Directory.Delete(aside, recursive: true);
         }
 
-        UnsavedMirror.Mirror(path, Places).Should().Be("removed");
+        UnsavedMirror.Mirror(path, Places).Should().Be("mirrored");
+        (Read(Path.Join(unsaved, UnsavedMirror.FileName))["disks"]?.AsArray().Count).Should().Be(0);
+
+        // A snapshot gone from the journal: nothing is copied, and the person is told.
+        Stop(id, path, Changed(Path.Join(_root, "Machines", "Work", "Disks", "game.dsk")));
+        foreach (string snapshot in Directory.EnumerateFiles(Path.Join(RecoveryJournal.FolderFor(id), "Media")))
+        {
+            File.Delete(snapshot);
+        }
+
+        UnsavedMirror.TryMirror(path, Places, out string outcome).Should().Contain("is missing");
+        outcome.Should().Be("missing");
+        Directory.Delete(unsaved, recursive: true);
         Copy(held, unsaved);
 
         // The copy on a PC with no journal, its medium id made a path.
@@ -207,7 +230,7 @@ public sealed class UnsavedMirrorTests
         FromAnotherPc(unsaved);
 
         MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders).Problems
-            .Should().Contain(problem => problem.Contains("keeps unsaved media of its own"));
+            .Should().Contain(problem => problem.Contains("keeps other unsaved media of its own"));
 
         Stop(id, path, Changed(dsk));
         UnsavedMirror.Mirror(path, Places).Should().Be("pending", "this PC ran, but did not take the copy");
@@ -222,6 +245,46 @@ public sealed class UnsavedMirrorTests
         RecoveryJournal.Keeps(id).Should().BeFalse();
         UnsavedMirror.Mirror(path, Places).Should().Be("pending");
         File.Exists(Path.Join(unsaved, UnsavedMirror.FileName)).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A copy another PC wrote from the one this PC wrote, after it took and ran it, replaces this PC's media when this
+    ///  PC has not run the machine since; then it is this PC's own, and not copied back until it changes. A copy of
+    ///  nothing, as when the other PC saved them, lets this PC's go.
+    /// </summary>
+    [TestMethod]
+    public void ACopyGoesBackAndForth()
+    {
+        (string path, string id) = Machine(Path.Join(_root, "Machines", "Work"));
+        string dsk = Path.Join(_root, "Machines", "Work", "Disks", "game.dsk");
+        Stop(id, path, Changed(dsk));
+        UnsavedMirror.Mirror(path, Places).Should().Be("mirrored");
+        string unsaved = Path.Join(_root, "Machines", "Work", UnsavedMirror.FolderName);
+        string file = Path.Join(unsaved, UnsavedMirror.FileName);
+        string mine = (string?)Read(file)["revision"] ?? "";
+
+        // The other PC took it and ran: its copy comes from this PC's.
+        FromAnotherPc(unsaved, from: mine);
+        MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders).Problems
+            .Should().Contain(problem => problem.Contains("taken from its Unsaved folder"));
+
+        Directory.EnumerateFiles(Path.Join(RecoveryJournal.FolderFor(id), "Media")).Should().ContainSingle(
+            "the snapshot the copy replaced is let go");
+
+        RecoveryJournal.Keeps(id).Should().BeTrue();
+        UnsavedMirror.Mirror(path, Places).Should().Be("unchanged", "the journal is as the copy it was taken from");
+
+        // The other PC saved them: a copy of nothing.
+        string theirs = (string?)Read(file)["revision"] ?? "";
+        JsonObject mirror = Read(file);
+        mirror["disks"] = new JsonArray();
+        mirror["revision"] = $"{Guid.NewGuid():N}";
+        mirror["base"] = theirs;
+        File.WriteAllText(file, mirror.ToJsonString());
+        MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders).Problems
+            .Should().Contain(problem => problem.Contains("lets go of its own"));
+
+        RecoveryJournal.Keeps(id).Should().BeFalse();
     }
 
     /// <summary>
@@ -311,12 +374,14 @@ public sealed class UnsavedMirrorTests
         }
     }
 
-    // Makes a copy as another PC wrote it, as its writer says.
-    private static void FromAnotherPc(string unsaved)
+    // Makes a copy as another PC wrote it, as its writer and revision say, from the copy given, if any.
+    private static void FromAnotherPc(string unsaved, string? from = null)
     {
         string file = Path.Join(unsaved, UnsavedMirror.FileName);
         JsonObject mirror = Read(file);
         mirror["writer"] = $"{Guid.NewGuid():N}";
+        mirror["revision"] = $"{Guid.NewGuid():N}";
+        mirror["base"] = from;
         File.WriteAllText(file, mirror.ToJsonString());
     }
 

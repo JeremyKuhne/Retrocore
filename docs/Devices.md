@@ -418,7 +418,9 @@ machine in a git repository, a quick start, or when `settings.json`'s `media.mir
 keeps nothing leaves no `Unsaved` folder. On a PC with no journal for the machine, or one that last changed before the
 copy was made and keeps nothing, the launch makes the journal from the copy, each image found by its reference, and the
 machine starts with its media changed; until then the copy is not replaced. A PC that keeps unsaved media of its own for
-the machine leaves the copy and says so.
+the machine leaves the copy and says so. A copy made before this PC set the machine's journal aside as unreadable is
+kept, and said, until the set-aside journal is removed; so is an `Unsaved` folder that is not the machine's copy or
+whose `unsaved.json` cannot be read.
 
 A checkpoint waits for a drive that is writing (the Disk II in its write mode, a floppy controller in a write command,
 a recorder recording, a block device just after it wrote a block), letting the machine run, for up to five seconds;

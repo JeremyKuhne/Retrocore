@@ -71,11 +71,11 @@ internal static class UnsavedMirror
     /// </param>
     /// <returns>
     ///  What was done: <c>mirrored</c>, <c>removed</c> (the journal keeps nothing), <c>unchanged</c>; or why not:
-    ///  <c>off</c> (by <c>media.mirrorUnsaved</c>), <c>repository</c>, <c>localData</c>, <c>pending</c> (the copy
-    ///  there is another PC's, not yet taken), <c>foreign</c> (the folder there is not this machine's copy, or its
-    ///  <c>unsaved.json</c> cannot be read), <c>setAside</c> (the journal was set aside since the copy was made),
-    ///  <c>running</c>, <c>notClean</c>, <c>unreadable</c> (the journal cannot be read) or <c>changing</c> (commits
-    ///  kept coming).
+    ///  <c>off</c> (by <c>media.mirrorUnsaved</c>), <c>repository</c>, <c>localData</c>, <c>pending</c> (the copy there
+    ///  is another PC's, not yet taken), <c>foreign</c> (the folder there is not this machine's copy, or its
+    ///  <c>unsaved.json</c> cannot be read), <c>setAside</c> (the journal was set aside after the copy's commit, until
+    ///  the set-aside journal is removed), <c>running</c>, <c>notClean</c>, <c>unreadable</c> (the journal cannot be
+    ///  read) or <c>changing</c> (commits kept coming).
     /// </returns>
     /// <exception cref="InvalidDataException">The machine file cannot be read.</exception>
     /// <exception cref="IOException">The copy cannot be written.</exception>
@@ -227,10 +227,12 @@ internal static class UnsavedMirror
             {
                 "foreign" => $"The machine's {FolderName} folder is not its copy of its unsaved media, or its {FileName} "
                     + "cannot be read, so it is left as it is and this PC's are not copied into it.",
-                "setAside" => $"The machine's recovery journal could not be read and was set aside after its {FolderName} "
-                    + $"folder was copied, so that copy is kept as it is until the set-aside journal is removed from "
-                    + $"{RecoveryJournal.FolderFor(MachineFile.Read(machineFile).Id)}.",
-                "unreadable" => $"The machine's recovery journal cannot be read, so its {FolderName} folder is left as it is.",
+                "setAside" => $"The machine's recovery journal could not be read and was set aside, in an Unreadable "
+                    + $"folder in {RecoveryJournal.FolderFor(MachineFile.Read(machineFile).Id)}, after its "
+                    + $"{FolderName} folder was copied; that copy is kept as it is until the Unreadable folders are "
+                    + "removed.",
+                "unreadable" => $"The machine's recovery journal cannot be read, so its {FolderName} folder is left "
+                    + "as it is.",
                 _ => null,
             };
         }

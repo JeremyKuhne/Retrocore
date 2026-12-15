@@ -166,6 +166,17 @@ public sealed class UnsavedMirrorTests
         UnsavedMirror.Mirror(path, Places).Should().Be("setAside", "until the set-aside journal is removed");
         File.Exists(Path.Join(unsaved, UnsavedMirror.FileName)).Should().BeTrue();
 
+        // Removed, the copy is this PC's again: its journal keeps nothing now, so the copy goes.
+        string held = Path.Join(_root, "Held");
+        Copy(unsaved, held);
+        foreach (string aside in Directory.EnumerateDirectories(RecoveryJournal.FolderFor(id), "Unreadable-*"))
+        {
+            Directory.Delete(aside, recursive: true);
+        }
+
+        UnsavedMirror.Mirror(path, Places).Should().Be("removed");
+        Copy(held, unsaved);
+
         // The copy on a PC with no journal, its medium id made a path.
         Directory.Delete(RecoveryJournal.FolderFor(id), recursive: true);
         string file = Path.Join(unsaved, UnsavedMirror.FileName);

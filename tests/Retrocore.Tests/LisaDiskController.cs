@@ -128,6 +128,17 @@ internal sealed class LisaDiskController
     }
 
     /// <summary>
+    ///  Writes a byte of the shared RAM, once the 6504 lets the 68000 in.
+    /// </summary>
+    /// <param name="index">The byte.</param>
+    /// <param name="value">Its value.</param>
+    public void Write(int index, byte value)
+    {
+        RunUntil(() => !Bus.Floppy.IsDisabled, seconds: 1);
+        Bus.Floppy.TryWrite(index, value).Should().BeTrue();
+    }
+
+    /// <summary>
     ///  Waits for the program to request an interrupt, as it does when a command finishes.
     /// </summary>
     public void WaitForInterrupt() => RunUntil(() => Bus.Floppy.InterruptRequest, seconds: 3);

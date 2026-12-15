@@ -95,13 +95,13 @@ public class LisaSonyDriveTests
     }
 
     /// <summary>
-    ///  The disk turns a bit cell every 8 clocks, a revolution of <see cref="LisaSonyDrive.BitCount"/> bits, with 60
-    ///  tachometer periods.
+    ///  The disk turns a bit cell every 8 clocks, a revolution of <see cref="LisaSonyDrive.BitCount"/> bits, and at the
+    ///  speed byte the program starts tracks 0-15 with, the tachometer's 60 periods turn 0.3% slower.
     /// </summary>
     [TestMethod]
     public void DiskTurns()
     {
-        LisaSonyDrive drive = new();
+        LisaSonyDrive drive = new() { Speed = 0xD5 };
         DiskCopyImage disk = Blank();
         drive.Insert(disk);
         drive.Tick(writing: false, flux: false).Should().BeFalse("the motor is off");
@@ -130,7 +130,53 @@ public class LisaSonyDriveTests
         }
 
         drive.BitPosition.Should().Be(0);
-        changes.Should().Be(120);
+        changes.Should().Be(119, "the tachometer turns 0.3% slower than the bits");
+    }
+
+    /// <summary>
+    ///  The tachometer turns at the speed byte's speed: each byte the program starts a zone
+    ///  with (<c>$1139</c>) gives a count, six periods of a 36-cycle loop at 2 MHz, in that zone's window
+    ///  (<c>$1100</c>).
+    /// </summary>
+    /// <param name="speed">The speed byte.</param>
+    /// <param name="low">The window's lowest count.</param>
+    /// <param name="high">The window's highest count.</param>
+    [TestMethod]
+    [DataRow(0xD5, 803, 835)]
+    [DataRow(0xC0, 738, 766)]
+    [DataRow(0xA7, 668, 695)]
+    [DataRow(0x89, 599, 624)]
+    [DataRow(0x64, 533, 555)]
+    public void TachometerFollowsTheSpeedByte(int speed, int low, int high)
+    {
+        LisaSonyDrive drive = new() { Speed = (byte)speed };
+        drive.Insert(Blank());
+        Run(drive, 0x2);
+        drive.SetLines(0x3, select: true);
+
+        // Six periods from a rising edge, in state machine clocks: a count's 36 cycles at 2 MHz are 72 at 4 MHz.
+        int clocks = 0;
+        int edges = 0;
+        bool tachometer = drive.Sense;
+        while (edges < 7)
+        {
+            drive.Tick(writing: false, flux: false);
+            if (edges > 0)
+            {
+                clocks++;
+            }
+
+            if (drive.Sense != tachometer)
+            {
+                tachometer = !tachometer;
+                if (tachometer)
+                {
+                    edges++;
+                }
+            }
+        }
+
+        (clocks / 72).Should().BeInRange(low, high);
     }
 
     /// <summary>

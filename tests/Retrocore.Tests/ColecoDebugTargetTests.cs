@@ -149,6 +149,57 @@ public sealed class ColecoDebugTargetTests
     }
 
     /// <summary>
+    ///  <c>retro/joystick</c>'s spinner and a game controller's right stick turn a port's spinner, the keys' speed and the stick's added; the
+    ///  shoulder buttons are the Super Action Controller's blue and purple; with <c>rollerController</c>, the first
+    ///  game controller's right stick turns both ports' spinners.
+    /// </summary>
+    [TestMethod]
+    public void SpinnersFollowTheRightStick()
+    {
+        using ColecoDebugTarget target = Launch();
+        Func<JsonObject, JsonObject> joystick = target.Requests["retro/joystick"];
+        JsonObject state = joystick(new() { ["port"] = 2, ["spinner"] = -20, ["blue"] = true });
+        ((int?)state["spinner2"]).Should().Be(-20);
+        ((string?)state["port2"]).Should().Be("blue");
+        Action fast = () => joystick(new() { ["port"] = 1, ["spinner"] = 200 });
+        fast.Should().Throw<ArgumentException>().WithMessage("spinner is from -128 to 127.");
+
+        ColecoController first = target.Machine.Bus.Controller1;
+        ColecoController second = target.Machine.Bus.Controller2;
+        target.ApplyControllers(
+        [
+            new("Pad", 0, 0, ControllerButtons.RightShoulder, RightX: 32767, RightY: 32767),
+            new("Pad", 0, 0, ControllerButtons.None, RightX: -32768)
+        ]);
+
+        first.Spinner.Should().Be(63, "full tilt right");
+        first.IsPressed(ColecoButton.Purple).Should().BeTrue();
+        second.Spinner.Should().Be(-84, "the keys' -20 and the stick's -64");
+        target.ApplyControllers([new("Pad", 0, 0, ControllerButtons.None, RightX: 4000)]);
+        first.Spinner.Should().Be(0, "inside the dead zone");
+        second.Spinner.Should().Be(-20);
+
+        string folder = RomFolder("", "313_10031-4005_73108a.u2");
+        try
+        {
+            using ColecoDebugTarget roller = ColecoDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["controllers"] = false,
+                ["rollerController"] = true
+            });
+
+            roller.ApplyControllers([new("Pad", 0, 0, ControllerButtons.None, RightX: 16384, RightY: -16384)]);
+            roller.Machine.Bus.Controller1.Spinner.Should().Be(32);
+            roller.Machine.Bus.Controller2.Spinner.Should().Be(-32, "the ball's Y on the second port");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A typed digit, <c>*</c> or <c>#</c> holds the first controller's keypad key for six frames and lets go of it
     ///  for six before the next; other characters have no key.
     /// </summary>

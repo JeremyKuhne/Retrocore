@@ -17,8 +17,8 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   A program loads as a cartridge, from <c>$8000</c>, or into RAM. Typed keys go to the first controller's keypad;
-///   the display's keys hold the controllers' joysticks and buttons through <c>retro/joystick</c>, and game
-///   controllers hold them as well.
+///   the display's keys hold the controllers' joysticks and buttons through <c>retro/joystick</c>, which also takes
+///   a spinner's speed, and game controllers hold them as well, turning the spinners with their right sticks.
 ///  </para>
 /// </remarks>
 internal sealed partial class ColecoDebugTarget
@@ -253,7 +253,12 @@ internal sealed partial class ColecoDebugTarget
             SoundMode == "off" ? "off" : _machine.Bus.SuperGameModule is null ? "SN76489A" : "SN76489A, AY-3-8910",
             "Three tones and a noise channel, at the Z80's clock divided by 16 (and the Super Game Module's three tones "
                 + "and noise); the launch's sound option: speaker or off."),
-        new("joysticks", "Controllers", JoysticksText(), "Typed 0-9, * and # press the first controller's keypad.")
+        new(
+            "joysticks",
+            "Controllers",
+            JoysticksText(),
+            "Typed 0-9, * and # press the first controller's keypad; a game controller's right stick turns its port's "
+                + "spinner (rollerController: the first one's turns both, as the Roller Controller's ball).")
     ];
 
     /// <inheritdoc/>

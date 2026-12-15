@@ -15,10 +15,10 @@ namespace Retrocore.Machines.Coleco;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each <see cref="StepCycle"/> is one T-state. The video display processor's interrupt is the Z80's NMI. The board
-///   adds one wait state to every opcode fetch (M1) but the NMI response's, as MAME's ColecoVision does, and the sound
-///   chip's READY holds each output to it until it has taken <see cref="ColecoTiming.SoundOutputCycles"/> T-states, as
-///   MAME times it.
+///   Each <see cref="StepCycle"/> is one T-state. The video display processor's interrupt is the Z80's NMI, and the
+///   spinners' pulses are its INT. The board adds one wait state to every opcode fetch (M1) but the interrupt
+///   responses', as MAME's ColecoVision does, and the sound chip's READY holds each output to it until it has taken
+///   <see cref="ColecoTiming.SoundOutputCycles"/> T-states, as MAME times it.
 ///  </para>
 ///  <para>
 ///   The machine follows MAME 0.289's <c>coleco.cpp</c> (BSD-3-Clause, copyright holders Mike Balfour, Ben Bruscella,
@@ -95,14 +95,15 @@ public sealed class ColecoVisionMachine
 
     private void UpdateSignals()
     {
-        Z80Signals signals = Processor.Signals & ~Z80Signals.NonMaskableInterrupt;
+        Z80Signals signals = Processor.Signals & ~(Z80Signals.NonMaskableInterrupt | Z80Signals.InterruptRequest);
         if (Bus.Video.InterruptRequest) { signals |= Z80Signals.NonMaskableInterrupt; }
+        if (Bus.InterruptRequest) { signals |= Z80Signals.InterruptRequest; }
         Processor.Signals = signals;
     }
 
-    // Whether WAIT holds the next T-state: one wait state for each opcode fetch but the NMI response's (whose M1 MAME
-    // doesn't stretch, though the board's wait logic, seeing M1, likely does), and the sound chip's for an output to
-    // it (ports $E0-$FF).
+    // Whether WAIT holds the next T-state: one wait state for each opcode fetch but the NMI's and INT's responses
+    // (whose M1 MAME doesn't stretch, though the board's wait logic, seeing M1, likely does), and the sound chip's for
+    // an output to it (ports $E0-$FF).
     private bool BoardWaits()
     {
         if (Processor.OutputSamplingWait is { } port && (port & 0xE0) == 0xE0)
@@ -137,7 +138,8 @@ public sealed class ColecoVisionMachine
 
     /// <summary>
     ///  Resets the Z80, the video display processor, the board's wait logic, the cartridge's bank and the Super Game
-    ///  Module, as the reset button does; the RAM and the video display processor's memory keep what they hold.
+    ///  Module, as the reset button does; the RAM and the video display processor's memory keep what they hold, and
+    ///  the spinners' pulses run on, as in MAME.
     /// </summary>
     public void Reset()
     {

@@ -16,6 +16,10 @@ internal sealed partial class ColecoDebugTarget
     // A controller's stick, past which it pushes the joystick: half way.
     private const short StickThreshold = 16384;
 
+    // The right stick's dead zone, inside which the spinner is still, and its full-tilt speed.
+    private const short SpinnerDeadZone = 4096;
+    private const int SpinnerFullSpeed = 64;
+
     // The buttons retro/joystick names, by its names.
     private static readonly (string Name, ColecoButton Button)[] s_buttons =
     [
@@ -36,11 +40,16 @@ internal sealed partial class ColecoDebugTarget
         ("8", ColecoButton.Key8),
         ("9", ColecoButton.Key9),
         ("*", ColecoButton.Star),
-        ("#", ColecoButton.Pound)
+        ("#", ColecoButton.Pound),
+        ("blue", ColecoButton.Blue),
+        ("purple", ColecoButton.Purple)
     ];
 
     private readonly uint[] _keyButtons = new uint[2];
     private readonly uint[] _controllerButtons = new uint[2];
+    private readonly int[] _keySpinners = new int[2];
+    private readonly int[] _controllerSpinners = new int[2];
+    private bool _roller;
 
     // Held while the buttons are worked out and set: game controllers change them from their own thread, and the
     // display's keys from the session's.
@@ -53,6 +62,7 @@ internal sealed partial class ColecoDebugTarget
     /// <param name="args">The launch's arguments.</param>
     private void StartControllers(JsonObject args)
     {
+        _roller = args.Bool("rollerController") ?? false;
         if (!(args.Bool("controllers") ?? true)) { return; }
         _controllers = new(ApplyControllers);
     }
@@ -60,7 +70,10 @@ internal sealed partial class ColecoDebugTarget
     /// <summary>
     ///  Sets the buttons the game controllers hold, the first on the first ColecoVision controller and the second on
     ///  the second. The left stick past half way or the d-pad pushes the joystick; A or X (Cross or Square) is the left
-    ///  fire button, B or Y (Circle or Triangle) the right; Start is <c>#</c> and Back <c>*</c>.
+    ///  fire button, B or Y (Circle or Triangle) the right; Start is <c>#</c> and Back <c>*</c>; the shoulder buttons are
+    ///  the Super Action Controller's blue (left) and purple (right) buttons. The right stick's X turns the port's
+    ///  spinner; with <c>rollerController</c>, the first controller's right stick is the Roller Controller's ball, X
+    ///  the first port's spinner and Y the second's.
     /// </summary>
     /// <param name="controllers">The connected controllers; more than two are ignored.</param>
     internal void ApplyControllers(IReadOnlyList<ControllerState> controllers)
@@ -70,14 +83,17 @@ internal sealed partial class ColecoDebugTarget
             for (int index = 0; index < 2; index++)
             {
                 _controllerButtons[index] = index < controllers.Count ? Buttons(controllers[index]) : 0;
+                _controllerSpinners[index] = index < controllers.Count ? Speed(controllers[index].RightX) : 0;
             }
 
+            if (_roller) { _controllerSpinners[1] = controllers.Count > 0 ? Speed(controllers[0].RightY) : 0; }
             ApplyButtons();
         }
     }
 
     // retro/joystick: a controller's buttons as the display's keys hold them, by port 1 or 2: up, right, down, left,
-    // fire (the left button), fire2 (the right) and the keypad's 0-9, * and #.
+    // fire (the left button), fire2 (the right), the keypad's 0-9, * and #, the Super Action Controller's blue and
+    // purple, and spinner, the spinner's speed from -128 to 127 (0 or left out for still).
     private JsonObject Joystick(JsonObject args)
     {
         int port = args.Int("port") ?? throw new ArgumentException("port is required.");
@@ -88,9 +104,12 @@ internal sealed partial class ColecoDebugTarget
             if (args.Bool(name) ?? false) { held |= Bit(button); }
         }
 
+        int spinner = args.Int("spinner") ?? 0;
+        if (spinner is < -128 or > 127) { throw new ArgumentException("spinner is from -128 to 127."); }
         lock (_buttonsLock)
         {
             _keyButtons[port - 1] = held;
+            _keySpinners[port - 1] = spinner;
             ApplyButtons();
         }
 
@@ -101,7 +120,9 @@ internal sealed partial class ColecoDebugTarget
     private JsonObject JoystickState() => new JsonObject
     {
         ["port1"] = Held(_machine.Bus.Controller1),
-        ["port2"] = Held(_machine.Bus.Controller2)
+        ["port2"] = Held(_machine.Bus.Controller2),
+        ["spinner1"] = _machine.Bus.Controller1.Spinner,
+        ["spinner2"] = _machine.Bus.Controller2.Spinner
     };
 
     private static string Held(ColecoController controller)
@@ -116,7 +137,14 @@ internal sealed partial class ColecoDebugTarget
     {
         _machine.Bus.Controller1.Held = _keyButtons[0] | _controllerButtons[0];
         _machine.Bus.Controller2.Held = _keyButtons[1] | _controllerButtons[1];
+        _machine.Bus.Controller1.Spinner = Math.Clamp(_keySpinners[0] + _controllerSpinners[0], -128, 127);
+        _machine.Bus.Controller2.Spinner = Math.Clamp(_keySpinners[1] + _controllerSpinners[1], -128, 127);
     }
+
+    // A right stick's axis as a spinner's speed: still inside the dead zone, else proportional, -SpinnerFullSpeed at
+    // full tilt left and one less at full tilt right.
+    private static int Speed(short axis) =>
+        Math.Abs((int)axis) < SpinnerDeadZone ? 0 : axis * SpinnerFullSpeed / 32768;
 
     private static uint Bit(ColecoButton button) => 1u << (int)button;
 
@@ -134,6 +162,8 @@ internal sealed partial class ColecoDebugTarget
         held |= Push((buttons & (ControllerButtons.East | ControllerButtons.North)) != 0, ColecoButton.RightFire);
         held |= Push(buttons.HasFlag(ControllerButtons.Start), ColecoButton.Pound);
         held |= Push(buttons.HasFlag(ControllerButtons.Back), ColecoButton.Star);
+        held |= Push(buttons.HasFlag(ControllerButtons.LeftShoulder), ColecoButton.Blue);
+        held |= Push(buttons.HasFlag(ControllerButtons.RightShoulder), ColecoButton.Purple);
         return held;
     }
 
@@ -167,6 +197,7 @@ internal sealed partial class ColecoDebugTarget
         lock (_buttonsLock)
         {
             _controllerButtons.AsSpan().Clear();
+            _controllerSpinners.AsSpan().Clear();
             ApplyButtons();
         }
     }

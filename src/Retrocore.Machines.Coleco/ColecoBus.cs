@@ -39,6 +39,7 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     private readonly byte[] _os7;
     private readonly byte[] _ram = new byte[RamSize];
+    private int _spinnerSample = ColecoTiming.SpinnerSampleCycles;
 
     /// <summary>
     ///  Creates the bus.
@@ -213,7 +214,20 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Video.Run(ColecoTiming.VideoClocksPerCycle);
         Audio.Tick();
         if (Typing.IsActive) { Typing.Tick(); }
+        if (Controller1.IsActive) { Controller1.Tick(); }
+        if (Controller2.IsActive) { Controller2.Tick(); }
+        if (--_spinnerSample == 0)
+        {
+            _spinnerSample = ColecoTiming.SpinnerSampleCycles;
+            Controller1.Sample();
+            Controller2.Sample();
+        }
     }
+
+    /// <summary>
+    ///  Gets whether a spinner's pulse holds the Z80's INT.
+    /// </summary>
+    public bool InterruptRequest => Controller1.InterruptRequest || Controller2.InterruptRequest;
 
     /// <summary>
     ///  Resets the video display processor, the cartridge's bank and the Super Game Module; the RAM keeps what it holds.

@@ -54,6 +54,25 @@ public class LisaFloppyDiskTests
     }
 
     /// <summary>
+    ///  The program brings a zone's speed byte back into its window: with tracks 0-15's byte (<c>$0010</c>) moved to
+    ///  <c>$F0</c>, too slow, a read on track 0 steps the byte by 5 into the window (<c>$1100</c>, counts 803-835,
+    ///  bytes 208-216), and leaves the drive at that byte.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void SpeedComesBackIntoItsWindow()
+    {
+        LisaDiskController controller = LisaDiskController.Start(BootDisk);
+        controller.ShouldRead(track: 40, sector: 0);
+        controller.Write(0x10, 0xF0);
+        controller.ShouldRead(track: 0, sector: 0);
+        byte speed = controller.Read(0x10);
+        speed.Should().Be(0xD7, "$F0 less five steps of 5 is the first byte in the window");
+        controller.Bus.Floppy.SpeedCode.Should().Be(speed);
+        controller.Bus.Floppy.Drive.Speed.Should().Be(speed);
+    }
+
+    /// <summary>
     ///  Sectors written through the controller's program land in the image and read back, and the sectors around
     ///  them are untouched.
     /// </summary>

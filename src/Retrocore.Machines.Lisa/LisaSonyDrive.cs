@@ -23,13 +23,17 @@ namespace Retrocore.Machines.Lisa;
 ///   eject, <c>$C</c> clear the change flag.
 ///  </para>
 ///  <para>
-///   The controller sets the drive's speed for each zone of 16 tracks by the speed byte, then times six periods of the
-///   tachometer and adjusts the byte until the count falls in a window its ROM holds (the table at <c>$1100</c>,
-///   checked at <c>$1E2B</c>); each count is a 36-cycle loop at 2 MHz. Here the disk turns at the middle of each window
-///   whatever the byte: a revolution of 60 periods of <c>3 * count</c> microseconds, 90 times the count in
-///   2-microsecond bit cells, one every 8 state machine clocks. That is 73,710 bits on tracks 0-15 (about 407 rpm),
-///   down to 48,960 on tracks 64-79 (about 613 rpm), about 6,115 to 6,153 bits a sector in every zone, and the tracks
-///   are laid out by <see cref="SonyGcrTrack"/> to that length.
+///   The controller sets the drive's speed for each zone of 16 tracks by the speed byte (<see cref="Speed"/>), then
+///   times six periods of the tachometer and adjusts the byte until the count falls in a window its ROM holds (the
+///   table at <c>$1100</c>, checked at <c>$1E2B</c>); each count is a 36-cycle loop at 2 MHz, a revolution 60 periods
+///   of <c>3 * count</c> microseconds. The tachometer turns at the byte's speed
+///   (<see cref="MillirevolutionsPerMinute"/>): a line fitted to the bytes the program starts each zone with
+///   (<c>$1139</c>, <c>$D5</c> down to <c>$64</c>) and the middles of their windows, which puts each of those bytes in
+///   its window; a larger byte turns the disk slower, as the program's adjustments have it. The bits pass the head at
+///   the speed of the middle of each window whatever the byte (a disk turning anywhere in a window is within about 2%
+///   of it): 90 times the count in 2-microsecond bit cells, one every 8 state machine clocks. That is 73,710 bits on
+///   tracks 0-15 (about 407 rpm), down to 48,960 on tracks 64-79 (about 613 rpm), about 6,115 to 6,153 bits a sector
+///   in every zone, and the tracks are laid out by <see cref="SonyGcrTrack"/> to that length.
 ///  </para>
 ///  <para>
 ///   While the controller asserts WRQ/ (its latch set) the drive records a bit each cell, a 1 where the write data line
@@ -45,6 +49,9 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot
 {
     private const int ClocksPerBit = 8;
 
+    // A turn in thousandths of a revolution per minute times state machine clocks: 60 seconds at 4 MHz.
+    private const long Turn = 60L * 4_000_000 * 1000;
+
     /// <summary>
     ///  Gets the bits in a revolution on a track.
     /// </summary>
@@ -58,6 +65,7 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot
 
     private byte[]? _bits;
     private int _bitCount;
+    private long _angle;
     private int _bitTrack = -1;
     private int _phases;
     private int _clock;
@@ -150,6 +158,19 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot
     ///  Gets the change flag: set at power-up and by an eject, cleared by inserting a disk or by the controller.
     /// </summary>
     public bool DiskChanged { get; private set; } = true;
+
+    /// <summary>
+    ///  Gets or sets the speed byte the controller last shifted to the drive: the larger, the slower the disk turns.
+    /// </summary>
+    public byte Speed { get; set; }
+
+    /// <summary>
+    ///  Gets the speed the disk turns at for a speed byte, in thousandths of a revolution per minute: 795,287 for
+    ///  <c>$00</c>, less 1,828.4 for each step of the byte.
+    /// </summary>
+    /// <param name="speed">The speed byte.</param>
+    /// <returns>The speed.</returns>
+    public static int MillirevolutionsPerMinute(byte speed) => 795_287 - speed * 18_284 / 10;
 
     /// <summary>
     ///  Gets the bit under the head, counted from the track's start.
@@ -265,8 +286,8 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot
         _ => false
     };
 
-    private bool Tachometer =>
-        IsMotorOn && Disk is not null && ((long)BitPosition * 120 / BitCount(Track) & 1) == 0;
+    // 60 periods a revolution, high for the first half of each.
+    private bool Tachometer => IsMotorOn && Disk is not null && (_angle * 120 / Turn & 1) == 0;
 
     /// <summary>
     ///  Sets the lines the controller drives: CA0-CA2 and LSTRB in bits 0-3 of <paramref name="phases"/>, and SEL.
@@ -326,6 +347,12 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot
         if (!IsMotorOn || Disk is null)
         {
             return false;
+        }
+
+        _angle += MillirevolutionsPerMinute(Speed);
+        if (_angle >= Turn)
+        {
+            _angle -= Turn;
         }
 
         int clock = _clock;

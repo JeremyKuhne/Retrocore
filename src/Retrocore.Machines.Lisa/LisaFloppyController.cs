@@ -197,7 +197,8 @@ public sealed class LisaFloppyController
     public byte State => _state;
 
     /// <summary>
-    ///  Gets the last 8 bits shifted to the board's speed register.
+    ///  Gets the last 8 bits shifted to the board's speed register, which sets the drive's speed
+    ///  (<see cref="LisaSonyDrive.Speed"/>).
     /// </summary>
     public byte SpeedCode { get; private set; }
 
@@ -281,6 +282,7 @@ public sealed class LisaFloppyController
         if (latch == SpeedClockLatch && value)
         {
             SpeedCode = (byte)((SpeedCode << 1) | (latches & 1));
+            Drive.Speed = SpeedCode;
         }
 
         if (latch <= SelectLatch || latch == DriveEnableLatch)

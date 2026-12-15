@@ -42,9 +42,10 @@ const escape = (text: string): string => text.replace(/[\\`*_[\]<>]/g, "\\$&");
 
 /** The machine files: the data folders', the workspace's and the recent quick starts. */
 export async function listMachines(): Promise<MachineList> {
-    // No exclude, so files.exclude applies (one given would replace it); node_modules is left out after.
+    // No exclude, so files.exclude applies (one given would replace it); node_modules is still walked, as the file
+    // search is quick, and its files left out after, by their path inside the workspace.
     const found = (await vscode.workspace.findFiles("**/*.machine.retrocore"))
-        .filter(uri => !uri.fsPath.split(/[\\/]/).includes("node_modules"));
+        .filter(uri => !vscode.workspace.asRelativePath(uri, false).split(/[\\/]/).includes("node_modules"));
     return await languageRequest<MachineList>("retrocore/machines/list", { files: found.map(uri => uri.fsPath) });
 }
 
@@ -242,7 +243,12 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     };
     const current = async (): Promise<MachineList | undefined> => tree.list ?? await refresh();
     if (view.visible) void refresh();
-    context.subscriptions.push(view.onDidChangeVisibility(event => { if (event.visible) void refresh(); }));
+    context.subscriptions.push(view.onDidChangeVisibility(event => {
+        if (!event.visible) return;
+        // Each showing tries for a minute again.
+        tries = 0;
+        void refresh();
+    }));
     // Each machine file a session starts, from here, Start Machine or launch.json, is the one Start Last Machine starts.
     context.subscriptions.push(vscode.debug.onDidStartDebugSession(session => {
         const given = (session.configuration as Record<string, unknown>).machineFile;

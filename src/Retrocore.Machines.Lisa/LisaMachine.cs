@@ -320,10 +320,11 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The floppy drive and the ProFile on the parallel port.
+    ///   The floppy drive, the ProFile on the parallel port, and the two serial ports.
     ///  </para>
     /// </remarks>
-    IReadOnlyList<IDevice> IMachine.Devices => _devices ??= [Bus.Floppy.Drive, Bus.ProFile.Drive];
+    IReadOnlyList<IDevice> IMachine.Devices =>
+        _devices ??= [Bus.Floppy.Drive, Bus.ProFile.Drive, Bus.SerialA.Device, Bus.SerialB.Device];
 
     /// <inheritdoc/>
     void IMachine.StepCycle() => Step();

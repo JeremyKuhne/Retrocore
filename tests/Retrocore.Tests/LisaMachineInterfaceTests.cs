@@ -83,20 +83,25 @@ public class LisaMachineInterfaceTests
 
     /// <summary>
     ///  The machine's devices are its floppy drive and the ProFile on its parallel port, both offering to save their
-    ///  DiskCopy or raw images; the ProFile's slot shows its blocks' changes.
+    ///  DiskCopy or raw images, and its two serial ports; the ProFile's slot shows its blocks' changes.
     /// </summary>
     [TestMethod]
-    public void DevicesAreTheFloppyAndTheProFile()
+    public void DevicesAreTheDisksAndTheSerialPorts()
     {
         LisaMachine machine = Create("Done: BRA Done");
         IReadOnlyList<IDevice> devices = ((IMachine)machine).Devices;
-        devices.Should().Equal(machine.Bus.Floppy.Drive, machine.Bus.ProFile.Drive);
-        devices.Select(device => device.Id).Should().Equal("floppy", "profile");
+        LisaBus bus = machine.Bus;
+        IDevice[] expected = [bus.Floppy.Drive, bus.ProFile.Drive, bus.SerialA.Device, bus.SerialB.Device];
+        devices.Should().Equal(expected);
+        devices.Select(device => device.Id).Should().Equal("floppy", "profile", "serialA", "serialB");
         devices[0].Kind.Should().Be(DeviceKind.FloppyDrive);
         devices[1].Kind.Should().Be(DeviceKind.BlockStorage);
-        devices.Should().AllSatisfy(device => device.Info.Formats.Should().Equal("image", "dc42"));
-        devices.Should().AllSatisfy(device => device.Info.SaveFormats.Should().Equal("image", "dc42"));
-        devices.Should().AllSatisfy(device => device.Info.Operations.HasFlag(MediaOperations.Save).Should().BeTrue());
+        devices[2].Kind.Should().Be(DeviceKind.SerialPort);
+        devices[3].Kind.Should().Be(DeviceKind.SerialPort);
+        IDevice[] disks = [devices[0], devices[1]];
+        disks.Should().AllSatisfy(device => device.Info.Formats.Should().Equal("image", "dc42"));
+        disks.Should().AllSatisfy(device => device.Info.SaveFormats.Should().Equal("image", "dc42"));
+        disks.Should().AllSatisfy(device => device.Info.Operations.HasFlag(MediaOperations.Save).Should().BeTrue());
 
         TaggedBlockDevice profile = new(blockCount: 16, tagSize: ProFileImage.TagSize);
         machine.Bus.ProFile.Drive.Insert(profile, "profile.dc42", "DC42");

@@ -396,6 +396,60 @@ public class LisaBusTests
     }
 
     /// <summary>
+    ///  The serial ports are the controller's channels: what channel B sends reaches serial port B's output as its last
+    ///  bit leaves, and the host's characters reach channel B's receiver at the line's rate, each once the receiver is
+    ///  empty, and wait while it is disabled.
+    /// </summary>
+    [TestMethod]
+    public void SerialPortsCarryTheHostsCharacters()
+    {
+        LisaBus bus = MappedIo();
+        bus.SerialA.Device.Id.Should().Be("serialA");
+        bus.SerialB.Device.Id.Should().Be("serialB");
+        ReadOnlySpan<(byte Register, byte Value)> settings =
+        [
+            (4, 0x4D), (11, 0x50), (12, 0), (13, 0), (14, 0x03), (5, 0xEA)
+        ];
+
+        foreach ((byte register, byte setting) in settings)
+        {
+            bus.Write(0xFC_D241, s_lowerByte, register);
+            bus.Write(0xFC_D241, s_lowerByte, setting);
+        }
+
+        bus.SerialB.CyclesPerCharacter.Should().Be(979);
+        bus.Write(0xFC_D245, s_lowerByte, 'A');
+        bus.RunTo(978);
+        bus.SerialB.Device.Held.ToArray().Should().BeEmpty("the character's last bit hasn't left");
+        bus.RunTo(979);
+        bus.SerialB.Device.Held.ToArray().Should().Equal((byte)'A');
+        bus.SerialA.Device.Held.ToArray().Should().BeEmpty();
+
+        bus.SerialB.Device.Input.Should().BeSameAs(bus.SerialB.Sender);
+        bus.SerialB.Sender.Send("hi"u8);
+        bus.RunTo(990);
+        bus.SerialB.Sender.Pending.Should().Be(2, "the receiver is disabled");
+
+        bus.Write(0xFC_D241, s_lowerByte, 3);
+        bus.Write(0xFC_D241, s_lowerByte, 0xC1);
+        bus.RunTo(1000);
+        bus.Read(0xFC_D241, s_lowerByte, out ushort value);
+        (value & Scc8530.ReceiveCharacterAvailable).Should().Be(Scc8530.ReceiveCharacterAvailable);
+        bus.Read(0xFC_D245, s_lowerByte, out value);
+        (value & 0xFF).Should().Be('h');
+
+        // 'h' went at the call that ran from 990, so the line is busy until 979 clocks after that.
+        bus.RunTo(1968);
+        bus.RunTo(1969);
+        bus.Read(0xFC_D241, s_lowerByte, out value);
+        (value & Scc8530.ReceiveCharacterAvailable).Should().Be(0, "the line is busy with 'h' for 979 clocks");
+        bus.RunTo(1970);
+        bus.Read(0xFC_D245, s_lowerByte, out value);
+        (value & 0xFF).Should().Be('i');
+        bus.SerialB.Sender.Pending.Should().Be(0);
+    }
+
+    /// <summary>
     ///  A byte written while DIAG2 is set has bad parity: read back with hard error detection on, it latches a hard
     ///  error, which requests level 7, clears status bit 1 and holds the address over 32 in the error latch, until
     ///  detection is masked. Reading only the good byte of the word, or with detection masked, latches nothing.

@@ -177,6 +177,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Floppy = new LisaFloppyController(floppyRom, floppyStateProm, KeyboardVia, ParallelVia);
         long second = (long)LisaMachine.ClocksPerSecond;
         ProFile = new LisaProFilePort(ParallelVia, KeyboardVia, () => (long)_clock, ProFileActivityClocks, second);
+        SerialA = new LisaSerialPort(Scc, channelB: false);
+        SerialB = new LisaSerialPort(Scc, channelB: true);
+        Scc.Transmitted = (channelB, value) => (channelB ? SerialB : SerialA).Send(value);
         Reset();
     }
 
@@ -241,6 +244,16 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public Scc8530 Scc { get; } = new(LisaMachine.ClocksPerSecond, SccPclk, rtxcA: 0, rtxcB: SccCrystal);
 
     /// <summary>
+    ///  Gets serial port A, the serial controller's channel A.
+    /// </summary>
+    public LisaSerialPort SerialA { get; }
+
+    /// <summary>
+    ///  Gets serial port B, the serial controller's channel B.
+    /// </summary>
+    public LisaSerialPort SerialB { get; }
+
+    /// <summary>
     ///  Gets the I/O board's and the keyboard's COPs, which run from power-up; the 68000 waits in reset until
     ///  <see cref="LisaCops.PowerOn"/> (see <see cref="LisaMachine"/>).
     /// </summary>
@@ -279,6 +292,9 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (Video.Scans != scans) { CheckShownParity(); }
 
         Scc.RunTo(clocks);
+        int elapsed = (int)Math.Min(clocks - _clock, int.MaxValue);
+        SerialA.Sender.Advance(elapsed);
+        SerialB.Sender.Advance(elapsed);
 
         // When the drive finishes a block, BSY/ rises on the VIA cycle that reaches it.
         long? driveReady = ProFile.Drive.ReadyTime;

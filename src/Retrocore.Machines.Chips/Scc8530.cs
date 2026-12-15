@@ -6,8 +6,8 @@ namespace Retrocore.Machines.Chips;
 
 /// <summary>
 ///  A Zilog Z8530 Serial Communications Controller: two channels, A and B, each with a control port and a data port.
-///  Nothing goes out on a line yet: a character the transmitter sends goes to <see cref="Transmitted"/>, and the
-///  receiver only gets what a channel in local loopback sends.
+///  A character the transmitter sends goes to <see cref="Transmitted"/>, and the receiver gets what a channel in local
+///  loopback sends or, otherwise, what its line delivers (<see cref="ReceiveFromLine"/>).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -31,12 +31,14 @@ namespace Retrocore.Machines.Chips;
 ///   <c>2 * (TC + 2)</c>. A clock the chip is given no rate for (the TRxC pin, the DPLL) sends a character at once.
 ///  </para>
 ///  <para>
-///   A character written to the data port with the transmitter enabled (WR5 bit 3) moves at once to the transmit
-///   shift register if it is idle, leaving the buffer empty; otherwise it waits in the buffer, which then reads full
-///   (RR0 bit 2 clear), until the character being sent ends. All sent (RR1 bit 0) is clear while a character is being
-///   sent. In local loopback (WR14 bit 4), a character arrives in the channel's receiver, if it is enabled (WR3 bit 0),
-///   as it ends; the receiver holds three, and a fourth overruns (RR1 bit 5), replacing the last. Receive character
-///   available (RR0 bit 0) is set while the receiver holds one.
+///   A character written to the data port with the transmitter enabled (WR5 bit 3) moves at once to the transmit shift
+///   register if it is idle, leaving the buffer empty; otherwise it waits in the buffer, which then reads full (RR0 bit
+///   2 clear), until the character being sent ends. Each character goes to <see cref="Transmitted"/> as its own last
+///   bit leaves. All sent (RR1 bit 0) is clear while a character is being sent. In local loopback (WR14 bit 4), a
+///   character arrives in the channel's receiver, if it is enabled (WR3 bit 0), as it ends; otherwise, while it is
+///   enabled, characters arrive from the line (<see cref="ReceiveFromLine"/>). The receiver holds three, and a fourth
+///   overruns (RR1 bit 5), replacing the last. Receive character available (RR0 bit 0) is set while the receiver holds
+///   one.
 ///  </para>
 ///  <para>
 ///   Interrupts: the transmit interrupt is pending (WR1 bit 1) when the buffer empties; the receive interrupt (WR1 bits
@@ -50,10 +52,11 @@ namespace Retrocore.Machines.Chips;
 ///   The modem lines, DCD, CTS and SYNC, read 0.
 ///  </para>
 ///  <para>
-///   The reset values are MAME's (<c>z80scc.cpp</c>, which takes them from the SCC user's manual): RR0 <c>$44</c>
-///   (transmit buffer empty, transmit underrun), RR1 <c>$07</c> (all sent, residue code 3), and after a hardware
-///   reset WR14 <c>$20</c>, local loopback off. WR9's reset command bits 6-7 reset channel B (1), channel
-///   A (2) or the whole chip (3).
+///   The reset values are MAME's but for WR3's (<c>z80scc.cpp</c>, which takes them from the SCC user's manual): RR0
+///   <c>$44</c> (transmit buffer empty, transmit underrun), RR1 <c>$07</c> (all sent, residue code 3), and after a
+///   hardware reset WR14 <c>$20</c>, local loopback off; a reset clears WR3's receiver enable and keeps its other bits,
+///   as the manual's table gives it, where MAME keeps the enable alone. WR9's reset command bits 6-7 reset channel B
+///   (1), channel A (2) or the whole chip (3).
 ///  </para>
 /// </remarks>
 public sealed partial class Scc8530
@@ -146,7 +149,8 @@ public sealed partial class Scc8530
     public ulong Now => _now;
 
     /// <summary>
-    ///  Gets or sets what receives each character the transmitter starts to send, with whether it was channel B's.
+    ///  Gets or sets what receives each character the transmitter sends, as its last bit leaves, with whether it was
+    ///  channel B's.
     /// </summary>
     public Action<bool, byte>? Transmitted { get; set; }
 
@@ -362,6 +366,32 @@ public sealed partial class Scc8530
     }
 
     /// <summary>
+    ///  Gets whether a channel's receiver takes a character from its line now: it is enabled (WR3 bit 0), not in local
+    ///  loopback (WR14 bit 4), which takes it off the line, and holds none, as a line with flow control waits for.
+    /// </summary>
+    /// <param name="channelB">Whether it is channel B, else channel A.</param>
+    /// <returns>Whether the receiver takes a character.</returns>
+    public bool CanReceive(bool channelB)
+    {
+        Channel state = _channels[channelB ? 1 : 0];
+        return (state.Write[3] & ReceiveEnable) != 0 && (state.Write[14] & LocalLoopback) == 0 && state.Received == 0;
+    }
+
+    /// <summary>
+    ///  Delivers a character from a channel's line to its receiver, whole: the line's sender keeps the character's
+    ///  time. A receiver that is disabled or in local loopback loses it, so a sender that holds characters back checks
+    ///  <see cref="CanReceive"/> first; a receiver that holds three overruns, as a character that loops back does.
+    /// </summary>
+    /// <param name="channelB">Whether it is channel B, else channel A.</param>
+    /// <param name="value">The character.</param>
+    public void ReceiveFromLine(bool channelB, byte value)
+    {
+        Channel state = _channels[channelB ? 1 : 0];
+        if ((state.Write[3] & ReceiveEnable) == 0 || (state.Write[14] & LocalLoopback) != 0) { return; }
+        Receive(state, value);
+    }
+
+    /// <summary>
     ///  Gets the ticks a character takes on a channel as its registers are set now, or 0 if its transmit clock has no
     ///  rate.
     /// </summary>
@@ -435,7 +465,6 @@ public sealed partial class Scc8530
         state.Shifting = true;
         state.Shifter = value;
         state.Special &= unchecked((byte)~AllSent);
-        Transmitted?.Invoke(channel == 1, value);
         state.ShiftEnd = _now + CharacterTicks(channel == 1);
         if (state.ShiftEnd == _now)
         {
@@ -447,6 +476,7 @@ public sealed partial class Scc8530
     {
         Channel state = _channels[channel];
         state.Shifting = false;
+        Transmitted?.Invoke(channel == 1, state.Shifter);
         if ((state.Write[14] & LocalLoopback) != 0 && (state.Write[3] & ReceiveEnable) != 0)
         {
             Receive(state, state.Shifter);
@@ -528,14 +558,15 @@ public sealed partial class Scc8530
         _nextEvent = next;
     }
 
-    // A channel reset, as MAME's z80scc.cpp does it.
+    // A channel reset, as MAME's z80scc.cpp does it, but for WR3: the SCC user's manual's reset table gives it
+    // XXXXXXX0, the receiver disabled and the rest kept, where MAME keeps only the receiver's enable.
     private void ResetChannel(int channel)
     {
         Channel state = _channels[channel];
         byte[] write = state.Write;
         state.Pointer = 0;
         write[1] &= 0x24;
-        write[3] &= 0x01;
+        write[3] &= 0xFE;
         write[4] = 0x04;
         write[5] = 0;
         write[10] &= 0x60;

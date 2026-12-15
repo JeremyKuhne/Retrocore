@@ -67,6 +67,13 @@ image the disk came from, or `-not a Macintosh disk-` for one that came from raw
 crash as other machines' disks are. When a program ejects the floppy disk with the controller's eject command, a changed
 disk is kept, as `ejected`, until a `save`, `insertAgain` or `discard` names it (see [Devices](Devices.md)).
 
+The two serial ports, `serialA` and `serialB`, are the serial controller's channels A and B. What a channel sends goes
+to the file its port's **Record** names, each character as its last bit leaves. What the host **sends** to a port
+reaches the channel's receiver a character's time apart, at the rate and format its transmitter is set to (the Lisa's
+software sets both sides alike; with no rate set, back to back), each once the receiver is on and has none waiting, as a
+line with flow control sends them; while the receiver is off or looped back they wait. The modem lines aren't driven:
+DCD and CTS read as with nothing plugged in.
+
 ## Debugging
 
 Addresses are the 68000's 24-bit logical addresses, translated by the MMU as the 68000's mode reads them now:

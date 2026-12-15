@@ -330,6 +330,13 @@ internal sealed partial class LisaDebugTarget
             "A hard disk image, raw 532-byte blocks or DiskCopy 4.2, with the profile option.",
             [_machine.Bus.ProFile.Drive.Id]),
         new(
+            "serial",
+            "Serial ports",
+            "Z8530 channels A and B",
+            "Each port sends to a file named with Record, holding what it sends until there is one, and takes what "
+                + "the host sends at its rate.",
+            [_machine.Bus.SerialA.Device.Id, _machine.Bus.SerialB.Device.Id]),
+        new(
             "parameterMemory",
             "Parameter memory",
             _parameterMemoryPath ?? "none",

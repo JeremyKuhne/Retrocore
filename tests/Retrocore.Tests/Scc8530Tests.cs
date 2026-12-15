@@ -106,7 +106,8 @@ public class Scc8530Tests
     }
 
     /// <summary>
-    ///  WR9's reset commands: 1 resets channel B, 2 channel A, 3 the chip.
+    ///  WR9's reset commands: 1 resets channel B, 2 channel A, 3 the chip. A reset disables the receiver and keeps
+    ///  WR3's other bits, as the SCC user's manual's reset table gives them.
     /// </summary>
     [TestMethod]
     public void ResetCommands()
@@ -116,12 +117,19 @@ public class Scc8530Tests
         {
             scc.WriteControl(channelB, 5);
             scc.WriteControl(channelB, 0xEA);
+            scc.WriteControl(channelB, 3);
+            scc.WriteControl(channelB, 0xFF);
         }
+
+        scc.CanReceive(channelB: true).Should().BeTrue();
 
         scc.WriteControl(channelB: false, 9);
         scc.WriteControl(channelB: false, 0x40);
         scc.WriteRegister(channelB: true, 5).Should().Be(0);
+        scc.WriteRegister(channelB: true, 3).Should().Be(0xFE);
+        scc.CanReceive(channelB: true).Should().BeFalse();
         scc.WriteRegister(channelB: false, 5).Should().Be(0xEA);
+        scc.CanReceive(channelB: false).Should().BeTrue();
 
         scc.WriteControl(channelB: true, 9);
         scc.WriteControl(channelB: true, 0x80);

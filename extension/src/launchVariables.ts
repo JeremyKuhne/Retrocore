@@ -3,9 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 // The variables a launch configuration or a machine file's paths hold, as VS Code resolves them when it starts a
-// launch, and paths inside the workspace written as ${workspaceFolder}/... (portable), as a machine file in a
-// repository can write them to work from another computer's copy; the extension writes the paths it is given as they
-// are. Free of the vscode module, so the unit tests load it.
+// launch, and paths inside the workspace written as ${workspaceFolder}/... (portable), so a launch.json entry or a
+// machine file in a repository works from another computer's copy. Free of the vscode module, so the unit tests load
+// it.
 
 import * as os from "node:os";
 

@@ -17,7 +17,7 @@ import { machineById, machines } from "./machines";
 import { fileTarget, folder, folderOf, recoveryTargetPrefix, type OffMachine, type OffTarget } from "./offMachine";
 import { withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
-import { describeSetup, setupFromConfiguration, setupName, startOrigin, type Setup } from "./startFlow";
+import { describeSetup, setupConfiguration, setupFromConfiguration, setupName, startOrigin, type Setup } from "./startFlow";
 
 /** Whether the machine the Machine view shows is a machine file, and starred. */
 export interface MachineMark {
@@ -423,7 +423,9 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
 
     // Puts a machine file in a launch.json entry in place of the machine it described, keeping what only debugging
     // takes: what it builds and runs, how it stops and how fast it runs.
-    const launchFromFile = async (launch: { name: string; folder?: string }, file: string): Promise<void> => {
+    // The entry keeps its debugging keys, and the launch options its setup has no place for (its own ROMs, files,
+    // controllers and the like), which the host takes as overrides of the file; what the file now holds goes.
+    const launchFromFile = async (launch: { name: string; folder?: string }, file: string, held: Set<string>): Promise<void> => {
         const workspace = vscode.workspace.workspaceFolders?.find(candidate => candidate.uri.toString() === launch.folder) ?? folder();
         if (workspace === undefined) return;
         const configuration = vscode.workspace.getConfiguration("launch", workspace.uri);
@@ -431,7 +433,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const inside = path.relative(workspace.uri.fsPath, file);
         const given = inside.startsWith("..") || path.isAbsolute(inside) ? file : "${workspaceFolder}/" + inside.split(path.sep).join("/");
         await configuration.update("configurations", entries.map(entry => entry.type !== "retrocore" || entry.name !== launch.name ? entry
-            : { ...Object.fromEntries(Object.entries(entry).filter(([key]) => debuggingKeys.has(key))), machineFile: given }),
+            : { ...Object.fromEntries(Object.entries(entry).filter(([key]) => debuggingKeys.has(key) || (!held.has(key) && key !== "recoveryId"))), machineFile: given }),
         vscode.ConfigurationTarget.WorkspaceFolder);
     };
 
@@ -500,7 +502,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
                 name, ...setupFields(machine.setup), ...machine.machineState === undefined ? {} : { machineState: machine.machineState },
                 ...id === undefined ? {} : { id }
             });
-            if (moves && launch !== undefined) await launchFromFile(launch, entry.path);
+            if (moves && launch !== undefined) await launchFromFile(launch, entry.path, new Set(Object.keys(setupConfiguration(machine.setup))));
             // The machine is known as this file's from now on, by the recovery id it launched with, so its star shows
             // the file rather than saving it again, whether or not its launch moved to it.
             if (typeof machine.recoveryId === "string") {
@@ -600,8 +602,16 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const list = await current();
         const parent = path.dirname(entry.path);
         const quick = list?.recent.some(recent => samePath(recent.path, entry.path)) === true;
-        const own = quick || (path.basename(path.dirname(parent)).toLowerCase() === "machines"
-            && path.basename(parent).toLowerCase() === path.basename(entry.path).replace(/\.machine\.retrocore$/i, "").toLowerCase());
+        // A folder that holds another machine file is not this one's alone, as the language server judges a rename.
+        const alone = (() => {
+            try {
+                return fs.readdirSync(parent).filter(name => /\.machine\.retrocore$/i.test(name)).length === 1;
+            } catch {
+                return false;
+            }
+        })();
+        const own = alone && (quick || (path.basename(path.dirname(parent)).toLowerCase() === "machines"
+            && path.basename(parent).toLowerCase() === path.basename(entry.path).replace(/\.machine\.retrocore$/i, "").toLowerCase()));
         const target = own ? parent : entry.path;
         if (confirmed !== true) {
             const remove = "Move to Trash";

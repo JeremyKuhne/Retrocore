@@ -7,6 +7,7 @@
 // and change), and what is changed while it is off is its machine file, or its launch configuration's saved machine,
 // which its next launch restores.
 
+import * as path from "node:path";
 import * as vscode from "vscode";
 import { keepResolved, resolveVariables } from "./launchVariables";
 import { changesFrom, fitting } from "./hardware";
@@ -348,10 +349,25 @@ export class OffMachine {
         });
     }
 
-    /** The machine file the off machine is, as it is now; none for another machine, or a file that cannot be read. */
+    /**
+     * The machine file the off machine runs: its own, or its launch's (a launch.json entry's machineFile, or its
+     * project target's), resolved against the launch's folder; none for another machine.
+     */
+    private filePath(): string | undefined {
+        const target = this.target;
+        if (target === undefined || target.source.kind === "setup") return undefined;
+        if (target.source.kind === "file") return target.source.path;
+        const given = withProjectMachine(target.configuration).machineFile;
+        if (typeof given !== "string") return undefined;
+        const base = target.configuration.workspaceFolder ?? folderOf(target.source.folder)?.uri.fsPath;
+        const resolved = resolveVariables(given, typeof base === "string" ? base : undefined);
+        return path.isAbsolute(resolved) || typeof base !== "string" ? resolved : path.resolve(base, resolved);
+    }
+
+    /** The machine file the off machine runs, as it is now; none for another machine, or a file that cannot be read. */
     get file(): MachineEntry | undefined {
-        const source = this.target?.source;
-        return source?.kind === "file" ? readEntry(source.path) : undefined;
+        const file = this.filePath();
+        return file === undefined ? undefined : readEntry(file);
     }
 
     /** The setup the off machine is: Start Machine's, or its machine file's, its paths resolved; none for another. */
@@ -407,7 +423,7 @@ export class OffMachine {
         if (crowdsCartridge(configuration, option, value)) {
             return `${this.name ?? "The machine"} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
         }
-        if (target.source.kind === "file" && this.file?.readOnly === true) {
+        if (this.file?.readOnly === true) {
             return `${this.name ?? "The machine"}'s file is of a newer Retrocore, which this one does not change.`;
         }
         const setup = this.setup();
@@ -428,8 +444,10 @@ export class OffMachine {
         const choice = machine?.choices.find(candidate => candidate.option === option);
         if (target === undefined || machine === undefined || choice === undefined) throw new Error(`${this.name ?? "The machine"} has no setting ${option}.`);
 
-        if (target.source.kind === "file") {
-            await this.setFileSetting(target.source.path, machine, option, value);
+        // A machine file's setting goes into it, whether the machine is the file or a launch of it.
+        const file = this.filePath();
+        if (file !== undefined && this.file !== undefined) {
+            await this.setFileSetting(file, machine, option, value);
             await this.selectNow(target);
             return;
         }

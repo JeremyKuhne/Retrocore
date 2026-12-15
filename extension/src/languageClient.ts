@@ -322,6 +322,11 @@ export const documentSelector = [
     ...basicLanguages.map(language => ({ language }))
 ];
 
+/** Whether the language server runs, or is starting: false when it is turned off or has stopped. */
+export function languageClientRunning(): boolean {
+    return client !== undefined;
+}
+
 /** Sends a request to the language server once it has started, or fails when it is not running. */
 export async function languageRequest<T>(method: string, params: unknown): Promise<T> {
     const running = client;

@@ -19,7 +19,7 @@ import { listMachines, samePath, sessionConfiguration, type MachineFiles } from 
 import type { OffMachine, OffTarget } from "./offMachine";
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
-import { languageRequest } from "./languageClient";
+import { languageClientRunning, languageRequest } from "./languageClient";
 import { inMediaFolder, mediaFolder, mirrorAfterStop, saveTarget } from "./machineMedia";
 import {
     historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, totalWords, versionContext,
@@ -864,8 +864,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const machineFile = typeof ended.configuration.machineFile === "string" ? ended.configuration.machineFile : undefined;
         const saveAs = "Save as Machine…";
         // A machine file's unsaved media are copied beside it, once its session lets go of its journal; why they
-        // could not be is said.
-        if (machineFile !== undefined) {
+        // could not be is said. With the language server off, as by retrocore.languageServer.enabled, none are.
+        if (machineFile !== undefined && languageClientRunning()) {
             void mirrorAfterStop(machineFile, languageRequest)
                 .then(problem => problem === undefined ? undefined : vscode.window.showWarningMessage(`Retrocore: ${problem}`));
         }
@@ -1036,7 +1036,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             devices: () => off.devices,
             undoes: false,
             history: async args => await off.history({ settings: historySettings(), ...args }),
-            machineFile: off.target?.source.kind === "file" ? off.target.source.path : undefined
+            // Its configuration's, as a launch configuration's or a project target's machine file is not its source.
+            machineFile: typeof off.target?.configuration.machineFile === "string" ? off.target.configuration.machineFile : undefined
         };
     };
     // The machine the views show: the active session's, or the off one.

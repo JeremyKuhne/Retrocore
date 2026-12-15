@@ -67,6 +67,16 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_lisaSound = new("sound", "Sound",
         [new("On", "speaker", "The keyboard VIA's CB2 tone, at its PB1-PB3 volume"), new("Off", "off")], "speaker");
 
+    // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
+    private static readonly MachineChoice s_colecoVideo = new("video", "Video",
+    [
+        new("NTSC", "ntsc", "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set"),
+        new("PAL", "pal", "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set"),
+    ], "ntsc");
+
+    private static readonly MachineChoice s_colecoSound = new("sound", "Sound",
+        [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_petSound = new("sound", "Sound",
         [new("On", "speaker", "The VIA's CB2, as a speaker on the user port plays it"), new("Off", "off")], "speaker");
 
@@ -365,6 +375,9 @@ internal static class MachineCatalog
             Options(("machine", "kaypro2")), []),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound]),
+        new("colecovision", "ColecoVision",
+            "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
+            Options(("machine", "colecovision")), [s_colecoVideo, s_colecoSound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
@@ -411,6 +424,7 @@ internal static class MachineCatalog
         ["altair"] = new(["dsk"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["lisa"] = new(["image", "dc42"], [], [], []),
+        ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.

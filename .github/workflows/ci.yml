@@ -154,6 +154,7 @@ jobs:
           node tools/Test-Trs80Model100Dap.mjs
           node tools/Test-Trs80Model100BasicDap.mjs
           node tools/Test-AtariDap.mjs
+          node tools/Test-ColecoDap.mjs
           node tools/Test-AdventureDap.mjs
           node tools/Test-ProjectDap.mjs
           node tools/Test-NewProjectDap.mjs

@@ -36,6 +36,7 @@ internal static class MachineIcon
         ["vic20"] = ("#3FB23F", "#0B2A0B", false),
         ["c64"] = ("#3FB23F", "#0B2A0B", false),
         ["atari800"] = ("#3FB23F", "#0B2A0B", false),
+        ["colecovision"] = ("#3FB23F", "#0B2A0B", false),
         ["trs80-model1"] = ("#2C2C2A", "#E6F1FB", false),
         ["trs80-model3"] = ("#2C2C2A", "#E6F1FB", false),
         ["altair"] = ("#2C2C2A", "#E6F1FB", false),

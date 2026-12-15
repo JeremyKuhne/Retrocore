@@ -349,6 +349,27 @@ const c64Sound: MachineChoice = {
     default: "speaker"
 };
 
+// The ColecoVision's choices: the video standard, which picks the video chip and OS7, and its sound.
+const colecoVideo: MachineChoice = {
+    option: "video",
+    label: "Video",
+    values: [
+        { label: "NTSC", detail: "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set", value: "ntsc" },
+        { label: "PAL", detail: "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set", value: "pal" }
+    ],
+    default: "ntsc"
+};
+
+const colecoSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The SN76489A's three tones and noise, as the TV plays them", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The Atari 400's and 800's choices: Atari BASIC's revision in the left slot, the video standard (PAL brings the
 // PAL OS), how the disk drives are emulated, and sound.
 const atariChoices: MachineChoice[] = [
@@ -1021,7 +1042,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: []
     },
-    // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms),
+    // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
     // and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
     {
         id: "lisa",
@@ -1033,6 +1054,20 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [lisaSound]
+    },
+    // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
+    // and the cartridge's image; typed digits, * and # press the first controller's keypad.
+    {
+        id: "colecovision",
+        label: "ColecoVision",
+        detail: "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
+        configuration: { machine: "colecovision" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        cartridgeFormats: ["col", "rom", "bin"],
+        dos: false,
+        choices: [colecoVideo, colecoSound]
     }
 ];
 

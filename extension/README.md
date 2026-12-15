@@ -112,13 +112,14 @@ Color Computer 1, 2 and 3 run Color, Extended and Disk BASIC and the CoCo 3's RO
 their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC Micro its MOS, BASIC, DFS and
 character ROM, the Atari 400 and 800 their OS, floating point package, Atari BASIC and the
 810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 has no
-ROM sources: it needs MAME's dumps of its ROMs ([the Lisa guide](../docs/Lisa.md)).
+ROM sources: it needs MAME's dumps of its ROMs ([the Lisa guide](../docs/Lisa.md)). Nor has the
+ColecoVision: it needs MAME's dump of OS7, the `coleco` set, in `romDirectory` or `RETROCORE_COLECO_ROMS`.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, and the Apple Lisa 2. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, and the ColecoVision. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -148,7 +149,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      recent ones, and **Save as Machine...** keeps one.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives and sound, and the Lisa's sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives and sound, the Lisa's sound, and the ColecoVision's video standard and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its

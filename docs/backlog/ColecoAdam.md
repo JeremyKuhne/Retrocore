@@ -221,7 +221,13 @@ MAME 0.289 instruction for instruction, with T-state counts and registers, throu
 Frogger's first second (60 frame NMIs, some out of HALT), and OS7's and Smurf Rescue's screens ten seconds in dot for
 dot (`tools/ColecoOracle.lua`). MAME's screen runs at 5,369,317 Hz, the VDP's clock halved in whole hertz, so its
 frames drift against the Z80 by a sixtieth of a master clock each, and after 79 frames it takes an NMI a HALT later.
-Next: the catalog, Start Machine, the extension and the Desktop with the controller on the host's keys and gamepad; then spinners, MegaCart and the Super Game Module.
+Built 2026-12-15 (second part): `ColecoDebugTarget` (machine `colecovision`, `video` ntsc or pal, `cartridge` a file
+or MAME's split files in order), Start Machine and the extension's display. A program loads as the cartridge, typed
+digits, `*` and `#` press the first controller's keypad for about a tenth of a second (`ColecoTyping`), `retro/joystick` holds either
+controller's joystick, fire buttons and keys, and game controllers drive both (Start `#`, Back `*`).
+The Desktop has it too (arrows, Space, Z and X on the first controller), and projects have a `colecovision` target
+(Z80, cartridge at `$8000`, 1 KB). `tools/Test-ColecoDap.mjs` runs it with a synthetic OS7. Next: spinners, MegaCart
+and the Super Game Module.
 
 ### 3. The 6801
 

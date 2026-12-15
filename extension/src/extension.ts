@@ -314,11 +314,12 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
         // The Model III and 4 have white phosphor like the Model I, as the Altair's ADM-3A terminal and the
         // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
-        // its title. The Lisa's black on white borrows the Model I's white screen.
+        // its title, as the ColecoVision's is. The Lisa's black on white borrows the Model I's white screen.
         const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "osi400"
             || machine === "pet" || machine === "lisa" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
-                : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64" ? "coco" : "apple2";
+                : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
+                    || machine === "colecovision" ? "coco" : "apple2";
         // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
         const running = typeof body === "object" && body !== null && "running" in body && body.running === true;
         const screen = running ? phosphor : "off";
@@ -364,7 +365,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     const to = key === undefined ? undefined : routeMatrixKey(heldMatrix, displaySession, displayMachine, key);
                     if (to !== undefined) void to.customRequest("trs80m2/key", key).then(undefined, showError);
                 } else if (panelJoystick(input) !== undefined) {
-                    // The 64's joystick, from the numeric keypad.
+                    // The 64's joystick, from the numeric keypad, or the ColecoVision's first controller.
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
                     }

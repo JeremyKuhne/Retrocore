@@ -32,8 +32,11 @@ export function panelMatrixKey(input: unknown): PanelMatrixKey | undefined {
     return typeof key === "string" && key.length > 0 && key.length <= 16 && typeof pressed === "boolean" ? { key, pressed } : undefined;
 }
 
-/** A control port's joystick as the display panel's keys hold it, for retro/joystick. */
-export interface PanelJoystick { port: 1 | 2; up: boolean; down: boolean; left: boolean; right: boolean; fire: boolean }
+/**
+ * A control port's joystick as the display panel's keys hold it, for retro/joystick: on a ColecoVision, fire is the
+ * left button and fire2, given only while held, the right.
+ */
+export interface PanelJoystick { port: 1 | 2; up: boolean; down: boolean; left: boolean; right: boolean; fire: boolean; fire2?: true }
 
 /**
  * The 64's joystick in a message from the display panel, as the numeric keypad holds it while the Joystick button
@@ -44,7 +47,9 @@ export function panelJoystick(input: unknown): PanelJoystick | undefined {
     const stick = input.joystick;
     if (typeof stick !== "object" || stick === null || !("port" in stick) || (stick.port !== 1 && stick.port !== 2)) return undefined;
     const held = (name: string): boolean => (stick as Record<string, unknown>)[name] === true;
-    return { port: stick.port, up: held("up"), down: held("down"), left: held("left"), right: held("right"), fire: held("fire") };
+    const joystick: PanelJoystick = { port: stick.port, up: held("up"), down: held("down"), left: held("left"), right: held("right"), fire: held("fire") };
+    if (held("fire2")) joystick.fire2 = true;
+    return joystick;
 }
 
 /**
@@ -137,6 +142,9 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <span class="keys" data-machine="lisa">
 <button id="lisa-reset" title="The reset switch on the back (or Ctrl+F12 or Ctrl+Break): the boot ROM starts again, keeping memory">Reset</button>
 </span>
+<span class="keys" data-machine="colecovision">
+<button id="coleco-reset" title="The reset switch (or Ctrl+F12 or Ctrl+Break): OS7 starts again, keeping RAM">Reset</button>
+</span>
 <span class="keys" data-machine="apple1">
 <button data-code="27" title="ESC (or Esc): drops the line being typed">Esc</button>
 <button id="apple1-reset" title="RESET (or Ctrl+F12 or Ctrl+Break): restarts the Monitor, keeping memory and the screen">Reset</button>
@@ -210,7 +218,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa">
+<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision">
 <button id="sound" title="What you hear while the machine runs at its real speed: off, the speaker, or, with the Mockingboard in slot 4, the speaker and the Mockingboard (which slows emulation by about a quarter)">Sound: speaker</button>
 <label class="volume" title="The sound's volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -242,7 +250,7 @@ let lastFrame;
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092.
-const aspect={'lisa':'1440/1092','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3'};
+const aspect={'lisa':'1440/1092','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -537,11 +545,17 @@ const c64Lines=frame=>Number.isInteger(frame?.video?.height)&&frame.video.height
 let joystickPort=0;
 const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['right'],Numpad7:['up','left'],Numpad9:['up','right'],
     Numpad1:['down','left'],Numpad3:['down','right'],Numpad0:['fire'],Numpad5:['fire'],NumpadEnter:['fire']};
+// The ColecoVision's first controller on the arrows, Space or Z (the left fire button) and X (the right); its
+// keypad's digits, * and # are typed.
+const colecoKeys={ArrowUp:['up'],ArrowDown:['down'],ArrowLeft:['left'],ArrowRight:['right'],Space:['fire'],KeyZ:['fire'],
+    KeyX:['fire2']};
 const stickHeld=new Set();
-const stickKey=event=>machine()==='c64'&&joystickPort!==0&&event.code in stickKeys;
+const stickKey=event=>machine()==='c64'?joystickPort!==0&&event.code in stickKeys
+    :machine()==='colecovision'&&event.code in colecoKeys;
 function sendStick(){
-    const state={port:joystickPort};
-    for(const code of stickHeld)for(const name of stickKeys[code])state[name]=true;
+    const coleco=machine()==='colecovision';
+    const state={port:coleco?1:joystickPort};
+    for(const code of stickHeld)for(const name of (coleco?colecoKeys:stickKeys)[code])state[name]=true;
     api.postMessage({joystick:state});
 }
 // The Model II's keys by their place on the keyboard, held on its matrix while they are down, so that the keyboard's
@@ -630,6 +644,7 @@ const hints={
     'c64':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key, f1-f8 and Freeze, for freezer cartridges · Joystick: the numeric keypad · Ctrl+F12: reset',
     'vic20':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key and f1-f8 · Ctrl+F12: reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · arrows: the cursor keys · Pause: BREAK · the buttons: START, SELECT, OPTION and SYSTEM RESET · Ctrl+F12: off and on',
+    'colecovision':'Arrows: the joystick · Space or Z: left fire · X: right fire · 0-9, * and #: the keypad · game controllers: the two controllers · Ctrl+F12: reset',
 };
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard
 // types only capitals.
@@ -644,9 +659,10 @@ const ctrl=document.getElementById('ctrl');
 // Atari's 376 dots by 240 lines to 752x480, a little wider than 4:3. The VIC-20's dots are three wide by two tall,
 // 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square: 768x470 on
 // NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. The Lisa's dots are 2 wide by
-// 3 tall, 1440x1092; a panel smaller than that fits the picture instead. Sizes are in CSS pixels for
+// 3 tall, 1440x1092; the ColecoVision's 280x216 frame doubles to 560x432, a little narrower than 4:3. A panel smaller than that fits the picture
+// instead. Sizes are in CSS pixels for
 // the display's scaling, ratio physical pixels to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'colecovision':[560,432]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
@@ -703,6 +719,7 @@ function showKeys(){
         :machine()==='c64'?'What you hear while the machine runs at its real speed: off, or the three voices of the SID, through the TV'
         :machine()==='lisa'?'What you hear while the machine runs at its real speed: off, or the speaker, which the keyboard VIA drives'
         :machine()==='vic20'?'What you hear while the machine runs at its real speed: off, or the three tones and noise of the VIC, through the TV'
+        :machine()==='colecovision'?'What you hear while the machine runs at its real speed: off, or the three tones and noise of the SN76489A, through the TV'
         :'What you hear while the machine runs at its real speed: off, the speaker, or, with the Mockingboard in slot 4, the speaker and the Mockingboard (which slows emulation by about a quarter)';
     for(const button of [0,1]){
         const element=document.querySelector('[data-button="'+button+'"]');
@@ -830,7 +847,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','lisa-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','altair-reset','osi400-reset','bbc-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','lisa-reset','coleco-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','altair-reset','osi400-reset','bbc-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','osi400-clear']){

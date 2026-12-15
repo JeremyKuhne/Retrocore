@@ -53,5 +53,15 @@ public enum ControllerButtons
     /// <summary>
     ///  The d-pad's right.
     /// </summary>
-    Right = 1 << 7
+    Right = 1 << 7,
+
+    /// <summary>
+    ///  The left centre button: View (Back) on an Xbox controller, Share or Create on a PlayStation controller.
+    /// </summary>
+    Back = 1 << 8,
+
+    /// <summary>
+    ///  The right centre button: Menu (Start) on an Xbox controller, Options on a PlayStation controller.
+    /// </summary>
+    Start = 1 << 9
 }

@@ -26,7 +26,8 @@ namespace Retrocore.Machines.Coleco;
 ///   and <c>exp.cpp</c> (Curt Coder), whose license THIRD-PARTY-NOTICES carries.
 ///  </para>
 /// </remarks>
-public sealed class ColecoVisionMachine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IMemoryInspection
+public sealed class ColecoVisionMachine
+    : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IAudioSource, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<ColecoMemoryArea>();
 
@@ -192,6 +193,13 @@ public sealed class ColecoVisionMachine : IMachine, IMachineClock, IMachineLifec
 
         return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
+
+    // Typed keys go to the first controller's keypad: 0-9, * and #.
+    int IKeyboard.MaximumCode => 0x7F;
+
+    bool IKeyboard.Type(int code) => Bus.Typing.Type(code);
+
+    int? IKeyboard.Pending => Bus.Typing.Pending;
 
     string IMachine.Id => "colecovision";
 

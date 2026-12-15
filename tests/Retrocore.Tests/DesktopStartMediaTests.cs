@@ -240,10 +240,16 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // The Lisa is built from MAME's dumps, which CI has none of; the debugger tests' synthetic chips stand
-            // in.
-            string? lisaRoms = family == "lisa" ? LisaDebugTargetTests.RomFolder() : null;
-            if (lisaRoms is not null) { configuration["romDirectory"] = lisaRoms; }
+            // The Lisa and the ColecoVision are built from MAME's dumps, which CI has none of; the debugger tests'
+            // synthetic chips stand in.
+            string? romFolder = family switch
+            {
+                "lisa" => LisaDebugTargetTests.RomFolder(),
+                "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
+                _ => null
+            };
+
+            if (romFolder is not null) { configuration["romDirectory"] = romFolder; }
 
             IReadOnlyList<DeviceState> devices;
             try
@@ -258,7 +264,7 @@ public sealed partial class DesktopStartMediaTests
             }
             finally
             {
-                if (lisaRoms is not null) { Directory.Delete(lisaRoms, recursive: true); }
+                if (romFolder is not null) { Directory.Delete(romFolder, recursive: true); }
             }
 
             HashSet<string> disks = Taken(devices, DeviceKind.FloppyDrive, DeviceKind.BlockStorage);

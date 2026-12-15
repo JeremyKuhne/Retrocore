@@ -696,6 +696,9 @@ internal sealed class MainWindow : Window
             case "lisa":
                 Reset("Reset", "The reset switch on the back (or Ctrl+F12 or Ctrl+Break): the boot ROM starts again, keeping memory");
                 break;
+            case "colecovision":
+                Reset("Reset", "The reset switch (or Ctrl+F12 or Ctrl+Break): OS7 starts again, keeping RAM");
+                break;
             case "apple1":
                 Code("Esc", 27, "ESC (or Esc): drops the line being typed");
                 Reset("Reset", "RESET (or Ctrl+F12 or Ctrl+Break): restarts the Monitor, keeping memory and the screen");
@@ -773,6 +776,7 @@ internal sealed class MainWindow : Window
                 "pet" => "Esc: STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: reset",
                 "kaypro2" => "Ctrl+letter: control character · Esc: ESC · arrows: the arrow keys · Ctrl+F12: reset",
                 "lisa" => "Letters, digits, symbols, Return, Backspace and Tab type on its keyboard · Ctrl+F12: reset",
+                "colecovision" => "Arrows: the joystick · Space or Z: left fire · X: right fire · 0-9, * and #: the keypad · game controllers: the two controllers · Ctrl+F12: reset",
                 "trs80-model100" => "Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · F1-F8: the function keys · Pause: PAUSE · the Grph, Code and Num buttons: held with the next key · Ctrl+F12: RESET",
                 "apple3" => "Ctrl+letter: control character · arrows and Esc: the arrow and ESCAPE keys · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Solid Apple",
                 "apple1" => "Backspace: the back arrow (_) · Esc: ESC · Ctrl+F12: RESET · letters arrive as capitals",

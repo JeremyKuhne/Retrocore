@@ -1,0 +1,311 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.Z80;
+using Retrocore.Isa;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Coleco;
+using Retrocore.Machines.Devices;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  Debugs a ColecoVision: its Z80, OS7, the cartridge, the screen, the sound and the two controllers.
+/// </summary>
+/// <remarks>
+///  <para>
+///   A program loads as a cartridge, from <c>$8000</c>, or into RAM. Typed keys go to the first controller's keypad;
+///   the display's keys hold the controllers' joysticks and buttons through <c>retro/joystick</c>, and game
+///   controllers hold them as well.
+///  </para>
+/// </remarks>
+internal sealed partial class ColecoDebugTarget
+    : MachineDebugTarget<Z80Stepper<ColecoDebugTarget.Core>>, IDebugTarget
+{
+    private const ushort RamStart = 0x6000;
+    private const ushort CartridgeStart = 0x8000;
+
+    private static readonly DebugRegisters s_registers = new(Z80Isa.Description);
+
+    private readonly ColecoVisionMachine _machine;
+    private readonly byte[] _pixels;
+    private string _screen = DebugScreens.Color;
+
+    /// <summary>
+    ///  Creates the target.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    internal ColecoDebugTarget(ColecoVisionMachine machine)
+        : base(machine)
+    {
+        _machine = machine;
+        Stepper = new(new Core(machine), this);
+        _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
+        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        {
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["retro/joystick"] = Joystick,
+            ["retro/sound"] = args =>
+            {
+                SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
+                return new JsonObject { ["mode"] = SoundMode };
+            }
+        };
+    }
+
+    /// <summary>
+    ///  Gets the machine.
+    /// </summary>
+    internal ColecoVisionMachine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the cartridge's file names for the Machine view, or null with none.
+    /// </summary>
+    internal string? CartridgeName { get; private set; }
+
+    /// <inheritdoc/>
+    public string ThreadName => "ColecoVision Z80";
+
+    /// <inheritdoc/>
+    public string Cpu => "Z80";
+
+    /// <inheritdoc/>
+    public InstructionSet InstructionSet => Z80Isa.InstructionSet;
+
+    /// <inheritdoc/>
+    public bool HasPorts => true;
+
+    /// <inheritdoc/>
+    public DebugRegisters Registers => s_registers;
+
+    /// <inheritdoc/>
+    public ProcessorCycle LastCycle => _machine.LastCycle;
+
+    /// <inheritdoc/>
+    public DebugFrame Frame => Trs80DebugTarget.FrameOf(_machine.Processor.Registers);
+
+    /// <inheritdoc/>
+    public int StackPointer => _machine.Processor.Registers.SP;
+
+    /// <inheritdoc/>
+    public uint ProgramCounter
+    {
+        get => _machine.Processor.Registers.PC;
+        set
+        {
+            Z80Registers registers = _machine.Processor.Registers;
+            registers.PC = (ushort)value;
+            _machine.Processor.Registers = registers;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+
+    /// <inheritdoc/>
+    public bool Accelerated => false;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A program is the cartridge, and the session starts it at its entry, <c>$8000</c> unless the launch says
+    ///   otherwise, without running OS7 first.
+    ///  </para>
+    /// </remarks>
+    public int DefaultLoadAddress => CartridgeStart;
+
+    /// <inheritdoc/>
+    public Enum ProgramArea => ColecoMemoryArea.Cartridge;
+
+    /// <inheritdoc/>
+    public string ContractModel => "ColecoVision";
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L", "IX", "IY"];
+
+    /// <inheritdoc/>
+    public (string Name, ushort Start, int Length) MemoryScope => ("RAM", RamStart, ColecoBus.RamSize);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<DebugRegion> Regions { get; } =
+    [
+        new("OS7 ROM", 0x0000, ColecoRoms.Os7Size, "rom"),
+        new("RAM", RamStart, ColecoBus.RamSize, "ram"),
+        new("Cartridge", CartridgeStart, ColecoCartridge.MaximumSize, "rom")
+    ];
+
+    /// <inheritdoc/>
+    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <inheritdoc/>
+    public int? PointsTo(IsaRegister register, long value) =>
+        register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
+
+    /// <inheritdoc/>
+    public (uint Target, int Length)? CallAt(uint address)
+    {
+        byte opcode = Peek(address);
+        return Z80CallStack.CallLength(opcode) switch
+        {
+            3 => ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3),
+            1 => ((ushort)(opcode & 0x38), 1),
+            _ => null
+        };
+    }
+
+    /// <inheritdoc/>
+    public string? Trap(uint address) => null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Bytes from <c>$8000</c> become the cartridge, over what it held, and bytes at <c>$6000</c>-<c>$7FFF</c> go
+    ///   into RAM, which repeats through them; bytes anywhere else are refused.
+    ///  </para>
+    /// </remarks>
+    public void Load(int address, ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.IsEmpty) { return; }
+        int end = address + bytes.Length;
+        if (address >= CartridgeStart && end <= 0x10000)
+        {
+            LoadCartridge(address - CartridgeStart, bytes);
+            return;
+        }
+
+        if (address < RamStart || end > CartridgeStart)
+        {
+            throw new ArgumentException(
+                "A program goes in the cartridge, $8000-$FFFF, or RAM, $6000-$7FFF; "
+                    + $"it is at ${address:X4}-${end - 1:X4}.");
+        }
+
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            _machine.Bus.Write((ushort)(address + index), bytes[index]);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        // The SDK has no source of OS7 yet.
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   None yet: the cartridge goes in at launch.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+
+    /// <inheritdoc/>
+    public void DeviceAction(IDevice device, string action, JsonObject args) =>
+        throw new ArgumentException($"The ColecoVision has no device {device.Id}.");
+
+    /// <inheritdoc/>
+    public JsonObject DisplayState(bool running) => new JsonObject
+    {
+        ["machine"] = DebugMachines.ColecoVision,
+        ["model"] = ModelName,
+        ["cycles"] = CycleCount,
+        ["video"] = VideoState(),
+        ["screen"] = _screen,
+        ["screens"] = Screens.ToJsonArray(),
+        ["sound"] = SoundMode,
+        ["joysticks"] = JoystickState(),
+        ["running"] = running
+    };
+
+    /// <inheritdoc/>
+    public IReadOnlyList<HardwareRow> Hardware() =>
+    [
+        new("model", ModelName, "Z80 at 3.58 MHz", "Coleco's ColecoVision (1982)."),
+        new(
+            "rom",
+            "ROM",
+            "OS7 (8K)",
+            "MAME's dump from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder."),
+        new("memory", "Memory", "1 KB of RAM, 16 KB of video RAM", "The RAM repeats through $6000-$7FFF."),
+        new(
+            "cartridge",
+            "Cartridge",
+            CartridgeName ?? "none",
+            "The launch's cartridge, from $8000; a program loaded there goes over it."),
+        new("video", "Video", VideoName, "Its interrupt is the Z80's NMI."),
+        new(
+            "sound",
+            "Sound",
+            SoundMode == "off" ? "off" : "SN76489A",
+            "Three tones and a noise channel, at the Z80's clock divided by 16; the launch's sound option: speaker or "
+                + "off."),
+        new("joysticks", "Controllers", JoysticksText(), "Typed 0-9, * and # press the first controller's keypad.")
+    ];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Screens => DebugScreens.WithColor;
+
+    /// <inheritdoc/>
+    public string Screen
+    {
+        get => _screen;
+        set => _screen = DebugScreens.Require(value, Screens);
+    }
+
+    /// <inheritdoc/>
+    public ReadOnlySpan<byte> RenderVideo()
+    {
+        _machine.Bus.Video.Render(_pixels, scanned: true);
+        DebugScreens.Show(_pixels, _screen);
+        return _pixels;
+    }
+
+    /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+
+    private bool IsPal => _machine.Bus.Video.Model == Tms9918Model.Tms9929A;
+
+    private string ModelName => IsPal ? "ColecoVision (PAL)" : "ColecoVision";
+
+    private string VideoName => IsPal ? "TMS9929A" : "TMS9928A";
+
+    // Puts bytes in the cartridge at an offset, over what it held.
+    private void LoadCartridge(int offset, ReadOnlySpan<byte> bytes)
+    {
+        ColecoCartridge? old = _machine.Bus.Cartridge;
+        int size = Math.Max(old?.Size ?? 0, offset + bytes.Length);
+        byte[] image = new byte[size];
+        for (int index = 0; index < size; index++) { image[index] = old?.Read(index) ?? 0xFF; }
+        bytes.CopyTo(image.AsSpan(offset));
+        _machine.Bus.Cartridge = new(image);
+        CartridgeName ??= "loaded program";
+    }
+
+    private JsonObject VideoState() => new JsonObject
+    {
+        ["width"] = _machine.Bus.Video.Width,
+        ["height"] = _machine.Bus.Video.Height,
+        ["pixelFormat"] = "rgba",
+        ["cycles"] = CycleCount
+    };
+
+    private JsonObject VideoFrame(bool scanned)
+    {
+        _machine.Bus.Video.Render(_pixels, scanned);
+        DebugScreens.Show(_pixels, _screen);
+        return new JsonObject
+        {
+            ["width"] = _machine.Bus.Video.Width,
+            ["height"] = _machine.Bus.Video.Height,
+            ["pixelFormat"] = "rgba",
+            ["pixels"] = Convert.ToBase64String(_pixels),
+            ["cycles"] = CycleCount
+        };
+    }
+}

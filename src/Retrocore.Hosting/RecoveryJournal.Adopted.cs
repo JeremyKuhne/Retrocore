@@ -234,9 +234,23 @@ internal sealed partial class RecoveryJournal
                 entries.Add((JsonNode)copied);
             }
 
+            // Taken, so the copy is not taken again, before the journal says so: kept first, and put back when the
+            // journal cannot be, so the two never disagree.
+            byte[] made = Utf8(new JsonObject { ["disks"] = entries });
             string temporary = Path.Join(folder, JournalFile + ".tmp");
-            WriteDurably(temporary, Utf8(new JsonObject { ["disks"] = entries }));
-            File.Move(temporary, journal, overwrite: true);
+            WriteDurably(temporary, made);
+            string sharedFile = Path.Join(folder, SharedFile);
+            byte[]? before = File.Exists(sharedFile) ? File.ReadAllBytes(sharedFile) : null;
+            Share(id, revision, RevisionOf(made));
+            try
+            {
+                File.Move(temporary, journal, overwrite: true);
+            }
+            catch
+            {
+                if (before is null) { TryDelete(sharedFile); } else { WriteDurably(sharedFile, before); }
+                throw;
+            }
         }
         catch
         {
@@ -246,9 +260,8 @@ internal sealed partial class RecoveryJournal
 
         foreach (string file in replaced) { TryDelete(Path.Join(folder, MediaFolder, file)); }
 
-        // Taken, so the copy is not taken again; then ended cleanly, as the session the copies were made after did, so
-        // the next launch puts the disks back.
-        Share(id, revision, Revision(folder));
+        // Ended cleanly, as the session the copies were made after did, so the next launch puts the disks back; a
+        // session.json that cannot be written now leaves the journal taken, as the next session writes its own.
         JsonObject ended = new()
         {
             ["clean"] = true,
@@ -256,9 +269,17 @@ internal sealed partial class RecoveryJournal
             ["ended"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
         };
 
-        string sessionTemporary = Path.Join(folder, SessionFile + ".tmp");
-        WriteDurably(sessionTemporary, Utf8(ended));
-        File.Move(sessionTemporary, session, overwrite: true);
+        try
+        {
+            string sessionTemporary = Path.Join(folder, SessionFile + ".tmp");
+            WriteDurably(sessionTemporary, Utf8(ended));
+            File.Move(sessionTemporary, session, overwrite: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Taken all the same.
+        }
+
         return true;
     }
 

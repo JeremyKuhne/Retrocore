@@ -277,8 +277,9 @@ the source's format:
 - **Mirrored for backup.** After a clean stop, the language server or the standalone emulator, not the stopping
   session, copies the journal's latest snapshots and a small `unsaved.json` into the machine's `Unsaved\` folder, so
   a backup of the machine's folder has them ([machine files](MachineFiles.md#a-data-folder)). A machine inside a git
-  repository is not mirrored, so a run never changes the repository; nor, by setting, is any machine. The machine
-  file itself does not change: its unsaved state is the journal, or the mirror on a PC with no journal for it.
+  repository is not mirrored, so a run never changes the repository; nor is one whose folder holds another machine
+  file; nor, by setting, is any machine. The machine file itself does not change: its unsaved state is the journal,
+  or the mirror on a PC with no journal for it or whose journal is still as the copy the mirror came from.
 
 ### Built disks
 

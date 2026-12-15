@@ -190,9 +190,9 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
   - **absolute**: anything else, which is one PC's, and reported when it is not there, as a saved machine's gone
     image is today (`MachineConfiguration.Restore` says it no longer exists, and the drive keeps what the launch gave
     it).
-- **Unsaved changes are not in the machine file**: they are in the recovery journal, and in the `Unsaved\` mirror
-  on a PC that has no journal for the machine. A missing recovered copy keeps its entry and asks, rather than
-  inserting the original in its place.
+- **Unsaved changes are not in the machine file**: they are in the recovery journal, and in the `Unsaved\` mirror on a
+  PC that has no journal for the machine, or whose journal is still as the copy the mirror came from. A missing
+  recovered copy keeps its entry and asks, rather than inserting the original in its place.
 - **A disk's own choice of history is not in the machine file**: it stays with the disk's history in local data (its
   `medium.json`), as built, so it follows the image into any machine that loads it
   ([decided 2026-12-11](#decided-2026-12-11)).

@@ -98,15 +98,19 @@ internal static class SharedSettings
 
     /// <summary>
     ///  Gets whether a machine's unsaved media are copied into its <c>Unsaved\</c> folder: <c>media.mirrorUnsaved</c>,
-    ///  true when the file does not give it as false.
+    ///  true when the file does not give it as false, and false when the file is there but cannot be read.
     /// </summary>
     /// <param name="path">The settings file.</param>
     /// <returns>Whether they are.</returns>
-    internal static bool MirrorUnsaved(string path) =>
-        !(Read(path)?["media"] is JsonObject media
+    internal static bool MirrorUnsaved(string path)
+    {
+        // A file there that cannot be read may say false, so nothing is written into a folder the person kept it from.
+        if (Read(path) is not { } settings) { return !File.Exists(path); }
+        return !(settings["media"] is JsonObject media
             && media["mirrorUnsaved"] is JsonValue value
             && value.TryGetValue(out bool on)
             && !on);
+    }
 
     /// <summary>
     ///  Answers the language server's <c>retrocore/settings/get</c>: the media history's settings the file holds.

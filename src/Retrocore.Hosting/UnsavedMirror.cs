@@ -86,10 +86,10 @@ internal static class UnsavedMirror
     ///  What was done: <c>mirrored</c> or <c>unchanged</c>; or why not: <c>off</c> (by <c>media.mirrorUnsaved</c>),
     ///  <c>repository</c>, <c>shared</c> (the folder holds another machine file), <c>localData</c>, <c>pending</c> (the
     ///  copy there is another PC's, not yet taken), <c>foreign</c> (the folder there is not this machine's copy, or its
-    ///  <c>unsaved.json</c> cannot be read, or it changed meanwhile), <c>setAside</c> (the journal was set aside after
-    ///  this PC wrote or took the copy, until the set-aside journal is removed), <c>running</c>, <c>notClean</c>,
-    ///  <c>unreadable</c> (the journal cannot be read), <c>missing</c> (a snapshot the journal names is gone) or
-    ///  <c>changing</c> (commits kept coming).
+    ///  <c>unsaved.json</c> cannot be read), <c>changed</c> (it changed meanwhile, as by a sync), <c>setAside</c> (the
+    ///  journal was set aside after this PC wrote or took the copy, until the set-aside journal is removed),
+    ///  <c>running</c>, <c>notClean</c>, <c>unreadable</c> (the journal cannot be read), <c>missing</c> (a snapshot the
+    ///  journal names is gone) or <c>changing</c> (commits kept coming).
     /// </returns>
     /// <exception cref="InvalidDataException">The machine file cannot be read.</exception>
     /// <exception cref="IOException">The copy cannot be written.</exception>
@@ -187,8 +187,15 @@ internal static class UnsavedMirror
                     continue;
                 }
 
-                if (!Replace(unsaved, writing, seen)) { return "foreign"; }
-                RecoveryJournal.Share(id, revision, revision);
+                if (!Replace(unsaved, writing, seen)) { return "changed"; }
+
+                // Kept as this PC's only while the journal is still as it was copied, as a launch here may have taken
+                // another copy into it meanwhile; else the next stop copies it again.
+                if (RecoveryJournal.RevisionOf(ReadJournal(journal)) == revision)
+                {
+                    RecoveryJournal.Share(id, revision, revision);
+                }
+
                 return "mirrored";
             }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
@@ -285,6 +292,28 @@ internal static class UnsavedMirror
     /// <param name="problems">Where to say what was taken, or why it could not be.</param>
     /// <returns>Whether the journal was made from the copy.</returns>
     internal static bool Adopt(
+        string machineFile,
+        string id,
+        MediaReferences references,
+        string localData,
+        List<string> problems)
+    {
+        try
+        {
+            lock (s_machines.GetOrAdd(id, _ => new Lock()))
+            {
+                return AdoptAlone(machineFile, id, references, localData, problems);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"The {FolderName} folder cannot be looked at: {exception.Message}");
+            return false;
+        }
+    }
+
+    // Makes a machine's journal from its Unsaved folder, as Adopt does, once no copy of the machine runs here.
+    private static bool AdoptAlone(
         string machineFile,
         string id,
         MediaReferences references,
@@ -522,6 +551,11 @@ internal static class UnsavedMirror
         foreach (JsonObject disk in disks.OfType<JsonObject>())
         {
             string snapshot = RecoveryJournal.Text(disk, "file") ?? "";
+            if (snapshot.Length == 0 || Path.GetFileName(snapshot) != snapshot)
+            {
+                throw new FileNotFoundException("A snapshot the journal names is not one.", snapshot);
+            }
+
             string name = Name(disk, names);
             string target = Path.Join(writing, name);
             File.Copy(Path.Join(journal, "Media", snapshot), target);

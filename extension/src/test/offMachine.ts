@@ -111,7 +111,8 @@ export async function testOffMachine(workspace: vscode.WorkspaceFolder): Promise
     // The views describe the off machine only while they are in sight.
     await vscode.commands.executeCommand("workbench.view.extension.retrocore");
 
-    // The machine menu's test ended with Start Last Machine's II Plus with 32 KB.
+    // The machine menu's test ended with Start Last Machine's II Plus with 32 KB, a recent quick start: its machine
+    // file keeps what is changed off.
     const plus = "Apple II Plus (Retrocore)";
     await offRow(plus, "memory", row => row.value === "32 KB", "the II Plus, off, with its 32 KB");
     const slot5 = (await rows()).find(row => row.id === "slot5");
@@ -145,12 +146,12 @@ export async function testOffMachine(workspace: vscode.WorkspaceFolder): Promise
     const changed = vscode.debug.activeDebugSession;
     if (changed?.type !== "retrocore") throw new Error("Start This Machine did not start a Retrocore session.");
     try {
-        assert.equal(changed.configuration.slot0, "firmwareCard", "the setup has the setting");
         const hardware = (await changed.customRequest("retro/devices") as { hardware: Row[] }).hardware;
         assert.match(hardware.find(row => row.id === "slot0")?.value ?? "", /Firmware/i, "the launch has the setting");
         assert.match(hardware.find(row => row.id === "slot5")?.value ?? "", /Disk II/, "and the card added off");
         await vscode.commands.executeCommand("retrocore.machine.setting", "slot0", "languageCard");
-        assert.equal(changed.configuration.slot0, "firmwareCard", "a running machine's settings do not change");
+        const after = (await changed.customRequest("retro/devices") as { hardware: Row[] }).hardware;
+        assert.match(after.find(row => row.id === "slot0")?.value ?? "", /Firmware/i, "a running machine's settings do not change");
     } finally {
         await vscode.debug.stopDebugging(changed);
     }

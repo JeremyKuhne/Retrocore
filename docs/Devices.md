@@ -518,29 +518,30 @@ launched.
 
 ## The Machine and Drives views
 
-Retrocore has its own icon in the activity bar, a small computer, which opens two views.
+Retrocore has its own icon in the activity bar, a small computer, which opens three views: Machine, Drives and
+Machines.
 
 With no Retrocore session, the views show a machine that is off ([offMachine.ts](../extension/src/offMachine.ts)):
-the one last started, or the one **Switch Machine…** (`⇄` in the Machine view's title bar) picks from Start
-Machine's last setup, the workspace's launch configurations and the catalog's machines. The language server
+the one last started, or the one **Switch Machine…** (`⇄` in the Machine view's title bar) or the Machines view picks:
+the starred machines and recent quick starts, the workspace's launch configurations and the catalog's machines. The language server
 describes it ([A machine that is off](#a-machine-that-is-off)) when either view comes into sight, so a closed
 sidebar builds nothing. Its header says `off` with a dark screen, and its cards and media change as a running
 machine's do, except that a tape cannot record and there is no changed disk to save.
 
 Its **Settings**, the first rows under it, are the catalog's choices for the machine
-([machines.ts](../extension/src/machines.ts)), the ones **Start Machine → Options…** offers; a launch.json entry
-that leaves out its model is matched as the host reads it. While off, clicking one picks its value. The change goes
-where the machine came from: Start Machine's setup (which **Start Last Machine** then starts), the launch.json
-configuration (written there, its variables kept), or the configuration itself. Before it, the saved machine is cut
-down to what differs from the machine its old settings give by themselves, so the new setting takes effect while
-the cards and media someone added stay on top of it; what no longer fits is reported. While running, the settings
-show the session's own values and do not change. Each change is saved as its
-launch configuration's saved machine, which its next launch restores; its `▶` starts it as it came (Start Machine's
-setup, the launch.json configuration, or the configuration itself). When a session ends, the views show its machine
-off, with what changed while it ran. A saved disk that can no longer be restored is reported once, and a machine
-that cannot be built says why at the top of the Machine view. Before any machine has started, the Machine view's
-welcome text offers **Start Machine** and **Set Up a Machine**; its **...** menu always has **Start Machine…** and
-**Start Last Machine**.
+([machines.ts](../extension/src/machines.ts)), the ones **Start Machine → Options…** offers; a launch.json entry that
+leaves out its model is matched as the host reads it. While off, clicking one picks its value. The change goes where the
+machine came from: its machine file, or the one its launch runs (a setting the launch gives itself is refused, as it
+would win over the file, and a project target's launch of it takes none here), a setup the catalog gave, the launch.json
+configuration (written there, its variables kept), or the configuration itself. Before it, the saved machine is cut down
+to what differs from the machine its old settings give by themselves, so the new setting takes effect while the cards
+and media someone added stay on top of it; what no longer fits is reported. While running, the settings show the
+session's own values and do not change. Each change is saved in its machine file, or as its launch configuration's saved
+machine, which its next launch restores; its `▶` starts it as it came (its machine file, a setup as a new quick start,
+the launch.json configuration, or the configuration itself). When a session ends, the views show its machine off, with
+what changed while it ran. A saved disk that can no longer be restored is reported once, and a machine that cannot be
+built says why at the top of the Machine view. Before any machine has started, the Machine view's welcome text offers
+**Start Machine** and **Set Up a Machine**; its **...** menu always has **Start Machine…** and **Start Last Machine**.
 
 While a Retrocore session runs, the **Machine** view is headed by the machine itself, such as `Apple IIe` with
 `Enhanced, 65C02 · running`: its screen icon is lit while it runs and dark while it is stopped in the debugger.
@@ -578,28 +579,40 @@ that ends with disks not saved says which, and that they are kept for the launch
 Machine view add or
 remove cards. The Machine view's title bar opens memory (**Retrocore: Open Memory...**) and refreshes both views,
 and its **...** menu resets a launch configuration's saved cards and media (**Retrocore: Reset Saved
-Machine...**). The views redraw at most ten times a second.
+Machine...**) and keeps the machine shown as a machine file (**Save as Machine...**). The views redraw at most ten times a second.
 
-The **Favorites** view ([favorites.ts](../extension/src/favorites.ts), the favorite itself in
-[favorite.ts](../extension/src/favorite.ts)) lists the `retrocore.favorites` setting: in user settings, and the
-workspace's, grouped under **User** and **Workspace** when both have some. A favorite is a Start Machine setup (the
-catalog machine, its settings that differ from their defaults, and what it runs) with a name, a description and the
-saved machine; a launch.json machine is kept as the setup it amounts to, so launch options Start Machine cannot set
-are not. Loading one sets it up off under its own name, which names its launch configuration and saved machine, with
-its saved machine as that one's; starting one loads it and boots it through Start Machine, so **Start Last Machine**
-repeats it. A name is one favorite across user and workspace settings, as it names the favorite's launch configuration and
-saved machine; one with no saved machine loads as its launch gives it, dropping edits made to it since. Changes to an
-off machine run one at a time, each from the saved machine the one before left. In user settings a favorite's paths
-are kept as they are; in the workspace's, paths inside the workspace
-are written as `${workspaceFolder}/...`, and moving a favorite between the two converts them.
+The **Machines** view ([machineFiles.ts](../extension/src/machineFiles.ts), the entry in
+[machineEntry.ts](../extension/src/machineEntry.ts)) lists the machine files the language server's machine library
+gives (`retrocore/machines/list`, [MachineLibrary.cs](../src/Retrocore.Hosting/MachineLibrary.cs)): under
+**Starred**, the ones whose ids `settings.json`'s `machines.starred` lists; under each data folder, its `Machines`;
+under **Workspace**, the workspace's `*.machine.retrocore` files that VS Code's file search finds; and under
+**Recent**, the quick starts in local data's `Recent\`, newest first. Clicking one sets it up off, its file's
+launch the off machine's configuration; its ▶ starts it, and a start moves a quick start first among the recent
+ones (`used`). **Start Machine** makes each machine it starts a quick start (`create` with `recent`) and launches its
+file, and lists the starred machines and five recent ones before the catalog; **Start Last Machine** starts the
+machine file started last, else the newest. Off, a change to the cards and media is written into the file, as a machine file's launch writes it, and a
+setting is written to its options through `update`, keeping the cards and media that differ from what the setup
+gives (`changesFrom`). The machine library keeps the last ten quick starts, and besides them any whose journal keeps
+anything.
 
-The Machine view's heart, on the machine's row, says whether the machine shown is a favorite. The machine is one when
-it was loaded from one (its name is the favorite's) or was saved as one (the extension links the launch
-configuration's name to the favorite's). Its heart is empty when it is not one, and clicking it saves the machine at
-once under its machine's name, numbered if taken, and links it. Filled, the favorite matches the machine as it is
-now, and clicking it reveals the favorite in the Favorites view. Broken, it differs, in its settings, what it runs,
-its cards, or its disks and tapes (`differences` in favorite.ts, which ignores empty slots and drives), and clicking
-it updates the favorite. The machine's tooltip names the favorite and what differs.
+**Save as Machine...** keeps the machine shown: a quick start moves into the default data folder under the name given
+(`keep`), its id and so its journal with it; another machine, a launch configuration's or a setup's, is made a machine
+file there with its setup and its cards and media (`create`). A launch.json machine asks whether its entry should launch
+the file from then on: yes keeps beside `machineFile` what the file has no place for, such as how it debugs and its own
+ROMs or files (which the host takes as overrides), and gives the file the configuration's recovery id, so the disks its
+journal keeps go with it; no leaves the entry and gives the file an id of its own, as a setup's or another
+configuration's machine gets, since they keep launching with theirs. A project target's machine names its file in its
+project instead. A quick start's stop notice, when its disks are not saved, offers Save as Machine... too. **New
+Machine...** makes a catalog machine in the default data folder. Renaming, describing and the star go through `update`
+and `star`; **Remove** moves the machine's folder, when it is its own, or its file to the trash, and asks before
+deleting it outright where there is no trash; a folder that holds another machine file is not its own. A running machine
+is not renamed or removed.
+
+The Machine view's star, on the machine's row, stars the machine shown, or unstars it. A machine that is not a
+machine file yet is saved as one first, as Save as Machine... saves it. As the extension starts, a crashed machine
+file's journal is offered by the `machineFile` its `session.json` names, when the file still has its id, whichever
+workspace launched it; a file kept or renamed since is found where this workspace last saw it, and in another
+workspace, only once it is started again.
 
 VS Code opens Run and Debug as a session starts and when it breaks (its `debug.openDebug` setting). When that
 takes the sidebar from the Retrocore views within a moment of a Retrocore session starting or stopping, the

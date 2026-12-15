@@ -5,8 +5,8 @@
 namespace Retrocore.Hosting.Project;
 
 /// <summary>
-///  A machine as the extension's catalog names it, the names Start Machine and favorites use: the launch options that
-///  make it that machine, its family's platform folder, and its CPU.
+///  A machine as the extension's catalog names it, the names Start Machine and machine files use: the launch options
+///  that make it that machine, its family's platform folder, and its CPU.
 /// </summary>
 /// <remarks>
 ///  <para>

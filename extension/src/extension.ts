@@ -10,7 +10,7 @@ import { defaultHost, isBundled } from "./host";
 import { registerLaunchBreakpoints } from "./launchBreakpoints";
 import { registerDevices } from "./devices";
 import { registerSerialTerminals } from "./serialTerminal";
-import { registerFavorites } from "./favorites";
+import { registerMachineFiles } from "./machineFiles";
 import { OffMachine } from "./offMachine";
 import { registerSavedMachines } from "./savedMachine";
 import { registerMachineMenu } from "./machineMenu";
@@ -47,7 +47,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     const basic = registerBasic(context);
     const saved = registerSavedMachines(context);
     const off = new OffMachine(context.workspaceState, saved);
-    registerDevices(context, basic, saved, off, registerFavorites(context, off, saved));
+    registerDevices(context, basic, saved, off, registerMachineFiles(context, off, saved));
     registerSerialTerminals(context);
     registerMachineMenu(context);
     registerStartMachine(context);

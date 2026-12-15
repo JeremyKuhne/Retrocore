@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Machine files: they read back as written, keep what a later version wrote, open a newer format read-only, refuse
-///  what is not a machine file, and launch as the extension's Start Machine launches a favorite.
+///  what is not a machine file, and launch as the extension's Start Machine launches a setup.
 /// </summary>
 [TestClass]
 public sealed partial class MachineFileTests
@@ -309,9 +309,9 @@ public sealed partial class MachineFileTests
     }
 
     /// <summary>
-    ///  A machine launches as the extension's Start Machine launches a favorite of it (<c>startFlow.ts</c>'s
-    ///  <c>setupConfiguration</c>): the catalog machine's launch options, its options over them, then what it runs; with
-    ///  its name, its id as the recovery id, and its cards and media as the saved machine.
+    ///  A machine launches as the extension's Start Machine launches a setup of it (<c>startFlow.ts</c>'s
+    ///  <c>setupConfiguration</c>): the catalog machine's launch options, its options over them, then what it runs;
+    ///  with its name, its id as the recovery id, and its cards and media as the saved machine.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="run">The run, as the file has it, or null.</param>
@@ -382,8 +382,8 @@ public sealed partial class MachineFileTests
     }
 
     /// <summary>
-    ///  The variables a favorite's paths hold are put in, as VS Code puts them in a launch; one only a launch from VS
-    ///  Code knows is left as it is.
+    ///  The variables a machine file's paths hold are put in, as VS Code puts them in a launch; one only a launch from
+    ///  VS Code knows is left as it is.
     /// </summary>
     [TestMethod]
     public void VariablesArePutIn()

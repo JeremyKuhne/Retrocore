@@ -3,23 +3,27 @@
 // See LICENSE file in the project root for full license information
 
 // The machine the Machine and Drives views show while no Retrocore session runs: the last one started, or the one
-// Switch Machine picked, powered off. The language server builds it (retrocore/machine/describe and change), and
-// what is changed while it is off is its launch configuration's saved machine, which its next launch restores.
+// Switch Machine or the Machines view picked, powered off. The language server builds it (retrocore/machine/describe
+// and change), and what is changed while it is off is its machine file, or its launch configuration's saved machine,
+// which its next launch restores.
 
+import * as path from "node:path";
 import * as vscode from "vscode";
-import { keepResolved, resolveVariables } from "./favorite";
+import { keepResolved, resolveVariables } from "./launchVariables";
 import { changesFrom, fitting } from "./hardware";
 import type { Device } from "./drives";
 import { languageRequest } from "./languageClient";
 import { catalogMachine, launchConfiguration, machineById, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
 import { activeTargetRead, withActiveTarget } from "./activeTarget";
-import { launchesMachineFile, withProjectMachine } from "./project";
+import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
+import { launchesMachineFile, launchTarget, withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
 import { basicRomRefusal, crowdsCartridge, describeSetup, driveOptions, isUsable, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
 
 /** Where an off machine came from, which decides how it boots. */
 export type OffSource =
     | { kind: "setup"; setup: Setup }
+    | { kind: "file"; path: string }
     | { kind: "launch"; name: string; folder?: string }
     | { kind: "configuration"; folder?: string };
 
@@ -40,19 +44,19 @@ export interface OffBody {
 const targetKey = "retrocore.offMachine";
 const lastSetupKey = "retrocore.lastSetup";
 // The machine each recovery id's session started, so its kept disks can be shown when it is in neither launch.json
-// nor the last setup, as a favorite another machine has followed is.
-const recoveryTargetPrefix = "retrocore.recoveryTarget:";
+// nor the last setup.
+export const recoveryTargetPrefix = "retrocore.recoveryTarget:";
 
 export function folder(): vscode.WorkspaceFolder | undefined {
     return vscode.workspace.workspaceFolders?.[0];
 }
 
-/** The workspace's Retrocore launch configurations in launch.json. */
 /** The workspace folder a launch came from, by its URI, or the first when it names none or that folder is gone. */
-function folderOf(uri: string | undefined): vscode.WorkspaceFolder | undefined {
+export function folderOf(uri: string | undefined): vscode.WorkspaceFolder | undefined {
     return vscode.workspace.workspaceFolders?.find(candidate => candidate.uri.toString() === uri) ?? folder();
 }
 
+/** The workspace's Retrocore launch configurations in launch.json. */
 function launchConfigurations(workspace: vscode.WorkspaceFolder | undefined = folder()): Record<string, unknown>[] {
     const launch = vscode.workspace.getConfiguration("launch", workspace?.uri);
     return (launch.get<Record<string, unknown>[]>("configurations") ?? [])
@@ -68,6 +72,11 @@ async function updateLaunch(name: string, choice: MachineChoice, value: string |
     await launch.update("configurations",
         entries.map(entry => entry.type === "retrocore" && entry.name === name ? withSetting(entry, choice, value) : entry),
         vscode.ConfigurationTarget.WorkspaceFolder);
+}
+
+/** The off machine a machine file is, named for it. */
+export function fileTarget(file: string, name: string): OffTarget {
+    return { configuration: fileLaunch(file, name), source: { kind: "file", path: file } };
 }
 
 /** The off machine, its description, and the actions on it. */
@@ -107,8 +116,7 @@ export class OffMachine {
     }
 
     /**
-     * Makes a machine the off one, and describes it; with a saved machine, as a favorite brings, that becomes its
-     * cards and media.
+     * Makes a machine the off one, and describes it; with a saved machine, that becomes its cards and media.
      */
     async select(target: OffTarget, machineState?: unknown): Promise<void> {
         await this.serially(() => this.selectNow(target, machineState));
@@ -134,8 +142,12 @@ export class OffMachine {
         const setup = this.state.get<Setup>(lastSetupKey);
         const machine = catalogMachine(configuration);
         let source: OffSource = { kind: "configuration", folder: session.workspaceFolder?.uri.toString() };
-        // Start Machine says it started it; otherwise a launch.json entry of its name, or a catalog machine's own.
-        if (configuration[startOrigin] === "startMachine" && isUsable(setup) && setupConfiguration(setup).name === name) {
+        // Start Machine or the Machines view says it started a machine file; a launch tagged as Start Machine's without
+        // one is a setup; otherwise a launch.json entry of its name, or a catalog machine's own.
+        if (configuration[startOrigin] !== undefined && typeof configuration.machineFile === "string" && typeof name === "string") {
+            source = { kind: "file", path: configuration.machineFile };
+        }
+        else if (configuration[startOrigin] === "startMachine" && isUsable(setup) && setupConfiguration(setup).name === name) {
             source = { kind: "setup", setup };
         }
         // Its own folder's launch.json, as a multi-root workspace can have one in each.
@@ -147,8 +159,9 @@ export class OffMachine {
             if (setup !== undefined) source = { kind: "setup", setup };
         }
         const { machineState: _saved, [startOrigin]: _origin, ...rest } = configuration;
-        // This session's machine, kept as it is here: another may be shown by the time an update below finishes.
-        const target: OffTarget = { configuration: rest, source };
+        // This session's machine, kept as it is here: another may be shown by the time an update below finishes. A
+        // machine file's is its file again, its id the file's.
+        const target: OffTarget = source.kind === "file" ? fileTarget(source.path, String(name)) : { configuration: rest, source };
         this.target = target;
         this.body = undefined;
         await this.state.update(targetKey, target);
@@ -210,12 +223,31 @@ export class OffMachine {
     }
 
     /**
-     * Shows the machine whose journal has a recovery id, off, with the disks its last run kept: the one shown, or
-     * the launch configuration or Start Machine setup it was made for. Says whether it could.
+     * The machine file whose id a journal has, as its session.json names it or as its last session here started it,
+     * when the file is still there with that id.
      */
-    async showRecovery(recoveryId: string): Promise<boolean> {
+    private fileOf(recoveryId: string, machineFile: string | undefined): MachineEntry | undefined {
+        const started = this.state.get<OffTarget>(`${recoveryTargetPrefix}${recoveryId}`);
+        for (const file of [machineFile, started?.source.kind === "file" ? started.source.path : undefined]) {
+            const entry = file === undefined ? undefined : readEntry(file);
+            if (entry?.id === recoveryId) return entry;
+        }
+        return undefined;
+    }
+
+    /**
+     * Shows the machine whose journal has a recovery id, off, with the disks its last run kept: the one shown, the
+     * machine file it is the id of, or the launch configuration or Start Machine setup it was made for. Says whether
+     * it could.
+     */
+    async showRecovery(recoveryId: string, machineFile?: string): Promise<boolean> {
         if (this.recoveryId !== recoveryId) {
             const owner = this.saved.recoveryOf(recoveryId);
+            const file = owner === undefined ? this.fileOf(recoveryId, machineFile) : undefined;
+            if (file !== undefined) {
+                await this.select(fileTarget(file.path, entryName(file)));
+                return this.recoveryId === recoveryId;
+            }
             if (owner === undefined) return false;
             const workspace = folderOf(owner.folder);
             const entry = launchConfigurations(workspace).find(candidate => candidate.name === owner.name);
@@ -230,7 +262,7 @@ export class OffMachine {
             } else if (isUsable(setup) && setupConfiguration(setup).name === owner.name) {
                 await this.select({ configuration: { ...setupConfiguration(setup), recoveryId }, source: { kind: "setup", setup } });
             } else {
-                // The machine as its session started it, as a favorite's is.
+                // The machine as its session started it.
                 if (started === undefined) return false;
                 await this.select({ ...started, configuration: { ...started.configuration, recoveryId } });
             }
@@ -241,12 +273,12 @@ export class OffMachine {
     }
 
     /**
-     * Whether the launch configuration or Start Machine setup a journal was made for still launches with its recovery
-     * id, so its next launch puts the disks back: one given another id in launch.json since does not.
+     * Whether the machine file, launch configuration or Start Machine setup a journal was made for still launches with
+     * its recovery id, so its next launch puts the disks back: one given another id in launch.json since does not.
      */
-    launchesWith(recoveryId: string): boolean {
+    launchesWith(recoveryId: string, machineFile?: string): boolean {
         const owner = this.saved.recoveryOf(recoveryId);
-        if (owner === undefined) return false;
+        if (owner === undefined) return this.fileOf(recoveryId, machineFile) !== undefined;
         const workspace = folderOf(owner.folder);
         const entry = launchConfigurations(workspace).find(candidate => candidate.name === owner.name);
         if (entry !== undefined) {
@@ -257,8 +289,8 @@ export class OffMachine {
         if (isUsable(setup) && setupConfiguration(setup).name === owner.name) {
             return this.saved.recoveryId(setupConfiguration(setup), folderOf(undefined)?.uri.toString()) === recoveryId;
         }
-        // A machine launched from neither, as from a favorite: launched again as its session started it, it has
-        // this id; and any launch of its name that gives no id of its own gets the id made for the name.
+        // A machine launched from neither: launched again as its session started it, it has this id; and any launch
+        // of its name that gives no id of its own gets the id made for the name.
         return this.state.get(`${recoveryTargetPrefix}${recoveryId}`) !== undefined || owner.made;
     }
 
@@ -317,16 +349,63 @@ export class OffMachine {
         });
     }
 
+    /**
+     * The machine file the off machine runs: its own, or its launch's (a launch.json entry's machineFile, or its
+     * project target's), resolved against the launch's folder; none for another machine.
+     */
+    private filePath(): string | undefined {
+        const target = this.target;
+        if (target === undefined || target.source.kind === "setup") return undefined;
+        if (target.source.kind === "file") return target.source.path;
+        const given = withProjectMachine(target.configuration).machineFile;
+        if (typeof given !== "string") return undefined;
+        const base = this.baseFolder();
+        const resolved = resolveVariables(given, base);
+        return path.isAbsolute(resolved) || base === undefined ? resolved : path.resolve(base, resolved);
+    }
+
+    /** The folder the off machine's launch came from, which its relative paths and variables are of. */
+    private baseFolder(): string | undefined {
+        const target = this.target;
+        const given = target?.configuration.workspaceFolder;
+        if (typeof given === "string") return given;
+        return (target !== undefined && "folder" in target.source ? folderOf(target.source.folder) : folder())?.uri.fsPath;
+    }
+
+    /** The machine file the off machine runs, as it is now; none for another machine, or a file that cannot be read. */
+    get file(): MachineEntry | undefined {
+        const file = this.filePath();
+        return file === undefined ? undefined : readEntry(file);
+    }
+
+    /** The setup the off machine is: Start Machine's, or its machine file's, its paths resolved; none for another. */
+    private setup(): Setup | undefined {
+        const source = this.target?.source;
+        if (source?.kind === "setup") return source.setup;
+        const file = this.file;
+        return file === undefined ? undefined : entrySetup(resolveVariables(file, this.baseFolder()));
+    }
+
+    /**
+     * The off machine's configuration with what its machine file makes it, for what reads its machine and settings;
+     * another's as it is.
+     */
+    get shownConfiguration(): Record<string, unknown> | undefined {
+        const target = this.target;
+        return target === undefined ? undefined : withFileMachine(target.configuration, this.baseFolder());
+    }
+
     /** The catalog machine the off machine is, whose choices are its settings. */
     get machine(): Machine | undefined {
         const target = this.target;
         if (target === undefined) return undefined;
-        return target.source.kind === "setup" ? machineById(target.source.setup.machineId) : catalogMachine(target.configuration);
+        const setup = this.setup();
+        return setup !== undefined ? machineById(setup.machineId) : catalogMachine(target.configuration);
     }
 
     /**
-     * Changes one of the settings while the machine is off: in Start Machine's setup (which Start Last Machine then
-     * starts), in the launch.json configuration, or in the configuration itself. The cards and media someone changed
+     * Changes one of the settings while the machine is off: in its machine file, in Start Machine's setup, in the
+     * launch.json configuration, or in the configuration itself. The cards and media someone changed
      * stay on top of the new setting, where the whole saved machine would put back what the setting replaced.
      */
     async setSetting(option: string, value: string | number | boolean): Promise<void> {
@@ -344,14 +423,35 @@ export class OffMachine {
         const machine = this.machine;
         const choice = machine?.choices.find(candidate => candidate.option === option);
         if (target === undefined || machine === undefined || choice === undefined) return `${this.name ?? "The machine"} has no setting ${option}.`;
-        if (driveOptions.has(option) && value === false && startsWithDisks(target.configuration)) {
+        const configuration = this.shownConfiguration ?? target.configuration;
+        if (driveOptions.has(option) && value === false && startsWithDisks(configuration)) {
             return `${this.name ?? "The machine"} starts with disks in its drives, so it keeps its ${choice.label.toLowerCase()}.`;
         }
         // A cartridge holds the left slot, where BASIC would go.
-        if (crowdsCartridge(target.configuration, option, value)) {
+        if (crowdsCartridge(configuration, option, value)) {
             return `${this.name ?? "The machine"} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
         }
-        if (target.source.kind === "setup") return refusal(machine, target.source.setup, option, value);
+        // A launch of a machine file that gives the setting itself keeps it, as the host puts what a launch gives over
+        // the file. A project target's launch of a machine file is refused outright: the host gives it its target's catalog machine and
+        // options, over the file, in more ways than are worth following here.
+        const shown = this.shownConfiguration;
+        if (target.source.kind !== "file" && target.source.kind !== "setup" && this.file !== undefined && shown !== undefined) {
+            const changed = withSetting(shown, choice, value);
+            const touched = [...new Set([...Object.keys(shown), ...Object.keys(changed)])].filter(key => changed[key] !== shown[key]);
+            if (touched.length !== 0 && launchTarget(target.configuration) !== undefined) {
+                return `${this.name ?? "The machine"} is a project target's; change its settings in its machine file or retrocore.json.`;
+            }
+            const own = touched.filter(key => key in target.configuration && key !== "machineFile");
+            if (own.length !== 0) {
+                const where = target.source.kind === "launch" ? "launch.json entry" : "launch configuration";
+                return `${this.name ?? "The machine"}'s ${where} gives ${own.join(", ")} itself; change it there, or take it out to set it here.`;
+            }
+        }
+        if (this.file?.readOnly === true) {
+            return `${this.name ?? "The machine"}'s file is of a newer Retrocore, which this one does not change.`;
+        }
+        const setup = this.setup();
+        if (setup !== undefined) return refusal(machine, setup, option, value);
         // A launch that runs a BASIC file that names its dialect keeps the ROM whose BASIC that is.
         if (option === "rom" && typeof target.configuration.basic === "string") {
             return basicRomRefusal(this.name ?? "The machine", target.configuration.basic, withSetting(target.configuration, choice, value));
@@ -367,6 +467,14 @@ export class OffMachine {
         const machine = this.machine;
         const choice = machine?.choices.find(candidate => candidate.option === option);
         if (target === undefined || machine === undefined || choice === undefined) throw new Error(`${this.name ?? "The machine"} has no setting ${option}.`);
+
+        // A machine file's setting goes into it, whether the machine is the file or a launch of it.
+        const file = this.filePath();
+        if (file !== undefined && this.file !== undefined) {
+            await this.setFileSetting(file, machine, option, value);
+            await this.selectNow(target);
+            return;
+        }
 
         let next: OffTarget;
         if (target.source.kind === "setup") {
@@ -391,15 +499,44 @@ export class OffMachine {
         await this.selectNow(next);
     }
 
-    /** Boots the machine as it came: Start Machine's setup, the launch.json configuration, or the configuration. */
+    /**
+     * Sets one of a machine file's settings. The cards and media it keeps that differ from what its setup gives stay
+     * on top of the new setting, as a saved machine's do, and what the new machine has no drive for is left out.
+     */
+    private async setFileSetting(file: string, machine: Machine, option: string, value: string | number | boolean): Promise<void> {
+        const entry = readEntry(file);
+        const setup = entry === undefined ? undefined : entrySetup(entry);
+        if (entry === undefined || setup === undefined) throw new Error(`${this.name ?? "The machine"}'s file cannot be read.`);
+        const next = withOption(machine, setup, option, value);
+        const update: Record<string, unknown> = { path: file, ...setupFields(next) };
+        if (entry.cards !== undefined || entry.media !== undefined) {
+            const workspace = this.baseFolder();
+            const state = { cards: entry.cards, media: entry.media };
+            const base = await languageRequest<OffBody>("retrocore/machine/describe", { configuration: setupConfiguration(resolveVariables(setup, workspace)) });
+            const changes = changesFrom(state, base.configuration);
+            const fresh = await languageRequest<OffBody>("retrocore/machine/describe",
+                { configuration: setupConfiguration(resolveVariables(next, workspace)), machineState: changes });
+            // A card's own settings stay with it.
+            update.machineState = { ...fitting(changes, fresh.configuration), ...entry.settings === undefined ? {} : { settings: entry.settings } };
+        }
+        await languageRequest("retrocore/machines/update", update);
+    }
+
+    /**
+     * Boots the machine as it came: its machine file, Start Machine's setup (with the cards and media changed while it
+     * was off), the launch.json configuration, or the configuration.
+     */
     async boot(): Promise<boolean> {
         // Changes sent before it are saved first, so the launch restores them and its start finds none in flight.
         await this.serially(async () => undefined);
         const target = this.target;
         if (target === undefined) return false;
         switch (target.source.kind) {
+            case "file":
+                return await vscode.commands.executeCommand<boolean>("retrocore.machines.start", target.source.path);
             case "setup":
-                return await vscode.commands.executeCommand<boolean>("retrocore.startMachine", target.source.setup);
+                return await vscode.commands.executeCommand<boolean>("retrocore.startMachine", target.source.setup,
+                    this.saved.get(target.configuration));
             case "launch":
                 return await vscode.debug.startDebugging(folderOf(target.source.folder), target.source.name);
             default:
@@ -408,20 +545,19 @@ export class OffMachine {
     }
 
     /**
-     * Switch Machine…: the favorites given, the last setup, the workspace's launch configurations, then the
-     * catalog's machines; a favorite brings its saved machine.
+     * Switch Machine…: the starred machines and recent quick starts given, the workspace's launch configurations,
+     * then the catalog's machines.
      */
-    async pick(favorites: (vscode.QuickPickItem & { target: OffTarget; machineState: unknown })[] = []):
-        Promise<{ target: OffTarget; machineState?: unknown } | undefined> {
-        type Item = vscode.QuickPickItem & { target?: OffTarget; machineState?: unknown };
+    async pick(starred: MachineEntry[] = [], recent: MachineEntry[] = []): Promise<{ target: OffTarget } | undefined> {
+        type Item = vscode.QuickPickItem & { target?: OffTarget };
         const items: Item[] = [];
-        const setup = this.state.get<Setup>(lastSetupKey);
-        if (favorites.length !== 0) items.push({ label: "Favorites", kind: vscode.QuickPickItemKind.Separator }, ...favorites);
-        if (favorites.length !== 0 && isUsable(setup)) items.push({ label: "Recent", kind: vscode.QuickPickItemKind.Separator });
-        if (isUsable(setup)) {
-            items.push({ label: "$(history) " + describeSetup(setup), detail: "What Start Machine started last",
-                target: { configuration: setupConfiguration(setup), source: { kind: "setup", setup } } });
-        }
+        const entry = (icon: string, file: MachineEntry): Item => {
+            const setup = entrySetup(file);
+            return { label: `$(${icon}) ${entryName(file)}`, description: file.description,
+                detail: setup === undefined ? file.problem : describeSetup({ ...setup, name: undefined }), target: fileTarget(file.path, entryName(file)) };
+        };
+        if (starred.length !== 0) items.push({ label: "Starred", kind: vscode.QuickPickItemKind.Separator }, ...starred.map(file => entry("star-full", file)));
+        if (recent.length !== 0) items.push({ label: "Recent", kind: vscode.QuickPickItemKind.Separator }, ...recent.map(file => entry("history", file)));
         // Each folder's launch.json, resolved against that folder, as a multi-root workspace has one in each; an
         // entry whose target is the active target's gets it once the workspace's projects are read.
         await activeTargetRead();
@@ -446,7 +582,7 @@ export class OffMachine {
         const current = this.name;
         for (const item of items) if (item.target?.configuration.name === current) item.description = "$(check) " + (item.description ?? "");
         const picked = await vscode.window.showQuickPick(items, { title: "Switch Machine", placeHolder: "Which machine to set up?" });
-        return picked?.target === undefined ? undefined : { target: picked.target, machineState: picked.machineState };
+        return picked?.target === undefined ? undefined : { target: picked.target };
     }
 
     /** Says what of the machine could not be set up, once for the same problems. */

@@ -17,8 +17,8 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   The file gives the machine's id, name and description; its catalog machine, the settings that differ from their
-///   defaults (<c>options</c>, by launch option) and what it runs (<c>run</c>), as a favorite has them; and its cards,
-///   hardware settings and media, as <see cref="MachineConfiguration"/> captures them:
+///   defaults (<c>options</c>, by launch option) and what it runs (<c>run</c>), as a Start Machine setup has them; and
+///   its cards, hardware settings and media, as <see cref="MachineConfiguration"/> captures them:
 ///  </para>
 ///  <code>
 ///   {
@@ -359,12 +359,12 @@ internal sealed partial class MachineFile
     }
 
     /// <summary>
-    ///  Gets the launch options that start the machine, as the extension's Start Machine makes them for a favorite: its
-    ///  catalog machine's, then its options, then its run; with its name, its id as the <c>recoveryId</c>, and its cards,
-    ///  settings and media as the <c>machineState</c>. The variables a favorite's paths can hold are put in, as VS Code
-    ///  puts them in a launch: <c>${workspaceFolder}</c>, <c>${workspaceFolderBasename}</c>, <c>${userHome}</c> and
-    ///  <c>${env:NAME}</c>; any other is left as it is. The launch's <c>type</c> and <c>request</c>, which VS Code reads
-    ///  and the debug host does not, are not added.
+    ///  Gets the launch options that start the machine, as the extension's Start Machine makes them for a setup: its
+    ///  catalog machine's, then its options, then its run; with its name, its id as the <c>recoveryId</c>, and its
+    ///  cards, settings and media as the <c>machineState</c>. The variables a machine file's paths can hold are put in,
+    ///  as VS Code puts them in a launch: <c>${workspaceFolder}</c>, <c>${workspaceFolderBasename}</c>,
+    ///  <c>${userHome}</c> and <c>${env:NAME}</c>; any other is left as it is. The launch's <c>type</c> and
+    ///  <c>request</c>, which VS Code reads and the debug host does not, are not added.
     /// </summary>
     /// <param name="folders">The user's folders and variables, for <c>${userHome}</c> and <c>${env:NAME}</c>.</param>
     /// <param name="workspaceFolder">The workspace's folder, or null when there is none.</param>
@@ -555,7 +555,7 @@ internal sealed partial class MachineFile
         if (name == "workspaceFolder" && workspaceFolder is not null) { return workspaceFolder; }
         if (name == "workspaceFolderBasename" && workspaceFolder is not null)
         {
-            // As the extension's favorites have it (favorite.ts, resolveVariables): the text after the last separator,
+            // As the extension has it (launchVariables.ts, resolveVariables): the text after the last separator,
             // either one, on any system, so a folder given with a separator at its end has none.
             return workspaceFolder.Split('/', '\\')[^1];
         }

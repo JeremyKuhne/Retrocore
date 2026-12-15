@@ -21,6 +21,11 @@ async function main(): Promise<void> {
     const localData = path.join(profile, "local-data");
     rmSync(localData, { recursive: true, force: true });
     mkdirSync(localData, { recursive: true });
+    // The machine files they make, and the stars and data folders they set, are theirs too.
+    const dataFolder = path.join(profile, "data-folder");
+    const settings = path.join(profile, "roaming", "settings.json");
+    rmSync(dataFolder, { recursive: true, force: true });
+    rmSync(path.dirname(settings), { recursive: true, force: true });
     const memoryOnly = process.argv.includes("--memory-only");
     const languageOnly = process.argv.includes("--language-only");
     await runTests({
@@ -28,8 +33,11 @@ async function main(): Promise<void> {
         extensionDevelopmentPath: extension,
         extensionTestsPath: path.join(__dirname, "suite.js"),
         extensionTestsEnv: {
-            // The hosts the tests start keep their local data, the media history among it, apart from the user's.
+            // The hosts the tests start keep their local data, the media history among it, their data folder and their
+            // roaming settings apart from the user's.
             RETROCORE_LOCAL_DATA: localData,
+            RETROCORE_DATA_FOLDER: dataFolder,
+            RETROCORE_SETTINGS: settings,
             RETROCORE_TEST_LANGUAGE_ONLY: languageOnly ? "1" : "0",
             RETROCORE_TEST_MEMORY_ONLY: memoryOnly ? "1" : "0",
             RETROCORE_TEST_PROJECT_ONLY: "0"
@@ -49,6 +57,8 @@ async function main(): Promise<void> {
         extensionTestsPath: path.join(__dirname, "suite.js"),
         extensionTestsEnv: {
             RETROCORE_LOCAL_DATA: localData,
+            RETROCORE_DATA_FOLDER: dataFolder,
+            RETROCORE_SETTINGS: settings,
             RETROCORE_TEST_LANGUAGE_ONLY: "0",
             RETROCORE_TEST_MEMORY_ONLY: "0",
             RETROCORE_TEST_PROJECT_ONLY: "1"

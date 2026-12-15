@@ -261,8 +261,8 @@ Not yet here, each needing more than these views:
 
 - **The Memory row** and its banks, which open Retrocore Memory, an editor of its own.
 - **Opening the BASIC program**, which edits it in an editor; the row shows its summary.
-- **The favorites heart** on the machine's row, which belongs with the Favorites view (to be the Machines view's star,
-  [machine files' phase 3](MachineFiles.md#phases)).
+- **The star** on the machine's row, which belongs with the Machines view
+  ([machine files' phase 3](MachineFiles.md#phases)).
 - **Game controllers**: the game port reads none yet, so it says "Controllers off".
 - **The beam overlay**, which marks the beam while a debugger has the machine stopped, and so has nothing to show
   here.

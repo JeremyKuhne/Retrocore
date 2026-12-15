@@ -3,21 +3,22 @@
 // See LICENSE file in the project root for full license information
 
 // Retrocore: Start Machine, Start Last Machine and Save Last Machine as Launch Configuration: quick picks for a
-// machine and what it runs, then Start, Options… or Save as Launch Configuration. startFlow.ts builds the launch
-// configuration; this shows the picks and starts it.
+// starred or recent machine, or a machine and what it runs, then Start, Options… or Save as Launch Configuration.
+// startFlow.ts builds the setup; a start makes it a recent quick start, a machine file of its own (machineFiles.ts),
+// and launches that.
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { favoriteChoices } from "./favorites";
+import { entryName, entrySetup, lastMachineKey, readEntry, type MachineEntry, type MachineList } from "./machineEntry";
+import { portable } from "./launchVariables";
+import { samePath } from "./machineFiles";
 import { machineById, machines, type Machine } from "./machines";
-import {
-    describeSetup, isUsable, optionDefault, optionValue, refusal, runChoices, setupConfiguration, startOrigin, withOption, type RunChoice,
-    type Setup
-} from "./startFlow";
+import { describeSetup, optionDefault, optionValue, refusal, runChoices, setupConfiguration, withOption, type RunChoice, type Setup } from "./startFlow";
 
-const lastKey = "retrocore.lastSetup";
+// How many recent quick starts Start Machine lists.
+const recentShown = 5;
 
-type MachineItem = vscode.QuickPickItem & { machine?: Machine; last?: Setup; favorite?: string };
+type MachineItem = vscode.QuickPickItem & { machine?: Machine; file?: MachineEntry };
 type RunItem = vscode.QuickPickItem & { choice: RunChoice; path?: string };
 type ActionItem = vscode.QuickPickItem & { action: "start" | "options" | "save" };
 
@@ -27,65 +28,86 @@ function folder(): vscode.WorkspaceFolder | undefined {
 
 /** Registers the commands. */
 export function registerStartMachine(context: vscode.ExtensionContext): void {
-    const state = context.workspaceState;
-    const last = (): Setup | undefined => {
-        const setup = state.get<Setup>(lastKey);
-        return isUsable(setup) ? setup : undefined;
+    // The machine files; a list that cannot be read lists none, and Start Machine still offers the catalog.
+    const list = async (): Promise<MachineList | undefined> => {
+        try {
+            return await vscode.commands.executeCommand<MachineList | undefined>("retrocore.machines.list");
+        } catch {
+            return undefined;
+        }
+    };
+    // The machine file started last here, while it is still there; else the newest recent quick start: what Start
+    // Last Machine starts.
+    const newest = async (): Promise<MachineEntry | undefined> => {
+        const last = context.workspaceState.get<string>(lastMachineKey);
+        const entry = last === undefined ? undefined : readEntry(last);
+        return entry ?? (await list())?.recent.find(file => file.problem === undefined);
     };
 
-    const start = async (setup: Setup): Promise<boolean> => {
-        await state.update(lastKey, setup);
-        // Tagged, so the machine shown off once it ends knows Start Machine started it, whatever launch.json has.
-        return vscode.debug.startDebugging(folder(), { ...setupConfiguration(setup), [startOrigin]: "startMachine" } as unknown as vscode.DebugConfiguration);
-    };
+    // A setup starts as a new recent quick start, with the cards and media changed while it was off, when it was.
+    const start = async (setup: Setup, machineState?: unknown): Promise<boolean> =>
+        await vscode.commands.executeCommand<boolean>("retrocore.machines.startSetup", setup, machineState);
+    const startFile = async (file: MachineEntry): Promise<boolean> =>
+        await vscode.commands.executeCommand<boolean>("retrocore.machines.start", file.path);
 
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.startMachine", async (given?: Setup) => {
-        if (given !== undefined) return start(given);
-        const picked = await pickSetup(last());
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.startMachine", async (given?: Setup, machineState?: unknown) => {
+        if (given !== undefined) return start(given, machineState);
+        const picked = await pickSetup(await list());
         if (picked === undefined) return false;
-        // A favorite starts with its own cards and media.
-        if ("favorite" in picked) return vscode.commands.executeCommand<boolean>("retrocore.favorite.start", picked.favorite);
-        if (picked.action === "save") return save(picked.setup);
+        if ("file" in picked) return startFile(picked.file);
+        if (picked.action === "save") return save(setupConfiguration(picked.setup));
         return start(picked.setup);
     }));
 
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.startLastMachine", async () => {
-        const setup = last();
-        return setup === undefined ? vscode.commands.executeCommand("retrocore.startMachine") : start(setup);
+        const file = await newest();
+        return file === undefined ? vscode.commands.executeCommand("retrocore.startMachine") : startFile(file);
     }));
 
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.saveLaunchConfiguration", async (name?: string) => {
-        const setup = last();
-        if (setup === undefined) {
-            await vscode.window.showInformationMessage("Retrocore: start a machine with Start Machine first, then save it.");
+        // A recent quick start, which can go as newer ones come, is saved as its setup; a machine kept, as a launch of
+        // its file, so its cards and media come too.
+        const file = await newest();
+        if (file === undefined) {
+            await vscode.window.showInformationMessage("Retrocore: start a machine first, then save it.");
             return false;
         }
-
-        return save(setup, name);
+        const listed = await list();
+        if (listed === undefined) {
+            await vscode.window.showWarningMessage("Retrocore: the machines cannot be listed now, so whether the last is a quick start is not known; try again once the Machines view lists them.");
+            return false;
+        }
+        if (!listed.recent.some(entry => samePath(entry.path, file.path))) {
+            return save({ type: "retrocore", request: "launch", name: entryName(file), machineFile: portable(file.path, folder()?.uri.fsPath) }, name);
+        }
+        const setup = entrySetup(file);
+        if (setup === undefined) {
+            await vscode.window.showInformationMessage(`Retrocore: ${entryName(file)} has no machine Retrocore's catalog has, so it cannot be saved as a setup.`);
+            return false;
+        }
+        return save(setupConfiguration(setup), name);
     }));
 }
 
-// The picks: a favorite, or the machine (or the last setup), what it runs, then Start, Options… or Save.
-async function pickSetup(previous: Setup | undefined): Promise<{ setup: Setup; action: "start" | "save" } | { favorite: string } | undefined> {
+// The picks: a starred or recent machine, or the machine, what it runs, then Start, Options… or Save.
+async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup; action: "start" | "save" } | { file: MachineEntry } | undefined> {
     const items: MachineItem[] = [];
-    const favorites = favoriteChoices();
-    if (favorites.length !== 0) {
-        items.push({ label: "Favorites", kind: vscode.QuickPickItemKind.Separator });
-        for (const favorite of favorites) {
-            items.push({ label: favorite.label, description: favorite.description, detail: favorite.detail, favorite: favorite.target.configuration.name as string });
-        }
-        items.push({ label: previous === undefined ? "Machines" : "Recent", kind: vscode.QuickPickItemKind.Separator });
-    }
-    if (previous !== undefined) {
-        items.push({ label: "$(history) " + describeSetup(previous), detail: "Start what was started last", last: previous });
-        items.push({ label: "Machines", kind: vscode.QuickPickItemKind.Separator });
-    }
+    const entry = (icon: string, file: MachineEntry): MachineItem => {
+        const setup = entrySetup(file);
+        return { label: `$(${icon}) ${entryName(file)}`, description: file.description,
+            detail: setup === undefined ? file.problem : describeSetup({ ...setup, name: undefined }), file };
+    };
+    const every = list === undefined ? [] : [...list.dataFolders.flatMap(data => data.machines), ...list.files, ...list.recent];
+    const starred = every.filter(file => file.starred === true && file.problem === undefined);
+    const recent = (list?.recent ?? []).filter(file => file.starred !== true && file.problem === undefined).slice(0, recentShown);
+    if (starred.length !== 0) items.push({ label: "Starred", kind: vscode.QuickPickItemKind.Separator }, ...starred.map(file => entry("star-full", file)));
+    if (recent.length !== 0) items.push({ label: "Recent", kind: vscode.QuickPickItemKind.Separator }, ...recent.map(file => entry("history", file)));
+    if (items.length !== 0) items.push({ label: "Machines", kind: vscode.QuickPickItemKind.Separator });
 
     for (const machine of machines) items.push({ label: machine.label, detail: machine.detail, machine });
     const chosen = await vscode.window.showQuickPick(items, { title: "Start a machine", placeHolder: "Which machine?" });
     if (chosen === undefined) return undefined;
-    if (chosen.favorite !== undefined) return { favorite: chosen.favorite };
-    if (chosen.last !== undefined) return { setup: chosen.last, action: "start" };
+    if (chosen.file !== undefined) return { file: chosen.file };
     const machine = chosen.machine;
     if (machine === undefined) return undefined;
 
@@ -187,14 +209,13 @@ async function pickOptions(setup: Setup): Promise<Setup> {
 
 // Adds a setup to the workspace's launch.json, under a name the user confirms; a configuration of that name is
 // replaced.
-async function save(setup: Setup, given?: string): Promise<boolean> {
+async function save(configuration: Record<string, unknown>, given?: string): Promise<boolean> {
     const workspace = folder();
     if (workspace === undefined) {
         await vscode.window.showWarningMessage("Retrocore: open a folder to save a launch configuration in.");
         return false;
     }
 
-    const configuration = setupConfiguration(setup);
     const name = given ?? await vscode.window.showInputBox({ title: "Save as Launch Configuration", prompt: "Its name", value: String(configuration.name) });
     if (name === undefined || name.trim().length === 0) return false;
     configuration.name = name.trim();

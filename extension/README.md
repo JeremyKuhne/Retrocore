@@ -123,7 +123,8 @@ Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 200
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
 
-1. **Which machine.** The last setup you started comes first, so one pick repeats it.
+1. **Which machine.** Your starred machines come first, then the ones Start Machine started lately, so one pick
+   starts one again, with its cards and disks; then the machines Retrocore knows.
 2. **What it runs.** The choices depend on the machine:
    - just the machine;
    - a source file, which is assembled and loaded, then stops at its start;
@@ -142,8 +143,9 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
 
    The open editor's file is offered first when the machine can run it.
 3. **Start, Options… or Save as Launch Configuration.**
-   - **Start** boots it with the machine's defaults. Cards and disks the machine
-     last ran with come back, as [Machine and Drives](#machine-and-drives) describes.
+   - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
+     and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the
+     recent ones, and **Save as Machine...** keeps one.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives and sound, and the Lisa's sound. Each shows its current value; Esc goes back.
@@ -154,8 +156,10 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - **Save as Launch Configuration** adds the setup to the workspace's launch.json,
      under a name you confirm, replacing one of the same name.
 
-**Retrocore: Start Last Machine** starts the last setup again without asking.
-**Retrocore: Save Last Machine as Launch Configuration** saves it to launch.json.
+**Retrocore: Start Last Machine** starts the machine file started last, else the newest quick start, without asking;
+with neither, it opens Start Machine.
+**Retrocore: Save Last Machine as Launch Configuration** saves it to launch.json: a recent quick start as its setup,
+a machine kept as a launch of its file, with its cards and media.
 
 A launch configuration is still the way to use options the picks don't offer, such
 as `breakpoints`, `speed` or your own ROM dumps. Saving a setup is a good start for
@@ -1838,17 +1842,19 @@ BASIC debugging.
 
 ## Machine and Drives
 
-Retrocore has its own icon in the activity bar, a small computer, with two views:
-**Machine** and **Drives**.
+Retrocore has its own icon in the activity bar, a small computer, with three views:
+**Machine**, **Drives** and **Machines**.
 
-With no session running, they show a machine that is off: the last one started, or the
-one **Switch Machine** (the ⇄ button) picks from your launch configurations and the
-machines Retrocore knows. Its row says `off`, and you can set it up before it starts:
+With no session running, the first two show a machine that is off: the last one started, or the
+one **Switch Machine** (the ⇄ button) or the Machines view picks from your machines, your launch configurations and
+the machines Retrocore knows. Its row says `off`, and you can set it up before it starts:
 add and remove cards, insert and eject disks and tapes, and write-protect them. Its
 **Settings** are the choices **Start Machine → Options…** offers, such as memory, slot
 0, the II's Monitor or the Model I's Expansion Interface: click one to change it. The
-cards and disks you added stay, where they still fit. A machine from launch.json gets
-the setting written into its configuration. A TRS-80 Model I's or Model III's **ROM**
+cards and disks you added stay, where they still fit. A machine file keeps the setting,
+as does the file a launch runs, unless the launch gives that setting itself or is a
+project target's; another machine from launch.json gets it written into its
+configuration. A TRS-80 Model I's or Model III's **ROM**
 keeps the tape; Level I, which has no disks, takes out the disks and disk controller,
 and the memory becomes the new ROM's own unless you chose a size. The Model I's
 **Memory** offers 4, 16, 32 or 48 KB: 32 and 48 KB bring the Expansion Interface, and
@@ -1858,7 +1864,7 @@ the ROM row, start the machine again with the other ROM, after asking, since wha
 is only in its memory is lost; its tape stays in. Its ▶
 starts it with those changes, and when the session ends the views show it off again,
 with what changed while it ran. The **...** menu has **Start Machine**
-([Starting a machine](#starting-a-machine)) and **Start Last Machine**. Before any
+([Starting a machine](#starting-a-machine)), **Start Last Machine** and **Save as Machine...**. Before any
 machine has been started, the view offers **Start Machine** and **Set Up a Machine**.
 
 While a Retrocore session runs, the Machine view is headed by the machine, such as
@@ -1901,22 +1907,20 @@ would send it, as text with its line endings as CR or as its bytes, as you pick 
 first). The row says how many characters wait, and **Stop Sending** forgets them. A port that cannot take anything as
 the launch set it up, such as the serial I/O port on a printer's cable, says why in its tooltip.
 
-The machine's row has a heart, running or off. Empty, the machine is not in your
-favorites, and clicking it saves it at once, named for the machine (such as **Apple II
-Plus**), with its settings, what it runs, and its cards and disks; the note that follows
-offers to rename it or add a description. Filled, it is saved as it is, and clicking it
-shows it in the **Favorites** view. Broken, it was saved but its settings, cards or
-disks have changed since, and clicking it updates the favorite. Hovering the machine
-says which favorite it is and what changed.
+The machine's row has a star, running or off: filled when the machine is starred, empty when not. Clicking it
+stars the machine, which lists it first in Start Machine and Switch Machine, or unstars it. A machine that is not a
+machine file yet, such as a launch configuration's, is saved as one first. Stars are kept in Retrocore's own
+settings, in your profile, so starring changes nothing in the machine's folder or a repository.
 
-The **Favorites** view lists them with their descriptions, marking the one the Machine
-view shows. Clicking a favorite sets it up off in the Machine and Drives views, and its
-▶ starts it; Start Machine and Switch Machine list favorites first. Its menu edits its
-description, renames it, updates it from the Machine view, and removes it. Favorites
-live in the `retrocore.favorites` setting: in your user settings they are in every
-workspace, and **Share with Workspace** moves one into the workspace's settings,
-shared with the project, with paths inside the workspace written as
-`${workspaceFolder}/...`.
+The **Machines** view lists your machines, each a file of its own (`.machine.retrocore`) with its settings, what it
+runs, and its cards and disks: the starred ones; those in your data folder, `Documents\Retrocore`, each in a folder
+of its own under `Machines`; the machine files in the workspace, shared with its project; and under **Recent** the
+quick starts Start Machine made lately. Clicking a machine sets it up off in the Machine and Drives views, and its ▶
+starts it. **New Machine...** (the + button) makes one in your data folder. **Save as Machine...** keeps a quick
+start there, under a name you give, or saves the machine shown as one; a launch configuration's machine can then be
+launched from the file, if you say so, unless its entry runs what only a launch resolves, such as `${file}`. A
+machine's menu edits its description, renames it (its folder too), opens or reveals its file, and removes it, to the
+trash. The ten newest quick starts are kept, with any whose changed disks are still waiting to be saved.
 
 On the IIe, a free slot's **Add Card** button puts a Disk II controller there
 (16-sector, or 13-sector for DOS 3.2), even while the machine runs: `PR#5` boots it,

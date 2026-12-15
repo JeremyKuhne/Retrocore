@@ -230,6 +230,22 @@ public sealed class MachineLibraryTests
     }
 
     /// <summary>
+    ///  A machine file of a newer format is read but not renamed, and stays where it was.
+    /// </summary>
+    [TestMethod]
+    public void ANewerFormatIsNotRenamed()
+    {
+        MachineLibrary library = new(Places);
+        string path = Text(library.Create(new JsonObject { ["name"] = "Work", ["machine"] = "apple2-iiplus" })["path"]);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"format\": 1", "\"format\": 9", StringComparison.Ordinal));
+
+        JsonObject rename = new() { ["path"] = path, ["name"] = "Other" };
+        Assert.ThrowsExactly<InvalidOperationException>(() => library.Update(rename));
+        Assert.IsTrue(File.Exists(path));
+        Assert.IsFalse(Directory.Exists(Path.Join(Machines, "Other")));
+    }
+
+    /// <summary>
     ///  A running machine, whose host holds its journal, is neither renamed nor saved as a machine, and is left as it
     ///  was; its description can still change.
     /// </summary>

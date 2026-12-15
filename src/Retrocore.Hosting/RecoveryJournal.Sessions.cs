@@ -229,13 +229,14 @@ internal sealed partial class RecoveryJournal
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   A lock that cannot be opened for another reason, as one another program holds, also counts as in use, so a
-    ///   machine that may be running is never moved.
+    ///   A lock another program holds also counts as in use, so a machine that may be running is never moved; one that
+    ///   may not be opened at all throws <see cref="UnauthorizedAccessException"/>.
     ///  </para>
     /// </remarks>
     /// <param name="id">The machine's recovery id.</param>
     /// <returns>Whether it is in use; false when it has no journal.</returns>
     /// <exception cref="ArgumentException">The id is not one.</exception>
+    /// <exception cref="UnauthorizedAccessException">The journal's lock may not be opened.</exception>
     internal static bool InUse(string id)
     {
         string folder = FolderOf(id);

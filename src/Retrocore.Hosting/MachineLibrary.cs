@@ -152,8 +152,8 @@ internal sealed class MachineLibrary
     /// <returns>The machine, as <see cref="Entry"/> gives it.</returns>
     /// <exception cref="ArgumentException">The name, machine, id, run or folder is not one.</exception>
     /// <exception cref="IOException">
-    ///  The file cannot be written, or, with no <c>folder</c> given, <c>locations.json</c>, which names the default data
-    ///  folder, cannot be read.
+    ///  The file cannot be written, or, for a machine in a data folder with no <c>folder</c> given,
+    ///  <c>locations.json</c>, which names the default data folder, cannot be read.
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
     internal JsonObject Create(JsonObject args)
@@ -247,6 +247,11 @@ internal sealed class MachineLibrary
         if (!string.Equals(renamed, path, StringComparison.Ordinal))
         {
             RefuseInUse(file);
+            if (file.IsReadOnly)
+            {
+                throw new InvalidOperationException(
+                    $"{file.Name} is of a newer format ({file.Format}) than this version of Retrocore writes, so it is not renamed.");
+            }
 
             // Renamed before the new name is written, so a rename that fails leaves the file as it was; a write that fails
             // after it puts the file back where it was, so the same request can be made again.
@@ -264,7 +269,7 @@ internal sealed class MachineLibrary
                 catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
                 {
                     throw new IOException(
-                        $"{file.Name} could not be written, and its file stays at {renamed} under its old name: {exception.Message}",
+                        $"{file.Name} could not be written; its file is at {renamed} and still holds its old text: {exception.Message}",
                         exception);
                 }
 
@@ -286,7 +291,10 @@ internal sealed class MachineLibrary
     ///  <c>path</c>, the quick start's machine file; and as wanted <c>name</c>, a name to give it, and <c>folder</c>, a
     ///  <c>Machines</c> folder to move it into, else the default data folder's.
     /// </param>
-    /// <returns>The machine, as <see cref="Entry"/> gives it, at its new path.</returns>
+    /// <returns>
+    ///  The machine, as <see cref="Entry"/> gives it, at its new path; its file keeps the quick start's file name when
+    ///  it could not be renamed once moved.
+    /// </returns>
     /// <exception cref="ArgumentException">The file is not a recent quick start, or the name is empty.</exception>
     /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
     /// <exception cref="InvalidOperationException">The file is of a newer format than this version writes.</exception>
@@ -672,18 +680,26 @@ internal sealed class MachineLibrary
         {
             Copy(leaving, to);
         }
-        catch
+        catch (Exception exception)
         {
             try
             {
                 if (Directory.Exists(to)) { Directory.Delete(to, recursive: true); }
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch
             {
                 // What could not be taken away stays; putting the quick start back matters more.
             }
 
-            Directory.Move(leaving, from);
+            try
+            {
+                Directory.Move(leaving, from);
+            }
+            catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
+            {
+                throw new IOException($"The quick start could not be copied, nor put back: it is in {leaving}.", exception);
+            }
+
             throw;
         }
 

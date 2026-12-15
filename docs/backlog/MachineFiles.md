@@ -327,9 +327,9 @@ and the clock show and change them. The extension keeps the two in step at the u
   anything; those wait until saved or discarded.
 - **Retrocore Desktop** ([its plan](Desktop.md)) opens `.machine.retrocore` files, by file association and from its own
   list of the data folders' machines and the recent quick starts, and writes them as the debug host does. Its Start
-  Machine is a quick start, and so are to be the machine it shows and those it sets aside
+  Machine is a quick start, and so are the machine it shows and those it sets aside
   ([decided 2026-12-11](#decided-2026-12-11)), each with its recovery id, in place of the `desktop.machine`,
-  `machineState`, `recoveryId` and `setAside` it keeps in `settings.json` now, which are not to be carried over
+  `machineState`, `recoveryId` and `setAside` it keeps in `settings.json` until then, which are not carried over
   ([decided 2026-12-14](#decided-2026-12-14)); a machine shown again is one of them rather than a `--machine` start's
   match.
 - **AppleSharp** did not move onto machine files: it was retired on 2026-12-13

@@ -8,6 +8,18 @@
 import * as path from "node:path";
 import { mkdir, readdir, rmdir } from "node:fs/promises";
 
+/**
+ * A launch's machine file as a full path: as given when it is one, else against the launch's folder, its
+ * configuration's workspaceFolder or the one given; none for a launch without one, or a relative one with no folder.
+ */
+export function machineFileOf(configuration: Record<string, unknown>, folder?: string): string | undefined {
+    const given = configuration.machineFile;
+    if (typeof given !== "string") return undefined;
+    if (path.isAbsolute(given)) return given;
+    const base = typeof configuration.workspaceFolder === "string" ? configuration.workspaceFolder : folder;
+    return base === undefined ? undefined : path.resolve(base, given);
+}
+
 /** The folder beside a machine file that holds what it makes of a medium: Disks or Tapes. */
 export function mediaFolder(machineFile: string, medium: "disk" | "tape"): string {
     return path.join(path.dirname(machineFile), medium === "tape" ? "Tapes" : "Disks");

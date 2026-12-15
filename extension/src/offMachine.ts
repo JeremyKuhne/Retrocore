@@ -353,7 +353,7 @@ export class OffMachine {
      * The machine file the off machine runs: its own, or its launch's (a launch.json entry's machineFile, or its
      * project target's), resolved against the launch's folder; none for another machine.
      */
-    private filePath(): string | undefined {
+    filePath(): string | undefined {
         const target = this.target;
         if (target === undefined || target.source.kind === "setup") return undefined;
         if (target.source.kind === "file") return target.source.path;

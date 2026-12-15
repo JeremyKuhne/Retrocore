@@ -19,8 +19,8 @@ import { listMachines, samePath, sessionConfiguration, type MachineFiles } from 
 import type { OffMachine, OffTarget } from "./offMachine";
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
-import { languageClientRunning, languageRequest } from "./languageClient";
-import { inMediaFolder, mediaFolder, mirrorAfterStop, saveTarget } from "./machineMedia";
+import { languageRequest } from "./languageClient";
+import { inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "./machineMedia";
 import {
     historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, totalWords, versionContext,
     versionDescription, versionLabel, versionTooltip, damagedContext, damagedDescription, damagedTooltip, historyRows,
@@ -861,11 +861,11 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const { kept, lost } = unsavedDisks(devices, last?.recovery === true);
         const machine = String(ended.configuration.name ?? "The machine");
         const recoveryId = typeof ended.configuration.recoveryId === "string" ? ended.configuration.recoveryId : undefined;
-        const machineFile = typeof ended.configuration.machineFile === "string" ? ended.configuration.machineFile : undefined;
+        const machineFile = machineFileOf(ended.configuration, ended.workspaceFolder?.uri.fsPath);
         const saveAs = "Save as Machine…";
         // A machine file's unsaved media are copied beside it, once its session lets go of its journal; why they
-        // could not be is said. With the language server off, as by retrocore.languageServer.enabled, none are.
-        if (machineFile !== undefined && languageClientRunning()) {
+        // could not be is said. With the language server turned off (retrocore.languageServer.enabled), none are.
+        if (machineFile !== undefined && vscode.workspace.getConfiguration("retrocore").get<boolean>("languageServer.enabled", true)) {
             void mirrorAfterStop(machineFile, languageRequest)
                 .then(problem => problem === undefined ? undefined : vscode.window.showWarningMessage(`Retrocore: ${problem}`));
         }
@@ -1022,7 +1022,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         devices: () => sessionDevices.get(session.id)?.devices ?? (tree.session?.id === session.id ? tree.devices : []),
         undoes: true,
         history: async args => await session.customRequest("retro/mediaHistory", { settings: historySettings(), ...args }) as Record<string, unknown>,
-        machineFile: typeof session.configuration.machineFile === "string" ? session.configuration.machineFile : undefined
+        machineFile: machineFileOf(session.configuration, session.workspaceFolder?.uri.fsPath)
     });
     // The off machine as a target: a question about it stands while no session runs and it is still the one shown,
     // or, for a stopped machine's kept disks saved from its notice, while it is still the one shown. Its views follow
@@ -1036,8 +1036,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             devices: () => off.devices,
             undoes: false,
             history: async args => await off.history({ settings: historySettings(), ...args }),
-            // Its configuration's, as a launch configuration's or a project target's machine file is not its source.
-            machineFile: typeof off.target?.configuration.machineFile === "string" ? off.target.configuration.machineFile : undefined
+            // Its own, or its launch configuration's or project target's, resolved against the launch's folder.
+            machineFile: off.filePath()
         };
     };
     // The machine the views show: the active session's, or the off one.

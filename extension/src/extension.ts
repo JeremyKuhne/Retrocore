@@ -11,7 +11,7 @@ import { registerLaunchBreakpoints } from "./launchBreakpoints";
 import { registerDevices } from "./devices";
 import { registerSerialTerminals } from "./serialTerminal";
 import { listMachines, registerMachineFiles, samePath } from "./machineFiles";
-import { inMediaFolder, mediaFolder } from "./machineMedia";
+import { inMediaFolder, machineFileOf, mediaFolder } from "./machineMedia";
 import { registerSharedSettings } from "./sharedSettings";
 import { OffMachine } from "./offMachine";
 import { registerSavedMachines } from "./savedMachine";
@@ -238,8 +238,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.recordCassette", async () => {
         // A recording starts in the machine's Tapes folder, for a machine file that is not a recent quick start.
-        const machineFile = vscode.debug.activeDebugSession?.configuration.machineFile;
-        const folder = typeof machineFile !== "string" ? undefined
+        const session = vscode.debug.activeDebugSession;
+        const machineFile = session === undefined ? undefined : machineFileOf(session.configuration, session.workspaceFolder?.uri.fsPath);
+        const folder = machineFile === undefined ? undefined
             : await listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)), () => true)
                 ? undefined : mediaFolder(machineFile, "tape");
         const path = (await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({

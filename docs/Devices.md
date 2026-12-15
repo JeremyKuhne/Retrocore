@@ -413,7 +413,7 @@ the snapshots its journal names, each named for its drive and image with its ima
 image file (`disk1 game.woz`), and `unsaved.json`, the journal's entries, each with its copy's SHA-256, the machine's
 id, the PC that wrote it, the journal's revision, the copy the journal came from, and each image's reference as the
 machine file would give it. The language server copies them when a host says a machine file's session ended
-(`retrocore/machines/mirror`, which the extension sends as the session ends while its language server runs, showing why
+(`retrocore/machines/mirror`, which the extension sends as the session ends unless its language server is turned off, showing why
 when the copy was left), after the off machine changes the machine, and after a crashed session is recovered or
 discarded; only once the session ended cleanly, and never for a machine in a git repository, one whose folder holds
 another machine file, a quick start, or when `settings.json`'s `media.mirrorUnsaved` is false or the file cannot be

@@ -8,9 +8,19 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
-import { inMediaFolder, mediaFolder, mirrorAfterStop, saveTarget } from "../machineMedia";
+import { inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "../machineMedia";
 
 const machine = path.resolve(path.sep, "Machines", "Work", "Work.machine.retrocore");
+
+test("a launch's machine file is a full path, against its folder when it is relative", () => {
+    const work = path.resolve(path.sep, "Work");
+    assert.equal(machineFileOf({ machineFile: machine }), machine);
+    assert.equal(machineFileOf({ machineFile: "Work.machine.retrocore" }, work), path.join(work, "Work.machine.retrocore"));
+    assert.equal(machineFileOf({ machineFile: "Work.machine.retrocore", workspaceFolder: machine }, work),
+        path.join(machine, "Work.machine.retrocore"), "the configuration's own folder first");
+    assert.equal(machineFileOf({ machineFile: "Work.machine.retrocore" }), undefined);
+    assert.equal(machineFileOf({}), undefined);
+});
 
 test("a machine file's disks and tapes go in its Disks and Tapes folders", () => {
     assert.equal(mediaFolder(machine, "disk"), path.resolve(path.sep, "Machines", "Work", "Disks"));

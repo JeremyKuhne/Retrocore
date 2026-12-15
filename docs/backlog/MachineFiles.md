@@ -165,11 +165,12 @@ are flushed to the disk before it replaces the old one, as the journal's are, so
 | Mirror: write `shared.json` | as intended | |
 | Take: write the snapshots into `Media\` | snapshots no journal names | the copy is still pending; the next launch takes it again |
 | Take: write a clean `session.json` | the session ended cleanly, the journal as it was | the next launch takes the copy again |
-| Take: move the new `journal.json` in, naming the copy it was taken from | the journal holds the copy's media; `shared.json` as before | the next launch finds the journal names the pending copy and keeps that it was taken (`FinishTaking`) |
+| Take: move the new `journal.json` in, naming the copy it was taken from | the journal holds the copy's media; `shared.json` as before | the next launch, or the session that opens the journal, finds the journal names the pending copy and keeps that it was taken |
 | Take: write `shared.json` | as intended, the replaced journal's snapshots perhaps not yet removed | snapshots no journal names are left |
 
-A take that fails without a crash leaves the journal as it was. A launch leaves the copy, and says why, while a session
-has the journal, while a crashed session's media are offered, or when the journal changed under the lock.
+A take that fails before its journal is in leaves the journal as it was; one whose `shared.json` cannot be written
+after is kept by the next launch or open, as after a crash. A launch leaves the copy, and says why, while a session has
+the journal, while a crashed session's media are offered, or when the journal changed under the lock.
 
 Concurrency:
 
@@ -189,6 +190,8 @@ Known limits, none of which loses media, as each PC's stay in its journal:
 - A mirror that ends between moving a folder that synced in aside and moving it back, or whose move back fails as the
   sync makes `Unsaved` again, leaves that copy in `Unsaved.<guid>.old`, which the error names. The other PC keeps its
   journal, and the two PCs then each find the other's copy pending until one saves or discards.
+- A `shared.json` that cannot be written at the take nor at any open before the session's first commit leaves the
+  copy pending, said at each launch, until this PC saves or discards; the journal keeps the media.
 - Every PC's empty journal has the same revision, so a copy naming nothing may match this PC's `shared.json` and not
   be taken; and two installs that share local data, as a copied profile, share one PC id and so do not see each
   other's copies as another PC's.

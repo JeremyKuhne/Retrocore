@@ -163,6 +163,10 @@ internal sealed partial class RecoveryJournal
         try
         {
             RecoveryJournal opened = Read(folder, held, id, problems);
+
+            // A journal taken from an Unsaved copy whose take ended before it kept so is kept so now, before a commit
+            // writes the journal without the copy it names.
+            KeepTaken(folder, id);
             opened._claimed = claim;
             opened._name = name;
             opened._machineFile = machineFile;

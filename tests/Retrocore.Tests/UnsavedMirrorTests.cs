@@ -83,6 +83,7 @@ public sealed class UnsavedMirrorTests
             .Should().NotContain(problem => problem.Contains("Unsaved"));
 
         RecoveryJournal.Shared(id).Should().NotBeNull();
+        UnsavedMirror.Mirror(copied, Places).Should().Be("unchanged", "a copy taken is not copied back until it changes");
         RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new InvalidOperationException("The journal is taken.");
         try
         {

@@ -273,7 +273,8 @@ internal sealed partial class RecoveryJournal
 
         foreach (string file in replaced) { TryDelete(Path.Join(folder, MediaFolder, file)); }
 
-        // Taken; when that cannot be kept now, the journal says so and the next launch keeps it (FinishTaking).
+        // Taken; when that cannot be kept now, the journal says so, and the next launch (FinishTaking) or the session
+        // that opens it (KeepTaken) keeps it.
         try
         {
             Share(id, revision, Revision(folder));
@@ -301,7 +302,7 @@ internal sealed partial class RecoveryJournal
         string folder = FolderOf(id);
         if (!Directory.Exists(folder)) { return false; }
         using FileStream? held = Take(folder, GlanceMilliseconds);
-        if (held is null) { return false; }
+        if (held is null || Directory.Exists(Path.Join(folder, PendingAside))) { return false; }
         try
         {
             if (Read(Path.Join(folder, JournalFile)) is not { } journal || Text(journal, TakenKey) != revision)
@@ -316,6 +317,27 @@ internal sealed partial class RecoveryJournal
 
         Share(id, revision, Revision(folder));
         return true;
+    }
+
+    // Keeps that a journal, whose lock is held, was taken from the copy it names, when shared.json does not say so yet;
+    // one that cannot be kept now is kept by a later open, until a commit writes the journal without the name, after
+    // which the copy is said to be pending until this PC saves or discards.
+    private static void KeepTaken(string folder, string id)
+    {
+        try
+        {
+            if (Read(Path.Join(folder, JournalFile)) is { } journal
+                && Text(journal, TakenKey) is { } taken
+                && Shared(id)?.Revision != taken)
+            {
+                Share(id, taken, Revision(folder));
+            }
+        }
+        catch (Exception exception)
+            when (exception is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+        {
+            // Kept by a later open.
+        }
     }
 
     /// <summary>

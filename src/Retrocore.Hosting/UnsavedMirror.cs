@@ -120,20 +120,23 @@ internal static class UnsavedMirror
         string unsaved = Path.Join(folder, FolderName);
         string? seen = Seen(unsaved);
         JsonObject? existing = Read(Path.Join(unsaved, FileName));
+        bool leftAside = Directory.EnumerateDirectories(folder, $"{FolderName}.*.old").Any();
         if (Directory.Exists(unsaved))
         {
             // A folder there that is not this machine's copy, or whose unsaved.json cannot be read, as one still
             // arriving from another PC, is left as it is; so is a copy this PC has not taken.
             if (existing is null || RecoveryJournal.Text(existing, "id") != id) { return "foreign"; }
             if (Pending(existing, id, pc)) { return "pending"; }
+        }
 
-            // A journal set aside since this PC wrote or took the copy held what the copy may still hold, which this
-            // PC's journal has lost: the copy stays until the set-aside journal is removed. Both times are this PC's.
-            if (RecoveryJournal.LastSetAside(id) is { } setAside
-                && (RecoveryJournal.Shared(id) is not { } shared || setAside >= shared.When))
-            {
-                return "setAside";
-            }
+        // A journal set aside since this PC wrote or took the copy, here or moved aside by a mirror that did not end,
+        // held what the copy may still hold, which this PC's journal has lost: the copy stays, and no copy of nothing
+        // is written, until the set-aside journal is removed. Both times are this PC's.
+        if ((existing is not null || leftAside)
+            && RecoveryJournal.LastSetAside(id) is { } setAside
+            && (RecoveryJournal.Shared(id) is not { } shared || setAside >= shared.When))
+        {
+            return "setAside";
         }
 
         // A machine this PC has no journal for has nothing of its own to copy.
@@ -161,10 +164,7 @@ internal static class UnsavedMirror
 
             // Nothing kept and no copy: nothing to say. A copy there is replaced by one naming nothing, so another PC
             // that took the media lets them go too.
-            if (disks.Count == 0 && existing is null && !Directory.EnumerateDirectories(folder, $"{FolderName}.*.old").Any())
-            {
-                return "unchanged";
-            }
+            if (disks.Count == 0 && existing is null && !leftAside) { return "unchanged"; }
 
             if (existing is not null && Current(existing, id, revision)) { return "unchanged"; }
             if (disks.OfType<JsonObject>().Any(disk => RecoveryJournal.Text(disk, "file") is not { } snapshot
@@ -373,7 +373,18 @@ internal static class UnsavedMirror
         string revision = RecoveryJournal.Text(mirror, "revision") ?? "";
 
         // Taken by a launch that ended before it kept so: kept now.
-        if (RecoveryJournal.FinishTaking(id, revision)) { return true; }
+        try
+        {
+            if (RecoveryJournal.FinishTaking(id, revision)) { return true; }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"The machine's unsaved media were taken from its {FolderName} folder, but that they were "
+                + $"cannot be kept yet: {exception.Message}");
+
+            return true;
+        }
+
 
         // Unsaved media this PC keeps are replaced only when they are those the copy came from, which the other PC
         // took and changed, saved or let go since.
@@ -530,7 +541,7 @@ internal static class UnsavedMirror
     {
         try
         {
-            EnumerationOptions options = new() { MatchCasing = MatchCasing.CaseInsensitive };
+            EnumerationOptions options = new() { MatchCasing = MatchCasing.PlatformDefault };
             StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal;

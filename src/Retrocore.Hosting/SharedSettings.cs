@@ -234,7 +234,7 @@ internal static class SharedSettings
             }
             catch (JsonException exception)
             {
-                throw new InvalidDataException($"{path} is not JSON, so Retrocore leaves it alone.", exception);
+                throw new InvalidDataException($"{path} cannot be read as JSON, so Retrocore leaves it alone.", exception);
             }
         }
         else

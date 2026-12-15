@@ -3,9 +3,9 @@
 Retrocore's Lisa 2 is [`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine.cs): Apple's 1984 Lisa, a 5 MHz 68000
 with 1 MB of memory behind an MMU, a 720-by-364 black-and-white screen, a keyboard and mouse read by a COP421, a 400K
 Sony floppy drive run by a 6504, a ProFile hard disk on the parallel port, and a speaker. It runs Apple's own ROMs,
-which you supply, and boots LisaTest and the Lisa Office System from disk images. This guide covers launching it under
-the debugger and what debugging it shows. [The plan](backlog/M68000-Lisa.md) has the hardware's details and what comes
-next.
+which you supply, and boots LisaTest, the Lisa Office System and MacWorks from disk images. This guide covers launching
+it under the debugger and what debugging it shows. [The plan](backlog/M68000-Lisa.md) has the hardware's details and
+what comes next.
 
 ## Launching
 

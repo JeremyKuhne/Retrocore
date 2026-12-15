@@ -303,4 +303,72 @@ public class LisaMachineTests
 
         user.Should().BeTrue("the operating system starts a program in user mode");
     }
+
+    /// <summary>
+    ///  MacWorks boots from the floppy drive and ejects its disk; with the MacWorks XL system disk put in the drive, the
+    ///  Macintosh system starts the Finder. The Macintosh's <c>CurApName</c> (<c>$910</c>, Inside Macintosh volume II,
+    ///  chapter 2, The Segment Loader) names the application that is running.
+    /// </summary>
+    /// <param name="folder">The image's folder in <see cref="MacWorksDirectory"/>.</param>
+    /// <param name="image">The MacWorks disk's file name.</param>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    [DataRow("MacWorks + LisaBug", "MacWorks + LisaBug.dc42", DisplayName = "MacWorks + LisaBug")]
+    [DataRow("MacWorks XL", "MacWorks XL 3.0.dc42", DisplayName = "MacWorks XL 3.0")]
+    public void MacWorksStartsTheFinder(string folder, string image)
+    {
+        string directory = MacWorksDirectory();
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaSonyDrive drive = machine.Bus.Floppy.Drive;
+        drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, folder, image))));
+
+        bool ejected = false;
+        while (!ejected && machine.Clock < 60 * LisaMachine.ClocksPerSecond)
+        {
+            machine.RunTo(machine.Clock + (LisaMachine.ClocksPerSecond / 10));
+            ejected = drive.HasEjected;
+        }
+
+        ejected.Should().BeTrue("MacWorks ejects its disk once it has loaded");
+        drive.Disk.Should().BeNull();
+        drive.TakeEjected();
+        drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, "MacWorks XL", "MacWorks XL System Disk.dc42"))));
+
+        string application = "";
+        ulong end = machine.Clock + (60 * LisaMachine.ClocksPerSecond);
+        while (application != "Finder" && machine.Clock < end)
+        {
+            machine.RunTo(machine.Clock + LisaMachine.ClocksPerSecond);
+            application = CurrentApplication(machine);
+        }
+
+        application.Should().Be("Finder", $"the Finder starts within a minute ({Seconds(machine):F1} s)");
+    }
+
+    // The MacWorks images sit beside the TOSEC images, in the plans repository's assets/lisa-disks/macworks.
+    private static string MacWorksDirectory()
+    {
+        string directory = Path.GetFullPath(Path.Join(LisaDiskController.DiskDirectory(), "..", "macworks"));
+        if (!Directory.Exists(directory))
+        {
+            Assert.Inconclusive("Put the MacWorks images in a macworks folder beside RETROCORE_LISA_DISKS.");
+        }
+
+        return directory;
+    }
+
+    // The Macintosh's CurApName, a Pascal string at $910 in the Macintosh's memory, which MacWorks maps at 0 in the
+    // MMU's current context (a user-mode read).
+    private static string CurrentApplication(LisaMachine machine)
+    {
+        const uint CurApName = 0x910;
+        int length = Math.Min((int)machine.Bus.Peek(CurApName, supervisor: false), 31);
+        char[] name = new char[length];
+        for (int i = 0; i < length; i++)
+        {
+            name[i] = (char)machine.Bus.Peek(CurApName + 1 + (uint)i, supervisor: false);
+        }
+
+        return new string(name);
+    }
 }

@@ -12,7 +12,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Debugs a Lisa 2: its 68000 through the MMU as the 68000's mode reads memory, the screen, the keyboard, the mouse,
-///  the 400K floppy drive and the ProFile on the parallel port.
+///  the floppy drive (400K, or Sun Remarketing's 800K one) and the ProFile on the parallel port.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -300,7 +300,10 @@ internal sealed partial class LisaDebugTarget
             "ROMs",
             "Boot ROM 341-0175-H and 341-0176-H",
             "MAME's lisa2, lisa2fdc and lisavideo sets, from romDirectory, RETROCORE_LISA_ROMS or the cache's "
-                + "lisa-roms/extract folder."),
+                + "lisa-roms/extract folder"
+                + (_machine.Bus.Floppy.Drive.IsDoubleSided
+                    ? ", with Sun Remarketing's 341-8003-B for the 800K drive."
+                    : ".")),
         new(
             "memory",
             "Memory",
@@ -320,8 +323,11 @@ internal sealed partial class LisaDebugTarget
         new(
             "disk",
             "Disk controller",
-            "6504 and a 400K Sony drive",
-            "The floppy drive takes a DiskCopy 4.2 image, with the disks option.",
+            _machine.Bus.Floppy.Drive.IsDoubleSided
+                ? "6504 and Sun Remarketing's 800K Sony drive"
+                : "6504 and a 400K Sony drive",
+            "The floppy drive takes a DiskCopy 4.2 image, with the disks option; the floppyDrive option picks the "
+                + "400K drive or the 800K one.",
             [_machine.Bus.Floppy.Drive.Id]),
         new(
             "profile",

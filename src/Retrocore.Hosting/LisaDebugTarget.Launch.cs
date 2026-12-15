@@ -21,7 +21,10 @@ internal sealed partial class LisaDebugTarget
     private const string CopRom = "341-0064a.u9f";
     private const string FloppyRom = "341-0290-b";
     private const string FloppyStateProm = "341-0172-a";
-    private static readonly string[] s_folders = ["lisa2", "lisa2fdc", "lisavideo"];
+
+    // Sun Remarketing's floppy disk controller ROM for its 800K upgrade, which MAME has no set for.
+    private const string SunFloppyRom = "341-8003-b";
+    private static readonly string[] s_folders = ["lisa2", "lisa2fdc", "lisavideo", "sun800k"];
 
     // The machine's variable and its folder in the cache, as its tests use them.
     private const string RomVariable = "RETROCORE_LISA_ROMS";
@@ -37,15 +40,17 @@ internal sealed partial class LisaDebugTarget
     ///  <c>profile</c> and the disk controller's RAM from the <c>parameterMemory</c> file, which keeps it between
     ///  sessions (see <see cref="SaveRecordings"/>) and the <c>sound</c>, <c>speaker</c> (the default) or
     ///  <c>off</c>, then runs it until the 68000 takes its reset exception and sets the COP's clock to the launch's
-    ///  <c>time</c> or the host's.
+    ///  <c>time</c> or the host's. <c>floppyDrive</c> is <c>400K</c>, the Lisa 2's drive (the default), or
+    ///  <c>800K</c>, Sun Remarketing's double-sided drive with its floppy disk controller ROM, 341-8003-B, which
+    ///  MacWorks Plus reads 800K Macintosh disks with.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_LISA_ROMS</c> or the cache's
     ///   <c>lisa-roms/extract</c> folder, each chip in the folder or its <c>lisa2</c>, <c>lisa2fdc</c> or
-    ///   <c>lisavideo</c> folder. The SDK has a source of the boot ROM only, which maps the dump's code
-    ///   (<see cref="AddSdkModules"/>), and none of the other chips, so <c>roms: sdk</c> is refused, and the launch
-    ///   fails without the dumps.
+    ///   <c>lisavideo</c> folder, and Sun's ROM in the folder or its <c>sun800k</c> folder. The SDK has a source of
+    ///   the boot ROM only, which maps the dump's code (<see cref="AddSdkModules"/>), and none of the other chips, so
+    ///   <c>roms: sdk</c> is refused, and the launch fails without the dumps.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -59,13 +64,21 @@ internal sealed partial class LisaDebugTarget
                 $"The SDK has no sources for the Lisa's ROMs other than the boot ROM; it needs {RomsNeeded}.");
         }
 
+        bool doubleSided = (args.String("floppyDrive") ?? "400K") switch
+        {
+            "400K" => false,
+            "800K" => true,
+            string other => throw new ArgumentException($"floppyDrive is 400K or 800K, not {other}.")
+        };
+
+        string needed = doubleSided ? $"{RomsNeeded}, and Sun Remarketing's {SunFloppyRom}" : RomsNeeded;
         (LisaMachine machine, string? _) = LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
-            directory => LaunchRoms.Load(() => Build(directory), RomsNeeded),
+            directory => LaunchRoms.Load(() => Build(directory, doubleSided), needed),
             () => throw new ArgumentException(
-                $"The Lisa needs {RomsNeeded}: set romDirectory or {RomVariable}."));
+                $"The Lisa needs {needed}: set romDirectory or {RomVariable}."));
 
         bool ready = (args.String("serialLines") ?? "ready") switch
         {
@@ -173,8 +186,9 @@ internal sealed partial class LisaDebugTarget
         }
     }
 
-    // Loads the chips from a folder of MAME's sets: the boot ROM's two chips interleaved, high byte first.
-    private static LisaMachine Build(string directory)
+    // Loads the chips from a folder of MAME's sets: the boot ROM's two chips interleaved, high byte first. The 800K
+    // drive comes with Sun's floppy disk controller ROM in place of the Lisa 2's.
+    private static LisaMachine Build(string directory, bool doubleSided)
     {
         byte[] high = Chip(directory, BootHigh);
         byte[] low = Chip(directory, BootLow);
@@ -192,12 +206,15 @@ internal sealed partial class LisaDebugTarget
             boot[(2 * index) + 1] = low[index];
         }
 
-        return new LisaMachine(
+        LisaMachine machine = new(
             boot,
             Chip(directory, VideoProm),
             Chip(directory, CopRom),
-            Chip(directory, FloppyRom),
+            Chip(directory, doubleSided ? SunFloppyRom : FloppyRom),
             Chip(directory, FloppyStateProm));
+
+        machine.Bus.Floppy.Drive.IsDoubleSided = doubleSided;
+        return machine;
     }
 
     // A chip's dump, in the folder or one of its sets' folders.

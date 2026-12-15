@@ -383,6 +383,44 @@ public class LisaMachineTests
         }
     }
 
+    /// <summary>
+    ///  With Sun Remarketing's 800K drive and its floppy disk controller ROM, MacWorks Plus 1.1h boots from its 400K
+    ///  disk, and with MacWorks Plus's 800K installer disk, which holds System 6, put in the drive, the Macintosh
+    ///  system starts the Finder.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void MacWorksPlusStartsTheFinderFromAn800KDisk()
+    {
+        string directory = Path.Join(MacWorksDirectory(), "macworksPlus");
+        LisaMachine machine = LisaRoms.CreateMachineOrSkip(doubleSided: true);
+        LisaSonyDrive drive = machine.Bus.Floppy.Drive;
+        drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, "macworksplus_boot_1.1H.dc42"))));
+
+        bool ejected = false;
+        while (!ejected && machine.Clock < 60 * LisaMachine.ClocksPerSecond)
+        {
+            machine.RunTo(machine.Clock + (LisaMachine.ClocksPerSecond / 10));
+            ejected = drive.HasEjected;
+        }
+
+        ejected.Should().BeTrue("MacWorks Plus ejects its disk once it has loaded");
+        drive.TakeEjected();
+        DiskCopyImage installer = DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, "MacWorks Plus Install Disk 1.dc42")));
+        installer.Sides.Should().Be(2);
+        drive.Insert(installer);
+
+        string application = "";
+        ulong end = machine.Clock + (60 * LisaMachine.ClocksPerSecond);
+        while (application != "Finder" && machine.Clock < end)
+        {
+            machine.RunTo(machine.Clock + LisaMachine.ClocksPerSecond);
+            application = CurrentApplication(machine);
+        }
+
+        application.Should().Be("Finder", $"the Finder starts within a minute ({Seconds(machine):F1} s)");
+    }
+
     // Where MacWorks Plus puts the Macintosh Plus ROM and its own patches to it, in the Macintosh's memory.
     private const uint MacWorksPlusRom = 0x40_0000;
     private const uint MacWorksPlusRomEnd = 0x44_0000;

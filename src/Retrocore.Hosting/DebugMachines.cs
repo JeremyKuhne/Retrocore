@@ -100,7 +100,7 @@ internal static class DebugMachines
     internal const string Atari = "atari800";
 
     /// <summary>
-    ///  The Apple Lisa 2, with its 400K floppy drive and a ProFile.
+    ///  The Apple Lisa 2, with its 400K floppy drive (or Sun Remarketing's 800K one) and a ProFile.
     /// </summary>
     internal const string Lisa = "lisa";
 

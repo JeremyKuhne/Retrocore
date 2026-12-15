@@ -329,6 +329,59 @@ public class LisaSonyDriveTests
         saveEmpty.Should().Throw<InvalidOperationException>();
     }
 
+    /// <summary>
+    ///  The 800K drive of Sun Remarketing's upgrade says it has two sides (register 6), reads the side SEL picks,
+    ///  turns each zone at the Macintosh 800K drive's speed, and reads nothing on side 1 of a single-sided disk. The
+    ///  400K drive refuses an 800K disk, and can't take the place of an 800K drive that holds one.
+    /// </summary>
+    [TestMethod]
+    public void DoubleSidedDriveReadsEitherSide()
+    {
+        LisaSonyDrive drive = new() { IsDoubleSided = true };
+        drive.Info.Sides.Should().Be(2);
+        Sense(drive, 0x6).Should().BeTrue("it has two sides");
+
+        byte[] data = new byte[512];
+        data[0] = 0xA5;
+        DiskCopyImage disk = DiskCopyImage.Create("Two", new byte[819_200], [], formatByte: 0x22);
+        disk.WriteSector(0, 1, 0, new byte[12], data);
+        drive.Insert(disk);
+        Run(drive, 0x2);
+
+        // 394 rpm in the outer zone: 30,000,000 / 394 cells of 2 microseconds a revolution.
+        int bits = 76_142;
+        byte[] track = SonyGcrTrack.Build(disk, 0, 1, bits);
+        track.Should().NotEqual(SonyGcrTrack.Build(disk, 0, 0, bits));
+        drive.SetLines(0, select: true);
+        drive.Side.Should().Be(1);
+        drive.Head.Side.Should().Be(1);
+        for (int bit = 0; bit < bits; bit++)
+        {
+            bool one = (track[bit >> 3] & (0x80 >> (bit & 7))) != 0;
+            drive.Tick(writing: false, flux: false).Should().Be(one, $"bit {bit}");
+            for (int clock = 1; clock < 8; clock++)
+            {
+                drive.Tick(writing: false, flux: false);
+            }
+        }
+
+        drive.BitPosition.Should().Be(0, "the revolution has ended");
+
+        LisaSonyDrive single = new() { IsDoubleSided = true };
+        single.Insert(Blank());
+        Run(single, 0x2);
+        single.SetLines(0, select: true);
+        for (int tick = 0; tick < 8 * 1000; tick++)
+        {
+            single.Tick(writing: false, flux: false).Should().BeFalse("side 1 of a 400K disk holds nothing");
+        }
+
+        Action refused = () => new LisaSonyDrive().Insert(disk);
+        refused.Should().Throw<ArgumentException>();
+        Action narrowed = () => drive.IsDoubleSided = false;
+        narrowed.Should().Throw<InvalidOperationException>();
+    }
+
     // Writes a revolution: the write data line changes once in each cell that holds a 1, at its fourth clock. The
     // last cell's window ends at the next cell's first clock.
     private static void Write(LisaSonyDrive drive, byte[] track, int bits)

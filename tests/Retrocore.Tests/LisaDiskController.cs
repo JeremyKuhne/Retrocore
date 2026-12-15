@@ -52,18 +52,31 @@ internal sealed class LisaDiskController
     /// </summary>
     /// <param name="image">The image's file name in <see cref="DiskDirectory"/>.</param>
     /// <returns>The controller.</returns>
-    public static LisaDiskController Start(string image)
+    public static LisaDiskController Start(string image) =>
+        Start(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(DiskDirectory(), image))), doubleSided: false);
+
+    /// <summary>
+    ///  Starts the controller with a disk in its drive and waits for it to be ready, its interrupts enabled.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="doubleSided">
+    ///  Whether the drive is Sun Remarketing's 800K drive, with its program, 341-8003-B, from the ROM folder's
+    ///  <c>sun800k</c> folder, in place of the Lisa 2's.
+    /// </param>
+    /// <returns>The controller.</returns>
+    public static LisaDiskController Start(DiskCopyImage disk, bool doubleSided)
     {
-        string rom = Path.Join(LisaVideoProms.Directory, "lisa2fdc", "341-0290-b");
+        string rom = Path.Join(LisaVideoProms.Directory, doubleSided ? "sun800k/341-8003-b" : "lisa2fdc/341-0290-b");
         string prom = Path.Join(LisaVideoProms.Directory, "lisa2", "341-0172-a");
         if (!File.Exists(rom) || !File.Exists(prom))
         {
-            Assert.Inconclusive("Set RETROCORE_LISA_ROMS to a folder with MAME's lisa2 and lisa2fdc sets unzipped.");
+            const string Needed = "MAME's lisa2 and lisa2fdc sets unzipped (and sun800k for 800K)";
+            Assert.Inconclusive($"Set RETROCORE_LISA_ROMS to a folder with {Needed}.");
         }
 
-        DiskCopyImage disk = DiskCopyImage.Load(File.ReadAllBytes(Path.Join(DiskDirectory(), image)));
         byte[] bootRom = new byte[LisaBus.BootRomSize];
         LisaBus bus = new(bootRom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, File.ReadAllBytes(rom), File.ReadAllBytes(prom));
+        bus.Floppy.Drive.IsDoubleSided = doubleSided;
         bus.Floppy.Drive.Insert(disk);
         LisaDiskController controller = new(bus, disk);
 
@@ -78,12 +91,13 @@ internal sealed class LisaDiskController
     /// </summary>
     /// <param name="track">The track.</param>
     /// <param name="sector">The sector.</param>
-    public void ShouldRead(int track, int sector)
+    /// <param name="side">The side.</param>
+    public void ShouldRead(int track, int sector, int side = 0)
     {
         Command(0x85, 0xFF);
-        Command(0x81, 0x00, 0x80, 0x00, (byte)sector, (byte)track, 0x00, 0xFF);
+        Command(0x81, 0x00, 0x80, (byte)side, (byte)sector, (byte)track, 0x00, 0xFF);
         RunUntil(() => Bus.Floppy.InterruptRequest, seconds: 3);
-        string where = $"track {track}, sector {sector}";
+        string where = $"track {track}, side {side}, sector {sector}";
         Read(8).Should().Be(0, $"{where} reads");
         byte[] tags = new byte[DiskCopyImage.TagSize];
         byte[] data = new byte[DiskCopyImage.SectorSize];
@@ -97,8 +111,8 @@ internal sealed class LisaDiskController
             data[i] = Read(0x200 + i);
         }
 
-        tags.Should().Equal(Disk.SectorTags(track, side: 0, sector).ToArray(), where);
-        data.Should().Equal(Disk.SectorData(track, side: 0, sector).ToArray(), where);
+        tags.Should().Equal(Disk.SectorTags(track, side, sector).ToArray(), where);
+        data.Should().Equal(Disk.SectorData(track, side, sector).ToArray(), where);
     }
 
     /// <summary>
@@ -108,7 +122,8 @@ internal sealed class LisaDiskController
     /// <param name="sector">The sector.</param>
     /// <param name="tags">The 12 tag bytes.</param>
     /// <param name="data">The 512 data bytes.</param>
-    public void ShouldWrite(int track, int sector, ReadOnlySpan<byte> tags, ReadOnlySpan<byte> data)
+    /// <param name="side">The side.</param>
+    public void ShouldWrite(int track, int sector, ReadOnlySpan<byte> tags, ReadOnlySpan<byte> data, int side = 0)
     {
         RunUntil(() => !Bus.Floppy.IsDisabled, seconds: 1);
         for (int i = 0; i < tags.Length; i++)
@@ -122,9 +137,9 @@ internal sealed class LisaDiskController
         }
 
         Command(0x85, 0xFF);
-        Command(0x81, 0x01, 0x80, 0x00, (byte)sector, (byte)track, 0x00, 0xFF);
+        Command(0x81, 0x01, 0x80, (byte)side, (byte)sector, (byte)track, 0x00, 0xFF);
         WaitForInterrupt();
-        Read(8).Should().Be(0, $"track {track}, sector {sector} writes");
+        Read(8).Should().Be(0, $"track {track}, side {side}, sector {sector} writes");
     }
 
     /// <summary>

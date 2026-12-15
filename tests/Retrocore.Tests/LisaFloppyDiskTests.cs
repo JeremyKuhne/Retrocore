@@ -54,6 +54,47 @@ public class LisaFloppyDiskTests
     }
 
     /// <summary>
+    ///  Sun Remarketing's 800K upgrade: with its program, 341-8003-B, and the double-sided drive, every sector of
+    ///  both sides of an 800K disk (MacWorks Plus's installer, a Macintosh disk), tags and data, and a sector written
+    ///  on side 1 reads back while side 0 keeps its own.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void ReadsAndWritesBothSidesOfAn800KDisk()
+    {
+        string folder = Path.Join(LisaDiskController.DiskDirectory(), "..", "macworks", "macworksPlus");
+        string image = Path.GetFullPath(Path.Join(folder, "MacWorks Plus Install Disk 1.dc42"));
+        if (!File.Exists(image))
+        {
+            Assert.Inconclusive("Put the MacWorks images in a macworks folder beside RETROCORE_LISA_DISKS.");
+        }
+
+        DiskCopyImage disk = DiskCopyImage.Load(File.ReadAllBytes(image));
+        disk.Sides.Should().Be(2);
+        LisaDiskController controller = LisaDiskController.Start(disk, doubleSided: true);
+        for (int track = 0; track < DiskCopyImage.Tracks; track++)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                for (int sector = 0; sector < DiskCopyImage.SectorsOnTrack(track); sector++)
+                {
+                    controller.ShouldRead(track, sector, side);
+                }
+            }
+        }
+
+        byte[] tags = new byte[DiskCopyImage.TagSize];
+        byte[] data = new byte[DiskCopyImage.SectorSize];
+        data.AsSpan().Fill(0x6D);
+        byte[] other = disk.SectorData(40, 0, 3).ToArray();
+        controller.ShouldWrite(40, 3, tags, data, side: 1);
+        controller.ShouldRead(40, 2, side: 0);
+        disk.SectorData(40, 1, 3).ToArray().Should().Equal(data);
+        controller.ShouldRead(40, 3, side: 1);
+        disk.SectorData(40, 0, 3).ToArray().Should().Equal(other);
+    }
+
+    /// <summary>
     ///  The program brings a zone's speed byte back into its window: with tracks 0-15's byte (<c>$0010</c>) moved to
     ///  <c>$F0</c>, too slow, a read on track 0 steps the byte by 5 into the window (<c>$1100</c>, counts 803-835,
     ///  bytes 208-216), and leaves the drive at that byte.

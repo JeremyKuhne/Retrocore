@@ -84,7 +84,8 @@ class MachinesTree implements vscode.TreeDataProvider<Node> {
     readonly onDidChangeTreeData = this.changed.event;
     list: MachineList | undefined;
 
-    // The machine shown, worked out once for each drawing rather than for each row.
+    // The machine shown, worked out once for each drawing rather than for each row; a change the view is not told of
+    // shows at its next drawing.
     private drawnShown: { file: string | undefined } | undefined;
 
     constructor(private readonly shownFile: () => string | undefined) {}
@@ -308,8 +309,9 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     };
     // Whether a machine file runs now, so it is not renamed, moved or removed under its session.
     const running = (file: string): boolean => {
-        const session = vscode.debug.activeDebugSession;
-        return session?.type === "retrocore" && shownFile() !== undefined && samePath(shownFile() ?? "", file);
+        if (vscode.debug.activeDebugSession?.type !== "retrocore") return false;
+        const shown = shownFile();
+        return shown !== undefined && samePath(shown, file);
     };
 
     const load = async (given?: unknown): Promise<boolean> => {
@@ -431,7 +433,10 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         if (file !== undefined) {
             const entry = await find(file);
             const list = await current();
-            if (entry === undefined || list === undefined) return undefined;
+            if (entry === undefined || list === undefined) {
+                error(`${file} cannot be read as a machine.`);
+                return undefined;
+            }
             if (!list.recent.some(recent => samePath(recent.path, entry.path))) {
                 void vscode.window.showInformationMessage(`Retrocore: ${entryName(entry)} is already kept, in ${path.dirname(entry.path)}.`);
                 return entry.path;
@@ -500,6 +505,10 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         if (!named) {
             const shown = shownFile();
             entry = shown === undefined ? undefined : await find(shown);
+            if (shown !== undefined && entry?.id === undefined) {
+                error(`${shown} cannot be read as a machine${entry?.problem === undefined ? "" : `: ${entry.problem}`}.`);
+                return false;
+            }
             if (entry === undefined && starred) {
                 const kept = await vscode.commands.executeCommand<string | undefined>("retrocore.machines.saveAs");
                 entry = kept === undefined ? undefined : await find(kept);

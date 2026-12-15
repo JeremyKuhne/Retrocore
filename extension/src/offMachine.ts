@@ -56,7 +56,6 @@ export function folderOf(uri: string | undefined): vscode.WorkspaceFolder | unde
 }
 
 /** The workspace's Retrocore launch configurations in launch.json. */
-
 function launchConfigurations(workspace: vscode.WorkspaceFolder | undefined = folder()): Record<string, unknown>[] {
     const launch = vscode.workspace.getConfiguration("launch", workspace?.uri);
     return (launch.get<Record<string, unknown>[]>("configurations") ?? [])

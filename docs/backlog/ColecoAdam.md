@@ -1,0 +1,227 @@
+# Backlog: the Coleco Adam and the ColecoVision
+
+Status: **proposed 2026-12-15.** Nothing is built yet. The proposed decisions below go ahead as written unless Jeremy
+changes them; each phase ends in a review.
+
+The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
+it keeps the console's chips: a Z80, a TMS9928A video display processor (VDP) with 16 KB of its own memory, an
+SN76489A sound chip, the hand controllers and the cartridge slot. What sets it apart is ADAMnet: the keyboard, the
+printer, the Digital Data Pack tape drives and the disk drives each have their own 6801 microcontroller, and a
+master 6801 on the motherboard talks to them over one shared serial line and moves their data into the Z80's memory
+by DMA. The Z80 never touches a peripheral: it writes a request into a device control block in its own memory, and
+the master 6801 does the rest. Its firmware is EOS (the Elementary Operating System) and SmartWriter, the word
+processor it starts in when no tape or disk boots; SmartBASIC loads from tape.
+
+The goal is the Kaypro's and the Lisa's level of support:
+
+- the ColecoVision first, as its own machine, since it is the Adam's video, sound, controllers and game mode with
+  nothing else;
+- the Adam with SmartWriter, the keyboard, both Digital Data Pack drives, two disk drives, the printer and the
+  64 KB memory expander;
+- every ADAMnet device running its own 6801 firmware, as MAME does, rather than a trap that answers EOS's requests;
+- tapes and disks that save;
+- the debugger, the extension, Start Machine and the Desktop;
+- MAME's `coleco` and `adam` drivers as the trace oracle.
+
+## The hardware
+
+From MAME's `adam` and `coleco` drivers and its ADAMnet devices (`src/mame/coleco/adam.cpp`, `coleco.cpp`,
+`src/devices/bus/adamnet/`), Coleco's ADAM Technical Reference Manual and the TI VDP data manual. Phase 0 confirms
+each row against the manuals.
+
+| Part | What it is |
+| --- | --- |
+| CPU | A Z80A at 3.579545 MHz (the 7.15909 MHz crystal halved), as in the ColecoVision. The VDP's interrupt is the Z80's NMI, not INT; INT is the expansion slots' and the controllers' spinners'. The sound chip's READY holds the Z80's WAIT while it takes a write, on both machines in MAME; MAME's ColecoVision also adds one wait clock to each M1 cycle, and its Adam doesn't. |
+| Memory | 64 KB of RAM, in two 32 KB halves the memory controller (MIOC, port `$60`-`$7F`) maps. Low half: SmartWriter's ROM (with EOS's 8 KB at `$6000` when the ADAMnet port's bit 1 enables it), RAM, the expander's RAM, or OS7 at `$0000`-`$1FFF` with RAM above. High half: RAM, an expansion ROM, the expander's RAM, or the cartridge. |
+| Game mode | The reset switch beside the cartridge slot (Cartridge Reset) starts the machine with OS7 low and the cartridge high, as a ColecoVision; Computer Reset starts it with SmartWriter low and RAM high. |
+| I/O | Decoded by `A7`-`A5`: `$20`-`$3F` the ADAMnet port (bit 0 resets the network on a falling edge, bit 1 enables EOS's ROM), `$60`-`$7F` the MIOC, `$80`-`$9F` keypad mode, `$A0`-`$BF` the VDP (A0 chooses data or register), `$C0`-`$DF` joystick mode, `$E0`-`$FF` the sound chip on writes and the two controllers on reads (A1 chooses which). The rest go to the expansion slots: the ADAMlink modem at `$5E`-`$5F`, and third-party cards: MAME's port notes give `$40` to a parallel printer port and `$42` to the bank of expansion memory larger than 64 KB. |
+| VDP | A TMS9928A at 10.738635 MHz (a 5.37 MHz pixel clock, 342 pixel clocks a line, 262 lines). 16 KB of VRAM reached only through the VDP's ports; Graphics I, Graphics II, Multicolor and Text modes; 32 sprites, four a line, with the fifth-sprite flag and coincidence; the frame interrupt. The CPU's VRAM accesses must be spaced while the screen is drawn, and games that write too fast lose bytes on real chips. The 9928A has a Y, R-Y, B-Y output; PAL ColecoVisions have the TMS9929A (313 lines). |
+| Sound | An SN76489A at 3.579545 MHz: three tones and noise. MAME's `sn76489` and `sn76489a` differ in the noise register's feedback and output bits and in the output's polarity; phase 1 checks which of the two chips Retrocore's `Sn76489` (the BBC Micro's) models. |
+| Controllers | Two ColecoVision ports, each a joystick, two fire buttons and a 12-key keypad, read in two halves selected by keypad or joystick mode. The Super Action Controller and the Roller Controller add spinners, whose edges raise INT. |
+| ADAMnet | One half-duplex serial line, wired-AND, idle high, at 62.5 kbit/s (the 6801s' serial interfaces at E/16 with a 1 MHz E). The master 6801 (internal 2 KB mask ROM, "master rev A") reads and writes the Z80's RAM through its ports 1, 3 and 4 (address and data) and port 2's DMA and write lines, strobed by SC2. EOS reaches it through the processor control block (PCB, `$FEC0` by default) and the device control blocks (DCBs) after it, 21 bytes each. |
+| Keyboard | Device 1: its own 6801 (internal ROM) scanning the key matrix. |
+| Printer | Device 2: the SmartWriter daisy wheel printer, its own 6801 (internal ROM) driving the wheel, carriage, platen and ribbon. The Adam's power supply is in the printer. |
+| Digital Data Pack | Device 8 (and 24 for the second drive): one 6801 (internal ROM, expanded multiplexed mode) and its RAM, driving up to two drives. A pack is a cassette-shaped tape with two tracks of 128 1 KB blocks (256 KB), phase encoded at 70 µs a bit cell, read and written at 20 inches a second and searched at 80. |
+| Disk drive | Devices 4 and 5: a 5¼-inch single-sided drive (40 tracks, 8 sectors of 512 bytes, 160 KB), each with a 6801 in expanded mode running a 4 KB EPROM (MAME's `M6803`), 1 KB of RAM and a WD2793 at 1 MHz. Third-party EPROMs gave 320 KB, 720 KB and 1.44 MB drives. |
+| Expansion | Three internal slots: left (the ADAMlink 300-baud modem), centre (an expansion ROM), right (the 64 KB memory expander, banked further through `$42` by third-party expanders). The side port took third-party hard disks, serial and parallel cards. |
+
+### The ROM sets
+
+All but the PAL OS7 are in MAME's `adam` set and its devices' sets; none may be committed.
+
+| ROM | Size | What it is |
+| --- | --- | --- |
+| OS7 (`os7.u2`) | 8 KB | The ColecoVision's BIOS: the start-up screen, the VDP, sound and controller routines cartridges call. The same dump is MAME's `coleco`. |
+| SmartWriter (`alf @1`-`@3 rev 57`) | 24 KB | The word processor and the Adam's boot code, `$0000`-`$5FFF` in computer mode; its last 8 KB is in the EOS chip, so SmartWriter is 32 KB in all. MAME also loads a 32 KB `wp_r80.rom` it marks `BAD_DUMP` ("should be separate 8/16K ROMs"); phase 0 finds out which image is right. |
+| EOS 6 (`eos 6 rev 57`) | 16 KB | Two 8 KB halves, both mapped at `$6000`: SmartWriter's last 8 KB, and EOS when the ADAMnet port's bit 1 is set (MAME loads the chip's halves swapped). EOS is copied into high RAM at start-up. |
+| Master 6801 (`master rev a`) | 2 KB | The ADAMnet master's mask ROM. |
+| Keyboard, printer, Digital Data Pack 6801s | 2 KB each | Each device's mask ROM. |
+| Disk controller (`adam disk u10 ad 31 rev a 09-27-84`) | 4 KB | The disk drive's EPROM; the 320 KB, 720 KB and 1.44 MB EPROMs are options. |
+| ColecoVision PAL OS7 | 8 KB | `colecop`'s BIOS, for the PAL ColecoVision. |
+
+## Proposed decisions
+
+1. **Two machines in one project.** `Retrocore.Machines.Coleco`, with the machine ids `colecovision` and `adam`. The
+   ColecoVision is built first: it is a third of the work and needs none of ADAMnet, so it proves the VDP, the sound
+   chip, the controllers and cartridges on hundreds of games before the Adam needs them. A cartridge launched on the
+   Adam starts it in game mode.
+2. **The VDP is shared.** `Tms9918` goes in `Retrocore.Machines.Chips` with the 9918A, 9928A and 9929A as variants,
+   since the TI-99/4A, MSX and SG-1000 have the same chip and are likely later machines. The sound chip is the
+   existing `Sn76489`, which gains the SN76489A's noise register as a variant if it differs from the SN76489A's.
+3. **ADAMnet at the hardware level.** Every ADAMnet device runs its own 6801 firmware on a 6801 core, and the
+   network is the shared serial line between their serial interfaces, as MAME does it and as the Lisa runs its COP's
+   firmware rather than imitating its protocol. A device that answered EOS's DCBs directly would be faster to build,
+   but copy-protected tapes, the third-party disk EPROMs, the firmware's own timing and the debugger's view of the
+   6801s all need the real firmware, and the dumps exist. The keyboard, printer and tape 6801s have mask ROMs that
+   are dumped in MAME's sets, so nothing is missing.
+4. **A 6801 core, from the 6800's.** `Retrocore.Cpu.M6800` gains the MC6801 (and MC6803, its ROM-less part) as a
+   variant instruction set and core, as the 65C02 is to the 6502: the new instructions (`ABX`, `ADDD`, `SUBD`,
+   `LDD`, `STD`, `LSRD`, `ASLD`, `MUL`, `PSHX`, `PULX`, `BRN`, `CPX`'s full flags, `JSR` direct), its own cycle
+   counts, and the on-chip ports, timer and serial interface as a chip the core's bus reaches at `$00`-`$1F`, with
+   the internal RAM and ROM by mode. The 6800 core's bus timing has not been checked against hardware traces; the
+   6801's is checked against MAME's `m6801` core per instruction, and against the data sheet's cycle-by-cycle table.
+5. **Tape as signal, from block images.** A Digital Data Pack is kept as its 256 blocks (MAME's `.ddp`), and the
+   drive turns them into the two tracks' phase-encoded transitions at the tape's speed as the 6801 reads them, and
+   decodes what it writes back into blocks, as the Lisa's Sony drive does with GCR tracks. MAME's `adam_cas` format
+   and the Technical Reference Manual say how a track is laid out (leader, sync bytes, header, data, checksum, gap).
+6. **The sources.** Coleco's Technical Reference Manual includes EOS 6's and OS7's assembly listings, from Coleco's
+   development system, but it is a copyrighted printed listing, not a licensed release, so as with Atari's OS it is
+   not imported or followed. The ROM sources (phase 7) are our own native source that assembles byte-identically to
+   the dumps, with the names EOS's and OS7's published entry points and DCB fields have (the Technical Reference
+   Manual's tables, the EOS Programmer's Manual, the ColecoVision Programmer's Manual) and descriptive names
+   elsewhere. The 6801 firmware's sources come after the Z80's.
+7. **ROMs outside the repository.** Tests that need Coleco's ROMs read them from `RETROCORE_COLECO_ROMS`, as the
+   Lisa's read `RETROCORE_LISA_ROMS`, and are Inconclusive without it. Unit tests use synthetic ROMs and VDP
+   programs written here.
+
+## Shape in the code base
+
+A new project, `Retrocore.Machines.Coleco`, with `ColecoVisionMachine`, `AdamMachine`, `ColecoBus` (the ColecoVision's
+map) and `AdamBus` (the MIOC's map), `ColecoControllers`, `ColecoCartridge`, `AdamNet` (the line), `AdamNetMaster`,
+`AdamKeyboard`, `AdamPrinter`, `AdamDataPack` and `AdamDiskDrive`, and `AdamMemoryExpander`.
+
+What it reuses:
+
+- **The Z80 core** (`Retrocore.Cpu.Z80`), T-state exact and checked against SingleStepTests, ZEXDOC and FUSE. It has
+  NMI and WAIT; the VDP drives the first and the sound chip's READY the second.
+- **`Sn76489`**, already the BBC Micro's, with the A variant's noise register if it differs.
+- **The 6800 core** (`Retrocore.Cpu.M6800`), the base for the 6801, with its instruction set as data, assembler,
+  disassembler and debug view.
+- **`WesternDigitalFloppyDiskController`**, the FD179x model the Kaypro and the CoCo use, for the drive's WD2793 (an
+  FD1793-compatible part, with a true data bus, that adds an internal data separator), which it gains as a variant.
+- **`Retrocore.Media`'s floppy images** (`FloppyDisk`, IMD and DMK) and its block devices, for disks, and its tapes'
+  patterns for the Data Pack.
+- **The device model, debugger, extension and Desktop**, unchanged in shape. Each machine adds a debug target and
+  catalog entries. A debug target shows its CPU and at most one coprocessor today (`IDebugTarget.ThreadName` and
+  `Coprocessor`, which the SoftCard's Z80 uses), so the Adam's shows the Z80, and showing its several 6801s beside
+  it is its own item (phase 8).
+
+What is missing:
+
+- the TMS9918 family;
+- the 6801 (instructions, on-chip ports, timer, serial interface, modes);
+- the master 6801's DMA path into the Z80's RAM. MAME writes the RAM at once and doesn't stop the Z80; phase 0 reads
+  the schematics for how the board arbitrates (the Z80 core has no BUSRQ input yet);
+- the ColecoVision controllers and the Adam keyboard's matrix;
+- the Data Pack's tape transport and `.ddp` images;
+- Adam disk images (`.dsk`: 1 KB blocks as two 512-byte sectors, in the 8-sector interleave 1, 6, 3, 8, 5, 2, 7, 4,
+  as MAME's `adam_dsk` reads them);
+- ColecoVision cartridge images (`.col`, `.rom`; 8 KB to 32 KB, and the larger bank-switched ones later);
+- the printer's output, as text and as the page it types.
+
+## Evidence
+
+- **MAME** (0.289 is in the cloud cache) as the trace oracle: `coleco` for the ColecoVision and `adam` for the Adam,
+  with Lua scripts like `LisaOracle.lua` that log the Z80's and each 6801's instructions and clocks. MAME's VDP is a
+  scanline renderer with its own access timing; where it and the data manual differ the manual wins, and the plan
+  records what each says, as the Lisa's does.
+- **The TMS9918A/TMS9928A/TMS9929A Video Display Processors Data Manual** (TI, 1982) and Sean Young's TMS9918
+  documentation for the access windows and status flag timing.
+- **The MC6801 data sheet and the MC6801 Reference Manual** for the instructions, cycles and on-chip peripherals.
+- **Coleco's ADAM Technical Reference Manual**, the EOS Programmer's Manual and *The Hacker's Guide to ADAM* for
+  EOS's DCBs, ADAMnet's commands and the media layouts; the ColecoVision Programmer's Manual for OS7's entry points.
+- **MAME's software lists**, the ColecoVision's (`coleco`, `coleco_homebrew`) and the Adam's (`adam_cart`, `adam_cass`,
+  `adam_flop`; the Adam takes the ColecoVision's too), for the test media, with their hashes.
+
+## Phases
+
+### 0. Fixtures and references
+
+Under `%USERPROFILE%\Retrocore`, never committed, each folder with a `README.txt` of sources and SHA-256 hashes.
+
+- **`coleco-roms`:** MAME's non-merged `coleco`, `colecop` and `adam` sets with the ADAMnet devices' sets (`adam_kb`,
+  `adam_prn`, `adam_ddp`, `adam_fdc` and its variants), with a `mame` ROM path.
+- **`coleco-media`:** a few cartridges, SmartBASIC on a Data Pack, a CP/M 2.2 boot disk and a few `.dsk` and `.ddp`
+  images from MAME's lists.
+- **`docs\coleco`:** the Technical Reference Manual, the EOS Programmer's Manual, *The Hacker's Guide to ADAM*, the
+  ColecoVision Programmer's Manual, the VDP data manual, the MC6801 data sheet and the WD279x data sheet.
+
+Then: which SmartWriter image is right, whether MAME's `adam` boots SmartWriter and loads SmartBASIC from tape and a
+disk (its status is the oracle's limit), and how the master 6801's DMA holds the Z80.
+
+### 1. The VDP and the sound chip
+
+- `Tms9918`: registers, the address and read-ahead latches, VRAM, the four modes, sprites with the four-a-line limit,
+  the fifth-sprite flag and coincidence, the frame interrupt and the status register's read-to-clear, a frame at a
+  time with the CPU's accesses placed in the line they land in. Tests run VDP programs on a bare Z80 and check frames
+  by hash, as `Trs80RenderExactnessTests` and `GtiaShifterTests` do.
+- The access windows: where a too-fast CPU write is lost on the real chip, and whether MAME models it.
+- `Sn76489` checked against MAME's `sn76489a` noise register (a variant if they differ), and its READY wait, which
+  both machines need.
+
+### 2. The ColecoVision
+
+- `ColecoBus`: the M1 wait clock MAME adds (checked against the schematics), OS7 at `$0000`, the 1 KB RAM at `$6000`
+  (mirrored to `$7FFF`), the cartridge at `$8000`; the I/O ports; the controllers in both modes, with the
+  keypad's keys named; the spinner interrupts.
+- Cartridges: plain 8-32 KB images first, then the larger bank-switched boards (MegaCart) and the Super Game Module.
+- OS7's start-up screen and a few games to their title screens, checked against MAME's traces from reset.
+- The machine in the extension, Start Machine and the Desktop, with the controller on the host's keys and gamepad.
+
+### 3. The 6801
+
+- The instruction set and core in `Retrocore.Cpu.M6800`, its debug view, assembler and disassembler.
+- The on-chip peripheral: ports 1-4 with their data direction registers, the 16-bit timer with its output compare and
+  input capture, the serial interface (the rate and mode control, transmit and receive with their flags and interrupt),
+  the RAM control register, the operating modes read from port 2 at reset, and SC1 and SC2: the IS3 and OS3
+  handshake in single-chip mode (the master's DMA strobe and acknowledge, in mode 7 as the keyboard and printer are)
+  and the address strobe and read/write lines in the expanded modes.
+- Checked per instruction against MAME's `m6801` and against the data sheet's cycle table. No SingleStepTests exist for
+  the 6801; if the 6800's tests are fetched, the common instructions are checked against them as well.
+
+### 4. ADAMnet and the Adam's board
+
+- `AdamBus`: the MIOC's maps, the ADAMnet port with EOS's enable and the network reset, game and computer reset.
+- The line and the master 6801 with its DMA into the Z80's RAM, interleaved with the Z80 closely enough for the
+  firmware's bit timing (MAME runs the master with a perfect quantum).
+- The keyboard's 6801 and matrix, with the keys named by the Technical Reference Manual's codes.
+- SmartWriter's screen and typing, checked against MAME from reset to the first keystroke.
+
+### 5. The Digital Data Pack
+
+- The drive's 6801, the transport (motor, direction, speed, the track and the drive selects, cassette present and
+  write protect), and the tracks made from and decoded back into `.ddp` blocks.
+- Loading SmartBASIC, saving a file and reading it back; a blank pack formatted by EOS.
+
+### 6. The disk drives and the printer
+
+- The disk drive's 6801 with its EPROM, RAM and WD2793, and `.dsk` images with the interleave; the 320 KB EPROM as an
+  option. Booting CP/M 2.2 and a game disk, saving a file.
+- The printer's 6801 and mechanism: what SmartWriter prints, as text and as the typed page.
+- The 64 KB memory expander.
+
+### 7. ROM sources
+
+- OS7, SmartWriter and EOS as native Z80 source, byte-identical to the dumps, documented as the Kaypro's monitor is,
+  so a cartridge's or SmartBASIC's calls step into OS7's and EOS's routines by name, with EOS's calls named for
+  breakpoints and descriptions as `SosCalls` names SOS's.
+- The 6801 firmware (master, keyboard, Data Pack, disk) after those.
+
+### 8. Later
+
+- SmartBASIC as a BASIC dialect (it is close to Applesoft), and the debugger at its level.
+- The ADAMlink modem, the third-party serial cards and hard disks, the 720 KB and 1.44 MB disk EPROMs.
+- The PAL ColecoVision and the TMS9929A's timing.
+- The 6801s in the debugger beside the Z80: their threads, registers and memory.
+- The ColecoVision's Expansion Module #3 path: the Adam as an add-on to a ColecoVision rather than the stand-alone
+  model.

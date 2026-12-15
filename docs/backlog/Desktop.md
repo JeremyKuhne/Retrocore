@@ -261,7 +261,8 @@ Not yet here, each needing more than these views:
 
 - **The Memory row** and its banks, which open Retrocore Memory, an editor of its own.
 - **Opening the BASIC program**, which edits it in an editor; the row shows its summary.
-- **The favorites heart** on the machine's row, which belongs with the Favorites view.
+- **The favorites heart** on the machine's row, which belongs with the Favorites view (to be the Machines view's star,
+  [machine files' phase 3](MachineFiles.md#phases)).
 - **Game controllers**: the game port reads none yet, so it says "Controllers off".
 - **The beam overlay**, which marks the beam while a debugger has the machine stopped, and so has nothing to show
   here.
@@ -276,9 +277,10 @@ What the views turned up:
 ### Phase 3: machine files and media
 
 The app opens and writes `.machine.retrocore` files and shares settings, the recovery journal and the history, as those
-plans' phases land. This is where the two hosts are tested against each other. Its machine and those it set aside become
-recent quick starts, with **Save as Machine...** offered for the one it was showing ([decided
-2026-12-11](#decided-2026-12-11)); machine files' [sixth phase](MachineFiles.md#phases) says when that is done.
+plans' phases land. This is where the two hosts are tested against each other. Its machine and those it sets aside are
+recent quick starts, any of which **Save as Machine...** moves into a data folder ([decided 2026-12-11](#decided-2026-12-11)); its old
+settings' machines are not carried over ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)). Machine files'
+[sixth phase](MachineFiles.md#phases) says when that is done.
 
 **Starting a machine with media, built 2026-12-05.** Start Machine asks, after the machine, what to start it with, as
 the extension's second quick pick does: **Just the machine**, then **An executable**, **A cartridge**, **A disk image**
@@ -325,4 +327,5 @@ Decided by the user with [machine files](MachineFiles.md#decided-2026-12-11)' op
   standalone host machine files are for. (Done 2026-12-13: AppleSharp was removed.)
 - **`Retrocore.Hosting` comes next**, before machine files' first phase, which builds on it.
 - **Its machines become recent quick starts** when it moves onto machine files, with **Save as Machine...** offered for
-  the one it was showing.
+  the one it was showing. (Since [2026-12-14](MachineFiles.md#decided-2026-12-14) nothing is carried over from its old
+  settings; Save as Machine... is there for any recent quick start.)

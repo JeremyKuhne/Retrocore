@@ -100,6 +100,16 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
     internal string LocationsFile => Path.Join(LocalData, "locations.json");
 
     /// <summary>
+    ///  Gets the default data folder, where new machines go: <c>RETROCORE_DATA_FOLDER</c>, else the one
+    ///  <c>locations.json</c> marks as the default, else <see cref="DataFolder"/>.
+    /// </summary>
+    /// <param name="locations">The PC's <c>locations.json</c>.</param>
+    /// <returns>The folder, which need not be there yet.</returns>
+    internal string DefaultDataFolder(Locations locations) => Variable(DataFolderVariable)
+        ?? locations.DataFolders.FirstOrDefault(folder => folder.IsDefault)?.Path
+        ?? DataFolder;
+
+    /// <summary>
     ///  Answers the language server's <c>retrocore/places</c>: each place, and the data folders and libraries
     ///  <c>locations.json</c> names.
     /// </summary>
@@ -132,9 +142,7 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
             answer["locationsError"] = exception.Message;
         }
 
-        answer["dataFolder"] = Variable(DataFolderVariable)
-            ?? locations.DataFolders.FirstOrDefault(folder => folder.IsDefault)?.Path
-            ?? DataFolder;
+        answer["dataFolder"] = DefaultDataFolder(locations);
 
         answer["dataFolders"] = new JsonArray([.. locations.DataFolders.Select(folder => (JsonNode)folder.ToJson())]);
         answer["libraries"] = new JsonArray([.. locations.Libraries.Select(library => (JsonNode)library.ToJson())]);

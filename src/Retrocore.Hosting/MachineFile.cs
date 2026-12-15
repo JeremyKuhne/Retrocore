@@ -151,8 +151,8 @@ internal sealed partial class MachineFile
     internal static MachineFile Create(string name, string machine) => Create(name, machine, Guid.NewGuid().ToString("D"));
 
     /// <summary>
-    ///  Makes a new machine with a given id, as a machine moved from a launch configuration or from Retrocore Desktop
-    ///  keeps the recovery id it had.
+    ///  Makes a new machine with a given id, as a machine saved from a launch configuration or a quick start keeps the
+    ///  recovery id it had.
     /// </summary>
     /// <param name="name">Its name.</param>
     /// <param name="machine">Its catalog machine.</param>

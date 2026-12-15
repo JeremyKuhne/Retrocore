@@ -8,7 +8,7 @@
 // that saved machine has them. A machine file describes off and launches as the launch configuration it stands for,
 // and a card added to it, off or running, is written into the file. Needs nothing external: without ROM dumps every
 // machine's ROMs are built from the SDK's sources. It also checks that the language server says where Retrocore keeps
-// its files (retrocore/places).
+// its files (retrocore/places), and lists, makes, stars and keeps machine files (retrocore/machines/*).
 
 import { startDap } from "./DapClient.mjs";
 import { spawn } from "node:child_process";
@@ -80,6 +80,9 @@ const machines = [
 // The machine file's launch keeps a recovery journal: it goes in the test's own local data.
 const scratch = mkdtempSync(join(tmpdir(), "retrocore-off-"));
 process.env.RETROCORE_LOCAL_DATA = join(scratch, "local");
+// The machines it makes and stars go in the test's own data folder and settings.
+process.env.RETROCORE_DATA_FOLDER = join(scratch, "data");
+process.env.RETROCORE_SETTINGS = join(scratch, "settings.json");
 const lsp = startLanguageServer();
 const dap = startDap(root);
 const timeout = setTimeout(() => { lsp.close(); dap.fail(new Error("Off machine test timed out.")); }, 180000);
@@ -97,6 +100,24 @@ try {
     assert.equal(places.cache, process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"));
     for (const place of ["settings", "localData", "dataFolder", "locations"]) assert.equal(typeof places[place], "string", place);
     assert.ok(Array.isArray(places.dataFolders) && Array.isArray(places.libraries));
+
+    // The machines: a new one in a folder of its own in the data folder, a quick start in local data, a star, and Save
+    // as Machine moving the quick start into the data folder.
+    const made = await lsp.request("retrocore/machines/create", { name: "Work", machine: "apple2-iiplus", description: "For work" });
+    assert.equal(made.path, join(process.env.RETROCORE_DATA_FOLDER, "Machines", "Work", "Work.machine.retrocore"));
+    const quick = await lsp.request("retrocore/machines/create", { name: "Quick", machine: "apple2-iie", recent: true });
+    assert.equal(quick.path, join(process.env.RETROCORE_LOCAL_DATA, "Recent", quick.id, "Quick.machine.retrocore"));
+    await lsp.request("retrocore/machines/star", { id: made.id, starred: true });
+    const listed = await lsp.request("retrocore/machines/list", {});
+    assert.equal(listed.dataFolders[0].path, process.env.RETROCORE_DATA_FOLDER);
+    assert.deepEqual(listed.dataFolders[0].machines.map(machine => [machine.name, machine.starred]), [["Work", true]]);
+    assert.deepEqual(listed.recent.map(machine => machine.id), [quick.id]);
+    const kept = await lsp.request("retrocore/machines/keep", { path: quick.path, name: "Kept" });
+    assert.equal(kept.id, quick.id);
+    const after = await lsp.request("retrocore/machines/list", {});
+    assert.deepEqual(after.dataFolders[0].machines.map(machine => machine.name), ["Kept", "Work"]);
+    assert.deepEqual(after.recent, []);
+    await assert.rejects(lsp.request("retrocore/machines/create", { name: "None", machine: "nowhere" }), /no machine/);
 
     // Each machine off lists what it lists once launched.
     for (const { name, configuration } of machines) {

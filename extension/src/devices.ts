@@ -864,7 +864,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const machineFile = machineFileOf(ended.configuration, ended.workspaceFolder?.uri.fsPath);
         const saveAs = "Save as Machine…";
         // A machine file's unsaved media are copied beside it, once its session lets go of its journal; why they
-        // could not be is said. With the language server turned off (retrocore.languageServer.enabled), none are.
+        // could not be, for a reason the person can act on, is said. With the language server turned off
+        // (retrocore.languageServer.enabled), none are.
         if (machineFile !== undefined && vscode.workspace.getConfiguration("retrocore").get<boolean>("languageServer.enabled", true)) {
             void mirrorAfterStop(machineFile, languageRequest)
                 .then(problem => problem === undefined ? undefined : vscode.window.showWarningMessage(`Retrocore: ${problem}`));

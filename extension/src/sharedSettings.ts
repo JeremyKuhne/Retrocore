@@ -209,6 +209,7 @@ export function registerSharedSettings(context: vscode.ExtensionContext): void {
                 // write is written over.
                 if (raw(key) !== writes.get(key)?.before) {
                     writes.delete(key);
+                    seen.set(key, raw(key));
                     continue;
                 }
                 const timed = state.changed[key];

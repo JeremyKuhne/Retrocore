@@ -42,10 +42,9 @@ const escape = (text: string): string => text.replace(/[\\`*_[\]<>]/g, "\\$&");
 
 /** The machine files: the data folders', the workspace's and the recent quick starts. */
 export async function listMachines(): Promise<MachineList> {
-    // An exclude given replaces files.exclude, so the folders it hides are given with node_modules.
-    const hidden = Object.entries(vscode.workspace.getConfiguration("files").get<Record<string, unknown>>("exclude") ?? {})
-        .filter(([, on]) => on === true).map(([glob]) => glob);
-    const found = await vscode.workspace.findFiles("**/*.machine.retrocore", `{${["**/node_modules/**", ...hidden].join(",")}}`);
+    // No exclude, so files.exclude applies (one given would replace it); node_modules is left out after.
+    const found = (await vscode.workspace.findFiles("**/*.machine.retrocore"))
+        .filter(uri => !uri.fsPath.split(/[\\/]/).includes("node_modules"));
     return await languageRequest<MachineList>("retrocore/machines/list", { files: found.map(uri => uri.fsPath) });
 }
 
@@ -201,6 +200,10 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
 
     // The list is read when the view comes into sight, and again as machine files change.
     let reading: Promise<MachineList | undefined> | undefined;
+    // One retry at a time of a list that failed while shown, a minute's worth at most.
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
+    context.subscriptions.push({ dispose: () => clearTimeout(retry) });
     // When the Machine view's star last asked for a list there was none.
     let lastTry = 0;
     const refresh = async (): Promise<MachineList | undefined> => {
@@ -212,7 +215,13 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
                 // Tried again while it is seen, as the language server may still be starting.
                 if (view.visible) {
                     view.message = `The machines cannot be listed: ${error instanceof Error ? error.message : String(error)}`;
-                    setTimeout(() => { if (view.visible && tree.list === undefined) void refresh(); }, 5000);
+                    if (retry === undefined && tries < 12) {
+                        tries++;
+                        retry = setTimeout(() => {
+                            retry = undefined;
+                            if (view.visible && tree.list === undefined) void refresh();
+                        }, 5000);
+                    }
                 }
                 return undefined;
             }
@@ -221,6 +230,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const list = await read;
         if (reading !== read) return list;
         if (list !== undefined) {
+            tries = 0;
             tree.list = list;
             starredIds.clear();
             for (const entry of everyEntry(list)) if (entry.starred === true && entry.id !== undefined) starredIds.add(entry.id);

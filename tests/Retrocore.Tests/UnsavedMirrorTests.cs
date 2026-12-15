@@ -163,6 +163,7 @@ public sealed class UnsavedMirrorTests
         next.Commit([], close: true);
         UnsavedMirror.Mirror(path, Places).Should().Be("setAside");
         UnsavedMirror.TryMirror(path, Places, out _).Should().Contain("set aside");
+        UnsavedMirror.Mirror(path, Places).Should().Be("setAside", "until the set-aside journal is removed");
         File.Exists(Path.Join(unsaved, UnsavedMirror.FileName)).Should().BeTrue();
 
         // The copy on a PC with no journal, its medium id made a path.

@@ -33,10 +33,12 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   A copy this PC has not taken, one written on another PC after this PC's journal for the machine last changed, is
 ///   never replaced or removed: the machine's next launch takes it (<see cref="Adopt"/>), and only then is it this
-///   PC's to write. A machine inside a git repository is never copied, so running it never changes the repository; nor
-///   is a quick start, whose folder is in local data, which is not backed up; nor any machine when
-///   <c>settings.json</c>'s <c>media.mirrorUnsaved</c> is false. A journal whose session has not ended cleanly is not
-///   copied: a running machine's changes are not final, and a crashed one's are offered for recovery first.
+///   PC's to write. Nor is a copy made before this PC set aside the machine's journal as unreadable, which may hold
+///   what the journal lost, until the set-aside journal is removed. A machine inside a git repository is never copied,
+///   so running it never changes the repository; nor is a quick start, whose folder is in local data, which is not
+///   backed up; nor any machine when <c>settings.json</c>'s <c>media.mirrorUnsaved</c> is false. A journal whose
+///   session has not ended cleanly is not copied: a running machine's changes are not final, and a crashed one's are
+///   offered for recovery first.
 ///  </para>
 /// </remarks>
 internal static class UnsavedMirror
@@ -100,7 +102,7 @@ internal static class UnsavedMirror
             if (Pending(existing, file.Id)) { return "pending"; }
 
             // A journal set aside since the copy was made held what the copy may still hold, which this PC's
-            // journal has lost: the copy stays.
+            // journal has lost: the copy stays until the set-aside journal is removed.
             if (RecoveryJournal.LastSetAside(file.Id) is { } setAside
                 && Committed(existing) is { } committed
                 && setAside >= committed)
@@ -225,8 +227,9 @@ internal static class UnsavedMirror
             {
                 "foreign" => $"The machine's {FolderName} folder is not its copy of its unsaved media, or its {FileName} "
                     + "cannot be read, so it is left as it is and this PC's are not copied into it.",
-                "setAside" => $"The machine's recovery journal was set aside, unreadable, after its {FolderName} folder "
-                    + "was copied, so that copy is left as it is.",
+                "setAside" => $"The machine's recovery journal could not be read and was set aside after its {FolderName} "
+                    + $"folder was copied, so that copy is kept as it is until the set-aside journal is removed from "
+                    + $"{RecoveryJournal.FolderFor(MachineFile.Read(machineFile).Id)}.",
                 "unreadable" => $"The machine's recovery journal cannot be read, so its {FolderName} folder is left as it is.",
                 _ => null,
             };

@@ -41,6 +41,7 @@ the debug host is used, or the folder `sdkRoms` names, such as the repository's 
 | `disks` | The floppy disk: a DiskCopy 4.2 image of a 400K disk (TOSEC's `.image` files). |
 | `profile` | The ProFile's disk: raw 532-byte blocks (each block's 20 tag bytes, then its 512 data bytes, in block order) or a DiskCopy 4.2 image with 20-byte tags. |
 | `parameterMemory` | A file that keeps the floppy disk controller's 1K of RAM between sessions, as the Lisa's battery does: parameter memory, where the boot ROM keeps the startup device and the Office System its configuration, is in it. When the file exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). |
+| `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. The clock keeps the year as 0-15 from 1980, so the year moves by twelve years at a time into 1983-1994, which keeps the day of the year and leap years (but for a century year that isn't a leap year, such as 2100). |
 | `bootSeconds` | How long to run before stopping, from the reset entry; without it, the launch stops at the entry. |
 | `screen` | `white` (the default), `green` or `amber`. |
 

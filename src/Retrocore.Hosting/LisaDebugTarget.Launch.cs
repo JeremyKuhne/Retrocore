@@ -6,6 +6,7 @@ using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Lisa;
 using Retrocore.Media;
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -34,7 +35,8 @@ internal sealed partial class LisaDebugTarget
     /// <summary>
     ///  Builds a Lisa 2 from a launch's arguments: its ROMs, the floppy disk in <c>disks</c>, the ProFile image in
     ///  <c>profile</c> and the disk controller's RAM from the <c>parameterMemory</c> file, which keeps it between
-    ///  sessions (see <see cref="SaveRecordings"/>), then runs it until the 68000 takes its reset exception.
+    ///  sessions (see <see cref="SaveRecordings"/>), then runs it until the 68000 takes its reset exception and sets
+    ///  the COP's clock to the launch's <c>time</c> or the host's.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -74,13 +76,30 @@ internal sealed partial class LisaDebugTarget
 
         if (args.FullPath("profile") is { } profile) { InsertProFile(machine.Bus.ProFile.Drive, profile); }
         bool loaded = args.FullPath("parameterMemory") is { } parameters && target.KeepParameterMemory(parameters);
+        DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
         target.PowerOn();
+        SetClock(machine, time);
 
         // A checkpoint writes a loaded file once the RAM differs from what it is as the 68000 starts, past the 6504's
         // own start-up; a new file is written at the first checkpoint, or as the session ends.
         if (loaded) { target._savedParameterMemory = machine.Bus.Floppy.Ram.ToArray(); }
         return target;
     }
+
+    // Sets the COP's clock to a time, once the power is on. The clock keeps the year as a nibble, years from 1980, so
+    // the year moves by twelve years at a time into 1983-1994, which keeps its leap years (but for centuries); the
+    // Office System warns of a clock before 1983.
+    private static void SetClock(LisaMachine machine, DateTime time)
+    {
+        int year = 1983 + ((((time.Year - 1983) % 12) + 12) % 12);
+        int tenths = time.Millisecond / 100;
+        machine.Bus.Cops.SetClock(year - 1980, time.DayOfYear, time.Hour, time.Minute, time.Second, tenths);
+    }
+
+    private static DateTime ParseTime(string time) =>
+        DateTime.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out DateTime parsed)
+            ? parsed
+            : throw new ArgumentException("time must be a date and time, such as 2026-12-15T09:30:00.");
 
     // Loads the floppy disk controller's RAM, which the battery keeps, from the launch's file when it exists, and
     // keeps the file to save it to. Returns whether the file was loaded.

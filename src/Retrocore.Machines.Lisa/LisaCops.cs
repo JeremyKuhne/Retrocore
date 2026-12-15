@@ -73,6 +73,13 @@ public sealed class LisaCops
 
     private readonly Via6522 _via;
     private readonly byte[] _keys = new byte[KeyLines];
+    // Where the I/O board's COP keeps the clock's nibbles and its clock mode, and the mode's bits: power, and the
+    // clock running with the timer off.
+    private const int ClockNibbles = 0x10;
+    private const int ClockMode = 0x3B;
+    private const int PowerModeBit = 0b0100;
+    private const int TimerOffMode = 0b0001;
+
     private ulong _clock;
     private ulong _powerButtonRelease = PowerButtonClocks;
     private bool _powerButton;
@@ -107,6 +114,54 @@ public sealed class LisaCops
     ///  Gets the keyboard's COP.
     /// </summary>
     public Cop421Processor<LisaKeyboardCopPins> KeyboardCop { get; }
+
+    /// <summary>
+    ///  Sets the real-time clock the I/O board's COP keeps and starts it, with the alarm timer off, as the 68000 does
+    ///  with the clock commands (the manual, 2.5.4): <c>$2C</c> (set mode, the clock stopped), the 16 nibbles
+    ///  <c>aaaaa y ddd hh mm ss t</c>, then <c>$25</c> (the clock running, the timer off).
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The firmware keeps the nibbles in its RAM from <c>$10</c>, the tenths first and the alarm's top nibble at
+    ///   <c>$1F</c>, as the commands leave them, and the mode's low bits at <c>$3B</c>, the power bit (4) kept. Call it
+    ///   once the COP has run its start-up, which sets its RAM, such as once the power is on.
+    ///  </para>
+    /// </remarks>
+    /// <param name="year">The year's nibble, 0-15: years from 1980.</param>
+    /// <param name="day">The day of the year, 1-366.</param>
+    /// <param name="hour">The hour, 0-23.</param>
+    /// <param name="minute">The minute, 0-59.</param>
+    /// <param name="second">The second, 0-59.</param>
+    /// <param name="tenths">The tenths of a second, 0-9.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A value is out of its range.</exception>
+    public void SetClock(int year, int day, int hour, int minute, int second, int tenths)
+    {
+        Range(year, 0, 15);
+        Range(day, 1, 366);
+        Range(hour, 0, 23);
+        Range(minute, 0, 59);
+        Range(second, 0, 59);
+        Range(tenths, 0, 9);
+        static void Range(
+            int value,
+            int minimum,
+            int maximum,
+            [CallerArgumentExpression(nameof(value))] string? name = null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, minimum, name);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, maximum, name);
+        }
+
+        Span<byte> ram = IoCop.Ram;
+        ReadOnlySpan<int> nibbles =
+        [
+            tenths, second % 10, second / 10, minute % 10, minute / 10, hour % 10, hour / 10,
+            day % 10, day / 10 % 10, day / 100, year, 0, 0, 0, 0, 0
+        ];
+
+        for (int index = 0; index < nibbles.Length; index++) { ram[ClockNibbles + index] = (byte)nibbles[index]; }
+        ram[ClockMode] = (byte)((ram[ClockMode] & PowerModeBit) | TimerOffMode);
+    }
 
     /// <summary>
     ///  Gets whether the I/O board's COP has the power on. Until it does, the 68000 waits in reset (see

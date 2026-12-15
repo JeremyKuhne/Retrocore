@@ -78,7 +78,7 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
         {
             if (FullPath(folder.Path) is not { } full) { continue; }
             string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(full));
-            candidates.Add((Path.Join(full, DataFolderLibrary), name.Length == 0 ? DataFolderLibrary : name, false));
+            candidates.Add((Path.Join(full, DataFolderLibrary), name.Length == 0 ? full : name, false));
         }
 
         foreach (LibraryLocation library in locations.Libraries)

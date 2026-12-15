@@ -3059,11 +3059,11 @@ internal sealed partial class DebugSession
         }
 
         // Once changed, every change is written, a change back included; a library image saved changes its hash, which
-        // the file keeps, though the configuration is the same.
+        // the file keeps, though the configuration is the same, and a write that failed is tried again.
         if (_machineFileLaunched is not null)
         {
             bool same = captured.ToJsonString() == _machineFileLaunched;
-            if (!file.LibraryImagesChanged() && same) { return; }
+            if (!file.LibraryImagesChanged() && same && !_machineFileFailing) { return; }
             if (!same) { _machineFileLaunched = null; }
         }
 

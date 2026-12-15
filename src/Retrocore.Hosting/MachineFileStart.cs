@@ -144,9 +144,10 @@ internal sealed record MachineFileStart(
         if (moved.Count != 0)
         {
             string name = System.IO.Path.GetFileName(path);
-            if (start.NotWritten() is { } why)
+            if (start.NotWritten() is not null)
             {
-                problems.Add($"Where it was found is not kept in {name}: {why}");
+                // Why the launch does not write its file is said with the launch's other problems.
+                problems.Add($"Where it was found is not kept in {name}.");
             }
             else
             {
@@ -253,9 +254,9 @@ internal sealed record MachineFileStart(
             // Only an entry that still names the image's library, with the hash it was found by, takes its new path.
             if (launched.State?["media"]?[drive] is JsonObject found
                 && now.State?["media"]?[drive] is JsonObject own
-                && (string?)own["library"] == (string?)found["library"]
-                && (string?)own["sha256"] == (string?)found["sha256"]
-                && (string?)own["path"] != (string?)found["path"])
+                && JsonNode.DeepEquals(own["library"], found["library"])
+                && JsonNode.DeepEquals(own["sha256"], found["sha256"])
+                && !JsonNode.DeepEquals(own["path"], found["path"]))
             {
                 own["path"] = found["path"]?.DeepClone();
                 changed = true;

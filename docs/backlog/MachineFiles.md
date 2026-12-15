@@ -498,8 +498,8 @@ configuration's recovery id only then, as the configuration no longer launches w
    `locations.json`'s `libraries`), names each by its `library.retrocore`, else by its data folder or folder, reports two
    of one name, and finds an image by its hash among the library's images with its extension whose bytes are on the PC,
    so a search does not download a library OneDrive keeps in the cloud. A launch or the off machine puts each image in
-   where it is found, says one that cannot be found and leaves its drive as the launch gives it, and writes an image found
-   by its hash into the file; several with the hash are named in the Debug Console, and none is chosen. A save of a
+   where it is found, says one that cannot be found and leaves its drive as the launch gives it, and, when it writes the
+   file, writes an image found by its hash into it; several with the hash are named in the Debug Console, and none is chosen. A save of a
    library image writes its new hash into the file, and Save as Machine... refers to a launch's images as the machine
    would. `MediaReferencesTests` checks them. `library.retrocore`'s hash is not updated yet: its items come with
    [phase 5](#phases). An image is found by its path first and by its hash only when the path is gone, as above, so

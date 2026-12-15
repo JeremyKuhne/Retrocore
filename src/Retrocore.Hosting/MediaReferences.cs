@@ -129,7 +129,10 @@ internal sealed class MediaReferences
         return found.Count switch
         {
             0 => MediumPlace.Missing($"{path} is no longer in the library {library.Name}, and no image there has its hash."),
-            1 => MediumPlace.Found(library.FullPathOf(found[0]), found[0]),
+            1 when library.FullPathOf(found[0]) is { } at => MediumPlace.Found(at, found[0]),
+            1 => MediumPlace.Missing(
+                $"{path} is no longer in the library {library.Name}, and the image with its hash, {found[0]}, "
+                    + "cannot be named by a machine file."),
             _ => MediumPlace.Missing(
                 $"{path} is no longer in the library {library.Name}, and {found.Count} images there have its hash: "
                     + $"{string.Join(", ", found)}. Put the one wanted in the drive, and the machine keeps it."),

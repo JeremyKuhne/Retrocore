@@ -14,5 +14,13 @@ internal static partial class LanguageHost
         server.OnRequest("retrocore/machine/describe", parameters => OffMachine.Describe(parameters ?? []));
         server.OnRequest("retrocore/machine/change", parameters => OffMachine.Change(parameters ?? []));
         server.OnRequest("retrocore/machine/history", parameters => OffMachine.History(parameters ?? []));
+
+        // The machine files: the data folders', the workspace's and the recent quick starts, with the ones starred.
+        server.OnRequest("retrocore/machines/list", parameters => MachineLibrary.Current.List(parameters ?? []));
+        server.OnRequest("retrocore/machines/create", parameters => MachineLibrary.Current.Create(parameters ?? []));
+        server.OnRequest("retrocore/machines/update", parameters => MachineLibrary.Current.Update(parameters ?? []));
+        server.OnRequest("retrocore/machines/keep", parameters => MachineLibrary.Current.Keep(parameters ?? []));
+        server.OnRequest("retrocore/machines/used", parameters => MachineLibrary.Current.Used(parameters ?? []));
+        server.OnRequest("retrocore/machines/star", parameters => MachineLibrary.Current.Star(parameters ?? []));
     }
 }

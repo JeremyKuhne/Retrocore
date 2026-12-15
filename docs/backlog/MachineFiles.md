@@ -13,7 +13,7 @@ Desktop needed them ([what there is](#what-there-is)). The media plan's sixth ph
 Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retired, which was done on
 2026-12-13. [Phases 1 and 2](#phases), the places and the machine file, were built on 2026-12-14: a launch,
 the off machine and a project target run a machine file and write it as its cards and media change, but the
-extension has no Machines view yet.
+extension has no Machines view yet. [Phase 3](#phases) started the same day with the language server's side.
 
 ## What there is
 
@@ -313,10 +313,12 @@ and the clock show and change them. The extension keeps the two in step at the u
   `machineFile` and a `recoveryId` that differs from the file's id. The host writes the machine file as its
   configuration changes, which replaces the saved machine in workspace state. A project target names one with
   `machineFile` too ([the SDK plan](Sdk.md)).
-- **The extension.** The Favorites view becomes the **Machines** view: the machines in every data folder and in the
-  workspace, grouped by data folder, with the heart marking the ones starred. Starting one launches it; the Machine and
-  Drives views show it, running or off, as they do now. **New Machine...** is Start Machine's setup saved as a machine
-  file.
+- **The extension.** The Favorites view becomes the **Machines** view: the machines in every data folder and every
+  machine file in the workspace, grouped by data folder and workspace, with a star marking the ones starred. A star is
+  kept by the machine's id in the roaming `settings.json` (`machines.starred`), so starring writes nothing into the
+  machine's folder or a repository, and Retrocore Desktop can show it ([decided 2026-12-14](#decided-2026-12-14)).
+  Starting one launches it; the Machine and Drives views show it, running or off, as they do now. **New Machine...** is
+  Start Machine's setup saved as a machine file.
 - **Quick starts.** Start Machine without saving still works, and keeps the machine in local data
   (`Recent\`), not in a data folder, so throwaway machines do not fill the folder people browse and back up. The
   Machines view lists the last 10 under **Recent**, each with **Save as Machine...**, which moves it, with its unsaved
@@ -334,36 +336,12 @@ and the clock show and change them. The extension keeps the two in step at the u
 
 ## Moving to it
 
-On the first start of a version with machine files, the extension, asking once:
-
-- writes each favorite as a machine file in the default data folder, keeping its name, description, heart and
-  whether it was a user or a workspace favorite;
-- writes each launch configuration's saved machine as a machine file named for the configuration **and its workspace**,
-  such as `Boot Disk (retro-games)`, numbered when that is taken too, so two workspaces' "Boot Disk" configurations stay
-  apart; a project launch's for each target it has a saved machine for. In a multi-root workspace each folder's
-  configurations get their own machine file and journal (the recovery id is kept per folder), but the saved machine is
-  kept by name alone (`retrocore.savedMachine:<name>`), so configurations of one name in two folders each get a machine
-  file of their own, both made from the one saved machine state they share;
-- writes each favorite's or Start Machine setup's own saved machine and journal, kept under its name as a launch
-  configuration's are, with its machine file or, for a setup that is no favorite, as a recent quick start;
-- gives each machine file the recovery id its configuration had (`retrocore.recoveryId:`, or its own `recoveryId`),
-  so the next launch finds the journal and the built disks' histories; a configuration with a journal and no saved
-  machine gets a machine file too, as its journal holds unsaved media. A configuration that has owned several ids
-  (`retrocore.recoveryOwner:`, after it was given a `recoveryId`) takes the one its launches use now; the journals of
-  the others stay offered, as they are now, until saved or discarded;
-- links each configuration to its machine in workspace state, so `launch.json` is not edited; adding `machineFile`
-  makes the link explicit;
-- keeps `${workspaceFolder}` and other variables in paths as they were written, and turns absolute media paths into
-  library references where the image is in a library;
-- records what it wrote, so running it again does nothing and **Undo Machine Migration** removes exactly those
-  files;
-- leaves `retrocore.favorites` and the workspace state as they were, so going back to an older version loses
-  nothing, and says what it did.
-
-Retrocore Desktop moves its own the same way on its first start with machine files: its machine and each machine set
-aside become recent quick starts, with their recovery ids, and `settings.json` keeps the old keys until the move is
-recorded, so an older version still finds them. The move says what it did and offers **Save as Machine...** for the
-machine the app was showing, as local data is not backed up.
+Nothing is moved ([decided 2026-12-14](#decided-2026-12-14)): Retrocore has not been released, so there are no users'
+favorites, saved machines or Retrocore Desktop machines to carry over. The Machines view replaces the Favorites view
+and the `retrocore.favorites` setting outright, and Retrocore Desktop's machines become recent quick starts from its
+first start with machine files, without reading the old keys. A launch configuration without `machineFile` keeps its
+saved machine and recovery id in workspace state, as now; **Save as Machine...** makes a machine file of it, keeping
+its recovery id, and offers to add `machineFile` to the configuration, which makes the link explicit in `launch.json`.
 
 ## Safety and sync
 
@@ -392,9 +370,6 @@ machine the app was showing, as local data is not backed up.
 - **Libraries.** Metadata from a WOZ META chunk and a 2MG comment; browsing reads no image bytes (a file system that
   counts reads); a read-only library's image is a read-only image; a locked library's disk loads locked and can be
   unlocked.
-- **Moving to it.** Favorites, saved machines and Retrocore Desktop's machines from fixtures become machine files or
-  recent quick starts with nothing lost, each journal found again under its id, and running it twice does nothing the
-  second time.
 - **In use.** Built: of two hosts launching one machine only the first keeps its journal, and a crashed session is
   offered for recovery by its launch configuration's name (`Test-RecoveryDap.mjs`, `RecoveryJournalTests`). With
   machine files, a crashed session names its machine file.
@@ -404,14 +379,11 @@ machine the app was showing, as local data is not backed up.
 - **Launches.** `machine` alone behaves as today; `machineFile` launches the file; both, disagreeing, are an error, as
   is a `recoveryId` other than the file's; a launch's hardware option overrides the file for that launch and is not
   written back.
-- **Migration.** Two workspaces with a "Boot Disk" configuration get two machines; a multi-root workspace's
-  configurations of one name, each with its own journal; a project launch's targets; user and workspace favorites;
-  variables kept; recovery ids kept; Undo removes only what migration wrote.
 - **Mirror.** A machine inside a git repository is not mirrored; one outside is mirrored after a clean stop and not
   after a crash; a mirror on a PC with no journal starts the machine with its media, changed.
 - **Recent.** The eleventh quick start drops the oldest, but not one whose journal keeps anything; Save as Machine...
-  moves its unsaved media with it; Retrocore Desktop's machine and those it set aside come back as recent quick starts
-  with their journals.
+  moves its unsaved media with it; Retrocore Desktop's machine and those it sets aside are recent quick starts with
+  their journals.
 
 ## Phases
 
@@ -460,11 +432,22 @@ machine the app was showing, as local data is not backed up.
    workspace folder its variables need and the file's id as the recovery id, and keeps no saved machine for it.
    `MachineFileLaunchTests` and `tools/Test-OffMachine.mjs` check them ([Devices](../Devices.md)). Offering a
    machine file's journal after a crash, which the extension does by a configuration's name, is left to phase 3.
-3. **VS Code moves over.** The Machines view in place of Favorites, New Machine..., Recent quick starts and Save as
-   Machine..., keeping the settings in step, linking launch configurations, and moving existing favorites, saved
-   machines and recovery ids, and offering a machine file's journal after a crash by its `session.json`'s
-   `machineFile`. Done when an existing user's favorites and saved machines open as machine files with nothing lost,
-   and each configuration's journal comes back under its machine.
+3. **VS Code moves over.** The Machines view in place of Favorites, with stars; New Machine..., Recent quick starts and
+   Save as Machine..., which can link a launch configuration to the file it makes; keeping the settings in step; and
+   offering a machine file's journal after a crash by its `session.json`'s `machineFile`. Nothing is moved from
+   favorites or saved machines ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in VS Code, as a
+   new machine or a quick start, launches from the Machines view off and running, and a crashed machine file's journal
+   is offered under its machine.
+
+   **Started 2026-12-14.** The language server's side is built:
+   [`MachineLibrary`](../../src/Retrocore.Hosting/MachineLibrary.cs) answers `retrocore/machines/list` (each data
+   folder's `Machines`, the workspace's files the extension gives, and the recent quick starts, newest first, with
+   their stars), `create` (a new machine in a folder of its own, numbered when its name is taken, or a quick start in
+   local data's `Recent\<id>\`), `update` (its name, renaming its file and its folder, description, setup, cards and
+   media), `keep` (Save as Machine..., moving a quick start's folder into a data folder, its id kept), `used` and
+   `star`. The last ten quick starts are kept, and besides them any whose journal keeps anything.
+   [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs) keeps the stars in `settings.json`, keeping the
+   keys it does not write. `MachineLibraryTests` checks them. The extension does not use them yet.
 4. **References and the machine's own media.** Library, relative and absolute references, finding by hash, `Disks\`,
    `Tapes\`, and the [`Unsaved\` mirror](#the-unsaved-mirror) of the recovery journal. This is [the media
    plan's](MediaPersistence.md#phases) sixth phase. Done when a machine's folder copied to a PC with no journal for it
@@ -475,10 +458,9 @@ machine the app was showing, as local data is not backed up.
 6. **Retrocore Desktop.** Opening and writing machine files, the file association, its list of machines and recent
    quick starts, its machines moved out of `settings.json` with their recovery ids, and the shared `media` settings,
    which give it a history setting of its own. This is its plan's [phase 3](Desktop.md#phase-3-machine-files-and-media)
-   for machine files. Its kept and set-aside machines become recent quick starts, and it offers **Save as Machine...**
-   for the one it was showing. Done when a machine made in VS Code opens and runs in Retrocore Desktop with its unsaved
-   media, and the reverse, and an existing user's Desktop machines come back as recent quick starts with their
-   journals.
+   for machine files. Its machines and those it sets aside are recent quick starts, with **Save as Machine...**; the old
+   `desktop` keys are not read ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in VS Code opens
+   and runs in Retrocore Desktop with its unsaved media, and the reverse.
 7. **ROM libraries.** Finding dumps by hash before `RETROCORE_CACHE`. Done when a machine whose dumps are only in a
    ROM library, under other names, starts with them, and a launch's explicit paths still win.
 
@@ -501,7 +483,7 @@ The review of 2026-12-10 raised five questions, which the user decided on 2026-1
 
 ## Decided 2026-12-14
 
-Building phase 2 raised one question, which the user decided on 2026-12-14:
+Building phase 2 raised one question, and starting phase 3 four more, which the user decided on 2026-12-14:
 
 1. **The hosts keep their own copy of the catalog**, checked against the extension's, to turn a machine file's catalog
    machine and run into launch options. `Retrocore.Hosting`'s `CatalogMachine` already held each catalog machine's
@@ -511,6 +493,18 @@ Building phase 2 raised one question, which the user decided on 2026-12-14:
    runs written twice, and machine files that keep their launch options, which would tie the file's format to the
    debug host's launch arguments and say one thing twice in it. Retrocore Desktop's own `MachineCatalog` stays until
    [phase 6](#phases) moves it onto machine files.
+
+2. **Nothing is moved.** Retrocore has not been released, so the plan carries over no favorites, saved machines,
+   recovery ids or Retrocore Desktop machines; [Moving to it](#moving-to-it) was the migration this replaces, and its
+   tests go with it.
+3. **A star is kept in the roaming settings**, as a list of machine ids (`machines.starred` in `settings.json`), rather
+   than in the machine file, where starring would change a file a repository holds and every copy would share it, or
+   not at all, which would leave a long list no way to bring the few used to the top.
+4. **A launch configuration without `machineFile` keeps its saved machine** in workspace state, as now, rather than
+   each one making a machine file in local data on its first launch, which would make a file for every debug launch
+   and lose its link when the configuration is renamed. **Save as Machine...** makes one a machine file when wanted.
+5. **The Machines view lists every machine file in the workspace**, found with VS Code's file search, rather than only
+   those in a workspace folder's `Machines\`, so a project target's machine file anywhere in the repository is listed.
 
 ## Decisions (agreed 2026-11-14)
 
@@ -532,6 +526,7 @@ After the reviews:
 - **A machine in use is recorded in local data**, with its process id, not as a file beside the machine.
 - **A launch names a machine file with `machineFile`**; `machine` keeps its meaning.
 - **Migration names machines by configuration and workspace**, keeps variables and scopes, and can be undone.
+  (Dropped on [2026-12-14](#decided-2026-12-14): nothing is moved.)
 - **Settings are merged against a stored base**, and the clock writes at the scope its value comes from.
 - **Read-only libraries load locked, and a library can load its disks locked.**
 

@@ -1,0 +1,310 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Hosting;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The machines the Machines view lists and keeps: new machines in a data folder, one folder each; recent quick starts
+///  in local data, the last ten and any whose journals keep something; renaming, saving a quick start as a machine,
+///  and stars in the roaming settings.
+/// </summary>
+[TestClass]
+public sealed class MachineLibraryTests
+{
+    private string _root = "";
+
+    /// <summary>
+    ///  Makes a user's places under a folder of the test's own.
+    /// </summary>
+    [TestInitialize]
+    public void Initialize()
+    {
+        _root = Path.Join(Path.GetTempPath(), $"retrocore-machine-library-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Join(_root, "Documents"));
+    }
+
+    /// <summary>
+    ///  Removes the test's folder.
+    /// </summary>
+    [TestCleanup]
+    public void Cleanup() => Directory.Delete(_root, recursive: true);
+
+    private RetrocorePlaces Places => new(new PlaceFolders(
+        Path.Join(_root, "Roaming"),
+        Path.Join(_root, "Local"),
+        Path.Join(_root, "Documents"),
+        _root,
+        _ => null,
+        Directory.Exists));
+
+    // A JSON array, or an empty one.
+    private static JsonArray Array(JsonNode? node) => node as JsonArray ?? [];
+
+    // A JSON string, or an empty one.
+    private static string Text(JsonNode? node) => (string?)node ?? "";
+
+    private string Machines => Path.Join(_root, "Documents", "Retrocore", "Machines");
+
+    /// <summary>
+    ///  A new machine is a folder of its own in the default data folder, numbered when its name is taken, and the list
+    ///  gives it there with what its file holds.
+    /// </summary>
+    [TestMethod]
+    public void ANewMachineIsAFolderOfItsOwn()
+    {
+        MachineLibrary library = new(Places);
+        JsonObject made = library.Create(new JsonObject
+        {
+            ["name"] = "Work",
+            ["machine"] = "apple2-iiplus",
+            ["description"] = "For work",
+            ["options"] = new JsonObject { ["sound"] = "mockingboard" },
+            ["run"] = new JsonObject { ["kind"] = "basic", ["path"] = "C:\\hello.bas" },
+            ["machineState"] = new JsonObject { ["cards"] = new JsonObject { ["4"] = "mockingboard" } },
+        });
+
+        Assert.AreEqual(Path.Join(Machines, "Work", "Work.machine.retrocore"), (string?)made["path"]);
+        Assert.AreEqual("For work", (string?)made["description"]);
+        Assert.AreEqual("mockingboard", (string?)made["cards"]?["4"]);
+        Assert.IsFalse((bool?)made["starred"]);
+        Assert.IsNull(made["format"]);
+
+        JsonObject again = library.Create(new JsonObject { ["name"] = "Work", ["machine"] = "apple2-iiplus" });
+        Assert.AreEqual(Path.Join(Machines, "Work 2", "Work 2.machine.retrocore"), (string?)again["path"]);
+
+        JsonObject list = library.List([]);
+        JsonObject folder = list["dataFolders"]?[0] as JsonObject ?? [];
+        Assert.AreEqual(Path.Join(_root, "Documents", "Retrocore"), (string?)folder["path"]);
+        Assert.IsTrue((bool?)folder["default"]);
+        Assert.AreEqual(2, Array(folder["machines"]).Count);
+        Assert.AreEqual(1, Array(folder["machines"]).Count(entry => (string?)entry?["run"]?["kind"] == "basic"));
+    }
+
+    /// <summary>
+    ///  A quick start is in local data under its id, the newest listed first; past the last ten the oldest goes, but not
+    ///  one whose journal keeps something, which does not count among the ten.
+    /// </summary>
+    [TestMethod]
+    public void RecentQuickStartsKeepTheLastTen()
+    {
+        HashSet<string> keeping = [];
+        MachineLibrary library = new(Places, keeping.Contains);
+        List<string> ids = [];
+        for (int count = 0; count < MachineLibrary.RecentCount; count++)
+        {
+            JsonObject made = library.Create(new JsonObject
+            {
+                ["name"] = $"Start {count}",
+                ["machine"] = "apple2-iiplus",
+                ["recent"] = true,
+            });
+
+            string id = Text(made["id"]);
+            ids.Add(id);
+            Assert.AreEqual(Path.Join(library.RecentFolder, id, $"Start {count}.machine.retrocore"), (string?)made["path"]);
+            Directory.SetLastWriteTimeUtc(Path.Join(library.RecentFolder, id), DateTime.UtcNow.AddMinutes(count - 100));
+        }
+
+        // The oldest's journal keeps a disk, so it waits and does not count: the eleventh lets none go, and the twelfth
+        // lets the next oldest go.
+        keeping.Add(ids[0]);
+        library.Create(new JsonObject { ["name"] = "Start 10", ["machine"] = "apple2-iiplus", ["recent"] = true });
+        Assert.AreEqual(MachineLibrary.RecentCount + 1, Array(library.List([])["recent"]).Count);
+        library.Create(new JsonObject { ["name"] = "Start 11", ["machine"] = "apple2-iiplus", ["recent"] = true });
+
+        JsonArray recent = Array(library.List([])["recent"]);
+        Assert.AreEqual(MachineLibrary.RecentCount + 1, recent.Count);
+        Assert.AreEqual("Start 11", (string?)recent[0]?["name"]);
+        Assert.IsFalse(recent.Any(entry => (string?)entry?["id"] == ids[1]));
+        Assert.IsTrue(recent.Any(entry => (string?)entry?["id"] == ids[0]));
+
+        // Starting the oldest again makes it the newest.
+        library.Used(new JsonObject { ["path"] = (string?)recent[^1]?["path"] });
+        Assert.AreEqual(ids[0], (string?)library.List([])["recent"]?[0]?["id"]);
+    }
+
+    /// <summary>
+    ///  Renaming a machine renames its file and its folder, named as the file was; a taken name is refused and changes
+    ///  nothing; and a quick start's folder, named by its id, stays.
+    /// </summary>
+    [TestMethod]
+    public void RenamingRenamesTheFileAndItsFolder()
+    {
+        MachineLibrary library = new(Places);
+        string path = Text(library.Create(new JsonObject
+        {
+            ["name"] = "Work",
+            ["machine"] = "apple2-iiplus",
+            ["description"] = "Old",
+        })["path"]);
+
+        string other = Text(library.Create(new JsonObject
+        {
+            ["name"] = "Play",
+            ["machine"] = "apple2-iiplus",
+        })["path"]);
+
+        File.WriteAllText(Path.Join(Machines, "Work", "notes.txt"), "kept");
+
+        JsonObject renamed = library.Update(new JsonObject
+        {
+            ["path"] = path,
+            ["name"] = "Office",
+            ["description"] = "",
+        });
+
+        string moved = Path.Join(Machines, "Office", "Office.machine.retrocore");
+        Assert.AreEqual(moved, (string?)renamed["path"]);
+        Assert.IsNull(renamed["description"]);
+        Assert.IsTrue(File.Exists(Path.Join(Machines, "Office", "notes.txt")));
+        Assert.IsFalse(Directory.Exists(Path.Join(Machines, "Work")));
+
+        Assert.ThrowsExactly<ArgumentException>(() => library.Update(new JsonObject
+        {
+            ["path"] = moved,
+            ["name"] = "Play",
+        }));
+
+        Assert.AreEqual("Office", MachineFile.Read(moved).Name);
+        Assert.IsTrue(File.Exists(other));
+
+        JsonObject quick = library.Create(new JsonObject
+        {
+            ["name"] = "Quick",
+            ["machine"] = "apple2-iiplus",
+            ["recent"] = true,
+        });
+
+        JsonObject quickRenamed = library.Update(new JsonObject
+        {
+            ["path"] = (string?)quick["path"],
+            ["name"] = "Faster",
+        });
+
+        Assert.AreEqual(Path.Join(library.RecentFolder, Text(quick["id"]), "Faster.machine.retrocore"), (string?)quickRenamed["path"]);
+    }
+
+    /// <summary>
+    ///  Saving a quick start as a machine moves its folder, with what it holds, into the default data folder, keeping its
+    ///  id and so its journal; a file that is no quick start is refused.
+    /// </summary>
+    [TestMethod]
+    public void SaveAsMachineMovesAQuickStart()
+    {
+        MachineLibrary library = new(Places);
+        JsonObject quick = library.Create(new JsonObject
+        {
+            ["name"] = "Quick",
+            ["machine"] = "apple2-iiplus",
+            ["recent"] = true,
+        });
+
+        string id = Text(quick["id"]);
+        Directory.CreateDirectory(Path.Join(library.RecentFolder, id, "Disks"));
+        File.WriteAllText(Path.Join(library.RecentFolder, id, "Disks", "blank.dsk"), "disk");
+
+        JsonObject kept = library.Keep(new JsonObject
+        {
+            ["path"] = (string?)quick["path"],
+            ["name"] = "Kept",
+        });
+
+        Assert.AreEqual(Path.Join(Machines, "Kept", "Kept.machine.retrocore"), (string?)kept["path"]);
+        Assert.AreEqual(id, (string?)kept["id"]);
+        Assert.AreEqual("disk", File.ReadAllText(Path.Join(Machines, "Kept", "Disks", "blank.dsk")));
+        Assert.IsFalse(Directory.Exists(Path.Join(library.RecentFolder, id)));
+        Assert.AreEqual(0, Array(library.List([])["recent"]).Count);
+
+        Assert.ThrowsExactly<ArgumentException>(() => library.Keep(new JsonObject
+        {
+            ["path"] = (string?)kept["path"],
+        }));
+
+    }
+
+    /// <summary>
+    ///  A star is kept by the machine's id in the roaming settings, keeping what else they hold; a settings file that is
+    ///  not JSON is left alone.
+    /// </summary>
+    [TestMethod]
+    public void StarsAreKeptInTheRoamingSettings()
+    {
+        RetrocorePlaces places = Places;
+        MachineLibrary library = new(places);
+        Directory.CreateDirectory(Path.GetDirectoryName(places.Settings) ?? _root);
+        File.WriteAllText(places.Settings, """{ "desktop": { "theme": "dark" } }""");
+        JsonObject made = library.Create(new JsonObject { ["name"] = "Work", ["machine"] = "apple2-iiplus" });
+
+        library.Star(new JsonObject { ["id"] = (string?)made["id"], ["starred"] = true });
+        Assert.IsTrue((bool?)library.List([])["dataFolders"]?[0]?["machines"]?[0]?["starred"]);
+        JsonNode? settings = JsonNode.Parse(File.ReadAllText(places.Settings));
+        Assert.AreEqual("dark", (string?)settings?["desktop"]?["theme"]);
+
+        library.Star(new JsonObject { ["id"] = (string?)made["id"], ["starred"] = false });
+        Assert.IsFalse((bool?)library.List([])["dataFolders"]?[0]?["machines"]?[0]?["starred"]);
+
+        File.WriteAllText(places.Settings, "not json");
+        Assert.ThrowsExactly<InvalidDataException>(() => library.Star(new JsonObject
+        {
+            ["id"] = (string?)made["id"],
+        }));
+
+        Assert.AreEqual("not json", File.ReadAllText(places.Settings));
+    }
+
+    /// <summary>
+    ///  Given files are listed once, apart from the data folders' and the quick starts'; one that cannot be read says
+    ///  why; and a data folder locations.json names that is not there is listed as missing.
+    /// </summary>
+    [TestMethod]
+    public void TheListGivesEachMachineOnce()
+    {
+        RetrocorePlaces places = Places;
+        MachineLibrary library = new(places);
+        string inFolder = Text(library.Create(new JsonObject
+        {
+            ["name"] = "Work",
+            ["machine"] = "apple2-iiplus",
+        })["path"]);
+
+        string workspace = Path.Join(_root, "Repo");
+        string own = Path.Join(workspace, "Boot" + MachineFile.Extension);
+        MachineFile.Create("Boot", "apple2-iiplus").Save(own);
+        string broken = Path.Join(workspace, "Broken" + MachineFile.Extension);
+        File.WriteAllText(broken, "{");
+        Locations locations = new();
+        locations.DataFolders.Add(new DataFolderLocation(Path.Join(_root, "NAS")));
+        Directory.CreateDirectory(places.LocalData);
+        locations.Save(places.LocationsFile);
+
+        JsonObject list = library.List(new JsonObject
+        {
+            ["files"] = new JsonArray(own, inFolder, broken, own),
+        });
+
+        JsonArray files = Array(list["files"]);
+        Assert.AreEqual(2, files.Count);
+        Assert.AreEqual("Boot", (string?)files[0]?["name"]);
+        Assert.IsNotNull((string?)files[1]?["problem"]);
+        Assert.AreEqual(2, Array(list["dataFolders"]).Count);
+        Assert.IsTrue((bool?)list["dataFolders"]?[1]?["missing"]);
+    }
+
+    /// <summary>
+    ///  A machine's name becomes a file name every system takes.
+    /// </summary>
+    /// <param name="name">The machine's name.</param>
+    /// <param name="expected">Its file name.</param>
+    [TestMethod]
+    [DataRow("Work", "Work")]
+    [DataRow("A/B: C?", "A_B_ C_")]
+    [DataRow("Trailing. ", "Trailing")]
+    [DataRow("con", "con_")]
+    [DataRow("COM1.disk", "COM1.disk_")]
+    [DataRow("...", "Machine")]
+    public void NamesBecomeFileNames(string name, string expected) => Assert.AreEqual(expected, MachineLibrary.FileName(name));
+}

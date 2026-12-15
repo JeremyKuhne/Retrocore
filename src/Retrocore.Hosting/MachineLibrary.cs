@@ -1,0 +1,567 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Hosting.Project;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  The machines a host can list and keep: the machine files in the data folders' <c>Machines</c>, any others it is
+///  given (a workspace's), and the recent quick starts in local data's <c>Recent</c>; with the ones starred.
+/// </summary>
+/// <remarks>
+///  <para>
+///   A data folder keeps one folder per machine, with the machine file inside named as the folder is:
+///   <c>Machines\Work\Work.machine.retrocore</c>. A quick start is a machine file of its own in
+///   <c>Recent\&lt;id&gt;\</c>, so it launches, keeps its journal and is shown as any machine is, without filling the
+///   folder people browse and back up; the last <see cref="RecentCount"/> are kept, and besides them any whose journal
+///   keeps anything. <b>Save as Machine</b> moves one into a data folder. A machine is starred by its id in
+///   the roaming settings (<see cref="SharedSettings"/>).
+///  </para>
+///  <para>
+///   The language server answers <c>retrocore/machines/list</c>, <c>create</c>, <c>update</c>, <c>keep</c>,
+///   <c>used</c> and <c>star</c> with these, for the extension's Machines view.
+///  </para>
+/// </remarks>
+internal sealed class MachineLibrary
+{
+    /// <summary>
+    ///  The number of recent quick starts kept, besides any whose journals keep something.
+    /// </summary>
+    internal const int RecentCount = 10;
+
+    private readonly RetrocorePlaces _places;
+    private readonly Func<string, bool> _keeps;
+
+    /// <summary>
+    ///  Initializes the machines of a user's places.
+    /// </summary>
+    /// <param name="places">The places.</param>
+    /// <param name="keeps">
+    ///  Whether a machine's recovery journal may keep anything, by its id; <see cref="RecoveryJournal.Keeps"/> unless
+    ///  a test gives its own.
+    /// </param>
+    internal MachineLibrary(RetrocorePlaces places, Func<string, bool>? keeps = null)
+    {
+        _places = places;
+        _keeps = keeps ?? RecoveryJournal.Keeps;
+    }
+
+    /// <summary>
+    ///  Gets the machines of this PC's user.
+    /// </summary>
+    internal static MachineLibrary Current { get; } = new(RetrocorePlaces.Current);
+
+    /// <summary>
+    ///  Gets the folder of the recent quick starts, in local data.
+    /// </summary>
+    internal string RecentFolder => Path.Join(_places.LocalData, "Recent");
+
+    /// <summary>
+    ///  Lists the machines: each data folder's, the given files, and the recent quick starts, newest first.
+    /// </summary>
+    /// <param name="args">
+    ///  <c>files</c>, other machine files to list, as a workspace's; any that is in a data folder or is a recent quick
+    ///  start is listed there only.
+    /// </param>
+    /// <returns>
+    ///  <c>dataFolders</c>, each with its <c>path</c>, whether it is the <c>default</c>, whether it is <c>missing</c>
+    ///  (a folder <c>locations.json</c> names that is not there, as a NAS offline) and its <c>machines</c>;
+    ///  <c>files</c>; <c>recent</c>; and <c>locationsError</c> when <c>locations.json</c> cannot be read. Each machine is
+    ///  as <see cref="Entry"/> gives it.
+    /// </returns>
+    internal JsonObject List(JsonObject args)
+    {
+        JsonObject answer = [];
+        Locations locations = ReadLocations(answer);
+        HashSet<string> starred = SharedSettings.Starred(_places.Settings);
+        HashSet<string> listed = [with(PathComparer)];
+
+        string defaultFolder = Path.GetFullPath(_places.DefaultDataFolder(locations));
+        List<(string Path, bool IsDefault)> folders = [(defaultFolder, true)];
+        foreach (DataFolderLocation location in locations.DataFolders)
+        {
+            string full = Path.GetFullPath(location.Path);
+            if (!folders.Any(folder => PathComparer.Equals(folder.Path, full))) { folders.Add((full, false)); }
+        }
+
+        JsonArray dataFolders = [];
+        foreach ((string folder, bool isDefault) in folders)
+        {
+            // By name, as people read them, rather than by path.
+            List<JsonObject> found = [];
+            foreach (string file in MachineFiles(Path.Join(folder, "Machines"), depth: 1))
+            {
+                listed.Add(file);
+                found.Add(Entry(file, starred));
+            }
+
+            JsonArray machines = [.. found
+                .OrderBy(entry => (string?)entry["name"] ?? Path.GetFileName((string?)entry["path"]), StringComparer.CurrentCultureIgnoreCase)
+                .Select(entry => (JsonNode)entry)];
+
+            dataFolders.Add((JsonNode)new JsonObject
+            {
+                ["path"] = folder,
+                ["default"] = isDefault,
+                ["missing"] = !isDefault && !Directory.Exists(folder),
+                ["machines"] = machines,
+            });
+        }
+
+        JsonArray recent = [];
+        foreach (string file in RecentFiles())
+        {
+            listed.Add(file);
+            recent.Add((JsonNode)Entry(file, starred));
+        }
+
+        JsonArray files = [];
+        foreach (JsonNode? node in args["files"] as JsonArray ?? [])
+        {
+            if (node is JsonValue value && value.TryGetValue(out string? given) && !string.IsNullOrWhiteSpace(given))
+            {
+                string file = Path.GetFullPath(given);
+                if (listed.Add(file)) { files.Add((JsonNode)Entry(file, starred)); }
+            }
+        }
+
+        answer["dataFolders"] = dataFolders;
+        answer["files"] = files;
+        answer["recent"] = recent;
+        return answer;
+    }
+
+    /// <summary>
+    ///  Makes a machine file: a new machine in a data folder, or a quick start among the recent ones.
+    /// </summary>
+    /// <param name="args">
+    ///  <c>name</c>; <c>machine</c>, its catalog machine; and as wanted <c>description</c>, <c>options</c>, <c>run</c>
+    ///  and <c>machineState</c>, as a machine file has them; <c>id</c>, to keep a recovery id the machine had; and
+    ///  <c>recent</c>, for a quick start, or <c>folder</c>, a <c>Machines</c> folder to make it in, else the default
+    ///  data folder's.
+    /// </param>
+    /// <returns>The machine, as <see cref="Entry"/> gives it.</returns>
+    /// <exception cref="ArgumentException">The name, machine, id, run or folder is not one.</exception>
+    /// <exception cref="IOException">The file cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
+    internal JsonObject Create(JsonObject args)
+    {
+        string name = args.String("name") is { } given && !string.IsNullOrWhiteSpace(given)
+            ? given.Trim()
+            : throw new ArgumentException("A machine needs a name.");
+
+        string machine = args.String("machine") ?? throw new ArgumentException("A machine needs its catalog machine.");
+        MachineFile file = args.String("id") is { } id
+            ? MachineFile.Create(name, machine, id)
+            : MachineFile.Create(name, machine);
+
+        if (args.String("description") is { } description && !string.IsNullOrWhiteSpace(description))
+        {
+            file.Description = description.Trim();
+        }
+
+        Apply(file, args);
+        string path;
+        if (args.Bool("recent") == true)
+        {
+            string folder = Path.Join(RecentFolder, file.Id);
+            if (Directory.Exists(folder))
+            {
+                throw new ArgumentException($"There is already a quick start with the id {file.Id}.");
+            }
+
+            path = Path.Join(folder, FileName(name) + MachineFile.Extension);
+        }
+        else
+        {
+            string machines = args.FullPath("folder") ?? Path.Join(DefaultDataFolder(), "Machines");
+            path = NewMachinePath(machines, name);
+        }
+
+        file.Save(path);
+        if (args.Bool("recent") == true) { TrimRecent(); }
+        return Entry(path, SharedSettings.Starred(_places.Settings));
+    }
+
+    /// <summary>
+    ///  Changes a machine file: its name, description, setup or cards and media. A new name renames the file, and its
+    ///  folder too when the folder is named as the file was.
+    /// </summary>
+    /// <param name="args">
+    ///  <c>path</c>, the file; and as wanted <c>name</c>, <c>description</c> (null or empty for none), <c>machine</c>,
+    ///  <c>options</c>, <c>run</c> (null for none) and <c>machineState</c>.
+    /// </param>
+    /// <returns>The machine, as <see cref="Entry"/> gives it, with its path as it is now.</returns>
+    /// <exception cref="ArgumentException">A value is not one, or the new name's file or folder is taken.</exception>
+    /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
+    /// <exception cref="InvalidOperationException">The file is of a newer format than this version writes.</exception>
+    /// <exception cref="IOException">The file cannot be read, written or renamed.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be read, written or renamed.</exception>
+    internal JsonObject Update(JsonObject args)
+    {
+        string path = args.FullPath("path") ?? throw new ArgumentException("Which machine file?");
+        MachineFile file = MachineFile.Read(path);
+        string oldName = file.Name;
+        if (args.String("name") is { } name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) { throw new ArgumentException("A machine needs a name."); }
+            file.Name = name.Trim();
+        }
+
+        if (args.ContainsKey("description"))
+        {
+            file.Description = args.String("description") is { } description && !string.IsNullOrWhiteSpace(description)
+                ? description.Trim()
+                : null;
+        }
+
+        if (args.String("machine") is { } machine)
+        {
+            if (CatalogMachine.Find(machine) is null)
+            {
+                throw new ArgumentException($"There is no machine '{machine}'.");
+            }
+
+            file.Machine = machine;
+        }
+
+        Apply(file, args);
+        string renamed = file.Name == oldName ? path : RenamedPath(path, file.Name);
+        file.Save(path);
+        if (renamed != path) { renamed = Rename(path, renamed); }
+        return Entry(renamed, SharedSettings.Starred(_places.Settings));
+    }
+
+    /// <summary>
+    ///  Saves a recent quick start as a machine: moves its folder, with all it holds, into a data folder's
+    ///  <c>Machines</c>, named for it. Its id, and so its journal, stays.
+    /// </summary>
+    /// <param name="args">
+    ///  <c>path</c>, the quick start's machine file; and as wanted <c>name</c>, a name to give it, and <c>folder</c>, a
+    ///  <c>Machines</c> folder to move it into, else the default data folder's.
+    /// </param>
+    /// <returns>The machine, as <see cref="Entry"/> gives it, at its new path.</returns>
+    /// <exception cref="ArgumentException">The file is not a recent quick start, or the name is empty.</exception>
+    /// <exception cref="InvalidDataException">The file cannot be read as a machine file.</exception>
+    /// <exception cref="IOException">The machine cannot be moved.</exception>
+    /// <exception cref="UnauthorizedAccessException">The machine cannot be moved.</exception>
+    internal JsonObject Keep(JsonObject args)
+    {
+        string path = args.FullPath("path") ?? throw new ArgumentException("Which quick start?");
+        string from = Path.GetDirectoryName(path) ?? "";
+        if (!PathComparer.Equals(Path.GetDirectoryName(from) ?? "", Path.GetFullPath(RecentFolder)))
+        {
+            throw new ArgumentException($"{path} is not a recent quick start.");
+        }
+
+        MachineFile file = MachineFile.Read(path);
+        if (args.String("name") is { } name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) { throw new ArgumentException("A machine needs a name."); }
+            file.Name = name.Trim();
+            file.Save(path);
+        }
+
+        string machines = args.FullPath("folder") ?? Path.Join(DefaultDataFolder(), "Machines");
+        string target = NewMachinePath(machines, file.Name);
+        string folder = FolderOf(target);
+        MoveFolder(from, folder);
+        string moved = Path.Join(folder, Path.GetFileName(path));
+        if (!PathComparer.Equals(moved, target)) { File.Move(moved, target); }
+        return Entry(target, SharedSettings.Starred(_places.Settings));
+    }
+
+    /// <summary>
+    ///  Marks a recent quick start as started now, so it is the newest and the last to go.
+    /// </summary>
+    /// <param name="args"><c>path</c>, its machine file; any other file is left alone.</param>
+    /// <returns>Whether it is a recent quick start.</returns>
+    internal JsonObject Used(JsonObject args)
+    {
+        string? path = args.FullPath("path");
+        string? folder = path is null ? null : Path.GetDirectoryName(path);
+        bool recent = folder is not null
+            && PathComparer.Equals(Path.GetDirectoryName(folder) ?? "", Path.GetFullPath(RecentFolder))
+            && Directory.Exists(folder);
+
+        if (recent && folder is not null) { Directory.SetLastWriteTimeUtc(folder, DateTime.UtcNow); }
+        return new JsonObject { ["recent"] = recent };
+    }
+
+    /// <summary>
+    ///  Stars a machine, or takes its star away, by its id.
+    /// </summary>
+    /// <param name="args"><c>id</c>, the machine's; and <c>starred</c>.</param>
+    /// <returns>The ids starred now.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    /// <exception cref="InvalidDataException">The settings file is not JSON, so it is left alone.</exception>
+    /// <exception cref="IOException">The settings file cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The settings file cannot be written.</exception>
+    internal JsonObject Star(JsonObject args)
+    {
+        string id = args.String("id") is { } given && RecoveryJournal.IsId(given)
+            ? given
+            : throw new ArgumentException("A machine's id is letters, digits, - and _, at most 64.");
+
+        SharedSettings.Star(_places.Settings, id, args.Bool("starred") ?? true);
+        return new JsonObject
+        {
+            ["starred"] = new JsonArray([.. SharedSettings.Starred(_places.Settings).Order().Select(entry => (JsonNode)entry)]),
+        };
+    }
+
+    /// <summary>
+    ///  Gets a machine as a list gives it: the file's own keys but its <c>format</c>, with its <c>path</c>, whether it
+    ///  is <c>starred</c>, and whether it is <c>readOnly</c>, of a newer format; or, for a file that cannot be read,
+    ///  its <c>path</c> and the <c>problem</c>.
+    /// </summary>
+    /// <param name="path">The machine file.</param>
+    /// <param name="starred">The ids starred.</param>
+    /// <returns>The machine.</returns>
+    internal static JsonObject Entry(string path, HashSet<string> starred)
+    {
+        MachineFile file;
+        try
+        {
+            file = MachineFile.Read(path);
+        }
+        catch (Exception exception)
+            when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return new JsonObject { ["path"] = path, ["problem"] = exception.Message };
+        }
+
+        JsonObject entry = JsonNode.Parse(file.ToText()) as JsonObject ?? [];
+        entry.Remove("format");
+        entry["path"] = path;
+        entry["starred"] = starred.Contains(file.Id);
+        if (file.IsReadOnly) { entry["readOnly"] = true; }
+        return entry;
+    }
+
+    // Paths compare as the system's file names do.
+    private static StringComparer PathComparer { get; } =
+        LaunchMedia.PathComparison == StringComparison.OrdinalIgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    // The setup and state a request gives, over the file's.
+    private static void Apply(MachineFile file, JsonObject args)
+    {
+        if (args.ContainsKey("options"))
+        {
+            file.Options = args["options"] is JsonObject options && options.Count != 0
+                ? (JsonObject)options.DeepClone()
+                : null;
+        }
+
+        if (args.ContainsKey("run"))
+        {
+            file.Run = args["run"] is JsonObject run ? MachineRun.Read(run) : null;
+        }
+
+        if (args["machineState"] is JsonObject state)
+        {
+            file.State = (JsonObject)state.DeepClone();
+        }
+    }
+
+    // locations.json, or none when it cannot be read, which the answer says.
+    private Locations ReadLocations(JsonObject? answer = null)
+    {
+        try
+        {
+            return Locations.Load(_places.LocationsFile);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            answer?["locationsError"] = exception.Message;
+            return new Locations();
+        }
+    }
+
+    private string DefaultDataFolder() => Path.GetFullPath(_places.DefaultDataFolder(ReadLocations()));
+
+    // The machine files in a folder and the folders in it, by name; none when it is not there.
+    private static IEnumerable<string> MachineFiles(string folder, int depth)
+    {
+        if (!Directory.Exists(folder)) { return []; }
+        EnumerationOptions options = new()
+        {
+            RecurseSubdirectories = depth > 0,
+            MaxRecursionDepth = depth,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+        };
+
+        return Directory.EnumerateFiles(folder, "*" + MachineFile.Extension, options)
+            .Select(Path.GetFullPath)
+            .Order(StringComparer.OrdinalIgnoreCase);
+    }
+
+    // The recent quick starts' files, newest first.
+    private IEnumerable<string> RecentFiles() => RecentFolders()
+        .Select(folder => MachineFiles(folder, depth: 0).FirstOrDefault())
+        .OfType<string>();
+
+    // The recent quick starts' folders, newest first.
+    private IEnumerable<string> RecentFolders()
+    {
+        if (!Directory.Exists(RecentFolder)) { return []; }
+        return new DirectoryInfo(RecentFolder).EnumerateDirectories()
+            .OrderByDescending(folder => folder.LastWriteTimeUtc)
+            .Select(folder => folder.FullName);
+    }
+
+    // Lets the oldest quick starts go past the last RecentCount; those whose journals keep anything wait, and do not
+    // count, until saved or discarded.
+    private void TrimRecent()
+    {
+        int kept = 0;
+        foreach (string folder in RecentFolders())
+        {
+            string? id = MachineFiles(folder, depth: 0).FirstOrDefault() is { } file ? IdOf(file) : null;
+            if (id is null || _keeps(id) || ++kept <= RecentCount) { continue; }
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // One in use, as a running quick start's, goes on a later start.
+            }
+        }
+    }
+
+    // A machine file's id, or null when it cannot be read: one that cannot be read is kept, as it may be one's only copy.
+    private static string? IdOf(string file)
+    {
+        try
+        {
+            return MachineFile.Read(file).Id;
+        }
+        catch (Exception exception)
+            when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Gets a machine's name as a file or folder name: characters some system's file names do not take become
+    ///  <c>_</c>, the ends Windows drops go, and a name Windows keeps for a device gains a <c>_</c>.
+    /// </summary>
+    /// <param name="name">The machine's name.</param>
+    /// <returns>The file name, without the extension.</returns>
+    internal static string FileName(string name)
+    {
+        char[] invalid = [.. Path.GetInvalidFileNameChars(), '<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+        string safe = new([.. name.Trim().Select(character => invalid.Contains(character) || char.IsControl(character) ? '_' : character)]);
+        safe = safe.TrimEnd('.', ' ');
+        if (safe.Length == 0) { return "Machine"; }
+
+        // Windows keeps these names for devices, with or without an extension.
+        string device = safe.Split('.')[0].ToUpperInvariant();
+        return device is "CON" or "PRN" or "AUX" or "NUL" || (device.Length == 4 && device[..3] is "COM" or "LPT" && char.IsAsciiDigit(device[3]))
+            ? safe + "_"
+            : safe;
+    }
+
+    // A new machine's file in a Machines folder: in a folder named for it, numbered when that is taken.
+    private static string NewMachinePath(string machines, string name)
+    {
+        string baseName = FileName(name);
+        string folderName = baseName;
+        for (int count = 2; Directory.Exists(Path.Join(machines, folderName)) || File.Exists(Path.Join(machines, folderName)); count++)
+        {
+            folderName = $"{baseName} {count}";
+        }
+
+        return Path.Join(machines, folderName, folderName + MachineFile.Extension);
+    }
+
+    // Where a renamed machine's file goes: beside it, named for it; and its folder renamed too when named as the file was,
+    // outside the recent quick starts, which are named by id.
+    private string RenamedPath(string path, string name)
+    {
+        string folder = FolderOf(path);
+        string stem = Path.GetFileName(path)[..^MachineFile.Extension.Length];
+        string newStem = FileName(name);
+        bool recent = PathComparer.Equals(Path.GetDirectoryName(folder) ?? "", Path.GetFullPath(RecentFolder));
+        string newFolder = !recent && PathComparer.Equals(Path.GetFileName(folder), stem)
+            ? Path.Join(Path.GetDirectoryName(folder), newStem)
+            : folder;
+
+        string renamed = Path.Join(newFolder, newStem + MachineFile.Extension);
+
+        // A new name that differs only in case is the same file and folder on Windows and macOS.
+        bool taken = PathComparer.Equals(newFolder, folder)
+            ? File.Exists(renamed) && !PathComparer.Equals(renamed, path)
+            : Directory.Exists(newFolder) || File.Exists(newFolder);
+
+        if (taken) { throw new ArgumentException($"There is already a machine at {renamed}; choose another name."); }
+        return renamed;
+    }
+
+    // Renames a machine's file, then its folder; gives where the file is now.
+    private static string Rename(string path, string renamed)
+    {
+        string folder = FolderOf(path);
+        string newFolder = FolderOf(renamed);
+        string inFolder = Path.Join(folder, Path.GetFileName(renamed));
+        File.Move(path, inFolder);
+        if (!string.Equals(folder, newFolder, StringComparison.Ordinal))
+        {
+            try
+            {
+                Directory.Move(folder, newFolder);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The folder is in use or cannot be renamed: the file keeps its old name too, so the two stay alike.
+                File.Move(inFolder, path);
+                throw;
+            }
+        }
+
+        return renamed;
+    }
+
+    // The folder a full path is in.
+    private static string FolderOf(string path) =>
+        Path.GetDirectoryName(path) ?? throw new ArgumentException($"{path} is not in a folder.");
+
+    // Moves a folder with all it holds, copying across volumes, as local data and a data folder may be on two drives.
+    private static void MoveFolder(string from, string to)
+    {
+        Directory.CreateDirectory(FolderOf(to));
+        try
+        {
+            Directory.Move(from, to);
+            return;
+        }
+        catch (IOException) when (!Directory.Exists(to) && Path.GetPathRoot(from) != Path.GetPathRoot(to))
+        {
+            // Another volume: copied, then the quick start's folder goes.
+        }
+
+        Copy(from, to);
+        Directory.Delete(from, recursive: true);
+
+        static void Copy(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (string file in Directory.EnumerateFiles(from))
+            {
+                File.Copy(file, Path.Join(to, Path.GetFileName(file)));
+            }
+
+            foreach (string folder in Directory.EnumerateDirectories(from))
+            {
+                Copy(folder, Path.Join(to, Path.GetFileName(folder)));
+            }
+        }
+    }
+}

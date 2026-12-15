@@ -469,12 +469,12 @@ internal sealed partial class MachineFile
     ///  it.
     /// </param>
     /// <returns>
-    ///  Whether the file's own entries changed, for an image found by its hash, so the file is to be written.
+    ///  The drives whose image was found by its hash, whose own entries changed, so the file is to be written.
     /// </returns>
-    internal bool PlaceMedia(JsonObject launch, MediaReferences references, List<string> problems)
+    internal List<string> PlaceMedia(JsonObject launch, MediaReferences references, List<string> problems)
     {
-        if (launch["machineState"]?["media"] is not JsonObject media) { return false; }
-        bool moved = false;
+        List<string> moved = [];
+        if (launch["machineState"]?["media"] is not JsonObject media) { return moved; }
         foreach (string drive in media.Select(pair => pair.Key).ToList())
         {
             if (media[drive] is not JsonObject entry) { continue; }
@@ -496,7 +496,7 @@ internal sealed partial class MachineFile
             if (place.Moved is { } inside && State?["media"]?[drive] is JsonObject own)
             {
                 own["path"] = inside;
-                moved = true;
+                moved.Add(drive);
                 problems.Add($"{drive}: its image was not at its path in its library, and was found by its hash at {inside}.");
             }
         }

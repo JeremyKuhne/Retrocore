@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.IO.Enumeration;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -177,19 +178,23 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
     internal List<string> FindByHash(string sha256, string extension)
     {
         List<string> found = [];
-        IEnumerable<string> files;
         try
         {
-            files = Directory.EnumerateFiles(Root, "*", new EnumerationOptions
+            // Not past a link or junction, which can loop; OneDrive's folders are reparse points too, with no target.
+            FileSystemEnumerable<string> files = new(
+                Root,
+                (ref FileSystemEntry entry) => entry.ToFullPath(),
+                new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    IgnoreInaccessible = true,
+                    AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | InTheCloud,
+                })
             {
-                RecurseSubdirectories = true,
-                IgnoreInaccessible = true,
-
-                // Not ReparsePoint: OneDrive's files and folders are reparse points even once their bytes are on the PC.
-                // A link that loops ends at the depth.
-                MaxRecursionDepth = 32,
-                AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | InTheCloud,
-            });
+                ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
+                ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+                    (entry.Attributes & FileAttributes.ReparsePoint) == 0 || new DirectoryInfo(entry.ToFullPath()).LinkTarget is null,
+            };
 
             foreach (string file in files)
             {

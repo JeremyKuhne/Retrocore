@@ -135,8 +135,8 @@ internal static class OffMachine
 
     // Builds the machine with its saved cards and media, and the disks its recovery journal kept from its last run,
     // acts on it, and describes it, with media's answer. A change commits the journal, so a disk saved or let go
-    // leaves it; describing only looks, but that a machine file's library image found by its hash is written into the
-    // file (MachineFileStart.From).
+    // leaves it; describing only looks, except that a machine file's library image found by its hash is written into
+    // the file (MachineFileStart.From).
     private static JsonObject With(JsonObject parameters, Func<IDebugTarget, JsonObject?> act, bool changes)
     {
         JsonObject configuration = parameters["configuration"] as JsonObject ?? throw new ArgumentException("configuration is required: the machine's launch arguments.");

@@ -196,7 +196,8 @@ internal sealed class MediaReferences
 
     /// <summary>
     ///  Gets a relative path a machine file gives with this system's separator, as a file written on Windows may give
-    ///  <c>\</c> between folders, which is a character of a name on Linux and macOS.
+    ///  <c>\</c> between folders, which is a character of a name on Linux and macOS: a machine file cannot name a file
+    ///  whose name has one.
     /// </summary>
     /// <param name="path">The relative path.</param>
     /// <returns>The path.</returns>

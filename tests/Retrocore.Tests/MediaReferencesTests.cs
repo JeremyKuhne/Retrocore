@@ -180,6 +180,23 @@ public sealed class MediaReferencesTests
         JsonNode? entry = MachineFile.Read(path).State?["media"]?["disk1"];
         Json(entry).Should().Be($$"""{"library":"Software","path":"Sorted/Arcade/Game (1983).dsk","sha256":"{{sha256}}","lock":true}""");
 
+        // A link back to the library is not followed, so a loop ends.
+        string loop = Path.Join(Software, "Loop");
+        try
+        {
+            Directory.CreateSymbolicLink(loop, Software);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            loop = "";
+        }
+
+        if (loop.Length != 0)
+        {
+            new MediaLibrary("Software", Id: null, Software).FindByHash(sha256, ".dsk").Should().Equal("Sorted/Arcade/Game (1983).dsk");
+            Directory.Delete(loop);
+        }
+
         // Found by its path from then on.
         Launched(path, out problems).Should().Be(moved);
         problems.Should().BeEmpty();

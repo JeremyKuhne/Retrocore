@@ -63,7 +63,8 @@ internal sealed record MachineFileStart(
 
     /// <summary>
     ///  Starts a launch that gives <c>machineFile</c>: reads the file and puts the launch's own options over the
-    ///  file's. The launch adds the debugger's options, such as <c>stopOnEntry</c> and a <c>source</c>; an option that
+    ///  file's, and, for a launch that writes the file, writes into it where an image no longer at its path in its
+    ///  library was found by its hash. The launch adds the debugger's options, such as <c>stopOnEntry</c> and a <c>source</c>; an option that
     ///  shapes the machine other than the file's launch does, such as a <c>sound</c> or <c>disks</c>, wins for this
     ///  launch only. A project launch leaves out the file's run, its target's build giving what runs.
     /// </summary>
@@ -101,7 +102,7 @@ internal sealed record MachineFileStart(
             throw new ArgumentException($"The machine file cannot be launched: {exception.Message}", exception);
         }
 
-        bool moved = file.PlaceMedia(launch, references, problems);
+        List<string> moved = file.PlaceMedia(launch, references, problems);
 
         if (args.String("machine") is { } machine && machine != launch.String("machine"))
         {
@@ -140,7 +141,7 @@ internal sealed record MachineFileStart(
 
         // An image found again in its library by its hash is written into the file at once, so the next launch finds it
         // by its path; once the launch is known to be one, and only by a launch that writes the file.
-        if (moved)
+        if (moved.Count != 0)
         {
             string name = System.IO.Path.GetFileName(path);
             if (start.NotWritten() is { } why)
@@ -151,7 +152,7 @@ internal sealed record MachineFileStart(
             {
                 try
                 {
-                    start.KeepFound(file);
+                    start.KeepFound(file, moved);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
@@ -229,7 +230,7 @@ internal sealed record MachineFileStart(
 
     // Writes the paths a launch found images at by their hash into the file, read again first, as Keep does, so what was
     // changed in it meanwhile, as while the library was searched, stays.
-    private void KeepFound(MachineFile launched)
+    private void KeepFound(MachineFile launched, List<string> moved)
     {
         MachineFile now;
         try
@@ -247,10 +248,10 @@ internal sealed record MachineFileStart(
         }
 
         bool changed = false;
-        foreach ((string drive, JsonNode? entry) in launched.State?["media"] as JsonObject ?? [])
+        foreach (string drive in moved)
         {
             // Only an entry that still names the image's library, with the hash it was found by, takes its new path.
-            if (entry is JsonObject found
+            if (launched.State?["media"]?[drive] is JsonObject found
                 && now.State?["media"]?[drive] is JsonObject own
                 && (string?)own["library"] == (string?)found["library"]
                 && (string?)own["sha256"] == (string?)found["sha256"]

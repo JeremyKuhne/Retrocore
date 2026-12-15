@@ -153,31 +153,45 @@ journal then, and when, by its own clock.
   took this PC's copy and went on). Anything else is left and said. The decision is checked again under
   `journal.lock`, so a session that took the journal meanwhile wins.
 
-What is on disk if the process dies right after each step, and what comes next:
+What is on disk if the process dies right after each step, and what comes next. A copy's files and `unsaved.json`
+are flushed to the disk before it replaces the old one, as the journal's are, so a power cut leaves one or the other.
 
 | Step | Left on disk | Then |
 | --- | --- | --- |
 | Mirror: copy into `Unsaved.<guid>.writing` | `Unsaved` as it was, and a folder nothing reads | the next stop copies again |
-| Mirror: move `Unsaved` to `Unsaved.<guid>.old` | no `Unsaved`; the old copy, this PC's own or taken, in `.old` | the next stop writes a new one; `.old` is left |
-| Mirror: `.old` was not what was seen (a sync meanwhile), before it is moved back | another PC's copy in `.old` only | a known limit: that PC still has its journal and mirrors again |
+| Mirror: move `Unsaved` to `Unsaved.<guid>.old` | no `Unsaved`; the old copy, this PC's own or taken, in `.old` | the next stop writes a new one, one naming nothing when the journal keeps nothing; `.old` is left |
+| Mirror: `.old` was not what was seen (a sync meanwhile), before it is moved back | another PC's copy in `.old` only | a known limit, below |
 | Mirror: move `.writing` to `Unsaved` | the new copy, a leftover `.old`, `shared.json` as before | the copy is of the journal, so current; another PC takes it as usual |
 | Mirror: write `shared.json` | as intended | |
 | Take: write the snapshots into `Media\` | snapshots no journal names | the copy is still pending; the next launch takes it again |
-| Take: move the new `journal.json` in | the journal holds the copy's media; `shared.json` as before | the copy is still pending, and the journal is not at `shared.json`'s revision, so the next launch leaves it and says this PC keeps unsaved media of its own; a stop does not replace a pending copy; both PCs' media are kept |
-| Take: write `shared.json` | the copy taken; the replaced journal's snapshots not yet removed | as intended, with snapshots no journal names |
-| Take: write `session.json` | the session as before, which was not running | the next launch opens the journal as it is |
+| Take: write a clean `session.json` | the session ended cleanly, the journal as it was | the next launch takes the copy again |
+| Take: move the new `journal.json` in, naming the copy it was taken from | the journal holds the copy's media; `shared.json` as before | the next launch finds the journal names the pending copy and keeps that it was taken (`FinishTaking`) |
+| Take: write `shared.json` | as intended, the replaced journal's snapshots perhaps not yet removed | snapshots no journal names are left |
+
+A take that fails without a crash leaves the journal as it was. A launch leaves the copy, and says why, while a session
+has the journal, while a crashed session's media are offered, or when the journal changed under the lock.
 
 Concurrency:
 
 - In one process, one mirror or take of a machine at a time.
 - A take holds `journal.lock`; a mirror does not, so a launch is never kept waiting on a long copy, and instead reads
   `journal.json` before and after copying and starts over when it changed.
-- A mirror writes `shared.json` only while the journal is still at the revision it copied. A take in another process
-  that lands between that check and the write is a **known limit**: `shared.json` then names this PC's copy, the
-  other PC's copy looks pending again, and the next launch leaves it and says so; nothing is lost.
+- A mirror writes `shared.json` only while the journal is still at the revision it copied.
 - A copy that syncs in while a mirror replaces `Unsaved` is caught when the old folder, once moved aside, is not the
   one seen, and moved back; one that arrives after the new copy is in place is the sync's own conflict, which sync
   tools keep as a second file.
+
+Known limits, none of which loses media, as each PC's stay in its journal:
+
+- A take in another process that lands between a mirror's last look at the journal and its `shared.json` leaves
+  `shared.json` naming this PC's copy; the other PC's then looks pending again, and the next launch leaves it and says
+  so. Only a sync conflict can bring this about, as the folder is looked at again after it is moved aside.
+- A mirror that ends between moving a folder that synced in aside and moving it back, or whose move back fails as the
+  sync makes `Unsaved` again, leaves that copy in `Unsaved.<guid>.old`, which the error names. The other PC keeps its
+  journal, and the two PCs then each find the other's copy pending until one saves or discards.
+- Every PC's empty journal has the same revision, so a copy naming nothing may match this PC's `shared.json` and not
+  be taken; and two installs that share local data, as a copied profile, share one PC id and so do not see each
+  other's copies as another PC's.
 
 ## The machine file
 

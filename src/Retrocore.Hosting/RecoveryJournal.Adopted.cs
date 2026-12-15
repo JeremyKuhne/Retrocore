@@ -177,8 +177,15 @@ internal sealed partial class RecoveryJournal
     /// </param>
     /// <returns>
     ///  Whether the journal was made; false when another session has it, it is not as <paramref name="replacing"/>
-    ///  says, or a journal of it that could not be read is still being set aside.
+    ///  says or its session did not end cleanly, or a journal of it that could not be read is still being set aside.
     /// </returns>
+    /// <remarks>
+    ///  <para>
+    ///   The snapshots, then a clean session, then the journal, which names the copy it was taken from, and last that
+    ///   the copy was taken (<see cref="Share"/>): a process that ends before the journal leaves it as it was, and one
+    ///   that ends after it leaves a journal <see cref="FinishTaking"/> knows was taken.
+    ///  </para>
+    /// </remarks>
     /// <exception cref="ArgumentException">The id is not one.</exception>
     /// <exception cref="InvalidDataException">A disk names no medium or kind; nothing is taken.</exception>
     /// <exception cref="IOException">The journal cannot be written; it is left as it was.</exception>
@@ -200,10 +207,16 @@ internal sealed partial class RecoveryJournal
         if (Directory.Exists(Path.Join(folder, PendingAside))) { return false; }
         if (replacing is null ? NamesDisks(journal) : Revision(folder) != replacing) { return false; }
 
+        // Media a crashed session left are offered for recovery first, not replaced.
+        if (replacing is not null && !(Read(session)?["clean"] is JsonValue clean && clean.TryGetValue(out bool ended) && ended))
+        {
+            return false;
+        }
+
         // The snapshots of the journal replaced, let go once the new one is in.
         string[] replaced = replacing is null || Read(journal)?["disks"] is not JsonArray old
             ? []
-            : [.. old.OfType<JsonObject>().Select(FileOf).Where(file => file.Length != 0 && Path.GetFileName(file) == file)];
+            : [.. old.OfType<JsonObject>().Select(FileOf).Where(IsLeaf)];
 
         int next = Directory.EnumerateFiles(Path.Join(folder, MediaFolder))
             .Select(file => Number(Path.GetFileName(file)))
@@ -212,6 +225,7 @@ internal sealed partial class RecoveryJournal
 
         JsonArray entries = [];
         List<string> written = [];
+        string temporary = Path.Join(folder, JournalFile + ".tmp");
         try
         {
             foreach ((JsonObject entry, byte[] snapshot) in disks)
@@ -234,63 +248,84 @@ internal sealed partial class RecoveryJournal
                 entries.Add((JsonNode)copied);
             }
 
-            // The journal first, then that the copy was taken, so it is not taken again: one that ends between the two
-            // leaves the copy not taken, which the next launch says, rather than taken but not in the journal, which a
-            // stop would write over. Taken but not kept so, the journal is put back.
-            byte[]? before = File.Exists(journal) ? File.ReadAllBytes(journal) : null;
-            string temporary = Path.Join(folder, JournalFile + ".tmp");
-            WriteDurably(temporary, Utf8(new JsonObject { ["disks"] = entries }));
-            File.Move(temporary, journal, overwrite: true);
-            try
+            // Ended cleanly, as the session the copies were made after did, so the next launch puts the disks back and
+            // nothing is offered as a crash's.
+            JsonObject stopped = new()
             {
-                Share(id, revision, Revision(folder));
-            }
-            catch
-            {
-                if (before is null)
-                {
-                    File.Delete(journal);
-                }
-                else
-                {
-                    WriteDurably(temporary, before);
-                    File.Move(temporary, journal, overwrite: true);
-                }
+                ["clean"] = true,
+                ["machineFile"] = machineFile,
+                ["ended"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+            };
 
-                throw;
-            }
+            string sessionTemporary = Path.Join(folder, SessionFile + ".tmp");
+            WriteDurably(sessionTemporary, Utf8(stopped));
+            File.Move(sessionTemporary, session, overwrite: true);
+
+            WriteDurably(temporary, Utf8(new JsonObject { ["disks"] = entries, [TakenKey] = revision }));
+            File.Move(temporary, journal, overwrite: true);
         }
         catch
         {
             foreach (string file in written) { TryDelete(file); }
-            TryDelete(Path.Join(folder, JournalFile + ".tmp"));
+            TryDelete(temporary);
             throw;
         }
 
         foreach (string file in replaced) { TryDelete(Path.Join(folder, MediaFolder, file)); }
 
-        // Ended cleanly, as the session the copies were made after did, so the next launch puts the disks back; a
-        // session.json that cannot be written now leaves the journal taken, as the next session writes its own.
-        JsonObject ended = new()
-        {
-            ["clean"] = true,
-            ["machineFile"] = machineFile,
-            ["ended"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
-        };
-
+        // Taken; when that cannot be kept now, the journal says so and the next launch keeps it (FinishTaking).
         try
         {
-            string sessionTemporary = Path.Join(folder, SessionFile + ".tmp");
-            WriteDurably(sessionTemporary, Utf8(ended));
-            File.Move(sessionTemporary, session, overwrite: true);
+            Share(id, revision, Revision(folder));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Taken all the same.
+            // Kept by the next launch.
         }
 
         return true;
     }
+
+    /// <summary>
+    ///  Keeps that a machine's journal was taken from a copy, when the journal says it was and the process that took
+    ///  it ended before it kept so.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <param name="revision">The copy's revision.</param>
+    /// <returns>Whether the journal was taken from it.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    /// <exception cref="IOException">It cannot be kept.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static bool FinishTaking(string id, string revision)
+    {
+        string folder = FolderOf(id);
+        if (!Directory.Exists(folder)) { return false; }
+        using FileStream? held = Take(folder, GlanceMilliseconds);
+        if (held is null) { return false; }
+        try
+        {
+            if (Read(Path.Join(folder, JournalFile)) is not { } journal || Text(journal, TakenKey) != revision)
+            {
+                return false;
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
+
+        Share(id, revision, Revision(folder));
+        return true;
+    }
+
+    /// <summary>
+    ///  Gets whether a name is a file's alone, in the folder it is named in: not empty, <c>.</c> or <c>..</c>, and
+    ///  with no folder.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsLeaf(string name) =>
+        name.Length != 0 && name is not ("." or "..") && Path.GetFileName(name) == name;
 
     /// <summary>
     ///  Gets the revision of a journal's <c>journal.json</c>, as <see cref="Revision()"/> gives it.

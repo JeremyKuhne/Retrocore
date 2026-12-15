@@ -47,8 +47,8 @@ public sealed class UnsavedMirrorTests
 
     /// <summary>
     ///  A clean stop's changed disk is copied beside the machine file, with its image's reference; its folder copied to
-    ///  a PC with no journal for it starts with the disk changed, and only once; a copy not yet taken is left alone, and
-    ///  one taken is not copied back until it changes.
+    ///  a PC with no journal for it starts with the disk changed, and only once, even when the launch ended before it
+    ///  kept that it took it; a copy not yet taken is left alone.
     /// </summary>
     [TestMethod]
     public void ACopiedMachineStartsWithItsUnsavedMedia()
@@ -76,6 +76,13 @@ public sealed class UnsavedMirrorTests
 
         MachineFileStart start = MachineFileStart.From(new JsonObject { ["machineFile"] = copied }, Folders);
         start.Problems.Should().Contain(problem => problem.Contains("taken from its Unsaved folder"));
+
+        // A launch that ended before it kept that it took the copy: the next one keeps it, from the journal.
+        File.Delete(Path.Join(RecoveryJournal.FolderFor(id), "shared.json"));
+        MachineFileStart.From(new JsonObject { ["machineFile"] = copied }, Folders).Problems
+            .Should().NotContain(problem => problem.Contains("Unsaved"));
+
+        RecoveryJournal.Shared(id).Should().NotBeNull();
         RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new InvalidOperationException("The journal is taken.");
         try
         {
@@ -94,9 +101,8 @@ public sealed class UnsavedMirrorTests
         MachineFileStart.From(new JsonObject { ["machineFile"] = copied }, Folders).Problems
             .Should().NotContain(problem => problem.Contains("Unsaved"), "the copy is taken once");
 
-        UnsavedMirror.Mirror(copied, Places).Should().Be("unchanged", "the journal is as the copy it was taken from");
-        Stop(id, copied, Changed(Path.Join(other, "Disks", "game.dsk")));
-        UnsavedMirror.Mirror(copied, Places).Should().Be("mirrored", "this PC's journal is its own once it changes");
+        UnsavedMirror.Mirror(copied, Places).Should().Be("mirrored", "this PC's journal is its own once it ran");
+        UnsavedMirror.Mirror(copied, Places).Should().Be("unchanged");
     }
 
     /// <summary>

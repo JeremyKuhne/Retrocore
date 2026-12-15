@@ -44,6 +44,9 @@ internal sealed partial class RecoveryJournal
 
     // The Unsaved copy this PC last wrote or took for the machine (UnsavedMirror).
     private const string SharedFile = "shared.json";
+
+    // What a journal taken from an Unsaved copy names it by, until the next session commits.
+    private const string TakenKey = "taken";
     private const string MediaFolder = "Media";
 
     private readonly string _folder;

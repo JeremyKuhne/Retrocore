@@ -161,10 +161,14 @@ internal static class UnsavedMirror
 
             // Nothing kept and no copy: nothing to say. A copy there is replaced by one naming nothing, so another PC
             // that took the media lets them go too.
-            if (disks.Count == 0 && existing is null) { return "unchanged"; }
+            if (disks.Count == 0 && existing is null && !Directory.EnumerateDirectories(folder, $"{FolderName}.*.old").Any())
+            {
+                return "unchanged";
+            }
+
             if (existing is not null && Current(existing, id, revision)) { return "unchanged"; }
             if (disks.OfType<JsonObject>().Any(disk => RecoveryJournal.Text(disk, "file") is not { } snapshot
-                || !IsLeaf(snapshot)
+                || !RecoveryJournal.IsLeaf(snapshot)
                 || !File.Exists(Path.Join(journal, "Media", snapshot))))
             {
                 // A snapshot removed by a commit since journal.json was read, to be copied again; or one gone from the
@@ -181,7 +185,7 @@ internal static class UnsavedMirror
                 written["writer"] = pc;
                 written["revision"] = revision;
                 written["base"] = RecoveryJournal.Shared(id)?.Revision;
-                File.WriteAllText(Path.Join(writing, FileName), written.ToJsonString(s_indented));
+                WriteDurably(Path.Join(writing, FileName), System.Text.Encoding.UTF8.GetBytes(written.ToJsonString(s_indented)));
 
                 // A commit meanwhile may have removed a snapshot this copied, or named a newer one: start over.
                 if (RecoveryJournal.RevisionOf(ReadJournal(journal)) != revision || !Clean(journal))
@@ -331,7 +335,17 @@ internal static class UnsavedMirror
         string folder = Path.GetDirectoryName(path) ?? "";
         string unsaved = Path.Join(folder, FolderName);
         if (Read(Path.Join(unsaved, FileName)) is not { } mirror) { return false; }
-        if (MediaReferences.RepositoryOf(folder) is not null || Shared(folder, path)) { return false; }
+        if (MediaReferences.RepositoryOf(folder) is not null || Shared(folder, path))
+        {
+            if (RecoveryJournal.Text(mirror, "id") == id)
+            {
+                problems.Add($"The {FolderName} folder beside the machine is not taken, as the machine is in a git "
+                    + "repository or its folder holds another machine file, which are never copied.");
+            }
+
+            return false;
+        }
+
         string pc;
         try
         {
@@ -348,8 +362,18 @@ internal static class UnsavedMirror
         if (!Pending(mirror, id, pc)) { return false; }
 
         // A session that has the journal, as one relaunching, decides nothing; the next launch looks again.
-        if (RecoveryJournal.InUse(id)) { return false; }
+        if (RecoveryJournal.InUse(id))
+        {
+            problems.Add($"A session has the machine's recovery journal, so the unsaved media in its {FolderName} "
+                + "folder are looked at again at its next launch.");
+
+            return false;
+        }
+
         string revision = RecoveryJournal.Text(mirror, "revision") ?? "";
+
+        // Taken by a launch that ended before it kept so: kept now.
+        if (RecoveryJournal.FinishTaking(id, revision)) { return true; }
 
         // Unsaved media this PC keeps are replaced only when they are those the copy came from, which the other PC
         // took and changed, saved or let go since.
@@ -399,7 +423,14 @@ internal static class UnsavedMirror
 
         try
         {
-            if (!RecoveryJournal.Adopt(id, disks, revision, path, replacing)) { return false; }
+            if (!RecoveryJournal.Adopt(id, disks, revision, path, replacing))
+            {
+                problems.Add($"The machine's recovery journal changed, is in use, has a crashed session's media or is "
+                    + $"being set aside, so the unsaved media in its {FolderName} folder are not taken now.");
+
+                return false;
+            }
+
         }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
@@ -499,8 +530,13 @@ internal static class UnsavedMirror
     {
         try
         {
-            return Directory.EnumerateFiles(folder, "*" + MachineFile.Extension)
-                .Any(other => !string.Equals(Path.GetFullPath(other), path, StringComparison.OrdinalIgnoreCase));
+            EnumerationOptions options = new() { MatchCasing = MatchCasing.CaseInsensitive };
+            StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            return Directory.EnumerateFiles(folder, "*" + MachineFile.Extension, options)
+                .Any(other => !string.Equals(Path.GetFullPath(other), path, comparison));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -530,7 +566,7 @@ internal static class UnsavedMirror
     private static byte[]? CopyOf(string unsaved, JsonObject entry)
     {
         string? copy = RecoveryJournal.Text(entry, "file");
-        if (copy is null || !IsLeaf(copy) || RecoveryJournal.Text(entry, "copySha256") is not { } sha256)
+        if (copy is null || !RecoveryJournal.IsLeaf(copy) || RecoveryJournal.Text(entry, "copySha256") is not { } sha256)
         {
             return null;
         }
@@ -556,19 +592,29 @@ internal static class UnsavedMirror
         foreach (JsonObject disk in disks.OfType<JsonObject>())
         {
             string snapshot = RecoveryJournal.Text(disk, "file") ?? "";
-            if (!IsLeaf(snapshot))
+            if (!RecoveryJournal.IsLeaf(snapshot))
             {
                 throw new FileNotFoundException("A snapshot the journal names is not one.", snapshot);
             }
 
             string name = Name(disk, names);
             string target = Path.Join(writing, name);
-            File.Copy(Path.Join(journal, "Media", snapshot), target);
             JsonObject entry = (JsonObject)disk.DeepClone();
             entry["file"] = name;
-            using (FileStream copied = File.OpenRead(target))
+            using (FileStream from = File.OpenRead(Path.Join(journal, "Media", snapshot)))
+            using (FileStream to = new(target, FileMode.CreateNew, FileAccess.Write))
+            using (IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
             {
-                entry["copySha256"] = Convert.ToHexStringLower(SHA256.HashData(copied));
+                // Hashed as written, and on the disk before the copy replaces the old one, so a power cut leaves one.
+                byte[] buffer = new byte[81920];
+                for (int read; (read = from.Read(buffer)) > 0;)
+                {
+                    to.Write(buffer.AsSpan(0, read));
+                    hash.AppendData(buffer.AsSpan(0, read));
+                }
+
+                to.Flush(flushToDisk: true);
+                entry["copySha256"] = Convert.ToHexStringLower(hash.GetHashAndReset());
             }
 
             if (entry["source"] is JsonObject source
@@ -584,9 +630,6 @@ internal static class UnsavedMirror
 
         return new JsonObject { ["format"] = Format, ["disks"] = entries };
     }
-
-    // Whether a name is a file's alone, in the folder it is named in.
-    private static bool IsLeaf(string name) => name.Length != 0 && name is not ("." or "..") && Path.GetFileName(name) == name;
 
     // A copy's name: its drive, its image's name, and its extension, once in the folder.
     private static string Name(JsonObject disk, HashSet<string> names)
@@ -653,8 +696,8 @@ internal static class UnsavedMirror
             Directory.Move(unsaved, aside);
             if (Seen(aside) != seen)
             {
-                Directory.Move(aside, unsaved);
                 Delete(replacement);
+                MoveBack(aside, unsaved);
                 return false;
             }
         }
@@ -668,15 +711,42 @@ internal static class UnsavedMirror
         {
             Directory.Move(replacement, unsaved);
         }
+        catch (IOException) when (aside is null && Directory.Exists(unsaved))
+        {
+            // One came meanwhile, as another host's copy or a sync's.
+            Delete(replacement);
+            return false;
+        }
         catch
         {
-            if (aside is not null) { Directory.Move(aside, unsaved); }
             Delete(replacement);
+            if (aside is not null) { MoveBack(aside, unsaved); }
             throw;
         }
 
         if (aside is not null) { Delete(aside); }
         return true;
+    }
+
+    // Moves a folder moved aside back as Unsaved, saying where it is when it cannot be, as when a sync made another.
+    private static void MoveBack(string aside, string unsaved)
+    {
+        try
+        {
+            Directory.Move(aside, unsaved);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException($"The {FolderName} folder that was there is left in {aside}.", exception);
+        }
+    }
+
+    // Writes a file and puts it on the disk.
+    private static void WriteDurably(string path, byte[] bytes)
+    {
+        using FileStream stream = new(path, FileMode.CreateNew, FileAccess.Write);
+        stream.Write(bytes);
+        stream.Flush(flushToDisk: true);
     }
 
     private static void Delete(string folder)

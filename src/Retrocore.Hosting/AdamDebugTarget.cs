@@ -17,9 +17,8 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   Without a cartridge the Adam starts SmartWriter; with one it starts the cartridge as a ColecoVision does. Typed
-///   keys go to the keyboard through its 6801, as MAME types them; the display's keys hold the controllers' joysticks
-///   and buttons through <c>retro/joystick</c>, and game controllers hold them as well. A program loads into RAM
-///   wherever the memory map has RAM.
+///   keys go to the keyboard through its 6801, as MAME types them; game controllers hold the hand controllers'
+///   joysticks and buttons, as <c>retro/joystick</c> does. A program loads into RAM wherever the memory map has RAM.
 ///  </para>
 /// </remarks>
 internal sealed partial class AdamDebugTarget
@@ -178,7 +177,8 @@ internal sealed partial class AdamDebugTarget
         int end = address + bytes.Length;
         if (address < 0 || end > 0x10000)
         {
-            throw new ArgumentException($"A program goes in the Adam's 64K; it is at ${address:X}-${end - 1:X}.");
+            throw new ArgumentException(
+                $"A program goes in the Adam's 64K, $0000-$FFFF; its {bytes.Length} bytes at {address} don't fit.");
         }
 
         for (int index = 0; index < bytes.Length; index++)
@@ -242,8 +242,13 @@ internal sealed partial class AdamDebugTarget
             "ROM",
             "SmartWriter (24K), EOS (16K), OS7 (8K)",
             "MAME's dumps from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder: "
-                + "SmartWriter and EOS revision 57, and the ADAMnet master's and keyboard's 6801 firmware."),
-        new("memory", "Memory", "64 KB of RAM, 16 KB of video RAM", "The memory map register picks what each 32K holds."),
+                + "SmartWriter and EOS revision 57, and the ADAMnet master's and keyboard's 6801 "
+                + "firmware."),
+        new(
+            "memory",
+            "Memory",
+            "64 KB of RAM, 16 KB of video RAM",
+            "The memory map register picks what each 32K holds."),
         new("network", "ADAMnet", "Master 6801, keyboard 6801", "Each device's 6801 runs its own firmware, at 1 MHz."),
         new(
             "cartridge",
@@ -261,7 +266,8 @@ internal sealed partial class AdamDebugTarget
             "joysticks",
             "Controllers",
             _input.Text(),
-            "The hand controllers, on the display's keys or game controllers (a right stick turns its port's spinner).")
+            "The hand controllers, on game controllers (a right stick turns its port's spinner); the display's "
+                + "keys type on the keyboard.")
     ];
 
     /// <inheritdoc/>

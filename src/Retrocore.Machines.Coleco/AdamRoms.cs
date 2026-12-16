@@ -85,7 +85,8 @@ public sealed class AdamRoms
     /// </summary>
     /// <param name="directory">The folder.</param>
     /// <returns>The ROMs.</returns>
-    /// <exception cref="ArgumentException">A dump is missing or has the wrong size.</exception>
+    /// <exception cref="FileNotFoundException">A dump is missing.</exception>
+    /// <exception cref="ArgumentException">A dump has the wrong size.</exception>
     public static AdamRoms Load(string directory)
     {
         byte[] Rom(string set, string name)
@@ -96,7 +97,9 @@ public sealed class AdamRoms
                 if (File.Exists(path)) { return File.ReadAllBytes(path); }
             }
 
-            throw new ArgumentException($"There is no {name} in {directory} or its {set} folder.", nameof(directory));
+            throw new FileNotFoundException(
+                $"There is no {name} in {directory} or its {set} folder.",
+                Path.Join(directory, set, name));
         }
 
         return new(

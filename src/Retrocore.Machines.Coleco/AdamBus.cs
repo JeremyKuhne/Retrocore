@@ -154,7 +154,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Gets what an address reaches now, as the memory map register and EOS's enable set it.
+    ///  Gets what an address reaches now, as the memory map register and the reset (game or computer) set it.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>

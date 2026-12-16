@@ -45,7 +45,7 @@ public sealed class AdamDebugTargetTests
                 ["controllers"] = false
             }))
             {
-                target.Machine.Bus.GameMode.Should().BeTrue("the cartridge starts as the cartridge reset switch has it");
+                target.Machine.Bus.GameMode.Should().BeTrue("it starts as the cartridge reset switch has it");
                 target.Peek(0x0000).Should().Be(0x0F, "OS7 is at $0000");
                 target.Peek(0x8000).Should().Be(0x55);
                 target.CartridgeName.Should().Be("game.col");
@@ -56,7 +56,8 @@ public sealed class AdamDebugTargetTests
             sdk.Should().Throw<ArgumentException>().WithMessage("The SDK has no source of the Adam's ROMs*");
             File.Delete(Path.Join(folder, "adam_kb", "keyboard.u2"));
             Action missing = () => Launch(folder);
-            missing.Should().Throw<ArgumentException>().WithMessage("*keyboard.u2*");
+            missing.Should().Throw<ArgumentException>()
+                .WithMessage("keyboard.u2 is missing; romDirectory needs MAME's adam*");
         }
         finally
         {
@@ -118,8 +119,8 @@ public sealed class AdamDebugTargetTests
 
     /// <summary>
     ///  Creates a folder of synthetic dumps by MAME's names, in its <c>adam</c> and <c>adam_kb</c> folders: OS7 starts
-    ///  with <c>$0F</c>, SmartWriter spins at <c>$0000</c>, EOS's first half ends <c>$E3</c> and its second starts <c>$E2</c>, and the
-    ///  6801s spin.
+    ///  with <c>$0F</c>, SmartWriter starts <c>$51</c> and spins at <c>$0001</c>, EOS's first half ends <c>$E3</c>
+    ///  and its second starts <c>$E2</c>, and the 6801s spin.
     /// </summary>
     /// <returns>The folder, for the caller to delete.</returns>
     internal static string RomFolder()

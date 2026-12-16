@@ -539,10 +539,17 @@ internal static class MachineCatalog
 
         if (media.Cartridges.Count != 0)
         {
-            // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's.
-            choices.Add(new(StartKind.Cartridge, "A cartridge",
-                commodore ? "Plugs it into the expansion port; one that starts itself runs at power-on" : "Plugs it into the left slot in place of BASIC",
-                media.Cartridges));
+            // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's;
+            // the ColecoVision's and the Adam's slot is their games'.
+            string detail = kind switch
+            {
+                "colecovision" => "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once",
+                "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
+                _ when commodore => "Plugs it into the expansion port; one that starts itself runs at power-on",
+                _ => "Plugs it into the left slot in place of BASIC",
+            };
+
+            choices.Add(new(StartKind.Cartridge, "A cartridge", detail, media.Cartridges));
         }
 
         if (media.Disks.Count != 0)
@@ -572,7 +579,8 @@ internal static class MachineCatalog
     ///  Gets the launch configuration that starts a machine with a file, as the extension's <c>setupConfiguration</c>
     ///  makes it: an Apple II's disk is its <c>diskImage</c>, any other machine's the first of its <c>disks</c>, which a
     ///  BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's cartridge goes in the
-    ///  expansion port beside BASIC, and an Atari's takes BASIC's slot (<c>basicCartridge: "none"</c>).
+    ///  expansion port beside BASIC, a ColecoVision's or Adam's in its slot, and an Atari's takes BASIC's slot
+    ///  (<c>basicCartridge: "none"</c>).
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="kind">What it starts with.</param>
@@ -621,7 +629,11 @@ internal static class MachineCatalog
                 break;
             case StartKind.Cartridge:
                 configuration["cartridge"] = path;
-                if (family is not ("vic20" or "c64")) { configuration["basicCartridge"] = "none"; }
+                if (family is not ("vic20" or "c64" or "colecovision" or "adam"))
+                {
+                    configuration["basicCartridge"] = "none";
+                }
+
                 break;
         }
 

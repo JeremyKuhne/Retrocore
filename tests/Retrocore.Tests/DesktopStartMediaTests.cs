@@ -106,6 +106,7 @@ public sealed partial class DesktopStartMediaTests
         StartChoice Choice(string id, StartKind kind) => MachineCatalog.StartChoices(Machine(id)).Single(choice => choice.Kind == kind);
         Choice("c64", StartKind.Cartridge).Detail.Should().Be("Plugs it into the expansion port; one that starts itself runs at power-on");
         Choice("atari800", StartKind.Cartridge).Detail.Should().Be("Plugs it into the left slot in place of BASIC");
+        Choice("adam", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot and starts it, as the cartridge reset switch does");
         Choice("c64", StartKind.Tape).Detail.Should().Be("Puts it in the Datasette, with PLAY down");
         Choice("coco2", StartKind.Tape).Detail.Should().Be("Puts it in the cassette player");
         Choice("vic20", StartKind.Disk).Detail.Should().Be("Puts it in a 1541 on the serial bus as device 8");
@@ -141,6 +142,12 @@ public sealed partial class DesktopStartMediaTests
 
         Started("vic20", StartKind.Cartridge, "/carts/game.a0")
             .Should().Be("cartridge=/carts/game.a0");
+
+        Started("colecovision", StartKind.Cartridge, "/carts/game.col")
+            .Should().Be("cartridge=/carts/game.col");
+
+        Started("adam", StartKind.Cartridge, "/carts/game.col")
+            .Should().Be("cartridge=/carts/game.col");
 
         Started("atari400", StartKind.Cartridge, "/carts/star.rom")
             .Should().Be("cartridge=/carts/star.rom; basicCartridge=none");

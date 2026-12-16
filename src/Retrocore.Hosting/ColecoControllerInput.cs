@@ -12,8 +12,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The ColecoVision's and the Adam's two hand controllers as a debug target holds them: game controllers, which SDL
-///  reads on a thread of its own whatever window has focus, and the display's keys, through <c>retro/joystick</c>. A
-///  controller's buttons are the two together, so either holds one.
+///  reads on a thread of its own whatever window has focus, and <c>retro/joystick</c>, which the ColecoVision's display
+///  keys send. A controller's buttons are the two together, so either holds one.
 /// </summary>
 /// <param name="first">The first controller.</param>
 /// <param name="second">The second controller.</param>
@@ -60,8 +60,8 @@ internal sealed class ColecoControllerInput(ColecoController first, ColecoContro
     private readonly int[] _controllerSpinners = new int[2];
     private bool _roller;
 
-    // Held while the buttons are worked out and set: game controllers change them from their own thread, and the
-    // display's keys from the session's.
+    // Held while the buttons are worked out and set: game controllers change them from their own thread, and
+    // retro/joystick from the session's.
     private readonly Lock _buttonsLock = new();
     private ControllerMonitor? _controllers;
 
@@ -101,10 +101,11 @@ internal sealed class ColecoControllerInput(ColecoController first, ColecoContro
     }
 
     /// <summary>
-    ///  Answers <c>retro/joystick</c>: a controller's buttons as the display's keys hold them, by <c>port</c> 1 or 2:
-    ///  <c>up</c>, <c>right</c>, <c>down</c>, <c>left</c>, <c>fire</c> (the left button), <c>fire2</c> (the right), the
-    ///  keypad's <c>0</c>-<c>9</c>, <c>*</c> and <c>#</c>, the Super Action Controller's <c>blue</c> and
-    ///  <c>purple</c>, and <c>spinner</c>, the spinner's speed from -128 to 127 (0 or left out for still).
+    ///  Answers <c>retro/joystick</c>: a controller's buttons as the display's keys (on the ColecoVision) hold them, by
+    ///  <c>port</c> 1 or 2: <c>up</c>, <c>right</c>, <c>down</c>, <c>left</c>, <c>fire</c> (the left button),
+    ///  <c>fire2</c> (the right), the keypad's <c>0</c>-<c>9</c>, <c>*</c> and <c>#</c>, the Super Action
+    ///  Controller's <c>blue</c> and <c>purple</c>, and <c>spinner</c>, the spinner's speed from -128 to 127 (0 or left
+    ///  out for still).
     /// </summary>
     /// <param name="args">The request's arguments.</param>
     /// <returns>The controllers' state, as <see cref="State"/>.</returns>

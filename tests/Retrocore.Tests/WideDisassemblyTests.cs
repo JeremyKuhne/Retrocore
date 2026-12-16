@@ -416,6 +416,43 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  A pointer fetch and its outgoing reference use the same masked bus address.
+    /// </summary>
+    /// <param name="high">The encoded byte outside the 16-bit bus.</param>
+    [TestMethod]
+    [DataRow((byte)0x00)]
+    [DataRow((byte)0x7F)]
+    public void LongPointerSourcesUseTheCpuBusWidth(byte high)
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            address-bits 16
+            flow indirect-jump JMP
+            flow stop STOP
+            [forms]
+            Pointer "({})" fields=long pointer
+            Implied ""
+            [Cpu]
+            10 JMP Pointer
+            20 STOP Implied
+            """);
+
+        byte[] image = [0x10, 0x58, 0x34, high, 0, 0, 0, 0, 0x5A, 0x34, 0x20];
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x3450, description.InstructionSets["Cpu"]));
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x3450u, 0x345Au);
+        result.Instructions[0].Operand.Should().Be(((uint)high << 16) | 0x3458u);
+        result.References.Should().Equal(
+            new DisassemblyReference(0x3450, 0x3458, DisassemblyReferenceKind.IndirectJump),
+            new DisassemblyReference(0x3458, 0x345A, DisassemblyReferenceKind.Vector));
+
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets)
+            .Assemble(new AssemblySource(result.ExportSource()), result.Options);
+
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    /// <summary>
     ///  A memory access can use a displacement without naming a static cell.
     /// </summary>
     /// <param name="field">The kind of memory operand.</param>

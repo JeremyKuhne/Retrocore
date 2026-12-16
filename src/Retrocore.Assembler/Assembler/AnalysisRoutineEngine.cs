@@ -10,8 +10,8 @@ using System.Numerics;
 namespace Retrocore.Assembler;
 
 /// <summary>
-///  Follows one routine's code to find which of its caller's registers and flags it keeps, from the
-///  instruction-set description's effects lines and the summaries of the routines it calls.
+///  Follows one routine's code in a flat 16-bit address space to find which of its caller's registers and flags it
+///  keeps, from instruction effects and the summaries of the routines it calls.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -298,6 +298,12 @@ internal sealed class AnalysisRoutineEngine
             {
                 breaks |= flow == DisassemblyFlow.Break;
                 Stop("its stack count depends on unavailable CPU mode or operand information", pc, stack: true);
+                return;
+            }
+
+            if (!HasFlatAddressModel || instruction.Form.IsBankQualified)
+            {
+                Stop("it uses addressing outside the flat 16-bit routine model", pc, stack: true);
                 return;
             }
 
@@ -666,13 +672,18 @@ internal sealed class AnalysisRoutineEngine
     }
 
     /// <summary>
-    ///  Gets the fixed address an instruction's operand names, whatever the registers hold: -1 for an indexed or
-    ///  pointer form, and for one on the 6809's direct page, which DP decides.
+    ///  Gets the fixed address an instruction names in the flat routine model, or -1 if addressing requires
+    ///  register or bank state, including the 6809's direct page.
     /// </summary>
     /// <param name="instruction">The instruction.</param>
     /// <returns>The address, or -1.</returns>
     internal int StaticAddress(DisassembledInstruction instruction) =>
-        _fixedForms[instruction.Form.Id] && (_directPage < 0 || !instruction.Effects.Reads(_directPage)) ? (ushort)instruction.Operand : -1;
+        HasFlatAddressModel
+            && _fixedForms[instruction.Form.Id]
+            && (_directPage < 0 || !instruction.Effects.Reads(_directPage))
+                ? (ushort)instruction.Operand : -1;
+
+    private bool HasFlatAddressModel => _set.AddressBits == 16 && _set.PcWrapBits == 16;
 
     // The stack pointers: those calls and returns use, and any with data pushed on it, as the 6809's U.
     private uint StackPointers(AnalysisRoutineState state)
@@ -699,7 +710,12 @@ internal sealed class AnalysisRoutineEngine
         bool[] forms = new bool[description.Forms.Count];
         foreach (OperandForm form in description.Forms)
         {
-            if (form.Role != OperandRole.Memory || form.FieldCount < 1 || form.HasPostbyte || form.Patterns.Count == 0)
+            if (form.Role != OperandRole.Memory
+                || !form.HasAddressOperand
+                || form.IsBankQualified
+                || form.IsIndexed
+                || form.IsRegisterRelative
+                || form.Patterns.Count == 0)
             {
                 continue;
             }

@@ -109,6 +109,74 @@ public class AnalysisSoundnessTests
     }
 
     /// <summary>
+    ///  A bank-dependent store cannot verify a register saved at a fixed address.
+    /// </summary>
+    /// <param name="addressing">The store's address layout.</param>
+    [TestMethod]
+    [DataRow("direct")]
+    [DataRow("displacement")]
+    [DataRow("banked")]
+    [DataRow("wrapped")]
+    [DataRow("wide")]
+    public void RoutineStoresDoNotTreatUnsupportedAddressesAsFixed(string addressing)
+    {
+        string geometry = addressing switch
+        {
+            "wrapped" => "pc-wrap-bits 8",
+            "wide" => "address-bits 24",
+            _ => ""
+        };
+
+        string operand = addressing switch
+        {
+            "banked" => "byte memory bank=dbr",
+            "displacement" => "disp8 memory",
+            _ => "word memory"
+        };
+
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            {{geometry}}
+            registers A:8 B:8 P:8
+            flags P Z=1
+            access write SAVE STORE
+            access read LOAD
+            flow return RET
+            effects SAVE reads A
+            effects STORE reads B
+            effects LOAD writes A
+            effects RET none
+            [forms]
+            Address "{}" fields=word memory
+            Store "{}" fields={{operand}}
+            Implied ""
+            [Cpu]
+            10 SAVE Address
+            11 STORE Store
+            12 LOAD Address
+            20 RET Implied
+            """).InstructionSets["Cpu"];
+
+        byte[] image = addressing is "banked" or "displacement"
+            ? [0x10, 0x80, 0x30, 0x11, 0x80, 0x12, 0x80, 0x30, 0x20]
+            : [0x10, 0x80, 0x30, 0x11, 0x80, 0x30, 0x12, 0x80, 0x30, 0x20];
+
+        AnalysisRoutineSummary summary = AnalyzeEffects(set, image);
+        (summary.KeptRegisters & set.Description.RegisterMask("A")).Should().Be(0);
+        if (addressing is "direct" or "displacement")
+        {
+            summary.Incomplete.Should().BeNull();
+            summary.Returns.Should().BeTrue();
+        }
+        else
+        {
+            summary.Incomplete.Should().Contain("flat 16-bit");
+            summary.Returns.Should().BeFalse();
+            summary.ChangesCallerStack.Should().BeTrue();
+        }
+    }
+
+    /// <summary>
     ///  One pull does not balance an instruction that may push repeatedly.
     /// </summary>
     /// <param name="repeats">Whether the push can execute more than once.</param>

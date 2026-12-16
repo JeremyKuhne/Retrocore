@@ -519,7 +519,7 @@ internal sealed class AnalysisEngine
             return;
         }
 
-        uint pointer = instruction.Operand;
+        uint pointer = instruction.Operand & _set.AddressMask;
         if (instruction.InstructionSet.IndirectPageWrap && (pointer & byte.MaxValue) == byte.MaxValue)
         {
             // NMOS parts do not carry into the pointer's high byte, so JMP ($xxFF) reads it from $xx00.

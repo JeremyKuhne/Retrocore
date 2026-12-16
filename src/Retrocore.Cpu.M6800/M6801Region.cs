@@ -20,7 +20,7 @@ internal enum M6801Region
     Register,
 
     /// <summary>
-    ///  The internal RAM, $80-$FF.
+    ///  The internal RAM, $80-$FF ($XX80-$XXFF in mode 4).
     /// </summary>
     Ram,
 

@@ -12,12 +12,13 @@ namespace Retrocore.Cpu.M6800;
 /// <remarks>
 ///  <para>
 ///   Follows the MC6801 Reference Manual (second edition, 1983): chapter 2 for the modes and memory maps, chapter 3
-///   for the ports, chapter 6 for the SCI and chapter 7 for the timer. Where the manual gives no value (reads of the
-///   transmit data register, the reserved addresses and the RAM control register's unused bits), this follows
-///   MAME's <c>m6801.cpp</c> (BSD-3-Clause, copyright holders Aaron Giles), which Retrocore's Coleco Adam is
-///   checked against. It follows the manual where MAME doesn't: a read of port 3's direction register reads its
-///   data (3.1.8), a latched port 3 read gives the current output levels (3.2.3), and a framing error over a full
-///   receive register is an overrun that keeps the byte received (6.1.2 and the SCI chapter's footnote on
+///   for the ports, chapter 6 for the SCI and chapter 7 for the timer. The manual gives no value for the RAM control
+///   register's unused bits, which read as 1s as in MAME's <c>m6801.cpp</c> (BSD-3-Clause, copyright holders Aaron
+///   Giles), which Retrocore's Coleco Adam is checked against; the transmit data register (write-only, 6.1.3) and
+///   the reserved addresses, for which it gives no value either, read $FF, as the direction registers do (3.1.8).
+///   It follows the manual where MAME doesn't: in the single-chip modes a read of port 3's direction register reads
+///   its data (3.1.8), a latched port 3 read gives the current output levels (3.2.3), and a framing error over a
+///   full receive register is an overrun that keeps the byte received (6.1.2 and the SCI chapter's footnote on
 ///   misframed characters).
 ///  </para>
 ///  <para>

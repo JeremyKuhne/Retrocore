@@ -651,8 +651,7 @@ in this repository.
 20. MAME — m6801.cpp, the MC6801 family's on-chip peripherals (https://github.com/mamedev/mame)
 
    src/Retrocore.Cpu.M6800/M6801Microcomputer.cs follows MAME 0.289's src/devices/cpu/m6800/m6801.cpp where the
-   MC6801 Reference Manual gives no value: reads of the transmit data register, the reserved addresses and the
-   RAM control register's unused bits.
+   MC6801 Reference Manual gives no value: the RAM control register's unused bits, which read as 1s.
 
    BSD-3-Clause License
 

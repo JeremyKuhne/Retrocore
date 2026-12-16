@@ -171,6 +171,32 @@ public class M6801MicrocomputerTests
     }
 
     /// <summary>
+    ///  Wake-up counts ten bit times of 1s from when the receiver is enabled (manual 6.5.1): set on a line that has
+    ///  already idled that long, it clears at the next sub-interval; held low, the line leaves it set.
+    /// </summary>
+    [TestMethod]
+    public void WakeUpClearsOnAnIdleLine()
+    {
+        // LDAA #$04; STAA $10 (NRZ, E/16); LDAA #$08; STAA $11 (RE); LDX #$0040; wait: DEX; BNE wait;
+        // LDAA #$09; STAA $11 (RE, WU); loop: LDAA $11; BITA #$01; BNE loop; BRA *
+        byte[] program =
+        [
+            0x86, 0x04, 0x97, 0x10, 0x86, 0x08, 0x97, 0x11, 0xCE, 0x00, 0x40, 0x09, 0x26, 0xFD,
+            0x86, 0x09, 0x97, 0x11, 0x96, 0x11, 0x85, 0x01, 0x26, 0xFA, 0x20, 0xFE
+        ];
+
+        (M6801Microcomputer<RamBus, M6801TestPins> idle, _) = Create(program, port2: 0x0F);
+        RunUntil(idle, 0xF812);
+        Run(idle, 6);
+        idle.Processor.Registers.PC.Should().Be(0xF818, "WU clears within two passes of the loop");
+
+        (M6801Microcomputer<RamBus, M6801TestPins> low, _) = Create(program, port2: 0x07);
+        RunUntil(low, 0xF812);
+        Run(low, 300);
+        low.Processor.Registers.PC.Should().BeInRange(0xF812, 0xF817, "WU stays set");
+    }
+
+    /// <summary>
     ///  Without a TRCSR read first, a write to the transmit data register leaves TDRE set and sends nothing.
     /// </summary>
     [TestMethod]

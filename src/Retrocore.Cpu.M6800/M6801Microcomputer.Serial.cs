@@ -16,6 +16,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
     private const byte ReceiveFull = 0x80;
     private const byte SerialFlags = TransmitEmpty | OverrunFramingError | ReceiveFull;
     private const int Preamble = 9;
+    private const int WakeUpClocks = 80;
 
     private byte _rateControl;
     private byte _serialStatus;
@@ -37,6 +38,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
     private int _receiveBit;
     private byte _receiveShift;
     private int _idleClocks;
+    private int _onesClocks;
 
     private void ResetSerial()
     {
@@ -52,6 +54,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         _receiving = false;
         _receiverReady = false;
         _idleClocks = 0;
+        _onesClocks = 0;
     }
 
     private void WriteRateControl(byte value)
@@ -78,6 +81,9 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
             _receiving = false;
             _receiverReady = false;
             _idleClocks = 0;
+
+            // The receiver counts its ten 1s for wake-up from when it is enabled.
+            _onesClocks = 0;
         }
 
         ForcePort2Directions();
@@ -199,14 +205,15 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
     {
         if ((_serialStatus & ReceiveEnable) == 0) { return; }
         bool line = (_pins.ReadPort(2) & 0x08) != 0;
+
+        // Ten bit times of 1s, counted whether or not WU is set (data, stop bits and idle line alike), clear
+        // wake-up (manual 6.5.1); WU set on a line already idle that long clears at the next sub-interval.
+        _onesClocks = line ? Math.Min(_onesClocks + 1, WakeUpClocks) : 0;
         if ((_serialStatus & WakeUp) != 0)
         {
-            // Wake-up clears after ten bit times of idle line.
-            _idleClocks = line ? _idleClocks + 1 : 0;
-            if (_idleClocks >= 80)
+            if (_onesClocks >= WakeUpClocks)
             {
                 _serialStatus &= unchecked((byte)~WakeUp);
-                _idleClocks = 0;
                 _receiverReady = true;
             }
 

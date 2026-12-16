@@ -30,12 +30,18 @@ public enum AdamMemoryArea
     Os7,
 
     /// <summary>
-    ///  A memory expander's RAM or an expansion ROM, absent: it reads <c>$FF</c>.
+    ///  An expansion ROM, or the memory expander's RAM without the expander: it reads <c>$FF</c>.
     /// </summary>
     Expansion,
 
     /// <summary>
     ///  The cartridge, at <c>$8000</c>-<c>$FFFF</c>.
     /// </summary>
-    Cartridge
+    Cartridge,
+
+    /// <summary>
+    ///  The 64K memory expander's RAM: its lower half in the lower 32K's expansion RAM setting, its upper half in the
+    ///  upper 32K's.
+    /// </summary>
+    ExpanderRam
 }

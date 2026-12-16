@@ -86,6 +86,7 @@ try {
     assert.equal(hardware.model.name, "Adam");
     assert.equal(hardware.video.value, "TMS9928A");
     assert.equal(hardware.cartridge.value, "none");
+    assert.equal(hardware.memory.value, "64 KB of RAM, 64 KB in the memory expander, 16 KB of video RAM", "the expander is in by default");
 
     await request("continue", { threadId: 1 });
     await stopped("breakpoint");

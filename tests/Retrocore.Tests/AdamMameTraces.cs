@@ -276,12 +276,12 @@ internal static class AdamMameTraces
     ///  <c>adam_fdc</c> when asked, or ends the test inconclusive without them.
     /// </summary>
     /// <param name="dataPack">
-    ///  Whether to keep the Digital Data Pack controller's; without it the Adam has no Data Pack drive, as the oracle
-    ///  runs MAME with <c>-net3 ""</c>.
+    ///  Whether to keep the Digital Data Pack controller's; without it the Adam has no Data Pack drive, as the
+    ///  keyboard-only oracle runs MAME with <c>-net3 ""</c>.
     /// </param>
     /// <param name="disk">
-    ///  Whether to keep the disk drives'; without it the Adam has no disk drives, as the oracle runs MAME with
-    ///  <c>-net4 ""</c> and <c>-net5 ""</c>.
+    ///  Whether to keep the disk drives'; without it the Adam has no disk drives, as the keyboard-only oracle runs MAME
+    ///  with <c>-net4 ""</c> and <c>-net5 ""</c>.
     /// </param>
     /// <returns>The ROMs.</returns>
     public static AdamRoms LoadAdamRomsOrSkip(bool dataPack = false, bool disk = false)
@@ -330,7 +330,7 @@ internal static class AdamMameTraces
     ///  <c>adam_fdc</c> when asked, or ends the test inconclusive without them.
     /// </summary>
     /// <param name="dataPack">Whether the Digital Data Pack controller's set is needed too.</param>
-    /// <param name="disk">Whether the disk drive's set is needed too.</param>
+    /// <param name="disk">Whether the disk drives' set is needed too.</param>
     /// <returns>The folder.</returns>
     public static string RomDirectoryOrSkip(bool dataPack = false, bool disk = false)
     {

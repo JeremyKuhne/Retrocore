@@ -52,8 +52,8 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Typing = new(Keyboard);
         Keyboard.Processor.Reset();
         if (!roms.DataPack.IsEmpty) { DataPack = new(roms.DataPack.Span, Net); }
-        // Each node's bit on the line follows MAME's order (master 1, keyboard 2, Data Pack 4, printer 8, disks 16 and
-        // 32), apart from the device numbers the firmware answers to (the disk drives are devices 4 and 5). As in
+        // Each node has its own bit on the line (master 1, keyboard 2, Data Pack 4, printer 8, disks 16 and 32), apart
+        // from the device numbers the firmware answers to (the disk drives are devices 4 and 5). As in
         // MAME's Adam, both disk drives are there with the firmware, the second set to DS2.
         if (!roms.Disk.IsEmpty)
         {

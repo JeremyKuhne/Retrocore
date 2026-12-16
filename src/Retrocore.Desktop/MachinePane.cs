@@ -1104,6 +1104,7 @@ internal sealed partial class MachinePane : ScrollViewer
                         "format" => $"The {medium} in {name} came from an image that can only be read.",
                         "file" => $"The image of the {medium} in {name} is read-only.",
                         "cache" => $"The image of the {medium} in {name} is in Retrocore's cache, which keeps the SDK's boot media as they came.",
+                        "library" => $"The image of the {medium} in {name} is in a read-only library, into which nothing is written.",
                         _ => $"The image of the {medium} in {name} cannot be written.",
                     };
 

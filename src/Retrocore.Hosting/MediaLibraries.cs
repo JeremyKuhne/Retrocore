@@ -1,0 +1,313 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  The libraries on this PC as the hosts use them: which one holds an image, and so whether it is read-only or loads
+///  its disks locked; the libraries' images the language server offers a drive; and a saved image's hash kept in its
+///  library's <c>library.retrocore</c>.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The libraries are found as <see cref="MediaLibrary.Find"/> finds them, from <see cref="RetrocorePlaces.Current"/>,
+///   and kept until <c>locations.json</c> changes, or for a few seconds, so a library made or changed meanwhile is
+///   found soon after. A drive's state, which the views ask for often, asks none of this: its disk's source answers as
+///   the disk was read or saved, or as a refused save left it (<see cref="DiskSource.InReadOnlyLibrary"/>). An image in
+///   libraries one inside another is in the innermost.
+///  </para>
+///  <para>
+///   A read-only library, as <c>locations.json</c> marks one, has nothing written into it: its images load locked and
+///   save only as new files elsewhere, as an image in the cache does. That holds for every image under its folder, even
+///   one in a writable library inside it, and even when the library is not used because another has its name; a save
+///   or recording through a link that leads into it is refused too (<see cref="WritesIntoReadOnly"/>). Only
+///   while <c>locations.json</c> cannot be read is no library known to be read-only. A library whose
+///   <c>library.retrocore</c> says <c>"loadLocked": true</c> loads its disks locked, as master disks would be, though
+///   the machine can unlock one.
+///  </para>
+/// </remarks>
+internal static class MediaLibraries
+{
+    // How long the libraries found are kept while nothing they were found from changes.
+    private static readonly TimeSpan s_kept = TimeSpan.FromSeconds(5);
+
+    private static readonly Lock s_finding = new();
+    private static FoundLibraries? s_found;
+
+    /// <summary>
+    ///  Gets the library an image is in.
+    /// </summary>
+    /// <param name="path">The image's full path.</param>
+    /// <returns>The library, or null for an image in none.</returns>
+    internal static MediaLibrary? Of(string path)
+    {
+        if (FullPath(path) is not { } full) { return null; }
+
+        // Of libraries one inside another, the innermost.
+        return Found().Libraries
+            .Where(library => library.PathOf(full) is not null)
+            .MaxBy(library => Path.TrimEndingDirectorySeparator(library.Root).Length);
+    }
+
+    /// <summary>
+    ///  Gets whether an image is in a read-only library, into which nothing is written.
+    /// </summary>
+    /// <param name="path">The image's full path.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool IsReadOnly(string path)
+    {
+        if (FullPath(path) is not { } full) { return false; }
+        return Found().ReadOnlyRoots.Any(root => MediaLibrary.Inside(root, full) is not null);
+    }
+
+    /// <summary>
+    ///  Gets whether a write to a file would go into a read-only library: the file is in one, or a link on its way
+    ///  leads into one, as an image write follows links. It reads the links, so it is for a load or a write, not a
+    ///  drive's state.
+    /// </summary>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>True when it would.</returns>
+    internal static bool WritesIntoReadOnly(string path) =>
+        IsReadOnly(path) || (Resolved(path) is { } target && IsReadOnly(target));
+
+    /// <summary>
+    ///  Gets whether an image is in a library that loads its disks locked.
+    /// </summary>
+    /// <param name="path">The image's full path.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool LoadsLocked(string path) => Of(path)?.LoadLocked == true;
+
+    /// <summary>
+    ///  Keeps a saved image's hash in its library's <c>library.retrocore</c>, when the library has an item for it, so
+    ///  the item still follows the image by its hash: the item at the image's path, or else the one with the hash the
+    ///  image had, as browsing matches an item to an image moved within the library.
+    /// </summary>
+    /// <param name="path">The image's full path, just saved.</param>
+    /// <param name="was">The image's SHA-256 before the save, or null for a new image.</param>
+    /// <param name="sha256">Its SHA-256 now.</param>
+    /// <returns>Why the hash could not be kept, or null.</returns>
+    internal static string? Saved(string path, string? was, string sha256)
+    {
+        if (WritesIntoReadOnly(path) || Of(path) is not { } library || library.PathOf(Path.GetFullPath(path)) is not { } inside)
+        {
+            return null;
+        }
+
+        string file = Path.Join(library.Root, MediaLibrary.FileName);
+        try
+        {
+            // Under its lock in local data, as another host may be keeping another image's hash in it.
+            using FileStream _ = ImageWriter.Lock(Resolved(file) ?? file);
+            if (LibraryFile.Load(file) is not { } read || ItemFor(library, read, inside, was) is not { } item)
+            {
+                return null;
+            }
+
+            if (string.Equals(HashOf(item), sha256, StringComparison.OrdinalIgnoreCase)) { return null; }
+
+            if (read.IsNewer) { return $"{file} is of a newer format, so its item for {inside} keeps its older hash."; }
+            item["sha256"] = sha256;
+            read.Save(file);
+            return null;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return $"{file} could not be updated with {inside}'s new hash: {exception.Message}";
+        }
+    }
+
+    /// <summary>
+    ///  Answers the language server's <c>retrocore/libraries/list</c>: the libraries on this PC.
+    /// </summary>
+    /// <param name="parameters">None are needed.</param>
+    /// <returns>
+    ///  <c>{ "libraries": [{ "name", "id", "root", "readOnly", "loadLocked" }], "problems": [...] }</c>.
+    /// </returns>
+    internal static JsonObject List(JsonObject parameters)
+    {
+        _ = parameters;
+        List<string> problems = [];
+        JsonArray libraries = [];
+        List<string> readOnlyRoots = Found().ReadOnlyRoots;
+        foreach (MediaLibrary library in MediaLibrary.Find(RetrocorePlaces.Current, problems))
+        {
+            // Marked so, or inside a read-only library's folder, or linked into one.
+            bool readOnly = library.ReadOnly
+                || InReadOnly(library.Root, readOnlyRoots)
+                || (Resolved(library.Root) is { } target && InReadOnly(target, readOnlyRoots));
+
+            libraries.Add((JsonNode)new JsonObject
+            {
+                ["name"] = library.Name,
+                ["id"] = library.Id,
+                ["root"] = library.Root,
+                ["readOnly"] = readOnly,
+                ["loadLocked"] = library.LoadLocked,
+            });
+        }
+
+        return new JsonObject { ["libraries"] = libraries, ["problems"] = problems.ToJsonArray() };
+    }
+
+    /// <summary>
+    ///  Answers the language server's <c>retrocore/libraries/images</c>: the libraries' images a drive takes and a
+    ///  machine runs, from each library's index (<see cref="MediaLibrary.Browse"/>), which reads only images new or
+    ///  changed since it last did.
+    /// </summary>
+    /// <param name="parameters">
+    ///  <c>formats</c>, the extensions the drive takes without their dot, all when left out; <c>machine</c>, the
+    ///  catalog machine, which an image that names the machines it runs on must name; and <c>library</c>, one library's
+    ///  name, every library when left out.
+    /// </param>
+    /// <returns>
+    ///  <c>{ "images": [...], "problems": [...] }</c>, each image as <see cref="MediaLibrary.Browse"/> gives it, by
+    ///  library and then path.
+    /// </returns>
+    internal static JsonObject Images(JsonObject parameters)
+    {
+        HashSet<string>? extensions = parameters["formats"] is JsonArray list
+            ? [with(StringComparer.OrdinalIgnoreCase), .. list.Select(Extension).OfType<string>()]
+            : null;
+
+        string? machine = parameters.String("machine");
+        string? only = parameters.String("library");
+        List<string> problems = [];
+        JsonArray images = [];
+        string localData = RetrocorePlaces.Current.LocalData;
+        foreach (MediaLibrary library in MediaLibrary.Find(RetrocorePlaces.Current, problems))
+        {
+            if (only is not null && !string.Equals(only, library.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            foreach (JsonObject image in library.Browse(localData, problems))
+            {
+                string? path = image.String("path");
+                if (extensions is not null && (path is null || !extensions.Contains(Path.GetExtension(path))))
+                {
+                    continue;
+                }
+
+                if (machine is not null && !Runs(image, machine)) { continue; }
+                images.Add((JsonNode)image);
+            }
+        }
+
+        return new JsonObject { ["images"] = images, ["problems"] = problems.ToJsonArray() };
+    }
+
+    // A format as the extension of its images, as dsk is .dsk; null for one that is not text.
+    private static string? Extension(JsonNode? format) =>
+        format is JsonValue value && value.TryGetValue(out string? text) && text.TrimStart('.') is { Length: > 0 } bare
+            ? "." + bare
+            : null;
+
+    // Whether an image runs on a catalog machine: it names none, or names the machine.
+    private static bool Runs(JsonObject image, string machine) =>
+        image["hardware"] is not JsonObject hardware
+            || hardware["machines"] is not JsonArray { Count: > 0 } machines
+            || machines.Any(named => named is JsonValue value
+                && value.TryGetValue(out string? id)
+                && string.Equals(id, machine, StringComparison.OrdinalIgnoreCase));
+
+    // An image's item: the one at its path, else one with the hash it had whose own path names no file, as browsing
+    // finds a moved image's item.
+    private static JsonObject? ItemFor(MediaLibrary library, LibraryFile read, string inside, string? was)
+    {
+        if (read.Items.TryGetValue(inside, out JsonObject? item)) { return item; }
+        if (was is null) { return null; }
+        return read.Items
+            .Where(pair => string.Equals(HashOf(pair.Value), was, StringComparison.OrdinalIgnoreCase)
+                && (library.FullPathOf(pair.Key) is not { } other || !File.Exists(other)))
+            .Select(pair => pair.Value)
+            .FirstOrDefault();
+    }
+
+    // An item's SHA-256, or null.
+    private static string? HashOf(JsonObject item) =>
+        item["sha256"] is JsonValue value && value.TryGetValue(out string? sha256) ? sha256 : null;
+
+    // The libraries on this PC and the read-only libraries' folders, found again after a few seconds or when the
+    // places they are found from change.
+    private static FoundLibraries Found()
+    {
+        RetrocorePlaces places = RetrocorePlaces.Current;
+        // locations.json's length and time are checked each time, so marking a library read-only takes effect at once.
+        string where = $"{places.LocationsFile}|{Stamp(places.LocationsFile)}|{places.DataFolder}";
+        lock (s_finding)
+        {
+            if (s_found is { } found && found.Where == where && DateTime.UtcNow - found.When < s_kept)
+            {
+                return found;
+            }
+
+            List<string> readOnly = [];
+            try
+            {
+                foreach (LibraryLocation library in Locations.Load(places.LocationsFile).Libraries)
+                {
+                    if (!library.ReadOnly || FullPath(library.Path) is not { } root) { continue; }
+
+                    // A folder reached through a link is read-only too where the link leads.
+                    readOnly.Add(root);
+                    if (Resolved(root) is { } target && !string.Equals(target, root, LaunchMedia.PathComparison))
+                    {
+                        readOnly.Add(target);
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                // Find says so, in the libraries' list.
+            }
+
+            s_found = new FoundLibraries(where, DateTime.UtcNow, MediaLibrary.Find(places, []), readOnly);
+            return s_found;
+        }
+    }
+
+    // A file's length and time, or none for one that is not there.
+    private static string Stamp(string path) =>
+        ImageHashes.Stamp(path) is { } stamp ? $"{stamp.Length}:{stamp.Written.Ticks}" : "";
+
+    // Whether a folder is a read-only library's folder or inside one.
+    private static bool InReadOnly(string folder, List<string> readOnlyRoots) => readOnlyRoots.Any(root =>
+        MediaLibrary.Inside(root, folder) is not null
+            || string.Equals(
+                Path.TrimEndingDirectorySeparator(root),
+                Path.TrimEndingDirectorySeparator(folder),
+                LaunchMedia.PathComparison));
+
+    // A path with every link on its way followed, as an image write follows them, or null when they cannot be read.
+    private static string? Resolved(string path)
+    {
+        try
+        {
+            return ImageWriter.Resolve(path);
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    // A path's full path, or null for one no file can have.
+    private static string? FullPath(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+}

@@ -565,8 +565,8 @@ configuration's recovery id only then, as the configuration no longer launches w
    cannot be found and leaves its drive as the launch gives it, and, when it writes the file, writes an image found by
    its hash into it; several with the hash are named with the launch's problems, and none is chosen. A save of a library
    image writes its new hash into the file, and Save as Machine... refers to a launch's images as the machine would.
-   `MediaReferencesTests` checks them. `library.retrocore`'s hash is not updated yet: its items come with [phase
-   5](#phases). An image is found by its path first and by its hash only when the path is gone, as above, so two
+   `MediaReferencesTests` checks them. `library.retrocore`'s hash was not updated then: its items came with [phase
+   5](#phases), whose save keeps it. An image is found by its path first and by its hash only when the path is gone, as above, so two
    libraries one name stands for on two PCs give whatever image each has at the path: a data folder shared between PCs
    whose default data folders differ is `Software` on one and named for its folder on the other, unless its
    `library.retrocore` names it. The [`Unsaved\` mirror](#the-unsaved-mirror) is built:
@@ -603,6 +603,17 @@ configuration's recovery id only then, as the configuration no longer launches w
    images from it, with the user's items over the images' own metadata, an item following its image moved within the
    library by its hash. `LibraryTests` checks them, browsing a library of 300 images that is read once and then not at
    all, and WOZ-A-Day's Apple Pascal and Wizardry images' `META`.
+   [`MediaLibraries`](../../src/Retrocore.Hosting/MediaLibraries.cs) says which library holds an image: one in a library
+   `locations.json` marks read-only is a read-only image (`MediaActions.IsReadOnlyImage`), which loads locked, saves
+   neither over itself nor as a new image in the library (`readOnly`, reason `library`, in the save's answer and the
+   device list's `DeviceJson`), and takes no recording, even inside a writable library within it or when the library is
+   not used because another has its name; one in a library whose `library.retrocore` says `"loadLocked": true` loads
+   locked as its default lock (`MediaActions.Register`), which the machine can unlock. An image in libraries one inside
+   another is in the innermost. A save of an image in a writable library keeps its new hash in the library's item for
+   it, following an item to an image moved from its path by the hash it had, as browsing does, when the item's path
+   names no file. The language server answers `retrocore/libraries/list` and `retrocore/libraries/images`, the images a
+   drive takes and a catalog machine runs.
+   `DefaultLockTests` checks them.
 6. **Retrocore Desktop.** Opening and writing machine files, the file association, its list of machines and recent
    quick starts, and the shared `media` settings, which give it a history setting of its own. This is its plan's
    [phase 3](Desktop.md#phase-3-machine-files-and-media) for machine files. Its machines and those it sets aside are

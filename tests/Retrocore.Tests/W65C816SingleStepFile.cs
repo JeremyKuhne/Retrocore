@@ -14,6 +14,8 @@ namespace Retrocore.Tests;
 /// </summary>
 internal static class W65C816SingleStepFile
 {
+    private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
+
     /// <summary>
     ///  Gets the SingleStepTests/65816 revision recorded in <c>W65C816Corpus.pin</c>.
     /// </summary>
@@ -70,7 +72,7 @@ internal static class W65C816SingleStepFile
         string supply = $"Supply SingleStepTests/65816 at {pin} as docs\\Development.md describes.";
         using (FileStream index = OpenCacheFile(manifestPath,
             $"The W65C816 fixture manifest is missing ({manifestPath}). {supply}"))
-        using (JsonDocument manifest = JsonDocument.Parse(index))
+        using (JsonDocument manifest = JsonDocument.Parse(index, s_strict))
         {
             JsonElement manifestRoot = manifest.RootElement;
             if (manifestRoot.ValueKind != JsonValueKind.Object
@@ -181,9 +183,24 @@ internal static class W65C816SingleStepFile
 
     private static void RequireCacheDirectories(string path)
     {
-        for (string? directory = Path.GetFullPath(path); directory is not null; directory = Path.GetDirectoryName(directory))
+        Stack<string> directories = new();
+        for (string directory = path; Path.GetDirectoryName(directory) is { } parent; directory = parent)
         {
-            if (File.Exists(directory))
+            directories.Push(directory);
+        }
+
+        foreach (string directory in directories)
+        {
+            if (GetCacheEntryAttributes(directory) is not { } attributes)
+            {
+                return;
+            }
+
+            // A dangling junction can still have the directory attribute.
+            if ((attributes & FileAttributes.Directory) == 0
+                || ((attributes & FileAttributes.ReparsePoint) != 0
+                    && Directory.ResolveLinkTarget(directory, returnFinalTarget: true) is { } target
+                    && !Directory.Exists(target.FullName)))
             {
                 throw new InvalidDataException($"W65C816 cache component is not a directory: {directory}.");
             }
@@ -194,10 +211,14 @@ internal static class W65C816SingleStepFile
     {
         try
         {
-            if ((OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
-                && ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0 || !IsRegularUnixCacheFile(path)))
+            if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
             {
-                throw new InvalidDataException($"W65C816 cache entry is not a regular file: {path}.");
+                // Detect a missing entry separately from test -f, which follows links.
+                _ = File.GetAttributes(path);
+                if (!IsRegularUnixCacheFile(path))
+                {
+                    throw new InvalidDataException($"W65C816 cache entry is not a regular file: {path}.");
+                }
             }
 
             return File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
@@ -205,7 +226,7 @@ internal static class W65C816SingleStepFile
         catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
             // A dangling link is reported as not found by the open, but its own entry still exists.
-            if (CacheEntryExists(path))
+            if (GetCacheEntryAttributes(path) is not null)
             {
                 throw new InvalidDataException($"W65C816 cache entry is not a regular file: {path}.", exception);
             }
@@ -215,16 +236,15 @@ internal static class W65C816SingleStepFile
         }
     }
 
-    private static bool CacheEntryExists(string path)
+    private static FileAttributes? GetCacheEntryAttributes(string path)
     {
         try
         {
-            _ = File.GetAttributes(path);
-            return true;
+            return File.GetAttributes(path);
         }
         catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return false;
+            return null;
         }
     }
 
@@ -253,7 +273,7 @@ internal static class W65C816SingleStepFile
     /// <returns>The parsed tests.</returns>
     internal static List<W65C816SingleStepTest> Read(ReadOnlyMemory<byte> bytes)
     {
-        using JsonDocument document = JsonDocument.Parse(bytes);
+        using JsonDocument document = JsonDocument.Parse(bytes, s_strict);
         JsonElement root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Array)
         {

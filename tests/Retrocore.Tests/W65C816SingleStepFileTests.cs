@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
@@ -48,6 +49,24 @@ public sealed class W65C816SingleStepFileTests
         test.Cycles[4].IsMemoryRead.Should().BeFalse();
         test.Cycles[4].IsMemoryWrite.Should().BeFalse();
         test.Cycles[4].Pins.Should().HaveFlag(W65C816BusPins.Vpb);
+    }
+
+    /// <summary>
+    ///  A later PC cannot conceal an out-of-range value in the same fixture state.
+    /// </summary>
+    [TestMethod]
+    public void RejectsDuplicateFixtureProperty()
+    {
+        const string fixture = """
+            [{"name":"sample",
+              "initial":{"pc":65536,"pc":65535,"s":0,"p":0,"a":0,"x":0,"y":0,"dbr":0,"d":0,"pbr":0,"e":0,"ram":[]},
+              "final":{"pc":0,"s":0,"p":0,"a":0,"x":0,"y":0,"dbr":0,"d":0,"pbr":0,"e":0,"ram":[]},
+              "cycles":[]}]
+            """;
+
+        Action read = () => W65C816SingleStepFile.Read(Encoding.UTF8.GetBytes(fixture));
+
+        read.Should().Throw<JsonException>();
     }
 
     /// <summary>
@@ -322,6 +341,7 @@ public sealed class W65C816SingleStepFileTests
     [DataRow("manifest")]
     [DataRow("entry")]
     [DataRow("other-entries")]
+    [DataRow("v1")]
     [DataRow("fixture")]
     public void MissingFixtureIsInconclusive(string missing)
     {
@@ -350,6 +370,9 @@ public sealed class W65C816SingleStepFileTests
                     break;
                 case "fixture":
                     File.Delete(Path.Join(root, "v1", "ea.e.json"));
+                    break;
+                case "v1":
+                    Directory.Delete(Path.Join(root, "v1"), recursive: true);
                     break;
             }
 
@@ -394,6 +417,51 @@ public sealed class W65C816SingleStepFileTests
 
             Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache);
             read.Should().Throw<InvalidDataException>().WithMessage($"W65C816 cache component is not a directory: {blocked}.");
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A directory link works while its target exists and fails, rather than skipping, once the target is gone.
+    /// </summary>
+    /// <param name="component">The cache directory component to replace with a link.</param>
+    [TestMethod]
+    [DataRow("cache")]
+    [DataRow("pin")]
+    [DataRow("v1")]
+    public void CacheDirectoryLinkMustResolve(string component)
+    {
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            string cache = Path.Join(temp.FullName, "cache");
+            string root = WriteCache(cache);
+            string link = component switch
+            {
+                "cache" => cache,
+                "pin" => root,
+                _ => Path.Join(root, "v1")
+            };
+
+            string target = Path.Join(temp.FullName, "target");
+            Directory.Move(link, target);
+            CreateDirectoryLink(link, target);
+            try
+            {
+                W65C816SingleStepFile.ReadFixture("ea", 'e', cache).Should().BeEmpty();
+                Directory.Delete(target, recursive: true);
+
+                Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache);
+                read.Should().Throw<InvalidDataException>()
+                    .WithMessage($"W65C816 cache component is not a directory: {link}.");
+            }
+            finally
+            {
+                Directory.Delete(link);
+            }
         }
         finally
         {
@@ -536,6 +604,29 @@ public sealed class W65C816SingleStepFileTests
     }
 
     /// <summary>
+    ///  A canonical path cannot conceal an invalid path in the same manifest entry.
+    /// </summary>
+    [TestMethod]
+    public void RejectsDuplicateManifestProperty()
+    {
+        DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            string root = WriteCache(cache.FullName);
+            File.WriteAllText(
+                Path.Join(root, "manifest.json"),
+                $$"""{"pin":"{{W65C816SingleStepFile.Pin}}","files":[{"path":"../ea.e.json","path":"v1/ea.e.json","sha":"{{EmptyBlobHash}}","size":0}]}""");
+
+            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            read.Should().Throw<JsonException>();
+        }
+        finally
+        {
+            cache.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A directory in place of a manifest or fixture is invalid, not missing external data.
     /// </summary>
     /// <param name="manifest">Whether to obstruct the manifest instead of the fixture.</param>
@@ -610,32 +701,82 @@ public sealed class W65C816SingleStepFileTests
     }
 
     /// <summary>
-    ///  A dangling symbolic link at the manifest or a listed fixture is an invalid entry, not missing data.
+    ///  A linked manifest or fixture is readable while its target exists and invalid, not missing, once dangling.
     /// </summary>
     /// <param name="manifest">Whether to replace the manifest instead of the fixture.</param>
     [TestMethod]
     [DataRow(data: false)]
     [DataRow(data: true)]
-    public void DanglingCacheLinkFailsInsteadOfSkipping(bool manifest)
+    public void CacheFileLinkMustResolve(bool manifest)
     {
         DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
         try
         {
-            string root = WriteCache(cache.FullName);
+            byte[] bytes = "[]\n"u8.ToArray();
+            string root = WriteCache(cache.FullName, bytes, LfBlobHash);
             string path = manifest ? Path.Join(root, "manifest.json") : Path.Join(root, "v1", "ea.e.json");
-            File.Delete(path);
+            string target = path + ".target";
+            File.Move(path, target);
             try
             {
-                File.CreateSymbolicLink(path, Path.Join(cache.FullName, "missing-target"));
+                File.CreateSymbolicLink(path, Path.GetFileName(target));
             }
             catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
             {
                 Assert.Inconclusive($"Symbolic links are unavailable: {exception.Message}");
             }
 
+            W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName).Should().Equal(bytes);
+            File.Delete(target);
             Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
 
             read.Should().Throw<InvalidDataException>().WithMessage($"W65C816 cache entry is not a regular file: {path}.");
+        }
+        finally
+        {
+            cache.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A Unix file link to a directory or FIFO is invalid, and must not be opened or reported missing.
+    /// </summary>
+    /// <param name="fifo">Whether the link targets a FIFO instead of a directory.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    [Timeout(10000)]
+    public void RejectsLinksToNonRegularUnixCacheFiles(bool fifo)
+    {
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
+        {
+            Assert.Inconclusive("Unix cache file types only.");
+        }
+
+        DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            string root = WriteCache(cache.FullName);
+            string path = Path.Join(root, "v1", "ea.e.json");
+            string target = Path.Join(cache.FullName, "target");
+            if (fifo)
+            {
+                ProcessStartInfo start = new("mkfifo", [target]);
+                using Process process = Process.Start(start) ?? throw new InvalidOperationException("Could not start mkfifo.");
+                process.WaitForExit();
+                process.ExitCode.Should().Be(0);
+            }
+            else
+            {
+                Directory.CreateDirectory(target);
+            }
+
+            File.Delete(path);
+            File.CreateSymbolicLink(path, target);
+
+            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            read.Should().Throw<InvalidDataException>()
+                .WithMessage($"W65C816 cache entry is not a regular file: {path}.");
         }
         finally
         {
@@ -706,6 +847,32 @@ public sealed class W65C816SingleStepFileTests
         const string state = """{"pc":0,"s":0,"p":0,"a":0,"x":0,"y":0,"dbr":0,"d":0,"pbr":0,"e":0,"ram":[]}""";
         string fixture = $$"""[{"name":"sample","initial":{{state}},"final":{{state}},"cycles":[{{cycle}}]}]""";
         return W65C816SingleStepFile.Read(Encoding.UTF8.GetBytes(fixture))[0].Cycles[0];
+    }
+
+    private static void CreateDirectoryLink(string path, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(path, target);
+            return;
+        }
+
+        // Junctions exercise the Windows directory reparse point even without symlink privileges.
+        ProcessStartInfo start = new("cmd.exe", "/d /v:off /c mklink /J \"%RETROCORE_TEST_LINK%\" \"%RETROCORE_TEST_TARGET%\"")
+        {
+            UseShellExecute = false,
+            RedirectStandardError = true
+        };
+
+        start.Environment["RETROCORE_TEST_LINK"] = path;
+        start.Environment["RETROCORE_TEST_TARGET"] = target;
+        using Process process = Process.Start(start) ?? throw new InvalidOperationException("Could not start mklink.");
+        string error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+        {
+            Assert.Inconclusive($"Junctions are unavailable: {error}");
+        }
     }
 
     private static string WriteCache(string cache, byte[]? bytes = null, string hash = EmptyBlobHash, int? pinnedSize = null)

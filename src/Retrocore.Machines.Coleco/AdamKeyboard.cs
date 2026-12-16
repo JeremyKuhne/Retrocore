@@ -81,7 +81,7 @@ public sealed class AdamKeyboard
     internal void SetTyped(AdamKey? key, bool shift) => _pins.SetTyped(key, shift);
 
     /// <summary>
-    ///  Releases every key.
+    ///  Releases every key pressed with <see cref="SetKey(AdamKey, bool)"/>; a key being typed stays down.
     /// </summary>
     public void ReleaseAll() => _pins.ReleaseAll();
 }

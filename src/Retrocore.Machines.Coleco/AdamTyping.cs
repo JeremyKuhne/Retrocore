@@ -5,24 +5,27 @@
 namespace Retrocore.Machines.Coleco;
 
 /// <summary>
-///  Types characters on the Adam's keyboard, one T-state at a time on the machine's thread: each key is held for
-///  <see cref="HoldCycles"/> T-states, then let go for as long, in the order typed; a character that needs SHIFT has it
-///  held alone for <see cref="ShiftCycles"/> first.
+///  Types characters on the Adam's keyboard, one T-state at a time on the machine's thread, in the order typed: each
+///  key is held for <see cref="HoldCycles"/> T-states (RETURN for <see cref="ReturnCycles"/>), and let go for as long
+///  as the next key's step before that key goes down; a character that needs SHIFT has it held alone for
+///  <see cref="ShiftCycles"/> first.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The keyboard's firmware takes one change of the matrix at a time: it looks for one from row 12 down and waits
 ///   ten ticks of its timer, about 10 ms, for it to settle before sending it. Each step here lasts three frames,
-///   about the 50 ms of MAME's natural keyboard, and SHIFT goes down a step before its key, as there. The typed key
-///   is held apart from the keys pressed with
-///   <see cref="AdamKeyboard.SetKey(AdamKey, bool)"/>. The characters are those MAME's <c>kb.cpp</c> gives the keys.
+///   about the 50 ms of MAME's natural keyboard, and SHIFT goes down a step before its key, as there; RETURN's steps
+///   are 200 ms, as there too. The typed key is held apart from the keys pressed with
+///   <see cref="AdamKeyboard.SetKey(AdamKey, bool)"/>. The characters are those MAME's <c>kb.cpp</c> gives the keys,
+///   and besides them a line feed for RETURN (one after a carriage return is left out, as MAME does) and escape
+///   (<c>$1B</c>) for ESCAPE/WP.
 ///  </para>
 /// </remarks>
 /// <param name="keyboard">The keyboard.</param>
 public sealed class AdamTyping(AdamKeyboard keyboard)
 {
     /// <summary>
-    ///  The T-states a typed key is held, and then let go before the next: three NTSC frames.
+    ///  The T-states a typed key other than RETURN is held, and let go before it: three NTSC frames.
     /// </summary>
     public const int HoldCycles = 3 * 59_736;
 
@@ -31,9 +34,15 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
     /// </summary>
     public const int ShiftCycles = 3 * 59_736;
 
+    /// <summary>
+    ///  The T-states RETURN is held, and let go before it: twelve NTSC frames, MAME's 200 ms.
+    /// </summary>
+    public const int ReturnCycles = 12 * 59_736;
+
     private readonly Queue<(AdamKey Key, bool Shift)> _keys = new();
     private AdamKey? _shifting;
     private bool _holding;
+    private bool _lastReturn;
     private int _remaining;
 
     /// <summary>
@@ -52,9 +61,16 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
     /// <param name="code">
     ///  The character: printable ASCII, or a tab, return (carriage return or line feed), backspace or escape.
     /// </param>
-    /// <returns>Whether the keyboard has a key for it; a character it lacks is left out.</returns>
+    /// <returns>
+    ///  Whether the keyboard has a key for it, or it is a line feed after a carriage return, which is left out as part
+    ///  of that return; a character the keyboard lacks is left out.
+    /// </returns>
     public bool Type(int code)
     {
+        // As MAME's natural keyboard does, a line feed after a carriage return is the same return.
+        bool lineFeedAfterReturn = _lastReturn && code == '\n';
+        _lastReturn = code == '\r';
+        if (lineFeedAfterReturn) { return true; }
         if (Key(code) is not { } key) { return false; }
         _keys.Enqueue(key);
         return true;
@@ -71,8 +87,7 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
         {
             keyboard.SetTyped(shifted, shift: true);
             _shifting = null;
-            _holding = true;
-            _remaining = HoldCycles;
+            Hold(shifted);
             return;
         }
 
@@ -80,24 +95,34 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
         {
             keyboard.SetTyped(key: null, shift: false);
             _holding = false;
-            _remaining = HoldCycles;
+            // MAME waits the next key's step before pressing it.
+            _remaining = _keys.TryPeek(out (AdamKey Key, bool Shift) next) ? Step(next.Key) : HoldCycles;
             return;
         }
 
-        if (!_keys.TryDequeue(out (AdamKey Key, bool Shift) next)) { return; }
-        if (next.Shift)
+        if (!_keys.TryDequeue(out (AdamKey Key, bool Shift) key)) { return; }
+        if (key.Shift)
         {
             // SHIFT goes down first, as a typist's would and MAME's natural keyboard does.
             keyboard.SetTyped(key: null, shift: true);
-            _shifting = next.Key;
+            _shifting = key.Key;
             _remaining = ShiftCycles;
             return;
         }
 
-        keyboard.SetTyped(next.Key, shift: false);
-        _holding = true;
-        _remaining = HoldCycles;
+        keyboard.SetTyped(key.Key, shift: false);
+        Hold(key.Key);
     }
+
+    // Starts holding a key down for its step.
+    private void Hold(AdamKey key)
+    {
+        _holding = true;
+        _remaining = Step(key);
+    }
+
+    // A key's step: RETURN's is four times the others', as in MAME's natural keyboard.
+    private static int Step(AdamKey key) => key == AdamKey.Return ? ReturnCycles : HoldCycles;
 
     /// <summary>
     ///  Gets the key for a character, and whether SHIFT goes with it.

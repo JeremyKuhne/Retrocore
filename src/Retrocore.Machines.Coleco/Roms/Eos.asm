@@ -12,13 +12,16 @@
 ;; Its variables are in RAM above its code, from $FD60; the chip holds $FF there.
 ;;
 ;; The names of the jump table's entries and EOS's variables are Coleco's, from the ADAM Technical Reference Manual
-;; (ADAMTRM), read from a poor copy of it. Where a routine's code is an entry's, it has the entry's name without the
-;; underscore (OPEN_FILE), or DO_ and the name for those that OS7 also has (DO_WRITE_VRAM); the other labels are our
-;; own, named after what each routine does. The errors routines return are its numbers (4.1.8): 1 no DCB, 2 the
-;; DCB is busy, 3 the DCB is idle, 4 no date, 5 no file, 6 the file exists, 7 no FCB free, 8 the names differ, 9 a
-;; bad file number, 10 the file's end, 11 too big, 12 the directory is full, 13 the medium is full, 14 a bad name,
-;; 15 renaming, 16 deleting, 17 out of range, 18 and 19 AdamNet doesn't answer, 20 protected, 21 the Data Pack's
-;; status, 22 the device's own error, 23 no such program, 24 no directory.
+;; (ADAMTRM), read from a poor copy of it, written whole where the manual cuts them at 15 characters. Where a
+;; routine's code is an entry's, it has the entry's name without the underscore (OPEN_FILE), or, for the entries
+;; with no underscore (the video, controller, sound, memory and arithmetic ones), DO_ and the name (DO_WRITE_VRAM);
+;; the other labels are our own, named after what each routine does.
+;;
+;; The errors the routines return are ADAMTRM's numbers (4.1.8): 1 no DCB, 2 the DCB is busy, 3 the DCB is idle, 4 no
+;; date, 5 no file, 6 the file exists, 7 no FCB free, 8 the names differ, 9 a bad file number, 10 the file's end, 11
+;; too big, 12 the directory is full, 13 the medium is full, 14 a bad name, 15 renaming, 16 deleting, 17 out of
+;; range, 18 and 19 AdamNet doesn't answer, 20 protected, 21 the Data Pack's status, 22 the device's own error, 23
+;; no such program, 24 no directory.
 ;;
 ;; Maintained by hand. ColecoRomSourceTests check that it assembles byte-identically to the ROM.
 
@@ -171,7 +174,7 @@ EOS_STACK = $FE58
 SPIN_SW0_CT = $FE58
 SPIN_SW1_CT = $FE59
 ;; POLLER's last readings, four bytes for each controller.
-PERSONAL_DEBOUN = $FE5A
+PERSONAL_DEBOUNCE = $FE5A
 ;; The stack's top while PUT_ASCII has SmartWriter's ROM mapped in.
 TEMP_STACK = $FE6E
 ;; A line of the console's window, 32 bytes.
@@ -260,7 +263,7 @@ DO_READ_REGISTER:
     IN A,[C]
     LD [VDP_STATUS_BYTE],A
     RET
-;; FILL_VRAM's code: writes A into DE bytes of video RAM from HL.
+;; FILL_VRAM's code: writes A into DE bytes of video RAM from HL (65,536 for a count of 0).
 ;; In: HL = the address, DE = the count, A = the byte
 DO_FILL_VRAM:
     PUSH AF
@@ -530,10 +533,10 @@ DO_PORT_COLLECTION:
     POP AF
     CALL SWITCH_MEM
     RET
-;; WR_SPR_ATTRIBUT's code: writes A sprites' attributes to the sprite attribute table, in the order of the
+;; WR_SPR_ATTRIBUTE's code: writes A sprites' attributes to the sprite attribute table, in the order of the
 ;; sprite numbers at HL, each sprite's four bytes from DE plus four times its number.
 ;; In: A = the count, HL = the sprite numbers, DE = the attributes
-DO_WR_SPR_ATTRIBUT:
+DO_WR_SPR_ATTRIBUTE:
     PUSH AF
     PUSH HL
     LD HL,[VRAM_ADDR_TABLE]
@@ -541,7 +544,7 @@ DO_WR_SPR_ATTRIBUT:
     POP HL
     POP AF
     LD B,A
-WR_SPR_ATTRIBUT_NEXT:
+WR_SPR_ATTRIBUTE_NEXT:
     LD A,[HL]
     ADD A,A
     ADD A,A
@@ -552,14 +555,14 @@ WR_SPR_ATTRIBUT_NEXT:
     ADD HL,DE
     LD A,B
     LD B,$04
-WR_SPR_ATTRIBUT_BYTE:
+WR_SPR_ATTRIBUTE_BYTE:
     OUTI
     NOP
     NOP
-    JR NZ,WR_SPR_ATTRIBUT_BYTE
+    JR NZ,WR_SPR_ATTRIBUTE_BYTE
     LD B,A
     POP HL
-    DJNZ WR_SPR_ATTRIBUT_NEXT
+    DJNZ WR_SPR_ATTRIBUTE_NEXT
     RET
 ;; Sets the video display processor's address HL for reading (from here) or, at SET_WRITE_ADDRESS, for writing.
 ;; The $C2 after XOR A is the opcode of a JP NZ whose operand is the LD A,$40 below: XOR A sets zero, so that JP is
@@ -577,13 +580,14 @@ SET_WRITE_ADDRESS:
     OUT [C],A
     LD C,B
     RET
-;; The keypad's numbers by the code its controller reads in the low four bits: 0-9, 10 for *, 11 for #, and 15 for
-;; no key.
+;; The keypad's numbers by the code its controller reads in the low four bits: 0-9, 10 for *, 11 for #, 12 for code 7
+;; and 13 for code 11 (which OS7's table reads as no key), and 15 for no key.
 KEYPAD_TABLE:
     .byte $0F, $06, $01, $03, $09, $00, $0A, $0C, $02, $0B, $07, $0D, $05, $04, $08, $0F
 ;; Reads a controller: the keypad side, then the joystick side, and takes its spinner's count, clearing it.
 ;; Interrupts are off while the mode is switched.
-;; In: A = 0 for controller 0, else controller 1
+;; In: A = 0 for the controller at CONTROLLER_1_PORT ($FF) and its spinner's SPIN_SW1_CT, else the one at
+;; CONTROLLER_0_PORT ($FC) and SPIN_SW0_CT
 ;; Out: L = the joystick's directions, H = the fire button ($40), B = the arm button ($40), D = the key (KEYPAD_TABLE),
 ;; E = the spinner's count, C = the joystick side's whole reading, A = the keypad side's
 READ_CONTROLLER:
@@ -643,13 +647,14 @@ READ_CONTROLLER_DECODE:
     LD C,A
     POP AF
     RET
-;; POLLER's code: reads the controllers that A's bit 0 (controller 0) and bit 1 (controller 1) ask for into the
-;; five bytes at IX for each: the joystick, the fire button, the arm button and the keypad, each value written when two
-;; readings agree (PERSONAL_DEBOUN keeps the last ones), and, when A's bit 7 is set, the spinner's count added to the
+;; POLLER's code: reads the controllers that A's bit 0 (the one at CONTROLLER_1_PORT, into the first five bytes at
+;; IX) and bit 1 (the one at CONTROLLER_0_PORT, into the next five) ask for: the joystick, the fire button,
+;; the arm button and the keypad, each value written when two
+;; readings agree (PERSONAL_DEBOUNCE keeps the last ones), and, when A's bit 7 is set, the spinner's count added to the
 ;; fifth byte.
 ;; In: A = the controllers, IX = the 10 bytes
 DO_POLLER:
-    LD HL,PERSONAL_DEBOUN
+    LD HL,PERSONAL_DEBOUNCE
     LD C,A
     AND $01
     JR Z,POLLER_SKIP_0
@@ -660,7 +665,7 @@ DO_POLLER:
 POLLER_CONTROLLER_1:
     LD A,$01
 ;; Reads controller A and debounces it into the five bytes at IX.
-;; In: A = the controller, C = POLLER's A, HL = its four bytes in PERSONAL_DEBOUN, IX = its five bytes
+;; In: A = the controller, C = POLLER's A, HL = its four bytes in PERSONAL_DEBOUNCE, IX = its five bytes
 POLL_CONTROLLER:
     PUSH BC
     PUSH HL
@@ -1301,7 +1306,8 @@ FILE_QUERY:
     SCF
     JR QUERY_FILE_COMMON
 ;; QUERY_FILE's code: finds file DE on device A and copies the first 23 bytes of its directory entry (all but
-;; the date) to HL. FILE_QUERY's entry leaves the type letter out of the comparison (FILENAME_CMPS set from A).
+;; the date) to HL. FILE_QUERY's entry leaves the type letter out of the comparison (FILENAME_CMPS set from A); a
+;; FILE_QUERY that fails leaves FILENAME_CMPS set, for later scans too.
 ;; In: A = the device, DE = the name (ending with ETX), HL = the 23 bytes
 ;; Out: A = 0 and zero set, with BC:DE = the file's first block; or an error and zero clear
 QUERY_FILE:
@@ -1378,7 +1384,8 @@ SET_FILE_DONE:
 ;; works in the first FCB, whose buffer holds the directory's blocks; USER_BUF is the high word of the blocks.
 ;; In: A = the device, HL = the name (ending with ETX), DE = the size in bytes' low word, BC = its high word
 ;; Out: A = 0 and zero set; or an error and zero clear: 6 (the name is taken, whatever its type letter), 11 (too big),
-;; 12 (the directory is full), 13 (not enough free blocks), 14 (a bad name), 24 (no directory), or READ_BLOCK's
+;; 12 (the directory is full), 13 (not enough free blocks, or no place left after the directory's last entry for
+;; BLOCKS LEFT's), 14 (a bad name), 24 (no directory), or READ_BLOCK's or WRITE_BLOCK's
 MAKE_FILE:
     PUSH IY
     PUSH IX
@@ -1892,8 +1899,8 @@ OPEN_FILE_DONE:
     POP HL
     POP IY
     RET
-;; CLOSE_FILE's code: closes file A. A buffer that holds changes is written first, and the FCB's first 23 bytes
-;; go to the file's directory entry.
+;; CLOSE_FILE's code: closes file A. When its buffer holds changes, it writes the buffer, then puts the FCB's first 23
+;; bytes in the file's directory entry; then it frees the FCB.
 ;; In: A = the file number
 ;; Out: A = 0 and zero set; or an error and zero clear: 9 (no such open file), or WRITE_BLOCK's (the file stays open)
 ;; or SET_FILE's
@@ -2044,8 +2051,9 @@ RESET_FILE_FAILED:
 ;; READ_FILE's code: reads BC bytes of file A into HL, from where the last read stopped.
 ;; In: A = the file number, HL = the buffer, BC = the count
 ;; Out: A = 0 and zero set when all were read; or an error and zero clear, with BC = the bytes read: 10 at the file's
-;; end (but BC = 0 when its last block holds no bytes, even after bytes from earlier blocks), 9 (no such open file),
-;; MODE_CHECK's or READ_BLOCK's
+;; end (but BC = 0 when its last block holds no bytes, even after bytes from earlier blocks; and when the end cut a
+;; read short, the place isn't moved on, so the next read gives the same bytes again), 9 (a file number other than 1
+;; or 2), MODE_CHECK's (17 for a file that isn't open) or READ_BLOCK's
 READ_FILE:
     PUSH BC
     PUSH DE
@@ -2223,10 +2231,11 @@ READ_FILE_FAILED:
     LD C,L
     JR READ_FILE_RETURN_COUNT
 ;; WRITE_FILE's code: writes BC bytes from HL to file A, from where the last write stopped, writing each block
-;; as its buffer fills. In mode 3 each next block is read first.
+;; as its buffer fills. In mode 3 the next block is read, and then all the bytes left are copied into its buffer
+;; unchecked: more than 1K overruns it.
 ;; In: A = the file number, HL = the bytes, BC = the count
-;; Out: A = 0 and zero set; or an error and zero clear: 10 when the file's blocks are full, 9 (no such open file),
-;; MODE_CHECK's or the block's
+;; Out: A = 0 and zero set; or an error and zero clear: 10 when the file's blocks are full, 9 (a file number other
+;; than 1 or 2), MODE_CHECK's (17 for a file that isn't open) or the block's
 WRITE_FILE:
     PUSH BC
     PUSH DE
@@ -2629,7 +2638,7 @@ COMPARE_NAME_NOT_SAME:
     RET
 ;; CHECK_FCB's code: finds the open file named HL.
 ;; In: HL = the name
-;; Out: A = its file number, B = its mode, HL and IX = its FCB, zero set; or A = 5 and zero clear
+;; Out: A = its file number, B = its mode, HL = its FCB, zero set; or A = 5 and zero clear
 CHECK_FCB:
     PUSH IX
     PUSH DE
@@ -2722,8 +2731,8 @@ MODE_CHECK_DONE:
     POP IY
     OR A
     RET
-;; For modes 1-4, the attribute bit that forbids it: read protection, write protection, bit 7 (protection from
-;; deleting), and run protection.
+;; For modes 1-4, the attribute bit that forbids it: read protection, write protection, bit 7 (permanent
+;; protection, which DELETE_FILE also keeps), and run protection.
 MODE_PROTECTIONS:
     .byte $20, $40, $80, $02
 ;; RENAME_FILE's code: renames file DE on device A to HL. When a file is already named HL, it renames nothing but
@@ -2814,8 +2823,8 @@ DELETE_FILE_DONE:
 ;; READ_BLOCK's code: reads block BC:DE of device A into HL: tries twice (once on a timeout), asks the device's
 ;; status and its drive's (DRIVE_STATUS), then reads again, twice at most.
 ;; In: A = the device (its drive in the high nibble), DE = the block's low word, BC = its high word, HL = the buffer
-;; Out: A = 0 and zero set; or an error and zero clear (22 for the device's); but when both first tries fail, A = 22
-;; with zero set
+;; Out: A = $80 (the DCB's done status) and zero set; or an error and zero clear (22 for the device's); but when both
+;; first tries fail, A = 22 with zero set
 READ_BLOCK:
     PUSH BC
     PUSH DE
@@ -2959,7 +2968,9 @@ DRIVE_STATUS_HIGH:
 DRIVE_STATUS_DONE:
     RET
 ;; The code of the TRIM_FILE entry: cuts file DE on device A to its used length. The freed blocks go to BLOCKS
-;; LEFT only when the file's entry is just before its entry. ADAMTRM gives this entry's address to DELETE_FILE.
+;; LEFT only when the file's entry is just before its entry. When the file's entry isn't the last of its directory
+;; block, its date is rewritten from FCB_BUFFER's last three bytes,
+;; which QUERY_FILE doesn't fill. ADAMTRM gives this entry's address to DELETE_FILE.
 ;; In: A = the device, DE = the name
 ;; Out: A = 0 and zero set, or an error and zero clear
 TRIM_FILE:
@@ -3330,7 +3341,8 @@ START_RD_KBD:
     POP BC
     RET
 ;; END_RD_KBD's code: checks for the key START_RD_KBD asked for; when the keyboard has none ($8C), asks again.
-;; Out: carry = clear while waiting; set when done, with zero set and A = the key, or zero clear and A = the error
+;; Out: carry = clear while waiting; set when done, with zero set and A = the key, or zero clear and A = the error; but
+;; A = 3 (the DCB has no command) comes back with carry clear, as if waiting
 END_RD_KBD:
     LD A,$01
     CALL END_RD_CH_DEV
@@ -3352,6 +3364,7 @@ END_RD_KBD_DONE:
     RET
 ;; PR_CH's code: prints character A, through PRINT_BUFFER and PR_BUFF.
 ;; In: A = the character
+;; Out: zero = set when printed; else A = the error
 PR_CH:
     PUSH BC
     PUSH DE
@@ -3432,6 +3445,7 @@ START_PR_CH_UNUSED:
     RET
 ;; START_PR_CH's code: starts printing character A, through PRINT_BUFFER and START_PR_BUFF.
 ;; In: A = the character
+;; Out: zero = set when started; else A = the error
 START_PR_CH:
     LD [PRINT_BUFFER],A
     LD A,$03
@@ -3486,7 +3500,8 @@ START_PR_BUFF_DONE:
     RET
 ;; END_PR_BUFF's code: checks the printing START_PR_BUFF started; when the printer answered $86 (busy), sends
 ;; it again.
-;; Out: carry = clear while printing; set when done, with zero set, or zero clear and A = the error
+;; Out: carry = clear while printing; set when done, with zero set, or zero clear and A = the error; but A = 3 (the
+;; DCB has no command) comes back with carry clear, as if printing
 END_PR_BUFF:
     PUSH IY
     LD A,$02
@@ -3760,7 +3775,7 @@ CLEAR_LINES_NEXT:
     POP BC
     DJNZ CLEAR_LINES_NEXT
     RET
-;; Erases from the cursor to the line's end, with OLDCHAR a space.
+;; Erases from the cursor to the line's end, and leaves OLDCHAR a space.
 ERASE_TO_END_OF_LINE:
     CALL READ_REST_OF_LINE
     PUSH HL
@@ -3882,9 +3897,9 @@ CONS_HANDLERS:
 ;; EOS_START's code: starts the Adam. It clears EOS's RAM from CLEAR_RAM_START, sets REV_NUM to 5, takes the
 ;; ports from OS7, turns the sound off, clears the video RAM, sets the memory to MEM_CNFG01 (all RAM), sets up AdamNet
 ;; and the file manager (FCBs at $D390, buffers at $D400), and boots from the first of disk 4, disk 5 and the Data Pack
-;; (its drive 0,
-;; then 1) whose medium status is below 3: its block 0 is read to BOOT_BLOCK and run with B = the device. With none
-;; it goes to SmartWriter (GOTO_WP), as when the Data Pack's read fails; a disk's read is tried until it works.
+;; (its drive 0, then 1) whose medium status is below 3: its block 0 is read to BOOT_BLOCK and run with B = the device.
+;; With none it goes to SmartWriter (GOTO_WP). A disk's read is tried until it works, the Data Pack's again only after
+;; a time-out ($9B); its other errors go to SmartWriter.
 EOS_START:
     LD SP,EOS_STACK
     LD BC,CLEAR_RAM_SIZE
@@ -4044,7 +4059,7 @@ HARD_RESET_NET_WAIT:
     XOR A
     OUT [C],A
     RET
-;; The code of the DLY_AFT_HRD_RES entry: a delay of 65,536 loops, after AdamNet's reset.
+;; The code of the DLY_AFT_HRD_RES entry, the delay after AdamNet's reset: its counts are 1, so it loops once.
 DLY_AFT_HRD_RES:
     PUSH BC
     PUSH DE
@@ -4170,8 +4185,8 @@ SCAN_ACTIVE_DONE:
     POP DE
     POP BC
     RET
-;; RELOC_PCB's code: moves the PCB to HL: tells the master 6801 its new address (command 3) and waits for the
-;; answer ($83).
+;; RELOC_PCB's code: tells the master 6801 the PCB's new address HL (command 3), waits for the answer ($83), and
+;; keeps it in CURRENT_PCB. It copies no bytes: the caller moves the PCB.
 ;; In: HL = the new PCB
 RELOC_PCB:
     PUSH IY
@@ -4221,16 +4236,16 @@ SOFT_RES_DEV_WAIT:
 SOFT_RES_DEV_DONE:
     POP IY
     RET
-;; RD_KBD_RET_COD's code: RD_DEV_RET_CODE for the keyboard.
-RD_KBD_RET_COD:
+;; RD_KBD_RET_CODE's code: RD_DEV_RET_CODE for the keyboard.
+RD_KBD_RET_CODE:
     LD A,$01
     JR RD_DEV_RET_CODE
 ;; RD_PR_RET_CODE's code: RD_DEV_RET_CODE for the printer.
 RD_PR_RET_CODE:
     LD A,$02
     JR RD_DEV_RET_CODE
-;; RD_TAPE_RET_CO's code: RD_DEV_RET_CODE for the Data Pack.
-RD_TAPE_RET_CO:
+;; RD_TAPE_RET_CODE's code: RD_DEV_RET_CODE for the Data Pack.
+RD_TAPE_RET_CODE:
     LD A,$08
     JR RD_DEV_RET_CODE
 ;; The code of the entry at $FC75 (RD_DEV_RET_CODE, a name read from a poor copy of ADAMTRM): device A's DCB's
@@ -4259,7 +4274,7 @@ READ_EOS:
 RD_1_BLOCK:
     PUSH IY
     PUSH AF
-    CALL START_RD_1_BLO
+    CALL START_RD_1_BLOCK
     JR NZ,RD_1_BLOCK_DONE
 RD_1_BLOCK_WAIT:
     POP AF
@@ -4287,10 +4302,10 @@ WR_1_BLOCK_DONE:
     POP IY
     POP IY
     RET
-;; START_RD_1_BLO's code: starts reading block BC:DE of device A into HL (DCB command 4).
+;; START_RD_1_BLOCK's code: starts reading block BC:DE of device A into HL (DCB command 4).
 ;; In: A = the device, DE = the block's low word, BC = its high word, HL = the buffer
 ;; Out: zero = set when started; else A = the error
-START_RD_1_BLO:
+START_RD_1_BLOCK:
     PUSH BC
     PUSH DE
     PUSH HL
@@ -4307,9 +4322,10 @@ START_RD_1_BLO_DONE:
     POP DE
     POP BC
     RET
-;; END_RD_1_BLOCK's code: checks the read START_RD_1_BLO started.
+;; END_RD_1_BLOCK's code: checks the read START_RD_1_BLOCK started.
 ;; In: A = the device
-;; Out: carry = clear while busy; set when done, with zero set when the status is $80, else A = the status or error
+;; Out: carry = clear while busy; set when done, with zero set when the status is $80, else A = the status or error;
+;; but A = 3 (the DCB has no command) comes back with carry clear, as if busy
 END_RD_1_BLOCK:
     PUSH IY
     CALL FIND_DCB
@@ -4348,7 +4364,8 @@ START_WR_1_BLOCK_DONE:
     RET
 ;; END_WR_1_BLOCK's code: checks the write START_WR_1_BLOCK started.
 ;; In: A = the device
-;; Out: carry = clear while busy; set when done, with zero set when the status is $80, else A = the status or error
+;; Out: carry = clear while busy; set when done, with zero set when the status is $80, else A = the status or error;
+;; but A = 3 (the DCB has no command) comes back with carry clear, as if busy
 END_WR_1_BLOCK:
     PUSH IY
     CALL FIND_DCB
@@ -4432,7 +4449,8 @@ START_RD_CH_DEV_DONE:
     RET
 ;; END_RD_CH_DEV's code: checks the read START_RD_CH_DEV started.
 ;; In: A = the device
-;; Out: carry = clear while busy; set when done, with zero set when the status is $80, else A = the status or error
+;; Out: carry = clear while busy; set when done, with zero set when the status is $80, else A = the status or error;
+;; but A = 3 (the DCB has no command) comes back with carry clear, as if busy
 END_RD_CH_DEV:
     PUSH IY
     CALL FIND_DCB
@@ -4468,7 +4486,8 @@ START_WR_CH_DEV_DONE:
     RET
 ;; END_WR_CH_DEV's code: checks the write START_WR_CH_DEV started.
 ;; In: A = the device
-;; Out: carry = clear while busy; set when done, with zero set when the status is $80, else A = the status or error
+;; Out: carry = clear while busy; set when done, with zero set when the status is $80, else A = the status or error;
+;; but A = 3 (the DCB has no command) comes back with carry clear, as if busy
 END_WR_CH_DEV:
     PUSH IY
     CALL FIND_DCB
@@ -4506,7 +4525,8 @@ VECTOR_38H:
 ;; The vector for the NMI: RETN.
 VECTOR_66H:
     .byte $ED, $45, $00
-;; The memory maps for SWITCH_MEM, by their numbers: MEM_CNFG00 to MEM_CNFG0F hold 0 to 15.
+;; The memory maps for SWITCH_MEM, by their numbers (also MEM_CNFG00): MEM_CNFG00 to MEM_CNFG0F hold 0 to 15.
+SWITCH_TABLE:
 MEM_CNFG00:
     .byte $00
 MEM_CNFG01:
@@ -4539,8 +4559,9 @@ MEM_CNFG0E:
     .byte $0E
 MEM_CNFG0F:
     .byte $0F
-;; The memory map's port, the first of the ports EOS uses.
+;; The memory map's port (also MEM_SWITCH_PORT), the first of the ports EOS uses.
 PORT_TABLE:
+MEM_SWITCH_PORT:
     .byte $7F
 ;; AdamNet's reset port.
 NET_RESET_PORT:
@@ -4578,7 +4599,8 @@ _CONS_INIT:
     JP CONS_INIT
 _CONS_OUT:
     JP CONS_OUT
-;; The delay after AdamNet's reset; ADAMTRM's name for it is hard to read in the copy, so this one is a guess.
+;; The delay after AdamNet's reset (a short one); ADAMTRM's name for it is hard to read in the copy,
+;; so this one is a guess.
 _DLY_AFT_HRD_RES:
     JP DLY_AFT_HRD_RES
 _END_PR_BUFF:
@@ -4613,15 +4635,15 @@ _RD_1_BLOCK:
     JP RD_1_BLOCK
 _RD_KBD:
     JP RD_KBD
-_RD_KBD_RET_COD:
-    JP RD_KBD_RET_COD
+_RD_KBD_RET_CODE:
+    JP RD_KBD_RET_CODE
 _RD_PR_RET_CODE:
     JP RD_PR_RET_CODE
 ;; Device A's DCB status; ADAMTRM's name for it is hard to read in the copy, so this one is a guess.
 _RD_DEV_RET_CODE:
     JP RD_DEV_RET_CODE
-_RD_TAPE_RET_CO:
-    JP RD_TAPE_RET_CO
+_RD_TAPE_RET_CODE:
+    JP RD_TAPE_RET_CODE
 _RELOC_PCB:
     JP RELOC_PCB
 _REQUEST_STATUS:
@@ -4648,8 +4670,8 @@ _START_PR_BUFF:
     JP START_PR_BUFF
 _START_PR_CH:
     JP START_PR_CH
-_START_RD_1_BLO:
-    JP START_RD_1_BLO
+_START_RD_1_BLOCK:
+    JP START_RD_1_BLOCK
 _START_RD_CH_DEV:
     JP START_RD_CH_DEV
 _START_RD_KBD:
@@ -4684,8 +4706,10 @@ _READ_FILE:
     JP READ_FILE
 _WRITE_FILE:
     JP WRITE_FILE
+;; Sets the date (SET_DATE's code); ADAMTRM names this address _GET_DATE.
 _SET_DATE:
     JP SET_DATE
+;; Gets the date (GET_DATE's code); ADAMTRM names this address _SET_DATE.
 _GET_DATE:
     JP GET_DATE
 _RENAME_FILE:
@@ -4752,8 +4776,8 @@ PX_TO_PTRN_POS:
     JP DO_PX_TO_PTRN_POS
 LOAD_ASCII:
     JP DO_LOAD_ASCII
-WR_SPR_ATTRIBUT:
-    JP DO_WR_SPR_ATTRIBUT
+WR_SPR_ATTRIBUTE:
+    JP DO_WR_SPR_ATTRIBUTE
 POLLER:
     JP DO_POLLER
 UPDATE_SPINNER:

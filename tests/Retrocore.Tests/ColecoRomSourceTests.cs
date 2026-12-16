@@ -122,7 +122,7 @@ public sealed class ColecoRomSourceTests
     ///  EOS's source too.
     /// </summary>
     [TestMethod]
-    public void DebuggerShowsOs7Source()
+    public void DebuggerShowsTheSources()
     {
         string directory = ColecoMameTraces.Directory ?? "";
         if (!File.Exists(Path.Join(directory, "coleco", "313_10031-4005_73108a.u2"))

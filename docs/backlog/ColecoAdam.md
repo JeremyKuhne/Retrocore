@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 to 6 are built, and phase 7 is next. The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 6 are built; in phase 7, OS7's source is built ([naming log](../conversions/Os7.md)), and SmartWriter's and EOS's are next. The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and

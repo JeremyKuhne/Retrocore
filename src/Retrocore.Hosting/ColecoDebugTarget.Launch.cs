@@ -34,8 +34,10 @@ internal sealed partial class ColecoDebugTarget
     ///   OS7 is MAME's dump, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
     ///   <c>coleco-roms/extract</c> folder: <c>313_10031-4005_73108a.u2</c> in the folder or its <c>coleco</c> folder
     ///   (or the Adam's <c>os7.u2</c>, in the folder or its <c>adam</c> folder), and for PAL <c>r72114a_8317.u2</c> in
-    ///   it or its <c>colecop</c> folder. The SDK has no source of OS7, so <c>roms: sdk</c> is refused, and the launch
-    ///   fails without the dump.
+    ///   it or its <c>colecop</c> folder. When neither <c>romDirectory</c> nor the variable names a folder and the
+    ///   cache's has no whole set (and <c>roms</c> is not <c>dumps</c>), or with <c>roms: sdk</c>, the NTSC machine runs
+    ///   the SDK's build of OS7 from <c>Os7.asm</c> (in <c>sdkRoms</c>, else beside the host), which is
+    ///   byte-identical to the chip; the SDK has no source of the PAL chip, so PAL needs its dump.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -43,11 +45,6 @@ internal sealed partial class ColecoDebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static ColecoDebugTarget Launch(JsonObject args)
     {
-        if (args.String("roms") == "sdk")
-        {
-            throw new ArgumentException($"The SDK has no source of OS7; the ColecoVision needs {RomsNeeded}.");
-        }
-
         bool pal = (args.String("video") ?? "ntsc") switch
         {
             "ntsc" => false,
@@ -55,20 +52,22 @@ internal sealed partial class ColecoDebugTarget
             string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
         };
 
-        (ColecoRoms roms, string? _) = LaunchRoms.Choose(
+        (ColecoRoms roms, string? directory) = LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
-            directory => LaunchRoms.Load(() => LoadOs7(directory, pal), RomsNeeded),
-            () => throw new ArgumentException(
-                $"The ColecoVision needs {RomsNeeded}: set romDirectory or {RomVariable}."));
+            dumps => LaunchRoms.Load(() => LoadOs7(dumps, pal), RomsNeeded),
+            () => pal
+                ? throw new ArgumentException(
+                    $"The SDK has no source of the PAL OS7; PAL needs {PalOs7}: set romDirectory or {RomVariable}.")
+                : new ColecoRoms(BuildOs7(args)));
 
         ColecoVisionMachine machine = new(
             roms,
             pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9928A,
             args.Bool("superGameModule") ?? false);
 
-        ColecoDebugTarget target = new(machine);
+        ColecoDebugTarget target = new(machine) { SdkRoms = directory is null };
         if (LoadCartridge(args) is { } cartridge)
         {
             machine.Bus.Cartridge = cartridge.Cartridge;
@@ -79,6 +78,12 @@ internal sealed partial class ColecoDebugTarget
         target._input.Start(args);
         return target;
     }
+
+    // OS7 assembled from the SDK's source.
+    private static byte[] BuildOs7(JsonObject args) =>
+        ColecoSdkModules.AssembleOs7(
+            Path.Join(ColecoSdkModules.SourceDirectory(args.FullPath("sdkRoms")), ColecoSdkModules.Os7Source))
+            .Sections[0].Bytes.ToArray();
 
     // OS7 from a folder of dumps, or from its set's folder in it.
     private static ColecoRoms LoadOs7(string directory, bool pal)

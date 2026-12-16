@@ -70,6 +70,11 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public Tms9918 Video { get; }
 
     /// <summary>
+    ///  Gets the OS7 ROM.
+    /// </summary>
+    public ReadOnlySpan<byte> Os7 => _os7;
+
+    /// <summary>
     ///  Gets the sound.
     /// </summary>
     public ColecoAudio Audio { get; } = new();

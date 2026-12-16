@@ -409,8 +409,9 @@ public sealed class DefaultLockTests
     /// <summary>
     ///  An image in libraries one inside another is in the innermost; a read-only library stays read-only inside a
     ///  writable one, even when it is not used because another has its name, and no save's hash is written into it;
-    ///  and a save's new hash goes to the item with the hash the image had when the image moved from the item's path,
-    ///  not to one whose path names another image with the same bytes.
+    ///  a save's new hash goes to the item with the hash the image had when the image moved from the item's path, not to
+    ///  one whose path names another image with the same bytes; and the language server gives an image once, in the
+    ///  innermost library.
     /// </summary>
     [TestMethod]
     [DoNotParallelize]
@@ -436,6 +437,10 @@ public sealed class DefaultLockTests
                 LibraryFile kept = LibraryFile.Load(Path.Join(archive, MediaLibrary.FileName)) ?? throw new AssertFailedException("The library's file is gone.");
                 (kept.Items["old/a.dsk"]["sha256"]?.GetValue<string>()).Should().Be("new");
                 (kept.Items["b.dsk"]["sha256"]?.GetValue<string>()).Should().Be(was, "b.dsk is still where its item says");
+
+                // The language server gives each image once, in the innermost library.
+                (MediaLibraries.Images([])["images"]?.AsArray().Select(image => $"{image?["library"]}:{image?["path"]}"))
+                    .Should().Equal("Archive:a.dsk", "Archive:b.dsk");
             },
             readOnly: false,
             nested: true);

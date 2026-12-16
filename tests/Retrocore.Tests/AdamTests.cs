@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Coleco;
 
 namespace Retrocore.Tests;
@@ -14,12 +15,13 @@ public class AdamTests
 {
     /// <summary>
     ///  The memory map register's lower 32K: SmartWriter with EOS's second half (or its first, with EOS enabled),
-    ///  RAM, absent expansion RAM, or OS7 with RAM above it. ROM ignores writes.
+    ///  RAM, expansion RAM (absent here: see <see cref="MemoryExpanderMaps"/>), or OS7 with RAM above it. ROM ignores
+    ///  writes.
     /// </summary>
     [TestMethod]
     public void LowerMemoryMaps()
     {
-        AdamMachine machine = new(Roms());
+        AdamMachine machine = new(Roms(), memoryExpander: false);
         AdamBus bus = machine.Bus;
         bus.MemoryMap.Should().Be(0, "the computer reset picks SmartWriter and RAM");
         bus.Read(0x0000).Should().Be(0x51);
@@ -56,7 +58,7 @@ public class AdamTests
     [TestMethod]
     public void UpperMemoryMaps()
     {
-        AdamMachine machine = new(Roms());
+        AdamMachine machine = new(Roms(), memoryExpander: false);
         AdamBus bus = machine.Bus;
         bus.Cartridge = new([0xC1, 0xC2]);
         bus.Write(0x8000, 0x44);
@@ -84,6 +86,59 @@ public class AdamTests
         machine.Reset();
         bus.GameMode.Should().BeFalse();
         bus.MemoryMap.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The memory expander's RAM, there by default: the lower 32K's expansion RAM setting reaches its lower half and
+    ///  the upper 32K's its upper half, at the same address, apart from the board's RAM; the cartridge reset's game
+    ///  mode still gives the upper half's setting to the cartridge, and the master's DMA reaches only the board's RAM.
+    /// </summary>
+    [TestMethod]
+    public void MemoryExpanderMaps()
+    {
+        AdamMachine machine = new(Roms());
+        AdamBus bus = machine.Bus;
+        bus.HasMemoryExpander.Should().BeTrue("MAME's Adam has it in the right slot");
+        bus.ExpanderRam.Length.Should().Be(0x10000);
+        bus.Cartridge = new([0xC1, 0xC2]);
+
+        bus.Out(0x60, 0x0A);
+        bus.AreaAt(0x0000).Should().Be(AdamMemoryArea.ExpanderRam);
+        bus.AreaAt(0x8000).Should().Be(AdamMemoryArea.ExpanderRam);
+        bus.Read(0x1234).Should().Be(0x00);
+        bus.Write(0x1234, 0x5A);
+        bus.Write(0x9234, 0xA5);
+        bus.Read(0x1234).Should().Be(0x5A);
+        bus.Read(0x9234).Should().Be(0xA5);
+        bus.ExpanderRam[0x1234].Should().Be(0x5A, "the lower 32K is the expander's lower half");
+        bus.ExpanderRam[0x9234].Should().Be(0xA5, "the upper 32K is its upper half");
+        bus.Ram[0x1234].Should().Be(0x00, "the board's RAM is apart");
+        bus.Ram[0x9234].Should().Be(0x00);
+
+        bus.Out(0x60, 0x05);
+        bus.Read(0x1234).Should().Be(0x00, "the board's RAM again");
+        bus.Read(0x8000).Should().Be(0xFF, "the expansion ROM setting is still empty");
+
+        IMemoryInspection inspection = machine;
+        bus.Out(0x60, 0x0A);
+        inspection.KindAt(0x1234).Should().Be(MemoryKind.Ram);
+        inspection.CanPoke(0x9234).Should().BeTrue();
+        inspection.Poke(0x9235, 0x66);
+        bus.ExpanderRam[0x9235].Should().Be(0x66);
+
+        AdamMasterPins pins = machine.Bus.MasterPins;
+        pins.WritePort(1, 0x12, 0xFF);
+        pins.WritePort(4, 0x34, 0xFF);
+        pins.WritePort(3, 0xEE, 0xFF);
+        pins.WritePort(2, 0xFA, 0xFF);
+        pins.StrobeOutput();
+        bus.Ram[0x1234].Should().Be(0xEE, "DMA goes to the board's RAM, whatever the map");
+        bus.ExpanderRam[0x1234].Should().Be(0x5A);
+
+        machine.ResetToCartridge();
+        bus.Out(0x60, 0x0A);
+        bus.Read(0x8000).Should().Be(0xC1, "in game mode the upper expansion RAM setting selects the cartridge");
+        bus.Read(0x1234).Should().Be(0x5A, "the lower half's setting still reaches the expander");
     }
 
     /// <summary>

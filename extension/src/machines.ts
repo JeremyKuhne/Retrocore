@@ -371,6 +371,17 @@ const colecoExpansion: MachineChoice = {
     default: false
 };
 
+// The Adam's choices: the memory expander in the right expansion slot, and its sound.
+const adamExpander: MachineChoice = {
+    option: "memoryExpander",
+    label: "Memory expander",
+    values: [
+        { label: "64K memory expander", detail: "128 KB in all, as MAME's Adam has", value: true },
+        { label: "None", detail: "The Adam's own 64 KB", value: false }
+    ],
+    default: true
+};
+
 const adamSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1103,7 +1114,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         cartridgeFormats: ["col", "rom", "bin"],
         dos: false,
-        choices: [adamSound]
+        choices: [adamExpander, adamSound]
     }
 ];
 

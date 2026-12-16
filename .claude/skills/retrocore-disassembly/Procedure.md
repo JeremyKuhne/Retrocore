@@ -80,7 +80,7 @@ DOS: 3.3-1980
 
 - **Machine** is `ii`, `iiplus`, `iie` or `iie-enhanced`. Use `iiplus` unless you know the program is for another.
 - **DOS** is `3.3`, `3.3-1980` or `3.2`: a 1980 System Master's programs run under `3.3-1980`, and a 13-sector
-  (`.d13`) disk's under `3.2`.
+  (`.d13`) disk's under `3.2`. For a `.bin` you were given, use the DOS you were told, or `3.3`.
 
 From here on, every command uses `original.bin` and the origin, never the disk.
 
@@ -136,8 +136,10 @@ dotnet "$RC" --disassemble original.bin raw.asm --origin '$0800' --machine iiplu
 ```
 
 - If it prints **"It does not assemble to the same bytes"**, the hint you added last is wrong. Remove it.
-- If `raw.asm` did not change at all, the disassembler did not use the hint: check its address against the table's
-  "Write in the hints file" column. That does not count as an attempt.
+- Check that the hint was used. An `entries`, `inline` or `noReturn` hint changes `raw.asm`; a `data` hint on a range
+  already written as `.byte` changes only the list, from `not reached` to `data by hint`. If neither changed, the
+  disassembler did not use the hint: check its address against the table's "Write in the hints file" column. That
+  does not count as an attempt.
 - A range you have tried twice without success: leave it. In step 5 you mark it as rule 5 says.
 - Stop this step when every range is either explained in the hints or has had its two attempts. Record each range
   and what you decided in `NOTES.md`.
@@ -256,6 +258,8 @@ Put a `;;` block directly above every definition: each `.proc`, label, table, co
   The check's `unlinked-name` lines tell you where.
 - **Explain the machine** for a reader who has never used an Apple II: what a soft switch does, why a loop waits.
 - **Guesses** use rule 4's wording: `Inferred from its only caller, which passes a row number: A is the row.`
+  What the code itself shows, and what the SDK's documentation says about a routine or value it names, are facts,
+  not guesses: write them plainly.
 - **Bugs in the original** are described, never fixed.
 
 For each equate you copied back in step 4 (a ROM or DOS name the includes don't give), don't write your own
@@ -274,7 +278,8 @@ DosWarmStartJump = $03D0
 The part before the colon is the SDK source the name is defined in: `Monitor` for the Monitor, `Firmware` for the
 IIe's firmware, and for DOS the one in `NOTES.md`: `Dos33` for DOS 3.3 (either year), `Dos32` for DOS 3.2. Write it
 the same way when an equate file in the SDK already says `Inherit:` for the name: copy that file's two lines. Find the definition and its `Also:` line with
-`grep -rn "^PrintHexByte\|PrintHexByte:" src/Retrocore.Machines.Apple2/Roms`. The check's `ALSO` line fails if a
+`grep -rn -B4 "^PrintHexByte\|PrintHexByte:\|\.proc PrintHexByte" src/Retrocore.Machines.Apple2/Roms`: a routine's
+definition is its `.proc` line, under its `;;` block. If the SDK definition has no `Also:` line, write none. The check's `ALSO` line fails if a
 single character of the `Also:` line differs.
 
 ## Step 8: Review and finish

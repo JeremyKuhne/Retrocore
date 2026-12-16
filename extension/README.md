@@ -115,7 +115,7 @@ character ROM, the Atari 400 and 800 their OS, floating point package, Atari BAS
 ROM sources: it needs MAME's dumps of its ROMs ([the Lisa guide](../docs/Lisa.md)). Nor has the
 ColecoVision: it needs MAME's dump of OS7, the `coleco` set, in `romDirectory` or `RETROCORE_COLECO_ROMS`, and the
 Coleco Adam needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack drive and `adam_fdc`
-for its disk drive.
+for its disk drives.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
@@ -135,7 +135,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
    - a BASIC file, for the machine's own BASIC;
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
-     the VIC-20 and the 64, in a 1541 as device 8; on the Adam, its disk drive, which EOS boots);
+     the VIC-20 and the 64, in a 1541 as device 8; on the Adam, its first disk drive, which EOS boots);
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down) and the VIC-20 (in its Datasette), and a Data Pack
      (`.ddp`) on the Adam, in its first Data Pack drive, which EOS boots in place of SmartWriter

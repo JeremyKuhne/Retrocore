@@ -755,7 +755,7 @@ internal sealed class MainWindow : Window
                 break;
             case "adam":
                 Code("Esc", 27, "ESCAPE/WP (or Esc)");
-                Reset("Reset", "The computer reset switch (or Ctrl+F12 or Ctrl+Break): EOS boots a disk in the disk drive or a Data Pack in drive 1, or else SmartWriter starts again");
+                Reset("Reset", "The computer reset switch (or Ctrl+F12 or Ctrl+Break): EOS boots a disk in a disk drive or a Data Pack in drive 1, or else SmartWriter starts again");
                 break;
             case "apple1":
                 Code("Esc", 27, "ESC (or Esc): drops the line being typed");

@@ -78,34 +78,38 @@ public sealed class AdamDiskHostTests
     }
 
     /// <summary>
-    ///  A launch's <c>disks</c> puts a disk in the drive; a second image, or a disk without the drive's firmware, is
-    ///  refused.
+    ///  A launch's <c>disks</c> puts its images in the two drives in order; a third image, or a disk without the drives'
+    ///  firmware, is refused.
     /// </summary>
     [TestMethod]
-    public void ALaunchPutsADiskInTheDrive()
+    public void ALaunchPutsDisksInTheDrives()
     {
         string folder = AdamDebugTargetTests.RomFolder();
         try
         {
             string path = Path.Join(folder, "boot.dsk");
+            string other = Path.Join(folder, "data.dsk");
             File.WriteAllBytes(path, new byte[AdamDiskFormat.SingleSidedLength]);
+            File.WriteAllBytes(other, new byte[AdamDiskFormat.SingleSidedLength]);
             using (AdamDebugTarget target = AdamDebugTarget.Launch(new()
             {
                 ["romDirectory"] = folder,
                 ["controllers"] = false,
-                ["disks"] = new JsonArray(path)
+                ["disks"] = new JsonArray(path, other)
             }))
             {
                 target.Devices.Single(device => device.Id == "disk0").Media?.Label.Should().Be(path);
+                target.Devices.Single(device => device.Id == "disk1").Media?.Label.Should().Be(other);
+                target.Devices.Single(device => device.Id == "disk1").Info.Name.Should().Be("Disk drive 2");
             }
 
-            Action two = () => AdamDebugTarget.Launch(new()
+            Action three = () => AdamDebugTarget.Launch(new()
             {
                 ["romDirectory"] = folder,
-                ["disks"] = new JsonArray(path, path)
+                ["disks"] = new JsonArray(path, other, path)
             });
 
-            two.Should().Throw<ArgumentException>().WithMessage("*one disk drive*");
+            three.Should().Throw<ArgumentException>().WithMessage("*two disk drives*");
 
             File.Delete(Path.Join(folder, "adam_fdc", "adam disk u10 ad 31 rev a 09-27-84.u10"));
             Action launch = () => AdamDebugTarget.Launch(new()

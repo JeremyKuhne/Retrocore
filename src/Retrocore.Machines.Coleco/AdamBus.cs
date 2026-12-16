@@ -52,9 +52,14 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Typing = new(Keyboard);
         Keyboard.Processor.Reset();
         if (!roms.DataPack.IsEmpty) { DataPack = new(roms.DataPack.Span, Net); }
-        // Each node's bit on the line follows MAME's order (master 1, keyboard 2, Data Pack 4, printer 8, disk 16),
-        // apart from the device numbers the firmware answers to (the disk drive is device 4).
-        if (!roms.Disk.IsEmpty) { Disk = new(roms.Disk.Span, Net, node: 16, second: false); }
+        // Each node's bit on the line follows MAME's order (master 1, keyboard 2, Data Pack 4, printer 8, disks 16 and
+        // 32), apart from the device numbers the firmware answers to (the disk drives are devices 4 and 5). As in
+        // MAME's Adam, both disk drives are there with the firmware, the second set to DS2.
+        if (!roms.Disk.IsEmpty)
+        {
+            Disk = new(roms.Disk.Span, Net, node: 16, second: false);
+            Disk2 = new(roms.Disk.Span, Net, node: 32, second: true);
+        }
     }
 
     /// <summary>
@@ -121,6 +126,11 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the first disk drive (DS1), or null without it.
     /// </summary>
     public AdamDiskController? Disk { get; }
+
+    /// <summary>
+    ///  Gets the second disk drive (DS2), or null without it.
+    /// </summary>
+    public AdamDiskController? Disk2 { get; }
 
     /// <summary>
     ///  Gets the RAM.
@@ -261,6 +271,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             Keyboard.Processor.Reset();
             DataPack?.Reset();
             Disk?.Reset();
+            Disk2?.Reset();
         }
 
         NetPort = value;
@@ -285,6 +296,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Keyboard.Processor.StepCycle();
         DataPack?.StepCycle();
         Disk?.StepCycle();
+        Disk2?.StepCycle();
         if (MasterPins.InputStrobePending)
         {
             MasterPins.InputStrobePending = false;

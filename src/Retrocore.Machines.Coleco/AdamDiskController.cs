@@ -42,7 +42,7 @@ public sealed class AdamDiskController
             SectorLayout = (FirstId: AdamDiskFormat.FirstIdByte, Pitch: AdamDiskFormat.SectorPitch)
         };
 
-        Drive = new(Chip, drive: 0, DriveInfo(second));
+        Drive = new(Chip, drive: 0, DriveInfo(second), id: second ? "disk1" : "disk0");
         _pins = new(Chip, net, node, second);
         Processor = new(new AdamDiskBus(rom, Chip), _pins, rom: []);
         Reset();

@@ -53,6 +53,7 @@ public sealed class AdamMachine
         Bus.Reset(game: false);
         List<IDevice> devices = [.. Bus.DataPack?.Drives ?? []];
         if (Bus.Disk is { } disk) { devices.Add(disk.Drive); }
+        if (Bus.Disk2 is { } disk2) { devices.Add(disk2.Drive); }
         Devices = devices;
 
         // As on the ColecoVision, the video display processor starts a Z80 clock on, where MAME's does.

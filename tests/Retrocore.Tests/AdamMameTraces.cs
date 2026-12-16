@@ -58,20 +58,23 @@ internal static class AdamMameTraces
 
     /// <summary>
     ///  Runs MAME's Adam from power-on, with only the keyboard on ADAMnet (and the Digital Data Pack drive, with a
-    ///  pack) and no expansion cards, and takes its screen, MAME's visible area of 280 × 216 dots.
+    ///  pack, and both disk drives, with a disk) and no expansion cards, and takes its screen, MAME's visible area of
+    ///  280 × 216 dots.
     /// </summary>
     /// <param name="seconds">The emulated seconds to run.</param>
     /// <param name="text">Text to type with MAME's natural keyboard, or null for none.</param>
     /// <param name="typeAt">The emulated second to start typing at.</param>
     /// <param name="dataPack">A <c>.ddp</c> image for the first drive, or null for no drive.</param>
-    /// <param name="disk">A <c>.dsk</c> image for the first disk drive, or null for no disk drive.</param>
+    /// <param name="disk">A <c>.dsk</c> image for a disk drive, or null for no disk drives.</param>
+    /// <param name="secondDrive">Whether the disk goes in the second disk drive rather than the first.</param>
     /// <returns>The screen.</returns>
     public static PngImage Screen(
         double seconds,
         string? text = null,
         double typeAt = 10,
         string? dataPack = null,
-        string? disk = null)
+        string? disk = null,
+        bool secondDrive = false)
     {
         string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
@@ -86,7 +89,8 @@ internal static class AdamMameTraces
                 text,
                 typeAt,
                 dataPack,
-                disk);
+                disk,
+                secondDrive);
 
             string[] snapshots = Directory.GetFiles(work, "*.png", SearchOption.AllDirectories);
             snapshots.Should().ContainSingle("the Lua script takes one snapshot");
@@ -126,7 +130,8 @@ internal static class AdamMameTraces
         string? text,
         double typeAt,
         string? dataPack = null,
-        string? disk = null)
+        string? disk = null,
+        bool secondDrive = false)
     {
         ColecoMameTraces.SkipWithoutMame();
         string extract = ColecoMameTraces.Directory ?? throw new InvalidOperationException("RETROCORE_COLECO_ROMS is not set.");
@@ -153,7 +158,11 @@ internal static class AdamMameTraces
             // The printer and drives off ADAMnet, and the expansion slots empty.
             foreach (string slot in (string[])["-net2", "-net3", "-net4", "-net5", "-slot1", "-slot3"])
             {
-                if ((slot == "-net3" && dataPack is not null) || (slot == "-net4" && disk is not null)) { continue; }
+                bool keep = (slot == "-net3" && dataPack is not null)
+                    || (slot is "-net4" or "-net5" && disk is not null);
+
+                if (keep) { continue; }
+
                 start.ArgumentList.Add(slot);
                 start.ArgumentList.Add(string.Empty);
             }
@@ -167,7 +176,7 @@ internal static class AdamMameTraces
 
         if (disk is not null)
         {
-            start.ArgumentList.Add("-flop1");
+            start.ArgumentList.Add(secondDrive ? "-flop2" : "-flop1");
             start.ArgumentList.Add(disk);
         }
 

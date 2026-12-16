@@ -74,6 +74,16 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public Tms9918 Video { get; }
 
     /// <summary>
+    ///  Gets the OS7 ROM.
+    /// </summary>
+    public ReadOnlySpan<byte> Os7 => _os7;
+
+    /// <summary>
+    ///  Gets the EOS chip, 16K: EOS, then SmartWriter's last 8K.
+    /// </summary>
+    public ReadOnlySpan<byte> Eos => _eos;
+
+    /// <summary>
     ///  Gets the sound.
     /// </summary>
     public ColecoAudio Audio { get; } = new();

@@ -70,7 +70,7 @@ internal static class MachineCatalog
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
-        new("NTSC", "ntsc", "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set"),
+        new("NTSC", "ntsc", "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set or the SDK's source"),
         new("PAL", "pal", "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set"),
     ], "ntsc");
 

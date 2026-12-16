@@ -69,6 +69,11 @@ internal sealed partial class LisaDebugTarget
     /// </summary>
     internal LisaMachine Machine => _machine;
 
+    /// <summary>
+    ///  Gets whether the launch built the ROMs from the SDK's sources rather than loading the dumps.
+    /// </summary>
+    internal bool BuiltRoms { get; init; }
+
     /// <inheritdoc/>
     public string ThreadName => "Lisa 68000";
 
@@ -193,9 +198,7 @@ internal sealed partial class LisaDebugTarget
     /// </remarks>
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string root = directory ?? SdkModules.RomDirectory;
-        string folder = File.Exists(Path.Join(root, "BootRom.Kernel.asm")) ? root : Path.Join(root, "Lisa");
-        string source = Path.Join(folder, "BootRom.asm");
+        string source = Path.Join(SourceFolder(directory), "BootRom.asm");
         if (!File.Exists(source)) { return; }
 
         AssemblyResult result = AssembleBootRom(source);
@@ -206,16 +209,38 @@ internal sealed partial class LisaDebugTarget
     }
 
     /// <summary>
+    ///  Gets the folder of the SDK's sources of the Lisa's chips.
+    /// </summary>
+    /// <param name="directory">
+    ///  The SDK's ROM folder, which holds them in its <c>Lisa</c> folder, or their folder itself; null for the host's.
+    /// </param>
+    /// <returns>The folder.</returns>
+    internal static string SourceFolder(string? directory)
+    {
+        string root = directory ?? SdkModules.RomDirectory;
+        return File.Exists(Path.Join(root, "BootRom.Kernel.asm")) ? root : Path.Join(root, "Lisa");
+    }
+
+    /// <summary>
     ///  Assembles the boot ROM's source where the ROM runs, at <c>$FE0000</c>.
     /// </summary>
     /// <param name="path">The <c>BootRom.asm</c> source.</param>
     /// <returns>The assembly, successful or not.</returns>
-    internal static AssemblyResult AssembleBootRom(string path)
+    internal static AssemblyResult AssembleBootRom(string path) => AssembleChip(path, BootRomOrigin, LisaBus.BootRomSize);
+
+    /// <summary>
+    ///  Assembles one of the SDK's sources of the Lisa's chips.
+    /// </summary>
+    /// <param name="path">The source, such as <c>VideoStateProm.asm</c>.</param>
+    /// <param name="origin">Where the chip's first byte is.</param>
+    /// <param name="size">The chip's size.</param>
+    /// <returns>The assembly, successful or not.</returns>
+    internal static AssemblyResult AssembleChip(string path, int origin, int size)
     {
         string full = Path.GetFullPath(path);
         return new Assembler.Assembler().Assemble(
             new AssemblySource(File.ReadAllText(full), full),
-            new AssemblyOptions(M68000Isa.Name, BootRomOrigin, LisaBus.BootRomSize)
+            new AssemblyOptions(M68000Isa.Name, origin, size)
             {
                 SourceResolver = new FileAssemblySourceResolver()
             });
@@ -299,8 +324,10 @@ internal sealed partial class LisaDebugTarget
             "rom",
             "ROMs",
             "Boot ROM 341-0175-H and 341-0176-H",
-            "MAME's lisa2, lisa2fdc and lisavideo sets, from romDirectory, RETROCORE_LISA_ROMS or the cache's "
-                + "lisa-roms/extract folder"
+            (BuiltRoms
+                ? "The SDK's build of every chip, from BootRom.asm and the other chips' sources"
+                : "MAME's lisa2, lisa2fdc and lisavideo sets, from romDirectory, RETROCORE_LISA_ROMS or the cache's "
+                    + "lisa-roms/extract folder")
                 + (_machine.Bus.Floppy.Drive.IsDoubleSided
                     ? ", with Sun Remarketing's 341-8003-B for the 800K drive."
                     : ".")),

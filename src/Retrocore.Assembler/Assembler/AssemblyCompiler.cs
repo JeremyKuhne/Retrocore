@@ -1240,6 +1240,44 @@ internal static partial class AssemblyCompiler
     }
 
     /// <summary>
+    ///  Checks which form the native assembler selects for an exported operand with a known value.
+    /// </summary>
+    /// <param name="codes">The selected instruction set.</param>
+    /// <param name="matcher">The set's operand matcher.</param>
+    /// <param name="mnemonic">The instruction's mnemonic.</param>
+    /// <param name="form">The decoded form.</param>
+    /// <param name="value">The decoded operand value, used for width selection.</param>
+    /// <param name="operand">The exported operand text.</param>
+    /// <returns>Whether native syntax selects the decoded form.</returns>
+    internal static bool MatchesExportedOperand(
+        InstructionSet codes,
+        OperandFormMatcher matcher,
+        int mnemonic,
+        ushort form,
+        long value,
+        ReadOnlyMemory<char> operand)
+    {
+        if (!codes.HasOpcodePatterns && codes.Exclusion(mnemonic) is not null) { return false; }
+
+        LayoutStatement statement = new(0, label: null, LayoutOperation.Instruction, operand) { Mnemonic = mnemonic };
+        ClassifyOperand(codes, matcher, ref statement);
+        if (statement.Form == OperandFormMatcher.NoForm
+            || (statement.ForcesAbsolute && (statement.ForcesZeroPage || !statement.HasNarrowForm)))
+        {
+            return false;
+        }
+
+        if (!statement.HasNarrowForm)
+        {
+            return statement.Form == form && (!statement.ForcesZeroPage || codes.Forms[form].IsNarrow);
+        }
+
+        int wide = statement.Form;
+        int narrow = codes.Forms[wide].Narrow;
+        return SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(codes.Forms[narrow], value), in statement) == form;
+    }
+
+    /// <summary>
     ///  Lays out an instruction whose one field is a postbyte, which its instruction set's codec parses and sizes.
     /// </summary>
     /// <param name="postbytes">The instruction set's postbyte codec.</param>
@@ -1372,12 +1410,8 @@ internal static partial class AssemblyCompiler
             }
 
             bool keepWide = !allowShrink && statement.Encoding is { } previous && codes.Encodings[previous].Form == form;
-            long limit = (1L << (codes.Forms[narrow].Size * InstructionEncoding.BitsPerByte)) - 1;
-            bool small = known && value >= 0 && value <= limit && !keepWide;
-
-            // A forced width never falls back to the narrow form, even when the CPU lacks the wide one.
-            bool shrink = !statement.ForcesAbsolute && (small || !codes.Has(mnemonic, form));
-            form = statement.ForcesZeroPage || (shrink && codes.Has(mnemonic, narrow)) ? narrow : form;
+            bool small = known && !keepWide && FitsNarrowOperand(codes.Forms[narrow], value);
+            form = SelectAddressForm(codes, mnemonic, form, narrow, small, in statement);
         }
 
         if (!codes.TryGet(mnemonic, form, out int encoding))
@@ -1393,6 +1427,22 @@ internal static partial class AssemblyCompiler
                 line,
                 string.Format(CultureInfo.InvariantCulture, reason, project.Statements[line].Operation))
             : encoding;
+    }
+
+    private static bool FitsNarrowOperand(OperandForm form, long value) =>
+        value >= 0 && value <= (1L << (form.Size * InstructionEncoding.BitsPerByte)) - 1;
+
+    private static int SelectAddressForm(
+        InstructionSet codes,
+        int mnemonic,
+        int wide,
+        int narrow,
+        bool small,
+        in LayoutStatement statement)
+    {
+        // A forced width never falls back to the narrow form, even when the CPU lacks the wide one.
+        bool shrink = !statement.ForcesAbsolute && (small || !codes.Has(mnemonic, wide));
+        return statement.ForcesZeroPage || (shrink && codes.Has(mnemonic, narrow)) ? narrow : wide;
     }
 
     /// <summary>

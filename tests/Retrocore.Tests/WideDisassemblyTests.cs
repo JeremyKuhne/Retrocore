@@ -378,27 +378,41 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  A register-relative indirect jump does not use its encoded offset as a pointer address.
+    ///  Only an address-bearing operand can supply an indirect jump's pointer cell.
     /// </summary>
+    /// <param name="fields">The field kind and its modifiers.</param>
+    /// <param name="follow">Whether the encoded byte is a concrete pointer address.</param>
     [TestMethod]
-    public void RegisterRelativeIndirectJumpDoesNotFollowItsOffset()
+    [DataRow("byte pointer register-relative", false)]
+    [DataRow("disp8 pointer", false)]
+    [DataRow("byte pointer", true)]
+    public void IndirectJumpsOnlyFollowAddressOperands(string fields, bool follow)
     {
-        InstructionSet set = IsaParser.Parse("""
+        InstructionSet set = IsaParser.Parse($$"""
             [isa]
             flow indirect-jump JMP
             [forms]
-            StackPointer "({},S)" fields=byte pointer register-relative
+            Pointer "({})" fields={{fields}}
             Implied ""
             [Cpu]
-            10 JMP StackPointer
+            10 JMP Pointer
             20 NOP Implied
             """).InstructionSets["Cpu"];
 
-        DisassemblyResult result = Disassembler.Analyze(new([0x10, 0x82, 0x84, 0x00, 0x20], 0x0080, set));
+        DisassemblyResult result = Disassembler.Analyze(new([0x10, 0x42, 0x44, 0x00, 0x20], 0x0040, set));
 
-        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x0080u);
-        result.References.Should().BeEmpty();
-        result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
+        result.Instructions.Select(instruction => instruction.Address)
+            .Should().Equal(follow ? [0x0040u, 0x0044u] : [0x0040u]);
+
+        if (follow)
+        {
+            result.References.Should().Contain(reference => reference.Kind == DisassemblyReferenceKind.Vector);
+        }
+        else
+        {
+            result.References.Should().BeEmpty();
+            result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
+        }
     }
 
     /// <summary>
@@ -593,20 +607,25 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  Native text can select a different form from the one decoded when both share operand syntax.
+    ///  Native export preserves bytes when matching the emitted operand would select another form.
     /// </summary>
+    /// <param name="bankedPattern">The competing bank-qualified form's syntax.</param>
+    /// <param name="flatPattern">The decoded fixed form's syntax.</param>
     /// <param name="cpu">The set whose encodings are available to the assembler.</param>
-    /// <param name="raw">Whether export must avoid a competing unencodable form.</param>
+    /// <param name="line">The expected native text or raw bytes.</param>
     [TestMethod]
-    [DataRow("Mixed", true)]
-    [DataRow("Plain", false)]
-    public void ExportDoesNotSelectAnUnencodableSibling(string cpu, bool raw)
+    [DataRow("{}", "{}", "Mixed", ".byte $20, $34, $12")]
+    [DataRow("{}", "{}", "Plain", "LOAD D_1234")]
+    [DataRow("{}", "({})", "Plain", ".byte $20, $34, $12")]
+    [DataRow("#{}", "({})", "Plain", "LOAD (D_1234)")]
+    [DataRow("({})", "{}", "Mixed", "LOAD D_1234")]
+    public void ExportChecksWhichFormNativeSyntaxSelects(string bankedPattern, string flatPattern, string cpu, string line)
     {
-        IsaDescription description = IsaParser.Parse("""
+        IsaDescription description = IsaParser.Parse($$"""
             [isa]
             [forms]
-            Banked "{}" fields=word memory bank=dbr
-            Flat "{}" fields=word memory
+            Banked "{{bankedPattern}}" fields=long memory bank=encoded
+            Flat "{{flatPattern}}" fields=word memory
             [Mixed]
             10 LOAD Banked
             20 LOAD Flat
@@ -617,7 +636,7 @@ public class WideDisassemblyTests
         byte[] image = [0x20, 0x34, 0x12];
         DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, description.InstructionSets[cpu]));
         string source = result.ExportSource();
-        source.Should().Contain(raw ? "\n    .byte $20, $34, $12\n" : "\n    LOAD D_1234\n");
+        source.Should().Contain($"\n    {line}\n");
         AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
         assembled.Diagnostics.Should().BeEmpty();
         assembled.Sections[0].Bytes.ToArray().Should().Equal(image);

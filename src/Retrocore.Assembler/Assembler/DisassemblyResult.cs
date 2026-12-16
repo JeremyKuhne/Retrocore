@@ -177,8 +177,8 @@ public sealed class DisassemblyResult
     /// </summary>
     /// <remarks>
     ///  Bank-qualified forms, plain relative operands outside the native 16-bit geometry, and unsupported
-    ///  field layouts remain bytes. If a mnemonic has any unencodable form, its other forms also remain
-    ///  bytes because native operand matching could select the unsupported form.
+    ///  field layouts remain bytes. An instruction also remains bytes if the native matcher selects
+    ///  a different form from the exported operand text.
     /// </remarks>
     /// <returns>Source that round-trips with <see cref="Options"/>.</returns>
     public string ExportSource() => DisassemblyExporter.Export(this);

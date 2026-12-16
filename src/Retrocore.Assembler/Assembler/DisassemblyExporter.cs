@@ -27,8 +27,9 @@ internal static class DisassemblyExporter
         if (!result.Success) { throw new InvalidOperationException("An invalid analysis project cannot be exported."); }
         InstructionSet codes = result.InstructionSet;
         OperandFormMatcher matcher = OperandFormMatcher.Get(codes.Description);
-        HashSet<ushort> rawMnemonics = MnemonicsWithUnencodableForms(codes);
         using ValueStringBuilder source = new(result.Image.Length * EstimatedCharactersPerByte, CultureInfo.InvariantCulture);
+        using ValueStringBuilder native = new(Disassembler.InstructionTextBufferSize, CultureInfo.InvariantCulture);
+        char[] operandBuffer = new char[Disassembler.InstructionTextBufferSize];
         Dictionary<uint, string> symbols = result.SymbolMap;
         Dictionary<uint, string> comments = result.CommentMap;
         ReadOnlySpan<DisassembledInstruction> instructions = result.InstructionSpan;
@@ -68,7 +69,8 @@ internal static class DisassemblyExporter
 
             source.Append("    ");
             bool decoded = next < instructions.Length && instructions[next].Address == address;
-            if (decoded && CanRepresent(in instructions[next], codes, rawMnemonics, symbols, comments))
+            bool emittedNative = false;
+            if (decoded && CanRepresent(in instructions[next], codes, symbols, comments))
             {
                 DisassembledInstruction instruction = instructions[next];
                 if (!instruction.TryFormat(formatted, out int length))
@@ -77,6 +79,7 @@ internal static class DisassemblyExporter
                 }
 
                 ReadOnlySpan<char> text = formatted[..length];
+                native.Clear();
                 bool widthPending = NeedsAbsolutePrefix(in instruction, codes);
                 int position = 0;
                 while (position < text.Length)
@@ -84,7 +87,7 @@ internal static class DisassemblyExporter
                     if (widthPending && text[position] == ' ')
                     {
                         // The assembler would shorten a low-valued operand; > or a: keeps the wide encoding.
-                        source.Append(codes.Description.AngleWidths ? " >" : " a:");
+                        native.Append(codes.Description.AngleWidths ? " >" : " a:");
                         widthPending = false;
                         position++;
                         continue;
@@ -93,7 +96,7 @@ internal static class DisassemblyExporter
                     // A numeric immediate or register offset is not evidence of an address reference.
                     if (text[position] != '$' || IsValue(in instruction, codes))
                     {
-                        source.Append(text[position++]);
+                        native.Append(text[position++]);
                         continue;
                     }
 
@@ -112,7 +115,7 @@ internal static class DisassemblyExporter
                     if (codes.HasOpcodePatterns && !IsPatternReference(in instruction, text, position, target))
                     {
                         // An opcode-pattern instruction's immediates and displacements stay numbers.
-                        source.Append(text[position..end]);
+                        native.Append(text[position..end]);
                     }
                     else if (symbols.TryGetValue(target, out string? name))
                     {
@@ -120,24 +123,37 @@ internal static class DisassemblyExporter
                         {
                             // Bare A selects accumulator addressing, and a bare HL the register; A+0 and HL+0 keep the
                             // symbol.
-                            source.Append($"{name}+0");
+                            native.Append($"{name}+0");
                         }
                         else
                         {
-                            source.Append(name);
+                            native.Append(name);
                         }
                     }
                     else
                     {
-                        source.Append(text[position..end]);
+                        native.Append(text[position..end]);
                     }
 
                     position = end;
                 }
 
-                offset += instruction.Size;
+                ReadOnlySpan<char> nativeLine = native.AsSpan();
+                int separator = nativeLine.IndexOf(' ');
+                ReadOnlySpan<char> operand = separator < 0 ? [] : nativeLine[(separator + 1)..];
+                if (operand.Length > operandBuffer.Length) { Array.Resize(ref operandBuffer, operand.Length); }
+                operand.CopyTo(operandBuffer);
+                IsaEncoding encoding = instruction.Encoding;
+                if (AssemblyCompiler.MatchesExportedOperand(
+                    codes, matcher, encoding.Mnemonic, encoding.Form, instruction.Operand, operandBuffer.AsMemory(0, operand.Length)))
+                {
+                    source.Append(nativeLine);
+                    offset += instruction.Size;
+                    emittedNative = true;
+                }
             }
-            else
+
+            if (!emittedNative)
             {
                 source.Append(".byte ");
                 int count = 1;
@@ -173,41 +189,23 @@ internal static class DisassemblyExporter
         return source.ToString();
     }
 
-    private static HashSet<ushort> MnemonicsWithUnencodableForms(InstructionSet codes)
-    {
-        HashSet<ushort> raw = [];
-        foreach (IsaEncoding encoding in codes.Encodings)
-        {
-            if (!raw.Contains(encoding.Mnemonic)
-                && !AssemblyCompiler.SupportsNativeForm(codes, codes.Forms[encoding.Form]))
-            {
-                raw.Add(encoding.Mnemonic);
-            }
-        }
-
-        return raw;
-    }
-
     /// <summary>
     ///  Checks whether native instruction syntax preserves both the exact encoding and annotation boundaries.
     /// </summary>
     /// <param name="instruction">The decoded instruction.</param>
     /// <param name="codes">The native assembler's canonical encoder.</param>
-    /// <param name="rawMnemonics">Mnemonics whose syntax could select an unsupported form.</param>
     /// <param name="symbols">The symbol snapshot.</param>
     /// <param name="comments">The comment snapshot.</param>
     /// <returns>Whether instruction text is safe instead of a raw-byte fallback.</returns>
     private static bool CanRepresent(
         in DisassembledInstruction instruction,
         InstructionSet codes,
-        HashSet<ushort> rawMnemonics,
         Dictionary<uint, string> symbols,
         Dictionary<uint, string> comments)
     {
         // Mnemonic/form aliases can assemble to a different opcode, such as an alternate NMOS NOP.
-        // Even a supported form's text can select an unencodable sibling of the same mnemonic.
         IsaEncoding decoded = instruction.Encoding;
-        if (rawMnemonics.Contains(decoded.Mnemonic)
+        if (!AssemblyCompiler.SupportsNativeForm(codes, instruction.Form)
             || !codes.TryGet(decoded.Mnemonic, decoded.Form, out int encoding)
             || encoding != instruction.EncodingId)
         {

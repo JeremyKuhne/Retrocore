@@ -504,8 +504,16 @@ internal sealed class AnalysisEngine
         // A postbyte can also name a fixed pointer, such as the MC6809's JMP [$FFFE] or JMP [Table,PCR].
         return form.HasPostbyte
             ? instruction.PostbyteReference == PostbyteReference.Pointer
-            : form is { Role: OperandRole.Pointer, FieldCount: > 0, IsIndexed: false, IsRegisterRelative: false };
+            : form is { Role: OperandRole.Pointer, FieldCount: > 0, IsIndexed: false, IsRegisterRelative: false }
+                && (HasAddressOperand(form) || instruction.GetExtensionReference(0) != ExtensionReference.None);
     }
+
+    private static bool HasAddressOperand(OperandForm form) => form.FieldCount != 0
+        && form.Field(0) is OperandFieldKind.Byte
+            or OperandFieldKind.Word
+            or OperandFieldKind.Long
+            or OperandFieldKind.Relative8
+            or OperandFieldKind.Relative16;
 
     /// <summary>
     ///  Follows the pointer of an indirect jump, such as <c>JMP (abs)</c> or <c>JMP [abs]</c>, whose bytes lie
@@ -663,12 +671,12 @@ internal sealed class AnalysisEngine
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
             // A jump through a register, such as the Z80's JP [HL], encodes no address.
-            if (form.FieldCount != 0)
+            if (HasAddressOperand(form))
             {
                 AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.IndirectJump);
             }
         }
-        else if (form.Role == OperandRole.Pointer)
+        else if (form.Role == OperandRole.Pointer && HasAddressOperand(form))
         {
             // Indirect stores read their pointer; their eventual write address requires register/RAM state.
             AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);

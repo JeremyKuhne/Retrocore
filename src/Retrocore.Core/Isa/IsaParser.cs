@@ -47,6 +47,7 @@ namespace Retrocore.Isa;
 ///   Encodings that select postbyte or extension-word fields cannot qualify their bank.
 ///   Restart fields and multi-field forms with a relative operand cannot qualify their bank.
 ///   A single PC-relative field cannot also depend on an index or base register.
+///   Bank qualifiers cannot conflict, and signature and mode-dependent immediate fields do not name addresses.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
 ///   fit each set whose encodings use it, after any mnemonic-and-form override.
 ///   An explicit register alias used as an effect <c>part</c> must belong only to its backing register
@@ -660,11 +661,23 @@ public static partial class IsaParser
             }
             else if (token.StartsWith("bank=", StringComparison.Ordinal))
             {
-                addressBank = BankSource(token[5..], number);
+                IsaBankSource bank = BankSource(token[5..], number);
+                if (addressBank != IsaBankSource.None && bank != addressBank)
+                {
+                    throw Error(number, "Conflicting 'bank=' qualifiers.");
+                }
+
+                addressBank = bank;
             }
             else if (token.StartsWith("pointer-bank=", StringComparison.Ordinal))
             {
-                pointerBank = BankSource(token[13..], number);
+                IsaBankSource bank = BankSource(token[13..], number);
+                if (pointerBank != IsaBankSource.None && bank != pointerBank)
+                {
+                    throw Error(number, "Conflicting 'pointer-bank=' qualifiers.");
+                }
+
+                pointerBank = bank;
             }
             else if (token.StartsWith("fields=", StringComparison.Ordinal))
             {
@@ -803,6 +816,12 @@ public static partial class IsaParser
         if (result.RelativeField >= 0 && fields.Count == 1 && (indexed || registerRelative))
         {
             throw Error(number, "A single relative field cannot depend on an index or base register.");
+        }
+
+        if ((role != OperandRole.None || result.IsBankQualified || indexed || registerRelative)
+            && fields.Exists(static field => field is OperandFieldKind.Signature or OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX))
+        {
+            throw Error(number, "A signature or mode-dependent immediate field does not describe an address.");
         }
 
         if (narrowOf >= 0)

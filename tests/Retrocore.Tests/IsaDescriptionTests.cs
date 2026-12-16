@@ -150,6 +150,58 @@ public class IsaDescriptionTests
     }
 
     /// <summary>
+    ///  Contradictory bank declarations cannot make operand interpretation depend on token order.
+    /// </summary>
+    /// <param name="modifiers">The form's bank metadata.</param>
+    /// <param name="qualifier">The conflicting qualifier, if any.</param>
+    [TestMethod]
+    [DataRow("bank=dbr bank=pbr", "bank=")]
+    [DataRow("bank=pbr bank=dbr", "bank=")]
+    [DataRow("pointer pointer-bank=dbr pointer-bank=pbr", "pointer-bank=")]
+    [DataRow("bank=pbr bank=pbr", null)]
+    public void ConflictingBankQualifiersAreRejected(string modifiers, string? qualifier)
+    {
+        string text = $$"""
+            [isa]
+            [forms]
+            Relative "{}" fields=rel8 {{modifiers}}
+            [Cpu]
+            10 JMP Relative
+            """;
+
+        if (qualifier is null)
+        {
+            IsaParser.Parse(text).InstructionSets["Cpu"].Encodings.Should().ContainSingle();
+        }
+        else
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage($"Line 3:*'{qualifier}'*");
+        }
+    }
+
+    /// <summary>
+    ///  The byte that carries a signature cannot be interpreted as a memory address.
+    /// </summary>
+    /// <param name="qualifier">The form's requested address interpretation.</param>
+    [TestMethod]
+    [DataRow("pointer")]
+    [DataRow("memory")]
+    [DataRow("bank=pbr")]
+    public void SignatureFieldsDoNotDescribeAddresses(string qualifier)
+    {
+        Action parse = () => IsaParser.Parse($$"""
+            [isa]
+            [forms]
+            Signature "{}" fields=signature {{qualifier}}
+            [Cpu]
+            10 SIG Signature
+            """);
+
+        parse.Should().Throw<FormatException>().WithMessage("Line 3:*signature*address*");
+    }
+
+    /// <summary>
     ///  A single PC-relative field cannot also depend on an unavailable index register.
     /// </summary>
     /// <param name="modifier">The register-dependence modifier, if any.</param>

@@ -284,6 +284,23 @@ internal sealed partial class AdamDebugTarget
         ["running"] = running
     };
 
+    // The ADAMnet devices this Adam has: the master and keyboard always, each drive only where its ROM was there.
+    private string NetworkDevices()
+    {
+        List<string> devices = ["Master 6801", "keyboard 6801"];
+        if (_machine.Bus.DataPack is not null)
+        {
+            devices.Add("Data Pack 6801");
+        }
+
+        if (_machine.Bus.Disk is not null)
+        {
+            devices.Add("disk drive 6801");
+        }
+
+        return string.Join(", ", devices);
+    }
+
     /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware() =>
     [
@@ -303,7 +320,7 @@ internal sealed partial class AdamDebugTarget
         new(
             "network",
             "ADAMnet",
-            "Master 6801, keyboard 6801, drives' 6801s",
+            NetworkDevices(),
             "Each device's 6801 runs its own firmware, at 1 MHz."),
         new(
             "cartridge",

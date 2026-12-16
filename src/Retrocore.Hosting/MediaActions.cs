@@ -59,14 +59,15 @@ internal static partial class MediaActions
     /// <param name="bytes">The image's bytes, as read.</param>
     /// <remarks>
     ///  <para>
-    ///   The default lock depends on the source: a disk from a read-only image (<see cref="IsReadOnlyImage"/>) loads
-    ///   locked, and any other with the lock its image stores. A tape keeps its own, as its deck plays or records it.
-    ///   The machine's saved state keeps a drive's choice, which wins over the default.
+    ///   The default lock depends on the source: a disk from a read-only image (<see cref="IsReadOnlyImage"/>), or from a
+    ///   library that loads its disks locked (<see cref="MediaLibraries.LoadsLocked"/>), loads locked, and any other
+    ///   with the lock its image stores. A tape keeps its own, as its deck plays or records it. The machine's saved
+    ///   state keeps a drive's choice, which wins over the default.
     ///  </para>
     /// </remarks>
     internal static void Register(IMedium medium, string path, IImageCodec? codec, ReadOnlySpan<byte> bytes)
     {
-        if (!IsTape(medium.GetType().Name) && IsReadOnlyImage(path)) { medium.IsWriteProtected = true; }
+        if (!IsTape(medium.GetType().Name) && LoadsLockedFrom(path)) { medium.IsWriteProtected = true; }
         Keep(medium, new DiskSource(Guid.NewGuid(), path, codec, FileRevision.Of(path, bytes)), loaded: medium.IsWriteProtected);
     }
 
@@ -79,12 +80,17 @@ internal static partial class MediaActions
     internal static bool? DefaultLock(IMedium medium) => s_defaultLocks.TryGetValue(medium, out StrongBox<bool>? locked) ? locked.Value : null;
 
     /// <summary>
-    ///  Gets whether an image is one the host does not write in place: a file marked read-only, or one under
-    ///  <c>RETROCORE_CACHE</c> (<see cref="Project.BootMedia.CacheDirectory"/>), which the SDK's boot media come from.
+    ///  Gets whether an image is one the host does not write in place: a file marked read-only, one under
+    ///  <c>RETROCORE_CACHE</c> (<see cref="Project.BootMedia.CacheDirectory"/>), which the SDK's boot media come from,
+    ///  or one in a read-only library, or that a link leads into one (<see cref="MediaLibraries.WritesIntoReadOnly"/>).
     /// </summary>
     /// <param name="path">The image's full path.</param>
     /// <returns>True when it is.</returns>
-    internal static bool IsReadOnlyImage(string path) => ImageCheck.IsReadOnly(path) || IsCached(path);
+    internal static bool IsReadOnlyImage(string path) =>
+        ImageCheck.IsReadOnly(path) || IsCached(path) || MediaLibraries.WritesIntoReadOnly(path);
+
+    // Whether a disk from an image loads locked: a read-only image, or one in a library that loads its disks locked.
+    private static bool LoadsLockedFrom(string path) => IsReadOnlyImage(path) || MediaLibraries.LoadsLocked(path);
 
     /// <summary>
     ///  Gets whether an image is under <c>RETROCORE_CACHE</c>, which saves only as another file.
@@ -154,11 +160,12 @@ internal static partial class MediaActions
     // Keeps where a disk came from, and watches its image, which is checked once its watch settles, as the file may
     // have changed between being read and being watched; a check that cannot read it is tried again.
     // The lock the disk loads with from there is the one it loaded with, or, when a save or a recovery gives it the
-    // image, the one it would: locked for a read-only image, else the lock the image keeps, else unlocked.
+    // image, the one it would: locked for a read-only image or one in a library that loads its disks locked, else the
+    // lock the image keeps, else unlocked.
     private static void Keep(IMedium medium, DiskSource source, bool? loaded = null)
     {
         s_sources.AddOrUpdate(medium, source);
-        bool defaultLock = loaded ?? (IsReadOnlyImage(source.Path) || (source.Codec?.KeepsLock == true && medium.IsWriteProtected));
+        bool defaultLock = loaded ?? (LoadsLockedFrom(source.Path) || (source.Codec?.KeepsLock == true && medium.IsWriteProtected));
         s_defaultLocks.AddOrUpdate(medium, new StrongBox<bool>(defaultLock));
 
         // A lock the image keeps is the medium's to save, so changing it is a change; one the image cannot keep is not.
@@ -215,6 +222,12 @@ internal static partial class MediaActions
     /// </exception>
     internal static JsonObject? Device(IDevice device, string action, JsonObject args, Action<string, JsonObject>? machine = null)
     {
+        // Nothing at all is written into a read-only library, a recording or a printer's output among it.
+        if (action == "record" && args.String("path") is { } recording && MediaLibraries.WritesIntoReadOnly(recording))
+        {
+            throw new ArgumentException($"{recording} is in a read-only library, into which nothing is written; record somewhere else.");
+        }
+
         if (device is OutputDevice output) { return Output(output, action, args); }
         if (args.Int("generation") is { } generation && device is IMediumSlot slot && slot.MountGeneration != generation)
         {
@@ -435,8 +448,15 @@ internal static partial class MediaActions
             return Answer(device, "saved", mine);
         }
 
-        // An image under the cache is the SDK's, which a save writes over only as another file.
+        // An image under the cache is the SDK's, which a save writes over only as another file; nothing at all is written
+        // into a read-only library.
         if (mine is not null && IsCached(path)) { return ReadOnly(device, "cache"); }
+        if (MediaLibraries.WritesIntoReadOnly(path))
+        {
+            // A library marked read-only since the disk was read: its drive says so from now on.
+            mine?.InReadOnlyLibrary = true;
+            return ReadOnly(device, "library");
+        }
 
         // 1. The snapshot, under the machine's lock, which the caller holds; 2. its encoding.
         MediumSnapshot snapshot = version ?? disk.Snapshot();
@@ -491,8 +511,11 @@ internal static partial class MediaActions
             KeeperOf(device)?.Saved(device, disk, label, snapshot, encoded.IsLossless ? now : null);
         }
 
+        // A save changes the image's hash, which its library's item for it keeps.
+        List<string> notes = [.. encoded.Notes];
+        if (MediaLibraries.Saved(path, mine?.Baseline.Sha256, now.Baseline.Sha256) is { } kept) { notes.Add(kept); }
         JsonObject answer = Answer(device, "saved", now);
-        if (encoded.Notes.Count != 0) { answer["notes"] = encoded.Notes.ToJsonArray(); }
+        if (notes.Count != 0) { answer["notes"] = notes.ToJsonArray(); }
         if (!encoded.IsLossless) { answer["losses"] = encoded.Losses.ToJsonArray(); }
         if (written.Backup is not null) { answer["backup"] = written.Backup; }
         return answer;
@@ -578,7 +601,8 @@ internal static partial class MediaActions
     };
 
     // The disk cannot be saved where it is asked to be: noImage (a disk no image gave), format (an image that can only
-    // be read), file (a read-only file) or access (where it cannot be written). Save as can.
+    // be read), cache (its own image under RETROCORE_CACHE), library (in a read-only library), file (a read-only file)
+    // or access (where it cannot be written). Save as can, to somewhere else.
     private static JsonObject ReadOnly(IDevice device, string reason)
     {
         JsonObject answer = Answer(device, "readOnly", (device as IMediumSlot)?.Medium is { } disk ? Source(disk) : null);

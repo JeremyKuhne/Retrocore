@@ -20,7 +20,7 @@ namespace Retrocore.Desktop;
 ///  Display and Sound with the display panel's options. Each action is the extension's, from Switch Machine and Add
 ///  Card to Insert Media and Save Disk As.
 /// </summary>
-internal sealed class MachinePane : ScrollViewer
+internal sealed partial class MachinePane : ScrollViewer
 {
     // The icons of the Machine section's rows, by hardware id, when the row is not a slot.
     private static readonly Dictionary<string, string> s_hardwareIcons = new()
@@ -59,9 +59,32 @@ internal sealed class MachinePane : ScrollViewer
         _settings = settings;
         _machine = new ViewSection("Machine", _machineTree, first: true);
         _drives = new ViewSection("Drives", _driveTree);
+        _machines = new ViewSection("Machines", _machineList) { IsVisible = session.KeepsMachines };
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
-        Content = new StackPanel { Children = { _machine, _drives, new ViewSection("Display and Sound", _display) } };
-        session.Changed += (_, _) => Refresh();
+        Content = new StackPanel
+        {
+            Children =
+            {
+                _machine, _drives, new ViewSection("Display and Sound", _display), _machines
+            }
+        };
+
+        // The list is read again when another machine is shown, the one shown starts or stops, or one set aside is
+        // discarded, not as its media change, as reading it looks through every data folder.
+        (string? File, bool Running, int Aside) listed = (session.MachineFile, session.Running, session.SetAsideFiles.Count);
+        session.Changed += (_, _) =>
+        {
+            (string? File, bool Running, int Aside) now = (session.MachineFile, session.Running, session.SetAsideFiles.Count);
+            if (listed != now)
+            {
+                listed = now;
+                RefreshMachines();
+            }
+
+            Refresh();
+        };
+
+        RefreshMachines();
         Refresh();
     }
 
@@ -98,7 +121,7 @@ internal sealed class MachinePane : ScrollViewer
         _driveTree.Show(DriveRows(rows, loose));
         _machine.SetActions(
             _session.Running ? [] : [new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine())],
-            [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())]]);
+            [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
 
         _machine.SetMessage(_session.Problems.Count == 0 ? null : $"{_session.Name} could not be fully set up: {string.Join(" ", _session.Problems)}");
         foreach (string note in _session.TakeOutputNotes()) { _window.Notify($"Retrocore: {note}", "warning"); }
@@ -196,9 +219,9 @@ internal sealed class MachinePane : ScrollViewer
                 Tooltip = tooltip,
                 State = TreeState.Expanded,
                 Children = children,
-                Inline = running
+                Inline = [.. ShownStar(), .. running
                     ? [new("debug-restart", "Restart", () => _ = Release("Restart", _session.Restart, keeping: true)), new("debug-stop", "Stop", () => _ = Stop())]
-                    : [new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine()), new("play", "Start This Machine", () => Try(_session.Start))],
+                    : (TreeAction[])[new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine()), new("play", "Start This Machine", () => Try(_session.Start))]],
             },
         ];
 
@@ -1081,6 +1104,7 @@ internal sealed class MachinePane : ScrollViewer
                         "format" => $"The {medium} in {name} came from an image that can only be read.",
                         "file" => $"The image of the {medium} in {name} is read-only.",
                         "cache" => $"The image of the {medium} in {name} is in Retrocore's cache, which keeps the SDK's boot media as they came.",
+                        "library" => $"The image of the {medium} in {name} is in a read-only library, into which nothing is written.",
                         _ => $"The image of the {medium} in {name} cannot be written.",
                     };
 
@@ -1130,7 +1154,8 @@ internal sealed class MachinePane : ScrollViewer
 
         QuickPickItem<CatalogMachine>? picked = await _window.Pick(items, "Switch Machine", "Which machine to set up?");
         if (picked?.Value is not { } chosen) { return; }
-        await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen), saved: null));
+        // The machine shown keeps its changed disks and tapes in its journal, set aside, unless it is kept nowhere.
+        await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen)), keeping: _session.KeepsMachines);
     }
 
     private async Task StartMachine()
@@ -1196,9 +1221,9 @@ internal sealed class MachinePane : ScrollViewer
         if (configuration is null) { return; }
         await Release("starting another machine", () =>
         {
-            _session.Switch(configuration, saved: null);
+            _session.Switch(configuration);
             _session.Start();
-        });
+        }, keeping: _session.KeepsMachines);
     }
 
     private async Task ResetSaved()
@@ -1307,11 +1332,15 @@ internal sealed class MachinePane : ScrollViewer
     private async Task Record(DeviceState device)
     {
         bool output = device.Kind is DeviceKind.Printer or DeviceKind.SerialPort;
-        IStorageFile? file = await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+
+        // A recording starts in the machine's Tapes folder.
+        string? own = output || device.Kind != DeviceKind.TapeDrive ? null : OwnFolder(device);
+        IStorageFile? file = await InMediaFolder(own, async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = output ? $"Send what {device.Info.Name} gets to" : $"Record from {device.Info.Name} to",
+            SuggestedStartLocation = start,
             FileTypeChoices = Filters(output ? $"{device.Info.Name} output" : $"{device.Info.Name} images", RecordFormats(device)),
-        });
+        }));
 
         if (file?.TryGetLocalPath() is { } path) { Act(device, "record", new JsonObject { ["path"] = path }); }
     }
@@ -1336,23 +1365,84 @@ internal sealed class MachinePane : ScrollViewer
             : Path.ChangeExtension(name, saveFormats[0]);
     }
 
+    // The folder a machine's own media of a drive's kind go in by default: its Disks or Tapes, for a machine file that is
+    // not a recent quick start, whose folder is in local data, out of the person's sight; as the extension's are.
+    private string? OwnFolder(DeviceState device) =>
+        _session.MachineFile is { } machineFile && !_session.IsQuickStart(machineFile)
+            ? Path.Join(Path.GetDirectoryName(machineFile), device.Kind == DeviceKind.TapeDrive ? "Tapes" : "Disks")
+            : null;
+
+    // Asks for a file with a folder to start in: a machine's media folder is made first, as a picker does not open in one
+    // that is not there, and removed after when it is still empty and the file chosen is not in it. One that cannot be
+    // made gives way to the folder otherwise given, made or not.
+    private async Task<IStorageFile?> InMediaFolder(
+        string? folder,
+        Func<IStorageFolder?, Task<IStorageFile?>> ask,
+        bool made = true,
+        string? otherwise = null)
+    {
+        bool madeHere = false;
+        if (folder is not null && made && !Directory.Exists(folder))
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                madeHere = true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The folder that cannot be made is not started in; the one to fall back on is, if any.
+                folder = otherwise;
+            }
+        }
+
+        IStorageFile? file = null;
+        try
+        {
+            IStorageFolder? start = folder is null ? null : await _window.StorageProvider.TryGetFolderFromPathAsync(folder);
+            file = await ask(start);
+            return file;
+        }
+        finally
+        {
+            if (madeHere && folder is not null && !Chosen(file, folder)) { RemoveIfEmpty(folder); }
+        }
+    }
+
+    // Whether a file chosen is in a folder.
+    private static bool Chosen(IStorageFile? file, string folder) =>
+        file?.TryGetLocalPath() is { } chosen
+            && DesktopMachines.PathComparer.Equals(Path.GetFullPath(Path.GetDirectoryName(chosen) ?? ""), Path.GetFullPath(folder));
+
+    // Removes a folder made for a picker that is still empty; one that cannot be is left, as it harms nothing.
+    private static void RemoveIfEmpty(string folder)
+    {
+        try
+        {
+            if (!Directory.EnumerateFileSystemEntries(folder).Any()) { Directory.Delete(folder); }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Left.
+        }
+    }
+
     // Saves a disk to an image the person picks; says whether it was saved.
     private async Task<bool> SaveAs(DeviceState device, int? generation = null, string? ejected = null)
     {
         // A disk the machine ejected is named by its id among the drive's ejected disks, and by its own label.
         string? label = ejected is null ? device.Media?.Label : _session.Host.EjectedLabel(device.Id, ejected);
         if (label is null) { return false; }
-        IStorageFolder? folder = Path.GetDirectoryName(label) is { Length: > 0 } directory
-            ? await _window.StorageProvider.TryGetFolderFromPathAsync(directory)
-            : null;
-
-        IStorageFile? file = await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        // A machine file's Save As starts in its Disks or Tapes folder, else beside the image.
+        string? own = OwnFolder(device);
+        string? beside = Path.GetDirectoryName(label) is { Length: > 0 } directory ? directory : null;
+        IStorageFile? file = await InMediaFolder(own ?? beside, async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = $"Save the {Medium(device)} in {device.Info.Name} as",
             SuggestedFileName = SuggestedName(label, device.Info.SaveFormats),
-            SuggestedStartLocation = folder,
+            SuggestedStartLocation = start,
             FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", device.Info.SaveFormats),
-        });
+        }), made: own is not null, otherwise: beside);
 
         if (file?.TryGetLocalPath() is not { } path) { return false; }
 
@@ -1415,13 +1505,20 @@ internal sealed class MachinePane : ScrollViewer
                 if (tape) { _settings.TapeSpeed = mode; }
                 else { _settings.DiskSpeed = mode; }
                 string option = tape ? "tapeSpeed" : "diskSpeed";
+                _session.Host.SetMediaSpeed(tape, mode);
                 if (MediaSpeedPolicy.LaunchMode(_session.Configuration, tape) is not null)
                 {
-                    _session.Configuration[option] = MediaSpeedPolicy.Name(mode);
+                    try
+                    {
+                        _session.KeepOption(option, MediaSpeedPolicy.Name(mode));
+                    }
+                    catch (InvalidOperationException exception)
+                    {
+                        _window.Notify($"Retrocore: {exception.Message}");
+                    }
                 }
 
-                _session.Host.SetMediaSpeed(tape, mode);
-                _session.Keep();
+                _settings.Save();
             };
 
             _display.Children.Add(Options.Row(tape ? "Tape speed" : "Disk speed", media, MediaHelp));

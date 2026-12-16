@@ -20,6 +20,7 @@ import type { OffMachine, OffTarget } from "./offMachine";
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
 import { languageRequest } from "./languageClient";
+import { libraryPicks, openFilePick, type LibraryImage, type LibraryPick } from "./libraryImages";
 import { inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "./machineMedia";
 import {
     historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, totalWords, versionContext,
@@ -47,7 +48,7 @@ interface MediaAnswer {
     losses?: string[];
     notes?: string[];
     backup?: string;
-    reason?: "noImage" | "format" | "file" | "cache" | "access";
+    reason?: "noImage" | "format" | "file" | "cache" | "library" | "access";
     path?: string;
     baseline?: { length: number; written: string; sha256: string } | null;
     current?: { length: number; written: string; sha256: string } | null;
@@ -121,6 +122,61 @@ export function insertFormats(device: Device, machine: unknown): string[] {
     return (machine === "pet" || machine === "vic20" || machine === "c64") && device.kind === "tapeDrive" && !device.formats.includes("prg") ? [...device.formats, "prg"] : device.formats;
 }
 
+/**
+ * The picks a drive's Insert offers from the libraries: their images in its formats that the machine runs, from the
+ * language server, with the open dialog's entry first; none when there are none, or no language server to ask.
+ */
+async function libraryPicksFor(formats: string[], machine: string | undefined): Promise<LibraryPick[]> {
+    try {
+        const answer = await languageRequest<{ images?: LibraryImage[] }>("retrocore/libraries/images", { formats, machine });
+        return libraryPicks(answer.images ?? []);
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * Shows a drive's Insert pick at once, busy with Open File... in it until the libraries' picks come; with none, it
+ * gives Open File... as though it were chosen.
+ */
+function pickFromLibraries(title: string, coming: Promise<LibraryPick[]>): Promise<LibraryPick | undefined> {
+    const pick = vscode.window.createQuickPick<LibraryPick>();
+    pick.title = title;
+    pick.placeholder = "Reading the libraries...";
+    pick.matchOnDescription = true;
+    pick.matchOnDetail = true;
+    pick.items = [openFilePick];
+    pick.busy = true;
+    // Set once the pick is accepted or hidden, which disposes it, so a late answer leaves it alone.
+    let done = false;
+    return new Promise<LibraryPick | undefined>(resolve => {
+        pick.onDidAccept(() => {
+            // Enter with nothing matching the filter leaves the pick open for another try.
+            if (pick.selectedItems.length === 0) return;
+            done = true;
+            resolve(pick.selectedItems[0]);
+            pick.hide();
+        });
+        pick.onDidHide(() => {
+            done = true;
+            resolve(undefined);
+            pick.dispose();
+        });
+        pick.show();
+        void coming.then(picks => {
+            if (done) return;
+            if (picks.length === 0) {
+                resolve(openFilePick);
+                pick.hide();
+                return;
+            }
+            pick.items = picks;
+            pick.busy = false;
+            pick.placeholder = "Type a title, tag or folder, or choose Open File...";
+        });
+    });
+}
+
 /** The icons of the Machine view's rows, by hardware id, when the row is not a slot. */
 const hardwareIcons: Record<string, string> = {
     cpu: "chip", rom: "file-binary", memory: "server", video: "device-desktop", builtIn: "plug", gamePort: "game",
@@ -149,6 +205,7 @@ export function details(device: Device): [string, string][] {
         else if (source?.readOnly === "file") rows.push(["Image", "a read-only file"]);
         else if (source?.readOnly === "format") rows.push(["Image", `${device.media.format}, which can only be read`]);
         else if (source?.readOnly === "cache") rows.push(["Image", "in Retrocore's cache, which saves only as another file"]);
+        else if (source?.readOnly === "library") rows.push(["Image", "in a read-only library, which saves only as another file"]);
     }
     if (device.head) {
         rows.push(["Motor", device.head.motor ? "on" : "off"]);
@@ -1235,9 +1292,20 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     const recordFilters = (device: Device): Record<string, string[]> =>
         ({ [`${device.name} images`]: device.recordFormats?.length ? device.recordFormats : device.saveFormats?.length ? device.saveFormats : device.formats });
 
+    // Insert offers the libraries' images the drive takes and a catalog machine runs, found by title, tag or folder,
+    // beside the open dialog. The pick shows at once, with Open File... in it, while the libraries are read; the open
+    // dialog opens instead when no library has an image, or there is no language server to ask.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", async (node?: Node) => {
         if (node === undefined || !("device" in node)) return;
-        const formats = insertFormats(node.device, (tree.session === undefined ? tree.off : sessionConfiguration(tree.session))?.machine);
+        const configuration = tree.session === undefined ? tree.off : sessionConfiguration(tree.session);
+        const formats = insertFormats(node.device, configuration?.machine);
+        const machine = configuration === undefined ? undefined : catalogMachine(configuration)?.id;
+        const picked = await pickFromLibraries(`Insert in ${node.device.name}`, libraryPicksFor(formats, machine));
+        if (picked === undefined) return;
+        if (picked.file !== undefined) {
+            await act(node, "insert", { path: picked.file });
+            return;
+        }
         const file = (await vscode.window.showOpenDialog({
             title: `Insert in ${node.device.name}`, canSelectMany: false, filters: { [`${node.device.name} images`]: formats }
         }))?.[0];

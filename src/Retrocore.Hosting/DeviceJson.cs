@@ -153,16 +153,17 @@ internal static class DeviceJson
             if (MediaActions.Source(medium) is { } source)
             {
                 json["medium"] = source.MediumId;
-                // Read-only: format for an image that can only be read, cache for one under RETROCORE_CACHE, which saves
-                // only as another file, and file for a file marked read-only. Stale: the file changed or went since the
-                // disk matched it, with the revision it matched and the one there now.
+                // Read-only: format for an image that can only be read, cache for one under RETROCORE_CACHE and library
+                // for one in a read-only library or linked into one when its source was made, which save only as
+                // another file, and file for a file marked read-only. Stale: the file changed or went since the disk
+                // matched it, with the revision it matched and the one there now.
                 bool stale = source.IsStale;
                 json["source"] = new JsonObject
                 {
                     ["kind"] = "image",
                     ["path"] = source.Path,
                     ["saves"] = source.Codec is not null,
-                    ["readOnly"] = source.Codec is null ? "format" : MediaActions.IsCached(source.Path) ? "cache" : source.Check.ReadOnly ? "file" : null,
+                    ["readOnly"] = ReadOnly(source),
                     ["stale"] = stale,
                     ["baseline"] = stale ? source.Baseline.ToJson() : null,
                     ["current"] = stale ? source.Check.Current?.ToJson() : null,
@@ -177,6 +178,15 @@ internal static class DeviceJson
         }
 
         return json;
+    }
+
+    // Why a disk's image cannot be written, or null when it can.
+    private static string? ReadOnly(DiskSource source)
+    {
+        if (source.Codec is null) { return "format"; }
+        if (MediaActions.IsCached(source.Path)) { return "cache"; }
+        if (source.InReadOnlyLibrary) { return "library"; }
+        return source.Check.ReadOnly ? "file" : null;
     }
 
     private static JsonArray Operations(MediaOperations operations)

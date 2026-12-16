@@ -155,8 +155,13 @@ internal static class ImageWriter
             : ResolveFolder(target.FullName, depth + 1);
     }
 
-    // Takes the image's lock, which another host may hold for a moment.
-    private static FileStream Lock(string image)
+    /// <summary>
+    ///  Takes a file's lock in local data, which another host may hold for a moment.
+    /// </summary>
+    /// <param name="image">The file's full path.</param>
+    /// <returns>The lock, held until it is disposed.</returns>
+    /// <exception cref="IOException">The lock was held for longer than the moment.</exception>
+    internal static FileStream Lock(string image)
     {
         string lockFile = LocalData.LockFor(image);
         Directory.CreateDirectory(Path.GetDirectoryName(lockFile) ?? LocalData.Root);

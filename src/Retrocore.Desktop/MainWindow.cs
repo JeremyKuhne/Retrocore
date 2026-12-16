@@ -12,7 +12,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
 
@@ -262,6 +264,17 @@ internal sealed class MainWindow : Window
     /// <param name="buttons">The answers; Cancel follows them.</param>
     /// <returns>The answer, or null for Cancel.</returns>
     internal Task<string?> Ask(string message, IReadOnlyList<string> buttons) => Dialog.Ask(_overlay, message, buttons);
+
+    /// <summary>
+    ///  Asks for a line of text in an input box, as VS Code's <c>showInputBox</c> does.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <param name="prompt">What to type.</param>
+    /// <param name="value">The text it starts with.</param>
+    /// <param name="validate">Why a text will not do, or null when it will.</param>
+    /// <returns>The text, or null when dismissed.</returns>
+    internal Task<string?> Input(string title, string prompt, string value, Func<string, string?> validate) =>
+        InputBox.Show(_overlay, title, prompt, value, validate);
 
     /// <summary>
     ///  Shows a notification at the bottom right, as VS Code's error, warning and information messages show.
@@ -539,9 +552,50 @@ internal sealed class MainWindow : Window
 
         return new ScrollViewer
         {
-            Content = new StackPanel { Children = { new ViewSection("Appearance", appearance, first: true) } },
+            Content = new StackPanel
+            {
+                Children =
+                {
+                    new ViewSection("Appearance", appearance, first: true),
+                    new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
+                }
+            },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
+    }
+
+    // The media history's settings, which the hosts share in the roaming settings.json, as VS Code's are: whether disks
+    // and tapes keep a history, and how large it may grow. A trial run's window does not show them.
+    private StackPanel MediaSettings()
+    {
+        StackPanel media = new() { Margin = new Thickness(0, 2, 0, 8) };
+        ComboBox history = Options.Choice(["On", "Off"], MediaHistory.Enabled ? 0 : 1);
+        history.SelectionChanged += (_, _) => SetHistory("enabled", JsonValue.Create(history.SelectedIndex == 0));
+        media.Children.Add(Options.Row("History", history, "Whether disks and tapes keep earlier versions to go back to"));
+
+        int[] sizes = [.. new[] { 256, 512, 1024, 2048, 4096, 8192, MediaHistory.TargetMegabytes }.Distinct().Order()];
+        ComboBox size = Options.Choice(
+            [.. sizes.Select(megabytes => megabytes % 1024 == 0 ? $"{megabytes / 1024} GB" : $"{megabytes} MB")],
+            Array.IndexOf(sizes, MediaHistory.TargetMegabytes));
+
+        size.SelectionChanged += (_, _) => SetHistory("size", JsonValue.Create(sizes[size.SelectedIndex]));
+        media.Children.Add(Options.Row("History size", size, "How large the history may grow before its oldest versions go"));
+        return media;
+
+        void SetHistory(string setting, JsonNode value)
+        {
+            JsonObject change = new() { [setting] = value };
+            try
+            {
+                JsonObject shared = new() { ["history"] = change.DeepClone() };
+                SharedSettings.Set(RetrocorePlaces.Current.Settings, new JsonObject { ["media"] = shared });
+                MediaHistory.Configure(change);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+            {
+                Notify($"Retrocore: the media history's setting cannot be written: {exception.Message}");
+            }
+        }
     }
 
     // An off machine's screen: what it is, and how to start it or set up another, as the panel shows a session that

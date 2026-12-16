@@ -24,6 +24,10 @@ internal static partial class LanguageHost
         server.OnRequest("retrocore/machines/used", parameters => MachineLibrary.Current.Used(parameters ?? []));
         server.OnRequest("retrocore/machines/star", parameters => MachineLibrary.Current.Star(parameters ?? []));
 
+        // The libraries, and their images a drive takes and a machine runs, from each library's index.
+        server.OnRequest("retrocore/libraries/list", parameters => MediaLibraries.List(parameters ?? []));
+        server.OnRequest("retrocore/libraries/images", parameters => MediaLibraries.Images(parameters ?? []));
+
         // A machine's unsaved media copied beside its file, as its debug session ends.
         server.OnRequest("retrocore/machines/mirror", parameters => UnsavedMirror.Request(parameters ?? []));
 

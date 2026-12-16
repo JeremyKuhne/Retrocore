@@ -46,7 +46,7 @@ internal sealed partial class LisaDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_LISA_ROMS</c> or the cache's
+    ///   The ROMs are dumps, MAME's and Sun's, in <c>romDirectory</c>, <c>RETROCORE_LISA_ROMS</c> or the cache's
     ///   <c>lisa-roms/extract</c> folder, each chip in the folder or its <c>lisa2</c>, <c>lisa2fdc</c> or
     ///   <c>lisavideo</c> folder, and Sun's ROM in the folder or its <c>sun800k</c> folder. The SDK's source of the
     ///   boot ROM maps the dump's code (<see cref="AddSdkModules"/>). The SDK has sources of every chip but the COP421

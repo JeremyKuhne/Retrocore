@@ -208,7 +208,8 @@ public sealed class LisaDebugTargetTests
         try
         {
             Action launch = () => LisaDebugTarget.Launch(new JsonObject { ["roms"] = roms, ["romDirectory"] = folder });
-            launch.Should().Throw<ArgumentException>().WithMessage(roms == "sdk" ? "*no source for the Lisa's COP421*" : "*missing*lisa2*");
+            launch.Should().Throw<ArgumentException>()
+                .WithMessage(roms == "sdk" ? "*no source for the Lisa's COP421*" : "*missing*lisa2*");
         }
         finally
         {

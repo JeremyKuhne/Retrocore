@@ -643,6 +643,39 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  Width selection uses the displacement's signed source value, not its stored unsigned bits.
+    /// </summary>
+    /// <param name="hex">The narrow instruction's bytes.</param>
+    /// <param name="cpu">The instruction set, with or without a wide encoding.</param>
+    /// <param name="line">The expected native text or raw bytes.</param>
+    [TestMethod]
+    [DataRow("207F55", "Both", "OP +$7F,$55")]
+    [DataRow("208055", "Both", ".byte $20, $80, $55")]
+    [DataRow("208055", "NarrowOnly", "OP -$80,$55")]
+    public void ExportUsesSignedValueForWidthSelection(string hex, string cpu, string line)
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            [forms]
+            Wide "{},{}" fields=word,byte
+            Narrow "{},{}" fields=disp8,byte narrow-of=Wide
+            [Both]
+            10 OP Wide
+            20 OP Narrow
+            [NarrowOnly]
+            20 OP Narrow
+            """);
+
+        byte[] image = Convert.FromHexString(hex);
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, description.InstructionSets[cpu]));
+        string source = result.ExportSource();
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+        source.Should().Contain($"\n    {line}\n");
+    }
+
+    /// <summary>
     ///  Export preserves instructions whose operand encoding native assembly cannot yet reproduce.
     /// </summary>
     /// <param name="form">The operand syntax and field layout.</param>
@@ -723,6 +756,46 @@ public class WideDisassemblyTests
 
         string data = string.Join(", ", image.Select(value => $"${value:X2}"));
         source.Should().Contain(raw ? $"\n    .byte {data}\n" : "\n    BRA L_1234\n");
+    }
+
+    /// <summary>
+    ///  An unavailable extension codec does not shadow a fixed form or crash layout and export.
+    /// </summary>
+    /// <param name="hasCodec">Whether the competing extension form is available.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void PatternExportMatchesOnlyAvailableExtensionForms(bool hasCodec)
+    {
+        IsaDescription description = IsaParser.Parse(
+            """
+            [isa]
+            address-bits 24
+            endian big
+            [forms]
+            Ext "{}" fields=ext
+            Word "{}" fields=word memory
+            [Cpu]
+            0110_0000_dddddddd OP Ext $1=d:branch
+            0000_0000_0000_0001 OP Word
+            0110_0001_dddddddd EXT Ext $1=d:branch
+            """,
+            extensions: hasCodec ? _ => M68000ExtensionCodec.Instance : null);
+
+        byte[] image = [0x00, 0x01, 0x12, 0x34];
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, description.InstructionSets["Cpu"]));
+        string source = result.ExportSource();
+        NativeAssembler assembler = new(description.InstructionSets);
+        AssemblyResult assembled = assembler.Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+        source.Should().Contain(hasCodec ? "\n    .byte $00, $01, $12, $34\n" : "\n    OP $1234\n");
+
+        if (!hasCodec)
+        {
+            AssemblyResult missing = assembler.Assemble(new AssemblySource(".cpu Cpu\nEXT $1234\n"), result.Options);
+            missing.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("codec");
+        }
     }
 
     /// <summary>

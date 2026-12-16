@@ -1246,7 +1246,7 @@ internal static partial class AssemblyCompiler
     /// <param name="matcher">The set's operand matcher.</param>
     /// <param name="mnemonic">The instruction's mnemonic.</param>
     /// <param name="form">The decoded form.</param>
-    /// <param name="value">The decoded operand value, used for width selection.</param>
+    /// <param name="value">The numeric value written by the operand expression, used for width selection.</param>
     /// <param name="operand">The exported operand text.</param>
     /// <returns>Whether native syntax selects the decoded form.</returns>
     internal static bool MatchesExportedOperand(
@@ -1429,7 +1429,13 @@ internal static partial class AssemblyCompiler
             : encoding;
     }
 
-    private static bool FitsNarrowOperand(OperandForm form, long value) =>
+    /// <summary>
+    ///  Gets whether the operand value allows the assembler to choose the narrow form.
+    /// </summary>
+    /// <param name="form">The narrow operand form.</param>
+    /// <param name="value">The numeric operand expression value.</param>
+    /// <returns>Whether the value fits the narrow width.</returns>
+    internal static bool FitsNarrowOperand(OperandForm form, long value) =>
         value >= 0 && value <= (1L << (form.Size * InstructionEncoding.BitsPerByte)) - 1;
 
     private static int SelectAddressForm(

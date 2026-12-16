@@ -80,7 +80,11 @@ internal static class DisassemblyExporter
 
                 ReadOnlySpan<char> text = formatted[..length];
                 native.Clear();
-                bool widthPending = NeedsAbsolutePrefix(in instruction, codes);
+                // A displacement is stored as a sign-extended word but written as a signed expression.
+                long value = instruction.Form.FieldCount != 0 && instruction.Form.Field(0) == OperandFieldKind.Displacement8
+                    ? (short)instruction.Operand : instruction.Operand;
+
+                bool widthPending = NeedsAbsolutePrefix(in instruction, codes, value);
                 int position = 0;
                 while (position < text.Length)
                 {
@@ -145,7 +149,7 @@ internal static class DisassemblyExporter
                 operand.CopyTo(operandBuffer);
                 IsaEncoding encoding = instruction.Encoding;
                 if (AssemblyCompiler.MatchesExportedOperand(
-                    codes, matcher, encoding.Mnemonic, encoding.Form, instruction.Operand, operandBuffer.AsMemory(0, operand.Length)))
+                    codes, matcher, encoding.Mnemonic, encoding.Form, value, operandBuffer.AsMemory(0, operand.Length)))
                 {
                     source.Append(nativeLine);
                     offset += instruction.Size;
@@ -254,12 +258,13 @@ internal static class DisassemblyExporter
     /// </summary>
     /// <param name="instruction">The decoded instruction.</param>
     /// <param name="codes">The native assembler's canonical encoder.</param>
+    /// <param name="value">The numeric value written by the operand expression.</param>
     /// <returns>Whether hex digit width alone would not keep the absolute encoding.</returns>
-    private static bool NeedsAbsolutePrefix(in DisassembledInstruction instruction, InstructionSet codes)
+    private static bool NeedsAbsolutePrefix(in DisassembledInstruction instruction, InstructionSet codes, long value)
     {
         OperandForm form = instruction.Form;
         return form.Narrow >= 0
-            && instruction.Operand <= (1u << (codes.Forms[form.Narrow].Size * InstructionEncoding.BitsPerByte)) - 1
+            && AssemblyCompiler.FitsNarrowOperand(codes.Forms[form.Narrow], value)
             && codes.Has(instruction.Encoding.Mnemonic, form.Narrow);
     }
 

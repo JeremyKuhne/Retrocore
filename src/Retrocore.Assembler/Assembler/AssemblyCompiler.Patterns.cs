@@ -13,7 +13,7 @@ internal static partial class AssemblyCompiler
     private const int OpcodeWordSize = 2;
 
     /// <summary>
-    ///  Finds the first of a mnemonic's forms whose syntax the operand has and whose ext fields its codec parses.
+    ///  Finds the first of a mnemonic's forms whose syntax matches and whose ext fields have a codec that parses them.
     /// </summary>
     /// <param name="codes">A set with opcode patterns.</param>
     /// <param name="matcher">The set's operand syntax.</param>
@@ -28,14 +28,14 @@ internal static partial class AssemblyCompiler
     }
 
     /// <summary>
-    ///  Finds the first of a mnemonic's forms whose syntax the operand has and whose ext fields its codec parses.
+    ///  Finds the first of a mnemonic's forms whose syntax matches and whose ext fields have a codec that parses them.
     /// </summary>
     /// <param name="codes">A set with opcode patterns.</param>
     /// <param name="matcher">The set's operand syntax.</param>
     /// <param name="mnemonic">The mnemonic.</param>
     /// <param name="operand">The compact operand.</param>
     /// <param name="form">Receives the form.</param>
-    /// <param name="error">Receives the codec's diagnostic for the first form whose syntax matched, if any.</param>
+    /// <param name="error">Receives the first diagnostic for a matching form, if any.</param>
     /// <returns>Whether a form matched.</returns>
     private static bool TryMatchPattern(
         InstructionSet codes,
@@ -56,7 +56,14 @@ internal static partial class AssemblyCompiler
             for (int field = 0; field < candidate.FieldCount && parsed; field++)
             {
                 if (candidate.Field(field) != OperandFieldKind.Extended) { continue; }
-                parsed = Codec(codes).TryParse(
+                if (codes.Extensions is not { } codec)
+                {
+                    error ??= $"Instruction set '{codes.Name}' has no extension-word codec.";
+                    parsed = false;
+                    break;
+                }
+
+                parsed = codec.TryParse(
                     codes.ExtendedFieldClass(encoding, field),
                     holes[field],
                     out _,

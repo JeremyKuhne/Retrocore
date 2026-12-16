@@ -284,7 +284,7 @@ internal sealed partial class AdamDebugTarget
         ["running"] = running
     };
 
-    // The ADAMnet devices this Adam has: the master and keyboard always, each drive only where its ROM was there.
+    // The ADAMnet devices this Adam has: the master and keyboard always, the Data Pack and disk drive where their ROMs are.
     private string NetworkDevices()
     {
         List<string> devices = ["Master 6801", "keyboard 6801"];

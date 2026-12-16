@@ -177,15 +177,23 @@ internal static class MediaLibraries
         List<string> problems = [];
         JsonArray images = [];
         string localData = RetrocorePlaces.Current.LocalData;
-        foreach (MediaLibrary library in MediaLibrary.Find(RetrocorePlaces.Current, problems))
+        List<MediaLibrary> found = MediaLibrary.Find(RetrocorePlaces.Current, problems);
+        foreach (MediaLibrary library in found)
         {
             if (only is not null && !string.Equals(only, library.Name, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
+            // An image in a library inside this one is that library's, the innermost, and is given once, there.
+            List<MediaLibrary> inner = [.. found.Where(other => other != library && library.PathOf(other.Root) is not null)];
             foreach (JsonObject image in library.Browse(localData, problems))
             {
+                if (image.String("file") is { } file && inner.Any(other => other.PathOf(file) is not null))
+                {
+                    continue;
+                }
+
                 string? path = image.String("path");
                 if (extensions is not null && (path is null || !extensions.Contains(Path.GetExtension(path))))
                 {

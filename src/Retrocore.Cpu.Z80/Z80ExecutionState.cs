@@ -60,6 +60,11 @@ internal struct Z80ExecutionState
     internal bool Halted;
 
     /// <summary>
+    ///  Whether the processor has given up the bus to a bus request (BUSAK).
+    /// </summary>
+    internal bool BusReleased;
+
+    /// <summary>
     ///  The execution status.
     /// </summary>
     internal ProcessorExecutionStatus Status;

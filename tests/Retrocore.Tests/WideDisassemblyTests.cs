@@ -525,20 +525,23 @@ public class WideDisassemblyTests
     ///  Export keeps a bank-qualified direct target's label and emits its original encoding as data.
     /// </summary>
     /// <param name="hex">The jump's encoding in wire order, after an immediate load.</param>
+    /// <param name="pcBits">The width of the program-bank offset.</param>
     /// <param name="origin">The start of the image.</param>
     /// <param name="target">The decoded address of the external jump target.</param>
     /// <param name="data">The expected byte directive's operands.</param>
     [TestMethod]
-    [DataRow("5C800000", 0x001000, 0x000080, "$5C, $80, $00, $00")]
-    [DataRow("4C8000", 0x121000, 0x120080, "$4C, $80, $00")]
-    [DataRow("4D8000", 0x121000, 0x000080, "$4D, $80, $00")]
-    public void ExportKeepsBankQualifiedDirectEncodingBytes(string hex, int origin, int target, string data)
+    [DataRow("5C800000", 16, 0x001000, 0x000080, "$5C, $80, $00, $00")]
+    [DataRow("4C8000", 16, 0x121000, 0x120080, "$4C, $80, $00")]
+    [DataRow("4D8000", 16, 0x121000, 0x000080, "$4D, $80, $00")]
+    [DataRow("4C8012", 8, 0x121000, 0x121080, "$4C, $80, $12")]
+    [DataRow("4D8012", 8, 0x121000, 0x000080, "$4D, $80, $12")]
+    public void ExportKeepsBankQualifiedDirectEncodingBytes(string hex, int pcBits, int origin, int target, string data)
     {
-        IsaDescription description = IsaParser.Parse("""
+        IsaDescription description = IsaParser.Parse($$"""
             [isa]
             address-bits 16
             address-bits in Wide 24
-            pc-wrap-bits 16
+            pc-wrap-bits {{pcBits}}
             flow jump FAR NEAR ZERO
             [forms]
             Immediate "#{}" fields=byte

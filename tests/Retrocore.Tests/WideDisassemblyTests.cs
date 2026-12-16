@@ -1027,6 +1027,45 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  Flow promotion and pointer traversal agree on whether a postbyte names a cell or a destination.
+    /// </summary>
+    /// <param name="role">The operand's explicit role, if any.</param>
+    /// <param name="hex">The jump, its pointer bytes, and its destination.</param>
+    /// <param name="pointer">Whether the operand names a pointer cell.</param>
+    [TestMethod]
+    [DataRow("pointer", "6E8C010010070020", true)]
+    [DataRow("", "6E9F100410070020", true)]
+    [DataRow("", "6E8C010010070020", false)]
+    public void ExplicitPostbytePointersKeepIndirectFlow(string role, string hex, bool pointer)
+    {
+        InstructionSet set = IsaParser.Parse(
+            $$"""
+            [isa]
+            endian big
+            flow indirect-jump FETCH
+            flow stop STOP
+            [forms]
+            Indexed "{}" fields=indexed {{role}}
+            Implied ""
+            [Cpu]
+            6E FETCH Indexed
+            20 STOP Implied
+            """,
+            _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance).InstructionSets["Cpu"];
+
+        byte[] image = Convert.FromHexString(hex);
+        Disassembler.TryDecode(image, 0x1000, set, out DisassembledInstruction instruction).Should().BeTrue();
+        instruction.Flow.Should().Be(pointer ? DisassemblyFlow.IndirectJump : DisassemblyFlow.Jump);
+        instruction.DirectTarget.Should().Be(pointer ? null : 0x1004u);
+        if (pointer)
+        {
+            DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, set));
+            result.Instructions.Select(decoded => decoded.Address).Should().Equal(0x1000u, 0x1007u);
+            result.References.Should().Contain(new DisassemblyReference(0x1000, 0x1004, DisassemblyReferenceKind.IndirectJump));
+        }
+    }
+
+    /// <summary>
     ///  An unavailable extension codec does not shadow a fixed form or crash layout and export.
     /// </summary>
     /// <param name="hasCodec">Whether the competing extension form is available.</param>

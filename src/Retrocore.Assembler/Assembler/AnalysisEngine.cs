@@ -631,7 +631,7 @@ internal sealed class AnalysisEngine
             {
                 AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.IndirectJump);
             }
-            else if (reference == PostbyteReference.Pointer || form.Role == OperandRole.Pointer)
+            else if (reference == PostbyteReference.Pointer)
             {
                 AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);
             }

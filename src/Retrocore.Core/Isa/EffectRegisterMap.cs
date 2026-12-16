@@ -203,24 +203,51 @@ internal sealed class EffectRegisterMap
         foreach (IsaRegister register in registers)
         {
             uint parts = Mask(register.Name);
-            uint described = 0;
-            int bits = 0, line = 0;
+            int line = 0;
             foreach (IsaRegisterAlias alias in aliases)
             {
                 if (alias.Register != register.Name) { continue; }
                 int part = Names.IndexOf(alias.Name);
                 if (part < 0 || (parts & (1u << part)) == 0) { continue; }
-                described |= 1u << part;
-                bits += alias.Bits;
                 line = alias.Line;
+                break;
             }
 
-            // Explicit parts have already been checked for overlap. Legacy unsized parts remain valid.
-            if (described != 0 && described == parts && bits != register.Bits)
+            // Legacy partitions without explicit aliases have no declared bit layout.
+            if (line == 0) { continue; }
+            int bits = 0;
+            for (int part = 0; part < Names.Count; part++)
+            {
+                if ((parts & (1u << part)) != 0) { bits += RegisterWidth(Names[part], registers, aliases); }
+            }
+
+            if (bits != register.Bits)
             {
                 throw new FormatException($"Line {line}: Explicit effect-register parts do not cover the whole register '{register.Name}'.");
             }
         }
+    }
+
+    /// <summary>
+    ///  Gets a declared register or alias width, or eight bits for an unsized part.
+    /// </summary>
+    /// <param name="name">The effect register or part.</param>
+    /// <param name="registers">The declared registers.</param>
+    /// <param name="aliases">The declared register aliases.</param>
+    /// <returns>The width in bits.</returns>
+    internal static int RegisterWidth(string name, IReadOnlyList<IsaRegister> registers, IReadOnlyList<IsaRegisterAlias> aliases)
+    {
+        foreach (IsaRegister register in registers)
+        {
+            if (register.Name == name) { return register.Bits; }
+        }
+
+        foreach (IsaRegisterAlias alias in aliases)
+        {
+            if (alias.Name == name) { return alias.Bits; }
+        }
+
+        return 8;
     }
 
     private void CheckPartOverlap(IsaRegisterAlias alias, uint whole, IReadOnlyList<IsaRegisterAlias> aliases)

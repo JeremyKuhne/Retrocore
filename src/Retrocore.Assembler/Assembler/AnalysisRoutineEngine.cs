@@ -24,7 +24,7 @@ namespace Retrocore.Assembler;
 ///  </para>
 ///  <para>
 ///   A path the analysis cannot follow, such as an indirect jump, a return through pushed data, a change of the
-///   stack pointer or bytes the source does not assemble, ends there, and the summary says it is incomplete.
+///   stack pointer, or a repeat with unknown iteration count, ends there, and the summary says it is incomplete.
 ///  </para>
 /// </remarks>
 internal sealed class AnalysisRoutineEngine
@@ -337,6 +337,12 @@ internal sealed class AnalysisRoutineEngine
                     bool? taken = Decide(state, effects, pc);
                     if (taken != false) { Follow(target, Refined(state.Copy(), effects, taken: true), pc); }
                     if (taken != true) { Follow(next, Refined(state, effects, taken: false), pc); }
+                    return;
+                case DisassemblyFlow.Repeat:
+                    bool changesStack = effects.StackRegister >= 0
+                        || ((effects.RegistersWritten | effects.RegistersMayWrite) & _stackRegisters) != 0;
+
+                    Stop("it repeats with no known iteration count", pc, stack: changesStack);
                     return;
                 case DisassemblyFlow.IndirectJump:
                     Stop("it jumps indirectly", pc);

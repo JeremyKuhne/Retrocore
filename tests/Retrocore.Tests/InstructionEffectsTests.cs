@@ -233,25 +233,29 @@ public class InstructionEffectsTests
     }
 
     /// <summary>
-    ///  A fully specified partition cannot omit bytes of the register it represents.
+    ///  An explicitly laid out partition cannot omit bits of the register it represents.
     /// </summary>
     /// <param name="register">The full-width name used by the effects.</param>
+    /// <param name="layout">The part declarations.</param>
     /// <param name="complete">Whether every bit of the backing register is covered.</param>
     [TestMethod]
-    [DataRow("Full", false)]
-    [DataRow("W", false)]
-    [DataRow("Full", true)]
-    public void FullySizedEffectPartsMustCoverTheirRegister(string register, bool complete)
+    [DataRow("Full", "parts W=Lo,Mid", false)]
+    [DataRow("W", "parts W=Lo,Mid", false)]
+    [DataRow("Full", "parts W=Lo,Mid,Hi", true)]
+    [DataRow("Full", "parts W=Lo,Mid,Legacy", true)]
+    [DataRow("W", "register-alias Upper W 16 4\nparts W=Lo,Mid,Upper,Legacy", false)]
+    [DataRow("Full", "parts W=Lo,Legacy", false)]
+    public void ExplicitEffectPartsMustCoverTheirRegister(string register, string layout, bool complete)
     {
-        string parts = complete ? "register-alias Hi W 16 8\nparts W=Lo,Mid,Hi" : "parts W=Lo,Mid";
         string text = $$"""
             [isa]
             registers W:24 P:8
             flags P Z=1
             register-alias Lo W 0 8
             register-alias Mid W 8 8
+            register-alias Hi W 16 8
             register-alias Full W 0 24
-            {{parts}}
+            {{layout}}
             effects LOAD reads {{register}}
             [forms]
             Implied ""
@@ -268,8 +272,9 @@ public class InstructionEffectsTests
         {
             InstructionSet set = IsaParser.Parse(text).InstructionSets["Cpu"];
             IsaDescription description = set.Description;
-            Effects(set, 0xEA).RegistersRead.Should().Be(
-                description.RegisterMask("Lo") | description.RegisterMask("Mid") | description.RegisterMask("Hi"));
+            uint parts = description.RegisterMask("Lo") | description.RegisterMask("Mid");
+            parts |= description.RegisterMask("Hi") | description.RegisterMask("Legacy");
+            Effects(set, 0xEA).RegistersRead.Should().Be(parts);
         }
     }
 
@@ -566,11 +571,13 @@ public class InstructionEffectsTests
     [DataRow("", 8, (byte)1)]
     public void PostbyteCopiesUseExplicitEffectPartWidths(string alias, int yBits, byte copies)
     {
+        string high = alias.Length == 0 ? "" : "register-alias High W 16 16";
         IsaDescription description = IsaParser.Parse($$"""
             [isa]
             registers W:32 Y:{{yBits}} CC:8
             flags CC Z=2
             {{alias}}
+            {{high}}
             parts W=X,High
             effects TFR reads $1 writes $2 copies $2=$1
             [forms]

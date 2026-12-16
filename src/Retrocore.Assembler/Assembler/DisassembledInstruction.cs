@@ -169,7 +169,9 @@ public readonly struct DisassembledInstruction
             OperandForm form = Form;
             if (!form.HasPostbyte) { return PostbyteReference.None; }
             Span<byte> buffer = stackalloc byte[MaximumPostbyteField];
-            return Postbytes.GetReference(form.Field(0), PostbyteBytes(buffer));
+            PostbyteReference reference = Postbytes.GetReference(form.Field(0), PostbyteBytes(buffer));
+            return form.Role == OperandRole.Pointer && reference != PostbyteReference.None
+                ? PostbyteReference.Pointer : reference;
         }
     }
 

@@ -436,21 +436,8 @@ public sealed partial class InstructionSet
     /// </summary>
     /// <param name="bit">The register's bit in the effect mask.</param>
     /// <returns>The width in bits.</returns>
-    internal int EffectRegisterWidth(int bit)
-    {
-        string name = Description.EffectRegisters[bit];
-        foreach (IsaRegister register in Description.Registers)
-        {
-            if (register.Name == name) { return register.Bits; }
-        }
-
-        foreach (IsaRegisterAlias alias in Description.RegisterAliases)
-        {
-            if (alias.Name == name) { return alias.Bits; }
-        }
-
-        return 8;
-    }
+    internal int EffectRegisterWidth(int bit) =>
+        EffectRegisterMap.RegisterWidth(Description.EffectRegisters[bit], Description.Registers, Description.RegisterAliases);
 
     private static int SingleBit(uint mask)
     {

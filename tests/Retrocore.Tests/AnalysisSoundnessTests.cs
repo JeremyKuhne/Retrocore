@@ -78,7 +78,7 @@ public class AnalysisSoundnessTests
     public void StoresUseExplicitEffectRegisterWidths(int bits, byte offset, bool alias, bool kept)
     {
         string storage = alias ? "W:32" : $"Stored:{bits}";
-        string part = alias ? $"register-alias Stored W 0 {bits}\nparts W=Stored,High" : "";
+        string part = alias ? $"register-alias Stored W 0 {bits}\nregister-alias High W {bits} {32 - bits}\nparts W=Stored,High" : "";
         InstructionSet set = IsaParser.Parse($$"""
             [isa]
             registers A:8 {{storage}} P:8
@@ -105,6 +105,50 @@ public class AnalysisSoundnessTests
         summary.Returns.Should().BeTrue();
         summary.Incomplete.Should().BeNull();
         ((summary.KeptRegisters & set.Description.RegisterMask("A")) != 0).Should().Be(kept);
+    }
+
+    /// <summary>
+    ///  One pull does not balance an instruction that may push repeatedly.
+    /// </summary>
+    /// <param name="repeats">Whether the push can execute more than once.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ARepeatDoesNotProveAStackBalancedReturn(bool repeats)
+    {
+        string repeat = repeats ? "flow repeat SAVE" : "";
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            registers A:8 S:16 P:8
+            flags P Z=1
+            stack S
+            {{repeat}}
+            flow return RET
+            effects SAVE reads A S writes S push 1
+            effects RESTORE reads S writes A S pull 1
+            effects RET reads S writes S pull 2
+            [forms]
+            Implied ""
+            [Cpu]
+            10 SAVE Implied
+            11 RESTORE Implied
+            12 RET Implied
+            """).InstructionSets["Cpu"];
+
+        AnalysisRoutineSummary summary = AnalyzeEffects(set, [0x10, 0x11, 0x12]);
+        if (repeats)
+        {
+            summary.Incomplete.Should().Contain("repeat");
+            summary.IncompleteAt.Should().Be(0x1000);
+            summary.Returns.Should().BeFalse();
+            summary.ChangesCallerStack.Should().BeTrue();
+        }
+        else
+        {
+            summary.Incomplete.Should().BeNull();
+            summary.Returns.Should().BeTrue();
+            summary.ChangesCallerStack.Should().BeFalse();
+        }
     }
 
     private static AnalysisRoutineSummary AnalyzeEffects(InstructionSet set, ReadOnlySpan<byte> image)

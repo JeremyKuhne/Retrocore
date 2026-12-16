@@ -55,8 +55,8 @@ namespace Retrocore.Isa;
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
 ///   fit each set whose encodings use it, after any mnemonic-and-form override.
 ///   An explicit register alias used as an effect <c>part</c> must belong only to its backing register
-///   and must not overlap another explicit part of that register. A fully sized partition must cover the whole
-///   register.
+///   and must not overlap another explicit part of that register. When a partition has an explicit part,
+///   the explicit and legacy part widths together must account for the whole register.
 ///  </para>
 /// </remarks>
 public static partial class IsaParser

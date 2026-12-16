@@ -552,7 +552,7 @@ internal static partial class MediaActions
     private static bool RecordsANewTape(IDevice device) => device.Kind == DeviceKind.TapeDrive && device is not CommodoreDatasette;
 
     // The codec that writes a drive's medium as an extension says, among the formats the drive saves: a Disk II disk
-    // as WOZ or sectors, a TRS-80, Color Computer or Kaypro floppy as JV1, JV3, JVC, DMK, IMD or a raw Kaypro image, a
+    // as WOZ or sectors, a TRS-80, Color Computer, Kaypro or Adam floppy as JV1, JV3, JVC, DMK, IMD or a raw Kaypro or Adam image, a
     // Commodore tape as TAP or WAV, a block device as bare blocks or 2MG, a Commodore disk as G64, D64 or D67, an Atari
     // disk as ATR or XFD and its tape as CAS, a Portable Disk Drive's disk as the .pdd1 or .pdd2 its model takes, a TRS-80 tape as CAS, a Color Computer tape or recording as CAS or WAV,
     // an Altair tape as TAP, an Apple-1 tape as WAV, a Model 100 tape as WAV or as the .BA, .DO or .CO file on it, a

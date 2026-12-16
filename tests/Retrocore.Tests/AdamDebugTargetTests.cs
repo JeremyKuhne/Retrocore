@@ -16,9 +16,9 @@ namespace Retrocore.Tests;
 public sealed class AdamDebugTargetTests
 {
     /// <summary>
-    ///  The launch loads the ROMs by MAME's names from the folder's <c>adam</c>, <c>adam_kb</c> and <c>adam_ddp</c>
-    ///  folders and starts SmartWriter, with a Data Pack drive only where <c>adam_ddp</c>'s ROM is; with a cartridge
-    ///  it starts the cartridge; <c>roms: sdk</c> and a folder without the dumps are refused.
+    ///  The launch loads the ROMs by MAME's names from the folder's <c>adam</c>, <c>adam_kb</c>, <c>adam_ddp</c> and
+    ///  <c>adam_fdc</c> folders and starts SmartWriter, with a Data Pack drive only where <c>adam_ddp</c>'s ROM is; with
+    ///  a cartridge it starts the cartridge; <c>roms: sdk</c> and a folder without the dumps are refused.
     /// </summary>
     [TestMethod]
     public void LaunchLoadsTheRomsAndTheCartridge()
@@ -126,8 +126,8 @@ public sealed class AdamDebugTargetTests
 
     /// <summary>
     ///  Creates a folder of synthetic dumps by MAME's names, in its <c>adam</c>, <c>adam_kb</c>, <c>adam_ddp</c> and
-    ///  <c>adam_fdc</c> folders: OS7 starts with <c>$0F</c>, SmartWriter starts <c>$51</c> and spins at <c>$0001</c>, EOS's first half ends <c>$E3</c>
-    ///  and its second starts <c>$E2</c>, and the 6801s spin.
+    ///  <c>adam_fdc</c> folders: OS7 starts with <c>$0F</c>, SmartWriter starts <c>$51</c> and spins at <c>$0001</c>,
+    ///  EOS's first half ends <c>$E3</c> and its second starts <c>$E2</c>, and the 6801s spin.
     /// </summary>
     /// <returns>The folder, for the caller to delete.</returns>
     internal static string RomFolder()

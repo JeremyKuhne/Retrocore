@@ -47,7 +47,8 @@ public sealed class AdamDiskHostTests
 
             FloppyDisk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
             FloppySector sector = disk.Track(cylinder: 2, side: 0).Single(sector => sector.Sector == 5);
-            disk.Write(sector, Enumerable.Repeat((byte)0x5A, AdamDiskFormat.SectorSize).ToArray(), dataAddressMark: 0xFB);
+            byte[] pattern = Enumerable.Repeat((byte)0x5A, AdamDiskFormat.SectorSize).ToArray();
+            disk.Write(sector, pattern, dataAddressMark: 0xFB);
             drive.Media?.Changed.Should().BeTrue();
             MediaActions.Device(drive, "eject", Speaking())?.String("outcome").Should().Be("changed");
             drive.Disk.Should().BeSameAs(disk, "a changed disk stays until it is saved or let go");
@@ -55,7 +56,8 @@ public sealed class AdamDiskHostTests
             MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
             drive.Media?.Changed.Should().BeFalse();
             int offset = (2 * 4096) + (4 * AdamDiskFormat.SectorSize);
-            File.ReadAllBytes(path).AsSpan(offset, AdamDiskFormat.SectorSize).ToArray().Should().OnlyContain(b => b == 0x5A);
+            byte[] saved = File.ReadAllBytes(path).AsSpan(offset, AdamDiskFormat.SectorSize).ToArray();
+            saved.Should().Equal(pattern);
 
             string copy = Path.Join(folder, "copy.dsk");
             JsonObject saveAs = Speaking();

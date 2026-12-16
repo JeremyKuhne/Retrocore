@@ -12,15 +12,15 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a Coleco Adam: its Z80, SmartWriter, EOS, the RAM, a cartridge, the screen, the sound, the keyboard and
-///  the two hand controllers.
+///  Debugs a Coleco Adam: its Z80, SmartWriter, EOS, the RAM, a cartridge, the Data Pack drives and the disk drive, the
+///  screen, the sound, the keyboard and the two hand controllers.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Without a cartridge the Adam boots a pack in its first Data Pack drive, or else starts SmartWriter; with one it
-///   starts the cartridge as a ColecoVision does. Typed
-///   keys go to the keyboard through its 6801, as MAME types them; game controllers hold the hand controllers'
-///   joysticks and buttons, as <c>retro/joystick</c> does. A program loads into RAM wherever the memory map has RAM.
+///   Without a cartridge the Adam boots a disk in its disk drive or a pack in its first Data Pack drive, or else starts
+///   SmartWriter; with one it starts the cartridge as a ColecoVision does. Typed keys go to the keyboard through its
+///   6801, as MAME types them; game controllers hold the hand controllers' joysticks and buttons, as
+///   <c>retro/joystick</c> does. A program loads into RAM wherever the memory map has RAM.
 ///  </para>
 /// </remarks>
 internal sealed partial class AdamDebugTarget
@@ -235,13 +235,20 @@ internal sealed partial class AdamDebugTarget
                 drive.SetWriteProtected(locked);
                 break;
             case (FloppyDrive drive, "insert"):
-                FloppyMedia.Insert(drive, args.String("path") ?? throw new ArgumentException("path is required."), FloppyFamily.Adam);
+                FloppyMedia.Insert(
+                    drive,
+                    args.String("path") ?? throw new ArgumentException("path is required."),
+                    FloppyFamily.Adam);
+
                 break;
             case (FloppyDrive drive, "eject"):
                 drive.Eject();
                 break;
             case (FloppyDrive drive, "writeProtect"):
-                drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
+                bool diskLocked = args.Bool("writeProtected")
+                    ?? throw new ArgumentException("writeProtected is required.");
+
+                drive.SetWriteProtected(diskLocked);
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
@@ -287,19 +294,23 @@ internal sealed partial class AdamDebugTarget
             "SmartWriter (24K), EOS (16K), OS7 (8K)",
             "MAME's dumps from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder: "
                 + "SmartWriter and EOS revision 57, and the ADAMnet master's and keyboard's 6801 "
-                + "firmware, with the Digital Data Pack controller's where it is there."),
+                + "firmware, with the Digital Data Pack controller's and the disk drive's where they are there."),
         new(
             "memory",
             "Memory",
             "64 KB of RAM, 16 KB of video RAM",
             "The memory map register picks what each 32K holds."),
-        new("network", "ADAMnet", "Master 6801, keyboard 6801", "Each device's 6801 runs its own firmware, at 1 MHz."),
+        new(
+            "network",
+            "ADAMnet",
+            "Master 6801, keyboard 6801, drives' 6801s",
+            "Each device's 6801 runs its own firmware, at 1 MHz."),
         new(
             "cartridge",
             "Cartridge",
             CartridgeName ?? "none",
-            "The launch's cartridge, started as the cartridge reset switch does; without one EOS boots a pack in the "
-                + "first Data Pack drive, or else SmartWriter starts."),
+            "The launch's cartridge, started as the cartridge reset switch does; without one EOS boots a disk in the "
+                + "disk drive or a pack in the first Data Pack drive, or else SmartWriter starts."),
         new("video", "Video", "TMS9928A", "Its interrupt is the Z80's NMI."),
         new(
             "sound",

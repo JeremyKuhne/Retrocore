@@ -81,7 +81,10 @@ public sealed class AdamDiskController
         Controller = $"Its own 6801 and WD2793, ADAMnet device {(second ? 5 : 4)}",
         Formats = ["dsk", "imd", "dmk"],
         SaveFormats = ["dsk", "imd", "dmk"],
-        Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
+        Operations = MediaOperations.Insert
+            | MediaOperations.Eject
+            | MediaOperations.WriteProtect
+            | MediaOperations.Save,
         Tracks = AdamDiskFormat.Tracks,
         Sides = 1
     };

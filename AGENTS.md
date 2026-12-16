@@ -13,14 +13,14 @@ devices, formats and ROM sources, and parts being reworked, are designed from re
   `plans` repository (`RetroCore/assets/docs/<folder>`) before implementation starts; without access to it, record
   what is missing and ask the owner. Where no documentation exists (homebrew boards, undocumented behavior), say so
   in the plan and ask the owner before going to an emulator for it.
-- **Permissively licensed emulators come second**: code under MIT, BSD-2-Clause, BSD-3-Clause, ISC, zlib or
-  Apache-2.0 (whose NOTICE text then goes into THIRD-PARTY-NOTICES). Any other license, including custom ones, is
-  not read until the owner decides, and a file whose license can't be determined is treated as copyleft. Check a file's license from its first
-  lines only (MAME gives one per file: `head -3` or a search for `// license:`; a file with no license line of its
-  own falls under its repository's LICENSE), and stop there unless it is on that list. Read a permissive emulator
-  only after the part's documentation-based design and tests exist, to check them or to settle what the documents
-  leave open, and never port or translate it. Running any emulator as a program, as an oracle, is allowed at any
-  time; where it and the documents differ, the documents decide.
+- **Permissively licensed emulators come second**: code under MIT, BSD-2-Clause, BSD-3-Clause, ISC, zlib or Apache-2.0
+  (whose NOTICE text then goes into THIRD-PARTY-NOTICES). Any other license, including custom ones, is not read until
+  the owner decides, and a file whose license can't be determined is treated as copyleft. Check a file's license from
+  its first lines only (MAME gives one per file: `head -3` or a search for `// license:`; a file with no license line of
+  its own falls under its repository's LICENSE), and stop there unless it is on that list. Read a permissive emulator
+  only after the part's documentation-based design and tests exist, to check them or to settle what the documents leave
+  open, and never port or translate it. Running any emulator as a program, as an oracle, is allowed at any time; where
+  it and the documents differ, the documents decide.
 - **Attribution follows what was learned.** When a permissive source taught something the reference material does
   not cover, and the implementation uses it, credit it: a THIRD-PARTY-NOTICES entry in the shape of the existing
   MAME ones (entry 15: the version or commit, the files, what was taken, the holders and the license text), and a

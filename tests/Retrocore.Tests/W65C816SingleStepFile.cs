@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Unicode;
 
 namespace Retrocore.Tests;
 
@@ -72,7 +73,7 @@ internal static class W65C816SingleStepFile
         string supply = $"Supply SingleStepTests/65816 at {pin} as docs\\Development.md describes.";
         using (FileStream index = OpenCacheFile(manifestPath,
             $"The W65C816 fixture manifest is missing ({manifestPath}). {supply}"))
-        using (JsonDocument manifest = JsonDocument.Parse(index, s_strict))
+        using (JsonDocument manifest = ReadManifest(index))
         {
             JsonElement manifestRoot = manifest.RootElement;
             if (manifestRoot.ValueKind != JsonValueKind.Object
@@ -150,6 +151,27 @@ internal static class W65C816SingleStepFile
         return actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase)
             ? bytes
             : throw new InvalidDataException($"Pinned Git blob hash mismatch: {relativePath}.");
+    }
+
+    private static JsonDocument ReadManifest(Stream stream)
+    {
+        using MemoryStream buffer = new();
+        stream.CopyTo(buffer);
+        ReadOnlyMemory<byte> bytes = buffer.GetBuffer().AsMemory(0, (int)buffer.Length);
+
+        // The stream parser accepts a UTF-8 preamble; the byte parser does not.
+        ReadOnlySpan<byte> preamble = Encoding.UTF8.Preamble;
+        return ParseJson(bytes.Span.StartsWith(preamble) ? bytes[preamble.Length..] : bytes);
+    }
+
+    private static JsonDocument ParseJson(ReadOnlyMemory<byte> bytes)
+    {
+        if (!Utf8.IsValid(bytes.Span))
+        {
+            throw new JsonException("W65C816 JSON must be valid UTF-8.");
+        }
+
+        return JsonDocument.Parse(bytes, s_strict);
     }
 
     private static string GetCache()
@@ -273,7 +295,7 @@ internal static class W65C816SingleStepFile
     /// <returns>The parsed tests.</returns>
     internal static List<W65C816SingleStepTest> Read(ReadOnlyMemory<byte> bytes)
     {
-        using JsonDocument document = JsonDocument.Parse(bytes, s_strict);
+        using JsonDocument document = ParseJson(bytes);
         JsonElement root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Array)
         {

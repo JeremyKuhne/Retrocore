@@ -70,6 +70,24 @@ public sealed class W65C816SingleStepFileTests
     }
 
     /// <summary>
+    ///  Invalid UTF-8 is rejected even in a fixture field the reader does not use.
+    /// </summary>
+    [TestMethod]
+    public void RejectsMalformedUtf8InFixture()
+    {
+        byte[] fixture = """
+            [{"name":"sample","ignored":"@",
+              "initial":{"pc":0,"s":0,"p":0,"a":0,"x":0,"y":0,"dbr":0,"d":0,"pbr":0,"e":0,"ram":[]},
+              "final":{"pc":0,"s":0,"p":0,"a":0,"x":0,"y":0,"dbr":0,"d":0,"pbr":0,"e":0,"ram":[]},
+              "cycles":[]}]
+            """u8.ToArray();
+
+        fixture[Array.IndexOf(fixture, (byte)'@')] = 0xff;
+        Action read = () => W65C816SingleStepFile.Read(fixture);
+        read.Should().Throw<JsonException>();
+    }
+
+    /// <summary>
     ///  Rejects output strings that do not use the documented fixture pin and RWB alphabets.
     /// </summary>
     /// <param name="outputs">The invalid cycle output string.</param>
@@ -460,7 +478,14 @@ public sealed class W65C816SingleStepFileTests
             }
             finally
             {
-                Directory.Delete(link);
+                if (OperatingSystem.IsWindows())
+                {
+                    Directory.Delete(link);
+                }
+                else
+                {
+                    File.Delete(link);
+                }
             }
         }
         finally
@@ -619,6 +644,49 @@ public sealed class W65C816SingleStepFileTests
 
             Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
             read.Should().Throw<JsonException>();
+        }
+        finally
+        {
+            cache.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  An invalid string in an unused manifest field must not turn a missing entry into a skip.
+    /// </summary>
+    [TestMethod]
+    public void RejectsMalformedUtf8InManifest()
+    {
+        DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            string root = WriteCache(cache.FullName);
+            byte[] manifest = Encoding.UTF8.GetBytes(
+                $$"""{"pin":"{{W65C816SingleStepFile.Pin}}","files":[],"ignored":"@"}""");
+
+            manifest[Array.IndexOf(manifest, (byte)'@')] = 0xff;
+            File.WriteAllBytes(Path.Join(root, "manifest.json"), manifest);
+            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            read.Should().Throw<JsonException>();
+        }
+        finally
+        {
+            cache.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A UTF-8 byte-order mark at the beginning of a valid manifest remains supported.
+    /// </summary>
+    [TestMethod]
+    public void ReadsManifestWithUtf8Preamble()
+    {
+        DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            string manifest = Path.Join(WriteCache(cache.FullName), "manifest.json");
+            File.WriteAllBytes(manifest, [.. Encoding.UTF8.Preamble, .. File.ReadAllBytes(manifest)]);
+            W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName).Should().BeEmpty();
         }
         finally
         {

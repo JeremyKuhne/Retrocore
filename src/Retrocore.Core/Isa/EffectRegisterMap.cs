@@ -159,9 +159,15 @@ internal sealed class EffectRegisterMap
                 uint mask;
                 if (part >= 0)
                 {
-                    // A same-named part represents the slice only on its declared backing register.
-                    mask = whole & (1u << part);
-                    if (mask != 0) { CheckPartOverlap(alias, whole, aliases); }
+                    mask = 1u << part;
+                    if ((whole & mask) == 0
+                        || registers.Any(candidate => candidate.Name != alias.Register && (Mask(candidate.Name) & mask) != 0))
+                    {
+                        throw new FormatException(
+                            $"Line {alias.Line}: Effect-register part '{alias.Name}' must belong only to its backing register '{alias.Register}'.");
+                    }
+
+                    CheckPartOverlap(alias, whole, aliases);
                 }
                 else
                 {

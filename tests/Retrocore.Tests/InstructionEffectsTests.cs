@@ -235,29 +235,33 @@ public class InstructionEffectsTests
     /// <summary>
     ///  A named part can represent a register alias only when it belongs to the alias's backing register.
     /// </summary>
-    /// <param name="partOwner">The whole register containing Lo in the effects map.</param>
+    /// <param name="parts">The effect part bindings.</param>
+    /// <param name="destination">The written register or part.</param>
+    /// <param name="valid">Whether every use of Lo backs the declared register A.</param>
     [TestMethod]
-    [DataRow("A")]
-    [DataRow("W")]
-    public void AliasNamedPartsMustBelongToTheirBackingRegister(string partOwner)
+    [DataRow("A=Lo,Hi", "Lo", true)]
+    [DataRow("W=Lo,Hi", "Lo", false)]
+    [DataRow("W=Lo,Hi", "W", false)]
+    [DataRow("A=Lo,Upper W=Lo,Hi", "W", false)]
+    public void AliasNamedPartsMustBelongToTheirBackingRegister(string parts, string destination, bool valid)
     {
         string text = $$"""
             [isa]
             registers A:16 W:16 P:8
             flags P Z=1
             register-alias Lo A 0 8
-            parts {{partOwner}}=Lo,Hi
-            effects LOAD writes Lo
+            parts {{parts}}
+            effects LOAD writes {{destination}}
             [forms]
             Implied ""
             [Cpu]
             EA LOAD Implied
             """;
 
-        if (partOwner == "W")
+        if (!valid)
         {
             Action parse = () => IsaParser.Parse(text);
-            parse.Should().Throw<FormatException>().WithMessage("Line 6:*alias 'Lo' does not cover whole effect-register parts*");
+            parse.Should().Throw<FormatException>().WithMessage("Line 4:*part 'Lo' must belong only to its backing register 'A'*");
             return;
         }
 

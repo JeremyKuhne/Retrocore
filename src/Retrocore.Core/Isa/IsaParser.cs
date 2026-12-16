@@ -42,7 +42,8 @@ namespace Retrocore.Isa;
 ///   <c>bank=pointer</c> need the form's <c>pointer</c> role.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
 ///   fit each set whose encodings use it, after any mnemonic-and-form override.
-///   Explicit register aliases named as effect <c>parts</c> of the same register must not overlap.
+///   An explicit register alias used as an effect <c>part</c> must belong only to its backing register
+///   and must not overlap another explicit part of that register.
 ///  </para>
 /// </remarks>
 public static partial class IsaParser

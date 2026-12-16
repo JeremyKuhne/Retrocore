@@ -648,8 +648,20 @@ internal sealed class AnalysisEngine
             return;
         }
 
-        // A PC-relative first field already gives an address; other bank-qualified operands are just encoded values.
-        if (form.IsRegisterRelative || (form.IsBankQualified && form.RelativeField != 0)) { return; }
+        if (form.IsRegisterRelative) { return; }
+        if (form.IsBankQualified)
+        {
+            IsaBankSource bank = form.Role switch
+            {
+                OperandRole.Pointer => form.PointerBank,
+                OperandRole.Memory => form.AddressBank,
+                _ => IsaBankSource.None
+            };
+
+            // The decoded PC-relative address only identifies a cell when it is accessed in the program bank.
+            if (form.RelativeField != 0 || bank != IsaBankSource.Program) { return; }
+        }
+
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
             // A jump through a register, such as the Z80's JP [HL], encodes no address.

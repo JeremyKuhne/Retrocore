@@ -103,8 +103,8 @@ public sealed class DisassemblyResult
     ///  Gets references sorted by target, then source and kind.
     /// </summary>
     /// <remarks>
-    ///  Bank-qualified raw operands are not treated as absolute data or pointer addresses. Decoded direct
-    ///  targets and PC-relative references can still name addresses.
+    ///  Bank-qualified raw operands are not treated as absolute data or pointer addresses. A bank-qualified
+    ///  PC-relative reference names a cell only if the form uses the program bank to access it.
     /// </remarks>
     public IReadOnlyList<DisassemblyReference> References { get; }
 
@@ -176,8 +176,8 @@ public sealed class DisassemblyResult
     ///  Exports annotated native source with byte fallbacks for noncanonical encodings.
     /// </summary>
     /// <remarks>
-    ///  Bank-qualified forms and unsupported field layouts (long, signature, mode-dependent and reversed
-    ///  operand bytes) remain bytes until native assembly supports them.
+    ///  Bank-qualified forms, plain relative operands outside the native 16-bit encoder's range or wrap,
+    ///  and unsupported field layouts remain bytes until native assembly supports them.
     /// </remarks>
     /// <returns>Source that round-trips with <see cref="Options"/>.</returns>
     public string ExportSource() => DisassemblyExporter.Export(this);

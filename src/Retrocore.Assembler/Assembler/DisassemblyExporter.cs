@@ -202,10 +202,18 @@ internal static class DisassemblyExporter
 
         for (int index = 0; index < form.FieldCount; index++)
         {
-            if (form.Field(index) is OperandFieldKind.Long
+            OperandFieldKind field = form.Field(index);
+            if (field is OperandFieldKind.Long
                 or OperandFieldKind.Signature
                 or OperandFieldKind.ImmediateM
                 or OperandFieldKind.ImmediateX)
+            {
+                return false;
+            }
+
+            // Plain relative fields use the native assembler's 16-bit target and modulo, not a wide codec.
+            if (field is OperandFieldKind.Relative8 or OperandFieldKind.Relative16
+                && (codes.PcWrapBits < 16 || codes.PcWrapBits < codes.AddressBits || instruction.Field(index) > ushort.MaxValue))
             {
                 return false;
             }

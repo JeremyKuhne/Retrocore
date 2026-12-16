@@ -281,14 +281,17 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  A PC-relative pointer names the cell read by a call, not the callee.
+    ///  A direct relative call names its callee; an indirect one references its pointer only when its bank is known.
     /// </summary>
     /// <param name="modifiers">The relative form's address metadata.</param>
     /// <param name="direct">Whether the call names the callee directly.</param>
+    /// <param name="hasReference">Whether the relative address is a known address for this form.</param>
     [TestMethod]
-    [DataRow("pointer pointer-bank=pbr bank=pointer", false)]
-    [DataRow("bank=pbr", true)]
-    public void RelativePointerCallsReferenceTheCellWithoutCallingIt(string modifiers, bool direct)
+    [DataRow("pointer pointer-bank=pbr bank=pointer", false, true)]
+    [DataRow("pointer pointer-bank=dbr bank=pointer", false, false)]
+    [DataRow("pointer pointer-bank=zero bank=pbr", false, false)]
+    [DataRow("bank=pbr", true, true)]
+    public void RelativeCallsOnlyReferenceKnownAddresses(string modifiers, bool direct, bool hasReference)
     {
         InstructionSet set = IsaParser.Parse($$"""
             [isa]
@@ -306,8 +309,15 @@ public class WideDisassemblyTests
         DisassembledInstruction call = result.Instructions.Should().ContainSingle().Which;
         call.RelativeTarget.Should().Be(0x120004u);
         call.DirectTarget.Should().Be(direct ? 0x120004u : null);
-        result.References.Should().Equal(new DisassemblyReference(
-            0x12FFFE, 0x120004, direct ? DisassemblyReferenceKind.Call : DisassemblyReferenceKind.Read));
+        if (hasReference)
+        {
+            result.References.Should().Equal(new DisassemblyReference(
+                0x12FFFE, 0x120004, direct ? DisassemblyReferenceKind.Call : DisassemblyReferenceKind.Read));
+        }
+        else
+        {
+            result.References.Should().BeEmpty();
+        }
     }
 
     /// <summary>
@@ -465,6 +475,46 @@ public class WideDisassemblyTests
         result.Instructions[1].DirectTarget.Should().Be((uint)target);
         string source = result.ExportSource();
         source.Should().Be($".cpu Wide\nL_{target:X6} = ${target:X6}\n.org ${origin:X6}\n    LOAD #$80\n    .byte {data}\n");
+
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    /// <summary>
+    ///  A plain relative field can decode exactly even when the native 16-bit relative encoder cannot reproduce it.
+    /// </summary>
+    /// <param name="field">The relative field's kind.</param>
+    /// <param name="hex">The encoded branch in wire order.</param>
+    /// <param name="pcBits">The width of sequential address arithmetic on the 24-bit bus.</param>
+    /// <param name="origin">The start of the image.</param>
+    /// <param name="target">The decoded address of the branch target.</param>
+    [TestMethod]
+    [DataRow("rel8", "10FE", 16, 0x121000, 0x121000)]
+    [DataRow("rel16", "10FDFF", 16, 0x121000, 0x121000)]
+    [DataRow("rel16", "10FDFF", 24, 0x121000, 0x121000)]
+    [DataRow("rel8", "1001", 8, 0x0010FE, 0x001001)]
+    public void ExportPreservesRelativeBytesOutsideNativeGeometry(string field, string hex, int pcBits, int origin, int target)
+    {
+        IsaDescription description = IsaParser.Parse($$"""
+            [isa]
+            address-bits 16
+            address-bits in Wide 24
+            pc-wrap-bits {{pcBits}}
+            flow jump BRA
+            [forms]
+            Relative "{}" fields={{field}}
+            [Wide]
+            10 BRA Relative
+            """);
+
+        byte[] image = Convert.FromHexString(hex);
+        DisassemblyResult result = Disassembler.Analyze(new(image, origin, description.InstructionSets["Wide"]));
+        result.Instructions.Should().ContainSingle().Which.DirectTarget.Should().Be((uint)target);
+        result.Symbols[(uint)target].Should().Be($"L_{target:X6}");
+        string source = result.ExportSource();
+        string data = string.Join(", ", image.Select(value => $"${value:X2}"));
+        source.Should().Contain($"\n    .byte {data}\n");
 
         AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
         assembled.Diagnostics.Should().BeEmpty();

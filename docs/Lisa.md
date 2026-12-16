@@ -17,8 +17,8 @@ memory (below). The screen keeps its shape, its dots two wide by three tall, and
 have it); the key bar's Reset presses the reset switch on the back, and Return, Backspace and Tab type the Lisa's
 keys, as letters, digits and symbols do.
 
-A launch configuration with `"machine": "lisa"` starts a Lisa 2. Its ROMs are MAME's `lisa2`, `lisa2fdc` and
-`lisavideo` sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROMS`, else the cache's
+A launch configuration with `"machine": "lisa"` starts a Lisa 2. Its ROMs are, by default, MAME's `lisa2`, `lisa2fdc`
+and `lisavideo` sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROMS`, else the cache's
 `lisa-roms/extract` folder; each chip may be in that folder or in its set's folder there:
 
 | Chip | MAME's file | Set |
@@ -30,12 +30,13 @@ A launch configuration with `"machine": "lisa"` starts a Lisa 2. Its ROMs are MA
 | Floppy disk state machine PROM | `341-0172-a` | `lisa2` |
 | Sun Remarketing's floppy disk controller ROM, for `floppyDrive` `800K` only | `341-8003-b` | none (`sun800k`) |
 
-Without the dumps, or with `roms` `sdk`, the launch builds every chip from the SDK's sources, which assemble byte for
-byte to the dumps (`roms` `dumps` refuses the launch without them): the boot ROM's (below),
+With no folder named (`romDirectory` or `RETROCORE_LISA_ROMS`) and no whole set of dumps in the cache, or with `roms`
+`sdk`, the launch builds every chip from the SDK's sources, which assemble byte for byte to the dumps (`roms` `dumps`
+refuses the launch without them): the boot ROM's (below),
 [`VideoStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/VideoStateProm.asm), with the serial number of the machine
-MAME's dump came from, [`CopRom.asm`](../src/Retrocore.Machines.Lisa/Roms/CopRom.asm), the COP421 firmware, written
-with [`Cop421.asm`](../src/Retrocore.Machines.Lisa/Roms/Cop421.asm)'s macros for the COP421's instructions under
-`.cpu Cop421`, [`FloppyStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyStateProm.asm), and the floppy disk
+MAME's dump came from, [`CopRom.asm`](../src/Retrocore.Machines.Lisa/Roms/CopRom.asm), the COP421 firmware, written with
+[`Cop421.asm`](../src/Retrocore.Machines.Lisa/Roms/Cop421.asm)'s macros for the COP421's instructions under `.cpu
+Cop421`, [`FloppyStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyStateProm.asm), and the floppy disk
 controller's program, [`FloppyRom.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyRom.asm) and Sun Remarketing's
 [`SunFloppyRom.asm`](../src/Retrocore.Machines.Lisa/Roms/SunFloppyRom.asm), built from one source
 ([`FloppyRom.Program.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyRom.Program.asm)). Most of the COP421 firmware's

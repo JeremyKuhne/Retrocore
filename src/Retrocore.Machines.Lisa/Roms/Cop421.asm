@@ -330,7 +330,7 @@
     .byte $33, $3A
 .endmacro
 
-;; XAS: exchanges A with SIO, the serial shift register, and copies C to SK's enable.
+;; XAS: exchanges A with SIO, the serial shift register, and copies C to SK's latch (SKL).
 .macro xas
     .byte $4F
 .endmacro

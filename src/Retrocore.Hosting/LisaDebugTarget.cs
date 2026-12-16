@@ -210,12 +210,21 @@ internal sealed partial class LisaDebugTarget
     /// </summary>
     /// <param name="path">The <c>BootRom.asm</c> source.</param>
     /// <returns>The assembly, successful or not.</returns>
-    internal static AssemblyResult AssembleBootRom(string path)
+    internal static AssemblyResult AssembleBootRom(string path) => AssembleChip(path, BootRomOrigin, LisaBus.BootRomSize);
+
+    /// <summary>
+    ///  Assembles one of the SDK's sources of the Lisa's chips.
+    /// </summary>
+    /// <param name="path">The source, such as <c>VideoStateProm.asm</c>.</param>
+    /// <param name="origin">Where the chip's first byte is.</param>
+    /// <param name="size">The chip's size.</param>
+    /// <returns>The assembly, successful or not.</returns>
+    internal static AssemblyResult AssembleChip(string path, int origin, int size)
     {
         string full = Path.GetFullPath(path);
         return new Assembler.Assembler().Assemble(
             new AssemblySource(File.ReadAllText(full), full),
-            new AssemblyOptions(M68000Isa.Name, BootRomOrigin, LisaBus.BootRomSize)
+            new AssemblyOptions(M68000Isa.Name, origin, size)
             {
                 SourceResolver = new FileAssemblySourceResolver()
             });

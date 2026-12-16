@@ -18,11 +18,11 @@ namespace Retrocore.Tests;
 public sealed class FormatOracleTests
 {
     private const string TwoImgHash = "C19C77D73DAA2719C45FF35E1D5F520FDDC914284DAEA82214C7E81FCCC2D9D2";
-    private const string ProDosCatalogHash = "1C9C9C5062097DAE51710E6582F8FC72D252D0CA200908B606211A9C5826CC41";
+    private const string ProDosCatalogHash = "113642B82304C26D985AF52F15437674682803C66BD37EE95CC8876CEA3A7597";
     private const uint WozInputCrc = 0xC191CFE0;
     private const uint WozOutputCrc = 0xA72A1EE4;
-    private const uint WozFluxCrc = 0xAEE34950;
-    private const string WozFluxHash = "5DC9070AC11EAC57CB61AF73D6E7243E055A63CBC4D0EBB235523CD2BBBCDBB0";
+    private const uint WozFluxCrc = 0x69E41A96;
+    private const string WozFluxHash = "02B460006A2C3375C7F5027B85C97E957EA1C93BEB0D959B5D830D6B6F86F704";
     private const string D64Hash = "F813112BD895730C5B9A3F6C1F1F751835CD203FC52BF667DB70E8AD550DF239";
 
     // The 1541's nibble codes, kept here so mounted GCR is decoded without GcrLayout's reader or writer.
@@ -147,31 +147,63 @@ public sealed class FormatOracleTests
     }
 
     /// <summary>
-    ///  A hand-laid ProDOS catalog just above 140K is detected only when the 2MG header says ProDOS order.
+    ///  A complete hand-laid ProDOS catalog just above 140K is detected only when the 2MG header says ProDOS order.
     /// </summary>
     [TestMethod]
     public void TwoImgProDosCatalogAbove140KUsesOrderOne()
     {
+        const int bitmapBlock = 6;
+        const int dataBlock = 7;
         byte[] blocks = new byte[281 * 512];
         int header = 2 * 512;
+        // ProDOS 8 Technical Reference B.1/B.2.2: directory 2-5, bitmap 6, and 1 for a free block from the high bit.
+        for (int block = 2; block <= 5; block++)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(block * 512), (ushort)(block == 2 ? 0 : block - 1));
+            BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(block * 512 + 2), (ushort)(block == 5 ? 0 : block + 1));
+        }
+
         blocks[header + 4] = 0xF6;
         "ORACLE"u8.CopyTo(blocks.AsSpan(header + 5));
+        blocks[header + 0x22] = 0xC3;
         blocks[header + 0x23] = 0x27;
         blocks[header + 0x24] = 0x0D;
+        BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(header + 0x25), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(header + 0x27), bitmapBlock);
+        BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(header + 0x29), 281);
         int entry = header + 4 + 0x27;
         blocks[entry] = 0x14;
         "DATA"u8.CopyTo(blocks.AsSpan(entry + 1));
         blocks[entry + 0x10] = 6;
-        blocks[entry + 0x11] = 3;
+        BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(entry + 0x11), dataBlock);
+        BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(entry + 0x13), 1);
         blocks[entry + 0x15] = 4;
-        "DATA"u8.CopyTo(blocks.AsSpan(3 * 512));
+        blocks[entry + 0x1E] = 0xE3;
+        BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(entry + 0x25), 2);
+        "DATA"u8.CopyTo(blocks.AsSpan(dataBlock * 512));
+        for (int block = 8; block < 281; block++)
+        {
+            blocks[bitmapBlock * 512 + block / 8] |= (byte)(0x80 >> (block % 8));
+        }
 
         SosVolume volume = SosVolume.ReadBlocks(blocks);
         volume.Name.Should().Be("ORACLE");
+        volume.Files.Should().ContainSingle().Which.Name.Should().Be("DATA");
         volume.ReadFile("DATA").Should().Equal("DATA"u8.ToArray());
         byte[] file = TwoImgVector(blocks, order: 1);
         blocks.Length.Should().Be(140 * 1024 + 512);
         Hash(file).Should().Be(ProDosCatalogHash);
+        BinaryPrimitives.ReadUInt16LittleEndian(blocks.AsSpan(header + 0x25)).Should().Be(1);
+        BinaryPrimitives.ReadUInt16LittleEndian(blocks.AsSpan(header + 0x27)).Should().Be(bitmapBlock);
+        BinaryPrimitives.ReadUInt16LittleEndian(blocks.AsSpan(header + 0x29)).Should().Be(281);
+        byte[] bitmap = blocks.AsSpan(bitmapBlock * 512, 512).ToArray();
+        for (int block = 0; block < 281; block++)
+        {
+            ((bitmap[block / 8] & (0x80 >> (block % 8))) != 0).Should().Be(block >= 8);
+        }
+
+        bitmap[35].Should().Be(0x80);
+        bitmap[36].Should().Be(0);
         JsonObject proDos = ImageMetadata.Read(".2mg", file);
         (proDos["fileSystem"]?.GetValue<string>()).Should().Be("ProDOS");
         (proDos["volume"]?.GetValue<string>()).Should().Be("ORACLE");
@@ -280,6 +312,9 @@ public sealed class FormatOracleTests
         Hash(file).Should().Be(WozFluxHash);
         file.Length.Should().Be(2216);
         file[20].Should().Be(3);
+        file.AsSpan(25, 6).ToArray().Should().Equal("ORACLE"u8.ToArray());
+        file.AsSpan(31, 26).ToArray().Should().OnlyContain(value => value == 0x20);
+        file[58].Should().Be(0);
         BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(66)).Should().Be(4);
         BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(68)).Should().Be(1);
         BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(8)).Should().Be(WozFluxCrc);
@@ -704,9 +739,10 @@ public sealed class FormatOracleTests
         file[20] = 3;
         file[21] = 1;
         file[24] = 1;
+        file.AsSpan(25, 32).Fill(0x20);
         "ORACLE"u8.CopyTo(file.AsSpan(25));
         file[57] = 1;
-        file[58] = 1;
+        file[58] = 0;
         file[59] = 32;
         BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(66), 4);
         BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(68), 1);

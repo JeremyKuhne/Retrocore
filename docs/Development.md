@@ -232,15 +232,17 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 ### Media format oracles
 
 [`FormatOracleTests`](../tests/Retrocore.Tests/FormatOracleTests.cs) builds original 2MG and WOZ vectors from explicit
-bytes and pins their SHA-256 or CRC-32, including a ProDOS catalog just above 140K and a block-aligned WOZ 2.1 FLUX
-chunk. The D64 vector is 683 independently patterned 256-byte sectors with unique markers; mounted GCR headers and
-data are checked directly, and error-map variants are added explicitly, not by a disk writer.
+bytes and pins their SHA-256 or CRC-32, including a ProDOS catalog just above 140K with its allocation bitmap and a
+block-aligned WOZ 2.1 FLUX chunk with unknown boot format and a space-padded Creator. The D64 vector is 683
+independently patterned 256-byte sectors with unique markers; mounted GCR headers and data are checked directly, and
+error-map variants are added explicitly, not by a disk writer.
 [`T64Tests`](../tests/Retrocore.Tests/T64Tests.cs) adds a hand-authored three-entry T64 (including a hole, reordered
 payloads, padding and CONV64's `$C3C6` end), pins its archive and pulse snapshots, and plays it on the C64's SDK
 kernal. The tests do not download media or ROMs.
 
 Format references: [CiderPress II's 2IMG notes](https://ciderpress2.com/formatdoc/TwoIMG-notes.html) (header,
-order, flags and creator codes), [John K. Morris's WOZ 2.1 reference](https://applesaucefdc.com/woz/reference2/)
+order, flags and creator codes), [ProDOS 8 Technical Reference](https://prodos8.com/docs/techref/file-organization/)
+(volume directory and bitmap), [John K. Morris's WOZ 2.1 reference](https://applesaucefdc.com/woz/reference2/)
 (chunks, TMAP and CRC), [CiderPress II's WOZ notes](https://ciderpress2.com/formatdoc/Woz-notes.html) (FLUX size
 and alignment), and Peter Schepers's [D64](https://ist.uwaterloo.ca/~schepers/formats/D64.TXT) and
 [T64](https://ist.uwaterloo.ca/~schepers/formats/T64.TXT) notes (track sizes, error maps and CONV64).

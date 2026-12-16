@@ -203,8 +203,9 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
-        // The SDK has no source of SmartWriter or EOS yet.
         ColecoSdkModules.AddOs7(debug, directory, _machine.Bus.Os7, AdamMemoryArea.Os7);
+        ColecoSdkModules.AddEos(debug, directory, _machine.Bus.Eos);
+        ColecoSdkModules.AddSmartWriter(debug, directory, _machine.Bus.SmartWriter, _machine.Bus.Eos);
     }
 
     /// <inheritdoc/>

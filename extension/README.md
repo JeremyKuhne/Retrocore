@@ -111,8 +111,9 @@ TRS-80s run ROMs assembled from the SDK's sources, so there is nothing else to s
 Color Computer 1, 2 and 3 run Color, Extended and Disk BASIC and the CoCo 3's ROM from
 their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC Micro its MOS, BASIC, DFS and
 character ROM, the Atari 400 and 800 their OS, floating point package, Atari BASIC and the
-810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 has no
-ROM sources: it needs MAME's dumps of its ROMs ([the Lisa guide](../docs/Lisa.md)). The ColecoVision runs OS7
+810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 builds
+every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
+([the Lisa guide](../docs/Lisa.md)). The ColecoVision runs OS7
 from its source when no folder of MAME's `coleco` dump is named and the cache has none (the PAL model needs
 `colecop`'s, in `romDirectory` or `RETROCORE_COLECO_ROMS`); the Coleco Adam runs only on dumps (the debugger shows
 OS7's source), and needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack drive,

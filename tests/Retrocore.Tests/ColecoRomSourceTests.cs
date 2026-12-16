@@ -11,8 +11,9 @@ using Retrocore.Machines.Coleco;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's OS7 source assembles to the NTSC OS7 ROM, the ColecoVision's and the Adam's, and the debugger shows it
-///  where the machine runs that ROM.
+///  The SDK's OS7 source assembles to the NTSC OS7 ROM, the ColecoVision's and the Adam's, its EOS source to the first
+///  half of the Adam's EOS chip, its SmartWriter source to SmartWriter's three ROMs and the second half of EOS's chip,
+///  and the debugger shows them where the machine runs those ROMs.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -25,6 +26,10 @@ public sealed class ColecoRomSourceTests
 {
     private const string Os7Hash = "990BF1956F10207D8781B619EB74F89B00D921C8D45C95C334C16C8CCECA09AD";
 
+    private const string EosHash = "CD012DB8816FCEBF0790FBC30F16D003ECD9CCFEA844451C04B4A78C631CCED3";
+
+    private const string SmartWriterHash = "4474B3BE5E759E926BDCD54148134559AF214C8DC267632710E0F96276A1F9E3";
+
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco");
 
     /// <summary>
@@ -36,6 +41,84 @@ public sealed class ColecoRomSourceTests
         AssemblyResult result = ColecoSdkModules.AssembleOs7(Path.Join(Inputs, ColecoSdkModules.Os7Source));
         result.Sections[0].Bytes.Length.Should().Be(ColecoRoms.Os7Size);
         Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(Os7Hash);
+    }
+
+    /// <summary>
+    ///  EOS's source assembles to 8K at $E000, where SmartWriter copies it.
+    /// </summary>
+    [TestMethod]
+    public void EosSourceMatchesTheRom()
+    {
+        AssemblyResult result = ColecoSdkModules.AssembleEos(Path.Join(Inputs, ColecoSdkModules.EosSource));
+        result.Sections[0].Origin.Should().Be(ColecoSdkModules.EosOrigin);
+        result.Sections[0].Bytes.Length.Should().Be(ColecoSdkModules.EosSize);
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(EosHash);
+    }
+
+    /// <summary>
+    ///  SmartWriter's source assembles to 32K at $0000, the lower half of memory at power-on.
+    /// </summary>
+    [TestMethod]
+    public void SmartWriterSourceMatchesTheRom()
+    {
+        string source = Path.Join(Inputs, ColecoSdkModules.SmartWriterSource);
+        AssemblyResult result = ColecoSdkModules.AssembleSmartWriter(source);
+        result.Sections[0].Origin.Should().Be(0);
+        result.Sections[0].Bytes.Length.Should().Be(ColecoSdkModules.SmartWriterImageSize);
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(SmartWriterHash);
+    }
+
+    /// <summary>
+    ///  With the dumps present, SmartWriter's source is byte for byte its three ROMs, then the second half of EOS's chip.
+    /// </summary>
+    [TestMethod]
+    public void SmartWriterSourceMatchesTheDumps()
+    {
+        string[] dumps =
+        [
+            Path.Join("adam", "alf @1 rev 57 e3d5.u8"),
+            Path.Join("adam", "alf @2 rev 57 ae6a.u20"),
+            Path.Join("adam", "alf @3 rev 57 8534.u21"),
+            Path.Join("adam", "eos 6 rev 57 08dd.u22")
+        ];
+
+        List<byte> chips = [];
+        foreach (string dump in dumps)
+        {
+            string? path = ColecoMameTraces.Directory is { } directory ? Path.Join(directory, dump) : null;
+            if (path is null || !File.Exists(path))
+            {
+                Assert.Inconclusive($"Set RETROCORE_COLECO_ROMS to a folder with MAME's sets unzipped ({dump}).");
+            }
+
+            byte[] chip = File.ReadAllBytes(path);
+            chips.AddRange(dump == dumps[^1] ? chip.AsSpan(ColecoSdkModules.EosSize) : chip);
+        }
+
+        string source = Path.Join(Inputs, ColecoSdkModules.SmartWriterSource);
+        ReadOnlySpan<byte> built = ColecoSdkModules.AssembleSmartWriter(source).Sections[0].Bytes.Span;
+        built.CommonPrefixLength(chips.ToArray()).Should().Be(chips.Count, "the source should assemble to SmartWriter");
+        built.Length.Should().Be(chips.Count);
+    }
+
+    /// <summary>
+    ///  With the dump present, EOS's source is byte for byte the first half of its chip.
+    /// </summary>
+    [TestMethod]
+    public void EosSourceMatchesTheDump()
+    {
+        string dump = Path.Join("adam", "eos 6 rev 57 08dd.u22");
+        string? path = ColecoMameTraces.Directory is { } directory ? Path.Join(directory, dump) : null;
+        if (path is null || !File.Exists(path))
+        {
+            Assert.Inconclusive($"Set RETROCORE_COLECO_ROMS to a folder with MAME's sets unzipped ({dump}).");
+        }
+
+        AssemblyResult result = ColecoSdkModules.AssembleEos(Path.Join(Inputs, ColecoSdkModules.EosSource));
+        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+        ReadOnlySpan<byte> chip = File.ReadAllBytes(path).AsSpan(0, ColecoSdkModules.EosSize);
+        built.CommonPrefixLength(chip).Should().Be(chip.Length, "the source should assemble to EOS's first half");
+        built.Length.Should().Be(chip.Length);
     }
 
     /// <summary>
@@ -84,10 +167,11 @@ public sealed class ColecoRomSourceTests
     }
 
     /// <summary>
-    ///  The debugger adds OS7's source for the ROM it assembles to, on both machines, and not for another.
+    ///  The debugger adds OS7's source for the ROM it assembles to, on both machines, and not for another; on the Adam
+    ///  EOS's and SmartWriter's sources too.
     /// </summary>
     [TestMethod]
-    public void DebuggerShowsOs7Source()
+    public void DebuggerShowsTheSources()
     {
         string directory = ColecoMameTraces.Directory ?? "";
         if (!File.Exists(Path.Join(directory, "coleco", "313_10031-4005_73108a.u2"))
@@ -105,7 +189,21 @@ public sealed class ColecoRomSourceTests
 
         using (AdamDebugTarget adam = AdamDebugTarget.Launch(Args(directory)))
         {
-            Modules(adam).Should().Be(1);
+            Modules(adam).Should().Be(3);
+
+            // EOS's source applies where SmartWriter has copied EOS to RAM, at EOS_START ($F832).
+            DebugInfo debug = new();
+            adam.AddSdkModules(debug, Inputs);
+            debug.Modules[1].Position(adam, 0xF832).Should().BeNull("EOS isn't in RAM yet");
+            adam.Machine.Run(ColecoTiming.ClockHertz / 10);
+            debug.Modules[1].Position(adam, 0xF832).Should().NotBeNull("SmartWriter has copied EOS to RAM");
+
+            // SmartWriter's source applies in its ROMs, at WP_START ($0100), and where it copies its paging code to
+            // RAM, at BLOCK_TO_BUFFER ($A7C3), once it has started.
+            debug.Modules[2].Position(adam, 0x0100).Should().NotBeNull("SmartWriter's ROMs are the lower half");
+            debug.Modules[2].Position(adam, 0xA7C3).Should().BeNull("SmartWriter hasn't copied its paging code yet");
+            adam.Machine.Run(ColecoTiming.ClockHertz * 3);
+            debug.Modules[2].Position(adam, 0xA7C3).Should().NotBeNull("SmartWriter has copied its paging code");
         }
 
         string folder = Directory.CreateTempSubdirectory("retrocore-os7").FullName;

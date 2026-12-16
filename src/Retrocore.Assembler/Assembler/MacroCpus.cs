@@ -14,6 +14,10 @@ namespace Retrocore.Assembler;
 ///   p-code's <c>LDA</c>, <c>INC</c>, <c>NOP</c> and <c>STP</c> never take the place of the 6502's in an assembled
 ///   procedure written under <c>.cpu Mos6502</c> in the same file.
 ///  </para>
+///  <para>
+///   National's COP421 is another: the Lisa's <c>Cop421.asm</c> defines a macro for each instruction under
+///   <c>.cpu Cop421</c>, for the keyboard and I/O microcontrollers' firmware.
+///  </para>
 /// </remarks>
 internal static class MacroCpus
 {
@@ -23,9 +27,15 @@ internal static class MacroCpus
     internal const string Pcode = "Pcode";
 
     /// <summary>
+    ///  National Semiconductor's COP421 microcontroller.
+    /// </summary>
+    internal const string Cop421 = "Cop421";
+
+    /// <summary>
     ///  Tests whether a <c>.cpu</c> name is a macro-only CPU's.
     /// </summary>
     /// <param name="name">The name, in any case; null before any <c>.cpu</c>.</param>
     /// <returns>Whether macros defined under it belong to it.</returns>
-    internal static bool Contains(string? name) => string.Equals(name, Pcode, StringComparison.OrdinalIgnoreCase);
+    internal static bool Contains(string? name) => string.Equals(name, Pcode, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(name, Cop421, StringComparison.OrdinalIgnoreCase);
 }

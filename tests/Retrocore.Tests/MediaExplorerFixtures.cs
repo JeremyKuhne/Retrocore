@@ -238,6 +238,9 @@ internal static class MediaExplorerFixtures
     internal static byte[] ProDos(int blocks)
     {
         byte[] image = new byte[blocks * 512];
+        int directoryBlock = 6 + ((blocks + 4095) / 4096);
+        int childBlock = directoryBlock + 1;
+        int oldBlock = directoryBlock + 2;
         for (int block = 2; block <= 5; block++)
         {
             Word(Block(image, block), 0, block == 2 ? 0 : block - 1);
@@ -252,9 +255,9 @@ internal static class MediaExplorerFixtures
         Word(root, 0x25, 2);
         Word(root, 0x27, 6);
         Word(root, 0x29, blocks);
-        Entry(root.Slice(4 + 0x27, 0x27), "DIR", 13, 7, 1, 0, 15, 0, 0xE3);
-        Entry(root.Slice(4 + (2 * 0x27), 0x27), "OLD", 1, 9, 1, 3, 6, 0x2000, 0xE3);
-        Span<byte> directory = Block(image, 7);
+        Entry(root.Slice(4 + 0x27, 0x27), "DIR", 13, directoryBlock, 1, 0, 15, 0, 0xE3);
+        Entry(root.Slice(4 + (2 * 0x27), 0x27), "OLD", 1, oldBlock, 1, 3, 6, 0x2000, 0xE3);
+        Span<byte> directory = Block(image, directoryBlock);
         directory[4] = 0xE3;
         "DIR"u8.CopyTo(directory[5..]);
         directory[0x23] = 0x27;
@@ -262,13 +265,13 @@ internal static class MediaExplorerFixtures
         Word(directory, 0x25, 1);
         Word(directory, 0x27, 2);
         Word(directory, 0x29, 1);
-        Entry(directory.Slice(4 + 0x27, 0x27), "CHILD", 1, 8, 1, 5, 4, 0, 0xE3);
-        Word(directory, 4 + 0x27 + 0x25, 7);
-        "CHILD"u8.CopyTo(Block(image, 8));
-        "OLD"u8.CopyTo(Block(image, 9));
-        Block(image, 20)[0] = 0xA5;
+        Entry(directory.Slice(4 + 0x27, 0x27), "CHILD", 1, childBlock, 1, 5, 4, 0, 0xE3);
+        Word(directory, 4 + 0x27 + 0x25, directoryBlock);
+        "CHILD"u8.CopyTo(Block(image, childBlock));
+        "OLD"u8.CopyTo(Block(image, oldBlock));
+        Block(image, oldBlock + 11)[0] = 0xA5;
         Block(image, 6).Fill(0xFF);
-        for (int block = 0; block <= 9; block++) { Mark(image, block, free: false); }
+        for (int block = 0; block <= oldBlock; block++) { Mark(image, block, free: false); }
         return image;
     }
 

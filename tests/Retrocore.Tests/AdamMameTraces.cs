@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Retrocore.Cpu.M6800;
+using Retrocore.Machines.Coleco;
 
 namespace Retrocore.Tests;
 
@@ -15,7 +16,8 @@ namespace Retrocore.Tests;
 ///  <c>RETROCORE_COLECO_ROMS</c> names the folder of MAME's sets unzipped by set (the plans repository's
 ///  <c>RetroCore/assets/coleco-roms/extract</c>); MAME runs the Adam from its sibling <c>mame-rev57</c>, the ROM
 ///  path with the SmartWriter revision the Adam's own tests use. MAME (<c>RETROCORE_MAME</c>, or <c>mame/mame.exe</c>
-///  in the test cache) runs <c>tools/AdamOracle.lua</c>, which traces one 6801 with its debugger.
+///  in the test cache) runs <c>tools/AdamOracle.lua</c>, which traces one processor with its debugger or takes the
+///  screen.
 /// </remarks>
 internal static class AdamMameTraces
 {
@@ -42,48 +44,96 @@ internal static class AdamMameTraces
     /// <param name="cpu">The processor's tag, such as <c>:net1:kb:u2</c>.</param>
     /// <param name="seconds">The emulated seconds to trace.</param>
     /// <returns>Each instruction's cycle count and registers before it.</returns>
-    public static List<AdamTraceRow> Trace(string cpu, double seconds)
-    {
-        ColecoMameTraces.SkipWithoutMame();
-        string extract = ColecoMameTraces.Directory ?? throw new InvalidOperationException("RETROCORE_COLECO_ROMS is not set.");
-        string roms = Path.Join(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(extract)), "mame-rev57");
+    public static List<AdamTraceRow> Trace(string cpu, double seconds) =>
+        Parse(RunTrace(cpu, seconds, onlyKeyboard: false));
 
+    /// <summary>
+    ///  Runs MAME's Adam from power-on, with only the keyboard on ADAMnet and no expansion cards, and traces its Z80.
+    /// </summary>
+    /// <param name="seconds">The emulated seconds to trace.</param>
+    /// <returns>Each instruction's T-state count and registers before it.</returns>
+    public static List<ColecoTraceRow> TraceZ80(double seconds) =>
+        ColecoMameTraces.Parse(RunTrace(":u1", seconds, onlyKeyboard: true));
+
+    /// <summary>
+    ///  Runs MAME's Adam from power-on, with only the keyboard on ADAMnet and no expansion cards, and takes its screen,
+    ///  MAME's visible area of 280 × 216 dots.
+    /// </summary>
+    /// <param name="seconds">The emulated seconds to run.</param>
+    /// <returns>The screen.</returns>
+    public static PngImage Screen(double seconds)
+    {
         string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
         {
-            string output = Path.Join(work, "trace.log");
-            ProcessStartInfo start = new(ColecoMameTraces.Mame)
-            {
-                WorkingDirectory = work,
-                UseShellExecute = false,
-                RedirectStandardOutput = true
-            };
-
-            string[] arguments =
-            [
-                "adam", "-rompath", roms, "-cfg_directory", work, "-nvram_directory", work,
-                "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo", "-debug", "-debugger", "none",
-                "-seconds_to_run", ((int)seconds + 5).ToString(CultureInfo.InvariantCulture),
-                "-autoboot_script", ColecoMameTraces.FindTool("AdamOracle.lua"), "-autoboot_delay", "0"
-            ];
-
-            foreach (string argument in arguments) { start.ArgumentList.Add(argument); }
-            start.Environment["RETRO_CPU"] = cpu;
-            start.Environment["RETRO_END"] = seconds.ToString(CultureInfo.InvariantCulture);
-            start.Environment["RETRO_OUT"] = output;
-            using (Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start."))
-            {
-                process.StandardOutput.ReadToEnd();
-                process.WaitForExit(300_000).Should().BeTrue("MAME finishes");
-            }
-
-            File.Exists(output).Should().BeTrue("the Lua script traces");
-            return Parse(File.ReadLines(output));
+            Run(work, ":u1", seconds, Path.Join(work, "trace.log"), snapshot: true, onlyKeyboard: true);
+            string[] snapshots = Directory.GetFiles(work, "*.png", SearchOption.AllDirectories);
+            snapshots.Should().ContainSingle("the Lua script takes one snapshot");
+            return PngImage.Load(snapshots[0]);
         }
         finally
         {
             Directory.Delete(work, recursive: true);
         }
+    }
+
+    // Runs MAME with the Lua script tracing one processor and returns the trace's lines.
+    private static string[] RunTrace(string cpu, double seconds, bool onlyKeyboard)
+    {
+        string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
+        try
+        {
+            string output = Path.Join(work, "trace.log");
+            Run(work, cpu, seconds, output, snapshot: false, onlyKeyboard);
+            File.Exists(output).Should().BeTrue("the Lua script traces");
+            return File.ReadAllLines(output);
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    // Runs MAME with the Lua script, leaving its trace or snapshot in the work folder.
+    private static void Run(string work, string cpu, double seconds, string output, bool snapshot, bool onlyKeyboard)
+    {
+        ColecoMameTraces.SkipWithoutMame();
+        string extract = ColecoMameTraces.Directory ?? throw new InvalidOperationException("RETROCORE_COLECO_ROMS is not set.");
+        string roms = Path.Join(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(extract)), "mame-rev57");
+        ProcessStartInfo start = new(ColecoMameTraces.Mame)
+        {
+            WorkingDirectory = work,
+            UseShellExecute = false,
+            RedirectStandardOutput = true
+        };
+
+        string[] arguments =
+        [
+            "adam", "-rompath", roms, "-cfg_directory", work, "-nvram_directory", work,
+            "-snapshot_directory", work, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
+            "-debug", "-debugger", "none",
+            "-seconds_to_run", ((int)seconds + 5).ToString(CultureInfo.InvariantCulture),
+            "-autoboot_script", ColecoMameTraces.FindTool("AdamOracle.lua"), "-autoboot_delay", "0"
+        ];
+
+        foreach (string argument in arguments) { start.ArgumentList.Add(argument); }
+        if (onlyKeyboard)
+        {
+            // The printer and drives off ADAMnet, and the expansion slots empty.
+            foreach (string slot in (string[])["-net2", "-net3", "-net4", "-net5", "-slot1", "-slot3"])
+            {
+                start.ArgumentList.Add(slot);
+                start.ArgumentList.Add(string.Empty);
+            }
+        }
+
+        start.Environment["RETRO_CPU"] = cpu;
+        start.Environment["RETRO_END"] = seconds.ToString(CultureInfo.InvariantCulture);
+        start.Environment["RETRO_OUT"] = output;
+        if (snapshot) { start.Environment["RETRO_SNAPSHOT"] = "1"; }
+        using Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start.");
+        process.StandardOutput.ReadToEnd();
+        process.WaitForExit(300_000).Should().BeTrue("MAME finishes");
     }
 
     /// <summary>
@@ -157,6 +207,62 @@ internal static class AdamMameTraces
 
             M6800Registers r = mcu.Processor.Registers;
             rows.Add(new(cycles, r.A, r.B, r.X, r.S, r.CC, (ushort)mcu.Processor.LastCycle.Address));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    ///  Loads the Adam's ROMs from MAME's <c>adam</c> and <c>adam_kb</c> sets, or ends the test inconclusive without
+    ///  them.
+    /// </summary>
+    /// <returns>The ROMs.</returns>
+    public static AdamRoms LoadAdamRomsOrSkip()
+    {
+        byte[] Rom(string set, string file) => LoadRomOrSkip(set, file);
+
+        byte[] smartWriter =
+        [
+            .. Rom("adam", "alf @1 rev 57 e3d5.u8"),
+            .. Rom("adam", "alf @2 rev 57 ae6a.u20"),
+            .. Rom("adam", "alf @3 rev 57 8534.u21")
+        ];
+
+        return new(
+            Rom("adam", "os7.u2"),
+            smartWriter,
+            Rom("adam", "eos 6 rev 57 08dd.u22"),
+            Rom("adam", "master rev a 174b.u6"),
+            Rom("adam_kb", "keyboard.u2"));
+    }
+
+    /// <summary>
+    ///  Runs an Adam and traces its Z80 as MAME does: each instruction's T-states before it and its registers;
+    ///  interrupt responses and halted T-states make no rows.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="count">The instructions to trace.</param>
+    /// <returns>The trace.</returns>
+    public static List<ColecoTraceRow> Trace(AdamMachine machine, int count)
+    {
+        List<ColecoTraceRow> rows = [];
+        while (rows.Count < count)
+        {
+            ColecoTraceRow row = ColecoMameTraces.Row(machine.Processor.CycleCount, machine.Processor.Registers);
+            ProcessorExecutionResult result = machine.StepInstruction();
+            result.Stop.Should().NotBe(StepStop.BudgetExhausted);
+            if (result.Stop == StepStop.Waiting)
+            {
+                for (int cycles = 0; machine.Processor.IsWaiting; cycles++)
+                {
+                    Assert.IsLessThan(60_000, cycles, "The machine halted with no interrupt to end it.");
+                    machine.StepCycle();
+                }
+
+                continue;
+            }
+
+            if (result.Stop != StepStop.InterruptEntered) { rows.Add(row); }
         }
 
         return rows;

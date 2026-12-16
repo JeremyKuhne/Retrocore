@@ -49,7 +49,8 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
     private M6800Signals _signals;
 
     /// <summary>
-    ///  Creates a microcomputer, reset, with its mode read from port 2's pins.
+    ///  Creates a microcomputer with its on-chip parts reset and its mode read from port 2's pins. The processor
+    ///  starts at an instruction boundary; <see cref="Reset"/> runs its reset sequence.
     /// </summary>
     /// <param name="bus">The external bus. A struct bus is stored by value.</param>
     /// <param name="pins">What the ports connect to. A struct is stored by value.</param>

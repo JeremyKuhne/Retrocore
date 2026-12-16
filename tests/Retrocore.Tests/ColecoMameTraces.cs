@@ -99,34 +99,44 @@ internal static class ColecoMameTraces
             string output = Path.Join(work, "trace.log");
             Run(work, seconds, output, snapshot: false, cartridge);
             File.Exists(output).Should().BeTrue("the Lua script traces");
-            List<ColecoTraceRow> rows = [];
-            foreach (string line in File.ReadLines(output))
-            {
-                // "11 0040 0000 0000 0000 ffff ffff 73b9|0003: jp   $006E"
-                string[] fields = line.Split(' ', 9);
-                if (!IsInstruction(fields))
-                {
-                    continue;
-                }
-
-                rows.Add(new(
-                    ulong.Parse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture),
-                    Hex(fields[1]),
-                    Hex(fields[2]),
-                    Hex(fields[3]),
-                    Hex(fields[4]),
-                    Hex(fields[5]),
-                    Hex(fields[6]),
-                    Hex(fields[7].AsSpan(0, 4)),
-                    Hex(fields[7].AsSpan(5, 4))));
-            }
-
-            return rows;
+            return Parse(File.ReadLines(output));
         }
         finally
         {
             System.IO.Directory.Delete(work, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  Reads a Z80 trace's lines: "clocks af bc de hl ix iy sp|PC: disassembly".
+    /// </summary>
+    /// <param name="lines">The lines.</param>
+    /// <returns>The instructions' rows.</returns>
+    public static List<ColecoTraceRow> Parse(IEnumerable<string> lines)
+    {
+        List<ColecoTraceRow> rows = [];
+        foreach (string line in lines)
+        {
+            // "11 0040 0000 0000 0000 ffff ffff 73b9|0003: jp   $006E"
+            string[] fields = line.Split(' ', 9);
+            if (!IsInstruction(fields))
+            {
+                continue;
+            }
+
+            rows.Add(new(
+                ulong.Parse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture),
+                Hex(fields[1]),
+                Hex(fields[2]),
+                Hex(fields[3]),
+                Hex(fields[4]),
+                Hex(fields[5]),
+                Hex(fields[6]),
+                Hex(fields[7].AsSpan(0, 4)),
+                Hex(fields[7].AsSpan(5, 4))));
+        }
+
+        return rows;
     }
 
     /// <summary>
@@ -245,11 +255,19 @@ internal static class ColecoMameTraces
         }
     }
 
-    private static ColecoTraceRow Row(ColecoVisionMachine machine)
+    private static ColecoTraceRow Row(ColecoVisionMachine machine) =>
+        Row(machine.Processor.CycleCount, machine.Processor.Registers);
+
+    /// <summary>
+    ///  Makes a trace row from a Z80's state before an instruction.
+    /// </summary>
+    /// <param name="cycles">Its T-state count.</param>
+    /// <param name="registers">Its registers.</param>
+    /// <returns>The row.</returns>
+    internal static ColecoTraceRow Row(ulong cycles, Z80Registers registers)
     {
-        Z80Registers registers = machine.Processor.Registers;
         return new(
-            machine.Processor.CycleCount,
+            cycles,
             (ushort)((registers.A << 8) | registers.F),
             (ushort)((registers.B << 8) | registers.C),
             (ushort)((registers.D << 8) | registers.E),

@@ -31,7 +31,7 @@ each row against the manuals.
 
 | Part | What it is |
 | --- | --- |
-| CPU | A Z80A at 3.579545 MHz (the 7.15909 MHz crystal halved), as in the ColecoVision. The VDP's interrupt is the Z80's NMI, not INT; INT is the expansion slots' and the controllers' spinners'. The sound chip's READY holds the Z80's WAIT while it takes a write, on both machines in MAME; MAME's ColecoVision also adds one wait clock to each M1 cycle, and its Adam doesn't. |
+| CPU | A Z80A at 3.579545 MHz (the 7.15909 MHz crystal halved), as in the ColecoVision. The VDP's interrupt is the Z80's NMI, not INT; INT is the expansion slots' and the controllers' spinners'. In MAME's ColecoVision the sound chip's READY holds the Z80's WAIT while it takes a write and each M1 cycle gets one wait clock; MAME's Adam has neither (its READY line is commented out, waiting on better WAIT emulation in MAME's Z80), and the Technical Reference Manual doesn't say how the Adam wires READY, so the Adam runs without waits, as MAME's does. |
 | Memory | 64 KB of RAM, in two 32 KB halves the memory controller (MIOC, port `$60`-`$7F`) maps. Low half: SmartWriter's ROM (with EOS's 8 KB at `$6000` when the ADAMnet port's bit 1 enables it), RAM, the expander's RAM, or OS7 at `$0000`-`$1FFF` with RAM above. High half: RAM, an expansion ROM, the expander's RAM, or the cartridge. |
 | Game mode | The reset switch beside the cartridge slot (Cartridge Reset) starts the machine with OS7 low and the cartridge high, as a ColecoVision; Computer Reset starts it with SmartWriter low and RAM high. |
 | I/O | Decoded by `A7`-`A5`: `$20`-`$3F` the ADAMnet port (bit 0 resets the network on a falling edge, bit 1 enables EOS's ROM), `$60`-`$7F` the MIOC, `$80`-`$9F` keypad mode, `$A0`-`$BF` the VDP (A0 chooses data or register), `$C0`-`$DF` joystick mode, `$E0`-`$FF` the sound chip on writes and the two controllers on reads (A1 chooses which). The rest go to the expansion slots: the ADAMlink modem at `$5E`-`$5F`, and third-party cards: MAME's port notes give `$40` to a parallel printer port and `$42` to the bank of expansion memory larger than 64 KB. |
@@ -97,13 +97,13 @@ All but the PAL OS7 are in MAME's `adam` set and its devices' sets; none may be 
 ## Shape in the code base
 
 A new project, `Retrocore.Machines.Coleco`, with `ColecoVisionMachine`, `AdamMachine`, `ColecoBus` (the ColecoVision's
-map) and `AdamBus` (the MIOC's map), `ColecoControllers`, `ColecoCartridge`, `AdamNet` (the line), `AdamNetMaster`,
+map) and `AdamBus` (the MIOC's map), `ColecoControllers`, `ColecoCartridge`, `AdamNet` (the line), `AdamMasterPins`,
 `AdamKeyboard`, `AdamPrinter`, `AdamDataPack` and `AdamDiskDrive`, and `AdamMemoryExpander`.
 
 What it reuses:
 
 - **The Z80 core** (`Retrocore.Cpu.Z80`), T-state exact and checked against SingleStepTests, ZEXDOC and FUSE. It has
-  NMI and WAIT; the VDP drives the first and the sound chip's READY the second.
+  NMI and WAIT; the VDP drives the first and, on the ColecoVision, the sound chip's READY the second.
 - **`Sn76489`**, already the BBC Micro's, with the A variant's noise register if it differs.
 - **The 6800 core** (`Retrocore.Cpu.M6800`), the base for the 6801, with its instruction set as data, assembler,
   disassembler and debug view.
@@ -177,9 +177,9 @@ disk (its status is the oracle's limit), and how the master 6801's DMA holds the
 - **The master 6801's DMA:** the Technical Reference Manual (section 2) has the MIOC assert the Z80's BUSRQ for it,
   "generally" the only device that does. MAME doesn't model BUSRQ. Phase 4 adds BUSRQ and BUSAK to the Z80 core.
   Built 2026-12-16 in the core: `Z80Signals.BusRequest`, sampled at the end of each machine cycle, and
-  `Z80Processor.IsBusReleased`; the Adam drives it in phase 4's next part. In MAME's trace of the master's firmware
-  (its byte read at `$F800`), the master's P2 bit 0 (_DMA) is an output, low, for about 20 E cycles around each byte
-  it moves.
+  `Z80Processor.IsBusReleased`; the Adam drives it from phase 4's second part (below). In MAME's trace of the
+  master's firmware (its byte read at `$F800`), the master's P2 bit 0 (_DMA) is an output, low, for about 20 E cycles
+  around each byte it moves.
 
 ### 1. The VDP and the sound chip
 
@@ -268,6 +268,15 @@ format, the expanded modes' bus strobes, mode 0's external reset vector and stan
 MAME's trace instruction for instruction through its start-up, to its first read of the counter (MAME counts the
 timer from the first instruction, the manual from reset), and then takes its output compare interrupt as often as
 MAME's until the master resets it, a quarter of a second in. Next: phase 4, ADAMnet and the Adam's board.
+Built 2026-12-16 (phase 4, second part): `AdamMachine` and `AdamBus`: the MIOC's maps, the ADAMnet port, game and
+computer reset, the network's wired-AND line (`AdamNet`), the master 6801 with its DMA into the Z80's RAM
+(`AdamMasterPins`: ports 1 and 4 the address, port 3 the data, OS3 with _DMA low the access, a read strobing IS3) and
+the keyboard's 6801 with its matrix (`AdamKeyboard`). The 6801s run at E = 1 MHz, stepped as the Z80's T-states add up
+to a microsecond; while _DMA is low the Z80 gives up its bus (`BusRequests`, off for MAME's runs). From power-on, with
+only the keyboard on the network, the Z80 runs as MAME's does for 0.4 s, instruction by instruction, and SmartWriter's
+screen at 10 s is MAME's dot for dot (`AdamOracleTests`). The two part ways at about 0.42 s, in EOS's poll of a device's
+status: MAME's master samples each serial bit once, from a timer running since power-on, so its bytes land some E
+cycles earlier. Next: the keys' names and typing into SmartWriter.
 
 ### 3. The 6801
 

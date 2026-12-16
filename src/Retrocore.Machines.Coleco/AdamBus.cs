@@ -1,0 +1,261 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu;
+using Retrocore.Cpu.M6800;
+using Retrocore.Machines.Chips;
+
+namespace Retrocore.Machines.Coleco;
+
+/// <summary>
+///  The Adam's memory and I/O as the Z80 sees them through the MIOC (memory and I/O controller), with the devices on
+///  them: the video display processor, the sound chip, the controllers, the cartridge and the ADAMnet master and
+///  keyboard.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The memory map register (ports $60-$7F) picks the lower 32K (bits 0-1: SmartWriter and EOS, the 64K RAM's lower
+///   half, expansion RAM, or OS7 with RAM above it) and the upper 32K (bits 2-3: RAM, expansion ROM, expansion RAM,
+///   or the cartridge). The ADAMnet port ($20-$3F) holds the network reset (bit 0: falling, it resets the devices)
+///   and EOS's enable (bit 1: $6000-$7FFF of the SmartWriter map read EOS's first half rather than its second).
+///   Ports $80-$9F and $C0-$DF set the controllers' keypad and joystick modes, $A0-$BF are the video display
+///   processor, $E0-$FF write the sound chip and read the controllers. With no expansion, the expansion maps read
+///   $FF, and ports nothing answers read 0. The maps follow MAME's <c>adam.cpp</c> (see <see cref="AdamMachine"/>).
+///  </para>
+/// </remarks>
+public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
+{
+    /// <summary>
+    ///  The RAM's size.
+    /// </summary>
+    public const int RamSize = 0x10000;
+
+    private readonly byte[] _os7;
+    private readonly byte[] _smartWriter;
+    private readonly byte[] _eos;
+    private readonly byte[] _ram = new byte[RamSize];
+
+    /// <summary>
+    ///  Creates the bus with its devices.
+    /// </summary>
+    /// <param name="roms">The ROMs.</param>
+    internal AdamBus(AdamRoms roms)
+    {
+        _os7 = roms.Os7.ToArray();
+        _smartWriter = roms.SmartWriter.ToArray();
+        _eos = roms.Eos.ToArray();
+        Video = new(Tms9918Model.Tms9928A, ColecoTiming.VideoClocksPerCycle);
+        MasterPins = new(_ram, Net);
+        Master = new(bus: default, MasterPins, roms.Master.Span);
+        Keyboard = new(roms.Keyboard.Span, Net);
+        Keyboard.Processor.Reset();
+    }
+
+    /// <summary>
+    ///  Gets the video display processor.
+    /// </summary>
+    public Tms9918 Video { get; }
+
+    /// <summary>
+    ///  Gets the sound.
+    /// </summary>
+    public ColecoAudio Audio { get; } = new();
+
+    /// <summary>
+    ///  Gets the first controller.
+    /// </summary>
+    public ColecoController Controller1 { get; } = new();
+
+    /// <summary>
+    ///  Gets the second controller.
+    /// </summary>
+    public ColecoController Controller2 { get; } = new();
+
+    /// <summary>
+    ///  Gets whether the controllers read their keypads rather than their joysticks.
+    /// </summary>
+    public bool KeypadMode { get; private set; } = true;
+
+    /// <summary>
+    ///  Gets or sets the cartridge, or null for none.
+    /// </summary>
+    public ColecoCartridge? Cartridge { get; set; }
+
+    /// <summary>
+    ///  Gets the network's line.
+    /// </summary>
+    public AdamNet Net { get; } = new();
+
+    /// <summary>
+    ///  Gets the ADAMnet master 6801.
+    /// </summary>
+    public M6801Microcomputer<AdamNoBus, AdamMasterPins> Master { get; }
+
+    /// <summary>
+    ///  Gets what the master's pins connect to.
+    /// </summary>
+    public AdamMasterPins MasterPins { get; }
+
+    /// <summary>
+    ///  Gets the keyboard.
+    /// </summary>
+    public AdamKeyboard Keyboard { get; }
+
+    /// <summary>
+    ///  Gets the RAM.
+    /// </summary>
+    public Span<byte> Ram => _ram;
+
+    /// <summary>
+    ///  Gets the memory map register.
+    /// </summary>
+    public byte MemoryMap { get; private set; }
+
+    /// <summary>
+    ///  Gets the ADAMnet port: bit 0 the network reset, bit 1 EOS's enable.
+    /// </summary>
+    public byte NetPort { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the machine started from the cartridge reset button, as a ColecoVision: the upper 32K's
+    ///  expansion RAM setting then selects the cartridge.
+    /// </summary>
+    public bool GameMode { get; private set; }
+
+    /// <inheritdoc/>
+    public byte Read(ushort address)
+    {
+        if (address < 0x8000)
+        {
+            return (MemoryMap & 3) switch
+            {
+                0 => address < 0x6000
+                    ? _smartWriter[address]
+                    : (NetPort & 2) != 0 ? _eos[address - 0x6000] : _eos[address - 0x4000],
+                1 => _ram[address],
+                2 => 0xFF,
+                _ => address < 0x2000 ? _os7[address] : _ram[address]
+            };
+        }
+
+        return ((MemoryMap >> 2) & 3) switch
+        {
+            0 => _ram[address],
+            1 => 0xFF,
+            2 when !GameMode => 0xFF,
+            _ => Cartridge?.Read(address - 0x8000) ?? 0xFF
+        };
+    }
+
+    /// <inheritdoc/>
+    public void Write(ushort address, byte value)
+    {
+        bool ram = address < 0x8000
+            ? (MemoryMap & 3) == 1 || ((MemoryMap & 3) == 3 && address >= 0x2000)
+            : ((MemoryMap >> 2) & 3) == 0;
+
+        if (ram) { _ram[address] = value; }
+    }
+
+    /// <inheritdoc/>
+    public byte In(ushort port)
+    {
+        byte low = (byte)port;
+        return (low >> 5) switch
+        {
+            1 => (byte)(NetPort & 0x0F),
+            3 => (byte)(MemoryMap & 0x0F),
+            5 => (low & 1) == 0 ? Video.ReadData() : Video.ReadStatus(),
+            7 => ((low & 2) == 0 ? Controller1 : Controller2).Read(KeypadMode),
+            _ => 0
+        };
+    }
+
+    /// <inheritdoc/>
+    public void Out(ushort port, byte value)
+    {
+        byte low = (byte)port;
+        switch (low >> 5)
+        {
+            case 1:
+                WriteNetPort(value);
+                break;
+            case 3:
+                MemoryMap = value;
+                break;
+            case 4:
+                KeypadMode = true;
+                break;
+            case 5:
+                if ((low & 1) == 0)
+                {
+                    Video.WriteData(value);
+                }
+                else
+                {
+                    Video.WriteControl(value);
+                }
+
+                break;
+            case 6:
+                KeypadMode = false;
+                break;
+            case 7:
+                Audio.Chip.Write(value);
+                break;
+        }
+    }
+
+    // Bit 0 falling resets the network's devices (not the master).
+    private void WriteNetPort(byte value)
+    {
+        if ((NetPort & 1) != 0 && (value & 1) == 0)
+        {
+            Keyboard.Processor.Reset();
+        }
+
+        NetPort = value;
+    }
+
+    /// <summary>
+    ///  Runs the video display processor and the sound for one Z80 T-state.
+    /// </summary>
+    internal void Tick()
+    {
+        Video.Run(ColecoTiming.VideoClocksPerCycle);
+        Audio.Tick();
+    }
+
+    /// <summary>
+    ///  Runs one E cycle of the network's 6801s, then strobes a DMA read's byte into the master's latch.
+    /// </summary>
+    internal void TickNet()
+    {
+        Master.StepCycle();
+        Keyboard.Processor.StepCycle();
+        if (MasterPins.InputStrobePending)
+        {
+            MasterPins.InputStrobePending = false;
+            Master.StrobeInput();
+        }
+    }
+
+    /// <summary>
+    ///  Resets the MIOC as the reset switches do: to the computer's map (SmartWriter low, RAM high) or, for the
+    ///  cartridge reset, the ColecoVision's (OS7 and RAM low, the cartridge high), and clears the ADAMnet port (EOS
+    ///  off) without resetting the network's devices. The master 6801 resets with it,
+    ///  and, as on the ColecoVision, the video display processor and the cartridge's bank; MAME's switches leave
+    ///  those two alone. The RAM keeps what it holds.
+    /// </summary>
+    /// <param name="game">Whether it is the cartridge reset.</param>
+    internal void Reset(bool game)
+    {
+        GameMode = game;
+        MemoryMap = game ? (byte)0x0F : (byte)0;
+        NetPort = 0;
+        Video.Reset();
+        Cartridge?.Reset();
+        Master.Reset();
+    }
+}

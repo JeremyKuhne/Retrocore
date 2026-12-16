@@ -107,7 +107,8 @@ which of these it is.
 | A `jsr` followed by bytes the routine reads with `pla` | Inline data after the call | `inline` with the count, or `"zero"` for text ending in `$00` |
 | Valid-looking instructions that nothing jumps to | Possibly code reached from outside | one attempt as an `entries` address |
 
-Write the hints file, `<Name>.hints.json`. Every address is a string with `$`:
+Write the hints file, `<Name>.hints.json`. Every address is a string with `$`, and a `data` range's `end` is its
+last byte, as the disassembler's list gives it:
 
 ```json
 {
@@ -153,7 +154,8 @@ Edit the top of `<Name>.asm`:
 
    Run the check (below). Its `BYTES` line lists the names that are now undefined, as
    `Unresolved expression 'GetLine'`: the includes don't give those. Copy each one's equate line back from `raw.asm`,
-   under the includes. Keep the equates under `; Not named by the sources.`: you name them in step 5.
+   directly under the includes; step 7 says how to document them. Leave the equates under
+   `; Not named by the sources.` where they are: you name them in step 5.
 
 Now run the check for the first time:
 
@@ -174,7 +176,8 @@ with `jsr` (or the program's first byte) and ends at its last `rts` or `jmp` bef
    (`jsr CharacterOut`, `jsr FileManagerJump`) tell you most of it.
 2. **Name it** for what it does, in PascalCase words: `PrintMessage`, `ReadImage`, `WaitForReturnOrEscape`.
    Never a name that is only an address (`L_08E3`).
-3. **Wrap it** in `.proc Name` ... `.endproc`, and indent everything between by four more spaces.
+3. **Wrap it** in `.proc Name` ... `.endproc`, at column 0. Inside, the labels move in to line up with the
+   instructions, four spaces in, as in [the worked example](#a-worked-example).
 4. **Rename its labels** for what happens there (`Next`, `Done`, `NotFound`), and replace the old label everywhere
    it is used. Code outside the routine reaches a label inside as `Name::Label`.
 5. **Replace every use** of the routine's old label with its new name.
@@ -203,9 +206,17 @@ UnknownBytes0821:
 
 ## Step 6: Numbers that mean something
 
-Give each number that stands for something a constant, defined at the top with a `;;` comment, and use it:
+Give each number that stands for something a constant and use it. **First look for the SDK's**: the includes
+already define many, such as `KEY_ESCAPE` ($9B) and `KEY_RETURN` ($8D), and defining one again gives
+`Duplicate symbol`. The keys are listed by:
 
-- characters and keys: `KEY_RETURN = $8D`, `KEY_ESCAPE = $9B`;
+```bash
+grep -n "^KEY_" src/Retrocore.Machines.Apple2/Roms/System/IIeEquates.asm
+```
+
+Define a constant only where the SDK has none, at the top under the includes, with a `;;` comment. For example:
+
+- a key the SDK does not name, written as the character it is: `KEY_QUIT = 'Q' | $80`;
 - codes passed to a routine, such as message numbers: `TEXT_TITLE = 0`;
 - screen rows and columns, counts, sizes, masks, opcodes the program checks for: `JMP_OPCODE = $4C`.
 
@@ -232,9 +243,23 @@ Put a `;;` block directly above every definition: each `.proc`, label, table, co
 - **Guesses** use rule 4's wording: `Inferred from its only caller, which passes a row number: A is the row.`
 - **Bugs in the original** are described, never fixed.
 
-For an equate the program defines for a ROM routine that the SDK has as a label (so the includes don't give it),
-copy the SDK definition's `;;` lines, including its `Also:` line exactly. The check's `ALSO` line fails if a single
-character differs.
+For each equate you copied back in step 4 (a ROM or DOS name the includes don't give), don't write your own
+comment. Point at the SDK's definition with `Inherit:`, which takes its documentation, and copy its `Also:` line,
+if it has one, exactly:
+
+```asm
+;; Inherit: <Monitor:PrintHexByte>
+;; Also: PRBYTE (A2RM78, A2RM79, IIEROM82, IIETRM85)
+PrintHexByte = $FDDA
+
+;; Inherit: <Dos33:DosWarmStartJump>
+DosWarmStartJump = $03D0
+```
+
+The part before the colon is the SDK source the name is defined in: `Monitor` for the Monitor, `Dos33` for DOS 3.3,
+`Dos32` for DOS 3.2, `Firmware` for the IIe's firmware. Find the definition and its `Also:` line with
+`grep -rn "^PrintHexByte\|PrintHexByte:" src/Retrocore.Machines.Apple2/Roms`. The check's `ALSO` line fails if a
+single character of the `Also:` line differs.
 
 ## Step 8: Review and finish
 

@@ -196,25 +196,33 @@ Code, and normal terminals.
 | `RETROCORE_MERLIN32`, `RETROCORE_MERLIN_CORPUS` | Merlin 32 executable and approved source corpus for the Merlin differential tests. |
 | `RETROCORE_VSCODE` | VS Code executable (`Code.exe` on Windows) for the extension's editor tests; unset, they download a pinned VS Code. |
 
-The W65C816 fixture reader (`W65C816SingleStepFileTests`) only reads a cache you supply; nothing in the repository
-downloads it. It uses SingleStepTests/65816 at the revision in
+The W65C816 fixture reader (`W65C816SingleStepFileTests`) reads fixture bytes only from a cache you supply; nothing in
+the repository downloads them. It uses SingleStepTests/65816 at the revision in
 [`W65C816Corpus.pin`](../tests/Retrocore.Tests/W65C816Corpus.pin), laid out as
 `<test cache>\<pin>\v1\<opcode>.<e|n>.json` (lower-case opcode; `e` emulation, `n` native) with
 `<test cache>\<pin>\manifest.json` recording
 `{"pin":"<pin>","files":[{"path":"v1/ea.e.json","sha":"<Git blob SHA-1>","size":<bytes>}]}` for each fixture
 present. Each `path` is exactly `v1/<opcode>.<e|n>.json`, with a lower-case two-digit hexadecimal opcode, or the
-upstream `LICENCE`; any other path is invalid. Take each `sha` and `size` from the pinned upstream tree, not from the
-copy. The reader requires an absolute `RETROCORE_TEST_CACHE` override; empty or unset uses `<cache>\processor-tests`,
+upstream `LICENCE`; any other path is invalid. Take each `sha` and `size` from the checked-in
+[`W65C816Corpus.index`](../tests/Retrocore.Tests/W65C816Corpus.index), not from the local copy. Every supplied
+manifest row, including unrequested rows, must match the index. The reader checks the requested file's length before
+allocating and its Git blob hash over the bytes as stored, both against the trusted index.
+
+To repin, update `W65C816Corpus.pin` and `W65C816Corpus.index` together. Use the official Git commit and its
+immutable tree metadata: the index starts with `pin <commit>` and `tree <tree>`, followed by one `path sha size`
+row per blob in ordinal path order, including `LICENCE` and both modes for all 256 opcodes. Only metadata belongs
+in the index, not fixture contents. Update the representative trust tests if their upstream rows change.
+
+The reader requires an absolute `RETROCORE_TEST_CACHE` override; empty or unset uses `<cache>\processor-tests`,
 and other processor suites keep their existing path handling. The reader removes `.` and `..` segments from the cache
 path as text before checking or opening anything. Use a directory outside the checkout; on Windows, an ordinary local
-drive path. The reader checks the manifest's pin and paths, then the fixture's length against the manifest before
-allocating, then its Git blob hash over the bytes as stored. Invalid UTF-8, ill-formed escaped Unicode and duplicate
-JSON properties fail in both the manifest and the fixtures, even in ignored names or strings. Directory links,
-including Windows junctions, must resolve to directories; links at manifest and fixture paths must resolve to
-regular files. On Linux and macOS `/bin/sh`'s `test -f` checks the file type before opening a cache file. With a
-missing manifest or entry, the reader checks the requested fixture's type without opening it. Missing data makes
-the test Inconclusive (not a pass) only if the checked paths are otherwise valid. Invalid data, mismatched fixture
-size or hash, relative overrides, dangling links and wrong entry types fail.
+drive path. Invalid UTF-8, ill-formed escaped Unicode and duplicate JSON properties fail in both the manifest and
+the fixtures, even in ignored names or strings. Directory links, including Windows junctions, must resolve to
+directories; links at manifest and fixture paths must resolve to regular files. On Linux and macOS `/bin/sh`'s
+`test -f` checks the file type before opening a cache file. With a missing manifest or entry, the reader checks the
+requested fixture's type without opening it. Missing data makes the test Inconclusive (not a pass) only if the
+checked paths are otherwise valid. Invalid data, mismatched fixture size or hash, relative overrides, dangling
+links and wrong entry types fail.
 
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.

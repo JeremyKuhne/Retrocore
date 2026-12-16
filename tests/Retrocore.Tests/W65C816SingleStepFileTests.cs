@@ -265,7 +265,7 @@ public sealed class W65C816SingleStepFileTests
             string root = Path.Join(cache.FullName, W65C816SingleStepFile.Pin);
             Directory.CreateDirectory(root);
             File.WriteAllText(Path.Join(root, "manifest.json"), manifest);
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
 
             read.Should().Throw<InvalidDataException>().WithMessage("*manifest pin*");
         }
@@ -302,7 +302,7 @@ public sealed class W65C816SingleStepFileTests
             string cache = Path.Join(root.FullName, selectedName);
             WriteCache(cache);
 
-            Func<byte[]> read = () => W65C816SingleStepFile.ReadFixture("ea", 'e');
+            Func<byte[]> read = () => ReadSyntheticFixture("ea", 'e');
             read.Should().NotThrow().Which.Should().BeEmpty();
         }
         finally
@@ -430,7 +430,7 @@ public sealed class W65C816SingleStepFileTests
                 ? File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None)
                 : null;
 
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
 
             read.Should().Throw<AssertInconclusiveException>()
                 .WithMessage($"*Supply SingleStepTests/65816 at {W65C816SingleStepFile.Pin} as docs\\Development.md describes.")
@@ -478,7 +478,7 @@ public sealed class W65C816SingleStepFileTests
                 Directory.CreateDirectory(path);
             }
 
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
             read.Should().Throw<InvalidDataException>()
                 .WithMessage($"W65C816 cache entry is not a regular file: {path}.");
         }
@@ -551,10 +551,10 @@ public sealed class W65C816SingleStepFileTests
             CreateDirectoryLink(link, target);
             try
             {
-                W65C816SingleStepFile.ReadFixture("ea", 'e', cache).Should().BeEmpty();
+                ReadSyntheticFixture("ea", 'e', cache).Should().BeEmpty();
                 Directory.Delete(target, recursive: true);
 
-                Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache);
+                Action read = () => ReadSyntheticFixture("ea", 'e', cache);
                 read.Should().Throw<InvalidDataException>()
                     .WithMessage($"W65C816 cache component is not a directory: {link}.");
             }
@@ -606,8 +606,9 @@ public sealed class W65C816SingleStepFileTests
         DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
         try
         {
-            WriteCache(cache.FullName, hasBytes ? "[]\n"u8.ToArray() : [], hasBytes ? LfBlobHash : EmptyBlobHash, pinnedSize);
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            string sha = hasBytes ? LfBlobHash : EmptyBlobHash;
+            WriteCache(cache.FullName, hasBytes ? "[]\n"u8.ToArray() : [], sha, pinnedSize);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName, sha, pinnedSize);
 
             read.Should().Throw<InvalidDataException>()
                 .WithMessage($"Pinned fixture size mismatch: v1/ea.e.json (expected {pinnedSize} bytes, found {(hasBytes ? 3 : 0)}).");
@@ -639,7 +640,7 @@ public sealed class W65C816SingleStepFileTests
                 Path.Join(root, "manifest.json"),
                 $$"""{"pin":"{{W65C816SingleStepFile.Pin}}","files":[{"path":"v1/ea.e.json","sha":"{{EmptyBlobHash}}"{{sizeProperty}}}]}""");
 
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
             read.Should().Throw<InvalidDataException>().WithMessage("Invalid W65C816 manifest size for v1/ea.e.json.");
         }
         finally
@@ -665,14 +666,80 @@ public sealed class W65C816SingleStepFileTests
             WriteCache(cache.FullName, corrupt ? "xx\n"u8.ToArray() : [], corrupt ? LfBlobHash : EmptyBlobHash);
             if (corrupt)
             {
-                Action read = () => W65C816SingleStepFile.ReadFixture(opcode, 'e', cache.FullName);
+                Action read = () => ReadSyntheticFixture(opcode, 'e', cache.FullName, LfBlobHash, 3);
 
                 read.Should().Throw<InvalidDataException>().WithMessage("*Git blob hash mismatch*");
             }
             else
             {
-                Func<byte[]> read = () => W65C816SingleStepFile.ReadFixture(opcode, 'e', cache.FullName);
+                Func<byte[]> read = () => ReadSyntheticFixture(opcode, 'e', cache.FullName);
                 read.Should().NotThrow().Which.Should().BeEmpty();
+            }
+        }
+        finally
+        {
+            cache.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The default reader rejects a same-pin manifest and fixture that agree with each other but not the pin.
+    /// </summary>
+    [TestMethod]
+    public void RejectsSelfConsistentForgedCache()
+    {
+        DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            WriteCache(cache.FullName, "[]\n"u8.ToArray(), LfBlobHash);
+            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+
+            read.Should().Throw<InvalidDataException>()
+                .WithMessage("W65C816 manifest metadata does not match the pinned tree for v1/ea.e.json.");
+        }
+        finally
+        {
+            cache.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Even unrequested entries must match the pinned tree, without requiring the cache to be complete.
+    /// </summary>
+    /// <param name="path">A canonical path from the pinned tree.</param>
+    /// <param name="sha">The manifest's Git blob SHA-1.</param>
+    /// <param name="size">The manifest's blob size.</param>
+    /// <param name="trusted">Whether the row matches the pinned metadata.</param>
+    [TestMethod]
+    [DataRow("LICENCE", "1ec4f0ecaa6b575b3fbbadf17f526c6d424cbf68", 1082, true)]
+    [DataRow("LICENCE", "1ec4f0ecaa6b575b3fbbadf17f526c6d424cbf68", 1083, false)]
+    [DataRow("LICENCE", EmptyBlobHash, 1082, false)]
+    [DataRow("v1/ea.e.json", "1e55697439b94cd13b3e272c3f4bf8713e545a80", 3820972, true)]
+    public void ChecksAllManifestRowsAgainstPinnedMetadata(string path, string sha, int size, bool trusted)
+    {
+        DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            string root = WriteCache(cache.FullName);
+            File.Delete(Path.Join(root, "v1", "ea.e.json"));
+            File.WriteAllText(
+                Path.Join(root, "manifest.json"),
+                JsonSerializer.Serialize(new
+                {
+                    pin = W65C816SingleStepFile.Pin,
+                    files = new[] { new { path, sha, size } }
+                }));
+
+            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            if (trusted)
+            {
+                read.Should().Throw<AssertInconclusiveException>()
+                    .WithMessage(path == "LICENCE" ? "*is not listed*" : "*is absent*");
+            }
+            else
+            {
+                read.Should().Throw<InvalidDataException>()
+                    .WithMessage($"W65C816 manifest metadata does not match the pinned tree for {path}.");
             }
         }
         finally
@@ -700,7 +767,7 @@ public sealed class W65C816SingleStepFileTests
                 Path.Join(root, "manifest.json"),
                 $$"""{"pin":"{{W65C816SingleStepFile.Pin}}","files":[{{entries}}]}""");
 
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
 
             read.Should().Throw<InvalidDataException>();
         }
@@ -724,7 +791,7 @@ public sealed class W65C816SingleStepFileTests
                 Path.Join(root, "manifest.json"),
                 $$"""{"pin":"{{W65C816SingleStepFile.Pin}}","files":[{"path":"../ea.e.json","path":"v1/ea.e.json","sha":"{{EmptyBlobHash}}","size":0}]}""");
 
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
             read.Should().Throw<JsonException>();
         }
         finally
@@ -748,7 +815,7 @@ public sealed class W65C816SingleStepFileTests
 
             manifest[Array.IndexOf(manifest, (byte)'@')] = 0xff;
             File.WriteAllBytes(Path.Join(root, "manifest.json"), manifest);
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
             read.Should().Throw<JsonException>();
         }
         finally
@@ -778,11 +845,11 @@ public sealed class W65C816SingleStepFileTests
             File.WriteAllBytes(manifest, [.. Encoding.UTF8.Preamble, .. bytes]);
             if (valid)
             {
-                W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName).Should().BeEmpty();
+                ReadSyntheticFixture("ea", 'e', cache.FullName).Should().BeEmpty();
             }
             else
             {
-                Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+                Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
                 read.Should().Throw<JsonException>();
             }
         }
@@ -809,7 +876,7 @@ public sealed class W65C816SingleStepFileTests
             File.Delete(path);
             Directory.CreateDirectory(path);
 
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
             read.Should().Throw<InvalidDataException>().WithMessage($"W65C816 cache entry is not a regular file: {path}.");
         }
         finally
@@ -849,7 +916,7 @@ public sealed class W65C816SingleStepFileTests
                     files = new[] { new { path, sha = EmptyBlobHash, size = 0 } }
                 }));
 
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
 
             read.Should().Throw<InvalidDataException>().WithMessage($"Invalid W65C816 manifest path: {path}.");
         }
@@ -878,9 +945,9 @@ public sealed class W65C816SingleStepFileTests
             File.Move(path, target);
             CreateFileLink(path, Path.GetFileName(target));
 
-            W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName).Should().Equal(bytes);
+            ReadSyntheticFixture("ea", 'e', cache.FullName, LfBlobHash, bytes.Length).Should().Equal(bytes);
             File.Delete(target);
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName, LfBlobHash, bytes.Length);
 
             read.Should().Throw<InvalidDataException>().WithMessage($"W65C816 cache entry is not a regular file: {path}.");
         }
@@ -933,7 +1000,7 @@ public sealed class W65C816SingleStepFileTests
             File.Delete(path);
             File.CreateSymbolicLink(path, target);
 
-            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            Action read = () => ReadSyntheticFixture("ea", 'e', cache.FullName);
             read.Should().Throw<InvalidDataException>()
                 .WithMessage($"W65C816 cache entry is not a regular file: {path}.");
         }
@@ -956,7 +1023,7 @@ public sealed class W65C816SingleStepFileTests
             string root = WriteCache(cache);
             File.Delete(Path.Join(root, "v1", "ea.e.json"));
 
-            Action read = () => W65C816SingleStepFile.ReadFixture(
+            Action read = () => ReadSyntheticFixture(
                 "ea",
                 'e',
                 Path.Join(temp.FullName, "absent", "..", ".", "cache"));
@@ -991,7 +1058,7 @@ public sealed class W65C816SingleStepFileTests
             string link = Path.Join(temp.FullName, "link");
             Directory.CreateSymbolicLink(link, physical);
 
-            Func<byte[]> read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', Path.Join(link, "..", "lexical"));
+            Func<byte[]> read = () => ReadSyntheticFixture("ea", 'e', Path.Join(link, "..", "lexical"));
 
             read.Should().NotThrow().Which.Should().BeEmpty();
         }
@@ -1059,6 +1126,24 @@ public sealed class W65C816SingleStepFileTests
         }));
 
         return root;
+    }
+
+    private static byte[] ReadSyntheticFixture(
+        string opcode,
+        char mode,
+        string? cache = null,
+        string sha = EmptyBlobHash,
+        int size = 0)
+    {
+        Dictionary<string, (string Sha, int Size)> trustedFiles = new(StringComparer.Ordinal)
+        {
+            ["v1/ea.e.json"] = (sha, size),
+            ["v1/ea.n.json"] = (EmptyBlobHash, 0),
+            ["v1/00.e.json"] = (EmptyBlobHash, 0),
+            ["LICENCE"] = (EmptyBlobHash, 0)
+        };
+
+        return W65C816SingleStepFile.ReadSyntheticFixture(opcode, mode, cache, trustedFiles);
     }
 
     private static void WritePartialManifest(string root)

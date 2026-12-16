@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -16,31 +17,13 @@ namespace Retrocore.Tests;
 internal static class W65C816SingleStepFile
 {
     private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
+    private static readonly Lazy<(string Pin, IReadOnlyDictionary<string, (string Sha, int Size)> Files)> s_corpus =
+        new(LoadCorpus);
 
     /// <summary>
     ///  Gets the SingleStepTests/65816 revision recorded in <c>W65C816Corpus.pin</c>.
     /// </summary>
-    internal static string Pin
-    {
-        get
-        {
-            string? root = AppContext.BaseDirectory;
-            while (root is not null && !File.Exists(Path.Join(root, "Retrocore.slnx")))
-            {
-                root = Path.GetDirectoryName(root);
-            }
-
-            if (root is null)
-            {
-                throw new InvalidOperationException("The repository root was not found.");
-            }
-
-            string pin = File.ReadAllText(Path.Join(root, "tests", "Retrocore.Tests", "W65C816Corpus.pin")).Trim();
-            return pin.Length == 40 && pin.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')
-                ? pin
-                : throw new InvalidDataException("Invalid W65C816 corpus pin.");
-        }
-    }
+    internal static string Pin => s_corpus.Value.Pin;
 
     /// <summary>
     ///  Reads and verifies one cached opcode fixture.
@@ -49,7 +32,31 @@ internal static class W65C816SingleStepFile
     /// <param name="mode">The fixture mode: <c>e</c> for emulation or <c>n</c> for native.</param>
     /// <param name="cache">An isolated cache directory, or <see langword="null"/> for the external test cache.</param>
     /// <returns>The verified fixture file bytes.</returns>
-    internal static byte[] ReadFixture(string opcode, char mode, string? cache = null)
+    internal static byte[] ReadFixture(string opcode, char mode, string? cache = null) =>
+        ReadFixture(opcode, mode, cache, trustedFiles: null);
+
+    /// <summary>
+    ///  Reads a synthetic fixture against explicit test-owned metadata instead of the upstream index.
+    /// </summary>
+    /// <param name="opcode">The opcode as exactly two ASCII hexadecimal digits.</param>
+    /// <param name="mode">The fixture mode: <c>e</c> for emulation or <c>n</c> for native.</param>
+    /// <param name="cache">An isolated cache directory, or <see langword="null"/> to test cache selection.</param>
+    /// <param name="trustedFiles">The expected metadata for the synthetic files.</param>
+    /// <returns>The verified fixture file bytes.</returns>
+    internal static byte[] ReadSyntheticFixture(
+        string opcode,
+        char mode,
+        string? cache,
+        IReadOnlyDictionary<string, (string Sha, int Size)> trustedFiles)
+    {
+        return ReadFixture(opcode, mode, cache, trustedFiles);
+    }
+
+    private static byte[] ReadFixture(
+        string opcode,
+        char mode,
+        string? cache,
+        IReadOnlyDictionary<string, (string Sha, int Size)>? trustedFiles)
     {
         if (opcode.Length != 2 || !char.IsAsciiHexDigit(opcode[0]) || !char.IsAsciiHexDigit(opcode[1]))
         {
@@ -63,7 +70,8 @@ internal static class W65C816SingleStepFile
 
         string file = $"{opcode.ToLowerInvariant()}.{mode}.json";
         string relativePath = $"v1/{file}";
-        string pin = Pin;
+        (string pin, IReadOnlyDictionary<string, (string Sha, int Size)> pinnedFiles) = s_corpus.Value;
+        trustedFiles ??= pinnedFiles;
         string root = Path.GetFullPath(Path.Join(cache ?? GetCache(), pin));
         string fixtureDirectory = Path.Join(root, "v1");
         RequireCacheDirectories(fixtureDirectory);
@@ -111,7 +119,7 @@ internal static class W65C816SingleStepFile
                     throw new InvalidDataException($"Duplicate W65C816 manifest entry: {path}.");
                 }
 
-                if (expectedSha.Length != 40 || expectedSha.Any(c => c is not (>= '0' and <= '9' or >= 'a' and <= 'f')))
+                if (!IsGitSha(expectedSha))
                 {
                     throw new InvalidDataException($"Invalid W65C816 manifest hash for {path}.");
                 }
@@ -125,10 +133,17 @@ internal static class W65C816SingleStepFile
                     throw new InvalidDataException($"Invalid W65C816 manifest size for {path}.");
                 }
 
+                if (!trustedFiles.TryGetValue(path, out (string Sha, int Size) trusted)
+                    || trusted.Sha != expectedSha
+                    || trusted.Size != length)
+                {
+                    throw new InvalidDataException($"W65C816 manifest metadata does not match the pinned tree for {path}.");
+                }
+
                 if (path == relativePath)
                 {
-                    expectedHash = expectedSha;
-                    expectedSize = length;
+                    expectedHash = trusted.Sha;
+                    expectedSize = trusted.Size;
                 }
             }
         }
@@ -162,6 +177,61 @@ internal static class W65C816SingleStepFile
             ? bytes
             : throw new InvalidDataException($"Pinned Git blob hash mismatch: {relativePath}.");
     }
+
+    private static (string Pin, IReadOnlyDictionary<string, (string Sha, int Size)> Files) LoadCorpus()
+    {
+        string? root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Join(root, "Retrocore.slnx")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        if (root is null)
+        {
+            throw new InvalidOperationException("The repository root was not found.");
+        }
+
+        string directory = Path.Join(root, "tests", "Retrocore.Tests");
+        string pin = File.ReadAllText(Path.Join(directory, "W65C816Corpus.pin")).Trim();
+        if (!IsGitSha(pin))
+        {
+            throw new InvalidDataException("Invalid W65C816 corpus pin.");
+        }
+
+        const int EntryCount = 256 * 2 + 1;
+        string[] lines = File.ReadAllLines(Path.Join(directory, "W65C816Corpus.index"));
+        if (lines.Length == 0 || lines[0] != $"pin {pin}")
+        {
+            throw new InvalidDataException("W65C816 trusted index pin does not match W65C816Corpus.pin.");
+        }
+
+        if (lines.Length != EntryCount + 2
+            || !lines[1].StartsWith("tree ", StringComparison.Ordinal)
+            || !IsGitSha(lines[1][5..]))
+        {
+            throw new InvalidDataException("Invalid W65C816 trusted index tree or entry count.");
+        }
+
+        Dictionary<string, (string Sha, int Size)> files = new(EntryCount, StringComparer.Ordinal);
+        for (int i = 2; i < lines.Length; i++)
+        {
+            string[] row = lines[i].Split(' ');
+            if (row.Length != 3
+                || !IsCanonicalManifestPath(row[0])
+                || !IsGitSha(row[1])
+                || !int.TryParse(row[2], NumberStyles.None, CultureInfo.InvariantCulture, out int size)
+                || size > Array.MaxLength
+                || !files.TryAdd(row[0], (row[1], size)))
+            {
+                throw new InvalidDataException($"Invalid W65C816 trusted index row {i + 1}.");
+            }
+        }
+
+        return (pin, files);
+    }
+
+    private static bool IsGitSha(string sha) =>
+        sha.Length == 40 && sha.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     private static JsonDocument ReadManifest(Stream stream)
     {

@@ -392,15 +392,15 @@ internal static class MachineCatalog
     private static readonly string[] s_commodoreDisks = ["d64", "g64"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
 
-    // What each machine starts with, by its id, as machines.ts's diskFormats, tapeFormats, tapeOption,
+    // What each machine starts with, by its id, as machines.ts's diskFormats, diskOption, tapeFormats, tapeOption,
     // cartridgeFormats and executableFormats have it; a test reads that file to keep the two the same. A machine left
     // out starts with nothing but itself.
     private static readonly Dictionary<string, MachineMedia> s_media = new()
     {
-        ["apple2-iie-enhanced"] = new(s_appleDisks, [], [], []),
-        ["apple2-iie"] = new(s_appleDisks, [], [], []),
-        ["apple2-iiplus"] = new(s_appleDisks, [], [], []),
-        ["apple2-ii"] = new(s_appleDisks, [], [], []),
+        ["apple2-iie-enhanced"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
+        ["apple2-iie"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
+        ["apple2-iiplus"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
+        ["apple2-ii"] = new(s_appleDisks, [], [], [], DiskOption: "diskImage"),
         ["apple3"] = new(["dsk", "do", "po", "woz"], [], [], []),
         ["trs80-model1-level2"] = new(s_trs80Disks, ["cas"], [], []),
         ["trs80-model1-level1"] = new([], ["cas"], [], []),
@@ -411,8 +411,8 @@ internal static class MachineCatalog
         ["trs80-model2"] = new(s_model2Disks, [], [], []),
         ["trs80-model12"] = new(s_model2Disks, [], [], []),
         ["trs80-model16"] = new(s_model2Disks, [], [], []),
-        ["trs80-model100"] = new([], ["wav", "ba", "do", "co"], [], []),
-        ["tandy102"] = new([], ["wav", "ba", "do", "co"], [], []),
+        ["trs80-model100"] = new(["pdd1", "pdd2"], ["wav", "ba", "do", "co"], [], [], DiskOption: "tpdd"),
+        ["tandy102"] = new(["pdd1", "pdd2"], ["wav", "ba", "do", "co"], [], [], DiskOption: "tpdd"),
         ["apple1"] = new([], ["wav"], [], []),
         ["coco1"] = new(["dsk"], ["cas", "wav"], [], []),
         ["coco2"] = new(["dsk"], ["cas", "wav"], [], []),
@@ -523,7 +523,6 @@ internal static class MachineCatalog
     {
         MachineMedia media = Media(machine);
         string kind = machine.Configuration["machine"];
-        bool commodore = kind is "vic20" or "c64";
         List<StartChoice> choices = [new(StartKind.Machine, "Just the machine", "Boots it as it is", [])];
         if (media.Executables.Count != 0)
         {
@@ -533,9 +532,14 @@ internal static class MachineCatalog
         if (media.Cartridges.Count != 0)
         {
             // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's.
-            choices.Add(new(StartKind.Cartridge, "A cartridge",
-                commodore ? "Plugs it into the expansion port; one that starts itself runs at power-on" : "Plugs it into the left slot in place of BASIC",
-                media.Cartridges));
+            string detail = kind switch
+            {
+                "vic20" or "c64" => "Plugs it into the expansion port; one that starts itself runs at power-on",
+                "colecovision" => "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once",
+                _ => "Plugs it into the left slot in place of BASIC",
+            };
+
+            choices.Add(new(StartKind.Cartridge, "A cartridge", detail, media.Cartridges));
         }
 
         if (media.Disks.Count != 0)
@@ -546,6 +550,7 @@ internal static class MachineCatalog
                 "pet" => "Puts it in drive 0 of the 4040 at device 8",
                 "vic20" or "c64" => "Puts it in a 1541 on the serial bus as device 8",
                 "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
+                "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 _ => "Boots it from the first drive",
             };
 
@@ -563,9 +568,9 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets the launch configuration that starts a machine with a file, as the extension's <c>setupConfiguration</c>
-    ///  makes it: an Apple II's disk is its <c>diskImage</c>, any other machine's the first of its <c>disks</c>, which a
-    ///  BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's cartridge goes in the
-    ///  expansion port beside BASIC, and an Atari's takes BASIC's slot (<c>basicCartridge: "none"</c>).
+    ///  makes it: a disk goes in its <c>diskOption</c>, the first of <c>disks</c> unless a machine says otherwise,
+    ///  which a BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's cartridge goes
+    ///  in the expansion port beside BASIC, and an Atari's takes BASIC's slot (<c>basicCartridge: "none"</c>).
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="kind">What it starts with.</param>
@@ -599,11 +604,9 @@ internal static class MachineCatalog
         string family = machine.Configuration["machine"];
         switch (kind)
         {
-            case StartKind.Disk when family == "apple2":
-                configuration["diskImage"] = path;
-                break;
             case StartKind.Disk:
-                configuration["disks"] = new JsonArray(path);
+                string option = Media(machine).DiskOption;
+                configuration[option] = option == "disks" ? new JsonArray(path) : path;
                 if (family == "bbc") { configuration["boot"] = true; }
                 break;
             case StartKind.Tape:
@@ -614,7 +617,7 @@ internal static class MachineCatalog
                 break;
             case StartKind.Cartridge:
                 configuration["cartridge"] = path;
-                if (family is not ("vic20" or "c64")) { configuration["basicCartridge"] = "none"; }
+                if (family is not ("vic20" or "c64" or "colecovision")) { configuration["basicCartridge"] = "none"; }
                 break;
         }
 
@@ -670,7 +673,7 @@ internal static class MachineCatalog
         JsonObject without = OffMachine.WithoutGoneImages(configuration, gone, []);
 
         // What that keeps, an executable, or a disk image for a card the launch names itself, goes too.
-        foreach (string option in s_startOptions.Where(option => GonePath(without[option]) is not null))
+        foreach (string option in s_startOptions.Where(option => GonePath(without[option], option == "tpdd") is not null))
         {
             if (ReferenceEquals(without, configuration)) { without = (JsonObject)configuration.DeepClone(); }
             without.Remove(option);
@@ -683,7 +686,7 @@ internal static class MachineCatalog
     }
 
     // The launch options that name one start file each.
-    private static readonly string[] s_startOptions = ["diskImage", "cassette", "cassette1", "cassette2", "cartridge", "executable"];
+    private static readonly string[] s_startOptions = ["diskImage", "cassette", "cassette1", "cassette2", "tpdd", "cartridge", "executable"];
 
     // The full paths of the start files a configuration names that are not there.
     private static List<string> GoneMedia(JsonObject configuration)
@@ -691,7 +694,7 @@ internal static class MachineCatalog
         List<string> gone = [];
         foreach (string option in s_startOptions)
         {
-            if (GonePath(configuration[option]) is { } path) { gone.Add(path); }
+            if (GonePath(configuration[option], option == "tpdd") is { } path) { gone.Add(path); }
         }
 
         if (configuration["disks"] is JsonArray disks)
@@ -705,9 +708,13 @@ internal static class MachineCatalog
         return gone;
     }
 
-    // A full path a launch option names whose file is not there, or null.
-    private static string? GonePath(JsonNode? node) =>
-        Text(node) is { Length: > 0 } path && Path.IsPathFullyQualified(path) && !File.Exists(path) ? path : null;
+    // A full path a launch option names whose file (or, for TPDD, folder) is not there, or null.
+    private static string? GonePath(JsonNode? node, bool folder = false)
+    {
+        string? path = Text(node);
+        if (string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path) || File.Exists(path)) { return null; }
+        return folder && Directory.Exists(path) ? null : path;
+    }
 
     // A kind of file as a sentence names it.
     private static string Article(StartKind kind) => kind switch

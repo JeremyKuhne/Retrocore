@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Retrocore.Desktop;
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Tpdd;
 
 namespace Retrocore.Tests;
 
@@ -66,13 +67,16 @@ public sealed partial class DesktopStartMediaTests
             media.Executables.Should().Equal(List(body, "executableFormats", constants), id);
             Match tapeOption = TapeOption().Match(body);
             media.TapeOption.Should().Be(tapeOption.Success ? tapeOption.Groups["option"].Value : "cassette", id);
+            Match diskOption = DiskOption().Match(body);
+            media.DiskOption.Should().Be(diskOption.Success ? diskOption.Groups["option"].Value : "disks", id);
         }
 
         ids.Should().Equal(MachineCatalog.Machines.Select(machine => machine.Id));
 
         // The mapping below is startFlow.ts's, which these lines of it make.
         string startFlow = File.ReadAllText(Path.Join(s_repository, "extension", "src", "startFlow.ts"));
-        startFlow.Should().Contain("""machine.configuration.machine === "apple2" ? { diskImage: path } : { disks: [path] }""");
+        startFlow.Should().Contain("""const diskOption = machine.diskOption ?? "disks";""");
+        startFlow.Should().Contain("""configuration[diskOption] = diskOption === "disks" ? [path] : path;""");
         startFlow.Should().Contain("""if (machine.configuration.machine === "bbc") configuration.boot = true;""");
         startFlow.Should().Contain("""configuration[machine.tapeOption ?? "cassette"] = path;""");
         startFlow.Should().Contain("{ cartridge: path, basicCartridge: \"none\" }");
@@ -105,6 +109,7 @@ public sealed partial class DesktopStartMediaTests
 
         StartChoice Choice(string id, StartKind kind) => MachineCatalog.StartChoices(Machine(id)).Single(choice => choice.Kind == kind);
         Choice("c64", StartKind.Cartridge).Detail.Should().Be("Plugs it into the expansion port; one that starts itself runs at power-on");
+        Choice("colecovision", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once");
         Choice("atari800", StartKind.Cartridge).Detail.Should().Be("Plugs it into the left slot in place of BASIC");
         Choice("c64", StartKind.Tape).Detail.Should().Be("Puts it in the Datasette, with PLAY down");
         Choice("coco2", StartKind.Tape).Detail.Should().Be("Puts it in the cassette player");
@@ -112,6 +117,8 @@ public sealed partial class DesktopStartMediaTests
         Choice("pet4032", StartKind.Disk).Detail.Should().Be("Puts it in drive 0 of the 4040 at device 8");
         Choice("bbcb", StartKind.Disk).Detail.Should().Be("Boots it from drive 0, as SHIFT-BREAK does");
         Choice("kaypro2", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
+        Choice("trs80-model100", StartKind.Disk).Detail.Should().Be("Puts it in the Portable Disk Drive on the RS-232 port");
+        Choice("tandy102", StartKind.Disk).Formats.Should().Equal("pdd1", "pdd2");
     }
 
     /// <summary>
@@ -139,8 +146,17 @@ public sealed partial class DesktopStartMediaTests
         Started("c64", StartKind.Cartridge, "/carts/game.crt")
             .Should().Be("cartridge=/carts/game.crt");
 
+        Started("colecovision", StartKind.Cartridge, "/carts/game.col")
+            .Should().Be("cartridge=/carts/game.col");
+
         Started("vic20", StartKind.Cartridge, "/carts/game.a0")
             .Should().Be("cartridge=/carts/game.a0");
+
+        Started("trs80-model100", StartKind.Disk, "/disks/work.pdd1")
+            .Should().Be("tpdd=/disks/work.pdd1");
+
+        Started("tandy102", StartKind.Disk, "/disks/work.pdd2")
+            .Should().Be("tpdd=/disks/work.pdd2");
 
         Started("atari400", StartKind.Cartridge, "/carts/star.rom")
             .Should().Be("cartridge=/carts/star.rom; basicCartridge=none");
@@ -213,7 +229,6 @@ public sealed partial class DesktopStartMediaTests
     [TestMethod]
     public void TheMachinesDrivesTakeTheOfferedFormats()
     {
-        List<string> unbuilt = [];
         foreach (CatalogMachine machine in MachineCatalog.Machines)
         {
             MachineMedia media = MachineCatalog.Media(machine);
@@ -233,6 +248,10 @@ public sealed partial class DesktopStartMediaTests
                 else if (family == "apple2")
                 {
                     configuration["diskController"] = "diskII";
+                }
+                else if (family == "trs80-model100")
+                {
+                    configuration["roms"] = "sdk";
                 }
                 else
                 {
@@ -256,12 +275,6 @@ public sealed partial class DesktopStartMediaTests
             {
                 devices = Devices(configuration);
             }
-            catch (ArgumentException exception) when (family == "trs80-model100")
-            {
-                // The Model 100 and Tandy 102 are built only from the user's ROM, which a test machine may not have.
-                unbuilt.Add($"{machine.Id}: {exception.Message}");
-                continue;
-            }
             finally
             {
                 if (romFolder is not null) { Directory.Delete(romFolder, recursive: true); }
@@ -270,15 +283,40 @@ public sealed partial class DesktopStartMediaTests
             HashSet<string> disks = Taken(devices, DeviceKind.FloppyDrive, DeviceKind.BlockStorage);
             HashSet<string> tapes = Taken(devices, DeviceKind.TapeDrive);
 
-            // A Datasette takes a .prg too, which goes in as the tape SAVE writes (MachinePane's InsertFormats).
-            if (family is "pet" or "vic20" or "c64") { tapes.Add("prg"); }
             media.Disks.Except(disks).Should().BeEmpty($"{machine.Id}'s drives take {string.Join(", ", disks)}");
             media.Tapes.Except(tapes).Should().BeEmpty($"{machine.Id}'s decks take {string.Join(", ", tapes)}");
         }
+    }
 
-        // What could not be built is said, rather than passed over.
-        Console.WriteLine(unbuilt.Count == 0 ? "Every machine was built." : $"Not built here: {string.Join("; ", unbuilt)}");
-        unbuilt.Should().OnlyContain(line => line.StartsWith("trs80-model100") || line.StartsWith("tandy102"), string.Join("; ", unbuilt));
+    /// <summary>
+    ///  Start Machine mounts either TPDD image in the Model 100 and Tandy 102 using the SDK ROM, and keeps a folder
+    ///  that exists when another start file is gone.
+    /// </summary>
+    [TestMethod]
+    public void Model100StartsWithTpddImagesAndKeepsFolders()
+    {
+        string pdd1 = Write("work.pdd1", TpddDisk.Create(TpddModel.Tpdd1).ToImage());
+        string pdd2 = Write("work.pdd2", TpddDisk.Create(TpddModel.Tpdd2).ToImage());
+        foreach ((string id, string path, string format) in (ValueTuple<string, string, string>[])
+            [("trs80-model100", pdd1, "PDD1"), ("tandy102", pdd2, "PDD2")])
+        {
+            JsonObject configuration = MachineCatalog.Configuration(Machine(id), StartKind.Disk, path);
+            configuration["roms"] = "sdk";
+            using MachineHost host = new(configuration);
+            DeviceState tpdd = host.DeviceStates().Single(device => device.Id == "tpdd");
+            tpdd.Media?.Label.Should().Be(path);
+            tpdd.Media?.Format.Should().Be(format);
+            tpdd.Info.Formats.Should().Equal("pdd1", "pdd2");
+        }
+
+        string folder = Path.Join(s_root, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        JsonObject withFolder = MachineCatalog.Configuration(Machine("trs80-model100"));
+        withFolder["tpdd"] = folder;
+        withFolder["cassette"] = Path.Join(folder, "gone.wav");
+        List<string> problems = [];
+        MachineCatalog.WithoutGoneMedia(withFolder, problems)["tpdd"]?.GetValue<string>().Should().Be(folder);
+        problems.Should().ContainSingle();
     }
 
     /// <summary>
@@ -500,4 +538,7 @@ public sealed partial class DesktopStartMediaTests
 
     [GeneratedRegex("\\btapeOption: \"(?<option>[^\"]+)\"")]
     private static partial Regex TapeOption();
+
+    [GeneratedRegex("\\bdiskOption: \"(?<option>[^\"]+)\"")]
+    private static partial Regex DiskOption();
 }

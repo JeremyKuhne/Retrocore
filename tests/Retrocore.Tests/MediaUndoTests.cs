@@ -7,8 +7,11 @@ using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Tpdd;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -151,6 +154,226 @@ public sealed class MediaUndoTests
         failing.Should().Throw<Exception>();
         drive.Medium.Should().BeSameAs(current);
         MediaActions.Undoable(drive)?.Id.Should().Be(undo, "the Undo there was stays");
+    }
+
+    /// <summary>
+    ///  The Kaypro's legacy media request keeps changed disks for revert and discard Undo, without acting twice or
+    ///  dropping the disk when a replacement cannot be read.
+    /// </summary>
+    [TestMethod]
+    public void KayproLegacyMediaKeepsRevertAndDiscardUndo()
+    {
+        KayproDebugTarget target = new(KayproTests.Create());
+        FloppyDrive drive = target.Machine.Drives[1];
+        string path = Path.Join(s_root, $"kaypro-{Guid.NewGuid():N}.img");
+        File.WriteAllBytes(path, new byte[KayproFormat.SingleSidedLength]);
+        JsonObject insert = Legacy("disk", "insert", path);
+        insert["drive"] = 1;
+        target.Requests["retro/media"](insert)["disks"]?[1]?["mounted"]?.GetValue<bool>().Should().BeTrue();
+
+        FloppyDisk changed = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
+        changed.Write(changed.Track(0, 0)[0], Enumerable.Repeat((byte)0x5A, 512).ToArray(), 0xFB, crcError: false);
+        JsonObject bad = Legacy("disk", "insert", Path.Join(s_root, $"missing-{Guid.NewGuid():N}.img"));
+        bad["drive"] = 1;
+        bad["discard"] = true;
+        Action failing = () => target.Requests["retro/media"](bad);
+        failing.Should().Throw<FileNotFoundException>();
+        drive.Disk.Should().BeSameAs(changed);
+        MediaActions.Undoable(drive).Should().BeNull();
+
+        JsonObject revert = Legacy("disk", "revert");
+        revert["drive"] = 1;
+        string undo = target.Requests["retro/media"](revert).String("undo") ?? throw new InvalidOperationException("No Undo.");
+        drive.Disk.Should().NotBeSameAs(changed).And.NotBeNull();
+        drive.Media?.Changed.Should().BeFalse();
+        JsonObject putBack = Legacy("disk", "undo");
+        putBack["drive"] = 1;
+        putBack["medium"] = undo;
+        target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
+        drive.Disk.Should().BeSameAs(changed);
+
+        JsonObject eject = Legacy("disk", "eject");
+        eject["drive"] = 1;
+        int generation = drive.MountGeneration;
+        target.Requests["retro/media"](eject).String("outcome").Should().Be("changed");
+        eject["discards"] = new JsonArray(new JsonObject { ["device"] = drive.Id, ["generation"] = generation });
+        JsonObject discarded = target.Requests["retro/media"](eject);
+        discarded.String("outcome").Should().Be("discarded");
+        discarded.String("undo").Should().NotBeNull();
+        discarded["disks"]?[1]?["mounted"]?.GetValue<bool>().Should().BeFalse("legacy callers still get the drive state");
+        putBack["medium"] = discarded.String("undo");
+        target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
+        drive.Disk.Should().BeSameAs(changed);
+    }
+
+    /// <summary>
+    ///  The Lisa's legacy floppy and ProFile both retain their own disk for revert and discard Undo.
+    /// </summary>
+    /// <param name="device">The legacy device name.</param>
+    [TestMethod]
+    [DataRow("disk")]
+    [DataRow("profile")]
+    public void LisaLegacyMediaKeepsRevertAndDiscardUndo(string device)
+    {
+        string roms = LisaDebugTargetTests.RomFolder();
+        try
+        {
+            LisaDebugTarget target = LisaDebugTarget.Launch(new JsonObject { ["romDirectory"] = roms });
+            string path = Path.Join(s_root, $"lisa-{Guid.NewGuid():N}.image");
+            byte[] original = device == "disk"
+                ? DiskCopyImage.Create("Work", new byte[409_600], [], formatByte: 2).ToImage()
+                : ProFileImage.ToRawImage(new TaggedBlockDevice(32, ProFileImage.TagSize));
+
+            File.WriteAllBytes(path, original);
+            target.Requests["retro/media"](Legacy(device, "insert", path));
+            IMediumSlot drive = device == "disk" ? target.Machine.Bus.Floppy.Drive : target.Machine.Bus.ProFile.Drive;
+            IMedium changed = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+            switch (changed)
+            {
+                case DiskCopyImage disk:
+                    disk.WriteSector(1, 0, 2, new byte[DiskCopyImage.TagSize], Enumerable.Repeat((byte)0x5A, 512).ToArray());
+                    break;
+                case TaggedBlockDevice blocks:
+                    blocks.WriteBlock(2, Enumerable.Repeat((byte)0x5A, 512).ToArray());
+                    break;
+            }
+
+            string bad = Path.Join(s_root, $"bad-lisa-{Guid.NewGuid():N}.image");
+            File.WriteAllBytes(bad, [1, 2, 3]);
+            JsonObject invalid = Legacy(device, "insert", bad);
+            invalid["discard"] = true;
+            Action failing = () => target.Requests["retro/media"](invalid);
+            failing.Should().Throw<InvalidDataException>();
+            drive.Medium.Should().BeSameAs(changed);
+            IDevice actual = target.Devices.Single(candidate => candidate.Id == (device == "disk" ? "floppy" : "profile"));
+            MediaActions.Undoable(actual).Should().BeNull();
+
+            string undo = target.Requests["retro/media"](Legacy(device, "revert")).String("undo")
+                ?? throw new InvalidOperationException("No Undo.");
+
+            drive.Medium.Should().NotBeSameAs(changed);
+            changed.IsDirty.Should().BeTrue();
+            drive.Medium?.IsDirty.Should().BeFalse();
+            JsonObject putBack = Legacy(device, "undo");
+            putBack["medium"] = undo;
+            target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
+            drive.Medium.Should().BeSameAs(changed);
+
+            JsonObject eject = Legacy(device, "eject");
+            target.Requests["retro/media"](eject).String("outcome").Should().Be("changed");
+            eject["discard"] = true;
+            JsonObject discarded = target.Requests["retro/media"](eject);
+            discarded.String("outcome").Should().Be("discarded");
+            discarded.String("undo").Should().NotBeNull();
+            JsonNode? mounted = device == "disk" ? discarded["disks"]?[0] : discarded["profile"];
+            mounted?["mounted"]?.GetValue<bool>().Should().BeFalse();
+            putBack["medium"] = discarded.String("undo");
+            target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
+            drive.Medium.Should().BeSameAs(changed);
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Both TPDD models work through legacy media requests: insert, save, revert, discard and Undo use the same disk
+    ///  as the modern device, and a failed replacement keeps it.
+    /// </summary>
+    /// <param name="model">The disk's drive model.</param>
+    /// <param name="extension">Its image's extension.</param>
+    [TestMethod]
+    [DataRow(TpddModel.Tpdd1, "pdd1")]
+    [DataRow(TpddModel.Tpdd2, "pdd2")]
+    public void Model100LegacyTpddKeepsItsDisk(TpddModel model, string extension)
+    {
+        Trs80Model100DebugTarget target = new(new(new(), new(new byte[Trs80Model100Roms.RomSize])));
+        Trs80Model100DiskDrive drive = target.Machine.Bus.Serial.DiskDrive;
+        string path = Path.Join(s_root, $"tpdd-{Guid.NewGuid():N}.{extension}");
+        File.WriteAllBytes(path, TpddDisk.Create(model).ToImage());
+        JsonObject state = target.Requests["retro/media"](Legacy("tpdd", "insert", path));
+        state["tpdd"]?["path"]?.GetValue<string>().Should().Be(path);
+        state["tpdd"]?["format"]?.GetValue<string>().Should().Be(extension.ToUpperInvariant());
+        state["cassette"].Should().NotBeNull();
+
+        TpddDisk changed = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
+        JsonObject protection = Legacy("tpdd", "writeProtect");
+        protection["writeProtected"] = true;
+        target.Requests["retro/media"](protection)["tpdd"]?["writeProtected"]?.GetValue<bool>().Should().BeTrue();
+        protection["writeProtected"] = false;
+        target.Requests["retro/media"](protection)["tpdd"]?["writeProtected"]?.GetValue<bool>().Should().BeFalse();
+        changed.WriteData(2, 0, [0x5A]);
+        JsonObject bad = Legacy("tpdd", "insert", Path.Join(s_root, $"missing-{Guid.NewGuid():N}.{extension}"));
+        bad["discard"] = true;
+        Action failing = () => target.Requests["retro/media"](bad);
+        failing.Should().Throw<ArgumentException>().WithMessage("*does not exist*");
+        drive.Disk.Should().BeSameAs(changed);
+        MediaActions.Undoable(drive).Should().BeNull();
+
+        target.Requests["retro/media"](Legacy("tpdd", "save")).String("outcome").Should().Be("saved");
+        drive.Media?.Changed.Should().BeFalse();
+        TpddDisk.Load(File.ReadAllBytes(path)).Data(2)[0].Should().Be(0x5A);
+        changed.WriteData(2, 0, [0x6B]);
+        string undo = target.Requests["retro/media"](Legacy("tpdd", "revert")).String("undo")
+            ?? throw new InvalidOperationException("No Undo.");
+
+        drive.Disk.Should().NotBeSameAs(changed);
+        drive.Disk?.Data(2)[0].Should().Be(0x5A);
+        JsonObject putBack = Legacy("tpdd", "undo");
+        putBack["medium"] = undo;
+        target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
+        drive.Disk.Should().BeSameAs(changed);
+
+        JsonObject eject = Legacy("tpdd", "eject");
+        target.Requests["retro/media"](eject).String("outcome").Should().Be("changed");
+        eject["discard"] = true;
+        JsonObject discarded = target.Requests["retro/media"](eject);
+        discarded.String("outcome").Should().Be("discarded");
+        discarded.String("undo").Should().NotBeNull();
+        discarded["tpdd"]?["path"].Should().BeNull();
+        putBack["medium"] = discarded.String("undo");
+        target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
+        drive.Disk.Should().BeSameAs(changed);
+    }
+
+    /// <summary>
+    ///  The TPDD's legacy disk alias also takes a folder; replacing a dirty disk asks first and Undo restores it, and
+    ///  the cassette remains the default legacy device.
+    /// </summary>
+    [TestMethod]
+    public void Model100LegacyTpddTakesFoldersWithoutTouchingTheCassette()
+    {
+        Trs80Model100DebugTarget target = new(new(new(), new(new byte[Trs80Model100Roms.RomSize])));
+        Trs80Model100DiskDrive drive = target.Machine.Bus.Serial.DiskDrive;
+        string folder = Path.Join(s_root, $"tpdd-folder-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string tape = Path.Join(s_root, $"tpdd-cassette-{Guid.NewGuid():N}.wav");
+        JsonObject cassette = Speaking();
+        cassette["action"] = "record";
+        cassette["path"] = tape;
+        target.Requests["retro/media"](cassette)["cassette"]?["path"]?.GetValue<string>().Should().Be(tape);
+
+        string image = Path.Join(s_root, $"tpdd-folder-disk-{Guid.NewGuid():N}.pdd1");
+        File.WriteAllBytes(image, TpddDisk.Create(TpddModel.Tpdd1).ToImage());
+        target.Requests["retro/media"](Legacy("tpdd", "insert", image));
+        TpddDisk changed = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
+        changed.WriteData(2, 0, [0x5A]);
+        JsonObject insert = Legacy("disk", "insert", folder);
+        target.Requests["retro/media"](insert).String("outcome").Should().Be("changed");
+        insert["discard"] = true;
+        JsonObject discarded = target.Requests["retro/media"](insert);
+        discarded.String("outcome").Should().Be("discarded");
+        discarded["tpdd"]?["format"]?.GetValue<string>().Should().Be("Folder");
+        discarded["cassette"]?["path"]?.GetValue<string>().Should().Be(tape);
+        drive.Folder?.Path.Should().Be(folder);
+        JsonObject undo = Legacy("tpdd", "undo");
+        undo["medium"] = discarded.String("undo");
+        target.Requests["retro/media"](undo).String("outcome").Should().Be("undone");
+        drive.Disk.Should().BeSameAs(changed);
+        Directory.Exists(folder).Should().BeTrue();
+        Action wrong = () => target.Requests["retro/media"](Legacy("other", "eject"));
+        wrong.Should().Throw<ArgumentException>().WithMessage("*cassette or tpdd*");
     }
 
     /// <summary>
@@ -360,4 +583,13 @@ public sealed class MediaUndoTests
 
     // Arguments from a client that speaks media's answers.
     private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
+
+    private static JsonObject Legacy(string device, string action, string? path = null)
+    {
+        JsonObject args = Speaking();
+        args["device"] = device;
+        args["action"] = action;
+        if (path is not null) { args["path"] = path; }
+        return args;
+    }
 }

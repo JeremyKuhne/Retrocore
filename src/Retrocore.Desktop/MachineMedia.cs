@@ -15,12 +15,16 @@ namespace Retrocore.Desktop;
 /// <param name="TapeOption">
 ///  The launch option a tape goes in (<c>tapeOption</c>): <c>cassette</c> unless it says.
 /// </param>
+/// <param name="DiskOption">
+///  The launch option a disk goes in (<c>diskOption</c>): <c>disks</c> as a one-file list unless it says.
+/// </param>
 internal sealed record MachineMedia(
     IReadOnlyList<string> Disks,
     IReadOnlyList<string> Tapes,
     IReadOnlyList<string> Cartridges,
     IReadOnlyList<string> Executables,
-    string TapeOption = "cassette")
+    string TapeOption = "cassette",
+    string DiskOption = "disks")
 {
     /// <summary>
     ///  Gets the media of a machine that starts with none.

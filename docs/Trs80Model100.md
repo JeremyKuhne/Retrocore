@@ -5,8 +5,8 @@ OKI 80C85, the 32 KB ROM with Microsoft BASIC and the built-in TEXT, TELCOM, ADD
 option ROM socket, the 240x64 LCD, the keyboard, the uPD1990AC clock, and the 81C55 that ties them together. It runs the
 ROM you supply, or the SDK's build of it, boots to its menu and runs BASIC, keeps its RAM between sessions as the
 battery does, saves and loads tapes, sounds its buzzer, and prints and talks on its RS-232 port to files on the host.
-This guide covers what it emulates and how to debug on it. [The backlog](backlog/Trs80Model100.md) lists the reference
-documents behind the emulation and what comes next: the disk drive.
+It also uses a Tandy Portable Disk Drive (TPDD or TPDD-2) on that port. This guide covers what it emulates and how
+to debug on it. [The backlog](backlog/Trs80Model100.md) lists the reference documents and the remaining hardware.
 
 ## The ROM
 
@@ -252,7 +252,9 @@ DOSes send it from a disk or a folder, and it is plugged in only while it holds 
 
 - **A disk image.** **Insert** in the **Drives** view, or the launch's `tpdd`, takes a `.pdd1` image (bkw777's dl2
   and pdd.sh), which makes the drive a TPDD (26-3808, 100 KB, one directory of 40 files), or a `.pdd2`, a TPDD-2
-  (26-3814, 200 KB as two banks). The disk is a disk like any other: the machine writes it in memory, and it is saved
+  (26-3814, 200 KB as two banks). **Start Machine** offers both formats in VS Code and Desktop. The legacy
+  `retro/media` request accepts `device: "tpdd"` (`"disk"` is an alias); omitting `device` still selects the cassette.
+  The disk is a disk like any other: the machine writes it in memory, and it is saved
   to its image, kept in the recovery journal and undone as a disk is ([MediaPersistence.md](backlog/MediaPersistence.md)).
   A machine state captured with a disk is restored only while that disk is in the drive, not written or
   write-protected since.

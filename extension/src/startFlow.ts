@@ -90,7 +90,8 @@ export function runChoices(machine: Machine): RunChoice[] {
         const detail = machine.configuration.machine === "pet" ? "Puts it in drive 0 of the 4040 at device 8"
             : machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
                 ? "Puts it in a 1541 on the serial bus as device 8"
-            : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does" : "Boots it from the first drive";
+            : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does"
+            : machine.diskOption === "tpdd" ? "Puts it in the Portable Disk Drive on the RS-232 port" : "Boots it from the first drive";
         choices.push({ kind: "disk", label: "A disk image", detail, extensions: machine.diskFormats });
     }
 
@@ -202,10 +203,12 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             Object.assign(configuration, { basic: path, stopOnEntry: true });
             if (setup.basicDisk !== undefined) configuration.disks = [setup.basicDisk];
             break;
-        case "disk":
-            Object.assign(configuration, machine.configuration.machine === "apple2" ? { diskImage: path } : { disks: [path] });
+        case "disk": {
+            const diskOption = machine.diskOption ?? "disks";
+            configuration[diskOption] = diskOption === "disks" ? [path] : path;
             if (machine.configuration.machine === "bbc") configuration.boot = true;
             break;
+        }
         case "tape":
             configuration[machine.tapeOption ?? "cassette"] = path;
             break;
@@ -376,7 +379,8 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     }
 
     // A disk or tape it starts with is what it runs, so the launch installs what takes it.
-    const disk = text("diskImage") ?? disks[0];
+    const diskOption = machine.diskOption ?? "disks";
+    const disk = diskOption === "disks" ? disks[0] : text(diskOption) ?? (diskOption === "diskImage" ? disks[0] : undefined);
     if (disk !== undefined && machine.diskFormats.length !== 0) return { machineId: machine.id, kind: "disk", path: disk, options };
     const tape = text(machine.tapeOption ?? "cassette");
     if (tape !== undefined && machine.tapeFormats.length !== 0) return { machineId: machine.id, kind: "tape", path: tape, options };

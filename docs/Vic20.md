@@ -64,7 +64,8 @@ brings is added.
 **Drives.** 1541s and 1540s on the serial bus as devices 8 to 11, each with its own 6502, 2K of RAM, two VIAs and the
 gate array that reads and writes GCR, running its own DOS from MAME's `c1541` or `c1540` set, or without them from the
 SDK's build of the same chips (`Serial/Dos1541.asm`, 901229-06 for a 1541 and 325303-01 for a 1540). Disks are D64 and
-G64 images, which save back. The reset line resets them with the computer.
+G64 images, which save back; DOS 1's D67 is for the PET's IEEE-488 drives, not these serial drives. The reset line
+resets them with the computer.
 
 ## ROMs
 

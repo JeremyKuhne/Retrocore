@@ -43,7 +43,10 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("coco3"), ["machine", "source", "program", "basic", "disk", "tape"], "the CoCo 3 runs Color BASIC files on Super Extended BASIC");
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
-    assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "tape"], "the Model 100 runs its BASIC files and plays WAV tapes and its .BA, .DO and .CO files as tapes; its disk drive comes later");
+    assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");
+    assert.deepEqual(kinds("tandy102"), kinds("trs80-model100"), "the Tandy 102 has the same Portable Disk Drive");
+    assert.deepEqual(runChoices(machine("trs80-model100")).find(choice => choice.kind === "disk")?.extensions, ["pdd1", "pdd2"]);
+    assert.equal(runChoices(machine("tandy102")).find(choice => choice.kind === "disk")?.detail, "Puts it in the Portable Disk Drive on the RS-232 port");
     assert.deepEqual(kinds("pet2001-basic2"), ["machine", "source", "program", "basic", "tape"], "the PET has tapes and no disks");
     assert.deepEqual(kinds("pet2001"), ["machine", "source", "program", "basic", "tape"]);
     assert.deepEqual(kinds("pet4032"), ["machine", "source", "program", "basic", "disk", "tape"], "the 4032 comes with a 4040");
@@ -100,6 +103,8 @@ test("each kind of setup becomes the launch options that run it, which package.j
         [{ machineId: "apple2-iiplus", kind: "disk", path: "dos.dsk", options: {} }, { diskImage: "dos.dsk" }],
         [{ machineId: "trs80-model1-level2", kind: "disk", path: "newdos.jv3", options: {} }, { disks: ["newdos.jv3"] }],
         [{ machineId: "trs80-model1-level2", kind: "tape", path: "game.cas", options: {} }, { cassette: "game.cas" }],
+        [{ machineId: "trs80-model100", kind: "disk", path: "work.pdd1", options: {} }, { tpdd: "work.pdd1", disks: undefined }],
+        [{ machineId: "tandy102", kind: "disk", path: "work.pdd2", options: {} }, { tpdd: "work.pdd2", disks: undefined }],
         [{ machineId: "apple1", kind: "tape", path: "basic.wav", options: {} }, { machine: "apple1", cassette: "basic.wav" }],
         [{ machineId: "apple1", kind: "basic", path: "a.apple1.bas", options: {} }, { machine: "apple1", basic: "a.apple1.bas" }],
         [{ machineId: "coco3", kind: "disk", path: "games.dsk", options: {} }, { machine: "coco", model: "coco3", disks: ["games.dsk"] }],
@@ -133,6 +138,18 @@ test("each kind of setup becomes the launch options that run it, which package.j
             if (key === "type" || key === "request" || key === "name") continue;
             assert.ok(options[key] && allows(options[key], value), `${setup.kind}: ${key} = ${JSON.stringify(value)}`);
         }
+    }
+});
+
+test("the Model 100's disk setup round trips through its scalar TPDD option without becoming a tape", () => {
+    for (const [id, extension] of [["trs80-model100", "pdd1"], ["tandy102", "pdd2"]]) {
+        const setup: Setup = { machineId: id, kind: "disk", path: `work.${extension}`, options: {} };
+        const configuration = setupConfiguration(setup);
+        assert.equal(configuration.tpdd, setup.path);
+        assert.equal(configuration.disks, undefined);
+        assert.deepEqual(setupFromConfiguration(configuration), setup);
+        const tape = { ...configuration, cassette: "other.wav" };
+        assert.deepEqual(setupFromConfiguration(tape), setup, "the disk remains the start choice");
     }
 });
 

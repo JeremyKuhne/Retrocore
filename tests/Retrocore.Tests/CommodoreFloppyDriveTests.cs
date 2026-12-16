@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
 
@@ -14,6 +16,68 @@ namespace Retrocore.Tests;
 [TestClass]
 public class CommodoreFloppyDriveTests
 {
+    /// <summary>
+    ///  The PET's IEEE-488 drives take D67 as well as D64 and G64, but each saves sectors in its own DOS format;
+    ///  the serial 1540 and 1541 take and save only D64 and G64.
+    /// </summary>
+    [TestMethod]
+    public void FormatsFollowTheDriveVariant()
+    {
+        CommodoreFloppyDrive pet4040 = new(8, 0, "4040");
+        CommodoreFloppyDrive pet2040 = new(8, 1, "2040");
+        pet4040.Info.Formats.Should().Equal("d64", "d67", "g64");
+        pet2040.Info.Formats.Should().Equal("d64", "d67", "g64");
+        pet4040.Info.SaveFormats.Should().Equal("g64", "d64");
+        pet2040.Info.SaveFormats.Should().Equal("g64", "d67");
+
+        foreach (string model in (string[])["1540", "1541"])
+        {
+            Cbm1541 serial = new(new Cbm1541Roms(new byte[8192], new byte[8192], model), new SerialBus());
+            serial.Drive.Info.Formats.Should().Equal("d64", "g64");
+            serial.Drive.Info.SaveFormats.Should().Equal("g64", "d64");
+        }
+    }
+
+    /// <summary>
+    ///  A serial drive refuses a D67 before ejecting its current disk, including when the file's name says D64.
+    /// </summary>
+    [TestMethod]
+    public void SerialDrivesRefuseD67BeforeReplacingTheirDisk()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-commodore-formats").FullName;
+        try
+        {
+            string d64 = Path.Join(folder, "work.d64");
+            string d67 = Path.Join(folder, "wrong.d64");
+            File.WriteAllBytes(d64, new byte[D64Format.Size]);
+            File.WriteAllBytes(d67, new byte[D67Format.Size]);
+            foreach (string model in (string[])["1540", "1541"])
+            {
+                Cbm1541 serial = new(new Cbm1541Roms(new byte[8192], new byte[8192], model), new SerialBus());
+                Vic20DebugTarget.Insert(serial.Drive, d64);
+                CommodoreDisk mounted = serial.Drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
+                Action wrong = () => Vic20DebugTarget.Insert(serial.Drive, d67);
+                wrong.Should().Throw<ArgumentException>().WithMessage("*not .d67*");
+                serial.Drive.Disk.Should().BeSameAs(mounted);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The Datasette advertises PRG as an input, not as a format it can save a tape back to.
+    /// </summary>
+    [TestMethod]
+    public void DatasetteAdvertisesPrgAsAnInput()
+    {
+        CommodoreDatasette deck = new("cassette", "Cassette", "A Commodore's port", cpuHertz: 1_000_000);
+        deck.Info.Formats.Should().Equal("tap", "wav", "prg", "t64");
+        deck.Info.SaveFormats.Should().Equal("tap", "wav");
+    }
+
     /// <summary>
     ///  Turning many revolutions at once leaves the angle within one turn.
     /// </summary>

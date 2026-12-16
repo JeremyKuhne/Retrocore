@@ -1,7 +1,7 @@
 {
   "name": "retrocore",
   "displayName": "Retrocore Assembly and Debugger",
-  "description": "6502 and Z80 assembly and BASIC with source-level debugging on emulated Apple II family computers and the TRS-80 Model I.",
+  "description": "Assembly and BASIC with source-level debugging for Apple, Commodore, TRS-80, BBC, Atari, Altair, Kaypro, Lisa and Coleco machines.",
   "version": "0.1.0",
   "publisher": "retrocore",
   "license": "MIT",
@@ -1905,8 +1905,8 @@
                   "The Kaypro II: a 2.5 MHz Z80, 64 KB, 80x24 and two drives, running CP/M 2.2.",
                   "The BBC Micro, Model B or A; model says which (bbcb by default).",
                   "The Atari 800 or 400; model says which (atari800 by default).",
-                  "The Apple Lisa 2: a 68000, 1 MB behind its MMU, the 720x364 screen, a 400K floppy drive and a ProFile, on MAME's lisa2, lisa2fdc and lisavideo sets (see romDirectory).",
-                  "The ColecoVision: a Z80, OS7, 1 KB, the TMS9928A (TMS9929A for PAL), the SN76489A and two controllers, on MAME's coleco set (see romDirectory); typed digits, * and # press the first controller's keypad.",
+                  "The Apple Lisa 2: a 68000, 1 MB behind its MMU, the 720x364 screen, a 400K floppy drive and a ProFile; MAME's lisa2, lisa2fdc and lisavideo sets are required (see romDirectory). Only the boot ROM has an SDK source, for debugging.",
+                  "The ColecoVision: a Z80, OS7, 1 KB, the TMS9928A (TMS9929A for PAL), the SN76489A and two controllers; MAME's coleco (colecop for PAL) OS7 is required and has no SDK source (see romDirectory). Typed digits, * and # press the first controller's keypad.",
                   "The older name for apple2, from when only the IIe was emulated."
                 ],
                 "default": "apple2",
@@ -1916,12 +1916,12 @@
                 "type": "string",
                 "enum": ["auto", "sdk", "dumps"],
                 "enumDescriptions": [
-                  "The dumps from romDirectory, else the machine's RETROCORE_*_ROMS variable, else the cache's folder for the machine (RETROCORE_CACHE or ~/Retrocore, then pet-roms/extract, vic20-roms/extract, c64-roms/extract, apple2-roms/APPLE II, APPLE II+ or APPLE IIe for the Apple II models, coco-roms/extract, kaypro, altair-disk, apple3-roms/mame/apple3, apple1-roms, bbc-roms/extract, atari8-roms/extract, trs80m100-roms for the Model 100 and Tandy 102 or, for the TRS-80 Model I, III, 4, 4P, II, 12 and 16, trs80-roms/extract) when the machine's whole set loads from it; else the SDK's build of the same chips.",
+                  "The dumps from romDirectory, else the machine's RETROCORE_*_ROMS variable, else the cache's folder for the machine (RETROCORE_CACHE or ~/Retrocore, then pet-roms/extract, vic20-roms/extract, c64-roms/extract, apple2-roms/APPLE II, APPLE II+ or APPLE IIe for the Apple II models, coco-roms/extract, kaypro, altair-disk, apple3-roms/mame/apple3, apple1-roms, bbc-roms/extract, atari8-roms/extract, trs80m100-roms for the Model 100 and Tandy 102 or, for the TRS-80 Model I, III, 4, 4P, II, 12 and 16, trs80-roms/extract) when the machine's whole set loads from it; else the SDK's build of the same chips where available. The Lisa and ColecoVision require dumps (see romDirectory).",
                   "The SDK's build of the machine's chips from its sources, whatever dumps there are; its drives still find their ROMs beside the dumps, as for auto.",
                   "The dumps, found as for auto; the launch is refused without them."
                 ],
                 "default": "auto",
-                "description": "PET, VIC-20, 64, the Apple II, II Plus and IIe, the Apple III, the Apple-1, the Color Computer, the Kaypro II, the Altair 8800's PROMs, the BBC Micro, the Atari 400 and 800 and the TRS-80 Model I, III, 4, 4P, II, 12, 16, 100 and the Tandy 102: whether the ROMs are the chips' dumps (MITS's dbl.bin and mbl.bin for the Altair) or the SDK's build of the same chips, which are byte-identical (the Apple III's archived MAME sets differ at $FFC0-$FFEF, and run without the build's source)."
+                "description": "PET, VIC-20, 64, the Apple II, II Plus and IIe, the Apple III, the Apple-1, the Color Computer, the Kaypro II, the Altair 8800's PROMs, the BBC Micro, the Atari 400 and 800 and the TRS-80 Model I, III, 4, 4P, II, 12, 16, 100 and the Tandy 102: whether the ROMs are the chips' dumps (MITS's dbl.bin and mbl.bin for the Altair) or the SDK's build of the same chips, which are byte-identical (the Apple III's archived MAME sets differ at $FFC0-$FFEF, and run without the build's source). The Lisa needs dumps for its whole set; only its boot ROM has an SDK source for debugging. The ColecoVision needs an OS7 dump; it has no SDK source."
               },
               "romDirectory": {
                 "type": "string",

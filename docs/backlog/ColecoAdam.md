@@ -116,7 +116,8 @@ What it reuses:
   `Coprocessor`, which the SoftCard's Z80 uses), so the Adam's shows the Z80, and showing its several 6801s beside
   it is its own item (phase 8).
 
-What is missing:
+At the start, the missing pieces were (the dated entries below record what was built; the ColecoVision is in both
+catalogs, while the Adam is not):
 
 - the TMS9918 family;
 - the 6801 (instructions, on-chip ports, timer, serial interface, modes);

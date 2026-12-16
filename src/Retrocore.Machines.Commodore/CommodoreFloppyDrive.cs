@@ -30,7 +30,8 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="unit">The unit's device number, 8-15.</param>
     /// <param name="drive">0 or 1.</param>
     /// <param name="model">
-    ///  The unit's name, <c>2040</c> or <c>4040</c>; a 2040's disks save as D67 sectors, a 4040's as D64.
+    ///  The unit's name, <c>2040</c> or <c>4040</c>; both take D64, D67 and G64, but a 2040 saves as D67 sectors
+    ///  and a 4040 as D64.
     /// </param>
     internal CommodoreFloppyDrive(int unit, int drive, string model)
         : this(
@@ -39,7 +40,8 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
             $"Commodore {model} dual drive, 5¼-inch single-sided, 35 tracks",
             $"The {model}'s 6504 and its GCR read/write logic, on the IEEE-488 bus as device {unit}",
             model == "2040" ? ["g64", "d67"] : ["g64", "d64"],
-            drive)
+            drive,
+            ["d64", "d67", "g64"])
     {
     }
 
@@ -52,7 +54,8 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="controller">What drives it.</param>
     /// <param name="saveFormats">The formats its disks save as, the lossless one first.</param>
     /// <param name="drive">Its number in its unit, 0 for a single drive.</param>
-    internal CommodoreFloppyDrive(string id, string name, string description, string controller, string[] saveFormats, int drive)
+    /// <param name="formats">The formats it takes, D64 and G64 for a serial drive unless given.</param>
+    internal CommodoreFloppyDrive(string id, string name, string description, string controller, string[] saveFormats, int drive, string[]? formats = null)
     {
         Drive = drive;
         Id = id;
@@ -61,7 +64,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
             Name = name,
             Description = description,
             Controller = controller,
-            Formats = ["d64", "d67", "g64"],
+            Formats = formats ?? ["d64", "g64"],
             SaveFormats = saveFormats,
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 35,

@@ -64,7 +64,10 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });
     assert.deepEqual(machineById("tandy102")?.configuration, { machine: "trs80-model100", model: "102" });
-    assert.deepEqual(machineById("tandy102")?.diskFormats, [], "the Model 100 has no disk drive of its own");
+    assert.deepEqual(machineById("tandy102")?.diskFormats, ["pdd1", "pdd2"], "the Tandy 102 takes the Portable Disk Drive's images");
+    assert.equal(machineById("tandy102")?.diskOption, "tpdd");
+    assert.deepEqual(machineById("trs80-model100")?.diskFormats, ["pdd1", "pdd2"]);
+    assert.equal(machineById("trs80-model100")?.diskOption, "tpdd");
     assert.deepEqual(machineById("trs80-model100")?.basicDialects, ["model100"], "a BASIC launch steps through the ROM's SDK source");
     assert.deepEqual(machineById("tandy102")?.basicDialects, ["model100"]);
     assert.deepEqual(machineById("altair")?.diskFormats, ["dsk"], "the 88-DCDD's SIMH images");
@@ -91,6 +94,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const machine of machines) {
         if (machine.configuration.machine === "apple2") {
             assert.deepEqual(machine.diskFormats, ["dsk", "do", "po", "woz", "d13"]);
+            assert.equal(machine.diskOption, "diskImage");
             assert.equal(machine.dos, true);
         }
     }

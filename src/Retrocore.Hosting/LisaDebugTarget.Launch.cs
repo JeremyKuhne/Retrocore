@@ -275,7 +275,7 @@ internal sealed partial class LisaDebugTarget
         Stepper.Forget();
     }
 
-    // retro/media: inserts, ejects and write-protects the floppy disk and the ProFile's image.
+    // retro/media: inserts, ejects, saves, reverts and undoes the floppy disk and the ProFile's image.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
@@ -283,13 +283,15 @@ internal sealed partial class LisaDebugTarget
         {
             "disk" => _machine.Bus.Floppy.Drive,
             "profile" => _machine.Bus.ProFile.Drive,
-            _ => throw new ArgumentException("device must be disk or profile, with action insert, eject or writeProtect.")
+            _ => throw new ArgumentException("device must be disk or profile; actions include insert, eject, writeProtect, save, revert and undo.")
         };
 
-        // A changed disk is held back, as from retro/device, so an older client cannot lose it.
-        if (MediaActions.Device(device, action, args) is { } answer) { return answer; }
-        DeviceAction(device, action, args);
-        return MediaState();
+        // The host keeps a changed disk for Undo only after the machine has acted.
+        JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => DeviceAction(device, what, with));
+        if (answer is null) { DeviceAction(device, action, args); }
+        else if (answer.String("outcome") != "discarded") { return answer; }
+
+        return MediaActions.WithAnswer(MediaState(), answer);
     }
 
     private JsonObject MediaState() => new JsonObject

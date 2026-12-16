@@ -177,9 +177,9 @@ disk (its status is the oracle's limit), and how the master 6801's DMA holds the
 - **The master 6801's DMA:** the Technical Reference Manual (section 2) has the MIOC assert the Z80's BUSRQ for it,
   "generally" the only device that does. MAME doesn't model BUSRQ. Phase 4 adds BUSRQ and BUSAK to the Z80 core.
   Built 2026-12-16 in the core: `Z80Signals.BusRequest`, sampled at the end of each machine cycle, and
-  `Z80Processor.IsBusReleased`; the Adam drives it in phase 4's next part. In MAME's trace of the master's firmware
-  (its byte read at `$F800`), the master's P2 bit 0 (_DMA) is an output, low, for about 20 E cycles around each byte
-  it moves.
+  `Z80Processor.IsBusReleased`; the Adam drives it from phase 4's second part (below). In MAME's trace of the
+  master's firmware (its byte read at `$F800`), the master's P2 bit 0 (_DMA) is an output, low, for about 20 E cycles
+  around each byte it moves.
 
 ### 1. The VDP and the sound chip
 
@@ -274,7 +274,7 @@ computer reset, the network's wired-AND line (`AdamNet`), the master 6801 with i
 the keyboard's 6801 with its matrix (`AdamKeyboard`). The 6801s run at E = 1 MHz, stepped as the Z80's T-states add up
 to a microsecond; while _DMA is low the Z80 gives up its bus (`BusRequests`, off for MAME's runs). From power-on, with
 only the keyboard on the network, the Z80 runs as MAME's does for 0.4 s, instruction by instruction, and SmartWriter's
-screen at 10 s is MAME's dot for dot (`AdamOracleTests`). The two part at about 0.42 s, in EOS's poll of a device's
+screen at 10 s is MAME's dot for dot (`AdamOracleTests`). The two part ways at about 0.42 s, in EOS's poll of a device's
 status: MAME's master samples each serial bit once, from a timer running since power-on, so its bytes land some E
 cycles earlier. Next: the keys' names and typing into SmartWriter.
 

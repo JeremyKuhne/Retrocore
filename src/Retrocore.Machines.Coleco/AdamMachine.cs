@@ -16,7 +16,7 @@ namespace Retrocore.Machines.Coleco;
 ///  <para>
 ///   Each <see cref="StepCycle"/> is one Z80 T-state (3.579545 MHz). The 6801s run at E = 1 MHz (a 4 MHz crystal),
 ///   stepped as the Z80's T-states accumulate a microsecond. The video display processor's interrupt is the Z80's
-///   NMI. While the master's _DMA is low the MIOC holds the Z80's BUSRQ (Technical Reference Manual, chapter 2), unless
+///   NMI. While the master's _DMA is low the MIOC holds the Z80's BUSRQ (Technical Reference Manual, section 2), unless
 ///   <see cref="BusRequests"/> is off, as MAME has it.
 ///  </para>
 ///  <para>
@@ -130,7 +130,8 @@ public sealed class AdamMachine
     }
 
     /// <summary>
-    ///  Presses the computer reset switch: the Z80, the master 6801 and the MIOC reset, to SmartWriter's map.
+    ///  Presses the computer reset switch: the Z80, the master 6801, the MIOC (to SmartWriter's map), the video
+    ///  display processor and the cartridge's bank reset.
     /// </summary>
     public void Reset() => Reset(game: false);
 

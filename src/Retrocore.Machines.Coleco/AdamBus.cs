@@ -243,7 +243,9 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     /// <summary>
     ///  Resets the MIOC as the reset switches do: to the computer's map (SmartWriter low, RAM high) or, for the
-    ///  cartridge reset, the ColecoVision's (OS7 and RAM low, the cartridge high).
+    ///  cartridge reset, the ColecoVision's (OS7 and RAM low, the cartridge high). The master 6801 resets with it,
+    ///  and, as on the ColecoVision, the video display processor and the cartridge's bank; MAME's switches leave
+    ///  those two alone. The RAM keeps what it holds.
     /// </summary>
     /// <param name="game">Whether it is the cartridge reset.</param>
     internal void Reset(bool game)

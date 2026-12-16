@@ -277,17 +277,30 @@ internal sealed class AnalysisRoutineEngine
 
         void Step(AnalysisRoutineState state, DisassembledInstruction instruction, ushort pc)
         {
+            DisassemblyFlow flow = instruction.Flow;
             InstructionEffects effects = instruction.Effects;
             if (!effects.IsKnown)
             {
-                Stop("its instruction effects are unavailable", pc);
+                Stop("its instruction effects are unavailable", pc, stack: flow == DisassemblyFlow.Repeat);
                 return;
             }
 
             if (effects.BytesPushed(state: default) is null || effects.BytesPulled(state: default) is null)
             {
-                breaks |= instruction.Flow == DisassemblyFlow.Break;
+                breaks |= flow == DisassemblyFlow.Break;
                 Stop("its stack count depends on unavailable CPU mode or operand information", pc, stack: true);
+                return;
+            }
+
+            if (flow == DisassemblyFlow.Repeat)
+            {
+                // The first store's address does not bound later iterations.
+                MemoryAccess access = _set.EncodingAccess(instruction.EncodingId);
+                bool changesStack = effects.StackRegister >= 0
+                    || ((effects.RegistersWritten | effects.RegistersMayWrite) & _stackRegisters) != 0
+                    || access is MemoryAccess.Write or MemoryAccess.ReadWrite;
+
+                Stop("it repeats with no known iteration count", pc, stack: changesStack);
                 return;
             }
 
@@ -305,7 +318,6 @@ internal sealed class AnalysisRoutineEngine
             }
 
             ushort next = (ushort)(pc + instruction.Size);
-            DisassemblyFlow flow = instruction.Flow;
             switch (flow)
             {
                 case DisassemblyFlow.Call:
@@ -337,12 +349,6 @@ internal sealed class AnalysisRoutineEngine
                     bool? taken = Decide(state, effects, pc);
                     if (taken != false) { Follow(target, Refined(state.Copy(), effects, taken: true), pc); }
                     if (taken != true) { Follow(next, Refined(state, effects, taken: false), pc); }
-                    return;
-                case DisassemblyFlow.Repeat:
-                    bool changesStack = effects.StackRegister >= 0
-                        || ((effects.RegistersWritten | effects.RegistersMayWrite) & _stackRegisters) != 0;
-
-                    Stop("it repeats with no known iteration count", pc, stack: changesStack);
                     return;
                 case DisassemblyFlow.IndirectJump:
                     Stop("it jumps indirectly", pc);

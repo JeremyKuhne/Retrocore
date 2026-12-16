@@ -132,6 +132,14 @@ internal sealed class EffectRegisterMap
             return $"'{whole}' must be a register of the registers line, given its parts once.";
         }
 
+        foreach (KeyValuePair<string, uint> parent in Masks)
+        {
+            if (parent.Key != whole && (parent.Value & own) != 0)
+            {
+                return $"Part '{whole}' of '{parent.Key}' must be a single register.";
+            }
+        }
+
         uint mask = 0;
         foreach (string part in parts)
         {

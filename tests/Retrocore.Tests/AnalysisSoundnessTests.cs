@@ -151,14 +151,69 @@ public class AnalysisSoundnessTests
         }
     }
 
-    private static AnalysisRoutineSummary AnalyzeEffects(InstructionSet set, ReadOnlySpan<byte> image)
+    /// <summary>
+    ///  A caller cannot trust its saved frame across a repeated store through its stack.
+    /// </summary>
+    /// <param name="repeats">Whether the callee can execute the access repeatedly.</param>
+    /// <param name="writes">Whether the callee can write through the stack pointer.</param>
+    [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    public void RepeatedStoresDoNotPreserveTheCallersStack(bool repeats, bool writes)
+    {
+        string repeat = repeats ? "flow repeat ACCESS" : "";
+        string access = writes ? "write" : "read";
+        InstructionSet set = IsaParser.Parse(
+            $$"""
+            [isa]
+            endian big
+            registers A:8 S:16 CC:8
+            flags CC Z=2
+            stack S
+            {{repeat}}
+            flow call CALL
+            flow return RET
+            access {{access}} ACCESS
+            effects SAVE reads A S writes S push 1
+            effects RESTORE reads S writes A S pull 1
+            effects CALL reads S writes S push 2
+            effects RET reads S writes S pull 2
+            effects ACCESS reads A
+            [forms]
+            Implied ""
+            Address "{}" fields=word memory
+            Indexed "{}" fields=indexed memory indexed
+            [Cpu]
+            10 SAVE Implied
+            11 CALL Address
+            12 RESTORE Implied
+            13 RET Implied
+            14 ACCESS Indexed
+            """,
+            _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance).InstructionSets["Cpu"];
+
+        AnalysisRoutineSummary summary = AnalyzeEffects(
+            set, [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x14, 0x62, 0x13], calleeAddress: 0x1006);
+
+        summary.ChangesCallerStack.Should().Be(writes);
+        summary.Returns.Should().Be(!writes);
+    }
+
+    private static AnalysisRoutineSummary AnalyzeEffects(InstructionSet set, ReadOnlySpan<byte> image, ushort? calleeAddress = null)
     {
         const ushort Origin = 0x1000;
         byte[] memory = new byte[0x10000];
         bool[] defined = new bool[memory.Length];
         image.CopyTo(memory.AsSpan(Origin));
         Array.Fill(defined, value: true, Origin, image.Length);
-        return new AnalysisRoutineEngine(set, memory, defined, _ => null, _ => null).Analyze(Origin);
+        AnalysisRoutineEngine? engine = null;
+        AnalysisRoutineSummary? Callee(ushort address) => address == calleeAddress
+            ? (engine ?? throw new InvalidOperationException("The routine engine is not initialized.")).Analyze(address)
+            : null;
+
+        engine = new AnalysisRoutineEngine(set, memory, defined, Callee, _ => null);
+        return engine.Analyze(Origin);
     }
 
     /// <summary>

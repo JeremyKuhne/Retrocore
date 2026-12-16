@@ -279,6 +279,44 @@ public class InstructionEffectsTests
     }
 
     /// <summary>
+    ///  Effect parts must be leaf registers regardless of declaration order.
+    /// </summary>
+    /// <param name="parts">The register partitions to admit.</param>
+    /// <param name="valid">Whether the part H is a leaf.</param>
+    [TestMethod]
+    [DataRow("parts W=Lo,H", true)]
+    [DataRow("parts W=Lo,H\nparts H=H0,H1", false)]
+    [DataRow("parts H=H0,H1\nparts W=Lo,H", false)]
+    public void EffectPartsCannotBeSplitInEitherDeclarationOrder(string parts, bool valid)
+    {
+        string text = $$"""
+            [isa]
+            registers W:32 H:16 P:8
+            flags P Z=1
+            register-alias Lo W 0 16
+            register-alias Full W 0 32
+            {{parts}}
+            effects LOAD reads Full
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD Implied
+            """;
+
+        if (!valid)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("*Part 'H' of 'W' must be a single register.*");
+        }
+        else
+        {
+            InstructionSet set = IsaParser.Parse(text).InstructionSets["Cpu"];
+            IsaDescription description = set.Description;
+            Effects(set, 0xEA).RegistersRead.Should().Be(description.RegisterMask("Lo") | description.RegisterMask("H"));
+        }
+    }
+
+    /// <summary>
     ///  A named part can represent a register alias only when it belongs to the alias's backing register.
     /// </summary>
     /// <param name="parts">The effect part bindings.</param>

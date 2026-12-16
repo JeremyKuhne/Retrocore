@@ -12,8 +12,8 @@ namespace Retrocore.Machines.Coleco;
 /// <remarks>
 ///  <para>
 ///   As MAME's <c>printer.cpp</c> wires them, with which motor is which worked out from the firmware: port 1 drives
-///   the carriage's stepper (bits 0 to 3, MAME's M2) and the wheel's (bits 4 to 7, M3); port 2 bits 0 to 2 read the mode, 7, bit 3 is the network's receive line and bit 4 its transmit
-///   line; port 3 reads high; port 4 drives the hammer (bit 0), the ribbon (bit 1) and the platen motor (bit 2 drive,
+///   the carriage's stepper (bits 0 to 3, MAME's M2) and the wheel's (bits 4 to 7, M3); port 2 bits 0 to 2 read the
+///   mode, 7, bit 3 is the network's receive line and bit 4 its transmit line; port 3 reads high; port 4 drives the hammer (bit 0), the ribbon (bit 1) and the platen motor (bit 2 drive,
 ///   bit 3 brake), and reads the left margin (bit 4), the platen's detent (bit 5) and the wheel's home (bit 6)
 ///   switches and the self-test switch (bit 7, low to test).
 ///  </para>

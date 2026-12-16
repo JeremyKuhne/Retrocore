@@ -113,7 +113,7 @@ public sealed class AdamRoms
     public ReadOnlyMemory<byte> Printer { get; }
 
     /// <summary>
-    ///  Gets the set with only the drives asked for, for an Adam with fewer devices on its network.
+    ///  Gets the set with only the devices asked for, for an Adam with fewer devices on its network.
     /// </summary>
     /// <param name="dataPack">Whether to keep the Digital Data Pack controller's ROM.</param>
     /// <param name="disk">Whether to keep the disk drive's firmware.</param>

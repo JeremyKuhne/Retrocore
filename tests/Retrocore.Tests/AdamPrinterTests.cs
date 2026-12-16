@@ -14,9 +14,9 @@ namespace Retrocore.Tests;
 public class AdamPrinterTests
 {
     /// <summary>
-    ///  With the self-test switch held, the firmware types its test line, over and over, on the first line of the page
-    ///  (it feeds the paper half a line as it starts): an escape, which leaves a blank, then the characters from
-    ///  <c>!</c> to <c>_</c>. Ten seconds is long enough for the next line to have begun.
+    ///  With the self-test switch held, the firmware types its test pattern down the page, over and over; the page's
+    ///  first line (the paper fed half a line as the firmware starts) is an escape, which leaves a blank, then the
+    ///  characters from <c>!</c> to <c>_</c>. Ten seconds is long enough for the next line to have begun.
     /// </summary>
     [TestMethod]
     public void SelfTestTypesItsLine()

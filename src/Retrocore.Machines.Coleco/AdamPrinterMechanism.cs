@@ -26,7 +26,7 @@ namespace Retrocore.Machines.Coleco;
 ///   never fires the hammer at the space but for an escape, which leaves a blank, and on the page a blank leaves what
 ///   is under it. The platen's speed is a
 ///   guess, a half line for every <see cref="HalfLineCycles"/> E cycles it is driven, within the firmware's two-second
-///   limit. The page has a line for every two half lines, counted from where the paper was put in.
+///   limit. The page has a line for every two half lines the platen has turned since the printer was made.
 ///  </para>
 /// </remarks>
 public sealed class AdamPrinterMechanism
@@ -69,7 +69,7 @@ public sealed class AdamPrinterMechanism
     public int CarriageStep => _carriage;
 
     /// <summary>
-    ///  Gets the half lines the platen has turned since the paper was put in, to the nearest detent.
+    ///  Gets the half lines the platen has turned since the printer was made, to the nearest detent.
     /// </summary>
     public int HalfLines => (int)((_platen + (HalfLineCycles / 2)) / HalfLineCycles);
 
@@ -105,7 +105,7 @@ public sealed class AdamPrinterMechanism
 
     /// <summary>
     ///  Gets the page typed so far, as text: a line for each line of paper, a space where nothing is typed, and on
-    ///  a place typed over, the last character.
+    ///  a place typed over, the last character typed there other than a blank.
     /// </summary>
     public string Text
     {
@@ -143,8 +143,8 @@ public sealed class AdamPrinterMechanism
     /// <param name="level">Its new level.</param>
     internal void SetPhases(byte old, byte level)
     {
-        _carriage += Step(old & 0x0F, level & 0x0F);
-        _wheel = (_wheel + Step(old >> 4, level >> 4) + Wheel.Length) % Wheel.Length;
+        _carriage += PhaseStep(old & 0x0F, level & 0x0F);
+        _wheel = (_wheel + PhaseStep(old >> 4, level >> 4) + Wheel.Length) % Wheel.Length;
     }
 
     /// <summary>
@@ -170,7 +170,7 @@ public sealed class AdamPrinterMechanism
     }
 
     // A pattern rotated up one place is a step forward, down one a step back; any other change moves nothing.
-    private static int Step(int old, int phases)
+    private static int PhaseStep(int old, int phases)
     {
         if (phases == old) { return 0; }
 

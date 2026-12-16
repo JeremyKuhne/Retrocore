@@ -46,6 +46,7 @@ namespace Retrocore.Isa;
 ///   If its declared bank cannot be determined from the operand and the PC, it has no direct target.
 ///   Encodings that select postbyte or extension-word fields cannot qualify their bank.
 ///   Restart fields and multi-field forms with a relative operand cannot qualify their bank.
+///   A single PC-relative field cannot also depend on an index or base register.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
 ///   fit each set whose encodings use it, after any mnemonic-and-form override.
 ///   An explicit register alias used as an effect <c>part</c> must belong only to its backing register
@@ -797,6 +798,11 @@ public static partial class IsaParser
                 || (fields.Count > 1 && result.RelativeField >= 0)))
         {
             throw Error(number, "A bank qualifier cannot be used with a restart field or a relative field in a multi-field form.");
+        }
+
+        if (result.RelativeField >= 0 && fields.Count == 1 && (indexed || registerRelative))
+        {
+            throw Error(number, "A single relative field cannot depend on an index or base register.");
         }
 
         if (narrowOf >= 0)

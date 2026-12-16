@@ -27,6 +27,7 @@ internal static class DisassemblyExporter
         if (!result.Success) { throw new InvalidOperationException("An invalid analysis project cannot be exported."); }
         InstructionSet codes = result.InstructionSet;
         OperandFormMatcher matcher = OperandFormMatcher.Get(codes.Description);
+        HashSet<ushort> rawMnemonics = MnemonicsWithUnencodableForms(codes);
         using ValueStringBuilder source = new(result.Image.Length * EstimatedCharactersPerByte, CultureInfo.InvariantCulture);
         Dictionary<uint, string> symbols = result.SymbolMap;
         Dictionary<uint, string> comments = result.CommentMap;
@@ -67,7 +68,7 @@ internal static class DisassemblyExporter
 
             source.Append("    ");
             bool decoded = next < instructions.Length && instructions[next].Address == address;
-            if (decoded && CanRepresent(in instructions[next], codes, symbols, comments))
+            if (decoded && CanRepresent(in instructions[next], codes, rawMnemonics, symbols, comments))
             {
                 DisassembledInstruction instruction = instructions[next];
                 if (!instruction.TryFormat(formatted, out int length))
@@ -172,40 +173,45 @@ internal static class DisassemblyExporter
         return source.ToString();
     }
 
+    private static HashSet<ushort> MnemonicsWithUnencodableForms(InstructionSet codes)
+    {
+        HashSet<ushort> raw = [];
+        foreach (IsaEncoding encoding in codes.Encodings)
+        {
+            if (!raw.Contains(encoding.Mnemonic)
+                && !AssemblyCompiler.SupportsNativeForm(codes, codes.Forms[encoding.Form]))
+            {
+                raw.Add(encoding.Mnemonic);
+            }
+        }
+
+        return raw;
+    }
+
     /// <summary>
     ///  Checks whether native instruction syntax preserves both the exact encoding and annotation boundaries.
     /// </summary>
     /// <param name="instruction">The decoded instruction.</param>
     /// <param name="codes">The native assembler's canonical encoder.</param>
+    /// <param name="rawMnemonics">Mnemonics whose syntax could select an unsupported form.</param>
     /// <param name="symbols">The symbol snapshot.</param>
     /// <param name="comments">The comment snapshot.</param>
     /// <returns>Whether instruction text is safe instead of a raw-byte fallback.</returns>
     private static bool CanRepresent(
         in DisassembledInstruction instruction,
         InstructionSet codes,
+        HashSet<ushort> rawMnemonics,
         Dictionary<uint, string> symbols,
         Dictionary<uint, string> comments)
     {
         // Mnemonic/form aliases can assemble to a different opcode, such as an alternate NMOS NOP.
+        // Even a supported form's text can select an unencodable sibling of the same mnemonic.
         IsaEncoding decoded = instruction.Encoding;
-        if (!codes.TryGet(decoded.Mnemonic, decoded.Form, out int encoding) || encoding != instruction.EncodingId)
+        if (rawMnemonics.Contains(decoded.Mnemonic)
+            || !codes.TryGet(decoded.Mnemonic, decoded.Form, out int encoding)
+            || encoding != instruction.EncodingId)
         {
             return false;
-        }
-
-        OperandForm form = instruction.Form;
-        if (!AssemblyCompiler.SupportsNativeForm(codes, form)) { return false; }
-
-        if (!codes.HasOpcodePatterns)
-        {
-            for (int index = 0; index < form.FieldCount; index++)
-            {
-                if (form.Field(index) is OperandFieldKind.Relative8 or OperandFieldKind.Relative16
-                    && instruction.Field(index) > ushort.MaxValue)
-                {
-                    return false;
-                }
-            }
         }
 
         if (codes.HasOpcodePatterns && !IsExact(in instruction, codes))

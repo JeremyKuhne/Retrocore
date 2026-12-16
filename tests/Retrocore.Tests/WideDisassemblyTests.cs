@@ -528,6 +528,7 @@ public class WideDisassemblyTests
     [DataRow("rel8", "10FE", 16, 0x121000, 0x121000)]
     [DataRow("rel16", "10FDFF", 16, 0x121000, 0x121000)]
     [DataRow("rel16", "10FDFF", 24, 0x121000, 0x121000)]
+    [DataRow("rel8", "10FE", 24, 0x001000, 0x001000)]
     [DataRow("rel8", "1001", 8, 0x0010FE, 0x001001)]
     public void ExportPreservesRelativeBytesOutsideNativeGeometry(string field, string hex, int pcBits, int origin, int target)
     {
@@ -551,6 +552,72 @@ public class WideDisassemblyTests
         string data = string.Join(", ", image.Select(value => $"${value:X2}"));
         source.Should().Contain($"\n    .byte {data}\n");
 
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    /// <summary>
+    ///  The native relative emitter must not turn a low target into a branch in another bank.
+    /// </summary>
+    /// <param name="bits">The selected set's flat address width.</param>
+    /// <param name="origin">The start address of the branch.</param>
+    [TestMethod]
+    [DataRow(16, 0xFFFE)]
+    [DataRow(24, 0x010000)]
+    public void NativePlainRelativeAssemblyRequiresFlat16BitGeometry(int bits, int origin)
+    {
+        IsaDescription description = IsaParser.Parse($$"""
+            [isa]
+            address-bits 16
+            address-bits in Cpu {{bits}}
+            flow jump BRA
+            [forms]
+            Relative "{}" fields=rel8
+            [Cpu]
+            10 BRA Relative
+            """);
+
+        DisassemblyResult analysis = Disassembler.Analyze(new([0x10, 0x04], origin, description.InstructionSets["Cpu"]));
+        AssemblySource source = new($".cpu Cpu\n.org ${origin:X}\nBRA $000004\n");
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(source, analysis.Options);
+        if (bits == 16)
+        {
+            assembled.Diagnostics.Should().BeEmpty();
+            assembled.Sections[0].Bytes.ToArray().Should().Equal(0x10, 0x04);
+        }
+        else
+        {
+            assembled.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("cannot be assembled");
+        }
+    }
+
+    /// <summary>
+    ///  Native text can select a different form from the one decoded when both share operand syntax.
+    /// </summary>
+    /// <param name="cpu">The set whose encodings are available to the assembler.</param>
+    /// <param name="raw">Whether export must avoid a competing unencodable form.</param>
+    [TestMethod]
+    [DataRow("Mixed", true)]
+    [DataRow("Plain", false)]
+    public void ExportDoesNotSelectAnUnencodableSibling(string cpu, bool raw)
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            [forms]
+            Banked "{}" fields=word memory bank=dbr
+            Flat "{}" fields=word memory
+            [Mixed]
+            10 LOAD Banked
+            20 LOAD Flat
+            [Plain]
+            20 LOAD Flat
+            """);
+
+        byte[] image = [0x20, 0x34, 0x12];
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, description.InstructionSets[cpu]));
+        string source = result.ExportSource();
+        source.Should().Contain(raw ? "\n    .byte $20, $34, $12\n" : "\n    LOAD D_1234\n");
         AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
         assembled.Diagnostics.Should().BeEmpty();
         assembled.Sections[0].Bytes.ToArray().Should().Equal(image);

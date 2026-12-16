@@ -150,6 +150,43 @@ public class IsaDescriptionTests
     }
 
     /// <summary>
+    ///  A single PC-relative field cannot also depend on an unavailable index register.
+    /// </summary>
+    /// <param name="modifier">The register-dependence modifier, if any.</param>
+    /// <param name="supported">Whether the declared relative address is statically known.</param>
+    [TestMethod]
+    [DataRow("", true)]
+    [DataRow("indexed", false)]
+    [DataRow("register-relative", false)]
+    public void SingleRelativeFieldsCannotDependOnARegister(string modifier, bool supported)
+    {
+        string text = $$"""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            flow jump JMP
+            [forms]
+            Relative "{}" fields=rel8 bank=pbr {{modifier}}
+            Implied ""
+            [Cpu]
+            10 JMP Relative
+            20 NOP Implied
+            """;
+
+        if (supported)
+        {
+            InstructionSet set = IsaParser.Parse(text).InstructionSets["Cpu"];
+            DisassemblyResult result = Disassembler.Analyze(new([0x10, 0x01, 0x20, 0x20], 0x120000, set));
+            result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x120000u, 0x120003u);
+        }
+        else
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("Line 6:*relative field*register*");
+        }
+    }
+
+    /// <summary>
     ///  A mode-dependent form cannot set the fixed narrowing threshold for another set.
     /// </summary>
     /// <param name="wide">The field kind of the wider form.</param>

@@ -176,8 +176,9 @@ public sealed class DisassemblyResult
     ///  Exports annotated native source with byte fallbacks for noncanonical encodings.
     /// </summary>
     /// <remarks>
-    ///  Bank-qualified forms, plain relative operands outside the native 16-bit encoder's range or wrap,
-    ///  and unsupported field layouts remain bytes until native assembly supports them.
+    ///  Bank-qualified forms, plain relative operands outside the native 16-bit geometry, and unsupported
+    ///  field layouts remain bytes. If a mnemonic has any unencodable form, its other forms also remain
+    ///  bytes because native operand matching could select the unsupported form.
     /// </remarks>
     /// <returns>Source that round-trips with <see cref="Options"/>.</returns>
     public string ExportSource() => DisassemblyExporter.Export(this);

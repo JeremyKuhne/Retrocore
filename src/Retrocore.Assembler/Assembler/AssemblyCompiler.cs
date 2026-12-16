@@ -1139,16 +1139,17 @@ internal static partial class AssemblyCompiler
     {
         if (form.IsBankQualified || form.ReverseFields) { return false; }
 
-        foreach (OperandFieldKind field in form.Fields)
+        for (int index = 0; index < form.FieldCount; index++)
         {
+            OperandFieldKind field = form.Field(index);
             if (codes.HasOpcodePatterns)
             {
                 if (!OperandForm.IsPatternField(field) && field != OperandFieldKind.Word) { return false; }
             }
             else if (field is OperandFieldKind.Relative8 or OperandFieldKind.Relative16)
             {
-                // The native relative emitter computes the displacement modulo 64 KiB.
-                if (codes.PcWrapBits < 16 || codes.PcWrapBits < codes.AddressBits) { return false; }
+                // The native relative emitter uses a 16-bit target and computes the displacement modulo 64 KiB.
+                if (codes.AddressBits != 16 || codes.PcWrapBits != 16) { return false; }
             }
             else if (OperandForm.IsPostbyte(field))
             {

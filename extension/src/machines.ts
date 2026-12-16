@@ -1075,7 +1075,7 @@ export const machines: readonly Machine[] = [
         choices: []
     },
     // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
-    // and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
+    // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
     {
         id: "lisa",
         label: "Apple Lisa 2",

@@ -194,6 +194,33 @@ internal sealed class EffectRegisterMap
                 break;
             }
         }
+
+        CheckPartCoverage(registers, aliases);
+    }
+
+    private void CheckPartCoverage(IReadOnlyList<IsaRegister> registers, IReadOnlyList<IsaRegisterAlias> aliases)
+    {
+        foreach (IsaRegister register in registers)
+        {
+            uint parts = Mask(register.Name);
+            uint described = 0;
+            int bits = 0, line = 0;
+            foreach (IsaRegisterAlias alias in aliases)
+            {
+                if (alias.Register != register.Name) { continue; }
+                int part = Names.IndexOf(alias.Name);
+                if (part < 0 || (parts & (1u << part)) == 0) { continue; }
+                described |= 1u << part;
+                bits += alias.Bits;
+                line = alias.Line;
+            }
+
+            // Explicit parts have already been checked for overlap. Legacy unsized parts remain valid.
+            if (described != 0 && described == parts && bits != register.Bits)
+            {
+                throw new FormatException($"Line {line}: Explicit effect-register parts do not cover the whole register '{register.Name}'.");
+            }
+        }
     }
 
     private void CheckPartOverlap(IsaRegisterAlias alias, uint whole, IReadOnlyList<IsaRegisterAlias> aliases)

@@ -50,12 +50,13 @@ namespace Retrocore.Isa;
 ///   A postbyte must be the only operand field, follow a contiguous byte opcode, and use at most 16 address bits.
 ///   Encodings that select postbyte or extension-word fields cannot qualify their bank.
 ///   Restart fields and multi-field forms with a relative operand cannot qualify their bank.
-///   A single PC-relative field cannot also depend on an index or base register.
+///   A leading PC-relative target cannot also depend on an index or base register.
 ///   Bank qualifiers and address roles cannot conflict, and signature and mode-dependent fields do not name addresses.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
 ///   fit each set whose encodings use it, after any mnemonic-and-form override.
 ///   An explicit register alias used as an effect <c>part</c> must belong only to its backing register
-///   and must not overlap another explicit part of that register.
+///   and must not overlap another explicit part of that register. A fully sized partition must cover the whole
+///   register.
 ///  </para>
 /// </remarks>
 public static partial class IsaParser
@@ -823,9 +824,9 @@ public static partial class IsaParser
             throw Error(number, "A bank qualifier cannot be used with a restart field or a relative field in a multi-field form.");
         }
 
-        if (result.RelativeField >= 0 && fields.Count == 1 && (indexed || registerRelative))
+        if (result.RelativeField == 0 && (indexed || registerRelative))
         {
-            throw Error(number, "A single relative field cannot depend on an index or base register.");
+            throw Error(number, "A leading relative field cannot depend on an index or base register.");
         }
 
         if ((role != OperandRole.None || result.IsBankQualified || indexed || registerRelative)

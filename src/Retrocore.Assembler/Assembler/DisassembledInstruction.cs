@@ -279,9 +279,9 @@ public readonly struct DisassembledInstruction
     }
 
     // The first ext field that refers to an address of a kind, or -1.
-    private int ExtendedField(OperandForm form, ExtensionReference reference)
+    private int ExtendedField(OperandForm form, ExtensionReference reference, int firstField)
     {
-        for (int index = 0; index < form.FieldCount; index++)
+        for (int index = firstField; index < form.FieldCount; index++)
         {
             if (GetExtensionReference(index) == reference) { return index; }
         }
@@ -380,20 +380,27 @@ public readonly struct DisassembledInstruction
 
     private uint? GetRelativeTarget()
     {
-        int field = RelativeTargetField(Form);
+        int field = RelativeTargetField(Form, firstField: 0);
         return field >= 0 ? Field(field) : null;
     }
 
-    private int RelativeTargetField(OperandForm form)
+    private int RelativeTargetField(OperandForm form, int firstField)
     {
-        if (form.RelativeField >= 0) { return form.RelativeField; }
+        if (form.RelativeField >= firstField) { return form.RelativeField; }
+        if (form.RelativeField >= 0)
+        {
+            for (int field = firstField; field < form.FieldCount; field++)
+            {
+                if (form.Field(field) is OperandFieldKind.Relative8 or OperandFieldKind.Relative16) { return field; }
+            }
+        }
 
         if (InstructionSet.HasOpcodePatterns)
         {
-            return ExtendedField(form, ExtensionReference.Target);
+            return ExtendedField(form, ExtensionReference.Target, firstField);
         }
 
-        return PostbyteReference == PostbyteReference.Target ? 0 : -1;
+        return firstField == 0 && PostbyteReference == PostbyteReference.Target ? 0 : -1;
     }
 
     /// <summary>
@@ -410,13 +417,12 @@ public readonly struct DisassembledInstruction
         }
 
         OperandForm form = Form;
-        int relative = RelativeTargetField(form);
+        int firstField = form.Role == OperandRole.Pointer ? 1 : 0;
+        int relative = RelativeTargetField(form, firstField);
         if (relative < 0)
         {
-            return (AbsoluteTarget(form, out targetField) ?? Encoding.FixedTarget) & InstructionSet.AddressMask;
+            return (AbsoluteTarget(form, firstField, out targetField) ?? Encoding.FixedTarget) & InstructionSet.AddressMask;
         }
-
-        if (form.RelativeField == 0 && form.Role == OperandRole.Pointer) { return null; }
 
         uint address = Field(relative);
         uint? target = form.AddressBank switch
@@ -431,13 +437,13 @@ public readonly struct DisassembledInstruction
     }
 
     // An absolute jump, call or branch to an encoded address, or a restart's fixed one.
-    private uint? AbsoluteTarget(OperandForm form, out int targetField)
+    private uint? AbsoluteTarget(OperandForm form, int firstField, out int targetField)
     {
         targetField = -1;
         if (InstructionSet.HasOpcodePatterns)
         {
             // A jump or call to an absolute address, such as the 68000's JMP [$FC0000].
-            int absolute = ExtendedField(form, ExtensionReference.Address);
+            int absolute = ExtendedField(form, ExtensionReference.Address, firstField);
             if (absolute >= 0)
             {
                 targetField = absolute;

@@ -233,6 +233,47 @@ public class InstructionEffectsTests
     }
 
     /// <summary>
+    ///  A fully specified partition cannot omit bytes of the register it represents.
+    /// </summary>
+    /// <param name="register">The full-width name used by the effects.</param>
+    /// <param name="complete">Whether every bit of the backing register is covered.</param>
+    [TestMethod]
+    [DataRow("Full", false)]
+    [DataRow("W", false)]
+    [DataRow("Full", true)]
+    public void FullySizedEffectPartsMustCoverTheirRegister(string register, bool complete)
+    {
+        string parts = complete ? "register-alias Hi W 16 8\nparts W=Lo,Mid,Hi" : "parts W=Lo,Mid";
+        string text = $$"""
+            [isa]
+            registers W:24 P:8
+            flags P Z=1
+            register-alias Lo W 0 8
+            register-alias Mid W 8 8
+            register-alias Full W 0 24
+            {{parts}}
+            effects LOAD reads {{register}}
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD Implied
+            """;
+
+        if (!complete)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("*effect-register parts*cover*'W'*");
+        }
+        else
+        {
+            InstructionSet set = IsaParser.Parse(text).InstructionSets["Cpu"];
+            IsaDescription description = set.Description;
+            Effects(set, 0xEA).RegistersRead.Should().Be(
+                description.RegisterMask("Lo") | description.RegisterMask("Mid") | description.RegisterMask("Hi"));
+        }
+    }
+
+    /// <summary>
     ///  A named part can represent a register alias only when it belongs to the alias's backing register.
     /// </summary>
     /// <param name="parts">The effect part bindings.</param>

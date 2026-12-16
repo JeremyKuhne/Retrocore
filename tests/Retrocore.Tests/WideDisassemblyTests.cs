@@ -964,23 +964,26 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  A codec operand keeps its write reference even if a separate branch targets the same address.
+    ///  A codec operand keeps its data or pointer-fetch reference when a separate branch uses the same address.
     /// </summary>
-    /// <param name="address">The low byte of the separate write address.</param>
+    /// <param name="address">The low byte of the separate reference address.</param>
+    /// <param name="role">The role of the leading codec operand.</param>
+    /// <param name="kind">The kind of reference to that operand.</param>
     [TestMethod]
-    [DataRow((byte)0x07)]
-    [DataRow((byte)0x09)]
-    public void ExtensionWriteAndBranchCanNameTheSameAddress(byte address)
+    [DataRow((byte)0x07, "", DisassemblyReferenceKind.Write)]
+    [DataRow((byte)0x09, "", DisassemblyReferenceKind.Write)]
+    [DataRow((byte)0x07, "pointer", DisassemblyReferenceKind.Read)]
+    public void ExtensionReferenceAndBranchCanNameTheSameAddress(byte address, string role, DisassemblyReferenceKind kind)
     {
         InstructionSet set = IsaParser.Parse(
-            """
+            $$"""
             [isa]
             endian big
             address-bits 24
             flow branch TEST
             access write TEST
             [forms]
-            Mixed "{},{}" fields=ext,rel8
+            Mixed "{},{}" fields=ext,rel8 {{role}}
             [Cpu]
             0100_1110_11mmmmmm TEST Mixed $1=m:all.w
             """,
@@ -990,8 +993,37 @@ public class WideDisassemblyTests
         result.References.Should().BeEquivalentTo(
         [
             new DisassemblyReference(0x1000, 0x1007, DisassemblyReferenceKind.Branch),
-            new DisassemblyReference(0x1000, 0x1000u + address, DisassemblyReferenceKind.Write)
+            new DisassemblyReference(0x1000, 0x1000u + address, kind)
         ]);
+    }
+
+    /// <summary>
+    ///  A leading codec operand marked as a pointer describes a fetch, never the direct destination.
+    /// </summary>
+    /// <param name="flow">The transfer's declared flow kind.</param>
+    /// <param name="kind">How analysis reports the pointer fetch.</param>
+    [TestMethod]
+    [DataRow("jump", DisassemblyReferenceKind.Read)]
+    [DataRow("indirect-jump", DisassemblyReferenceKind.IndirectJump)]
+    public void ExtensionPointersDoNotBecomeDirectTargets(string flow, DisassemblyReferenceKind kind)
+    {
+        InstructionSet set = IsaParser.Parse(
+            $$"""
+            [isa]
+            endian big
+            address-bits 24
+            flow {{flow}} TEST
+            access write TEST
+            [forms]
+            Pointer "{}" fields=ext pointer
+            [Cpu]
+            0100_1110_11mmmmmm TEST Pointer $1=m:all.w
+            """,
+            extensions: _ => M68000ExtensionCodec.Instance).InstructionSets["Cpu"];
+
+        DisassemblyResult result = Disassembler.Analyze(new([0x4E, 0xF8, 0x10, 0x07], 0x1000, set));
+        result.Instructions.Should().ContainSingle().Which.DirectTarget.Should().BeNull();
+        result.References.Should().Equal(new DisassemblyReference(0x1000, 0x1007, kind));
     }
 
     /// <summary>

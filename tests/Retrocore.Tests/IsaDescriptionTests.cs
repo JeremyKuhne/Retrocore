@@ -242,6 +242,42 @@ public class IsaDescriptionTests
     }
 
     /// <summary>
+    ///  An indexed address can precede a separate relative target, but cannot itself supply one.
+    /// </summary>
+    /// <param name="leadingRelative">Whether the first field is the relative target.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void IndexedOperandsCannotSupplyTheLeadingRelativeTarget(bool leadingRelative)
+    {
+        string fields = leadingRelative ? "\"{},X,#{}\" fields=rel8,long" : "\"{},X,{}\" fields=byte,rel8";
+        string text = $$"""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            flow jump JMP
+            [forms]
+            Relative {{fields}} memory indexed
+            Implied ""
+            [Cpu]
+            10 JMP Relative
+            20 NOP Implied
+            """;
+
+        if (leadingRelative)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("Line 6:*relative field*register*");
+        }
+        else
+        {
+            InstructionSet set = IsaParser.Parse(text).InstructionSets["Cpu"];
+            DisassemblyResult result = Disassembler.Analyze(new([0x10, 0x42, 0x01, 0x20, 0x20], 0x120000, set));
+            result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x120000u, 0x120004u);
+        }
+    }
+
+    /// <summary>
     ///  A mode-dependent form cannot set the fixed narrowing threshold for another set.
     /// </summary>
     /// <param name="wide">The field kind of the wider form.</param>

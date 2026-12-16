@@ -631,7 +631,7 @@ internal sealed class AnalysisEngine
             {
                 AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.IndirectJump);
             }
-            else if (reference == PostbyteReference.Pointer)
+            else if (reference == PostbyteReference.Pointer || form.Role == OperandRole.Pointer)
             {
                 AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);
             }
@@ -705,6 +705,14 @@ internal sealed class AnalysisEngine
             }
 
             uint address = instruction.Field(index) & _set.AddressMask;
+            if (index == 0 && form.Role == OperandRole.Pointer)
+            {
+                AddReference(instruction.Address, address, instruction.Flow == DisassemblyFlow.IndirectJump
+                    ? DisassemblyReferenceKind.IndirectJump : DisassemblyReferenceKind.Read);
+
+                continue;
+            }
+
             DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
             {
                 MemoryAccess.Write => DisassemblyReferenceKind.Write,

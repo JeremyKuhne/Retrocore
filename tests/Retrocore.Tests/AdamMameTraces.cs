@@ -60,13 +60,15 @@ internal static class AdamMameTraces
     ///  MAME's visible area of 280 × 216 dots.
     /// </summary>
     /// <param name="seconds">The emulated seconds to run.</param>
+    /// <param name="text">Text to type with MAME's natural keyboard, or null for none.</param>
+    /// <param name="typeAt">The emulated second to start typing at.</param>
     /// <returns>The screen.</returns>
-    public static PngImage Screen(double seconds)
+    public static PngImage Screen(double seconds, string? text = null, double typeAt = 10)
     {
         string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
         {
-            Run(work, ":u1", seconds, Path.Join(work, "trace.log"), snapshot: true, onlyKeyboard: true);
+            Run(work, ":u1", seconds, Path.Join(work, "trace.log"), snapshot: true, onlyKeyboard: true, text, typeAt);
             string[] snapshots = Directory.GetFiles(work, "*.png", SearchOption.AllDirectories);
             snapshots.Should().ContainSingle("the Lua script takes one snapshot");
             return PngImage.Load(snapshots[0]);
@@ -84,7 +86,7 @@ internal static class AdamMameTraces
         try
         {
             string output = Path.Join(work, "trace.log");
-            Run(work, cpu, seconds, output, snapshot: false, onlyKeyboard);
+            Run(work, cpu, seconds, output, snapshot: false, onlyKeyboard, text: null, typeAt: 0);
             File.Exists(output).Should().BeTrue("the Lua script traces");
             return File.ReadAllLines(output);
         }
@@ -95,7 +97,15 @@ internal static class AdamMameTraces
     }
 
     // Runs MAME with the Lua script, leaving its trace or snapshot in the work folder.
-    private static void Run(string work, string cpu, double seconds, string output, bool snapshot, bool onlyKeyboard)
+    private static void Run(
+        string work,
+        string cpu,
+        double seconds,
+        string output,
+        bool snapshot,
+        bool onlyKeyboard,
+        string? text,
+        double typeAt)
     {
         ColecoMameTraces.SkipWithoutMame();
         string extract = ColecoMameTraces.Directory ?? throw new InvalidOperationException("RETROCORE_COLECO_ROMS is not set.");
@@ -131,6 +141,12 @@ internal static class AdamMameTraces
         start.Environment["RETRO_END"] = seconds.ToString(CultureInfo.InvariantCulture);
         start.Environment["RETRO_OUT"] = output;
         if (snapshot) { start.Environment["RETRO_SNAPSHOT"] = "1"; }
+        if (text is not null)
+        {
+            start.Environment["RETRO_TYPE"] = text;
+            start.Environment["RETRO_TYPE_AT"] = typeAt.ToString(CultureInfo.InvariantCulture);
+        }
+
         using Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start.");
         process.StandardOutput.ReadToEnd();
         process.WaitForExit(300_000).Should().BeTrue("MAME finishes");
@@ -217,23 +233,18 @@ internal static class AdamMameTraces
     ///  them.
     /// </summary>
     /// <returns>The ROMs.</returns>
-    public static AdamRoms LoadAdamRomsOrSkip()
+    public static AdamRoms LoadAdamRomsOrSkip() => AdamRoms.Load(RomDirectoryOrSkip());
+
+    /// <summary>
+    ///  Gets the folder MAME's <c>adam</c> and <c>adam_kb</c> sets are unzipped in, or ends the test inconclusive
+    ///  without them.
+    /// </summary>
+    /// <returns>The folder.</returns>
+    public static string RomDirectoryOrSkip()
     {
-        byte[] Rom(string set, string file) => LoadRomOrSkip(set, file);
-
-        byte[] smartWriter =
-        [
-            .. Rom("adam", "alf @1 rev 57 e3d5.u8"),
-            .. Rom("adam", "alf @2 rev 57 ae6a.u20"),
-            .. Rom("adam", "alf @3 rev 57 8534.u21")
-        ];
-
-        return new(
-            Rom("adam", "os7.u2"),
-            smartWriter,
-            Rom("adam", "eos 6 rev 57 08dd.u22"),
-            Rom("adam", "master rev a 174b.u6"),
-            Rom("adam_kb", "keyboard.u2"));
+        LoadRomOrSkip("adam", "os7.u2");
+        LoadRomOrSkip("adam_kb", "keyboard.u2");
+        return ColecoMameTraces.Directory ?? throw new InvalidOperationException("The dumps were found without a folder.");
     }
 
     /// <summary>

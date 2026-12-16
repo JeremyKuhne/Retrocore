@@ -110,6 +110,11 @@ internal static class DebugMachines
     internal const string ColecoVision = "colecovision";
 
     /// <summary>
+    ///  The Coleco Adam, with its keyboard and, from the launch, a cartridge.
+    /// </summary>
+    internal const string Adam = "adam";
+
+    /// <summary>
     ///  Gets the machine a launch names.
     /// </summary>
     /// <param name="machine">The launch's <c>machine</c> value.</param>
@@ -135,11 +140,12 @@ internal static class DebugMachines
         Atari => Atari,
         Lisa => Lisa,
         ColecoVision => ColecoVision,
+        Adam => Adam,
         null => throw new ArgumentException($"machine is required, such as \"{Apple2}\", \"{Apple3}\", \"{Trs80Model1}\" or \"{Coco}\"."),
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
-                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\" "
-                + $"and \"{ColecoVision}\".")
+                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
+                + $"\"{ColecoVision}\" and \"{Adam}\".")
     };
 }

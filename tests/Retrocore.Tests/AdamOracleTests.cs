@@ -47,6 +47,35 @@ public class AdamOracleTests
 
         AdamMachine machine = MameStart(roms);
         machine.Run((ulong)(10.0 * ColecoTiming.ClockHertz));
+        ShouldShow(machine, expected);
+    }
+
+    /// <summary>
+    ///  Typed into SmartWriter ten seconds from power-on, a line with capitals, digits and symbols shows as in MAME,
+    ///  typed with its natural keyboard.
+    /// </summary>
+    [TestMethod]
+    public void TypingMatchesMame()
+    {
+        const string Text = "Hello, Adam! 1+2=3; (x) \"ok\"?";
+        AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip();
+        PngImage expected = AdamMameTraces.Screen(20, Text, typeAt: 10);
+
+        AdamMachine machine = MameStart(roms);
+        machine.Run((ulong)(10.0 * ColecoTiming.ClockHertz));
+        foreach (char c in Text)
+        {
+            machine.Bus.Typing.Type(c).Should().BeTrue();
+        }
+
+        machine.Run((ulong)(10.0 * ColecoTiming.ClockHertz));
+        machine.Bus.Typing.Pending.Should().Be(0);
+        ShouldShow(machine, expected);
+    }
+
+    // Compares the screen with MAME's snapshot, dot for dot.
+    private static void ShouldShow(AdamMachine machine, PngImage expected)
+    {
         Tms9918 video = machine.Bus.Video;
         expected.Width.Should().Be(video.Width);
         expected.Height.Should().Be(video.Height);

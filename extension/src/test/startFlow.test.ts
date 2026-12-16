@@ -82,6 +82,9 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });
     assert.equal(game.cartridge, "game.col");
     assert.equal(game.basicCartridge, undefined, "the ColecoVision has no BASIC to take out");
+    assert.deepEqual(kinds("adam"), ["machine", "source", "program", "cartridge"], "the Adam runs SmartWriter and cartridges");
+    const adamGame = setupConfiguration({ machineId: "adam", kind: "cartridge", path: "game.col", options: {} });
+    assert.deepEqual([adamGame.cartridge, adamGame.basicCartridge], ["game.col", undefined]);
     for (const id of ["atari800", "atari400"]) {
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "executable", "cartridge", "disk", "tape"]);
     }
@@ -177,7 +180,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 36);
+    assert.equal(machines.length, 37);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {

@@ -83,6 +83,9 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_colecoSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
+    private static readonly MachineChoice s_adamSound = new("sound", "Sound",
+        [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_petSound = new("sound", "Sound",
         [new("On", "speaker", "The VIA's CB2, as a speaker on the user port plays it"), new("Off", "off")], "speaker");
 
@@ -384,6 +387,9 @@ internal static class MachineCatalog
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
+        new("adam", "Coleco Adam",
+            "Z80 at 3.58 MHz, 64 KB, the TMS9928A's 256x192 screen, the SN76489A, a keyboard and SmartWriter",
+            Options(("machine", "adam")), [s_adamSound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
@@ -431,6 +437,7 @@ internal static class MachineCatalog
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["lisa"] = new(["image", "dc42"], [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
+        ["adam"] = new([], [], ["col", "rom", "bin"], []),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
@@ -531,11 +538,13 @@ internal static class MachineCatalog
 
         if (media.Cartridges.Count != 0)
         {
-            // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's.
+            // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's;
+            // the ColecoVision's and the Adam's slot is their games'.
             string detail = kind switch
             {
                 "vic20" or "c64" => "Plugs it into the expansion port; one that starts itself runs at power-on",
                 "colecovision" => "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once",
+                "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
                 _ => "Plugs it into the left slot in place of BASIC",
             };
 
@@ -570,7 +579,8 @@ internal static class MachineCatalog
     ///  Gets the launch configuration that starts a machine with a file, as the extension's <c>setupConfiguration</c>
     ///  makes it: a disk goes in its <c>diskOption</c>, the first of <c>disks</c> unless a machine says otherwise,
     ///  which a BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's cartridge goes
-    ///  in the expansion port beside BASIC, and an Atari's takes BASIC's slot (<c>basicCartridge: "none"</c>).
+    ///  in the expansion port beside BASIC, a ColecoVision's or Adam's in its slot, and an Atari's takes BASIC's slot
+    ///  (<c>basicCartridge: "none"</c>).
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="kind">What it starts with.</param>
@@ -617,7 +627,7 @@ internal static class MachineCatalog
                 break;
             case StartKind.Cartridge:
                 configuration["cartridge"] = path;
-                if (family is not ("vic20" or "c64" or "colecovision")) { configuration["basicCartridge"] = "none"; }
+                if (family is not ("vic20" or "c64" or "colecovision" or "adam")) { configuration["basicCartridge"] = "none"; }
                 break;
         }
 

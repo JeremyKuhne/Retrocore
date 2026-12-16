@@ -686,7 +686,7 @@ in this repository.
    AdamKeyboardPins) follows MAME 0.289's src/mame/coleco/adam.cpp (the MIOC's memory and I/O maps, the ADAMnet
    port's network reset and EOS enable, the master 6801's ports and its DMA strobes, game and computer reset),
    src/devices/bus/adamnet/adamnet.cpp (the network's wired-AND line and reset) and src/devices/bus/adamnet/kb.cpp
-   (the keyboard 6801's ports and matrix).
+   (the keyboard 6801's ports, its matrix and the keys' names and characters, in AdamKey and AdamTyping).
 
    BSD-3-Clause License
 

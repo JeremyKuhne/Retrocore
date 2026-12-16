@@ -111,6 +111,7 @@ public sealed partial class DesktopStartMediaTests
         Choice("c64", StartKind.Cartridge).Detail.Should().Be("Plugs it into the expansion port; one that starts itself runs at power-on");
         Choice("colecovision", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once");
         Choice("atari800", StartKind.Cartridge).Detail.Should().Be("Plugs it into the left slot in place of BASIC");
+        Choice("adam", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot and starts it, as the cartridge reset switch does");
         Choice("c64", StartKind.Tape).Detail.Should().Be("Puts it in the Datasette, with PLAY down");
         Choice("coco2", StartKind.Tape).Detail.Should().Be("Puts it in the cassette player");
         Choice("vic20", StartKind.Disk).Detail.Should().Be("Puts it in a 1541 on the serial bus as device 8");
@@ -157,6 +158,9 @@ public sealed partial class DesktopStartMediaTests
 
         Started("tandy102", StartKind.Disk, "/disks/work.pdd2")
             .Should().Be("tpdd=/disks/work.pdd2");
+
+        Started("adam", StartKind.Cartridge, "/carts/game.col")
+            .Should().Be("cartridge=/carts/game.col");
 
         Started("atari400", StartKind.Cartridge, "/carts/star.rom")
             .Should().Be("cartridge=/carts/star.rom; basicCartridge=none");
@@ -259,12 +263,13 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // The Lisa and the ColecoVision are built from MAME's dumps, which CI has none of; the debugger tests'
+            // The Lisa, the ColecoVision and the Adam are built from MAME's dumps, which CI has none of; the debugger tests'
             // synthetic chips stand in.
             string? romFolder = family switch
             {
                 "lisa" => LisaDebugTargetTests.RomFolder(),
                 "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
+                "adam" => AdamDebugTargetTests.RomFolder(),
                 _ => null
             };
 

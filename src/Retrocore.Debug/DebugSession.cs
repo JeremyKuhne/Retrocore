@@ -1218,6 +1218,7 @@ internal sealed partial class DebugSession
             DebugMachines.Atari => LaunchAtari(args, loads),
             DebugMachines.Lisa => LaunchLisa(args),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
+            DebugMachines.Adam => AdamDebugTarget.Launch(args),
             _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
         };
 

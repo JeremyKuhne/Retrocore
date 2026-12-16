@@ -33,9 +33,10 @@ Jeremy's standing rule (2026-12-16): implement from documentation first, not by 
    operating system and subsystems manuals, the protocol specifications and the PROM dumps' contents, all in the
    plans repository (phase 0). The design records which section, page or schematic sheet each behavior comes from.
 2. **Permissive emulators are read only afterwards.** Once a part is designed and its tests written from the
-   documents, ContrAlto 2's and MAME's BSD-3 code for that part may be read to check it. A part checked that way
-   credits them, whether or not it changed: a THIRD-PARTY-NOTICES entry and a remark on the class, as MAME is
-   credited elsewhere in Retrocore, saying what was compared. Nothing is translated from them line by line.
+   documents, ContrAlto 2's and MAME's BSD-3 code for that part may be read to check it. Where the code teaches
+   something the documents don't cover and the implementation uses it, that is credited: a THIRD-PARTY-NOTICES entry
+   and a remark on the class saying what came from it, as MAME is credited elsewhere in Retrocore. Confirming what
+   the documents already say is fact checking and needs no credit. Nothing is ported or translated.
 3. **Copyleft code is never read.** GPL, AGPL and LGPL sources (ContrAlto 1, LCM+L's IFS, MAME's `alto2.cpp` driver)
    are not opened while designing or implementing, and nothing is taken from them. They may only be run as separate
    programs (an oracle, a server) and compared by what they do.
@@ -101,8 +102,8 @@ code.
 | The *Alto Hardware Manual* (May 1979 and August 1976), the *Alto Operating System Reference Manual*, the *Alto Software Reference*, the *Alto Subsystems* manual and catalog, the *Alto User's Handbook*, the maintenance bulletins, the BitBLT memo, the Pup, boot and CopyDisk protocol specifications, the TriCon and Orbit documents, and the Alto I, Alto II and XM schematics (Bitsavers, `pdf/xerox/alto`) | Xerox's copyright | The design's source: facts and names, as with every machine's manuals. Copies in the plans repository. |
 | The PROM dumps (Bitsavers) | Xerox's | Checked against, never committed. |
 | Xerox's microcode sources (`AltoIICode3.mu`, `AltoCode24.mu`, `AltoConsts23.mu`, on Bitsavers and in the Computer History Museum's Alto archive) | Xerox's; the Museum's archive is offered for non-commercial use. Not an open license | Names only, kept in the plans repository for checking the SDK source's historical names, as Apple's and Coleco's listings are; never imported or quoted. |
-| ContrAlto 2 (`github.com/jdersch/Contralto2`, C#) | BSD-3-Clause (Living Computers: Museum+Labs and Josh Dersch), in each file's header or, for the 8 of 83 C# files without one, the repository's LICENSE | An oracle run as a program. Its code may be read to check a part after that part's design, and is credited wherever it was read. Its `.mu`, ROM and disk image files are Xerox's, not BSD. |
-| MAME `src/devices/cpu/alto2/*` and `src/devices/machine/diablo_hd.*` | BSD-3-Clause, every file (Juergen Buchmueller) | As ContrAlto 2's code: read after the design to check, credited wherever it was read. |
+| ContrAlto 2 (`github.com/jdersch/Contralto2`, C#) | BSD-3-Clause (Living Computers: Museum+Labs and Josh Dersch), in each file's header or, for the 8 of 83 C# files without one, the repository's LICENSE | An oracle run as a program. Its code may be read to check a part after that part's design, and is credited for what it teaches beyond the documents. Its `.mu`, ROM and disk image files are Xerox's, not BSD. |
+| MAME `src/devices/cpu/alto2/*` and `src/devices/machine/diablo_hd.*` | BSD-3-Clause, every file (Juergen Buchmueller) | As ContrAlto 2's code: read after the design to check, credited for what it teaches beyond the documents. |
 | MAME `src/mame/xerox/alto2.cpp` (the `alto2` driver) | **GPL-2.0+** | Never read. MAME as a whole runs as an oracle program. |
 | ContrAlto 1 (`github.com/livingcomputermuseum/ContrAlto`) | AGPL-3.0 | Never read; ContrAlto 2 replaces it. |
 | LCM+L's IFS (`github.com/livingcomputermuseum/IFS`), Pup file, boot and gateway services | AGPL-3.0 | Never read. Run as a separate server for the Ethernet's tests. |

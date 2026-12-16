@@ -2,25 +2,42 @@
 
 ## Reference material first, and license exposure
 
-Retrocore is MIT-licensed, and nothing may go into it that would need that license to change. Every machine, chip,
-device, format and ROM source is designed from reference material first:
+Retrocore is MIT-licensed, and nothing may go into it that would need that license to change. New machines, chips,
+devices, formats and ROM sources, and parts being reworked, are designed from reference material first.
+[XeroxAlto.md](docs/backlog/XeroxAlto.md#how-it-is-designed) is a worked example.
 
-- **The primary source is the documentation**: the maker's manuals, data sheets, schematics and technical
-  references, published specifications, and the dumps' own contents. Design each part and write its tests from
-  these, and record in the code or the plan which document, section or sheet each behavior comes from. A backlog
-  plan names the documents and puts copies in the private `plans` repository (`RetroCore/assets/docs/<machine>`)
-  before implementation starts.
-- **Permissively licensed emulators come second** (MIT, BSD, zlib, Apache; check the license of every file read,
-  such as MAME's `// license:` line, not just the repository's). Read one only after the part's documentation-based
-  design and tests exist, to check them or to settle what the documents leave open. Don't port or translate it. A
-  part checked against one credits it, whether or not anything changed: a THIRD-PARTY-NOTICES entry and a remark on
-  the class saying what was compared.
-- **Copyleft code is never read**: GPL, AGPL and LGPL sources, and any file whose license is unclear. Don't open,
-  quote, port or paraphrase it, even for facts. It may only be run as a separate program, as a trace oracle or a
-  server, and compared by behavior. If copyleft code was read by mistake, say so in the change, and take the facts
-  again from the documents.
-- **Vendor listings and sources** (Xerox's microcode, Apple's and Coleco's listings) give names and facts only, as
-  [ConvertingSources.md](docs/ConvertingSources.md) says, and stay out of the repository.
+- **The documentation is the primary source**: the maker's manuals, data sheets, schematics and technical
+  references, published specifications, articles and books the plan lists, and the dumps' contents (read, never
+  committed). Design each part and write its tests from these, and record in the code or the plan which document,
+  section or sheet each behavior comes from. A backlog plan names the documents and copies them into the private
+  `plans` repository (`RetroCore/assets/docs/<folder>`) before implementation starts; without access to it, record
+  what is missing and ask the owner. Where no documentation exists (homebrew boards, undocumented behavior), say so
+  in the plan and ask the owner before going to an emulator for it.
+- **Permissively licensed emulators come second**: code under MIT, BSD-2-Clause, BSD-3-Clause, ISC or zlib. Any
+  other license, including custom ones, is not read until the owner decides. Check a file's license from its first
+  lines only (MAME gives one per file: `head -3` or a search for `// license:`; a file with no license line of its
+  own falls under its repository's LICENSE), and stop there unless it is on that list. Read a permissive emulator
+  only after the part's documentation-based design and tests exist, to check them or to settle what the documents
+  leave open, and never port or translate it. Running any emulator as a program, as an oracle, is allowed at any
+  time; where it and the documents differ, the documents decide.
+- **Attribution follows what was learned.** When a permissive source taught something the reference material does
+  not cover, and the implementation uses it, credit it: a THIRD-PARTY-NOTICES entry in the shape of the existing
+  MAME ones (entry 15: the version or commit, the files, what was taken, the holders and the license text), and a
+  remark on the class or source file saying what came from it. Reading code only to confirm what the documents
+  already say is fact checking, and needs no credit.
+- **Copyleft code is never read**: GPL, AGPL and LGPL sources. Don't open, quote, port or paraphrase them, even for
+  facts, and don't take facts from summaries, comments or search snippets of them. They may only be run as separate
+  programs (an oracle, a server) and compared by behavior; copyleft test programs and data may be run unmodified as
+  test inputs fetched outside the repository, as the FUSE, ZEXALL and Klaus Dormann tests are. If copyleft code was
+  read by mistake, say so in the change, and have the facts taken again from the documents by an agent that hasn't
+  seen it; what the documents don't settle stays open for the owner.
+- **Existing work stays as it is.** Code that already follows MAME's BSD-3 sources keeps its credits. A class that
+  says it takes something from an emulator but has no THIRD-PARTY-NOTICES entry gets one when it is next changed.
+- **Vendor listings and sources** used for checking (Xerox's microcode, Apple's and Coleco's listings) give names and
+  facts only and stay out of the repository, as [ConvertingSources.md](docs/ConvertingSources.md) says; what
+  vendor-derived code the ROM sources may carry is decision D8 of
+  [the alignment plan](docs/backlog/ConversionAlignment.md), and MIT-licensed vendor code such as Microsoft's
+  BASIC is carried with its license.
 
 ## Assembly sources
 

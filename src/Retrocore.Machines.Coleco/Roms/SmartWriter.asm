@@ -3470,7 +3470,7 @@ FIND_CHARACTER_PATTERN:
     ADD IY,BC
     POP HL
     RET
-;; Packs a character's pattern (IX) and the first two pixels of the next one's (IY) into a cell of
+;; Packs a character's pattern (IX) and the first 2 + A pixels of the next one's (IY) into a cell of
 ;; PATTERN_BUFFER, shifted A (0, 2 or 4) pixels left.
 PACK_CHARACTER:
     PUSH HL
@@ -5523,10 +5523,10 @@ GET_FILE_AGAIN:
     CP $48
     JR NZ,GET_FILE_OPEN
     CALL GET_LAYOUT
-    JP C,GET_FILE_LAYOUT_FAILED
+    JP C,GET_FILE_NOT_READ
 GET_FILE_OPEN:
     CALL PUT_SCREEN_AND_MARKER
-    JP C,GET_FILE_LAYOUT_FAILED
+    JP C,GET_FILE_NOT_READ
     LD HL,FILE_NAME
     LD DE,DOCUMENT_NAME
     LD BC,$000C
@@ -5589,7 +5589,7 @@ GET_FILE_CLEAR:
     CALL RESTORE_CURSOR_SPRITE
     CALL CLEAR_WORKSPACE
     JP REDRAW_ALL
-GET_FILE_LAYOUT_FAILED:
+GET_FILE_NOT_READ:
     CALL RESTORE_FILE_TYPE
     JR GET_FILE_CLOSE
 GET_FILE_OPEN_FAILED:
@@ -6902,13 +6902,13 @@ SCREEN_COLORS:
     .byte $F1, $F1, $1F, $F1, $F1, $1F, $1F
 DRAW_LIST_TEXT_SCREEN:
     .byte $03
-    .word DRAW_LIST_PAGE_VIEW_PATTERNS, $1200
+    .word DRAW_LIST_TEXT_SCREEN_DATA, $1200
     .byte $10, $03
     .byte $03
-    .word DRAW_LIST_PAGE_VIEW_PATTERNS + $30, $12F0
+    .word DRAW_LIST_TEXT_SCREEN_DATA + $30, $12F0
     .byte $10, $03
     .byte $02
-    .word DRAW_LIST_PAGE_VIEW_PATTERNS + $60, $3200
+    .word DRAW_LIST_TEXT_SCREEN_DATA + $60, $3200
     .byte $08, $03
     .byte $02
     .word PATTERN_BUFFER + 8, $3208
@@ -6917,7 +6917,7 @@ DRAW_LIST_TEXT_SCREEN:
     .word PATTERN_BUFFER + 8, $32F0
     .byte $08, $03
     .byte $02
-    .word DRAW_LIST_PAGE_VIEW_PATTERNS + $60, $32F8
+    .word DRAW_LIST_TEXT_SCREEN_DATA + $60, $32F8
     .byte $08, $03
     .byte $01
     .word PATTERN_BUFFER, $3210
@@ -6946,7 +6946,7 @@ DRAW_LIST_PAGE_VIEW:
     .word PATTERN_BUFFER + $10, $3400
     .byte $08, $20
     .byte 0
-DRAW_LIST_PAGE_VIEW_PATTERNS:
+DRAW_LIST_TEXT_SCREEN_DATA:
     .byte $00, $0C, $1E, $3F, $3F, $3F, $3F, $3F, $0F, $0F, $1F, $1F, $3F, $3F, $7F, $7F
     .byte $3F, $FF, $FF, $FF, $FF, $FF, $FF, $3F, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
     .byte $3F, $3F, $3F, $3F, $3F, $1E, $0C, $00, $7F, $7F, $3F, $3F, $1F, $1F, $0F, $0F
@@ -9173,9 +9173,9 @@ DELETE_UNDO:
     LD DE,WORKSPACE
     LD BC,$05A0
     CALL IS_MOVING_WINDOW
-    JR Z,DELETE_UNDO_WINDOW
+    JR Z,DELETE_UNDO_COPY
     LD BC,$0C80
-DELETE_UNDO_WINDOW:
+DELETE_UNDO_COPY:
     LDIR
     LD HL,UNDO_RETURN
     LD [UNDO_HANDLER],HL

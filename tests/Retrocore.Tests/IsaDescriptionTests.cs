@@ -122,6 +122,49 @@ public class IsaDescriptionTests
     }
 
     /// <summary>
+    ///  A fixed target must fit only the sets with encodings that select it, after form overrides.
+    /// </summary>
+    /// <param name="encoding">The instruction and form used in Narrow.</param>
+    /// <param name="target">Its selected target, or -1 if it has none.</param>
+    /// <param name="errorLine">The expected target error's line, or zero when it is valid.</param>
+    [TestMethod]
+    [DataRow("NOP Implied", -1, 0)]
+    [DataRow("TRAP Near", 0x0040, 0)]
+    [DataRow("TRAP Implied", 0x123456, 4)]
+    [DataRow("TRAP Far", 0x654321, 6)]
+    public void FixedTargetsMustFitOnlyTheEncodingsThatSelectThem(string encoding, int target, int errorLine)
+    {
+        string text = $$"""
+            [isa]
+            address-bits 16
+            address-bits in Wide 24
+            target TRAP 123456
+            target TRAP:Near 0040
+            target TRAP:Far 654321
+            [forms]
+            Implied ""
+            Near "NEAR"
+            Far "FAR"
+            [Narrow]
+            00 {{encoding}}
+            [Wide]
+            10 TRAP Implied
+            """;
+
+        if (errorLine != 0)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            string message = $"Line {errorLine}: Address {target:X} is wider than address-bits 16 of instruction set 'Narrow'.";
+            parse.Should().Throw<FormatException>().WithMessage(message);
+            return;
+        }
+
+        IsaDescription description = IsaParser.Parse(text);
+        description.InstructionSets["Narrow"].Encodings[0].FixedTarget.Should().Be(target < 0 ? null : (uint)target);
+        description.InstructionSets["Wide"].Encodings[0].FixedTarget.Should().Be(0x123456u);
+    }
+
+    /// <summary>
     ///  Supplied mode bits neither change flat opcodes nor replace extension words or postbytes.
     /// </summary>
     [TestMethod]

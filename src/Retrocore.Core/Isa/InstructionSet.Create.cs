@@ -107,9 +107,12 @@ public sealed partial class InstructionSet
                 : rules.Flows.TryGetValue(entry.Instruction, out InstructionFlow generalFlow) ? generalFlow : InstructionFlow.Next;
 
             MemoryAccess access = rules.Access.TryGetValue(entry.Instruction, out MemoryAccess general) ? general : MemoryAccess.Read;
-            uint? target = rules.Targets.TryGetValue(specificKey, out uint specificTarget)
-                ? specificTarget
-                : rules.Targets.TryGetValue(entry.Instruction, out uint generalTarget) ? generalTarget : null;
+            uint? target = null;
+            if (rules.Targets.TryGetValue(specificKey, out var selected) || rules.Targets.TryGetValue(entry.Instruction, out selected))
+            {
+                IsaRules.ValidateAddress(selected, set.AddressBits, name);
+                target = selected.Address;
+            }
 
             InstructionEffects effects = default;
             if (set.HasEffects)

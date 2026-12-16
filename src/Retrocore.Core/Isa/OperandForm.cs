@@ -156,6 +156,11 @@ public sealed class OperandForm
     public IsaBankSource AddressBank { get; internal init; }
 
     /// <summary>
+    ///  Gets whether the form qualifies the bank of an operand address or of a pointer fetch.
+    /// </summary>
+    public bool IsBankQualified => AddressBank != IsaBankSource.None || PointerBank != IsaBankSource.None;
+
+    /// <summary>
     ///  Gets the bank used to read an indirect pointer, if specified.
     /// </summary>
     internal IsaBankSource PointerBank { get; init; }

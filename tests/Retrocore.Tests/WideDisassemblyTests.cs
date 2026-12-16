@@ -6,6 +6,7 @@ using System.Buffers;
 using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
+using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Tests;
 
@@ -310,6 +311,53 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  Bank-qualified pointers and banked hardware vectors are not read as flat long words.
+    /// </summary>
+    /// <param name="pcBits">The width of sequential address arithmetic on the 24-bit bus.</param>
+    /// <param name="bank">The indirect form's bank metadata.</param>
+    /// <param name="vector">Whether the pointer is a declared vector rather than an indirect operand.</param>
+    [TestMethod]
+    [DataRow(16, "pointer-bank=zero bank=pbr", false)]
+    [DataRow(24, "pointer-bank=zero", false)]
+    [DataRow(16, "", true)]
+    public void BankQualifiedPointersAndBankedVectorsStayUnresolved(int pcBits, string bank, bool vector)
+    {
+        string vectors = vector ? "vectors 1003" : "";
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            address-bits 24
+            pc-wrap-bits {{pcBits}}
+            {{vectors}}
+            entry-points 1005
+            flow indirect-jump JMP
+            [forms]
+            Implied ""
+            Pointer "({})" fields=word pointer {{bank}}
+            [Cpu]
+            10 JMP Pointer
+            20 NOP Implied
+            EA NOP Implied
+            """).InstructionSets["Cpu"];
+
+        AnalysisProject project = new([0x10, 0x03, 0x10, 0x05, 0x10, 0x20, 0xEA], 0x1000, set);
+        if (vector) { project.EntryPoints.Clear(); }
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
+        result.Diagnostics.Should().BeEmpty();
+        if (vector)
+        {
+            result.References.Should().BeEmpty();
+            result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x1005u, 0x1006u);
+        }
+        else
+        {
+            result.References.Should().Equal(new DisassemblyReference(0x1000, 0x1003, DisassemblyReferenceKind.IndirectJump));
+            result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x1000u, 0x1005u, 0x1006u);
+        }
+    }
+
+    /// <summary>
     ///  Source uses the selected set's width for addresses without changing the image bytes.
     /// </summary>
     /// <param name="cpu">The selected instruction set.</param>
@@ -338,6 +386,46 @@ public class WideDisassemblyTests
 
         result.ExportSource().Should().Be(
             $".cpu {cpu}\nExternal = {external}\n.org {origin}\n    RET\n    .byte $AE, $F5\n");
+    }
+
+    /// <summary>
+    ///  Export keeps a bank-qualified direct target's label and emits its original encoding as data.
+    /// </summary>
+    /// <param name="hex">The jump's encoding in wire order, after an immediate load.</param>
+    /// <param name="origin">The start of the image.</param>
+    /// <param name="target">The decoded address of the external jump target.</param>
+    /// <param name="data">The expected byte directive's operands.</param>
+    [TestMethod]
+    [DataRow("5C800000", 0x001000, 0x000080, "$5C, $80, $00, $00")]
+    [DataRow("4C8000", 0x121000, 0x120080, "$4C, $80, $00")]
+    public void ExportKeepsBankQualifiedDirectEncodingBytes(string hex, int origin, int target, string data)
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            address-bits 16
+            address-bits in Wide 24
+            pc-wrap-bits 16
+            flow jump FAR NEAR
+            [forms]
+            Immediate "#{}" fields=byte
+            Near "{}" fields=word bank=pbr
+            Far "{}" fields=long bank=encoded
+            [Wide]
+            A9 LOAD Immediate
+            4C NEAR Near
+            5C FAR Far
+            """);
+
+        byte[] image = Convert.FromHexString("A980" + hex);
+        AnalysisProject project = new(image, origin, description.InstructionSets["Wide"]);
+        DisassemblyResult result = Disassembler.Analyze(project);
+        result.Instructions[1].DirectTarget.Should().Be((uint)target);
+        string source = result.ExportSource();
+        source.Should().Be($".cpu Wide\nL_{target:X6} = ${target:X6}\n.org ${origin:X6}\n    LOAD #$80\n    .byte {data}\n");
+
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
     }
 
     /// <summary>

@@ -112,7 +112,11 @@ internal sealed class AnalysisEngine
                     // as the Z80's restarts.
                     if (_project.FollowVectors && _project.CpuVectors)
                     {
-                        foreach (uint vector in _set.Description.Vectors) { FollowPointer(vector, vector); }
+                        if (_set.PcWrapBits == _set.AddressBits)
+                        {
+                            foreach (uint vector in _set.Description.Vectors) { FollowPointer(vector, vector); }
+                        }
+
                         foreach (uint entry in _set.EntryPoints) { Enqueue(entry, entryPoint: false); }
                     }
 
@@ -512,6 +516,12 @@ internal sealed class AnalysisEngine
     /// <param name="instruction">The indirect jump.</param>
     private void FollowIndirectJump(in DisassembledInstruction instruction)
     {
+        if (_set.PcWrapBits < _set.AddressBits || instruction.Form.IsBankQualified)
+        {
+            // The flat pointer reader cannot determine the banked pointer's fetch layout or target.
+            return;
+        }
+
         uint pointer = instruction.Operand;
         if (instruction.InstructionSet.IndirectPageWrap && (pointer & byte.MaxValue) == byte.MaxValue)
         {
@@ -527,7 +537,7 @@ internal sealed class AnalysisEngine
     }
 
     /// <summary>
-    ///  Follows a pointer stored whole at an address, in the CPU's byte order: two bytes for a 16-bit CPU, and a
+    ///  Follows a flat pointer stored whole at an address, in the CPU's byte order: two bytes for a 16-bit CPU, and a
     ///  long word, masked to its address width, for a wider one, such as a 68000 vector. Its bytes wrap at the top of
     ///  the address space, as the CPU reads them.
     /// </summary>

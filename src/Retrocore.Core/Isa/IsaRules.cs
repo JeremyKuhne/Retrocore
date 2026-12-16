@@ -97,12 +97,12 @@ internal sealed class IsaRules
 
     /// <summary>
     ///  Gets the fixed target of an instruction whose opcode implies it, by <c>Mnemonic</c> or
-    ///  <c>Mnemonic:Form</c>.
+    ///  <c>Mnemonic:Form</c>, with its source line for validation when selected by an encoding.
     /// </summary>
-    internal Dictionary<string, uint> Targets { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    internal Dictionary<string, (uint Address, int Line)> Targets { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
-    ///  Gets the unscoped addresses with their source lines, to check against each set's <c>address-bits</c>.
+    ///  Gets the unscoped vectors and entry points with their source lines, to check against each set's <c>address-bits</c>.
     /// </summary>
     internal List<(uint Address, int Line)> AddressLines { get; } = [];
 
@@ -127,20 +127,19 @@ internal sealed class IsaRules
     internal Dictionary<string, string> Aliases { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
-    ///  Checks that the PC width and every applicable declared address fit the address bus.
+    ///  Checks that the PC width, vectors and applicable entry points fit the address bus.
     /// </summary>
     /// <param name="addressBits">The width of the address bus.</param>
     /// <param name="set">The set's name, or null when the description has no sets.</param>
     /// <param name="scopes">The set and its bases, whose entry points apply to it.</param>
     internal void ValidateAddresses(int addressBits, string? set, IReadOnlyList<string> scopes)
     {
-        string context = set is null ? "" : $" of instruction set '{set}'";
         if (PcWrap is { } wrap && wrap.Bits > addressBits)
         {
+            string context = set is null ? "" : $" of instruction set '{set}'";
             throw new FormatException($"Line {wrap.Line}: PC wrap width exceeds address-bits {addressBits}{context}.");
         }
 
-        uint mask = uint.MaxValue >> (32 - addressBits);
         Check(AddressLines);
         foreach (string scope in scopes)
         {
@@ -149,13 +148,26 @@ internal sealed class IsaRules
 
         void Check(List<(uint Address, int Line)> addresses)
         {
-            foreach ((uint address, int line) in addresses)
+            foreach (var address in addresses)
             {
-                if (address > mask)
-                {
-                    throw new FormatException($"Line {line}: Address {address:X} is wider than address-bits {addressBits}{context}.");
-                }
+                ValidateAddress(address, addressBits, set);
             }
+        }
+    }
+
+    /// <summary>
+    ///  Checks a declared address at the point it applies to a set.
+    /// </summary>
+    /// <param name="declaration">The address and the line that declares it.</param>
+    /// <param name="addressBits">The width of the address bus.</param>
+    /// <param name="set">The set's name, or null when the description has no sets.</param>
+    internal static void ValidateAddress((uint Address, int Line) declaration, int addressBits, string? set)
+    {
+        if (declaration.Address > (uint.MaxValue >> (32 - addressBits)))
+        {
+            string context = set is null ? "" : $" of instruction set '{set}'";
+            throw new FormatException(
+                $"Line {declaration.Line}: Address {declaration.Address:X} is wider than address-bits {addressBits}{context}.");
         }
     }
 }

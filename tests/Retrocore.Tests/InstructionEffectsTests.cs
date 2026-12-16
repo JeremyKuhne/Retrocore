@@ -233,6 +233,43 @@ public class InstructionEffectsTests
     }
 
     /// <summary>
+    ///  A named part can represent a register alias only when it belongs to the alias's backing register.
+    /// </summary>
+    /// <param name="partOwner">The whole register containing Lo in the effects map.</param>
+    [TestMethod]
+    [DataRow("A")]
+    [DataRow("W")]
+    public void AliasNamedPartsMustBelongToTheirBackingRegister(string partOwner)
+    {
+        string text = $$"""
+            [isa]
+            registers A:16 W:16 P:8
+            flags P Z=1
+            register-alias Lo A 0 8
+            parts {{partOwner}}=Lo,Hi
+            effects LOAD writes Lo
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD Implied
+            """;
+
+        if (partOwner == "W")
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("Line 6:*alias 'Lo' does not cover whole effect-register parts*");
+            return;
+        }
+
+        IsaDescription description = IsaParser.Parse(text);
+        uint low = description.RegisterMask("Lo");
+        low.Should().NotBe(0);
+        Effects(description.InstructionSets["Cpu"], 0xEA).RegistersWritten.Should().Be(low);
+        (description.RegisterMask("A") & low).Should().Be(low);
+        (description.RegisterMask("W") & low).Should().Be(0);
+    }
+
+    /// <summary>
     ///  Effects cannot claim a partial slice of an atomic register or of either of its named parts.
     /// </summary>
     /// <param name="parts">Whether the backing register is split into bytes.</param>

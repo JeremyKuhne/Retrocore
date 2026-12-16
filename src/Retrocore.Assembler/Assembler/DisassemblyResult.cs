@@ -171,6 +171,9 @@ public sealed class DisassemblyResult
     /// <summary>
     ///  Exports annotated native source with byte fallbacks for noncanonical encodings.
     /// </summary>
+    /// <remarks>
+    ///  Direct operands qualified with a program or encoded bank remain bytes until native assembly supports them.
+    /// </remarks>
     /// <returns>Source that round-trips with <see cref="Options"/>.</returns>
     public string ExportSource() => DisassemblyExporter.Export(this);
 

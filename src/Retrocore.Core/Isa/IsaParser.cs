@@ -40,7 +40,8 @@ namespace Retrocore.Isa;
 ///   In stack effects, <c>m</c> and <c>x</c> select register widths and <c>e</c> selects the interrupt-frame length.
 ///   A form's <c>pointer-bank=</c> describes the pointer fetch separately from the final <c>bank=</c>; it and
 ///   <c>bank=pointer</c> need the form's <c>pointer</c> role.
-///   <c>flow repeat</c> marks an instruction that can repeat before falling through.
+///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
+///   fit each set whose encodings use it, after any mnemonic-and-form override.
 ///  </para>
 /// </remarks>
 public static partial class IsaParser
@@ -509,8 +510,7 @@ public static partial class IsaParser
                     throw Error(number, "Expected 'target Mnemonic hex-address'.");
                 }
 
-                rules.Targets[tokens[1]] = target;
-                rules.AddressLines.Add((target, number));
+                rules.Targets[tokens[1]] = (target, number);
                 break;
             case "indirect-page-wrap":
                 for (int index = 1; index < tokens.Count; index++) { rules.IndirectPageWrap.Add(tokens[index]); }

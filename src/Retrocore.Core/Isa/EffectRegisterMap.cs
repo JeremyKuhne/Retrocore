@@ -151,12 +151,22 @@ internal sealed class EffectRegisterMap
         foreach (IsaRegisterAlias alias in aliases)
         {
             _unrepresentable?.Remove(alias.Name);
-            if (Names.Contains(alias.Name)) { continue; }
+            int part = Names.IndexOf(alias.Name);
             foreach (IsaRegister register in registers)
             {
                 if (register.Name != alias.Register) { continue; }
                 uint whole = Mask(register.Name);
-                uint mask = alias.Offset == 0 && alias.Bits == register.Bits ? whole : PartsOfAlias(alias, whole, aliases);
+                uint mask;
+                if (part >= 0)
+                {
+                    // A same-named part represents the slice only on its declared backing register.
+                    mask = whole & (1u << part);
+                }
+                else
+                {
+                    mask = alias.Offset == 0 && alias.Bits == register.Bits ? whole : PartsOfAlias(alias, whole, aliases);
+                }
+
                 if (mask != 0)
                 {
                     Masks[alias.Name] = mask;

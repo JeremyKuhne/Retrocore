@@ -193,6 +193,13 @@ internal static class DisassemblyExporter
             return false;
         }
 
+        if (instruction.Form.AddressBank is IsaBankSource.Program or IsaBankSource.Encoded
+            && instruction.DirectTarget is not null)
+        {
+            // The assembler does not yet support bank-qualified direct operands.
+            return false;
+        }
+
         if (codes.HasOpcodePatterns && !IsExact(in instruction, codes))
         {
             return false;

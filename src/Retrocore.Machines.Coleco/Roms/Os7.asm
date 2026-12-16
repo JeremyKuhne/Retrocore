@@ -12,10 +12,11 @@
 ;; programs, which pass their parameters after the call. OS7 keeps its own variables at the top of the console's
 ;; 1K of RAM ($7000-$73FF), and its sound variables at $7020; a cartridge's header at $8000 holds its vectors.
 ;;
-;; The names of the jump table's entries, OS7's variables and the cartridge header's fields are Coleco's, from
-;; the ColecoVision Programmer's Manual (CVPG), Appendices E and F and Table 10-1. Where a routine's code has an
-;; entry's name, its code is DO_ and the name (DO_PLAY_SONGS); the other labels are our own, named after what each
-;; routine does.
+;; The names of the jump table's entries, OS7's variables, the cartridge header's fields and the routines and
+;; addresses Coleco listed are Coleco's, from the ColecoVision Programmers' Manual (CVPG): Appendix E (the jump
+;; table), Appendix F (OS7's symbols), Table 10-1 (OS7's RAM) and Figure 10-3 (the cartridge's ROM map). Where a
+;; routine's code has no name of Coleco's, its code is DO_ and its entry's name (DO_PLAY_SONGS); the other labels
+;; are our own, named after what each routine does.
 ;;
 ;; Maintained by hand. ColecoRomSourceTests check that it assembles byte-identically to the ROM.
 
@@ -40,7 +41,7 @@ BY_REFERENCE = $FFFE
 ; The top of the stack, under OS7's variables.
 STACK = $73B9
 
-; OS7's RAM, CVPG Table 10-1.
+; OS7's RAM, CVPG Table 10-1 and Appendix F.
 PTR_TO_LST_OF_SND_ADDRS = $7020
 PTR_TO_S_ON_0 = $7022
 PTR_TO_S_ON_1 = $7024
@@ -66,8 +67,27 @@ S0_C0 = $73EE
 S0_C1 = $73EF
 S1_C0 = $73F0
 S1_C1 = $73F1
+DBNCE_BUFF = $73D7
+;; The video display processor's five tables' addresses, a word each, in the order of INIT_TABLE's codes; the color
+;; table's is COLORTABLE.
+VRAM_ADDR_TABLE = $73F2
 COLORTABLE = $73FA
 SAVED_COUNT = $73FE
+
+; Each controller's ten debounce bytes from DBNCE_BUFF (player 0's at $73D7, player 1's at $73E1), by Coleco's
+; names for them in CVPG Table 10-1: each control's last reading (_OLD) and the value it settled on (_STATE).
+FIRE_OLD = 0
+FIRE_STATE = 1
+JOY_OLD = 2
+JOY_STATE = 3
+SPIN_OLD = 4
+SPIN_STATE = 5
+ARM_OLD = 6
+ARM_STATE = 7
+KBD_OLD = 8
+KBD_STATE = 9
+
+; The cartridge's header, CVPG Figure 10-3 and Appendix F.
 CARTRIDGE = $8000
 LOCAL_SPR_TBL = $8002
 SPRITE_ORDER = $8004
@@ -83,8 +103,6 @@ RST_30H_RAM = $801B
 IRQ_INT_VECT = $801E
 NMI_INT_VECT = $8021
 GAME_NAME = $8024
-DBNCE_BUFF = $73D7
-VRAM_ADDR_TABLE = $73F2
 
 .org $0000
 ;; The Z80 starts here: the stack goes under OS7's RAM, and POWER_UP decides between the cartridge and the title.
@@ -151,7 +169,7 @@ ASCII_TABLE:
 NUMBER_TABLE:
     .word FONT_DIGITS
 ;; After a reset: a test cartridge (its first bytes $55, $AA) starts at once at START_GAME. Otherwise OS7 turns the
-;; sound off, seeds RAND_NUM, clears the controllers' state and the write queue's flags and shows the title screen,
+;; sound off, seeds RAND_NUM, clears the controllers' state, DEFER_WRITES and MUX_SPRITES and shows the title screen,
 ;; which starts a cartridge whose first bytes are $AA, $55.
 POWER_UP:
     LD HL,[CARTRIDGE]
@@ -531,10 +549,10 @@ DO_TURN_OFF_SOUND:
     LD A,$FF
     OUT [SOUND],A
     RET
-;; A sound area that is always inactive, which a silent channel points at. Its last four bytes are PLAY_ITP's
-;; parameters.
+;; A sound area that is always inactive, which a silent channel points at: its first byte, $FF, marks it
+;; inactive. Its last four bytes are PLAY_ITP's parameters.
 INACTIVE_AREA:
-    .res 1,$FF                      ; unused
+    .byte $FF
 ;; PLAY_ITP's parameters: the song's number (a byte).
 PLAY_IT_PARAMETERS:
     .word 1, 1
@@ -1047,8 +1065,9 @@ ACTIVATE_MODE_1:
     POP AF
     RET
 ;; Marks an object's saved screen empty (its first byte $80), in RAM or in video RAM (an address below $7000).
-;; In: HL = the object's definition, past its graphics pointer; BC = the status area
-;; Out: IY = BC, DE = the definition's next byte
+;; In: HL = the object's definition, past its graphics and status pointers (at its saved screen's pointer);
+;; BC = the status area; DE = the graphics
+;; Out: IY = BC, DE = the graphics' second byte
 INIT_OLD_SCREEN:
     PUSH BC
     POP IY
@@ -1148,8 +1167,8 @@ NEXT_THIRD:
     EX DE,HL
     POP BC
     RET
-;; Activates a mobile object: marks its saved screen empty and copies the definition's last two bytes (its first
-;; generator's name and the next) into the status's bytes 5 and 6.
+;; Activates a mobile object: marks its saved screen empty and copies its graphics' bytes 2 and 3 (counting from
+;; 0) into its status's bytes 5 and 6.
 ACTIVATE_MOBILE:
     CALL INIT_OLD_SCREEN
     INC DE
@@ -1160,8 +1179,8 @@ ACTIVATE_MOBILE:
     LD [IY+$06],A
     POP AF
     RET
-;; Activates a sprite: keeps its first generator's name and, with carry set, moves its generators to the sprite
-;; generator table.
+;; Activates a sprite: stores its first generator's name plus its generator count in its status's sixth byte and,
+;; with carry set, moves its generators to the sprite generator table.
 ACTIVATE_SPRITE:
     INC BC
     INC BC
@@ -2455,7 +2474,8 @@ PUT_MOBILE_WRITE_NAMES:
     RET
 ;; Merges one row of a mobile object's shifted pattern into three background generators' bytes, ORed in or
 ;; replacing them as the object's type says, and sets their colors in graphics mode II.
-;; In: A, H, L = the row's three bytes, left to right; IX = the first generator's byte; IY = the work buffer
+;; In: A, H, L = the row's three bytes, left to right, and E = A; IX = the first generator's byte; IY = the work
+;; buffer
 MERGE_GENERATOR_ROW:
     BIT 0,[IY+$03]
     JR NZ,MERGE_GENERATOR_ROW_REPLACE
@@ -2642,8 +2662,8 @@ TIME_MGR_NEXT:
     JR TIME_MGR_NEXT
 TIME_MGR_DONE:
     RET
-;; Counts down one timer: a short one (its count in the entry) or a long one (its count in its data block), and
-;; when it runs out marks it done and, for a repeating timer, reloads its count.
+;; Counts down one timer: its count is in the entry, except a long repeating timer's, which is in its data block;
+;; when it runs out, it marks it done and, for a repeating timer, reloads its count.
 ;; In: HL = the timer's entry
 UPDATE_TIMER:
     PUSH HL
@@ -2845,8 +2865,8 @@ DO_REQUEST_SIGNALP:
     LD HL,[PARAM_AREA + 6]
     LD A,[PARAM_AREA + 5]
 ;; REQUEST_SIGNAL's code: starts a timer of HL frames in the first free entry of the timer table (extending the
-;; table when none is free), repeating when A is not 0. A length over 255 frames, or a repeating timer, keeps its
-;; counts in a data block.
+;; table when none is free), repeating when A is not 0. A repeating timer of over 255 frames keeps its count and
+;; length in a data block at NEXT_TIMER_DATA.
 ;; In: HL = the frames, A = not 0 for a repeating timer
 ;; Out: A = the signal, the timer's number
 DO_REQUEST_SIGNAL:
@@ -2947,7 +2967,7 @@ DO_TEST_SIGNALP:
 ;; TEST_SIGNAL's code: says whether signal A's timer has run out, and clears its done bit (freeing a one-shot
 ;; timer).
 ;; In: A = the signal
-;; Out: A = 1 when it ran out, else 0; zero = clear when it ran out
+;; Out: A = 1 when it ran out, else 0; zero = set when A = 0
 DO_TEST_SIGNAL:
     LD C,A
     LD HL,[TIMER_TABLE_BASE]
@@ -3047,7 +3067,7 @@ DO_CONTROLLER_SCAN:
     OUT [JOYSTICK_MODE],A
     RET
 ;; UPDATE_SPINNER's code: counts each spinner's pulse into SPIN_SW0_CT or SPIN_SW1_CT, up or down as its direction
-;; bit says. The spinners' interrupt calls it.
+;; bit says. The cartridge's handler of the spinners' interrupt (IRQ_INT_VECT) calls it.
 DO_UPDATE_SPINNER:
     IN A,[CONTROLLER_0]
     LD HL,SPIN_SW0_CT
@@ -3207,18 +3227,18 @@ DEBOUNCE_KEYPAD:
     PUSH HL
     AND $0F
     LD E,A
-    LD B,[IY+$08]
-    LD A,[IY+$09]
+    LD B,[IY+KBD_OLD]
+    LD A,[IY+KBD_STATE]
     CP $00
     JR NZ,DEBOUNCE_KEYPAD_STABLE
     LD A,E
     CP B
     JR Z,DEBOUNCE_KEYPAD_STEADY
-    LD [IY+$08],E
+    LD [IY+KBD_OLD],E
     JR DEBOUNCE_KEYPAD_DONE
 DEBOUNCE_KEYPAD_STEADY:
     LD A,$01
-    LD [IY+$09],A
+    LD [IY+KBD_STATE],A
     LD HL,KEYPAD_TABLE
     LD D,$00
     ADD HL,DE
@@ -3229,9 +3249,9 @@ DEBOUNCE_KEYPAD_STABLE:
     LD A,E
     CP B
     JR Z,DEBOUNCE_KEYPAD_DONE
-    LD [IY+$08],E
+    LD [IY+KBD_OLD],E
     XOR A
-    LD [IY+$09],A
+    LD [IY+KBD_STATE],A
 DEBOUNCE_KEYPAD_DONE:
     POP HL
     POP DE
@@ -3243,27 +3263,27 @@ DEBOUNCE_FIRE:
     PUSH DE
     AND $40
     LD E,A
-    LD B,[IY+$00]
-    LD A,[IY+$01]
+    LD B,[IY+FIRE_OLD]
+    LD A,[IY+FIRE_STATE]
     CP $00
     JR NZ,DEBOUNCE_FIRE_STABLE
     LD A,E
     CP B
     JR Z,DEBOUNCE_FIRE_STEADY
-    LD [IY+$00],E
+    LD [IY+FIRE_OLD],E
     JR DEBOUNCE_FIRE_DONE
 DEBOUNCE_FIRE_STEADY:
     LD A,$01
-    LD [IY+$01],A
+    LD [IY+FIRE_STATE],A
     LD [IX+$00],E
     JR DEBOUNCE_FIRE_DONE
 DEBOUNCE_FIRE_STABLE:
     LD A,E
     CP B
     JR Z,DEBOUNCE_FIRE_DONE
-    LD [IY+$00],E
+    LD [IY+FIRE_OLD],E
     XOR A
-    LD [IY+$01],A
+    LD [IY+FIRE_STATE],A
 DEBOUNCE_FIRE_DONE:
     POP DE
     POP BC
@@ -3274,27 +3294,27 @@ DEBOUNCE_JOYSTICK:
     PUSH DE
     AND $0F
     LD E,A
-    LD B,[IY+$02]
-    LD A,[IY+$03]
+    LD B,[IY+JOY_OLD]
+    LD A,[IY+JOY_STATE]
     CP $00
     JR NZ,DEBOUNCE_JOYSTICK_STABLE
     LD A,E
     CP B
     JR Z,DEBOUNCE_JOYSTICK_STEADY
-    LD [IY+$02],E
+    LD [IY+JOY_OLD],E
     JR DEBOUNCE_JOYSTICK_DONE
 DEBOUNCE_JOYSTICK_STEADY:
     LD A,$01
-    LD [IY+$03],A
+    LD [IY+JOY_STATE],A
     LD [IX+$01],E
     JR DEBOUNCE_JOYSTICK_DONE
 DEBOUNCE_JOYSTICK_STABLE:
     LD A,E
     CP B
     JR Z,DEBOUNCE_JOYSTICK_DONE
-    LD [IY+$02],E
+    LD [IY+JOY_OLD],E
     XOR A
-    LD [IY+$03],A
+    LD [IY+JOY_STATE],A
 DEBOUNCE_JOYSTICK_DONE:
     POP DE
     POP BC
@@ -3305,33 +3325,33 @@ DEBOUNCE_ARM:
     PUSH DE
     AND $40
     LD E,A
-    LD B,[IY+$06]
-    LD A,[IY+$07]
+    LD B,[IY+ARM_OLD]
+    LD A,[IY+ARM_STATE]
     CP $00
     JR NZ,DEBOUNCE_ARM_STABLE
     LD A,E
     CP B
     JR Z,DEBOUNCE_ARM_STEADY
-    LD [IY+$06],E
+    LD [IY+ARM_OLD],E
     JR DEBOUNCE_ARM_DONE
 DEBOUNCE_ARM_STEADY:
     LD A,$01
-    LD [IY+$07],A
+    LD [IY+ARM_STATE],A
     LD [IX+$03],E
     JR DEBOUNCE_ARM_DONE
 DEBOUNCE_ARM_STABLE:
     LD A,E
     CP B
     JR Z,DEBOUNCE_ARM_DONE
-    LD [IY+$06],E
+    LD [IY+ARM_OLD],E
     XOR A
-    LD [IY+$07],A
+    LD [IY+ARM_STATE],A
 DEBOUNCE_ARM_DONE:
     POP DE
     POP BC
     RET
 ;; The title screen: the COLECOVISION logo and the copyright in graphics mode I. With a cartridge, its name lines
-;; from GAME_NAME, a delay of a few seconds, and the game starts at START_GAME; without one, a notice to turn the
+;; from GAME_NAME, a delay of about 11 seconds, and the game starts at START_GAME; without one, a notice to turn the
 ;; power off before inserting one, for good.
 TITLE_SCREEN:
     LD HL,$0000
@@ -3613,7 +3633,7 @@ FONT_LETTERS:
     .byte $E0, $10, $20, $18, $20, $10, $E0, $00 ; $7D '}'
     .byte $40, $A8, $10, $00, $00, $00, $00, $00 ; $7E '~'
     .byte $A8, $50, $A8, $50, $A8, $50, $A8, $00 ; $7F checkerboard
-;; Which logo pattern goes at each name from $60, to $FF.
+;; Which logo pattern goes at each name from $60; $FF ends the list.
 LOGO_NAMES:
     .byte 1, 2, 14, 15, 8, 9, 18, 19
     .byte 3, 4, 14, 15, 5, 20, 0, 0
@@ -3621,7 +3641,7 @@ LOGO_NAMES:
     .byte 6, 7, 16, 17, 5, 20, 0, 0
     .byte 1, 2, 14, 15, 3, 4, 14, 15
     .byte 3, 4, 14, 15, 12, 13, 23, 24
-    .res 1,$FF                      ; unused
+    .byte $FF
 ;; FILL_VRAM's code: writes A into DE bytes of video RAM from HL.
 ;; In: HL = the address, DE = the count, A = the byte
 DO_FILL_VRAM:
@@ -3740,6 +3760,8 @@ DO_GAME_OPT:
     LD A,$00
     CALL FILL_VRAM
     CALL MODE_1
+
+    ; Register 15, which the video display processor takes as register 7: a dark blue backdrop.
     LD B,$0F
     LD C,$04
     CALL WRITE_REGISTER
@@ -4163,7 +4185,8 @@ DO_WRITE_VRAMP:
     LD HL,[PARAM_AREA]
     LD DE,[PARAM_AREA + 2]
     LD BC,[PARAM_AREA + 4]
-;; WRITE_VRAM's code: writes BC bytes from HL to video RAM at DE.
+;; WRITE_VRAM's code: writes BC bytes from HL to video RAM at DE; but when B and C are both not 0, 256 fewer (C,
+;; then 256 for each of B - 1), and a count of 0 writes 256.
 ;; In: HL = the bytes, DE = the address, BC = the count
 DO_WRITE_VRAM:
     PUSH HL
@@ -4201,19 +4224,20 @@ DO_READ_VRAMP:
     LD HL,[PARAM_AREA]
     LD DE,[PARAM_AREA + 2]
     LD BC,[PARAM_AREA + 4]
-;; READ_VRAM's code: reads BC bytes of video RAM at DE into HL.
+;; READ_VRAM's code: reads BC bytes of video RAM at DE into HL; but when B and C are both not 0, 256 fewer (C,
+;; then 256 for each of B - 1), and a count of 0 reads 256.
 ;; In: HL = the buffer, DE = the address, BC = the count
 DO_READ_VRAM:
     LD A,E
     OUT [VDP_CONTROL],A
     LD A,D
     OUT [VDP_CONTROL],A
-;; The address of the port number OS7 writes the video display processor's control to, for a cartridge's own I/O.
+;; The operand byte of the OUT above, the video display processor's control port; CVPG Appendix F lists its address.
 CTRL_PORT_PTR = * - 1
     PUSH BC
     POP DE
     LD C,VDP_DATA
-;; The address of the port number OS7 reads and writes video RAM's data at.
+;; The operand byte of the LD above, the video display processor's data port; CVPG Appendix F lists its address.
 DATA_PORT_PTR = * - 1
     LD B,E
 READ_VRAM_BYTE:
@@ -4245,7 +4269,7 @@ DO_REFLECT_HORIZONTAL:
 DO_ROTATE_90:
     LD IX,TRANSFORM_ROTATE_90
     JR TRANSFORM
-;; ENLARGE's code: as REFLECT_VERTICAL, each generator doubled into four, left column first.
+;; ENLARGE's code, by Coleco's name for it: as REFLECT_VERTICAL, each generator doubled into four, left column first.
 ENLRG:
     LD IX,TRANSFORM_ENLARGE
 ;; Transforms BC generators from DE into the generators from HL with the routine at IX, in table A: reads each

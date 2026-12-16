@@ -68,7 +68,8 @@ public sealed class ColecoRomSourceTests
         ReadOnlySpan<byte> built = ColecoSdkModules.AssembleOs7(Path.Join(Inputs, ColecoSdkModules.Os7Source))
             .Sections[0].Bytes.Span;
 
-        foreach (string dump in (string[])[Path.Join("coleco", "313_10031-4005_73108a.u2"), Path.Join("adam", "os7.u2")])
+        string[] dumps = [Path.Join("coleco", "313_10031-4005_73108a.u2"), Path.Join("adam", "os7.u2")];
+        foreach (string dump in dumps)
         {
             string? path = ColecoMameTraces.Directory is { } directory ? Path.Join(directory, dump) : null;
             if (path is null || !File.Exists(path))
@@ -89,9 +90,12 @@ public sealed class ColecoRomSourceTests
     public void DebuggerShowsOs7Source()
     {
         string directory = ColecoMameTraces.Directory ?? "";
-        if (!File.Exists(Path.Join(directory, "coleco", "313_10031-4005_73108a.u2")))
+        if (!File.Exists(Path.Join(directory, "coleco", "313_10031-4005_73108a.u2"))
+            || !File.Exists(Path.Join(directory, "adam", "os7.u2"))
+            || !File.Exists(Path.Join(directory, "adam_kb", "keyboard.u2")))
         {
-            Assert.Inconclusive("Set RETROCORE_COLECO_ROMS to a folder with MAME's sets unzipped.");
+            Assert.Inconclusive(
+                "Set RETROCORE_COLECO_ROMS to a folder with MAME's coleco, adam and adam_kb sets unzipped.");
         }
 
         using (ColecoDebugTarget coleco = ColecoDebugTarget.Launch(Args(directory)))

@@ -34,9 +34,10 @@ internal sealed partial class ColecoDebugTarget
     ///   OS7 is MAME's dump, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
     ///   <c>coleco-roms/extract</c> folder: <c>313_10031-4005_73108a.u2</c> in the folder or its <c>coleco</c> folder
     ///   (or the Adam's <c>os7.u2</c>, in the folder or its <c>adam</c> folder), and for PAL <c>r72114a_8317.u2</c> in
-    ///   it or its <c>colecop</c> folder. Without the dump, or with <c>roms: sdk</c>, the NTSC machine runs the SDK's
-    ///   build of OS7 from <c>Os7.asm</c> (in <c>sdkRoms</c>, else beside the host), which is byte-identical to the
-    ///   chip; the SDK has no source of the PAL chip, so PAL needs its dump.
+    ///   it or its <c>colecop</c> folder. Without the dump (unless <c>roms</c> is <c>dumps</c>), or with
+    ///   <c>roms: sdk</c>, the NTSC machine runs the SDK's build of OS7 from <c>Os7.asm</c> (in <c>sdkRoms</c>, else
+    ///   beside the host), which is byte-identical to the chip; the SDK has no source of the PAL chip, so PAL needs its
+    ///   dump.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -58,7 +59,7 @@ internal sealed partial class ColecoDebugTarget
             dumps => LaunchRoms.Load(() => LoadOs7(dumps, pal), RomsNeeded),
             () => pal
                 ? throw new ArgumentException(
-                    $"The SDK has no source of the PAL OS7; the PAL ColecoVision needs {PalOs7}: set romDirectory or {RomVariable}.")
+                    $"The SDK has no source of the PAL OS7; PAL needs {PalOs7}: set romDirectory or {RomVariable}.")
                 : new ColecoRoms(BuildOs7(args)));
 
         ColecoVisionMachine machine = new(

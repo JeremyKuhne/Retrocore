@@ -114,7 +114,7 @@ character ROM, the Atari 400 and 800 their OS, floating point package, Atari BAS
 810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 has no
 ROM sources: it needs MAME's dumps of its ROMs ([the Lisa guide](../docs/Lisa.md)). The ColecoVision runs OS7
 from its source without MAME's `coleco` dump (the PAL model needs `colecop`'s, in `romDirectory` or
-`RETROCORE_COLECO_ROMS`); the Coleco Adam has no ROM sources yet, and needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
+`RETROCORE_COLECO_ROMS`); the Coleco Adam runs only on dumps (the debugger shows OS7's source), and needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each

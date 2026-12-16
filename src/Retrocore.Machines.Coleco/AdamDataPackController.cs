@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Coleco;
 /// </remarks>
 public sealed class AdamDataPackController
 {
-    private readonly AdamDataPackDrive[] _drives = [new(), new()];
+    private readonly AdamDataPackDrive[] _drives = [new(1), new(2)];
     private readonly AdamDataPackPins _pins;
 
     /// <summary>

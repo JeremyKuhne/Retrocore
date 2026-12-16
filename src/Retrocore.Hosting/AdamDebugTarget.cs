@@ -16,7 +16,8 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Without a cartridge the Adam starts SmartWriter; with one it starts the cartridge as a ColecoVision does. Typed
+///   Without a cartridge the Adam boots a pack in its first Data Pack drive, or else starts SmartWriter; with one it
+///   starts the cartridge as a ColecoVision does. Typed
 ///   keys go to the keyboard through its 6801, as MAME types them; game controllers hold the hand controllers'
 ///   joysticks and buttons, as <c>retro/joystick</c> does. A program loads into RAM wherever the memory map has RAM.
 ///  </para>
@@ -216,8 +217,41 @@ internal sealed partial class AdamDebugTarget
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"The Adam has no device {device.Id}.");
+    public void DeviceAction(IDevice device, string action, JsonObject args)
+    {
+        switch (device, action)
+        {
+            case (AdamDataPackDrive drive, "insert"):
+                InsertDataPack(drive, args.String("path") ?? throw new ArgumentException("path is required."));
+                break;
+            case (AdamDataPackDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (AdamDataPackDrive drive, "writeProtect"):
+                bool locked = args.Bool("writeProtected")
+                    ?? throw new ArgumentException("writeProtected is required.");
+
+                drive.SetWriteProtected(locked);
+                break;
+            default:
+                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
+
+    /// <summary>
+    ///  Puts a <c>.ddp</c> image in a drive, which saves back to its file. The image is read before the pack in the
+    ///  drive comes out, so a file that cannot be read leaves it in.
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <param name="path">The image's path.</param>
+    internal static void InsertDataPack(AdamDataPackDrive drive, string path)
+    {
+        path = Path.GetFullPath(path);
+        byte[] bytes = File.ReadAllBytes(path);
+        AdamDataPack pack = new(bytes);
+        drive.Insert(pack, path, AdamDataPackCodec.Name);
+        MediaActions.Register(pack, path, new AdamDataPackCodec(), bytes);
+    }
 
     /// <inheritdoc/>
     public JsonObject DisplayState(bool running) => new JsonObject
@@ -254,7 +288,8 @@ internal sealed partial class AdamDebugTarget
             "cartridge",
             "Cartridge",
             CartridgeName ?? "none",
-            "The launch's cartridge, started as the cartridge reset switch does; without one SmartWriter starts."),
+            "The launch's cartridge, started as the cartridge reset switch does; without one EOS boots a pack in the "
+                + "first Data Pack drive, or else SmartWriter starts."),
         new("video", "Video", "TMS9928A", "Its interrupt is the Z80's NMI."),
         new(
             "sound",

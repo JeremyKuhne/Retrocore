@@ -41,7 +41,7 @@ public sealed class AdamDataPackSaveTests
         Type(machine, "10 PRINT 6*7\r");
         Type(machine, "SAVE HELLO\r");
         WaitForPrompt(machine, 120);
-        pack.IsModified.Should().BeTrue();
+        pack.IsDirty.Should().BeTrue();
         byte[] saved = pack.ToImage();
         saved.Should().NotEqual(image);
 

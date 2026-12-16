@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Coco;
+using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
@@ -581,6 +582,7 @@ internal static partial class MediaActions
             CassetteImage => new CassetteCodec(),
             AltairTape => new AltairTapeCodec(),
             Apple1Tape => new Apple1TapeCodec(),
+            AdamDataPack => new AdamDataPackCodec(),
             Trs80Model100Tape when Trs80Model100FileTapeCodec.IsFileFormat(extension) => new Trs80Model100FileTapeCodec(extension),
             Trs80Model100Tape => new Trs80Model100TapeCodec(),
             WaveTape when extension.TrimStart('.').Equals(WaveTapeCodec.Name, StringComparison.OrdinalIgnoreCase) => new WaveTapeCodec(),

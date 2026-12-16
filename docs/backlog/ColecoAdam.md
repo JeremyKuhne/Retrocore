@@ -296,8 +296,12 @@ into the image; `AdamDataPackController` runs the drive's 6801 firmware (MAME's 
 $400) on ADAMnet as device 8, with two `AdamDataPackDrive`s that move only with STOP and BRAKE low and one GO line,
 and record what the firmware writes while writing forward (MAME's drive never records). SmartBASIC loads from tape
 and its screen at 130 s is MAME's, dot for dot (`AdamOracleTests`); a program SmartBASIC saves goes through the image
-onto a new pack and loads and runs from it (`AdamDataPackSaveTests`). The drive is there when `adam_ddp` is; packs
-in the app (insert, eject and save) come next, then the disk drives (phase 6).
+onto a new pack and loads and runs from it (`AdamDataPackSaveTests`). The drive is there when `adam_ddp` is.
+Built 2026-12-16 (phase 5, second part): packs in the app. The two drives are devices (`dataPack1`, `dataPack2`) that
+take `.ddp` images: insert, eject, lock (the drive records nothing on a locked pack), save and save as through
+`AdamDataPackCodec`, the changed blocks named, Undo and the recovery journal. The launch options `dataPack1` and
+`dataPack2` start the Adam with packs in, and Start Machine and the Desktop offer a Data Pack as the Adam's tape.
+Next: the disk drives (phase 6).
 
 ### 3. The 6801
 

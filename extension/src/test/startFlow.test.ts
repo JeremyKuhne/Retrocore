@@ -79,7 +79,10 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });
     assert.equal(game.cartridge, "game.col");
     assert.equal(game.basicCartridge, undefined, "the ColecoVision has no BASIC to take out");
-    assert.deepEqual(kinds("adam"), ["machine", "source", "program", "cartridge"], "the Adam runs SmartWriter and cartridges");
+    assert.deepEqual(kinds("adam"), ["machine", "source", "program", "cartridge", "tape"],
+        "the Adam runs SmartWriter, cartridges and Data Packs");
+    assert.equal(setupConfiguration({ machineId: "adam", kind: "tape", path: "smartbas.ddp", options: {} }).dataPack1, "smartbas.ddp");
+    assert.equal(runChoices(machine("adam")).find(choice => choice.kind === "tape")?.label, "A Data Pack");
     const adamGame = setupConfiguration({ machineId: "adam", kind: "cartridge", path: "game.col", options: {} });
     assert.deepEqual([adamGame.cartridge, adamGame.basicCartridge], ["game.col", undefined]);
     for (const id of ["atari800", "atari400"]) {

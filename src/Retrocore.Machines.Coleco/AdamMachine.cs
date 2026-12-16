@@ -73,9 +73,9 @@ public sealed class AdamMachine
     public bool BusRequests { get; set; } = true;
 
     /// <summary>
-    ///  Gets the devices that take media: none yet.
+    ///  Gets the devices that take media: the Data Pack drives, where the Adam has the drive.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices { get; } = [];
+    public IReadOnlyList<IDevice> Devices => Bus.DataPack?.Drives ?? (IReadOnlyList<IDevice>)[];
 
     /// <summary>
     ///  Gets the last T-state.

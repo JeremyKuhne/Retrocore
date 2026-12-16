@@ -118,10 +118,10 @@ Latch10Off = $0414
 ;; Sets latch 10, not named yet.
 Latch10On = $0415
 
-;; Clears latch 11, which clocks the drive's speed byte in, a bit at a time from PH0.
+;; Clears latch 11, ending the pulse that clocks a bit from PH0 into the board's speed register.
 SpeedClockOff = $0416
 
-;; Sets latch 11, which clocks the drive's speed byte in, a bit at a time from PH0.
+;; Sets latch 11, which clocks a bit from PH0 into the board's speed register, which sets the drive's speed.
 SpeedClockOn = $0417
 
 ;; Clears latch 12, DIS, which shuts the 68000 out of the shared RAM.

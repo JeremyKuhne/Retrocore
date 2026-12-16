@@ -132,6 +132,14 @@ public sealed partial class WesternDigitalFloppyDiskController
     }
 
     /// <summary>
+    ///  Gets or sets where a search finds a track's ID fields, for drives whose disks have one format: the byte of the
+    ///  first ID field after the index hole and the bytes from one ID field to the next. Without it the sectors are
+    ///  spread evenly over the revolution after the index pulse. Read track lays the sectors out its own way either
+    ///  way.
+    /// </summary>
+    public (int FirstId, int Pitch)? SectorLayout { get; init; }
+
+    /// <summary>
     ///  Gets the track register.
     /// </summary>
     public byte Track { get; private set; }

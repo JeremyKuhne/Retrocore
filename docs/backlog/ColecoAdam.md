@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 and 1 are built, and phase 2 is under way. The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 5 are built, and phase 6 is under way. The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
@@ -291,6 +291,39 @@ Typed characters go to the keyboard, and the keys that type nothing are 128 plus
 PC keys MAME gives them (F1-F6 the smart keys, F7 WILD CARD, F8 UNDO, F9 HOME, Insert MOVE/COPY, Home STORE/GET, Page
 Up CLEAR, Delete INSERT, End PRINT, Page Down DELETE, Caps Lock LOCK); game controllers hold the hand controllers.
 Next: the Data Pack (phase 5).
+Built 2026-12-16 (phase 5): the Digital Data Pack. `AdamDataPack` lays a `.ddp` image's blocks on two tracks of flux
+changes as MAME's `adam_cas.cpp` does (bi-phase mark, 70 µs cells, a 1's extra change at 31 µs) and decodes them back
+into the image; `AdamDataPackController` runs the drive's 6801 firmware (MAME's `adam_ddp`, mode 6, 1K of RAM at
+$400) on ADAMnet as device 8, with two `AdamDataPackDrive`s that move only with STOP and BRAKE low and one GO line,
+and record what the firmware writes while writing forward (MAME's drive never records). SmartBASIC loads from tape
+and its screen at 130 s is MAME's, dot for dot (`AdamOracleTests`); a program SmartBASIC saves goes through the image
+onto a new pack and loads and runs from it (`AdamDataPackSaveTests`). The drive is there when `adam_ddp` is.
+Built 2026-12-16 (phase 5, second part): packs in the app. The two drives are devices (`dataPack1`, `dataPack2`) that
+take `.ddp` images: insert, eject, lock (the drive records nothing on a locked pack), save and save as through
+`AdamDataPackCodec`, the changed blocks named, Undo and the recovery journal. The launch options `dataPack1` and
+`dataPack2` start the Adam with packs in, and Start Machine and the Desktop offer a Data Pack as the Adam's tape.
+Built 2026-12-16 (phase 6, first part): the first disk drive. `AdamDiskController` runs the drive's 4K EPROM on a 6801
+in mode 2 with 1K of RAM and a WD2793 at 1 MHz whose INTRQ is the 6801's NMI, on ADAMnet as device 4; it is there
+when `adam_fdc` is. `AdamDiskFormat` reads and writes 160K and 320K `.dsk` images (the drive, MAME's 160K one, reads side 0
+only). The sectors pass the head where the Adam's format puts them (the first ID field 115
+bytes after the index, one every 674 bytes): with the WD controller's even spacing, CP/M's loader read a block's
+status reply just as the master polled again, the two collided on the line and the loader said "Bad System". CP/M 2.2
+boots to `A0>` and its screen at 30 s is MAME's, dot for dot (`AdamOracleTests`).
+Built 2026-12-16 (phase 6, second part): disks in the app. The drive is a device (`disk0`) that takes `.dsk`, IMD and
+DMK images: insert, eject, write protect, save and save as (a `.dsk` on the Adam's drive is an Adam image), Undo and
+the recovery journal. The launch option `disks` (one image) starts the Adam with a disk in, and Start Machine and the
+Desktop offer a disk image.
+Built 2026-12-16 (phase 6, third part): the second disk drive. As in MAME's Adam, both drives are there with
+`adam_fdc`: the second (`disk1`) is the same controller with switch SW3 set to DS2, ADAMnet device 5, on the line's
+bit 32. `disks` takes up to two images, and EOS boots CP/M from either drive with the other empty.
+Built 2026-12-16 (phase 6, fourth part): the printer. `AdamPrinter` runs the printer's 6801 mask ROM on ADAMnet as
+device 2 (line bit 8), there when `adam_prn` is, as MAME wires it. MAME leaves the mechanism out (each motor step
+toggles its switch, and the platen never reaches its detent, so the firmware stops two seconds after power-on), so
+`AdamPrinterMechanism` is worked out from the firmware: the wheel's 96 petals in the firmware's order, its home
+switch at place 5, the carriage two steps a column with the left margin switch at column 1, the platen a half line
+from detent to detent (a line feed is two), and the hammer typing the petal at the carriage. The firmware's self-test
+types its line, and SmartWriter's PRINT types the document; the hosts take the page as text through `printer`'s
+Record. CP/M 2.2 v1.50's list device is I/O port `$40`, not the printer. Next: the memory expander.
 
 ### 3. The 6801
 

@@ -115,7 +115,8 @@ character ROM, the Atari 400 and 800 their OS, floating point package, Atari BAS
 only, for debugging; launching needs MAME's full ROM set ([the Lisa guide](../docs/Lisa.md)). The ColecoVision needs
 MAME's dump of OS7 (no SDK source): `coleco` for NTSC, `colecop` for PAL, or the Adam's `os7.u2` for NTSC, in
 `romDirectory`, `RETROCORE_COLECO_ROMS` or the cache's `coleco-roms/extract`. The Coleco Adam needs MAME's `adam`
-and `adam_kb` sets there.
+and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack drive, `adam_fdc` for its disk drives and `adam_prn`
+for its printer.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
@@ -136,10 +137,12 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a BASIC file, for the machine's own BASIC;
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
-     Portable Disk Drive on the RS-232 port; on the Lisa, a DiskCopy 4.2 floppy);
+     Portable Disk Drive on the RS-232 port; on the Lisa, a DiskCopy 4.2 floppy; on the Adam, its first disk drive,
+     which EOS boots);
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
-     Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file);
+     Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file); on the Adam, a Data Pack (`.ddp`) in its first
+     Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in the left slot in place of BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its

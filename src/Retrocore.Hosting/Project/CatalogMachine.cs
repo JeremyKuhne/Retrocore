@@ -81,9 +81,15 @@ internal sealed record CatalogMachine(string Id, string Machine, string? Model, 
 
     /// <summary>
     ///  Gets the launch option a tape the machine starts with goes in: a PET's built-in Datasette is cassette #1
-    ///  (<c>cassette1</c>), and every other machine's player is <c>cassette</c>.
+    ///  (<c>cassette1</c>), the Adam's first Data Pack drive is <c>dataPack1</c>, and every other machine's player is
+    ///  <c>cassette</c>.
     /// </summary>
-    internal string TapeOption => Machine == "pet" ? "cassette1" : "cassette";
+    internal string TapeOption => Machine switch
+    {
+        "pet" => "cassette1",
+        "adam" => "dataPack1",
+        _ => "cassette",
+    };
 
     private static CatalogMachine Of(
         string id,

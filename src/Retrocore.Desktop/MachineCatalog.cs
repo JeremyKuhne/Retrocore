@@ -437,7 +437,7 @@ internal static class MachineCatalog
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["lisa"] = new(["image", "dc42"], [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
-        ["adam"] = new([], [], ["col", "rom", "bin"], []),
+        ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
@@ -570,8 +570,19 @@ internal static class MachineCatalog
 
         if (media.Tapes.Count != 0)
         {
-            string player = kind is "pet" or "vic20" or "c64" ? "the Datasette, with PLAY down" : "the cassette player";
-            choices.Add(new(StartKind.Tape, "A tape", $"Puts it in {player}", media.Tapes));
+            if (kind == "adam")
+            {
+                choices.Add(new(
+                    StartKind.Tape,
+                    "A Data Pack",
+                    "Puts it in the first Data Pack drive, which EOS boots",
+                    media.Tapes));
+            }
+            else
+            {
+                string player = kind is "pet" or "vic20" or "c64" ? "the Datasette, with PLAY down" : "the cassette player";
+                choices.Add(new(StartKind.Tape, "A tape", $"Puts it in {player}", media.Tapes));
+            }
         }
 
         return choices;
@@ -698,7 +709,7 @@ internal static class MachineCatalog
     }
 
     // The launch options that name one start file each.
-    private static readonly string[] s_startOptions = ["diskImage", "cassette", "cassette1", "cassette2", "tpdd", "cartridge", "executable"];
+    private static readonly string[] s_startOptions = ["diskImage", "cassette", "cassette1", "cassette2", "tpdd", "dataPack1", "dataPack2", "cartridge", "executable"];
 
     // The full paths of the start files a configuration names that are not there.
     private static List<string> GoneMedia(JsonObject configuration)

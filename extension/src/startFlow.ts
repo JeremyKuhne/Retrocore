@@ -113,7 +113,14 @@ export function runChoices(machine: Machine): RunChoice[] {
     if (machine.tapeFormats.length !== 0) {
         const commodore = ["pet", "vic20", "c64"].includes(machine.configuration.machine);
         const player = commodore ? "the Datasette, with PLAY down" : "the cassette player";
-        choices.push({ kind: "tape", label: "A tape", detail: `Puts it in ${player}`, extensions: machine.tapeFormats });
+        choices.push(machine.configuration.machine === "adam"
+            ? {
+                kind: "tape",
+                label: "A Data Pack",
+                detail: "Puts it in the first Data Pack drive, which EOS boots",
+                extensions: machine.tapeFormats
+            }
+            : { kind: "tape", label: "A tape", detail: `Puts it in ${player}`, extensions: machine.tapeFormats });
     }
 
     if (machine.dos) {

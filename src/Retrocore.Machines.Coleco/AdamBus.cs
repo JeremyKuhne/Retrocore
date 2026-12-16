@@ -10,8 +10,8 @@ namespace Retrocore.Machines.Coleco;
 
 /// <summary>
 ///  The Adam's memory and I/O as the Z80 sees them through the MIOC (memory and I/O controller), with the devices on
-///  them: the video display processor, the sound chip, the controllers, the cartridge and the ADAMnet master and
-///  keyboard.
+///  them: the video display processor, the sound chip, the controllers, the cartridge and the ADAMnet master,
+///  keyboard and Digital Data Pack drive.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -51,6 +51,16 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Keyboard = new(roms.Keyboard.Span, Net);
         Typing = new(Keyboard);
         Keyboard.Processor.Reset();
+        if (!roms.DataPack.IsEmpty) { DataPack = new(roms.DataPack.Span, Net); }
+        if (!roms.Printer.IsEmpty) { Printer = new(roms.Printer.Span, Net); }
+        // Each node has its own bit on the line (master 1, keyboard 2, Data Pack 4, printer 8, disks 16 and 32), apart
+        // from the device numbers the firmware answers to (the printer is device 2, the disk drives 4 and 5). As in
+        // MAME's Adam, both disk drives are there with the firmware, the second set to DS2.
+        if (!roms.Disk.IsEmpty)
+        {
+            Disk = new(roms.Disk.Span, Net, node: 16, second: false);
+            Disk2 = new(roms.Disk.Span, Net, node: 32, second: true);
+        }
     }
 
     /// <summary>
@@ -107,6 +117,26 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the typing on the keyboard.
     /// </summary>
     public AdamTyping Typing { get; }
+
+    /// <summary>
+    ///  Gets the Digital Data Pack controller and its drives, or null without them.
+    /// </summary>
+    public AdamDataPackController? DataPack { get; }
+
+    /// <summary>
+    ///  Gets the printer, or null without it.
+    /// </summary>
+    public AdamPrinter? Printer { get; }
+
+    /// <summary>
+    ///  Gets the first disk drive (DS1), or null without it.
+    /// </summary>
+    public AdamDiskController? Disk { get; }
+
+    /// <summary>
+    ///  Gets the second disk drive (DS2), or null without it.
+    /// </summary>
+    public AdamDiskController? Disk2 { get; }
 
     /// <summary>
     ///  Gets the RAM.
@@ -245,6 +275,10 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if ((NetPort & 1) != 0 && (value & 1) == 0)
         {
             Keyboard.Processor.Reset();
+            DataPack?.Reset();
+            Printer?.Reset();
+            Disk?.Reset();
+            Disk2?.Reset();
         }
 
         NetPort = value;
@@ -267,6 +301,10 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         Master.StepCycle();
         Keyboard.Processor.StepCycle();
+        DataPack?.StepCycle();
+        Printer?.StepCycle();
+        Disk?.StepCycle();
+        Disk2?.StepCycle();
         if (MasterPins.InputStrobePending)
         {
             MasterPins.InputStrobePending = false;

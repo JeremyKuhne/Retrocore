@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Coco;
+using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
@@ -324,6 +325,7 @@ internal static partial class MediaActions
             (nameof(WaveTape), WaveTape.SnapshotKind) => new WaveTape(image),
             (nameof(DiskCopyImage), DiskCopyImage.SnapshotKind) => DiskCopyImage.Load(image),
             (nameof(TaggedBlockDevice), TaggedBlockDevice.SnapshotKind) => TaggedBlockDevice.FromSnapshot(image, writeProtected),
+            (nameof(AdamDataPack), AdamDataPack.SnapshotKind) => new AdamDataPack(image),
             _ => throw new InvalidDataException($"A {type} kept as {kind} cannot be read back."),
         };
 
@@ -377,6 +379,7 @@ internal static partial class MediaActions
         WaveTapeCodec => new() { ["kind"] = "waveTape" },
         CocoTapeCodec coco => new() { ["kind"] = "cocoTape", ["format"] = coco.Format },
         DiskCopyCodec diskCopy => new() { ["kind"] = "diskCopy", ["format"] = diskCopy.Format },
+        AdamDataPackCodec => new() { ["kind"] = "adamDataPack" },
         ProFileImageCodec profile => new()
         {
             ["kind"] = "profile",
@@ -414,6 +417,7 @@ internal static partial class MediaActions
             "waveTape" => new WaveTapeCodec(),
             "cocoTape" => new CocoTapeCodec(format),
             "diskCopy" => new DiskCopyCodec(format),
+            "adamDataPack" => new AdamDataPackCodec(),
             "profile" => new ProFileImageCodec(format, codec.Bool("diskCopy") == true, codec.String("name") ?? ProFileImageCodec.DefaultName),
             _ => null,
         };

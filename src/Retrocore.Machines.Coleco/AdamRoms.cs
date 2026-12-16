@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Coleco;
 
 /// <summary>
-///  The Coleco Adam's ROMs: OS7, SmartWriter, EOS and the ADAMnet master's, keyboard's and Digital Data Pack
-///  controller's 6801 mask ROMs.
+///  The Coleco Adam's ROMs: OS7, SmartWriter, EOS, the ADAMnet master's, keyboard's, printer's and Digital Data Pack
+///  controller's 6801 mask ROMs and the disk drives' firmware.
 /// </summary>
 public sealed class AdamRoms
 {
@@ -42,6 +42,7 @@ public sealed class AdamRoms
     ///  The Digital Data Pack controller 6801's ROM (U24), or empty for an Adam without the drive.
     /// </param>
     /// <param name="disk">The disk drive's firmware (its U10), or empty for an Adam without disk drives.</param>
+    /// <param name="printer">The printer 6801's ROM (its U2), or empty for an Adam without the printer.</param>
     /// <exception cref="ArgumentException">A ROM has the wrong size.</exception>
     public AdamRoms(
         ReadOnlySpan<byte> os7,
@@ -50,7 +51,8 @@ public sealed class AdamRoms
         ReadOnlySpan<byte> master,
         ReadOnlySpan<byte> keyboard,
         ReadOnlySpan<byte> dataPack = default,
-        ReadOnlySpan<byte> disk = default)
+        ReadOnlySpan<byte> disk = default,
+        ReadOnlySpan<byte> printer = default)
     {
         Check(os7, ColecoRoms.Os7Size, nameof(os7));
         Check(smartWriter, SmartWriterSize, nameof(smartWriter));
@@ -59,6 +61,7 @@ public sealed class AdamRoms
         Check(keyboard, MicrocontrollerSize, nameof(keyboard));
         if (!dataPack.IsEmpty) { Check(dataPack, MicrocontrollerSize, nameof(dataPack)); }
         if (!disk.IsEmpty) { Check(disk, DiskSize, nameof(disk)); }
+        if (!printer.IsEmpty) { Check(printer, MicrocontrollerSize, nameof(printer)); }
         Os7 = os7.ToArray();
         SmartWriter = smartWriter.ToArray();
         Eos = eos.ToArray();
@@ -66,6 +69,7 @@ public sealed class AdamRoms
         Keyboard = keyboard.ToArray();
         DataPack = dataPack.ToArray();
         Disk = disk.ToArray();
+        Printer = printer.ToArray();
     }
 
     /// <summary>
@@ -104,12 +108,18 @@ public sealed class AdamRoms
     public ReadOnlyMemory<byte> Disk { get; }
 
     /// <summary>
-    ///  Gets the set with only the drives asked for, for an Adam with fewer devices on its network.
+    ///  Gets the printer 6801's ROM, empty without the printer.
+    /// </summary>
+    public ReadOnlyMemory<byte> Printer { get; }
+
+    /// <summary>
+    ///  Gets the set with only the devices asked for, for an Adam with fewer devices on its network.
     /// </summary>
     /// <param name="dataPack">Whether to keep the Digital Data Pack controller's ROM.</param>
     /// <param name="disk">Whether to keep the disk drive's firmware.</param>
+    /// <param name="printer">Whether to keep the printer's ROM.</param>
     /// <returns>The set.</returns>
-    public AdamRoms Keeping(bool dataPack, bool disk) =>
+    public AdamRoms Keeping(bool dataPack, bool disk, bool printer = false) =>
         new(
             Os7.Span,
             SmartWriter.Span,
@@ -117,7 +127,8 @@ public sealed class AdamRoms
             Master.Span,
             Keyboard.Span,
             dataPack ? DataPack.Span : default,
-            disk ? Disk.Span : default);
+            disk ? Disk.Span : default,
+            printer ? Printer.Span : default);
 
     /// <summary>
     ///  Loads the ROMs by MAME's names from a folder of dumps: OS7 (<c>os7.u2</c>), SmartWriter revision 57
@@ -127,7 +138,8 @@ public sealed class AdamRoms
     ///  where it is there, the Digital Data Pack controller's (<c>tape rev a 8865.u24</c>), in the folder or its
     ///  <c>adam_ddp</c> folder, without which the Adam has no Data Pack drive, and the disk drives'
     ///  (<c>adam disk u10 ad 31 rev a 09-27-84.u10</c>), in the folder or its <c>adam_fdc</c> folder, without which it
-    ///  has no disk drives.
+    ///  has no disk drives, and the printer's (<c>printer.u2</c>), in the folder or its <c>adam_prn</c> folder, without
+    ///  which it has no printer.
     /// </summary>
     /// <param name="directory">The folder.</param>
     /// <returns>The ROMs.</returns>
@@ -162,7 +174,8 @@ public sealed class AdamRoms
             Rom("adam", "master rev a 174b.u6"),
             Rom("adam_kb", "keyboard.u2"),
             Find("adam_ddp", "tape rev a 8865.u24"),
-            Find("adam_fdc", "adam disk u10 ad 31 rev a 09-27-84.u10"));
+            Find("adam_fdc", "adam disk u10 ad 31 rev a 09-27-84.u10"),
+            Find("adam_prn", "printer.u2"));
     }
 
     private static void Check(ReadOnlySpan<byte> rom, int size, string name)

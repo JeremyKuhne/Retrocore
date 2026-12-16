@@ -272,8 +272,8 @@ internal static class AdamMameTraces
     }
 
     /// <summary>
-    ///  Loads the Adam's ROMs from MAME's <c>adam</c> and <c>adam_kb</c> sets, and <c>adam_ddp</c> and
-    ///  <c>adam_fdc</c> when asked, or ends the test inconclusive without them.
+    ///  Loads the Adam's ROMs from MAME's <c>adam</c> and <c>adam_kb</c> sets, and <c>adam_ddp</c>, <c>adam_fdc</c>
+    ///  and <c>adam_prn</c> when asked, or ends the test inconclusive without them.
     /// </summary>
     /// <param name="dataPack">
     ///  Whether to keep the Digital Data Pack controller's; without it the Adam has no Data Pack drive, as the
@@ -283,10 +283,14 @@ internal static class AdamMameTraces
     ///  Whether to keep the disk drives'; without it the Adam has no disk drives, as the keyboard-only oracle runs MAME
     ///  with <c>-net4 ""</c> and <c>-net5 ""</c>.
     /// </param>
+    /// <param name="printer">
+    ///  Whether to keep the printer's; without it the Adam has no printer, as the keyboard-only oracle runs MAME with
+    ///  <c>-net2 ""</c>.
+    /// </param>
     /// <returns>The ROMs.</returns>
-    public static AdamRoms LoadAdamRomsOrSkip(bool dataPack = false, bool disk = false)
+    public static AdamRoms LoadAdamRomsOrSkip(bool dataPack = false, bool disk = false, bool printer = false)
     {
-        return AdamRoms.Load(RomDirectoryOrSkip(dataPack, disk)).Keeping(dataPack, disk);
+        return AdamRoms.Load(RomDirectoryOrSkip(dataPack, disk, printer)).Keeping(dataPack, disk, printer);
     }
 
     /// <summary>
@@ -326,18 +330,20 @@ internal static class AdamMameTraces
     }
 
     /// <summary>
-    ///  Gets the folder MAME's <c>adam</c> and <c>adam_kb</c> sets are unzipped in, with <c>adam_ddp</c> and
-    ///  <c>adam_fdc</c> when asked, or ends the test inconclusive without them.
+    ///  Gets the folder MAME's <c>adam</c> and <c>adam_kb</c> sets are unzipped in, with <c>adam_ddp</c>,
+    ///  <c>adam_fdc</c> and <c>adam_prn</c> when asked, or ends the test inconclusive without them.
     /// </summary>
     /// <param name="dataPack">Whether the Digital Data Pack controller's set is needed too.</param>
     /// <param name="disk">Whether the disk drives' set is needed too.</param>
+    /// <param name="printer">Whether the printer's set is needed too.</param>
     /// <returns>The folder.</returns>
-    public static string RomDirectoryOrSkip(bool dataPack = false, bool disk = false)
+    public static string RomDirectoryOrSkip(bool dataPack = false, bool disk = false, bool printer = false)
     {
         LoadRomOrSkip("adam", "os7.u2");
         LoadRomOrSkip("adam_kb", "keyboard.u2");
         if (dataPack) { LoadRomOrSkip("adam_ddp", "tape rev a 8865.u24"); }
         if (disk) { LoadRomOrSkip("adam_fdc", "adam disk u10 ad 31 rev a 09-27-84.u10"); }
+        if (printer) { LoadRomOrSkip("adam_prn", "printer.u2"); }
         return ColecoMameTraces.Directory ?? throw new InvalidOperationException("The dumps were found without a folder.");
     }
 

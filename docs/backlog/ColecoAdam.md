@@ -314,8 +314,15 @@ the recovery journal. The launch option `disks` (one image) starts the Adam with
 Desktop offer a disk image.
 Built 2026-12-16 (phase 6, third part): the second disk drive. As in MAME's Adam, both drives are there with
 `adam_fdc`: the second (`disk1`) is the same controller with switch SW3 set to DS2, ADAMnet device 5, on the line's
-bit 32. `disks` takes up to two images, and EOS boots CP/M from either drive with the other empty. Next: the printer
-and the memory expander.
+bit 32. `disks` takes up to two images, and EOS boots CP/M from either drive with the other empty.
+Built 2026-12-16 (phase 6, fourth part): the printer. `AdamPrinter` runs the printer's 6801 mask ROM on ADAMnet as
+device 2 (line bit 8), there when `adam_prn` is, as MAME wires it. MAME leaves the mechanism out (each motor step
+toggles its switch, and the platen never reaches its detent, so the firmware stops two seconds after power-on), so
+`AdamPrinterMechanism` is worked out from the firmware: the wheel's 96 petals in the firmware's order, its home
+switch at place 5, the carriage two steps a column with the left margin switch at column 1, the platen a half line
+from detent to detent (a line feed is two), and the hammer typing the petal at the carriage. The firmware's self-test
+types its line, and SmartWriter's PRINT types the document; the hosts take the page as text through `printer`'s
+Record. CP/M 2.2 v1.50's list device is I/O port `$40`, not the printer. Next: the memory expander.
 
 ### 3. The 6801
 

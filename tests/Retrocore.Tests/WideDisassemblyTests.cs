@@ -100,6 +100,50 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  A linear image can end at a program-bank boundary, but analysis cannot trace through it.
+    /// </summary>
+    /// <param name="origin">The start of the two-byte image.</param>
+    /// <param name="pcBits">The width of sequential address arithmetic on the 24-bit bus.</param>
+    /// <param name="mode">The analysis strategy.</param>
+    /// <param name="success">Whether the image stays within one program bank.</param>
+    [TestMethod]
+    [DataRow(0x12FFFF, 16, DisassemblyMode.Flow, false)]
+    [DataRow(0x12FFFF, 16, DisassemblyMode.Linear, false)]
+    [DataRow(0x12FFFE, 16, DisassemblyMode.Flow, true)]
+    [DataRow(0x12FFFF, 24, DisassemblyMode.Flow, true)]
+    public void AnalysisRejectsImagesThatCrossAProgramBank(int origin, int pcBits, DisassemblyMode mode, bool success)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            address-bits 24
+            pc-wrap-bits {{pcBits}}
+            flow repeat LOOP
+            [forms]
+            Implied ""
+            [Cpu]
+            10 LOOP Implied
+            20 NOP Implied
+            """).InstructionSets["Cpu"];
+
+        AnalysisProject project = new([0x10, 0x20], origin, set) { Mode = mode };
+        DisassemblyResult result = Disassembler.Analyze(project);
+        result.Success.Should().Be(success);
+        if (success)
+        {
+            result.Diagnostics.Should().BeEmpty();
+            result.Instructions.Select(instruction => instruction.Address).Should().Equal((uint)origin, (uint)origin + 1);
+        }
+        else
+        {
+            DisassemblyDiagnostic diagnostic = result.Diagnostics.Should().ContainSingle().Which;
+            diagnostic.Code.Should().Be("RCDIS011");
+            diagnostic.Address.Should().Be((uint)origin);
+            result.Instructions.Should().BeEmpty();
+            result.Regions.Should().ContainSingle().Which.Kind.Should().Be(AnalysisRegionKind.Unexplored);
+        }
+    }
+
+    /// <summary>
     ///  Reversing operand bytes is independent of the opcode word's byte order.
     /// </summary>
     /// <param name="endian">The byte order of the opcode word.</param>
@@ -233,6 +277,67 @@ public class WideDisassemblyTests
         pointerBank.Should().Throw<FormatException>().WithMessage("Line 6:*'pointer'*");
         Action finalBank = () => IsaParser.Parse(Text.Replace("pointer pointer-bank=zero bank=pbr", "bank=pointer", StringComparison.Ordinal));
         finalBank.Should().Throw<FormatException>().WithMessage("Line 6:*'pointer'*");
+    }
+
+    /// <summary>
+    ///  A PC-relative pointer names the cell read by a call, not the callee.
+    /// </summary>
+    /// <param name="modifiers">The relative form's address metadata.</param>
+    /// <param name="direct">Whether the call names the callee directly.</param>
+    [TestMethod]
+    [DataRow("pointer pointer-bank=pbr bank=pointer", false)]
+    [DataRow("bank=pbr", true)]
+    public void RelativePointerCallsReferenceTheCellWithoutCallingIt(string modifiers, bool direct)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            flow call CALL
+            [forms]
+            Relative "{}" fields=rel8 {{modifiers}}
+            [Cpu]
+            10 CALL Relative
+            """).InstructionSets["Cpu"];
+
+        DisassemblyResult result = Disassembler.Analyze(new AnalysisProject([0x10, 0x04], 0x12FFFE, set));
+        result.Success.Should().BeTrue();
+        DisassembledInstruction call = result.Instructions.Should().ContainSingle().Which;
+        call.RelativeTarget.Should().Be(0x120004u);
+        call.DirectTarget.Should().Be(direct ? 0x120004u : null);
+        result.References.Should().Equal(new DisassemblyReference(
+            0x12FFFE, 0x120004, direct ? DisassemblyReferenceKind.Call : DisassemblyReferenceKind.Read));
+    }
+
+    /// <summary>
+    ///  Source uses the selected set's width for addresses without changing the image bytes.
+    /// </summary>
+    /// <param name="cpu">The selected instruction set.</param>
+    /// <param name="origin">The expected origin literal.</param>
+    /// <param name="external">The expected external address literal.</param>
+    [TestMethod]
+    [DataRow("Flat", "$1000", "$0080")]
+    [DataRow("Wide", "$001000", "$000080")]
+    public void ExportUsesSelectedSetAddressWidth(string cpu, string origin, string external)
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            address-bits 16
+            address-bits in Wide 24
+            flow return RET
+            [forms]
+            Implied ""
+            [Flat]
+            20 RET Implied
+            [Wide : Flat]
+            """).InstructionSets[cpu];
+
+        AnalysisProject project = new([0x20, 0xAE, 0xF5], 0x1000, set);
+        project.Symbols.Add(0x80, "External");
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.ExportSource().Should().Be(
+            $".cpu {cpu}\nExternal = {external}\n.org {origin}\n    RET\n    .byte $AE, $F5\n");
     }
 
     /// <summary>

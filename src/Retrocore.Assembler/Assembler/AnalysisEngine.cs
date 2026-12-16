@@ -221,6 +221,14 @@ internal sealed class AnalysisEngine
     /// </remarks>
     private bool Validate()
     {
+        int pcBits = _set.PcWrapBits;
+        uint last = _project.Origin + (uint)(_length - 1);
+        if (pcBits < _set.AddressBits && (last >> pcBits) != (_project.Origin >> pcBits))
+        {
+            Error("RCDIS011", _project.Origin, "The analysis image must fit within one program bank.");
+            return false;
+        }
+
         if (!Enum.IsDefined(_project.Mode))
         {
             Error("RCDIS001", _project.Origin, "The analysis mode is invalid.");

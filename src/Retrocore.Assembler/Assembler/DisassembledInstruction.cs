@@ -152,29 +152,11 @@ public readonly struct DisassembledInstruction
     }
 
     /// <summary>
-    ///  Gets a relative branch or PC-relative target. Relative operand fields wrap at the instruction set's PC
-    ///  width, retaining the instruction's bank when the bus is wider. Codecs supply their own target arithmetic.
+    ///  Gets a relative target, which may be the address of an indirect pointer. Relative operand fields wrap
+    ///  at the instruction set's PC width, retaining the instruction's bank when the bus is wider. Codecs supply
+    ///  their own target arithmetic.
     /// </summary>
-    public uint? RelativeTarget
-    {
-        get
-        {
-            OperandForm form = Form;
-            int relative = form.RelativeField;
-            if (relative >= 0)
-            {
-                return Field(relative);
-            }
-
-            if (InstructionSet.HasOpcodePatterns)
-            {
-                int target = ExtendedField(form, ExtensionReference.Target);
-                return target >= 0 ? Field(target) : null;
-            }
-
-            return PostbyteReference == PostbyteReference.Target ? Field(0) : null;
-        }
-    }
+    public uint? RelativeTarget => GetRelativeTarget(includePointer: true);
 
     /// <summary>
     ///  Gets what the instruction's postbyte field refers to, or <see cref="PostbyteReference.None"/> when its
@@ -197,7 +179,8 @@ public readonly struct DisassembledInstruction
     /// </summary>
     public uint? DirectTarget =>
         Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch
-            ? (RelativeTarget ?? AbsoluteTarget() ?? Encoding.FixedTarget) & InstructionSet.AddressMask
+            ? (GetRelativeTarget(includePointer: false) ?? AbsoluteTarget() ?? Encoding.FixedTarget)
+                & InstructionSet.AddressMask
             : null;
 
     /// <summary>
@@ -396,6 +379,24 @@ public readonly struct DisassembledInstruction
     // A field held in the opcode is in bits 3-5 of its last byte, which a split opcode puts after the operands.
     private byte LastOpcodeByte(IsaEncoding encoding, OperandForm form) =>
         GetByte(encoding.OpcodeBytePosition(encoding.OpcodeLength - 1, form.Size));
+
+    private uint? GetRelativeTarget(bool includePointer)
+    {
+        OperandForm form = Form;
+        int relative = form.RelativeField;
+        if (relative >= 0 && (includePointer || form.Role != OperandRole.Pointer))
+        {
+            return Field(relative);
+        }
+
+        if (InstructionSet.HasOpcodePatterns)
+        {
+            int target = ExtendedField(form, ExtensionReference.Target);
+            return target >= 0 ? Field(target) : null;
+        }
+
+        return PostbyteReference == PostbyteReference.Target ? Field(0) : null;
+    }
 
     // An absolute jump, call or branch to an encoded address, or a restart's fixed one.
     private uint? AbsoluteTarget()

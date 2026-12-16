@@ -33,7 +33,7 @@ internal static class DisassemblyExporter
         ReadOnlySpan<DisassembledInstruction> instructions = result.InstructionSpan;
         source.Append($".cpu {codes.Name}\n");
         long endAddress = result.Origin + (long)result.Image.Length;
-        string digits = $"X{codes.Description.AddressDigits}";
+        string digits = $"X{codes.AddressDigits}";
 
         // Outside-image symbols need equates; labels are emitted only when their actual image bytes are visited.
         foreach (KeyValuePair<uint, string> pair in symbols.OrderBy(pair => pair.Key))

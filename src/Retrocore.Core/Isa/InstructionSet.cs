@@ -418,13 +418,18 @@ public sealed partial class InstructionSet
         static IsaStateWidth Decoded(IsaStateWidth width) => width == IsaStateWidth.Postbyte ? IsaStateWidth.Fixed : width;
     }
 
-    // A register's width in bits, by its bit in the effects' registers; a part the registers line lacks is 8.
+    // A register's width in bits, by its bit in the effects' registers; an unsized part is 8 bits.
     private int Width(int bit)
     {
         string name = Description.EffectRegisters[bit];
         foreach (IsaRegister register in Description.Registers)
         {
             if (register.Name == name) { return register.Bits; }
+        }
+
+        foreach (IsaRegisterAlias alias in Description.RegisterAliases)
+        {
+            if (alias.Name == name) { return alias.Bits; }
         }
 
         return 8;

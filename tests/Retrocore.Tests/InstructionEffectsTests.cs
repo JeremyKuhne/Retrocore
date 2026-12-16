@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json;
+using Retrocore.Assembler;
 using Retrocore.Isa;
 using Observed = (uint Registers, byte Flags, uint ReadRegisters, byte ReadFlags);
 using Outcome = (
@@ -322,6 +323,46 @@ public class InstructionEffectsTests
         (push ? undecoded.BytesPulled(state: default) : undecoded.BytesPushed(state: default)).Should().Be(0);
         (push ? decoded.BytesPushed(state: default) : decoded.BytesPulled(state: default)).Should().Be(2);
         (push ? decoded.BytesPulled(state: default) : decoded.BytesPushed(state: default)).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A decoded copy requires matching widths, including explicitly sized register parts.
+    /// </summary>
+    /// <param name="alias">The explicit width declaration for X, if any.</param>
+    /// <param name="yBits">The width of the destination register.</param>
+    /// <param name="copies">Whether the transfer is a copy between equal-width registers.</param>
+    [TestMethod]
+    [DataRow("register-alias X W 0 16", 16, (byte)1)]
+    [DataRow("register-alias X W 0 16", 8, (byte)0)]
+    [DataRow("", 8, (byte)1)]
+    public void PostbyteCopiesUseExplicitEffectPartWidths(string alias, int yBits, byte copies)
+    {
+        IsaDescription description = IsaParser.Parse($$"""
+            [isa]
+            registers W:32 Y:{{yBits}} CC:8
+            flags CC Z=2
+            {{alias}}
+            parts W=X,High
+            effects TFR reads $1 writes $2 copies $2=$1
+            [forms]
+            Pair "{}" fields=pair exclusive
+            [Cpu]
+            1F TFR Pair
+            """, _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
+
+        InstructionSet set = description.InstructionSets["Cpu"];
+        Disassembler.TryDecode([0x1F, 0x12], 0, set, out DisassembledInstruction transfer).Should().BeTrue();
+        InstructionEffects effects = transfer.Effects;
+        uint x = description.RegisterMask("X");
+        uint y = description.RegisterMask("Y");
+        effects.RegistersRead.Should().Be(x);
+        effects.RegistersWritten.Should().Be(y);
+        effects.CopyCount.Should().Be(copies);
+        if (copies != 0)
+        {
+            effects.GetCopy(0, out int destination, out int source);
+            (1u << destination, 1u << source).Should().Be((y, x));
+        }
     }
 
     /// <summary>

@@ -8,9 +8,10 @@
 ;;
 ;; The text is kept in a text store split at the cursor: a front buffer holds what is before it and a back buffer
 ;; what is after (PUT_BEFORE, TAKE_AFTER and the like), and 1K blocks page out to the rest of RAM and the memory
-;; expander's (BLOCK_TABLE). The screen shows three lines of text, each up to three rows of 36 cells, in the
-;; workspace (WORKSPACE), under the page view, a shrunk picture of the page; the moving window shows 20 rows of 80
-;; cells instead. Files, the keyboard, the printer and the screen go through EOS's jump table.
+;; expander's (BLOCK_TABLE). The workspace (WORKSPACE) holds the text on the screen, 20 rows of 36 cells, a line
+;; taking up to three rows, and the page view, a shrunk picture of the page, draws it; its last three rows are the
+;; screen line, the cursor's (SCREEN_LINE_FLAGS). The moving window shows 20 rows of 80 cells instead. Files, the
+;; keyboard, the printer and the screen go through EOS's jump table.
 ;;
 ;; Coleco documented none of SmartWriter's names, so they are the SDK's own, after what each routine does; EOS's
 ;; entries and variables have EOS's source's names (ADAMTRM's).
@@ -81,28 +82,27 @@ KEY_HANDLER = $83A1
 KEY_RETURN = $83A3
 LAST_KEYPAD_KEY = $83A5
 ANSWER_LIMIT = $83A6
-;; 0 = all sounds, 1 = none, 2 = no clicks.
+;; 0 = all sounds, 1 = partial (no clicks), 2 = off (only the bell, the margin stop and the error sound).
 SOUND_MODE = $83A7
 INIT_CLEARED_BYTE = $83E7
 ;; A byte for each of 80 columns: 1 where a tab stop is.
 TAB_STOPS = $83E8
 SAVED_TAB_STOPS = $8438
-;; The screen's text: cells of two bytes, a flag and a character with bit 7 for hi-lite; 36 cells to a row,
-;; three rows to a line (80 cells to a row in the moving window).
+;; The screen's text: cells of two bytes, a flag and a character with bit 7 for hi-lite; 20 rows of 36 cells (80 in
+;; the moving window), a line taking up to three rows. The last three rows are the screen line, the cursor's.
 WORKSPACE = $8488
 WORKSPACE_SCROLL_LIMIT = $84E0
 SCREEN_LINE = $894F
 SCREEN_LINE_FLAGS = $8950
 SCREEN_TEXT = $8951
-SCREEN_LINE_2_FLAG = $8999
-SCREEN_LINE_3_FLAG = $89E1
+SCREEN_ROW_2_TEXT = $8999
+SCREEN_ROW_3_TEXT = $89E1
 SCREEN_AREA_END = $8A27
 SCREEN_AREA_LIMIT = $8A28
 WINDOW_FLAGS = $9068
 WINDOW_TEXT = $9069
 WINDOW_AREA_END = $9107
 LABEL_BUFFER = $9108
-SAVED_SCREEN_LINE = $9152
 ;; The cursor's column on the ruler.
 CURSOR_COLUMN = $916C
 SAVED_CURSOR_COLUMN = $916D
@@ -144,7 +144,7 @@ UNDO_BUFFER = $919A
 SAVED_SCREEN_LINES = $9662
 SAVED_TEXT_END = $973A
 SAVED_WINDOW_LINES = $9D7A
-UNDO_BUFFER_END = $9E1A
+SAVED_FRONT_POINTER = $9E1A
 SAVED_BACK_POINTER = $9E1C
 SAVED_WORKSPACE_TOP = $9E1E
 KEYPAD_REPEAT = $9E20
@@ -307,7 +307,7 @@ HOME_CELL = $CEE1
 HOME_CURSOR_ROW = $CEE3
 LINE_BUFFER = $CEE4
 LINE_BUFFER_1 = $CEE5
-LINE_BUFFER_END = $CF3E
+LINE_READ_POINTER = $CF3E
 LINE_DIRECTION = $CF40
 LINE_LENGTH = $CF41
 ROW_LENGTHS = $CF43
@@ -337,7 +337,8 @@ DRAW_LAST_ROW = $D014
 ROW_START_MARKED = $D015
 ROW_FILL = $D016
 WRAP_AFTER_SCROLL = $D017
-REPLACE_RESULT = $D018
+;; 1 while REPLACE ALL replaces each match.
+REPLACING_ALL = $D018
 REPLACE_FLAGS = $D019
 REPLACE_WORKSPACE_TOP = $D01B
 INT_VCTR_TBL = $FBFF
@@ -1026,7 +1027,7 @@ TYPEWRITER_LOOP:
     CP $91
     JR Z,TYPEWRITER_LOOP
     CP $12
-    JR Z,TYPEWRITER_ESCAPE
+    JR Z,TYPEWRITER_SHOW_REVISION
     CP $85
     JR NZ,TYPEWRITER_NOT_RESET
     CALL MARGIN_TAB_MENU
@@ -1041,7 +1042,7 @@ TYPEWRITER_NOT_RESET:
 TYPEWRITER_OTHER:
     CALL TYPEWRITER_KEY
     JR TYPEWRITER_LOOP
-TYPEWRITER_ESCAPE:
+TYPEWRITER_SHOW_REVISION:
     CALL LABEL_IV
     .word TEXT_REVISION
     JR TYPEWRITER_LOOP
@@ -1640,7 +1641,7 @@ INIT_SOUNDS:
     LD HL,SONG_TABLE
     LD B,$06
     JP SOUND_INIT
-;; Plays sounds 11 and 12, unless the sounds are off or partial.
+;; Plays sounds 11 and 12, unless the sounds are off.
 PLAY_SOUND_11:
     LD A,[SOUND_MODE]
     BIT 1,A
@@ -1649,14 +1650,14 @@ PLAY_SOUND_11:
     CALL PLAY_IT
     LD B,$0C
     JR PLAY_SOUND
-;; Plays sound 13, unless the sounds are off.
+;; Plays sound 13, unless the sounds are off or partial.
 PLAY_SOUND_13:
     LD A,[SOUND_MODE]
     OR A
     RET NZ
     LD B,$0D
     JR PLAY_SOUND
-;; Plays sound 16, unless the sounds are off or partial.
+;; Plays sound 16, unless the sounds are off.
 PLAY_SOUND_16:
     LD A,[SOUND_MODE]
     BIT 1,A
@@ -1680,14 +1681,14 @@ PLAY_BELL:
     CALL PLAY_IT
     LD B,$03
     JR PLAY_SOUND
-;; Plays the key click, sound 14, unless the sounds are off.
+;; Plays the key click, sound 14, unless the sounds are off or partial.
 PLAY_CLICK:
     LD A,[SOUND_MODE]
     OR A
     RET NZ
     LD B,$0E
     JR PLAY_SOUND
-;; Plays the shifted key click, sound 15, unless the sounds are off.
+;; Plays the shifted key click, sound 15, unless the sounds are off or partial.
 PLAY_SHIFT_CLICK:
     LD A,[SOUND_MODE]
     OR A
@@ -1700,7 +1701,7 @@ PLAY_ERROR:
     CALL PLAY_IT
     LD B,$0A
     JR PLAY_SOUND
-;; Plays the escape sound, sounds 4 and 5, unless the sounds are off.
+;; Plays the escape sound, sounds 4 and 5, unless the sounds are off or partial.
 PLAY_ESCAPE:
     LD A,[SOUND_MODE]
     OR A
@@ -1714,13 +1715,13 @@ SOUND_ON:
     XOR A
     LD [SOUND_MODE],A
     RET
-;; Turns the sounds off (SOUND_MODE 1).
-SOUND_OFF:
+;; Makes the sounds partial, without the clicks (SOUND_MODE 1).
+SOUND_PARTIAL:
     LD A,$01
     LD [SOUND_MODE],A
     RET
-;; Turns the clicks off, keeping the other sounds (SOUND_MODE 2).
-SOUND_CLICKS_OFF:
+;; Turns the sounds off but the bell, the margin stop and the error sound (SOUND_MODE 2).
+SOUND_OFF:
     LD A,$02
     LD [SOUND_MODE],A
     RET
@@ -2293,7 +2294,10 @@ TEXT_BLACK:
 TEXT_GRAY:
     .byte "  GRAY", ETX
 TEXT_BLUE:
-    .byte "  BLUE", ETX, "  MOVES", $0D, "   TO", $0D, " CURSOR"
+    .byte "  BLUE", ETX
+;; Not used, and with no ETX it runs on into TEXT_MOVE.
+TEXT_MOVES_TO_CURSOR:
+    .byte "  MOVES", $0D, "   TO", $0D, " CURSOR"
 TEXT_MOVE:
     .byte "  MOVE", ETX
 TEXT_COPY:
@@ -2760,7 +2764,7 @@ REFORMAT_LINE:
     DEC [HL]
     JR Z,REFORMAT_LINE_PLAIN
     CALL DROP_TOP_LINE
-    CALL WRAP_BOTTOM_WORD
+    CALL WRAP_WORD_ABOVE
     CALL REDRAW_EDIT_TEXT
     JR REFORMAT_LINE_DONE
 REFORMAT_LINE_PLAIN:
@@ -3197,7 +3201,7 @@ VERTICAL_MARGINS_ESCAPE:
     CALL MOVE_BOTTOM_MARGIN_MARKER
     SCF
     RET
-;; Leaves the vertical margins menu, moving the page line markers if the margins changed.
+;; Leaves the vertical margins menu, wrapping the text again (REFORMAT_TEXT) if the margins changed.
 VERTICAL_MARGINS_DONE:
     LD A,[SAVED_TOP_MARGIN]
     LD HL,TOP_MARGIN
@@ -3682,8 +3686,9 @@ INIT_TEXT_STORE:
     LD [BACK_POINTER],HL
     CALL INIT_PAGING
     JP TEXT_STORE_OK
-;; Counts the characters in the text store.
-COUNT_TEXT:
+;; Counts the free room in the text store: what is left of the front and back buffers, and the free blocks.
+;; Out: C, DE = the bytes (C the high byte)
+COUNT_FREE_ROOM:
     PUSH HL
     PUSH AF
     LD A,[FREE_BLOCKS]
@@ -3716,7 +3721,7 @@ TEXT_FITS:
     PUSH HL
     PUSH BC
     PUSH DE
-    CALL COUNT_TEXT
+    CALL COUNT_FREE_ROOM
     LD A,C
     OR A
     JP NZ,TEXT_STORE_DROP_OK
@@ -3726,21 +3731,23 @@ TEXT_FITS:
     SBC HL,BC
     JP C,TEXT_STORE_DROP_FULL
     JP TEXT_STORE_DROP_OK
-;; Counts the room left in the text store, more with the memory expander.
-TEXT_ROOM:
+;; Counts the characters in the text store: its room ($8080 bytes, or $17C80 with the memory expander) less
+;; COUNT_FREE_ROOM.
+;; Out: C, DE = the count (C the high byte)
+COUNT_TEXT_SIZE:
     PUSH HL
     PUSH AF
     LD A,[BLOCK_TABLE]
     CP $5D
-    JP Z,TEXT_ROOM_EXPANDED
+    JP Z,COUNT_TEXT_SIZE_EXPANDED
     LD HL,$8080
     XOR A
-    JP TEXT_ROOM_COUNT
-TEXT_ROOM_EXPANDED:
+    JP COUNT_TEXT_SIZE_COUNT
+COUNT_TEXT_SIZE_EXPANDED:
     LD HL,$7C80
     LD A,$01
-TEXT_ROOM_COUNT:
-    CALL COUNT_TEXT
+COUNT_TEXT_SIZE_COUNT:
+    CALL COUNT_FREE_ROOM
     OR A
     SBC HL,DE
     SBC A,C
@@ -4158,7 +4165,7 @@ SEARCH:
     CALL SAVE_SCREEN_LINES
     CALL WIDEN_MARGINS
     CALL SAVE_CURSOR
-    CALL SAVE_SCREEN_FOR_SEARCH
+    CALL CLEAR_SCREEN_FOR_SEARCH
     CALL SHOW_SEARCH_PROMPT
     LD HL,SEARCH_FLAGS
     LD [HL],$0A
@@ -4291,10 +4298,10 @@ SEARCH_NOT_NEXT:
     SET 5,[HL]
     XOR A
     LD [REPLACE_FLAGS],A
-    LD [REPLACE_RESULT],A
+    LD [REPLACING_ALL],A
     CALL REPLACE
     JP C,SEARCH_ESCAPE
-    LD A,[REPLACE_RESULT]
+    LD A,[REPLACING_ALL]
     DEC A
     JP Z,SEARCH_NOT_FOUND
     CALL BACK_TO_MATCH
@@ -4724,12 +4731,13 @@ FIND_FIRST:
     LD DE,SEARCH_TEXT
     LD HL,SEARCH_LENGTH
     JP FIND_TEXT
-;; Saves the screen's lines and WORKSPACE_TOP before a search.
-SAVE_SCREEN_FOR_SEARCH:
+;; Saves WORKSPACE_TOP before a search, then empties the screen line (the last row in the moving window) and puts
+;; the cursor at its start.
+CLEAR_SCREEN_FOR_SEARCH:
     LD HL,[WORKSPACE_TOP]
     LD [SEARCH_SAVED_TOP],HL
     CALL IS_MOVING_WINDOW
-    JR NZ,SAVE_SCREEN_FOR_SEARCH_WINDOW
+    JR NZ,CLEAR_SCREEN_FOR_SEARCH_WINDOW
     LD DE,SCREEN_TEXT
     LD HL,SCREEN_LINE_FLAGS
     LD [HL],$00
@@ -4741,7 +4749,7 @@ SAVE_SCREEN_FOR_SEARCH:
     LD [CURSOR_ROW],A
     CALL PLACE_CURSOR
     RET
-SAVE_SCREEN_FOR_SEARCH_WINDOW:
+CLEAR_SCREEN_FOR_SEARCH_WINDOW:
     LD HL,WINDOW_FLAGS
     LD DE,WINDOW_TEXT
     LD BC,$009F
@@ -4915,7 +4923,7 @@ TEXT_SEARCH_DONE:
     .byte "  DONE", $0D, " ", ETX
 TEXT_NOT_FOUND:
     .byte $0D, "          TEXT NOT FOUND", ETX
-;; Draws the screen's three lines of text in the page view's rows 17 to 19.
+;; Draws the screen line's three rows in the page view's rows 17 to 19.
 DRAW_SCREEN_LINES:
     LD HL,SCREEN_LINE_FLAGS
     LD B,$11
@@ -5330,7 +5338,7 @@ STORE_SCREEN:
     CALL PLAY_SOUND_16
     CALL RESTORE_WORKSPACE_TOP
     CALL REBUILD_SCREEN
-    CALL FORWARD_LINES
+    CALL BACK_TO_SCREEN_START
     JP Z,STORE_NO_TEXT
     LD A,$01
     LD [STORING_SCREEN],A
@@ -5423,7 +5431,7 @@ STORE_FILE_SKIP_NEXT:
 STORE_GET_CANCEL:
     CALL REBUILD_SCREEN
     JR STORE_GET_DONE
-STORE_GET_FAILED:
+STORE_FINISH:
     CALL FINISH_STORE
 STORE_GET_DONE:
     CALL RESTORE_WORKSPACE_TOP
@@ -5440,11 +5448,11 @@ STORE_FILE_FLUSH:
     LD BC,[FILE_BYTES]
     LD A,B
     OR C
-    JR Z,STORE_GET_FAILED
+    JR Z,STORE_FINISH
     LD BC,[FILE_BYTES]
     CALL WRITE_FILE_BUFFER
     JR C,STORE_FILE_LAST
-    JR STORE_GET_FAILED
+    JR STORE_FINISH
 ;; Adds a byte to the file buffer, writing the buffer when it holds 8K.
 ;; In: A = the byte
 ;; Out: carry = set if writing failed
@@ -5781,7 +5789,7 @@ CHOOSE_FILE_KEY:
     LD A,B
     JP Z,CHOOSE_FILE_TYPING
     CP $84
-    JP Z,CHOOSE_FILE_BACKUP
+    JP Z,CHOOSE_FILE_OTHER_DRIVE
     CP $85
     JP Z,CHOOSE_FILE_TOGGLE
     CP $97
@@ -5940,7 +5948,7 @@ CHOOSE_FILE_FIRST_PAGE:
     JP Z,CHOOSE_FILE_KEY
     LD HL,[CHOOSE_LABEL]
     JP CHOOSE_FILE
-CHOOSE_FILE_BACKUP:
+CHOOSE_FILE_OTHER_DRIVE:
     CALL PLAY_SOUND_16
     LD A,[DIRECTORY_FILE]
     CALL _CLOSE_FILE
@@ -6183,7 +6191,7 @@ CLEAR_DRIVE_KEYS:
     RET
 ;; Finds the drive a smart key chose.
 ;; In: A = the key
-;; Out: carry = set if no drive has the key
+;; Out: carry = set if a drive has the key
 IS_DRIVE_KEY:
     LD B,A
     LD A,[DRIVE_A_KEY]
@@ -6261,7 +6269,7 @@ OPEN_CHOSEN_FILE_SIZE:
     LD DE,$0C00
     JR OPEN_CHOSEN_FILE_MAKE
 OPEN_CHOSEN_FILE_TEXT_SIZE:
-    CALL TEXT_ROOM
+    CALL COUNT_TEXT_SIZE
     CALL ADD_SLACK
 OPEN_CHOSEN_FILE_MAKE:
     LD A,[CURRENT_DEVICE]
@@ -6322,7 +6330,7 @@ ADD_SLACK:
     PUSH HL
     POP BC
     RET
-;; Finishes STORE: renames the old file to the backup name, closes the new one and deletes the backups.
+;; Finishes STORE: renames BACKUP_NAME_2 to FILE_NAME, closes the new file and deletes the backups.
 FINISH_STORE:
     LD HL,FILE_NAME
     LD DE,BACKUP_NAME_2
@@ -6333,7 +6341,7 @@ FINISH_STORE:
     JR NZ,SHOW_CANNOT_WRITE
     JP DELETE_BACKUPS
 ;; Deletes the backup files.
-;; Out: carry = set if deleting failed
+;; Out: carry = set if deleting the first failed with error $16
 DELETE_BACKUPS:
     LD A,[CURRENT_DEVICE]
     LD HL,BACKUP_NAME
@@ -6485,7 +6493,7 @@ SKIP_HEADER_DONE:
     CCF
     RET
 ;; Reads a file's first three bytes.
-;; Out: DE = the first word, A = the third byte, carry = set if reading failed
+;; Out: DE = the first word, A = the second byte, carry = set if reading failed
 READ_FILE_HEADER:
     LD A,[FILE_NUMBER]
     LD HL,FILE_BUFFER
@@ -6503,7 +6511,7 @@ GET_LAYOUT_UNKNOWN:
     JR Z,GET_LAYOUT_DONE
     LD HL,TEXT_CANNOT_EDIT
     JP SHOW_ERROR
-;; Waits some ticks of the frame interrupt, or until a key; Escape stops it.
+;; Waits some ticks of the frame interrupt; Escape stops it sooner.
 ;; In: A = the ticks
 WAIT_TICKS:
     LD B,A
@@ -6902,7 +6910,8 @@ DRAW_LIST_RULER:
     .byte $F1, $71, $71, $71, $71, $F1, $00, $00, $00, $92, $92, $82, $82, $00, $00, $00
     .byte $00, $49, $49, $08, $08, $00, $00, $00, $00, $24, $24, $20, $20, $00, $00
 ;; Finds the cell at the cursor.
-;; Out: HL = the cell, A = the character there
+;; Out: HL = the cell's flag byte
+;; Keeps: A, BC, DE
 CURSOR_CELL:
     PUSH AF
     PUSH BC
@@ -7136,7 +7145,7 @@ BACKSPACE_AGAIN:
     CALL PLAY_SOUND_11
     CALL CHOOSE_BACKSPACE
     JP BACKSPACE_DO
-;; The BACKSPACE key's handler: deletes the character before the cursor, or joins the line to the one before.
+;; The BACKSPACE key's handler: deletes the character before the cursor, doing nothing at the left margin.
 BACKSPACE:
     CALL PLAY_SOUND_11
     LD A,[BACKSPACE_STATE]
@@ -7212,7 +7221,7 @@ BACKSPACE_NO_SCRIPT:
     BIT 2,A
     JR NZ,BACKSPACE_WINDOW_REDRAW
     JR BACKSPACE_REDRAW
-;; Picks what Backspace does: at the left margin it joins the line to the one before, else it deletes.
+;; Picks what Backspace does: nothing at the left margin (BACKSPACE_AT_MARGIN), else delete.
 CHOOSE_BACKSPACE:
     LD A,[CURSOR_ROW]
     LD [BACKSPACE_ROW],A
@@ -7258,9 +7267,9 @@ CLOSE_UP:
 ;; In: A = the row in the line (0-2)
 IS_LINE_CONTINUED:
     CP $01
-    LD DE,SCREEN_LINE_2_FLAG
+    LD DE,SCREEN_ROW_2_TEXT
     JR C,IS_LINE_CONTINUED_TEST
-    LD DE,SCREEN_LINE_3_FLAG
+    LD DE,SCREEN_ROW_3_TEXT
     JR Z,IS_LINE_CONTINUED_TEST
     RET
 IS_LINE_CONTINUED_TEST:
@@ -7334,7 +7343,7 @@ COLLECT_LINE_DONE:
 ;; Out: B = LINE_WIDTH
 CLEAR_COLLECT_BUFFER:
     LD HL,LINE_BUFFER
-    LD [LINE_BUFFER_END],HL
+    LD [LINE_READ_POINTER],HL
     LD DE,LINE_BUFFER_1
     LD BC,$0059
     LD [HL],$00
@@ -7967,7 +7976,7 @@ TOGGLE_SINGLE_SHEET:
     LD HL,SINGLE_SHEET_COUNT
     INC [HL]
     BIT 0,[HL]
-    JR NZ,TOGGLE_SINGLE_SHEET_ON
+    JR NZ,TOGGLE_FAN_FOLD_ON
     LD HL,PRINT_FLAGS
     RES 0,[HL]
     LD A,$81
@@ -7977,7 +7986,7 @@ TOGGLE_SINGLE_SHEET:
     LD HL,TEXT_FAN_FOLD_ASK
     CALL DRAW_SMART_KEY_LABEL
     JR TOGGLE_SINGLE_SHEET_DONE
-TOGGLE_SINGLE_SHEET_ON:
+TOGGLE_FAN_FOLD_ON:
     LD HL,PRINT_FLAGS
     SET 0,[HL]
     LD A,$81
@@ -8143,7 +8152,7 @@ PRINT_DOCUMENT:
     CALL START_PRINT_LINE
     CALL PRINT_NEXT_CHARACTER
     RET
-;; Prints the line's characters.
+;; Prints the text a character at a time, a line at each line's end, until the text or PRINT_ENDED ends it.
 PRINT_NEXT_CHARACTER:
     CALL NEXT_PRINT_CHARACTER
     LD C,A
@@ -8190,7 +8199,7 @@ START_PRINT_TEXT:
     CALL BACK_TO_TEXT_START
     JR START_PRINT_TEXT_PAGE
 START_PRINT_TEXT_SCREEN:
-    CALL FORWARD_LINES
+    CALL BACK_TO_SCREEN_START
 START_PRINT_TEXT_PAGE:
     LD A,[FIRST_PAGE_NUMBER]
     LD [PRINT_PAGE_NUMBER],A
@@ -8482,7 +8491,8 @@ NEXT_PAGE_FEED:
 NEXT_PAGE_ESCAPE:
     POP HL
     JP ABANDON_PRINT
-;; Starts a page: the top margin's lines, and waits for a single sheet.
+;; Starts a page: on fan fold paper feeds to the next page, prints the page number if asked, then feeds to the top
+;; margin.
 START_PAGE:
     XOR A
     LD [PRINT_LINES_ON_PAGE],A
@@ -8525,7 +8535,7 @@ START_PAGE_TOP_FEED:
     DJNZ START_PAGE_TOP_FEED
 START_PAGE_DONE:
     RET
-;; Puts the page number at the print line's right.
+;; Prints a line with the page number at its right.
 PRINT_PAGE_NUMBER_LINE:
     LD HL,PRINT_LINE
     LD A,[PRINT_RIGHT]
@@ -8906,7 +8916,7 @@ DELETE_CHOOSE:
     CALL SAVE_VIEW
     LD HL,SAVED_TEXT_END
     CALL IS_MOVING_WINDOW
-    JR Z,DELETE_WINDOW
+    JR Z,DELETE_REFORMAT
     LD A,[LEFT_MARGIN]
     ADD A,A
     LD D,$00
@@ -8914,8 +8924,8 @@ DELETE_CHOOSE:
     LD HL,WORKSPACE
     ADD HL,DE
     LD [WORKSPACE_TOP],HL
-    LD HL,UNDO_BUFFER_END
-DELETE_WINDOW:
+    LD HL,UNDO_BUFFER + $C80
+DELETE_REFORMAT:
     LD DE,UNDO_BUFFER
     LD A,$01
     LD [REFORMAT_MODE],A
@@ -9181,12 +9191,12 @@ SCREEN_OPTIONS_KEY:
     JP Z,CHOOSE_SCREEN_COLOR
     CP $83
     JR NZ,SCREEN_OPTIONS_NOT_III
-    CALL SOUND_CLICKS_OFF
+    CALL SOUND_OFF
     JP SCREEN_OPTIONS_DONE
 SCREEN_OPTIONS_NOT_III:
     CP $84
     JR NZ,SCREEN_OPTIONS_NOT_IV
-    CALL SOUND_OFF
+    CALL SOUND_PARTIAL
     JP SCREEN_OPTIONS_DONE
 SCREEN_OPTIONS_NOT_IV:
     CP $85
@@ -9319,11 +9329,11 @@ MOVE_COPY_MARK:
 MOVE_COPY_MARK_KEY:
     CALL GET_KEY
     LD C,A
-    JR NC,MOVE_COPY_MARK_ESCAPE
+    JR NC,MOVE_COPY_MARK_GOT_KEY
     CALL CLEAR_MARKS
     SCF
     RET
-MOVE_COPY_MARK_ESCAPE:
+MOVE_COPY_MARK_GOT_KEY:
     CP $84
     JR NZ,MOVE_COPY_MARK_NOT_FIRST
     LD A,[MARK_STATE]
@@ -9681,7 +9691,7 @@ CUT_MARKED:
     LD HL,WORKSPACE
     ADD HL,DE
     LD [WORKSPACE_TOP],HL
-    LD HL,UNDO_BUFFER_END
+    LD HL,UNDO_BUFFER + $C80
 CUT_MARKED_REFORMAT:
     LD DE,UNDO_BUFFER
     LD A,$01
@@ -9814,7 +9824,7 @@ INSERT_SAVED_WINDOW:
     LD A,[CURSOR_ROW]
     LD B,A
     LD C,A
-    LD HL,TAB_STOPS
+    LD HL,WORKSPACE - $A0
     LD DE,$00A0
     INC B
 INSERT_SAVED_WINDOW_ROW:
@@ -10025,7 +10035,7 @@ REFORMAT_SAVED:
     LD A,[EDIT_FLAGS]
     BIT 2,A
     JR NZ,REFORMAT_SAVED_WINDOW
-    LD HL,SAVED_SCREEN_LINE
+    LD HL,UNDO_BUFFER - $48
     LD B,$00
 REFORMAT_SAVED_NEXT:
     LD DE,$0048
@@ -10135,7 +10145,7 @@ INSERT:
     CALL PLAY_SOUND_16
     CALL SHOW_INSERT_LABELS
     LD HL,[FRONT_POINTER]
-    LD [UNDO_BUFFER_END],HL
+    LD [SAVED_FRONT_POINTER],HL
     CALL END_HI_LITE
     CALL SAVE_VIEW
     CALL IS_MOVING_WINDOW
@@ -10191,7 +10201,7 @@ INSERT_ESCAPE:
     LD DE,WORKSPACE
     LD BC,$05A0
     LDIR
-    LD HL,[UNDO_BUFFER_END]
+    LD HL,[SAVED_FRONT_POINTER]
     LD [FRONT_POINTER],HL
     CALL RESTORE_VIEW
     SCF
@@ -10256,7 +10266,7 @@ INSERT_WINDOW_ERROR:
 INSERT_WINDOW_ESCAPE:
     XOR A
     LD [REFORMAT_MODE],A
-    LD HL,[UNDO_BUFFER_END]
+    LD HL,[SAVED_FRONT_POINTER]
     LD [FRONT_POINTER],HL
     LD DE,WORKSPACE
     LD HL,UNDO_BUFFER
@@ -10306,9 +10316,9 @@ RESTORE_SAVED_CURSOR:
     LD A,[SAVED_CURSOR_ROW]
     LD [CURSOR_ROW],A
     JP PLACE_CURSOR
-;; Moves the cursor for an arrow while text is inserted.
+;; Moves the cursor for the right or left arrow while text is inserted, not left past where the insert started.
 ;; In: A = the key
-;; Out: carry = set if it isn't one
+;; Out: carry = set if it is neither
 INSERT_CURSOR_KEY:
     CP $A1
     JR NZ,INSERT_CURSOR_NOT_RIGHT
@@ -10348,7 +10358,8 @@ INSERT_BACKSPACE:
     CALL IS_PAST_INSERT_START
     CALL C,BACKSPACE_AGAIN
     RET
-;; Opens a gap at the cursor to insert text, saving the rest of the line.
+;; Starts an insert: empties the cells from the cursor to the end of the screen line (of the window's workspace in
+;; the moving window), and sets INSERT_REST to where the rest of the line is in the copy saved before.
 OPEN_INSERT:
     CALL CURSOR_CELL
     PUSH HL
@@ -10360,7 +10371,7 @@ OPEN_INSERT:
     LD DE,UNDO_BUFFER
     ADD HL,DE
     LD [INSERT_REST],HL
-    LD HL,LABEL_BUFFER
+    LD HL,WORKSPACE + $C80
     JR OPEN_INSERT_CLEAR
 OPEN_INSERT_SCREEN:
     LD DE,SCREEN_LINE_FLAGS
@@ -10388,7 +10399,7 @@ CLOSE_INSERT:
     CALL IS_MOVING_WINDOW
     JR Z,CLOSE_INSERT_SCREEN
     LD DE,[INSERT_REST]
-    LD HL,UNDO_BUFFER_END
+    LD HL,UNDO_BUFFER + $C80
     LD A,$0B
     LD [EDIT_FLAGS_2],A
     JR CLOSE_INSERT_REFORMAT
@@ -10525,7 +10536,7 @@ CLEAR_WORKSPACE_YES:
     LD HL,[BACK_POINTER]
     LD BC,[FRONT_POINTER]
     LD [SAVED_BACK_POINTER],HL
-    LD [UNDO_BUFFER_END],BC
+    LD [SAVED_FRONT_POINTER],BC
     CALL INIT_TEXT_STORE
 CLEAR_SCREEN_YES:
     LD HL,WORKSPACE
@@ -10586,7 +10597,7 @@ UNDO_CLEAR_RESTORE:
     OR A
     JR Z,UNDO_CLEAR_DONE
     LD HL,[SAVED_BACK_POINTER]
-    LD BC,[UNDO_BUFFER_END]
+    LD BC,[SAVED_FRONT_POINTER]
     LD [BACK_POINTER],HL
     LD [FRONT_POINTER],BC
 UNDO_CLEAR_DONE:
@@ -10892,7 +10903,7 @@ TABS_NOT_SET_KEY:
 TABS_NOT_CLEAR:
     CP $85
     JR NZ,TABS_NOT_CLEAR_ALL
-    CALL CLEAR_ALL_TABS
+    CALL CLEAR_TABS
     JP TABS_KEY
 TABS_NOT_CLEAR_ALL:
     CP $86
@@ -10944,16 +10955,16 @@ CLEAR_TAB:
 CLEAR_TAB_DONE:
     POP AF
     RET
-;; Clears all the tab stops.
-CLEAR_ALL_TABS:
+;; Clears the tab stops of the first 79 columns.
+CLEAR_TABS:
     CALL PLAY_SOUND_16
     PUSH AF
     LD HL,TAB_STOPS
     LD B,$4F
-CLEAR_ALL_TABS_NEXT:
+CLEAR_TABS_NEXT:
     LD [HL],$00
     INC HL
-    DJNZ CLEAR_ALL_TABS_NEXT
+    DJNZ CLEAR_TABS_NEXT
     CALL DRAW_TABS
     POP AF
     RET
@@ -11506,7 +11517,7 @@ KEY_HOME_UP_FOUND:
     CALL HOME_TO_LAST_LINE
 KEY_HOME_UP_DONE:
     JP REDRAW_EDIT_TEXT
-;; The HOME + right arrow key's handler: to the end of the line.
+;; The HOME + right arrow key's handler: to the end of the cursor's row.
 KEY_HOME_RIGHT:
     CALL IS_MOVING_WINDOW
     JP NZ,WINDOW_LINE_END
@@ -11547,7 +11558,7 @@ KEY_HOME_DOWN_FOUND:
     CALL SNAP_TO_TEXT
     CALL HOME_TO_FIRST_LINE
     JP REDRAW_EDIT_TEXT
-;; The HOME + left arrow key's handler: to the start of the line.
+;; The HOME + left arrow key's handler: to the start of the cursor's row.
 KEY_HOME_LEFT:
     CALL IS_MOVING_WINDOW
     JP NZ,WINDOW_LINE_START
@@ -11563,24 +11574,26 @@ KEY_HOME_LEFT:
     CALL SET_COLUMN_FROM_CELL
 KEY_HOME_LEFT_DONE:
     JP MARK_TO_HOME_CELL
-;; The first time after PAGE_MOVED clears, hi-lites from the first line; after it, clears the screen's cells.
+;; The first time after PAGE_MOVED clears, hi-lites from the first line; after it, hi-lites (or erases) the whole
+;; screen line (MARK_SCREEN_CELLS).
 FIRST_PAGE_MOVE_UP:
     XOR A
     LD HL,PAGE_MOVED
     CP [HL]
     JR Z,FIRST_PAGE_MOVE_UP_SET
-    JP CLEAR_SCREEN_CELLS
+    JP MARK_SCREEN_CELLS
 FIRST_PAGE_MOVE_UP_SET:
     LD A,$01
     LD [HL],A
     JP HOME_TO_FIRST_LINE
-;; The first time after PAGE_MOVED clears, hi-lites to the last line; after it, clears the screen's cells.
+;; The first time after PAGE_MOVED clears, hi-lites to the last line; after it, hi-lites (or erases) the whole
+;; screen line (MARK_SCREEN_CELLS).
 FIRST_PAGE_MOVE_DOWN:
     XOR A
     LD HL,PAGE_MOVED
     CP [HL]
     JR Z,FIRST_PAGE_MOVE_DOWN_SET
-    JP CLEAR_SCREEN_CELLS
+    JP MARK_SCREEN_CELLS
 FIRST_PAGE_MOVE_DOWN_SET:
     LD A,$01
     LD [HL],A
@@ -11595,14 +11608,15 @@ HOME_TO_FIRST_LINE:
     LD HL,SCREEN_TEXT
     LD [HOME_CELL],HL
     JP MARK_FROM_HOME_CELL
-CLEAR_SCREEN_CELLS:
+;; Hi-lites (or erases) each of the screen line's 108 cells (MARK_CELL).
+MARK_SCREEN_CELLS:
     LD HL,SCREEN_TEXT
     LD B,$6C
-CLEAR_SCREEN_CELLS_NEXT:
+MARK_SCREEN_CELLS_NEXT:
     CALL MARK_CELL
     INC HL
     INC HL
-    DJNZ CLEAR_SCREEN_CELLS_NEXT
+    DJNZ MARK_SCREEN_CELLS_NEXT
     RET
 ;; HOME + left arrow in the moving window.
 WINDOW_LINE_START:
@@ -12554,7 +12568,7 @@ ADD_MARK_OFF:
 ;; Empties LINE_BUFFER.
 EMPTY_LINE_BUFFER:
     LD HL,LINE_BUFFER
-    LD [LINE_BUFFER_END],HL
+    LD [LINE_READ_POINTER],HL
     LD DE,LINE_BUFFER_1
     LD BC,$0059
     LD [HL],$00
@@ -12643,8 +12657,10 @@ BACK_TO_TEXT_START_DONE:
     POP IX
     POP IY
     RET
-;; Moves B lines forward again after BACK_TO_TEXT_START.
-FORWARD_LINES:
+;; Puts the screen's lines into the text store and backs the cursor up over them, so that NEXT_LINE_CHAR reads
+;; just those lines (BACK_TO_TEXT_START does this for the whole text).
+;; Out: zero = set if there are none
+BACK_TO_SCREEN_START:
     CALL PUT_SCREEN_LINES_BEFORE
     XOR A
     LD [LINE_POSITION],A
@@ -12652,16 +12668,16 @@ FORWARD_LINES:
     LD [LINES_MOVED],A
     OR A
     RET Z
-FORWARD_LINES_NEXT:
+BACK_TO_SCREEN_START_NEXT:
     CALL TAKE_LINE_BEFORE
     PUSH BC
     CALL PUT_LINE_AFTER
     POP BC
-    DJNZ FORWARD_LINES_NEXT
+    DJNZ BACK_TO_SCREEN_START_NEXT
     XOR A
     INC A
     RET
-;; Reads the next character of the lines BACK_TO_TEXT_START counted.
+;; Reads the next character of the lines BACK_TO_TEXT_START or BACK_TO_SCREEN_START counted.
 ;; Out: A = the character, zero = set at their end
 NEXT_LINE_CHAR:
     LD A,[LINES_MOVED]
@@ -13044,11 +13060,11 @@ CLEAR_TOP_LINE_CELL:
 ;; Out: B = the rows
 COUNT_TOP_LINES:
     LD B,$03
-    LD A,[SCREEN_LINE_3_FLAG]
+    LD A,[SCREEN_ROW_3_TEXT]
     CP $02
     JR NC,COUNT_TOP_LINES_WIDTH
     DEC B
-    LD A,[SCREEN_LINE_2_FLAG]
+    LD A,[SCREEN_ROW_2_TEXT]
     CP $02
     JR NC,COUNT_TOP_LINES_WIDTH
     DEC B
@@ -13564,7 +13580,7 @@ BACK_LINE:
     BIT 2,A
     JP NZ,BACK_WINDOW_LINE
     CALL SET_LINE_COUNT
-    CALL COUNT_BOTTOM_LINES
+    CALL COUNT_LINE_ABOVE
     JR Z,BACK_LINE_AT_START
     LD [IY+$06],A
     LD HL,WORKSPACE
@@ -13580,7 +13596,7 @@ BACK_LINE:
     LD DE,SCREEN_TEXT + $46
     LD BC,$0558
     JR C,BACK_LINE_SHIFT
-    LD DE,SCREEN_LINE_2_FLAG + $46
+    LD DE,SCREEN_ROW_2_TEXT + $46
     LD BC,$0510
     JR Z,BACK_LINE_SHIFT
     LD DE,SCREEN_AREA_END
@@ -13649,21 +13665,21 @@ CLEAR_SCREEN_ROWS_CELL:
     POP BC
     DJNZ CLEAR_SCREEN_ROWS_ROW
     RET
-;; Counts the rows the screen's last line of text takes.
+;; Counts the rows the line just above the screen line takes, from the workspace's rows 14 to 16.
 ;; Out: A = the rows, zero = set for none
-COUNT_BOTTOM_LINES:
+COUNT_LINE_ABOVE:
     LD HL,SCREEN_LINE_FLAGS
     LD DE,$0048
     CP A
     LD B,$03
-COUNT_BOTTOM_LINES_NEXT:
+COUNT_LINE_ABOVE_NEXT:
     SBC HL,DE
     BIT 0,[HL]
-    JR NZ,COUNT_BOTTOM_LINES_DONE
-    DJNZ COUNT_BOTTOM_LINES_NEXT
+    JR NZ,COUNT_LINE_ABOVE_DONE
+    DJNZ COUNT_LINE_ABOVE_NEXT
     XOR A
     RET
-COUNT_BOTTOM_LINES_DONE:
+COUNT_LINE_ABOVE_DONE:
     LD A,$04
     SUB B
     RET
@@ -13696,7 +13712,7 @@ DRAW_LINE_AT_ROW:
     LD [ROW_START_MARKED],A
     LD [LINE_MARK_STATE],A
     LD HL,LINE_BUFFER
-    LD [LINE_BUFFER_END],HL
+    LD [LINE_READ_POINTER],HL
     CALL TRIM_LINE_BUFFER
     CALL SPLIT_LINE
     LD A,[IY+$03]
@@ -13731,7 +13747,7 @@ DRAW_LINE_ROW:
 DRAW_LINE_ROW_START:
     LD [IY+$06],A
     LD C,$FF
-    LD HL,[LINE_BUFFER_END]
+    LD HL,[LINE_READ_POINTER]
 DRAW_LINE_CHAR:
     LD A,[HL]
     CP $13
@@ -13756,7 +13772,7 @@ DRAW_LINE_NOT_MARK_ON:
     LD A,[EDIT_FLAGS]
     BIT 2,A
     JR NZ,DRAW_LINE_NEXT_ROW
-    LD [LINE_BUFFER_END],HL
+    LD [LINE_READ_POINTER],HL
     DEC [IY+$02]
     JR NZ,DRAW_LINE_ROW_END
     XOR A
@@ -13798,7 +13814,7 @@ SPLIT_LINE:
     LD IY,LINE_DIRECTION
     LD A,[LINE_WIDTH]
     LD [IY+$01],A
-    LD HL,[LINE_BUFFER_END]
+    LD HL,[LINE_READ_POINTER]
     LD [IY+$02],$01
     LD [IY+$03],$00
     LD [IY+$04],$00
@@ -13977,7 +13993,7 @@ IS_SPACE_CHAR:
     RET Z
     CP $A0
     RET
-;; Clears the 0s and a space at the end of LINE_BUFFER after its last character.
+;; Clears the 0s and spaces at the end of LINE_BUFFER, then puts a space after its last character.
 TRIM_LINE_BUFFER:
     LD HL,LINE_BUFFER
     LD A,$59
@@ -14010,7 +14026,7 @@ SCROLL_UP_LINE:
     JP NZ,SCROLL_UP_WINDOW_LINE
     CALL PUT_SCREEN_TOP_LINE
     CALL NZ,CLEAR_TOP_LINE
-    CALL BOTTOM_LINE_ROWS
+    CALL SCREEN_LINE_ROWS
     CP $02
     LD HL,WORKSPACE + $48
     LD BC,$0558
@@ -14029,7 +14045,7 @@ SCROLL_UP_LINE_SHIFT:
     CALL NC,ADD_BOTTOM_LINE_DRAW
     LD A,[WRAP_AFTER_SCROLL]
     OR A
-    CALL NZ,WRAP_BOTTOM_WORD
+    CALL NZ,WRAP_WORD_ABOVE
     CALL REDRAW_EDIT_TEXT
     XOR A
     LD [WRAP_AFTER_SCROLL],A
@@ -14083,9 +14099,9 @@ CLEAR_BOTTOM_LINE:
     LD HL,SCREEN_LINE_FLAGS
     SET 0,[HL]
     RET
-;; Counts the rows the line in LINE_BUFFER takes and those the screen's bottom line takes.
+;; Counts the rows a line of LINE_WIDTH + 1 takes (LINE_ROWS) and the rows of the screen line that hold text.
 ;; Out: A = the larger
-BOTTOM_LINE_ROWS:
+SCREEN_LINE_ROWS:
     LD IY,LINE_DIRECTION
     CALL LINE_ROWS
     LD [IY+$06],B
@@ -14093,21 +14109,22 @@ BOTTOM_LINE_ROWS:
     LD HL,SCREEN_LINE_FLAGS
     LD DE,$0048
     INC HL
-BOTTOM_LINE_ROWS_NEXT:
+SCREEN_LINE_ROWS_NEXT:
     LD A,[HL]
     OR A
-    JR Z,BOTTOM_LINE_ROWS_DONE
+    JR Z,SCREEN_LINE_ROWS_DONE
     ADD HL,DE
-    DJNZ BOTTOM_LINE_ROWS_NEXT
-BOTTOM_LINE_ROWS_DONE:
+    DJNZ SCREEN_LINE_ROWS_NEXT
+SCREEN_LINE_ROWS_DONE:
     LD A,$03
     SUB B
     CP [IY+$06]
     RET NC
     LD A,[IY+$06]
     RET
-;; Moves the last word of the screen's bottom row to the next row, if it doesn't end there.
-WRAP_BOTTOM_WORD:
+;; Moves the last word of the row above the screen line (the workspace's row 16) to the screen line's start, if
+;; the word goes on there.
+WRAP_WORD_ABOVE:
     LD HL,SCREEN_LINE_FLAGS
     DEC HL
     LD B,$24
@@ -14122,17 +14139,17 @@ WRAP_BOTTOM_WORD:
     LD A,[LINE_WIDTH]
     LD B,A
     DEC B
-    JR Z,WRAP_BOTTOM_WORD_DONE
-WRAP_BOTTOM_WORD_START:
+    JR Z,WRAP_WORD_ABOVE_DONE
+WRAP_WORD_ABOVE_START:
     DEC HL
     DEC HL
     LD A,[HL]
     CALL IS_WORD_BREAK
-    JR Z,WRAP_BOTTOM_WORD_MOVE
+    JR Z,WRAP_WORD_ABOVE_MOVE
     INC C
-    DJNZ WRAP_BOTTOM_WORD_START
-    JR WRAP_BOTTOM_WORD_DONE
-WRAP_BOTTOM_WORD_MOVE:
+    DJNZ WRAP_WORD_ABOVE_START
+    JR WRAP_WORD_ABOVE_DONE
+WRAP_WORD_ABOVE_MOVE:
     LD B,$00
     PUSH BC
     SLA C
@@ -14142,13 +14159,13 @@ WRAP_BOTTOM_WORD_MOVE:
     POP BC
     POP HL
     LD B,C
-WRAP_BOTTOM_WORD_CLEAR:
+WRAP_WORD_ABOVE_CLEAR:
     LD [HL],$00
     DEC HL
     DEC HL
-    DJNZ WRAP_BOTTOM_WORD_CLEAR
+    DJNZ WRAP_WORD_ABOVE_CLEAR
     RET
-WRAP_BOTTOM_WORD_DONE:
+WRAP_WORD_ABOVE_DONE:
     POP HL
     RET
 ;; Finds the last cell with text among B cells, going back.
@@ -14170,7 +14187,7 @@ FIND_LAST_TEXT_CELL_FOUND:
 ;; Smart key VI's REPLACE ALL: replaces each match to the text's end.
 REPLACE_ALL:
     LD A,$01
-    LD [REPLACE_RESULT],A
+    LD [REPLACING_ALL],A
 ;; Smart key V's REPLACE: asks for the replace text the first time, then puts it in place of the match.
 REPLACE:
     CALL PLAY_SOUND_16
@@ -14187,7 +14204,7 @@ REPLACE_ASK:
     CALL SAVE_SCREEN_LINES
     CALL WIDEN_MARGINS
     CALL SAVE_CURSOR
-    CALL SAVE_SCREEN_FOR_SEARCH
+    CALL CLEAR_SCREEN_FOR_SEARCH
     LD HL,SEARCH_FLAGS
     SET 1,[HL]
     SET 4,[HL]
@@ -14319,7 +14336,7 @@ REPLACE_MATCH_DONE:
     LD [WORKSPACE_TOP],HL
     XOR A
     LD [REFORMAT_MODE],A
-    LD A,[REPLACE_RESULT]
+    LD A,[REPLACING_ALL]
     CP $01
     JR NZ,REPLACE_DONE
     CALL BACK_TO_MATCH
@@ -14442,8 +14459,9 @@ DIRECTORY_FRAME_LIST:
     .byte $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $F0, $F0, $F0, $F0, $F0, $F0, $F0, $F0
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $E0, $E0, $10, $10, $E0, $E0, $10, $10
     .byte $10, $10, $10, $10, $10, $10, $10, $10
-;; Draws a list of 7-byte entries into video RAM, up to a 0: a kind (1 rows, 2 pages, 3 repeated), the source,
-;; the video RAM address, the length and the count.
+;; Draws a list of 7-byte entries into video RAM, up to a 0: a kind, the source, the video RAM address, the length
+;; and the count. Kind 1 writes the source again each length on, kind 2 again each $100 on, and kind 3 writes the
+;; source's next bytes each $100 on.
 ;; In: IX = the list
 RUN_DRAW_LIST:
     LD A,[IX+$00]
@@ -14463,7 +14481,7 @@ RUN_DRAW_LIST:
     DEC A
     JP Z,RUN_DRAW_LIST_PAGE
     DEC A
-    JP Z,RUN_DRAW_LIST_REPEAT
+    JP Z,RUN_DRAW_LIST_RUN_ON
     JP RUN_DRAW_LIST_NEXT
 RUN_DRAW_LIST_ROWS:
     PUSH HL
@@ -14496,7 +14514,7 @@ RUN_DRAW_LIST_PAGE:
     EXX
     JP NZ,RUN_DRAW_LIST_PAGE
     JP RUN_DRAW_LIST_NEXT
-RUN_DRAW_LIST_REPEAT:
+RUN_DRAW_LIST_RUN_ON:
     PUSH BC
     PUSH DE
     CALL WRITE_VRAM_SAFE
@@ -14509,7 +14527,7 @@ RUN_DRAW_LIST_REPEAT:
     EXX
     DEC B
     EXX
-    JP NZ,RUN_DRAW_LIST_REPEAT
+    JP NZ,RUN_DRAW_LIST_RUN_ON
     JP RUN_DRAW_LIST_NEXT
 RUN_DRAW_LIST_NEXT:
     LD DE,$0007

@@ -32,7 +32,7 @@ internal static class ColecoSdkModules
     /// <summary>
     ///  Gets the size of SmartWriter: its three 8K ROMs and the second half of EOS's chip, the lower 32K at power-on.
     /// </summary>
-    internal const int SmartWriterSize = 0x8000;
+    internal const int SmartWriterImageSize = 0x8000;
 
     /// <summary>
     ///  Gets where EOS runs: SmartWriter copies it to RAM there.
@@ -83,7 +83,7 @@ internal static class ColecoSdkModules
     /// <param name="path">The <c>SmartWriter.asm</c> source.</param>
     /// <returns>The 32K assembly at <c>$0000</c>, byte-identical to SmartWriter's ROMs.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleSmartWriter(string path) => Assemble(path, 0, SmartWriterSize);
+    internal static AssemblyResult AssembleSmartWriter(string path) => Assemble(path, 0, SmartWriterImageSize);
 
     private static AssemblyResult Assemble(string path, int origin, int size)
     {
@@ -149,16 +149,16 @@ internal static class ColecoSdkModules
     {
         string source = Path.Join(SourceDirectory(directory), SmartWriterSource);
         int low = AdamRoms.SmartWriterSize;
-        if (!File.Exists(source) || smartWriter.Length != low || eos.Length < EosSize + SmartWriterSize - low)
+        if (!File.Exists(source) || smartWriter.Length != low || eos.Length < EosSize + SmartWriterImageSize - low)
         {
             return;
         }
 
         AssemblyResult result = AssembleSmartWriter(source);
         ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
-        if (built.Length != SmartWriterSize
+        if (built.Length != SmartWriterImageSize
             || !built[..low].SequenceEqual(smartWriter)
-            || !built[low..].SequenceEqual(eos[EosSize..(EosSize + SmartWriterSize - low)]))
+            || !built[low..].SequenceEqual(eos[EosSize..(EosSize + SmartWriterImageSize - low)]))
         {
             return;
         }

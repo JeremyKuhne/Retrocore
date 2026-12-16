@@ -64,7 +64,7 @@ public sealed class ColecoRomSourceTests
         string source = Path.Join(Inputs, ColecoSdkModules.SmartWriterSource);
         AssemblyResult result = ColecoSdkModules.AssembleSmartWriter(source);
         result.Sections[0].Origin.Should().Be(0);
-        result.Sections[0].Bytes.Length.Should().Be(ColecoSdkModules.SmartWriterSize);
+        result.Sections[0].Bytes.Length.Should().Be(ColecoSdkModules.SmartWriterImageSize);
         Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(SmartWriterHash);
     }
 
@@ -198,7 +198,7 @@ public sealed class ColecoRomSourceTests
             adam.Machine.Run(ColecoTiming.ClockHertz / 10);
             debug.Modules[1].Position(adam, 0xF832).Should().NotBeNull("SmartWriter has copied EOS to RAM");
 
-            // SmartWriter's applies in its ROMs, at SMARTWRITER_START ($0100), and where it copies its paging code to
+            // SmartWriter's applies in its ROMs, at WP_START ($0100), and where it copies its paging code to
             // RAM, at BLOCK_TO_BUFFER ($A7C3), once it has started.
             debug.Modules[2].Position(adam, 0x0100).Should().NotBeNull("SmartWriter's ROMs are the lower half");
             debug.Modules[2].Position(adam, 0xA7C3).Should().BeNull("SmartWriter hasn't copied its paging code yet");

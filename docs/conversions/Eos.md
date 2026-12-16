@@ -47,8 +47,7 @@ The IDs are EOS.
   `NO_SUCH_ENTRY`.
 - EOS-1a. The manual's tables cut names at 15 characters, an entry's underscore included (`_START_RD_1_BLO`,
   `RD_TAPE_RET_CO`, `WR_SPR_ATTRIBUT`, `PERSONAL_DEBOUN`, `PTR_TO_LST_OF_S`); the source writes them whole
-  (`_START_RD_1_BLOCK`, `PTR_TO_LST_OF_SND_ADDRS` as OS7's). `_RD_DEV_DEP_STAT` is completed the same way, though
-  the whole name isn't certain.
+  (`_START_RD_1_BLOCK`, `PTR_TO_LST_OF_SND_ADDRS` as OS7's). `_RD_DEV_DEP_STAT` is completed the same way.
 - EOS-2. Where the code shows the manual's pairing of name and address wrong, the name follows the code, and the
   entry's doc block says what the manual has: `$FCE1` deletes a file and `$FCED` trims one, and `$FCD8` sets the
   date and `$FCDB` gets it (the manual pairs both the other way). The names at `$FC3C` (`_DLY_AFT_HRD_RES`) and

@@ -1380,10 +1380,10 @@ SET_FILE_DONE:
     RET
 ;; MAKE_FILE's code: makes file HL on device A, BC:DE bytes long: its blocks are the bytes / 1024 + 1. It takes
 ;; the first deleted entry with enough blocks (all of them), or else cuts the blocks from the start of BLOCKS LEFT's,
-;; whose entry moves one place on. In block 1 the volume's entry counts as deleted when the directory has 4-7 blocks
-;; (its attribute's bit 2 is then set), so a file can be made over it. A size of 0 takes all the free blocks,
-;; without checking that the name is new. It works in the first FCB, whose buffer holds the directory's blocks;
-;; USER_BUF is the high word of the blocks.
+;; whose entry moves one place on. In block 1 the volume's entry counts as deleted when its attribute's bit 2 is set
+;; (the directory's block count with bit 7 set, so for 4-7 or 12-15 blocks), so a file can be made over it. A size
+;; of 0 takes all the free blocks, without checking that the name is new. It works in the first FCB, whose buffer
+;; holds the directory's blocks; USER_BUF is the high word of the blocks.
 ;; In: A = the device, HL = the name (ending with ETX), DE = the size in bytes' low word, BC = its high word
 ;; Out: A = 0 and zero set; or an error and zero clear: 6 (the name is taken, whatever its type letter), 11 (too big),
 ;; 12 (the directory is full), 13 (not enough free blocks, or no place left after the directory's last entry for
@@ -2638,8 +2638,8 @@ COMPARE_NAME_NOT_SAME:
     LD A,$08
     OR A
     RET
-;; CHECK_FCB's code: finds the open file named HL; but when file 1's name is the start of HL's, it gives 5 without
-;; looking at file 2.
+;; CHECK_FCB's code: finds the open file named HL; but when file 1 is open and its name is the start of HL's,
+;; it gives 5 without looking at file 2.
 ;; In: HL = the name
 ;; Out: A = its file number, B = its mode, HL = its FCB, zero set; or A = 5 and zero clear
 CHECK_FCB:
@@ -4596,9 +4596,8 @@ SOUNDPORT:
     .byte $FF
 ;; EOS's jump table: the entries programs call, whose addresses stay put. Their names are the ADAM Technical
 ;; Reference Manual's (ADAMTRM 4.1.7), read from a poor copy: _DLY_AFT_HRD_RES and _RD_RET_CODE are best guesses
-;; (each fits its place in the manual's alphabetical list), and
-;; where the code shows ADAMTRM's pairing of names and addresses wrong (DELETE_FILE and TRIM_FILE, SET_DATE and
-;; GET_DATE) the names follow the code. _EOS_START starts EOS.
+;; (each fits its place in the manual's alphabetical list), and where the code shows ADAMTRM's pairing of names and
+;; addresses wrong (DELETE_FILE and TRIM_FILE, SET_DATE and GET_DATE) the names follow the code. _EOS_START starts EOS.
 _EOS_START:
     JP EOS_START
 _CONS_DISP:

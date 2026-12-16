@@ -40,6 +40,7 @@ namespace Retrocore.Isa;
 ///   In stack effects, <c>m</c> and <c>x</c> select register widths and <c>e</c> selects the interrupt-frame length.
 ///   A form's <c>pointer-bank=</c> describes the pointer fetch separately from the final <c>bank=</c>; it and
 ///   <c>bank=pointer</c> need the form's <c>pointer</c> role.
+///   Encodings that select postbyte or extension-word fields cannot qualify their bank.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
 ///   fit each set whose encodings use it, after any mnemonic-and-form override.
 ///   An explicit register alias used as an effect <c>part</c> must belong only to its backing register

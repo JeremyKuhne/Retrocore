@@ -566,6 +566,109 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  An opcode pattern can decode a plain field that its native emitter cannot assemble.
+    /// </summary>
+    /// <param name="fields">The form's field and optional role.</param>
+    /// <param name="hex">The complete instruction as encoded.</param>
+    /// <param name="target">The direct target, or -1 when the field does not name one.</param>
+    /// <param name="raw">Whether export must preserve the instruction as bytes.</param>
+    [TestMethod]
+    [DataRow("rel8", "0001FD", 0x1000, true)]
+    [DataRow("byte", "000156", -1, true)]
+    [DataRow("word memory", "00011234", 0x1234, false)]
+    public void PatternExportUsesOnlyEmittableFields(string fields, string hex, int target, bool raw)
+    {
+        IsaDescription description = IsaParser.Parse($$"""
+            [isa]
+            endian big
+            flow jump BRA
+            [forms]
+            Relative "{}" fields={{fields}}
+            [Cpu]
+            0000_0000_0000_0001 BRA Relative
+            """);
+
+        byte[] image = Convert.FromHexString(hex);
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, description.InstructionSets["Cpu"]));
+        result.Instructions.Should().ContainSingle().Which.DirectTarget.Should().Be(target < 0 ? null : (uint)target);
+        string source = result.ExportSource();
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+
+        string data = string.Join(", ", image.Select(value => $"${value:X2}"));
+        source.Should().Contain(raw ? $"\n    .byte {data}\n" : "\n    BRA L_1234\n");
+    }
+
+    /// <summary>
+    ///  The MC6809's fixed postbyte pointer is not a data-bank-qualified address.
+    /// </summary>
+    [TestMethod]
+    public void SelectedPostbyteFormsCannotQualifyThePointerBank()
+    {
+        const string Text = """
+            [isa]
+            endian big
+            address-bits 24
+            pc-wrap-bits 24
+            flow indirect-jump JMP
+            flow call CALL
+            [forms]
+            Indexed "{}" fields=indexed memory indexed
+            Banked "{}" fields=indexed pointer pointer-bank=dbr
+            Near "{}" fields=word bank=pbr
+            [Cpu]
+            6E JMP Indexed
+            20 CALL Near
+            """;
+
+        static IsaDescription Parse(string text) => IsaParser.Parse(text, _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
+
+        InstructionSet set = Parse(Text).InstructionSets["Cpu"];
+        DisassemblyResult result = Disassembler.Analyze(new([0x6E, 0x9F, 0x12, 0x34], 0x121000, set));
+        result.References.Should().Equal(new DisassemblyReference(0x121000, 0x001234, DisassemblyReferenceKind.IndirectJump));
+        Disassembler.TryDecode([0x20, 0x12, 0x34], 0x121000, set, out DisassembledInstruction call).Should().BeTrue();
+        call.DirectTarget.Should().Be(0x001234u);
+
+        Action qualified = () => Parse(Text.Replace("6E JMP Indexed", "6E JMP Banked", StringComparison.Ordinal));
+        qualified.Should().Throw<FormatException>().WithMessage("*'Cpu'*bank-qualified form 'Banked'*codec*");
+    }
+
+    /// <summary>
+    ///  An unqualified extension-word branch still exports natively; a bank qualifier cannot override its codec.
+    /// </summary>
+    [TestMethod]
+    public void SelectedExtensionFormsCannotQualifyTheBank()
+    {
+        const string Text = """
+            [isa]
+            endian big
+            address-bits 24
+            flow jump BRA
+            [forms]
+            Branch "{}" fields=ext
+            Banked "{}" fields=ext bank=dbr
+            [Cpu]
+            0110_0000_dddddddd BRA Branch $1=d:branch
+            """;
+
+        static IsaDescription Parse(string text) => IsaParser.Parse(text, extensions: _ => M68000ExtensionCodec.Instance);
+
+        IsaDescription description = Parse(Text);
+        byte[] image = [0x60, 0xFE];
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x121000, description.InstructionSets["Cpu"]));
+        result.Instructions.Should().ContainSingle().Which.DirectTarget.Should().Be(0x121000u);
+        string source = result.ExportSource();
+        source.Should().Contain("\n    BRA L_121000\n");
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+
+        Action qualified = () => Parse(Text.Replace("BRA Branch", "BRA Banked", StringComparison.Ordinal));
+        qualified.Should().Throw<FormatException>().WithMessage("*'Cpu'*bank-qualified form 'Banked'*codec*");
+    }
+
+    /// <summary>
     ///  A codec computes its own targets across the whole bus, so its set cannot wrap the PC more narrowly.
     /// </summary>
     /// <param name="postbyte">Whether the codec is a postbyte codec rather than an extension-word codec.</param>

@@ -203,6 +203,13 @@ internal static class DisassemblyExporter
         for (int index = 0; index < form.FieldCount; index++)
         {
             OperandFieldKind field = form.Field(index);
+            if (codes.HasOpcodePatterns)
+            {
+                // The word-pattern decoder accepts more field shapes than the pattern emitter.
+                if (!OperandForm.IsPatternField(field) && field != OperandFieldKind.Word) { return false; }
+                continue;
+            }
+
             if (field is OperandFieldKind.Long
                 or OperandFieldKind.Signature
                 or OperandFieldKind.ImmediateM

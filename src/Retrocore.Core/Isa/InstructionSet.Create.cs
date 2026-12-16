@@ -96,6 +96,13 @@ public sealed partial class InstructionSet
             OperandForm form = description.Form(entry.Form)
                 ?? throw new FormatException($"Instruction set '{name}': unknown form '{entry.Form}' for {entry.Instruction}.");
 
+            if (form.IsBankQualified
+                && form.Fields.Any(static field => OperandForm.IsPostbyte(field) || field == OperandFieldKind.Extended))
+            {
+                throw new FormatException(
+                    $"Instruction set '{name}': bank-qualified form '{form.Name}' cannot use a postbyte or extension-word codec.");
+            }
+
             string mnemonic = entry.Pattern is null && rules.BitSuffix.Contains(entry.Instruction)
                 ? entry.Instruction + ((entry.Opcode >> 4) & 7).ToString(CultureInfo.InvariantCulture)
                 : entry.Instruction;

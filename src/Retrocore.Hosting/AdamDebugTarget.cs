@@ -284,10 +284,16 @@ internal sealed partial class AdamDebugTarget
         ["running"] = running
     };
 
-    // The ADAMnet devices this Adam has: the master and keyboard always, the Data Pack and disk drives where their ROMs are.
+    // The ADAMnet devices this Adam has: the master and keyboard always, the printer, Data Pack and disk drives where
+    // their ROMs are.
     private string NetworkDevices()
     {
         List<string> devices = ["Master 6801", "keyboard 6801"];
+        if (_machine.Bus.Printer is not null)
+        {
+            devices.Add("printer 6801");
+        }
+
         if (_machine.Bus.DataPack is not null)
         {
             devices.Add("Data Pack 6801");
@@ -311,7 +317,8 @@ internal sealed partial class AdamDebugTarget
             "SmartWriter (24K), EOS (16K), OS7 (8K)",
             "MAME's dumps from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder: "
                 + "SmartWriter and EOS revision 57, and the ADAMnet master's and keyboard's 6801 "
-                + "firmware, with the Digital Data Pack controller's and the disk drives' where they are there."),
+                + "firmware, with the printer's, the Digital Data Pack controller's and the disk drives' where they "
+                + "are there."),
         new(
             "memory",
             "Memory",
@@ -321,7 +328,9 @@ internal sealed partial class AdamDebugTarget
             "network",
             "ADAMnet",
             NetworkDevices(),
-            "Each device's 6801 runs its own firmware, at 1 MHz."),
+            "Each device's 6801 runs its own firmware, at 1 MHz. The printer, where there is one, sends what it types "
+                + "as text to a file named with Record, and holds it until there is one.",
+            _machine.Bus.Printer is { } printer ? [printer.Output.Id] : null),
         new(
             "cartridge",
             "Cartridge",

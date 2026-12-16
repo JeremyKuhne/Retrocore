@@ -136,7 +136,9 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8);
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
-     the PET (in its built-in Datasette, with PLAY down) and the VIC-20 (in its Datasette);
+     the PET (in its built-in Datasette, with PLAY down) and the VIC-20 (in its Datasette), and a Data Pack
+     (`.ddp`) on the Adam, in its first Data Pack drive, which EOS boots in place of SmartWriter
+     when there is no cartridge;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in the left slot in place of BASIC; on
      the VIC-20, a cartridge in the expansion port;

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media;
+
 namespace Retrocore.Machines.Coleco;
 
 /// <summary>
@@ -14,15 +16,16 @@ namespace Retrocore.Machines.Coleco;
 ///   them, in the type HE format (Technical Reference Manual, chapter 3, section 5): 2,753 zero bytes, then 131
 ///   blocks, the last three copies of places 125-127. Each block is a sync byte ($16), the header (<c>HE</c>, the
 ///   block's place on the track, its complement, the count $80 and the complement of their sum, $F4), 21 zero bytes,
-///   a sync byte, the 1K of data, 21 zero bytes, a sync byte, the data's 16-bit sum (high byte first), 922 bytes of $AA and two zero bytes.
-///   The track A (MAME's first channel) holds the image's blocks 128-255; the track B blocks 64-127, then 0-63.
+///   a sync byte, the 1K of data, 21 zero bytes, a sync byte, the data's 16-bit sum (high byte first), 922 bytes of
+///   $AA and two zero bytes. The track A (MAME's first channel) holds the image's blocks 128-255; the track B blocks
+///   64-127, then 0-63.
 ///  </para>
 ///  <para>
 ///   Reading the pack back decodes the tracks' flux, so what a program wrote is in the image; a block that doesn't
 ///   decode keeps the image's bytes.
 ///  </para>
 /// </remarks>
-public sealed class AdamDataPack
+public sealed class AdamDataPack : IMedium
 {
     /// <summary>
     ///  The size of a <c>.ddp</c> image: 256 blocks of 1K.
@@ -34,12 +37,19 @@ public sealed class AdamDataPack
     /// </summary>
     public const int BlockSize = 0x400;
 
+    /// <summary>
+    ///  The kind of the pack's snapshots, whose image is a <c>.ddp</c> image.
+    /// </summary>
+    public const string SnapshotKind = "ddp";
+
     private const int BlocksPerTrack = 128;
     private const int LeaderBytes = 2753;
     private const byte Sync = 0x16;
 
     private readonly byte[] _image;
     private readonly AdamTapeTrack[] _tracks;
+    private bool _writeProtected;
+    private bool _dirty;
 
     /// <summary>
     ///  Creates a pack from a <c>.ddp</c> image.
@@ -60,10 +70,43 @@ public sealed class AdamDataPack
         _tracks = [Encode(0, ref negative), Encode(1, ref negative)];
     }
 
-    /// <summary>
-    ///  Gets whether a program has recorded on the pack since it was made.
-    /// </summary>
-    public bool IsModified { get; private set; }
+    /// <inheritdoc/>
+    public long Version { get; private set; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A pack has no write-protect tab; the lock is the host's, and the drive records nothing on a locked pack. A
+    ///   <c>.ddp</c> image doesn't hold the lock, so changing it doesn't make the pack <see cref="IsDirty"/>.
+    ///  </para>
+    /// </remarks>
+    public bool IsWriteProtected
+    {
+        get => _writeProtected;
+        set
+        {
+            if (value == _writeProtected) { return; }
+            _writeProtected = value;
+            Version++;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool IsDirty => _dirty;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The snapshot's image is the pack read back into a <c>.ddp</c> image (<see cref="ToImage"/>).
+    ///  </para>
+    /// </remarks>
+    public MediumSnapshot Snapshot() => new(SnapshotKind, Version, _writeProtected, ToImage());
+
+    /// <inheritdoc/>
+    public void MarkSaved() => _dirty = false;
+
+    /// <inheritdoc/>
+    public void MarkChanged() => _dirty = true;
 
     /// <summary>
     ///  Gets a track: 0 is track A, 1 track B.
@@ -83,7 +126,8 @@ public sealed class AdamDataPack
     internal void Write(int track, int start, int end, bool startNegative, IReadOnlyList<int> changes)
     {
         _tracks[track].Write(start, end, startNegative, changes);
-        IsModified = true;
+        Version++;
+        _dirty = true;
     }
 
     /// <summary>

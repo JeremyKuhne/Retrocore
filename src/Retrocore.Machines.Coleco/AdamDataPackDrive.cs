@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Devices;
+using Retrocore.Media;
+
 namespace Retrocore.Machines.Coleco;
 
 /// <summary>
@@ -19,10 +22,17 @@ namespace Retrocore.Machines.Coleco;
 ///   low, ignores BRAKE, reports motion whenever a pack is in, and doesn't record; the firmware's stop routine (at
 ///   <c>$FC94</c>) brakes and waits for MSENSE to fall, which there takes its whole time-out.
 ///  </para>
+///  <para>
+///   A recording goes on the pack when it ends (when the tape stops, turns or changes track, or WRENABLE rises), so a
+///   snapshot taken while the firmware writes a block holds the pack as it was before that block. The pack is changed
+///   from the recording's start, so a host asks before a pack being written leaves its drive.
+///  </para>
 /// </remarks>
-public sealed class AdamDataPackDrive
+public sealed class AdamDataPackDrive : ITapeDrive, IMediumSlot
 {
     private readonly List<int> _written = [];
+    private string _label = "";
+    private string _format = "";
     private bool _stop = true;
     private bool _brake;
     private bool _forward;
@@ -35,6 +45,58 @@ public sealed class AdamDataPackDrive
     private int _recordStart;
     private bool _recordStartNegative;
     private int _recordTrack;
+
+    /// <summary>
+    ///  Creates an empty drive.
+    /// </summary>
+    /// <param name="number">The drive's number, 1 or 2.</param>
+    internal AdamDataPackDrive(int number)
+    {
+        Id = $"dataPack{number}";
+        Info = new()
+        {
+            Name = $"Data Pack drive {number}",
+            Description = "Digital Data Pack drive, 256K on two tracks",
+            Controller = "The Data Pack controller's 6801 on ADAMnet: port 1 runs the transport, port 2 writes, "
+                + "port 4 reads",
+            Formats = ["ddp"],
+            SaveFormats = ["ddp"],
+            Operations = MediaOperations.Insert
+                | MediaOperations.Eject
+                | MediaOperations.WriteProtect
+                | MediaOperations.Save
+        };
+    }
+
+    /// <inheritdoc/>
+    public string Id { get; }
+
+    /// <inheritdoc/>
+    public DeviceKind Kind => DeviceKind.TapeDrive;
+
+    /// <inheritdoc/>
+    public DeviceInfo Info { get; }
+
+    /// <inheritdoc/>
+    public MediaState? Media => Pack is null ? null : new(_label, _format, Pack.IsWriteProtected, Pack.IsDirty);
+
+    /// <inheritdoc/>
+    public DeviceActivity Activity => _recording
+        ? DeviceActivity.Writing
+        : IsMoving ? DeviceActivity.Reading : DeviceActivity.Idle;
+
+    /// <inheritdoc/>
+    public TapeTransport Transport => new(
+        IsMoving,
+        _recording ? TapeMode.Recording : IsMoving ? TapeMode.Playing : TapeMode.Stopped,
+        Position,
+        AdamTapeTrack.Length);
+
+    /// <inheritdoc/>
+    IMedium? IMediumSlot.Medium => Pack;
+
+    /// <inheritdoc/>
+    public int MountGeneration { get; private set; } = MountGenerations.Next();
 
     /// <summary>
     ///  Gets the pack in the drive, or null.
@@ -72,15 +134,76 @@ public sealed class AdamDataPackDrive
     }
 
     /// <summary>
-    ///  Puts a pack in the drive, wound to its start, or takes it out (null), keeping what was recorded on the old one.
+    ///  Puts a pack in the drive, wound to its start, in place of the one there, which keeps what was recorded on it.
     /// </summary>
-    /// <param name="pack">The pack, or null.</param>
-    public void Insert(AdamDataPack? pack)
+    /// <param name="pack">The pack.</param>
+    /// <param name="label">What the host calls it, such as its image's path.</param>
+    /// <param name="format">Its image format.</param>
+    public void Insert(AdamDataPack pack, string label = "", string format = AdamDataPackCodec.Name)
     {
+        ArgumentNullException.ThrowIfNull(pack);
         EndRecording();
         Pack = pack;
         Position = 0;
+        _label = label ?? "";
+        _format = format ?? "";
+        MountGeneration = MountGenerations.Next();
+        UpdateRecording();
     }
+
+    /// <summary>
+    ///  Takes the pack out, with what was recorded on it.
+    /// </summary>
+    /// <returns>The pack, or null when the drive was empty.</returns>
+    public AdamDataPack? Eject()
+    {
+        EndRecording();
+        AdamDataPack? pack = Pack;
+        if (pack is not null) { MountGeneration = MountGenerations.Next(); }
+        Pack = null;
+        Position = 0;
+        _label = _format = "";
+        return pack;
+    }
+
+    /// <summary>
+    ///  Locks or unlocks the pack: the drive records nothing on a locked one.
+    /// </summary>
+    /// <param name="writeProtected">Whether the pack is locked.</param>
+    /// <exception cref="InvalidOperationException">The drive is empty.</exception>
+    public void SetWriteProtected(bool writeProtected)
+    {
+        if (Pack is null) { throw new InvalidOperationException($"{Info.Name} is empty."); }
+        if (writeProtected) { EndRecording(); }
+        Pack.IsWriteProtected = writeProtected;
+        UpdateRecording();
+    }
+
+    /// <inheritdoc/>
+    public void Saved(string label, string format, bool whole)
+    {
+        if (Pack is null) { throw new InvalidOperationException($"{Info.Name} is empty."); }
+        // A block being recorded isn't in the save's snapshot, so the pack stays changed.
+        if (whole && !_recording) { Pack.MarkSaved(); }
+        else { Pack.MarkChanged(); }
+
+        _label = label;
+        _format = format;
+    }
+
+    /// <inheritdoc/>
+    public void Mount(IMedium medium, string label, string format)
+    {
+        if (medium is not AdamDataPack pack)
+        {
+            throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium));
+        }
+
+        Insert(pack, label, format);
+    }
+
+    /// <inheritdoc/>
+    public IMedium? Unmount() => Eject();
 
     /// <summary>
     ///  Sets the transport's lines from port 1: the speed, this drive's STOP and WRENABLE, BRAKE and the directions.
@@ -143,7 +266,7 @@ public sealed class AdamDataPackDrive
     // Starts or ends recording as WRENABLE and the motion say.
     private void UpdateRecording()
     {
-        bool record = _writeEnable && IsMoving && _forward;
+        bool record = _writeEnable && IsMoving && _forward && Pack?.IsWriteProtected == false;
         if (record == _recording) { return; }
         if (!record)
         {
@@ -152,6 +275,7 @@ public sealed class AdamDataPackDrive
         }
 
         _recording = true;
+        Pack?.MarkChanged();
         _recordStart = Position;
         _recordStartNegative = !_writeData;
         _recordTrack = _track;

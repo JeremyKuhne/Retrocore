@@ -18,15 +18,17 @@ internal sealed partial class AdamDebugTarget
     /// <summary>
     ///  Builds an Adam from a launch's arguments: its ROMs, the cartridge in <c>cartridge</c> (a file, or a list of
     ///  files put together in order, as MAME's software list splits them), which starts the machine as the cartridge
-    ///  reset switch does, <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to
-    ///  leave game controllers out. Without a cartridge it starts SmartWriter, as the computer reset switch does.
+    ///  reset switch does, <c>dataPack1</c> and <c>dataPack2</c> (<c>.ddp</c> images in the Data Pack drives),
+    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers
+    ///  out. Without a cartridge it starts as the computer reset switch does: EOS boots a pack in the first drive, or
+    ///  without one starts SmartWriter.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
     ///   <c>coleco-roms/extract</c> folder (see <see cref="AdamRoms.Load"/>), with SmartWriter's revision 57. The SDK
     ///   has no source of them, so <c>roms: sdk</c> is refused, and the launch fails without the dumps. With MAME's
-    ///   <c>adam_ddp</c> set too, the Adam has its Digital Data Pack drive, empty.
+    ///   <c>adam_ddp</c> set too, the Adam has its Digital Data Pack drive; without it a pack is refused.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -46,6 +48,14 @@ internal sealed partial class AdamDebugTarget
             directory => LaunchRoms.Load(() => AdamRoms.Load(directory), RomsNeeded),
             () => throw new ArgumentException($"The Adam needs {RomsNeeded}: set romDirectory or {RomVariable}."));
 
+        for (int number = 1; number <= 2; number++)
+        {
+            if (roms.DataPack.IsEmpty && args.String($"dataPack{number}") is not null)
+            {
+                throw new ArgumentException($"dataPack{number} needs MAME's adam_ddp set, the Data Pack drive's ROM.");
+            }
+        }
+
         AdamMachine machine = new(roms);
         AdamDebugTarget target = new(machine);
         if (ColecoDebugTarget.LoadCartridge(args) is { } cartridge)
@@ -53,6 +63,22 @@ internal sealed partial class AdamDebugTarget
             machine.Bus.Cartridge = cartridge.Cartridge;
             target.CartridgeName = cartridge.Name;
             machine.ResetToCartridge();
+        }
+
+        try
+        {
+            for (int number = 1; number <= 2; number++)
+            {
+                if (args.String($"dataPack{number}") is { } pack && machine.Bus.DataPack is { } drives)
+                {
+                    InsertDataPack(drives.Drives[number - 1], pack);
+                }
+            }
+        }
+        catch
+        {
+            target.Dispose();
+            throw;
         }
 
         target.SetSound(args.String("sound") ?? "speaker");

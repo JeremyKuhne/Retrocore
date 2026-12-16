@@ -21,7 +21,7 @@ public sealed class AdamDataPackTests
     {
         byte[] image = Image();
         AdamDataPack pack = new(image);
-        pack.IsModified.Should().BeFalse();
+        pack.IsDirty.Should().BeFalse();
         pack.ToImage().Should().Equal(image);
         for (int track = 0; track < 2; track++)
         {
@@ -84,16 +84,36 @@ public sealed class AdamDataPackTests
         byte[] image = Image();
         AdamDataPack pack = new(image);
 
-        // Track B's place 3 is the image's block 67; lay the block again, from its sync byte to its sum, over the old.
-        int blockLength = (10 + 21 + 1 + 1024 + 21 + 3 + 922 + 2) * 8 * AdamTapeTrack.CellLength;
-        int start = (2753 * 8 * AdamTapeTrack.CellLength) + (3 * blockLength);
         byte[] data = new byte[AdamDataPack.BlockSize];
         for (int index = 0; index < data.Length; index++) { data[index] = (byte)(index * 7); }
 
+        // Track B's place 3 is the image's block 67.
+        Record(pack, 1, 3, data);
         AdamTapeTrack track = pack.Track(1);
-        bool negative = track.IsNegative(start);
+        pack.IsDirty.Should().BeTrue();
+        AdamDataPack.Decode(track).Select(block => block.Place).Should().Equal(Enumerable.Range(0, 131));
+        byte[] read = pack.ToImage();
+        read.AsSpan(67 * AdamDataPack.BlockSize, AdamDataPack.BlockSize).ToArray().Should().Equal(data);
+        int block = 67 * AdamDataPack.BlockSize;
+        read.AsSpan(0, block).ToArray().Should().Equal(image.AsSpan(0, block).ToArray());
+        read.AsSpan(block + AdamDataPack.BlockSize).ToArray().Should()
+            .Equal(image.AsSpan(block + AdamDataPack.BlockSize).ToArray());
+    }
+
+    /// <summary>
+    ///  Records a block over the one at a place on a track, from its sync byte to its sum, as the firmware would.
+    /// </summary>
+    /// <param name="pack">The pack.</param>
+    /// <param name="track">The track: 0 is track A, 1 track B.</param>
+    /// <param name="place">The block's place on the track, below 128.</param>
+    /// <param name="data">The block's 1K.</param>
+    internal static void Record(AdamDataPack pack, int track, int place, byte[] data)
+    {
+        int blockLength = (10 + 21 + 1 + 1024 + 21 + 3 + 922 + 2) * 8 * AdamTapeTrack.CellLength;
+        int start = (2753 * 8 * AdamTapeTrack.CellLength) + (place * blockLength);
+        bool negative = pack.Track(track).IsNegative(start);
         AdamTapeEncoder encoder = new(negative);
-        byte[] header = [0x16, 0x48, 0x45, 0x00, 3, 0xFF, 0xFC, 0x00, 0x80, 0xF4];
+        byte[] header = [0x16, 0x48, 0x45, 0x00, (byte)place, 0xFF, (byte)(0xFF - place), 0x00, 0x80, 0xF4];
         foreach (byte value in header) { encoder.Byte(value); }
         for (int index = 0; index < 21; index++) { encoder.Byte(0); }
         encoder.Byte(0x16);
@@ -109,16 +129,7 @@ public sealed class AdamDataPackTests
         encoder.Byte((sum >> 8) & 0xFF);
         encoder.Byte(sum & 0xFF);
         int length = (10 + 21 + 1 + 1024 + 21 + 3) * 8 * AdamTapeTrack.CellLength;
-        pack.Write(1, start, start + length, negative, [.. encoder.Changes.Select(change => start + change)]);
-
-        pack.IsModified.Should().BeTrue();
-        AdamDataPack.Decode(track).Select(block => block.Place).Should().Equal(Enumerable.Range(0, 131));
-        byte[] read = pack.ToImage();
-        read.AsSpan(67 * AdamDataPack.BlockSize, AdamDataPack.BlockSize).ToArray().Should().Equal(data);
-        int block = 67 * AdamDataPack.BlockSize;
-        read.AsSpan(0, block).ToArray().Should().Equal(image.AsSpan(0, block).ToArray());
-        read.AsSpan(block + AdamDataPack.BlockSize).ToArray().Should()
-            .Equal(image.AsSpan(block + AdamDataPack.BlockSize).ToArray());
+        pack.Write(track, start, start + length, negative, [.. encoder.Changes.Select(change => start + change)]);
     }
 
     /// <summary>

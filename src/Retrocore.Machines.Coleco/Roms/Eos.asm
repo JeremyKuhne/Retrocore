@@ -581,7 +581,7 @@ SET_WRITE_ADDRESS:
     LD C,B
     RET
 ;; The keypad's numbers by the code its controller reads in the low four bits: 0-9, 10 for *, 11 for #, 12 for code 7
-;; and 13 for code 11 (which OS7's table reads as no key), and 15 for no key.
+;; and 13 for code 11 (both of which OS7's table reads as no key), and 15 for no key.
 KEYPAD_TABLE:
     .byte $0F, $06, $01, $03, $09, $00, $0A, $0C, $02, $0B, $07, $0D, $05, $04, $08, $0F
 ;; Reads a controller: the keypad side, then the joystick side, and takes its spinner's count, clearing it.
@@ -2824,7 +2824,7 @@ DELETE_FILE_DONE:
 ;; status and its drive's (DRIVE_STATUS), then reads again, twice at most.
 ;; In: A = the device (its drive in the high nibble), DE = the block's low word, BC = its high word, HL = the buffer
 ;; Out: A = $80 (the DCB's done status) and zero set; or an error and zero clear (22 for the device's); but when both
-;; first tries fail, A = 22 with zero set
+;; first tries fail, A = 22 with zero set, which callers that test zero take for success
 READ_BLOCK:
     PUSH BC
     PUSH DE
@@ -2902,7 +2902,8 @@ READ_BLOCK_DEVICE_ERROR:
 ;; WRITE_BLOCK's code: writes HL to block BC:DE of device A: tries twice (once on a timeout), then asks the
 ;; device's status and its drive's (DRIVE_STATUS).
 ;; In: A = the device (its drive in the high nibble), DE = the block's low word, BC = its high word, HL = the bytes
-;; Out: A = 0 and zero set, or 22 and zero clear; but when both tries fail, A = 22 with zero set
+;; Out: A = 0 and zero set, or 22 and zero clear; but when both tries fail, A = 22 with zero set, which callers that
+;; test zero take for success
 WRITE_BLOCK:
     PUSH BC
     PUSH IY
@@ -2969,7 +2970,7 @@ DRIVE_STATUS_DONE:
     RET
 ;; The code of the TRIM_FILE entry: cuts file DE on device A to its used length. The freed blocks go to BLOCKS
 ;; LEFT only when the file's entry is just before its entry. When the file's entry isn't the last of its directory
-;; block, its date is rewritten from FCB_BUFFER's last three bytes,
+;; block, its date is rewritten with FCB_BUFFER's last three bytes: stale bytes,
 ;; which QUERY_FILE doesn't fill. ADAMTRM gives this entry's address to DELETE_FILE.
 ;; In: A = the device, DE = the name
 ;; Out: A = 0 and zero set, or an error and zero clear
@@ -3308,7 +3309,7 @@ CHECK_DCB_ACTIVE:
 CHECK_DCB_ACTIVE_YES:
     XOR A
     RET
-;; RD_KBD's code: waits for a key from the keyboard.
+;; RD_KBD's code: waits for a key from the keyboard (forever, if its DCB has no command).
 ;; Out: A = the key and zero set; or an error and zero clear
 RD_KBD:
     PUSH BC
@@ -4268,7 +4269,7 @@ GOTO_WP:
 ;; READ_EOS's code: does nothing.
 READ_EOS:
     RET
-;; RD_1_BLOCK's code: reads block BC:DE of device A into HL and waits for the end.
+;; RD_1_BLOCK's code: reads block BC:DE of device A into HL and waits for the end (forever, if its DCB has no command).
 ;; In: A = the device (its drive in the high nibble), DE = the block's low word, BC = its high word, HL = the buffer
 ;; Out: A = the DCB's status and zero set when it is $80; or an error and zero clear
 RD_1_BLOCK:
@@ -4285,7 +4286,7 @@ RD_1_BLOCK_DONE:
     POP IY
     POP IY
     RET
-;; WR_1_BLOCK's code: writes HL to block BC:DE of device A and waits for the end.
+;; WR_1_BLOCK's code: writes HL to block BC:DE of device A and waits for the end (forever, if its DCB has no command).
 ;; In: A = the device (its drive in the high nibble), DE = the block's low word, BC = its high word, HL = the bytes
 ;; Out: A = the DCB's status and zero set when it is $80; or an error and zero clear
 WR_1_BLOCK:
@@ -4311,12 +4312,12 @@ START_RD_1_BLOCK:
     PUSH HL
     PUSH IY
     CALL FIND_DCB
-    JR NZ,START_RD_1_BLO_DONE
+    JR NZ,START_RD_1_BLOCK_DONE
     CALL CHECK_DCB_FREE
-    JR NZ,START_RD_1_BLO_DONE
+    JR NZ,START_RD_1_BLOCK_DONE
     CALL SET_BLOCK_DCB
     LD [IY+$00],$04
-START_RD_1_BLO_DONE:
+START_RD_1_BLOCK_DONE:
     POP IY
     POP HL
     POP DE
@@ -4404,7 +4405,8 @@ SET_BLOCK_DCB:
     LD [IY+$02],H
     POP AF
     RET
-;; Reads BC bytes from character device A into DE and waits for the end. No entry of the jump table leads here.
+;; Reads BC bytes from character device A into DE and waits for the end (forever,
+;; if its DCB has no command). No entry of the jump table leads here.
 ;; In: A = the device, DE = the buffer, BC = the count
 ;; Out: A = the DCB's status and zero set when it is $80; or an error and zero clear
 RD_CH_DEV:
@@ -4417,7 +4419,8 @@ RD_CH_DEV_WAIT:
     JR NC,RD_CH_DEV_WAIT
 RD_CH_DEV_DONE:
     RET
-;; WR_CH_DEV's code: writes BC bytes from HL to character device A and waits for the end.
+;; WR_CH_DEV's code: writes BC bytes from HL to character device A and waits for the end (forever,
+;; if its DCB has no command).
 ;; In: A = the device, HL = the bytes, BC = the count
 ;; Out: A = the DCB's status and zero set when it is $80; or an error and zero clear
 WR_CH_DEV:

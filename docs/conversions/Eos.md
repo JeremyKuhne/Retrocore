@@ -42,9 +42,10 @@ The IDs are EOS.
 - EOS-1. A jump table entry keeps the manual's name, with its underscore (`_OPEN_FILE`), on its `JP`. The routine it
   jumps to has the name without the underscore (`OPEN_FILE`), or, for the entries with no underscore (the video,
   controller, sound, memory and arithmetic ones, most of them OS7's routines adapted), `DO_` and the name
-  (`DO_WRITE_VRAM`, `DO_DECLSN`), as OS7's source names an entry's code. OS7's own `DECLSN` to `ADD816` have no jump
-  table entry, so there the routine has the name.
-- EOS-1a. The manual's tables cut names at 15 characters (`_START_RD_1_BLO`, `RD_TAPE_RET_CO`, `WR_SPR_ATTRIBUT`,
+  (`DO_WRITE_VRAM`, `DO_DECLSN`), as OS7's source names an entry's code. (In OS7's own source, `DECLSN` to `ADD816`
+  have no jump table entry, so the routine itself has the name.) `CYA` and the other entries EOS lacks go to
+  `NO_SUCH_ENTRY`.
+- EOS-1a. The manual's tables cut names at 15 characters, an entry's underscore included (`_START_RD_1_BLO`, `RD_TAPE_RET_CO`, `WR_SPR_ATTRIBUT`,
   `PERSONAL_DEBOUN`, `PTR_TO_LST_OF_S`); the source writes them whole (`_START_RD_1_BLOCK`, `PTR_TO_LST_OF_SND_ADDRS`
   as OS7's), except where the whole name isn't certain (`_RD_DEV_DEP_STAT`).
 - EOS-2. Where the code shows the manual's pairing of name and address wrong, the name follows the code, and the

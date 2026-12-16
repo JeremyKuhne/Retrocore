@@ -52,7 +52,8 @@ manual and the schematics.
 
 The Alto's only ROMs are PROMs on its boards: the microcode, the constants and a set of logic PROMs that decode
 fields, sequence the display and the Ethernet, and map memory addresses. MAME's `alto2_cpu` device set has all of
-them; ContrAlto 2 needs only the microcode, the constants and the emulator's dispatch PROM (`ACSOURCE.NEW`). None may be committed.
+them; ContrAlto 2 needs only the microcode, the constants and the emulator's dispatch PROM (`ACSOURCE.NEW`). None
+may be committed.
 
 | ROM | Size | What it is |
 | --- | --- | --- |
@@ -94,9 +95,9 @@ Jeremy's rule: nothing ported may need a change to Retrocore's MIT license. Each
 
 1. **One machine first, in its own project.** `Retrocore.Machines.Alto`, with the machine id `alto-ii`: the Alto II
    XM with 256K words, the 2K ROM configuration (ROM0, ROM1 with Mesa, 1K RAM), two Diablo 31 drives and the
-   Ethernet. ContrAlto 2's shipped configuration file chooses the 2K ROM with one drive and no host network link; its code's own
-   default is the 1K ROM. The oracle runs whichever configuration a test needs. The 1K ROM and 3K RAM configurations,
-   the Diablo 44 and the Trident are options; the Alto I is a later variant.
+   Ethernet. ContrAlto 2's shipped configuration file chooses the 2K ROM with one drive and no host network link;
+   its code's own default is the 1K ROM. The oracle runs whichever configuration a test needs. The 1K ROM and 3K RAM
+   configurations, the Diablo 44 and the Trident are options; the Alto I is a later variant.
 2. **A new processor project for the microcoded engine.** `Retrocore.Cpu.Alto`: the microinstruction format as data
    (`AltoMicrocodeIsa.txt`, the fields and the F1, F2 and BS values per task), the engine (tasks, wakeups, R and S
    registers, the ALU and shifter, the constant ROM, the control store's banks, the memory reference's timing and the

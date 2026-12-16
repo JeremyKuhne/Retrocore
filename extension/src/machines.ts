@@ -1088,7 +1088,7 @@ export const machines: readonly Machine[] = [
         choices: [lisaSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
-    // or for NTSC without it the SDK's build, and the cartridge's image; typed digits, * and # press the first controller's keypad.
+    // or for NTSC with no folder named and none in the cache the SDK's build, and the cartridge's image; typed digits, * and # press the first controller's keypad.
     {
         id: "colecovision",
         label: "ColecoVision",

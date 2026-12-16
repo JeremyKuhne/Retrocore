@@ -34,10 +34,10 @@ internal sealed partial class ColecoDebugTarget
     ///   OS7 is MAME's dump, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
     ///   <c>coleco-roms/extract</c> folder: <c>313_10031-4005_73108a.u2</c> in the folder or its <c>coleco</c> folder
     ///   (or the Adam's <c>os7.u2</c>, in the folder or its <c>adam</c> folder), and for PAL <c>r72114a_8317.u2</c> in
-    ///   it or its <c>colecop</c> folder. Without the dump (unless <c>roms</c> is <c>dumps</c>), or with
-    ///   <c>roms: sdk</c>, the NTSC machine runs the SDK's build of OS7 from <c>Os7.asm</c> (in <c>sdkRoms</c>, else
-    ///   beside the host), which is byte-identical to the chip; the SDK has no source of the PAL chip, so PAL needs its
-    ///   dump.
+    ///   it or its <c>colecop</c> folder. When neither <c>romDirectory</c> nor the variable names a folder and the
+    ///   cache's has no whole set (and <c>roms</c> is not <c>dumps</c>), or with <c>roms: sdk</c>, the NTSC machine runs
+    ///   the SDK's build of OS7 from <c>Os7.asm</c> (in <c>sdkRoms</c>, else beside the host), which is
+    ///   byte-identical to the chip; the SDK has no source of the PAL chip, so PAL needs its dump.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>

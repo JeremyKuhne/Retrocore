@@ -50,6 +50,8 @@ PTR_TO_S_ON_3 = $7028
 SAVE_CTRL = $702A
 PARAM_AREA = $73BA
 VDP_MODE_WORD = $73C3
+;; Where a cartridge keeps the status READ_REGISTER returns, as the manual asks; OS7 itself doesn't use it.
+VDP_STATUS_BYTE = $73C5
 DEFER_WRITES = $73C6
 MUX_SPRITES = $73C7
 RAND_NUM = $73C8
@@ -549,8 +551,8 @@ DO_TURN_OFF_SOUND:
     LD A,$FF
     OUT [SOUND],A
     RET
-;; A sound area that is always inactive, which a silent channel points at: its first byte, $FF, marks it
-;; inactive. Its last four bytes are PLAY_ITP's parameters.
+;; A sound area that is always inactive, which a silent channel points at: its one byte, $FF, marks it inactive.
+;; The bytes after it are PLAY_ITP's parameters, never read as the area.
 INACTIVE_AREA:
     .byte $FF
 ;; PLAY_ITP's parameters: the song's number (a byte).
@@ -653,7 +655,8 @@ PROCESS_AREA_SWEEP:
     CALL ATN_SWEEP
     CALL FREQ_SWEEP
     JR NZ,PROCESS_AREA_DONE
-;; Ends the note in the sound area at IX and loads the next, updating the channels if the area's channel changed.
+;; Ends the note in the sound area at IX and loads the next, updating the channels if the area's header byte
+;; changed (as when the song ended).
 EFXOVER:
     LD A,[IX+$00]
     PUSH AF
@@ -1318,7 +1321,7 @@ DO_PUTOBJP:
 ;; PUTOBJ's code: shows an object at its status's place and frame, or queues it while DEFER_WRITES is set.
 ;; In: IX = the object's high level definition, B = for a mobile object, how it goes over the background: bit 0 set
 ;; for its bits to replace the background's rather than OR with them, bit 1 set for its color to replace both of the
-;; background's colors (graphics mode II) rather than only color 1; a complex object passes B on to its parts
+;; background's colors rather than only color 1; a complex object passes B on to its parts
 DO_PUTOBJ:
     LD A,[DEFER_WRITES]
     CP $01
@@ -1344,7 +1347,8 @@ PUT_OBJECT:
     JP PUT_COMPLEX
 ;; Shows a semi-mobile object: its frame's names at the pattern position its status's pixel position falls in,
 ;; clipped to the screen. With a saved screen (its address below $8000), it first puts back the names the object
-;; covered last time, then saves those it will cover now.
+;; covered last time, then saves those it will cover now; with a saved screen at $7000-$70FF, those go to
+;; WORK_BUFFER instead.
 PUT_SEMI_MOBILE:
     LD D,[IX+$03]
     LD E,[IX+$02]
@@ -2473,7 +2477,7 @@ PUT_MOBILE_WRITE_NAMES:
     CALL PUT_FRAME
     RET
 ;; Merges one row of a mobile object's shifted pattern into three background generators' bytes, ORed in or
-;; replacing them as the object's type says, and sets their colors in graphics mode II.
+;; replacing them as bit 0 of PUTOBJ's B says, and sets their colors in graphics mode II.
 ;; In: A, H, L = the row's three bytes, left to right, and E = A; IX = the first generator's byte; IY = the work
 ;; buffer
 MERGE_GENERATOR_ROW:
@@ -2545,6 +2549,8 @@ MERGE_GENERATOR_ROW_DONE:
     RET
 ;; Shows a complex object: places each of its parts at the complex object's position plus the part's offset for
 ;; the frame, with the part's own frame, then shows each part with PUTOBJ.
+;; In: IX = the object's high level definition, HL = its graphics, C = the graphics' first byte (its high nibble the
+;; number of parts), B = as PUTOBJ takes it
 PUT_COMPLEX:
     PUSH BC
     EXX
@@ -3134,9 +3140,9 @@ DECODER_KEYPAD:
     LD H,A
 DECODER_DONE:
     RET
-;; POLLER's code: reads both controllers and debounces what CONTROLLER_MAP asks for, each value reported once
-;; two readings agree: for each controller whose byte has bit 7 set, the fire button (bit 0), the joystick (bit 1),
-;; the spinner's count (bit 2), the arm button (bit 3) and the keypad (bit 4), into the map's five bytes for it.
+;; POLLER's code: reads both controllers into CONTROLLER_MAP's five bytes for each controller whose byte has bit 7
+;; set, as its bits ask: the fire button (bit 0), the joystick (bit 1), the arm button (bit 3) and the keypad (bit
+;; 4), each value reported once two readings agree, and the spinner's count since the last call (bit 2), added in.
 DO_POLLER:
     CALL DO_CONTROLLER_SCAN
     LD IY,DBNCE_BUFF
@@ -3221,6 +3227,7 @@ POLL_KEYPAD:
 POLL_KEYPAD_SEGMENT_DONE:
     RET
 ;; Debounces the keypad: a key's number is stored once two readings agree.
+;; In: A = the keypad segment, IX = the controller's values, IY = its debounce bytes
 DEBOUNCE_KEYPAD:
     PUSH BC
     PUSH DE
@@ -3258,6 +3265,7 @@ DEBOUNCE_KEYPAD_DONE:
     POP BC
     RET
 ;; Debounces the fire button.
+;; In: A = the joystick segment, IX = the controller's values, IY = its debounce bytes
 DEBOUNCE_FIRE:
     PUSH BC
     PUSH DE
@@ -3289,6 +3297,7 @@ DEBOUNCE_FIRE_DONE:
     POP BC
     RET
 ;; Debounces the joystick's directions.
+;; In: A = the joystick segment, IX = the controller's values, IY = its debounce bytes
 DEBOUNCE_JOYSTICK:
     PUSH BC
     PUSH DE
@@ -3320,6 +3329,7 @@ DEBOUNCE_JOYSTICK_DONE:
     POP BC
     RET
 ;; Debounces the arm button.
+;; In: A = the keypad segment, IX = the controller's values, IY = its debounce bytes
 DEBOUNCE_ARM:
     PUSH BC
     PUSH DE
@@ -3352,7 +3362,7 @@ DEBOUNCE_ARM_DONE:
     RET
 ;; The title screen: the COLECOVISION logo and the copyright in graphics mode I. With a cartridge, its name lines
 ;; from GAME_NAME, a delay of about 11 seconds, and the game starts at START_GAME; without one, a notice to turn the
-;; power off before inserting one, for good.
+;; power off before inserting one, for about 66 seconds, then a blank screen for good.
 TITLE_SCREEN:
     LD HL,$0000
     LD DE,$4000
@@ -3690,7 +3700,7 @@ DO_MODE_1:
     CALL WRITE_REGISTER
     RET
 ;; LOAD_ASCII's code: the font's characters $1D-$7C into the pattern generator table at their codes, and a blank
-;; pattern at name 0.
+;; pattern at its entry 0.
 DO_LOAD_ASCII:
     LD HL,FONT
     LD DE,$001D
@@ -4505,6 +4515,7 @@ ENLARGE_PATTERN_RIGHT:
     JR NZ,ENLARGE_PATTERN_ROW
     RET
 ;; Doubles a color generator's rows into the four generators ENLARGE makes.
+;; In: HL = the color generator's eight bytes, DE = where the 32 go
 ENLARGE_COLOR:
     LD BC,$0010
     PUSH HL

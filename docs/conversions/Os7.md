@@ -53,5 +53,6 @@ The IDs are OS7.
 - OS7-6. Table 10-1 names each controller's ten debounce bytes from `DBNCE_BUFF` with the same names for both
   players (`FIRE_OLD` at $73D7 for player 0 and at $73E1 for player 1). They are offsets from a player's first
   byte (`FIRE_OLD = 0` to `KBD_STATE = 9`), which the debounce routines use with IY.
-- OS7-7. The SDK builds the NTSC ColecoVision's OS7 from this source when there is no dump, or with `roms: sdk`. The
+- OS7-7. The SDK builds the NTSC ColecoVision's OS7 from this source when no folder of dumps is named and the
+  cache has none, as for the other machines with ROM sources, or with `roms: sdk`. The
   PAL chip (`colecop`'s `r72114a_8317.u2`) differs and has no source, so the PAL machine needs its dump.

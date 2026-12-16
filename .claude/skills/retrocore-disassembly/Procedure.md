@@ -42,10 +42,12 @@ Build the tools once, from the repository root:
 
 ```bash
 dotnet build src/Retrocore.Debug -c Release
-RC=artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll
+RC="$PWD/artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll"
 ```
 
-In PowerShell, write `$RC = "..."` instead, and `$RC` wherever these steps write `"$RC"`.
+`$RC` must be a full path, as above, because step 2 moves into the work folder. In PowerShell, write
+`$RC = "$PWD/artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll"` instead, and `$RC` wherever
+these steps write `"$RC"`.
 
 Make the work folder and a folder for backups:
 
@@ -269,8 +271,9 @@ PrintHexByte = $FDDA
 DosWarmStartJump = $03D0
 ```
 
-The part before the colon is the SDK source the name is defined in: `Monitor` for the Monitor, `Dos33` for DOS 3.3,
-`Dos32` for DOS 3.2, `Firmware` for the IIe's firmware. Find the definition and its `Also:` line with
+The part before the colon is the SDK source the name is defined in: `Monitor` for the Monitor, `Firmware` for the
+IIe's firmware, and for DOS the one in `NOTES.md`: `Dos33` for DOS 3.3 (either year), `Dos32` for DOS 3.2. Write it
+the same way when an equate file in the SDK already says `Inherit:` for the name: copy that file's two lines. Find the definition and its `Also:` line with
 `grep -rn "^PrintHexByte\|PrintHexByte:" src/Retrocore.Machines.Apple2/Roms`. The check's `ALSO` line fails if a
 single character of the `Also:` line differs.
 

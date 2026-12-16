@@ -63,6 +63,8 @@ try {
     writeFileSync(join(adam, "eos 6 rev 57 08dd.u22"), Buffer.alloc(16384));
     writeFileSync(join(adam, "master rev a 174b.u6"), microcontroller);
     writeFileSync(join(keyboard, "keyboard.u2"), microcontroller);
+    mkdirSync(join(folder, "adam_ddp"));
+    writeFileSync(join(folder, "adam_ddp", "tape rev a 8865.u24"), microcontroller);
     const program = join(folder, "program.asm");
     writeFileSync(program, [...source, ""].join("\n"));
 

@@ -5,7 +5,8 @@
 namespace Retrocore.Machines.Coleco;
 
 /// <summary>
-///  The Coleco Adam's ROMs: OS7, SmartWriter, EOS and the ADAMnet master's and keyboard's 6801 mask ROMs.
+///  The Coleco Adam's ROMs: OS7, SmartWriter, EOS and the ADAMnet master's, keyboard's and Digital Data Pack
+///  controller's 6801 mask ROMs.
 /// </summary>
 public sealed class AdamRoms
 {
@@ -32,24 +33,30 @@ public sealed class AdamRoms
     /// <param name="eos">The EOS ROM, 16K.</param>
     /// <param name="master">The ADAMnet master 6801's ROM (U6).</param>
     /// <param name="keyboard">The keyboard 6801's ROM (its U2).</param>
+    /// <param name="dataPack">
+    ///  The Digital Data Pack controller 6801's ROM (U24), or empty for an Adam without the drive.
+    /// </param>
     /// <exception cref="ArgumentException">A ROM has the wrong size.</exception>
     public AdamRoms(
         ReadOnlySpan<byte> os7,
         ReadOnlySpan<byte> smartWriter,
         ReadOnlySpan<byte> eos,
         ReadOnlySpan<byte> master,
-        ReadOnlySpan<byte> keyboard)
+        ReadOnlySpan<byte> keyboard,
+        ReadOnlySpan<byte> dataPack = default)
     {
         Check(os7, ColecoRoms.Os7Size, nameof(os7));
         Check(smartWriter, SmartWriterSize, nameof(smartWriter));
         Check(eos, EosSize, nameof(eos));
         Check(master, MicrocontrollerSize, nameof(master));
         Check(keyboard, MicrocontrollerSize, nameof(keyboard));
+        if (!dataPack.IsEmpty) { Check(dataPack, MicrocontrollerSize, nameof(dataPack)); }
         Os7 = os7.ToArray();
         SmartWriter = smartWriter.ToArray();
         Eos = eos.ToArray();
         Master = master.ToArray();
         Keyboard = keyboard.ToArray();
+        DataPack = dataPack.ToArray();
     }
 
     /// <summary>
@@ -78,10 +85,24 @@ public sealed class AdamRoms
     public ReadOnlyMemory<byte> Keyboard { get; }
 
     /// <summary>
+    ///  Gets the Digital Data Pack controller 6801's ROM, empty without the drive.
+    /// </summary>
+    public ReadOnlyMemory<byte> DataPack { get; }
+
+    /// <summary>
+    ///  Gets the set without the Digital Data Pack controller, for an Adam with only the keyboard on its network.
+    /// </summary>
+    /// <returns>The set without the drive.</returns>
+    public AdamRoms WithoutDataPack() =>
+        new(Os7.Span, SmartWriter.Span, Eos.Span, Master.Span, Keyboard.Span);
+
+    /// <summary>
     ///  Loads the ROMs by MAME's names from a folder of dumps: OS7 (<c>os7.u2</c>), SmartWriter revision 57
     ///  (<c>alf @1 rev 57 e3d5.u8</c>, <c>alf @2 rev 57 ae6a.u20</c>, <c>alf @3 rev 57 8534.u21</c>), EOS
     ///  (<c>eos 6 rev 57 08dd.u22</c>) and the master's ROM (<c>master rev a 174b.u6</c>), in the folder or its
-    ///  <c>adam</c> folder, and the keyboard's (<c>keyboard.u2</c>), in the folder or its <c>adam_kb</c> folder.
+    ///  <c>adam</c> folder, the keyboard's (<c>keyboard.u2</c>), in the folder or its <c>adam_kb</c> folder, and,
+    ///  where it is there, the Digital Data Pack controller's (<c>tape rev a 8865.u24</c>), in the folder or its
+    ///  <c>adam_ddp</c> folder; without it the Adam has no Data Pack drive.
     /// </summary>
     /// <param name="directory">The folder.</param>
     /// <returns>The ROMs.</returns>
@@ -89,7 +110,7 @@ public sealed class AdamRoms
     /// <exception cref="ArgumentException">A dump has the wrong size.</exception>
     public static AdamRoms Load(string directory)
     {
-        byte[] Rom(string set, string name)
+        byte[]? Find(string set, string name)
         {
             foreach (string folder in (string[])["", set])
             {
@@ -97,10 +118,13 @@ public sealed class AdamRoms
                 if (File.Exists(path)) { return File.ReadAllBytes(path); }
             }
 
-            throw new FileNotFoundException(
+            return null;
+        }
+
+        byte[] Rom(string set, string name) =>
+            Find(set, name) ?? throw new FileNotFoundException(
                 $"There is no {name} in {directory} or its {set} folder.",
                 Path.Join(directory, set, name));
-        }
 
         return new(
             Rom("adam", "os7.u2"),
@@ -111,7 +135,8 @@ public sealed class AdamRoms
             ],
             Rom("adam", "eos 6 rev 57 08dd.u22"),
             Rom("adam", "master rev a 174b.u6"),
-            Rom("adam_kb", "keyboard.u2"));
+            Rom("adam_kb", "keyboard.u2"),
+            Find("adam_ddp", "tape rev a 8865.u24"));
     }
 
     private static void Check(ReadOnlySpan<byte> rom, int size, string name)

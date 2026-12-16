@@ -679,14 +679,19 @@ in this repository.
 
 -------------------------------------------------------------------------------
 
-21. MAME — adam.cpp, adamnet.cpp and kb.cpp, the Coleco Adam and its ADAMnet keyboard
+21. MAME — adam.cpp, adamnet.cpp, kb.cpp, ddp.cpp and adam_cas.cpp, the Coleco Adam, its ADAMnet keyboard and its
+    Digital Data Pack
     (https://github.com/mamedev/mame)
 
    src/Retrocore.Machines.Coleco's Adam (AdamMachine, AdamBus, AdamMasterPins, AdamNet, AdamKeyboard and
    AdamKeyboardPins) follows MAME 0.289's src/mame/coleco/adam.cpp (the MIOC's memory and I/O maps, the ADAMnet
    port's network reset and EOS enable, the master 6801's ports and its DMA strobes, game and computer reset),
    src/devices/bus/adamnet/adamnet.cpp (the network's wired-AND line and reset) and src/devices/bus/adamnet/kb.cpp
-   (the keyboard 6801's ports, its matrix and the keys' names and characters, in AdamKey and AdamTyping).
+   (the keyboard 6801's ports, its matrix and the keys' names and characters, in AdamKey and AdamTyping). The Digital
+   Data Pack (AdamDataPackController, AdamDataPackPins and AdamDataPackBus; AdamDataPackDrive takes only its lines)
+   follows src/devices/bus/adamnet/ddp.cpp (the controller 6801's mode, memory map and ports' wiring), and its tracks
+   (AdamDataPack, AdamTapeTrack and AdamTapeEncoder) follow src/lib/formats/adam_cas.cpp (the bit cells, the blocks'
+   layout and their places on the two tracks).
 
    BSD-3-Clause License
 

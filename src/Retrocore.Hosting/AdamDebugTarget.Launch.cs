@@ -25,7 +25,8 @@ internal sealed partial class AdamDebugTarget
     ///  <para>
     ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
     ///   <c>coleco-roms/extract</c> folder (see <see cref="AdamRoms.Load"/>), with SmartWriter's revision 57. The SDK
-    ///   has no source of them, so <c>roms: sdk</c> is refused, and the launch fails without the dumps.
+    ///   has no source of them, so <c>roms: sdk</c> is refused, and the launch fails without the dumps. With MAME's
+    ///   <c>adam_ddp</c> set too, the Adam has its Digital Data Pack drive, empty.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>

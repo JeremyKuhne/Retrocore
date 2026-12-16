@@ -252,9 +252,18 @@ included. Table F-1 lists TST's last cycle as a write and footnotes the indexed 
 TST changes nothing, so the model leaves that cycle idle. `.cpu M6801` assembles, disassembles and highlights it.
 The static analysis treats it as the MC6800 but has no evaluator for it yet: the `$FFFF` reads would use up the
 values the evaluator feeds an instruction's reads. No MAME oracle yet: MAME's `m6801` has no bus timing within an
-instruction, so its traces check instruction order and counts, which the next part does with the master's firmware.
+instruction, so its traces check instruction order and counts, which the next part does with the keyboard's firmware.
 `LSLD`, Motorola's other name for `ASLD`, is not accepted yet: the description's aliases apply to every set, and the
 MC6800 has no `ASLD`. Next: the on-chip ports, timer, serial interface, RAM and modes.
+Built 2026-12-15 (phase 3, second part): `M6801Microcomputer` (MC6801, or MC6803 without the ROM), the processor with
+its on-chip parts per the Reference Manual: the modes latched from port 2 at reset and their memory maps, ports 1-4
+with their direction registers (`IM6801Pins`), port 3's IS3 and OS3 handshake in the single-chip modes, the timer's
+counter, output compare and input capture with their flags and interrupts, the serial interface with its internal
+and external clocks, wake-up and flags, the 128 bytes of RAM with RAME, and the 2K ROM. Not modeled: the bi-phase
+format, the expanded modes' bus strobes, mode 0's external reset vector and standby. The keyboard 6801's ROM matches
+MAME's trace instruction for instruction through its start-up, to its first read of the counter (MAME counts the
+timer from the first instruction, the manual from reset), and then takes its output compare interrupt as often as
+MAME's until the master resets it, a quarter of a second in. Next: phase 4, ADAMnet and the Adam's board.
 
 ### 3. The 6801
 

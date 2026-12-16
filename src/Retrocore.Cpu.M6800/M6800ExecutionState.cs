@@ -65,6 +65,11 @@ internal struct M6800ExecutionState
     internal ushort Vector;
 
     /// <summary>
+    ///  The MC6801's requested internal interrupt vector, or 0.
+    /// </summary>
+    internal ushort InternalVector;
+
+    /// <summary>
     ///  Most recent bus value.
     /// </summary>
     internal byte BusValue;

@@ -305,13 +305,14 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
             _state.IrqDelay--;
         }
 
+        bool irqLine = _state.PendingHaltedIrq || (boundary & M6800Signals.InterruptRequest) != 0;
         bool irq = !suppressIrq
-            && (_state.PendingHaltedIrq || (boundary & M6800Signals.InterruptRequest) != 0)
+            && (irqLine || _state.InternalVector != 0)
             && (_state.Registers.CC & InterruptMask) == 0;
 
         if (pendingNmi || irq)
         {
-            _state.Vector = pendingNmi ? (ushort)0xFFFC : (ushort)0xFFF8;
+            _state.Vector = pendingNmi ? (ushort)0xFFFC : irqLine ? (ushort)0xFFF8 : _state.InternalVector;
             if (!pendingNmi) { _state.PendingHaltedIrq = false; }
             if (pendingNmi) { _state.PendingNmi = false; }
             _state.Prestacked = _state.Waiting;
@@ -368,7 +369,8 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
                 || ((_state.Signals & ~_state.PreviousSignals & M6800Signals.NonMaskableInterrupt) != 0);
 
             bool sampledIrq = _state.BoundarySampled && (_state.BoundarySignals & M6800Signals.InterruptRequest) != 0;
-            bool irq = (_state.PendingHaltedIrq || sampledIrq || (_state.Signals & M6800Signals.InterruptRequest) != 0)
+            bool irqLine = (_state.Signals & M6800Signals.InterruptRequest) != 0;
+            bool irq = (_state.PendingHaltedIrq || sampledIrq || irqLine || _state.InternalVector != 0)
                 && (_state.Registers.CC & InterruptMask) == 0
                 && _state.IrqDelay == 0;
 
@@ -456,8 +458,36 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
         {
             PushFrameByte(cycle - 3);
         }
+        else if (cycle == total - 2 && Model == M6800Model.Mc6801 && _state.Vector != 0xFFFC)
+        {
+            // The MC6801 serves the highest priority request recognized by the sequence's tenth cycle, not
+            // necessarily the one that started it (Reference Manual 5.3): an NMI first, then IRQ1 (its line as it is
+            // now: its flip-flop isn't modeled), then IRQ2's highest pending source, or the SCI's vector, the
+            // encoder's default, if none is. An NMI latched in an earlier cycle counts as one by the ninth. After
+            // WAI the state is already stacked; its sequence is taken to pick in the same place, two cycles before
+            // the vector.
+            if (_state.PendingNmi)
+            {
+                _state.Vector = 0xFFFC;
+                _state.PendingNmi = false;
+            }
+            else if ((_state.Signals & M6800Signals.InterruptRequest) != 0)
+            {
+                _state.Vector = 0xFFF8;
+            }
+            else if (_state.Vector != 0xFFF8)
+            {
+                _state.Vector = _state.InternalVector != 0 ? _state.InternalVector : (ushort)0xFFF0;
+            }
+        }
         else if (cycle == total - 1)
         {
+            // A higher priority IRQ2 source is served even if it arrives in the eleventh cycle.
+            if (Model == M6800Model.Mc6801 && _state.Vector is not (0xFFFC or 0xFFF8) && _state.InternalVector != 0)
+            {
+                _state.Vector = _state.InternalVector;
+            }
+
             _state.Registers.CC |= InterruptMask;
             _state.Temporary = (ushort)(Read(_state.Vector) << 8);
         }
@@ -466,6 +496,16 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
             _state.Registers.PC = (ushort)(_state.Temporary | Read((ushort)(_state.Vector + 1)));
             _state.Sequence = M6800Sequence.Boundary;
         }
+    }
+
+    /// <summary>
+    ///  Gets or sets the vector of the highest-priority internal (IRQ2) interrupt an MC6801's on-chip peripherals
+    ///  request, or 0 when none does. Like IRQ, it is masked by the I bit; IRQ comes first.
+    /// </summary>
+    internal ushort InternalInterruptVector
+    {
+        get => _state.InternalVector;
+        set => _state.InternalVector = value;
     }
 
     private byte ReadPc()

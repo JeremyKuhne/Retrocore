@@ -5,8 +5,8 @@
 ;; controller does: a 256-byte PROM and a register holding its state, clocked at 4 MHz, shift bits between the drive
 ;; and an 8-bit data latch while the 6504 reads or writes the latch a byte at a time. Each clock the PROM looks up the
 ;; entry for the current state and inputs; the entry's high four bits are the next state and its low four bits a
-;; command for the latch (<Hold> and the others). The inputs are the mode the 6504 selected (Q7 and Q6: read, sense
-;; write protect, write shifting, write loading), QA, the latch's bit 7, and RP, the read pulse, 0 while the drive
+;; command for the latch (<Hold> and the others). The inputs are the mode the 6504 selected (Q7 and Q6: read, sense,
+;; write shifting, write loading), QA, the latch's bit 7, and RP, the read pulse, 0 while the drive
 ;; reports a flux transition. In writing, the state's top bit is the write signal: each change of it is a flux
 ;; transition.
 ;;
@@ -37,7 +37,7 @@
 ;; Parameters: state = the state to go to next, $0-$F
 .define Shift1(state) ((state) << 4 | $D)
 
-;; An entry that shifts the data latch right, bringing in the write-protect sensor as bit 7, and goes to {state}:
+;; An entry that shifts the data latch right, bringing in the drive's sense line as bit 7, and goes to {state}:
 ;; command $A ($E is the same, unused).
 ;; Parameters: state = the state to go to next, $0-$F
 .define Sense(state) ((state) << 4 | $A)
@@ -58,13 +58,13 @@
     .ident(.sprintf("ENTRY_%02X", (state) << 4 | (inputs))) = entry
 .endmacro
 
-;; Defines one state's entries for the two reading modes, read (Q6 off) and sense write protect (Q6 on), each in the
+;; Defines one state's entries for the two reading modes, read (Q6 off) and sense (Q6 on), each in the
 ;; order QA RP = 00, 01, 10, 11.
 ;;
 ;; Parameters:
 ;;   state = the state, $0-$F
 ;;   read00, read01, read10, read11 = read mode's entries
-;;   sense00, sense01, sense10, sense11 = sense write protect mode's entries
+;;   sense00, sense01, sense10, sense11 = sense mode's entries
 .macro ReadState state, read00, read01, read10, read11, sense00, sense01, sense10, sense11
     Entry state, %0000, read00
     Entry state, %0001, read01
@@ -108,9 +108,10 @@
 .endmacro
 
     ; Reading, the Disk II's 16-sector table. The read columns shift in a nibble from the read pulses and hold it once
-    ; QA is 1; the sense write protect columns shift the sensor in from the left.
+    ; QA is 1; the sense columns shift in the drive's sense line from the left, which reports whichever of the Sony
+    ; drive's registers the 6504 selected, such as write protect.
     ;
-    ;              read                                             sense write protect
+    ;              read                                             sense
     ;  QA RP:      00          01          10          11           00          01          10          11
     ReadState  $0, Hold($1),   Hold($1),   Hold($1),   Hold($1),    Sense($0),  Sense($0),  Sense($0),  Sense($0)
     ReadState  $1, Shift1($2), Shift1($2), Hold($3),   Hold($3),    Sense($0),  Sense($0),  Sense($0),  Sense($0)

@@ -130,8 +130,8 @@ public sealed class AdamMachine
     }
 
     /// <summary>
-    ///  Presses the computer reset switch: the Z80, the master 6801, the MIOC (to SmartWriter's map), the video
-    ///  display processor and the cartridge's bank reset.
+    ///  Presses the computer reset switch: the Z80, the master 6801, the MIOC (to SmartWriter's map, with the ADAMnet
+    ///  port cleared), the video display processor and the cartridge's bank reset.
     /// </summary>
     public void Reset() => Reset(game: false);
 

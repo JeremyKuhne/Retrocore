@@ -97,13 +97,13 @@ All but the PAL OS7 are in MAME's `adam` set and its devices' sets; none may be 
 ## Shape in the code base
 
 A new project, `Retrocore.Machines.Coleco`, with `ColecoVisionMachine`, `AdamMachine`, `ColecoBus` (the ColecoVision's
-map) and `AdamBus` (the MIOC's map), `ColecoControllers`, `ColecoCartridge`, `AdamNet` (the line), `AdamNetMaster`,
+map) and `AdamBus` (the MIOC's map), `ColecoControllers`, `ColecoCartridge`, `AdamNet` (the line), `AdamMasterPins`,
 `AdamKeyboard`, `AdamPrinter`, `AdamDataPack` and `AdamDiskDrive`, and `AdamMemoryExpander`.
 
 What it reuses:
 
 - **The Z80 core** (`Retrocore.Cpu.Z80`), T-state exact and checked against SingleStepTests, ZEXDOC and FUSE. It has
-  NMI and WAIT; the VDP drives the first and the sound chip's READY the second.
+  NMI and WAIT; the VDP drives the first and, on the ColecoVision, the sound chip's READY the second.
 - **`Sn76489`**, already the BBC Micro's, with the A variant's noise register if it differs.
 - **The 6800 core** (`Retrocore.Cpu.M6800`), the base for the 6801, with its instruction set as data, assembler,
   disassembler and debug view.

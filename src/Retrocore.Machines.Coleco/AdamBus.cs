@@ -243,7 +243,8 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     /// <summary>
     ///  Resets the MIOC as the reset switches do: to the computer's map (SmartWriter low, RAM high) or, for the
-    ///  cartridge reset, the ColecoVision's (OS7 and RAM low, the cartridge high). The master 6801 resets with it,
+    ///  cartridge reset, the ColecoVision's (OS7 and RAM low, the cartridge high), and clears the ADAMnet port (EOS
+    ///  off) without resetting the network's devices. The master 6801 resets with it,
     ///  and, as on the ColecoVision, the video display processor and the cartridge's bank; MAME's switches leave
     ///  those two alone. The RAM keeps what it holds.
     /// </summary>

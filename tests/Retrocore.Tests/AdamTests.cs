@@ -7,7 +7,7 @@ using Retrocore.Machines.Coleco;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Adam's memory maps, ports and DMA, with ROMs written here.
+///  The Adam's memory maps, ports and DMA, with ROMs written here, and SmartWriter's start with MAME's ROMs.
 /// </summary>
 [TestClass]
 public class AdamTests

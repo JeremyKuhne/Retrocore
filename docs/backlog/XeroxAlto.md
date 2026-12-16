@@ -53,7 +53,7 @@ versions I:24 and II:3), section numbers in brackets. Phase 0 checks each row ag
 | Part | What it is |
 | --- | --- |
 | Processor | A synchronous microcoded engine of 74181 ALUs and TTL with a clock interval of about 170 ns, one microinstruction a cycle [2]: a 16-bit ALU and shifter, the T, L and M registers, 32 R registers, S registers with the RAM [8.7], the constant ROM, IR, MAR and MD. The memory refresh task's wakeup every 38.08 µs is 224 clock ticks [3.1], so the tick is 170 ns. |
-| Microinstructions | 32 bits [2, App. A]: RSELECT (bits 0-4), ALUF (5-8), BS (9-11), F1 (12-15), F2 (16-19), LOADT, LOADL and NEXT (22-31). There is no program counter: each instruction names its successor, and branch conditions OR bits into the NEXT field of the instruction already fetched, since the engine fetches one ahead [2.4]. The ALUF field is mapped by a PROM onto 16 of the 74181's functions, tabulated in section 2.1. F1 and F2 values 0-7 mean the same in every task (except BLOCK); 10B-17B mean different things in each [2.1]. |
+| Microinstructions | 32 bits [2, App. A]: RSELECT (bits 0-4), ALUF (5-8), BS (9-11), F1 (12-15), F2 (16-19), LOADT (20), LOADL (21, loading L and M) and NEXT (22-31). There is no program counter: each instruction names its successor, and branch conditions OR bits into the NEXT field of the instruction already fetched, since the engine fetches one ahead [2.4]. The ALUF field is mapped by a PROM onto the 74181's functions, 14 values defined and 16B-17B undefined, tabulated in section 2.1. F1 and F2 values 0-7 mean the same in every task (except BLOCK); 10B-17B mean different things in each [2.1]. |
 | Tasks | Sixteen, numbered by priority, 0 lowest [2.4, App. D]: 0 emulator (always awake), 4 KSEC (disk sector), 7 ETHER, 10B MRT (memory refresh, every 38.08 µs), 11B DWT (display word), 12B CURT (cursor), 13B DHT (display horizontal), 14B DVT (display vertical, every 16.666 ms), 15B PART (parity), 16B KWD (disk word); 1, 2, 3, 5, 6 and 17B are unused in the standard machine, and the option boards (the Trident controller, the Orbit) use some of them, as their own documents give. Each task saves only its micro program counter; a task switch happens only at a microinstruction with TASK, and at a boot each task starts at the address of its number. |
 | Control store | 1K × 32 of microinstruction ROM (ROM0) and 1K of RAM; an Alto II may instead have 2K of PROM (ROM0 and ROM1) or 3K of RAM [1, 2.4, 8]. The emulator's `JMPRAM`, `RDRAM` and `WRTRAM` instructions run, read and write RAM microcode [8.5]; Smalltalk, BITBLT's S registers [3.1] and the Trident controller need the RAM. |
 | Constant ROM | 256 16-bit constants, addressed by RSELECT and BS together, gated to the bus by F1 = 7, F2 = 7 or BS > 4; with BS > 4 another source is on the bus as well and the bus ANDs them, so those constants act as masks for the `<-MOUSE` and `<-DISP` sources [2.2]. |
@@ -66,7 +66,7 @@ versions I:24 and II:3), section numbers in brackets. Phase 0 checks each row ag
 | Keyboard | An unencoded 64-key keyboard [1], read as four words at KBDAD (177034B-177037B), a 0 for a key held [5.1]. Software polls; nothing interrupts. |
 | Mouse and keyset | The mouse's buttons and the five-finger keyset are bits of UTILIN (177030B) [5.2, 5.3]. The mouse's motion goes to the microcode, which keeps MOUSEX and MOUSEY (424B, 425B) [5.2, App. B]. |
 | Boot | The button at the rear of the keyboard, or `SIO`, resets every task's micro PC [3.3]. The emulator stores the PC in location 0, turns the display off, disables interrupts and reads KBDAD: without BS held, the keys held are a disk address (0 if none), whose sector's data goes to 1-400B and label to 402B-411B, and the emulator starts at 1; with BS held it waits for an Ethernet "breath of life" packet to host 377B and starts at 3. |
-| Options | UTILOUT (177016B, the Diablo HyType printer [5.4]), the Orbit and its printers, a Versatec, tape controllers, and BBN-1822, SDLC, BiSync and async communications [1]. |
+| Options | UTILOUT (177016B, the Diablo HyType printer [5.4.1]), the Orbit and its printers, a Versatec, tape controllers, and BBN-1822, SDLC, BiSync and async communications [1]. |
 
 ### The ROMs
 
@@ -78,9 +78,9 @@ the plans repository. None may be committed.
 | ROM | Size | What it is |
 | --- | --- | --- |
 | ROM0 microcode (`55X.3`, `64X.3`, `65X.3`, `63X.3`, `53X.3`, `60X.3`, `61X.3`, `62X.3`) | 1K × 32 bits | Eight 1K × 4 PROMs, together one microinstruction per address: the standard microcode II:3, with the emulator, the display, disk, Ethernet, refresh, cursor and parity tasks and the boot. |
-| ROM1 microcode (`XM51.U52`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second ROM1 set (`XM6*.41`), and ContrAlto 2 ships a set whose `U70` differs from the dump; phase 0 identifies each. |
+| ROM1 microcode (`XM51.U52`, `U54`, `U70`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second eight-chip ROM1 set (`XM652.41`, `XM654.41`, `XM670.41`-`XM675.41`) that its checksum file doesn't list, and ContrAlto 2 ships a set whose `U70` differs from the dump; phase 0 identifies each. |
 | Constant PROMs (`C0.3`-`C3.3`, also dumped as `MADR.A3`-`A6`) | 256 × 16 bits | Four 256 × 4 PROMs. |
-| Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, the `SW*_U51` variants) | 256 × 4 and 32 × 8 | The emulator's dispatch on IR, task priority and starting addresses, and the 2K ROM's and 3K RAM's bank decoding, by the schematics' board names. |
+| Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. What `U3` and `U38` do (the emulator's dispatch on IR, and task priority and starting addresses, are the candidates) is for phase 0 to read from the board's schematic sheets. |
 | Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board. |
 | Display PROMs (`DISPL.A38`, `A63`, `A66`) | 256 × 4 and 32 × 8 | On the display control board: the FIFO's control and the horizontal and vertical timing. |
 | ALU and Ethernet PROMs | | Not in the Bitsavers dump. The ALU PROM's contents follow from section 2.1's table; the Ethernet board's come from its schematic. Phase 0 looks for dumps. |
@@ -131,14 +131,14 @@ code.
    the display is its FIFO and timing under the display tasks'; the Ethernet is its FIFO and state machine under the
    Ethernet task's, each from its manual chapter and its board's schematic. Nothing traps an OS call or a disk
    command block.
-5. **The microcode from SDK sources, early.** The microcode is the machine, so the SDK's source of ROM0 is needed
-   before the machine runs at all, not in a late phase as with the Adam's and the TI-99's ROMs. Phase 2 builds a
-   microassembler, ROM0's source and the sources of the PROMs the engine reads (the constants, the emulator's
-   dispatch, task priority, the ALU and the 2K ROM's bank control), and from phase 3 the machine runs only what
-   those build, with the logic PROMs below modelled in code from their schematics; the dumps check them. Until phase
-   4 gives ROM1 its source, the machine runs the 1K ROM configuration (ROM0 and the RAM), and the 2K ROM becomes its
-   default then. The Ethernet PROMs are modelled in code until phase 5 gives them sources, and the display, memory
-   and 3K RAM PROMs until phase 6, so no phase needs a dump to run.
+5. **The microcode from SDK sources, early.** The microcode is the machine, so the SDK's source of ROM0 is needed before
+   the machine runs at all, not in a late phase as with the Adam's and the TI-99's ROMs. Phase 2 builds a
+   microassembler, ROM0's source and the sources of the PROMs the engine reads (the constants, the emulator's dispatch,
+   task priority, the ALU (generated from section 2.1's table) and the bank switch, SW1K and SW2K), and from phase 3 the
+   machine runs only what those build, with the logic PROMs below modelled in code from their schematics; the dumps
+   check them. Until phase 4 gives ROM1 its source, the machine runs the 1K ROM configuration (ROM0 and the RAM), and
+   the 2K ROM becomes its default then. The Ethernet PROMs are modelled in code until phase 5 gives them sources, and
+   the display, memory and 3K RAM PROMs until phase 6, so no phase needs a dump to run.
    - **The microassembler.** Section 9 and the manual's examples use the notation of Mu, Xerox's microassembler: a
      statement is the microinstruction's operations (`L<- MD`, `MAR<- L<- DASTART+1`), its functions (`TASK`,
      `BUS=0`) and its successor (`:label`), with predefinitions that place dispatch targets at aligned addresses and
@@ -241,7 +241,8 @@ In Jeremy's private `plans` repository under `RetroCore/assets`, as the Coleco a
   `Alto_I_Firmware.zip`, extracted, with the dumpers' checksum files; a `mame` ROM path for MAME's `alto2`.
 - **`alto-media`:** the Bitsavers packs (the OS and Executive, the diagnostics, BCPL, Bravo and Laurel, Smalltalk-72
   and -76, the games, BravoX), each also as a CHD for MAME.
-- **`tools/contralto-oracle`** in the plans repository: the ContrAlto 2 runner.
+- ContrAlto 2 and MAME run unmodified, as programs, for the questions below; the scripted ContrAlto 2 runner comes
+  in phase 1, once the engine's own design is done.
 
 Then: the pack image format, whether MAME's `alto2` boots the Executive from a pack (its status is that oracle's
 limit), which Mesa version each ROM1 set is, whether the ALU and Ethernet PROMs were ever dumped, and how the Alto I
@@ -254,7 +255,8 @@ PROMs marked 23 differ from the manual's version 24.
   ALUF mapping of section 2.1, the shifter and its special functions, the constant ROM, NEXT's branch modifiers with
   the one-ahead fetch, the control store's banks and RAM reads and writes, and the memory reference's timing with
   the XM's banks. The engine's tests bring their own constants and microcode, so phase 1 needs no dump.
-- Tests from the manual's rules and examples, then the SingleStepTests-format suite generated with ContrAlto 2.
+- Tests from the manual's rules and examples. Then, with the engine designed, the ContrAlto 2 runner (in the plans
+  repository's `tools/contralto-oracle`) and the SingleStepTests-format suite it generates.
 - The debug view and the microcode disassembler.
 
 ### 2. The microassembler and ROM0's source
@@ -264,8 +266,9 @@ PROMs marked 23 differ from the manual's version 24.
 - ROM0 as SDK source (`Roms/AltoIIRom0.mu` and its includes), assembling byte-identically to the eight PROMs with
   the dumps present (and to a committed SHA-256 without), with the constant ROM built beside it, documented as the
   maintained style documents a ROM: each task's microcode, the emulator's instructions, the boot.
-- The constant, dispatch (`2KCTL.U3`), task priority (`2KCTL.U38`), ALU and 2K ROM control (`2KCTL.U76`) PROMs as
-  sources, byte-identical where a dump exists, so the engine runs without dumps; the dumps check them.
+- The constant, `2KCTL.U3` and `U38` (with the roles phase 0 found), ALU (from section 2.1's table) and bank switch
+  (SW1K, `SW1_U51_0180`, and SW2K, `SW2_U51_0240`) PROMs as sources, byte-identical where a dump exists, so the engine
+  runs without dumps; the dumps check them.
 - The emulator's instruction set: ISA description, disassembler and assembler.
 
 ### 3. The machine

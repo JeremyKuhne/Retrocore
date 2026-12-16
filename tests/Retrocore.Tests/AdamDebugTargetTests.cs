@@ -18,7 +18,8 @@ public sealed class AdamDebugTargetTests
     /// <summary>
     ///  The launch loads the ROMs by MAME's names from the folder's <c>adam</c>, <c>adam_kb</c>, <c>adam_ddp</c>
     ///  and <c>adam_fdc</c> folders and starts SmartWriter, with a Data Pack drive only where <c>adam_ddp</c>'s ROM is;
-    ///  with a cartridge it starts the cartridge; <c>roms: sdk</c> and a folder without the dumps are refused.
+    ///  with a cartridge it starts the cartridge; the memory expander is in unless <c>memoryExpander</c> is false;
+    ///  <c>roms: sdk</c> and a folder without the dumps are refused.
     /// </summary>
     [TestMethod]
     public void LaunchLoadsTheRomsAndTheCartridge()
@@ -35,6 +36,21 @@ public sealed class AdamDebugTargetTests
                 target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("none");
                 ((string?)target.DisplayState(running: false)["machine"]).Should().Be("adam");
                 target.Machine.Bus.DataPack.Should().NotBeNull("adam_ddp's ROM is there");
+                target.Machine.Bus.HasMemoryExpander.Should().BeTrue("the expander is in by default");
+                target.Hardware().Single(row => row.Id == "memory").Value
+                    .Should().Be("64 KB of RAM, 64 KB in the memory expander, 16 KB of video RAM");
+            }
+
+            using (AdamDebugTarget target = AdamDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["memoryExpander"] = false,
+                ["controllers"] = false
+            }))
+            {
+                target.Machine.Bus.HasMemoryExpander.Should().BeFalse();
+                target.Hardware().Single(row => row.Id == "memory").Value
+                    .Should().Be("64 KB of RAM, 16 KB of video RAM");
             }
 
             File.Delete(Path.Join(folder, "adam_ddp", "tape rev a 8865.u24"));

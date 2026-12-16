@@ -19,10 +19,11 @@ internal sealed partial class AdamDebugTarget
     ///  Builds an Adam from a launch's arguments: its ROMs, the cartridge in <c>cartridge</c> (a file, or a list of
     ///  files put together in order, as MAME's software list splits them), which starts the machine as the cartridge
     ///  reset switch does, <c>dataPack1</c> and <c>dataPack2</c> (<c>.ddp</c> images in the Data Pack drives),
-    ///  <c>disks</c> (<c>.dsk</c>, IMD or DMK images for the two disk drives, in order),
-    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers
-    ///  out. Without a cartridge it starts as the computer reset switch does: EOS boots a disk in a disk drive or a
-    ///  pack in the first Data Pack drive, or without either starts SmartWriter.
+    ///  <c>disks</c> (<c>.dsk</c>, IMD or DMK images for the two disk drives, in order), <c>memoryExpander</c> false
+    ///  to leave the 64K memory expander out of the right expansion slot (MAME's Adam has it), <c>sound</c>
+    ///  <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers out.
+    ///  Without a cartridge it starts as the computer reset switch does: EOS boots a disk in a disk drive or a pack in
+    ///  the first Data Pack drive, or without either starts SmartWriter.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -70,7 +71,7 @@ internal sealed partial class AdamDebugTarget
             throw new ArgumentException("disks needs MAME's adam_fdc set, the disk drives' firmware.");
         }
 
-        AdamMachine machine = new(roms);
+        AdamMachine machine = new(roms, args.Bool("memoryExpander") ?? true);
         AdamDebugTarget target = new(machine);
         if (ColecoDebugTarget.LoadCartridge(args) is { } cartridge)
         {

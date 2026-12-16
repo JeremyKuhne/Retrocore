@@ -7,8 +7,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Media.Trs80;
 
 /// <summary>
-///  Writes a TRS-80, Color Computer or Kaypro floppy disk as an image: JV1, JV3, JVC, DMK, IMD or a raw Kaypro image
-///  (IMG).
+///  Writes a TRS-80, Color Computer, Kaypro or Coleco Adam floppy disk as an image: JV1, JV3, JVC, DMK, IMD, a raw
+///  Kaypro image (IMG) or a raw Adam image (ADAM, a <c>.dsk</c> file).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -59,7 +59,8 @@ public sealed class FloppyImageCodec : IImageCodec
     /// <param name="extension">The extension, with or without its dot, such as <c>.jv3</c>.</param>
     /// <param name="saveFormats">
     ///  The formats the drive saves; <c>dsk</c> is JVC on a drive that saves <c>jvc</c>, as the Color Computer's do,
-    ///  and JV1 otherwise.
+    ///  a raw Kaypro image on one that saves <c>img</c>, JV1 on one that saves <c>jv1</c>, as the TRS-80s' do, and a
+    ///  raw Adam image otherwise.
     /// </param>
     /// <returns>The codec, or null for an extension that is not a floppy image these write.</returns>
     public static FloppyImageCodec? For(string extension, IEnumerable<string> saveFormats)
@@ -71,10 +72,13 @@ public sealed class FloppyImageCodec : IImageCodec
         {
             bool jvc = saveFormats.Contains("jvc", StringComparer.OrdinalIgnoreCase);
             bool kaypro = saveFormats.Contains("img", StringComparer.OrdinalIgnoreCase);
-            format = jvc ? "JVC" : kaypro ? "IMG" : "JV1";
+            bool jv1 = saveFormats.Contains("jv1", StringComparer.OrdinalIgnoreCase);
+            format = jvc ? "JVC" : kaypro ? "IMG" : jv1 ? "JV1" : AdamDiskFormat.Name;
         }
 
-        return format is "JV1" or "JV3" or "JVC" or "DMK" or "IMD" or "IMG" ? new(format, jvcHeader: null) : null;
+        return format is "JV1" or "JV3" or "JVC" or "DMK" or "IMD" or "IMG" or AdamDiskFormat.Name
+            ? new(format, jvcHeader: null)
+            : null;
     }
 
     /// <summary>
@@ -88,7 +92,7 @@ public sealed class FloppyImageCodec : IImageCodec
     /// <exception cref="InvalidDataException">A DMK or IMD image is not in its format.</exception>
     public static FloppyImageCodec? ForImage(string format, ReadOnlySpan<byte> image) => format switch
     {
-        "JV1" or "JV3" or "IMG" => new(format, jvcHeader: null),
+        "JV1" or "JV3" or "IMG" or AdamDiskFormat.Name => new(format, jvcHeader: null),
         "JVC" => new(format, JvcFormat.Header(image).ToArray()),
         "DMK" => new(format, jvcHeader: null, DmkFormat.Layout(image)),
         "IMD" => new(format, jvcHeader: null, ImdFormat.Layout(image)),
@@ -133,6 +137,7 @@ public sealed class FloppyImageCodec : IImageCodec
             "JV1" => Jv1Format.Encode(disk),
             "JV3" => Jv3Format.Encode(disk),
             "IMG" => KayproFormat.Encode(disk),
+            AdamDiskFormat.Name => AdamDiskFormat.Encode(disk),
             _ when _jvcHeader is not null => JvcFormat.Encode(disk, _jvcHeader),
             _ => JvcFormat.Encode(disk),
         };

@@ -11,7 +11,8 @@ namespace Retrocore.Machines.Coleco;
 /// <summary>
 ///  The Coleco Adam (1983): the ColecoVision's Z80, video display processor and sound chip with 64K of RAM, SmartWriter
 ///  and EOS in ROM, and ADAMnet, a serial network of 6801s: the master on the board, which moves the Z80's requests to
-///  the devices and their data into its RAM by DMA, and a 6801 in each device. This has the keyboard.
+///  the devices and their data into its RAM by DMA, and a 6801 in each device. This has the keyboard and, with its
+///  ROM, the Digital Data Pack drive.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -50,6 +51,11 @@ public sealed class AdamMachine
         Bus = new(roms);
         Processor = new(Bus);
         Bus.Reset(game: false);
+        List<IDevice> devices = [.. Bus.DataPack?.Drives ?? []];
+        if (Bus.Disk is { } disk) { devices.Add(disk.Drive); }
+        if (Bus.Disk2 is { } disk2) { devices.Add(disk2.Drive); }
+        if (Bus.Printer is { } printer) { devices.Add(printer.Output); }
+        Devices = devices;
 
         // As on the ColecoVision, the video display processor starts a Z80 clock on, where MAME's does.
         Bus.Video.Run(ColecoTiming.VideoClocksPerCycle);
@@ -72,9 +78,10 @@ public sealed class AdamMachine
     public bool BusRequests { get; set; } = true;
 
     /// <summary>
-    ///  Gets the devices that take media: none yet.
+    ///  Gets the devices the hosts show: the Data Pack drives, the disk drives and the printer, where the Adam has
+    ///  them.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices { get; } = [];
+    public IReadOnlyList<IDevice> Devices { get; }
 
     /// <summary>
     ///  Gets the last T-state.

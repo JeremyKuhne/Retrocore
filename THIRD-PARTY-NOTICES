@@ -679,18 +679,58 @@ in this repository.
 
 -------------------------------------------------------------------------------
 
-21. MAME — adam.cpp, adamnet.cpp and kb.cpp, the Coleco Adam and its ADAMnet keyboard
+21. MAME — adam.cpp, adamnet.cpp, kb.cpp, ddp.cpp, adam_cas.cpp, fdc.cpp and printer.cpp, the Coleco Adam, its
+    ADAMnet keyboard, its Digital Data Pack, its disk drive and its printer
     (https://github.com/mamedev/mame)
 
    src/Retrocore.Machines.Coleco's Adam (AdamMachine, AdamBus, AdamMasterPins, AdamNet, AdamKeyboard and
    AdamKeyboardPins) follows MAME 0.289's src/mame/coleco/adam.cpp (the MIOC's memory and I/O maps, the ADAMnet
    port's network reset and EOS enable, the master 6801's ports and its DMA strobes, game and computer reset),
    src/devices/bus/adamnet/adamnet.cpp (the network's wired-AND line and reset) and src/devices/bus/adamnet/kb.cpp
-   (the keyboard 6801's ports, its matrix and the keys' names and characters, in AdamKey and AdamTyping).
+   (the keyboard 6801's ports, its matrix and the keys' names and characters, in AdamKey and AdamTyping). The Digital
+   Data Pack (AdamDataPackController, AdamDataPackPins and AdamDataPackBus; AdamDataPackDrive takes only its lines)
+   follows src/devices/bus/adamnet/ddp.cpp (the controller 6801's mode, memory map and ports' wiring), and its tracks
+   (AdamDataPack, AdamTapeTrack and AdamTapeEncoder) follow src/lib/formats/adam_cas.cpp (the bit cells, the blocks'
+   layout and their places on the two tracks). The disk drive (AdamDiskController, AdamDiskPins and AdamDiskBus)
+   follows src/devices/bus/adamnet/fdc.cpp (the drive 6801's mode, memory map, ports' wiring and the WD2793's clock
+   and interrupt). The printer (AdamPrinter and AdamPrinterPins; AdamPrinterMechanism is worked out from the
+   firmware, as MAME leaves the mechanism out) follows src/devices/bus/adamnet/printer.cpp (the printer 6801's mode
+   and ports' wiring).
 
    BSD-3-Clause License
 
    Copyright (c) Curt Coder
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+   the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+      following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+      following disclaimer in the documentation and/or other materials provided with the distribution.
+   3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+      products derived from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+   DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGE.
+
+-------------------------------------------------------------------------------
+
+22. MAME — adam_dsk.cpp, the Coleco Adam's disk images (https://github.com/mamedev/mame)
+
+   src/Retrocore.Media's AdamDiskFormat follows MAME 0.289's src/lib/formats/adam_dsk.cpp (the images' geometry and
+   sides' order, and the track layout that places the sectors under the head).
+
+   BSD-3-Clause License
+
+   Copyright (c) AJR
    All rights reserved.
 
    Redistribution and use in source and binary forms, with or without modification, are permitted provided that

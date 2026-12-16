@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coleco;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
@@ -71,6 +72,59 @@ public class AdamOracleTests
         machine.Run((ulong)(10.0 * ColecoTiming.ClockHertz));
         machine.Bus.Typing.Pending.Should().Be(0);
         ShouldShow(machine, expected);
+    }
+
+    /// <summary>
+    ///  With SmartBASIC's data pack in the drive, EOS boots it from tape, and 130 seconds from power-on its screen is
+    ///  MAME's, dot for dot.
+    /// </summary>
+    [TestMethod]
+    public void SmartBasicLoadsAsMame()
+    {
+        AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip(dataPack: true);
+        string image = AdamMameTraces.ExtractDataPackOrSkip("smartbas", "smartbasic v1.0 (1983) (coleco).ddp");
+        try
+        {
+            PngImage expected = AdamMameTraces.Screen(130, dataPack: image);
+            AdamMachine machine = MameStart(roms);
+            AdamDataPackController drive = machine.Bus.DataPack ?? throw new InvalidOperationException("No drive.");
+            drive.Drives[0].Insert(new AdamDataPack(File.ReadAllBytes(image)));
+            machine.Run((ulong)(130.0 * ColecoTiming.ClockHertz));
+            ShouldShow(machine, expected);
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    ///  With CP/M 2.2's disk in either disk drive and the other empty, EOS boots it from disk, and 30 seconds from
+    ///  power-on its screen is MAME's, dot for dot.
+    /// </summary>
+    /// <param name="secondDrive">Whether the disk goes in the second drive.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void CpmBootsAsMame(bool secondDrive)
+    {
+        AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip(disk: true);
+        string image = AdamMameTraces.ExtractDiskOrSkip("cpm", "cp-m 2.2 v1.50 (1984) (coleco).dsk");
+        try
+        {
+            PngImage expected = AdamMameTraces.Screen(30, disk: image, secondDrive: secondDrive);
+            AdamMachine machine = MameStart(roms);
+            AdamDiskController drive = (secondDrive ? machine.Bus.Disk2 : machine.Bus.Disk)
+                ?? throw new InvalidOperationException("No drive.");
+
+            drive.Insert(AdamDiskFormat.Read(File.ReadAllBytes(image)));
+            machine.Run((ulong)(30.0 * ColecoTiming.ClockHertz));
+            ShouldShow(machine, expected);
+        }
+        finally
+        {
+            File.Delete(image);
+        }
     }
 
     // Compares the screen with MAME's snapshot, dot for dot.

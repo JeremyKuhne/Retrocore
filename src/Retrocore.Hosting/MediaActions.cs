@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Coco;
+using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
@@ -551,7 +552,7 @@ internal static partial class MediaActions
     private static bool RecordsANewTape(IDevice device) => device.Kind == DeviceKind.TapeDrive && device is not CommodoreDatasette;
 
     // The codec that writes a drive's medium as an extension says, among the formats the drive saves: a Disk II disk
-    // as WOZ or sectors, a TRS-80, Color Computer or Kaypro floppy as JV1, JV3, JVC, DMK, IMD or a raw Kaypro image, a
+    // as WOZ or sectors, a TRS-80, Color Computer, Kaypro or Adam floppy as JV1, JV3, JVC, DMK, IMD or a raw Kaypro or Adam image, a
     // Commodore tape as TAP or WAV, a block device as bare blocks or 2MG, a Commodore disk as G64, D64 or D67, an Atari
     // disk as ATR or XFD and its tape as CAS, a Portable Disk Drive's disk as the .pdd1 or .pdd2 its model takes, a TRS-80 tape as CAS, a Color Computer tape or recording as CAS or WAV,
     // an Altair tape as TAP, an Apple-1 tape as WAV, a Model 100 tape as WAV or as the .BA, .DO or .CO file on it, a
@@ -581,6 +582,7 @@ internal static partial class MediaActions
             CassetteImage => new CassetteCodec(),
             AltairTape => new AltairTapeCodec(),
             Apple1Tape => new Apple1TapeCodec(),
+            AdamDataPack => new AdamDataPackCodec(),
             Trs80Model100Tape when Trs80Model100FileTapeCodec.IsFileFormat(extension) => new Trs80Model100FileTapeCodec(extension),
             Trs80Model100Tape => new Trs80Model100TapeCodec(),
             WaveTape when extension.TrimStart('.').Equals(WaveTapeCodec.Name, StringComparison.OrdinalIgnoreCase) => new WaveTapeCodec(),

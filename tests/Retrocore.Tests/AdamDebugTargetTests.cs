@@ -16,9 +16,9 @@ namespace Retrocore.Tests;
 public sealed class AdamDebugTargetTests
 {
     /// <summary>
-    ///  The launch loads the ROMs by MAME's names from the folder's <c>adam</c> and <c>adam_kb</c> folders and starts
-    ///  SmartWriter; with a cartridge it starts the cartridge; <c>roms: sdk</c> and a folder without the dumps are
-    ///  refused.
+    ///  The launch loads the ROMs by MAME's names from the folder's <c>adam</c>, <c>adam_kb</c>, <c>adam_ddp</c>
+    ///  and <c>adam_fdc</c> folders and starts SmartWriter, with a Data Pack drive only where <c>adam_ddp</c>'s ROM is;
+    ///  with a cartridge it starts the cartridge; <c>roms: sdk</c> and a folder without the dumps are refused.
     /// </summary>
     [TestMethod]
     public void LaunchLoadsTheRomsAndTheCartridge()
@@ -34,6 +34,13 @@ public sealed class AdamDebugTargetTests
                 target.Hardware()[0].Name.Should().Be("Adam");
                 target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("none");
                 ((string?)target.DisplayState(running: false)["machine"]).Should().Be("adam");
+                target.Machine.Bus.DataPack.Should().NotBeNull("adam_ddp's ROM is there");
+            }
+
+            File.Delete(Path.Join(folder, "adam_ddp", "tape rev a 8865.u24"));
+            using (AdamDebugTarget target = Launch(folder))
+            {
+                target.Machine.Bus.DataPack.Should().BeNull("without adam_ddp's ROM the Adam has no drive");
             }
 
             string game = Path.Join(folder, "game.col");
@@ -118,9 +125,9 @@ public sealed class AdamDebugTargetTests
     }
 
     /// <summary>
-    ///  Creates a folder of synthetic dumps by MAME's names, in its <c>adam</c> and <c>adam_kb</c> folders: OS7 starts
-    ///  with <c>$0F</c>, SmartWriter starts <c>$51</c> and spins at <c>$0001</c>, EOS's first half ends <c>$E3</c>
-    ///  and its second starts <c>$E2</c>, and the 6801s spin.
+    ///  Creates a folder of synthetic dumps by MAME's names, in its <c>adam</c>, <c>adam_kb</c>, <c>adam_ddp</c> and
+    ///  <c>adam_fdc</c> folders: OS7 starts with <c>$0F</c>, SmartWriter starts <c>$51</c> and spins at <c>$0001</c>,
+    ///  EOS's first half ends <c>$E3</c> and its second starts <c>$E2</c>, and the 6801s spin.
     /// </summary>
     /// <returns>The folder, for the caller to delete.</returns>
     internal static string RomFolder()
@@ -151,6 +158,17 @@ public sealed class AdamDebugTargetTests
         File.WriteAllBytes(Path.Join(adam, "eos 6 rev 57 08dd.u22"), eos);
         File.WriteAllBytes(Path.Join(adam, "master rev a 174b.u6"), microcontroller);
         File.WriteAllBytes(Path.Join(keyboard, "keyboard.u2"), microcontroller);
+        string dataPack = Directory.CreateDirectory(Path.Join(folder, "adam_ddp")).FullName;
+        File.WriteAllBytes(Path.Join(dataPack, "tape rev a 8865.u24"), microcontroller);
+
+        // The disk drive's firmware: a loop at $8000, which its reset vector names.
+        byte[] disk = new byte[AdamRoms.DiskSize];
+        disk[0] = 0x20;
+        disk[1] = 0xFE;
+        disk[^2] = 0x80;
+        disk[^1] = 0x00;
+        string fdc = Directory.CreateDirectory(Path.Join(folder, "adam_fdc")).FullName;
+        File.WriteAllBytes(Path.Join(fdc, "adam disk u10 ad 31 rev a 09-27-84.u10"), disk);
         return folder;
     }
 

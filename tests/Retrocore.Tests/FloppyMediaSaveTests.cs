@@ -355,14 +355,16 @@ public sealed class FloppyMediaSaveTests
     }
 
     /// <summary>
-    ///  A format's codec comes from its extension: <c>.dsk</c> is JVC on a drive that saves JVC and JV1 on one that
-    ///  does not; and every codec writes from the DMK snapshot.
+    ///  A format's codec comes from its extension: <c>.dsk</c> is JVC on a drive that saves JVC, JV1 on one that saves
+    ///  JV1 and an Adam image on the Adam's; and every codec writes from the DMK snapshot.
     /// </summary>
     [TestMethod]
     public void CodecsComeFromTheExtension()
     {
         FloppyImageCodec.For(".dsk", ["dsk", "jvc", "dmk"])?.Format.Should().Be("JVC");
         FloppyImageCodec.For("dsk", ["jv3", "dmk", "dsk", "jv1"])?.Format.Should().Be("JV1");
+        FloppyImageCodec.For(".dsk", ["dsk", "imd", "dmk"])?.Format.Should().Be("ADAM");
+        FloppyImageCodec.For("ADAM", ["ADAM"])?.Format.Should().Be("ADAM", "a journal names the codec by its format");
         FloppyImageCodec.For(".JV3", [])?.Format.Should().Be("JV3");
         FloppyImageCodec.For(".dmk", [])?.Format.Should().Be("DMK");
         FloppyImageCodec.For(".imd", [])?.Format.Should().Be("IMD");

@@ -125,6 +125,21 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(plain, { ...atari, basicCartridge: "none" }), undefined, "so does taking BASIC out");
 });
 
+test("the Model 100 and Tandy 102 restore saved media only for the same TPDD selection", () => {
+    for (const model of ["100", "102"]) {
+        const bare = { machine: "trs80-model100", model };
+        const launch = { ...bare, tpdd: "work.pdd1" };
+        const saved = { fingerprint: fingerprint(launch), configuration: { media: { tpdd: { path: "work.pdd1" } } } };
+        assert.deepEqual(restorable(saved, { ...launch, stopOnEntry: true }), saved.configuration);
+        assert.equal(restorable(saved, { ...launch, tpdd: "other.pdd2" }), undefined, "a different image starts afresh");
+        assert.equal(restorable(saved, bare), undefined, "removing the image starts afresh");
+        const empty = { fingerprint: fingerprint(bare), configuration: { media: {} } };
+        assert.equal(restorable(empty, launch), undefined, "a new image does not restore old saved media");
+        assert.equal(fingerprint(bare), JSON.stringify(["trs80-model100", model, ...Array(43).fill(null)]),
+            "a launch without TPDD keeps the fingerprint it had before TPDD was listed");
+    }
+});
+
 test("a saved machine's changes are what differs from the launch's own machine", () => {
     const base = { cards: { "0": "languageCard", "4": "empty", "6": "diskII16" }, media: { disk1: null, disk2: null } };
     const saved = {

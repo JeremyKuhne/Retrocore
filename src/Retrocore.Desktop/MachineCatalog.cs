@@ -395,6 +395,7 @@ internal static class MachineCatalog
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
     private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd", "td0"];
     private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk", "td0"];
+    private static readonly string[] s_petDisks = ["d64", "d67", "g64"];
     private static readonly string[] s_commodoreDisks = ["d64", "g64"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
 
@@ -425,8 +426,8 @@ internal static class MachineCatalog
         ["coco3"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
         ["pet2001-basic2"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet2001"] = new([], s_commodoreTapes, [], [], "cassette1"),
-        ["pet4032"] = new(s_commodoreDisks, s_commodoreTapes, [], [], "cassette1"),
-        ["pet4032-business"] = new(s_commodoreDisks, s_commodoreTapes, [], [], "cassette1"),
+        ["pet4032"] = new(s_petDisks, s_commodoreTapes, [], [], "cassette1"),
+        ["pet4032-business"] = new(s_petDisks, s_commodoreTapes, [], [], "cassette1"),
         ["vic20"] = new(s_commodoreDisks, s_commodoreTapes, ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"], []),
         ["c64"] = new(s_commodoreDisks, s_commodoreTapes, ["crt", "bin"], []),
         ["bbcb"] = new(["ssd", "dsd"], ["uef"], [], []),

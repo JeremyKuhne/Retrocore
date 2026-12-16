@@ -56,6 +56,8 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     const pet4032 = runChoices(machine("pet4032"));
     assert.match(pet4032.find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 4 \(PET\)/);
     assert.match(pet4032.find(choice => choice.kind === "disk")?.detail ?? "", /4040/);
+    assert.deepEqual(pet4032.find(choice => choice.kind === "disk")?.extensions, ["d64", "d67", "g64"]);
+    assert.deepEqual(runChoices(machine("pet4032-business")).find(choice => choice.kind === "disk")?.extensions, ["d64", "d67", "g64"]);
     const pet = runChoices(machine("pet2001-basic2"));
     assert.deepEqual(pet.find(choice => choice.kind === "program")?.extensions, ["prg", "bin"], "a .prg, or a plain binary");
     assert.deepEqual(pet.find(choice => choice.kind === "tape")?.extensions, ["tap", "wav", "prg", "t64"]);
@@ -68,6 +70,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.match(vic20.find(choice => choice.kind === "cartridge")?.detail ?? "", /expansion port/);
     assert.ok(vic20.find(choice => choice.kind === "cartridge")?.extensions.includes("b0"), "the $B000 chip is offered");
     assert.match(vic20.find(choice => choice.kind === "disk")?.detail ?? "", /1541/);
+    assert.deepEqual(vic20.find(choice => choice.kind === "disk")?.extensions, ["d64", "g64"], "the serial 1541 does not take D67");
     assert.match(vic20.find(choice => choice.kind === "tape")?.detail ?? "", /Datasette/);
     assert.deepEqual(kinds("c64"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"]);
     assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "tape")?.detail, "Puts it in the Datasette, with PLAY down");
@@ -78,6 +81,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(cartridge.basicCartridge, undefined, "the 64's BASIC stays in its own ROM beside a cartridge");
     assert.equal(setupConfiguration({ machineId: "c64", kind: "tape", path: "game.tap", options: {} }).cassette, "game.tap");
     assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.detail, "Puts it in a 1541 on the serial bus as device 8");
+    assert.deepEqual(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.extensions, ["d64", "g64"]);
     assert.match(runChoices(machine("c64")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 2 \(64\)/);
     assert.deepEqual(runChoices(machine("coco2")).find(choice => choice.kind === "program")?.extensions, ["bin"], "other machines load binaries");
     assert.deepEqual(kinds("kaypro2"), ["machine", "source", "program", "basic", "disk"], "the Kaypro II boots CP/M disks and runs MBASIC");
@@ -129,6 +133,8 @@ test("each kind of setup becomes the launch options that run it, which package.j
             { machine: "pet", model: "pet2001", program: "hello.prg", ramKilobytes: 32, snow: false }],
         [{ machineId: "pet2001", kind: "basic", path: "a.petbasic.bas", options: { sound: "off" } }, { basic: "a.petbasic.bas", sound: "off" }],
         [{ machineId: "pet4032", kind: "disk", path: "demo.d64", options: { ramKilobytes: 16 } }, { machine: "pet", model: "pet4032", disks: ["demo.d64"], ramKilobytes: 16 }],
+        [{ machineId: "pet4032", kind: "disk", path: "demo.d67", options: {} }, { machine: "pet", model: "pet4032", disks: ["demo.d67"] }],
+        [{ machineId: "pet4032-business", kind: "disk", path: "demo.d67", options: {} }, { machine: "pet", model: "pet4032-business", disks: ["demo.d67"] }],
         [{ machineId: "vic20", kind: "tape", path: "game.tap", options: { video: "pal" } }, { machine: "vic20", cassette: "game.tap", video: "pal" }],
         [{ machineId: "vic20", kind: "cartridge", path: "game.a0", options: { ramExpansion: "8k" } },
             { machine: "vic20", cartridge: "game.a0", basicCartridge: undefined, ramExpansion: "8k" }],

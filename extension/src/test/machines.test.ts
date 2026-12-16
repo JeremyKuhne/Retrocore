@@ -142,7 +142,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const id of ["pet4032", "pet4032-business"]) {
         const pet = machineById(id);
         assert.deepEqual(pet?.configuration, { machine: "pet", model: id });
-        assert.deepEqual(pet?.diskFormats, ["d64", "g64"], "a disk goes in the 4040 the 4032 comes with");
+        assert.deepEqual(pet?.diskFormats, ["d64", "d67", "g64"], "the 4032's 4040 reads D67, though it saves D64");
         assert.deepEqual(pet?.tapeFormats, ["tap", "wav", "prg", "t64"]);
         assert.deepEqual(pet?.basicDialects, ["cbmbasic"]);
         assert.deepEqual(pet?.choices.map(choice => choice.option), ["ramKilobytes", "sound"], "the 4032's board has no snow");

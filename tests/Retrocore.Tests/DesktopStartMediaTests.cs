@@ -123,7 +123,11 @@ public sealed partial class DesktopStartMediaTests
         Choice("c64", StartKind.Tape).Detail.Should().Be("Puts it in the Datasette, with PLAY down");
         Choice("coco2", StartKind.Tape).Detail.Should().Be("Puts it in the cassette player");
         Choice("vic20", StartKind.Disk).Detail.Should().Be("Puts it in a 1541 on the serial bus as device 8");
+        Choice("vic20", StartKind.Disk).Formats.Should().Equal("d64", "g64");
+        Choice("c64", StartKind.Disk).Formats.Should().Equal("d64", "g64");
         Choice("pet4032", StartKind.Disk).Detail.Should().Be("Puts it in drive 0 of the 4040 at device 8");
+        Choice("pet4032", StartKind.Disk).Formats.Should().Equal("d64", "d67", "g64");
+        Choice("pet4032-business", StartKind.Disk).Formats.Should().Equal("d64", "d67", "g64");
         Choice("bbcb", StartKind.Disk).Detail.Should().Be("Boots it from drive 0, as SHIFT-BREAK does");
         Choice("kaypro2", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
         Choice("trs80-model100", StartKind.Disk).Detail.Should().Be("Puts it in the Portable Disk Drive on the RS-232 port");
@@ -151,6 +155,12 @@ public sealed partial class DesktopStartMediaTests
 
         Started("pet2001", StartKind.Tape, "/tapes/game.prg")
             .Should().Be("cassette1=/tapes/game.prg");
+
+        Started("pet4032", StartKind.Disk, "/disks/game.d67")
+            .Should().Be("disks=[\"/disks/game.d67\"]");
+
+        Started("pet4032-business", StartKind.Disk, "/disks/game.d67")
+            .Should().Be("disks=[\"/disks/game.d67\"]");
 
         Started("c64", StartKind.Cartridge, "/carts/game.crt")
             .Should().Be("cartridge=/carts/game.crt");
@@ -196,6 +206,33 @@ public sealed partial class DesktopStartMediaTests
         // The bare machine is the catalog's configuration, with or without a path.
         MachineCatalog.Configuration(Machine("c64"), StartKind.Machine, path: null).ToJsonString()
             .Should().Be(MachineCatalog.Configuration(Machine("c64")).ToJsonString());
+    }
+
+    /// <summary>
+    ///  A start selection saved as a machine file keeps its scalar TPDD as a disk run, not an option, and only Atari
+    ///  cartridges take BASIC out.
+    /// </summary>
+    [TestMethod]
+    public void StartFilesAreKeptAsMachineFileRuns()
+    {
+        foreach ((string id, string path) in (ValueTuple<string, string>[])
+            [("trs80-model100", "/disks/work.pdd1"), ("tandy102", "/disks/work.pdd2")])
+        {
+            JsonObject setup = DesktopSetup.Of(MachineCatalog.Configuration(Machine(id), StartKind.Disk, path));
+            ((string?)setup["run"]?["kind"]).Should().Be("disk");
+            ((string?)setup["run"]?["path"]).Should().Be(path);
+            (setup["options"] as JsonObject).Should().BeEmpty();
+        }
+
+        JsonObject coco = DesktopSetup.Of(MachineCatalog.Configuration(Machine("coco2"), StartKind.Cartridge, "/carts/game.ccc"));
+        ((string?)coco["run"]?["kind"]).Should().Be("cartridge");
+        (coco["options"] as JsonObject).Should().BeEmpty();
+        JsonObject stale = MachineCatalog.Configuration(Machine("coco2"), StartKind.Cartridge, "/carts/game.ccc");
+        stale["basicCartridge"] = "none";
+        (DesktopSetup.Of(stale)["options"] as JsonObject).Should().BeEmpty("the CoCo has no BASIC cartridge to take out");
+        JsonObject atari = DesktopSetup.Of(MachineCatalog.Configuration(Machine("atari800"), StartKind.Cartridge, "/carts/game.rom"));
+        ((string?)atari["run"]?["kind"]).Should().Be("cartridge");
+        (atari["options"] as JsonObject).Should().BeEmpty("the Atari run adds BASIC's removal itself");
     }
 
     /// <summary>

@@ -109,13 +109,13 @@ internal static class DesktopSetup
             return Run("cartridge", cartridge);
         }
 
-        if (machine.Machine == "apple2" && Text(options["diskImage"]) is { } diskImage)
+        if (machine.DiskOption != "disks" && Text(options[machine.DiskOption]) is { } scalarDisk)
         {
-            options.Remove("diskImage");
-            return Run("disk", diskImage);
+            options.Remove(machine.DiskOption);
+            return Run("disk", scalarDisk);
         }
 
-        if (machine.Machine != "apple2"
+        if (machine.DiskOption == "disks"
             && options["disks"] is JsonArray
         {
             Count: 1

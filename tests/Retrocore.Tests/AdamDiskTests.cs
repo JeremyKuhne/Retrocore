@@ -10,7 +10,7 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Adam's disk drive: its images and its firmware.
+///  The Adam's disk drives: their images and their firmware.
 /// </summary>
 [TestClass]
 public class AdamDiskTests

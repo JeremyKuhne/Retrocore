@@ -280,8 +280,8 @@ internal static class AdamMameTraces
     ///  runs MAME with <c>-net3 ""</c>.
     /// </param>
     /// <param name="disk">
-    ///  Whether to keep the disk drive's; without it the Adam has no disk drive, as the oracle runs MAME with
-    ///  <c>-net4 ""</c>.
+    ///  Whether to keep the disk drives'; without it the Adam has no disk drives, as the oracle runs MAME with
+    ///  <c>-net4 ""</c> and <c>-net5 ""</c>.
     /// </param>
     /// <returns>The ROMs.</returns>
     public static AdamRoms LoadAdamRomsOrSkip(bool dataPack = false, bool disk = false)

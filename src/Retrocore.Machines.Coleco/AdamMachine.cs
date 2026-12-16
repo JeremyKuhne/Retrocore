@@ -77,7 +77,7 @@ public sealed class AdamMachine
     public bool BusRequests { get; set; } = true;
 
     /// <summary>
-    ///  Gets the devices that take media: the Data Pack drives and the disk drive, where the Adam has them.
+    ///  Gets the devices that take media: the Data Pack drives and the disk drives, where the Adam has them.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; }
 

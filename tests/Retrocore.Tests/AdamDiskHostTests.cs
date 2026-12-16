@@ -11,14 +11,14 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Adam's disk drive as the hosts work it: a <c>.dsk</c> image goes in and comes out, a changed disk holds back an
-///  eject, saves to its image and as another, and a launch's <c>disks</c> puts one in.
+///  The Adam's disk drives as the hosts work them: a <c>.dsk</c> image goes in and comes out, a changed disk holds back
+///  an eject, saves to its image and as another, and a launch's <c>disks</c> puts disks in both drives.
 /// </summary>
 [TestClass]
 public sealed class AdamDiskHostTests
 {
     /// <summary>
-    ///  The drive is the machine's device after the Data Pack drives; a disk written to saves through the host.
+    ///  The first drive is the machine's device after the Data Pack drives; a disk written to saves through the host.
     /// </summary>
     [TestMethod]
     public void DisksSaveThroughTheHost()

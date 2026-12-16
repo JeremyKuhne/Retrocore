@@ -295,7 +295,7 @@ internal sealed partial class AdamDebugTarget
 
         if (_machine.Bus.Disk is not null)
         {
-            devices.Add("disk drives' 6801s");
+            devices.Add("two disk drive 6801s");
         }
 
         return string.Join(", ", devices);

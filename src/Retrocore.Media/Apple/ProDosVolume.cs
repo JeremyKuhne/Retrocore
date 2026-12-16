@@ -1,0 +1,646 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text;
+
+namespace Retrocore.Media;
+
+/// <summary>
+///  The ProDOS filesystem over 512-byte blocks, including subdirectories and seedling, sapling and tree files.
+///  The volume shares its directory and index layout with <see cref="SosVolume"/>; it is not an SOS file writer.
+/// </summary>
+public sealed class ProDosVolume
+{
+    private const int BlockSize = 512;
+    private const int Root = 2;
+    private const int EntrySize = 0x27;
+    private const int PerBlock = 13;
+    private const int IndexSize = 256;
+
+    private readonly byte[] _image;
+    private readonly HashSet<int> _directories = [];
+    private readonly HashSet<int> _claimed = [];
+
+    private ProDosVolume(byte[] image)
+    {
+        _image = image;
+        byte[] header = Block(Root);
+        Name = Text(header, 4);
+        Bitmap = Word(header, 0x27);
+        Blocks = Word(header, 0x29);
+        if (Blocks == 0) { Blocks = Math.Min(image.Length / BlockSize, 65535); }
+        if (Blocks > image.Length / BlockSize || Blocks < 3 || Blocks > 65535 || Bitmap < 3 || Bitmap >= Blocks)
+        {
+            throw new InvalidDataException("The ProDOS volume's bitmap or block count is outside the image.");
+        }
+
+        _ = Entries(Root).ToArray();
+    }
+
+    /// <summary>
+    ///  Gets the volume's name.
+    /// </summary>
+    public string Name { get; }
+
+    /// <summary>
+    ///  Gets the volume's blocks.
+    /// </summary>
+    public int Blocks { get; }
+
+    private int Bitmap { get; }
+
+    /// <summary>
+    ///  Checks for the ProDOS volume directory at block 2.
+    /// </summary>
+    /// <param name="image">Blocks in ProDOS order.</param>
+    /// <returns>Whether it has a ProDOS/SOS-compatible directory header.</returns>
+    public static bool IsVolume(ReadOnlySpan<byte> image)
+    {
+        if (image.Length < 3 * BlockSize || image.Length % BlockSize != 0) { return false; }
+        ReadOnlySpan<byte> root = image.Slice(Root * BlockSize, BlockSize);
+        int length = root[4] & 15;
+        return (root[4] >> 4) == 15 && length is >= 1 and <= 15 && root[0x23] == EntrySize && root[0x24] == PerBlock;
+    }
+
+    /// <summary>
+    ///  Reads a volume from blocks in ProDOS order.
+    /// </summary>
+    /// <param name="image">The blocks, copied for the volume.</param>
+    /// <returns>The volume.</returns>
+    public static ProDosVolume Read(ReadOnlySpan<byte> image)
+    {
+        if (!IsVolume(image) || image.Length / BlockSize > 65536)
+        {
+            throw new InvalidDataException("A ProDOS volume is 3-65535 addressable blocks with a directory at block 2.");
+        }
+
+        return new(image.ToArray());
+    }
+
+    /// <summary>
+    ///  Lists a directory's immediate entries.
+    /// </summary>
+    /// <param name="path">The directory path, relative to the root.</param>
+    /// <returns>The files, in directory order.</returns>
+    public IReadOnlyList<MediaFile> List(string path = "")
+    {
+        string clean = PathOf(path);
+        (int key, _) = Directory(clean);
+        return [.. Entries(key).Select(entry => Info(entry, clean))];
+    }
+
+    /// <summary>
+    ///  Reads a file's bytes, including zeros for sparse blocks.
+    /// </summary>
+    /// <param name="path">The file's path.</param>
+    /// <returns>Its contents.</returns>
+    public byte[] Read(string path)
+    {
+        string clean = PathOf(path);
+        (ProDosEntry entry, _, _) = Locate(clean);
+        if (entry.Storage == 13) { throw new InvalidDataException($"'{path}' is a directory."); }
+        if (entry.Storage is 4 or 5)
+        {
+            throw new NotSupportedException("GS/OS extended ProDOS storage is not supported.");
+        }
+
+        return Data(entry);
+    }
+
+    /// <summary>
+    ///  Adds or replaces a file, without modifying this volume.
+    /// </summary>
+    /// <param name="path">Its path, relative to the root.</param>
+    /// <param name="contents">The file's bytes.</param>
+    /// <param name="options">Type and auxiliary type.</param>
+    /// <param name="overwrite">Whether an unlocked file may be replaced.</param>
+    /// <returns>A new image.</returns>
+    public byte[] Inject(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
+    {
+        options ??= new();
+        string clean = PathOf(path);
+        if (clean.Length == 0) { throw new ArgumentException("A file name is required.", nameof(path)); }
+        int slash = clean.LastIndexOf('/');
+        string parent = slash < 0 ? "" : clean[..slash];
+        string name = clean[(slash + 1)..];
+        ValidateName(name);
+        (int directory, int parentKey) = Directory(parent);
+        ProDosEntry? existing = Entries(directory).FirstOrDefault(entry => MediaFileRules.Same(entry.Name, name));
+        if (existing is not null)
+        {
+            MediaFileRules.Exists(Info(existing, parent), overwrite);
+        }
+        else if (directory == Root && Word(Block(directory), 0x25) >= 51)
+        {
+            throw new IOException("The ProDOS volume directory is full (51 files).");
+        }
+        else if (Word(Block(directory), 0x25) == 65535)
+        {
+            throw new IOException("The ProDOS directory is full.");
+        }
+
+        int type = options.Type is null ? existing?.Type ?? 6 : Type(options.Type);
+        if (type == 15) { throw new NotSupportedException("Creating ProDOS directories is not supported."); }
+        long aux = options.Address ?? existing?.Aux ?? 0;
+        if (aux is < 0 or > 65535)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "A ProDOS auxiliary type is 0-65535.");
+        }
+
+        if (options.ExecutionAddress is not null)
+        {
+            throw new NotSupportedException("ProDOS files have no execution address.");
+        }
+
+        if (contents.Length > 0xFFFFFF) { throw new IOException("A ProDOS file is at most 16,777,215 bytes."); }
+
+        ProDosVolume work = new((byte[])_image.Clone());
+        work.Directory(parent);
+        List<int> old = existing is null ? [] : work.Owned(existing);
+        work.Claim(existing);
+        int shared = old.FirstOrDefault(work._claimed.Contains, -1);
+        if (shared >= 0)
+        {
+            throw new InvalidDataException($"ProDOS block {shared} is shared by '{name}' and another file.");
+        }
+
+        int dataBlocks = Math.Max(1, (contents.Length + BlockSize - 1) / BlockSize);
+        int storage = contents.Length <= BlockSize ? 1 : dataBlocks <= IndexSize ? 2 : 3;
+        int needed = storage == 1 ? 1 : storage == 2 ? dataBlocks + 1 : dataBlocks + ((dataBlocks + IndexSize - 1) / IndexSize) + 1;
+        List<int> allocated = [];
+        if (existing is not null && existing.Storage == storage && old.Count == needed)
+        {
+            allocated.AddRange(old);
+        }
+        else
+        {
+            foreach (int block in old) { work.Mark(block, free: true); }
+            for (int index = 0; index < needed; index++) { allocated.Add(work.Allocate()); }
+        }
+
+        foreach (int block in allocated) { work.WriteBlock(block).Clear(); }
+        int at = 1;
+        if (storage == 1) { contents.CopyTo(work.WriteBlock(allocated[0])); }
+        else if (storage == 2)
+        {
+            for (int index = 0; index < dataBlocks; index++)
+            {
+                int block = allocated[at++];
+                Point(work.WriteBlock(allocated[0]), index, block);
+                Part(contents, index).CopyTo(work.WriteBlock(block));
+            }
+        }
+        else
+        {
+            for (int group = 0; group * IndexSize < dataBlocks; group++)
+            {
+                int indexBlock = allocated[at++];
+                Point(work.WriteBlock(allocated[0]), group, indexBlock);
+                for (int index = 0; index < IndexSize && (group * IndexSize) + index < dataBlocks; index++)
+                {
+                    int block = allocated[at++];
+                    Point(work.WriteBlock(indexBlock), index, block);
+                    Part(contents, (group * IndexSize) + index).CopyTo(work.WriteBlock(block));
+                }
+            }
+        }
+
+        ProDosEntry slot = existing ?? work.Slot(directory, parentKey);
+        Span<byte> entry = work.WriteBlock(slot.Block).Slice(slot.Offset, EntrySize);
+        if (existing is null)
+        {
+            entry.Clear();
+            entry[0] = (byte)((storage << 4) | name.Length);
+            Encoding.ASCII.GetBytes(name.ToUpperInvariant(), entry[1..]);
+            entry[0x1E] = 0xE3;
+            Put(entry, 0x25, directory);
+        }
+
+        entry[0] = (byte)((storage << 4) | (entry[0] & 15));
+        if (options.Locked) { entry[0x1E] &= unchecked((byte)~0x82); }
+        entry[0x10] = (byte)type;
+        Put(entry, 0x11, allocated[0]);
+        Put(entry, 0x13, needed);
+        entry[0x15] = (byte)contents.Length;
+        entry[0x16] = (byte)(contents.Length >> 8);
+        entry[0x17] = (byte)(contents.Length >> 16);
+        Put(entry, 0x1F, (int)aux);
+        if (existing is null) { Put(work.WriteBlock(directory), 0x25, Word(work.Block(directory), 0x25) + 1); }
+        return work._image;
+    }
+
+    private (int Key, int Parent) Directory(string path)
+    {
+        int key = Root;
+        int parent = Root;
+        if (path.Length == 0) { return (key, parent); }
+        foreach (string name in path.Split('/'))
+        {
+            ProDosEntry entry = Entries(key).FirstOrDefault(file => MediaFileRules.Same(file.Name, name))
+                ?? throw new FileNotFoundException($"The volume has no directory '{path}'.", path);
+
+            if (entry.Storage != 13) { throw new InvalidDataException($"'{entry.Name}' is not a ProDOS directory."); }
+            parent = key;
+            key = entry.Key;
+            byte[] header = Block(key);
+            if ((header[4] >> 4) != 14 || header[0x23] != EntrySize || header[0x24] != PerBlock)
+            {
+                throw new InvalidDataException($"'{entry.Name}' has no ProDOS subdirectory header.");
+            }
+        }
+
+        return (key, parent);
+    }
+
+    private (ProDosEntry Entry, string Parent, int Key) Locate(string path)
+    {
+        if (path.Length == 0) { throw new FileNotFoundException("The volume root is not a file.", path); }
+        int slash = path.LastIndexOf('/');
+        string parent = slash < 0 ? "" : path[..slash];
+        string name = path[(slash + 1)..];
+        (int key, _) = Directory(parent);
+        return (Entries(key).FirstOrDefault(entry => MediaFileRules.Same(entry.Name, name))
+            ?? throw new FileNotFoundException($"The volume has no file '{path}'.", path), parent, key);
+    }
+
+    private IEnumerable<ProDosEntry> Entries(int key)
+    {
+        byte[] header = Block(key);
+        if (header[0x23] != EntrySize || header[0x24] != PerBlock)
+        {
+            throw new InvalidDataException("The ProDOS directory has an unsupported entry size.");
+        }
+
+        if (key == Root && Word(header, 0x25) > 51)
+        {
+            throw new InvalidDataException("The ProDOS volume directory has more than its fixed 51 slots.");
+        }
+
+        HashSet<int> seen = [];
+        HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
+        int previous = 0;
+        for (int block = key; block != 0;)
+        {
+            if (!seen.Add(block)) { throw new InvalidDataException($"The ProDOS directory loops at block {block}."); }
+            if (key == Root && seen.Count > 4)
+            {
+                throw new InvalidDataException("The ProDOS volume directory has more than its fixed 51 slots.");
+            }
+
+            _directories.Add(block);
+            byte[] data = Block(block);
+            if (Word(data, 0) != previous)
+            {
+                throw new InvalidDataException($"The ProDOS directory's back link at block {block} is invalid.");
+            }
+
+            for (int index = block == key ? 1 : 0; index < PerBlock; index++)
+            {
+                int offset = 4 + (index * EntrySize);
+                int storage = data[offset] >> 4;
+                int length = data[offset] & 15;
+                if (storage == 0) { continue; }
+                if (storage is not (1 or 2 or 3 or 4 or 5 or 13) || length is < 1 or > 15)
+                {
+                    throw new InvalidDataException($"Unsupported ProDOS storage type ${storage:X} at block {block}, entry {index}.");
+                }
+
+                string name = Text(data, offset);
+                if (!names.Add(name))
+                {
+                    throw new InvalidDataException($"The ProDOS directory has two entries named '{name}'.");
+                }
+
+                yield return new(name, storage, data[offset + 0x10], Word(data, offset + 0x11),
+                    Word(data, offset + 0x13), data[offset + 0x15] | (data[offset + 0x16] << 8) | (data[offset + 0x17] << 16),
+                    Word(data, offset + 0x1F), data[offset + 0x1E], block, offset);
+            }
+
+            previous = block;
+            block = Word(data, 2);
+        }
+    }
+
+    private ProDosEntry Slot(int directory, int parent)
+    {
+        int block = directory;
+        HashSet<int> seen = [];
+        while (true)
+        {
+            if (!seen.Add(block)) { throw new InvalidDataException("The ProDOS directory loops."); }
+            _directories.Add(block);
+            byte[] data = Block(block);
+            for (int index = block == directory ? 1 : 0; index < PerBlock; index++)
+            {
+                int offset = 4 + (index * EntrySize);
+                if ((data[offset] >> 4) == 0) { return new("", 0, 0, 0, 0, 0, 0, 0, block, offset); }
+            }
+
+            int next = Word(data, 2);
+            if (next != 0) { block = next; continue; }
+            if (directory == Root && seen.Count >= 4)
+            {
+                throw new IOException("The ProDOS volume directory is full (51 files).");
+            }
+
+            next = Allocate();
+            Put(WriteBlock(block), 2, next);
+            Span<byte> added = WriteBlock(next);
+            added.Clear();
+            Put(added, 0, block);
+            _directories.Add(next);
+            if (directory != Root)
+            {
+                ProDosEntry owner = Entries(parent).First(entry => entry.Storage == 13 && entry.Key == directory);
+                Span<byte> parentEntry = WriteBlock(owner.Block).Slice(owner.Offset, EntrySize);
+                int blocks = seen.Count + 1;
+                Put(parentEntry, 0x13, blocks);
+                PutThree(parentEntry, 0x15, blocks * BlockSize);
+            }
+
+            return new("", 0, 0, 0, 0, 0, 0, 0, next, 4);
+        }
+    }
+
+    private void Claim(ProDosEntry? except)
+    {
+        HashSet<int> directories = [];
+        void Visit(int key)
+        {
+            if (!directories.Add(key)) { return; }
+            foreach (ProDosEntry entry in Entries(key))
+            {
+                if (entry.Storage == 13)
+                {
+                    if (entry.Key < 3 || entry.Key >= Blocks || entry.Key == key || _directories.Contains(entry.Key) || directories.Contains(entry.Key))
+                    {
+                        throw new InvalidDataException($"'{entry.Name}' names an invalid or shared ProDOS directory block.");
+                    }
+
+                    _directories.Add(entry.Key);
+                    Visit(entry.Key);
+                }
+            }
+        }
+
+        Visit(Root);
+        foreach (int directory in directories)
+        {
+            foreach (ProDosEntry entry in Entries(directory))
+            {
+                if (entry.Storage == 13 || except is not null && entry.Block == except.Block && entry.Offset == except.Offset)
+                {
+                    continue;
+                }
+
+                if (entry.Storage is 4 or 5)
+                {
+                    throw new NotSupportedException("GS/OS extended ProDOS storage cannot be ownership-checked.");
+                }
+
+                foreach (int block in Owned(entry))
+                {
+                    if (!_claimed.Add(block))
+                    {
+                        throw new InvalidDataException($"ProDOS block {block} is shared by files.");
+                    }
+                }
+            }
+        }
+    }
+
+    private byte[] Data(ProDosEntry entry)
+    {
+        if (entry.Length == 0) { return []; }
+        if (entry.Storage == 1)
+        {
+            if (entry.Length > BlockSize)
+            {
+                throw new InvalidDataException($"'{entry.Name}' is a seedling larger than one block.");
+            }
+
+            return Block(entry.Key)[..entry.Length];
+        }
+
+        int blocks = (entry.Length + BlockSize - 1) / BlockSize;
+        byte[] data = new byte[entry.Length];
+        foreach ((int index, int block) in References(entry))
+        {
+            if (index >= blocks || block == 0) { continue; }
+            int start = index * BlockSize;
+            Block(block).AsSpan(0, Math.Min(BlockSize, data.Length - start)).CopyTo(data.AsSpan(start));
+        }
+
+        return data;
+    }
+
+    private List<int> Owned(ProDosEntry entry)
+    {
+        List<int> blocks = [];
+        HashSet<int> seen = [];
+        void Add(int block)
+        {
+            if (block == 0) { return; }
+            if (block < 3 || block == Bitmap || block >= Blocks || IsBitmap(block) || _directories.Contains(block) || !seen.Add(block))
+            {
+                throw new InvalidDataException($"'{entry.Name}' repeats or names a reserved block {block}.");
+            }
+
+            blocks.Add(block);
+        }
+
+        if (entry.Storage == 1) { Add(entry.Key); return blocks; }
+        if (entry.Storage is not (2 or 3))
+        {
+            throw new NotSupportedException($"'{entry.Name}' has unsupported ProDOS storage type {entry.Storage}.");
+        }
+
+        Add(entry.Key);
+        if (entry.Storage == 3)
+        {
+            byte[] master = Block(entry.Key);
+            for (int index = 0; index < IndexSize; index++)
+            {
+                int block = Point(master, index);
+                if (block == 0) { continue; }
+                Add(block);
+                byte[] part = Block(block);
+                for (int at = 0; at < IndexSize; at++) { Add(Point(part, at)); }
+            }
+
+            return blocks;
+        }
+
+        byte[] indexBlock = Block(entry.Key);
+        for (int at = 0; at < IndexSize; at++) { Add(Point(indexBlock, at)); }
+        return blocks;
+    }
+
+    private IEnumerable<(int Index, int Block)> References(ProDosEntry entry)
+    {
+        if (entry.Storage is not (2 or 3))
+        {
+            throw new InvalidDataException($"'{entry.Name}' is not an indexed ProDOS file.");
+        }
+
+        int blocks = (entry.Length + BlockSize - 1) / BlockSize;
+        if (entry.Storage == 2)
+        {
+            if (blocks > IndexSize) { throw new InvalidDataException($"'{entry.Name}' is too large for a sapling."); }
+            byte[] index = Block(entry.Key);
+            for (int at = 0; at < blocks; at++) { yield return (at, Point(index, at)); }
+            yield break;
+        }
+
+        if (blocks > IndexSize * IndexSize)
+        {
+            throw new InvalidDataException($"'{entry.Name}' exceeds ProDOS's tree index.");
+        }
+
+        byte[] master = Block(entry.Key);
+        HashSet<int> seen = [];
+        for (int group = 0; group * IndexSize < blocks; group++)
+        {
+            int index = Point(master, group);
+            if (index == 0) { continue; }
+            if (index == entry.Key || !seen.Add(index))
+            {
+                throw new InvalidDataException($"'{entry.Name}' repeats a ProDOS index block.");
+            }
+
+            byte[] part = Block(index);
+            for (int at = 0; at < IndexSize && (group * IndexSize) + at < blocks; at++)
+            {
+                yield return ((group * IndexSize) + at, Point(part, at));
+            }
+        }
+    }
+
+    private int Allocate()
+    {
+        for (int block = 3; block < Blocks; block++)
+        {
+            if (IsBitmap(block) || _directories.Contains(block) || _claimed.Contains(block) || !Available(block))
+            {
+                continue;
+            }
+
+            Mark(block, free: false);
+            return block;
+        }
+
+        throw new IOException($"The ProDOS volume '{Name}' has no free blocks.");
+    }
+
+    private bool Available(int block)
+    {
+        if (block < 3 || block >= Blocks || IsBitmap(block))
+        {
+            throw new InvalidDataException($"ProDOS block {block} is reserved.");
+        }
+
+        int offset = block / 8;
+        int mask = 0x80 >> (block % 8);
+        if (Bitmap + (offset / BlockSize) >= Blocks)
+        {
+            throw new InvalidDataException("The ProDOS bitmap runs past the volume.");
+        }
+
+        byte[] data = Block(Bitmap + (offset / BlockSize));
+        return (data[offset % BlockSize] & mask) != 0;
+    }
+
+    private void Mark(int block, bool free)
+    {
+        if (Available(block) == free)
+        {
+            throw new InvalidDataException($"ProDOS block {block} is already {(free ? "free" : "allocated")}.");
+        }
+
+        int offset = block / 8;
+        int mask = 0x80 >> (block % 8);
+        WriteBlock(Bitmap + (offset / BlockSize))[offset % BlockSize] ^= (byte)mask;
+    }
+
+    private bool IsBitmap(int block) => block >= Bitmap && block < Bitmap + ((Blocks + (BlockSize * 8) - 1) / (BlockSize * 8));
+
+    private byte[] Block(int block)
+    {
+        if (block < 0 || block >= _image.Length / BlockSize || (Blocks != 0 && block >= Blocks))
+        {
+            throw new InvalidDataException($"ProDOS block {block} is outside the image.");
+        }
+
+        return WriteBlock(block).ToArray();
+    }
+
+    private Span<byte> WriteBlock(int block) => _image.AsSpan(block * BlockSize, BlockSize);
+
+    private static ReadOnlySpan<byte> Part(ReadOnlySpan<byte> contents, int index)
+    {
+        int start = index * BlockSize;
+        return start >= contents.Length ? [] : contents.Slice(start, Math.Min(BlockSize, contents.Length - start));
+    }
+
+    private string PathOf(string path)
+    {
+        string clean = MediaFileRules.Clean(path);
+        int slash = clean.IndexOf('/');
+        if (!path.StartsWith('/')) { return clean; }
+        if (clean.Equals(Name, StringComparison.OrdinalIgnoreCase)) { return ""; }
+        return slash >= 0 && clean[..slash].Equals(Name, StringComparison.OrdinalIgnoreCase) ? clean[(slash + 1)..] : clean;
+    }
+
+    private static MediaFile Info(ProDosEntry entry, string parent) => new(entry.Name, parent.Length == 0 ? entry.Name : $"{parent}/{entry.Name}",
+        entry.Storage == 13 ? "DIR" : TypeName(entry.Type), entry.Storage == 13 ? null : entry.Length, entry.Storage == 13,
+        (entry.Access & 0x82) != 0x82, entry.Aux, Sectors: entry.Blocks, TypeCode: entry.Type);
+
+    private static string TypeName(int type) => type switch
+    {
+        0x04 => "TXT", 0x06 => "BIN", 0x0F => "DIR", 0xFC => "BAS", 0xFF => "SYS", _ => $"${type:X2}"
+    };
+
+    private static int Type(string type)
+    {
+        string upper = type.ToUpperInvariant();
+        if (upper is "TXT" or "TEXT") { return 4; }
+        if (upper is "BIN" or "BINARY" or "DATA") { return 6; }
+        if (upper is "BAS" or "BASIC") { return 0xFC; }
+        if (upper is "SYS" or "SYSTEM") { return 0xFF; }
+        if (upper == "DIR") { return 15; }
+        if (int.TryParse(upper, out int decimalValue) && decimalValue is >= 0 and <= 255) { return decimalValue; }
+        string hex = upper.StartsWith("0X", StringComparison.Ordinal) ? upper[2..] : upper.TrimStart('$');
+        return int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, provider: null, out int value) && value is >= 0 and <= 255
+            ? value : throw new ArgumentException($"'{type}' is not a ProDOS file type.", nameof(type));
+    }
+
+    private static void ValidateName(string name)
+    {
+        if (name.Length is < 1 or > 15 || !char.IsAsciiLetter(name[0]) || !name.All(c => char.IsAsciiLetterOrDigit(c) || c == '.'))
+        {
+            throw new ArgumentException($"'{name}' is not a ProDOS name: 1-15 letters, digits and periods, from a letter.", nameof(name));
+        }
+    }
+
+    private static string Text(byte[] data, int offset) => Encoding.ASCII.GetString(data, offset + 1, data[offset] & 15);
+    private static int Word(ReadOnlySpan<byte> data, int offset) => data[offset] | (data[offset + 1] << 8);
+    private static void Put(Span<byte> data, int offset, int value)
+    {
+        data[offset] = (byte)value; data[offset + 1] = (byte)(value >> 8);
+    }
+
+    private static void PutThree(Span<byte> data, int offset, int value)
+    {
+        data[offset] = (byte)value;
+        data[offset + 1] = (byte)(value >> 8);
+        data[offset + 2] = (byte)(value >> 16);
+    }
+
+    private static int Point(ReadOnlySpan<byte> index, int at) => index[at] | (index[IndexSize + at] << 8);
+    private static void Point(Span<byte> index, int at, int block)
+    {
+        index[at] = (byte)block; index[IndexSize + at] = (byte)(block >> 8);
+    }
+
+}

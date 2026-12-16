@@ -33,6 +33,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Lisa 2's boot ROM, revision H (`src/Retrocore.Machines.Lisa/Roms/BootRom*.asm`) | Converted | [LisaBootRom.md](LisaBootRom.md) |
 | OS7, the ColecoVision's and the Adam's ROM (`src/Retrocore.Machines.Coleco/Roms/Os7.asm`), with Coleco's names | Named, not converted | [Os7.md](Os7.md) |
 | EOS 6, the Adam's operating system (`src/Retrocore.Machines.Coleco/Roms/Eos.asm`), with Coleco's names | Named, not converted | [Eos.md](Eos.md) |
+| SmartWriter revision 57, the Adam's word processor (`src/Retrocore.Machines.Coleco/Roms/SmartWriter.asm`), with the SDK's names | Named, not converted | [SmartWriter.md](SmartWriter.md) |
 
 Each decision has an ID, which commit messages and comments may cite.
 

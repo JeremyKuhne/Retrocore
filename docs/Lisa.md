@@ -30,11 +30,14 @@ ROM sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROM
 | Floppy disk state machine PROM | `341-0172-a` | `lisa2` |
 | Sun Remarketing's floppy disk controller ROM, for `floppyDrive` `800K` only | `341-8003-b` | none (`sun800k`) |
 
-The SDK has no sources yet for the COP421 firmware or the floppy disk controller's program ROM, so `roms` cannot be
-`sdk`, and the launch fails, saying what it needs, without the dumps. It has sources for the two PROMs, which assemble
-byte for byte to MAME's dumps: [`VideoStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/VideoStateProm.asm), with
-the serial number of the machine MAME's dump came from, and
-[`FloppyStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyStateProm.asm).
+The SDK has no source yet for the COP421 firmware, so `roms` cannot be `sdk`, and the launch fails, saying what it
+needs, without the dumps. It has sources for the other chips, which assemble byte for byte to the dumps:
+[`VideoStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/VideoStateProm.asm), with the serial number of the machine
+MAME's dump came from, [`FloppyStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyStateProm.asm), and the
+floppy disk controller's program, [`FloppyRom.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyRom.asm) and Sun
+Remarketing's [`SunFloppyRom.asm`](../src/Retrocore.Machines.Lisa/Roms/SunFloppyRom.asm), built from one source
+([`FloppyRom.Program.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyRom.Program.asm)), most of whose labels are
+still addresses.
 
 The SDK has a source of the boot ROM, [`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), which
 assembles byte for byte to revision H and is converted throughout, from the vectors to the data

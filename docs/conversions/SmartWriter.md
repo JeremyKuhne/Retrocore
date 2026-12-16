@@ -53,7 +53,8 @@ The IDs are SW.
   number that only looks like an address (a video RAM address, a count, the `$55AA` of the expander's test) stays a
   number.
 - SW-5. A label or heading's text follows its `CALL` as a word (`CALL LABEL_V` / `.word TEXT_MOVE`), which the
-  routine reads from its return address. Texts are `.byte` strings ending in `ETX`, with `$0D` for a line break.
+  routine reads from its return address. Texts are `.byte` strings ending in `ETX`, with `$0D` for a line break;
+  TEXT_REPLACE_WITH, which SHOW_REPLACE_PROMPT copies by its length, has none.
 - SW-6. SmartWriter's variables in RAM are equates, named after what they hold; where a routine uses a place within
   one, it is an offset from it (`WORKSPACE + $48`, a row on). The cells' flags, the paging blocks' states and the
   print codes (`$13` and `$14` start and end hi-lite) stay numbers, as in OS7's and EOS's sources; the doc blocks

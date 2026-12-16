@@ -3,13 +3,13 @@
 ;; The Adam's built-in word processor, which also starts the machine: the lower half of memory at power-on, its
 ;; three 8K ROMs ($0000-$5FFF) and the second half of the "EOS 6 rev 57" chip ($6000-$7FFF). BOOT starts an
 ;; expansion ROM if there is one, else copies EOS to RAM at $E000 and starts it; EOS boots from a disk or the Data
-;; Pack, or else comes back to WP_START, which starts the electronic typewriter. A smart key starts the word
-;; processor: WP_KEY_TABLE runs each key's handler.
+;; Pack, or else comes back to WP_START, which starts the electronic typewriter. The ESCAPE/WP key starts the word
+;; processor, whose loop runs each key's handler from WP_KEY_TABLE.
 ;;
 ;; The text is kept in a text store split at the cursor: a front buffer holds what is before it and a back buffer
 ;; what is after (PUT_BEFORE, TAKE_AFTER and the like), and 1K blocks page out to the rest of RAM and the memory
 ;; expander's (BLOCK_TABLE). The workspace (WORKSPACE) holds the text on the screen, 20 rows of 36 cells with a
-;; line taking up to three rows, which the page view, a shrunk picture of the page, draws. Its last three rows are
+;; line taking up to three rows, which the page view, a picture of the page, draws. Its last three rows are
 ;; the screen line (SCREEN_LINE_FLAGS), the line the cursor is on. The moving window shows 20 rows of 80 cells
 ;; instead. Files, the keyboard, the printer and the screen go through EOS's jump table.
 ;;
@@ -44,6 +44,9 @@ EXPANSION_SIGNATURE_2 = $99
 ;; Where BOOT starts it, with HL = BOOT_FROM_EOS.
 EXPANSION_ROM_START = $8002
 
+;; Where BOOT_FROM_EOS copies the ROM's first page, in the RAM MAP_RAM_HIGH maps there.
+BOOT_COPY = $8000
+
 ;; The top of SmartWriter's stack.
 SMARTWRITER_STACK = $D350
 
@@ -59,8 +62,8 @@ CONTROLLER_0_JOYSTICK = $8005
 CONTROLLER_0_FIRE = $8006
 CONTROLLER_0_ARM = $8007
 CONTROLLER_0_KEYPAD = $8008
-;; Where the Escape key goes (WP_ESCAPE).
-ESCAPE_HANDLER = $800A
+;; Where the UNDO key goes (WP_UNDO).
+UNDO_HANDLER = $800A
 ;; The screen's colors: 1 to 5 as chosen, 6 and 7 for the directories.
 SCREEN_COLOR = $800C
 GLYPH_BITS_FREE = $800D
@@ -73,6 +76,8 @@ NAME_ROW_BUFFER_24 = $8116
 NAME_ROW_BUFFER_26 = $8118
 PATTERN_BUFFER = $831A
 TAB_MARK_PATTERNS = $8332
+;; Scratch over TAB_MARK_PATTERNS: an edge name byte for each of the page view's 20 rows while it scrolls.
+ROW_EDGES = $8332
 TAB_MARK_PATTERNS_2 = $833A
 TAB_MARK_PATTERNS_3 = $8342
 LINE_FULL = $839E
@@ -120,7 +125,7 @@ WORKSPACE_TOP = $9173
 LABEL_END = $9176
 INIT_POINTER_1 = $9178
 INIT_CLEARED_FLAG = $917A
-;; The cursor's row on the screen.
+;; The cursor's row: 0 to 2 in the screen line, or 0 to 19 in the moving window.
 CURSOR_ROW = $917B
 ;; The cursor's column in its row.
 CURSOR_LINE_COLUMN = $917C
@@ -140,7 +145,7 @@ EDIT_FLAGS_2 = $9190
 FRONT_POINTER = $9193
 BACK_POINTER = $9197
 REFORMAT_MODE = $9199
-;; A copy of the screen's text, for Escape to undo and for MOVE/COPY.
+;; A copy of the screen's text, for UNDO and for MOVE/COPY.
 UNDO_BUFFER = $919A
 SAVED_SCREEN_LINES = $9662
 SAVED_TEXT_END = $973A
@@ -190,7 +195,6 @@ FOUND_AT = $A955
 SEARCH_FLAGS = $A957
 FIND_NEXT_CHARACTER = $A958
 SPRITE_TABLE = $A95A
-SPRITE_ATTRIBUTES = $A95B
 NEW_LINE_SPACING = $A97E
 ;; The line spacing, in half lines.
 LINE_SPACING = $A97F
@@ -266,7 +270,8 @@ PRINT_LINE_LENGTH = $AB4D
 PRINT_PAGE_NUMBER = $AB4E
 FIRST_PRINTED = $AB4F
 LAST_PRINTED = $AB50
-PRINT_LINES_ON_PAGE = $AB51
+;; The print head's column, 0 after a carriage return.
+PRINT_HEAD_COLUMN = $AB51
 PRINT_COLUMNS_LEFT = $AB52
 PRINTED_COUNT = $AB53
 PRINT_ENDED = $AB54
@@ -277,7 +282,8 @@ BLANK_LINES = $AB58
 PRINT_LINE = $AB59
 PRINT_SUPERSCRIPT_LINE = $AC58
 PRINT_SUBSCRIPT_LINE = $AD57
-PRINT_PAGE_NUMBER_TEXT = $AE56
+;; A character held back while the spaces before it were skipped (PRINT_SCRIPT bit 6).
+PRINT_HELD_CHARACTER = $AE56
 FILE_BUFFER = $AE60
 FILE_BUFFER_1 = $AE61
 FILE_BUFFER_2 = $AE62
@@ -422,8 +428,8 @@ RST_38H:
 NMI:
     JP VECTOR_66H
     .res 23,$FF
-;; Starts an expansion ROM whose first two bytes are $66 and $99, or else copies this page to $8000 and runs
-;; LOAD_EOS there.
+;; Starts an expansion ROM whose first two bytes are $66 and $99, or else copies 255 bytes of this page to
+;; BOOT_COPY and runs LOAD_EOS there.
 BOOT:
     LD BC,[MAP_EXPANSION_ROM]
     OUT [C],B
@@ -439,7 +445,7 @@ BOOT_FROM_EOS:
     LD BC,[MAP_RAM_HIGH]
     OUT [C],B
     LD HL,COLD_START
-    LD DE,EXPANSION_ROM
+    LD DE,BOOT_COPY
     LD BC,$00FF
     LDIR
     JP LOAD_EOS
@@ -1015,7 +1021,7 @@ DRAW_RULER_MARKS:
     CALL MOVE_PAGE_LINE_MARKER
     LD A,[BOTTOM_LINE]
     JP MOVE_BOTTOM_MARGIN_MARKER
-;; The electronic typewriter: prints each key at once, until a smart key starts the word processor.
+;; The electronic typewriter: prints each key at once, until the ESCAPE/WP key starts the word processor.
 TYPEWRITER:
     CALL CLEAR_LINE_FULL
     LD A,[LEFT_MARGIN]
@@ -1030,12 +1036,12 @@ TYPEWRITER_LOOP:
     CP $12
     JR Z,TYPEWRITER_SHOW_REVISION
     CP $85
-    JR NZ,TYPEWRITER_NOT_RESET
+    JR NZ,TYPEWRITER_NOT_MARGINS
     CALL MARGIN_TAB_MENU
     JP C,WORD_PROCESSOR
     CALL SHOW_TYPEWRITER_LABELS
     JR TYPEWRITER_LOOP
-TYPEWRITER_NOT_RESET:
+TYPEWRITER_NOT_MARGINS:
     CP $86
     JR NZ,TYPEWRITER_OTHER
     CALL CLEAR_LINE_FULL
@@ -1136,7 +1142,7 @@ TYPEWRITER_NOT_AT_MARGIN:
 TYPEWRITER_SHOW_COLUMN:
     LD A,[TYPEWRITER_COLUMN]
     JP MOVE_COLUMN_MARKER
-;; Starts a new line in the electronic typewriter: a carriage return and LINE_SPACING line feeds.
+;; Starts a new line in the electronic typewriter: a carriage return and LINE_SPACING half-line feeds ($0B).
 TYPEWRITER_NEW_LINE:
     CALL CLEAR_LINE_FULL
     LD A,$0D
@@ -1223,7 +1229,7 @@ WORD_PROCESSOR:
     LD A,[EDIT_FLAGS]
     SET 6,A
     LD [EDIT_FLAGS],A
-    CALL SET_ESCAPE_RETURN
+    CALL SET_UNDO_RETURN
     CALL DRAW_RULER_MARKS
 WP_SHOW_LABELS:
     CALL SHOW_WORD_PROCESSOR_LABELS
@@ -1232,17 +1238,17 @@ WP_LOOP:
     CALL GET_KEY
     JR C,WP_LOOP
     CP $91
-    JR NZ,WP_NOT_ESCAPE
-    CALL WP_ESCAPE
-    CALL SET_ESCAPE_RETURN
+    JR NZ,WP_NOT_UNDO
+    CALL WP_UNDO
+    CALL SET_UNDO_RETURN
     JR WP_LOOP
-WP_NOT_ESCAPE:
+WP_NOT_UNDO:
     CP $08
     JR Z,WP_DISPATCH
     LD HL,BACKSPACE_STATE
     LD [HL],$00
 WP_DISPATCH:
-    CALL SET_ESCAPE_RETURN
+    CALL SET_UNDO_RETURN
     LD HL,WP_KEY_TABLE
     CALL FIND_IN_TABLE
     JR NZ,WP_CHARACTER
@@ -1258,15 +1264,15 @@ WP_CHARACTER:
     CP $1F
     CALL NC,TYPE_CHARACTER
     JP WP_LOOP
-;; Makes the Escape key go back to the word processor's loop (ESCAPE_RETURN).
-SET_ESCAPE_RETURN:
-    LD HL,ESCAPE_RETURN
-    LD [ESCAPE_HANDLER],HL
+;; Makes the UNDO key go back to the word processor's loop (UNDO_RETURN).
+SET_UNDO_RETURN:
+    LD HL,UNDO_RETURN
+    LD [UNDO_HANDLER],HL
     RET
-;; The Escape key's handler: clicks and goes to ESCAPE_HANDLER.
-WP_ESCAPE:
+;; The UNDO key's handler: clicks and goes to UNDO_HANDLER.
+WP_UNDO:
     CALL PLAY_SOUND_13
-    LD HL,[ESCAPE_HANDLER]
+    LD HL,[UNDO_HANDLER]
     PUSH HL
     RET
 ;; The WILD CARD key's handler: keeps the cursor's column.
@@ -1274,7 +1280,7 @@ WILD_CARD_KEY:
     LD A,[CURSOR_COLUMN]
     LD [SAVED_CURSOR_COLUMN],A
     RET
-ESCAPE_RETURN:
+UNDO_RETURN:
     LD A,[CURSOR_COLUMN]
     LD [SAVED_CURSOR_COLUMN],A
     JP PLAY_ERROR
@@ -1532,11 +1538,11 @@ READ_INPUT_MAP:
     LD A,$09
 READ_INPUT_NOT_TAB:
     CP $B8
-    JR NZ,READ_INPUT_NOT_UNDO
+    JR NZ,READ_INPUT_NOT_SHIFT_BACKSPACE
     CALL PLAY_ERROR
     SCF
     RET
-READ_INPUT_NOT_UNDO:
+READ_INPUT_NOT_SHIFT_BACKSPACE:
     CP $87
     JP C,READ_INPUT_MAP_2
     CP $8F
@@ -1580,8 +1586,10 @@ GET_KEY_ESCAPE:
     LD A,$1B
     SCF
     RET
-;; Waits for a key that answers a question: Backspace, Tab, Return, arrows or keys up to a limit.
-;; In: A = the limit
+;; Waits for a key that answers a question: a character, Backspace, Tab, Return, the right or left arrow, or a
+;; smart key from the one A names to VI.
+;; In: A = the first smart key taken (1-6, 0 for HOME too)
+;; Out: A = the key, carry = set for Escape
 GET_ANSWER_KEY:
     LD [ANSWER_LIMIT],A
 GET_ANSWER_KEY_NEXT:
@@ -1765,7 +1773,7 @@ SHOW_NUMBER_LABEL:
 ;; Shows a label with a number in it.
 ;; In: A = the smart key, or $80 + the key for a heading, B = the number, HL = the
 ;; label (COPY_LABEL)
-SHOW_NUMBER_LABEL_CLEAR:
+SHOW_NUMBER_LABEL_COPY:
     PUSH AF
     PUSH BC
     CALL COPY_LABEL
@@ -2153,7 +2161,7 @@ SHOW_LEFT_MARGIN:
     LD B,A
     INC B
     LD A,$03
-    JP SHOW_NUMBER_LABEL_CLEAR
+    JP SHOW_NUMBER_LABEL_COPY
 ;; Shows the left margin's column in its label.
 UPDATE_LEFT_MARGIN:
     LD A,[LEFT_MARGIN]
@@ -2172,7 +2180,7 @@ SHOW_RIGHT_MARGIN:
     LD B,A
     INC B
     LD A,$04
-    JP SHOW_NUMBER_LABEL_CLEAR
+    JP SHOW_NUMBER_LABEL_COPY
 ;; Shows the right margin's column in its label.
 UPDATE_RIGHT_MARGIN:
     LD A,[RIGHT_MARGIN]
@@ -2465,12 +2473,12 @@ TYPE_LINE_END_STORE:
     CALL IS_MOVING_WINDOW
     JP Z,DRAW_SCREEN_CELL
     JP REDRAW_CELL
-;; Types a printable character at the cursor: into the line, or over it in the moving window.
+;; Types a printable character over the cell at the cursor (TYPE_IN_WINDOW in the moving window).
 TYPE_PRINTABLE:
     CALL IS_MOVING_WINDOW
-    JR Z,TYPE_PRINTABLE_INSERT
+    JR Z,TYPE_PRINTABLE_SCREEN
     JP TYPE_IN_WINDOW
-TYPE_PRINTABLE_INSERT:
+TYPE_PRINTABLE_SCREEN:
     CALL CURSOR_CELL
     LD [TYPED_AT],HL
     CP $0C
@@ -2577,10 +2585,10 @@ TYPE_WRAP:
     CALL FIND_WORD_START
     LD A,B
     CP $00
-    JR Z,TYPE_WRAP_WHOLE_LINE
+    JR Z,TYPE_WRAP_TO_NEXT_ROW
     CP $24
     JR C,TYPE_WRAP_WORD
-TYPE_WRAP_WHOLE_LINE:
+TYPE_WRAP_TO_NEXT_ROW:
     CALL IS_SCREEN_SHOWN
     CALL NZ,DRAW_SCREEN_LINES
     XOR A
@@ -3212,10 +3220,10 @@ VERTICAL_MARGINS_DONE:
     LD A,[SAVED_BOTTOM_LINE]
     LD HL,BOTTOM_LINE
     CP [HL]
-    JR NZ,VERTICAL_MARGINS_SAME
+    JR NZ,VERTICAL_MARGINS_NO_WRAP
 VERTICAL_MARGINS_REPAGE:
     CALL REFORMAT_TEXT
-VERTICAL_MARGINS_SAME:
+VERTICAL_MARGINS_NO_WRAP:
     OR A
     RET
 VERTICAL_MARGINS_TO_HORIZONTAL:
@@ -3232,7 +3240,7 @@ SHOW_TOP_MARGIN:
     SRL A
     LD B,A
     LD A,$03
-    JP SHOW_NUMBER_LABEL_CLEAR
+    JP SHOW_NUMBER_LABEL_COPY
 ;; Shows the top margin's line in its label.
 UPDATE_TOP_MARGIN:
     LD A,[TOP_MARGIN]
@@ -3251,7 +3259,7 @@ SHOW_BOTTOM_MARGIN:
     SRL A
     LD B,A
     LD A,$04
-    JP SHOW_NUMBER_LABEL_CLEAR
+    JP SHOW_NUMBER_LABEL_COPY
 ;; Shows the bottom margin's line in its label.
 UPDATE_BOTTOM_MARGIN:
     LD A,[BOTTOM_LINE]
@@ -3292,8 +3300,8 @@ LINE_CELL_ADDRESS:
     LD DE,[WORKSPACE_TOP]
     ADD HL,DE
     RET
-;; Shrinks three characters into a cell of the page view's patterns.
-SHRINK_THREE_CHARACTERS:
+;; Packs four characters, 6 pixels wide, into three cells of the page view's patterns (PATTERN_BUFFER).
+PACK_FOUR_CHARACTERS:
     LD DE,PATTERN_BUFFER
     EX AF,AF'
     XOR A
@@ -3312,7 +3320,7 @@ SHRINK_THREE_CHARACTERS:
     LD E,A
     EXX
     XOR A
-    CALL SHRINK_CHARACTER
+    CALL PACK_CHARACTER
     CALL FIND_CHARACTER_PATTERN
     PUSH IY
     POP IX
@@ -3327,7 +3335,7 @@ SHRINK_THREE_CHARACTERS:
     LD E,A
     EXX
     LD A,$02
-    CALL SHRINK_CHARACTER
+    CALL PACK_CHARACTER
     CALL FIND_CHARACTER_PATTERN
     PUSH IY
     POP IX
@@ -3342,23 +3350,23 @@ SHRINK_THREE_CHARACTERS:
     LD E,A
     EXX
     LD A,$04
-    CALL SHRINK_CHARACTER
+    CALL PACK_CHARACTER
     INC HL
     INC HL
     RET
-;; Writes a shrunk cell of the page view to video RAM with its color.
-DRAW_SHRUNK_CELL:
+;; Writes a packed cell of the page view to video RAM with its color.
+DRAW_PACKED_CELL:
     LD A,[EDIT_FLAGS]
     BIT 2,A
     LD A,[PAGE_VIEW_COLOR]
-    JP NZ,DRAW_SHRUNK_CELL_COLOR
+    JP NZ,DRAW_PACKED_CELL_COLOR
     LD D,A
     LD A,B
     CP $11
     LD A,D
-    JP C,DRAW_SHRUNK_CELL_COLOR
+    JP C,DRAW_PACKED_CELL_COLOR
     LD A,[PAGE_VIEW_COLOR_2]
-DRAW_SHRUNK_CELL_COLOR:
+DRAW_PACKED_CELL_COLOR:
     AND $F0
     EXX
     LD B,A
@@ -3403,23 +3411,23 @@ DRAW_SHRUNK_CELL_COLOR:
     LD DE,$2007
     ADD HL,DE
     LD B,$03
-DRAW_SHRUNK_CELL_ROW:
+DRAW_PACKED_CELL_ROW:
     PUSH BC
     PUSH HL
     EX AF,AF'
     RRCA
-    JP NC,DRAW_SHRUNK_CELL_PLAIN
+    JP NC,DRAW_PACKED_CELL_PLAIN
     EX AF,AF'
     EXX
     LD A,C
     EXX
-    JP DRAW_SHRUNK_CELL_WRITE
-DRAW_SHRUNK_CELL_PLAIN:
+    JP DRAW_PACKED_CELL_WRITE
+DRAW_PACKED_CELL_PLAIN:
     EX AF,AF'
     EXX
     LD A,B
     EXX
-DRAW_SHRUNK_CELL_WRITE:
+DRAW_PACKED_CELL_WRITE:
     PUSH HL
     PUSH AF
     EX DE,HL
@@ -3438,7 +3446,7 @@ DRAW_SHRUNK_CELL_WRITE:
     LD DE,$0008
     ADD HL,DE
     POP BC
-    DJNZ DRAW_SHRUNK_CELL_ROW
+    DJNZ DRAW_PACKED_CELL_ROW
     RET
 ;; Finds a character's pattern in the font.
 FIND_CHARACTER_PATTERN:
@@ -3461,12 +3469,13 @@ FIND_CHARACTER_PATTERN:
     ADD IY,BC
     POP HL
     RET
-;; Shrinks a character to a third of its width.
-SHRINK_CHARACTER:
+;; Packs a character's pattern (IX) and the first two pixels of the next one's (IY) into a cell of
+;; PATTERN_BUFFER, shifted A (0, 2 or 4) pixels left.
+PACK_CHARACTER:
     PUSH HL
     EX DE,HL
     LD B,$07
-SHRINK_CHARACTER_ROW:
+PACK_CHARACTER_ROW:
     PUSH BC
     LD E,$00
     LD C,[IY+$00]
@@ -3480,44 +3489,44 @@ SHRINK_CHARACTER_ROW:
     LD E,A
     LD A,B
     OR A
-    JP Z,SHRINK_CHARACTER_STORE
-SHRINK_CHARACTER_SHIFT:
+    JP Z,PACK_CHARACTER_STORE
+PACK_CHARACTER_SHIFT:
     RL C
     RL E
-    DJNZ SHRINK_CHARACTER_SHIFT
-SHRINK_CHARACTER_STORE:
+    DJNZ PACK_CHARACTER_SHIFT
+PACK_CHARACTER_STORE:
     LD [HL],E
     INC HL
     INC IX
     INC IY
     POP BC
-    DJNZ SHRINK_CHARACTER_ROW
+    DJNZ PACK_CHARACTER_ROW
     LD D,A
     OR A
-    JP NZ,SHRINK_CHARACTER_HI_LITE
+    JP NZ,PACK_CHARACTER_HI_LITE
     LD D,$01
-SHRINK_CHARACTER_HI_LITE:
+PACK_CHARACTER_HI_LITE:
     PUSH AF
     XOR A
     EXX
     BIT 7,D
-    JP Z,SHRINK_CHARACTER_HI_LITE_2
+    JP Z,PACK_CHARACTER_HI_LITE_2
     SET 3,A
-SHRINK_CHARACTER_HI_LITE_2:
+PACK_CHARACTER_HI_LITE_2:
     BIT 7,B
-    JP Z,SHRINK_CHARACTER_HI_LITE_3
+    JP Z,PACK_CHARACTER_HI_LITE_3
     SET 2,A
-SHRINK_CHARACTER_HI_LITE_3:
+PACK_CHARACTER_HI_LITE_3:
     BIT 7,E
-    JP Z,SHRINK_CHARACTER_HI_LITE_4
+    JP Z,PACK_CHARACTER_HI_LITE_4
     SET 1,A
-SHRINK_CHARACTER_HI_LITE_4:
+PACK_CHARACTER_HI_LITE_4:
     BIT 7,C
-    JP Z,SHRINK_CHARACTER_UNDERLINE
+    JP Z,PACK_CHARACTER_UNDERLINE
     SET 0,A
-SHRINK_CHARACTER_UNDERLINE:
+PACK_CHARACTER_UNDERLINE:
     OR A
-    JP Z,SHRINK_CHARACTER_BOTTOM
+    JP Z,PACK_CHARACTER_BOTTOM
     LD D,$00
     LD E,A
     LD HL,UNDERLINE_MASKS
@@ -3534,13 +3543,13 @@ SHRINK_CHARACTER_UNDERLINE:
     EXX
     POP BC
     LD E,A
-    JP SHRINK_CHARACTER_LAST_ROW
-SHRINK_CHARACTER_BOTTOM:
+    JP PACK_CHARACTER_LAST_ROW
+PACK_CHARACTER_BOTTOM:
     EXX
     LD B,[IX+$00]
     LD C,[IY+$00]
     LD E,$00
-SHRINK_CHARACTER_LAST_ROW:
+PACK_CHARACTER_LAST_ROW:
     POP AF
     EX AF,AF'
     PUSH AF
@@ -3560,13 +3569,13 @@ SHRINK_CHARACTER_LAST_ROW:
     LD E,A
     LD A,D
     OR A
-    JP Z,SHRINK_CHARACTER_DONE
+    JP Z,PACK_CHARACTER_DONE
     LD B,A
-SHRINK_CHARACTER_LAST_SHIFT:
+PACK_CHARACTER_LAST_SHIFT:
     RL C
     RL E
-    DJNZ SHRINK_CHARACTER_LAST_SHIFT
-SHRINK_CHARACTER_DONE:
+    DJNZ PACK_CHARACTER_LAST_SHIFT
+PACK_CHARACTER_DONE:
     LD [HL],E
     INC HL
     EX DE,HL
@@ -3624,7 +3633,7 @@ WRITE_PAGE_VIEW_NAMES_ROW:
     POP BC
     DJNZ WRITE_PAGE_VIEW_NAMES_ROW
     RET
-;; Draws the page view, the shrunk picture of the page, from WORKSPACE_TOP.
+;; Draws the page view, the picture of the page, from WORKSPACE_TOP.
 DRAW_PAGE_VIEW:
     LD HL,[WORKSPACE_TOP]
     LD A,$B4
@@ -3633,10 +3642,10 @@ DRAW_PAGE_VIEW_NEXT:
     PUSH AF
     PUSH HL
     PUSH BC
-    CALL SHRINK_THREE_CHARACTERS
+    CALL PACK_FOUR_CHARACTERS
     POP BC
     PUSH BC
-    CALL DRAW_SHRUNK_CELL
+    CALL DRAW_PACKED_CELL
     POP BC
     POP HL
     LD DE,$0008
@@ -4386,7 +4395,7 @@ IS_LETTER_NOT_UPPER:
 IS_LETTER_NO:
     SCF
     RET
-;; Copies a text in capitals, a 0 becoming a space.
+;; Copies a text in capitals, any character but a letter becoming a space.
 ;; In: HL = the text, DE = where, B = its length
 COPY_UPPER_CASE:
     LD A,[HL]
@@ -4407,7 +4416,7 @@ COPY_UPPER_CASE_STORE:
     INC HL
     DJNZ COPY_UPPER_CASE
     RET
-;; Handles a key while the search or replace text is typed: arrows move, others type.
+;; Handles a key while the search or replace text is typed: arrows move, letters and spaces type (IS_LETTER).
 ;; In: A = the key
 SEARCH_EDIT_KEY:
     CP $A3
@@ -4454,14 +4463,14 @@ SEARCH_EDIT_STORE:
 SEARCH_EDIT_COPY:
     LD HL,SCREEN_TEXT
     CALL IS_MOVING_WINDOW
-    JR Z,SEARCH_EDIT_COPY_WINDOW
+    JR Z,SEARCH_EDIT_COPY_FROM
     LD HL,[WORKSPACE_TOP]
     LD DE,WORKSPACE
     OR A
     SBC HL,DE
     LD DE,WINDOW_TEXT
     ADD HL,DE
-SEARCH_EDIT_COPY_WINDOW:
+SEARCH_EDIT_COPY_FROM:
     LD DE,[SEARCH_TEXT_END]
     LD B,$20
 SEARCH_EDIT_COPY_NEXT:
@@ -4816,7 +4825,7 @@ RESTORE_MARGINS:
     LD A,[SEARCH_SAVED_RIGHT]
     LD [RIGHT_MARGIN],A
     RET
-;; Saves the screen's lines of text, or the moving window's.
+;; Saves the screen line's three rows, or the moving window's last row.
 SAVE_SCREEN_LINES:
     CALL IS_MOVING_WINDOW
     JP NZ,SAVE_SCREEN_LINES_WINDOW
@@ -4831,7 +4840,7 @@ SAVE_SCREEN_LINES_WINDOW:
     LD BC,$00A0
     LDIR
     RET
-;; Puts back the lines SAVE_SCREEN_LINES saved.
+;; Puts back the rows SAVE_SCREEN_LINES saved.
 RESTORE_SCREEN_LINES:
     CALL IS_MOVING_WINDOW
     JP NZ,RESTORE_SCREEN_LINES_WINDOW
@@ -4940,25 +4949,25 @@ DRAW_SCREEN_LINES_NEXT:
 ;; In: A = the column
 MOVE_LEFT_MARGIN_MARKER:
     LD L,$08
-    LD DE,SPRITE_ATTRIBUTES + 8
+    LD DE,SPRITE_TABLE + 9
     JR MOVE_RULER_MARKER
 ;; Moves the right margin's marker to a column of the ruler.
 ;; In: A = the column
 MOVE_RIGHT_MARGIN_MARKER:
     LD L,$0C
-    LD DE,SPRITE_ATTRIBUTES + $0C
+    LD DE,SPRITE_TABLE + $0D
     JR MOVE_RULER_MARKER
 ;; Moves the cursor's column marker to a column of the ruler.
 ;; In: A = the column
 MOVE_COLUMN_MARKER:
     LD L,$04
-    LD DE,SPRITE_ATTRIBUTES + 4
+    LD DE,SPRITE_TABLE + 5
     JR MOVE_RULER_MARKER
 ;; Moves sprite 0, a marker on the ruler, to a column.
 ;; In: A = the column
 MOVE_MARKER_0:
     LD L,$00
-    LD DE,SPRITE_ATTRIBUTES
+    LD DE,SPRITE_TABLE + 1
 MOVE_RULER_MARKER:
     LD B,A
     ADD A,A
@@ -4970,13 +4979,13 @@ MOVE_RULER_MARKER:
 ;; In: A = the line
 MOVE_BOTTOM_MARGIN_MARKER:
     LD L,$10
-    LD DE,SPRITE_ATTRIBUTES + $0F
+    LD DE,SPRITE_TABLE + $10
     JR MOVE_SIDE_MARKER
 ;; Moves the top margin's marker to a line of the page ruler.
 ;; In: A = the line
 MOVE_TOP_MARGIN_MARKER:
     LD L,$14
-    LD DE,SPRITE_ATTRIBUTES + $13
+    LD DE,SPRITE_TABLE + $14
     JR MOVE_SIDE_MARKER
 ;; Moves the page line marker to a line of the page ruler, in the screen's colors.
 ;; In: A = the line
@@ -4991,11 +5000,11 @@ MOVE_PAGE_LINE_MARKER:
     INC B
 MOVE_PAGE_LINE_MARKER_COLOR:
     LD A,[BC]
-    LD DE,SPRITE_ATTRIBUTES + $1A
+    LD DE,SPRITE_TABLE + $1B
     LD [DE],A
     LD A,L
     LD L,$18
-    LD DE,SPRITE_ATTRIBUTES + $17
+    LD DE,SPRITE_TABLE + $18
 MOVE_SIDE_MARKER:
     SRL A
     LD B,A
@@ -5028,7 +5037,7 @@ MOVE_SIDE_MARKER_STORE:
 ;; In: B = the column, C = the row
 MOVE_CURSOR_SPRITE:
     LD L,$1C
-    LD DE,SPRITE_ATTRIBUTES + $1C
+    LD DE,SPRITE_TABLE + $1D
     LD A,B
     ADD A,A
     LD B,A
@@ -5036,7 +5045,7 @@ MOVE_CURSOR_SPRITE:
     ADD A,B
     ADD A,$18
     LD [DE],A
-    LD DE,SPRITE_ATTRIBUTES + $1B
+    LD DE,SPRITE_TABLE + $1C
     LD A,C
     ADD A,A
     ADD A,A
@@ -5049,7 +5058,7 @@ MOVE_CURSOR_SPRITE:
     LD A,[EDIT_FLAGS]
     LD H,A
     BIT 0,A
-    LD DE,SPRITE_ATTRIBUTES + $1E
+    LD DE,SPRITE_TABLE + $1F
     LD A,$06
     JR NZ,MOVE_CURSOR_SPRITE_STORE
     BIT 2,H
@@ -5068,15 +5077,15 @@ MOVE_CURSOR_SPRITE_COLOR_PAGE:
 MOVE_CURSOR_SPRITE_STORE:
     LD [DE],A
     JP WRITE_SPRITE
-;; Moves the sprite that marks a line in the directory, or hides it.
-;; In: A = the line, or $FF to hide it
-MOVE_LINE_SPRITE:
-    LD HL,SPRITE_ATTRIBUTES + $1F
+;; Moves the sprite that marks a directory entry, or hides it.
+;; In: A = the entry (bit 0 its column, the rest its row), or $FF to hide it
+MOVE_ENTRY_SPRITE:
+    LD HL,SPRITE_TABLE + $20
     CP $FF
-    JP NZ,MOVE_LINE_SPRITE_SHOWN
+    JP NZ,MOVE_ENTRY_SPRITE_SHOWN
     LD [HL],$D1
-    JP MOVE_LINE_SPRITE_WRITE
-MOVE_LINE_SPRITE_SHOWN:
+    JP MOVE_ENTRY_SPRITE_WRITE
+MOVE_ENTRY_SPRITE_SHOWN:
     LD B,A
     SRL A
     ADD A,$03
@@ -5087,12 +5096,12 @@ MOVE_LINE_SPRITE_SHOWN:
     LD [HL],A
     LD A,$28
     BIT 0,B
-    JP Z,MOVE_LINE_SPRITE_STORE
+    JP Z,MOVE_ENTRY_SPRITE_STORE
     LD A,$80
-MOVE_LINE_SPRITE_STORE:
+MOVE_ENTRY_SPRITE_STORE:
     INC HL
     LD [HL],A
-MOVE_LINE_SPRITE_WRITE:
+MOVE_ENTRY_SPRITE_WRITE:
     LD L,$20
     JP WRITE_SPRITE
 ;; Writes a sprite's four attribute bytes from SPRITE_TABLE.
@@ -5207,7 +5216,7 @@ SHOW_LINE_SPACING_WHOLE:
 SHOW_LINE_SPACING_DRAW:
     LD B,A
     LD A,$83
-    JP SHOW_NUMBER_LABEL_CLEAR
+    JP SHOW_NUMBER_LABEL_COPY
 TEXT_STORE_HI_LITE:
     .byte $7F, "STORE", $0D, " HI-LITE", ETX
 TEXT_STORE_SCREEN:
@@ -5508,15 +5517,15 @@ GET_FILE_AGAIN:
     CALL REBUILD_SCREEN
     CALL SHOW_GETTING_FILE
     CALL OPEN_CHOSEN_FILE
-    JP C,GET_FILE_NO_DIRECTORY
+    JP C,GET_FILE_OPEN_FAILED
     LD A,[FILE_TYPE]
     CP $48
     JR NZ,GET_FILE_OPEN
     CALL GET_LAYOUT
-    JP C,GET_FILE_NOT_OPEN
+    JP C,GET_FILE_LAYOUT_FAILED
 GET_FILE_OPEN:
     CALL PUT_SCREEN_AND_MARKER
-    JP C,GET_FILE_NOT_OPEN
+    JP C,GET_FILE_LAYOUT_FAILED
     LD HL,FILE_NAME
     LD DE,DOCUMENT_NAME
     LD BC,$000C
@@ -5568,20 +5577,21 @@ GET_FILE_CLOSE:
     CALL _CLOSE_FILE
     CALL PLAY_ESCAPE
     RET
-;; Leaves GET: puts back the screen as it was and empties the workspace.
+;; Leaves the directory: puts back WORKSPACE_TOP, the colors and the cursor, empties the workspace and draws the
+;; screen again.
 GET_FILE_CLEAR:
     LD A,$FF
-    CALL MOVE_LINE_SPRITE
+    CALL MOVE_ENTRY_SPRITE
     CALL RESTORE_WORKSPACE_TOP
     LD A,[GET_SAVED_COLOR]
     LD [SCREEN_COLOR],A
     CALL RESTORE_CURSOR_SPRITE
     CALL CLEAR_WORKSPACE
     JP REDRAW_ALL
-GET_FILE_NOT_OPEN:
+GET_FILE_LAYOUT_FAILED:
     CALL RESTORE_FILE_TYPE
     JR GET_FILE_CLOSE
-GET_FILE_NO_DIRECTORY:
+GET_FILE_OPEN_FAILED:
     CALL RESTORE_FILE_TYPE
     JR GET_FILE_CLOSE
 GET_FILE_CANCEL:
@@ -5681,8 +5691,8 @@ SELECT_DRIVE_KEY:
     RET C
     CALL PLAY_ERROR
     JR SELECT_DRIVE_KEY
-;; Shows the directory and lets the user choose a file with the arrow keys.
-;; In: HL = the prompt
+;; Lets the user choose a file: from the directory with the arrow keys for GET, or by typing a name for STORE.
+;; In: HL = smart key VI's label
 CHOOSE_FILE:
     LD [CHOOSE_LABEL],HL
     LD A,[STORE_GET_CANCELLED]
@@ -5936,7 +5946,7 @@ CHOOSE_FILE_DOWN:
     LD A,$01
 CHOOSE_FILE_MOVE:
     LD [CHOOSE_STATE],A
-    CALL MOVE_LINE_SPRITE
+    CALL MOVE_ENTRY_SPRITE
     JP CHOOSE_FILE_KEY
 CHOOSE_FILE_NEXT_PAGE:
     LD A,[MORE_FILES]
@@ -6139,7 +6149,7 @@ SHOW_DIRECTORY_STORE:
     JR Z,SHOW_DIRECTORY_HEADING
     LD A,$00
     LD [CHOOSE_STATE],A
-    CALL MOVE_LINE_SPRITE
+    CALL MOVE_ENTRY_SPRITE
     LD BC,$0017
     CALL MOVE_CURSOR_SPRITE
 SHOW_DIRECTORY_HEADING:
@@ -6237,7 +6247,7 @@ IS_DRIVE_KEY_SET:
     POP AF
     SCF
     RET
-;; Opens the chosen file: reads it for GET, or makes it for STORE, keeping the old one as a backup.
+;; Opens the chosen file: opens it to read for GET, or makes it for STORE, keeping the old one as a backup.
 OPEN_CHOSEN_FILE:
     LD A,[GETTING]
     AND A
@@ -6826,10 +6836,10 @@ DRAW_PAGE_VIEW_ROW:
 DRAW_PAGE_VIEW_ROW_NEXT:
     PUSH HL
     PUSH BC
-    CALL SHRINK_THREE_CHARACTERS
+    CALL PACK_FOUR_CHARACTERS
     POP BC
     PUSH BC
-    CALL DRAW_SHRUNK_CELL
+    CALL DRAW_PACKED_CELL
     POP BC
     POP HL
     LD DE,$0008
@@ -6890,27 +6900,74 @@ COLOR_SCREEN_DONE:
 SCREEN_COLORS:
     .byte $F1, $F1, $1F, $F1, $F1, $1F, $1F
 DRAW_LIST_TEXT_SCREEN:
-    .byte ETX, "P<", $00, $12, $10, ETX, ETX, $80, "<", $F0, $12, $10, ETX, $02, $B0, "<", $00, "2", $08, ETX, $02
-    .byte $22, $83, $08, "2", $08, ETX, $02, $22, $83, $F0, "2", $08, ETX, $02, $B0, "<", $F8, "2", $08, ETX, $01
-    .byte $1A, $83, $10, "2", $08, $1C, $01, $1A, $83, $10, "3", $08, $1C, $01, $1A, $83, $10, "4", $08, $1C, $00
+    .byte $03
+    .word DRAW_LIST_PAGE_VIEW_PATTERNS, $1200
+    .byte $10, $03
+    .byte $03
+    .word DRAW_LIST_PAGE_VIEW_PATTERNS + $30, $12F0
+    .byte $10, $03
+    .byte $02
+    .word DRAW_LIST_PAGE_VIEW_PATTERNS + $60, $3200
+    .byte $08, $03
+    .byte $02
+    .word PATTERN_BUFFER + 8, $3208
+    .byte $08, $03
+    .byte $02
+    .word PATTERN_BUFFER + 8, $32F0
+    .byte $08, $03
+    .byte $02
+    .word DRAW_LIST_PAGE_VIEW_PATTERNS + $60, $32F8
+    .byte $08, $03
+    .byte $01
+    .word PATTERN_BUFFER, $3210
+    .byte $08, $1C
+    .byte $01
+    .word PATTERN_BUFFER, $3310
+    .byte $08, $1C
+    .byte $01
+    .word PATTERN_BUFFER, $3410
+    .byte $08, $1C
+    .byte 0
 DRAW_LIST_PAGE_VIEW:
-    .byte $02, $1A, $83, $00, $12, $10, $03, $02, $1A, $83, $F0, $12, $10, $03, $01, $2A
-    .byte $83, $00, $32, $08, $20, $01, $2A, $83, $00, $33, $08, $20, $01, $2A, $83, $00
-    .byte $34, $08, $20, $00, $00, $0C, $1E, $3F, $3F, $3F, $3F, $3F, $0F, $0F, $1F, $1F
-    .byte $3F, $3F, $7F, $7F, $3F, $FF, $FF, $FF, $FF, $FF, $FF, $3F, $FF, $FF, $FF, $FF
-    .byte $FF, $FF, $FF, $FF, $3F, $3F, $3F, $3F, $3F, $1E, $0C, $00, $7F, $7F, $3F, $3F
-    .byte $1F, $1F, $0F, $0F, $F0, $F0, $F8, $F8, $FC, $FC, $FE, $FE, $00, $30, $78, $FC
-    .byte $FC, $FC, $FC, $FC, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FC, $FF, $FF, $FF
-    .byte $FF, $FF, $FF, $FC, $FE, $FE, $FC, $FC, $F8, $F8, $F0, $F0, $FC, $FC, $FC, $FC
-    .byte $FC, $78, $30, $00, $20, $20, $20, $20, $20, $20, $20, $20
+    .byte $02
+    .word PATTERN_BUFFER, $1200
+    .byte $10, $03
+    .byte $02
+    .word PATTERN_BUFFER, $12F0
+    .byte $10, $03
+    .byte $01
+    .word PATTERN_BUFFER + $10, $3200
+    .byte $08, $20
+    .byte $01
+    .word PATTERN_BUFFER + $10, $3300
+    .byte $08, $20
+    .byte $01
+    .word PATTERN_BUFFER + $10, $3400
+    .byte $08, $20
+    .byte 0
+DRAW_LIST_PAGE_VIEW_PATTERNS:
+    .byte $00, $0C, $1E, $3F, $3F, $3F, $3F, $3F, $0F, $0F, $1F, $1F, $3F, $3F, $7F, $7F
+    .byte $3F, $FF, $FF, $FF, $FF, $FF, $FF, $3F, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+    .byte $3F, $3F, $3F, $3F, $3F, $1E, $0C, $00, $7F, $7F, $3F, $3F, $1F, $1F, $0F, $0F
+    .byte $F0, $F0, $F8, $F8, $FC, $FC, $FE, $FE, $00, $30, $78, $FC, $FC, $FC, $FC, $FC
+    .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FC, $FF, $FF, $FF, $FF, $FF, $FF, $FC
+    .byte $FE, $FE, $FC, $FC, $F8, $F8, $F0, $F0, $FC, $FC, $FC, $FC, $FC, $78, $30, $00
+    .byte $20, $20, $20, $20, $20, $20, $20, $20
 ;; Draws the ruler (DRAW_LIST_RULER).
 DRAW_RULER:
     LD IX,DRAW_LIST_RULER
     JP RUN_DRAW_LIST
 DRAW_LIST_RULER:
-    .byte $01, $CE, $3C, $00, $20, $08, $20, $01, $D6, $3C, $08, $00, $18, $0A, $00, $F1
-    .byte $F1, $71, $71, $71, $71, $F1, $00, $00, $00, $92, $92, $82, $82, $00, $00, $00
-    .byte $00, $49, $49, $08, $08, $00, $00, $00, $00, $24, $24, $20, $20, $00, $00
+    .byte $01
+    .word DRAW_LIST_RULER_PATTERNS, $2000
+    .byte $08, $20
+    .byte $01
+    .word DRAW_LIST_RULER_PATTERNS + 8, $0008
+    .byte $18, $0A
+    .byte 0
+DRAW_LIST_RULER_PATTERNS:
+    .byte $F1, $F1, $71, $71, $71, $71, $F1, $00, $00, $00, $92, $92, $82, $82, $00, $00
+    .byte $00, $00, $49, $49, $08, $08, $00, $00, $00, $00, $24, $24, $20, $20, $00, $00
 ;; Finds the cell at the cursor.
 ;; Out: HL = the cell's flag byte
 ;; Keeps: A, BC, DE
@@ -7057,13 +7114,13 @@ DRAW_SCREEN_CELL:
     LD C,A
     LD HL,SCREEN_LINE_FLAGS
     ADD HL,BC
-    CALL SHRINK_THREE_CHARACTERS
+    CALL PACK_FOUR_CHARACTERS
     POP BC
     LD A,$11
     ADD A,C
     LD C,B
     LD B,A
-    JP DRAW_SHRUNK_CELL
+    JP DRAW_PACKED_CELL
 ;; The SUPER/SUBSCRIPT smart key's handler: asks for V or VI, then takes the text to raise or lower.
 SUPER_SUBSCRIPT:
     CALL PLAY_SOUND_16
@@ -7158,8 +7215,8 @@ BACKSPACE:
     CALL SAVE_FOR_BACKSPACE
     CALL CHOOSE_BACKSPACE
 BACKSPACE_REPEAT:
-    LD HL,BACKSPACE_ESCAPE
-    LD [ESCAPE_HANDLER],HL
+    LD HL,BACKSPACE_UNDO
+    LD [UNDO_HANDLER],HL
 BACKSPACE_DO:
     LD HL,[BACKSPACE_HANDLER]
     JP [HL]
@@ -7176,9 +7233,9 @@ BACKSPACE_DELETE:
     LD A,[HL]
     AND $7F
     CP $1D
-    JR Z,BACKSPACE_NO_SCRIPT
+    JR Z,BACKSPACE_KEEP_MARK
     CP $1F
-    JR Z,BACKSPACE_NO_SCRIPT
+    JR Z,BACKSPACE_KEEP_MARK
     CP $1C
     JP Z,BACKSPACE_SCRIPT_START
     CP $1E
@@ -7191,7 +7248,7 @@ BACKSPACE_SCRIPT_START:
     CP $1D
     JP Z,BACKSPACE_SCRIPT_PAIR
     CP $1F
-    JR NZ,BACKSPACE_NO_SCRIPT
+    JR NZ,BACKSPACE_KEEP_MARK
 BACKSPACE_SCRIPT_PAIR:
     CALL BACKSPACE_CLOSE_UP
 ;; Closes up the line after a Backspace deletes, wrapping the next line's text back into it.
@@ -7218,7 +7275,7 @@ BACKSPACE_CLOSE_UP_WINDOW:
     CALL CLOSE_UP
 BACKSPACE_WINDOW_REDRAW:
     JP REDRAW_CURSOR_ROW
-BACKSPACE_NO_SCRIPT:
+BACKSPACE_KEEP_MARK:
     LD A,[EDIT_FLAGS]
     BIT 2,A
     JR NZ,BACKSPACE_WINDOW_REDRAW
@@ -7242,8 +7299,8 @@ IS_AT_LEFT_MARGIN:
     CP B
     LD A,[CURSOR_LINE_COLUMN]
     RET
-;; Closes up a line over a deleted cell.
-;; In: A = the cells to the line's end
+;; Closes up a row over a deleted cell (a line in the moving window).
+;; In: A = the cells to the row's end (to the line's end in the moving window)
 CLOSE_UP:
     LD C,A
     DEC C
@@ -7278,7 +7335,7 @@ IS_LINE_CONTINUED_TEST:
     LD A,[DE]
     OR A
     RET
-;; Notes the row the cursor is in when Backspace starts.
+;; Notes the cursor's row for Backspace, at each delete.
 NOTE_BACKSPACE_ROW:
     LD A,[EDIT_FLAGS]
     BIT 2,A
@@ -7357,12 +7414,12 @@ CLEAR_COLLECT_BUFFER:
 RESTORE_CURSOR:
     CALL FIND_CURSOR_CELL
     JP PLACE_CURSOR
-BACKSPACE_ESCAPE:
+BACKSPACE_UNDO:
     XOR A
     LD [BACKSPACE_STATE],A
     LD A,[EDIT_FLAGS]
     BIT 2,A
-    JP NZ,BACKSPACE_ESCAPE_WINDOW
+    JP NZ,BACKSPACE_UNDO_WINDOW
     LD HL,UNDO_BUFFER
     LD DE,[WORKSPACE_TOP]
     LD BC,$04C8
@@ -7372,13 +7429,13 @@ BACKSPACE_ESCAPE:
     LDIR
     CALL DRAW_PAGE_VIEW_LINES
     JP DRAW_SCREEN_LINES
-BACKSPACE_ESCAPE_WINDOW:
+BACKSPACE_UNDO_WINDOW:
     LD HL,UNDO_BUFFER
     LD DE,WORKSPACE
     LD BC,$0C80
     LDIR
     JP DRAW_PAGE_VIEW
-;; Saves the screen's text in UNDO_BUFFER so Escape can undo Backspace.
+;; Saves the screen's text in UNDO_BUFFER so UNDO can undo Backspace.
 SAVE_FOR_BACKSPACE:
     LD A,[EDIT_FLAGS]
     BIT 2,A
@@ -7712,7 +7769,7 @@ WINDOW_NEW_LINE_CLEAR:
 WINDOW_NEW_LINE_MARGIN:
     LD A,[LEFT_MARGIN]
     LD [CURSOR_COLUMN],A
-    CALL LINE_START_CELL
+    CALL WINDOW_LEFT_EDGE
     EX DE,HL
     LD HL,[WORKSPACE_TOP]
     EX DE,HL
@@ -7768,33 +7825,35 @@ SCROLL_LINE_LEFT_DONE:
     CALL IS_SCREEN_SHOWN
     CALL NZ,PLACE_CURSOR
     RET
-;; Finds the cell at the start of the cursor's line.
-;; Out: HL = the cell
-LINE_START_CELL:
+;; Finds the moving window's left edge for the cursor's column, and the cursor's column in it
+;; (CURSOR_LINE_COLUMN): the left margin before column 35, the cursor's column before 44, else
+;; WORKSPACE_SCROLL_LIMIT.
+;; Out: HL = the edge's cell
+WINDOW_LEFT_EDGE:
     XOR A
     LD [CURSOR_LINE_COLUMN],A
     LD A,[CURSOR_COLUMN]
     CP $23
-    JR NC,LINE_START_CELL_FAR
+    JR NC,WINDOW_LEFT_EDGE_FAR
     LD A,[LEFT_MARGIN]
     LD B,A
     LD A,[CURSOR_COLUMN]
     SUB B
     LD [CURSOR_LINE_COLUMN],A
     LD A,[LEFT_MARGIN]
-    JR LINE_START_CELL_FROM
-LINE_START_CELL_FAR:
+    JR WINDOW_LEFT_EDGE_FROM
+WINDOW_LEFT_EDGE_FAR:
     LD A,[CURSOR_COLUMN]
-LINE_START_CELL_FROM:
+WINDOW_LEFT_EDGE_FROM:
     CP $2C
-    JR NC,LINE_START_CELL_SCROLLED
+    JR NC,WINDOW_LEFT_EDGE_SCROLLED
     LD HL,WORKSPACE
     ADD A,A
     LD E,A
     LD D,$00
     ADD HL,DE
     RET
-LINE_START_CELL_SCROLLED:
+WINDOW_LEFT_EDGE_SCROLLED:
     LD HL,WORKSPACE_SCROLL_LIMIT
     LD A,[LEFT_MARGIN]
     LD B,A
@@ -7803,9 +7862,9 @@ LINE_START_CELL_SCROLLED:
     ADD A,$D4
     LD [CURSOR_LINE_COLUMN],A
     RET
-;; Scrolls the moving window to the start of the cursor's line.
-SCROLL_TO_LINE_START:
-    CALL LINE_START_CELL
+;; Scrolls the moving window to show the cursor's column (WINDOW_LEFT_EDGE).
+SCROLL_WINDOW_TO_CURSOR:
+    CALL WINDOW_LEFT_EDGE
     LD [WORKSPACE_TOP],HL
     RET
 ;; Types a page end ($0C).
@@ -7850,12 +7909,43 @@ DRAW_RULER_FRAME:
     LD IX,DRAW_LIST_RULER_FRAME
     JP RUN_DRAW_LIST
 DRAW_LIST_RULER_FRAME:
-    .byte $03, $DD, $42, $08, $01, $10, $03, $03, $0D, $43, $08, $04, $08, $01, $03, $15
-    .byte $43, $08, $08, $10, $02, $03, $35, $43, $08, $0A, $08, $01, $03, $3D, $43, $08
-    .byte $10, $10, $01, $03, $4D, $43, $00, $11, $18, $01, $03, $65, $43, $08, $21, $10
-    .byte $03, $03, $95, $43, $08, $24, $08, $01, $03, $9D, $43, $08, $28, $10, $02, $03
-    .byte $BD, $43, $08, $2A, $08, $01, $03, $C5, $43, $08, $30, $10, $01, $03, $D5, $43
-    .byte $00, $31, $18, $01, $00
+    .byte $03
+    .word RULER_PATTERNS, $0108
+    .byte $10, $03
+    .byte $03
+    .word RULER_PATTERNS + $30, $0408
+    .byte $08, $01
+    .byte $03
+    .word RULER_PATTERNS + $38, $0808
+    .byte $10, $02
+    .byte $03
+    .word RULER_PATTERNS + $58, $0A08
+    .byte $08, $01
+    .byte $03
+    .word RULER_PATTERNS + $60, $1008
+    .byte $10, $01
+    .byte $03
+    .word RULER_PATTERNS + $70, $1100
+    .byte $18, $01
+    .byte $03
+    .word RULER_PATTERNS + $88, $2108
+    .byte $10, $03
+    .byte $03
+    .word RULER_PATTERNS + $B8, $2408
+    .byte $08, $01
+    .byte $03
+    .word RULER_PATTERNS + $C0, $2808
+    .byte $10, $02
+    .byte $03
+    .word RULER_PATTERNS + $E0, $2A08
+    .byte $08, $01
+    .byte $03
+    .word RULER_PATTERNS + $E8, $3008
+    .byte $10, $01
+    .byte $03
+    .word RULER_PATTERNS + $F8, $3100
+    .byte $18, $01
+    .byte 0
 ;; Draws the page rulers for letter or legal paper (EDIT_FLAGS bit 7).
 DRAW_PAGE_RULERS:
     CALL DRAW_RULER_FRAME
@@ -8116,7 +8206,7 @@ IS_ANYTHING_HI_LITED_DONE:
 IS_ANYTHING_HI_LITED_YES:
     OR A
     RET
-;; Starts printing: the page's lines, the margins and page numbers.
+;; Sets printing's defaults: the flags, the page's lines, the margins and the first page number.
 INIT_PRINT:
     XOR A
     LD [SINGLE_SHEET_COUNT],A
@@ -8140,7 +8230,7 @@ INIT_PRINT:
     LD A,$01
     LD [FIRST_PAGE_NUMBER],A
     LD B,$0A
-    LD HL,PRINT_PAGE_NUMBER_TEXT
+    LD HL,PRINT_HELD_CHARACTER
 INIT_PRINT_CLEAR:
     LD [HL],$20
     INC HL
@@ -8376,7 +8466,7 @@ START_PRINT_LINE_HELD:
     BIT 6,[HL]
     RET Z
     RES 6,[HL]
-    LD HL,PRINT_PAGE_NUMBER_TEXT
+    LD HL,PRINT_HELD_CHARACTER
     LD A,[HL]
     LD [IY+$00],A
     INC IY
@@ -8399,7 +8489,7 @@ START_PRINT_LINE_HELD_DONE:
     INC DE
     LD HL,PRINT_COLUMN
     INC [HL]
-    LD HL,PRINT_PAGE_NUMBER_TEXT
+    LD HL,PRINT_HELD_CHARACTER
     LD [HL],$20
     RET
 ;; Skips the spaces at the start of a line that a wrap began.
@@ -8425,9 +8515,9 @@ SKIP_LINE_START_SPACES_NEXT:
     CP $00
     JR Z,SKIP_LINE_START_SPACES_NEXT
     CP $13
-    JP Z,PRINT_CONTROL_13
+    JP Z,PRINT_CONTROL_HI_LITE
     CP $14
-    JP Z,PRINT_CONTROL_14
+    JP Z,PRINT_CONTROL_HI_LITE_END
     CP $1D
     JP Z,PRINT_CONTROL_SUBSCRIPT_END
     CP $1C
@@ -8444,7 +8534,7 @@ SKIP_LINE_START_SPACES_NEXT:
     JR NZ,SKIP_LINE_START_SPACES_HOLD
     LD A,$20
 SKIP_LINE_START_SPACES_HOLD:
-    LD HL,PRINT_PAGE_NUMBER_TEXT
+    LD HL,PRINT_HELD_CHARACTER
     LD [HL],A
     LD HL,PRINT_SCRIPT
     SET 6,[HL]
@@ -8497,7 +8587,7 @@ NEXT_PAGE_ESCAPE:
 ;; margin.
 START_PAGE:
     XOR A
-    LD [PRINT_LINES_ON_PAGE],A
+    LD [PRINT_HEAD_COLUMN],A
     LD A,$0D
     CALL _PR_CH
     LD HL,PRINT_FLAGS
@@ -8649,12 +8739,12 @@ PRINT_ONE_LINE_TEXT:
     LD [PRINTED_COUNT],A
     LD A,[FIRST_PRINTED]
     LD B,A
-    LD A,[PRINT_LINES_ON_PAGE]
+    LD A,[PRINT_HEAD_COLUMN]
     SUB B
     LD C,A
     LD A,[PRINT_LINE_LENGTH]
     LD B,A
-    LD A,[PRINT_LINES_ON_PAGE]
+    LD A,[PRINT_HEAD_COLUMN]
     SUB B
     LD B,A
     PUSH BC
@@ -8756,7 +8846,7 @@ PRINT_BACKWARD_STEP:
     LD A,[FIRST_PRINTED]
     DEC A
 PRINT_ONE_LINE_DONE:
-    LD [PRINT_LINES_ON_PAGE],A
+    LD [PRINT_HEAD_COLUMN],A
     XOR A
     LD [BLANK_LINES],A
     RET
@@ -8826,14 +8916,14 @@ PRINT_CONTROL_RETURN:
     SET 5,[HL]
     SCF
     RET
-PRINT_CONTROL_13:
+PRINT_CONTROL_HI_LITE:
     XOR A
     LD [PRINT_HI_LITE_COUNT],A
     LD HL,PRINT_FLAGS
     SET 5,[HL]
     OR A
     RET
-PRINT_CONTROL_14:
+PRINT_CONTROL_HI_LITE_END:
     CALL UNDERLINE_HI_LITE
     OR A
     RET
@@ -8872,7 +8962,8 @@ PRINT_CONTROL_PAGE_BREAK:
 PRINT_CONTROL_IGNORE:
     OR A
     RET
-;; Drops a space at the print line's end, unless in a superscript or subscript.
+;; Drops the spaces at the print line's end, unless it has a superscript or subscript row to print (PRINT_SCRIPT
+;; bits 0 and 1).
 TRIM_PRINT_LINE:
     LD A,[IY-$01]
     CP $20
@@ -8893,8 +8984,26 @@ TRIM_PRINT_LINE:
     RET NC
     JR TRIM_PRINT_LINE
 PRINT_CONTROLS:
-    .byte $0D, $8B, $4B, $13, $9A, $4B, $14, $A5, $4B, $1C, $AA, $4B, $1D, $BC, $4B, $1E
-    .byte $B3, $4B, $1F, $C5, $4B, $0C, $CE, $4B, $00, $DE, $4B, $01, $DE, $4B
+    .byte $0D
+    .word PRINT_CONTROL_RETURN
+    .byte $13
+    .word PRINT_CONTROL_HI_LITE
+    .byte $14
+    .word PRINT_CONTROL_HI_LITE_END
+    .byte $1C
+    .word PRINT_CONTROL_SUBSCRIPT
+    .byte $1D
+    .word PRINT_CONTROL_SUBSCRIPT_END
+    .byte $1E
+    .word PRINT_CONTROL_SUPERSCRIPT
+    .byte $1F
+    .word PRINT_CONTROL_SUPERSCRIPT_END
+    .byte $0C
+    .word PRINT_CONTROL_PAGE_BREAK
+    .byte $00
+    .word PRINT_CONTROL_IGNORE
+    .byte $01
+    .word PRINT_CONTROL_IGNORE
 ;; The DELETE key's handler: deletes the hi-lited text.
 DELETE:
     CALL END_HI_LITE
@@ -9004,7 +9113,7 @@ HI_LITE_TO_DELETE_AGAIN:
     JP HI_LITE_TO_DELETE
 HI_LITE_TO_DELETE_DONE:
     RET
-;; Shows HI-LITE or HI-LITE OFF, as hi-lite stands.
+;; Shows HI-LITE when hi-lite is on (EDIT_FLAGS bit 0), else HI-LITE OFF and V's HI-LITE ERASE.
 SHOW_HI_LITE_LABELS:
     LD A,[EDIT_FLAGS]
     BIT 0,A
@@ -9034,10 +9143,10 @@ SHOW_ERASE_LABELS_OFF:
     .word TEXT_ERASE_OFF
 SHOW_ERASE_LABELS_DONE:
     RET
-;; Starts DELETE: saves the screen's text so Escape can undo it.
+;; Starts DELETE: saves the screen's text so UNDO can undo it.
 START_DELETE:
-    LD HL,DELETE_ESCAPE_HANDLER
-    LD [ESCAPE_HANDLER],HL
+    LD HL,DELETE_UNDO
+    LD [UNDO_HANDLER],HL
     CALL SAVE_CURSOR
     CALL TRIM_WINDOW_LINES
     LD HL,WORKSPACE
@@ -9058,25 +9167,25 @@ START_DELETE_CLEAR:
     LD [HL],$00
     LDIR
     RET
-DELETE_ESCAPE_HANDLER:
+DELETE_UNDO:
     LD HL,UNDO_BUFFER
     LD DE,WORKSPACE
     LD BC,$05A0
     CALL IS_MOVING_WINDOW
-    JR Z,DELETE_ESCAPE_WINDOW
+    JR Z,DELETE_UNDO_WINDOW
     LD BC,$0C80
-DELETE_ESCAPE_WINDOW:
+DELETE_UNDO_WINDOW:
     LDIR
-    LD HL,ESCAPE_RETURN
-    LD [ESCAPE_HANDLER],HL
+    LD HL,UNDO_RETURN
+    LD [UNDO_HANDLER],HL
     CALL IS_MOVING_WINDOW
-    JR Z,DELETE_ESCAPE_SCREEN
+    JR Z,DELETE_UNDO_SCREEN
     CALL DRAW_PAGE_VIEW
-    JR DELETE_ESCAPE_DONE
-DELETE_ESCAPE_SCREEN:
+    JR DELETE_UNDO_DONE
+DELETE_UNDO_SCREEN:
     CALL DRAW_PAGE_VIEW_LINES
     CALL DRAW_SCREEN_LINES
-DELETE_ESCAPE_DONE:
+DELETE_UNDO_DONE:
     CALL RESTORE_SAVED_CURSOR
     RET
 TEXT_HI_LITE:
@@ -9243,7 +9352,7 @@ TOGGLE_MOVING_WINDOW:
     LD [WORKSPACE_TOP],HL
     JR TOGGLE_MOVING_WINDOW_REDRAW
 TOGGLE_MOVING_WINDOW_ON:
-    CALL SCROLL_TO_LINE_START
+    CALL SCROLL_WINDOW_TO_CURSOR
 TOGGLE_MOVING_WINDOW_REDRAW:
     CALL REDRAW_ALL
 SCREEN_OPTIONS_DONE:
@@ -9732,7 +9841,7 @@ HI_LITE_MARKED_NEXT:
     SET 7,A
     LD [DE],A
     JR HI_LITE_MARKED_NEXT
-;; Clears the marks in the saved copy of what is moved or copied.
+;; Clears the hi-lite between the two marks in the saved copy of what is moved or copied, keeping the marks.
 UNMARK_SAVED:
     LD HL,[MARK_FIRST]
     INC HL
@@ -9909,7 +10018,7 @@ INSERT_SAVED_IN_LINE_FIND:
     POP AF
     LD [LEFT_MARGIN],A
 INSERT_SAVED_TEXT:
-    CALL REFORMAT_SAVED
+    CALL PUT_SAVED_LINES_BEFORE
     LD C,$00
 INSERT_SAVED_TEXT_NEXT:
     CALL TAKE_LINE_BEFORE
@@ -10032,14 +10141,15 @@ INSERT_SAVED_TWO_MARKS_SECOND:
     INC C
     PUSH BC
     JR INSERT_SAVED_CUT_END_SPLIT
-;; Wraps the saved lines again after a move or copy.
-REFORMAT_SAVED:
+;; Puts the saved copy's lines into the text store before the cursor.
+;; Out: B = the lines
+PUT_SAVED_LINES_BEFORE:
     LD A,[EDIT_FLAGS]
     BIT 2,A
-    JR NZ,REFORMAT_SAVED_WINDOW
+    JR NZ,PUT_SAVED_LINES_BEFORE_WINDOW
     LD HL,UNDO_BUFFER - $48
     LD B,$00
-REFORMAT_SAVED_NEXT:
+PUT_SAVED_LINES_BEFORE_NEXT:
     LD DE,$0048
     ADD HL,DE
     PUSH HL
@@ -10049,7 +10159,7 @@ REFORMAT_SAVED_NEXT:
     POP HL
     RET Z
     BIT 0,[HL]
-    JR Z,REFORMAT_SAVED_NEXT
+    JR Z,PUT_SAVED_LINES_BEFORE_NEXT
     PUSH HL
     PUSH BC
     XOR A
@@ -10057,25 +10167,25 @@ REFORMAT_SAVED_NEXT:
     POP BC
     POP HL
     INC B
-    JR REFORMAT_SAVED_NEXT
-REFORMAT_SAVED_WINDOW:
+    JR PUT_SAVED_LINES_BEFORE_NEXT
+PUT_SAVED_LINES_BEFORE_WINDOW:
     LD HL,UNDO_BUFFER
     LD C,$14
     LD B,$00
-REFORMAT_SAVED_WINDOW_NEXT:
+PUT_SAVED_LINES_BEFORE_WINDOW_NEXT:
     PUSH HL
     PUSH BC
     XOR A
     CALL PUT_SCREEN_LINE
     POP BC
     POP HL
-    JR Z,REFORMAT_SAVED_WINDOW_STEP
+    JR Z,PUT_SAVED_LINES_BEFORE_WINDOW_STEP
     INC B
-REFORMAT_SAVED_WINDOW_STEP:
+PUT_SAVED_LINES_BEFORE_WINDOW_STEP:
     LD DE,$00A0
     ADD HL,DE
     DEC C
-    JR NZ,REFORMAT_SAVED_WINDOW_NEXT
+    JR NZ,PUT_SAVED_LINES_BEFORE_WINDOW_NEXT
     RET
 ;; Ends a line after its last character that isn't blank.
 ;; In: HL = the line
@@ -10109,8 +10219,8 @@ IS_BLANK:
     RET Z
     CP $A0
     RET
-;; Tells whether a row of 80 cells is blank.
-;; In: HL = the row
+;; Tells whether the 80 cells from HL are blank: a window row, or the start of the screen line.
+;; In: HL = the cells
 ;; Out: zero = set if blank
 ;; Keeps: HL
 IS_LINE_BLANK:
@@ -10580,7 +10690,7 @@ CLEAR_SCREEN_HOME:
     CALL MOVE_COLUMN_MARKER
     CALL PAGE_LINE_TOP
     LD HL,UNDO_CLEAR
-    LD [ESCAPE_HANDLER],HL
+    LD [UNDO_HANDLER],HL
     JP PLAY_SOUND_13
 UNDO_CLEAR:
     CALL PUT_SCREEN_LINES
@@ -10593,8 +10703,8 @@ UNDO_CLEAR:
     LD BC,$05A0
 UNDO_CLEAR_RESTORE:
     LDIR
-    LD HL,ESCAPE_RETURN
-    LD [ESCAPE_HANDLER],HL
+    LD HL,UNDO_RETURN
+    LD [UNDO_HANDLER],HL
     LD A,[CLEARED_WORKSPACE]
     OR A
     JR Z,UNDO_CLEAR_DONE
@@ -10994,7 +11104,7 @@ DRAW_TABS_STEP:
 ;; Scrolls the page view's names a cell left as the moving window moves right.
 SCROLL_PAGE_VIEW_LEFT:
     LD A,$14
-    LD IX,TAB_MARK_PATTERNS
+    LD IX,ROW_EDGES
     LD HL,NAME_ROW_BUFFER_3
     LD DE,NAME_ROW_BUFFER
 SCROLL_PAGE_VIEW_LEFT_ROW:
@@ -11017,7 +11127,7 @@ SCROLL_PAGE_VIEW_LEFT_ROW:
     JP NZ,SCROLL_PAGE_VIEW_LEFT_ROW
     CALL WRITE_PAGE_VIEW_NAMES
     LD A,$14
-    LD IX,TAB_MARK_PATTERNS
+    LD IX,ROW_EDGES
     LD HL,NAME_ROW_BUFFER_24
 SCROLL_PAGE_VIEW_LEFT_NAMES:
     LD B,$03
@@ -11044,9 +11154,9 @@ SCROLL_PAGE_VIEW_LEFT_DRAW:
     LD C,$20
     PUSH BC
     CALL CELL_ADDRESS
-    CALL SHRINK_THREE_CHARACTERS
+    CALL PACK_FOUR_CHARACTERS
     POP BC
-    CALL DRAW_SHRUNK_CELL
+    CALL DRAW_PACKED_CELL
     POP BC
     POP AF
     DJNZ SCROLL_PAGE_VIEW_LEFT_DRAW
@@ -11054,7 +11164,7 @@ SCROLL_PAGE_VIEW_LEFT_DRAW:
 ;; Scrolls the page view's names a cell right as the moving window moves left.
 SCROLL_PAGE_VIEW_RIGHT:
     LD A,$14
-    LD IX,TAB_MARK_PATTERNS
+    LD IX,ROW_EDGES
     LD HL,NAME_ROW_BUFFER_23
     LD DE,NAME_ROW_BUFFER_26
 SCROLL_PAGE_VIEW_RIGHT_ROW:
@@ -11081,7 +11191,7 @@ SCROLL_PAGE_VIEW_RIGHT_ROW:
     JP NZ,SCROLL_PAGE_VIEW_RIGHT_ROW
     CALL WRITE_PAGE_VIEW_NAMES
     LD A,$14
-    LD IX,TAB_MARK_PATTERNS
+    LD IX,ROW_EDGES
     LD HL,NAME_ROW_BUFFER_2
 SCROLL_PAGE_VIEW_RIGHT_NAMES:
     LD B,$03
@@ -11108,9 +11218,9 @@ SCROLL_PAGE_VIEW_RIGHT_DRAW:
     LD C,$00
     PUSH BC
     CALL CELL_ADDRESS
-    CALL SHRINK_THREE_CHARACTERS
+    CALL PACK_FOUR_CHARACTERS
     POP BC
-    CALL DRAW_SHRUNK_CELL
+    CALL DRAW_PACKED_CELL
     POP BC
     POP AF
     DJNZ SCROLL_PAGE_VIEW_RIGHT_DRAW
@@ -11130,9 +11240,9 @@ REDRAW_CELL:
     LD A,L
     SRA A
     CALL CELL_ADDRESS
-    CALL SHRINK_THREE_CHARACTERS
+    CALL PACK_FOUR_CHARACTERS
     POP BC
-    JP DRAW_SHRUNK_CELL
+    JP DRAW_PACKED_CELL
 ;; The HOME key's handler: to the top left of the screen, or of the moving window.
 KEY_HOME:
     CALL IS_MOVING_WINDOW
@@ -11370,7 +11480,7 @@ KEY_LEFT_MOVE:
     CALL PLACE_CURSOR
 KEY_LEFT_DONE:
     RET
-;; Finds the end of the text on the screen.
+;; Finds the end of the text in the screen line.
 ;; Out: END_COLUMN, END_ROW
 FIND_SCREEN_END:
     XOR A
@@ -11576,8 +11686,8 @@ KEY_HOME_LEFT:
     CALL SET_COLUMN_FROM_CELL
 KEY_HOME_LEFT_DONE:
     JP MARK_TO_HOME_CELL
-;; The first time after PAGE_MOVED clears, hi-lites from the first line; after it, hi-lites (or erases) the whole
-;; screen line (MARK_SCREEN_CELLS).
+;; The first time after PAGE_MOVED clears, hi-lites from the screen line's first cell; after it, hi-lites (or
+;; erases) the whole screen line (MARK_SCREEN_CELLS).
 FIRST_PAGE_MOVE_UP:
     XOR A
     LD HL,PAGE_MOVED
@@ -11588,8 +11698,8 @@ FIRST_PAGE_MOVE_UP_SET:
     LD A,$01
     LD [HL],A
     JP HOME_TO_FIRST_LINE
-;; The first time after PAGE_MOVED clears, hi-lites to the last line; after it, hi-lites (or erases) the whole
-;; screen line (MARK_SCREEN_CELLS).
+;; The first time after PAGE_MOVED clears, hi-lites to the screen line's last cell; after it, hi-lites (or
+;; erases) the whole screen line (MARK_SCREEN_CELLS).
 FIRST_PAGE_MOVE_DOWN:
     XOR A
     LD HL,PAGE_MOVED
@@ -11600,12 +11710,12 @@ FIRST_PAGE_MOVE_DOWN_SET:
     LD A,$01
     LD [HL],A
     JP HOME_TO_LAST_LINE
-;; Hi-lites (or erases) from the cursor to the screen's last cell.
+;; Hi-lites (or erases) from the cursor to the screen line's last cell.
 HOME_TO_LAST_LINE:
     LD HL,SCREEN_AREA_END
     LD [HOME_CELL],HL
     JP MARK_TO_HOME_CELL
-;; Hi-lites (or erases) from the screen's first cell to the cursor.
+;; Hi-lites (or erases) from the screen line's first cell to the cursor.
 HOME_TO_FIRST_LINE:
     LD HL,SCREEN_TEXT
     LD [HOME_CELL],HL
@@ -12179,6 +12289,8 @@ WINDOW_CURSOR_DOWN_PLACE:
     CALL HI_LITE_AT_CURSOR
     CALL CLEAR_OUTSIDE_MARGINS
     JP CLEAR_AFTER_RETURNS
+;; Not used: hi-lites (or erases) the cursor's cell and the 80 before it.
+MARK_ROW_BACK:
     CALL CURSOR_CELL
     INC HL
     LD B,$51
@@ -12215,7 +12327,7 @@ MARK_CELL_ERASE:
     AND $7F
     LD [HL],A
     RET
-;; Fills the empty cells of the 81 before the cursor with spaces.
+;; Fills the empty cells among the cursor's and the 80 before it with spaces.
 FILL_EMPTY_ROW:
     CALL CURSOR_CELL
     INC HL
@@ -12807,7 +12919,7 @@ IS_LINE_MARKED_NEXT:
     INC HL
     DJNZ IS_LINE_MARKED_NEXT
     RET
-;; Puts the screen's lines before the cursor back into the text store.
+;; Puts all the screen's lines into the text store, before the cursor.
 ;; Out: B = the lines
 PUT_SCREEN_LINES_BEFORE:
     LD HL,WORKSPACE - $48
@@ -12983,7 +13095,7 @@ DROP_TOP_LINE:
     JR NZ,DROP_TOP_WINDOW_LINE
     CALL PUT_SCREEN_TOP_LINE
     CALL NZ,CLEAR_TOP_LINE
-    CALL COUNT_TOP_LINES
+    CALL COUNT_SCREEN_LINE_ROWS
     LD A,B
     OR A
     JR Z,DROP_TOP_LINE_DONE
@@ -13058,32 +13170,32 @@ CLEAR_TOP_LINE_CELL:
     JR Z,CLEAR_TOP_LINE_CELL
     DJNZ CLEAR_TOP_LINE_CELL
     RET
-;; Counts the rows the screen's first line of text takes, up to the rows LINE_WIDTH allows.
+;; Counts the screen line's rows that hold text, or the rows a line of LINE_WIDTH takes, whichever is more.
 ;; Out: B = the rows
-COUNT_TOP_LINES:
+COUNT_SCREEN_LINE_ROWS:
     LD B,$03
     LD A,[SCREEN_ROW_3_TEXT]
     CP $02
-    JR NC,COUNT_TOP_LINES_WIDTH
+    JR NC,COUNT_SCREEN_LINE_ROWS_WIDTH
     DEC B
     LD A,[SCREEN_ROW_2_TEXT]
     CP $02
-    JR NC,COUNT_TOP_LINES_WIDTH
+    JR NC,COUNT_SCREEN_LINE_ROWS_WIDTH
     DEC B
     LD A,[SCREEN_TEXT]
     CP $02
-    JR NC,COUNT_TOP_LINES_WIDTH
+    JR NC,COUNT_SCREEN_LINE_ROWS_WIDTH
     DEC B
-COUNT_TOP_LINES_WIDTH:
+COUNT_SCREEN_LINE_ROWS_WIDTH:
     LD A,[LINE_WIDTH]
     LD C,$03
     CP $48
-    JR NC,COUNT_TOP_LINES_LIMIT
+    JR NC,COUNT_SCREEN_LINE_ROWS_LIMIT
     DEC C
     CP $24
-    JR NC,COUNT_TOP_LINES_LIMIT
+    JR NC,COUNT_SCREEN_LINE_ROWS_LIMIT
     DEC C
-COUNT_TOP_LINES_LIMIT:
+COUNT_SCREEN_LINE_ROWS_LIMIT:
     LD A,C
     CP B
     RET C
@@ -13227,7 +13339,7 @@ REFORMAT_FIND_CURSOR:
 REFORMAT_FIND_CURSOR_WINDOW:
     XOR A
     LD [CURSOR_ROW],A
-    JP SCROLL_TO_LINE_START
+    JP SCROLL_WINDOW_TO_CURSOR
 ;; Adds a character to the line being wrapped, starting a new line at a word's start when it is full.
 ;; In: A = the character
 REFORMAT_CHAR:
@@ -13870,6 +13982,10 @@ DRAW_ROW_ADDRESS_MARGIN:
     ADD HL,DE
 DRAW_ROW_ADDRESS_DONE:
     RET
+;; Not used: clears B cells.
+;; In: HL = the first
+;; Keeps: HL
+CLEAR_CELLS:
     PUSH HL
 CLEAR_CELLS_NEXT:
     LD [HL],$00
@@ -14429,40 +14545,126 @@ SHOW_FRAME:
     CALL RUN_DRAW_LIST
     JP SHOW_SCREEN
 DIRECTORY_FRAME_LIST:
-    .byte $03, $81, $74, $00, $00, $18, $02, $01, $39, $75, $18, $00, $08, $0C, $01, $B1
-    .byte $74, $78, $00, $08, $01, $02, $B9, $74, $00, $02, $18, $11, $01, $D1, $74, $F0
-    .byte $02, $08, $01, $02, $D9, $74, $F0, $03, $08, $10, $03, $E1, $74, $00, $13, $18
-    .byte $02, $01, $11, $75, $F0, $13, $08, $01, $01, $09, $75, $18, $14, $08, $16, $01
-    .byte $19, $75, $C8, $14, $20, $01, $03, $41, $75, $00, $20, $18, $02, $01, $71, $75
-    .byte $18, $20, $08, $1D, $01, $71, $75, $80, $21, $08, $10, $02, $79, $75, $00, $22
-    .byte $18, $12, $02, $91, $75, $F0, $22, $10, $13, $01, $79, $75, $00, $34, $10, $01
-    .byte $01, $A1, $75, $10, $34, $08, $1C, $01, $A9, $75, $30, $23, $08, $09, $01, $A9
-    .byte $75, $88, $23, $08, $09, $01, $A9, $75, $30, $25, $08, $09, $01, $A9, $75, $88
-    .byte $25, $08, $09, $01, $A9, $75, $30, $27, $08, $09, $01, $A9, $75, $88, $27, $08
-    .byte $09, $01, $A9, $75, $30, $29, $08, $09, $01, $A9, $75, $88, $29, $08, $09, $01
-    .byte $A9, $75, $30, $2B, $08, $09, $01, $A9, $75, $88, $2B, $08, $09, $01, $A9, $75
-    .byte $30, $2D, $08, $09, $01, $A9, $75, $88, $2D, $08, $09, $01, $A9, $75, $30, $2F
-    .byte $08, $09, $01, $A9, $75, $88, $2F, $08, $09, $01, $A9, $75, $30, $31, $08, $09
-    .byte $01, $A9, $75, $88, $31, $08, $09, $00, $00, $00, $00, $00, $00, $00, $00, $00
-    .byte $00, $00, $00, $00, $00, $00, $03, $07, $00, $00, $00, $00, $00, $01, $03, $07
-    .byte $07, $0F, $0F, $0F, $0F, $0F, $0F, $0F, $F0, $F0, $F0, $F0, $F0, $F0, $F0, $F0
-    .byte $0F, $0F, $0F, $0F, $0F, $0F, $0F, $0F, $00, $00, $00, $00, $F0, $F8, $FC, $FE
+    .byte $03
+    .word DIRECTORY_FRAME_LIST_PATTERNS, $0000
+    .byte $18, $02
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $B8, $0018
+    .byte $08, $0C
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $30, $0078
+    .byte $08, $01
+    .byte $02
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $38, $0200
+    .byte $18, $11
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $50, $02F0
+    .byte $08, $01
+    .byte $02
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $58, $03F0
+    .byte $08, $10
+    .byte $03
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $60, $1300
+    .byte $18, $02
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $90, $13F0
+    .byte $08, $01
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $88, $1418
+    .byte $08, $16
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $98, $14C8
+    .byte $20, $01
+    .byte $03
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $C0, $2000
+    .byte $18, $02
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $F0, $2018
+    .byte $08, $1D
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $F0, $2180
+    .byte $08, $10
+    .byte $02
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $F8, $2200
+    .byte $18, $12
+    .byte $02
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $110, $22F0
+    .byte $10, $13
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $F8, $3400
+    .byte $10, $01
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $120, $3410
+    .byte $08, $1C
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2330
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2388
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2530
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2588
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2730
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2788
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2930
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2988
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2B30
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2B88
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2D30
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2D88
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2F30
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $2F88
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $3130
+    .byte $08, $09
+    .byte $01
+    .word DIRECTORY_FRAME_LIST_PATTERNS + $128, $3188
+    .byte $08, $09
+    .byte 0
+DIRECTORY_FRAME_LIST_PATTERNS:
+    .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $07
+    .byte $00, $00, $00, $00, $00, $01, $03, $07, $07, $0F, $0F, $0F, $0F, $0F, $0F, $0F
+    .byte $F0, $F0, $F0, $F0, $F0, $F0, $F0, $F0, $0F, $0F, $0F, $0F, $0F, $0F, $0F, $0F
+    .byte $00, $00, $00, $00, $F0, $F8, $FC, $FE, $0F, $0F, $0F, $0F, $0F, $0F, $0F, $0F
+    .byte $F0, $F0, $F0, $F0, $F0, $F0, $F0, $F0, $0F, $0F, $0F, $0F, $0F, $0F, $0F, $0F
+    .byte $80, $C0, $C0, $C0, $C0, $C0, $C0, $C0, $C0, $C0, $C0, $C0, $C0, $C0, $C0, $C0
     .byte $0F, $0F, $0F, $0F, $0F, $0F, $0F, $0F, $F0, $F0, $F0, $F0, $F0, $F0, $F0, $F0
-    .byte $0F, $0F, $0F, $0F, $0F, $0F, $0F, $0F, $80, $C0, $C0, $C0, $C0, $C0, $C0, $C0
-    .byte $C0, $C0, $C0, $C0, $C0, $C0, $C0, $C0, $0F, $0F, $0F, $0F, $0F, $0F, $0F, $0F
-    .byte $F0, $F0, $F0, $F0, $F0, $F0, $F0, $F0, $0F, $0F, $0F, $0F, $0F, $0F, $07, $03
-    .byte $0F, $0F, $07, $03, $00, $00, $FF, $FF, $F8, $FC, $FF, $FF, $00, $00, $FF, $FF
-    .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $C0, $C0, $C0, $C0, $C0, $C0, $C0, $80
-    .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FE, $FF, $FF, $FF, $FF, $FF, $FE, $00, $00
-    .byte $FF, $FF, $FF, $FE, $00, $00, $00, $00, $FF, $FE, $00, $00, $00, $00, $00, $00
-    .byte $00, $00, $00, $00, $FF, $FF, $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00
-    .byte $00, $00, $00, $00, $00, $00, $E0, $E0, $00, $00, $00, $00, $00, $F0, $FE, $FE
-    .byte $10, $10, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E
-    .byte $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $F0, $F0, $F0, $F0, $F0, $F0, $F0, $F0
-    .byte $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E
-    .byte $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $F0, $F0, $F0, $F0, $F0, $F0, $F0, $F0
-    .byte $00, $00, $00, $00, $00, $00, $00, $00, $E0, $E0, $10, $10, $E0, $E0, $10, $10
-    .byte $10, $10, $10, $10, $10, $10, $10, $10
+    .byte $0F, $0F, $0F, $0F, $0F, $0F, $07, $03, $0F, $0F, $07, $03, $00, $00, $FF, $FF
+    .byte $F8, $FC, $FF, $FF, $00, $00, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+    .byte $C0, $C0, $C0, $C0, $C0, $C0, $C0, $80, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FE
+    .byte $FF, $FF, $FF, $FF, $FF, $FE, $00, $00, $FF, $FF, $FF, $FE, $00, $00, $00, $00
+    .byte $FF, $FE, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $FF, $FF, $FF, $FF
+    .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $E0, $E0
+    .byte $00, $00, $00, $00, $00, $F0, $FE, $FE, $10, $10, $1E, $1E, $1E, $1E, $1E, $1E
+    .byte $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE
+    .byte $F0, $F0, $F0, $F0, $F0, $F0, $F0, $F0, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E
+    .byte $1E, $1E, $1E, $1E, $1E, $1E, $1E, $1E, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE
+    .byte $F0, $F0, $F0, $F0, $F0, $F0, $F0, $F0, $00, $00, $00, $00, $00, $00, $00, $00
+    .byte $E0, $E0, $10, $10, $E0, $E0, $10, $10, $10, $10, $10, $10, $10, $10, $10, $10
 ;; Draws a list of 7-byte entries into video RAM, up to a 0: a kind, the source, the video RAM address, the length
 ;; and the count. Kind 1 writes the source again each length on, kind 2 again each $100 on, and kind 3 writes the
 ;; source's next bytes each $100 on.

@@ -34,7 +34,7 @@ manual and the schematics.
 | --- | --- |
 | Processor | A microcoded engine of 74181 ALUs and TTL: a 16-bit ALU, a shifter, the T and L registers (L latches the ALU output), 32 R registers, the constant ROM, IR, MAR and MD. A microinstruction takes one cycle of about 170 ns (MAME: 29.4912 MHz over 5, 5.898 MHz). |
 | Microinstructions | 32 bits: RSEL (5, the R register), ALUF (4, the ALU function, through a PROM on the Alto II), BS (3, the bus source), F1 and F2 (4 each, special functions), LOADT, LOADL, and NEXT (10, the next address). There is no program counter: each instruction names its successor, and branch functions (F2's `BUS=0`, `SH<0`, `SH=0`, `ALUCY`, the emulator's `IDISP`, the disk's and Ethernet's) OR bits into NEXT. F1 and F2 values from octal 10 up mean different things in each task. |
-| Tasks | Sixteen, each with its own microprogram counter; the highest-numbered task asking to run takes the next cycle, but only after the running task's microinstruction has `TASK` in it, so microcode gives up the processor every few instructions. As ContrAlto numbers them, options included: 0 emulator, 1 Orbit (the printer's raster engine), 3 Trident output, 4 disk sector, 7 Ethernet, 8 memory refresh, 9 display word, 10 cursor, 11 display horizontal, 12 display vertical, 13 parity, 14 disk word, 15 Trident input (MAME's agree for 0, 4 and 7-14 and leave 1, 3 and 15 unused). A task's hardware sets its wakeup; its microcode clears it with `BLOCK`. At reset each task starts at the microaddress of its number. |
+| Tasks | Sixteen, each with its own microprogram counter; the highest-numbered task asking to run takes the next cycle, but only after the running task's microinstruction has `TASK` in it, so microcode gives up the processor every few instructions. As ContrAlto numbers them: 0 emulator, 1 Orbit (an option, the printer's raster engine), 3 Trident output (an option), 4 disk sector, 7 Ethernet, 8 memory refresh, 9 display word, 10 cursor, 11 display horizontal, 12 display vertical, 13 parity, 14 disk word, 15 Trident input (an option) (MAME's agree for 0, 4 and 7-14 and leave 1, 3 and 15 unused). A task's hardware sets its wakeup; its microcode clears it with `BLOCK`. At reset each task starts at the microaddress of its number. |
 | Control store | The Alto I has 1K words of microcode ROM and 1K of RAM. The Alto II has ROM0 (1K, the standard microcode) and either a 1K RAM, a second 1K ROM (ROM1, usually the Mesa emulator) with the RAM, or 3K of RAM; MAME and ContrAlto call these the 1K ROM, 2K ROM and 3K RAM configurations. Microcode moves between banks with `SWMODE`; the emulator's `JMPRAM`, `RDRAM` and `WRTRAM` instructions load and run RAM microcode, which Smalltalk, the Trident controller and some games use. The RAM configurations also bring S registers, 32 to a bank (ContrAlto keeps eight banks). |
 | Constant ROM | 256 16-bit constants, addressed by RSEL and BS together, gated to the bus by F1 = 7, F2 = 7 or BS > 4; with BS > 4 another source is on the bus too, and the bus ANDs them, so those constants serve as masks, chiefly for the mouse and display sources. The microassembler built it: each constant a source used was given a place. |
 | Memory | 16-bit words, word-addressed. 64K words on the Alto II; the XM (extended memory) Alto II has up to four 64K banks, chosen per task by bank registers at `177740`-`177757` (octal, as all Alto addresses are; ContrAlto's address, which phase 0 checks against MAME's). `177000`-`177777` is the I/O page, not memory. A reference starts with `MAR<-`; counting that microinstruction as the first cycle, on the Alto II a store's MD is written in the third or fourth and a fetch's read in the fifth or sixth (ContrAlto's model), and a task that asks too soon is held. The display reads two words at once. The Alto II stores each 32-bit double word with 6 Hamming code bits and a parity bit, corrects single-bit errors and wakes the parity task on others. |
@@ -118,8 +118,10 @@ Jeremy's rule: nothing ported may need a change to Retrocore's MIT license. Each
    before the machine runs at all, not in a late phase as with the Adam's and the TI-99's ROMs. Phase 2 builds a
    microassembler, ROM0's source and the sources of the PROMs the engine reads (the constants, the emulator's
    dispatch, task priority, the ALU and the 2K ROM's bank control), and from phase 3 the machine runs only what
-   those build; the dumps check them. The display, memory and Ethernet PROMs are logic the machine models in code,
-   as ContrAlto does, until phase 6 gives them sources too, so no phase needs a dump to run.
+   those build; the dumps check them. Until phase 4 gives ROM1 its source, the machine runs the 1K ROM configuration
+   (ROM0 and the RAM), and the 2K ROM becomes its default then. The Ethernet PROMs are logic the machine models in
+   code, as ContrAlto does, until phase 5 gives them sources, and the display, memory and 3K RAM PROMs until phase 6,
+   so no phase needs a dump to run.
    - **The microassembler.** Mu, Xerox's microassembler, has its own notation: a statement is the microinstruction's
      operations (`L<- MD`, `T<- 177400`, `MAR<- L<- DASTART+1`), its functions (`TASK`, `BUS=0`) and its successor
      (`:label`), with `!` predefinitions that place dispatch targets at aligned addresses and `$` symbols for
@@ -221,10 +223,10 @@ boot page is read.
 ### 1. The engine
 
 - The microinstruction format and the F1, F2 and BS values as data, with each task's own values.
-- The engine: task priority and switching at `TASK`, wakeups, `BLOCK`, the R and S registers, the ALU through the
-  ALUF PROM's mapping, the shifter with its masks and the emulator's magic shifts, the constant ROM, NEXT's branch
-  modifiers, the control store's banks with `SWMODE` and RAM reads and writes, and the memory reference's timing with
-  the XM's banks.
+- The engine: task priority and switching at `TASK`, wakeups, `BLOCK`, the R and S registers, the ALU through the ALUF
+  PROM's mapping (taken from the hardware manual's table until phase 2 builds the PROM), the shifter with its masks and
+  the emulator's magic shifts, the constant ROM, NEXT's branch modifiers, the control store's banks with `SWMODE` and
+  RAM reads and writes, and the memory reference's timing with the XM's banks.
 - The SingleStepTests-format suite generated from ContrAlto 2's engine, and the hardware manual's tables.
 - The debug view and the microcode disassembler, reading Xerox's dumps with the PROMs present.
 
@@ -236,7 +238,7 @@ boot page is read.
   the dumps present (and to a committed SHA-256 without), with the constant ROM built beside it, documented as the
   maintained style documents a ROM: each task's microcode, the emulator's instructions, the boot.
 - The constant, dispatch (`2kctl.u3`), task priority (`2kctl.u38`), ALU (`alu.a10`) and 2K ROM control (`2kctl.u76`)
-  PROMs as sources, byte-identical, so the engine needs no dump.
+  PROMs as sources, byte-identical, so the engine runs without dumps; the dumps check them.
 - The emulator's instruction set: ISA description, disassembler and assembler.
 
 ### 3. The machine

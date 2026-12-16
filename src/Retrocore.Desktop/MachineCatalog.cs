@@ -83,6 +83,13 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_colecoSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
+    // The Adam's memory expander in the right expansion slot, and its sound.
+    private static readonly MachineChoice s_adamExpander = new("memoryExpander", "Memory expander",
+    [
+        new("64K memory expander", Value: true, "128 KB in all, as MAME's Adam has"),
+        new("None", Value: false, "The Adam's own 64 KB"),
+    ], Default: true);
+
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
@@ -389,7 +396,7 @@ internal static class MachineCatalog
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
         new("adam", "Coleco Adam",
             "Z80 at 3.58 MHz, 64 KB, the TMS9928A's 256x192 screen, the SN76489A, a keyboard and SmartWriter",
-            Options(("machine", "adam")), [s_adamSound]),
+            Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];

@@ -2157,6 +2157,11 @@
                 "type": "string",
                 "description": "Coleco Adam: a .ddp Digital Data Pack image in the second Data Pack drive."
               },
+              "memoryExpander": {
+                "type": "boolean",
+                "default": true,
+                "description": "Coleco Adam: the 64K memory expander in the right expansion slot, which the memory map register's expansion RAM settings reach. On by default, as in MAME's Adam."
+              },
               "cassette1": {
                 "type": "string",
                 "description": "PET: a .tap, .wav, .prg or .t64 tape in the built-in Datasette, cassette #1, with PLAY down."

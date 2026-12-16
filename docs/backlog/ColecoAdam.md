@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 to 5 are built, and phase 6 is under way. The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 6 are built, and phase 7 is next. The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
@@ -98,7 +98,7 @@ All but the PAL OS7 are in MAME's `adam` set and its devices' sets; none may be 
 
 A new project, `Retrocore.Machines.Coleco`, with `ColecoVisionMachine`, `AdamMachine`, `ColecoBus` (the ColecoVision's
 map) and `AdamBus` (the MIOC's map), `ColecoControllers`, `ColecoCartridge`, `AdamNet` (the line), `AdamMasterPins`,
-`AdamKeyboard`, `AdamPrinter`, `AdamDataPack` and `AdamDiskDrive`, and `AdamMemoryExpander`.
+`AdamKeyboard`, `AdamPrinter`, `AdamDataPack` and `AdamDiskDrive`, and the memory expander (built into `AdamBus`).
 
 What it reuses:
 
@@ -322,7 +322,12 @@ toggles its switch, and the platen never reaches its detent, so the firmware sto
 switch at place 5, the carriage two steps a column with the left margin switch at column 1, the platen a half line
 from detent to detent (a line feed is two), and the hammer typing the petal at the carriage. The firmware's self-test
 types its line, and SmartWriter's PRINT types the document; the hosts take the page as text through `printer`'s
-Record. CP/M 2.2 v1.50's list device is I/O port `$40`, not the printer. Next: the memory expander.
+Record. CP/M 2.2 v1.50's list device is I/O port `$40`, not the printer.
+Built 2026-12-16 (phase 6, fifth part; phase 6 done): the 64 KB memory expander, as MAME's `bus/adam/ram.cpp`: in
+`AdamBus`, there by default as in MAME's Adam (launch option `memoryExpander`, a choice in Start Machine and the Desktop), the
+memory map register's expansion RAM settings reach its RAM at the same address (the lower 32K its lower half, the
+upper its upper half; in game mode the upper setting is still the cartridge's), and the master's DMA reaches only
+the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: phase 7, the ROM sources.
 
 ### 3. The 6801
 

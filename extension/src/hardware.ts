@@ -130,7 +130,8 @@ const fingerprintedOptions = [
 /** The hardware options added since, which a fingerprint names only when a launch gives them. */
 const addedHardwareOptions = [
     "roms", "cartridge", "cartridgeUltimax", "gime", "serialCable", "serialBaud", "rs232Pak", "multiPak",
-    "rightCartridge", "basicCartridge", "superGameModule", "rollerController", "dataPack1", "dataPack2"
+    "rightCartridge", "basicCartridge", "superGameModule", "rollerController", "dataPack1", "dataPack2",
+    "memoryExpander"
 ] as const;
 
 /**

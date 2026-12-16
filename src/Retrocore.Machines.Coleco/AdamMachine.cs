@@ -11,8 +11,8 @@ namespace Retrocore.Machines.Coleco;
 /// <summary>
 ///  The Coleco Adam (1983): the ColecoVision's Z80, video display processor and sound chip with 64K of RAM, SmartWriter
 ///  and EOS in ROM, and ADAMnet, a serial network of 6801s: the master on the board, which moves the Z80's requests to
-///  the devices and their data into its RAM by DMA, and a 6801 in each device. This has the keyboard and, with its
-///  ROM, the Digital Data Pack drive.
+///  the devices and their data into its RAM by DMA, and a 6801 in each device. This has the keyboard, the 64K memory
+///  expander and, with their ROMs, the Digital Data Pack drive, the disk drives and the printer.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,10 +22,10 @@ namespace Retrocore.Machines.Coleco;
 ///   <see cref="BusRequests"/> is off, as MAME has it.
 ///  </para>
 ///  <para>
-///   Follows MAME 0.289's <c>adam.cpp</c>, <c>adamnet.cpp</c> and <c>kb.cpp</c> (BSD-3-Clause, copyright holder
-///   Curt Coder), whose license THIRD-PARTY-NOTICES carries: as there, the Z80 gets no wait states (MAME leaves the
-///   sound chip's READY unconnected on the Adam) and the network's devices reset on the ADAMnet port's falling
-///   bit 0.
+///   Follows MAME 0.289's <c>adam.cpp</c>, <c>adamnet.cpp</c>, <c>kb.cpp</c> and <c>bus/adam/ram.cpp</c>
+///   (BSD-3-Clause, copyright holder Curt Coder), whose license THIRD-PARTY-NOTICES carries: as there, the Z80 gets no
+///   wait states (MAME leaves the sound chip's READY unconnected on the Adam), the network's devices reset on the
+///   ADAMnet port's falling bit 0, and the master's DMA reaches the board's RAM, never the expander's.
 ///  </para>
 /// </remarks>
 public sealed class AdamMachine
@@ -44,11 +44,14 @@ public sealed class AdamMachine
     ///  Creates the machine, powered on.
     /// </summary>
     /// <param name="roms">The ROMs.</param>
+    /// <param name="memoryExpander">
+    ///  Whether the 64K memory expander is in the right expansion slot, as MAME's Adam has it by default.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
-    public AdamMachine(AdamRoms roms)
+    public AdamMachine(AdamRoms roms, bool memoryExpander = true)
     {
         ArgumentNullException.ThrowIfNull(roms);
-        Bus = new(roms);
+        Bus = new(roms, memoryExpander);
         Processor = new(Bus);
         Bus.Reset(game: false);
         List<IDevice> devices = [.. Bus.DataPack?.Drives ?? []];
@@ -265,7 +268,8 @@ public sealed class AdamMachine
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(uint address) => Bus.AreaAt((ushort)address) == AdamMemoryArea.Ram;
+    bool IMemoryInspection.CanPoke(uint address) =>
+        Bus.AreaAt((ushort)address) is AdamMemoryArea.Ram or AdamMemoryArea.ExpanderRam;
 
     /// <inheritdoc/>
     void IMemoryInspection.Poke(uint address, byte value)
@@ -280,7 +284,7 @@ public sealed class AdamMachine
 
     private static MemoryKind Kind(AdamMemoryArea area) => area switch
     {
-        AdamMemoryArea.Ram => MemoryKind.Ram,
+        AdamMemoryArea.Ram or AdamMemoryArea.ExpanderRam => MemoryKind.Ram,
         AdamMemoryArea.Expansion => MemoryKind.None,
         _ => MemoryKind.Rom
     };

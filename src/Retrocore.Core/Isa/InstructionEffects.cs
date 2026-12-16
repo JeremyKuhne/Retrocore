@@ -27,15 +27,15 @@ namespace Retrocore.Isa;
 public readonly record struct InstructionEffects
 {
     /// <summary>
-    ///  Gets whether the description says what the encoding does; when false, every other property is empty and
-    ///  means nothing.
+    ///  Gets whether the effects are known. When false, only <see cref="DependsOnPostbyte"/> may identify the
+    ///  missing information.
     /// </summary>
     public bool IsKnown { get; init; }
 
     /// <summary>
     ///  Gets whether a postbyte names some of the registers, as the MC6809's <c>PSHS</c>, <c>TFR</c> and indexed
     ///  modes do, and these effects, from <see cref="InstructionSet.Effects(int)"/> without it, leave them out;
-    ///  <see cref="InstructionSet.Effects(int, byte)"/> adds them.
+    ///  <see cref="InstructionSet.Effects(int, byte)"/> adds them when the codec supplies them.
     /// </summary>
     public bool DependsOnPostbyte { get; init; }
 

@@ -369,22 +369,22 @@ public sealed partial class InstructionSet
     /// <param name="postbyte">The byte after the opcode; ignored where the encoding has none.</param>
     /// <returns>
     ///  The effects; the same as <see cref="Effects(int)"/> unless
-    ///  <see cref="InstructionEffects.DependsOnPostbyte"/>, which stays set to say the postbyte was taken in.
+    ///  <see cref="InstructionEffects.DependsOnPostbyte"/> is set. If the codec cannot supply the decoded effects,
+    ///  they are unknown.
     /// </returns>
     public InstructionEffects Effects(int encoding, byte postbyte)
     {
         ref readonly InstructionEffects effects = ref Effects(encoding);
-        if (!effects.DependsOnPostbyte || _postbyteArray is not { } rules || _postbyteTables is not { } tables)
+        if (!effects.DependsOnPostbyte) { return effects; }
+        if (_postbyteArray is not { } rules
+            || _postbyteTables is not { } tables
+            || tables[(int)rules[encoding].Kind] is not { Length: > 0 } table
+            || table[postbyte] is not { } field)
         {
-            return effects;
+            return new InstructionEffects { DependsOnPostbyte = true };
         }
 
         PostbyteRule rule = rules[encoding];
-        if (tables[(int)rule.Kind] is not { Length: > 0 } table || table[postbyte] is not { } field)
-        {
-            return effects;
-        }
-
         uint read = field.AddressRead, written = field.AddressWritten, may = 0;
         if ((rule.ReadSlots & 1) != 0) { read |= field.First; }
         if ((rule.ReadSlots & 2) != 0) { read |= field.Second; }
@@ -458,12 +458,10 @@ public sealed partial class InstructionSet
     /// <param name="kind">The field kind.</param>
     /// <param name="codec">The set's codec.</param>
     /// <param name="map">The set's effect registers and aliases.</param>
-    /// <returns>Whether the codec describes the kind's effects.</returns>
-    private bool PostbyteTable(OperandFieldKind kind, PostbyteCodec codec, EffectRegisterMap map)
+    private void BuildPostbyteTable(OperandFieldKind kind, PostbyteCodec codec, EffectRegisterMap map)
     {
         PostbyteEffects?[]?[] tables = _postbyteTables ??= new PostbyteEffects?[]?[(int)OperandFieldKind.UserStackMask + 8];
-        if ((uint)kind >= (uint)tables.Length) { return false; }
-        if (tables[(int)kind] is { } existing) { return existing.Length != 0; }
+        if (tables[(int)kind] is not null) { return; }
         Func<string, uint> registers = name => map.IsUnrepresentableAlias(name)
             ? throw new FormatException(
                 $"Instruction set '{Name}': postbyte register alias '{name}' does not cover whole effect-register parts.")
@@ -481,7 +479,6 @@ public sealed partial class InstructionSet
         }
 
         tables[(int)kind] = described ? table : [];
-        return described;
     }
 
     /// <summary>

@@ -281,7 +281,7 @@ internal sealed class AnalysisRoutineEngine
             InstructionEffects effects = instruction.Effects;
             if (!effects.IsKnown)
             {
-                Stop("its instruction effects are unavailable", pc, stack: flow == DisassemblyFlow.Repeat);
+                Stop("its instruction effects are unavailable", pc, stack: effects.DependsOnPostbyte || flow == DisassemblyFlow.Repeat);
                 return;
             }
 

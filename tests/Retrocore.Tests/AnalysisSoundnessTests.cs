@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Debug.Language;
 using Retrocore.Documentation;
 using Retrocore.Isa;
 using Retrocore.Machines;
@@ -165,9 +166,52 @@ public class AnalysisSoundnessTests
     [DataRow(true, false, true)]
     public void RepeatedStoresDoNotPreserveTheCallersStack(bool repeats, bool writes, bool wrapper)
     {
+        IsaDescription description = AccessRoutineIsa(repeats, writes, Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
+        InstructionSet set = description.InstructionSets["Cpu"];
+        byte postbyte = wrapper ? (byte)0x64 : (byte)0x62;
+        AnalysisRoutineSummary summary = AnalyzeAccessCaller(set, wrapper, postbyte);
+
+        summary.ChangesCallerStack.Should().Be(writes);
+        summary.Returns.Should().Be(!writes);
+    }
+
+    /// <summary>
+    ///  A decoded stack-pointer postincrement with missing effects cannot certify a caller's saved frame.
+    /// </summary>
+    /// <param name="repeats">Whether the access can repeat.</param>
+    /// <param name="otherEffects">Whether the codec can describe other postbytes.</param>
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void MissingPostbyteEffectsDoNotPreserveTheCallersStack(bool repeats, bool otherEffects)
+    {
+        IsaDescription description = AccessRoutineIsa(repeats, writes: false, new SparseM6809EffectsCodec(otherEffects));
+        InstructionSet set = description.InstructionSets["Cpu"];
+        AnalysisRoutineSummary summary = AnalyzeAccessCaller(set, wrapper: true, postbyte: 0xE0);
+        summary.ChangesCallerStack.Should().BeTrue();
+        summary.Returns.Should().BeFalse();
+
+        byte[] image = [0x14, 0xE0];
+        Disassembler.TryDecode(image, 0x1000, set, out DisassembledInstruction instruction).Should().BeTrue();
+        instruction.Effects.IsKnown.Should().BeFalse();
+        InstructionDocs.FlagsOf(in instruction).Should().Be("unknown");
+        Disassembler.TryDecode([0x14, 0x84], 0x1000, set, out DisassembledInstruction other).Should().BeTrue();
+        other.Effects.IsKnown.Should().Be(otherEffects);
+
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, set));
+        AssemblyResult assembled = new Retrocore.Assembler.Assembler(description.InstructionSets)
+            .Assemble(new AssemblySource(result.ExportSource()), result.Options);
+
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    private static IsaDescription AccessRoutineIsa(bool repeats, bool writes, PostbyteCodec codec)
+    {
         string repeat = repeats ? "flow repeat ACCESS" : "";
         string access = writes ? "write" : "read";
-        InstructionSet set = IsaParser.Parse(
+        return IsaParser.Parse(
             $$"""
             [isa]
             endian big
@@ -194,16 +238,16 @@ public class AnalysisSoundnessTests
             13 RET Implied
             14 ACCESS Indexed
             """,
-            _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance).InstructionSets["Cpu"];
+            _ => codec);
+    }
 
+    private static AnalysisRoutineSummary AnalyzeAccessCaller(InstructionSet set, bool wrapper, byte postbyte)
+    {
         byte[] image = wrapper
-            ? [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x11, 0x10, 0x0A, 0x13, 0x14, 0x64, 0x13]
-            : [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x14, 0x62, 0x13];
+            ? [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x11, 0x10, 0x0A, 0x13, 0x14, postbyte, 0x13]
+            : [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x14, postbyte, 0x13];
 
-        AnalysisRoutineSummary summary = AnalyzeEffects(set, image, calleeAddress: 0x1006, nestedCalleeAddress: wrapper ? (ushort)0x100A : null);
-
-        summary.ChangesCallerStack.Should().Be(writes);
-        summary.Returns.Should().Be(!writes);
+        return AnalyzeEffects(set, image, calleeAddress: 0x1006, nestedCalleeAddress: wrapper ? (ushort)0x100A : null);
     }
 
     private static AnalysisRoutineSummary AnalyzeEffects(

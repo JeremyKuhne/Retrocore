@@ -170,15 +170,16 @@ public sealed partial class InstructionSet
 
                 // A postbyte field's registers come from the codec per decoded postbyte, an indexed one's always.
                 bool named = rule.Slots != 0 || (form.HasPostbyte && form.Field(0) == OperandFieldKind.IndexedPostbyte);
-                if (postbytes is not null && form.HasPostbyte && named)
+                if (form.HasPostbyte && named)
                 {
-                    EffectRegisterMap registers = rules.EffectRegisters
-                        ?? throw new InvalidOperationException("Postbyte effects require an effect register map.");
-
-                    if (set.PostbyteTable(form.Field(0), postbytes, registers))
+                    effects = effects with { DependsOnPostbyte = true };
+                    (set._postbyteRules ??= [])[set._encodings.Count] = rule with { Kind = form.Field(0) };
+                    if (postbytes is not null)
                     {
-                        effects = effects with { DependsOnPostbyte = true };
-                        (set._postbyteRules ??= [])[set._encodings.Count] = rule with { Kind = form.Field(0) };
+                        EffectRegisterMap registers = rules.EffectRegisters
+                            ?? throw new InvalidOperationException("Postbyte effects require an effect register map.");
+
+                        set.BuildPostbyteTable(form.Field(0), postbytes, registers);
                     }
                 }
             }

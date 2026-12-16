@@ -1381,7 +1381,7 @@ SET_FILE_DONE:
 ;; MAKE_FILE's code: makes file HL on device A, BC:DE bytes long: its blocks are the bytes / 1024 + 1. It takes
 ;; the first deleted entry with enough blocks (all of them), or else cuts the blocks from the start of BLOCKS LEFT's,
 ;; whose entry moves one place on. In block 1 the volume's entry counts as deleted when its attribute's bit 2 is set
-;; (the directory's block count with bit 7 set, so for 4-7 or 12-15 blocks), so a file can be made over it. A size
+;; (the directory's block count with bit 7 set, as for 4-7 or 12-15 blocks), so a file can be made over it. A size
 ;; of 0 takes all the free blocks, without checking that the name is new. It works in the first FCB, whose buffer
 ;; holds the directory's blocks; USER_BUF is the high word of the blocks.
 ;; In: A = the device, HL = the name (ending with ETX), DE = the size in bytes' low word, BC = its high word

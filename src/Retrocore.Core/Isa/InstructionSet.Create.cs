@@ -151,6 +151,12 @@ public sealed partial class InstructionSet
             uint? target = null;
             if (rules.Targets.TryGetValue(specificKey, out var selected) || rules.Targets.TryGetValue(entry.Instruction, out selected))
             {
+                if (form.FieldCount != 0)
+                {
+                    throw new FormatException(
+                        $"Line {selected.Line}: A fixed target requires an operand-free encoding, but instruction set '{name}' selects {entry.Instruction} {form.Name}.");
+                }
+
                 IsaRules.ValidateAddress(selected, set.AddressBits, name);
                 target = selected.Address;
             }

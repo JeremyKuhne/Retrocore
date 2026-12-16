@@ -419,11 +419,13 @@ public readonly struct DisassembledInstruction
         }
 
         OperandForm form = Form;
+        if (form.FieldCount == 0) { return Encoding.FixedTarget & InstructionSet.AddressMask; }
+
         int firstField = form.Role == OperandRole.Pointer ? 1 : 0;
         int relative = RelativeTargetField(form, firstField);
         if (relative < 0)
         {
-            return (AbsoluteTarget(form, firstField, out targetField) ?? Encoding.FixedTarget) & InstructionSet.AddressMask;
+            return AbsoluteTarget(form, firstField, out targetField) & InstructionSet.AddressMask;
         }
 
         uint address = Field(relative);

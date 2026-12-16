@@ -390,6 +390,51 @@ public class IsaDescriptionTests
     }
 
     /// <summary>
+    ///  An implied target cannot become a fallback for an unresolved operand in a derived set.
+    /// </summary>
+    /// <param name="selector">The mnemonic or mnemonic/form that declares the fixed target.</param>
+    /// <param name="valid">Whether only the implied form selects the fixed target.</param>
+    [TestMethod]
+    [DataRow("GO", false)]
+    [DataRow("GO:Near", false)]
+    [DataRow("GO:Implied", true)]
+    public void FixedTargetsRequireOperandFreeEncodings(string selector, bool valid)
+    {
+        string text = $$"""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            flow jump GO
+            target {{selector}} 121006
+            [forms]
+            Implied ""
+            Near "{}" fields=word memory bank=dbr
+            [Parent]
+            10 GO Implied
+            20 NOP Implied
+            [Child : Parent]
+            10 GO Near
+            """;
+
+        if (!valid)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("Line 5:*fixed target*operand-free*'Child'*");
+            return;
+        }
+
+        IsaDescription description = IsaParser.Parse(text);
+        byte[] image = [0x10, 0x09, 0x10, 0x20, 0x20, 0x20, 0x20];
+        DisassemblyResult parent = Disassembler.Analyze(new(image, 0x121000, description.InstructionSets["Parent"]));
+        parent.Instructions.Select(instruction => instruction.Address).Should().Equal(0x121000u, 0x121006u);
+        parent.References.Should().Equal(new DisassemblyReference(0x121000, 0x121006, DisassemblyReferenceKind.Jump));
+
+        DisassemblyResult child = Disassembler.Analyze(new(image, 0x121000, description.InstructionSets["Child"]));
+        child.Instructions.Should().ContainSingle().Which.DirectTarget.Should().BeNull();
+        child.References.Should().BeEmpty();
+    }
+
+    /// <summary>
     ///  Supplied mode bits neither change flat opcodes nor replace extension words or postbytes.
     /// </summary>
     [TestMethod]

@@ -304,6 +304,82 @@ public class InstructionEffectsTests
     }
 
     /// <summary>
+    ///  A count that an undecoded postbyte gives is unknown, while the decoded postbyte and the other direction's
+    ///  fixed count stay known.
+    /// </summary>
+    /// <param name="opcode">PSHS or PULS.</param>
+    [TestMethod]
+    [DataRow((byte)0x34)]
+    [DataRow((byte)0x35)]
+    public void PostbyteStackCountsAreUnknownUntilDecoded(byte opcode)
+    {
+        InstructionSet set = Retrocore.Cpu.M6809.M6809Isa.InstructionSet;
+        set.TryDecode([opcode, 0x80], out int encoding, out _).Should().BeTrue();
+        InstructionEffects undecoded = set.Effects(encoding);
+        InstructionEffects decoded = set.Effects(encoding, 0x80);
+        bool push = opcode == 0x34;
+        (push ? undecoded.BytesPushed(state: default) : undecoded.BytesPulled(state: default)).Should().BeNull();
+        (push ? undecoded.BytesPulled(state: default) : undecoded.BytesPushed(state: default)).Should().Be(0);
+        (push ? decoded.BytesPushed(state: default) : decoded.BytesPulled(state: default)).Should().Be(2);
+        (push ? decoded.BytesPulled(state: default) : decoded.BytesPushed(state: default)).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  An alias of exactly one effect register works in copies and as a named stack, as it does in reads.
+    /// </summary>
+    [TestMethod]
+    public void SingleRegisterAliasesWorkInCopiesAndNamedStacks()
+    {
+        IsaDescription description = IsaParser.Parse(AliasCopies("copies X=Acc", "push Stack 1"));
+        InstructionSet set = description.InstructionSets["Cpu"];
+        InstructionEffects move = Effects(set, 0x10);
+        move.CopyCount.Should().Be(1);
+        move.GetCopy(0, out int destination, out int source);
+        (1u << destination, 1u << source).Should().Be((description.RegisterMask("X"), description.RegisterMask("A")));
+        InstructionEffects push = Effects(set, 0x11);
+        (1u << push.StackRegister).Should().Be(description.RegisterMask("S"));
+        push.BytesPushed(state: default).Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A copy or named stack still needs exactly one representable effect register.
+    /// </summary>
+    /// <param name="copy">The copies clause.</param>
+    /// <param name="stack">The push clause.</param>
+    /// <param name="message">The expected diagnostic.</param>
+    [TestMethod]
+    [DataRow("copies X=Missing", "push Stack 1", "*copies Register=Register*")]
+    [DataRow("copies X=Word", "push Stack 1", "*copies Register=Register*")]
+    [DataRow("copies X=Middle", "push Stack 1", "*alias 'Middle' does not cover whole effect-register parts*")]
+    [DataRow("copies X=Acc", "push Word 1", "*'Word' is not a stack register*")]
+    public void CopiesAndNamedStacksRejectAliasesOfOtherThanOneRegister(string copy, string stack, string message)
+    {
+        Action parse = () => IsaParser.Parse(AliasCopies(copy, stack));
+        parse.Should().Throw<FormatException>().WithMessage(message);
+    }
+
+    private static string AliasCopies(string copy, string stack) => $"""
+        [isa]
+        literal-forms
+        registers A:16 X:16 S:16 W:16 P:8
+        flags P Z=1
+        register-alias Acc A 0 16
+        register-alias Stack S 0 16
+        register-alias Lo W 0 8
+        register-alias Hi W 8 8
+        register-alias Word W 0 16
+        register-alias Middle W 4 8
+        parts W=Lo,Hi
+        effects MOVE reads A writes X {copy}
+        effects PUSH reads S writes S {stack}
+        [forms]
+        Implied ""
+        [Cpu]
+        10 MOVE Implied
+        11 PUSH Implied
+        """;
+
+    /// <summary>
     ///  An <c>effects in Set</c> line wins over the description's in that set and the sets built on it.
     /// </summary>
     [TestMethod]

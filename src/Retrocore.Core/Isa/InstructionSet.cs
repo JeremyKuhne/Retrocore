@@ -410,7 +410,12 @@ public sealed partial class InstructionSet
             if (to >= 0 && from >= 0 && to != from && Width(to) == Width(from)) { named = named.WithCopy(to, from); }
         }
 
-        return Combine(effects, named);
+        InstructionEffects combined = Combine(effects, named);
+
+        // The postbyte now gives the counts it was waiting on.
+        return combined with { PushWidth = Decoded(combined.PushWidth), PullWidth = Decoded(combined.PullWidth) };
+
+        static IsaStateWidth Decoded(IsaStateWidth width) => width == IsaStateWidth.Postbyte ? IsaStateWidth.Fixed : width;
     }
 
     // A register's width in bits, by its bit in the effects' registers; a part the registers line lacks is 8.

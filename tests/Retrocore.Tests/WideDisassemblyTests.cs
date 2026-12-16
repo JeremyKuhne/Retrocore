@@ -208,6 +208,73 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  Pointer bank metadata needs the pointer role, so an indirect form never becomes a direct edge.
+    /// </summary>
+    [TestMethod]
+    public void PointerBanksRequireThePointerRole()
+    {
+        const string Text = """
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            flow jump JUMP
+            [forms]
+            Indirect "({})" fields=word pointer pointer-bank=zero bank=pbr
+            [Cpu]
+            10 JUMP Indirect
+            """;
+
+        InstructionSet set = IsaParser.Parse(Text).InstructionSets["Cpu"];
+        Disassembler.TryDecode([0x10, 0x34, 0x12], 0x56FFFF, set, out DisassembledInstruction jump).Should().BeTrue();
+        jump.DirectTarget.Should().BeNull();
+        jump.ToString().Should().Be("JUMP ($1234)");
+
+        Action pointerBank = () => IsaParser.Parse(Text.Replace(" pointer pointer-bank", " pointer-bank", StringComparison.Ordinal));
+        pointerBank.Should().Throw<FormatException>().WithMessage("Line 6:*'pointer'*");
+        Action finalBank = () => IsaParser.Parse(Text.Replace("pointer pointer-bank=zero bank=pbr", "bank=pointer", StringComparison.Ordinal));
+        finalBank.Should().Throw<FormatException>().WithMessage("Line 6:*'pointer'*");
+    }
+
+    /// <summary>
+    ///  A codec computes its own targets across the whole bus, so its set cannot wrap the PC more narrowly.
+    /// </summary>
+    /// <param name="postbyte">Whether the codec is a postbyte codec rather than an extension-word codec.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void CodecBackedSetsRejectANarrowerPcWrap(bool postbyte)
+    {
+        string text = postbyte
+            ? """
+                [isa]
+                address-bits 24
+                pc-wrap-bits 16
+                flow jump JMP
+                [forms]
+                Indexed "{}" fields=indexed
+                [Cpu]
+                6E JMP Indexed
+                """
+            : """
+                [isa]
+                endian big
+                address-bits 24
+                pc-wrap-bits 16
+                [forms]
+                Branch "{}" fields=ext
+                [Cpu]
+                0110_0000_dddddddd BRA Branch $1=d:branch
+                """;
+
+        Action parse = () => IsaParser.Parse(
+            text,
+            postbyte ? _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance : null,
+            postbyte ? null : _ => PatternTestCodec.Instance);
+
+        parse.Should().Throw<FormatException>().WithMessage($"Line {(postbyte ? 3 : 4)}:*codec*'Cpu'*");
+    }
+
+    /// <summary>
     ///  Either mode-controlled field resolves only when its width is unambiguous, including after a prefix.
     /// </summary>
     [TestMethod]

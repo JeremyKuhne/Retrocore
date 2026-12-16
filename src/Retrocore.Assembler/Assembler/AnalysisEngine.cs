@@ -428,7 +428,8 @@ internal sealed class AnalysisEngine
             if (!linear
                 && instruction.Flow == DisassemblyFlow.Break
                 && !_project.StopOnBreak
-                && instruction.Mnemonic == "BRK")
+                && instruction.Mnemonic == "BRK"
+                && !HasSignatureField(instruction.Form))
             {
                 // Native BRK encodes one byte, but an interrupt return resumes after the signature byte too.
                 offset++;
@@ -436,6 +437,21 @@ internal sealed class AnalysisEngine
 
             if (!linear && !FallsThrough(instruction.Flow)) { return; }
         }
+    }
+
+    /// <summary>
+    ///  Gets whether a form decodes a signature byte as its own operand, so the instruction's size already covers it.
+    /// </summary>
+    /// <param name="form">The instruction's form.</param>
+    /// <returns>Whether any field is a signature.</returns>
+    private static bool HasSignatureField(OperandForm form)
+    {
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            if (form.Field(index) == OperandFieldKind.Signature) { return true; }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -762,7 +778,7 @@ internal sealed class AnalysisEngine
         // Each target gets one generated base name, and a numbered suffix never matches another base name,
         // so generated names can collide only with caller names.
         HashSet<string> names = new(_project.Symbols.Values, StringComparer.Ordinal);
-        string digits = $"X{_set.Description.AddressDigits}";
+        string digits = $"X{_set.AddressDigits}";
         foreach (DisassemblyReference reference in references)
         {
             if (symbols.ContainsKey(reference.Target)) { continue; }
@@ -772,7 +788,7 @@ internal sealed class AnalysisEngine
                 or DisassemblyReferenceKind.Vector ? 'L' : reference.Kind == DisassemblyReferenceKind.IndirectJump ? 'V' : 'D';
 
             string name = string.Create(
-                GeneratedNamePrefixLength + _set.Description.AddressDigits,
+                GeneratedNamePrefixLength + _set.AddressDigits,
                 (prefix, reference.Target, digits),
                 static (span, state) =>
                 {

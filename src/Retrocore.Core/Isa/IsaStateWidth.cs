@@ -27,5 +27,10 @@ internal enum IsaStateWidth : byte
     /// <summary>
     ///  E selects three bytes in emulation or four in native mode.
     /// </summary>
-    InterruptFrame
+    InterruptFrame,
+
+    /// <summary>
+    ///  An operand's register list gives the count, which is unknown until its postbyte is decoded.
+    /// </summary>
+    Postbyte
 }

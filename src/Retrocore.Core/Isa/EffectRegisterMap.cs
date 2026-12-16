@@ -91,6 +91,21 @@ internal sealed class EffectRegisterMap
         : Mask(name);
 
     /// <summary>
+    ///  Looks up a register or alias that stands for exactly one effect register.
+    /// </summary>
+    /// <param name="name">The name used by the effects.</param>
+    /// <param name="line">The effects declaration's line number.</param>
+    /// <returns>The effect register's bit, or -1 when the name is unknown or stands for none or several.</returns>
+    internal int SingleBit(string name, int line)
+    {
+        uint mask = EffectMask(name, line);
+        if (mask == 0 || (mask & (mask - 1)) != 0) { return -1; }
+        int bit = 0;
+        while ((mask >>= 1) != 0) { bit++; }
+        return bit;
+    }
+
+    /// <summary>
     ///  Gets the flags a register mask holds: every flag when it holds the flags register.
     /// </summary>
     /// <param name="mask">The register bits.</param>

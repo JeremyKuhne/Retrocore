@@ -64,6 +64,13 @@ public sealed partial class InstructionSet
 
         rules.ValidateAddresses(set.AddressBits, name, scopes);
 
+        // Codecs compute their targets across the whole bus, so they cannot honor a narrower program-bank wrap.
+        if (set.PcWrapBits < set.AddressBits && (postbytes is not null || extensions is not null))
+        {
+            throw new FormatException(
+                $"Line {rules.PcWrap?.Line}: A PC wrap narrower than address-bits {set.AddressBits} cannot use a postbyte or extension-word codec, in instruction set '{name}'.");
+        }
+
         if (set.HasEffects && set._effects is { } list) { list.Capacity = entries.Count; }
         if (rules.EffectRegisters is { FlagsRegister: >= 0 } map)
         {
@@ -313,8 +320,11 @@ public sealed partial class InstructionSet
         return combined.WithCopies(other);
     }
 
-    private static IsaStateWidth CombineWidth(IsaStateWidth first, IsaStateWidth second) =>
-        first == IsaStateWidth.Fixed ? second : second == IsaStateWidth.Fixed
-            ? first
-            : throw new FormatException("An instruction's effects cannot combine two mode-dependent counts in one direction.");
+    // Postbyte counts add, as Pushed does; a mode-dependent count can join only fixed counts.
+    private static IsaStateWidth CombineWidth(IsaStateWidth first, IsaStateWidth second) => (first, second) switch
+    {
+        (IsaStateWidth.Fixed, _) or (IsaStateWidth.Postbyte, IsaStateWidth.Postbyte) => second,
+        (_, IsaStateWidth.Fixed) => first,
+        _ => throw new FormatException("An instruction's effects cannot combine two mode-dependent counts in one direction.")
+    };
 }

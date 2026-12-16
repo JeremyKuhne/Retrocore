@@ -103,11 +103,10 @@ public static partial class IsaParser
                 bool hasFollowingCount = index + 1 < tokens.Count && !IsEffectKeyword(tokens[index + 1]);
                 if (index < tokens.Count
                     && (hasFollowingCount || StackWidth(tokens[index]) == IsaStateWidth.Fixed)
-                    && map.Mask(tokens[index]) is var named
-                    && named != 0)
+                    && map.EffectMask(tokens[index], number) != 0)
                 {
-                    own = map.Names.IndexOf(tokens[index]);
-                    if (own < 0 || named != 1u << own)
+                    own = map.SingleBit(tokens[index], number);
+                    if (own < 0)
                     {
                         throw Error(number, $"'{tokens[index]}' is not a stack register.");
                     }
@@ -124,7 +123,16 @@ public static partial class IsaParser
                 }
                 else if (index < tokens.Count && keyword is "push" or "pull" && Slot(tokens[index]) is var countSlot && countSlot != 0)
                 {
-                    if (keyword == "push") { pushSlot = countSlot; } else { pullSlot = countSlot; }
+                    if (keyword == "push")
+                    {
+                        pushSlot = countSlot;
+                        pushWidth = IsaStateWidth.Postbyte;
+                    }
+                    else
+                    {
+                        pullSlot = countSlot;
+                        pullWidth = IsaStateWidth.Postbyte;
+                    }
                 }
                 else
                 {
@@ -174,8 +182,8 @@ public static partial class IsaParser
                 for (; index < tokens.Count && !IsEffectKeyword(tokens[index]); index++)
                 {
                     string[] sides = tokens[index].Split('=');
-                    int destination = sides.Length == 2 ? CopySide(sides[0], map) : int.MinValue;
-                    int source = sides.Length == 2 ? CopySide(sides[1], map) : int.MinValue;
+                    int destination = sides.Length == 2 ? CopySide(sides[0], map, number) : int.MinValue;
+                    int source = sides.Length == 2 ? CopySide(sides[1], map, number) : int.MinValue;
                     if (destination == int.MinValue || source == int.MinValue)
                     {
                         throw Error(number, $"Expected 'copies Register=Register', a register without parts or $n each, not '{tokens[index]}'.");
@@ -461,11 +469,11 @@ public static partial class IsaParser
     }
 
     // A side of a copy: a register without parts by its bit, or an operand slot as minus its number.
-    private static int CopySide(string token, EffectRegisterMap map)
+    private static int CopySide(string token, EffectRegisterMap map, int number)
     {
         if (Slot(token) is var slot && slot != 0) { return -slot; }
-        int bit = map.Names.IndexOf(token);
-        return bit >= 0 && map.Mask(token) == 1u << bit ? bit : int.MinValue;
+        int bit = map.SingleBit(token, number);
+        return bit >= 0 ? bit : int.MinValue;
     }
 
     // Each effects line names a known set, and some encoding takes it, so a misspelling or a line every set

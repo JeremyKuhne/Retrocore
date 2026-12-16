@@ -32,12 +32,14 @@ namespace Retrocore.Isa;
 ///  </para>
 ///  <para>
 ///   <c>address-bits in Set n</c> overrides the family width for a set and its derivatives;
-///   <c>pc-wrap-bits n</c> limits PC-relative operations to the low bits of that address.
+///   <c>pc-wrap-bits n</c> limits PC-relative operations to the low bits of that address, and a set narrower than
+///   its address width cannot use a postbyte or extension-word codec.
 ///   Fields <c>m</c> and <c>x</c> require mode state for sizing; they must be the form's only field and
 ///   cannot be used with split or bit-pattern opcodes. Fields <c>long</c> and <c>signature</c> decode
 ///   as three and one bytes respectively. <c>reverse-fields</c> reverses the wire order of two byte fields.
 ///   In stack effects, <c>m</c> and <c>x</c> select register widths and <c>e</c> selects the interrupt-frame length.
-///   A form's <c>pointer-bank=</c> describes the pointer fetch separately from the final <c>bank=</c>.
+///   A form's <c>pointer-bank=</c> describes the pointer fetch separately from the final <c>bank=</c>; it and
+///   <c>bank=pointer</c> need the form's <c>pointer</c> role.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through.
 ///  </para>
 /// </remarks>
@@ -724,6 +726,11 @@ public static partial class IsaParser
         if (registerRelative && fields.Count != 1)
         {
             throw Error(number, "A register-relative form needs one offset field.");
+        }
+
+        if (role != OperandRole.Pointer && (pointerBank != IsaBankSource.None || addressBank == IsaBankSource.Pointer))
+        {
+            throw Error(number, "'pointer-bank=' and 'bank=pointer' need the 'pointer' role.");
         }
 
         foreach (string pattern in patterns)

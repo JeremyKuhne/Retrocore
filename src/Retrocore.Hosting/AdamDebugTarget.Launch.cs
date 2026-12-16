@@ -30,7 +30,8 @@ internal sealed partial class AdamDebugTarget
     ///   <c>coleco-roms/extract</c> folder (see <see cref="AdamRoms.Load"/>), with SmartWriter's revision 57. The SDK
     ///   has no source of them, so <c>roms: sdk</c> is refused, and the launch fails without the dumps. With MAME's
     ///   <c>adam_ddp</c> set too, the Adam has its Digital Data Pack drive; without it a pack is refused. With
-    ///   <c>adam_fdc</c>, it has both disk drives (as MAME's Adam does); without it a disk is refused.
+    ///   <c>adam_fdc</c>, it has both disk drives (as MAME's Adam does); without it a disk is refused. With
+    ///   <c>adam_prn</c>, it has its printer.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>

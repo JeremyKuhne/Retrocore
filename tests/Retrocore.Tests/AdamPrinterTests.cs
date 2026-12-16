@@ -14,8 +14,9 @@ namespace Retrocore.Tests;
 public class AdamPrinterTests
 {
     /// <summary>
-    ///  With the self-test switch held, the firmware homes the wheel and carriage, feeds the paper half a line and types
-    ///  its test line: an escape, which leaves a blank, then the printable characters from <c>!</c> to <c>_</c>.
+    ///  With the self-test switch held, the firmware types its test line, over and over, on the first line of the page
+    ///  (it feeds the paper half a line as it starts): an escape, which leaves a blank, then the characters from
+    ///  <c>!</c> to <c>_</c>. Ten seconds is long enough for the next line to have begun.
     /// </summary>
     [TestMethod]
     public void SelfTestTypesItsLine()
@@ -33,8 +34,8 @@ public class AdamPrinterTests
     }
 
     /// <summary>
-    ///  SmartWriter's PRINT, then its smart key VI (print the document), types what was typed at its left margin, and
-    ///  the printer's output takes it as text.
+    ///  SmartWriter's PRINT, then its smart key VI (print the document), types what was typed at SmartWriter's left
+    ///  margin, column 10, on the page's second line, and the printer's output takes it as the same text.
     /// </summary>
     [TestMethod]
     public void SmartWriterPrints()

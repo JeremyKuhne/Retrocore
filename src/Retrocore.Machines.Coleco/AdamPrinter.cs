@@ -18,9 +18,9 @@ namespace Retrocore.Machines.Coleco;
 ///   which MAME leaves out, was worked out.
 ///  </para>
 ///  <para>
-///   <see cref="Output"/> takes what the hammer types as text, a line at a time: a carriage return and line feed for
-///   each line the paper moves on before a character, spaces to its column, and a carriage return first when it is
-///   left of the last one, so a page typed over reads back with the overstrikes.
+///   <see cref="Output"/> takes what the hammer types as text, each character as it is typed: before it, a carriage
+///   return and line feed for each line the paper has moved on, a carriage return when it is at or left of the last
+///   character's column, and spaces to its column, so a page typed over reads back with the overstrikes.
 ///  </para>
 /// </remarks>
 public sealed class AdamPrinter
@@ -28,7 +28,6 @@ public sealed class AdamPrinter
     private readonly AdamPrinterPins _pins;
     private int _line;
     private int _column = 1;
-
 
     /// <summary>
     ///  Creates the printer on the network, reset.

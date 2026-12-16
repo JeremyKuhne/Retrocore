@@ -22,10 +22,11 @@ namespace Retrocore.Machines.Coleco;
 ///   carriage still, and types the petal before it where the carriage is.
 ///  </para>
 ///  <para>
-///   The petals, in the firmware's order from place 0, are the printable ASCII characters, DEL and the space; the
-///   firmware never fires the hammer at the space but for an escape, which leaves a blank. The platen's speed is a
+///   The petals, in the firmware's order from place 0, are the 96 characters from the space to DEL; the firmware
+///   never fires the hammer at the space but for an escape, which leaves a blank, and on the page a blank leaves what
+///   is under it. The platen's speed is a
 ///   guess, a half line for every <see cref="HalfLineCycles"/> E cycles it is driven, within the firmware's two-second
-///   limit. The page has a line for every two half lines, so what is typed half a line down goes on the line above.
+///   limit. The page has a line for every two half lines, counted from where the paper was put in.
 ///  </para>
 /// </remarks>
 public sealed class AdamPrinterMechanism
@@ -188,8 +189,10 @@ public sealed class AdamPrinterMechanism
         }
 
         column = Math.Max(column, 1);
-        columns[column] = Wheel[_wheel];
+        char character = Wheel[_wheel];
+        if (character != ' ' || !columns.ContainsKey(column)) { columns[column] = character; }
+
         Strikes++;
-        Struck?.Invoke(Line, column, Wheel[_wheel]);
+        Struck?.Invoke(Line, column, character);
     }
 }

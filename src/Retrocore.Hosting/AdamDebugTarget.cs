@@ -212,7 +212,8 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The Data Pack drives and the disk drives, where the Adam has them; the cartridge goes in at launch.
+    ///   The Data Pack drives, the disk drives and the printer, where the Adam has them; the cartridge goes in at
+    ///   launch.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices => _machine.Devices;

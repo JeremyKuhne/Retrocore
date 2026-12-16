@@ -13,6 +13,8 @@
 --   "cycles a b x s cc|PC: disassembly"; the Z80's are "cycles af bc de hl ix iy sp|PC: disassembly", as
 --   ColecoOracle.lua writes them.
 -- RETRO_SNAPSHOT: if set, no trace: at the end the screen is saved as a PNG to MAME's snapshot directory instead.
+-- RETRO_TYPE: text to type on the keyboard with MAME's natural keyboard, starting at the emulated second given by
+--   RETRO_TYPE_AT (default 10).
 
 local output = (os.getenv("RETRO_OUT") or "trace.log"):gsub("\\", "/")
 local finish = emu.attotime.from_double(tonumber(os.getenv("RETRO_END") or "1"))
@@ -33,7 +35,15 @@ end
 
 debugger.execution_state = "run"
 
+local text = os.getenv("RETRO_TYPE")
+local typeAt = emu.attotime.from_double(tonumber(os.getenv("RETRO_TYPE_AT") or "10"))
+
 subscription = emu.add_machine_frame_notifier(function()
+  if text ~= nil and manager.machine.time >= typeAt then
+    manager.machine.natkeyboard:post(text)
+    text = nil
+  end
+
   if manager.machine.time >= finish then
     if snapshot then
       manager.machine.video:snapshot()

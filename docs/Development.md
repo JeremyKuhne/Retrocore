@@ -185,16 +185,44 @@ Code, and normal terminals.
 | `RETROCORE_OSI_ROMS` | The Model 400's PROM images, `65A_FE00.bin`, `65V_FE00.bin`, `65V_mod2_FE00.bin`, `65A_boot_FF00.bin` and `68A2.bin` (default the external test data's `osi-roms`): `OsiRomSourceTests` compare the sources' builds with all five, and the debug host fits `65A_FE00.bin`, `65A_boot_FF00.bin` and `68A2.bin` in place of the SDK's builds (the 65V images are for the tests only); optional. |
 | `RETROCORE_LISA_ROMS` | MAME's `lisavideo` and `macxlvideo` sets unzipped, each in its folder (default `<cache>\lisa-roms\extract`), for the Lisa video tests on Apple's video state PROMs; with MAME, `lisa2` and `lisa2fdc` too, for the COP and floppy disk controller oracle tests; `lisa2` and `lisa2fdc` also for the floppy disk reads (`RETROCORE_LISA_DISKS`), and with `lisavideo` for the boot ROM runs (`LisaMachineTests`, and `LisaDebugTargetTests`' launch from Apple's ROMs) and, with MAME, the boot ROM oracle test. |
 | `RETROCORE_LISA_DISKS` | The TOSEC Apple Lisa set's DiskCopy 4.2 images (`*.image`), for `LisaFloppyDiskTests`, which read them through the Lisa 2's floppy disk controller and compare the sectors, and `LisaMachineTests`, which boots LisaTest and the Office System; a `macworks` folder beside it (the plans repository's `assets/lisa-disks/macworks`) has the MacWorks images that `LisaMachineTests` starts the Finder with. |
-| `RETROCORE_COLECO_ROMS` | MAME's Coleco sets unzipped, each in its folder (the plans repository's `RetroCore/assets/coleco-roms/extract`), which is also MAME's ROM path: `coleco`'s OS7 for the ColecoVision oracle tests (`ColecoVisionOracleTests`, with MAME). |
+| `RETROCORE_COLECO_ROMS` | MAME's Coleco sets unzipped, each in its folder (the plans repository's `RetroCore/assets/coleco-roms/extract`), which is also MAME's ROM path: `coleco`'s OS7 for the ColecoVision oracle tests (`ColecoVisionOracleTests`, with MAME), and `adam` and `adam_kb` for the Adam's (`AdamOracleTests`, with MAME, and `AdamDebugTargetTests`). |
 | `RETROCORE_COLECO_MEDIA` | MAME's Coleco software lists unzipped by list (the plans repository's `RetroCore/assets/coleco-media/extract`), for the cartridge oracle tests. |
 | `RETROCORE_KAYPRO` | Kaypro II dumps and disks for tests and `tools\Test-KayproDap.mjs`: `81-149c.rom`, `81-146a.bin`, `cpm22-rom149.img` (CP/M 2.2), and `MBasic.img` (default `<cache>\kaypro`). |
 | `RETROCORE_KAYPRO_ROMS` | Kaypro II chip dumps for debugging in place of the SDK's builds (MAME's `kayproii` names, or the names above; default `<cache>\kaypro`, where the debug host also looks); optional (`roms` chooses). |
-| `RETROCORE_MAME` | `mame.exe` path for the Model I, Model III, Apple III, Color Computer, PET, 4040, 2040, VIC-20, 1540, 1541, 64, BBC Micro, Atari, SoftCard, ColecoVision, and Lisa COP, floppy disk controller and boot ROM oracle tests (default `<cache>\mame\mame.exe`). |
-| `RETROCORE_TEST_CACHE` | Processor test suites fetched by `tools\Fetch-ProcessorTests.ps1` (~3 GiB), `tools\Fetch-Z80Tests.ps1` (~1.4 GiB), `tools\Fetch-M6809Tests.ps1`, `tools\Fetch-I8080Tests.ps1`, and `tools\Fetch-M68000Tests.ps1` (~132 MiB), all requiring `gh` and `git` (default `<cache>\processor-tests`). |
+| `RETROCORE_MAME` | `mame.exe` path for the Model I, Model III, Apple III, Color Computer, PET, 4040, 2040, VIC-20, 1540, 1541, 64, BBC Micro, Atari, SoftCard, ColecoVision, Adam, and Lisa COP, floppy disk controller and boot ROM oracle tests (default `<cache>\mame\mame.exe`). |
+| `RETROCORE_TEST_CACHE` | Processor test suites: those fetched by `tools\Fetch-ProcessorTests.ps1` (~3 GiB), `tools\Fetch-Z80Tests.ps1` (~1.4 GiB), `tools\Fetch-M6809Tests.ps1`, `tools\Fetch-I8080Tests.ps1`, and `tools\Fetch-M68000Tests.ps1` (~132 MiB), all requiring `gh` and `git`, and the W65C816 fixtures you supply (below); default `<cache>\processor-tests`. |
 | `RETROCORE_ZEXDOC` | Set to any value to run ZEXDOC in addition to ZEXALL. Skipped by default because ZEXALL runs the same instructions and checks all flags; ZEXDOC only isolates whether a ZEXALL failure is in undocumented flags. |
 | `RETROCORE_CC65`, `RETROCORE_CA65_CORPUS`, `RETROCORE_CA65_ASMINC` | Directory containing `ca65` and `ld65`, optional `rom4x` ca65 source corpus, and `cc65`'s `asminc` header directory for the ca65 differential and SDK tests. |
 | `RETROCORE_MERLIN32`, `RETROCORE_MERLIN_CORPUS` | Merlin 32 executable and approved source corpus for the Merlin differential tests. |
 | `RETROCORE_VSCODE` | VS Code executable (`Code.exe` on Windows) for the extension's editor tests; unset, they download a pinned VS Code. |
+
+The W65C816 fixture reader (`W65C816SingleStepFileTests`) reads fixture bytes only from a cache you supply; nothing in
+the repository downloads them. It uses SingleStepTests/65816 at the revision in
+[`W65C816Corpus.pin`](../tests/Retrocore.Tests/W65C816Corpus.pin), laid out as
+`<test cache>\<pin>\v1\<opcode>.<e|n>.json` (lower-case opcode; `e` emulation, `n` native) with
+`<test cache>\<pin>\manifest.json` recording
+`{"pin":"<pin>","files":[{"path":"v1/ea.e.json","sha":"<Git blob SHA-1>","size":<bytes>}]}` for each fixture
+present. Each `path` is exactly `v1/<opcode>.<e|n>.json`, with a lower-case two-digit hexadecimal opcode, or the
+upstream `LICENCE`; any other path is invalid. Take each `sha` and `size` from the checked-in
+[`W65C816Corpus.index`](../tests/Retrocore.Tests/W65C816Corpus.index), not from the local copy. Every supplied
+manifest row, including unrequested rows, must match the index. The reader checks the requested file's length before
+allocating and its Git blob hash over the bytes as stored, both against the trusted index.
+
+To repin, update `W65C816Corpus.pin` and `W65C816Corpus.index` together. Use the official Git commit and its
+immutable tree metadata: the index starts with `pin <commit>` and `tree <tree>`, followed by one `path sha size`
+row per blob in ordinal path order, including `LICENCE` and both modes for all 256 opcodes. Only metadata belongs
+in the index, not fixture contents. Update the representative trust tests if their upstream rows change.
+
+The reader requires an absolute `RETROCORE_TEST_CACHE` override; empty or unset uses `<cache>\processor-tests`,
+and other processor suites keep their existing path handling. The reader removes `.` and `..` segments from the cache
+path as text before checking or opening anything. Use a directory outside the checkout; on Windows, an ordinary local
+drive path. Invalid UTF-8, ill-formed escaped Unicode and duplicate JSON properties fail in both the manifest and
+the fixtures, even in ignored names or strings. Directory links, including Windows junctions, must resolve to
+directories; links at manifest and fixture paths must resolve to regular files. On Linux and macOS `/bin/sh`'s
+`test -f` checks the file type before opening a cache file. With a missing manifest or entry, the reader checks the
+requested fixture's type without opening it. Missing data makes the test Inconclusive (not a pass) only if the
+checked paths are otherwise valid. Invalid data, mismatched fixture size or hash, relative overrides, dangling
+links and wrong entry types fail.
 
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.
@@ -247,7 +275,7 @@ remain inconclusive. The VICE C64 files are optional even though the checked-in 
 | [`Retrocore.Machines.Atari`](../src/Retrocore.Machines.Atari) | Atari 400 and 800: ANTIC, GTIA/CTIA, POKEY, PIA, cartridges, SIO bus with 410 recorder and hardware-level 810 drive, and SDK ROM sources. |
 | [`Retrocore.Machines.Altair`](../src/Retrocore.Machines.Altair) | MITS Altair 8800: 88-2SIO/88-SIO serial cards, 88-ACR cassette, front panel, 88-DCDD 8-inch drives, and DBL/MBL boot PROM sources. |
 | [`Retrocore.Machines.Osi`](../src/Retrocore.Machines.Osi) | Ohio Scientific Model 400 Superboard with a 6502 or 6800: 1 KB RAM, 6850 ACIA and serial terminal, optional PIA, 1702A PROMs, and the 65A, 65V, 68A and H/D/M boot PROM sources. |
-| [`Retrocore.Machines.Coleco`](../src/Retrocore.Machines.Coleco) | ColecoVision, in progress: OS7, RAM, cartridges, hand controllers, the TMS9928A and SN76489A, and the board's wait states; not yet in the catalog. The Coleco Adam is in progress too: its board, the ADAMnet master and the keyboard ([plan](backlog/ColecoAdam.md)). |
+| [`Retrocore.Machines.Coleco`](../src/Retrocore.Machines.Coleco) | ColecoVision: OS7, RAM, cartridges, hand controllers, the TMS9928A and SN76489A, and the board's wait states. The Coleco Adam is in progress: its board, the ADAMnet master and the keyboard, with typing, in the catalog and the debugger; the Data Pack and disks are next ([plan](backlog/ColecoAdam.md)). |
 | [`Retrocore.Machines.Kaypro`](../src/Retrocore.Machines.Kaypro) | Kaypro II: banked memory, Z80 PIO/SIO, serial keyboard, 80x24 video, FD1793 drives, and monitor, font, and MBASIC 5.21 SDK sources. |
 | [`Retrocore.Machines.Lisa`](../src/Retrocore.Machines.Lisa) | Apple Lisa, in progress: the machine ([`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine.cs)), which runs the boot ROM's self tests and boots from a floppy; the processor board's bus, the segment MMU with its four contexts and setup mode, main memory, the boot ROM and MMU registers in special I/O, the board's latches and status register, memory parity, the video from its state PROM, and the I/O board's VIAs, serial controller and COPs (the I/O board's and the keyboard's), wired to the keyboard VIA, the power, the mouse and the keys, the speaker, the contrast latch, and the floppy disk controller's 6504 with its shared RAM and latches, its disk state machine and the Lisa 2's Sony 400K drive, reading and writing DiskCopy 4.2 images, and a ProFile on the parallel port, which the boot ROM boots from. |
 | [`Retrocore.Debug`](../src/Retrocore.Debug) | Combined debug adapter (DAP), assembly/BASIC/Pascal language server, `retrocore build` / `new` / `init` project commands, and `--assemble` / `--basic` / `--dos` / `--pascal` / `--model100` / `--disassemble` CLI (packs as the `retrocore` .NET tool). |

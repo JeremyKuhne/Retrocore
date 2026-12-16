@@ -73,8 +73,12 @@ internal static class ExternalTestData
     /// <summary>
     ///  Gets the external fixture cache.
     /// </summary>
-    internal static string Cache => Environment.GetEnvironmentVariable("RETROCORE_TEST_CACHE")
-        ?? Path.Join(Root, "processor-tests");
+    internal static string Cache => Environment.GetEnvironmentVariable("RETROCORE_TEST_CACHE") ?? DefaultCache;
+
+    /// <summary>
+    ///  Gets the default processor fixture cache.
+    /// </summary>
+    internal static string DefaultCache => Path.Join(Root, "processor-tests");
 
     /// <summary>
     ///  Loads a fixture after checking its pinned Git blob hash.

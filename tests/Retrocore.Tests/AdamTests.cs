@@ -177,6 +177,118 @@ public class AdamTests
     }
 
     /// <summary>
+    ///  Each key is its place in MAME's matrix: the row times 8 plus the column.
+    /// </summary>
+    [TestMethod]
+    public void KeysAreMatrixPlaces()
+    {
+        ((int)AdamKey.WildCard).Should().Be(0);
+        ((int)AdamKey.Undo).Should().Be(7);
+        ((int)AdamKey.D1).Should().Be(8);
+        ((int)AdamKey.A).Should().Be(3 * 8);
+        ((int)AdamKey.Return).Should().Be((6 * 8) + 7);
+        ((int)AdamKey.Space).Should().Be((7 * 8) + 4);
+        ((int)AdamKey.Delete).Should().Be((8 * 8) + 7);
+        ((int)AdamKey.Shift).Should().Be(10 * 8);
+        ((int)AdamKey.Home).Should().Be(12 * 8);
+        Enum.GetValues<AdamKey>().Should().HaveCount(74).And.OnlyHaveUniqueItems();
+    }
+
+    /// <summary>
+    ///  Characters map to MAME's keys, with SHIFT for the second character on a key and for capitals; characters the
+    ///  keyboard has no key for are left out.
+    /// </summary>
+    [TestMethod]
+    public void TypedCharactersMapToKeys()
+    {
+        AdamTyping.Key('a').Should().Be((AdamKey.A, false));
+        AdamTyping.Key('Z').Should().Be((AdamKey.Z, true));
+        AdamTyping.Key('6').Should().Be((AdamKey.D6, false));
+        AdamTyping.Key('_').Should().Be((AdamKey.D6, true));
+        AdamTyping.Key('+').Should().Be((AdamKey.Plus, false));
+        AdamTyping.Key('=').Should().Be((AdamKey.Plus, true));
+        AdamTyping.Key('"').Should().Be((AdamKey.Quote, true));
+        AdamTyping.Key('\n').Should().Be((AdamKey.Return, false));
+        AdamTyping.Key('\b').Should().Be((AdamKey.Backspace, false));
+        AdamTyping.Key(0x1B).Should().Be((AdamKey.Escape, false));
+        AdamTyping.Key(0x7F).Should().BeNull();
+        AdamTyping.Key('é').Should().BeNull();
+
+        for (char c = ' '; c < (char)0x7F; c++)
+        {
+            AdamTyping.Key(c).Should().NotBeNull($"'{c}' has a key");
+        }
+    }
+
+    /// <summary>
+    ///  A shifted character holds SHIFT alone for <see cref="AdamTyping.ShiftCycles"/>, then the key with it for
+    ///  <see cref="AdamTyping.HoldCycles"/>, then lets both go; the keyboard's columns show the typed keys in their
+    ///  rows. RETURN's steps are <see cref="AdamTyping.ReturnCycles"/>, a key waits its own step before it goes down,
+    ///  after the last is let go or typed while idle, and a line feed after a carriage return types nothing.
+    /// </summary>
+    [TestMethod]
+    public void TypingHoldsShiftFirst()
+    {
+        AdamMachine machine = new(Roms());
+        AdamKeyboardPins pins = machine.Bus.Keyboard.Pins;
+        AdamTyping typing = machine.Bus.Typing;
+        typing.Type('Q').Should().BeTrue();
+        typing.Type('\u00E9').Should().BeFalse();
+        typing.Pending.Should().Be(1);
+        typing.IsActive.Should().BeTrue();
+
+        Tick(typing, AdamTyping.HoldCycles - 1);
+        Columns(pins, row: 10).Should().Be(0xFF, "a key typed while idle waits its step");
+        typing.Tick();
+        Columns(pins, row: 10).Should().Be(0xFE, "SHIFT goes down alone");
+        Columns(pins, row: 2).Should().Be(0xFF);
+        Tick(typing, AdamTyping.ShiftCycles);
+        Columns(pins, row: 10).Should().Be(0xFE);
+        Columns(pins, row: 2).Should().Be(0xFD, "Q goes down with SHIFT");
+        Tick(typing, AdamTyping.HoldCycles);
+        Columns(pins, row: 10).Should().Be(0xFF, "both are let go");
+        Columns(pins, row: 2).Should().Be(0xFF);
+        typing.Pending.Should().Be(0);
+        typing.IsActive.Should().BeFalse("with no key left, typing is idle");
+
+        typing.Type('a').Should().BeTrue();
+        typing.Type('\r').Should().BeTrue();
+        typing.Type('\n').Should().BeTrue();
+        typing.Pending.Should().Be(2, "the line feed goes with the carriage return");
+        Tick(typing, AdamTyping.HoldCycles);
+        Columns(pins, row: 3).Should().Be(0xFE, "A is down");
+        Tick(typing, AdamTyping.HoldCycles);
+        Columns(pins, row: 3).Should().Be(0xFF);
+        Tick(typing, AdamTyping.ReturnCycles - 1);
+        Columns(pins, row: 6).Should().Be(0xFF, "RETURN waits its own step");
+        typing.Tick();
+        Columns(pins, row: 6).Should().Be(0x7F, "RETURN is down");
+        Tick(typing, AdamTyping.ReturnCycles - 1);
+        Columns(pins, row: 6).Should().Be(0x7F);
+        typing.Tick();
+        Columns(pins, row: 6).Should().Be(0xFF);
+        typing.IsActive.Should().BeFalse();
+
+        machine.Bus.Keyboard.SetKey(AdamKey.Home, down: true);
+        Columns(pins, row: 12).Should().Be(0xFE);
+        machine.Bus.Keyboard.ReleaseAll();
+        Columns(pins, row: 12).Should().Be(0xFF);
+    }
+
+    // Selects one row as the firmware does, with only its direction bit set, and reads the columns.
+    private static byte Columns(AdamKeyboardPins pins, int row)
+    {
+        pins.WritePort(3, 0x00, row < 8 ? (byte)(1 << row) : (byte)0);
+        pins.WritePort(4, 0x00, row < 8 ? (byte)0 : (byte)(1 << (row - 8)));
+        return pins.ReadPort(1);
+    }
+
+    private static void Tick(AdamTyping typing, int cycles)
+    {
+        for (int i = 0; i < cycles; i++) { typing.Tick(); }
+    }
+
+    /// <summary>
     ///  With the master's DMA holding the Z80 off the bus, as the board does, SmartWriter starts and shows the screen
     ///  it shows without (as MAME runs it, which <see cref="AdamOracleTests"/> checks).
     /// </summary>

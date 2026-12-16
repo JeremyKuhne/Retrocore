@@ -531,7 +531,7 @@ L_142B:
     nop
     nop
     nop
-    ; Sun Remarketing's ROM leaves out the speed calibration.
+    ; Apple's ROM calls an RTS here, the end of a checksum routine nothing calls; Sun Remarketing's leaves the call out.
 .if SUN_800K
     nop
     nop
@@ -2049,8 +2049,8 @@ L_1EC3:
 ; Unused, zero up to the mark.
     .res $1FF3 - *, $00
 
-;; Apple's mark, "C83APPLE", and an L: the first two bytes past the E are where the NMI vector would be, but
-;; the 6504 has no NMI.
+;; Apple's mark, "C83APPLE", and an L. Its last two bytes, the E and the L, are where the NMI vector would be, but the
+;; 6504 has no NMI.
 ApplesMark:
     .byte "C83APPLEL"
 .assert * = $1FFC, "The mark ends at the reset vector."

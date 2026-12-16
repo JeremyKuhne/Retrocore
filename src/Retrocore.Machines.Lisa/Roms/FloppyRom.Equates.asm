@@ -16,7 +16,8 @@ GoByte = $0000
 ;; read brute force, 8 write brute force, 9 clamp (<Functions>).
 Function = $0001
 
-;; The drive: $00 or $80.
+;; The drive: $80, the Lisa 2's one drive. This ROM answers any other with error 7, no disk (the Lisa 1's had $00
+;; too).
 Drive = $0002
 
 ;; The side: 0 or 1.

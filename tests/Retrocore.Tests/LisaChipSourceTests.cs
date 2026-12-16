@@ -15,8 +15,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A digest pins each build, so no dump is needed. With MAME's sets in <c>RETROCORE_LISA_ROMS</c>, each build also
-///   compares byte for byte, which names the first difference.
+///   A digest pins each build, so no dump is needed. With the dumps in <c>RETROCORE_LISA_ROMS</c>, in MAME's sets'
+///   folders (and Sun Remarketing's ROM in <c>sun800k</c>), each build also compares byte for byte, which names the
+///   first difference.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -27,7 +28,7 @@ public sealed class LisaChipSourceTests
     /// </summary>
     /// <param name="file">The source.</param>
     /// <param name="size">The chip's size.</param>
-    /// <param name="expectedHash">The SHA-256 of MAME's dump.</param>
+    /// <param name="expectedHash">The SHA-256 of the dump.</param>
     [TestMethod]
     [DataRow("VideoStateProm.asm", LisaVideo.StatePromSize, "C019F02A9AAAEB58ED55003D7FB35037DDAE126F5318AE8689381FD57C31FEDD")]
     [DataRow("FloppyStateProm.asm", LisaFloppyController.StatePromSize, "3159EC9BC298ED8D724ECD3A349267CABD88F9761AA8A1DE87670A7424C9D1D0")]
@@ -43,11 +44,11 @@ public sealed class LisaChipSourceTests
     }
 
     /// <summary>
-    ///  With MAME's dump, each source compares byte for byte.
+    ///  With the dump, each source compares byte for byte.
     /// </summary>
     /// <param name="file">The source.</param>
     /// <param name="size">The chip's size.</param>
-    /// <param name="set">The MAME set holding the dump.</param>
+    /// <param name="set">The folder holding the dump: MAME's set, or <c>sun800k</c>.</param>
     /// <param name="chip">The dump's name in the set.</param>
     [TestMethod]
     [DataRow("VideoStateProm.asm", LisaVideo.StatePromSize, "lisavideo", "341-0229-a.rom")]
@@ -59,7 +60,7 @@ public sealed class LisaChipSourceTests
         byte[] expected = LisaVideoProms.Load(set, chip);
         ReadOnlySpan<byte> actual = LisaDebugTarget.AssembleChip(SourcePath(file), Origin(file), size).Sections[0].Bytes.Span;
         int first = actual.CommonPrefixLength(expected);
-        first.Should().Be(expected.Length, $"the first difference is at ${first:X4}");
+        first.Should().Be(expected.Length, $"the first difference is at ${Origin(file) + first:X4}");
     }
 
     // Where a chip's first byte is: the floppy disk controller's ROM is at $1000 in its 6504's space, the PROMs at 0.

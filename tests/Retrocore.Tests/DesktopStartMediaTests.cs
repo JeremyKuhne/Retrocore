@@ -215,13 +215,25 @@ public sealed partial class DesktopStartMediaTests
     [TestMethod]
     public void StartFilesAreKeptAsMachineFileRuns()
     {
-        foreach ((string id, string path) in (ValueTuple<string, string>[])
-            [("trs80-model100", "/disks/work.pdd1"), ("tandy102", "/disks/work.pdd2")])
+        foreach ((string id, string model, string path) in (ValueTuple<string, string, string>[])
+            [("trs80-model100", "100", "/disks/work.pdd1"), ("tandy102", "102", "/disks/work.pdd2")])
         {
             JsonObject setup = DesktopSetup.Of(MachineCatalog.Configuration(Machine(id), StartKind.Disk, path));
             ((string?)setup["run"]?["kind"]).Should().Be("disk");
             ((string?)setup["run"]?["path"]).Should().Be(path);
             (setup["options"] as JsonObject).Should().BeEmpty();
+
+            JsonObject fromLaunch = DesktopSetup.Of(new JsonObject
+            {
+                ["machine"] = "trs80-model100",
+                ["model"] = model,
+                ["tpdd"] = path,
+            });
+
+            ((string?)fromLaunch["machine"]).Should().Be(id);
+            ((string?)fromLaunch["run"]?["kind"]).Should().Be("disk");
+            ((string?)fromLaunch["run"]?["path"]).Should().Be(path);
+            (fromLaunch["options"] as JsonObject).Should().BeEmpty("tpdd is the run, not a machine option");
         }
 
         JsonObject coco = DesktopSetup.Of(MachineCatalog.Configuration(Machine("coco2"), StartKind.Cartridge, "/carts/game.ccc"));
@@ -233,6 +245,23 @@ public sealed partial class DesktopStartMediaTests
         JsonObject atari = DesktopSetup.Of(MachineCatalog.Configuration(Machine("atari800"), StartKind.Cartridge, "/carts/game.rom"));
         ((string?)atari["run"]?["kind"]).Should().Be("cartridge");
         (atari["options"] as JsonObject).Should().BeEmpty("the Atari run adds BASIC's removal itself");
+    }
+
+    /// <summary>
+    ///  The PET's 4040 Add Card names D67 in both hosts; serial drives still do not.
+    /// </summary>
+    [TestMethod]
+    public void PetAddCardWordingMatchesTheExtension()
+    {
+        string hardware = File.ReadAllText(Path.Join(s_repository, "extension", "src", "hardware.ts"));
+        Card drive4040 = Card.For("ieee8", "pet").Single(card => card.Action == "add4040");
+        Card drive2040 = Card.For("ieee8", "pet").Single(card => card.Action == "add2040");
+        drive4040.Detail.Should().Be("Commodore's DOS 2.0 drive on the IEEE-488 bus; insert .d64, .d67 or .g64 disks");
+        drive2040.Detail.Should().Contain(".d67").And.Contain(".d64").And.Contain(".g64");
+        hardware.Should().Contain($"label: \"{drive4040.Label}\", detail: \"{drive4040.Detail}\"");
+        hardware.Should().Contain($"label: \"{drive2040.Label}\", detail: \"{drive2040.Detail}\"");
+        Card.For("serial8", "vic20").Should().NotBeEmpty().And.OnlyContain(card => !card.Detail.Contains(".d67", StringComparison.Ordinal));
+        Card.For("serial8", "c64").Should().NotBeEmpty().And.OnlyContain(card => !card.Detail.Contains(".d67", StringComparison.Ordinal));
     }
 
     /// <summary>

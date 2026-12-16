@@ -48,6 +48,19 @@ test("the Apple III's slots are offered the ProFile card and the SoftCard ///", 
     assert.deepEqual(cardsFor("serial11", "vic20").map(card => card.args), [{ action: "add1541" }, { action: "add1540" }]);
 });
 
+test("the PET's Add Card offers D67 for the 4040 and 2040, but serial drives do not", () => {
+    const pet = cardsFor("ieee8", "pet");
+    assert.deepEqual(pet.map(card => card.args.action), ["add4040", "add2040"]);
+    assert.equal(pet[0].detail, "Commodore's DOS 2.0 drive on the IEEE-488 bus; insert .d64, .d67 or .g64 disks");
+    assert.match(pet[1].detail, /\.d67, \.d64 or \.g64/);
+    const vic20 = cardsFor("serial8", "vic20");
+    const c64 = cardsFor("serial8", "c64");
+    assert.equal(vic20.length, 2);
+    assert.equal(c64.length, 1);
+    assert.ok(vic20.every(card => !card.detail.includes(".d67")));
+    assert.ok(c64.every(card => !card.detail.includes(".d67")));
+});
+
 test("a saved machine comes back only while the launch's hardware options are the ones it was saved under", () => {
     const launch = { name: "IIe", machine: "apple2", diskImage: "a.dsk", stopOnEntry: true };
     const saved = { fingerprint: fingerprint(launch), configuration: { cards: { "4": "mockingboard" } } };

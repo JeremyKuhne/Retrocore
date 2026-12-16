@@ -2207,8 +2207,8 @@
                 "type": "string",
                 "enum": ["4040", "2040", "1541", "1540"],
                 "enumDescriptions": [
-                  "PET: the 4040, with DOS 2.0: D64 disks.",
-                  "PET: the 2040, with DOS 1.2: D67 disks, each initialized with the I command before it is read.",
+                  "PET: the 4040, with DOS 2.0: takes D64, D67 and G64 images; D64 sectors for Save As.",
+                  "PET: the 2040, with DOS 1.2: takes D64, D67 and G64 images; D67 sectors for Save As; D67 disks are initialized with the I command before they are read.",
                   "VIC-20 and 64: the 1541, with DOS 2.6 (901229-06): D64 and G64 disks.",
                   "VIC-20: the 1540, the 1541's forerunner, timed for the VIC-20's serial bus alone."
                 ],

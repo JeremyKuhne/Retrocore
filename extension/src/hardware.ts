@@ -74,7 +74,7 @@ export const cards: Card[] = [
         args: { action: "addFirmwareCard" }, slots: ["slot0"]
     },
     {
-        label: "4040 dual disk drive", detail: "Commodore's DOS 2.0 drive on the IEEE-488 bus; insert .d64 or .g64 disks",
+        label: "4040 dual disk drive", detail: "Commodore's DOS 2.0 drive on the IEEE-488 bus; insert .d64, .d67 or .g64 disks",
         args: { action: "add4040" }, slots: ieeeDevices, machines: ["pet"]
     },
     {

@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { catalogMachine, launchConfiguration, machineById, machines, settingValue, withSetting, type MachineChoice } from "../machines";
 
-interface OptionSchema { type?: string; enum?: unknown[]; default?: unknown; anyOf?: OptionSchema[] }
+interface OptionSchema { type?: string; enum?: unknown[]; enumDescriptions?: string[]; default?: unknown; anyOf?: OptionSchema[] }
 
 // The launch options package.json declares, which VS Code checks launch.json against.
 const options: Record<string, OptionSchema> = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"))
@@ -78,6 +78,21 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.equal(new Set(machines.map(machine => machine.id)).size, machines.length);
     assert.equal(machineById("apple2-iiplus")?.configuration.model, "iiplus");
     assert.equal(machineById("nothing"), undefined);
+});
+
+test("the opening supported-machine list includes the catalog's Adam", () => {
+    const readme = readFileSync(path.resolve(__dirname, "../../README.md"), "utf8");
+    const opening = readme.split(/\r?\n\r?\n/, 2).join("\n\n");
+    assert.ok(opening.includes("ColecoVision"));
+    assert.ok(opening.includes("Coleco Adam"));
+    assert.ok(machineById("adam"));
+    assert.match(readme, /Lisa, ColecoVision and Adam need dumps/);
+});
+
+test("the PET disk model descriptions distinguish read formats from Save As", () => {
+    const descriptions = options.diskModel.enumDescriptions ?? [];
+    assert.match(descriptions[0] ?? "", /D64, D67 and G64 images; D64 sectors for Save As/);
+    assert.match(descriptions[1] ?? "", /D64, D67 and G64 images; D67 sectors for Save As/);
 });
 
 test("a machine's launch configuration boots it with the packaged debug host", () => {

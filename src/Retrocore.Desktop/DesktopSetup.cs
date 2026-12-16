@@ -39,8 +39,10 @@ internal static class DesktopSetup
         CatalogMachine machine = MachineCatalog.Find(configuration)
             ?? throw new ArgumentException($"Retrocore has no machine '{configuration["machine"]}' with the model and ROM given.");
 
-        HostCatalog catalog = HostCatalog.Find(machine.Id)
-            ?? throw new ArgumentException($"There is no machine '{machine.Id}'.");
+        if (HostCatalog.Find(machine.Id) is null)
+        {
+            throw new ArgumentException($"There is no machine '{machine.Id}'.");
+        }
 
         JsonObject options = [];
         foreach ((string key, JsonNode? value) in configuration)
@@ -48,7 +50,7 @@ internal static class DesktopSetup
             if (!s_own.Contains(key)) { options[key] = value?.DeepClone(); }
         }
 
-        JsonObject? run = TakeRun(catalog, options);
+        JsonObject? run = TakeRun(machine, options);
         string name = configuration["name"] is JsonValue named && named.TryGetValue(out string? text) && !string.IsNullOrWhiteSpace(text)
             ? text
             : machine.Label;
@@ -90,8 +92,10 @@ internal static class DesktopSetup
 
     // Takes the file a configuration starts with out of its options, as the run that puts it there: an executable, a
     // cartridge, a disk or a tape, as the catalog's Configuration puts each.
-    private static JsonObject? TakeRun(HostCatalog machine, JsonObject options)
+    private static JsonObject? TakeRun(CatalogMachine machine, JsonObject options)
     {
+        MachineMedia media = MachineCatalog.Media(machine);
+        string family = machine.Configuration["machine"];
         if (Text(options["executable"]) is { } executable)
         {
             options.Remove("executable");
@@ -101,7 +105,7 @@ internal static class DesktopSetup
         if (Text(options["cartridge"]) is { } cartridge)
         {
             options.Remove("cartridge");
-            if (machine.Machine is not ("vic20" or "c64") && Text(options["basicCartridge"]) == "none")
+            if (family is not ("vic20" or "c64") && Text(options["basicCartridge"]) == "none")
             {
                 options.Remove("basicCartridge");
             }
@@ -109,28 +113,29 @@ internal static class DesktopSetup
             return Run("cartridge", cartridge);
         }
 
-        if (machine.DiskOption != "disks" && Text(options[machine.DiskOption]) is { } scalarDisk)
+        // The same option Start Machine used: the Model 100 and Tandy 102's TPDD is scalar, not a disks list.
+        if (media.DiskOption != "disks" && Text(options[media.DiskOption]) is { } scalarDisk)
         {
-            options.Remove(machine.DiskOption);
+            options.Remove(media.DiskOption);
             return Run("disk", scalarDisk);
         }
 
-        if (machine.DiskOption == "disks"
+        if (media.DiskOption == "disks"
             && options["disks"] is JsonArray
         {
             Count: 1
         } disks
             && Text(disks[0]) is { } disk
-            && (machine.Machine != "bbc" || options["boot"] is JsonValue boot && boot.TryGetValue(out bool booted) && booted))
+            && (family != "bbc" || options["boot"] is JsonValue boot && boot.TryGetValue(out bool booted) && booted))
         {
             options.Remove("disks");
-            if (machine.Machine == "bbc") { options.Remove("boot"); }
+            if (family == "bbc") { options.Remove("boot"); }
             return Run("disk", disk);
         }
 
-        if (Text(options[machine.TapeOption]) is { } tape)
+        if (Text(options[media.TapeOption]) is { } tape)
         {
-            options.Remove(machine.TapeOption);
+            options.Remove(media.TapeOption);
             return Run("tape", tape);
         }
 

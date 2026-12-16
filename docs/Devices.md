@@ -243,17 +243,21 @@ exists is reported in the Debug Console and skipped.
 
 An action the device does not support is an error.
 
-A printer's or serial port's `record` sends what it gets to the file at `path`, replacing it: what it held goes in first,
-then each byte as the machine sends it, with the file flushed as the frames run and readable by other programs
-meanwhile. Another `record` closes the first file; `eject` closes it, and later bytes are held for the next. A file
-that cannot be written keeps its place with the reason as the media's `warning` and every byte held, so naming
-another file loses nothing; the Drives view marks it unwritable and gives the reason. A `record` or `eject` that finds
-the file cannot take what is held fails with the reason, leaving the warning and the bytes; asking again lets the
-file go, and a `record` then gives the new file every byte. When the session ends the file is closed, and the debug
-console says a file that could not be written and bytes held for no file, as they are not kept. Retrocore Desktop shows
-the warning on the device's row, and says the same things in a notification when it replaces the machine (stopping,
-restarting, switching or changing a setting); closing the window closes the files without a word. Off the machine a
-printer cannot be given a file, as there is nothing to send to it.
+A printer's or serial port's `record` sends what it gets to the file at `path`: what it held goes in first, then each
+byte as the machine sends it, with the file flushed as the frames run and readable by other programs meanwhile. An
+existing file is a `conflict` unless `overwrite.sha256` names its exact current revision; `makeWritable: true` can
+also authorize clearing a read-only file's flag after that revision is agreed to. The revision replaced is kept as the
+image's one backup, and a failed open leaves the old attachment and its held bytes in place. Recording to the
+currently attached path is a no-op; eject first to start it over. Another `record` closes the first file only
+after the new one opens; `eject` closes it, and later bytes are held for the next. A file that cannot be written keeps
+its place with the reason as the media's `warning` and every byte held, so naming another file loses nothing; the
+Drives view marks it unwritable and gives the reason. A `record` or `eject` that finds the file cannot take what is
+held fails with the reason, leaving the warning and the bytes; asking again lets the file go, and a `record` then
+gives the new file every byte. When the session ends the file is closed, and the debug console says a file that could
+not be written and bytes held for no file, as they are not kept. Retrocore Desktop shows the warning on the device's
+row, and says the same things in a notification when it replaces the machine (stopping, restarting, switching or
+changing a setting); closing the window closes the files without a word. Off the machine a printer cannot be given a
+file, as there is nothing to send to it.
 
 A serial port's `send` queues characters for the machine to receive, after any already waiting, and answers `sent`, how
 many were queued, `skipped`, characters left out, and `pending`, how many now wait, beside the devices. `text` is typed
@@ -271,12 +275,17 @@ bytes are left out of the events, not the file. `watching` false stops them. Any
 or not it has an input.
 
 A recording is a changed tape. The recorders without keys (the Apple-1's, the TRS-80s', the Model 100's, the Color
-Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image:
+Computer's and the Altair's), and the BBC's and Atari's when `record` names a path, write the recording's file blank
+when `record` starts, so the file is the tape's image:
 the tape is `changed` once the recorder hears anything, `save` writes it there (CAS on the TRS-80s, CAS or WAV on the
 Color Computer as the path's extension says, TAP on the Altair, WAV on the Apple-1, WAV, or the `.ba`, `.do` or `.co`
 file on it, which Save As writes, on the Model 100) with the answers a disk's save gives, a file written at the path
 since the recording started is a `conflict`, and an eject, an insert or another `record` over a changed recording
-answers `changed` first. Nothing but a save writes it, not an eject and not the session's end; the recovery journal
+answers `changed` first. An existing destination is itself a `conflict` before the mounted tape is asked about or
+replaced; `overwrite.sha256` must name exactly the revision there, and a file that changes after authorization is
+refused again. The revision replaced is kept as the image's one backup. The BBC's and Atari's RECORD key with no path,
+and the PET's and VIC-20's RECORD, still record onto the mounted tape in place and do not use a destination path.
+Nothing but a save writes it, not an eject and not the session's end; the recovery journal
 keeps it (below). A WAV save moves each change of level to its sample, which the machines read the same, and says so
 in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes start; a save or
 a snapshot while it records takes the bytes those bits make so far, without stopping it.
@@ -332,8 +341,13 @@ revision it replaced as the image's one backup in local data (`%LOCALAPPDATA%\Re
 or `RETROCORE_LOCAL_DATA`). It writes only over the revision of the image the disk was read from, or, for a save to
 another `path`, only where there is no file, unless `overwrite.sha256` names the revision there the person agreed to
 replace (a client sends the hash of the file the person chose in its save dialog; `null` agrees to write where there
-is no file, as over an image deleted since). A file reads past a brief lock, as writes do. An unchanged disk saved to
-its own image writes nothing.
+is no file, as over an image deleted since). A file reads past a brief lock, as writes do. The revision is checked
+again after the temporary image is staged and before replacement. Retrocore hosts serialize those checks and the
+replace under one local-data lock; an external writer that does not take it can still change the file between the
+last check and replacement, and an atomic replace cannot prevent that last window; the backup is the revision
+Retrocore checked, not a guarantee for that external edit. Output attachments hold the same
+lock until eject, so another Retrocore host cannot write that destination while it is attached; external programs
+that ignore the lock or file sharing are not coordinated. An unchanged disk saved to its own image writes nothing.
 
 What a person decides on comes back as an answer beside the devices, not as an error, to a client that sends
 `supportsRetrocoreMedia: 1` (the host says it speaks them with `supportsRetrocoreMedia` in its `initialize` answer):
@@ -558,6 +572,12 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
   differences }`, the text a document listing each track or block that differs;
 - `{ settings: { enabled, size } }`, which apply at once, and `{ clearAll: true }`, which empties every medium's history.
   The launch takes the same settings as `mediaHistory`.
+- `{ retry: true }`, optionally with `id`: queues failed asynchronous snapshots again and answers `retrying`, the
+  number queued. A failed snapshot is retried at the next look or checkpoint too; a different disk's success does not
+  clear it. The keeper's `failure` is exposed on that disk's `media.history` and in the history response (or on the
+  whole response when no `id` is given), and clears only when the failed work succeeds. Failed snapshots stay in
+  memory until they succeed, their history is cleared, or the keeper ends; a persistent failure can therefore grow
+  memory, and a crash or timeout does not retry them in another process. The journal remains independent.
 
 `retro/device` acts on a version, named by its `version` id:
 

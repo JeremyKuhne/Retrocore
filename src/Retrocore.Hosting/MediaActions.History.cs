@@ -72,7 +72,8 @@ internal static partial class MediaActions
         Guid id;
         if (Source(medium) is { } source)
         {
-            id = new MediaHistory().Find(source.Path) ?? Guid.NewGuid();
+            MediaHistory store = device is not null ? KeeperOf(device)?.Store ?? new() : new();
+            id = store.Find(source.Path) ?? Guid.NewGuid();
         }
         else if (recoveryId is not null && device is not null)
         {
@@ -99,7 +100,9 @@ internal static partial class MediaActions
         HistoryKeeper? keeper = KeeperOf(device);
         Guid history = HistoryId(medium, device, MachineIdOf(device));
         bool? own = keeper is not null ? keeper.Own(history) : OwnChoice(history);
-        return new JsonObject { ["enabled"] = own ?? MediaHistory.Enabled, ["own"] = own, ["id"] = $"{history:N}" };
+        JsonObject state = new() { ["enabled"] = own ?? MediaHistory.Enabled, ["own"] = own, ["id"] = $"{history:N}" };
+        if (keeper?.FailureOf(history) is { } failure) { state["failure"] = failure; }
+        return state;
     }
 
     /// <summary>
@@ -115,7 +118,15 @@ internal static partial class MediaActions
     internal static JsonObject HistoryRequest(IReadOnlyList<IDevice> devices, JsonObject args)
     {
         MediaHistory.Configure(args.Object("settings"));
-        MediaHistory store = new();
+        string? id = args.String("id");
+        IDevice? device = id is null ? null : devices.FirstOrDefault(candidate => candidate.Id == id)
+            ?? throw new ArgumentException($"There is no device '{id}'.");
+
+        HistoryKeeper? keeper = device is not null
+            ? KeeperOf(device)
+            : devices.Select(KeeperOf).FirstOrDefault(candidate => candidate is not null);
+
+        MediaHistory store = keeper?.Store ?? new();
         JsonObject answer = [];
         if (args.Bool("clearAll") == true)
         {
@@ -123,14 +134,23 @@ internal static partial class MediaActions
             ForgetHistory(devices);
         }
 
-        if (args.String("id") is not { } id)
+        if (args.Bool("retry") == true)
+        {
+            Guid? history = device is IMediumSlot { Medium: { } medium }
+                ? HistoryId(medium, device, MachineIdOf(device))
+                : null;
+
+            answer["retrying"] = keeper?.Retry(history) ?? 0;
+        }
+
+        if (device is null)
         {
             answer["enabled"] = MediaHistory.Enabled;
             answer["total"] = store.Size(MediaHistory.TargetBytes).ToJson();
+            if (keeper?.Failure is { } failure) { answer["failure"] = failure; }
             return answer;
         }
 
-        IDevice device = devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
         return WithAnswer(answer, History(device, args));
     }
 
@@ -153,7 +173,8 @@ internal static partial class MediaActions
     {
         IMedium disk = (device as IMediumSlot)?.Medium ?? throw new InvalidOperationException($"{device.Info.Name} is empty.");
         Guid history = HistoryId(disk, device, MachineIdOf(device));
-        MediaHistory store = new();
+        HistoryKeeper? keeper = KeeperOf(device);
+        MediaHistory store = keeper?.Store ?? new();
         if (args.Object("compare") is { } compare) { return Compare(device, disk, history, store, compare); }
 
         List<string> unreadable = [];
@@ -171,8 +192,8 @@ internal static partial class MediaActions
             listed.Add((JsonNode)described);
         }
 
-        bool? own = KeeperOf(device)?.Own(history) ?? store.OwnChoice(history);
-        return new JsonObject
+        bool? own = keeper?.Own(history) ?? store.OwnChoice(history);
+        JsonObject answer = new()
         {
             ["device"] = device.Id,
             ["history"] = $"{history:N}",
@@ -189,6 +210,9 @@ internal static partial class MediaActions
             ["size"] = store.SizeOf(history),
             ["total"] = store.Size(MediaHistory.TargetBytes).ToJson(),
         };
+
+        if (keeper?.FailureOf(history) is { } failure) { answer["failure"] = failure; }
+        return answer;
     }
 
     // Acts on a drive's disk's history, for Device: restore, save, pin, delete, turn on or off, clear.
@@ -202,7 +226,8 @@ internal static partial class MediaActions
 
         IMedium disk = (device as IMediumSlot)?.Medium ?? throw new InvalidOperationException($"{device.Info.Name} is empty.");
         Guid history = HistoryId(disk, device, MachineIdOf(device));
-        MediaHistory store = new();
+        HistoryKeeper? keeper = KeeperOf(device);
+        MediaHistory store = keeper?.Store ?? new();
         JsonObject answer = Answer(device, action, Source(disk));
         answer["history"] = $"{history:N}";
         switch (action)
@@ -218,12 +243,19 @@ internal static partial class MediaActions
                 break;
             case "history":
                 // enabled: true or false is the disk's own choice; null follows the setting. clear: true empties it.
-                bool? own = args["enabled"] is null ? null : args.Bool("enabled");
-                store.Describe(history, Source(disk)?.Path, own, follow: own is null);
-                KeeperOf(device)?.Chose(history, own);
-                s_ownChoices.TryRemove(history, out _);
-                if (args.Bool("clear") == true) { answer["cleared"] = store.Clear(history); }
-                KeeperOf(device)?.Forget();
+                bool retry = args.Bool("retry") == true;
+                bool? own = keeper?.Own(history) ?? store.OwnChoice(history);
+                if (!retry || args["enabled"] is not null || args.Bool("clear") == true)
+                {
+                    own = args["enabled"] is null ? null : args.Bool("enabled");
+                    store.Describe(history, Source(disk)?.Path, own, follow: own is null);
+                    keeper?.Chose(history, own);
+                    s_ownChoices.TryRemove(history, out _);
+                    if (args.Bool("clear") == true) { answer["cleared"] = store.Clear(history); }
+                    keeper?.Forget(history, args.Bool("clear") == true);
+                }
+
+                if (retry) { answer["retrying"] = keeper?.Retry(history) ?? 0; }
                 answer["outcome"] = "history";
                 answer["enabled"] = own ?? MediaHistory.Enabled;
                 answer["own"] = own;
@@ -231,7 +263,7 @@ internal static partial class MediaActions
             case "clearHistory":
                 answer["outcome"] = "cleared";
                 answer["cleared"] = store.Clear(history);
-                KeeperOf(device)?.Forget();
+                keeper?.Forget(history, cancelPending: true);
                 break;
             default:
                 return null;
@@ -253,7 +285,8 @@ internal static partial class MediaActions
         }
 
         Guid history = HistoryId(disk, device, MachineIdOf(device));
-        MediaHistory store = new();
+        HistoryKeeper? keeper = KeeperOf(device);
+        MediaHistory store = keeper?.Store ?? new();
         HistoryVersion version = store.Version(history, args.String("version"));
         if (version.Type != disk.GetType().Name)
         {
@@ -262,7 +295,6 @@ internal static partial class MediaActions
 
         // A changed disk is kept by the history and Undo only where a keeper keeps its history on; elsewhere, as on the
         // off machine, it is asked about first, as an eject asks.
-        HistoryKeeper? keeper = KeeperOf(device);
         if ((keeper is null || !keeper.IsOn(history)) && Detach([device], args, "restore a version over it") is { } held)
         {
             return held;
@@ -312,7 +344,7 @@ internal static partial class MediaActions
         IMediumSlot drive = device as IMediumSlot ?? throw new ArgumentException($"{device.Info.Name} holds no medium to save.");
         IMedium disk = drive.Medium ?? throw new InvalidOperationException($"{device.Info.Name} is empty.");
         Guid history = HistoryId(disk, device, MachineIdOf(device));
-        MediaHistory store = new();
+        MediaHistory store = KeeperOf(device)?.Store ?? new();
         HistoryVersion version = store.Version(history, args.String("version"));
         if (version.Type != disk.GetType().Name)
         {
@@ -411,7 +443,7 @@ internal static partial class MediaActions
     /// <param name="devices">The machine's devices.</param>
     internal static void ForgetHistory(IEnumerable<IDevice> devices)
     {
-        foreach (IDevice device in devices) { KeeperOf(device)?.Forget(); }
+        foreach (IDevice device in devices) { KeeperOf(device)?.Forget(cancelPending: true); }
     }
 
     private static string? MachineIdOf(IDevice device) => s_machineIds.TryGetValue(device, out string? id) ? id : null;

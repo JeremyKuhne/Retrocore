@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Security.Cryptography;
+
 namespace Retrocore.Hosting;
 
 /// <summary>
@@ -45,26 +47,44 @@ internal static class ImageWriter
     ///  Whether the user agreed to make a read-only file writable to save over it; only the revision the save may
     ///  replace is made writable.
     /// </param>
+    /// <param name="exactOverwrite">
+    ///  Whether an explicit overwrite must still name exactly the revision there, even when the expected revision is
+    ///  no file; recordings and output use this for a destination chosen anew.
+    /// </param>
+    /// <param name="beforeCommit">
+    ///  An optional test barrier after the temporary image is written, before the backup.
+    /// </param>
+    /// <param name="lockContended">An optional test barrier when another host holds the image's lock.</param>
     /// <returns>What came of it.</returns>
     /// <exception cref="IOException">The file could not be written for a reason no one can act on here.</exception>
-    internal static ImageWrite Write(string path, byte[] bytes, FileRevision? expected, Overwrite? authorized = null, bool makeWritable = false)
+    internal static ImageWrite Write(
+        string path,
+        byte[] bytes,
+        FileRevision? expected,
+        Overwrite? authorized = null,
+        bool makeWritable = false,
+        bool exactOverwrite = false,
+        Action? beforeCommit = null,
+        Action? lockContended = null)
     {
         string target = Resolve(path);
-        using FileStream held = Lock(target);
+        using FileStream held = Lock(target, lockContended);
 
         // Only over the revision expected, or the one the user agreed to replace: a file that appeared or changed
         // since either was seen is a conflict.
         FileRevision? current = FileRevision.Read(target);
-        bool expectedNow = expected is null ? current is null : expected.SameAs(current);
-        if (!expectedNow && (authorized is null || authorized.Sha256 != current?.Sha256))
+        if (Refusal(target, current, expected, authorized, makeWritable, exactOverwrite) is { } refused)
         {
-            return new("conflict", current);
+            return refused;
         }
 
-        if (current is not null && File.GetAttributes(target) is { } attributes && attributes.HasFlag(FileAttributes.ReadOnly))
+        bool madeWritable = false;
+        bool committed = false;
+        FileAttributes attributes = current is null ? default : File.GetAttributes(target);
+        if (current is not null && attributes.HasFlag(FileAttributes.ReadOnly))
         {
-            if (!makeWritable) { return new("readOnly", current, Reason: "file"); }
             File.SetAttributes(target, attributes & ~FileAttributes.ReadOnly);
+            madeWritable = true;
         }
 
         string folder = Path.GetDirectoryName(target) ?? throw new ArgumentException($"{target} is not a file.", nameof(path));
@@ -82,15 +102,19 @@ internal static class ImageWriter
                 return new("readOnly", current, Reason: "access");
             }
 
+            beforeCommit?.Invoke();
+            FileRevision? staged = FileRevision.Read(target);
+            if (!Same(current, staged)) { return new("conflict", staged); }
+
             // The revision it replaces is kept first, so a save never claims a backup it did not make.
             string? backup = null;
             if (current is not null)
             {
-                backup = LocalData.BackupFor(target);
-                Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
-                Retry(() => File.Copy(target, backup, overwrite: true));
+                backup = Backup(target, current);
             }
 
+            FileRevision? now = FileRevision.Read(target);
+            if (!Same(current, now)) { return new("conflict", now); }
             try
             {
                 Retry(() =>
@@ -104,6 +128,8 @@ internal static class ImageWriter
                         File.Move(temporary, target, overwrite: true);
                     }
                 });
+
+                committed = true;
             }
             catch (UnauthorizedAccessException)
             {
@@ -117,6 +143,158 @@ internal static class ImageWriter
         finally
         {
             File.Delete(temporary);
+            if (madeWritable && !committed && File.Exists(target)) { File.SetAttributes(target, attributes); }
+        }
+    }
+
+    /// <summary>
+    ///  Checks a recording destination without changing it: no file, or exactly the revision the user authorized.
+    /// </summary>
+    /// <param name="path">The destination.</param>
+    /// <param name="authorized">The revision agreed to replace, or null for no file.</param>
+    /// <param name="makeWritable">Whether a read-only file may be made writable after authorization.</param>
+    /// <returns><c>written</c> when it may be written, or a conflict or read-only result.</returns>
+    internal static ImageWrite Destination(string path, Overwrite? authorized, bool makeWritable = false)
+    {
+        string target = Resolve(path);
+        using FileStream held = Lock(target);
+        FileRevision? current = FileRevision.Read(target);
+        return Refusal(target, current, expected: null, authorized, makeWritable, exactOverwrite: true) ?? new("written", current);
+    }
+
+    /// <summary>
+    ///  Opens a printer's or serial port's destination without truncating it; the host commits it after the old
+    ///  attachment is ready to let go. The image lock stays with the stream until it is detached.
+    /// </summary>
+    /// <param name="path">The destination.</param>
+    /// <param name="authorized">The revision agreed to replace, or null for no file.</param>
+    /// <param name="makeWritable">Whether a read-only file may be made writable after authorization.</param>
+    /// <returns>The result, and the file when it may be written.</returns>
+    internal static (ImageWrite Result, ImageOutputFile? File) OpenOutput(string path, Overwrite? authorized, bool makeWritable = false)
+    {
+        string target = Resolve(path);
+        FileStream held = Lock(target);
+        FileStream? opened = null;
+        bool transferred = false;
+        bool madeWritable = false;
+        FileAttributes attributes = default;
+        try
+        {
+            FileRevision? current = FileRevision.Read(target);
+            if (Refusal(target, current, expected: null, authorized, makeWritable, exactOverwrite: true) is { } refused)
+            {
+                return (refused, null);
+            }
+
+            if (current is not null && (attributes = File.GetAttributes(target)).HasFlag(FileAttributes.ReadOnly))
+            {
+                File.SetAttributes(target, attributes & ~FileAttributes.ReadOnly);
+                madeWritable = true;
+            }
+
+            try
+            {
+                opened = new(target, current is null ? FileMode.CreateNew : FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+            }
+            catch (IOException) when (current is null && File.Exists(target))
+            {
+                return (new("conflict", FileRevision.Read(target)), null);
+            }
+            catch (Exception exception) when (exception is (FileNotFoundException or DirectoryNotFoundException) && current is not null)
+            {
+                return (new("conflict", FileRevision.Read(target)), null);
+            }
+
+            if (current is not null && !Same(current, Revision(target, opened)))
+            {
+                return (new("conflict", FileRevision.Read(target)), null);
+            }
+
+            string? backup = current is null ? null : Backup(target, current, opened);
+            ImageOutputFile file = new(target, opened, held, current, backup);
+            transferred = true;
+            return (new("written", current, Backup: backup), file);
+        }
+        finally
+        {
+            if (!transferred)
+            {
+                opened?.Dispose();
+                if (madeWritable && File.Exists(target)) { File.SetAttributes(target, attributes); }
+                held.Dispose();
+            }
+        }
+    }
+
+    private static ImageWrite? Refusal(
+        string target,
+        FileRevision? current,
+        FileRevision? expected,
+        Overwrite? authorized,
+        bool makeWritable,
+        bool exactOverwrite)
+    {
+        bool expectedNow = expected is null ? current is null : expected.SameAs(current);
+        bool allowed = exactOverwrite && authorized is not null
+            ? authorized.Sha256 == current?.Sha256
+            : expectedNow || authorized is not null && authorized.Sha256 == current?.Sha256;
+
+        if (!allowed) { return new("conflict", current); }
+        if (current is not null && !makeWritable && File.GetAttributes(target).HasFlag(FileAttributes.ReadOnly))
+        {
+            return new("readOnly", current, Reason: "file");
+        }
+
+        return null;
+    }
+
+    private static bool Same(FileRevision? first, FileRevision? second) => first is null ? second is null : first.SameAs(second);
+
+    private static FileRevision Revision(string path, FileStream stream)
+    {
+        stream.Position = 0;
+        string hash = Convert.ToHexStringLower(SHA256.HashData(stream));
+        stream.Position = 0;
+        return new(stream.Length, File.GetLastWriteTimeUtc(path), hash);
+    }
+
+    private static string Backup(string target, FileRevision expected, FileStream? source = null)
+    {
+        string backup = LocalData.BackupFor(target);
+        Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
+        string temporary = $"{backup}.{Guid.NewGuid():N}.saving";
+        try
+        {
+            Retry(() =>
+            {
+                FileStream? own = source is null ? new(target, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
+                FileStream from = source ?? own ?? throw new InvalidOperationException("The backup has no source.");
+                using FileStream to = new(temporary, FileMode.Create, FileAccess.Write, FileShare.None);
+                try
+                {
+                    from.Position = 0;
+                    from.CopyTo(to);
+                    to.Flush(flushToDisk: true);
+                }
+                finally
+                {
+                    own?.Dispose();
+                    source?.Seek(0, SeekOrigin.Begin);
+                }
+            });
+
+            if (!expected.SameAs(FileRevision.Read(temporary)))
+            {
+                throw new IOException($"{target} changed while its backup was written.");
+            }
+
+            Retry(() => File.Move(temporary, backup, overwrite: true));
+            return backup;
+        }
+        finally
+        {
+            File.Delete(temporary);
+            source?.Seek(0, SeekOrigin.Begin);
         }
     }
 
@@ -159,14 +337,15 @@ internal static class ImageWriter
     ///  Takes a file's lock in local data, which another host may hold for a moment.
     /// </summary>
     /// <param name="image">The file's full path.</param>
+    /// <param name="contended">An optional test barrier when another host holds it.</param>
     /// <returns>The lock, held until it is disposed.</returns>
     /// <exception cref="IOException">The lock was held for longer than the moment.</exception>
-    internal static FileStream Lock(string image)
+    internal static FileStream Lock(string image, Action? contended = null)
     {
         string lockFile = LocalData.LockFor(image);
         Directory.CreateDirectory(Path.GetDirectoryName(lockFile) ?? LocalData.Root);
         FileStream? held = null;
-        Retry(() => held = new FileStream(lockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+        Retry(() => held = new FileStream(lockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None), contended);
         return held ?? throw new IOException($"The lock on {image} could not be taken.");
     }
 
@@ -186,7 +365,9 @@ internal static class ImageWriter
     /// <param name="operation">The operation.</param>
     /// <returns>What it gave.</returns>
     /// <exception cref="IOException">It failed otherwise, or its file was held for longer than the moment.</exception>
-    internal static T Retry<T>(Func<T> operation)
+    internal static T Retry<T>(Func<T> operation) => Retry(operation, contended: null);
+
+    private static T Retry<T>(Func<T> operation, Action? contended)
     {
         DateTime until = DateTime.UtcNow + s_retryFor;
         while (true)
@@ -197,6 +378,7 @@ internal static class ImageWriter
             }
             catch (IOException exception) when (IsTransient(exception) && DateTime.UtcNow < until)
             {
+                contended?.Invoke();
                 Thread.Sleep(50);
             }
         }
@@ -204,5 +386,6 @@ internal static class ImageWriter
 
     // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION, and their POSIX equivalent where the file is locked.
     private static bool IsTransient(IOException exception) =>
-        (exception.HResult & 0xFFFF) is 32 or 33 || exception.HResult == 11;
+        (exception.HResult & 0xFFFF) is 32 or 33 or 11 || OperatingSystem.IsMacOS() && (exception.HResult & 0xFFFF) == 35;
+
 }

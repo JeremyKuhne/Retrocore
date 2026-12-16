@@ -239,7 +239,7 @@ internal sealed partial class Trs80DebugTarget
             case (Trs80CassetteDrive cassette, "record"):
                 // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
                 CassetteImage blank = new();
-                string full = TapeMedia.Record(path, blank, new CassetteCodec());
+                string full = TapeMedia.Record(path, blank, new CassetteCodec(), args);
                 cassette.Eject();
                 cassette.Record(blank, full);
                 break;

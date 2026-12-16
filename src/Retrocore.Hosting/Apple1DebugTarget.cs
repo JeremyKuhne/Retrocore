@@ -475,7 +475,7 @@ internal sealed partial class Apple1DebugTarget
             case (Apple1CassetteDrive cassette, "record"):
                 // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
                 Apple1Tape blank = new();
-                string full = TapeMedia.Record(path, blank, new Apple1TapeCodec());
+                string full = TapeMedia.Record(path, blank, new Apple1TapeCodec(), args);
                 cassette.Eject();
                 cassette.Record(blank, full);
                 break;

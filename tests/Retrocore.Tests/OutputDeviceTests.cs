@@ -274,8 +274,19 @@ public sealed class OutputDeviceTests
             printer.Send((byte)'H');
             printer.Send((byte)'I');
 
-            MediaActions.Device(printer, "record", new JsonObject { ["path"] = path }).Should().NotBeNull(
-                "the host acted, so the machine is not asked");
+            JsonObject record = new() { ["path"] = path, ["supportsRetrocoreMedia"] = 1 };
+            JsonObject conflict = MediaActions.Device(printer, "record", record) ?? throw new InvalidOperationException("No answer.");
+            conflict.String("outcome").Should().Be("conflict");
+            conflict.String("path").Should().Be(path);
+            conflict["baseline"].Should().BeNull();
+            File.ReadAllText(path).Should().Be("an older listing");
+            printer.Held.ToArray().Should().Equal("HI"u8.ToArray());
+
+            string chosen = conflict.Object("current")?.String("sha256") ?? "";
+            record["overwrite"] = new JsonObject { ["sha256"] = chosen };
+            JsonObject recorded = MediaActions.Device(printer, "record", record) ?? throw new InvalidOperationException("No answer.");
+            recorded["outcome"].Should().BeNull("the host acted, so the machine is not asked");
+            File.ReadAllText(recorded.String("backup") ?? "").Should().Be("an older listing");
 
             printer.Send((byte)'!');
             MediaActions.FlushOutput([printer]);
@@ -286,6 +297,8 @@ public sealed class OutputDeviceTests
             json["output"]?["held"]?.GetValue<int>().Should().Be(0);
             json["output"]?["written"]?.GetValue<long>().Should().Be(3);
             ReadWhileOpen(path).Should().Be("HI!", "the file can be read while it is written");
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = path });
+            ReadWhileOpen(path).Should().Be("HI!", "recording to the attached path does not truncate it");
 
             // Recording to another file closes the first.
             string next = Path.Join(folder, "next");
@@ -300,6 +313,115 @@ public sealed class OutputDeviceTests
 
             printer.Send((byte)'X');
             MediaActions.CloseOutput([printer]).Should().ContainSingle().Which.Should().Contain("1 byte the machine sent went to no file");
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  An output destination that cannot be opened, or that changed since authorization, leaves the old attachment and
+    ///  its bytes in place; only the current revision may replace an existing file.
+    /// </summary>
+    [TestMethod]
+    public void FailedOutputOpenKeepsTheOldAttachment()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            string old = Path.Join(folder, "old.txt");
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = old });
+            printer.Send((byte)'A');
+
+            string missing = Path.Join(folder, "missing", "new.txt");
+            FluentActions.Invoking(() => MediaActions.Device(printer, "record", new JsonObject { ["path"] = missing }))
+                .Should().Throw<DirectoryNotFoundException>();
+
+            printer.Media?.Label.Should().Be(old);
+            printer.Held.ToArray().Should().Equal((byte)'A');
+
+            string next = Path.Join(folder, "next.txt");
+            File.WriteAllText(next, "first");
+            JsonObject args = new() { ["path"] = next, ["supportsRetrocoreMedia"] = 1 };
+            JsonObject conflict = MediaActions.Device(printer, "record", args) ?? throw new InvalidOperationException("No answer.");
+            conflict.String("outcome").Should().Be("conflict");
+            string chosen = conflict.Object("current")?.String("sha256") ?? "";
+            File.WriteAllText(next, "second");
+            args["overwrite"] = new JsonObject { ["sha256"] = chosen };
+            conflict = MediaActions.Device(printer, "record", args) ?? throw new InvalidOperationException("No answer.");
+            conflict.String("outcome").Should().Be("conflict");
+            File.ReadAllText(next).Should().Be("second");
+            printer.Media?.Label.Should().Be(old);
+
+            printer.Send((byte)'B');
+            printer.Flush();
+            ReadWhileOpen(old).Should().Be("AB");
+            args["overwrite"] = new JsonObject { ["sha256"] = conflict.Object("current")?.String("sha256") };
+            MediaActions.Device(printer, "record", args);
+            printer.Send((byte)'C');
+            printer.Detach();
+            File.ReadAllText(next).Should().Be("C");
+            File.ReadAllText(old).Should().Be("AB");
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A read-only destination and a failed backup both leave the old attachment and the destination untouched.
+    /// </summary>
+    [TestMethod]
+    public void OutputRefusalAndBackupFailureKeepTheOldAttachment()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            string old = Path.Join(folder, "old.txt");
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = old });
+            printer.Send((byte)'A');
+
+            string next = Path.Join(folder, "next.txt");
+            File.WriteAllText(next, "kept");
+            File.SetAttributes(next, FileAttributes.ReadOnly);
+            JsonObject args = new()
+            {
+                ["path"] = next,
+                ["supportsRetrocoreMedia"] = 1,
+                ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(next)?.Sha256 },
+            };
+
+            JsonObject refused = MediaActions.Device(printer, "record", args) ?? throw new InvalidOperationException("No answer.");
+            refused.String("outcome").Should().Be("readOnly");
+            printer.Media?.Label.Should().Be(old);
+            File.SetAttributes(next, FileAttributes.Normal);
+
+            string backup = LocalData.BackupFor(next);
+            Directory.CreateDirectory(backup);
+            try
+            {
+                MediaActions.Device(printer, "record", args);
+                Assert.Fail("The backup path cannot take a file.");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                exception.Message.Should().NotBeNullOrEmpty();
+            }
+
+            printer.Media?.Label.Should().Be(old);
+            printer.Held.ToArray().Should().Equal((byte)'A');
+            File.ReadAllText(next).Should().Be("kept");
+            Directory.Delete(backup);
+            printer.Flush();
+            ReadWhileOpen(old).Should().Be("A");
         }
         finally
         {
@@ -331,6 +453,7 @@ public sealed class OutputDeviceTests
 
             printer.Media?.Label.Should().Be("full.txt", "the failed file shows its warning until it is let go");
             printer.Held.ToArray().Should().Equal((byte)'O', (byte)'K');
+            File.Exists(next).Should().BeFalse("the new file is removed when the old attachment cannot let go");
 
             MediaActions.Device(printer, "record", args);
             printer.Media?.Label.Should().Be(next);

@@ -6,6 +6,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -350,6 +351,194 @@ public sealed class MediaHistoryTests
         store.Read(version).Image.ToArray().Should().Equal(changed);
         new MediaHistory(root, Later).Thin(long.MaxValue);
         store.Read(version).Image.ToArray().Should().Equal(changed, "once published, its chunks are named and kept");
+    }
+
+    /// <summary>
+    ///  A failed asynchronous snapshot is not marked kept, stays visible through another disk's success, and is retried
+    ///  with the same bytes and reason; requests can retry it without taking another snapshot.
+    /// </summary>
+    [TestMethod]
+    public void AFailedSnapshotIsRetriedWithoutAdvancingKept()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("retry.po");
+        (Apple2Disk35Drive other, _) = Drive("another-disk.po");
+        string? failing = null;
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim release = new();
+        MediaHistory store = new(Path.Join(s_root, $"keeper-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = temporary =>
+            {
+                if (failing is null || !Path.GetFileName(temporary).StartsWith(failing + ".", StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                entered.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15))) { throw new IOException("history barrier timed out"); }
+                throw new IOException("history unavailable");
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        Guid history = Guid.ParseExact(MediaActions.HistoryState(drive)?.String("id") ?? "", "N");
+        store.Versions(history).Should().ContainSingle();
+
+        Write(drive, block: 0, 0x42);
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        byte[] snapshot = medium.Snapshot().Image.ToArray();
+        failing = Convert.ToHexStringLower(SHA256.HashData(snapshot.AsSpan(0, MediaHistory.ChunkSize)));
+        keeper.Look([drive], why: "checkpoint");
+        try
+        {
+            entered.Wait(TimeSpan.FromSeconds(15)).Should().BeTrue("the history writer reached the injected failure");
+            keeper.Look([drive], why: "checkpoint");
+            store.Versions(history).Should().ContainSingle("the pending snapshot was not published");
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        keeper.Flush();
+        keeper.Failure.Should().Be("history unavailable");
+        MediaActions.HistoryState(drive)?.String("failure").Should().Be("history unavailable");
+        MediaActions.History(drive, []).String("failure").Should().Be("history unavailable");
+        MediaActions.HistoryRequest([drive], []).String("failure").Should().Be("history unavailable");
+        store.Versions(history).Should().ContainSingle();
+
+        keeper.Look([other]);
+        keeper.Flush();
+        keeper.Failure.Should().Be("history unavailable", "another disk's success does not clear a failed snapshot");
+        MediaActions.HistoryState(other)?["failure"].Should().BeNull();
+
+        failing = null;
+        JsonObject retry = MediaActions.HistoryRequest([drive], new JsonObject { ["id"] = drive.Id, ["retry"] = true });
+        retry.Int("retrying").Should().Be(1);
+        keeper.Flush();
+        keeper.Failure.Should().BeNull();
+        MediaActions.HistoryState(drive)?["failure"].Should().BeNull();
+        List<HistoryVersion> versions = store.Versions(history);
+        versions.Select(version => version.Why).Should().Equal("checkpoint", "inserted");
+        store.Read(versions[0]).Image.ToArray().Should().Equal(snapshot);
+
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        store.Versions(history).Should().HaveCount(2, "a successfully kept version is not taken twice");
+        keeper.Finish(TimeSpan.FromSeconds(10)).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A failed snapshot of a disk that leaves its drive is retained and retried by the next look even when the drive
+    ///  is empty; clearing that history instead cancels a failed snapshot rather than repopulating it.
+    /// </summary>
+    [TestMethod]
+    public void AFailedDroppedSnapshotSurvivesUntilRetryOrClear()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("dropped.po");
+        bool failing = false;
+        MediaHistory store = new(Path.Join(s_root, $"dropped-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (failing) { throw new IOException("history unavailable"); }
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        Guid history = Guid.ParseExact(MediaActions.HistoryState(drive)?.String("id") ?? "", "N");
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Write(drive, block: 1, 0x43);
+        byte[] snapshot = medium.Snapshot().Image.ToArray();
+        failing = true;
+        keeper.Dropping(drive, medium, "dropped.po", "discarded");
+        keeper.Flush();
+        keeper.Failure.Should().Be("history unavailable");
+        drive.Unmount();
+
+        failing = false;
+        keeper.Look([drive]);
+        keeper.Flush();
+        List<HistoryVersion> versions = store.Versions(history);
+        versions.Select(version => version.Why).Should().Equal("discarded", "inserted");
+        store.Read(versions[0]).Image.ToArray().Should().Equal(snapshot);
+
+        // A failed snapshot that is explicitly cleared must not come back on the next look.
+        drive.Mount(medium, "dropped.po", "PO");
+        Write(drive, block: 2, 0x44);
+        failing = true;
+        keeper.Dropping(drive, medium, "dropped.po", "discarded");
+        keeper.Flush();
+        keeper.Failure.Should().Be("history unavailable");
+        MediaActions.Device(drive, "clearHistory", Speaking())?.String("outcome").Should().Be("cleared");
+        failing = false;
+        keeper.Look([drive]);
+        keeper.Flush();
+        store.Versions(history).Should().BeEmpty("the cleared failed snapshot was cancelled");
+    }
+
+    /// <summary>
+    ///  A newer snapshot queued while an older one fails waits for that older retry, so it cannot displace the newer
+    ///  version in the history's order.
+    /// </summary>
+    [TestMethod]
+    public void ANewerSnapshotWaitsForAnEarlierFailedSnapshot()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("ordered.po");
+        string? failing = null;
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim release = new();
+        MediaHistory store = new(Path.Join(s_root, $"ordered-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = temporary =>
+            {
+                if (failing is null || !Path.GetFileName(temporary).StartsWith(failing + ".", StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                entered.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15))) { throw new IOException("history barrier timed out"); }
+                throw new IOException("history unavailable");
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        Guid history = Guid.ParseExact(MediaActions.HistoryState(drive)?.String("id") ?? "", "N");
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+
+        Write(drive, block: 0, 0x42);
+        byte[] older = medium.Snapshot().Image.ToArray();
+        failing = Convert.ToHexStringLower(SHA256.HashData(older.AsSpan(0, MediaHistory.ChunkSize)));
+        keeper.Look([drive], why: "checkpoint");
+        try
+        {
+            entered.Wait(TimeSpan.FromSeconds(15)).Should().BeTrue();
+            Write(drive, block: 1, 0x43);
+            byte[] newer = medium.Snapshot().Image.ToArray();
+            keeper.Look([drive], why: "checkpoint");
+            release.Set();
+            keeper.Flush();
+            store.Versions(history).Should().ContainSingle("the newer snapshot waits for the failed one");
+
+            failing = null;
+            keeper.Retry().Should().Be(1);
+            keeper.Flush();
+            List<HistoryVersion> versions = store.Versions(history);
+            versions.Select(version => version.Why).Should().Equal("checkpoint", "checkpoint", "inserted");
+            store.Read(versions[0]).Image.ToArray().Should().Equal(newer);
+            store.Read(versions[1]).Image.ToArray().Should().Equal(older);
+        }
+        finally
+        {
+            release.Set();
+        }
     }
 
     /// <summary>

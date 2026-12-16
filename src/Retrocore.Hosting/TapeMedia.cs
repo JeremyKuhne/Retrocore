@@ -4,6 +4,7 @@
 
 using Retrocore.Media;
 using Retrocore.Media.Trs80;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
@@ -26,10 +27,30 @@ internal static class TapeMedia
     /// <param name="path">The recording's file, as the request names it.</param>
     /// <param name="tape">The blank tape.</param>
     /// <param name="codec">The codec that writes it.</param>
+    /// <param name="args">The request, whose overwrite names exactly the revision it may replace.</param>
     /// <returns>The file's full path.</returns>
     /// <exception cref="ArgumentException">There is no path, its folder does not exist, or it is a folder.</exception>
     /// <exception cref="IOException">The file could not be written.</exception>
-    internal static string Record(string? path, IMedium tape, IImageCodec codec)
+    internal static string Record(string? path, IMedium tape, IImageCodec codec, JsonObject? args = null)
+    {
+        string full = Destination(path);
+        byte[] blank = codec.Encode(tape.Snapshot()).Bytes;
+        ImageWrite written = ImageWriter.Write(full, blank, expected: null, Authorized(args), args?.Bool("makeWritable") == true, exactOverwrite: true);
+        if (written.Outcome != "written")
+        {
+            throw new TapeDestinationException(full, written);
+        }
+
+        MediaActions.Register(tape, full, codec, blank);
+        return full;
+    }
+
+    /// <summary>
+    ///  Gets the full path of a recording destination and checks that it names a file in an existing folder.
+    /// </summary>
+    /// <param name="path">The request's path.</param>
+    /// <returns>The full path.</returns>
+    internal static string Destination(string? path)
     {
         string full = Path.GetFullPath(path ?? throw new ArgumentException("path is required, for saving the recording."));
         if (Directory.Exists(full) || Path.GetFileName(full).Length == 0)
@@ -42,16 +63,16 @@ internal static class TapeMedia
             throw new ArgumentException($"The folder for {full} does not exist.");
         }
 
-        byte[] blank = codec.Encode(tape.Snapshot()).Bytes;
-        ImageWrite written = ImageWriter.Write(full, blank, FileRevision.Read(full));
-        if (written.Outcome != "written")
-        {
-            throw new IOException($"{full} could not be written: {written.Reason ?? written.Outcome}.");
-        }
-
-        MediaActions.Register(tape, full, codec, blank);
         return full;
     }
+
+    /// <summary>
+    ///  Gets the revision a recording or output request explicitly authorized.
+    /// </summary>
+    /// <param name="args">The request.</param>
+    /// <returns>The revision, or null when none was authorized.</returns>
+    internal static Overwrite? Authorized(JsonObject? args) =>
+        args?.Object("overwrite") is { } overwrite ? new(overwrite.String("sha256")) : null;
 
     /// <summary>
     ///  Reads a TRS-80 or Color Computer CAS image and registers the tape as coming from it.
@@ -67,4 +88,5 @@ internal static class TapeMedia
         MediaActions.Register(tape, full, new CassetteCodec(), bytes);
         return (tape, full);
     }
+
 }

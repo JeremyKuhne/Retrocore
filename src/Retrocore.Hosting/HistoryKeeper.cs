@@ -30,10 +30,12 @@ internal sealed class HistoryKeeper : DisposableBase
 
     private readonly BlockingCollection<Action> _work = [];
     private readonly Thread _thread;
+    private readonly object _state = new();
+    private readonly List<HistorySnapshotWork> _snapshots = [];
 
     // The version each medium was last kept as in the history, so a medium unchanged since is not kept again; only
     // versions the history took are here, and a clear forgets them all.
-    private ConditionalWeakTable<IMedium, StrongBox<long>> _kept = [];
+    private readonly ConditionalWeakTable<IMedium, StrongBox<long>> _kept = [];
 
     // Each medium the keeper has seen, which a clear does not forget, so a disk is kept as it went in only once.
     private readonly ConditionalWeakTable<IMedium, object> _seen = [];
@@ -47,16 +49,21 @@ internal sealed class HistoryKeeper : DisposableBase
     private long _thinnedAt = Environment.TickCount64;
     private int _pending;
     private volatile bool _disposed;
+    private string? _lookFailure;
+    private string? _otherFailure;
+    private volatile string? _failure;
 
     /// <summary>
     ///  Starts keeping a machine's history.
     /// </summary>
     /// <param name="recoveryId">The machine's recovery id, which names the history of a disk its launch builds.</param>
     /// <param name="machine">The machine's name, which each version records.</param>
-    internal HistoryKeeper(string? recoveryId, string? machine)
+    /// <param name="store">The store to write to, or null for the host's.</param>
+    internal HistoryKeeper(string? recoveryId, string? machine, MediaHistory? store = null)
     {
         RecoveryId = recoveryId;
         Machine = machine;
+        Store = store ?? new();
         _thread = new(Write) { IsBackground = true, Name = "Media history" };
         _thread.Start();
     }
@@ -74,7 +81,7 @@ internal sealed class HistoryKeeper : DisposableBase
     /// <summary>
     ///  Gets the store the versions go to.
     /// </summary>
-    internal MediaHistory Store { get; } = new();
+    internal MediaHistory Store { get; }
 
     /// <summary>
     ///  Gets or sets what is told, on the keeper's thread, when a launch rebuilt a built disk the last run changed: its
@@ -90,9 +97,25 @@ internal sealed class HistoryKeeper : DisposableBase
     internal void LaunchBuilt(IMedium medium) => _launchBuilt.AddOrUpdate(medium, medium);
 
     /// <summary>
-    ///  Gets why the last version could not be written, or null when it was.
+    ///  Gets why a history operation could not be written, until that operation succeeds; a different operation's
+    ///  success does not clear it.
     /// </summary>
-    internal string? Failure { get; private set; }
+    internal string? Failure => _failure;
+
+    /// <summary>
+    ///  Gets why a history's snapshots could not be written, or a failure that applies to every history.
+    /// </summary>
+    /// <param name="history">The history's id.</param>
+    /// <returns>The failure, or null.</returns>
+    internal string? FailureOf(Guid history)
+    {
+        lock (_state)
+        {
+            return _snapshots.FirstOrDefault(work => work.History == history && work.Failure is not null)?.Failure
+                ?? _lookFailure
+                ?? _otherFailure;
+        }
+    }
 
     /// <summary>
     ///  Gets whether a history is kept: the disk's own choice, or the setting.
@@ -130,14 +153,24 @@ internal sealed class HistoryKeeper : DisposableBase
     internal void Look(IReadOnlyList<IDevice> devices, IReadOnlyList<JournalDisk>? journaled = null, string why = "look")
     {
         if (_disposed) { return; }
+        Retry();
         try
         {
             LookNow(devices, journaled, why);
+            lock (_state)
+            {
+                _lookFailure = null;
+                UpdateFailure();
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             // The history is never why the journal or the machine fails: the next look tries again.
-            Failure = exception.Message;
+            lock (_state)
+            {
+                _lookFailure = exception.Message;
+                UpdateFailure();
+            }
         }
     }
 
@@ -168,8 +201,11 @@ internal sealed class HistoryKeeper : DisposableBase
         {
             // A disk whose history is off is not kept: turned on, it is kept at the next checkpoint as it is then.
             bool first = !_seen.TryGetValue(medium, out _);
-            _seen.AddOrUpdate(medium, medium);
-            if (!IsOn(MediaActions.HistoryId(medium, device, RecoveryId))) { return; }
+            if (!IsOn(MediaActions.HistoryId(medium, device, RecoveryId)))
+            {
+                _seen.AddOrUpdate(medium, medium);
+                return;
+            }
 
             _kept.TryGetValue(medium, out StrongBox<long>? last);
             if (last is not null && last.Value == medium.Version) { return; }
@@ -182,6 +218,7 @@ internal sealed class HistoryKeeper : DisposableBase
                     : MediaActions.Source(medium) is null ? "built" : "inserted";
 
             MediumSnapshot snapshot = disk?.Snapshot is { } journal && journal.Version == medium.Version ? journal : medium.Snapshot();
+            _seen.AddOrUpdate(medium, medium);
 
             // A disk the launch built afresh is kept after its drive's last run's, if that run changed it.
             if (reason == "built" && _launchBuilt.TryGetValue(medium, out _))
@@ -214,6 +251,7 @@ internal sealed class HistoryKeeper : DisposableBase
     {
         if (_disposed) { return; }
         if (_kept.TryGetValue(medium, out StrongBox<long>? last) && last.Value == medium.Version) { return; }
+        Retry();
         Take(device, medium, label, medium.Snapshot(), why);
     }
 
@@ -230,6 +268,7 @@ internal sealed class HistoryKeeper : DisposableBase
     internal void Saved(IDevice device, IMedium medium, string label, MediumSnapshot snapshot, DiskSource? source)
     {
         if (_disposed) { return; }
+        Retry();
         Take(device, medium, label, snapshot, "saved", source is null ? null : (source.Path, source.Baseline.Sha256));
     }
 
@@ -240,7 +279,7 @@ internal sealed class HistoryKeeper : DisposableBase
     internal void Seen(IMedium medium)
     {
         _seen.AddOrUpdate(medium, medium);
-        _kept.AddOrUpdate(medium, new StrongBox<long>(medium.Version));
+        lock (_state) { _kept.AddOrUpdate(medium, new StrongBox<long>(medium.Version)); }
     }
 
     /// <summary>
@@ -254,6 +293,7 @@ internal sealed class HistoryKeeper : DisposableBase
     internal void Restored(IDevice device, IMedium medium, string label, MediumSnapshot version, DiskSource? source)
     {
         if (_disposed) { return; }
+        Retry();
         Take(device, medium, label, version, "saved", source is null ? null : (source.Path, source.Baseline.Sha256), isMedium: false);
     }
 
@@ -261,22 +301,74 @@ internal sealed class HistoryKeeper : DisposableBase
     ///  Forgets which versions each medium was kept as, as a history is cleared or turned on, so the next checkpoint
     ///  or drop keeps each again, as a checkpoint or a drop rather than as it went in.
     /// </summary>
-    internal void Forget() => _kept = [];
+    /// <param name="history">The history to forget, or null for all of them.</param>
+    /// <param name="cancelPending">Whether queued or failed snapshots of a cleared history must not be written.</param>
+    internal void Forget(Guid? history = null, bool cancelPending = false)
+    {
+        lock (_state)
+        {
+            _kept.Clear();
+            if (cancelPending)
+            {
+                foreach (HistorySnapshotWork work in _snapshots.Where(work => history is null || work.History == history))
+                {
+                    work.Cancelled = true;
+                }
+
+                _snapshots.RemoveAll(work => work.Cancelled);
+            }
+
+            UpdateFailure();
+        }
+    }
+
+    /// <summary>
+    ///  Queues each failed snapshot again, in its original order; a failure stays visible until its retry succeeds.
+    /// </summary>
+    /// <param name="history">The history to retry, or null for all of them.</param>
+    /// <returns>The number queued.</returns>
+    internal int Retry(Guid? history = null)
+    {
+        lock (_state)
+        {
+            if (_disposed) { return 0; }
+            int queued = 0;
+            foreach (HistorySnapshotWork work in _snapshots.Where(work => work.Failure is not null
+                && !work.Queued
+                && (history is null || work.History == history)))
+            {
+                Queue(work);
+                queued++;
+            }
+
+            return queued;
+        }
+    }
 
     /// <summary>
     ///  Waits for the versions taken so far to be written, and thins the history, as the session ends.
     /// </summary>
     /// <param name="timeout">How long to wait.</param>
-    /// <returns>True when every version was written in time.</returns>
+    /// <returns>True when every version was written in time and the history had no failure.</returns>
     internal bool Finish(TimeSpan timeout)
     {
-        if (_disposed) { return true; }
+        if (_disposed) { return Volatile.Read(ref _pending) == 0 && Failure is null; }
+        Retry();
         Enqueue(Thin);
         long deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
-        while (Volatile.Read(ref _pending) > 0 && Environment.TickCount64 < deadline) { Thread.Sleep(10); }
-        bool done = Volatile.Read(ref _pending) == 0;
+        bool done;
+        lock (_state)
+        {
+            while (_pending != 0 && Environment.TickCount64 < deadline)
+            {
+                Monitor.Wait(_state, TimeSpan.FromMilliseconds(Math.Max(1, deadline - Environment.TickCount64)));
+            }
+
+            done = _pending == 0;
+        }
+
         Dispose();
-        return done;
+        return done && Failure is null;
     }
 
     /// <summary>
@@ -284,7 +376,10 @@ internal sealed class HistoryKeeper : DisposableBase
     /// </summary>
     internal void Flush()
     {
-        while (Volatile.Read(ref _pending) > 0 && !_disposed) { Thread.Sleep(5); }
+        lock (_state)
+        {
+            while (_pending != 0) { Monitor.Wait(_state); }
+        }
     }
 
     /// <summary>
@@ -293,12 +388,14 @@ internal sealed class HistoryKeeper : DisposableBase
     /// <param name="disposing">Whether called from <see cref="IDisposable.Dispose"/>.</param>
     protected override void Dispose(bool disposing)
     {
-        _disposed = true;
-        if (disposing) { _work.CompleteAdding(); }
+        lock (_state)
+        {
+            _disposed = true;
+            if (disposing) { _work.CompleteAdding(); }
+        }
     }
 
-    // Records the medium as kept at its snapshot's version, and writes the version on the keeper's thread when its
-    // history is on.
+    // Queues the immutable snapshot and records the medium as kept only when the store has accepted it.
     private void Take(
         IDevice device,
         IMedium medium,
@@ -310,9 +407,6 @@ internal sealed class HistoryKeeper : DisposableBase
     {
         Guid history = MediaActions.HistoryId(medium, device, RecoveryId);
         if (!IsOn(history)) { return; }
-
-        // A version written over the image, not taken of the disk, says nothing of what the disk is.
-        if (isMedium) { _kept.AddOrUpdate(medium, new StrongBox<long>(snapshot.Version)); }
 
         DiskSource? source = MediaActions.Source(medium);
 
@@ -327,32 +421,143 @@ internal sealed class HistoryKeeper : DisposableBase
         };
 
         string type = medium.GetType().Name;
-        Enqueue(() =>
+        lock (_state)
         {
-            Store.Add(history, type, snapshot, why, facts);
-            if (Environment.TickCount64 - _thinnedAt > s_thinEvery.TotalMilliseconds) { Thin(); }
-        });
+            if (_disposed) { return; }
+            if (isMedium
+                && _snapshots.FirstOrDefault(work => !work.Cancelled
+                    && ReferenceEquals(work.Medium, medium)
+                    && work.IsMedium
+                    && work.Snapshot.Version == snapshot.Version
+                    && work.Why == why
+                    && work.Facts.Image == image) is { } pending)
+            {
+                if (pending.Failure is not null && !pending.Queued) { Queue(pending); }
+                return;
+            }
+
+            HistorySnapshotWork work = new(history, medium, type, snapshot, why, facts, isMedium);
+            _snapshots.Add(work);
+            Queue(work);
+        }
+    }
+
+    private void Queue(HistorySnapshotWork work)
+    {
+        work.Queued = true;
+        Enqueue(() => Write(work));
+    }
+
+    private void Write(HistorySnapshotWork work)
+    {
+        HistoryVersion? version = null;
+        try
+        {
+            lock (_state)
+            {
+                if (work.Cancelled) { return; }
+                foreach (HistorySnapshotWork earlier in _snapshots)
+                {
+                    if (ReferenceEquals(earlier, work)) { break; }
+                    if (ReferenceEquals(earlier.Medium, work.Medium) && earlier.Failure is not null)
+                    {
+                        work.Deferred = true;
+                        return;
+                    }
+                }
+
+                work.Deferred = false;
+            }
+
+            version = Store.Add(work.History, work.Type, work.Snapshot, work.Why, work.Facts);
+            lock (_state)
+            {
+                if (work.Cancelled) { return; }
+                if (work.IsMedium && (!_kept.TryGetValue(work.Medium, out StrongBox<long>? last) || last.Value < work.Snapshot.Version))
+                {
+                    _kept.AddOrUpdate(work.Medium, new StrongBox<long>(work.Snapshot.Version));
+                }
+
+                _snapshots.Remove(work);
+                UpdateFailure();
+                if (_snapshots.FirstOrDefault(next => next.Deferred && ReferenceEquals(next.Medium, work.Medium)) is { } deferred)
+                {
+                    Queue(deferred);
+                }
+            }
+
+            if (Environment.TickCount64 - _thinnedAt > s_thinEvery.TotalMilliseconds)
+            {
+                try
+                {
+                    Thin();
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    lock (_state)
+                    {
+                        _otherFailure = exception.Message;
+                        UpdateFailure();
+                    }
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            lock (_state)
+            {
+                if (work.Cancelled) { return; }
+                work.Failure = exception.Message;
+                UpdateFailure();
+            }
+        }
+        finally
+        {
+            lock (_state) { work.Queued = false; }
+            if (work.Cancelled && version is not null) { Store.Delete(work.History, version.Id); }
+        }
     }
 
     private void Thin()
     {
-        _thinnedAt = Environment.TickCount64;
         Store.Thin(MediaHistory.TargetBytes);
+        _thinnedAt = Environment.TickCount64;
+        lock (_state)
+        {
+            _otherFailure = null;
+            UpdateFailure();
+        }
     }
 
     private void Enqueue(Action work)
     {
-        Interlocked.Increment(ref _pending);
-        try
+        lock (_state)
         {
-            _work.Add(work);
-        }
-        catch (InvalidOperationException)
-        {
-            // The keeper has finished: the session's end has written what it will.
-            Interlocked.Decrement(ref _pending);
+            if (_disposed) { return; }
+            _pending++;
+            try
+            {
+                _work.Add(work);
+            }
+            catch (InvalidOperationException)
+            {
+                // The keeper has finished: the session's end has written what it will.
+                Complete();
+            }
         }
     }
+
+    private void Complete()
+    {
+        lock (_state)
+        {
+            _pending--;
+            if (_pending == 0) { Monitor.PulseAll(_state); }
+        }
+    }
+
+    private void UpdateFailure() =>
+        _failure = _snapshots.FirstOrDefault(work => work.Failure is not null)?.Failure ?? _lookFailure ?? _otherFailure;
 
     // The keeper's thread: each piece of work in turn, a failure said in Failure and the next tried.
     private void Write()
@@ -362,16 +567,20 @@ internal sealed class HistoryKeeper : DisposableBase
             try
             {
                 work();
-                Failure = null;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                Failure = exception.Message;
+                lock (_state)
+                {
+                    _otherFailure = exception.Message;
+                    UpdateFailure();
+                }
             }
             finally
             {
-                Interlocked.Decrement(ref _pending);
+                Complete();
             }
         }
     }
+
 }

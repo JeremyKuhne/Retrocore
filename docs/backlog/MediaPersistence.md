@@ -212,7 +212,7 @@ including the Disk II's loading every disk locked ([phase 4](#phases)).
 | **Save as** | Written to a path and format the user picks; the medium then comes from it, with a fresh history. |
 | **Eject**, by the user, and every other detach | [Prepare to detach](#one-way-out-of-a-drive): save, save as, discard (with Undo) or cancel. |
 | **Eject**, by the machine | Snapshotted into the journal before it lets go, and kept under its drive. |
-| **A recording** | A changed tape like any changed disk: written to its file on Save, through the same writer, asked about on eject, and kept in the journal at stop or a crash. A file that appeared at its path since the recording started is a conflict. |
+| **A recording** | A changed tape like any changed disk: written to its file on Save, through the same writer, asked about on eject, and kept in the journal at stop or a crash. Starting it requires an exact overwrite authorization for an existing destination; a file that appeared or changed at its path since is a conflict. |
 | **Session end** | Nothing is written to images. The journal's last snapshots are the machine's unsaved state ([below](#the-recovery-journal)). |
 | **Checkpoints** | Every 30 seconds while a medium changes, a snapshot goes to the journal, and to the history when it is on. Never to images. |
 | **Write-through** | Later, and separately ([below](#write-through)). |
@@ -1193,7 +1193,10 @@ After the reviews:
      the keeper's own thread; the stop waits up to ten seconds for them and thins. Only a session that claims its
      journal has a keeper, so the off machine never adds a version. A disk's history follows its image's path
      (`HistoryId`), so a disk inserted again, in any session, goes on with it, and the journal keeps a kept disk's
-     history id; Save As starts a new history, and a built disk's history is its drive's in that machine.
+     history id; Save As starts a new history, and a built disk's history is its drive's in that machine. A failed
+     asynchronous snapshot stays queued for the next look or an explicit retry and is not marked kept until the store
+     accepts it; its failure stays visible through unrelated successes. The last revision check and the replace are
+     serialized for Retrocore hosts, not for external writers between that check and the replace.
    - **A built disk the last run changed (built).** When a launch builds a drive's disk afresh (a `dos` launch's, or a
      project target's booted image) and that drive's history's newest version is one the last run changed (a
      `checkpoint`, or `stopped`), the keeper takes that version again as `rebuilt` (`MediaHistory.AddAgain`, a manifest

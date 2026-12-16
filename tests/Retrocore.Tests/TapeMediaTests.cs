@@ -3,11 +3,18 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Apple1;
+using Retrocore.Machines.Atari;
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Media.Acorn;
+using Retrocore.Media.Altair;
+using Retrocore.Media.Atari;
+using Retrocore.Media.Commodore;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
@@ -264,6 +271,101 @@ public sealed class TapeMediaTests
         byte[] saved = File.ReadAllBytes(cas);
         saved.Length.Should().BeGreaterThan(16, "the half second of leader recorded so far is saved");
         In(target.Machine.Cassette.Tape).Bytes.Should().BeEmpty("saving does not stop the recorder");
+    }
+
+    /// <summary>
+    ///  Starting a recording never silently replaces a destination or drops the mounted tape: a conflict and a failed
+    ///  path leave it in place, and only the current revision plus discard can replace it.
+    /// </summary>
+    [TestMethod]
+    public void RecordingDestinationRequiresExactOverwriteBeforeReplacement()
+    {
+        string old = Path.Join(s_root, $"old-{Guid.NewGuid():N}.tap");
+        string next = Path.Join(s_root, $"next-{Guid.NewGuid():N}.tap");
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        Act(target, drive, "record", At(old));
+        Send(target, "OLD");
+        AltairTape tape = In(drive.Tape);
+        File.WriteAllText(next, "first");
+
+        JsonObject args = To(next);
+        JsonObject conflict = Act(target, drive, "record", args) ?? throw new InvalidOperationException("No answer.");
+        conflict.String("outcome").Should().Be("conflict");
+        conflict.String("device").Should().Be(drive.Id);
+        conflict.Int("generation").Should().Be(drive.MountGeneration);
+        conflict["baseline"].Should().BeNull();
+        File.ReadAllText(next).Should().Be("first");
+        drive.Tape.Should().BeSameAs(tape);
+        MediaActions.Undoable(drive).Should().BeNull();
+
+        string chosen = conflict.Object("current")?.String("sha256") ?? "";
+        File.WriteAllText(next, "second");
+        args["overwrite"] = new JsonObject { ["sha256"] = chosen };
+        conflict = Act(target, drive, "record", args) ?? throw new InvalidOperationException("No answer.");
+        conflict.String("outcome").Should().Be("conflict");
+        File.ReadAllText(next).Should().Be("second");
+        drive.Tape.Should().BeSameAs(tape);
+
+        string missing = Path.Join(s_root, $"missing-{Guid.NewGuid():N}", "new.tap");
+        FluentActions.Invoking(() => Act(target, drive, "record", To(missing)))
+            .Should().Throw<ArgumentException>().WithMessage("*folder*does not exist*");
+
+        drive.Tape.Should().BeSameAs(tape);
+
+        args["overwrite"] = new JsonObject { ["sha256"] = conflict.Object("current")?.String("sha256") };
+        args["discard"] = true;
+        JsonObject replaced = Act(target, drive, "record", args) ?? throw new InvalidOperationException("No answer.");
+        replaced.String("outcome").Should().Be("discarded");
+        drive.Tape.Should().NotBeSameAs(tape);
+        File.ReadAllBytes(next).Should().BeEmpty();
+        File.ReadAllText(LocalData.BackupFor(next)).Should().Be("second");
+        MediaActions.Undoable(drive)?.Medium.Should().BeSameAs(tape);
+    }
+
+    /// <summary>
+    ///  BBC and Atari record-to-file use the same destination guard, while their deck keys and the PET's RECORD still
+    ///  act on the tape in place and do not touch a path.
+    /// </summary>
+    [TestMethod]
+    public void DeckKeysStayInPlaceWhileFileRecordingsAreGuarded()
+    {
+        string bbcPath = Path.Join(s_root, $"bbc-{Guid.NewGuid():N}.uef");
+        BbcMachine bbc = new(new BbcRoms(new byte[BbcRoms.RomSize], new byte[BbcRoms.CharacterRomSize]));
+        BbcDebugTarget bbcTarget = new(bbc);
+        bbc.Cassette.Insert(new AcornTape(), "old", "UEF");
+        AcornTape bbcTape = In(bbc.Cassette.Tape);
+        File.WriteAllText(bbcPath, "old");
+        JsonObject bbcConflict = Act(bbcTarget, bbc.Cassette, "record", To(bbcPath)) ?? throw new InvalidOperationException("No answer.");
+        bbcConflict.String("outcome").Should().Be("conflict");
+        bbc.Cassette.Tape.Should().BeSameAs(bbcTape);
+        Act(bbcTarget, bbc.Cassette, "record", Speaking()).Should().BeNull();
+        bbc.Cassette.Tape.Should().BeSameAs(bbcTape);
+        bbc.Cassette.Mode.Should().Be(TapeMode.Recording);
+
+        string atariPath = Path.Join(s_root, $"atari-{Guid.NewGuid():N}.cas");
+        AtariMachine atari = new(new AtariRoms(new byte[AtariRoms.Size]));
+        AtariDebugTarget atariTarget = new(atari);
+        atari.Cassette.Insert(new AtariTape(), "old");
+        AtariTape atariTape = In(atari.Cassette.Tape);
+        File.WriteAllText(atariPath, "old");
+        JsonObject atariConflict = Act(atariTarget, atari.Cassette, "record", To(atariPath)) ?? throw new InvalidOperationException("No answer.");
+        atariConflict.String("outcome").Should().Be("conflict");
+        atari.Cassette.Tape.Should().BeSameAs(atariTape);
+        Act(atariTarget, atari.Cassette, "record", Speaking()).Should().BeNull();
+        atari.Cassette.Tape.Should().BeSameAs(atariTape);
+        atari.Cassette.Mode.Should().Be(TapeMode.Recording);
+
+        string petPath = Path.Join(s_root, $"pet-{Guid.NewGuid():N}.tap");
+        File.WriteAllText(petPath, "untouched");
+        CommodoreDatasette pet = new("cassette1", "Cassette #1", "port", 1_000_000);
+        CommodoreTape petTape = new();
+        pet.Insert(petTape, "old", "TAP");
+        MediaActions.Device(pet, "record", To(petPath), (_, _) => pet.Record()).Should().BeNull();
+        pet.Record();
+        pet.Tape.Should().BeSameAs(petTape);
+        pet.Mode.Should().Be(TapeMode.Recording);
+        File.ReadAllText(petPath).Should().Be("untouched");
     }
 
     /// <summary>

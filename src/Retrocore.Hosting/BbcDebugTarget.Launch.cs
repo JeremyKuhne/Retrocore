@@ -161,7 +161,7 @@ internal sealed partial class BbcDebugTarget
                 InsertTape(path ?? throw new ArgumentException("path is required."));
                 break;
             case (BbcCassette, "record") when path is not null:
-                RecordTape(path);
+                RecordTape(path, args);
                 break;
             case (BbcCassette cassette, "record"):
                 // RECORD over the tape in it at the head, or a blank one put in for it, saved later with Save As. A
@@ -267,24 +267,11 @@ internal sealed partial class BbcDebugTarget
 
     // A blank tape whose image is the path, written at once so that saving the recording replaces it, with RECORD and
     // PLAY down.
-    private void RecordTape(string path)
+    private void RecordTape(string path, JsonObject args)
     {
-        string full = Path.GetFullPath(path);
-        if (Directory.Exists(full) || Path.GetFileName(full).Length == 0)
-        {
-            throw new ArgumentException($"{full} is a folder; a recording needs a file name.");
-        }
-
         AcornTape tape = new();
-        byte[] blank = UefFormat.Write(tape.HalfCycles);
-        ImageWrite written = ImageWriter.Write(full, blank, FileRevision.Read(full));
-        if (written.Outcome != "written")
-        {
-            throw new IOException($"{full} could not be written: {written.Reason ?? written.Outcome}.");
-        }
-
+        string full = TapeMedia.Record(path, tape, new AcornTapeCodec(), args);
         _machine.Cassette.Eject();
-        MediaActions.Register(tape, full, new AcornTapeCodec(), blank);
         _machine.Cassette.Insert(tape, full);
         _machine.Cassette.Record();
     }

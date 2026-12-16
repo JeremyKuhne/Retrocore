@@ -236,6 +236,15 @@ internal static partial class MediaActions
                 $"Another {Medium(device)} went in {device.Info.Name} since you were asked about it, so nothing was done.");
         }
 
+        if (action == "record"
+            && device.Kind == DeviceKind.TapeDrive
+            && RecordsANewTape(device)
+            && args.String("path") is { } destination
+            && RecordingDestination(device, destination, args) is { } refused)
+        {
+            return refused;
+        }
+
         if (args.String("ejected") is { } ejected)
         {
             return Unspoken(device, Kept(device, ejected, action, args), args);
@@ -274,7 +283,20 @@ internal static partial class MediaActions
                 };
 
                 JsonObject? held = Detach([device], args, what);
-                return held ?? Discard(device, action, args, machine);
+                try
+                {
+                    return held ?? Discard(device, action, args, machine);
+                }
+                catch (TapeDestinationException exception) when (action == "record")
+                {
+                    if (DestinationAnswer(device, exception.Path, exception.Written, args) is { } answer)
+                    {
+                        return answer;
+                    }
+
+                    throw;
+                }
+
             default:
                 return null;
         }

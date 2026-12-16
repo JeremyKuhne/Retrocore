@@ -209,7 +209,7 @@ internal sealed partial class AtariDebugTarget
                 InsertTape(path ?? throw new ArgumentException("path is required."));
                 break;
             case (Atari410 cassette, "record") when path is not null:
-                RecordTape(cassette, path);
+                RecordTape(cassette, path, args);
                 break;
             case (Atari410 cassette, "record"):
                 // RECORD over the tape in it at the head, or a blank one put in for it.
@@ -429,24 +429,12 @@ internal sealed partial class AtariDebugTarget
 
     // A blank tape whose image is the path, written at once so that saving the recording replaces it, with RECORD and
     // PLAY down.
-    private static void RecordTape(Atari410 cassette, string path)
+    private static void RecordTape(Atari410 cassette, string path, JsonObject args)
     {
-        string full = Path.GetFullPath(path);
-        if (Directory.Exists(full) || Path.GetFileName(full).Length == 0)
-        {
-            throw new ArgumentException($"{full} is a folder; a recording needs a file name.");
-        }
-
+        string full = TapeMedia.Destination(path);
         AtariTape tape = new([], Path.GetFileName(full));
-        byte[] blank = tape.ToCas();
-        ImageWrite written = ImageWriter.Write(full, blank, FileRevision.Read(full));
-        if (written.Outcome != "written")
-        {
-            throw new IOException($"{full} could not be written: {written.Reason ?? written.Outcome}.");
-        }
-
+        full = TapeMedia.Record(full, tape, new AtariTapeCodec(), args);
         cassette.Eject();
-        MediaActions.Register(tape, full, new AtariTapeCodec(), blank);
         cassette.Insert(tape, full);
         cassette.Record();
     }

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -10,27 +11,56 @@ namespace Retrocore.Hosting;
 internal static partial class MediaActions
 {
     // A printer's or serial port's file: record sends what is held, and from then on what the machine sends, to the
-    // file at path, replacing it, as recording a tape does; eject closes it, and what comes after is held. The answer
-    // has no outcome, so the machine's own DeviceAction is not asked.
+    // file at path, only over an explicitly chosen revision; eject closes it, and what comes after is held. The
+    // answer has no outcome on success, so the machine's own DeviceAction is not asked.
     private static JsonObject Output(OutputDevice device, string action, JsonObject args)
     {
         switch (action)
         {
             case "record":
                 string path = Path.GetFullPath(args.String("path") ?? throw new ArgumentException("path is required."));
-                device.Detach();
-                FileStream file = new(path, FileMode.Create, FileAccess.Write, FileShare.Read);
+                if (Directory.Exists(path) || Path.GetFileName(path).Length == 0)
+                {
+                    throw new ArgumentException($"{path} is a folder; output needs a file name.");
+                }
+
+                if (device.Media is { Warning: null, Label: { } label }
+                    && SameFile(ImageWriter.Resolve(path), ImageWriter.Resolve(label)))
+                {
+                    return [];
+                }
+
+                (ImageWrite written, ImageOutputFile? opened) = ImageWriter.OpenOutput(
+                    path, TapeMedia.Authorized(args), args.Bool("makeWritable") == true);
+
+                if (DestinationAnswer(device, path, written, args) is { } refused) { return refused; }
+                ImageOutputFile file = opened ?? throw new InvalidOperationException($"{path} could not be opened.");
                 try
                 {
+                    file.Commit();
+                    device.Detach();
                     device.Attach(file, path, OutputFormat(path));
+                    file.Keep();
                 }
-                catch
+                catch (Exception exception)
                 {
-                    file.Dispose();
+                    try
+                    {
+                        file.Abort();
+                    }
+                    catch (Exception rollback) when (rollback is IOException or UnauthorizedAccessException)
+                    {
+                        throw new IOException($"{path} could not be restored after {exception.Message}", new AggregateException(exception, rollback));
+                    }
+                    finally
+                    {
+                        file.Dispose();
+                    }
+
                     throw;
                 }
 
-                break;
+                return written.Backup is { } backup ? new JsonObject { ["backup"] = backup } : [];
             case "eject":
                 device.Detach();
                 break;
@@ -47,6 +77,41 @@ internal static partial class MediaActions
         }
 
         return [];
+    }
+
+    // A replacement-style tape checks its destination before asking about or dropping the tape in it. The machine's
+    // write checks again under the image lock, as a file could appear or change after this answer.
+    private static JsonObject? RecordingDestination(IDevice device, string path, JsonObject args)
+    {
+        string full = TapeMedia.Destination(path);
+        ImageWrite written = ImageWriter.Destination(full, TapeMedia.Authorized(args), args.Bool("makeWritable") == true);
+        return DestinationAnswer(device, full, written, args);
+    }
+
+    private static JsonObject? DestinationAnswer(IDevice device, string path, ImageWrite written, JsonObject args)
+    {
+        if (written.Outcome == "written") { return null; }
+        if (args["supportsRetrocoreMedia"] is null)
+        {
+            throw new InvalidOperationException(written.Outcome == "conflict"
+                ? $"{path} already exists or changed; send overwrite's sha256 for the revision to replace."
+                : $"{path} cannot be written ({written.Reason ?? written.Outcome}). Choose another path.");
+        }
+
+        DiskSource? source = (device as IMediumSlot)?.Medium is { } medium ? Source(medium) : null;
+        JsonObject answer = Answer(device, written.Outcome, source);
+        answer["path"] = path;
+        if (written.Outcome == "conflict")
+        {
+            answer["baseline"] = null;
+            answer["current"] = written.Revision?.ToJson();
+        }
+        else
+        {
+            answer["reason"] = written.Reason;
+        }
+
+        return answer;
     }
 
     /// <summary>

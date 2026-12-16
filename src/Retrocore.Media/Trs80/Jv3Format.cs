@@ -77,42 +77,21 @@ public static class Jv3Format
     {
         if (image.Length < TableSize) { throw new InvalidDataException("A JV3 image starts with a sector table."); }
         FloppyDisk disk = new() { IsWriteProtected = image[TableSize - 1] == 0 };
-        int offset = 0;
-        while (offset + TableSize <= image.Length)
+        foreach ((_, _, int data, int size, byte flags, byte track, byte number) in Walk(image))
         {
-            ReadOnlySpan<byte> table = image.Slice(offset, TableSize);
-            offset += TableSize;
-            bool any = false;
-            for (int entry = 0; entry < EntriesPerTable; entry++)
+            int side = (flags & SideFlag) != 0 ? 1 : 0;
+            FloppySector sector = new(
+                track,
+                (byte)side,
+                number,
+                image.Slice(data, size),
+                (flags & DoubleDensityFlag) != 0,
+                Mark(flags))
             {
-                byte track = table[entry * 3];
-                if (track == Free) { continue; }
-                any = true;
-                byte flags = table[(entry * 3) + 2];
-                int size = s_sizes[flags & SizeMask];
-                if (offset + size > image.Length)
-                {
-                    throw new InvalidDataException("A JV3 sector's data is truncated.");
-                }
+                CrcError = (flags & ErrorFlag) != 0
+            };
 
-                int side = (flags & SideFlag) != 0 ? 1 : 0;
-                FloppySector sector = new(
-                    track,
-                    (byte)side,
-                    table[(entry * 3) + 1],
-                    image.Slice(offset, size),
-                    (flags & DoubleDensityFlag) != 0,
-                    Mark(flags))
-                {
-                    CrcError = (flags & ErrorFlag) != 0
-                };
-
-                disk.Add(track, side, sector);
-                offset += size;
-            }
-
-            // A table with no used entries ends the image; a full one may be followed by another.
-            if (!any) { break; }
+            disk.Add(track, side, sector);
         }
 
         return disk;
@@ -174,6 +153,121 @@ public static class Jv3Format
         return encoded.IsLossless
             ? encoded.Bytes
             : throw new InvalidOperationException($"JV3 cannot hold all of the disk: {string.Join(" ", encoded.Losses)}");
+    }
+
+    /// <summary>
+    ///  Patches only changed sectors into an existing JV3, preserving its table holes and trailing bytes.
+    /// </summary>
+    /// <param name="disk">The disk with changed sectors.</param>
+    /// <param name="image">The original image.</param>
+    /// <returns>The patched image.</returns>
+    /// <exception cref="InvalidDataException">A sector is ambiguous, truncated or cannot be patched safely.</exception>
+    public static byte[] Patch(FloppyDisk disk, ReadOnlySpan<byte> image)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        FloppyDisk original = Read(image);
+        byte[] result = image.ToArray();
+        Dictionary<(int Track, int Side, int Sector), FloppySector> before = Unique(original);
+        Dictionary<(int Track, int Side, int Sector), FloppySector> after = Unique(disk);
+        if (before.Count != after.Count || before.Keys.Any(key => !after.ContainsKey(key)))
+        {
+            throw new InvalidDataException("The JV3 disk's sector identities changed.");
+        }
+
+        foreach ((int table, int entry, int data, int size, byte flags, byte track, byte number) in Walk(image))
+        {
+            int side = (flags & SideFlag) != 0 ? 1 : 0;
+            (int Track, int Side, int Sector) key = (track, side, number);
+            FloppySector was = before[key];
+            FloppySector now = after[key];
+            if (was.Data.Length != now.Data.Length || was.DoubleDensity != now.DoubleDensity)
+            {
+                throw new InvalidDataException($"JV3 sector {track}:{side}:{number} changed geometry.");
+            }
+
+            if (was.CrcError != now.CrcError)
+            {
+                throw new InvalidDataException($"JV3 sector {track}:{side}:{number} changes its CRC error flag.");
+            }
+
+            if (was.Data.SequenceEqual(now.Data) && was.DataAddressMark == now.DataAddressMark) { continue; }
+            if (was.CrcError)
+            {
+                throw new InvalidDataException($"JV3 sector {track}:{side}:{number} has a CRC error and cannot be overwritten.");
+            }
+
+            if (now.DoubleDensity && now.DataAddressMark is not (0xFB or 0xF8))
+            {
+                throw new InvalidDataException($"JV3 cannot hold double-density data mark ${now.DataAddressMark:X2}.");
+            }
+
+            if (now.DataAddressMark != was.DataAddressMark)
+            {
+                int mark = now.DoubleDensity ? (now.DataAddressMark == 0xFB ? 0 : 1) : 0xFB - now.DataAddressMark;
+                result[table + (entry * 3) + 2] = (byte)((flags & ~MarkMask) | (mark << 5));
+            }
+
+            now.Data.CopyTo(result.AsSpan(data, size));
+        }
+
+        return result;
+    }
+
+    // Only a full table can continue. Free entries carry no data; their other two bytes are opaque metadata.
+    private static List<(int Table, int Entry, int Data, int Size, byte Flags, byte Track, byte Sector)> Walk(ReadOnlySpan<byte> image)
+    {
+        if (image.Length < TableSize) { throw new InvalidDataException("A JV3 image starts with a sector table."); }
+        List<(int, int, int, int, byte, byte, byte)> entries = [];
+        int offset = 0;
+        for (int table = 0; table < 2 && offset + TableSize <= image.Length; table++)
+        {
+            int start = offset;
+            offset += TableSize;
+            int used = 0;
+            for (int entry = 0; entry < EntriesPerTable; entry++)
+            {
+                int at = start + (entry * 3);
+                byte track = image[at];
+                if (track == Free) { continue; }
+                used++;
+                byte flags = image[at + 2];
+                int size = s_sizes[flags & SizeMask];
+                if (offset + size > image.Length)
+                {
+                    throw new InvalidDataException("A JV3 sector's data is truncated.");
+                }
+
+                entries.Add((start, entry, offset, size, flags, track, image[at + 1]));
+                offset += size;
+            }
+
+            if (used != EntriesPerTable) { break; }
+        }
+
+        return entries;
+    }
+
+    private static Dictionary<(int Track, int Side, int Sector), FloppySector> Unique(FloppyDisk disk)
+    {
+        Dictionary<(int, int, int), FloppySector> sectors = [];
+        foreach ((int track, int side, IReadOnlyList<FloppySector> found) in disk.Tracks())
+        {
+            foreach (FloppySector sector in found)
+            {
+                if (sector.Track != track || sector.Side != side)
+                {
+                    throw new InvalidDataException($"JV3 sector {track}:{side}:{sector.Sector} has a different ID.");
+                }
+
+                (int, int, int) key = (track, side, sector.Sector);
+                if (!sectors.TryAdd(key, sector))
+                {
+                    throw new InvalidDataException($"JV3 sector {track}:{side}:{sector.Sector} is ambiguous.");
+                }
+            }
+        }
+
+        return sectors;
     }
 
     // The tables and their sectors' data, each entry where its sector lies.

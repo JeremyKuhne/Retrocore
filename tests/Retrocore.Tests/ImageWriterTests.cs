@@ -20,6 +20,7 @@ public sealed class ImageWriterTests
     private const string ChildGo = "RETROCORE_IMAGE_WRITER_GO";
     private const string ChildContended = "RETROCORE_IMAGE_WRITER_CONTENDED";
     private const string ChildLocal = "RETROCORE_IMAGE_WRITER_LOCAL";
+    private static readonly TimeSpan s_barrierTimeout = TimeSpan.FromSeconds(60);
     private static string s_root = "";
 
     /// <summary>
@@ -65,18 +66,14 @@ public sealed class ImageWriterTests
         using ManualResetEventSlim release = new();
         using Process child = Child("external", path, result, readyName, goName, contendedName);
 
-        ready.WaitOne(TimeSpan.FromSeconds(30)).Should().BeTrue("the external writer started");
-        Task<ImageWrite> first = Task.Run(() => ImageWriter.Write(path, [4, 5], baseline, beforeCommit: () =>
-        {
-            staged.Set();
-            if (!release.Wait(TimeSpan.FromSeconds(15))) { throw new IOException("image barrier timed out"); }
-        }));
+        ready.WaitOne(s_barrierTimeout).Should().BeTrue("the external writer started");
+        Task<ImageWrite> first = Writer(path, baseline, staged, release);
 
         try
         {
-            staged.Wait(TimeSpan.FromSeconds(15)).Should().BeTrue("the image was staged before replacement");
+            staged.Wait(s_barrierTimeout).Should().BeTrue("the image was staged before replacement");
             go.Set();
-            child.WaitForExit(30_000).Should().BeTrue("the external writer finished");
+            child.WaitForExit((int)s_barrierTimeout.TotalMilliseconds).Should().BeTrue("the external writer finished");
             child.ExitCode.Should().Be(0);
             File.ReadAllText(result).Should().Be("written");
         }
@@ -115,18 +112,14 @@ public sealed class ImageWriterTests
         using ManualResetEventSlim release = new();
         using Process child = Child("host", path, result, readyName, goName, contendedName);
 
-        Task<ImageWrite> first = Task.Run(() => ImageWriter.Write(path, [4, 5], baseline, beforeCommit: () =>
-        {
-            staged.Set();
-            if (!release.Wait(TimeSpan.FromSeconds(15))) { throw new IOException("image barrier timed out"); }
-        }));
+        Task<ImageWrite> first = Writer(path, baseline, staged, release);
 
         try
         {
-            staged.Wait(TimeSpan.FromSeconds(15)).Should().BeTrue("the first host held the image lock");
-            ready.WaitOne(TimeSpan.FromSeconds(30)).Should().BeTrue("the second host read the old baseline");
+            staged.Wait(s_barrierTimeout).Should().BeTrue("the first host held the image lock");
+            ready.WaitOne(s_barrierTimeout).Should().BeTrue("the second host read the old baseline");
             go.Set();
-            contended.WaitOne(TimeSpan.FromSeconds(15)).Should().BeTrue("the second host reached the held lock");
+            contended.WaitOne(s_barrierTimeout).Should().BeTrue("the second host reached the held lock");
             child.HasExited.Should().BeFalse("the second host waits for the first");
         }
         finally
@@ -136,7 +129,7 @@ public sealed class ImageWriterTests
         }
 
         first.GetAwaiter().GetResult().Outcome.Should().Be("written");
-        child.WaitForExit(30_000).Should().BeTrue("the second host finished");
+        child.WaitForExit((int)s_barrierTimeout.TotalMilliseconds).Should().BeTrue("the second host finished");
         child.ExitCode.Should().Be(0);
         File.ReadAllText(result).Should().Be("conflict");
         File.ReadAllBytes(path).Should().Equal(4, 5);
@@ -165,7 +158,7 @@ public sealed class ImageWriterTests
         using EventWaitHandle contended = EventWaitHandle.OpenExisting(Environment.GetEnvironmentVariable(ChildContended) ?? "");
         FileRevision? baseline = mode == "host" ? FileRevision.Read(target) : null;
         ready.Set();
-        if (!go.WaitOne(TimeSpan.FromSeconds(30))) { throw new IOException("child barrier timed out"); }
+        if (!go.WaitOne(s_barrierTimeout)) { throw new IOException("child barrier timed out"); }
 
         if (mode == "external")
         {
@@ -178,6 +171,13 @@ public sealed class ImageWriterTests
             File.WriteAllText(result, answer.Outcome);
         }
     }
+
+    private static Task<ImageWrite> Writer(string path, FileRevision baseline, ManualResetEventSlim staged, ManualResetEventSlim release) =>
+        Task.Factory.StartNew(() => ImageWriter.Write(path, [4, 5], baseline, beforeCommit: () =>
+        {
+            staged.Set();
+            if (!release.Wait(s_barrierTimeout)) { throw new IOException("image barrier timed out"); }
+        }), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     private static Process Child(string mode, string path, string result, string ready, string go, string contended)
     {

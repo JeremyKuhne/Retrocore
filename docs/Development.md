@@ -202,13 +202,16 @@ downloads it. It uses SingleStepTests/65816 at the revision in
 `<test cache>\<pin>\v1\<opcode>.<e|n>.json` (lower-case opcode; `e` emulation, `n` native) with
 `<test cache>\<pin>\manifest.json` recording
 `{"pin":"<pin>","files":[{"path":"v1/ea.e.json","sha":"<Git blob SHA-1>","size":<bytes>}]}` for each fixture
-present. Take each `sha` and `size` from the pinned upstream tree, not from the copy. The reader requires an absolute
-`RETROCORE_TEST_CACHE` override; empty or unset uses `<cache>\processor-tests`, and other processor suites keep their
-existing path handling. Use a directory outside the checkout; on Windows, an ordinary local drive path. The reader
-checks the manifest's pin, then the fixture's length against the manifest before allocating, then its Git blob hash
-over the bytes as stored. On Linux and macOS it uses `/bin/sh`'s `test -f` before opening a cache file. A missing
-manifest, manifest entry or fixture makes the test Inconclusive (not a pass); an invalid manifest, a mismatched
-fixture, a relative override, or a file or directory where the layout expects the other fails.
+present. Each `path` is exactly `v1/<opcode>.<e|n>.json`, with a lower-case two-digit hexadecimal opcode, or the
+upstream `LICENCE`; any other path is invalid. Take each `sha` and `size` from the pinned upstream tree, not from the
+copy. The reader requires an absolute `RETROCORE_TEST_CACHE` override; empty or unset uses `<cache>\processor-tests`,
+and other processor suites keep their existing path handling. The reader removes `.` and `..` segments from the cache
+path as text before checking or opening anything. Use a directory outside the checkout; on Windows, an ordinary local
+drive path. The reader checks the manifest's pin and paths, then the fixture's length against the manifest before
+allocating, then its Git blob hash over the bytes as stored. On Linux and macOS it uses `/bin/sh`'s `test -f` before
+opening a cache file. A missing manifest, manifest entry or fixture makes the test Inconclusive (not a pass); an
+invalid manifest, a mismatched fixture, a relative override, a dangling link, or a file or directory where the layout
+expects the other fails.
 
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.

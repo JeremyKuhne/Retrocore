@@ -321,6 +321,7 @@ public sealed class W65C816SingleStepFileTests
     [TestMethod]
     [DataRow("manifest")]
     [DataRow("entry")]
+    [DataRow("other-entries")]
     [DataRow("fixture")]
     public void MissingFixtureIsInconclusive(string missing)
     {
@@ -339,6 +340,12 @@ public sealed class W65C816SingleStepFileTests
                         pin = W65C816SingleStepFile.Pin,
                         files = Array.Empty<object>()
                     }));
+
+                    break;
+                case "other-entries":
+                    File.WriteAllText(
+                        Path.Join(root, "manifest.json"),
+                        $$"""{"pin":"{{W65C816SingleStepFile.Pin}}","files":[{"path":"LICENCE","sha":"{{EmptyBlobHash}}","size":0},{"path":"v1/ea.n.json","sha":"{{EmptyBlobHash}}","size":0},{"path":"v1/00.e.json","sha":"{{EmptyBlobHash}}","size":0}]}""");
 
                     break;
                 case "fixture":
@@ -558,6 +565,139 @@ public sealed class W65C816SingleStepFileTests
         finally
         {
             cache.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A manifest path other than a canonical fixture or the upstream licence is invalid, not an omitted fixture.
+    /// </summary>
+    /// <param name="path">The non-canonical manifest path.</param>
+    [TestMethod]
+    [DataRow("v1\\ea.e.json")]
+    [DataRow("v1/EA.e.json")]
+    [DataRow("V1/ea.e.json")]
+    [DataRow("v1/ea.E.json")]
+    [DataRow("./v1/ea.e.json")]
+    [DataRow("v1//ea.e.json")]
+    [DataRow("/v1/ea.e.json")]
+    [DataRow("v1/ea.e.json ")]
+    [DataRow("v1/ea.x.json")]
+    [DataRow("v1/e.e.json")]
+    [DataRow("v1/eaa.e.json")]
+    [DataRow("licence")]
+    public void RejectsNonCanonicalManifestPath(string path)
+    {
+        DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            string root = WriteCache(cache.FullName);
+            File.WriteAllText(
+                Path.Join(root, "manifest.json"),
+                JsonSerializer.Serialize(new
+                {
+                    pin = W65C816SingleStepFile.Pin,
+                    files = new[] { new { path, sha = EmptyBlobHash, size = 0 } }
+                }));
+
+            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+
+            read.Should().Throw<InvalidDataException>().WithMessage($"Invalid W65C816 manifest path: {path}.");
+        }
+        finally
+        {
+            cache.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A dangling symbolic link at the manifest or a listed fixture is an invalid entry, not missing data.
+    /// </summary>
+    /// <param name="manifest">Whether to replace the manifest instead of the fixture.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void DanglingCacheLinkFailsInsteadOfSkipping(bool manifest)
+    {
+        DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            string root = WriteCache(cache.FullName);
+            string path = manifest ? Path.Join(root, "manifest.json") : Path.Join(root, "v1", "ea.e.json");
+            File.Delete(path);
+            try
+            {
+                File.CreateSymbolicLink(path, Path.Join(cache.FullName, "missing-target"));
+            }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+            {
+                Assert.Inconclusive($"Symbolic links are unavailable: {exception.Message}");
+            }
+
+            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+
+            read.Should().Throw<InvalidDataException>().WithMessage($"W65C816 cache entry is not a regular file: {path}.");
+        }
+        finally
+        {
+            cache.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Parent segments in the cache root are removed before any check, so reported paths are the ones checked.
+    /// </summary>
+    [TestMethod]
+    public void NormalizesCacheRootBeforeChecking()
+    {
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            string cache = Path.Join(temp.FullName, "cache");
+            string root = WriteCache(cache);
+            File.Delete(Path.Join(root, "v1", "ea.e.json"));
+
+            Action read = () => W65C816SingleStepFile.ReadFixture(
+                "ea",
+                'e',
+                Path.Join(temp.FullName, "absent", "..", ".", "cache"));
+
+            read.Should().Throw<AssertInconclusiveException>().WithMessage($"*({root})*")
+                .Which.Message.Should().NotContain($"{Path.DirectorySeparatorChar}absent{Path.DirectorySeparatorChar}");
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  On Linux and macOS, a parent segment after a directory link names the lexical directory for the type probe and
+    ///  open alike, not the link target's parent.
+    /// </summary>
+    [TestMethod]
+    public void ParentSegmentAfterLinkUsesLexicalCacheOnUnix()
+    {
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
+        {
+            Assert.Inconclusive("Unix path resolution only; Windows resolves parent segments lexically.");
+        }
+
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            WriteCache(Path.Join(temp.FullName, "lexical"));
+            string physical = Path.Join(temp.FullName, "physical", "deep");
+            Directory.CreateDirectory(physical);
+            string link = Path.Join(temp.FullName, "link");
+            Directory.CreateSymbolicLink(link, physical);
+
+            Func<byte[]> read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', Path.Join(link, "..", "lexical"));
+
+            read.Should().NotThrow().Which.Should().BeEmpty();
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
         }
     }
 

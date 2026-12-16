@@ -61,7 +61,7 @@ internal static class W65C816SingleStepFile
         string file = $"{opcode.ToLowerInvariant()}.{mode}.json";
         string relativePath = $"v1/{file}";
         string pin = Pin;
-        string root = Path.Join(cache ?? GetCache(), pin);
+        string root = Path.GetFullPath(Path.Join(cache ?? GetCache(), pin));
         string fixtureDirectory = Path.Join(root, "v1");
         RequireCacheDirectories(fixtureDirectory);
         string manifestPath = Path.Join(root, "manifest.json");
@@ -92,6 +92,11 @@ internal static class W65C816SingleStepFile
             {
                 string path = RequiredString(entry, "path");
                 string expectedSha = RequiredString(entry, "sha");
+                if (!IsCanonicalManifestPath(path))
+                {
+                    throw new InvalidDataException($"Invalid W65C816 manifest path: {path}.");
+                }
+
                 if (!paths.Add(path))
                 {
                     throw new InvalidDataException($"Duplicate W65C816 manifest entry: {path}.");
@@ -158,6 +163,22 @@ internal static class W65C816SingleStepFile
             : throw new InvalidOperationException("RETROCORE_TEST_CACHE must be an absolute path.");
     }
 
+    private static bool IsCanonicalManifestPath(string path)
+    {
+        if (path == "LICENCE")
+        {
+            return true;
+        }
+
+        return path.Length == 12
+            && path.StartsWith("v1/", StringComparison.Ordinal)
+            && path[3] is (>= '0' and <= '9') or (>= 'a' and <= 'f')
+            && path[4] is (>= '0' and <= '9') or (>= 'a' and <= 'f')
+            && path[5] == '.'
+            && path[6] is 'e' or 'n'
+            && path.EndsWith(".json", StringComparison.Ordinal);
+    }
+
     private static void RequireCacheDirectories(string path)
     {
         for (string? directory = Path.GetFullPath(path); directory is not null; directory = Path.GetDirectoryName(directory))
@@ -183,8 +204,27 @@ internal static class W65C816SingleStepFile
         }
         catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
+            // A dangling link is reported as not found by the open, but its own entry still exists.
+            if (CacheEntryExists(path))
+            {
+                throw new InvalidDataException($"W65C816 cache entry is not a regular file: {path}.", exception);
+            }
+
             Assert.Inconclusive(missingMessage);
             throw;
+        }
+    }
+
+    private static bool CacheEntryExists(string path)
+    {
+        try
+        {
+            _ = File.GetAttributes(path);
+            return true;
+        }
+        catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
         }
     }
 

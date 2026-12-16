@@ -49,7 +49,8 @@ internal static class AdamMameTraces
         Parse(RunTrace(cpu, seconds, onlyKeyboard: false));
 
     /// <summary>
-    ///  Runs MAME's Adam from power-on, with only the keyboard on ADAMnet and no expansion cards, and traces its Z80.
+    ///  Runs MAME's Adam from power-on, with only the keyboard on ADAMnet and only the memory expander in the
+    ///  expansion slots, and traces its Z80.
     /// </summary>
     /// <param name="seconds">The emulated seconds to trace.</param>
     /// <returns>Each instruction's T-state count and registers before it.</returns>
@@ -58,8 +59,8 @@ internal static class AdamMameTraces
 
     /// <summary>
     ///  Runs MAME's Adam from power-on, with only the keyboard on ADAMnet (and the Digital Data Pack drive, with a
-    ///  pack, and both disk drives, with a disk) and no expansion cards, and takes its screen, MAME's visible area of
-    ///  280 × 216 dots.
+    ///  pack, and both disk drives, with a disk) and only the memory expander in the expansion slots, and takes its
+    ///  screen, MAME's visible area of 280 × 216 dots.
     /// </summary>
     /// <param name="seconds">The emulated seconds to run.</param>
     /// <param name="text">Text to type with MAME's natural keyboard, or null for none.</param>
@@ -155,8 +156,9 @@ internal static class AdamMameTraces
         foreach (string argument in arguments) { start.ArgumentList.Add(argument); }
         if (onlyKeyboard)
         {
-            // The printer and drives off ADAMnet, and the expansion slots empty.
-            foreach (string slot in (string[])["-net2", "-net3", "-net4", "-net5", "-slot1", "-slot3"])
+            // The printer and drives off ADAMnet, and the left expansion slot (the modem) empty; the right keeps its
+            // memory expander, as ours has it.
+            foreach (string slot in (string[])["-net2", "-net3", "-net4", "-net5", "-slot1"])
             {
                 bool keep = (slot == "-net3" && dataPack is not null)
                     || (slot is "-net4" or "-net5" && disk is not null);

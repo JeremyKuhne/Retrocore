@@ -323,8 +323,11 @@ internal sealed partial class AdamDebugTarget
         new(
             "memory",
             "Memory",
-            "64 KB of RAM, 16 KB of video RAM",
-            "The memory map register picks what each 32K holds."),
+            _machine.Bus.HasMemoryExpander
+                ? "64 KB of RAM, 64 KB in the memory expander, 16 KB of video RAM"
+                : "64 KB of RAM, 16 KB of video RAM",
+            "The memory map register picks what each 32K holds. The launch's memoryExpander (on by default) puts the "
+                + "64K memory expander in the right expansion slot, for the expansion RAM settings."),
         new(
             "network",
             "ADAMnet",

@@ -355,7 +355,7 @@ const colecoVideo: MachineChoice = {
     option: "video",
     label: "Video",
     values: [
-        { label: "NTSC", detail: "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set", value: "ntsc" },
+        { label: "NTSC", detail: "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set or the SDK's source", value: "ntsc" },
         { label: "PAL", detail: "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set", value: "pal" }
     ],
     default: "ntsc"
@@ -369,6 +369,17 @@ const colecoExpansion: MachineChoice = {
         { label: "Super Game Module", detail: "32K more RAM and an AY-3-8910, for the games written for it", value: true }
     ],
     default: false
+};
+
+// The Adam's choices: the memory expander in the right expansion slot, and its sound.
+const adamExpander: MachineChoice = {
+    option: "memoryExpander",
+    label: "Memory expander",
+    values: [
+        { label: "64K memory expander", detail: "128 KB in all, as MAME's Adam has", value: true },
+        { label: "None", detail: "The Adam's own 64 KB", value: false }
+    ],
+    default: true
 };
 
 const adamSound: MachineChoice = {
@@ -1064,7 +1075,7 @@ export const machines: readonly Machine[] = [
         choices: []
     },
     // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
-    // and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
+    // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
     {
         id: "lisa",
         label: "Apple Lisa 2",
@@ -1077,7 +1088,7 @@ export const machines: readonly Machine[] = [
         choices: [lisaSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
-    // and the cartridge's image; typed digits, * and # press the first controller's keypad.
+    // or for NTSC with no folder named and none in the cache the SDK's build, and the cartridge's image; typed digits, * and # press the first controller's keypad.
     {
         id: "colecovision",
         label: "ColecoVision",
@@ -1103,7 +1114,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         cartridgeFormats: ["col", "rom", "bin"],
         dos: false,
-        choices: [adamSound]
+        choices: [adamExpander, adamSound]
     }
 ];
 

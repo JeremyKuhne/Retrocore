@@ -679,8 +679,8 @@ in this repository.
 
 -------------------------------------------------------------------------------
 
-21. MAME — adam.cpp, adamnet.cpp, kb.cpp, ddp.cpp, adam_cas.cpp, fdc.cpp and printer.cpp, the Coleco Adam, its
-    ADAMnet keyboard, its Digital Data Pack, its disk drive and its printer
+21. MAME — adam.cpp, adamnet.cpp, kb.cpp, ddp.cpp, adam_cas.cpp, fdc.cpp, printer.cpp and ram.cpp, the Coleco
+    Adam, its ADAMnet keyboard, its Digital Data Pack, its disk drive, its printer and its memory expander
     (https://github.com/mamedev/mame)
 
    src/Retrocore.Machines.Coleco's Adam (AdamMachine, AdamBus, AdamMasterPins, AdamNet, AdamKeyboard and
@@ -695,7 +695,8 @@ in this repository.
    follows src/devices/bus/adamnet/fdc.cpp (the drive 6801's mode, memory map, ports' wiring and the WD2793's clock
    and interrupt). The printer (AdamPrinter and AdamPrinterPins; AdamPrinterMechanism is worked out from the
    firmware, as MAME leaves the mechanism out) follows src/devices/bus/adamnet/printer.cpp (the printer 6801's mode
-   and ports' wiring).
+   and ports' wiring). The memory expander (in AdamBus) follows src/devices/bus/adam/ram.cpp (64K at the address the
+   expansion RAM settings put on the bus).
 
    BSD-3-Clause License
 

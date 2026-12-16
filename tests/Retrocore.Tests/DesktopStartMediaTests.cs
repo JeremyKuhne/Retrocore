@@ -247,8 +247,8 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // The Lisa, the ColecoVision and the Adam are built from MAME's dumps, which CI has none of; the debugger tests'
-            // synthetic chips stand in.
+            // The ColecoVision and the Adam are built from MAME's dumps, which CI has none of; the debugger tests' synthetic
+            // chips stand in, and for the Lisa too, which could run the SDK's build, to keep its launch quick.
             string? romFolder = family switch
             {
                 "lisa" => LisaDebugTargetTests.RomFolder(),

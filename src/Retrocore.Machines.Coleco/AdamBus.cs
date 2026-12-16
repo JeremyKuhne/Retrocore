@@ -20,8 +20,10 @@ namespace Retrocore.Machines.Coleco;
 ///   or the cartridge). The ADAMnet port ($20-$3F) holds the network reset (bit 0: falling, it resets the devices)
 ///   and EOS's enable (bit 1: $6000-$7FFF of the SmartWriter map read EOS's first half rather than its second).
 ///   Ports $80-$9F and $C0-$DF set the controllers' keypad and joystick modes, $A0-$BF are the video display
-///   processor, $E0-$FF write the sound chip and read the controllers. With no expansion, the expansion maps read
-///   $FF, and ports nothing answers read 0. The maps follow MAME's <c>adam.cpp</c> (see <see cref="AdamMachine"/>).
+///   processor, $E0-$FF write the sound chip and read the controllers. The expansion RAM settings reach the 64K
+///   memory expander's RAM, by the same address (the lower 32K its lower half), where it is in the right slot; without
+///   it they read $FF, as the expansion ROM setting does, and ports nothing answers read 0. The maps follow MAME's
+///   <c>adam.cpp</c> and <c>bus/adam/ram.cpp</c> (see <see cref="AdamMachine"/>).
 ///  </para>
 /// </remarks>
 public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
@@ -35,13 +37,16 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private readonly byte[] _smartWriter;
     private readonly byte[] _eos;
     private readonly byte[] _ram = new byte[RamSize];
+    private readonly byte[] _expanderRam;
 
     /// <summary>
     ///  Creates the bus with its devices.
     /// </summary>
     /// <param name="roms">The ROMs.</param>
-    internal AdamBus(AdamRoms roms)
+    /// <param name="memoryExpander">Whether the 64K memory expander is in the right expansion slot.</param>
+    internal AdamBus(AdamRoms roms, bool memoryExpander)
     {
+        _expanderRam = memoryExpander ? new byte[RamSize] : [];
         _os7 = roms.Os7.ToArray();
         _smartWriter = roms.SmartWriter.ToArray();
         _eos = roms.Eos.ToArray();
@@ -67,6 +72,16 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the video display processor.
     /// </summary>
     public Tms9918 Video { get; }
+
+    /// <summary>
+    ///  Gets the OS7 ROM.
+    /// </summary>
+    public ReadOnlySpan<byte> Os7 => _os7;
+
+    /// <summary>
+    ///  Gets the EOS chip, 16K: EOS, then SmartWriter's last 8K.
+    /// </summary>
+    public ReadOnlySpan<byte> Eos => _eos;
 
     /// <summary>
     ///  Gets the sound.
@@ -144,6 +159,16 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public Span<byte> Ram => _ram;
 
     /// <summary>
+    ///  Gets the memory expander's RAM, empty without the expander.
+    /// </summary>
+    public Span<byte> ExpanderRam => _expanderRam;
+
+    /// <summary>
+    ///  Gets whether the 64K memory expander is in the right expansion slot.
+    /// </summary>
+    public bool HasMemoryExpander => _expanderRam.Length != 0;
+
+    /// <summary>
     ///  Gets the memory map register.
     /// </summary>
     public byte MemoryMap { get; private set; }
@@ -180,7 +205,15 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
     {
-        if (AreaAt(address) == AdamMemoryArea.Ram) { _ram[address] = value; }
+        switch (AreaAt(address))
+        {
+            case AdamMemoryArea.Ram:
+                _ram[address] = value;
+                break;
+            case AdamMemoryArea.ExpanderRam:
+                _expanderRam[address] = value;
+                break;
+        }
     }
 
     /// <summary>
@@ -196,7 +229,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
             {
                 0 => address < 0x6000 ? AdamMemoryArea.SmartWriter : AdamMemoryArea.Eos,
                 1 => AdamMemoryArea.Ram,
-                2 => AdamMemoryArea.Expansion,
+                2 => ExpansionRam,
                 _ => address < 0x2000 ? AdamMemoryArea.Os7 : AdamMemoryArea.Ram
             };
         }
@@ -205,10 +238,13 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         {
             0 => AdamMemoryArea.Ram,
             1 => AdamMemoryArea.Expansion,
-            2 when !GameMode => AdamMemoryArea.Expansion,
+            2 when !GameMode => ExpansionRam,
             _ => AdamMemoryArea.Cartridge
         };
     }
+
+    // The expansion RAM settings' area: the expander's RAM, or nothing without it.
+    private AdamMemoryArea ExpansionRam => !HasMemoryExpander ? AdamMemoryArea.Expansion : AdamMemoryArea.ExpanderRam;
 
     // An area's byte other than the cartridge's.
     private byte ReadBelowCartridge(AdamMemoryArea area, ushort address) => area switch
@@ -217,6 +253,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         AdamMemoryArea.Eos => (NetPort & 2) != 0 ? _eos[address - 0x6000] : _eos[address - 0x4000],
         AdamMemoryArea.Ram => _ram[address],
         AdamMemoryArea.Os7 => _os7[address],
+        AdamMemoryArea.ExpanderRam => _expanderRam[address],
         _ => 0xFF
     };
 

@@ -111,11 +111,13 @@ TRS-80s run ROMs assembled from the SDK's sources, so there is nothing else to s
 Color Computer 1, 2 and 3 run Color, Extended and Disk BASIC and the CoCo 3's ROM from
 their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC Micro its MOS, BASIC, DFS and
 character ROM, the Atari 400 and 800 their OS, floating point package, Atari BASIC and the
-810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 has no
-ROM sources: it needs MAME's dumps of its ROMs ([the Lisa guide](../docs/Lisa.md)). Nor has the
-ColecoVision: it needs MAME's dump of OS7, the `coleco` set, in `romDirectory` or `RETROCORE_COLECO_ROMS`, and the
-Coleco Adam needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
-for its disk drives and `adam_prn` for its printer.
+810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 builds
+every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
+([the Lisa guide](../docs/Lisa.md)). The ColecoVision runs OS7
+from its source when no folder of MAME's `coleco` dump is named and the cache has none (the PAL model needs
+`colecop`'s, in `romDirectory` or `RETROCORE_COLECO_ROMS`); the Coleco Adam runs only on dumps (the debugger shows
+OS7's source), and needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack drive,
+`adam_fdc` for its disk drives and `adam_prn` for its printer.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
@@ -153,7 +155,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      recent ones, and **Save as Machine...** keeps one.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives and sound, the Lisa's sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives and sound, the Lisa's sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its

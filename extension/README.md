@@ -117,7 +117,7 @@ every chip from its source when no folder of MAME's dumps is named and the cache
 ([the Lisa guide](../docs/Lisa.md)). The ColecoVision runs OS7
 from its source when no folder of MAME's `coleco` dump is named and the cache has none; PAL needs `colecop`'s
 dump in `romDirectory`, `RETROCORE_COLECO_ROMS` or the cache. The Coleco Adam runs only on dumps (the debugger
-shows OS7 and EOS sources), and needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack
+shows OS7, EOS and SmartWriter sources), and needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack
 drive, `adam_fdc` for its disk drives and `adam_prn` for its printer.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each

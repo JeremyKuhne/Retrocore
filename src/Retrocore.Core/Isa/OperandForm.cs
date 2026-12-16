@@ -118,6 +118,15 @@ public sealed class OperandForm
     public int FieldCount => _fields.Length;
 
     /// <summary>
+    ///  Gets whether the opcode alone can identify the destination.
+    /// </summary>
+    internal bool CanImplyFixedTarget => FieldCount == 0
+        && Role == OperandRole.None
+        && !IsBankQualified
+        && !IsIndexed
+        && !IsRegisterRelative;
+
+    /// <summary>
     ///  Gets whether the first plain field can carry an address rather than a displacement or other value.
     /// </summary>
     internal bool HasAddressOperand => _fields.Length != 0

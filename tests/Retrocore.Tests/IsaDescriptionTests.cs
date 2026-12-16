@@ -393,22 +393,28 @@ public class IsaDescriptionTests
     ///  An implied target cannot become a fallback for an unresolved operand in a derived set.
     /// </summary>
     /// <param name="selector">The mnemonic or mnemonic/form that declares the fixed target.</param>
+    /// <param name="operand">The child form's syntax and address metadata.</param>
+    /// <param name="flow">The transfer's flow kind.</param>
     /// <param name="valid">Whether only the implied form selects the fixed target.</param>
     [TestMethod]
-    [DataRow("GO", false)]
-    [DataRow("GO:Near", false)]
-    [DataRow("GO:Implied", true)]
-    public void FixedTargetsRequireOperandFreeEncodings(string selector, bool valid)
+    [DataRow("GO", "\"{}\" fields=word memory bank=dbr", "jump", false)]
+    [DataRow("GO:Near", "\"{}\" fields=word memory bank=dbr", "jump", false)]
+    [DataRow("GO:Implied", "\"{}\" fields=word memory bank=dbr", "jump", true)]
+    [DataRow("GO", "\"[X]\" pointer pointer-bank=zero bank=pointer indexed", "call", false)]
+    [DataRow("GO:Near", "\"[X]\" pointer", "call", false)]
+    [DataRow("GO", "\"[X]\" indexed", "call", false)]
+    [DataRow("GO:Implied", "\"[X]\" pointer pointer-bank=zero bank=pointer indexed", "call", true)]
+    public void FixedTargetsRequireImpliedDestinations(string selector, string operand, string flow, bool valid)
     {
         string text = $$"""
             [isa]
             address-bits 24
             pc-wrap-bits 16
-            flow jump GO
+            flow {{flow}} GO
             target {{selector}} 121006
             [forms]
             Implied ""
-            Near "{}" fields=word memory bank=dbr
+            Near {{operand}}
             [Parent]
             10 GO Implied
             20 NOP Implied
@@ -424,14 +430,31 @@ public class IsaDescriptionTests
         }
 
         IsaDescription description = IsaParser.Parse(text);
-        byte[] image = [0x10, 0x09, 0x10, 0x20, 0x20, 0x20, 0x20];
-        DisassemblyResult parent = Disassembler.Analyze(new(image, 0x121000, description.InstructionSets["Parent"]));
-        parent.Instructions.Select(instruction => instruction.Address).Should().Equal(0x121000u, 0x121006u);
-        parent.References.Should().Equal(new DisassemblyReference(0x121000, 0x121006, DisassemblyReferenceKind.Jump));
+        bool call = flow == "call";
+        byte[] image = call ? [0x10, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20] : [0x10, 0x09, 0x10, 0x20, 0x20, 0x20, 0x20];
+        DisassemblyResult Analyze(string cpu)
+        {
+            AnalysisProject project = new(image, 0x121000, description.InstructionSets[cpu]);
+            project.Calls.Add(0x121006, AnalysisCall.NoReturn);
+            return Disassembler.Analyze(project);
+        }
 
-        DisassemblyResult child = Disassembler.Analyze(new(image, 0x121000, description.InstructionSets["Child"]));
-        child.Instructions.Should().ContainSingle().Which.DirectTarget.Should().BeNull();
+        DisassemblyResult parent = Analyze("Parent");
+        parent.Instructions.Select(instruction => instruction.Address).Should().Equal(0x121000u, 0x121006u);
+        DisassemblyReferenceKind kind = call ? DisassemblyReferenceKind.Call : DisassemblyReferenceKind.Jump;
+        parent.References.Should().Equal(new DisassemblyReference(0x121000, 0x121006, kind));
+
+        DisassemblyResult child = Analyze("Child");
+        child.Instructions[0].DirectTarget.Should().BeNull();
         child.References.Should().BeEmpty();
+        if (call)
+        {
+            child.Instructions.Should().Contain(instruction => instruction.Address == 0x121001);
+        }
+        else
+        {
+            child.Instructions.Should().ContainSingle();
+        }
     }
 
     /// <summary>

@@ -53,7 +53,8 @@ namespace Retrocore.Isa;
 ///   A leading PC-relative target cannot also depend on an index or base register.
 ///   Bank qualifiers and address roles cannot conflict, and signature and mode-dependent fields do not name addresses.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> requires
-///   an encoding with no operand fields and must fit each set selecting it, after any mnemonic-and-form override.
+///   an operand-free, opcode-implied destination, not an indexed, indirect, or bank-qualified form. It must fit
+///   each set selecting it, after any mnemonic-and-form override.
 ///   Effect <c>parts</c> and the flags register cannot be split. An explicit alias used as a part must belong only
 ///   to its backing register and must not overlap another explicit part. When a partition has an explicit part,
 ///   the explicit and legacy part widths together must account for the whole register.

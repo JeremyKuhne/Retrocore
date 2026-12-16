@@ -51,6 +51,8 @@ C# that looks names up, tests).
 
 Find the documents that give the names: manuals, Apple's listings, published sources. For each, add a key to
 [Bibliography.md](Bibliography.md) only once the document is in hand and checked.
+Emulators' sources are not documents to cite; when one may be read at all, and how it is credited, is
+[AGENTS.md](../AGENTS.md#reference-material-first-and-license-exposure)'s rule.
 
 - **Cite only what was checked.** A name cites a document (`(A2RM79)`) only when that document defines that name for
   the same thing, not just the same spelling. Check by script against the document's text where possible (a

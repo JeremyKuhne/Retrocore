@@ -6,9 +6,9 @@ namespace Retrocore.Machines.Coleco;
 
 /// <summary>
 ///  Types characters on the Adam's keyboard, one T-state at a time on the machine's thread, in the order typed: each
-///  key waits its step, <see cref="HoldCycles"/> T-states (RETURN's <see cref="ReturnCycles"/>), after the last is let
-///  go or from being typed while idle, then is held for its step; a character that needs SHIFT has it held alone for
-///  <see cref="ShiftCycles"/> first.
+///  key waits its step after the last key is let go, or after it is typed while idle, then is held for its step (a
+///  step is <see cref="HoldCycles"/> T-states, RETURN's <see cref="ReturnCycles"/>); a character that needs SHIFT has
+///  it held alone for <see cref="ShiftCycles"/> first.
 /// </summary>
 /// <remarks>
 ///  <para>

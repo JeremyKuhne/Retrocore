@@ -99,19 +99,24 @@ public class AdamOracleTests
     }
 
     /// <summary>
-    ///  With CP/M 2.2's disk in the first disk drive, EOS boots it from disk, and 30 seconds from power-on its screen
-    ///  is MAME's, dot for dot.
+    ///  With CP/M 2.2's disk in either disk drive and the other empty, EOS boots it from disk, and 30 seconds from
+    ///  power-on its screen is MAME's, dot for dot.
     /// </summary>
+    /// <param name="secondDrive">Whether the disk goes in the second drive.</param>
     [TestMethod]
-    public void CpmBootsAsMame()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void CpmBootsAsMame(bool secondDrive)
     {
         AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip(disk: true);
         string image = AdamMameTraces.ExtractDiskOrSkip("cpm", "cp-m 2.2 v1.50 (1984) (coleco).dsk");
         try
         {
-            PngImage expected = AdamMameTraces.Screen(30, disk: image);
+            PngImage expected = AdamMameTraces.Screen(30, disk: image, secondDrive: secondDrive);
             AdamMachine machine = MameStart(roms);
-            AdamDiskController drive = machine.Bus.Disk ?? throw new InvalidOperationException("No drive.");
+            AdamDiskController drive = (secondDrive ? machine.Bus.Disk2 : machine.Bus.Disk)
+                ?? throw new InvalidOperationException("No drive.");
+
             drive.Insert(AdamDiskFormat.Read(File.ReadAllBytes(image)));
             machine.Run((ulong)(30.0 * ColecoTiming.ClockHertz));
             ShouldShow(machine, expected);

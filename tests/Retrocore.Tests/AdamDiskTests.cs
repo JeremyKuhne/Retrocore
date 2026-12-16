@@ -10,7 +10,7 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Adam's disk drive: its images and its firmware.
+///  The Adam's disk drives: their images and their firmware.
 /// </summary>
 [TestClass]
 public class AdamDiskTests
@@ -58,18 +58,23 @@ public class AdamDiskTests
     }
 
     /// <summary>
-    ///  With CP/M 2.2's disk in the first disk drive, EOS boots it from disk, beside a Data Pack drive with no pack as
-    ///  an Adam has, and CP/M shows its prompt within 20 seconds of power-on.
+    ///  With CP/M 2.2's disk in either disk drive and the other empty, EOS boots it from disk, beside a Data Pack drive
+    ///  with no pack as an Adam has, and CP/M shows its prompt within 20 seconds of power-on.
     /// </summary>
+    /// <param name="secondDrive">Whether the disk goes in the second drive.</param>
     [TestMethod]
-    public void CpmBoots()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void CpmBoots(bool secondDrive)
     {
         AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip(dataPack: true, disk: true);
         string image = AdamMameTraces.ExtractDiskOrSkip("cpm", "cp-m 2.2 v1.50 (1984) (coleco).dsk");
         try
         {
             AdamMachine machine = new(roms);
-            AdamDiskController drive = machine.Bus.Disk ?? throw new InvalidOperationException("No drive.");
+            AdamDiskController drive = (secondDrive ? machine.Bus.Disk2 : machine.Bus.Disk)
+                ?? throw new InvalidOperationException("No drive.");
+
             drive.Insert(AdamDiskFormat.Read(File.ReadAllBytes(image)));
             for (int second = 0; second < 20; second++)
             {

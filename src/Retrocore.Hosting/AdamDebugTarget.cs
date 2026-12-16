@@ -12,12 +12,12 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a Coleco Adam: its Z80, SmartWriter, EOS, the RAM, a cartridge, the Data Pack drives and the disk drive, the
+///  Debugs a Coleco Adam: its Z80, SmartWriter, EOS, the RAM, a cartridge, the Data Pack drives and the disk drives, the
 ///  screen, the sound, the keyboard and the two hand controllers.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Without a cartridge the Adam boots a disk in its disk drive or a pack in its first Data Pack drive, or else starts
+///   Without a cartridge the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts
 ///   SmartWriter; with one it starts the cartridge as a ColecoVision does. Typed keys go to the keyboard through its
 ///   6801, as MAME types them; game controllers hold the hand controllers' joysticks and buttons, as
 ///   <c>retro/joystick</c> does. A program loads into RAM wherever the memory map has RAM.
@@ -212,7 +212,7 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The Data Pack drives and the disk drive, where the Adam has them; the cartridge goes in at launch.
+    ///   The Data Pack drives and the disk drives, where the Adam has them; the cartridge goes in at launch.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
@@ -284,7 +284,7 @@ internal sealed partial class AdamDebugTarget
         ["running"] = running
     };
 
-    // The ADAMnet devices this Adam has: the master and keyboard always, the Data Pack and disk drive where their ROMs are.
+    // The ADAMnet devices this Adam has: the master and keyboard always, the Data Pack and disk drives where their ROMs are.
     private string NetworkDevices()
     {
         List<string> devices = ["Master 6801", "keyboard 6801"];
@@ -295,7 +295,7 @@ internal sealed partial class AdamDebugTarget
 
         if (_machine.Bus.Disk is not null)
         {
-            devices.Add("disk drive 6801");
+            devices.Add("two disk drive 6801s");
         }
 
         return string.Join(", ", devices);
@@ -311,7 +311,7 @@ internal sealed partial class AdamDebugTarget
             "SmartWriter (24K), EOS (16K), OS7 (8K)",
             "MAME's dumps from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder: "
                 + "SmartWriter and EOS revision 57, and the ADAMnet master's and keyboard's 6801 "
-                + "firmware, with the Digital Data Pack controller's and the disk drive's where they are there."),
+                + "firmware, with the Digital Data Pack controller's and the disk drives' where they are there."),
         new(
             "memory",
             "Memory",
@@ -326,8 +326,8 @@ internal sealed partial class AdamDebugTarget
             "cartridge",
             "Cartridge",
             CartridgeName ?? "none",
-            "The launch's cartridge, started as the cartridge reset switch does; without one EOS boots a disk in the "
-                + "disk drive or a pack in the first Data Pack drive, or else SmartWriter starts."),
+            "The launch's cartridge, started as the cartridge reset switch does; without one EOS boots a disk in "
+                + "a disk drive or a pack in the first Data Pack drive, or else SmartWriter starts."),
         new("video", "Video", "TMS9928A", "Its interrupt is the Z80's NMI."),
         new(
             "sound",

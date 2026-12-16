@@ -311,7 +311,11 @@ boots to `A0>` and its screen at 30 s is MAME's, dot for dot (`AdamOracleTests`)
 Built 2026-12-16 (phase 6, second part): disks in the app. The drive is a device (`disk0`) that takes `.dsk`, IMD and
 DMK images: insert, eject, write protect, save and save as (a `.dsk` on the Adam's drive is an Adam image), Undo and
 the recovery journal. The launch option `disks` (one image) starts the Adam with a disk in, and Start Machine and the
-Desktop offer a disk image. Next: the second drive, the printer and the memory expander.
+Desktop offer a disk image.
+Built 2026-12-16 (phase 6, third part): the second disk drive. As in MAME's Adam, both drives are there with
+`adam_fdc`: the second (`disk1`) is the same controller with switch SW3 set to DS2, ADAMnet device 5, on the line's
+bit 32. `disks` takes up to two images, and EOS boots CP/M from either drive with the other empty. Next: the printer
+and the memory expander.
 
 ### 3. The 6801
 

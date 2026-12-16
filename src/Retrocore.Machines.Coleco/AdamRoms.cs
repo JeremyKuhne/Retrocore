@@ -125,9 +125,9 @@ public sealed class AdamRoms
     ///  (<c>eos 6 rev 57 08dd.u22</c>) and the master's ROM (<c>master rev a 174b.u6</c>), in the folder or its
     ///  <c>adam</c> folder, the keyboard's (<c>keyboard.u2</c>), in the folder or its <c>adam_kb</c> folder, and,
     ///  where it is there, the Digital Data Pack controller's (<c>tape rev a 8865.u24</c>), in the folder or its
-    ///  <c>adam_ddp</c> folder, without which the Adam has no Data Pack drive, and the disk drive's
+    ///  <c>adam_ddp</c> folder, without which the Adam has no Data Pack drive, and the disk drives'
     ///  (<c>adam disk u10 ad 31 rev a 09-27-84.u10</c>), in the folder or its <c>adam_fdc</c> folder, without which it
-    ///  has no disk drive.
+    ///  has no disk drives.
     /// </summary>
     /// <param name="directory">The folder.</param>
     /// <returns>The ROMs.</returns>

@@ -80,10 +80,10 @@ the plans repository. None may be committed.
 | ROM0 microcode (`55X.3`, `64X.3`, `65X.3`, `63X.3`, `53X.3`, `60X.3`, `61X.3`, `62X.3`) | 1K × 32 bits | Eight 1K × 4 PROMs, together one microinstruction per address: the standard microcode II:3, with the emulator, the display, disk, Ethernet, refresh, cursor and parity tasks and the boot. |
 | ROM1 microcode (`XM51.U52`, `U54`, `U70`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second eight-chip ROM1 set (`XM652.41`, `XM654.41`, `XM670.41`-`XM675.41`) that its checksum file doesn't list, and ContrAlto 2 ships a set whose `U70` differs from the dump; phase 0 identifies each. |
 | Constant PROMs (`C0.3`-`C3.3`, also dumped as `MADR.A3`-`A6`) | 256 × 16 bits | Four 256 × 4 PROMs. |
-| Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. What `U3` and `U38` do (the emulator's dispatch on IR, and task priority and starting addresses, are the candidates) is for phase 0 to read from the board's schematic sheets. |
+| Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783`, presumably the 3K RAM's, and the zip's `C03.BIN` and `CTR.BIN` are for phase 0 to identify. What `U3` and `U38` do (the emulator's dispatch on IR, and task priority and starting addresses, are the candidates) is for phase 0 to read from the board's schematic sheets. |
 | Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board. |
 | Display PROMs (`DISPL.A38`, `A63`, `A66`) | 256 × 4 and 32 × 8 | On the display control board: the FIFO's control and the horizontal and vertical timing. |
-| ALU and Ethernet PROMs | | Not in the Bitsavers dump. The ALU PROM's contents follow from section 2.1's table; the Ethernet board's come from its schematic. Phase 0 looks for dumps. |
+| ALU and Ethernet PROMs | | Not in the Bitsavers dump. The ALU PROM's contents follow from section 2.1's table and appendix A (which also say which functions load T), checked by the engine's tests from those tables and by the oracles' behavior; the Ethernet board's come from its schematic. Phase 0 looks for dumps. |
 | Alto I (`00_23`-`37_23`, `C0_23`-`C3_23`, `DP14`) | 32 × 256 × 4 | The Alto I's microcode and constants (Bitsavers' `Alto_I_Firmware.zip`), PROMs marked 23 while the manual documents version 24; phase 0 compares them. For the later Alto I variant. |
 
 Software is on disk packs, not in ROM. Bitsavers has a collection of Diablo images (`bits/Xerox/Alto/disk_images`):
@@ -241,11 +241,13 @@ In Jeremy's private `plans` repository under `RetroCore/assets`, as the Coleco a
   `Alto_I_Firmware.zip`, extracted, with the dumpers' checksum files; a `mame` ROM path for MAME's `alto2`.
 - **`alto-media`:** the Bitsavers packs (the OS and Executive, the diagnostics, BCPL, Bravo and Laurel, Smalltalk-72
   and -76, the games, BravoX), each also as a CHD for MAME.
-- ContrAlto 2 and MAME run unmodified, as programs, for the questions below; the scripted ContrAlto 2 runner comes
-  in phase 1, once the engine's own design is done.
+- ContrAlto 2 and MAME run unmodified, as programs, where a question below needs a running Alto. Running them is
+  allowed at any time; the scripted ContrAlto 2 runner waits for phase 1 only because writing it means reading its
+  engine's code, which comes after the engine's own design.
 
 Then: the pack image format, whether MAME's `alto2` boots the Executive from a pack (its status is that oracle's
-limit), which Mesa version each ROM1 set is, whether the ALU and Ethernet PROMs were ever dumped, and how the Alto I
+limit), which Mesa version each ROM1 set is, which of section 2.1's ALUF table and appendix A's governs where they
+disagree on which functions load T (ALUF 0), whether the ALU and Ethernet PROMs were ever dumped, and how the Alto I
 PROMs marked 23 differ from the manual's version 24.
 
 ### 1. The engine

@@ -21,6 +21,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | LDOS51 | LDOS Version 5.1 Operating System Reference Manual | 1981 | Logical Systems | |
 | M100TR | TRS-80 Model 100 Technical Reference Manual | 1984 | Tandy Corporation | <https://archive.org/details/trs-80-model-100-technical-reference-manual> |
 | CVPG | ColecoVision Programmers' Manual, revision 5 | 1982 | Coleco Industries | <https://archive.org/details/colecovision-programmers-guide-revision-5> |
+| ADAMTRM | ADAM Technical Reference Manual, preliminary release | 1984 | Coleco Industries | <https://archive.org/details/coleco-adam-technical-reference-manual> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
 | LHRM83 | Lisa Hardware Reference Manual | May 1983 | Apple Computer | <https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple> |
 | RS232PAK83 | Deluxe RS-232 Program Pak Operation Manual (26-2226) | 1983 | Tandy Corporation | <https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf> |

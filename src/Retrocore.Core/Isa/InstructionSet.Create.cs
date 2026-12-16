@@ -181,6 +181,8 @@ public sealed partial class InstructionSet
                 effects);
         }
 
+        // A zero cached size denotes an encoding whose length depends on mode.
+        if (set._sizes.Contains(0)) { set.ValidateModeOpcodePrefixes(); }
         if (set._patterns is { } wordPatterns) { set.BuildWordDecode(wordPatterns); }
         foreach (KeyValuePair<string, string> alias in rules.Aliases)
         {
@@ -197,6 +199,31 @@ public sealed partial class InstructionSet
 
         set.Freeze();
         return set;
+    }
+
+    private void ValidateModeOpcodePrefixes()
+    {
+        for (int index = 0; index < _encodings.Count; index++)
+        {
+            IsaEncoding mode = _encodings[index];
+            OperandForm form = Forms[mode.Form];
+            if (form.StateWidth == IsaStateWidth.Fixed) { continue; }
+
+            for (int candidate = 0; candidate < _encodings.Count; candidate++)
+            {
+                if (candidate == index) { continue; }
+                IsaEncoding other = _encodings[candidate];
+                // Split lookup shares the table for its leading opcode bytes, before it skips the operand.
+                int length = Math.Min(mode.OpcodeLength, other.OpcodeBytesBeforeOperands);
+                uint prefix = uint.MaxValue >> (32 - length * 8);
+                uint fixedBits = prefix & mode.OpcodeMask & other.OpcodeMask;
+                if (((mode.Opcode ^ other.Opcode) & fixedBits) == 0)
+                {
+                    throw new FormatException(
+                        $"Instruction set '{Name}': mode-sized opcode for {_mnemonics[mode.Mnemonic]} {form.Name} overlaps {_mnemonics[other.Mnemonic]} {Forms[other.Form].Name}.");
+                }
+            }
+        }
     }
 
     private static int? AddressBitsOf(IsaRules rules, IReadOnlyList<string> scopes)

@@ -439,6 +439,49 @@ public class IsaDescriptionTests
         }
     }
 
+    /// <summary>
+    ///  A mode-sized opcode must not be hidden by another encoding or hide it.
+    /// </summary>
+    /// <param name="modeOpcode">The opcode whose size depends on CPU mode.</param>
+    /// <param name="otherOpcode">The competing opcode or a disjoint control.</param>
+    /// <param name="fields">The other form's fields, if any.</param>
+    /// <param name="hex">The other instruction's bytes when the set is valid.</param>
+    [TestMethod]
+    [DataRow("42", "42 E0", "", null)]
+    [DataRow("42 E0", "42", "", null)]
+    [DataRow("42 E0", "42 E0 12", "", null)]
+    [DataRow("CB 22", "CB * 11", "fields=byte", null)]
+    [DataRow("42 4E 12", "42 46", "fields=bit", null)]
+    [DataRow("42 11", "42 E0", "", "42E0")]
+    [DataRow("42", "43 * E0", "fields=byte", "437FE0")]
+    public void ModeSizedOpcodesDoNotOverlapOtherEncodings(string modeOpcode, string otherOpcode, string fields, string? hex)
+    {
+        string pattern = fields.Length == 0 ? "" : "{}";
+        string text = $$"""
+            [isa]
+            [forms]
+            Mode "#{}" fields=m
+            Other "{{pattern}}" {{fields}}
+            [Cpu]
+            {{modeOpcode}} LOAD Mode
+            {{otherOpcode}} HALT Other
+            """;
+
+        if (hex is null)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("*mode-sized opcode*overlaps*");
+        }
+        else
+        {
+            InstructionSet set = IsaParser.Parse(text).InstructionSets["Cpu"];
+            byte[] bytes = Convert.FromHexString(hex);
+            set.TryDecode(bytes, new(E: true, M: null, X: null), out int encoding, out int size).Should().BeTrue();
+            set.MnemonicName(set.Encodings[encoding].Mnemonic).Should().Be("HALT");
+            size.Should().Be(bytes.Length);
+        }
+    }
+
     // The flow classes the disassembler hard-coded before the description declared them.
     private static InstructionFlow ExpectedFlow(OpCode opcode) => opcode.Instruction switch
     {

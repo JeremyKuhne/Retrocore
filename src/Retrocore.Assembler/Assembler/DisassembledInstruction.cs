@@ -439,7 +439,8 @@ public readonly struct DisassembledInstruction
         {
             IsaBankSource.Program => InProgramBank(InstructionSet, Operand),
             IsaBankSource.Zero => Operand & ProgramCounterMask(InstructionSet),
-            IsaBankSource.Encoded when field == OperandFieldKind.Long => Operand,
+            IsaBankSource.Encoded when OperandForm.FieldSize(field) * InstructionEncoding.BitsPerByte >= InstructionSet.AddressBits =>
+                Operand,
             IsaBankSource.None when field == OperandFieldKind.Word && form.Role == OperandRole.Memory => Operand,
             _ => null
         };

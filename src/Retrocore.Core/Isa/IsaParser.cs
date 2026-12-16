@@ -36,7 +36,8 @@ namespace Retrocore.Isa;
 ///   postbyte or extension-word codec keeps the family width, must match any required codec width, and cannot
 ///   wrap the PC at a narrower width.
 ///   Fields <c>m</c> and <c>x</c> require mode state for sizing; they must be the form's only field and
-///   cannot be used with split or bit-pattern opcodes. Fields <c>long</c> and <c>signature</c> decode
+///   cannot be used with split or bit-pattern opcodes, overlap other opcodes, or share a split opcode's prefix.
+///   Fields <c>long</c> and <c>signature</c> decode
 ///   as three and one bytes respectively. <c>reverse-fields</c> reverses the wire order of two byte fields.
 ///   <c>narrow-of=</c> relates two fixed-width forms.
 ///   In stack effects, <c>m</c> and <c>x</c> select register widths and <c>e</c> selects the interrupt-frame length.
@@ -44,6 +45,7 @@ namespace Retrocore.Isa;
 ///   <c>bank=pointer</c> need the form's <c>pointer</c> role.
 ///   A plain relative control-flow operand uses the program bank by default, or bank zero if so declared.
 ///   A byte, word or long operand can supply a direct target's offset within a declared program or zero bank.
+///   An encoded direct target's field must carry the full address width to establish its bank.
 ///   If its declared bank cannot be determined from the operand and the PC, it has no direct target.
 ///   A postbyte must be the only operand field and follow a contiguous byte opcode.
 ///   Encodings that select postbyte or extension-word fields cannot qualify their bank.

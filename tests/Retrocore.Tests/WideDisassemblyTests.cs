@@ -581,6 +581,47 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  An encoded address supplies the bank only when it carries the full bus address.
+    /// </summary>
+    /// <param name="field">The absolute operand's field kind.</param>
+    /// <param name="bits">The address bus width.</param>
+    /// <param name="origin">The start of the image.</param>
+    /// <param name="hex">The jump and the bytes it can reach.</param>
+    /// <param name="known">Whether the operand carries the full address.</param>
+    [TestMethod]
+    [DataRow("byte", 8, 0x0010, "1014202020", true)]
+    [DataRow("word", 16, 0x1200, "100512202020", true)]
+    [DataRow("word", 24, 0x1200, "100512202020", false)]
+    public void EncodedTargetsRequireFullBusWidth(string field, int bits, int origin, string hex, bool known)
+    {
+        IsaDescription description = IsaParser.Parse($$"""
+            [isa]
+            address-bits {{bits}}
+            pc-wrap-bits 8
+            flow jump JMP
+            [forms]
+            Target "{}" fields={{field}} bank=encoded
+            Implied ""
+            [Cpu]
+            10 JMP Target
+            20 NOP Implied
+            """);
+
+        byte[] image = Convert.FromHexString(hex);
+        uint start = (uint)origin;
+        uint target = start + (uint)(image.Length - 1);
+        DisassemblyResult result = Disassembler.Analyze(new(image, origin, description.InstructionSets["Cpu"]));
+        result.Instructions[0].DirectTarget.Should().Be(known ? target : null);
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(known ? [start, target] : [start]);
+        result.References.Should().Equal(known ? [new(start, target, DisassemblyReferenceKind.Jump)] : []);
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets)
+            .Assemble(new AssemblySource(result.ExportSource()), result.Options);
+
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    /// <summary>
     ///  A plain relative field can decode exactly even when the native 16-bit relative encoder cannot reproduce it.
     /// </summary>
     /// <param name="field">The relative field's kind.</param>

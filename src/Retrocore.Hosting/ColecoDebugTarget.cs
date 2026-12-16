@@ -191,10 +191,15 @@ internal sealed partial class ColecoDebugTarget
         }
     }
 
+    /// <summary>
+    ///  Gets whether OS7 is the SDK's build rather than a dump.
+    /// </summary>
+    internal bool SdkRoms { get; init; }
+
     /// <inheritdoc/>
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
-        // The SDK has no source of OS7 yet.
+        ColecoSdkModules.AddOs7(debug, directory, _machine.Bus.Os7, ColecoMemoryArea.Rom);
     }
 
     /// <inheritdoc/>
@@ -233,8 +238,10 @@ internal sealed partial class ColecoDebugTarget
         new(
             "rom",
             "ROM",
-            "OS7 (8K)",
-            "MAME's dump from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder."),
+            "OS7 (8K)" + (SdkRoms ? ", from the SDK's source" : ""),
+            SdkRoms
+                ? "Built from the SDK's Os7.asm, byte-identical to the NTSC chip."
+                : "MAME's dump from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder."),
         new("memory", "Memory", "1 KB of RAM, 16 KB of video RAM", "The RAM repeats through $6000-$7FFF."),
         new(
             "cartridge",

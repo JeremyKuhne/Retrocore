@@ -355,7 +355,7 @@ const colecoVideo: MachineChoice = {
     option: "video",
     label: "Video",
     values: [
-        { label: "NTSC", detail: "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set", value: "ntsc" },
+        { label: "NTSC", detail: "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set or the SDK's source", value: "ntsc" },
         { label: "PAL", detail: "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set", value: "pal" }
     ],
     default: "ntsc"
@@ -1088,7 +1088,7 @@ export const machines: readonly Machine[] = [
         choices: [lisaSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
-    // and the cartridge's image; typed digits, * and # press the first controller's keypad.
+    // or for NTSC without it the SDK's build, and the cartridge's image; typed digits, * and # press the first controller's keypad.
     {
         id: "colecovision",
         label: "ColecoVision",

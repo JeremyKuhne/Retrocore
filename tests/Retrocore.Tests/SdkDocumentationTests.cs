@@ -426,6 +426,20 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
+    ///  OS7's source, the ColecoVision's and the Adam's ROM, passes the lint as the editor runs it.
+    /// </summary>
+    [TestMethod]
+    public void ColecoDocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Coleco");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
+        names.Should().Contain("Os7.asm");
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
     ///  The Model 100's ROM source, its modules included, passes the lint as the editor runs it.
     /// </summary>
     [TestMethod]

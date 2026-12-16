@@ -76,7 +76,7 @@ NAME_ROW_BUFFER_24 = $8116
 NAME_ROW_BUFFER_26 = $8118
 PATTERN_BUFFER = $831A
 TAB_MARK_PATTERNS = $8332
-;; Scratch over TAB_MARK_PATTERNS: an edge name byte for each of the page view's 20 rows while it scrolls.
+;; Scratch over the tab marks' patterns: an edge name byte for each of the page view's 20 rows while it scrolls.
 ROW_EDGES = $8332
 TAB_MARK_PATTERNS_2 = $833A
 TAB_MARK_PATTERNS_3 = $8342
@@ -282,7 +282,8 @@ BLANK_LINES = $AB58
 PRINT_LINE = $AB59
 PRINT_SUPERSCRIPT_LINE = $AC58
 PRINT_SUBSCRIPT_LINE = $AD57
-;; A character held back while the spaces before it were skipped (PRINT_SCRIPT bit 6).
+;; A character held back while the spaces before it were skipped (PRINT_SCRIPT bit 6); INIT_PRINT clears
+;; 10 bytes here, of which only this one is used.
 PRINT_HELD_CHARACTER = $AE56
 FILE_BUFFER = $AE60
 FILE_BUFFER_1 = $AE61

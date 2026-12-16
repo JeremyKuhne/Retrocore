@@ -22,5 +22,10 @@ internal enum FloppyFamily
     /// <summary>
     ///  A Kaypro's: raw images, IMD and DMK.
     /// </summary>
-    Kaypro
+    Kaypro,
+
+    /// <summary>
+    ///  A Coleco Adam's: raw <c>.dsk</c> images, IMD and DMK.
+    /// </summary>
+    Adam
 }

@@ -154,7 +154,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="135" title="UNDO">Undo</button>
 <button data-code="224" title="HOME">Home</button>
 <button data-code="216" title="LOCK (or Caps Lock)">Lock</button>
-<button id="adam-reset" title="The computer reset switch (or Ctrl+F12 or Ctrl+Break): EOS boots a Data Pack in drive 1, or else SmartWriter starts again">Reset</button>
+<button id="adam-reset" title="The computer reset switch (or Ctrl+F12 or Ctrl+Break): EOS boots a disk in the disk drive or a Data Pack in drive 1, or else SmartWriter starts again">Reset</button>
 </span>
 <span class="keys" data-machine="apple1">
 <button data-code="27" title="ESC (or Esc): drops the line being typed">Esc</button>

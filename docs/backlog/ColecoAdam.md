@@ -307,8 +307,11 @@ when `adam_fdc` is. `AdamDiskFormat` reads and writes 160K and 320K `.dsk` image
 only). The sectors pass the head where the Adam's format puts them (the first ID field 115
 bytes after the index, one every 674 bytes): with the WD controller's even spacing, CP/M's loader read a block's
 status reply just as the master polled again, the two collided on the line and the loader said "Bad System". CP/M 2.2
-boots to `A0>` and its screen at 30 s is MAME's, dot for dot (`AdamOracleTests`). Next: disks in the app (devices,
-insert, save, launch options), then the second drive, the printer and the memory expander.
+boots to `A0>` and its screen at 30 s is MAME's, dot for dot (`AdamOracleTests`).
+Built 2026-12-16 (phase 6, second part): disks in the app. The drive is a device (`disk0`) that takes `.dsk`, IMD and
+DMK images: insert, eject, write protect, save and save as (a `.dsk` on the Adam's drive is an Adam image), Undo and
+the recovery journal. The launch option `disks` (one image) starts the Adam with a disk in, and Start Machine and the
+Desktop offer a disk image. Next: the second drive, the printer and the memory expander.
 
 ### 3. The 6801
 

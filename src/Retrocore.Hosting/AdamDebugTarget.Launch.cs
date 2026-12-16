@@ -19,9 +19,10 @@ internal sealed partial class AdamDebugTarget
     ///  Builds an Adam from a launch's arguments: its ROMs, the cartridge in <c>cartridge</c> (a file, or a list of
     ///  files put together in order, as MAME's software list splits them), which starts the machine as the cartridge
     ///  reset switch does, <c>dataPack1</c> and <c>dataPack2</c> (<c>.ddp</c> images in the Data Pack drives),
+    ///  <c>disks</c> (a <c>.dsk</c>, IMD or DMK image for the disk drive),
     ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game controllers
-    ///  out. Without a cartridge it starts as the computer reset switch does: EOS boots a pack in the first drive, or
-    ///  without one starts SmartWriter.
+    ///  out. Without a cartridge it starts as the computer reset switch does: EOS boots a disk in the disk drive or a
+    ///  pack in the first Data Pack drive, or without either starts SmartWriter.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -29,7 +30,7 @@ internal sealed partial class AdamDebugTarget
     ///   <c>coleco-roms/extract</c> folder (see <see cref="AdamRoms.Load"/>), with SmartWriter's revision 57. The SDK
     ///   has no source of them, so <c>roms: sdk</c> is refused, and the launch fails without the dumps. With MAME's
     ///   <c>adam_ddp</c> set too, the Adam has its Digital Data Pack drive; without it a pack is refused. With
-    ///   <c>adam_fdc</c>, it has its first disk drive, empty (disks in the app come later).
+    ///   <c>adam_fdc</c>, it has its first disk drive; without it a disk is refused.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -57,6 +58,17 @@ internal sealed partial class AdamDebugTarget
             }
         }
 
+        string?[] disks = args.ImagePaths("disks", "cpm.dsk");
+        if (disks.Length > 1)
+        {
+            throw new ArgumentException("The Adam has one disk drive: disks takes one image.");
+        }
+
+        if (roms.Disk.IsEmpty && disks.Any(disk => disk is not null))
+        {
+            throw new ArgumentException("disks needs MAME's adam_fdc set, the disk drive's firmware.");
+        }
+
         AdamMachine machine = new(roms);
         AdamDebugTarget target = new(machine);
         if (ColecoDebugTarget.LoadCartridge(args) is { } cartridge)
@@ -74,6 +86,11 @@ internal sealed partial class AdamDebugTarget
                 {
                     InsertDataPack(drives.Drives[number - 1], pack);
                 }
+            }
+
+            if (disks.Length > 0 && disks[0] is { } disk && machine.Bus.Disk is { } drive)
+            {
+                FloppyMedia.Insert(drive.Drive, disk, FloppyFamily.Adam);
             }
         }
         catch

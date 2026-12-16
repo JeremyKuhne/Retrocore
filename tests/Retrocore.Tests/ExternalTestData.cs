@@ -110,13 +110,26 @@ internal static class ExternalTestData
         }
 
         string local = flatten ? relativePath[(relativePath.LastIndexOf('/') + 1)..] : relativePath.Replace('/', Path.DirectorySeparatorChar);
-        byte[] bytes = File.ReadAllBytes(Path.Join(root, local));
+        return ReadGitBlob(Path.Join(root, local), expected, relativePath);
+    }
+
+    /// <summary>
+    ///  Reads an external file and checks its Git blob ID, including Git's <c>blob &lt;length&gt;\0</c> header.
+    ///  The caller supplies a pin from a known revision; nothing is downloaded.
+    /// </summary>
+    /// <param name="path">The local file.</param>
+    /// <param name="expected">The pinned Git blob ID.</param>
+    /// <param name="name">An optional diagnostic name, such as the manifest's relative path.</param>
+    /// <returns>The verified bytes.</returns>
+    internal static byte[] ReadGitBlob(string path, string expected, string? name = null)
+    {
+        byte[] bytes = File.ReadAllBytes(path);
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-        hash.AppendData(Encoding.UTF8.GetBytes($"blob {bytes.Length}\0"));
+        hash.AppendData(Encoding.UTF8.GetBytes($"blob {bytes.Length.ToString(CultureInfo.InvariantCulture)}\0"));
         hash.AppendData(bytes);
         string actual = Convert.ToHexString(hash.GetHashAndReset());
         return !actual.Equals(expected, StringComparison.OrdinalIgnoreCase)
-            ? throw new InvalidDataException($"Pinned Git blob hash mismatch: {relativePath}.")
+            ? throw new InvalidDataException($"Pinned Git blob hash mismatch: {name ?? Path.GetFileName(path)}. Expected {expected}, got {actual}.")
             : bytes;
     }
 }

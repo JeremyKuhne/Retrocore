@@ -3,8 +3,10 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using System.Security.Cryptography;
 using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Vic20;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
@@ -13,11 +15,73 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  T64 directory and payload validation, and playback through the PET and VIC-20 kernals.
+///  T64 directory and payload validation, and playback through the PET, VIC-20 and C64 kernals.
 /// </summary>
 [TestClass]
 public sealed class T64Tests
 {
+    /// <summary>
+    ///  A hand-authored three-entry archive has fixed input and pulse hashes: directory order differs from physical
+    ///  order, a hole is skipped, padding is ignored and a CONV64 end is repaired only when impossible.
+    /// </summary>
+    /// <param name="validPlaceholder">Whether the first program validly ends at the CONV64 placeholder.</param>
+    /// <param name="imageHash">The independently computed SHA-256 of the archive.</param>
+    /// <param name="pulseHash">The independently computed SHA-256 of the pulse snapshot.</param>
+    /// <param name="firstHash">The independently computed SHA-256 of the first program's pulses.</param>
+    [TestMethod]
+    [DataRow(false, "93281B0FAED3418500CA66CAC1887BC560FDEDF983BEF328D09192D1617C2B9C", "16868A82A914537F8A6EE9DB948101EECD8D8B666F236FEE352F9B46CA4C571E", "6F5791E9F02267B80EE0233AD5F5B12F853E4B9A2DBBB078F880C01EFDF488DD")]
+    [DataRow(true, "28017CC62EB9804C5554FB7BCC6A2220B6DE816008D7502681FB328426FD86E3", "631756374EEA5CD3B64D7C14E6DC295783C9CFD211C62C07722B8E8DDE9FC7C8", "D3912731486DC46BDD7AA08B8CC5FF816427B494C3D7C0C99FBB8E092EFA55A0")]
+    public void HandAuthoredMultiEntryAndConv64Vectors(bool validPlaceholder, string imageHash, string pulseHash, string firstHash)
+    {
+        byte[] image = OracleImage(validPlaceholder);
+        Hash(image).Should().Be(imageHash);
+        CommodoreTape tape = T64Format.Read(image);
+        tape.Pulses.Count.Should().Be(125382);
+        byte[] pulses = tape.Snapshot().Image.ToArray();
+        Hash(pulses).Should().Be(pulseHash);
+        const int programBytes = 41794 * 4;
+        Hash(pulses.AsSpan(0, programBytes)).Should().Be(firstHash);
+        Hash(pulses.AsSpan(programBytes, programBytes)).Should().Be("DDCDBC52994B3AE0C0515B0F1CEE1E00789D2302B16CD0FFA1B486F4ED2FCC9C");
+        Hash(pulses.AsSpan(programBytes * 2, programBytes)).Should().Be("CA3836D7FDFE32840D705B06F0B9A04AE40ED788370FBA39A6B31CD6AEF78DC4");
+    }
+
+    /// <summary>
+    ///  The C64's SDK kernal loads three programs in directory order from the checked-in vector and runs their bytes.
+    /// </summary>
+    [TestMethod]
+    public void C64PlaysThreeHandAuthoredPrograms()
+    {
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-t64-{Guid.NewGuid():N}.t64");
+        try
+        {
+            File.WriteAllBytes(path, OracleImage());
+            using C64DebugTarget target = C64DebugTarget.Launch(new()
+            {
+                ["cassette"] = path, ["roms"] = "sdk", ["sdkRoms"] = Path.Join(BasicNames.Inputs, "Pet", "C64"),
+                ["controllers"] = false, ["sound"] = "off"
+            });
+
+            C64Machine machine = target.Machine;
+            machine.Cassette.Info.Formats.Should().Contain("t64");
+            machine.Cassette.Mode.Should().Be(TapeMode.Playing);
+            C64MachineTests.RunToReady(machine).Should().Contain(line => line.StartsWith("READY.", StringComparison.Ordinal));
+            (string Name, byte Letter)[] programs = [("FIRST", (byte)'A'), ("SECOND", (byte)'B'), ("THIRD", (byte)'C')];
+            foreach ((string name, byte letter) in programs)
+            {
+                C64MachineTests.Type(machine, $"LOAD \"{name}\"\r");
+                C64TapeTests.WaitForReady(machine);
+                machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == $"FOUND {name}");
+                Enumerable.Range(0x0801, 12).Select(at => machine.Bus.Peek((ushort)at)).Should().Equal(OracleProgram(letter));
+                C64MachineTests.Type(machine, "RUN\r");
+                machine.ReadTextScreen().Should().Contain(line => line.Trim() == new string((char)letter, 2));
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     /// <summary>
     ///  PRG types and legacy program markers play in directory order, not the physical order of the payloads.
     /// </summary>
@@ -304,17 +368,27 @@ public sealed class T64Tests
     [TestMethod]
     [DataRow("pet")]
     [DataRow("vic20")]
+    [DataRow("c64")]
     public void ViceAutostartTapeLoads(string machineId)
     {
-        string? folder = Environment.GetEnvironmentVariable("RETROCORE_VICE_T64");
+        string folder = Environment.GetEnvironmentVariable("RETROCORE_VICE_T64") ?? Path.Join(ExternalTestData.Root, "vice-t64");
         string fixture = Path.Join(folder, $"autostart-{machineId}-none");
-        if (string.IsNullOrEmpty(folder) || !File.Exists(fixture + ".t64") || !File.Exists(fixture + ".prg"))
+        if (!File.Exists(fixture + ".t64") || !File.Exists(fixture + ".prg"))
         {
-            Assert.Inconclusive("Set RETROCORE_VICE_T64 to a folder containing VICE's PET and VIC-20 autostart T64 and PRG files.");
+            Assert.Inconclusive("Set RETROCORE_VICE_T64 to a folder containing VICE's pinned PET, VIC-20 or C64 autostart T64 and PRG files.");
         }
 
         string path = fixture + ".t64";
-        byte[] prg = File.ReadAllBytes(fixture + ".prg");
+        (string tapePin, string prgPin) = machineId switch
+        {
+            "pet" => ("e8107d62520b6fdb062fef47c07da5c20283a547", "708882b50509c7e472210ec18afb670dd0fccdcb"),
+            "vic20" => ("7879f5d4a0a3d378262881e19ca7b93ef778d5c0", "039b5162bc072f7efaec9b0efdd3df2ebc32c26c"),
+            "c64" => ("eb01f3e82583e787d8afbf77819ec5d3862d831b", "e99bcf154cddb6849e368eee9a2fd8cd09324230"),
+            _ => throw new ArgumentOutOfRangeException(nameof(machineId)),
+        };
+
+        _ = ExternalTestData.ReadGitBlob(path, tapePin);
+        byte[] prg = ExternalTestData.ReadGitBlob(fixture + ".prg", prgPin);
         IDebugTarget target;
         if (machineId == "pet")
         {
@@ -325,7 +399,7 @@ public sealed class T64Tests
             PetTapeTests.WaitForReady(pet.Machine, MediaSpeed.Normal);
             pet.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-PET-NO");
         }
-        else
+        else if (machineId == "vic20")
         {
             Vic20DebugTarget vic = Vic20DebugTarget.Launch(new() { ["cassette"] = path, ["ramExpansion"] = "8k" });
             target = vic;
@@ -334,12 +408,66 @@ public sealed class T64Tests
             Vic20TapeTests.WaitForReady(vic.Machine, MediaSpeed.Normal);
             vic.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-VIC20-");
         }
+        else
+        {
+            C64DebugTarget c64 = C64DebugTarget.Launch(new()
+            {
+                ["cassette"] = path, ["roms"] = "sdk", ["sdkRoms"] = Path.Join(BasicNames.Inputs, "Pet", "C64"),
+                ["controllers"] = false, ["sound"] = "off"
+            });
+
+            target = c64;
+            C64MachineTests.RunToReady(c64.Machine);
+            C64MachineTests.Type(c64.Machine, "LOAD\r");
+            C64TapeTests.WaitForReady(c64.Machine);
+            c64.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-C64-NO");
+        }
 
         int address = BinaryPrimitives.ReadUInt16LittleEndian(prg);
         Enumerable.Range(address, prg.Length - 2).Select(at => target.Peek((ushort)at)).Should().Equal(prg[2..]);
     }
 
     private static byte[] Program(byte page) => [0x0B, page, 0x0A, 0, 0x99, 0x22, 0x48, 0x49, 0x22, 0, 0, 0];
+
+    private static byte[] OracleProgram(byte letter) => [0x0B, 0x08, 0x0A, 0, 0x99, 0x22, letter, letter, 0x22, 0, 0, 0];
+
+    // Directory order: FIRST, hole, SECOND, THIRD. Physical order: THIRD, FIRST, SECOND. SECOND's fixed CONV64 end
+    // is impossible and is repaired from EOF; FIRST can instead end validly at that same value without taking padding.
+    private static byte[] OracleImage(bool validPlaceholder = false)
+    {
+        byte[] image = new byte[0xEC];
+        "C64S tape image file"u8.CopyTo(image);
+        ReadOnlySpan<byte> directory = [1, 1, 4, 0, 3, 0];
+        directory.CopyTo(image.AsSpan(0x20));
+        image.AsSpan(0x28, 24).Fill(0x20);
+        "ORACLE TAPE"u8.CopyTo(image.AsSpan(0x28));
+        Entry(image.AsSpan(0x40, 32), 0x82, "FIRST"u8, validPlaceholder ? (ushort)0xC3BA : (ushort)0x0801,
+            validPlaceholder ? (ushort)0xC3C6 : (ushort)0x080D, 0xD0);
+
+        Entry(image.AsSpan(0x80, 32), 0x01, "SECOND"u8, 0x0801, 0xC3C6, 0xE0);
+        Entry(image.AsSpan(0xA0, 32), 0xC2, "THIRD"u8, 0x0801, 0x080D, 0xC0);
+        OracleProgram((byte)'C').CopyTo(image, 0xC0);
+        ReadOnlySpan<byte> thirdPadding = [0xDE, 0xAD, 0xBE, 0xEF];
+        thirdPadding.CopyTo(image.AsSpan(0xCC));
+        OracleProgram((byte)'A').CopyTo(image, 0xD0);
+        ReadOnlySpan<byte> firstPadding = [0x10, 0x20, 0x30, 0x40];
+        firstPadding.CopyTo(image.AsSpan(0xDC));
+        OracleProgram((byte)'B').CopyTo(image, 0xE0);
+        return image;
+
+        static void Entry(Span<byte> record, byte type, ReadOnlySpan<byte> name, ushort start, ushort end, uint offset)
+        {
+            record[0] = 1;
+            record[1] = type;
+            BinaryPrimitives.WriteUInt16LittleEndian(record[2..], start);
+            BinaryPrimitives.WriteUInt16LittleEndian(record[4..], end);
+            BinaryPrimitives.WriteUInt32LittleEndian(record[8..], offset);
+            record[16..].Fill(0x20);
+            name.CopyTo(record[16..]);
+        }
+    }
+
+    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
     /// <summary>
     ///  Creates a two-program T64 fixture with directory order different from payload order.

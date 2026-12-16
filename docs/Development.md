@@ -178,7 +178,7 @@ Code, and normal terminals.
 | `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`, where the debug host also looks); optional for PET machines themselves, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 4040 and 2040 drives use `c4040` and `c2040`. |
 | `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`, where the debug host also looks); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 1541 and 1540 drives use `c1541` and `c1540`. |
 | `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`, where the debug host also looks); needed by the 64's machine tests, and optional for the 64 and its DAP scripts, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
-| `RETROCORE_VICE_T64` | Folder with `autostart-{pet,vic20}-none.t64` and the matching `.prg` files from [VICE's autostart tests](https://github.com/libsidplayfp/VICE-testprogs/tree/e7aa2aab2e5ac4208fcd53acd4bb237902149e4f/testbench/autostart). The tests load each tape through the machine's kernal and compare memory with the PRG. |
+| `RETROCORE_VICE_T64` | Folder with `autostart-{pet,vic20,c64}-none.t64` and the matching `.prg` files from [VICE's autostart tests](https://github.com/libsidplayfp/VICE-testprogs/tree/e7aa2aab2e5ac4208fcd53acd4bb237902149e4f/testbench/autostart) (default `<cache>\vice-t64`). The tests check each file's pinned Git blob ID, then load the tape through the machine's kernal and compare memory with the PRG. |
 | `RETROCORE_ATARI_ROMS` | MAME's `a800` set unzipped (default `<cache>\atari8-roms\extract\a800` for tests; the debug host looks in `<cache>\atari8-roms\extract` and its `a800` or `a800pal` folder), with the 810's firmware in an `atari810` folder beside it (a PAL launch finds `a800pal` beside it, or takes the folder holding `a800` and `a800pal`); optional for the Atari, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_ALTAIR_BASIC`, `RETROCORE_ALTAIR_DISK` | SIMH Altair BASIC memory/tape images and 8-inch CP/M, Disk BASIC, and Altair DOS disks plus PROM dumps for Altair tests and `Test-AltairDap.mjs` (defaults `<cache>\altair-basic` and `<cache>\altair-disk`). |
 | `RETROCORE_ALTAIR_ROMS` | The Altair's PROM dumps, `dbl.bin` and `mbl.bin` (default `<cache>\altair-disk`, where the debug host also looks); optional for the Altair, whose PROMs are built from the SDK's sources without them (`roms` chooses), and for `AltairDiskTests`, which compare the sources with them there or in `RETROCORE_ALTAIR_DISK`. |
@@ -200,6 +200,23 @@ Code, and normal terminals.
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.
 `tools\Fetch-Trs80Font.ps1` fetches xtrs's font source to verify
 [`CharacterGeneratorKit.asm`](../src/Retrocore.Machines.Trs80/Roms/CharacterGeneratorKit.asm).
+
+### Media format oracles
+
+[`FormatOracleTests`](../tests/Retrocore.Tests/FormatOracleTests.cs) builds original, small 2MG and WOZ vectors from
+explicit bytes and pins their SHA-256 or CRC-32. The D64 vector is 683 independently patterned 256-byte sectors; its
+error-map variants are added explicitly, not by a disk writer. [`T64Tests`](../tests/Retrocore.Tests/T64Tests.cs)
+adds a hand-authored three-entry T64 (including a hole, reordered payloads, padding and CONV64's `$C3C6` end),
+pins its archive and pulse snapshots, and plays it on the C64's SDK kernal. The tests do not download media or ROMs.
+
+Format references: [CiderPress II's 2IMG notes](https://ciderpress2.com/formatdoc/TwoIMG-notes.html) (header,
+order, flags and creator codes), [John K. Morris's WOZ 2.1 reference](https://applesaucefdc.com/woz/reference2/)
+(chunks, TMAP and CRC), and Peter Schepers's [D64](https://ist.uwaterloo.ca/~schepers/formats/D64.TXT) and
+[T64](https://ist.uwaterloo.ca/~schepers/formats/T64.TXT) notes (track sizes, error maps and CONV64).
+The optional VICE autostart files use Git blob IDs from the pinned revision above, not raw SHA-1: Git hashes
+`blob <length>\0` followed by the file bytes. The tests use
+[`ExternalTestData`](../tests/Retrocore.Tests/ExternalTestData.cs) to reject a changed file; absent optional files
+remain inconclusive. The VICE C64 files are optional even though the checked-in C64 T64 test runs without them.
 
 ## Projects
 

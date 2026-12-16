@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { catalogMachine, launchConfiguration, machineById, machines, settingValue, withSetting, type MachineChoice } from "../machines";
 
-interface OptionSchema { type?: string; enum?: unknown[]; enumDescriptions?: string[]; default?: unknown; anyOf?: OptionSchema[] }
+interface OptionSchema { type?: string; enum?: unknown[]; enumDescriptions?: string[]; default?: unknown; description?: string; anyOf?: OptionSchema[] }
 
 // The launch options package.json declares, which VS Code checks launch.json against.
 const options: Record<string, OptionSchema> = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"))
@@ -86,13 +86,22 @@ test("the opening supported-machine list includes the catalog's Adam", () => {
     assert.ok(opening.includes("ColecoVision"));
     assert.ok(opening.includes("Coleco Adam"));
     assert.ok(machineById("adam"));
-    assert.match(readme, /Lisa, ColecoVision and Adam need dumps/);
+    assert.match(readme, /Lisa and NTSC ColecoVision can also launch without dumps/);
+    assert.match(readme, /PAL ColecoVision and the Adam need dumps/);
 });
 
 test("the PET disk model descriptions distinguish read formats from Save As", () => {
     const descriptions = options.diskModel.enumDescriptions ?? [];
     assert.match(descriptions[0] ?? "", /D64, D67 and G64 images; D64 sectors for Save As/);
     assert.match(descriptions[1] ?? "", /D64, D67 and G64 images; D67 sectors for Save As/);
+});
+
+test("the ROM descriptions distinguish Lisa and NTSC Coleco SDK builds from dump-only variants", () => {
+    const descriptions = options.machine.enumDescriptions ?? [];
+    assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
+    assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /NTSC, the SDK's build of OS7/);
+    assert.match(options.roms.description ?? "", /PAL ColecoVision and the Adam need dumps/);
+    assert.match(options.sdkRoms.description ?? "", /Os7\.asm and Eos\.asm/);
 });
 
 test("a machine's launch configuration boots it with the packaged debug host", () => {

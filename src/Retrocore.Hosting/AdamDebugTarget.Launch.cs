@@ -29,8 +29,9 @@ internal sealed partial class AdamDebugTarget
     ///  <para>
     ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
     ///   <c>coleco-roms/extract</c> folder (see <see cref="AdamRoms.Load"/>), with SmartWriter's revision 57. The SDK
-    ///   has no source of them, so <c>roms: sdk</c> is refused, and the launch fails without the dumps. With MAME's
-    ///   <c>adam_ddp</c> set too, the Adam has its Digital Data Pack drive; without it a pack is refused. With
+    ///   does not build the full set, so <c>roms: sdk</c> is refused, and the launch fails without the dumps; OS7 and
+    ///   EOS have sources for debugging. With MAME's <c>adam_ddp</c> set too, the Adam has its Digital Data Pack
+    ///   drive; without it a pack is refused. With
     ///   <c>adam_fdc</c>, it has both disk drives (as MAME's Adam does); without it a disk is refused. With
     ///   <c>adam_prn</c>, it has its printer.
     ///  </para>
@@ -42,7 +43,7 @@ internal sealed partial class AdamDebugTarget
     {
         if (args.String("roms") == "sdk")
         {
-            throw new ArgumentException($"The SDK has no source of the Adam's ROMs; the Adam needs {RomsNeeded}.");
+            throw new ArgumentException($"The SDK does not build the Adam's ROM set; the Adam needs {RomsNeeded}.");
         }
 
         (AdamRoms roms, string? _) = LaunchRoms.Choose(

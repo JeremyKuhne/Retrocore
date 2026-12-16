@@ -357,7 +357,7 @@ const colecoVideo: MachineChoice = {
     option: "video",
     label: "Video",
     values: [
-        { label: "NTSC", detail: "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set", value: "ntsc" },
+        { label: "NTSC", detail: "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set or the SDK's source", value: "ntsc" },
         { label: "PAL", detail: "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set", value: "pal" }
     ],
     default: "ntsc"
@@ -1085,8 +1085,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: []
     },
-    // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract);
-    // only its boot ROM has an SDK source for debugging. It boots its 400K floppy, a DiskCopy 4.2 image, or a launch's ProFile.
+    // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
+    // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
     {
         id: "lisa",
         label: "Apple Lisa 2",
@@ -1098,8 +1098,9 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [lisaSound]
     },
-    // The ColecoVision needs MAME's OS7 dump, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract);
-    // it has no SDK source. A cartridge starts in its slot; typed digits, * and # press the first controller's keypad.
+    // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
+    // or for NTSC with no folder named and none in the cache the SDK's build; PAL needs its dump. A cartridge starts in
+    // its slot; typed digits, * and # press the first controller's keypad.
     {
         id: "colecovision",
         label: "ColecoVision",
@@ -1136,7 +1137,7 @@ export function machineById(id: string): Machine | undefined {
 
 /**
  * A launch configuration that starts a machine as it is: booting, with the debug host packaged with the extension and
- * the SDK's ROMs where available; the Lisa and ColecoVision require dumps.
+ * the SDK's ROMs where available; PAL ColecoVision and the Adam still need dumps.
  */
 export function launchConfiguration(machine: Machine, name = `${machine.label} (Retrocore)`): Record<string, unknown> {
     return { type: "retrocore", request: "launch", name, ...machine.configuration, stopOnEntry: false };

@@ -3,9 +3,9 @@
 Retrocore's Lisa 2 is [`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine.cs): Apple's 1984 Lisa, a 5 MHz 68000
 with 1 MB of memory behind an MMU, a 720-by-364 black-and-white screen, a keyboard and mouse read by a COP421, a 400K
 Sony floppy drive run by a 6504, a ProFile hard disk on the parallel port, and a speaker. It runs Apple's own ROMs,
-which you supply, and boots LisaTest, the Lisa Office System and MacWorks from disk images. This guide covers launching
-it under the debugger and what debugging it shows. [The plan](backlog/M68000-Lisa.md) has the hardware's details and
-what comes next.
+either dumps you supply or the SDK's build of them from their sources, and boots LisaTest, the Lisa Office System and
+MacWorks from disk images. This guide covers launching it under the debugger and what debugging it shows. [The
+plan](backlog/M68000-Lisa.md) has the hardware's details and what comes next.
 
 ## Launching
 
@@ -17,8 +17,8 @@ memory (below). The screen keeps its shape, its dots two wide by three tall, and
 have it); the key bar's Reset presses the reset switch on the back, and Return, Backspace and Tab type the Lisa's
 keys, as letters, digits and symbols do.
 
-A launch configuration with `"machine": "lisa"` starts a Lisa 2. It needs MAME's `lisa2`, `lisa2fdc` and `lisavideo`
-ROM sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROMS`, else the cache's
+A launch configuration with `"machine": "lisa"` starts a Lisa 2. Its ROMs are, by default, MAME's `lisa2`, `lisa2fdc`
+and `lisavideo` sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROMS`, else the cache's
 `lisa-roms/extract` folder; each chip may be in that folder or in its set's folder there:
 
 | Chip | MAME's file | Set |
@@ -30,8 +30,18 @@ ROM sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROM
 | Floppy disk state machine PROM | `341-0172-a` | `lisa2` |
 | Sun Remarketing's floppy disk controller ROM, for `floppyDrive` `800K` only | `341-8003-b` | none (`sun800k`) |
 
-The SDK has no sources for the chips other than the boot ROM, so `roms` cannot be `sdk`, and the launch fails, saying
-what it needs, without the dumps.
+With no folder named (`romDirectory` or `RETROCORE_LISA_ROMS`) and no whole set of dumps in the cache, or with `roms`
+`sdk`, the launch builds every chip from the SDK's sources, which assemble byte for byte to the dumps (`roms` `dumps`
+refuses the launch without them): the boot ROM's (below),
+[`VideoStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/VideoStateProm.asm), with the serial number of the machine
+MAME's dump came from, [`CopRom.asm`](../src/Retrocore.Machines.Lisa/Roms/CopRom.asm), the COP421 firmware, written with
+[`Cop421.asm`](../src/Retrocore.Machines.Lisa/Roms/Cop421.asm)'s macros for the COP421's instructions under `.cpu
+Cop421`, [`FloppyStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyStateProm.asm), and the floppy disk
+controller's program, [`FloppyRom.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyRom.asm) and Sun Remarketing's
+[`SunFloppyRom.asm`](../src/Retrocore.Machines.Lisa/Roms/SunFloppyRom.asm), built from one source
+([`FloppyRom.Program.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyRom.Program.asm)). Most of the COP421 firmware's
+and the floppy disk controller's labels are still addresses. The sources are the copy beside the debug host, or the
+folder `sdkRoms` names.
 
 The SDK has a source of the boot ROM, [`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), which
 assembles byte for byte to revision H and is converted throughout, from the vectors to the data

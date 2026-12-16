@@ -11,7 +11,8 @@ namespace Retrocore.Machines.Coleco;
 /// <summary>
 ///  The Coleco Adam (1983): the ColecoVision's Z80, video display processor and sound chip with 64K of RAM, SmartWriter
 ///  and EOS in ROM, and ADAMnet, a serial network of 6801s: the master on the board, which moves the Z80's requests to
-///  the devices and their data into its RAM by DMA, and a 6801 in each device. This has the keyboard.
+///  the devices and their data into its RAM by DMA, and a 6801 in each device. This has the keyboard and, with its
+///  ROM, the Digital Data Pack drive.
 /// </summary>
 /// <remarks>
 ///  <para>

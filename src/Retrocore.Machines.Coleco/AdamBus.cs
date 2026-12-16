@@ -10,8 +10,8 @@ namespace Retrocore.Machines.Coleco;
 
 /// <summary>
 ///  The Adam's memory and I/O as the Z80 sees them through the MIOC (memory and I/O controller), with the devices on
-///  them: the video display processor, the sound chip, the controllers, the cartridge and the ADAMnet master and
-///  keyboard.
+///  them: the video display processor, the sound chip, the controllers, the cartridge and the ADAMnet master,
+///  keyboard and Digital Data Pack drive.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -51,6 +51,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Keyboard = new(roms.Keyboard.Span, Net);
         Typing = new(Keyboard);
         Keyboard.Processor.Reset();
+        if (!roms.DataPack.IsEmpty) { DataPack = new(roms.DataPack.Span, Net); }
     }
 
     /// <summary>
@@ -107,6 +108,11 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the typing on the keyboard.
     /// </summary>
     public AdamTyping Typing { get; }
+
+    /// <summary>
+    ///  Gets the Digital Data Pack controller and its drives, or null without them.
+    /// </summary>
+    public AdamDataPackController? DataPack { get; }
 
     /// <summary>
     ///  Gets the RAM.
@@ -245,6 +251,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if ((NetPort & 1) != 0 && (value & 1) == 0)
         {
             Keyboard.Processor.Reset();
+            DataPack?.Reset();
         }
 
         NetPort = value;
@@ -267,6 +274,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         Master.StepCycle();
         Keyboard.Processor.StepCycle();
+        DataPack?.StepCycle();
         if (MasterPins.InputStrobePending)
         {
             MasterPins.InputStrobePending = false;

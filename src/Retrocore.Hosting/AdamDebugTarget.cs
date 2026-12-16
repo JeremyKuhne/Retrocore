@@ -243,7 +243,7 @@ internal sealed partial class AdamDebugTarget
             "SmartWriter (24K), EOS (16K), OS7 (8K)",
             "MAME's dumps from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder: "
                 + "SmartWriter and EOS revision 57, and the ADAMnet master's and keyboard's 6801 "
-                + "firmware."),
+                + "firmware, with the Digital Data Pack controller's where it is there."),
         new(
             "memory",
             "Memory",

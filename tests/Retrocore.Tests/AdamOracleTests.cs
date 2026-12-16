@@ -73,6 +73,30 @@ public class AdamOracleTests
         ShouldShow(machine, expected);
     }
 
+    /// <summary>
+    ///  With SmartBASIC's data pack in the drive, EOS boots it from tape, and 130 seconds from power-on its screen is
+    ///  MAME's, dot for dot.
+    /// </summary>
+    [TestMethod]
+    public void SmartBasicLoadsAsMame()
+    {
+        AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip(dataPack: true);
+        string image = AdamMameTraces.ExtractDataPackOrSkip("smartbas", "smartbasic v1.0 (1983) (coleco).ddp");
+        try
+        {
+            PngImage expected = AdamMameTraces.Screen(130, dataPack: image);
+            AdamMachine machine = MameStart(roms);
+            AdamDataPackController drive = machine.Bus.DataPack ?? throw new InvalidOperationException("No drive.");
+            drive.Drives[0].Insert(new AdamDataPack(File.ReadAllBytes(image)));
+            machine.Run((ulong)(130.0 * ColecoTiming.ClockHertz));
+            ShouldShow(machine, expected);
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+    }
+
     // Compares the screen with MAME's snapshot, dot for dot.
     private static void ShouldShow(AdamMachine machine, PngImage expected)
     {

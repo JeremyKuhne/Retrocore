@@ -290,6 +290,14 @@ Typed characters go to the keyboard, and the keys that type nothing are 128 plus
 PC keys MAME gives them (F1-F6 the smart keys, F7 WILD CARD, F8 UNDO, F9 HOME, Insert MOVE/COPY, Home STORE/GET, Page
 Up CLEAR, Delete INSERT, End PRINT, Page Down DELETE, Caps Lock LOCK); game controllers hold the hand controllers.
 Next: the Data Pack (phase 5).
+Built 2026-12-16 (phase 5): the Digital Data Pack. `AdamDataPack` lays a `.ddp` image's blocks on two tracks of flux
+changes as MAME's `adam_cas.cpp` does (bi-phase mark, 70 µs cells, a 1's extra change at 31 µs) and decodes them back
+into the image; `AdamDataPackController` runs the drive's 6801 firmware (MAME's `adam_ddp`, mode 6, 1K of RAM at
+$400) on ADAMnet as device 8, with two `AdamDataPackDrive`s that move only with STOP and BRAKE low and one GO line,
+and record what the firmware writes while writing forward (MAME's drive never records). SmartBASIC loads from tape
+and its screen at 130 s is MAME's, dot for dot (`AdamOracleTests`); a program SmartBASIC saves goes through the image
+onto a new pack and loads and runs from it (`AdamDataPackSaveTests`). The drive is there when `adam_ddp` is; packs
+in the app (insert, eject and save) come next, then the disk drives (phase 6).
 
 ### 3. The 6801
 

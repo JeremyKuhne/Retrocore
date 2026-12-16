@@ -18,9 +18,19 @@ namespace Retrocore.Tests;
 public sealed class FormatOracleTests
 {
     private const string TwoImgHash = "C19C77D73DAA2719C45FF35E1D5F520FDDC914284DAEA82214C7E81FCCC2D9D2";
+    private const string ProDosCatalogHash = "1C9C9C5062097DAE51710E6582F8FC72D252D0CA200908B606211A9C5826CC41";
     private const uint WozInputCrc = 0xC191CFE0;
     private const uint WozOutputCrc = 0xA72A1EE4;
-    private const string D64Hash = "19F7B198C4A7C44634E415A7EADEA5D9DF5ECCC7FE5CD8D4CBEC22A70B48A032";
+    private const uint WozFluxCrc = 0xAEE34950;
+    private const string WozFluxHash = "5DC9070AC11EAC57CB61AF73D6E7243E055A63CBC4D0EBB235523CD2BBBCDBB0";
+    private const string D64Hash = "F813112BD895730C5B9A3F6C1F1F751835CD203FC52BF667DB70E8AD550DF239";
+
+    // The 1541's nibble codes, kept here so mounted GCR is decoded without GcrLayout's reader or writer.
+    private static readonly int[] s_gcrCodes =
+    [
+        0x0A, 0x0B, 0x12, 0x13, 0x0E, 0x0F, 0x16, 0x17,
+        0x09, 0x19, 0x1A, 0x1B, 0x0D, 0x1D, 0x1E, 0x15
+    ];
 
     /// <summary>
     ///  The independently laid-out 2MG keeps its header, flags, comment, creator data, gaps and tail through a save.
@@ -137,6 +147,45 @@ public sealed class FormatOracleTests
     }
 
     /// <summary>
+    ///  A hand-laid ProDOS catalog just above 140K is detected only when the 2MG header says ProDOS order.
+    /// </summary>
+    [TestMethod]
+    public void TwoImgProDosCatalogAbove140KUsesOrderOne()
+    {
+        byte[] blocks = new byte[281 * 512];
+        int header = 2 * 512;
+        blocks[header + 4] = 0xF6;
+        "ORACLE"u8.CopyTo(blocks.AsSpan(header + 5));
+        blocks[header + 0x23] = 0x27;
+        blocks[header + 0x24] = 0x0D;
+        int entry = header + 4 + 0x27;
+        blocks[entry] = 0x14;
+        "DATA"u8.CopyTo(blocks.AsSpan(entry + 1));
+        blocks[entry + 0x10] = 6;
+        blocks[entry + 0x11] = 3;
+        blocks[entry + 0x15] = 4;
+        "DATA"u8.CopyTo(blocks.AsSpan(3 * 512));
+
+        SosVolume volume = SosVolume.ReadBlocks(blocks);
+        volume.Name.Should().Be("ORACLE");
+        volume.ReadFile("DATA").Should().Equal("DATA"u8.ToArray());
+        byte[] file = TwoImgVector(blocks, order: 1);
+        blocks.Length.Should().Be(140 * 1024 + 512);
+        Hash(file).Should().Be(ProDosCatalogHash);
+        JsonObject proDos = ImageMetadata.Read(".2mg", file);
+        (proDos["fileSystem"]?.GetValue<string>()).Should().Be("ProDOS");
+        (proDos["volume"]?.GetValue<string>()).Should().Be("ORACLE");
+        MemoryBlockDevice.Load(file).BlockCount.Should().Be(281);
+
+        byte[] dosOrder = TwoImgVector(blocks, order: 0);
+        JsonObject dos = ImageMetadata.Read(".2mg", dosOrder);
+        dos["fileSystem"].Should().BeNull();
+        dos["volume"].Should().BeNull();
+        FluentActions.Invoking(() => MemoryBlockDevice.Load(dosOrder)).Should().Throw<InvalidDataException>()
+            .WithMessage("A 2MG block image must hold its blocks in ProDOS order.");
+    }
+
+    /// <summary>
     ///  An unchanged WOZ2 with reordered chunks, INFO fields and track padding has a deterministic canonical export;
     ///  aliases and unknown chunks remain, and the CRC is independently pinned.
     /// </summary>
@@ -221,7 +270,42 @@ public sealed class FormatOracleTests
     }
 
     /// <summary>
-    ///  Malformed WOZ extents, chunks and CRCs fail; zero CRC remains accepted and FLUX is explicitly unsupported.
+    ///  A valid WOZ 2.1 FLUX chunk starts at its own aligned block and both INFO fields identify it; it is refused
+    ///  rather than mistaken for a bitstream track.
+    /// </summary>
+    [TestMethod]
+    public void Woz21BlockAlignedFluxChunkIsExplicitlyUnsupported()
+    {
+        byte[] file = WozFluxVector();
+        Hash(file).Should().Be(WozFluxHash);
+        file.Length.Should().Be(2216);
+        file[20].Should().Be(3);
+        BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(66)).Should().Be(4);
+        BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(68)).Should().Be(1);
+        BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(8)).Should().Be(WozFluxCrc);
+        WozCrc.Compute(file.AsSpan(12)).Should().Be(WozFluxCrc);
+        file.AsSpan(88, 160).ToArray().Should().OnlyContain(value => value == 255);
+
+        int chunk = 4 * 512;
+        (chunk % 512).Should().Be(0);
+        file.AsSpan(chunk, 4).ToArray().Should().Equal("FLUX"u8.ToArray());
+        BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(chunk + 4)).Should().Be(160);
+        file[chunk + 8].Should().Be(0);
+        file[chunk + 9].Should().Be(255);
+        file[chunk + 167].Should().Be(255);
+        file.AsSpan(chunk + 9, 159).ToArray().Should().OnlyContain(value => value == 255);
+        file.Length.Should().Be(chunk + 8 + 160);
+        BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(256)).Should().Be(3);
+        BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(258)).Should().Be(1);
+        BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(260)).Should().Be(4);
+        file.AsSpan(1536, 4).ToArray().Should().Equal(32, 64, 255, 10);
+
+        FluentActions.Invoking(() => WozDisk.Load(file, writable: true)).Should().Throw<NotSupportedException>()
+            .WithMessage("WOZ 2.1 FLUX tracks are not bitstream tracks and are not supported.");
+    }
+
+    /// <summary>
+    ///  Malformed WOZ extents, chunks and CRCs fail; zero CRC remains accepted.
     /// </summary>
     [TestMethod]
     public void WozMalformedBoundariesAreExplicit()
@@ -251,18 +335,6 @@ public sealed class FormatOracleTests
         zeroCrc.AsSpan(8, 4).Clear();
         WozDisk.Load(zeroCrc, writable: true).Export().Should().Equal(WozVector(canonical: true));
 
-        byte[] flux = Changed(file => "FLUX"u8.CopyTo(file.AsSpan(2069)));
-        FluentActions.Invoking(() => WozDisk.Load(flux)).Should().Throw<NotSupportedException>()
-            .WithMessage("WOZ 2.1 FLUX tracks are not bitstream tracks and are not supported.");
-
-        flux = Changed(file =>
-        {
-            file[20] = 3;
-            file[66] = 1;
-        });
-
-        FluentActions.Invoking(() => WozDisk.Load(flux)).Should().Throw<NotSupportedException>();
-
         static byte[] Changed(Action<byte[]> change)
         {
             byte[] file = WozVector(canonical: true);
@@ -273,6 +345,43 @@ public sealed class FormatOracleTests
 
         static void Refuses(byte[] file, string message) =>
             FluentActions.Invoking(() => WozDisk.Load(file)).Should().Throw<InvalidDataException>().WithMessage(message);
+    }
+
+    /// <summary>
+    ///  Malformed FLUX markers are refused separately from a valid FLUX chunk; a version-3 bitstream without markers
+    ///  remains readable.
+    /// </summary>
+    [TestMethod]
+    public void WozMalformedFluxMarkersAreExplicit()
+    {
+        byte[] chunk = WozVector(canonical: true);
+        "FLUX"u8.CopyTo(chunk.AsSpan(2069));
+        FixWozCrc(chunk);
+        FluentActions.Invoking(() => WozDisk.Load(chunk)).Should().Throw<NotSupportedException>()
+            .WithMessage("WOZ 2.1 FLUX tracks are not bitstream tracks and are not supported.");
+
+        foreach (int field in new[] { 66, 68 })
+        {
+            byte[] info = WozVector(canonical: true);
+            info[20] = 3;
+            BinaryPrimitives.WriteUInt16LittleEndian(info.AsSpan(field), 1);
+            FixWozCrc(info);
+            FluentActions.Invoking(() => WozDisk.Load(info)).Should().Throw<NotSupportedException>()
+                .WithMessage("WOZ 2.1 FLUX tracks are not bitstream tracks and are not supported.");
+        }
+
+        byte[] both = WozVector(canonical: true);
+        both[20] = 3;
+        BinaryPrimitives.WriteUInt16LittleEndian(both.AsSpan(66), 4);
+        BinaryPrimitives.WriteUInt16LittleEndian(both.AsSpan(68), 1);
+        FixWozCrc(both);
+        FluentActions.Invoking(() => WozDisk.Load(both)).Should().Throw<NotSupportedException>()
+            .WithMessage("WOZ 2.1 FLUX tracks are not bitstream tracks and are not supported.");
+
+        byte[] bitstream = WozVector(canonical: true);
+        bitstream[20] = 3;
+        FixWozCrc(bitstream);
+        WozDisk.Load(bitstream, writable: true).SourceVersion.Should().Be(3);
     }
 
     /// <summary>
@@ -325,10 +434,13 @@ public sealed class FormatOracleTests
         byte[] sectors = D64Vector();
         Hash(sectors).Should().Be(D64Hash);
         sectors.Length.Should().Be(174848);
-        sectors[0].Should().Be(3);
+        sectors.AsSpan(0, 2).ToArray().Should().Equal(0, 0);
         sectors[255].Should().Be(230);
         sectors.AsSpan(0x165A2, 2).ToArray().Should().Equal(0x41, 0x42);
+        sectors.AsSpan(682 * 256, 2).ToArray().Should().Equal(0xAA, 0x02);
         sectors[^1].Should().Be(48);
+        Enumerable.Range(0, 683).Select(sector => BinaryPrimitives.ReadUInt16LittleEndian(sectors.AsSpan(sector * 256)))
+            .Distinct().Count().Should().Be(683);
 
         foreach (int mode in new[] { 0, 1, 2 })
         {
@@ -351,6 +463,44 @@ public sealed class FormatOracleTests
             encoded.IsLossless.Should().BeTrue();
             encoded.Notes.Should().BeEmpty();
         }
+    }
+
+    /// <summary>
+    ///  Every mounted GCR header names its track and sector, and its data starts with the unique D64 sector marker;
+    ///  this reads raw cells without using the D64 exporter.
+    /// </summary>
+    [TestMethod]
+    public void D64MountedGcrAddressesMatchUniqueMarkers()
+    {
+        CommodoreDisk disk = D64Format.Read(D64Vector());
+        int imageIndex = 0;
+        for (int track = 1; track <= 35; track++)
+        {
+            int count = track switch { <= 17 => 21, <= 24 => 19, <= 30 => 18, _ => 17 };
+            int gap = track switch { <= 17 => 11, <= 24 => 19, <= 30 => 15, _ => 12 };
+            int stride = 2810 + (gap * 10);
+            if (track == 18) { imageIndex.Should().Be(357); }
+            if (track == 25) { imageIndex.Should().Be(490); }
+            if (track == 31) { imageIndex.Should().Be(598); }
+            ReadOnlySpan<byte> bits = disk.Track((track - 1) * 2);
+            bits.Length.Should().BeGreaterThan(0);
+            for (int sector = 0; sector < count; sector++)
+            {
+                int start = sector * stride;
+                GcrByte(bits, start + 40).Should().Be(0x08);
+                GcrByte(bits, start + 50).Should().Be((byte)(sector ^ track ^ 0x42 ^ 0x41));
+                GcrByte(bits, start + 60).Should().Be((byte)sector);
+                GcrByte(bits, start + 70).Should().Be((byte)track);
+                GcrByte(bits, start + 80).Should().Be(0x42);
+                GcrByte(bits, start + 90).Should().Be(0x41);
+                GcrByte(bits, start + 230).Should().Be(0x07);
+                GcrByte(bits, start + 240).Should().Be((byte)imageIndex);
+                GcrByte(bits, start + 250).Should().Be((byte)(imageIndex >> 8));
+                imageIndex++;
+            }
+        }
+
+        imageIndex.Should().Be(683);
     }
 
     /// <summary>
@@ -530,6 +680,41 @@ public sealed class FormatOracleTests
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(offset + 4), length);
     }
 
+    private static byte[] WozFluxVector()
+    {
+        byte[] file = new byte[2048 + 8 + 160];
+        "WOZ2"u8.CopyTo(file);
+        file[4] = 255;
+        file[5] = 10;
+        file[6] = 13;
+        file[7] = 10;
+        WozChunk(file, 12, "INFO"u8, 60);
+        file[20] = 3;
+        file[21] = 1;
+        file[24] = 1;
+        "ORACLE"u8.CopyTo(file.AsSpan(25));
+        file[57] = 1;
+        file[58] = 1;
+        file[59] = 32;
+        BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(66), 4);
+        BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(68), 1);
+        WozChunk(file, 80, "TMAP"u8, 160);
+        file.AsSpan(88, 160).Fill(255);
+        WozChunk(file, 248, "TRKS"u8, 1792);
+        BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(256), 3);
+        BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(258), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(260), 4);
+        file[1536] = 32;
+        file[1537] = 64;
+        file[1538] = 255;
+        file[1539] = 10;
+        WozChunk(file, 2048, "FLUX"u8, 160);
+        file.AsSpan(2056, 160).Fill(255);
+        file[2056] = 0;
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(8), WozFluxCrc);
+        return file;
+    }
+
     private static void FixWozCrc(byte[] file) =>
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(8), WozCrc.Compute(file.AsSpan(12)));
 
@@ -542,11 +727,29 @@ public sealed class FormatOracleTests
             {
                 file[sector * 256 + index] = (byte)(sector * 17 + index * 29 + 3);
             }
+
+            BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(sector * 256), (ushort)sector);
         }
 
         file[0x165A2] = 0x41;
         file[0x165A3] = 0x42;
         return file;
+    }
+
+    private static byte GcrByte(ReadOnlySpan<byte> bits, int position)
+    {
+        int code = 0;
+        for (int index = 0; index < 10; index++)
+        {
+            int cell = position + index;
+            code = (code << 1) | ((bits[cell >> 3] >> (7 - (cell & 7))) & 1);
+        }
+
+        int high = Array.IndexOf(s_gcrCodes, code >> 5);
+        int low = Array.IndexOf(s_gcrCodes, code & 0x1F);
+        return high < 0 || low < 0
+            ? throw new InvalidDataException($"Invalid GCR code ${code:X3} at cell {position}.")
+            : (byte)((high << 4) | low);
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));

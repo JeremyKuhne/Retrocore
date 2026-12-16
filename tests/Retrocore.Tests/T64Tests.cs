@@ -362,7 +362,8 @@ public sealed class T64Tests
 
     /// <summary>
     ///  The independently produced VICE autostart tapes load through the original kernals to the bytes in the
-    ///  corresponding PRGs. The external files are not redistributed with the tests.
+    ///  corresponding PRGs. The external files are not redistributed; playback uses a private copy of the verified
+    ///  tape so the cache cannot change between verification and launch.
     /// </summary>
     /// <param name="machineId">The machine and fixture name.</param>
     [TestMethod]
@@ -378,7 +379,7 @@ public sealed class T64Tests
             Assert.Inconclusive("Set RETROCORE_VICE_T64 to a folder containing VICE's pinned PET, VIC-20 or C64 autostart T64 and PRG files.");
         }
 
-        string path = fixture + ".t64";
+        string cachePath = fixture + ".t64";
         (string tapePin, string prgPin) = machineId switch
         {
             "pet" => ("e8107d62520b6fdb062fef47c07da5c20283a547", "708882b50509c7e472210ec18afb670dd0fccdcb"),
@@ -387,49 +388,89 @@ public sealed class T64Tests
             _ => throw new ArgumentOutOfRangeException(nameof(machineId)),
         };
 
-        _ = ExternalTestData.ReadGitBlob(path, tapePin);
         byte[] prg = ExternalTestData.ReadGitBlob(fixture + ".prg", prgPin);
-        IDebugTarget target;
-        if (machineId == "pet")
+        DirectoryInfo work = Directory.CreateTempSubdirectory("retrocore-vice-t64");
+        try
         {
-            PetDebugTarget pet = PetDebugTarget.Launch(new() { ["cassette1"] = path });
-            target = pet;
-            PetMachineTests.RunToReady(pet.Machine);
-            PetMachineTests.Type(pet.Machine, "LOAD\r");
-            PetTapeTests.WaitForReady(pet.Machine, MediaSpeed.Normal);
-            pet.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-PET-NO");
-        }
-        else if (machineId == "vic20")
-        {
-            Vic20DebugTarget vic = Vic20DebugTarget.Launch(new() { ["cassette"] = path, ["ramExpansion"] = "8k" });
-            target = vic;
-            Vic20MachineTests.RunToReady(vic.Machine);
-            Vic20MachineTests.Type(vic.Machine, "LOAD\r");
-            Vic20TapeTests.WaitForReady(vic.Machine, MediaSpeed.Normal);
-            vic.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-VIC20-");
-        }
-        else
-        {
-            C64DebugTarget c64 = C64DebugTarget.Launch(new()
+            string path = PrivateVerifiedTape(cachePath, tapePin, work.FullName);
+            IDebugTarget target;
+            if (machineId == "pet")
             {
-                ["cassette"] = path, ["roms"] = "sdk", ["sdkRoms"] = Path.Join(BasicNames.Inputs, "Pet", "C64"),
-                ["controllers"] = false, ["sound"] = "off"
-            });
+                PetDebugTarget pet = PetDebugTarget.Launch(new() { ["cassette1"] = path });
+                target = pet;
+                PetMachineTests.RunToReady(pet.Machine);
+                PetMachineTests.Type(pet.Machine, "LOAD\r");
+                PetTapeTests.WaitForReady(pet.Machine, MediaSpeed.Normal);
+                pet.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-PET-NO");
+            }
+            else if (machineId == "vic20")
+            {
+                Vic20DebugTarget vic = Vic20DebugTarget.Launch(new() { ["cassette"] = path, ["ramExpansion"] = "8k" });
+                target = vic;
+                Vic20MachineTests.RunToReady(vic.Machine);
+                Vic20MachineTests.Type(vic.Machine, "LOAD\r");
+                Vic20TapeTests.WaitForReady(vic.Machine, MediaSpeed.Normal);
+                vic.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-VIC20-");
+            }
+            else
+            {
+                C64DebugTarget c64 = C64DebugTarget.Launch(new()
+                {
+                    ["cassette"] = path, ["roms"] = "sdk", ["sdkRoms"] = Path.Join(BasicNames.Inputs, "Pet", "C64"),
+                    ["controllers"] = false, ["sound"] = "off"
+                });
 
-            target = c64;
-            C64MachineTests.RunToReady(c64.Machine);
-            C64MachineTests.Type(c64.Machine, "LOAD\r");
-            C64TapeTests.WaitForReady(c64.Machine);
-            c64.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-C64-NO");
+                target = c64;
+                C64MachineTests.RunToReady(c64.Machine);
+                C64MachineTests.Type(c64.Machine, "LOAD\r");
+                C64TapeTests.WaitForReady(c64.Machine);
+                c64.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-C64-NO");
+            }
+
+            int address = BinaryPrimitives.ReadUInt16LittleEndian(prg);
+            Enumerable.Range(address, prg.Length - 2).Select(at => target.Peek((ushort)at)).Should().Equal(prg[2..]);
         }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
+    }
 
-        int address = BinaryPrimitives.ReadUInt16LittleEndian(prg);
-        Enumerable.Range(address, prg.Length - 2).Select(at => target.Peek((ushort)at)).Should().Equal(prg[2..]);
+    /// <summary>
+    ///  A verified tape copy stays unchanged if the cache file is replaced after verification.
+    /// </summary>
+    [TestMethod]
+    public void VerifiedTapeCopyIsIndependentOfMutableCache()
+    {
+        DirectoryInfo work = Directory.CreateTempSubdirectory("retrocore-t64-copy");
+        try
+        {
+            string source = Path.Join(work.FullName, "source.t64");
+            string folder = Directory.CreateDirectory(Path.Join(work.FullName, "private")).FullName;
+            byte[] expected = "hello\n"u8.ToArray();
+            File.WriteAllBytes(source, expected);
+            string copy = PrivateVerifiedTape(source, "ce013625030ba8dba906f756967f9e9ca394464a", folder);
+            copy.Should().NotBe(source);
+            File.WriteAllBytes(source, "changed"u8.ToArray());
+            File.ReadAllBytes(copy).Should().Equal(expected);
+        }
+        finally
+        {
+            work.Delete(recursive: true);
+        }
     }
 
     private static byte[] Program(byte page) => [0x0B, page, 0x0A, 0, 0x99, 0x22, 0x48, 0x49, 0x22, 0, 0, 0];
 
     private static byte[] OracleProgram(byte letter) => [0x0B, 0x08, 0x0A, 0, 0x99, 0x22, letter, letter, 0x22, 0, 0, 0];
+
+    private static string PrivateVerifiedTape(string source, string pin, string folder)
+    {
+        byte[] verified = ExternalTestData.ReadGitBlob(source, pin);
+        string copy = Path.Join(folder, Path.GetFileName(source));
+        File.WriteAllBytes(copy, verified);
+        return copy;
+    }
 
     // Directory order: FIRST, hole, SECOND, THIRD. Physical order: THIRD, FIRST, SECOND. SECOND's fixed CONV64 end
     // is impossible and is repaired from EOF; FIRST can instead end validly at that same value without taking padding.

@@ -193,36 +193,18 @@ internal static class DisassemblyExporter
             return false;
         }
 
-        // The assembler cannot emit bank-qualified operands or write fields in reversed wire order yet.
         OperandForm form = instruction.Form;
-        if (form.IsBankQualified || (form.FieldCount != 0 && form.FieldOffset(0) != 0))
+        if (!AssemblyCompiler.SupportsNativeForm(codes, form)) { return false; }
+
+        if (!codes.HasOpcodePatterns)
         {
-            return false;
-        }
-
-        for (int index = 0; index < form.FieldCount; index++)
-        {
-            OperandFieldKind field = form.Field(index);
-            if (codes.HasOpcodePatterns)
+            for (int index = 0; index < form.FieldCount; index++)
             {
-                // The word-pattern decoder accepts more field shapes than the pattern emitter.
-                if (!OperandForm.IsPatternField(field) && field != OperandFieldKind.Word) { return false; }
-                continue;
-            }
-
-            if (field is OperandFieldKind.Long
-                or OperandFieldKind.Signature
-                or OperandFieldKind.ImmediateM
-                or OperandFieldKind.ImmediateX)
-            {
-                return false;
-            }
-
-            // Plain relative fields use the native assembler's 16-bit target and modulo, not a wide codec.
-            if (field is OperandFieldKind.Relative8 or OperandFieldKind.Relative16
-                && (codes.PcWrapBits < 16 || codes.PcWrapBits < codes.AddressBits || instruction.Field(index) > ushort.MaxValue))
-            {
-                return false;
+                if (form.Field(index) is OperandFieldKind.Relative8 or OperandFieldKind.Relative16
+                    && instruction.Field(index) > ushort.MaxValue)
+                {
+                    return false;
+                }
             }
         }
 

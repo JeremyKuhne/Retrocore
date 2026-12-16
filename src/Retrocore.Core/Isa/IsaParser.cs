@@ -33,16 +33,19 @@ namespace Retrocore.Isa;
 ///  <para>
 ///   <c>address-bits in Set n</c> overrides the family width for a set and its derivatives;
 ///   <c>pc-wrap-bits n</c> limits PC-relative operations to the low bits of that address. A set that uses a
-///   postbyte or extension-word codec keeps the family width and cannot wrap the PC at a narrower width.
+///   postbyte or extension-word codec keeps the family width, must match any required codec width, and cannot
+///   wrap the PC at a narrower width.
 ///   Fields <c>m</c> and <c>x</c> require mode state for sizing; they must be the form's only field and
 ///   cannot be used with split or bit-pattern opcodes. Fields <c>long</c> and <c>signature</c> decode
 ///   as three and one bytes respectively. <c>reverse-fields</c> reverses the wire order of two byte fields.
+///   <c>narrow-of=</c> relates two fixed-width forms.
 ///   In stack effects, <c>m</c> and <c>x</c> select register widths and <c>e</c> selects the interrupt-frame length.
 ///   A form's <c>pointer-bank=</c> describes the pointer fetch separately from the final <c>bank=</c>; it and
 ///   <c>bank=pointer</c> need the form's <c>pointer</c> role.
 ///   A plain relative control-flow operand uses the program bank by default, or bank zero if so declared.
 ///   If its declared bank cannot be determined from the operand and the PC, it has no direct target.
 ///   Encodings that select postbyte or extension-word fields cannot qualify their bank.
+///   Restart fields and multi-field forms with a relative operand cannot qualify their bank.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
 ///   fit each set whose encodings use it, after any mnemonic-and-form override.
 ///   An explicit register alias used as an effect <c>part</c> must belong only to its backing register
@@ -789,7 +792,24 @@ public static partial class IsaParser
             ExtensionOrder = order
         };
 
-        if (narrowOf >= 0) { forms[narrowOf].Narrow = id; }
+        if (result.IsBankQualified
+            && (fields.Exists(static field => field is OperandFieldKind.Restart or OperandFieldKind.RestartNumber)
+                || (fields.Count > 1 && result.RelativeField >= 0)))
+        {
+            throw Error(number, "A bank qualifier cannot be used with a restart field or a relative field in a multi-field form.");
+        }
+
+        if (narrowOf >= 0)
+        {
+            OperandForm wide = forms[narrowOf];
+            if (result.StateWidth != IsaStateWidth.Fixed || wide.StateWidth != IsaStateWidth.Fixed)
+            {
+                throw Error(number, "'narrow-of' needs two fixed-width forms.");
+            }
+
+            wide.Narrow = id;
+        }
+
         return result;
     }
 

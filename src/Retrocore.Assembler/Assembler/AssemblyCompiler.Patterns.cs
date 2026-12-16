@@ -144,13 +144,14 @@ internal static partial class AssemblyCompiler
                 error ?? $"{codes.MnemonicName(statement.Mnemonic)} has no form that takes '{statement.EncodingOperand}'.");
         }
 
+        OperandForm form = codes.Forms[statement.Form];
+        RequireNativeForm(codes, form, statement.Line);
         if (statement.LiteralValue is { } known)
         {
             length = (int)known;
             return encoding;
         }
 
-        OperandForm form = codes.Forms[statement.Form];
         Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
         PatternHoles(matcher, statement.EncodingOperand, form, holes);
         length = codes.Size(encoding);

@@ -29,6 +29,9 @@ internal sealed class M6809PostbyteCodec : PostbyteCodec
     internal static M6809PostbyteCodec Instance { get; } = new();
 
     /// <inheritdoc/>
+    public override int? RequiredAddressBits => 16;
+
+    /// <inheritdoc/>
     public override bool TryGetSize(OperandFieldKind kind, ReadOnlySpan<byte> operand, out int size)
     {
         if (operand.IsEmpty)

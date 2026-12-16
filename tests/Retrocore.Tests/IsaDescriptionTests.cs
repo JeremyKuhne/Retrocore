@@ -105,6 +105,87 @@ public class IsaDescriptionTests
     }
 
     /// <summary>
+    ///  An encoded restart vector cannot be reinterpreted as a bank-qualified operand.
+    /// </summary>
+    /// <param name="field">The restart field's kind.</param>
+    [TestMethod]
+    [DataRow("rst")]
+    [DataRow("rstn")]
+    public void RestartFormsRejectBankQualifiers(string field)
+    {
+        string text = $$"""
+            [isa]
+            flow call RST
+            [forms]
+            Restart "{}" fields={{field}}
+            [Cpu]
+            C7 RST Restart
+            """;
+
+        IsaParser.Parse(text).InstructionSets["Cpu"].Encodings.Should().ContainSingle();
+        Action qualified = () => IsaParser.Parse(text.Replace($"fields={field}", $"fields={field} bank=dbr", StringComparison.Ordinal));
+        qualified.Should().Throw<FormatException>().WithMessage("Line 4:*bank qualifier*restart*");
+    }
+
+    /// <summary>
+    ///  A bank qualifier cannot ambiguously name both a memory operand and a branch target.
+    /// </summary>
+    [TestMethod]
+    public void MultiFieldRelativeFormsRejectBankQualifiers()
+    {
+        const string Text = """
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            flow branch BRANCH
+            [forms]
+            MemoryRelative "{},{}" fields=byte,rel8 memory
+            [Cpu]
+            0F BRANCH MemoryRelative
+            """;
+
+        IsaParser.Parse(Text).InstructionSets["Cpu"].Encodings.Should().ContainSingle();
+        Action qualified = () => IsaParser.Parse(Text.Replace("rel8 memory", "rel8 memory bank=zero", StringComparison.Ordinal));
+        qualified.Should().Throw<FormatException>().WithMessage("Line 6:*bank qualifier*relative field*");
+    }
+
+    /// <summary>
+    ///  A mode-dependent form cannot set the fixed narrowing threshold for another set.
+    /// </summary>
+    /// <param name="wide">The field kind of the wider form.</param>
+    /// <param name="narrow">The field kind of the narrower form.</param>
+    /// <param name="supported">Whether both forms have fixed widths.</param>
+    [TestMethod]
+    [DataRow("word", "m", false)]
+    [DataRow("x", "byte", false)]
+    [DataRow("word", "byte", true)]
+    public void NarrowingLinksRequireFixedWidths(string wide, string narrow, bool supported)
+    {
+        string text = $$"""
+            [isa]
+            [forms]
+            WideImm "#{}" fields={{wide}}
+            NarrowImm "#{}" fields={{narrow}} narrow-of=WideImm
+            [Flat]
+            10 LOAD WideImm
+            [Sibling]
+            10 LOAD NarrowImm
+            """;
+
+        if (supported)
+        {
+            IsaDescription description = IsaParser.Parse(text);
+            OperandForm wideForm = description.Forms.Single(form => form.Name == "WideImm");
+            wideForm.Narrow.Should().Be(description.Forms.Single(form => form.Name == "NarrowImm").Id);
+        }
+        else
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("Line 4:*narrow-of*fixed-width*");
+        }
+    }
+
+    /// <summary>
     ///  Overrides and entry points have the same scope, while unscoped vectors must fit every set.
     /// </summary>
     [TestMethod]

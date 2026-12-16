@@ -77,6 +77,18 @@ public sealed partial class InstructionSet
                 throw new FormatException(
                     $"Line {rules.PcWrap?.Line}: A PC wrap narrower than address-bits {set.AddressBits} cannot use a postbyte or extension-word codec, in instruction set '{name}'.");
             }
+
+            RequireCodecWidth(postbytes?.RequiredAddressBits);
+            RequireCodecWidth(extensions?.RequiredAddressBits);
+
+            void RequireCodecWidth(int? required)
+            {
+                if (required is { } bits && bits != set.AddressBits)
+                {
+                    throw new FormatException(
+                        $"Instruction set '{name}': address-bits {set.AddressBits} does not match the codec's required width {bits}.");
+                }
+            }
         }
 
         if (set.HasEffects && set._effects is { } list) { list.Capacity = entries.Count; }

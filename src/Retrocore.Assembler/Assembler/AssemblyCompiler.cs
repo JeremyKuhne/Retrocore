@@ -815,7 +815,9 @@ internal static partial class AssemblyCompiler
 
                 int selected = SelectEncoding(codes, matcher, ref statement, symbols, project, address, allowShrink);
                 encoding = selected;
-                length = codes.Postbytes is { } postbytes && codes.Forms[codes.Encodings[selected].Form].HasPostbyte
+                OperandForm selectedForm = codes.Forms[codes.Encodings[selected].Form];
+                RequireNativeForm(codes, selectedForm, statement.Line);
+                length = codes.Postbytes is { } postbytes && selectedForm.HasPostbyte
                     ? LayoutPostbyteLength(postbytes, codes, selected, ref statement, symbols, address, allowShrink)
                     : codes.Size(selected);
 
@@ -1115,13 +1117,62 @@ internal static partial class AssemblyCompiler
                     : throw new AssemblyError(line, "Restart number must be 0-7.");
 
                 return offset;
-            default:
+            case OperandFieldKind.Word or OperandFieldKind.Relative16:
                 int word = field == OperandFieldKind.Word ? Word(value, line) : Relative16(value, fields.Next, line);
                 byte low = (byte)word;
                 byte high = (byte)(word >> InstructionEncoding.BitsPerByte);
                 image[offset] = fields.Endianness == Endianness.Little ? low : high;
                 image[offset + 1] = fields.Endianness == Endianness.Little ? high : low;
                 return offset + 2;
+            default:
+                throw new AssemblyError(line, $"The {field} operand field cannot be assembled.");
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the native emitter can write a form's field layout and address geometry.
+    /// </summary>
+    /// <param name="codes">The selected instruction set.</param>
+    /// <param name="form">The operand form.</param>
+    /// <returns>Whether native syntax can encode the form.</returns>
+    internal static bool SupportsNativeForm(InstructionSet codes, OperandForm form)
+    {
+        if (form.IsBankQualified || form.ReverseFields) { return false; }
+
+        foreach (OperandFieldKind field in form.Fields)
+        {
+            if (codes.HasOpcodePatterns)
+            {
+                if (!OperandForm.IsPatternField(field) && field != OperandFieldKind.Word) { return false; }
+            }
+            else if (field is OperandFieldKind.Relative8 or OperandFieldKind.Relative16)
+            {
+                // The native relative emitter computes the displacement modulo 64 KiB.
+                if (codes.PcWrapBits < 16 || codes.PcWrapBits < codes.AddressBits) { return false; }
+            }
+            else if (OperandForm.IsPostbyte(field))
+            {
+                if (!form.HasPostbyte || codes.Postbytes is null) { return false; }
+            }
+            else if (field is not (OperandFieldKind.Byte
+                or OperandFieldKind.Word
+                or OperandFieldKind.Displacement8
+                or OperandFieldKind.BitNumber
+                or OperandFieldKind.Restart
+                or OperandFieldKind.RestartNumber))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static void RequireNativeForm(InstructionSet codes, OperandForm form, int line)
+    {
+        if (!SupportsNativeForm(codes, form))
+        {
+            throw new AssemblyError(line, $"Form '{form.Name}' cannot be assembled in instruction set '{codes.Name}'; use .byte to preserve its bytes.");
         }
     }
 

@@ -598,6 +598,10 @@ public class WideDisassemblyTests
         AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
         assembled.Diagnostics.Should().BeEmpty();
         assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+
+        string native = source.Replace($".byte {data}", decoded ?? "LOAD #$56", StringComparison.Ordinal);
+        AssemblyResult rejected = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(native), result.Options);
+        rejected.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("cannot be assembled");
     }
 
     /// <summary>
@@ -644,8 +648,7 @@ public class WideDisassemblyTests
         const string Text = """
             [isa]
             endian big
-            address-bits 24
-            pc-wrap-bits 24
+            address-bits 16
             flow indirect-jump JMP
             flow call CALL
             [forms]
@@ -660,9 +663,9 @@ public class WideDisassemblyTests
         static IsaDescription Parse(string text) => IsaParser.Parse(text, _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
 
         InstructionSet set = Parse(Text).InstructionSets["Cpu"];
-        DisassemblyResult result = Disassembler.Analyze(new([0x6E, 0x9F, 0x12, 0x34], 0x121000, set));
-        result.References.Should().Equal(new DisassemblyReference(0x121000, 0x001234, DisassemblyReferenceKind.IndirectJump));
-        Disassembler.TryDecode([0x20, 0x12, 0x34], 0x121000, set, out DisassembledInstruction call).Should().BeTrue();
+        DisassemblyResult result = Disassembler.Analyze(new([0x6E, 0x9F, 0x12, 0x34], 0x1000, set));
+        result.References.Should().Equal(new DisassemblyReference(0x1000, 0x1234, DisassemblyReferenceKind.IndirectJump));
+        Disassembler.TryDecode([0x20, 0x12, 0x34], 0x1000, set, out DisassembledInstruction call).Should().BeTrue();
         call.DirectTarget.Should().Be(0x001234u);
 
         Action qualified = () => Parse(Text.Replace("6E JMP Indexed", "6E JMP Banked", StringComparison.Ordinal));
@@ -715,8 +718,8 @@ public class WideDisassemblyTests
         string text = postbyte
             ? """
                 [isa]
-                address-bits 24
-                pc-wrap-bits 16
+                address-bits 16
+                pc-wrap-bits 8
                 flow jump JMP
                 [forms]
                 Indexed "{}" fields=indexed
@@ -743,25 +746,28 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  A set using a native codec cannot change the address width declared by its family.
+    ///  A set using a native codec needs both its family width and the codec's required width.
     /// </summary>
     /// <param name="postbyte">Whether the set uses the MC6809 rather than the 68000 codec.</param>
+    /// <param name="familyBits">The width declared by the family.</param>
     /// <param name="bits">The selected set width.</param>
-    /// <param name="supported">Whether the width preserves the codec's geometry.</param>
+    /// <param name="supported">Whether the widths agree with the codec's geometry.</param>
     [TestMethod]
-    [DataRow(true, 8, false)]
-    [DataRow(true, 16, true)]
-    [DataRow(true, 24, false)]
-    [DataRow(false, 16, false)]
-    [DataRow(false, 24, true)]
-    [DataRow(false, 32, false)]
-    public void CodecBackedSetsKeepTheirFamilyAddressWidth(bool postbyte, int bits, bool supported)
+    [DataRow(true, 16, 8, false)]
+    [DataRow(true, 16, 16, true)]
+    [DataRow(true, 16, 24, false)]
+    [DataRow(true, 24, 24, false)]
+    [DataRow(false, 24, 16, false)]
+    [DataRow(false, 24, 24, true)]
+    [DataRow(false, 24, 32, false)]
+    [DataRow(false, 16, 16, false)]
+    public void CodecBackedSetsKeepTheirAddressWidth(bool postbyte, int familyBits, int bits, bool supported)
     {
         string text = postbyte
             ? $$"""
                 [isa]
                 endian big
-                address-bits 16
+                address-bits {{familyBits}}
                 address-bits in Cpu {{bits}}
                 [forms]
                 Indexed "{}" fields=indexed
@@ -771,7 +777,7 @@ public class WideDisassemblyTests
             : $$"""
                 [isa]
                 endian big
-                address-bits 24
+                address-bits {{familyBits}}
                 address-bits in Cpu {{bits}}
                 [forms]
                 Branch "{}" fields=ext

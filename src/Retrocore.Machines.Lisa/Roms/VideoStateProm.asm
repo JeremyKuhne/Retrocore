@@ -5,12 +5,12 @@
 ;; lasts 16 pixels of the 20.37504 MHz dot clock, four 68000 clocks. A step reads the PROM at its count within the line
 ;; (address bits 0-5), video address bit 8 (bit 6) and video address bit 14 (bit 7), and the byte it reads says what the
 ;; step does: the constants below name its bits. A step that fetches a word counts the video address up, so the address
-;; bits the PROM sees are how far the picture has come: bit 14 sets 4 words past the 364 lines of 45 words, at the
-;; 16K words below it, which starts the vertical retrace, and the frame ends in the line where bit 8 sets again, 256
+;; bits the PROM sees are how far the picture has come: bit 14 sets when the address reaches $4000, 4 words past the 364
+;; lines of 45 words, which starts the vertical retrace, and the frame ends in the line where bit 8 sets again, 256
 ;; words later. The frame is 371 lines of 56 steps, 720 by 364 pixels on screen, about 61.3 frames a second.
 ;;
 ;; Bit 7 of each byte is a bit of the machine's serial number, which the boot ROM's <ReadSerialNumber> reads as bit 15
-;; of the MMU register reads it times from the start of the retrace; every Lisa's PROM differs in that bit (MAME's notes
+;; of its MMU register reads, timed from the start of the retrace; every Lisa's PROM differs in that bit (MAME's notes
 ;; on the dump), so this source gives the serial number of the machine MAME's dump came from.
 ;;
 ;; Sources: the Lisa Hardware Reference Manual (May 1983) sections 2.8 and 4.5, MAME's lisavideo.cpp; the names are
@@ -85,8 +85,8 @@ UNREACHED = END_LINE | NO_VERTICAL_SYNC | END_FRAME | NO_COMPOSITE_SYNC | NO_RET
 .endmacro
 
 ;; Emits the 64 steps of a picture line, for either value of video address bit 8, which the picture's lines ignore:
-;; 45 words fetched from count 0, horizontal sync over their first 7 and last 2 and after them, composite sync from
-;; $2E to $32, and the line's end at $37.
+;; 45 words fetched from count 0, horizontal sync over their first 7 and last 2 and from $2D to the line's end,
+;; composite sync from $2E to $32, and the line's end at $37.
 .macro PictureLine
     Steps SERIAL_PICTURE, 7, PICTURE | HORIZONTAL_SYNC           ; $00-$06
     Steps SERIAL_PICTURE, 36, PICTURE                            ; $07-$2A

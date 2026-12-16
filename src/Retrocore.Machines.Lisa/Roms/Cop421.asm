@@ -13,7 +13,7 @@
 ;;
 ;; Registers: A, the 4-bit accumulator; B, the RAM address, Br (register, bits 4-5) and Bd (digit, bits 0-3); M, the
 ;; RAM digit B addresses; C, the carry; Q, the 8-bit L port latch; SA, SB and SC, the subroutine return stack; G, D,
-;; L, IN and SI/SO/SK, the ports.
+;; L and SI/SO/SK, the ports. The COP421 is the COP420 without its IN port, so ININ and INIL read 0.
 ;;
 ;; Sources: National's COP420/COP421 data sheet and MAME's cop400.cpp, which Cop421Processor follows.
 ;;
@@ -299,12 +299,12 @@
     .byte $33, $2A
 .endmacro
 
-;; ININ: copies the IN port's inputs to A.
+;; ININ: copies the IN port's inputs to A: 0 on the COP421, which has no IN port.
 .macro inin
     .byte $33, $28
 .endmacro
 
-;; INIL: copies the IN port's latches to A and clears them.
+;; INIL: copies the IN port's latches to A and clears them: 0 on the COP421, which has no IN port.
 .macro inil
     .byte $33, $29
 .endmacro

@@ -15,8 +15,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Lisa under the debugger: its launch from a folder of ROMs, stopping at the 68000's reset entry, breakpoints and
-///  the call stack past 64K, its 68000 registers, and its screen. A synthetic boot ROM stands in for Apple's, which CI
-///  does not have; Apple's run when <c>RETROCORE_LISA_ROMS</c> names MAME's sets.
+///  the call stack past 64K, its 68000 registers, and its screen. A synthetic boot ROM stands in for Apple's in most
+///  tests; Apple's run built from the SDK's sources, and from MAME's sets in <c>RETROCORE_LISA_ROMS</c> or the cache.
 /// </summary>
 [TestClass]
 public sealed class LisaDebugTargetTests

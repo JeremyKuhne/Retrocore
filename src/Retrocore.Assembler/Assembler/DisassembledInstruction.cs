@@ -430,13 +430,17 @@ public readonly struct DisassembledInstruction
             return Operand;
         }
 
-        if (form.IsIndexed || form.IsRegisterRelative || form.Role == OperandRole.Pointer) { return null; }
-        return (form.AddressBank, field) switch
+        if (!form.HasAddressOperand || form.IsIndexed || form.IsRegisterRelative || form.Role == OperandRole.Pointer)
         {
-            (IsaBankSource.Program, OperandFieldKind.Word) => InProgramBank(InstructionSet, Operand),
-            (IsaBankSource.Encoded, OperandFieldKind.Long) => Operand,
-            (IsaBankSource.Zero, OperandFieldKind.Word) => Operand & ProgramCounterMask(InstructionSet),
-            (IsaBankSource.None, OperandFieldKind.Word) when form.Role == OperandRole.Memory => Operand,
+            return null;
+        }
+
+        return form.AddressBank switch
+        {
+            IsaBankSource.Program => InProgramBank(InstructionSet, Operand),
+            IsaBankSource.Zero => Operand & ProgramCounterMask(InstructionSet),
+            IsaBankSource.Encoded when field == OperandFieldKind.Long => Operand,
+            IsaBankSource.None when field == OperandFieldKind.Word && form.Role == OperandRole.Memory => Operand,
             _ => null
         };
     }

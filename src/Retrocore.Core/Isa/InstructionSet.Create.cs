@@ -116,8 +116,19 @@ public sealed partial class InstructionSet
             OperandForm form = description.Form(entry.Form)
                 ?? throw new FormatException($"Instruction set '{name}': unknown form '{entry.Form}' for {entry.Instruction}.");
 
-            if (form.IsBankQualified
-                && form.Fields.Any(static field => OperandForm.IsPostbyte(field) || field == OperandFieldKind.Extended))
+            if (form.FieldCount > 1 && form.Fields.Any(OperandForm.IsPostbyte))
+            {
+                throw new FormatException(
+                    $"Instruction set '{name}': form '{form.Name}' must use a postbyte as its only operand field.");
+            }
+
+            if (form.HasPostbyte && (entry.SplitAt != 0 || entry.Pattern is not null))
+            {
+                throw new FormatException(
+                    $"Instruction set '{name}': postbyte form '{form.Name}' needs a contiguous byte opcode.");
+            }
+
+            if (form.IsBankQualified && (form.HasPostbyte || form.Fields.Contains(OperandFieldKind.Extended)))
             {
                 throw new FormatException(
                     $"Instruction set '{name}': bank-qualified form '{form.Name}' cannot use a postbyte or extension-word codec.");

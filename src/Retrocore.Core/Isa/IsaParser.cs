@@ -43,11 +43,13 @@ namespace Retrocore.Isa;
 ///   A form's <c>pointer-bank=</c> describes the pointer fetch separately from the final <c>bank=</c>; it and
 ///   <c>bank=pointer</c> need the form's <c>pointer</c> role.
 ///   A plain relative control-flow operand uses the program bank by default, or bank zero if so declared.
+///   A byte, word or long operand can supply a direct target's offset within a declared program or zero bank.
 ///   If its declared bank cannot be determined from the operand and the PC, it has no direct target.
+///   A postbyte must be the only operand field and follow a contiguous byte opcode.
 ///   Encodings that select postbyte or extension-word fields cannot qualify their bank.
 ///   Restart fields and multi-field forms with a relative operand cannot qualify their bank.
 ///   A single PC-relative field cannot also depend on an index or base register.
-///   Bank qualifiers cannot conflict, and signature and mode-dependent immediate fields do not name addresses.
+///   Bank qualifiers and address roles cannot conflict, and signature and mode-dependent fields do not name addresses.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
 ///   fit each set whose encodings use it, after any mnemonic-and-form override.
 ///   An explicit register alias used as an effect <c>part</c> must belong only to its backing register

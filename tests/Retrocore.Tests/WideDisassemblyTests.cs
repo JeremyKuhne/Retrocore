@@ -527,7 +527,7 @@ public class WideDisassemblyTests
     /// <param name="hex">The jump's encoding in wire order, after an immediate load.</param>
     /// <param name="pcBits">The width of the program-bank offset.</param>
     /// <param name="origin">The start of the image.</param>
-    /// <param name="target">The decoded address of the external jump target.</param>
+    /// <param name="target">The decoded external jump target, if the bank is known.</param>
     /// <param name="data">The expected byte directive's operands.</param>
     [TestMethod]
     [DataRow("5C800000", 16, 0x001000, 0x000080, "$5C, $80, $00, $00")]
@@ -535,32 +535,45 @@ public class WideDisassemblyTests
     [DataRow("4D8000", 16, 0x121000, 0x000080, "$4D, $80, $00")]
     [DataRow("4C8012", 8, 0x121000, 0x121080, "$4C, $80, $12")]
     [DataRow("4D8012", 8, 0x121000, 0x000080, "$4D, $80, $12")]
-    public void ExportKeepsBankQualifiedDirectEncodingBytes(string hex, int pcBits, int origin, int target, string data)
+    [DataRow("4E80", 16, 0x121000, 0x120080, "$4E, $80")]
+    [DataRow("4F80", 16, 0x121000, 0x000080, "$4F, $80")]
+    [DataRow("5080", 16, 0x121000, null, "$50, $80")]
+    [DataRow("51801234", 8, 0x121000, 0x000080, "$51, $80, $12, $34")]
+    public void ExportKeepsBankQualifiedDirectEncodingBytes(string hex, int pcBits, int origin, int? target, string data)
     {
         IsaDescription description = IsaParser.Parse($$"""
             [isa]
             address-bits 16
             address-bits in Wide 24
             pc-wrap-bits {{pcBits}}
-            flow jump FAR NEAR ZERO
+            flow jump FAR NEAR ZERO SHORTNEAR SHORTZERO SHORTDATA LONGZERO
             [forms]
             Immediate "#{}" fields=byte
             Near "{}" fields=word bank=pbr
             Zero "{}" fields=word bank=zero
             Far "{}" fields=long bank=encoded
+            ShortNear "{}" fields=byte bank=pbr
+            ShortZero "{}" fields=byte bank=zero
+            ShortData "{}" fields=byte bank=dbr
+            LongZero "{}" fields=long bank=zero
             [Wide]
             A9 LOAD Immediate
             4C NEAR Near
             4D ZERO Zero
+            4E SHORTNEAR ShortNear
+            4F SHORTZERO ShortZero
+            50 SHORTDATA ShortData
+            51 LONGZERO LongZero
             5C FAR Far
             """);
 
         byte[] image = Convert.FromHexString("A980" + hex);
         AnalysisProject project = new(image, origin, description.InstructionSets["Wide"]);
         DisassemblyResult result = Disassembler.Analyze(project);
-        result.Instructions[1].DirectTarget.Should().Be((uint)target);
+        result.Instructions[1].DirectTarget.Should().Be((uint?)target);
         string source = result.ExportSource();
-        source.Should().Be($".cpu Wide\nL_{target:X6} = ${target:X6}\n.org ${origin:X6}\n    LOAD #$80\n    .byte {data}\n");
+        string equate = target is { } address ? $"L_{address:X6} = ${address:X6}\n" : "";
+        source.Should().Be($".cpu Wide\n{equate}.org ${origin:X6}\n    LOAD #$80\n    .byte {data}\n");
 
         AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
         assembled.Diagnostics.Should().BeEmpty();

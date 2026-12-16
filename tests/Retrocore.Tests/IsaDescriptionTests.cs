@@ -398,6 +398,47 @@ public class IsaDescriptionTests
         parse.Should().Throw<FormatException>().WithMessage(message);
     }
 
+    /// <summary>
+    ///  Selected postbyte forms must match the codec's whole-operand layout.
+    /// </summary>
+    /// <param name="fields">The declared field list.</param>
+    /// <param name="opcode">The opcode description.</param>
+    /// <param name="message">The rejection diagnostic, or null for a supported form.</param>
+    /// <param name="hex">The complete supported instruction in wire order, if any.</param>
+    [TestMethod]
+    [DataRow("indexed,long", "A6", "*only operand field*", null)]
+    [DataRow("long,indexed", "A6", "*only operand field*", null)]
+    [DataRow("pair,byte", "A6", "*only operand field*", null)]
+    [DataRow("indexed", "CB * A6", "*contiguous byte opcode*", null)]
+    [DataRow("indexed", "0000_0000_0000_0001", "*contiguous byte opcode*", null)]
+    [DataRow("indexed", "A6", null, "A6891234")]
+    [DataRow("indexed", "CB A6", null, "CBA6891234")]
+    public void SelectedPostbyteFieldsRequireACompatibleLayout(string fields, string opcode, string? message, string? hex)
+    {
+        string text = $$"""
+            [isa]
+            endian big
+            [forms]
+            Operand "{}" fields={{fields}}
+            [Cpu]
+            {{opcode}} LOAD Operand
+            """;
+
+        IsaDescription Parse() => IsaParser.Parse(text, _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
+        if (message is not null)
+        {
+            Action parse = () => Parse();
+            parse.Should().Throw<FormatException>().WithMessage(message);
+        }
+        else
+        {
+            byte[] bytes = Convert.FromHexString(hex ?? throw new InvalidOperationException("The supported row needs bytes."));
+            InstructionSet set = Parse().InstructionSets["Cpu"];
+            set.TryDecode(bytes, out _, out int size).Should().BeTrue();
+            size.Should().Be(bytes.Length);
+        }
+    }
+
     // The flow classes the disassembler hard-coded before the description declared them.
     private static InstructionFlow ExpectedFlow(OpCode opcode) => opcode.Instruction switch
     {

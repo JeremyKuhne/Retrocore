@@ -500,13 +500,11 @@ internal sealed class AnalysisEngine
     private static bool HasStaticPointerTarget(in DisassembledInstruction instruction)
     {
         OperandForm form = instruction.Form;
-        if (form is { Role: OperandRole.Pointer, IsIndexed: false })
-        {
-            return true;
-        }
 
         // A postbyte can also name a fixed pointer, such as the MC6809's JMP [$FFFE] or JMP [Table,PCR].
-        return instruction.PostbyteReference == PostbyteReference.Pointer;
+        return form.HasPostbyte
+            ? instruction.PostbyteReference == PostbyteReference.Pointer
+            : form is { Role: OperandRole.Pointer, FieldCount: > 0, IsIndexed: false, IsRegisterRelative: false };
     }
 
     /// <summary>

@@ -367,6 +367,30 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  A register-relative indirect jump does not use its encoded offset as a pointer address.
+    /// </summary>
+    [TestMethod]
+    public void RegisterRelativeIndirectJumpDoesNotFollowItsOffset()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            flow indirect-jump JMP
+            [forms]
+            StackPointer "({},S)" fields=byte pointer register-relative
+            Implied ""
+            [Cpu]
+            10 JMP StackPointer
+            20 NOP Implied
+            """).InstructionSets["Cpu"];
+
+        DisassemblyResult result = Disassembler.Analyze(new([0x10, 0x82, 0x84, 0x00, 0x20], 0x0080, set));
+
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x0080u);
+        result.References.Should().BeEmpty();
+        result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
+    }
+
+    /// <summary>
     ///  Analysis keeps decoded direct targets, not guessed absolute addresses for bank-qualified operands.
     /// </summary>
     /// <param name="opcode">The opcode using the encoded word $0004.</param>

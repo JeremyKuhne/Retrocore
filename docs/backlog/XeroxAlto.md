@@ -146,7 +146,8 @@ code.
      labels, `;;` documentation, `.include` and `.if`, as a new instruction set (`.cpu AltoMicrocode`). The placement
      constraints (a dispatch's targets at consecutive addresses, a branch's two successors at an even and an odd
      address) are solved by the assembler, with directives to fix an address where other code depends on it (the
-     task starting addresses, the emulator's entry points, the addresses section 9.1 guarantees, such as START and TRAP1).
+     task starting addresses, the emulator's entry points, the addresses section 9.1 guarantees, such as START and
+     TRAP1).
    - **How the source is written.** ROM0's source is written by disassembling the dump with Retrocore's own microcode
      disassembler and documenting it from the manual: the emulator's instructions from section 3, each task from its
      chapter, the boot from section 3.3. Names are the manual's (fields, functions, registers, low-memory locations,

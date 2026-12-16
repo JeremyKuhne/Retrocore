@@ -1,5 +1,27 @@
 # Agent instructions
 
+## Reference material first, and license exposure
+
+Retrocore is MIT-licensed, and nothing may go into it that would need that license to change. Every machine, chip,
+device, format and ROM source is designed from reference material first:
+
+- **The primary source is the documentation**: the maker's manuals, data sheets, schematics and technical
+  references, published specifications, and the dumps' own contents. Design each part and write its tests from
+  these, and record in the code or the plan which document, section or sheet each behavior comes from. A backlog
+  plan names the documents and puts copies in the private `plans` repository (`RetroCore/assets/docs/<machine>`)
+  before implementation starts.
+- **Permissively licensed emulators come second** (MIT, BSD, zlib, Apache; check the license of every file read,
+  such as MAME's `// license:` line, not just the repository's). Read one only after the part's documentation-based
+  design and tests exist, to check them or to settle what the documents leave open. Don't port or translate it. A
+  part checked against one credits it, whether or not anything changed: a THIRD-PARTY-NOTICES entry and a remark on
+  the class saying what was compared.
+- **Copyleft code is never read**: GPL, AGPL and LGPL sources, and any file whose license is unclear. Don't open,
+  quote, port or paraphrase it, even for facts. It may only be run as a separate program, as a trace oracle or a
+  server, and compared by behavior. If copyleft code was read by mistake, say so in the change, and take the facts
+  again from the documents.
+- **Vendor listings and sources** (Xerox's microcode, Apple's and Coleco's listings) give names and facts only, as
+  [ConvertingSources.md](docs/ConvertingSources.md) says, and stay out of the repository.
+
 ## Assembly sources
 
 Retrocore's sources are being converted for developers new to the old platforms: names say what things are, and

@@ -277,6 +277,12 @@ only the keyboard on the network, the Z80 runs as MAME's does for 0.4 s, instruc
 screen at 10 s is MAME's dot for dot (`AdamOracleTests`). The two part ways at about 0.42 s, in EOS's poll of a device's
 status: MAME's master samples each serial bit once, from a timer running since power-on, so its bytes land some E
 cycles earlier. Next: the keys' names and typing into SmartWriter.
+Built 2026-12-16 (phase 4, third part): `AdamKey`, the keys by their places in the matrix with MAME's names, and
+`AdamTyping`, which types characters as MAME's natural keyboard does: SHIFT a step before its key, steps of three
+frames (RETURN's twelve). The keyboard's firmware takes one change at a time (row 12 down, then about 10 ms to
+settle). A line with capitals, digits and symbols typed into SmartWriter shows as MAME's, dot for dot
+(`AdamOracleTests`). Next: the Adam in the catalog, the desktop and the debugger (phase 6), or the Data Pack and
+disks (phase 5).
 
 ### 3. The 6801
 

@@ -49,6 +49,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         MasterPins = new(_ram, Net);
         Master = new(bus: default, MasterPins, roms.Master.Span);
         Keyboard = new(roms.Keyboard.Span, Net);
+        Typing = new(Keyboard);
         Keyboard.Processor.Reset();
     }
 
@@ -101,6 +102,11 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the keyboard.
     /// </summary>
     public AdamKeyboard Keyboard { get; }
+
+    /// <summary>
+    ///  Gets the typing on the keyboard.
+    /// </summary>
+    public AdamTyping Typing { get; }
 
     /// <summary>
     ///  Gets the RAM.
@@ -219,12 +225,13 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Runs the video display processor and the sound for one Z80 T-state.
+    ///  Runs the video display processor, the sound and the typing for one Z80 T-state.
     /// </summary>
     internal void Tick()
     {
         Video.Run(ColecoTiming.VideoClocksPerCycle);
         Audio.Tick();
+        if (Typing.IsActive) { Typing.Tick(); }
     }
 
     /// <summary>

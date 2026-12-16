@@ -546,6 +546,7 @@ internal static class OffMachine
             DebugMachines.Trs80Model100 => Trs80Model100DebugTarget.Launch(args),
             DebugMachines.Lisa => LisaDebugTarget.Launch(args),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
+            DebugMachines.Adam => AdamDebugTarget.Launch(args),
             _ => throw new ArgumentException($"A machine that is off cannot yet be a {machine}.")
         };
     }

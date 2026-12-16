@@ -267,7 +267,7 @@ internal sealed class ScreenView : Control
     // wide; the Model I's dots are 2 wide by 3 tall; the Kaypro II's 560x240 shows each line twice; the CoCo 3's
     // 704 dots by 249 lines show each line twice; the VIC-20's dots are 3 wide by 2 tall, its PAL frame 224 dots wide;
     // the 64's dots double, square, 384 by 235 lines on NTSC and 272 on PAL; the Lisa's dots are 2 wide by 3 tall, as
-    // its screen's dots are two-thirds as wide as tall; the ColecoVision's 280x216 frame doubles.
+    // its screen's dots are two-thirds as wide as tall; the ColecoVision's and Adam's 280x216 frame doubles.
     private static (double Across, double Down) SharpBase(string machine, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
@@ -282,7 +282,7 @@ internal sealed class ScreenView : Control
         "c64" => (width * 2, height * 2),
         "atari800" => (752, 480),
         "lisa" => (1440, 1092),
-        "colecovision" => (560, 432),
+        "colecovision" or "adam" => (560, 432),
         _ => (560, 384),
     };
 
@@ -302,7 +302,8 @@ internal sealed class ScreenView : Control
             or "kaypro2"
             or "atari800"
             or "vic20"
-            or "colecovision" => 4.0 / 3.0,
+            or "colecovision"
+            or "adam" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         "lisa" => 1440.0 / 1092.0,
         _ => 280.0 / 192.0,

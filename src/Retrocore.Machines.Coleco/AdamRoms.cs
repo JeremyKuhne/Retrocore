@@ -77,6 +77,40 @@ public sealed class AdamRoms
     /// </summary>
     public ReadOnlyMemory<byte> Keyboard { get; }
 
+    /// <summary>
+    ///  Loads the ROMs by MAME's names from a folder of dumps: OS7 (<c>os7.u2</c>), SmartWriter revision 57
+    ///  (<c>alf @1 rev 57 e3d5.u8</c>, <c>alf @2 rev 57 ae6a.u20</c>, <c>alf @3 rev 57 8534.u21</c>), EOS
+    ///  (<c>eos 6 rev 57 08dd.u22</c>) and the master's ROM (<c>master rev a 174b.u6</c>), in the folder or its
+    ///  <c>adam</c> folder, and the keyboard's (<c>keyboard.u2</c>), in the folder or its <c>adam_kb</c> folder.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="ArgumentException">A dump is missing or has the wrong size.</exception>
+    public static AdamRoms Load(string directory)
+    {
+        byte[] Rom(string set, string name)
+        {
+            foreach (string folder in (string[])["", set])
+            {
+                string path = Path.Join(directory, folder, name);
+                if (File.Exists(path)) { return File.ReadAllBytes(path); }
+            }
+
+            throw new ArgumentException($"There is no {name} in {directory} or its {set} folder.", nameof(directory));
+        }
+
+        return new(
+            Rom("adam", "os7.u2"),
+            [
+                .. Rom("adam", "alf @1 rev 57 e3d5.u8"),
+                .. Rom("adam", "alf @2 rev 57 ae6a.u20"),
+                .. Rom("adam", "alf @3 rev 57 8534.u21")
+            ],
+            Rom("adam", "eos 6 rev 57 08dd.u22"),
+            Rom("adam", "master rev a 174b.u6"),
+            Rom("adam_kb", "keyboard.u2"));
+    }
+
     private static void Check(ReadOnlySpan<byte> rom, int size, string name)
     {
         if (rom.Length != size)

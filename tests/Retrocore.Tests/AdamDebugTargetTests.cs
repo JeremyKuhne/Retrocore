@@ -1,0 +1,173 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Hosting;
+using Retrocore.Machines.Coleco;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Adam under the debugger: its launch from a folder holding MAME's dumps, a cartridge, programs loaded into RAM
+///  where the memory map has it, and typed keys, the keys that type no character among them. Synthetic ROMs stand in
+///  for Coleco's, which CI does not have.
+/// </summary>
+[TestClass]
+public sealed class AdamDebugTargetTests
+{
+    /// <summary>
+    ///  The launch loads the ROMs by MAME's names from the folder's <c>adam</c> and <c>adam_kb</c> folders and starts
+    ///  SmartWriter; with a cartridge it starts the cartridge; <c>roms: sdk</c> and a folder without the dumps are
+    ///  refused.
+    /// </summary>
+    [TestMethod]
+    public void LaunchLoadsTheRomsAndTheCartridge()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using (AdamDebugTarget target = Launch(folder))
+            {
+                target.Machine.Bus.GameMode.Should().BeFalse();
+                target.Peek(0x0000).Should().Be(0x51, "SmartWriter is at $0000");
+                target.Peek(0x6000).Should().Be(0xE2, "EOS's second half is there until EOS is enabled");
+                target.Hardware()[0].Name.Should().Be("Adam");
+                target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("none");
+                ((string?)target.DisplayState(running: false)["machine"]).Should().Be("adam");
+            }
+
+            string game = Path.Join(folder, "game.col");
+            File.WriteAllBytes(game, [0x55, 0xAA, 1, 2]);
+            using (AdamDebugTarget target = AdamDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["cartridge"] = game,
+                ["controllers"] = false
+            }))
+            {
+                target.Machine.Bus.GameMode.Should().BeTrue("the cartridge starts as the cartridge reset switch has it");
+                target.Peek(0x0000).Should().Be(0x0F, "OS7 is at $0000");
+                target.Peek(0x8000).Should().Be(0x55);
+                target.CartridgeName.Should().Be("game.col");
+                target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("game.col");
+            }
+
+            Action sdk = () => AdamDebugTarget.Launch(new() { ["romDirectory"] = folder, ["roms"] = "sdk" });
+            sdk.Should().Throw<ArgumentException>().WithMessage("The SDK has no source of the Adam's ROMs*");
+            File.Delete(Path.Join(folder, "adam_kb", "keyboard.u2"));
+            Action missing = () => Launch(folder);
+            missing.Should().Throw<ArgumentException>().WithMessage("*keyboard.u2*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A program loads into RAM where the memory map has RAM now, <c>$8000</c>-<c>$FFFF</c> as SmartWriter maps it,
+    ///  and is refused over SmartWriter and EOS; with the lower 32K mapped to RAM it goes there too.
+    /// </summary>
+    [TestMethod]
+    public void ProgramsLoadIntoRam()
+    {
+        using AdamDebugTarget target = Launch();
+        target.Load(0x8000, [0x3E, 0x05]);
+        target.Peek(0x8000).Should().Be(0x3E);
+        target.Machine.Bus.Ram[0x8001].Should().Be(0x05);
+
+        Action rom = () => target.Load(0x7FFF, [1, 2]);
+        rom.Should().Throw<ArgumentException>().WithMessage("A program goes in RAM, and $7FFF is Eos*");
+        target.Peek(0x8000).Should().Be(0x3E, "a refused load writes nothing");
+
+        target.Machine.Bus.Out(0x60, 0x01);
+        target.Load(0x0100, [0x77]);
+        target.Peek(0x0100).Should().Be(0x77);
+    }
+
+    /// <summary>
+    ///  Typed characters and the codes from <c>$80</c> up, <c>$80</c> plus a key's place in the matrix, go to the
+    ///  keyboard; a code that names no key is refused.
+    /// </summary>
+    [TestMethod]
+    public void TypedKeysIncludeTheKeysThatTypeNothing()
+    {
+        using AdamDebugTarget target = Launch();
+        target.Key('a').Should().BeTrue();
+        target.Key(AdamTyping.KeyCodes + (int)AdamKey.SmartI).Should().BeTrue();
+        target.Key(AdamTyping.KeyCodes + (int)AdamKey.Home).Should().BeTrue();
+        target.Key(AdamTyping.KeyCodes + 58).Should().BeFalse("the matrix has no key at Y7, X2");
+        target.Key(0x01).Should().BeFalse();
+        target.PendingKeys.Should().Be(3);
+
+        AdamTyping.Key(AdamTyping.KeyCodes + (int)AdamKey.Lock).Should().Be((AdamKey.Lock, false));
+        AdamTyping.Key(AdamTyping.KeyCodes + (int)AdamKey.WildCard).Should().Be((AdamKey.WildCard, false));
+    }
+
+    /// <summary>
+    ///  With MAME's dumps, the launch from the folder they are unzipped in starts SmartWriter.
+    /// </summary>
+    [TestMethod]
+    public void LaunchTakesMamesDumps()
+    {
+        using AdamDebugTarget target = Launch(AdamMameTraces.RomDirectoryOrSkip());
+        target.Machine.Run(ColecoTiming.ClockHertz / 10);
+        target.Machine.Bus.AreaAt(0x0000).Should().Be(AdamMemoryArea.SmartWriter);
+        target.Machine.Bus.Ram[0x8000..].ToArray().Should().Contain(value => value != 0, "SmartWriter has set up RAM");
+    }
+
+    /// <summary>
+    ///  Creates a folder of synthetic dumps by MAME's names, in its <c>adam</c> and <c>adam_kb</c> folders: OS7 starts
+    ///  with <c>$0F</c>, SmartWriter spins at <c>$0000</c>, EOS's first half ends <c>$E3</c> and its second starts <c>$E2</c>, and the
+    ///  6801s spin.
+    /// </summary>
+    /// <returns>The folder, for the caller to delete.</returns>
+    internal static string RomFolder()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-adam-").FullName;
+        string adam = Directory.CreateDirectory(Path.Join(folder, "adam")).FullName;
+        string keyboard = Directory.CreateDirectory(Path.Join(folder, "adam_kb")).FullName;
+
+        byte[] os7 = new byte[ColecoRoms.Os7Size];
+        os7[0] = 0x0F;
+        byte[] smartWriter = new byte[0x2000];
+        smartWriter[0] = 0x51;
+        smartWriter[1] = 0x18;
+        smartWriter[2] = 0xFE;
+        byte[] eos = new byte[AdamRoms.EosSize];
+        eos[0x1FFF] = 0xE3;
+        eos[0x2000] = 0xE2;
+        byte[] microcontroller = new byte[AdamRoms.MicrocontrollerSize];
+        microcontroller[0] = 0x20;
+        microcontroller[1] = 0xFE;
+        microcontroller[^2] = 0xF8;
+        microcontroller[^1] = 0x00;
+
+        File.WriteAllBytes(Path.Join(adam, "os7.u2"), os7);
+        File.WriteAllBytes(Path.Join(adam, "alf @1 rev 57 e3d5.u8"), smartWriter);
+        File.WriteAllBytes(Path.Join(adam, "alf @2 rev 57 ae6a.u20"), new byte[0x2000]);
+        File.WriteAllBytes(Path.Join(adam, "alf @3 rev 57 8534.u21"), new byte[0x2000]);
+        File.WriteAllBytes(Path.Join(adam, "eos 6 rev 57 08dd.u22"), eos);
+        File.WriteAllBytes(Path.Join(adam, "master rev a 174b.u6"), microcontroller);
+        File.WriteAllBytes(Path.Join(keyboard, "keyboard.u2"), microcontroller);
+        return folder;
+    }
+
+    // A target from a folder of dumps, with game controllers off.
+    private static AdamDebugTarget Launch(string folder) =>
+        AdamDebugTarget.Launch(new() { ["romDirectory"] = folder, ["controllers"] = false });
+
+    // A target from the synthetic dumps.
+    private static AdamDebugTarget Launch()
+    {
+        string folder = RomFolder();
+        try
+        {
+            return Launch(folder);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+}

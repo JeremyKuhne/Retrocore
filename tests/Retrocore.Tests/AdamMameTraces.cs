@@ -233,23 +233,18 @@ internal static class AdamMameTraces
     ///  them.
     /// </summary>
     /// <returns>The ROMs.</returns>
-    public static AdamRoms LoadAdamRomsOrSkip()
+    public static AdamRoms LoadAdamRomsOrSkip() => AdamRoms.Load(RomDirectoryOrSkip());
+
+    /// <summary>
+    ///  Gets the folder MAME's <c>adam</c> and <c>adam_kb</c> sets are unzipped in, or ends the test inconclusive
+    ///  without them.
+    /// </summary>
+    /// <returns>The folder.</returns>
+    public static string RomDirectoryOrSkip()
     {
-        byte[] Rom(string set, string file) => LoadRomOrSkip(set, file);
-
-        byte[] smartWriter =
-        [
-            .. Rom("adam", "alf @1 rev 57 e3d5.u8"),
-            .. Rom("adam", "alf @2 rev 57 ae6a.u20"),
-            .. Rom("adam", "alf @3 rev 57 8534.u21")
-        ];
-
-        return new(
-            Rom("adam", "os7.u2"),
-            smartWriter,
-            Rom("adam", "eos 6 rev 57 08dd.u22"),
-            Rom("adam", "master rev a 174b.u6"),
-            Rom("adam_kb", "keyboard.u2"));
+        LoadRomOrSkip("adam", "os7.u2");
+        LoadRomOrSkip("adam_kb", "keyboard.u2");
+        return ColecoMameTraces.Directory ?? throw new InvalidOperationException("The dumps were found without a folder.");
     }
 
     /// <summary>

@@ -35,6 +35,12 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
     public const int ShiftCycles = 3 * 59_736;
 
     /// <summary>
+    ///  The first of the codes that type a key by itself, whatever character it has or lacks: <see cref="KeyCodes"/>
+    ///  plus the <see cref="AdamKey"/>, through <c>$E0</c> for HOME.
+    /// </summary>
+    public const int KeyCodes = 0x80;
+
+    /// <summary>
     ///  The T-states RETURN is held, and let go before it: twelve NTSC frames, MAME's 200 ms.
     /// </summary>
     public const int ReturnCycles = 12 * 59_736;
@@ -59,7 +65,8 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
     ///  Queues a character's key.
     /// </summary>
     /// <param name="code">
-    ///  The character: printable ASCII, or a tab, return (carriage return or line feed), backspace or escape.
+    ///  The character: printable ASCII, or a tab, return (carriage return or line feed), backspace or escape; or
+    ///  <see cref="KeyCodes"/> plus a key, to type that key alone.
     /// </param>
     /// <returns>
     ///  Whether the keyboard has a key for it, or it is a line feed after a carriage return, which is left out as part
@@ -183,6 +190,8 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
         '\r' or '\n' => (AdamKey.Return, false),
         '\b' => (AdamKey.Backspace, false),
         0x1B => (AdamKey.Escape, false),
+        >= KeyCodes and < KeyCodes + (AdamKeyboard.Rows * 8) when Enum.IsDefined((AdamKey)(code - KeyCodes)) =>
+            ((AdamKey)(code - KeyCodes), false),
         _ => null
     };
 

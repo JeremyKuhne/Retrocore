@@ -76,7 +76,7 @@ internal sealed partial class ColecoDebugTarget
         }
 
         target.SetSound(args.String("sound") ?? "speaker");
-        target.StartControllers(args);
+        target._input.Start(args);
         return target;
     }
 
@@ -98,8 +98,12 @@ internal sealed partial class ColecoDebugTarget
             : $"There is no {NtscOs7} or {AdamOs7} in {directory}.");
     }
 
-    // The launch's cartridge, a file or a list of files put together, and its name for the Machine view.
-    private static (ColecoCartridge Cartridge, string Name)? LoadCartridge(JsonObject args)
+    /// <summary>
+    ///  Loads a launch's <c>cartridge</c>, a file or a list of files put together in order.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The cartridge and its name for the Machine view, or null without one.</returns>
+    internal static (ColecoCartridge Cartridge, string Name)? LoadCartridge(JsonObject args)
     {
         JsonNode? node = args["cartridge"];
         if (node is null || node.GetValueKind() == JsonValueKind.Null) { return null; }

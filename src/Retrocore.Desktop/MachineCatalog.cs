@@ -83,6 +83,9 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_colecoSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
+    private static readonly MachineChoice s_adamSound = new("sound", "Sound",
+        [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_petSound = new("sound", "Sound",
         [new("On", "speaker", "The VIA's CB2, as a speaker on the user port plays it"), new("Off", "off")], "speaker");
 
@@ -384,6 +387,9 @@ internal static class MachineCatalog
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
+        new("adam", "Coleco Adam",
+            "Z80 at 3.58 MHz, 64 KB, the TMS9928A's 256x192 screen, the SN76489A, a keyboard and SmartWriter",
+            Options(("machine", "adam")), [s_adamSound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
@@ -431,6 +437,7 @@ internal static class MachineCatalog
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["lisa"] = new(["image", "dc42"], [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
+        ["adam"] = new([], [], ["col", "rom", "bin"], []),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.

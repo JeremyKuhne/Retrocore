@@ -240,12 +240,13 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // The Lisa and the ColecoVision are built from MAME's dumps, which CI has none of; the debugger tests'
+            // The Lisa, the ColecoVision and the Adam are built from MAME's dumps, which CI has none of; the debugger tests'
             // synthetic chips stand in.
             string? romFolder = family switch
             {
                 "lisa" => LisaDebugTargetTests.RomFolder(),
                 "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
+                "adam" => AdamDebugTargetTests.RomFolder(),
                 _ => null
             };
 

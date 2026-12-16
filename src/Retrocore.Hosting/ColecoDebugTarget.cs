@@ -31,6 +31,7 @@ internal sealed partial class ColecoDebugTarget
 
     private readonly ColecoVisionMachine _machine;
     private readonly byte[] _pixels;
+    private readonly ColecoControllerInput _input;
     private string _screen = DebugScreens.Color;
 
     /// <summary>
@@ -43,10 +44,11 @@ internal sealed partial class ColecoDebugTarget
         _machine = machine;
         Stepper = new(new Core(machine), this);
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
+        _input = new(machine.Bus.Controller1, machine.Bus.Controller2);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
-            ["retro/joystick"] = Joystick,
+            ["retro/joystick"] = args => _input.Joystick(args),
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
@@ -220,7 +222,7 @@ internal sealed partial class ColecoDebugTarget
         ["screen"] = _screen,
         ["screens"] = Screens.ToJsonArray(),
         ["sound"] = SoundMode,
-        ["joysticks"] = JoystickState(),
+        ["joysticks"] = _input.State(),
         ["running"] = running
     };
 
@@ -256,7 +258,7 @@ internal sealed partial class ColecoDebugTarget
         new(
             "joysticks",
             "Controllers",
-            JoysticksText(),
+            _input.Text(),
             "Typed 0-9, * and # press the first controller's keypad; a game controller's right stick turns its port's "
                 + "spinner (rollerController: the first one's turns both, as the Roller Controller's ball).")
     ];

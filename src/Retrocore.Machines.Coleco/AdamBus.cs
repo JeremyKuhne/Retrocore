@@ -130,39 +130,65 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public bool GameMode { get; private set; }
 
     /// <inheritdoc/>
-    public byte Read(ushort address)
+    public byte Read(ushort address) => AreaAt(address) switch
+    {
+        AdamMemoryArea.Cartridge => Cartridge?.Read(address - 0x8000) ?? 0xFF,
+        AdamMemoryArea area => ReadBelowCartridge(area, address)
+    };
+
+    /// <summary>
+    ///  Reads memory as the Z80 would but without effects: a bank-switching cartridge keeps its bank.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte.</returns>
+    public byte Peek(ushort address) => AreaAt(address) switch
+    {
+        AdamMemoryArea.Cartridge => Cartridge?.Peek(address - 0x8000) ?? 0xFF,
+        AdamMemoryArea area => ReadBelowCartridge(area, address)
+    };
+
+    /// <inheritdoc/>
+    public void Write(ushort address, byte value)
+    {
+        if (AreaAt(address) == AdamMemoryArea.Ram) { _ram[address] = value; }
+    }
+
+    /// <summary>
+    ///  Gets what an address reaches now, as the memory map register and EOS's enable set it.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The area.</returns>
+    public AdamMemoryArea AreaAt(ushort address)
     {
         if (address < 0x8000)
         {
             return (MemoryMap & 3) switch
             {
-                0 => address < 0x6000
-                    ? _smartWriter[address]
-                    : (NetPort & 2) != 0 ? _eos[address - 0x6000] : _eos[address - 0x4000],
-                1 => _ram[address],
-                2 => 0xFF,
-                _ => address < 0x2000 ? _os7[address] : _ram[address]
+                0 => address < 0x6000 ? AdamMemoryArea.SmartWriter : AdamMemoryArea.Eos,
+                1 => AdamMemoryArea.Ram,
+                2 => AdamMemoryArea.Expansion,
+                _ => address < 0x2000 ? AdamMemoryArea.Os7 : AdamMemoryArea.Ram
             };
         }
 
         return ((MemoryMap >> 2) & 3) switch
         {
-            0 => _ram[address],
-            1 => 0xFF,
-            2 when !GameMode => 0xFF,
-            _ => Cartridge?.Read(address - 0x8000) ?? 0xFF
+            0 => AdamMemoryArea.Ram,
+            1 => AdamMemoryArea.Expansion,
+            2 when !GameMode => AdamMemoryArea.Expansion,
+            _ => AdamMemoryArea.Cartridge
         };
     }
 
-    /// <inheritdoc/>
-    public void Write(ushort address, byte value)
+    // An area's byte other than the cartridge's.
+    private byte ReadBelowCartridge(AdamMemoryArea area, ushort address) => area switch
     {
-        bool ram = address < 0x8000
-            ? (MemoryMap & 3) == 1 || ((MemoryMap & 3) == 3 && address >= 0x2000)
-            : ((MemoryMap >> 2) & 3) == 0;
-
-        if (ram) { _ram[address] = value; }
-    }
+        AdamMemoryArea.SmartWriter => _smartWriter[address],
+        AdamMemoryArea.Eos => (NetPort & 2) != 0 ? _eos[address - 0x6000] : _eos[address - 0x4000],
+        AdamMemoryArea.Ram => _ram[address],
+        AdamMemoryArea.Os7 => _os7[address],
+        _ => 0xFF
+    };
 
     /// <inheritdoc/>
     public byte In(ushort port)

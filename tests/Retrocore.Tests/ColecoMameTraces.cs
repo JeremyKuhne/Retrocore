@@ -267,7 +267,12 @@ internal static class ColecoMameTraces
     private static bool IsInstruction(string[] fields) =>
         fields.Length >= 8 && fields[7].Length >= 10 && fields[7][4] == '|' && fields[7][9] == ':';
 
-    private static string FindTool(string name)
+    /// <summary>
+    ///  Finds a file in the repository's <c>tools</c> folder from the test's output folder.
+    /// </summary>
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its path.</returns>
+    internal static string FindTool(string name)
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);
         for (; directory is not null; directory = directory.Parent)

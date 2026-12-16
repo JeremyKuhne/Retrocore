@@ -3203,7 +3203,7 @@ VERTICAL_MARGINS_ESCAPE:
     SCF
     RET
 ;; Leaves the vertical margins menu, wrapping the text again (REFORMAT_TEXT) when the top margin changed, or when
-;; the bottom line didn't: its test is the other way round from the top margin's.
+;; the bottom line is unchanged (the reverse of the top margin's test).
 VERTICAL_MARGINS_DONE:
     LD A,[SAVED_TOP_MARGIN]
     LD HL,TOP_MARGIN
@@ -14018,7 +14018,8 @@ TRIM_LINE_BUFFER_CLEAR:
     LD [HL],$00
     DEC HL
     JR TRIM_LINE_BUFFER_BACK
-;; SCROLL_UP_LINE, then wrapping the last word of the row above the screen line into it (WRAP_WORD_ABOVE).
+;; SCROLL_UP_LINE, then wrapping the last word of the row above the screen line into it (WRAP_WORD_ABOVE). In the
+;; moving window it doesn't wrap, and WRAP_AFTER_SCROLL stays set until the next scroll outside it.
 SCROLL_UP_AND_WRAP:
     LD A,$01
     LD [WRAP_AFTER_SCROLL],A

@@ -8,8 +8,9 @@ using Retrocore.Machines.Coleco;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for OS7, the ColecoVision's ROM (and the Adam's), byte-identical to the NTSC chip, and
-///  for the Adam's EOS, byte-identical to the first half of its chip.
+///  The SDK's native sources for OS7, the ColecoVision's ROM (and the Adam's), byte-identical to the NTSC chip, for the
+///  Adam's EOS, byte-identical to the first half of its chip, and for SmartWriter, byte-identical to its three ROMs and
+///  the second half of EOS's chip.
 /// </summary>
 internal static class ColecoSdkModules
 {
@@ -22,6 +23,16 @@ internal static class ColecoSdkModules
     ///  Gets EOS's source file name.
     /// </summary>
     internal const string EosSource = "Eos.asm";
+
+    /// <summary>
+    ///  Gets SmartWriter's source file name.
+    /// </summary>
+    internal const string SmartWriterSource = "SmartWriter.asm";
+
+    /// <summary>
+    ///  Gets the size of SmartWriter: its three 8K ROMs and the second half of EOS's chip, the lower 32K at power-on.
+    /// </summary>
+    internal const int SmartWriterSize = 0x8000;
 
     /// <summary>
     ///  Gets where EOS runs: SmartWriter copies it to RAM there.
@@ -65,6 +76,14 @@ internal static class ColecoSdkModules
     /// <returns>The 8K assembly at <see cref="EosOrigin"/>, byte-identical to the first half of EOS's chip.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleEos(string path) => Assemble(path, EosOrigin, EosSize);
+
+    /// <summary>
+    ///  Assembles SmartWriter.
+    /// </summary>
+    /// <param name="path">The <c>SmartWriter.asm</c> source.</param>
+    /// <returns>The 32K assembly at <c>$0000</c>, byte-identical to SmartWriter's ROMs.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleSmartWriter(string path) => Assemble(path, 0, SmartWriterSize);
 
     private static AssemblyResult Assemble(string path, int origin, int size)
     {
@@ -111,6 +130,39 @@ internal static class ColecoSdkModules
         if (!File.Exists(source) || eos.Length < EosSize) { return; }
         AssemblyResult result = AssembleEos(source);
         if (!result.Sections[0].Bytes.Span.SequenceEqual(eos[..EosSize])) { return; }
+        debug.Add(new SourceMapModule(result, area: null));
+    }
+
+    /// <summary>
+    ///  Adds SmartWriter's source to a session's debug information when the Adam's ROMs hold the SmartWriter it
+    ///  assembles to. Its source applies wherever memory holds its bytes, which covers the code it copies to RAM.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="smartWriter">SmartWriter's three 8K ROMs.</param>
+    /// <param name="eos">The EOS chip, 16K: its second half is SmartWriter's last 8K.</param>
+    internal static void AddSmartWriter(
+        DebugInfo debug,
+        string? directory,
+        ReadOnlySpan<byte> smartWriter,
+        ReadOnlySpan<byte> eos)
+    {
+        string source = Path.Join(SourceDirectory(directory), SmartWriterSource);
+        int low = AdamRoms.SmartWriterSize;
+        if (!File.Exists(source) || smartWriter.Length != low || eos.Length < EosSize + SmartWriterSize - low)
+        {
+            return;
+        }
+
+        AssemblyResult result = AssembleSmartWriter(source);
+        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+        if (built.Length != SmartWriterSize
+            || !built[..low].SequenceEqual(smartWriter)
+            || !built[low..].SequenceEqual(eos[EosSize..(EosSize + SmartWriterSize - low)]))
+        {
+            return;
+        }
+
         debug.Add(new SourceMapModule(result, area: null));
     }
 }

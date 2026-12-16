@@ -79,6 +79,11 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public ReadOnlySpan<byte> Os7 => _os7;
 
     /// <summary>
+    ///  Gets SmartWriter's three 8K ROMs; its last 8K is the second half of <see cref="Eos"/>.
+    /// </summary>
+    public ReadOnlySpan<byte> SmartWriter => _smartWriter;
+
+    /// <summary>
     ///  Gets the EOS chip, 16K: EOS, then SmartWriter's last 8K.
     /// </summary>
     public ReadOnlySpan<byte> Eos => _eos;

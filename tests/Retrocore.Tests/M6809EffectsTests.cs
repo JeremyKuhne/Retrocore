@@ -135,6 +135,49 @@ public class M6809EffectsTests
     }
 
     /// <summary>
+    ///  Both named effects and codec-expanded effects need the flags register to be a leaf.
+    /// </summary>
+    /// <param name="split">Whether the flags register itself is partitioned.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void StatusRegisterEffectsRequireALeaf(bool split)
+    {
+        string layout = split ? "parts CC=Low,High" : "parts Pack=A,CC";
+        string flags = split ? "Low" : "CC";
+        string text = $$"""
+            [isa]
+            registers Pack:16 A:8 S:16 CC:8
+            flags CC Z=2 N=3
+            stack S
+            register-alias Low CC 0 4
+            register-alias High CC 4 4
+            {{layout}}
+            effects LOAD writes {{flags}}
+            effects PULS reads S writes S $1 pull $1
+            [forms]
+            Implied ""
+            List "{}" fields=sysmask
+            [Cpu]
+            EA LOAD Implied
+            35 PULS List
+            """;
+
+        IsaDescription Parse() => IsaParser.Parse(text, _ => M6809PostbyteCodec.Instance);
+        if (split)
+        {
+            Action parse = () => Parse();
+            parse.Should().Throw<FormatException>().WithMessage("*flags register 'CC' cannot be split*");
+        }
+        else
+        {
+            InstructionSet set = Parse().InstructionSets["Cpu"];
+            Effects(set, [0xEA]).FlagsWritten.Should().Be(0x0C);
+            Effects(set, [0x35, 0x01]).FlagsWritten.Should().Be(0x0C);
+        }
+    }
+
+    /// <summary>
     ///  Runs every MC6809 encoding, with random valid postbytes, from random states on the core, which the
     ///  functional, cycle and interrupt programs and the undocumented-behaviour tests check, and checks the data
     ///  both ways, as the 6502 family's test does: what is not written keeps its value, constants take theirs,

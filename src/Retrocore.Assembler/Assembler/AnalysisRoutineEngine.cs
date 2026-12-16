@@ -423,13 +423,10 @@ internal sealed class AnalysisRoutineEngine
             ushort? target = (ushort?)instruction.DirectTarget;
             if (target is { } observed) { CallObserver?.Invoke(pc, observed, state); }
             AnalysisRoutineSummary? callee = target is { } address ? _callee(address) : null;
-            // A callee that changes the stack under its return address changes this routine's frame: with data
-            // pushed there, as SAVE_X_Y pushes A, X and Y before calling such a helper, the change reaches the
-            // stack this routine's own caller sees.
+            // A callee can reach below both return addresses, even if this routine did not push anything.
             if (callee is { ChangesCallerStack: true })
             {
-                bool pushed = state.StackLost || HasFrames(state);
-                Stop($"it calls ${target:X4}, which changes the stack under its return address", pc, pushed);
+                Stop($"it calls ${target:X4}, which changes the stack under its return address", pc, stack: true);
                 return;
             }
 

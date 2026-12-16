@@ -54,8 +54,8 @@ namespace Retrocore.Isa;
 ///   Bank qualifiers and address roles cannot conflict, and signature and mode-dependent fields do not name addresses.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
 ///   fit each set whose encodings use it, after any mnemonic-and-form override.
-///   Effect <c>parts</c> cannot themselves be split. An explicit alias used as a part must belong only to its
-///   backing register and must not overlap another explicit part of that register. When a partition has an explicit part,
+///   Effect <c>parts</c> and the flags register cannot be split. An explicit alias used as a part must belong only
+///   to its backing register and must not overlap another explicit part. When a partition has an explicit part,
 ///   the explicit and legacy part widths together must account for the whole register.
 ///  </para>
 /// </remarks>

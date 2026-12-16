@@ -132,6 +132,11 @@ internal sealed class EffectRegisterMap
             return $"'{whole}' must be a register of the registers line, given its parts once.";
         }
 
+        if (FlagsRegister >= 0 && own == 1u << FlagsRegister)
+        {
+            return $"The flags register '{whole}' cannot be split into effect parts.";
+        }
+
         foreach (KeyValuePair<string, uint> parent in Masks)
         {
             if (parent.Key != whole && (parent.Value & own) != 0)

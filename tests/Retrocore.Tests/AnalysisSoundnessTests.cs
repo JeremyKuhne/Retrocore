@@ -156,11 +156,14 @@ public class AnalysisSoundnessTests
     /// </summary>
     /// <param name="repeats">Whether the callee can execute the access repeatedly.</param>
     /// <param name="writes">Whether the callee can write through the stack pointer.</param>
+    /// <param name="wrapper">Whether a frameless routine calls the callee.</param>
     [TestMethod]
-    [DataRow(false, true)]
-    [DataRow(true, true)]
-    [DataRow(true, false)]
-    public void RepeatedStoresDoNotPreserveTheCallersStack(bool repeats, bool writes)
+    [DataRow(false, true, false)]
+    [DataRow(true, true, false)]
+    [DataRow(true, false, false)]
+    [DataRow(true, true, true)]
+    [DataRow(true, false, true)]
+    public void RepeatedStoresDoNotPreserveTheCallersStack(bool repeats, bool writes, bool wrapper)
     {
         string repeat = repeats ? "flow repeat ACCESS" : "";
         string access = writes ? "write" : "read";
@@ -193,14 +196,21 @@ public class AnalysisSoundnessTests
             """,
             _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance).InstructionSets["Cpu"];
 
-        AnalysisRoutineSummary summary = AnalyzeEffects(
-            set, [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x14, 0x62, 0x13], calleeAddress: 0x1006);
+        byte[] image = wrapper
+            ? [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x11, 0x10, 0x0A, 0x13, 0x14, 0x64, 0x13]
+            : [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x14, 0x62, 0x13];
+
+        AnalysisRoutineSummary summary = AnalyzeEffects(set, image, calleeAddress: 0x1006, nestedCalleeAddress: wrapper ? (ushort)0x100A : null);
 
         summary.ChangesCallerStack.Should().Be(writes);
         summary.Returns.Should().Be(!writes);
     }
 
-    private static AnalysisRoutineSummary AnalyzeEffects(InstructionSet set, ReadOnlySpan<byte> image, ushort? calleeAddress = null)
+    private static AnalysisRoutineSummary AnalyzeEffects(
+        InstructionSet set,
+        ReadOnlySpan<byte> image,
+        ushort? calleeAddress = null,
+        ushort? nestedCalleeAddress = null)
     {
         const ushort Origin = 0x1000;
         byte[] memory = new byte[0x10000];
@@ -208,7 +218,7 @@ public class AnalysisSoundnessTests
         image.CopyTo(memory.AsSpan(Origin));
         Array.Fill(defined, value: true, Origin, image.Length);
         AnalysisRoutineEngine? engine = null;
-        AnalysisRoutineSummary? Callee(ushort address) => address == calleeAddress
+        AnalysisRoutineSummary? Callee(ushort address) => address == calleeAddress || address == nestedCalleeAddress
             ? (engine ?? throw new InvalidOperationException("The routine engine is not initialized.")).Analyze(address)
             : null;
 

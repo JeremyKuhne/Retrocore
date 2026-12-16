@@ -447,6 +447,34 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  The first field's memory or pointer role does not stand in for a later branch target.
+    /// </summary>
+    /// <param name="role">The leading operand's role.</param>
+    [TestMethod]
+    [DataRow("pointer")]
+    [DataRow("memory")]
+    public void BranchAfterAnAddressFieldKeepsBothReferences(string role)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            flow branch TEST
+            flow stop STOP
+            [forms]
+            Branch "{},{}" fields=byte,rel8 {{role}}
+            Implied ""
+            [Cpu]
+            10 TEST Branch
+            20 STOP Implied
+            """).InstructionSets["Cpu"];
+
+        DisassemblyResult result = Disassembler.Analyze(new([0x10, 0x42, 0x01, 0x20, 0x20], 0x1000, set));
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x1000u, 0x1003u, 0x1004u);
+        result.References.Should().Equal(
+            new DisassemblyReference(0x1000, 0x0042, DisassemblyReferenceKind.Read),
+            new DisassemblyReference(0x1000, 0x1004, DisassemblyReferenceKind.Branch));
+    }
+
+    /// <summary>
     ///  Analysis keeps decoded direct targets, not guessed absolute addresses for bank-qualified operands.
     /// </summary>
     /// <param name="opcode">The opcode using the encoded word $0004.</param>
@@ -894,21 +922,26 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  A plain PC-relative memory operand keeps its program-bank reference in both opcode layouts.
+    ///  A plain PC-relative operand gives one reference of the appropriate kind in both opcode layouts.
     /// </summary>
     /// <param name="opcode">The byte or bit-pattern opcode.</param>
     /// <param name="hex">The complete instruction in wire order.</param>
     /// <param name="target">The address of the referenced cell.</param>
+    /// <param name="jump">Whether the operand is itself a direct jump target.</param>
     [TestMethod]
-    [DataRow("0A", "0A05", 0x121007)]
-    [DataRow("0000_0000_0000_1010", "000A05", 0x121008)]
-    public void PlainRelativeMemoryUsesItsBankInPatternSets(string opcode, string hex, int target)
+    [DataRow("0A", "0A05", 0x121007, false)]
+    [DataRow("0000_0000_0000_1010", "000A05", 0x121008, false)]
+    [DataRow("0A", "0A05", 0x121007, true)]
+    [DataRow("0000_0000_0000_1010", "000A05", 0x121008, true)]
+    public void PlainRelativeOperandKeepsItsBankAndReferenceKind(string opcode, string hex, int target, bool jump)
     {
+        string flow = jump ? "flow jump LOAD" : "";
         InstructionSet set = IsaParser.Parse($$"""
             [isa]
             endian big
             address-bits 24
             pc-wrap-bits 16
+            {{flow}}
             [forms]
             Relative "{}" fields=rel8 memory bank=pbr
             [Cpu]
@@ -916,8 +949,9 @@ public class WideDisassemblyTests
             """).InstructionSets["Cpu"];
 
         DisassemblyResult result = Disassembler.Analyze(new(Convert.FromHexString(hex), 0x121000, set));
-        result.Instructions.Should().ContainSingle().Which.DirectTarget.Should().BeNull();
-        result.References.Should().Equal(new DisassemblyReference(0x121000, (uint)target, DisassemblyReferenceKind.Read));
+        result.Instructions.Should().ContainSingle().Which.DirectTarget.Should().Be(jump ? (uint)target : null);
+        DisassemblyReferenceKind kind = jump ? DisassemblyReferenceKind.Jump : DisassemblyReferenceKind.Read;
+        result.References.Should().Equal(new DisassemblyReference(0x121000, (uint)target, kind));
     }
 
     /// <summary>

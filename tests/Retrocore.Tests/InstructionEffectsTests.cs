@@ -411,20 +411,73 @@ public class InstructionEffectsTests
     ///  fixed count stay known.
     /// </summary>
     /// <param name="opcode">PSHS or PULS.</param>
+    /// <param name="mask">The postbyte's register mask.</param>
+    /// <param name="count">The resolved byte count.</param>
     [TestMethod]
-    [DataRow((byte)0x34)]
-    [DataRow((byte)0x35)]
-    public void PostbyteStackCountsAreUnknownUntilDecoded(byte opcode)
+    [DataRow((byte)0x34, (byte)0x80, 2)]
+    [DataRow((byte)0x35, (byte)0x80, 2)]
+    [DataRow((byte)0x34, (byte)0x00, 0)]
+    [DataRow((byte)0x35, (byte)0x00, 0)]
+    public void PostbyteStackCountsAreUnknownUntilDecoded(byte opcode, byte mask, int count)
     {
         InstructionSet set = Retrocore.Cpu.M6809.M6809Isa.InstructionSet;
-        set.TryDecode([opcode, 0x80], out int encoding, out _).Should().BeTrue();
+        set.TryDecode([opcode, mask], out int encoding, out _).Should().BeTrue();
         InstructionEffects undecoded = set.Effects(encoding);
-        InstructionEffects decoded = set.Effects(encoding, 0x80);
+        InstructionEffects decoded = set.Effects(encoding, mask);
         bool push = opcode == 0x34;
         (push ? undecoded.BytesPushed(state: default) : undecoded.BytesPulled(state: default)).Should().BeNull();
         (push ? undecoded.BytesPulled(state: default) : undecoded.BytesPushed(state: default)).Should().Be(0);
-        (push ? decoded.BytesPushed(state: default) : decoded.BytesPulled(state: default)).Should().Be(2);
+        (push ? decoded.BytesPushed(state: default) : decoded.BytesPulled(state: default)).Should().Be(count);
         (push ? decoded.BytesPulled(state: default) : decoded.BytesPushed(state: default)).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A resolved stack count includes its whole register-list contribution, or remains unknown.
+    /// </summary>
+    /// <param name="instructionEffect">The instruction-level count.</param>
+    /// <param name="formEffect">The added count from the form's effects.</param>
+    /// <param name="field">The selected postbyte field.</param>
+    /// <param name="count">The expected resolved count, if representable.</param>
+    /// <param name="error">The rejection diagnostic for an invalid declaration.</param>
+    [TestMethod]
+    [DataRow("push $1", "push $1", "sysmask", null, "*two nonfixed stack counts*")]
+    [DataRow("push 1", "push $2", "sysmask", null, "*stack count*'$1'*")]
+    [DataRow("push 1", "push $1", "pair", null, "*register-list operand*")]
+    [DataRow("push 255", "push 1", "sysmask", null, "*combined stack count exceeds 255*")]
+    [DataRow("push 1", "push $1", "sysmask", 2, null)]
+    [DataRow("push 255", "push $1", "sysmask", null, null)]
+    public void PostbyteStackCountsCannotCertifyPartialResults(
+        string instructionEffect,
+        string formEffect,
+        string field,
+        int? count,
+        string? error)
+    {
+        string text = $$"""
+            [isa]
+            registers A:8 S:16 CC:8
+            flags CC Z=2
+            stack S
+            effects SAVE reads A S writes S {{instructionEffect}}
+            effects :Save reads A S writes S {{formEffect}}
+            [forms]
+            Save "{}" fields={{field}}
+            [Cpu]
+            34 SAVE Save
+            """;
+
+        IsaDescription Parse() => IsaParser.Parse(text, _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
+        if (error is not null)
+        {
+            Action parse = () => Parse();
+            parse.Should().Throw<FormatException>().WithMessage(error);
+        }
+        else
+        {
+            InstructionSet set = Parse().InstructionSets["Cpu"];
+            Disassembler.TryDecode([0x34, 0x02], 0x1000, set, out DisassembledInstruction save).Should().BeTrue();
+            save.Effects.BytesPushed(state: default).Should().Be(count);
+        }
     }
 
     /// <summary>

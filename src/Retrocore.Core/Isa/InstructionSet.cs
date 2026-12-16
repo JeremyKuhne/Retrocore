@@ -50,7 +50,7 @@ public sealed partial class InstructionSet
     // registers each postbyte of a field kind names, by kind.
     private Dictionary<int, PostbyteRule>? _postbyteRules;
     private PostbyteRule[]? _postbyteArray;
-    private PostbyteEffects[]?[]? _postbyteTables;
+    private PostbyteEffects?[]?[]? _postbyteTables;
     private uint _flagsRegisterMask;
     private byte _allFlags;
     private readonly List<MemoryAccess> _encodingAccess = [];
@@ -380,8 +380,11 @@ public sealed partial class InstructionSet
         }
 
         PostbyteRule rule = rules[encoding];
-        if (tables[(int)rule.Kind] is not { } table) { return effects; }
-        PostbyteEffects field = table[postbyte];
+        if (tables[(int)rule.Kind] is not { Length: > 0 } table || table[postbyte] is not { } field)
+        {
+            return effects;
+        }
+
         uint read = field.AddressRead, written = field.AddressWritten, may = 0;
         if ((rule.ReadSlots & 1) != 0) { read |= field.First; }
         if ((rule.ReadSlots & 2) != 0) { read |= field.Second; }
@@ -389,6 +392,8 @@ public sealed partial class InstructionSet
         if ((rule.WriteSlots & 2) != 0) { written |= field.Second; }
         if ((rule.MayWriteSlots & 1) != 0) { may |= field.First; }
         if ((rule.MayWriteSlots & 2) != 0) { may |= field.Second; }
+        bool resolvesPush = rule.PushSlot == 1 && effects.Pushed + field.Bytes <= byte.MaxValue;
+        bool resolvesPull = rule.PullSlot == 1 && effects.Pulled + field.Bytes <= byte.MaxValue;
         InstructionEffects named = new()
         {
             RegistersRead = read,
@@ -397,8 +402,8 @@ public sealed partial class InstructionSet
             FlagsRead = (read & _flagsRegisterMask) != 0 ? _allFlags : (byte)0,
             FlagsWritten = (written & _flagsRegisterMask) != 0 ? _allFlags : (byte)0,
             FlagsMayWrite = (may & _flagsRegisterMask) != 0 ? _allFlags : (byte)0,
-            Pushed = rule.PushSlot == 1 ? field.Bytes : (byte)0,
-            Pulled = rule.PullSlot == 1 ? field.Bytes : (byte)0
+            Pushed = resolvesPush ? field.Bytes : (byte)0,
+            Pulled = resolvesPull ? field.Bytes : (byte)0
         };
 
         // A copy between the postbyte's registers, as TFR X,Y; one naming a register with parts, as D, or two of
@@ -412,10 +417,15 @@ public sealed partial class InstructionSet
 
         InstructionEffects combined = Combine(effects, named);
 
-        // The postbyte now gives the counts it was waiting on.
-        return combined with { PushWidth = Decoded(combined.PushWidth), PullWidth = Decoded(combined.PullWidth) };
+        // A postbyte count stays unknown when the complete count cannot fit the effects record.
+        return combined with
+        {
+            PushWidth = Decoded(combined.PushWidth, resolvesPush),
+            PullWidth = Decoded(combined.PullWidth, resolvesPull)
+        };
 
-        static IsaStateWidth Decoded(IsaStateWidth width) => width == IsaStateWidth.Postbyte ? IsaStateWidth.Fixed : width;
+        static IsaStateWidth Decoded(IsaStateWidth width, bool resolved) =>
+            resolved && width == IsaStateWidth.Postbyte ? IsaStateWidth.Fixed : width;
     }
 
     // A register's width in bits, by its bit in the effects' registers; an unsized part is 8 bits.
@@ -457,23 +467,27 @@ public sealed partial class InstructionSet
     /// <returns>Whether the codec describes the kind's effects.</returns>
     private bool PostbyteTable(OperandFieldKind kind, PostbyteCodec codec, EffectRegisterMap map)
     {
-        PostbyteEffects[]?[] tables = _postbyteTables ??= new PostbyteEffects[]?[(int)OperandFieldKind.UserStackMask + 8];
+        PostbyteEffects?[]?[] tables = _postbyteTables ??= new PostbyteEffects?[]?[(int)OperandFieldKind.UserStackMask + 8];
         if ((uint)kind >= (uint)tables.Length) { return false; }
-        if (tables[(int)kind] is not null) { return true; }
+        if (tables[(int)kind] is { } existing) { return existing.Length != 0; }
         Func<string, uint> registers = name => map.IsUnrepresentableAlias(name)
             ? throw new FormatException(
                 $"Instruction set '{Name}': postbyte register alias '{name}' does not cover whole effect-register parts.")
             : map.Mask(name);
 
-        if (!codec.TryGetEffects(kind, 0, registers, out _)) { return false; }
-        PostbyteEffects[] table = new PostbyteEffects[256];
+        PostbyteEffects?[] table = new PostbyteEffects?[256];
+        bool described = false;
         for (int postbyte = 0; postbyte < table.Length; postbyte++)
         {
-            codec.TryGetEffects(kind, (byte)postbyte, registers, out table[postbyte]);
+            if (codec.TryGetEffects(kind, (byte)postbyte, registers, out PostbyteEffects value))
+            {
+                table[postbyte] = value;
+                described = true;
+            }
         }
 
-        tables[(int)kind] = table;
-        return true;
+        tables[(int)kind] = described ? table : [];
+        return described;
     }
 
     /// <summary>

@@ -123,6 +123,11 @@ public static partial class IsaParser
                 }
                 else if (index < tokens.Count && keyword is "push" or "pull" && Slot(tokens[index]) is var countSlot && countSlot != 0)
                 {
+                    if (countSlot != 1)
+                    {
+                        throw Error(number, "A postbyte stack count must use its register-list slot '$1'.");
+                    }
+
                     if (keyword == "push")
                     {
                         pushSlot = countSlot;
@@ -140,7 +145,7 @@ public static partial class IsaParser
                         && byte.TryParse(tokens[index], NumberStyles.None, CultureInfo.InvariantCulture, out byte parsed)
                         && parsed != 0
                             ? parsed
-                            : throw Error(number, $"Expected '{keyword} [Register] n', or 'push|pull [Register] $n|m|x|e'.");
+                            : throw Error(number, $"Expected '{keyword} [Register] n', or 'push|pull [Register] $1|m|x|e'.");
                 }
 
                 index++;

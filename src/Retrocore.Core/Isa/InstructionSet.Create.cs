@@ -162,6 +162,12 @@ public sealed partial class InstructionSet
                 effects = EffectsOf(rules, scopes, entry.Instruction, specificKey, formKey, form.Name, out PostbyteRule rule)
                     ?? throw new FormatException($"Instruction set '{name}': no effects line gives {entry.Instruction} {form.Name}.");
 
+                if ((rule.PushSlot != 0 || rule.PullSlot != 0)
+                    && (!form.HasPostbyte || form.Field(0) is not (OperandFieldKind.SystemStackMask or OperandFieldKind.UserStackMask)))
+                {
+                    throw new FormatException($"Instruction set '{name}': {entry.Instruction} {form.Name} needs a register-list operand for its stack count.");
+                }
+
                 // A postbyte field's registers come from the codec per decoded postbyte, an indexed one's always.
                 bool named = rule.Slots != 0 || (form.HasPostbyte && form.Field(0) == OperandFieldKind.IndexedPostbyte);
                 if (postbytes is not null && form.HasPostbyte && named)
@@ -398,12 +404,12 @@ public sealed partial class InstructionSet
             FlagsHidden = (byte)(effects.FlagsHidden | other.FlagsHidden),
             RegistersHidden = effects.RegistersHidden | other.RegistersHidden,
             OperandBits = effects.OperandBits | other.OperandBits,
-            Pushed = (byte)(effects.Pushed + other.Pushed),
-            Pulled = (byte)(effects.Pulled + other.Pulled),
+            Pushed = AddStackCounts(effects.Pushed, other.Pushed),
+            Pulled = AddStackCounts(effects.Pulled, other.Pulled),
             PushWidth = CombineWidth(effects.PushWidth, other.PushWidth),
             PullWidth = CombineWidth(effects.PullWidth, other.PullWidth),
-            MayPush = (byte)(effects.MayPush + other.MayPush),
-            MayPull = (byte)(effects.MayPull + other.MayPull),
+            MayPush = AddStackCounts(effects.MayPush, other.MayPush),
+            MayPull = AddStackCounts(effects.MayPull, other.MayPull),
             StackRegisterPlusOne = effects.StackRegisterPlusOne != 0 ? effects.StackRegisterPlusOne : other.StackRegisterPlusOne,
             ConditionFlags = effects.ConditionFlags != 0 ? effects.ConditionFlags : other.ConditionFlags,
             ConditionTable = effects.ConditionFlags != 0 ? effects.ConditionTable : other.ConditionTable
@@ -412,11 +418,19 @@ public sealed partial class InstructionSet
         return combined.WithCopies(other);
     }
 
-    // Postbyte counts add, as Pushed does; a mode-dependent count can join only fixed counts.
+    private static byte AddStackCounts(byte first, byte second)
+    {
+        int count = first + second;
+        return count <= byte.MaxValue
+            ? (byte)count
+            : throw new FormatException("An instruction's combined stack count exceeds 255 bytes.");
+    }
+
+    // One nonfixed count can be combined with fixed contributions.
     private static IsaStateWidth CombineWidth(IsaStateWidth first, IsaStateWidth second) => (first, second) switch
     {
-        (IsaStateWidth.Fixed, _) or (IsaStateWidth.Postbyte, IsaStateWidth.Postbyte) => second,
+        (IsaStateWidth.Fixed, _) => second,
         (_, IsaStateWidth.Fixed) => first,
-        _ => throw new FormatException("An instruction's effects cannot combine two mode-dependent counts in one direction.")
+        _ => throw new FormatException("An instruction's effects cannot combine two nonfixed stack counts in one direction.")
     };
 }

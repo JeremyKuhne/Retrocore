@@ -674,9 +674,9 @@ internal sealed class AnalysisEngine
             // Indirect stores read their pointer; their eventual write address requires register/RAM state.
             AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);
         }
-        else if (form.Role == OperandRole.Memory && (instruction.RelativeTarget is not null || instruction.DirectTarget is null))
+        else if (form.Role == OperandRole.Memory && (form.RelativeField > 0 || instruction.DirectTarget is null))
         {
-            // A direct jump, call or absolute branch's address is its target, recorded above.
+            // A direct target is already recorded, but a separate leading memory operand still names a cell.
             DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
             {
                 MemoryAccess.Write => DisassemblyReferenceKind.Write,

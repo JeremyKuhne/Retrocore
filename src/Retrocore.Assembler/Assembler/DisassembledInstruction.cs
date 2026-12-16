@@ -401,7 +401,7 @@ public readonly struct DisassembledInstruction
         OperandForm form = Form;
         int relative = form.RelativeField;
         if (relative < 0) { return RelativeTarget ?? AbsoluteTarget() ?? Encoding.FixedTarget; }
-        if (form.Role == OperandRole.Pointer) { return null; }
+        if (relative == 0 && form.Role == OperandRole.Pointer) { return null; }
 
         uint address = Field(relative);
         return form.AddressBank switch

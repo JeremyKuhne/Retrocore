@@ -104,8 +104,14 @@ which of these it is.
 | Pairs of bytes that are addresses inside the program, read with `lda Table,x` | A table of addresses: each address is code | the table as `data`, and each address in `entries` |
 | Code that pushes two bytes and then does `rts` | A jump through the stack: the address pushed, plus 1, is code | that address in `entries` |
 | A `jsr` to a routine that never returns (it ends in `jmp` to the Monitor or reboots) | The bytes after the `jsr` are not code | the routine's address in `noReturn` |
-| A `jsr` followed by bytes the routine reads with `pla` | Inline data after the call | `inline` with the count, or `"zero"` for text ending in `$00` |
+| A `jsr` to a routine that starts with `pla` twice (it takes its return address to read the bytes after the call) | Inline data after each call to it | `inline`, keyed by **the routine's** address, with the count, or `"zero"` for text ending in `$00` |
 | Valid-looking instructions that nothing jumps to | Possibly code reached from outside | one attempt as an `entries` address |
+
+Watch for one case the list can't show you: text placed right after a `jsr` is often disassembled as nonsense
+instructions (odd branches, `brk`s) running up to the first range in the list. If a routine starts with two `pla`s,
+look at the bytes after each `jsr` to it.
+
+`noReturn` and `inline` are keyed by the address of the routine called, never by the `jsr`'s own address.
 
 Write the hints file, `<Name>.hints.json`. Every address is a string with `$`, and a `data` range's `end` is its
 last byte, as the disassembler's list gives it:
@@ -128,6 +134,8 @@ dotnet "$RC" --disassemble original.bin raw.asm --origin '$0800' --machine iiplu
 ```
 
 - If it prints **"It does not assemble to the same bytes"**, the hint you added last is wrong. Remove it.
+- If `raw.asm` did not change at all, the disassembler did not use the hint: check its address against the table's
+  "Write in the hints file" column. That does not count as an attempt.
 - A range you have tried twice without success: leave it. In step 5 you mark it as rule 5 says.
 - Stop this step when every range is either explained in the hints or has had its two attempts. Record each range
   and what you decided in `NOTES.md`.
@@ -157,7 +165,8 @@ Edit the top of `<Name>.asm`:
    directly under the includes; step 7 says how to document them. Leave the equates under
    `; Not named by the sources.` where they are: you name them in step 5.
 
-Now run the check for the first time:
+Now run the check for the first time. Here and in every later step, use your own origin from `NOTES.md` where the
+commands say `$0800`:
 
 ```bash
 dotnet "$RC" --check-disassembly <Name>.asm original.bin --origin '$0800'
@@ -216,11 +225,15 @@ grep -n "^KEY_" src/Retrocore.Machines.Apple2/Roms/System/IIeEquates.asm
 
 Define a constant only where the SDK has none, at the top under the includes, with a `;;` comment. For example:
 
-- a key the SDK does not name, written as the character it is: `KEY_QUIT = 'Q' | $80`;
+- a key the SDK does not name, written as the character it is: `KEY_QUIT = 'Q' | $80` (a value you can read as a
+  character is a fact, not an inference: `'1' | $80` is $B1);
 - codes passed to a routine, such as message numbers: `TEXT_TITLE = 0`;
 - screen rows and columns, counts, sizes, masks, opcodes the program checks for: `JMP_OPCODE = $4C`.
 
 Leave plain arithmetic as numbers: `0` to clear, `1` to step, shift counts. Run the check after each group.
+
+Write a table of addresses with `.word`, not as byte pairs: `.word ChooseBeep-1, ChooseClear-1` for one pushed
+and entered with `rts`, `.word Name` otherwise.
 
 ## Step 7: Document
 

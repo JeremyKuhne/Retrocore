@@ -115,14 +115,14 @@ Jeremy's rule: nothing ported may need a change to Retrocore's MIT license. Each
 4. **The devices at the hardware level.** The disk controller is the Diablo's bits under the disk tasks' microcode;
    the display is its FIFO and timing under the display tasks'; the Ethernet is its FIFO and state machine under the
    Ethernet task's. Nothing traps an OS call or a disk command block.
-5. **The microcode from SDK sources, early.** The microcode is the machine, so the SDK's source of ROM0 is needed
-   before the machine runs at all, not in a late phase as with the Adam's and the TI-99's ROMs. Phase 2 builds a
-   microassembler, ROM0's source and the sources of the PROMs the engine reads (the constants, the emulator's
-   dispatch, task priority, the ALU and the 2K ROM's bank control), and from phase 3 the machine runs only what
-   those build, with the logic PROMs below modelled in code; the dumps check them. Until phase 4 gives ROM1 its source, the machine runs the 1K ROM configuration
-   (ROM0 and the RAM), and the 2K ROM becomes its default then. The Ethernet PROMs are logic the machine models in
-   code, as ContrAlto does, until phase 5 gives them sources, and the display, memory and 3K RAM PROMs until phase 6,
-   so no phase needs a dump to run.
+5. **The microcode from SDK sources, early.** The microcode is the machine, so the SDK's source of ROM0 is needed before
+   the machine runs at all, not in a late phase as with the Adam's and the TI-99's ROMs. Phase 2 builds a
+   microassembler, ROM0's source and the sources of the PROMs the engine reads (the constants, the emulator's dispatch,
+   task priority, the ALU and the 2K ROM's bank control), and from phase 3 the machine runs only what those build, with
+   the logic PROMs below modelled in code; the dumps check them. Until phase 4 gives ROM1 its source, the machine runs
+   the 1K ROM configuration (ROM0 and the RAM), and the 2K ROM becomes its default then. The Ethernet PROMs are logic
+   the machine models in code, as ContrAlto does, until phase 5 gives them sources, and the display, memory and 3K RAM
+   PROMs until phase 6, so no phase needs a dump to run.
    - **The microassembler.** Mu, Xerox's microassembler, has its own notation: a statement is the microinstruction's
      operations (`L<- MD`, `T<- 177400`, `MAR<- L<- DASTART+1`), its functions (`TASK`, `BUS=0`) and its successor
      (`:label`), with `!` predefinitions that place dispatch targets at aligned addresses and `$` symbols for

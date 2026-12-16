@@ -80,6 +80,29 @@ public static class Trs80DiskImage
         return dmk ? (DmkFormat.Read(image), "DMK") : (KayproFormat.Read(image), "IMG");
     }
 
+    /// <summary>
+    ///  Reads a Coleco Adam disk image: IMD or DMK by its extension or signature, and a raw image
+    ///  (<see cref="AdamDiskFormat"/>) otherwise, as a <c>.dsk</c> file is.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <param name="extension">The file's extension, such as <c>.dsk</c>.</param>
+    /// <returns>The disk and its format's name, <c>ADAM</c>, <c>IMD</c> or <c>DMK</c>.</returns>
+    /// <exception cref="InvalidDataException">The image is not in the format it appears to be.</exception>
+    public static (FloppyDisk Disk, string Format) ReadAdam(ReadOnlySpan<byte> image, string? extension)
+    {
+        if (string.Equals(extension, ".imd", StringComparison.OrdinalIgnoreCase) || ImdFormat.IsImd(image))
+        {
+            return (ImdFormat.Read(image), "IMD");
+        }
+
+        bool dmk = string.Equals(extension, ".dmk", StringComparison.OrdinalIgnoreCase)
+            || (!AdamDiskFormat.IsImage(image.Length)
+                && DmkFormat.IsDmk(image)
+                && DmkFormat.ImageLength(image) == image.Length);
+
+        return dmk ? (DmkFormat.Read(image), "DMK") : (AdamDiskFormat.Read(image), AdamDiskFormat.Name);
+    }
+
     // IMD has a signature, Teledisk one with a CRC, JV3 a table whose sectors fit the file, and DMK a header whose
     // tracks are the whole file. JV1 is any whole number of 256-byte sectors, a last track cut short included. A DMK
     // image with more after its tracks comes last, as JV1's sector data can pass for its loose header.

@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -211,7 +212,7 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   None yet: the Data Pack drives and the disk drives come later, and the cartridge goes in at launch.
+    ///   The Data Pack drives and the disk drive, where the Adam has them; the cartridge goes in at launch.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
@@ -232,6 +233,15 @@ internal sealed partial class AdamDebugTarget
                     ?? throw new ArgumentException("writeProtected is required.");
 
                 drive.SetWriteProtected(locked);
+                break;
+            case (FloppyDrive drive, "insert"):
+                FloppyMedia.Insert(drive, args.String("path") ?? throw new ArgumentException("path is required."), FloppyFamily.Adam);
+                break;
+            case (FloppyDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (FloppyDrive drive, "writeProtect"):
+                drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");

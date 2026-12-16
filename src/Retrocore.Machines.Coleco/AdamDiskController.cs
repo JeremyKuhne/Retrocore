@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.M6800;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Machines.Coleco;
@@ -41,6 +42,7 @@ public sealed class AdamDiskController
             SectorLayout = (FirstId: AdamDiskFormat.FirstIdByte, Pitch: AdamDiskFormat.SectorPitch)
         };
 
+        Drive = new(Chip, drive: 0, DriveInfo(second));
         _pins = new(Chip, net, node, second);
         Processor = new(new AdamDiskBus(rom, Chip), _pins, rom: []);
         Reset();
@@ -57,6 +59,11 @@ public sealed class AdamDiskController
     public WesternDigitalFloppyDiskController Chip { get; }
 
     /// <summary>
+    ///  Gets the drive, the device a disk goes in.
+    /// </summary>
+    public FloppyDrive Drive { get; }
+
+    /// <summary>
     ///  Gets the disk in the drive, if any.
     /// </summary>
     public FloppyDisk? Disk => Chip.Disk(0);
@@ -66,6 +73,18 @@ public sealed class AdamDiskController
     /// </summary>
     /// <param name="disk">The disk, or <see langword="null"/>.</param>
     public void Insert(FloppyDisk? disk) => Chip.Insert(0, disk);
+
+    private static DeviceInfo DriveInfo(bool second) => new()
+    {
+        Name = second ? "Disk drive 2" : "Disk drive 1",
+        Description = "5¼-inch single-sided double-density floppy drive on ADAMnet, 160K",
+        Controller = $"Its own 6801 and WD2793, ADAMnet device {(second ? 5 : 4)}",
+        Formats = ["dsk", "imd", "dmk"],
+        SaveFormats = ["dsk", "imd", "dmk"],
+        Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
+        Tracks = AdamDiskFormat.Tracks,
+        Sides = 1
+    };
 
     /// <summary>
     ///  Resets the 6801, which reads mode 2 from port 2. The WD2793 is left as it is: MAME also resets it, and the

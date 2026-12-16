@@ -437,7 +437,7 @@ internal static class MachineCatalog
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["lisa"] = new(["image", "dc42"], [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
-        ["adam"] = new([], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
+        ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.

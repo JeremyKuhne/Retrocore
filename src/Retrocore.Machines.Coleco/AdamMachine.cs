@@ -51,6 +51,9 @@ public sealed class AdamMachine
         Bus = new(roms);
         Processor = new(Bus);
         Bus.Reset(game: false);
+        List<IDevice> devices = [.. Bus.DataPack?.Drives ?? []];
+        if (Bus.Disk is { } disk) { devices.Add(disk.Drive); }
+        Devices = devices;
 
         // As on the ColecoVision, the video display processor starts a Z80 clock on, where MAME's does.
         Bus.Video.Run(ColecoTiming.VideoClocksPerCycle);
@@ -73,9 +76,9 @@ public sealed class AdamMachine
     public bool BusRequests { get; set; } = true;
 
     /// <summary>
-    ///  Gets the devices that take media: the Data Pack drives, where the Adam has the drive.
+    ///  Gets the devices that take media: the Data Pack drives and the disk drive, where the Adam has them.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices => Bus.DataPack?.Drives ?? (IReadOnlyList<IDevice>)[];
+    public IReadOnlyList<IDevice> Devices { get; }
 
     /// <summary>
     ///  Gets the last T-state.

@@ -9,7 +9,7 @@ using Retrocore.Media.Trs80;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Puts TRS-80, Color Computer and Kaypro disk images in their drives, recording where each came from so it saves
+///  Puts TRS-80, Color Computer, Kaypro and Coleco Adam disk images in their drives, recording where each came from so it saves
 ///  back.
 /// </summary>
 internal static class FloppyMedia
@@ -22,7 +22,7 @@ internal static class FloppyMedia
     /// <param name="path">The image's path.</param>
     /// <param name="family">
     ///  Whose drive it is: a TRS-80's reads JV1, JV3, DMK, IMD and Teledisk, a Color Computer's JVC and DMK, and a
-    ///  Kaypro's raw images, IMD and DMK.
+    ///  Kaypro's and an Adam's raw images, IMD and DMK.
     /// </param>
     internal static void Insert(FloppyDrive drive, string path, FloppyFamily family)
     {
@@ -33,6 +33,7 @@ internal static class FloppyMedia
         {
             FloppyFamily.Coco => Trs80DiskImage.ReadCoco(bytes, extension),
             FloppyFamily.Kaypro => Trs80DiskImage.ReadKaypro(bytes, extension),
+            FloppyFamily.Adam => Trs80DiskImage.ReadAdam(bytes, extension),
             _ => Trs80DiskImage.Read(bytes, extension)
         };
 

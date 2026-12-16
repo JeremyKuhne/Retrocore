@@ -125,8 +125,8 @@ public sealed class AdamDebugTargetTests
     }
 
     /// <summary>
-    ///  Creates a folder of synthetic dumps by MAME's names, in its <c>adam</c>, <c>adam_kb</c> and <c>adam_ddp</c>
-    ///  folders: OS7 starts with <c>$0F</c>, SmartWriter starts <c>$51</c> and spins at <c>$0001</c>, EOS's first half ends <c>$E3</c>
+    ///  Creates a folder of synthetic dumps by MAME's names, in its <c>adam</c>, <c>adam_kb</c>, <c>adam_ddp</c> and
+    ///  <c>adam_fdc</c> folders: OS7 starts with <c>$0F</c>, SmartWriter starts <c>$51</c> and spins at <c>$0001</c>, EOS's first half ends <c>$E3</c>
     ///  and its second starts <c>$E2</c>, and the 6801s spin.
     /// </summary>
     /// <returns>The folder, for the caller to delete.</returns>
@@ -160,6 +160,15 @@ public sealed class AdamDebugTargetTests
         File.WriteAllBytes(Path.Join(keyboard, "keyboard.u2"), microcontroller);
         string dataPack = Directory.CreateDirectory(Path.Join(folder, "adam_ddp")).FullName;
         File.WriteAllBytes(Path.Join(dataPack, "tape rev a 8865.u24"), microcontroller);
+
+        // The disk drive's firmware: a loop at $8000, which its reset vector names.
+        byte[] disk = new byte[AdamRoms.DiskSize];
+        disk[0] = 0x20;
+        disk[1] = 0xFE;
+        disk[^2] = 0x80;
+        disk[^1] = 0x00;
+        string fdc = Directory.CreateDirectory(Path.Join(folder, "adam_fdc")).FullName;
+        File.WriteAllBytes(Path.Join(fdc, "adam disk u10 ad 31 rev a 09-27-84.u10"), disk);
         return folder;
     }
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Lisa;
@@ -24,6 +25,9 @@ internal sealed partial class LisaDebugTarget
 
     // Sun Remarketing's floppy disk controller ROM for its 800K upgrade, which MAME has no set for.
     private const string SunFloppyRom = "341-8003-b";
+
+    // Where the floppy disk controller's ROM is in its 6504's space.
+    private const int FloppyRomOrigin = 0x1000;
     private static readonly string[] s_folders = ["lisa2", "lisa2fdc", "lisavideo", "sun800k"];
 
     // The machine's variable and its folder in the cache, as its tests use them.
@@ -46,11 +50,12 @@ internal sealed partial class LisaDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are dumps, MAME's and Sun's, in <c>romDirectory</c>, <c>RETROCORE_LISA_ROMS</c> or the cache's
-    ///   <c>lisa-roms/extract</c> folder, each chip in the folder or its <c>lisa2</c>, <c>lisa2fdc</c> or
-    ///   <c>lisavideo</c> folder, and Sun's ROM in the folder or its <c>sun800k</c> folder. The SDK's source of the
-    ///   boot ROM maps the dump's code (<see cref="AddSdkModules"/>). The SDK has sources of every chip but the COP421
-    ///   firmware, so <c>roms: sdk</c> is refused, and the launch fails without the dumps.
+    ///   <c>roms</c> chooses the ROMs as <see cref="LaunchRoms"/> says: the dumps, MAME's and Sun's, in
+    ///   <c>romDirectory</c>, <c>RETROCORE_LISA_ROMS</c> or the cache's <c>lisa-roms/extract</c> folder, each chip in
+    ///   the folder or its <c>lisa2</c>, <c>lisa2fdc</c> or <c>lisavideo</c> folder, and Sun's ROM in the folder or
+    ///   its <c>sun800k</c> folder; or every chip built from the SDK's sources, in <c>sdkRoms</c> or the host's SDK
+    ///   (<see cref="SourceFolder"/>). The SDK's source of the boot ROM maps the dump's code
+    ///   (<see cref="AddSdkModules"/>).
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -58,12 +63,6 @@ internal sealed partial class LisaDebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static LisaDebugTarget Launch(JsonObject args)
     {
-        if (args.String("roms") == "sdk")
-        {
-            throw new ArgumentException(
-                $"The SDK has no source for the Lisa's COP421 firmware; it needs {RomsNeeded}.");
-        }
-
         bool doubleSided = (args.String("floppyDrive") ?? "400K") switch
         {
             "400K" => false,
@@ -72,13 +71,13 @@ internal sealed partial class LisaDebugTarget
         };
 
         string needed = doubleSided ? $"{RomsNeeded}, and Sun Remarketing's {SunFloppyRom}" : RomsNeeded;
-        (LisaMachine machine, string? _) = LaunchRoms.Choose(
+        string sources = SourceFolder(args.FullPath("sdkRoms"));
+        (LisaMachine machine, string? dumps) = LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
             directory => LaunchRoms.Load(() => Build(directory, doubleSided), needed),
-            () => throw new ArgumentException(
-                $"The Lisa needs {needed}: set romDirectory or {RomVariable}."));
+            () => BuildFromSources(sources, doubleSided));
 
         bool ready = (args.String("serialLines") ?? "ready") switch
         {
@@ -89,7 +88,7 @@ internal sealed partial class LisaDebugTarget
 
         machine.Bus.SerialA.FarEndReady = ready;
         machine.Bus.SerialB.FarEndReady = ready;
-        LisaDebugTarget target = new(machine);
+        LisaDebugTarget target = new(machine) { BuiltRoms = dumps is null };
         string?[] disks = args.ImagePaths("disks", "LisaOS.image");
         if (disks.Length > 1) { throw new ArgumentException("The Lisa 2 has one floppy drive."); }
         if (disks.Length == 1 && disks[0] is { } disk)
@@ -215,6 +214,40 @@ internal sealed partial class LisaDebugTarget
 
         machine.Bus.Floppy.Drive.IsDoubleSided = doubleSided;
         return machine;
+    }
+
+    // Builds every chip from the SDK's sources in a folder. The 800K drive comes with Sun's floppy disk controller ROM.
+    private static LisaMachine BuildFromSources(string folder, bool doubleSided)
+    {
+        LisaMachine machine = new(
+            Assemble(folder, "BootRom.asm", BootRomOrigin, LisaBus.BootRomSize),
+            Assemble(folder, "VideoStateProm.asm", 0, LisaVideo.StatePromSize),
+            Assemble(folder, "CopRom.asm", 0, LisaCops.RomSize),
+            Assemble(
+                folder,
+                doubleSided ? "SunFloppyRom.asm" : "FloppyRom.asm",
+                FloppyRomOrigin,
+                LisaFloppyController.RomSize),
+            Assemble(folder, "FloppyStateProm.asm", 0, LisaFloppyController.StatePromSize));
+
+        machine.Bus.Floppy.Drive.IsDoubleSided = doubleSided;
+        return machine;
+    }
+
+    // A chip built from its source in the folder.
+    private static byte[] Assemble(string folder, string file, int origin, int size)
+    {
+        string path = Path.Join(folder, file);
+        if (!File.Exists(path))
+        {
+            throw new ArgumentException($"The Lisa's SDK source {file} is missing from {folder}: set sdkRoms or roms.");
+        }
+
+        AssemblyResult result = AssembleChip(path, origin, size);
+        return result.Success
+            ? result.Sections[0].Bytes.ToArray()
+            : throw new ArgumentException(
+                $"The Lisa's SDK source {file} does not assemble: {result.Diagnostics[0].Message}");
     }
 
     // A chip's dump, in the folder or one of its sets' folders.

@@ -196,20 +196,56 @@ public sealed class LisaDebugTargetTests
     }
 
     /// <summary>
-    ///  The SDK has a source of the boot ROM only, so a launch without the dumps fails, saying what it needs.
+    ///  <c>roms: dumps</c> without the dumps fails, saying what it needs.
     /// </summary>
-    /// <param name="roms">The launch's roms option.</param>
     [TestMethod]
-    [DataRow("sdk")]
-    [DataRow("dumps")]
-    public void LaunchNeedsTheDumps(string roms)
+    public void LaunchNeedsTheDumps()
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-lisa-").FullName;
         try
         {
-            Action launch = () => LisaDebugTarget.Launch(new JsonObject { ["roms"] = roms, ["romDirectory"] = folder });
-            launch.Should().Throw<ArgumentException>()
-                .WithMessage(roms == "sdk" ? "*no source for the Lisa's COP421*" : "*missing*lisa2*");
+            JsonObject args = new() { ["roms"] = "dumps", ["romDirectory"] = folder };
+            Action launch = () => LisaDebugTarget.Launch(args);
+            launch.Should().Throw<ArgumentException>().WithMessage("*missing*lisa2*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  <c>roms: sdk</c> builds every chip from the SDK's sources, Sun's floppy disk controller ROM for the 800K
+    ///  drive, and the COP's firmware turns the power on: the launch stops at the boot ROM's reset entry.
+    /// </summary>
+    /// <param name="drive">The launch's floppyDrive.</param>
+    [TestMethod]
+    [DataRow("400K")]
+    [DataRow("800K")]
+    public void LaunchBuildsEveryChipFromTheSdk(string drive)
+    {
+        JsonObject args = new() { ["roms"] = "sdk", ["floppyDrive"] = drive };
+        LisaDebugTarget target = LisaDebugTarget.Launch(args);
+        target.ProgramCounter.Should().Be(0xFE00F6u);
+        string source = Path.Join(LisaDebugTarget.SourceFolder(directory: null), "BootRom.asm");
+        ReadOnlySpan<byte> built = LisaDebugTarget.AssembleBootRom(source).Sections[0].Bytes.Span;
+        target.Machine.Bus.BootRom.SequenceEqual(built).Should().BeTrue();
+        target.Machine.Bus.Floppy.Drive.IsDoubleSided.Should().Be(drive == "800K");
+        target.Hardware().Single(row => row.Id == "rom").Description.Should().StartWith("The SDK's build");
+    }
+
+    /// <summary>
+    ///  <c>roms: sdk</c> with an <c>sdkRoms</c> folder that lacks the sources names the first that is missing.
+    /// </summary>
+    [TestMethod]
+    public void LaunchNamesAMissingSource()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-lisa-").FullName;
+        try
+        {
+            JsonObject args = new() { ["roms"] = "sdk", ["sdkRoms"] = folder };
+            Action launch = () => LisaDebugTarget.Launch(args);
+            launch.Should().Throw<ArgumentException>().WithMessage("*BootRom.asm is missing*");
         }
         finally
         {

@@ -34,10 +34,11 @@ public sealed class LisaChipSourceTests
     [DataRow("FloppyStateProm.asm", LisaFloppyController.StatePromSize, "3159EC9BC298ED8D724ECD3A349267CABD88F9761AA8A1DE87670A7424C9D1D0")]
     [DataRow("FloppyRom.asm", LisaFloppyController.RomSize, "F7E6B15F7CA95DDEFDE8FC0854C84734802916F9BFFF1ED420A4F9A2BF106DC4")]
     [DataRow("SunFloppyRom.asm", LisaFloppyController.RomSize, "7B33BF26CC03143D9BE6233B090B4808909024DCC5046C72DB9350B1A2C8F706")]
+    [DataRow("CopRom.asm", LisaCops.RomSize, "7F110562335625AE36D2CB4E1B9564F564EED9D2B169A2CDA8DB8A5B7ABEA034")]
     public void SourceMatchesItsDigest(string file, int size, string expectedHash)
     {
         AssemblyResult result = LisaDebugTarget.AssembleChip(SourcePath(file), Origin(file), size);
-        result.Diagnostics.Should().BeEmpty();
+        result.Diagnostics.Select(d => $"{d.Location?.Path}({d.Location?.Line}): {d.Message}").Should().BeEmpty();
         ReadOnlySpan<byte> bytes = result.Sections[0].Bytes.Span;
         bytes.Length.Should().Be(size);
         Convert.ToHexString(SHA256.HashData(bytes)).Should().Be(expectedHash);
@@ -55,6 +56,7 @@ public sealed class LisaChipSourceTests
     [DataRow("FloppyStateProm.asm", LisaFloppyController.StatePromSize, "lisa2", "341-0172-a")]
     [DataRow("FloppyRom.asm", LisaFloppyController.RomSize, "lisa2fdc", "341-0290-b")]
     [DataRow("SunFloppyRom.asm", LisaFloppyController.RomSize, "sun800k", "341-8003-b")]
+    [DataRow("CopRom.asm", LisaCops.RomSize, "lisa2", "341-0064a.u9f")]
     public void SourceMatchesTheDump(string file, int size, string set, string chip)
     {
         byte[] expected = LisaVideoProms.Load(set, chip);

@@ -31,15 +31,18 @@ internal static class DisassemblyExporter
         using ValueStringBuilder native = new(Disassembler.InstructionTextBufferSize, CultureInfo.InvariantCulture);
         char[] operandBuffer = new char[Disassembler.InstructionTextBufferSize];
         Dictionary<uint, string> symbols = result.SymbolMap;
+        AssemblySymbols nativeSymbols = new(symbols.Count);
         Dictionary<uint, string> comments = result.CommentMap;
         ReadOnlySpan<DisassembledInstruction> instructions = result.InstructionSpan;
         source.Append($".cpu {codes.Name}\n");
         long endAddress = result.Origin + (long)result.Image.Length;
         string digits = $"X{codes.AddressDigits}";
+        string absolutePrefix = codes.Description.AngleWidths ? ">" : "a:";
 
         // Outside-image symbols need equates; labels are emitted only when their actual image bytes are visited.
         foreach (KeyValuePair<uint, string> pair in symbols.OrderBy(pair => pair.Key))
         {
+            nativeSymbols.SetValue(pair.Value, pair.Key);
             if (pair.Key >= result.Origin && pair.Key < endAddress) { continue; }
             source.Append($"{pair.Value} = ${pair.Key.ToString(digits, CultureInfo.InvariantCulture)}\n");
         }
@@ -80,23 +83,9 @@ internal static class DisassemblyExporter
 
                 ReadOnlySpan<char> text = formatted[..length];
                 native.Clear();
-                // A displacement is stored as a sign-extended word but written as a signed expression.
-                long value = instruction.Form.FieldCount != 0 && instruction.Form.Field(0) == OperandFieldKind.Displacement8
-                    ? (short)instruction.Operand : instruction.Operand;
-
-                bool widthPending = NeedsAbsolutePrefix(in instruction, codes, value);
                 int position = 0;
                 while (position < text.Length)
                 {
-                    if (widthPending && text[position] == ' ')
-                    {
-                        // The assembler would shorten a low-valued operand; > or a: keeps the wide encoding.
-                        native.Append(codes.Description.AngleWidths ? " >" : " a:");
-                        widthPending = false;
-                        position++;
-                        continue;
-                    }
-
                     // A numeric immediate or register offset is not evidence of an address reference.
                     if (text[position] != '$' || IsValue(in instruction, codes))
                     {
@@ -144,14 +133,26 @@ internal static class DisassemblyExporter
 
                 ReadOnlySpan<char> nativeLine = native.AsSpan();
                 int separator = nativeLine.IndexOf(' ');
-                ReadOnlySpan<char> operand = separator < 0 ? [] : nativeLine[(separator + 1)..];
-                if (operand.Length > operandBuffer.Length) { Array.Resize(ref operandBuffer, operand.Length); }
-                operand.CopyTo(operandBuffer);
+                int operandStart = separator < 0 ? nativeLine.Length : separator + 1;
+                ReadOnlySpan<char> operand = nativeLine[operandStart..];
+                int capacity = absolutePrefix.Length + operand.Length;
+                if (capacity > operandBuffer.Length) { Array.Resize(ref operandBuffer, capacity); }
+                operand.CopyTo(operandBuffer.AsSpan(absolutePrefix.Length));
+                ReadOnlyMemory<char> candidate = operandBuffer.AsMemory(absolutePrefix.Length, operand.Length);
                 IsaEncoding encoding = instruction.Encoding;
-                if (AssemblyCompiler.MatchesExportedOperand(
-                    codes, matcher, encoding.Mnemonic, encoding.Form, value, operandBuffer.AsMemory(0, operand.Length)))
+                bool matches = AssemblyCompiler.MatchesExportedOperand(codes, matcher, encoding, candidate, nativeSymbols, (int)address);
+                if (!matches && !operand.IsEmpty && !codes.HasOpcodePatterns && instruction.Form.Narrow >= 0)
                 {
-                    source.Append(nativeLine);
+                    // Retry a wide instruction with the same explicit prefix that will be written to the source.
+                    absolutePrefix.AsSpan().CopyTo(operandBuffer);
+                    candidate = operandBuffer.AsMemory(0, capacity);
+                    matches = AssemblyCompiler.MatchesExportedOperand(codes, matcher, encoding, candidate, nativeSymbols, (int)address);
+                }
+
+                if (matches)
+                {
+                    source.Append(nativeLine[..operandStart]);
+                    source.Append(candidate.Span);
                     offset += instruction.Size;
                     emittedNative = true;
                 }
@@ -251,21 +252,6 @@ internal static class DisassemblyExporter
         }
 
         return true;
-    }
-
-    /// <summary>
-    ///  Checks whether an absolute instruction needs an explicit width because the assembler would shorten it.
-    /// </summary>
-    /// <param name="instruction">The decoded instruction.</param>
-    /// <param name="codes">The native assembler's canonical encoder.</param>
-    /// <param name="value">The numeric value written by the operand expression.</param>
-    /// <returns>Whether hex digit width alone would not keep the absolute encoding.</returns>
-    private static bool NeedsAbsolutePrefix(in DisassembledInstruction instruction, InstructionSet codes, long value)
-    {
-        OperandForm form = instruction.Form;
-        return form.Narrow >= 0
-            && AssemblyCompiler.FitsNarrowOperand(codes.Forms[form.Narrow], value)
-            && codes.Has(instruction.Encoding.Mnemonic, form.Narrow);
     }
 
     /// <summary>

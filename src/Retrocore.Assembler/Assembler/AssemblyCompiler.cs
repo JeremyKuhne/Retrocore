@@ -1240,23 +1240,25 @@ internal static partial class AssemblyCompiler
     }
 
     /// <summary>
-    ///  Checks which form the native assembler selects for an exported operand with a known value.
+    ///  Checks which form the native assembler selects from the exported syntax and layout expression.
     /// </summary>
     /// <param name="codes">The selected instruction set.</param>
     /// <param name="matcher">The set's operand matcher.</param>
-    /// <param name="mnemonic">The instruction's mnemonic.</param>
-    /// <param name="form">The decoded form.</param>
-    /// <param name="value">The numeric value written by the operand expression, used for width selection.</param>
+    /// <param name="encoding">The decoded encoding.</param>
     /// <param name="operand">The exported operand text.</param>
+    /// <param name="symbols">The final addresses of the exported labels and equates.</param>
+    /// <param name="address">The instruction's original address.</param>
     /// <returns>Whether native syntax selects the decoded form.</returns>
     internal static bool MatchesExportedOperand(
         InstructionSet codes,
         OperandFormMatcher matcher,
-        int mnemonic,
-        ushort form,
-        long value,
-        ReadOnlyMemory<char> operand)
+        IsaEncoding encoding,
+        ReadOnlyMemory<char> operand,
+        AssemblySymbols symbols,
+        int address)
     {
+        int mnemonic = encoding.Mnemonic;
+        int form = encoding.Form;
         if (!codes.HasOpcodePatterns && codes.Exclusion(mnemonic) is not null) { return false; }
 
         LayoutStatement statement = new(0, label: null, LayoutOperation.Instruction, operand) { Mnemonic = mnemonic };
@@ -1274,7 +1276,17 @@ internal static partial class AssemblyCompiler
 
         int wide = statement.Form;
         int narrow = codes.Forms[wide].Narrow;
-        return SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(codes.Forms[narrow], value), in statement) == form;
+        ReadOnlyMemory<char> expression = matcher.Expression(statement.EncodingOperand, wide);
+        try
+        {
+            return TryValue(expression, symbols, address, statement.Line, out long value)
+                && SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(codes.Forms[narrow], value), in statement) == form;
+        }
+        catch (AssemblyError)
+        {
+            // A layout error makes this spelling ineligible; the exporter keeps the original bytes instead.
+            return false;
+        }
     }
 
     /// <summary>
@@ -1429,13 +1441,7 @@ internal static partial class AssemblyCompiler
             : encoding;
     }
 
-    /// <summary>
-    ///  Gets whether the operand value allows the assembler to choose the narrow form.
-    /// </summary>
-    /// <param name="form">The narrow operand form.</param>
-    /// <param name="value">The numeric operand expression value.</param>
-    /// <returns>Whether the value fits the narrow width.</returns>
-    internal static bool FitsNarrowOperand(OperandForm form, long value) =>
+    private static bool FitsNarrowOperand(OperandForm form, long value) =>
         value >= 0 && value <= (1L << (form.Size * InstructionEncoding.BitsPerByte)) - 1;
 
     private static int SelectAddressForm(

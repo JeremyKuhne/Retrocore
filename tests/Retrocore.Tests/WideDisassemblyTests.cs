@@ -643,22 +643,27 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  Width selection uses the displacement's signed source value, not its stored unsigned bits.
+    ///  Exported width selection uses the actual scalar layout expression, not a decoded field's stored bits.
     /// </summary>
+    /// <param name="pattern">The syntax of both widths.</param>
+    /// <param name="field">The first field's narrow representation.</param>
     /// <param name="hex">The narrow instruction's bytes.</param>
     /// <param name="cpu">The instruction set, with or without a wide encoding.</param>
     /// <param name="line">The expected native text or raw bytes.</param>
     [TestMethod]
-    [DataRow("207F55", "Both", "OP +$7F,$55")]
-    [DataRow("208055", "Both", ".byte $20, $80, $55")]
-    [DataRow("208055", "NarrowOnly", "OP -$80,$55")]
-    public void ExportUsesSignedValueForWidthSelection(string hex, string cpu, string line)
+    [DataRow("{},{}", "disp8", "207F55", "Both", "OP +$7F,$55")]
+    [DataRow("{},{}", "disp8", "208055", "Both", ".byte $20, $80, $55")]
+    [DataRow("{},{}", "disp8", "208055", "NarrowOnly", "OP -$80,$55")]
+    [DataRow("{},{}", "byte", "203455", "NarrowOnly", "OP $34,$55")]
+    [DataRow("{}", "byte", "203455", "Both", ".byte $20, $34, $55")]
+    [DataRow("{}", "byte", "203455", "NarrowOnly", ".byte $20, $34, $55")]
+    public void ExportUsesLayoutExpressionForWidthSelection(string pattern, string field, string hex, string cpu, string line)
     {
-        IsaDescription description = IsaParser.Parse("""
+        IsaDescription description = IsaParser.Parse($$"""
             [isa]
             [forms]
-            Wide "{},{}" fields=word,byte
-            Narrow "{},{}" fields=disp8,byte narrow-of=Wide
+            Wide "{{pattern}}" fields=word,byte
+            Narrow "{{pattern}}" fields={{field}},byte narrow-of=Wide
             [Both]
             10 OP Wide
             20 OP Narrow

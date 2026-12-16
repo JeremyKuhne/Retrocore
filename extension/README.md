@@ -929,8 +929,14 @@ with each binary file's address and length (`--json` for a machine to read), and
 native source, or a plain file with `--origin`. It names what the program uses of
 the Monitor, firmware, BASIC and DOS by the SDK sources' names (`--machine` and
 `--dos` pick whose), takes a `--hints` file of entry points, data ranges, names
-and comments, and checks that the source assembles back to the same bytes. The
-`retrocore-disassembly` skill describes the whole process.
+and comments, and checks that the source assembles back to the same bytes
+(`--case lower` writes the instructions in lowercase). `Retrocore.Debug
+--check-disassembly source.asm original.bin --origin $0800` checks an edited
+source against the original and the disassembly standard: the bytes, the
+editor's lint, the `Keeps:` the static analysis cannot verify, and historical
+names not copied from the SDK, ending with `RESULT: PASS` or `RESULT: FAIL`. The
+`retrocore-disassembly` skill describes the whole process, step by step in its
+`Procedure.md`.
 
 Included and Merlin `PUT` files map to their own lines, code after `.org` or Merlin `ORG` maps to its CPU addresses, and scoped
 labels resolve as `scope::name` as well as by plain name. A relative file name

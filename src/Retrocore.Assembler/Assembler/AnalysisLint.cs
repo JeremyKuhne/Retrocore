@@ -275,8 +275,12 @@ internal sealed class AnalysisLint
         return lines;
     }
 
-    // The instruction sets the documented routines are in.
-    private static IEnumerable<InstructionSet> Sets(DocumentationSet documentation) => documentation.Topics
+    /// <summary>
+    ///  Gets the instruction sets a program's documented routines are written in, which the analyses run once each.
+    /// </summary>
+    /// <param name="documentation">The program's documentation.</param>
+    /// <returns>The instruction sets.</returns>
+    internal static IEnumerable<InstructionSet> Sets(DocumentationSet documentation) => documentation.Topics
         .Where(topic => topic.Kind == DocumentationKind.Routine && topic.Value is not null)
         .Select(topic => documentation.InstructionSetAt(topic.Path, topic.Line))
         .OfType<InstructionSet>()

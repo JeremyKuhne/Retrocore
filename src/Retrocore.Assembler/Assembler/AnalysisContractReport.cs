@@ -25,6 +25,12 @@ internal sealed record AnalysisContractReport(
     IReadOnlyDictionary<ushort, int> Conditions)
 {
     /// <summary>
+    ///  Gets the routines and entries with <c>Keeps:</c> items the analysis could not verify, each with how many and
+    ///  why: a sure change is a finding instead, so these are the promises it neither confirmed nor refuted.
+    /// </summary>
+    internal IReadOnlyList<string> UnverifiedKeeps { get; init; } = [];
+
+    /// <summary>
     ///  Gets the conditions that go one way in every routine the analysis followed through them, by address: true
     ///  for always taken, false for never.
     /// </summary>

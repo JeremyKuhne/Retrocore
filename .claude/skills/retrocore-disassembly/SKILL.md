@@ -17,6 +17,9 @@ Don't write scripts to read disks, decode sectors or disassemble. The debug host
 they already know the machine's names. Your work is the part they can't do: deciding what each piece of code is
 for, and saying so in names and `;;` documentation.
 
+[Procedure.md](Procedure.md) is the same work as numbered steps, each ending in a check, for an agent that should
+follow a fixed path; this file is the reference behind it. Both hold the standard below.
+
 ## The commands
 
 Build once, then run the host:
@@ -33,6 +36,7 @@ $host = "artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll"
 | Disassemble a file on a disk | `dotnet $host --disassemble --disk disk.dsk --file "NAME" out.asm` |
 | Disassemble a plain binary | `dotnet $host --disassemble in.bin out.asm --origin $0800` |
 | List a BASIC program as text | `--dos extract` it, then `dotnet $host --basic list out.bin --dialect applesoft` (or `integer`) |
+| Check an edited source | `dotnet $host --check-disassembly out.asm in.bin --origin $0800` (or `--disk disk.dsk --file "NAME"`) |
 
 - **Disk images:** the commands read `.dsk`, `.do`, `.po` (ProDOS sector order) and `.d13` (13 sectors) images, but not
   `.woz`.
@@ -70,7 +74,7 @@ The hints file is JSON. Each address is a string such as `"$0812"`, or a number:
 ```
 
 The output is a correct starting point, not a finished source. The generated labels are only addresses (`L_0905`,
-`D_0E50`), data is hex bytes, and the mnemonics are uppercase.
+`D_0E50`), data is hex bytes, and the mnemonics are uppercase unless `--case lower` is given.
 
 The assembled-byte comparison proves that the edited output reconstructs the same bytes; it does not prove that a
 routine name, side-effect description, or inferred entry-point contract is correct. Trace each claimed entry and
@@ -95,14 +99,37 @@ Then:
   `$03F0` up in `../Roms/System/IIeEquates.asm`.
 - **Data:** write text as `.byte "TEXT", $0D`, and tables with macros. Name the constants a table or message
   number stands for.
-- **Mnemonics:** use lowercase, as the SDK sources do.
-- **Documentation:** give every definition a `;;` block above it, and each routine `In:`, `Out:` and `Keeps:`,
+- **Mnemonics:** use lowercase, as the SDK sources do; `--case lower` writes them so.
+- **Documentation:** give every definition a `;;` block above it, and each routine `In:` and `Out:` as they apply,
   with links to the definitions it names. After editing comments, check them as the native-assembly skill says.
-- **Placement:** put a program from a System Master in `src/Retrocore.Machines.Apple2/Software/`. Add a test that
-  assembles it and pins its SHA-256, as `SystemMasterBasicTests.MasterCreateSourceMatchesThe1980Master` does for
-  `MasterCreate.asm`.
+- **Placement:** work in `artifacts/disassembly/<Name>/`, which git ignores, and include the SDK's equates as
+  `.include <Roms/Dos/Equates.asm>`. Only a program from a System Master moves into
+  `src/Retrocore.Machines.Apple2/Software/`, once the owner has reviewed it, with its includes made relative
+  (`../Roms/Dos/Equates.asm`) and a test that assembles it and pins its SHA-256, as
+  `SystemMasterBasicTests.MasterCreateSourceMatchesThe1980Master` does for `MasterCreate.asm`. Other programs stay
+  out of the repository.
+- **Hints:** keep the hints file beside the source as `<Name>.hints.json`, and commit it with a `Software/` program:
+  it records how the code was found. The source is what's maintained.
 - **Wording:** in the source and docs, say it assembles byte-identically to the original. Don't say it was
   disassembled or generated.
+
+## The standard
+
+The owner settled these (2026-12-16) for every disassembly, whoever makes it. `--check-disassembly` checks the first
+three mechanically.
+
+- **Done** is `RESULT: PASS` from `--check-disassembly` and the review questions at the end of
+  [Procedure.md](Procedure.md) answered. A source that passes with weak names is *correct but unfinished*, and says
+  so.
+- **`Keeps:`** goes only on a routine whose promise the static analysis verifies. The check fails a `Keeps:` it
+  refutes (in `LINT`, as `keeps`) and one it cannot verify (in `KEEPS`), as after a call it can't follow: remove
+  those rather than argue.
+- **Historical names** in a disassembly are copied exactly from the SDK definition of the same thing (or the
+  definition uses `Inherit:`); a disassembly never cites a document anew. The check's `ALSO` line compares each.
+- **Inferences** are written in `;;` prose as `Inferred from <evidence>: <claim>.`, never as an `In:`, `Out:` or
+  `Keeps:` fact. The check lists them under `INFERRED` for the reviewer.
+- **A range no code was found to reach**, after two hint attempts, stays as `.byte` under a `;;` block that says
+  `Not reached by any code found; purpose unknown.` and what was tried. The check lists them under `UNKNOWN`.
 
 ## Pitfalls
 

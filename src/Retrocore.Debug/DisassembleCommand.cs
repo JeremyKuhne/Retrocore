@@ -8,6 +8,7 @@ using Retrocore.Machines.Apple2;
 using Retrocore.Media;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Touki.Text;
 
 namespace Retrocore.Debug;
@@ -25,7 +26,8 @@ namespace Retrocore.Debug;
 ///   <c>3.3</c>) whose DOS does, where it runs in 48K; <c>--cpu</c> the instruction set, by default <c>Mos6502</c>
 ///   (another CPU's program, such as a Z80's with <c>--cpu Z80</c>, gets no machine's names, as with
 ///   <c>--machine none</c>, and a 68000's with <c>--cpu M68000</c> may sit anywhere below $1000000);
-///   and <c>--hints</c> a <see cref="DisassemblyHints"/> file.
+///   <c>--hints</c> a <see cref="DisassemblyHints"/> file; and <c>--case lower</c> writes a 6502 family program's
+///   mnemonics and registers in lowercase, as the SDK's sources are, rather than in capitals.
 ///  </para>
 ///  <para>
 ///   Code is found by following it from the program's first byte and the hints' entry points; bytes it never
@@ -39,7 +41,7 @@ internal static partial class DisassembleCommand
         Usage: --disassemble input.bin output.asm --origin $0800
                --disassemble --disk image.dsk --file "NAME" output.asm
         Options: --machine ii|iiplus|iie|iie-enhanced|none  --dos 3.3|3.3-1980|3.2|none  --cpu Mos6502|Z80|...
-                 --hints hints.json
+                 --hints hints.json  --case upper|lower
                  --sdk-roms directory (the SDK's ROM sources, by default those beside this host)
         """;
 
@@ -99,10 +101,17 @@ internal static partial class DisassembleCommand
             Apple2Model? model = Model(machineName);
             string dos = model is null ? "none" : options.GetValueOrDefault("--dos") ?? "3.3";
             DisassemblyHints hints = options.TryGetValue("--hints", out string? path) ? DisassemblyHints.Read(path) : new();
+            bool lowercase = options.GetValueOrDefault("--case") switch
+            {
+                null or "upper" => false,
+                "lower" => apple ? true : throw new ArgumentException("--case lower is for the 6502 family's programs."),
+                string other => throw new ArgumentException($"--case must be upper or lower, not {other}.")
+            };
+
             DisassemblyProgram program = new(image, origin, what, cpu, hints);
             string? roms = options.GetValueOrDefault("--sdk-roms");
             Dictionary<ushort, (string Name, string File)> machine = model is { } named ? MachineSymbols.For(named, dos, roms) : [];
-            return Disassemble(program, positional[^1], model, dos, machine);
+            return Disassemble(program, positional[^1], model, dos, machine, lowercase);
         }
         catch (Exception exception) when (Expected(exception))
         {
@@ -123,7 +132,8 @@ internal static partial class DisassembleCommand
         string output,
         Apple2Model? model,
         string dos,
-        Dictionary<ushort, (string Name, string File)> machine)
+        Dictionary<ushort, (string Name, string File)> machine,
+        bool lowercase)
     {
         // The first pass finds what the code refers to; only those of the machine's names go in the source.
         DisassemblyResult found = Disassembler.Analyze(program.Project(new Dictionary<uint, string>()));
@@ -179,11 +189,34 @@ internal static partial class DisassembleCommand
                     + (dos == "none" ? "." : $" and DOS {dos}."));
 
         string source = Arrange(result.ExportSource(), heading, files, hinted, scoped);
+        if (lowercase) { source = Lowercase(source); }
         File.WriteAllText(output, source);
         string? difference = Difference(source, output, program);
         Report(program, result, output, names.Count, difference);
         return difference is null ? 0 : 1;
     }
+
+    /// <summary>
+    ///  Writes a 6502 family source's instructions in lowercase: each mnemonic, the index registers after a comma, and
+    ///  the accumulator as an operand. Names and numbers keep their case.
+    /// </summary>
+    /// <param name="source">The source, its instructions in capitals.</param>
+    /// <returns>The source with its instructions in lowercase.</returns>
+    internal static string Lowercase(string source) => Instruction().Replace(source, match =>
+    {
+        string operand = IndexRegister().Replace(match.Groups["operand"].Value, index => index.Value.ToLowerInvariant());
+        if (operand.Trim() == "A") { operand = operand.Replace('A', 'a'); }
+        return match.Groups["indent"].Value + match.Groups["mnemonic"].Value.ToLowerInvariant() + operand + match.Groups["comment"].Value;
+    });
+
+    // An instruction line: its indentation, a mnemonic in capitals (BBR3 and the like with a bit number), its operand
+    // and its comment.
+    [GeneratedRegex(@"^(?<indent>[ \t]+)(?<mnemonic>[A-Z]{3}[0-7]?)(?<operand>(?:[ \t][^;\n]*)?)(?<comment>;[^\n]*)?$", RegexOptions.Multiline)]
+    private static partial Regex Instruction();
+
+    // An index register after the comma that ends an operand.
+    [GeneratedRegex(@",[XYS](?=\s*$)")]
+    private static partial Regex IndexRegister();
 
     // An address as the program's CPU writes it: four hex digits for a 16-bit CPU, six for the 68000.
     private static string Hex(DisassemblyProgram program, uint address) =>

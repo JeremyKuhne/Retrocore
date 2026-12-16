@@ -74,6 +74,12 @@ if (args.Length > 0 && args[0] == "--disassemble")
     return;
 }
 
+if (args.Length > 0 && args[0] == "--check-disassembly")
+{
+    Environment.ExitCode = CheckDisassemblyCommand.Run(args[1..]);
+    return;
+}
+
 if (args.Length > 0 && args[0] is "--boot-probe" or "--boot-state")
 {
     if (args.Length != 4)

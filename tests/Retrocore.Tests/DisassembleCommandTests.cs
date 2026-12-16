@@ -87,6 +87,42 @@ public sealed class DisassembleCommandTests
     }
 
     /// <summary>
+    ///  <c>--case lower</c> writes the instructions in lowercase, as the SDK's sources are, keeping the names' case,
+    ///  and the source still assembles back to the program's bytes.
+    /// </summary>
+    [TestMethod]
+    public void LowercaseKeepsNamesAndBytes()
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-disassemble-").FullName;
+        try
+        {
+            string input = Path.Join(directory, "print.bin");
+            string hints = Path.Join(directory, "hints.json");
+            string output = Path.Join(directory, "print.asm");
+            File.WriteAllBytes(input, s_program);
+            File.WriteAllText(hints, """
+                {
+                  "names": { "$0805": "PrintLoop", "$0810": "Message" },
+                  "data": [{ "start": "$0810", "end": "$0812" }]
+                }
+                """);
+
+            DisassembleCommand.Run([input, output, "--origin", "$0800", "--hints", hints, "--sdk-roms", s_inputs, "--case", "lower"])
+                .Should().Be(0);
+
+            string source = File.ReadAllText(output);
+            source.Should().Contain("jsr Home").And.Contain("jsr CharacterOut").And.Contain("lda Message,x").And.Contain("PrintLoop:");
+            source.Should().NotContain("JSR").And.NotContain("LDA");
+            DisassembleCommand.Lowercase("    ASL A\n    LDA (Pointer),Y\n    STA TABLE,X ; KEEP").Should()
+                .Be("    asl a\n    lda (Pointer),y\n    sta TABLE,x ; KEEP");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A Monitor routine in a family scope keeps its qualified name: the source calls it by that name and defines
     ///  it inside its scopes, each opened once, and assembles back to the program's bytes. A page-zero byte the
     ///  Monitor shares takes its shared name, not the name one routine gives it ($2E) or a value that equals it ($3A),

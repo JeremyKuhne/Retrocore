@@ -190,6 +190,38 @@ internal sealed partial class LanguageWorkspace
         return byFile;
     }
 
+    /// <summary>
+    ///  Gets every problem the editor shows for a root source on disk, the static analyses' included, by file, once
+    ///  the SDK's ROM sources are indexed, so links to their modules resolve. <c>--check-disassembly</c> reports them.
+    /// </summary>
+    /// <param name="root">The root's full path.</param>
+    /// <param name="cancellation">Stops the check.</param>
+    /// <returns>The analysis and its problems by file, the hints that fade inactive lines left out.</returns>
+    internal async Task<(SourceAnalysis Analysis, Dictionary<string, List<Diagnostic>> Problems)> CheckAsync(
+        string root,
+        CancellationToken cancellation)
+    {
+        await _sdk.Completion.WaitAsync(cancellation).ConfigureAwait(continueOnCapturedContext: false);
+
+        // The index is complete, so the documentation checks can run now rather than when SdkIndexed's continuation
+        // gets to them; nothing else is open here for it to check again.
+        _sdkIndexed = true;
+        SourceAnalysis analysis = SourceAnalysis.Assemble(root, OpenText);
+        Dictionary<string, List<Diagnostic>> problems = Diagnostics(analysis);
+        foreach ((string path, List<Diagnostic> found) in AnalysisDiagnostics(analysis, cancellation))
+        {
+            if (!problems.TryGetValue(path, out List<Diagnostic>? list)) { problems[path] = list = []; }
+            list.AddRange(found);
+        }
+
+        foreach (List<Diagnostic> list in problems.Values)
+        {
+            list.RemoveAll(diagnostic => diagnostic.IsUnnecessary && diagnostic.Severity == DiagnosticSeverity.Hint);
+        }
+
+        return (analysis, problems);
+    }
+
     // Code that uses a deprecated definition, here or in the SDK, gets a warning at each use.
     private IEnumerable<DocumentationDiagnostic> Deprecated(SourceAnalysis analysis)
     {

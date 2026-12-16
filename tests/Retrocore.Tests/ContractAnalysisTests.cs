@@ -1060,6 +1060,39 @@ public class ContractAnalysisTests
             new DocumentationResolver(documentation), model: "", new DebugRegisters(M6502Isa.Description), Symbol);
     }
 
+    /// <summary>
+    ///  A <c>Keeps:</c> the analysis can neither confirm nor refute, as after a call to a routine with no contract, is
+    ///  named in the report's unverified list, and one it confirms is not.
+    /// </summary>
+    [TestMethod]
+    public void UnverifiedKeepsNameTheirRoutines()
+    {
+        const string Source = """
+            ;; Calls code with no contract.
+            ;; Keeps: X
+            Unknown:
+                jsr $F000
+                rts
+
+            ;; Clears A.
+            ;; Keeps: X
+            Known:
+                lda #0
+                rts
+            """;
+
+        string path = Path.Join(AppContext.BaseDirectory, "ContractAnalysis.Unverified.asm");
+        AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
+            new AssemblySource(Source, path),
+            new AssemblyOptions("Mos6502", 0x1000, 0x100));
+
+        result.Diagnostics.Should().BeEmpty();
+        DocumentationSet documentation = DocumentationSet.Create([DocumentationParser.Parse(Source, path)], result);
+        AnalysisContractReport report = new AnalysisContracts(result, documentation, CpuCatalog.Get("Mos6502")).Check();
+        report.Findings.Should().BeEmpty();
+        report.UnverifiedKeeps.Should().ContainSingle().Which.Should().StartWith("Unknown ($1000): 1 of its Keeps: items");
+    }
+
     private static (List<string> Findings, int Checked, IReadOnlyList<string> Skipped) Check(
         string source, string cpu, MemoryMap? map = null)
     {

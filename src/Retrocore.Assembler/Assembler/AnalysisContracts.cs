@@ -259,6 +259,7 @@ internal sealed partial class AnalysisContracts
         _engine.Cancellation = Cancellation;
         List<AnalysisContractFinding> findings = [];
         List<string> skipped = [];
+        List<string> unverifiedKeeps = [];
         int count = 0;
         int unverified = 0;
         IsaDescription description = _set.Description;
@@ -273,18 +274,41 @@ internal sealed partial class AnalysisContracts
             // a finding, unless the entry keeps it with the values each of its callers passes.
             if (address != contract.Address)
             {
-                if (summary is { Returns: true }) { unverified += CheckEntry(address, contract, summary, findings); }
+                if (summary is { Returns: true })
+                {
+                    int notVerified = CheckEntry(address, contract, summary, findings);
+                    unverified += notVerified;
+                    if (notVerified != 0)
+                    {
+                        unverifiedKeeps.Add($"{contract.Topic.Name}'s entry at ${address:X4}: {notVerified} of its Keeps: items, "
+                            + $"as {summary.Incomplete ?? "a value at a return is unknown"}");
+                    }
+                }
+
                 continue;
             }
 
             if (summary is not { Returns: true })
             {
                 skipped.Add($"{contract.Topic.Name} (${address:X4}): {summary?.Incomplete ?? "it never returns"}");
+                if (contract.KeepItems.Count != 0)
+                {
+                    unverifiedKeeps.Add($"{contract.Topic.Name} (${address:X4}): all {contract.KeepItems.Count} of its Keeps: items, "
+                        + $"as {summary?.Incomplete ?? "it never returns"}");
+                }
+
                 continue;
             }
 
             // A routine followed only in part may change on a path not followed what no path followed changes.
-            unverified += CheckKeeps(contract, summary, findings);
+            int notKnown = CheckKeeps(contract, summary, findings);
+            unverified += notKnown;
+            if (notKnown != 0)
+            {
+                unverifiedKeeps.Add($"{contract.Topic.Name} (${address:X4}): {notKnown} of its Keeps: items, "
+                    + $"as {summary.Incomplete ?? "a value at a return is unknown"}");
+            }
+
             if (summary.Incomplete is not null)
             {
                 skipped.Add($"{contract.Topic.Name} (${address:X4}): followed in part, as {summary.Incomplete}");
@@ -325,7 +349,7 @@ internal sealed partial class AnalysisContracts
         }
 
         Unreached(conditions);
-        return new(findings, count, unverified, skipped, conditions);
+        return new(findings, count, unverified, skipped, conditions) { UnverifiedKeeps = unverifiedKeeps };
     }
 
     // What the image's statements say of its code: the bytes stores may change, which may be another instruction's

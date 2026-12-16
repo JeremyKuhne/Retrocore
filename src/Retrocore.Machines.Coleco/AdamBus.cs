@@ -52,6 +52,9 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Typing = new(Keyboard);
         Keyboard.Processor.Reset();
         if (!roms.DataPack.IsEmpty) { DataPack = new(roms.DataPack.Span, Net); }
+        // Each node's bit on the line follows MAME's order (master 1, keyboard 2, Data Pack 4, printer 8, disk 16),
+        // apart from the device numbers the firmware answers to (the disk drive is device 4).
+        if (!roms.Disk.IsEmpty) { Disk = new(roms.Disk.Span, Net, node: 16, second: false); }
     }
 
     /// <summary>
@@ -113,6 +116,11 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     ///  Gets the Digital Data Pack controller and its drives, or null without them.
     /// </summary>
     public AdamDataPackController? DataPack { get; }
+
+    /// <summary>
+    ///  Gets the first disk drive (DS1), or null without it.
+    /// </summary>
+    public AdamDiskController? Disk { get; }
 
     /// <summary>
     ///  Gets the RAM.
@@ -252,6 +260,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         {
             Keyboard.Processor.Reset();
             DataPack?.Reset();
+            Disk?.Reset();
         }
 
         NetPort = value;
@@ -275,6 +284,7 @@ public sealed class AdamBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Master.StepCycle();
         Keyboard.Processor.StepCycle();
         DataPack?.StepCycle();
+        Disk?.StepCycle();
         if (MasterPins.InputStrobePending)
         {
             MasterPins.InputStrobePending = false;

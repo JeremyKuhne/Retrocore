@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coleco;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
@@ -89,6 +90,30 @@ public class AdamOracleTests
             AdamDataPackController drive = machine.Bus.DataPack ?? throw new InvalidOperationException("No drive.");
             drive.Drives[0].Insert(new AdamDataPack(File.ReadAllBytes(image)));
             machine.Run((ulong)(130.0 * ColecoTiming.ClockHertz));
+            ShouldShow(machine, expected);
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    ///  With CP/M 2.2's disk in the first disk drive, EOS boots it from disk, and 30 seconds from power-on its screen
+    ///  is MAME's, dot for dot.
+    /// </summary>
+    [TestMethod]
+    public void CpmBootsAsMame()
+    {
+        AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip(disk: true);
+        string image = AdamMameTraces.ExtractDiskOrSkip("cpm", "cp-m 2.2 v1.50 (1984) (coleco).dsk");
+        try
+        {
+            PngImage expected = AdamMameTraces.Screen(30, disk: image);
+            AdamMachine machine = MameStart(roms);
+            AdamDiskController drive = machine.Bus.Disk ?? throw new InvalidOperationException("No drive.");
+            drive.Insert(AdamDiskFormat.Read(File.ReadAllBytes(image)));
+            machine.Run((ulong)(30.0 * ColecoTiming.ClockHertz));
             ShouldShow(machine, expected);
         }
         finally

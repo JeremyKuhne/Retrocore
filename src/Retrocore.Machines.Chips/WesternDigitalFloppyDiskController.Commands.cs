@@ -210,8 +210,20 @@ public sealed partial class WesternDigitalFloppyDiskController
 
         IReadOnlyList<FloppySector> sectors = disk.Track(_cylinders[_selected], Side);
         if (sectors.Count == 0) { return; }
-        int spacing = (_rotationCycles - _indexPulseCycles) / sectors.Count;
-        long offset = _rotation - _indexPulseCycles;
+        int spacing;
+        long offset;
+        if (SectorLayout is { } layout)
+        {
+            // The ID fields are where the format puts them, a sector's bytes apart from the first.
+            spacing = layout.Pitch * ByteCycles;
+            offset = _rotation - (layout.FirstId * ByteCycles);
+        }
+        else
+        {
+            spacing = (_rotationCycles - _indexPulseCycles) / sectors.Count;
+            offset = _rotation - _indexPulseCycles;
+        }
+
         if (offset < 0 || offset % spacing != 0 || offset / spacing >= sectors.Count) { return; }
         FloppySector sector = sectors[(int)(offset / spacing)];
         if (sector.DoubleDensity != _doubleDensity) { return; }

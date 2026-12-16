@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 and 1 are built, and phase 2 is under way. The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 5 are built, and phase 6 is under way. The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
@@ -301,7 +301,14 @@ Built 2026-12-16 (phase 5, second part): packs in the app. The two drives are de
 take `.ddp` images: insert, eject, lock (the drive records nothing on a locked pack), save and save as through
 `AdamDataPackCodec`, the changed blocks named, Undo and the recovery journal. The launch options `dataPack1` and
 `dataPack2` start the Adam with packs in, and Start Machine and the Desktop offer a Data Pack as the Adam's tape.
-Next: the disk drives (phase 6).
+Built 2026-12-16 (phase 6, first part): the first disk drive. `AdamDiskController` runs the drive's 4K EPROM on a 6801
+in mode 2 with 1K of RAM and a WD2793 at 1 MHz whose INTRQ is the 6801's NMI, on ADAMnet as device 4; it is there
+when `adam_fdc` is. `AdamDiskFormat` reads and writes 160K and 320K `.dsk` images (the drive, MAME's 160K one, reads side 0
+only). The sectors pass the head where the Adam's format puts them (the first ID field 115
+bytes after the index, one every 674 bytes): with the WD controller's even spacing, CP/M's loader read a block's
+status reply just as the master polled again, the two collided on the line and the loader said "Bad System". CP/M 2.2
+boots to `A0>` and its screen at 30 s is MAME's, dot for dot (`AdamOracleTests`). Next: disks in the app (devices,
+insert, save, launch options), then the second drive, the printer and the memory expander.
 
 ### 3. The 6801
 

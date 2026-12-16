@@ -64,8 +64,14 @@ internal static class AdamMameTraces
     /// <param name="text">Text to type with MAME's natural keyboard, or null for none.</param>
     /// <param name="typeAt">The emulated second to start typing at.</param>
     /// <param name="dataPack">A <c>.ddp</c> image for the first drive, or null for no drive.</param>
+    /// <param name="disk">A <c>.dsk</c> image for the first disk drive, or null for no disk drive.</param>
     /// <returns>The screen.</returns>
-    public static PngImage Screen(double seconds, string? text = null, double typeAt = 10, string? dataPack = null)
+    public static PngImage Screen(
+        double seconds,
+        string? text = null,
+        double typeAt = 10,
+        string? dataPack = null,
+        string? disk = null)
     {
         string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
@@ -79,7 +85,8 @@ internal static class AdamMameTraces
                 onlyKeyboard: true,
                 text,
                 typeAt,
-                dataPack);
+                dataPack,
+                disk);
 
             string[] snapshots = Directory.GetFiles(work, "*.png", SearchOption.AllDirectories);
             snapshots.Should().ContainSingle("the Lua script takes one snapshot");
@@ -118,7 +125,8 @@ internal static class AdamMameTraces
         bool onlyKeyboard,
         string? text,
         double typeAt,
-        string? dataPack = null)
+        string? dataPack = null,
+        string? disk = null)
     {
         ColecoMameTraces.SkipWithoutMame();
         string extract = ColecoMameTraces.Directory ?? throw new InvalidOperationException("RETROCORE_COLECO_ROMS is not set.");
@@ -145,7 +153,7 @@ internal static class AdamMameTraces
             // The printer and drives off ADAMnet, and the expansion slots empty.
             foreach (string slot in (string[])["-net2", "-net3", "-net4", "-net5", "-slot1", "-slot3"])
             {
-                if (slot == "-net3" && dataPack is not null) { continue; }
+                if ((slot == "-net3" && dataPack is not null) || (slot == "-net4" && disk is not null)) { continue; }
                 start.ArgumentList.Add(slot);
                 start.ArgumentList.Add(string.Empty);
             }
@@ -155,6 +163,12 @@ internal static class AdamMameTraces
         {
             start.ArgumentList.Add("-cass1");
             start.ArgumentList.Add(dataPack);
+        }
+
+        if (disk is not null)
+        {
+            start.ArgumentList.Add("-flop1");
+            start.ArgumentList.Add(disk);
         }
 
         start.Environment["RETRO_CPU"] = cpu;
@@ -249,18 +263,21 @@ internal static class AdamMameTraces
     }
 
     /// <summary>
-    ///  Loads the Adam's ROMs from MAME's <c>adam</c> and <c>adam_kb</c> sets, and <c>adam_ddp</c> when asked, or ends
-    ///  the test inconclusive without them.
+    ///  Loads the Adam's ROMs from MAME's <c>adam</c> and <c>adam_kb</c> sets, and <c>adam_ddp</c> and
+    ///  <c>adam_fdc</c> when asked, or ends the test inconclusive without them.
     /// </summary>
     /// <param name="dataPack">
-    ///  Whether to keep the Digital Data Pack controller's; without it the Adam has only the keyboard on its network,
-    ///  as the oracle runs MAME with <c>-net3 ""</c>.
+    ///  Whether to keep the Digital Data Pack controller's; without it the Adam has no Data Pack drive, as the oracle
+    ///  runs MAME with <c>-net3 ""</c>.
+    /// </param>
+    /// <param name="disk">
+    ///  Whether to keep the disk drive's; without it the Adam has no disk drive, as the oracle runs MAME with
+    ///  <c>-net4 ""</c>.
     /// </param>
     /// <returns>The ROMs.</returns>
-    public static AdamRoms LoadAdamRomsOrSkip(bool dataPack = false)
+    public static AdamRoms LoadAdamRomsOrSkip(bool dataPack = false, bool disk = false)
     {
-        AdamRoms roms = AdamRoms.Load(RomDirectoryOrSkip(dataPack));
-        return dataPack ? roms : roms.WithoutDataPack();
+        return AdamRoms.Load(RomDirectoryOrSkip(dataPack, disk)).Keeping(dataPack, disk);
     }
 
     /// <summary>
@@ -270,17 +287,29 @@ internal static class AdamMameTraces
     /// <param name="name">The software's name, which is its zip's.</param>
     /// <param name="file">The image's name in the zip.</param>
     /// <returns>The file, for the caller to delete.</returns>
-    public static string ExtractDataPackOrSkip(string name, string file)
+    public static string ExtractDataPackOrSkip(string name, string file) => ExtractOrSkip("adam_cass", name, file);
+
+    /// <summary>
+    ///  Unzips a disk from MAME's <c>adam_flop</c> software list (in <c>RETROCORE_COLECO_MEDIA</c>) into a file for
+    ///  MAME to open, or ends the test inconclusive without it.
+    /// </summary>
+    /// <param name="name">The software's name, which is its zip's.</param>
+    /// <param name="file">The image's name in the zip.</param>
+    /// <returns>The file, for the caller to delete.</returns>
+    public static string ExtractDiskOrSkip(string name, string file) => ExtractOrSkip("adam_flop", name, file);
+
+    // Unzips an image from a software list's zip into a temporary file with the image's extension.
+    private static string ExtractOrSkip(string list, string name, string file)
     {
         string? media = Environment.GetEnvironmentVariable("RETROCORE_COLECO_MEDIA");
-        string? path = media is null ? null : Path.Join(media, "adam_cass", "adam_cass", name + ".zip");
+        string? path = media is null ? null : Path.Join(media, list, list, name + ".zip");
         if (path is null || !File.Exists(path))
         {
-            Assert.Inconclusive("Set RETROCORE_COLECO_MEDIA to a folder with MAME's adam_cass software list unzipped.");
+            Assert.Inconclusive($"Set RETROCORE_COLECO_MEDIA to a folder with MAME's {list} software list unzipped.");
         }
 
         using ZipArchive zip = ZipFile.OpenRead(path);
-        string image = Path.Join(Path.GetTempPath(), $"retrocore-{name}-{Guid.NewGuid():N}.ddp");
+        string image = Path.Join(Path.GetTempPath(), $"retrocore-{name}-{Guid.NewGuid():N}{Path.GetExtension(file)}");
         using Stream stream = (zip.GetEntry(file) ?? throw new FileNotFoundException(file, path)).Open();
         using FileStream output = File.Create(image);
         stream.CopyTo(output);
@@ -288,16 +317,18 @@ internal static class AdamMameTraces
     }
 
     /// <summary>
-    ///  Gets the folder MAME's <c>adam</c> and <c>adam_kb</c> sets are unzipped in, with <c>adam_ddp</c> when asked,
-    ///  or ends the test inconclusive without them.
+    ///  Gets the folder MAME's <c>adam</c> and <c>adam_kb</c> sets are unzipped in, with <c>adam_ddp</c> and
+    ///  <c>adam_fdc</c> when asked, or ends the test inconclusive without them.
     /// </summary>
     /// <param name="dataPack">Whether the Digital Data Pack controller's set is needed too.</param>
+    /// <param name="disk">Whether the disk drive's set is needed too.</param>
     /// <returns>The folder.</returns>
-    public static string RomDirectoryOrSkip(bool dataPack = false)
+    public static string RomDirectoryOrSkip(bool dataPack = false, bool disk = false)
     {
         LoadRomOrSkip("adam", "os7.u2");
         LoadRomOrSkip("adam_kb", "keyboard.u2");
         if (dataPack) { LoadRomOrSkip("adam_ddp", "tape rev a 8865.u24"); }
+        if (disk) { LoadRomOrSkip("adam_fdc", "adam disk u10 ad 31 rev a 09-27-84.u10"); }
         return ColecoMameTraces.Directory ?? throw new InvalidOperationException("The dumps were found without a folder.");
     }
 

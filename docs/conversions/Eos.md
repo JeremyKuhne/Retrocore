@@ -45,13 +45,15 @@ The IDs are EOS.
   (`DO_WRITE_VRAM`, `DO_DECLSN`), as OS7's source names an entry's code. (In OS7's own source, `DECLSN` to `ADD816`
   have no jump table entry, so the routine itself has the name.) `CYA` and the other entries EOS lacks go to
   `NO_SUCH_ENTRY`.
-- EOS-1a. The manual's tables cut names at 15 characters, an entry's underscore included (`_START_RD_1_BLO`, `RD_TAPE_RET_CO`, `WR_SPR_ATTRIBUT`,
-  `PERSONAL_DEBOUN`, `PTR_TO_LST_OF_S`); the source writes them whole (`_START_RD_1_BLOCK`, `PTR_TO_LST_OF_SND_ADDRS`
-  as OS7's), except where the whole name isn't certain (`_RD_DEV_DEP_STAT`).
+- EOS-1a. The manual's tables cut names at 15 characters, an entry's underscore included (`_START_RD_1_BLO`,
+  `RD_TAPE_RET_CO`, `WR_SPR_ATTRIBUT`, `PERSONAL_DEBOUN`, `PTR_TO_LST_OF_S`); the source writes them whole
+  (`_START_RD_1_BLOCK`, `PTR_TO_LST_OF_SND_ADDRS` as OS7's). `_RD_DEV_DEP_STAT` is completed the same way, though
+  the whole name isn't certain.
 - EOS-2. Where the code shows the manual's pairing of name and address wrong, the name follows the code, and the
   entry's doc block says what the manual has: `$FCE1` deletes a file and `$FCED` trims one, and `$FCD8` sets the
   date and `$FCDB` gets it (the manual pairs both the other way). The names at `$FC3C` (`_DLY_AFT_HRD_RES`) and
-  `$FC75` (`_RD_DEV_RET_CODE`) are readings of a poor copy, and their doc blocks say so.
+  `$FC75` (`_RD_RET_CODE`, whose place in the manual's alphabetical list fits it) are readings of a poor copy, and
+  their doc blocks say so.
 - EOS-3. EOS's variables above its code (`$FD60` up) are equates; the chip holds `$FF` there, which the source
   writes as `.res`. The vectors, memory maps and ports below `$FC30` are in the chip, so they are labelled data.
 - EOS-4. The variables the manual names keep its names, even where they read oddly (`LINEBUFFER_`, `FILE_NUMBR`).

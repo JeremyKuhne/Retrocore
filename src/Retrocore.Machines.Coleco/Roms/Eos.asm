@@ -150,7 +150,7 @@ PTR_TO_S_ON_3 = $FE76
 ;; The noise's control SOUNDS last sent.
 SAVE_CTRL = $FE78
 ;; The character under the console's cursor.
-OLDCHAR = $FE79
+OLDCHAR_ = $FE79
 ;; The console's window: its left column, right column, top line and bottom line.
 X_MIN = $FE7A
 X_MAX = $FE7B
@@ -933,7 +933,7 @@ AREA_EFFECT:
     RET
 ;; SOUND_INIT's code: keeps the list of songs at HL, marks the B sound areas the list's first entry points at as
 ;; inactive ($FF) with an end mark (0) after them, points every channel at INACTIVE_AREA, and turns the sound off.
-;; In: B = the number of sound areas, HL = the list of songs (each a word: the song's notes, then its area)
+;; In: B = the number of sound areas, HL = the list of songs (each two words: the song's notes, then its area)
 DO_SOUND_INIT:
     LD [PTR_TO_LST_OF_SND_ADDRS],HL
     INC HL
@@ -1232,9 +1232,9 @@ NEXT_NOTE_NOT_FREQ_SWEPT:
     POP AF
     PUSH AF
     AND $C0
-    JR NZ,NEXT_NOTE_FREQ_SWEPT_SET
+    JR NZ,NEXT_NOTE_ATN_SWEPT_SET
     DEC HL
-NEXT_NOTE_FREQ_SWEPT_SET:
+NEXT_NOTE_ATN_SWEPT_SET:
     LD [IX+$01],L
     LD [IX+$02],H
     DEC HL
@@ -1380,8 +1380,10 @@ SET_FILE_DONE:
     RET
 ;; MAKE_FILE's code: makes file HL on device A, BC:DE bytes long: its blocks are the bytes / 1024 + 1. It takes
 ;; the first deleted entry with enough blocks (all of them), or else cuts the blocks from the start of BLOCKS LEFT's,
-;; whose entry moves one place on. A size of 0 takes all the free blocks, without checking that the name is new. It
-;; works in the first FCB, whose buffer holds the directory's blocks; USER_BUF is the high word of the blocks.
+;; whose entry moves one place on. In block 1 the volume's entry counts as deleted when the directory has 4-7 blocks
+;; (its attribute's bit 2 is then set), so a file can be made over it. A size of 0 takes all the free blocks,
+;; without checking that the name is new. It works in the first FCB, whose buffer holds the directory's blocks;
+;; USER_BUF is the high word of the blocks.
 ;; In: A = the device, HL = the name (ending with ETX), DE = the size in bytes' low word, BC = its high word
 ;; Out: A = 0 and zero set; or an error and zero clear: 6 (the name is taken, whatever its type letter), 11 (too big),
 ;; 12 (the directory is full), 13 (not enough free blocks, or no place left after the directory's last entry for
@@ -2636,7 +2638,8 @@ COMPARE_NAME_NOT_SAME:
     LD A,$08
     OR A
     RET
-;; CHECK_FCB's code: finds the open file named HL.
+;; CHECK_FCB's code: finds the open file named HL; but when file 1's name is the start of HL's, it gives 5 without
+;; looking at file 2.
 ;; In: HL = the name
 ;; Out: A = its file number, B = its mode, HL = its FCB, zero set; or A = 5 and zero clear
 CHECK_FCB:
@@ -3546,7 +3549,7 @@ CONS_INIT:
     DEC A
     LD [Y_MAX],A
     LD A,$20
-    LD [OLDCHAR],A
+    LD [OLDCHAR_],A
     LD A,$5F
     CALL PUT_AT_CURSOR
     RET
@@ -3574,7 +3577,7 @@ CONS_OUT:
     LD L,A
     JP [HL]
 ;; CONS_DISP's code: shows character A at the cursor and moves the cursor on, to the next line at the window's
-;; edge, scrolling at the bottom. The character under the cursor is kept in OLDCHAR.
+;; edge, scrolling at the bottom. The character under the cursor is kept in OLDCHAR_.
 ;; In: A = the character
 CONS_DISP:
     PUSH AF
@@ -3687,7 +3690,7 @@ CONS_CLEAR:
     LD HL,[UPPER_LEFT]
     CALL CLEAR_LINES
     LD A,$20
-    LD [OLDCHAR],A
+    LD [OLDCHAR_],A
 ;; $80: the cursor goes to the window's top left.
 CONS_HOME:
     CALL RESTORE_UNDER_CURSOR
@@ -3776,7 +3779,7 @@ CLEAR_LINES_NEXT:
     POP BC
     DJNZ CLEAR_LINES_NEXT
     RET
-;; Erases from the cursor to the line's end, and leaves OLDCHAR a space.
+;; Erases from the cursor to the line's end, and leaves OLDCHAR_ a space.
 ERASE_TO_END_OF_LINE:
     CALL READ_REST_OF_LINE
     PUSH HL
@@ -3786,7 +3789,7 @@ ERASE_TO_END_OF_LINE:
     POP BC
     POP HL
     LD A,$20
-    LD [OLDCHAR],A
+    LD [OLDCHAR_],A
     JP WRITE_VRAM
 ;; Reads the line from the cursor to the window's edge into LINEBUFFER_.
 ;; Out: C = the characters, DE = the cursor's address, HL = LINEBUFFER_, B = 0
@@ -3847,9 +3850,9 @@ SCROLL_UP_NEXT_LINE:
     LD A,[NUM_COLUMNS]
     LD C,A
     JP WRITE_VRAM
-;; Puts OLDCHAR back under the cursor.
+;; Puts OLDCHAR_ back under the cursor.
 RESTORE_UNDER_CURSOR:
-    LD A,[OLDCHAR]
+    LD A,[OLDCHAR_]
 ;; Shows character A at the cursor.
 ;; In: A = the character
 PUT_AT_CURSOR:
@@ -3862,13 +3865,13 @@ PUT_AT_CURSOR:
     CALL WRITE_VRAM
     POP HL
     RET
-;; Reads the character at the cursor into OLDCHAR; READ_AT_POSITION at column H, line L.
+;; Reads the character at the cursor into OLDCHAR_; READ_AT_POSITION at column H, line L.
 READ_AT_CURSOR:
     LD HL,[CURSOR]
 READ_AT_POSITION:
     CALL NAME_ADDRESS
     LD BC,$0001
-    LD HL,OLDCHAR
+    LD HL,OLDCHAR_
     JP READ_VRAM
 ;; A screen position's address in the name table.
 ;; In: H = the column, L = the line
@@ -4237,28 +4240,29 @@ SOFT_RES_DEV_WAIT:
 SOFT_RES_DEV_DONE:
     POP IY
     RET
-;; RD_KBD_RET_CODE's code: RD_DEV_RET_CODE for the keyboard.
+;; RD_KBD_RET_CODE's code: RD_RET_CODE for the keyboard.
 RD_KBD_RET_CODE:
     LD A,$01
-    JR RD_DEV_RET_CODE
-;; RD_PR_RET_CODE's code: RD_DEV_RET_CODE for the printer.
+    JR RD_RET_CODE
+;; RD_PR_RET_CODE's code: RD_RET_CODE for the printer.
 RD_PR_RET_CODE:
     LD A,$02
-    JR RD_DEV_RET_CODE
-;; RD_TAPE_RET_CODE's code: RD_DEV_RET_CODE for the Data Pack.
+    JR RD_RET_CODE
+;; RD_TAPE_RET_CODE's code: RD_RET_CODE for the Data Pack.
 RD_TAPE_RET_CODE:
     LD A,$08
-    JR RD_DEV_RET_CODE
-;; The code of the entry at $FC75 (RD_DEV_RET_CODE, a name read from a poor copy of ADAMTRM): device A's DCB's
+    JR RD_RET_CODE
+;; The code of the entry at $FC75 (RD_RET_CODE, a name read from a poor copy of ADAMTRM, where its place in the
+;; alphabetical list, between RD_PR_RET_CODE and RD_TAPE_RET_CODE, fits it): device A's DCB's
 ;; status byte.
 ;; In: A = the device
 ;; Out: A = the status and zero set; or A = 1 and zero clear
-RD_DEV_RET_CODE:
+RD_RET_CODE:
     PUSH IY
     CALL FIND_DCB
-    JR NZ,RD_DEV_RET_CODE_DONE
+    JR NZ,RD_RET_CODE_DONE
     LD A,[IY+$00]
-RD_DEV_RET_CODE_DONE:
+RD_RET_CODE_DONE:
     POP IY
     RET
 ;; GOTO_WP's code: switches the memory to MEM_CNFG00 (SmartWriter's ROM) and starts SmartWriter.
@@ -4591,7 +4595,8 @@ STROBE_RESET_PORT:
 SOUNDPORT:
     .byte $FF
 ;; EOS's jump table: the entries programs call, whose addresses stay put. Their names are the ADAM Technical
-;; Reference Manual's (ADAMTRM 4.1.7), read from a poor copy: _DLY_AFT_HRD_RES and RD_DEV_RET_CODE are best guesses, and
+;; Reference Manual's (ADAMTRM 4.1.7), read from a poor copy: _DLY_AFT_HRD_RES and _RD_RET_CODE are best guesses
+;; (each fits its place in the manual's alphabetical list), and
 ;; where the code shows ADAMTRM's pairing of names and addresses wrong (DELETE_FILE and TRIM_FILE, SET_DATE and
 ;; GET_DATE) the names follow the code. _EOS_START starts EOS.
 _EOS_START:
@@ -4643,8 +4648,8 @@ _RD_KBD_RET_CODE:
 _RD_PR_RET_CODE:
     JP RD_PR_RET_CODE
 ;; Device A's DCB status; ADAMTRM's name for it is hard to read in the copy, so this one is a guess.
-_RD_DEV_RET_CODE:
-    JP RD_DEV_RET_CODE
+_RD_RET_CODE:
+    JP RD_RET_CODE
 _RD_TAPE_RET_CODE:
     JP RD_TAPE_RET_CODE
 _RELOC_PCB:
@@ -4803,4 +4808,4 @@ SOUNDS:
     JP DO_SOUNDS
 EFFECT_OVER:
     JP DO_EFFECT_OVER
-    .res $2A1,$FF                    ; EOS's RAM, past the end of its code
+    .res $2A1,$FF                    ; $FD5F unused, then EOS's RAM from $FD60
